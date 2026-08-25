@@ -79,6 +79,9 @@ export const ResultsList = ({
               proposal={proposal}
               href={viewHref}
               onTitleClick={openInSheet(proposal.profileId)}
+              // No status badge: every card here is a result selection, so
+              // "Selected" would only repeat the heading above.
+              headerBadge={null}
               showMetrics
               totalVotes={showVotes ? (proposal.voteCount ?? 0) : undefined}
               awardedLabel={
