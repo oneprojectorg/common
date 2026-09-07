@@ -1,5 +1,6 @@
 'use client';
 
+import { useDisplayTimeZone } from '@/hooks/useDisplayTimeZone';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { isPlainLeftClick } from '@/utils/isPlainLeftClick';
@@ -463,6 +464,7 @@ function ReviewerRowCells({
 }) {
   const t = useTranslations();
   const format = useFormatter();
+  const timeZone = useDisplayTimeZone();
   const name = row.reviewer.name ?? row.reviewer.slug ?? row.reviewer.id;
   const lastSubmittedAt = row.lastSubmittedAt
     ? new Date(row.lastSubmittedAt)
@@ -543,7 +545,11 @@ function ReviewerRowCells({
       </TableCell>
       <TableCell className="text-muted-foreground tabular-nums">
         {lastSubmittedAt
-          ? format.dateTime(lastSubmittedAt, { month: 'short', day: 'numeric' })
+          ? format.dateTime(lastSubmittedAt, {
+              month: 'short',
+              day: 'numeric',
+              timeZone,
+            })
           : '—'}
       </TableCell>
       <TableCell>
