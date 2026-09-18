@@ -34,6 +34,7 @@ export * from './resendPhaseInvite';
 export * from './copyPhaseInvitees';
 
 // Instance management
+export * from './assertCanStewardToProfile';
 export * from './createInstanceFromTemplate';
 export * from './createInstance';
 export * from './schemas/createInstance';
