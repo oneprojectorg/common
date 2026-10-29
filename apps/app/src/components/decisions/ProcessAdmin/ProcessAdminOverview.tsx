@@ -7,12 +7,6 @@ import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
 import { trpc } from '@op/api/client';
 import type { ProcessInstance } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from '@op/sense/Empty';
 import { Header2 } from '@op/sense/Header';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { StatusBadge } from '@op/sense/StatusBadge';
@@ -34,18 +28,20 @@ import { ButtonLink } from '@/components/ButtonLink';
 
 import { DecisionHero } from '../DecisionHero';
 import { DecisionHeroBanner } from '../DecisionHeroBanner';
-import { OverviewAbout } from '../DecisionOverview';
 import {
   OverviewPinnedResourcesSuspense,
   PinnedResourcesError,
   PinnedResourcesSkeleton,
 } from '../OverviewPinnedResources';
+import { AdminEmptyState } from './AdminEmptyState';
+import { ProcessAdminAbout } from './ProcessAdminAbout';
 import { ProcessAdminBanner } from './ProcessAdminBanner';
 import { ProcessAdminLaunchButton } from './ProcessAdminLaunchButton';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { ProcessAdminOverviewSkeleton } from './ProcessAdminOverviewSkeleton';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
 import { ProcessAdminSettingsDialog } from './ProcessAdminSettingsDialog';
+import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
 import { ProcessAdminTitle } from './ProcessAdminTitle';
 import { ProcessAdminsDialog } from './ProcessAdminsDialog';
 import {
@@ -154,6 +150,10 @@ function ProcessAdminOverviewSuspense({
             ) : null}
           </div>
           <ProcessAdminAbout
+            slug={slug}
+            instanceId={instance.id}
+            isDraft={status === 'draft'}
+            body={instance.instanceData.overview?.body}
             description={instance.description}
             aboutSlot={aboutSlot}
           />
@@ -256,6 +256,31 @@ function ProcessAdminHero({
   const steward = instance.steward;
   const stewardSlug = canLinkToProfile ? steward?.slug : undefined;
 
+  // A draft changes its steward in place, from the profiles the admin
+  // administers; the static name stands in until that list has loaded.
+  const renderStewardName = (chunks: ReactNode) => {
+    if (status === 'draft' && steward) {
+      return (
+        <APIErrorBoundary fallbacks={{ default: () => <bdi>{chunks}</bdi> }}>
+          <Suspense fallback={<bdi>{chunks}</bdi>}>
+            <ProcessAdminStewardMenu
+              slug={slug}
+              instance={instance}
+              name={steward.name}
+            />
+          </Suspense>
+        </APIErrorBoundary>
+      );
+    }
+    return stewardSlug ? (
+      <Link href={`/profile/${stewardSlug}`} className="underline">
+        <bdi>{chunks}</bdi>
+      </Link>
+    ) : (
+      <bdi>{chunks}</bdi>
+    );
+  };
+
   const stewardLine = steward ? (
     <p className="flex items-center justify-center gap-1.5">
       <ProfileAvatar
@@ -264,17 +289,10 @@ function ProcessAdminHero({
         alt=""
         size="sm"
       />
-      <span>
+      <span className="flex items-center gap-1">
         {t.rich('processAdmin.stewardedBy', {
           name: steward.name,
-          steward: (chunks) =>
-            stewardSlug ? (
-              <Link href={`/profile/${stewardSlug}`} className="underline">
-                <bdi>{chunks}</bdi>
-              </Link>
-            ) : (
-              <bdi>{chunks}</bdi>
-            ),
+          steward: renderStewardName,
         })}
       </span>
     </p>
@@ -381,50 +399,6 @@ function ProcessAdminPhaseRail({
         />
       )}
     </section>
-  );
-}
-
-function ProcessAdminAbout({
-  description,
-  aboutSlot,
-}: {
-  description: string | null | undefined;
-  aboutSlot: ReactNode;
-}) {
-  const t = useTranslations('decisions.processAdmin');
-
-  return (
-    <section className="flex min-w-0 flex-col gap-3 md:w-80 md:shrink-0 lg:w-140">
-      <Header2 className="text-label">{t('aboutHeading')}</Header2>
-      {aboutSlot || description ? (
-        <OverviewAbout
-          bodySlot={aboutSlot}
-          fallbackText={description ?? undefined}
-        />
-      ) : (
-        <AdminEmptyState
-          title={t('noAboutTitle')}
-          description={t('noAboutDescription')}
-        />
-      )}
-    </section>
-  );
-}
-
-function AdminEmptyState({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <Empty className="border border-dashed">
-      <EmptyHeader>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
   );
 }
 
