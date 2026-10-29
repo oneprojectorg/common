@@ -223,5 +223,8 @@ export * from './emails/DecisionResultEmail';
 export * from './emails/CategoryDevelopmentConfirmedAdminEmail';
 export * from './emails/CategoryAssignmentConfirmedEmail';
 export * from './emails/CategoryAssignmentUnconfirmedEmail';
+export * from './emails/OPLoginCodeEmail';
+export * from './emails/OPSignupCodeEmail';
+export * from './emails/OPEmailChangeCodeEmail';
 
 export { render } from 'react-email';
