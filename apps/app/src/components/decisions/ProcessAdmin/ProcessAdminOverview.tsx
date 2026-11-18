@@ -45,6 +45,7 @@ import { ProcessAdminLaunchButton } from './ProcessAdminLaunchButton';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { ProcessAdminOverviewSkeleton } from './ProcessAdminOverviewSkeleton';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
+import { ProcessAdminSettingsDialog } from './ProcessAdminSettingsDialog';
 import { ProcessAdminTitle } from './ProcessAdminTitle';
 import { ProcessAdminsDialog } from './ProcessAdminsDialog';
 import {
@@ -194,9 +195,16 @@ function ProcessAdminTopBar({
     );
   } else if (process) {
     actions = (
-      <ButtonLink href={`/decisions/${slug}`} variant="link">
-        {t('viewProcess')}
-      </ButtonLink>
+      <>
+        <ProcessAdminSettingsDialog
+          slug={slug}
+          name={process.name}
+          instance={process.instance}
+        />
+        <ButtonLink href={`/decisions/${slug}`} variant="link">
+          {t('viewProcess')}
+        </ButtonLink>
+      </>
     );
   }
 
