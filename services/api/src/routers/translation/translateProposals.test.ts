@@ -15,6 +15,12 @@ import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '..';
 import {
+  attachFormSchema,
+  entrySchema,
+  insertFormSchema,
+  instanceTemplate,
+} from '../../test/helpers/formSchemaTestUtils';
+import {
   accessTierGatingCell,
   describeAccessTierGating,
   expectPassesAccessTierGate,
@@ -426,6 +432,72 @@ describe('translation.translateProposals', () => {
     expect(translation?.title).toBe('[ES] Community Garden');
     expect(translation?.preview).toBe(
       '[ES] Fresh food and a meeting place for neighbours',
+    );
+  });
+
+  it('should take the preview of a proposal with its own form from that form, and of the others from the instance template', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const entryForm = await insertFormSchema({
+      processInstanceId,
+      name: 'Ballot entry',
+      schema: entrySchema,
+    });
+
+    const [idea, entry] = await Promise.all([
+      testData.createProposal({
+        userEmail: setup.userEmail,
+        processInstanceId,
+        proposalData: { title: 'Idea' },
+      }),
+      testData.createProposal({
+        userEmail: setup.userEmail,
+        processInstanceId,
+        proposalData: { title: 'Entry' },
+      }),
+    ]);
+    await attachFormSchema(entry.id, entryForm.id);
+
+    for (const proposal of [idea, entry]) {
+      const { collaborationDocId } = parseProposalData(proposal.proposalData);
+      if (!collaborationDocId) {
+        throw new Error('Proposal has no collaboration document');
+      }
+      mockCollab.setDocFragmentResponses(collaborationDocId, {
+        title: textFragment('Shared title'),
+        summary: textFragment('Text from the summary field'),
+        ballotDescription: textFragment('Text from the ballot description'),
+      });
+    }
+
+    onTestFinished(async () => {
+      for (const profileId of [idea.profileId, entry.profileId]) {
+        await db
+          .delete(contentTranslations)
+          .where(like(contentTranslations.contentKey, `batch:${profileId}:%`));
+      }
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const result = await caller.translation.translateProposals({
+      profileIds: [idea.profileId, entry.profileId],
+      targetLocale: 'es',
+    });
+
+    expect(result.translations[idea.profileId]?.preview).toBe(
+      '[ES] Text from the summary field',
+    );
+    expect(result.translations[entry.profileId]?.preview).toBe(
+      '[ES] Text from the ballot description',
     );
   });
 

@@ -13,11 +13,13 @@ import {
  * Resolves a proposal's template: the `formSchemaId` row when set, otherwise
  * `instanceData.proposalTemplate`, then the process schema.
  * A missing form schema row throws; there is no fallback to another template.
+ * Pass the proposal's own `formSchemaId`, or `null` only to read the instance
+ * template on purpose.
  */
 export async function resolveProposalTemplate(
   instanceData: unknown,
   processId: string | null,
-  formSchemaId?: string | null,
+  formSchemaId: string | null,
 ): Promise<ProposalTemplateSchema | null> {
   if (formSchemaId) {
     return getFormSchemaTemplate(formSchemaId);

@@ -11,7 +11,7 @@ import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getCategoriesByProposalIds } from './listProposalsWithReviewAggregates';
 import { type BudgetData, parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { resolveProposalTemplates } from './resolveProposalTemplate';
 import { eligibleAssignmentPredicate } from './reviews/assignmentEligibility';
 import {
   type AdminDecisionReviewAssignments,
@@ -81,13 +81,6 @@ export async function getDecisionReviewAssignments({
     throw new NotFoundError('Decision instance not found');
   }
 
-  // Needed to read preview text out of the document fragments, exactly like
-  // the proposal list reads. Started now, awaited after the assignment query.
-  const proposalTemplatePromise = resolveProposalTemplate(
-    instance.instanceData as Record<string, unknown> | null,
-    instance.processId,
-  );
-
   // Not paginated: bounded by reviewers × proposals of a single process.
   const [assignments, eligibleProfileIds, phaseProposalIds] = await Promise.all(
     [
@@ -108,7 +101,7 @@ export async function getDecisionReviewAssignments({
             columns: { state: true, submittedAt: true },
           },
           proposal: {
-            columns: { id: true, proposalData: true },
+            columns: { id: true, proposalData: true, formSchemaId: true },
             with: {
               profile: { columns: { name: true } },
               submittedBy: { columns: { id: true, name: true, slug: true } },
@@ -165,8 +158,6 @@ export async function getDecisionReviewAssignments({
         })
       : Promise.resolve([]);
 
-  const proposalTemplate = await proposalTemplatePromise;
-
   // Reviewers share proposals, so fetch and parse each snapshot once.
   const assignedProposals = [
     ...new Map(
@@ -176,6 +167,13 @@ export async function getDecisionReviewAssignments({
       ]),
     ).values(),
   ];
+
+  // Needed to read preview text out of the document fragments, exactly like
+  // the proposal list reads.
+  const templateFor = await resolveProposalTemplates({
+    proposals: assignedProposals,
+    instance,
+  });
 
   const [
     assignableProposals,
@@ -190,7 +188,7 @@ export async function getDecisionReviewAssignments({
       assignedProposals.map((proposal) => ({
         id: proposal.id,
         proposalData: proposal.proposalData,
-        proposalTemplate,
+        proposalTemplate: templateFor(proposal.id),
         collaborationDocVersionId: parseProposalData(proposal.proposalData)
           .collaborationDocVersionId,
       })),
@@ -215,7 +213,7 @@ export async function getDecisionReviewAssignments({
     const parsed = parseProposalData(proposal.proposalData);
     const { previewText, systemFieldOverrides } = buildProposalListPreview({
       documentContent: documentContentMap.get(proposal.id),
-      proposalTemplate,
+      proposalTemplate: templateFor(proposal.id),
       existingBudget: parsed.budget,
     });
 
