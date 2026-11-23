@@ -143,6 +143,13 @@ vi.mock('@/hooks/useCanLinkToProfile', () => ({
   useCanLinkToProfile: () => false,
 }));
 vi.mock('@op/logging/client', () => ({ logger }));
+vi.mock('./ProcessAdminsDialog', () => ({
+  ProcessAdminsDialog: ({ profileId }: { profileId: string }) => (
+    <button type="button" data-profile-id={profileId}>
+      Manage admins
+    </button>
+  ),
+}));
 vi.mock('@op/sense/Toast', () => ({ toast }));
 
 vi.mock('@/components/Resources/PinnedResourceCard', () => ({
@@ -592,6 +599,25 @@ describe('ProcessAdminOverview', () => {
     ).toBe('true');
     expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'View process' })).toBeNull();
+  });
+
+  it('opens the admins of the process it shows', () => {
+    seed({ status: ProcessStatus.DRAFT, profileId: 'profile-7' });
+    renderOverview();
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Manage admins' })
+        .getAttribute('data-profile-id'),
+    ).toBe('profile-7');
+  });
+
+  it('keeps the launch but offers no admins when the process has no profile', () => {
+    seed({ status: ProcessStatus.DRAFT, profileId: null });
+    renderOverview();
+
+    expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Launch process' })).toBeTruthy();
   });
 
   it('gives a live process Settings and the public view, not a launch', () => {
