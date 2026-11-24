@@ -18,11 +18,9 @@ import {
 import {
   type PhaseData,
   type ProcessPhaseWithProfile,
-  assertPhaseEndsOnOrAfterStart,
   assertPhaseSchemasCompile,
   assertPhaseSettings,
   getPhaseAsDecisionAdmin,
-  hasPhaseDatesChanged,
   readPhaseSettings,
 } from './phaseHelpers';
 import { writePhasesWithLock } from './phaseWrites';
@@ -77,8 +75,6 @@ export const updatePhase = async ({
   const { result } = await writePhasesWithLock({
     processInstanceId,
     write: async (tx, stored) => {
-      const storedPhase = stored.phases.find((row) => row.id === phaseId);
-
       const [profile] =
         name === undefined
           ? await tx.select().from(profiles).where(eq(profiles.id, profileId))
@@ -126,14 +122,6 @@ export const updatePhase = async ({
       if (touchesSettings) {
         assertPhaseSettings({
           data: readPhaseSettings(phase.data),
-          phaseLabel: profile.name,
-        });
-      }
-      if (
-        hasPhaseDatesChanged({ stored: storedPhase?.data, merged: phase.data })
-      ) {
-        assertPhaseEndsOnOrAfterStart({
-          data: phase.data,
           phaseLabel: profile.name,
         });
       }
