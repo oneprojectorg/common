@@ -357,7 +357,7 @@ describe.concurrent('advancePhase', () => {
     const attached = await db
       .select({
         proposalId: decisionTransitionProposals.proposalId,
-        scores: decisionTransitionProposals.scores,
+        metadata: decisionTransitionProposals.metadata,
       })
       .from(decisionTransitionProposals)
       .where(
@@ -368,7 +368,7 @@ describe.concurrent('advancePhase', () => {
       )
       .orderBy(decisionTransitionProposals.createdAt);
     expect(
-      new Map(attached.map((row) => [row.proposalId, row.scores])),
+      new Map(attached.map((row) => [row.proposalId, row.metadata])),
     ).toEqual(
       new Map([
         [
