@@ -794,9 +794,6 @@ importers:
       '@tiptap/extension-text-align':
         specifier: 'catalog:'
         version: 3.35.0(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))
-      '@tiptap/extension-underline':
-        specifier: 'catalog:'
-        version: 3.35.0(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))
       '@tiptap/html':
         specifier: 'catalog:'
         version: 3.35.0(@tiptap/core@3.35.0(@tiptap/pm@3.35.0))(@tiptap/pm@3.35.0)(happy-dom@20.5.3)
