@@ -17,7 +17,7 @@ import {
 import { Header3 } from '@op/sense/Header';
 import { toast } from '@op/sense/Toast';
 import { notFound } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { LuLeaf } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -27,7 +27,10 @@ import { Bullet } from '@/components/Bullet';
 import { ProposalCardDialogProvider } from '../ProposalCardDialogContext';
 import { SelectionFooter } from '../SelectionFooter';
 import { useManualAwardDraft } from '../useManualAwardDraft';
-import { useManualSelection } from '../useManualSelection';
+import {
+  useManualSelection,
+  usePipelinePicksSeeded,
+} from '../useManualSelection';
 import { useProposalAwards } from '../useProposalAwards';
 import {
   ReviewSelectionTable,
@@ -90,6 +93,40 @@ export function ReviewSelectionList({
       processInstanceId,
       phaseId: previousPhaseId,
     });
+
+  // A held pipeline selection is where the admin starts: tick its picks once
+  // per visit, unless the stored draft already holds a pick.
+  const pipelinePicksQuery = trpc.decision.listSelectionCandidates.useQuery({
+    processInstanceId,
+  });
+  const [hasSeededPipelinePicks, setHasSeededPipelinePicks] =
+    usePipelinePicksSeeded(
+      processInstanceId,
+      previousPhaseId,
+      instance.inboundTransitionId,
+    );
+  useEffect(() => {
+    const candidates = pipelinePicksQuery.data?.items;
+    if (hasSeededPipelinePicks || !candidates) {
+      return;
+    }
+    setHasSeededPipelinePicks(true);
+    if (advancingIds.length > 0) {
+      return;
+    }
+    const pipelinePicks = candidates
+      .filter((proposal) => proposal.selectedByPipeline)
+      .map((proposal) => proposal.id);
+    if (pipelinePicks.length > 0) {
+      setAdvancingIds(pipelinePicks);
+    }
+  }, [
+    hasSeededPipelinePicks,
+    pipelinePicksQuery.data,
+    advancingIds,
+    setAdvancingIds,
+    setHasSeededPipelinePicks,
+  ]);
   const utils = trpc.useUtils();
 
   const { totalPoints, hasScoring } = useMemo(() => {

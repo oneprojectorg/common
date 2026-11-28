@@ -113,6 +113,18 @@ describe('ComposeNotificationsDialog with nothing selected', () => {
 
     expect(onConfirm).toHaveBeenCalled();
   });
+
+  it('lets a budgeted final phase confirm zero winners', async () => {
+    const { onConfirm, user } = renderDialog({ proposals: [] });
+
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Advance without notifying' }),
+    );
+
+    expect(onConfirm).toHaveBeenCalledWith(undefined, []);
+  });
 });
 
 describe('ComposeNotificationsDialog awarded amounts', () => {
