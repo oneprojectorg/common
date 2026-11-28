@@ -106,8 +106,13 @@ export function ReviewSelectionList({
       instance.inboundTransitionId,
     );
   useEffect(() => {
+    // Wait for this visit's data: a cached result can be a previous visit's.
     const candidates = pipelinePicksQuery.data?.items;
-    if (hasSeededPipelinePicks || !candidates) {
+    if (
+      hasSeededPipelinePicks ||
+      !candidates ||
+      pipelinePicksQuery.isFetching
+    ) {
       return;
     }
     setHasSeededPipelinePicks(true);
@@ -123,6 +128,7 @@ export function ReviewSelectionList({
   }, [
     hasSeededPipelinePicks,
     pipelinePicksQuery.data,
+    pipelinePicksQuery.isFetching,
     advancingIds,
     setAdvancingIds,
     setHasSeededPipelinePicks,
