@@ -99,6 +99,22 @@ const confirmDialog = () =>
 
 afterEach(cleanup);
 
+describe('ComposeNotificationsDialog with nothing selected', () => {
+  it('lets the admin confirm that nothing advances', async () => {
+    const { onConfirm, user } = renderDialog({
+      proposals: [],
+      awardsAmounts: false,
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Open' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Advance without notifying' }),
+    );
+
+    expect(onConfirm).toHaveBeenCalled();
+  });
+});
+
 describe('ComposeNotificationsDialog awarded amounts', () => {
   it('awards each winner its requested budget by default', async () => {
     const { onConfirm, user } = renderDialog({ proposals: [alpha, beta] });
@@ -380,7 +396,7 @@ describe('ComposeNotificationsDialog notifications', () => {
     expect(onConfirm).toHaveBeenCalledWith(undefined, undefined);
   });
 
-  it('confirms nothing once the selection is emptied under the open dialog', async () => {
+  it('still confirms once the selection is emptied under the open dialog', async () => {
     const { user, update } = renderDialog({
       proposals: [alpha],
       awardsAmounts: false,
@@ -389,11 +405,9 @@ describe('ComposeNotificationsDialog notifications', () => {
     await user.click(screen.getByRole('button', { name: 'Open' }));
     update({ selected: [] });
 
+    // Advancing nothing is a valid confirmation.
     expect(
       screen.getByRole('button', { name: 'Advance without notifying' }),
-    ).toHaveProperty('disabled', true);
-    expect(
-      screen.getByRole('button', { name: 'Send & advance' }),
-    ).toHaveProperty('disabled', true);
+    ).toHaveProperty('disabled', false);
   });
 });

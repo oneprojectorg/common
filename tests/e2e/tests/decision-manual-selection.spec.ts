@@ -239,7 +239,7 @@ test.describe('Decision Manual Selection — full flow', () => {
       name: 'Confirm selections',
     });
     await expect(confirmButton).toBeVisible({ timeout: 15_000 });
-    await expect(confirmButton).toBeDisabled();
+    await expect(confirmButton).toBeEnabled(); // confirming nothing is allowed
 
     await expect(
       authenticatedPage.getByRole('button', { name: 'Advance Proposal Alpha' }),
@@ -346,7 +346,7 @@ test.describe('Decision Manual Selection — full flow', () => {
       name: 'Confirm winning proposals',
     });
     await expect(confirmButton).toBeVisible({ timeout: 15_000 });
-    await expect(confirmButton).toBeDisabled();
+    await expect(confirmButton).toBeEnabled(); // confirming nothing is allowed
 
     await authenticatedPage
       .getByRole('button', { name: 'Advance Proposal Alpha' })

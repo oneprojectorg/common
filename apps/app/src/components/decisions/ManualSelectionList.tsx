@@ -345,24 +345,6 @@ export const ManualSelectionList = ({
     return null;
   }
 
-  // Full pool empty → dead end, no toolbar. A narrowing category filter keeps
-  // the toolbar (below) so the admin can loosen it.
-  if (!categoryId && candidates.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <LuLeaf className="size-6" />
-          </EmptyMedia>
-          <EmptyTitle>{t('decisions.review.noProposalsToSelect')}</EmptyTitle>
-          <EmptyDescription>
-            {t('decisions.review.noEligibleProposalsHint')}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
-  }
-
   const numSelected = confirmIds.length;
   const hiddenSelectedCount =
     awardsAmounts && categoryId
@@ -375,6 +357,45 @@ export const ManualSelectionList = ({
   const currentPhaseName = phases[currentPhaseIndex]?.name ?? '';
   // Candidates come from the previous phase, so merge targets do too.
   const previousPhaseId = phases[currentPhaseIndex - 1]?.phaseId;
+
+  const footer = (
+    <SelectionFooter
+      selectedProposals={selectedProposals}
+      numSelected={numSelected}
+      totalCandidates={totalCandidates}
+      publishesResults={isFinalPhase}
+      phaseName={currentPhaseName}
+      collectsBudget={showBudget}
+      isConfirmOpen={isConfirmOpen}
+      onConfirmOpenChange={handleConfirmDialogOpenChange}
+      onConfirm={handleConfirmSelection}
+      isSubmitting={submitMutation.isPending}
+      awards={awardsAmounts ? awards : undefined}
+      processBudget={processBudget}
+    />
+  );
+
+  // Full pool empty: no toolbar, but the admin can still confirm that
+  // nothing advances. A narrowing category filter keeps the toolbar (below) so
+  // the admin can loosen it.
+  if (!categoryId && candidates.length === 0) {
+    return (
+      <div className="relative flex flex-col gap-6 pb-20">
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <LuLeaf className="size-6" />
+            </EmptyMedia>
+            <EmptyTitle>{t('decisions.review.noProposalsToSelect')}</EmptyTitle>
+            <EmptyDescription>
+              {t('decisions.review.noEligibleProposalsHint')}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+        {footer}
+      </div>
+    );
+  }
 
   return (
     <ProposalCardDialogProvider mergePhaseId={previousPhaseId}>
@@ -434,20 +455,7 @@ export const ManualSelectionList = ({
           />
         )}
 
-        <SelectionFooter
-          selectedProposals={selectedProposals}
-          numSelected={numSelected}
-          totalCandidates={totalCandidates}
-          publishesResults={isFinalPhase}
-          phaseName={currentPhaseName}
-          collectsBudget={showBudget}
-          isConfirmOpen={isConfirmOpen}
-          onConfirmOpenChange={handleConfirmDialogOpenChange}
-          onConfirm={handleConfirmSelection}
-          isSubmitting={submitMutation.isPending}
-          awards={awardsAmounts ? awards : undefined}
-          processBudget={processBudget}
-        />
+        {footer}
       </div>
     </ProposalCardDialogProvider>
   );

@@ -279,7 +279,7 @@ test.describe('Decision Review Selection — review → voting flow', () => {
       name: 'Confirm selections',
     });
     await expect(confirmButton).toBeVisible();
-    await expect(confirmButton).toBeDisabled();
+    await expect(confirmButton).toBeEnabled(); // confirming nothing is allowed
 
     await authenticatedPage
       .getByRole('button', { name: 'Advance Proposal Alpha' })

@@ -149,11 +149,7 @@ export const ComposeNotificationsDialog = ({
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger
-        render={
-          <Button disabled={selectedCount === 0 || !canConfirm}>
-            {triggerLabel}
-          </Button>
-        }
+        render={<Button disabled={!canConfirm}>{triggerLabel}</Button>}
       />
 
       <DialogContent className={STEP_WIDTH[step]}>
@@ -276,7 +272,7 @@ export const ComposeNotificationsDialog = ({
                 onSend={() => confirm(messages)}
                 onSkip={() => confirm()}
                 canSend={!hasError}
-                hasSelection={selectedCount > 0 && canConfirm}
+                canConfirm={canConfirm}
                 isSubmitting={isSubmitting}
               />
             </DialogFooter>
@@ -291,18 +287,18 @@ const ConfirmButtons = ({
   onSend,
   onSkip,
   canSend,
-  hasSelection,
+  canConfirm,
   isSubmitting,
 }: {
   onSend: () => void;
   onSkip: () => void;
   canSend: boolean;
-  hasSelection: boolean;
+  canConfirm: boolean;
   isSubmitting: boolean;
 }) => {
   const t = useTranslations();
   const [pendingAction, setPendingAction] = useState<'send' | 'skip'>('send');
-  const isDisabled = !hasSelection || isSubmitting;
+  const isDisabled = !canConfirm || isSubmitting;
 
   return (
     <>

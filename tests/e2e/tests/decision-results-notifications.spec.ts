@@ -227,7 +227,7 @@ test.describe('Results phase notifications — every predecessor phase kind', ()
         name: 'Confirm winning proposals',
       });
       await expect(confirmButton).toBeVisible({ timeout: 15_000 });
-      await expect(confirmButton).toBeDisabled();
+      await expect(confirmButton).toBeEnabled(); // confirming nothing is allowed
 
       await page
         .getByRole('button', { name: 'Advance Proposal Alpha' })
