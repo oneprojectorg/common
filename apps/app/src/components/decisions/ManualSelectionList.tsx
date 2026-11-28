@@ -370,6 +370,8 @@ export const ManualSelectionList = ({
       onConfirmOpenChange={handleConfirmDialogOpenChange}
       onConfirm={handleConfirmSelection}
       isSubmitting={submitMutation.isPending}
+      // Confirming before the pipeline's picks are ticked would drop them unseen.
+      canOpen={hasSeededPipelinePicks}
       awards={awardsAmounts ? awards : undefined}
       processBudget={processBudget}
     />
