@@ -1,3 +1,4 @@
+// Splits items into consecutive groups of at most `size` items.
 export function chunk<T>(items: T[], size: number): T[][] {
   if (!Number.isInteger(size) || size < 1) {
     throw new RangeError(`chunk size must be a positive integer, got ${size}`);
