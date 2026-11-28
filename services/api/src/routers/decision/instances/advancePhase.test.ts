@@ -349,6 +349,62 @@ describe.concurrent('advancePhase', () => {
     expect(advanced.conflict).toBe(false);
   });
 
+  it('lets an admin confirm a held selection with nothing in it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+      processSchema: schemaWithThreePhasesAndPipelines,
+    });
+    const instanceId = setup.instance.instance.id;
+    await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: `Held ${task.id}` },
+      status: ProposalStatus.SUBMITTED,
+    });
+    await holdPhaseSelection(instanceId, 'submission');
+    const reload = async () => {
+      const row = await db.query.processInstances.findFirst({
+        where: { id: instanceId },
+      });
+      if (!row) {
+        throw new Error('Failed to reload instance');
+      }
+      return row;
+    };
+
+    const held = await callAdvancePhase(
+      { setup, dbInstance: await reload() },
+      { fromPhaseId: 'submission', toPhaseId: 'review' },
+    );
+    if (held.conflict) {
+      throw new Error('unreachable');
+    }
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.decision.submitManualSelection({
+      processInstanceId: instanceId,
+      proposalIds: [],
+    });
+
+    // The held picks are gone and the phase moves on with nothing in it.
+    expect(
+      await db.query.decisionTransitionProposals.findMany({
+        where: { transitionHistoryId: held.transitionHistoryId },
+      }),
+    ).toEqual([]);
+    const advanced = await callAdvancePhase(
+      { setup, dbInstance: await reload() },
+      { fromPhaseId: 'review', toPhaseId: 'final' },
+    );
+    expect(advanced.conflict).toBe(false);
+  });
+
   it('ignores a hold added after the transition attached on its own', async ({
     task,
     onTestFinished,

@@ -145,7 +145,10 @@ describe.concurrent('submitManualSelection', () => {
     );
   });
 
-  it('rejects an empty proposalIds array', async ({ task, onTestFinished }) => {
+  it('confirms an empty selection, advancing nothing', async ({
+    task,
+    onTestFinished,
+  }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const { instanceId, caller } = await seedInstance(testData);
 
@@ -154,13 +157,32 @@ describe.concurrent('submitManualSelection', () => {
       fromPhaseId: 'submission',
       toPhaseId: 'review',
     });
+    await db
+      .delete(decisionTransitionProposals)
+      .where(eq(decisionTransitionProposals.processInstanceId, instanceId));
+    await db
+      .update(stateTransitionHistory)
+      .set({ selectionConfirmedAt: null })
+      .where(eq(stateTransitionHistory.processInstanceId, instanceId));
 
-    await expect(
-      caller.decision.submitManualSelection({
-        processInstanceId: instanceId,
-        proposalIds: [],
-      }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await caller.decision.submitManualSelection({
+      processInstanceId: instanceId,
+      proposalIds: [],
+    });
+
+    const [historyRow] = await db
+      .select()
+      .from(stateTransitionHistory)
+      .where(eq(stateTransitionHistory.processInstanceId, instanceId));
+    expect(historyRow?.selectionConfirmedAt).not.toBeNull();
+    expect(historyRow?.transitionData).toMatchObject({
+      manualSelection: { at: expect.any(String) },
+    });
+    const attached = await db
+      .select()
+      .from(decisionTransitionProposals)
+      .where(eq(decisionTransitionProposals.processInstanceId, instanceId));
+    expect(attached).toEqual([]);
   });
 
   it('rejects a proposal that is not in the candidate set', async ({
