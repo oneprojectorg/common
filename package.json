@@ -108,7 +108,7 @@
     "react-markdown": "^10.0.0",
     "react-resizable-panels": "^4.11.2",
     "server-only": "^0.0.1",
-    "sharp": "^0.33.5",
+    "sharp": "^0.35.5",
     "sonner": "^1.7.1",
     "supabase": "catalog:",
     "superjson": "^2.2.2",
