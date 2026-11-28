@@ -298,14 +298,3 @@ export const platformAdminEmails = new Set([
 export const commonColors = colors.neutral;
 
 export const version = '0.0.0';
-
-const ascii = `
-COMMON
-`;
-
-const style = () => {
-  return 'color: #0f0;';
-};
-
-export const printNFO = () =>
-  `console.log(\`${'%c'.concat(ascii)}\`, '${style()}')`;
