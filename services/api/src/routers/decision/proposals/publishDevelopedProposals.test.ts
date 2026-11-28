@@ -8,6 +8,8 @@ import { db, desc, eq } from '@op/db/client';
 import {
   ProposalStatus,
   Visibility,
+  decisionProcessResultSelections,
+  decisionProcessResults,
   decisionTransitionProposals,
   processInstances,
   proposalHistory,
@@ -224,6 +226,26 @@ describe.concurrent('publishDevelopedProposals', () => {
       instanceId,
     });
     expect(instance.selectionsAreConfirmed).toBe(true);
+
+    // The develop phase is the last one, so publishing records the results.
+    const [latestResult] = await db
+      .select({ id: decisionProcessResults.id })
+      .from(decisionProcessResults)
+      .where(eq(decisionProcessResults.processInstanceId, instanceId))
+      .orderBy(desc(decisionProcessResults.executedAt))
+      .limit(1);
+    if (!latestResult) {
+      throw new Error('Expected a results row');
+    }
+    const selections = await db
+      .select({ proposalId: decisionProcessResultSelections.proposalId })
+      .from(decisionProcessResultSelections)
+      .where(
+        eq(decisionProcessResultSelections.processResultId, latestResult.id),
+      );
+    expect(selections.map(({ proposalId }) => proposalId)).toContain(
+      advanced.id,
+    );
   });
 
   it('replaces a pipeline selection held for approval', async ({

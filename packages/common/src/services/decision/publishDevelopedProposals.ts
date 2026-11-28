@@ -25,7 +25,9 @@ import { isEveryCategoryDevelopConfirmed } from './developLock';
 import { getPhases } from './instancePhases';
 import { lockProcessInstanceOrThrow } from './lockProcessInstance';
 import { activeProposalPredicate } from './phaseEligibility';
+import { processResults } from './processResults';
 import type { PublishDevelopedProposalsResult } from './schemas/developSources';
+import { isLastPhase } from './schemas/instanceData';
 import type {
   ManualSelectionAudit,
   TransitionData,
@@ -241,6 +243,12 @@ export async function publishDevelopedProposals({
             : {}),
         })
         .where(eq(stateTransitionHistory.id, latestRow.id));
+
+      // On the last phase, publishing is what settles the decision: record its
+      // results with the published proposals, as a manual selection does.
+      if (isLastPhase(currentStateId, phases)) {
+        await processResults({ processInstanceId, tx });
+      }
 
       return {
         previousPhaseId: previousPhase.phaseId,
