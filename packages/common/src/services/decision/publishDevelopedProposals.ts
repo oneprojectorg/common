@@ -195,36 +195,33 @@ export async function publishDevelopedProposals({
         );
       }
 
+      // A submitted, live entry developed from a source in this process.
+      const developedEntry = and(
+        eq(proposals.processInstanceId, processInstanceId),
+        eq(proposals.status, ProposalStatus.SUBMITTED),
+        activeProposalPredicate(proposals),
+        exists(
+          tx
+            .select({ id: proposalRelationships.id })
+            .from(proposalRelationships)
+            .where(
+              and(
+                eq(proposalRelationships.processInstanceId, processInstanceId),
+                eq(proposalRelationships.targetProposalId, proposals.id),
+                eq(
+                  proposalRelationships.relationshipType,
+                  ProposalRelationshipType.DEVELOPED,
+                ),
+                isNull(proposalRelationships.deletedAt),
+              ),
+            ),
+        ),
+      );
+
       const published = await tx
         .update(proposals)
         .set({ visibility: Visibility.VISIBLE })
-        .where(
-          and(
-            eq(proposals.processInstanceId, processInstanceId),
-            eq(proposals.status, ProposalStatus.SUBMITTED),
-            eq(proposals.visibility, Visibility.HIDDEN),
-            activeProposalPredicate(proposals),
-            exists(
-              tx
-                .select({ id: proposalRelationships.id })
-                .from(proposalRelationships)
-                .where(
-                  and(
-                    eq(
-                      proposalRelationships.processInstanceId,
-                      processInstanceId,
-                    ),
-                    eq(proposalRelationships.targetProposalId, proposals.id),
-                    eq(
-                      proposalRelationships.relationshipType,
-                      ProposalRelationshipType.DEVELOPED,
-                    ),
-                    isNull(proposalRelationships.deletedAt),
-                  ),
-                ),
-            ),
-          ),
-        )
+        .where(and(developedEntry, eq(proposals.visibility, Visibility.HIDDEN)))
         .returning({ id: proposals.id });
 
       const confirmedAt = new Date();
@@ -245,14 +242,22 @@ export async function publishDevelopedProposals({
         .where(eq(stateTransitionHistory.id, latestRow.id));
 
       // On the last phase, publishing is what settles the decision: record the
-      // proposals it published as the results, as a manual selection does.
-      // The phase also holds entries publishing left hidden, so its members
-      // are not the winners.
+      // developed entries it confirmed as the results, as a manual selection
+      // does. The phase also holds entries publishing left hidden, so its
+      // members are not the winners.
       if (isLastPhase(currentStateId, phases)) {
+        // Every visible developed entry wins, including any that were never
+        // hidden (the phase may not hide entries by default).
+        const winners = await tx
+          .select({ id: proposals.id })
+          .from(proposals)
+          .where(
+            and(developedEntry, eq(proposals.visibility, Visibility.VISIBLE)),
+          );
         await processResults({
           processInstanceId,
           tx,
-          proposalIds: published.map(({ id }) => id),
+          proposalIds: winners.map(({ id }) => id),
         });
       }
 

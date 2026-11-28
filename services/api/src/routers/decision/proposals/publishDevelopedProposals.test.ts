@@ -249,6 +249,59 @@ describe.concurrent('publishDevelopedProposals', () => {
     ]);
   });
 
+  it('records entries that were already visible as the results', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, source, termA } = await createPublishSetup({
+      testData,
+      onTestFinished,
+      hideEntries: false,
+    });
+    const reviewer = await createReviewer({
+      testData,
+      setup,
+      rows: [{ taxonomyTermId: termA.id, phaseId: 'final' }],
+    });
+    const advanced = await createEntry({
+      testData,
+      caller: reviewer.caller,
+      instanceId,
+      source,
+    });
+    await reviewer.caller.decision.submitDevelopedProposal({
+      proposalId: advanced.id,
+    });
+    await reviewer.caller.decision.confirmCategoryDevelopment({
+      processInstanceId: instanceId,
+    });
+    const adminCaller = await createAuthenticatedCaller(setup.userEmail);
+
+    await adminCaller.decision.publishDevelopedProposals({
+      processInstanceId: instanceId,
+    });
+
+    const [latestResult] = await db
+      .select({ id: decisionProcessResults.id })
+      .from(decisionProcessResults)
+      .where(eq(decisionProcessResults.processInstanceId, instanceId))
+      .orderBy(desc(decisionProcessResults.executedAt))
+      .limit(1);
+    if (!latestResult) {
+      throw new Error('Expected a results row');
+    }
+    const selections = await db
+      .select({ proposalId: decisionProcessResultSelections.proposalId })
+      .from(decisionProcessResultSelections)
+      .where(
+        eq(decisionProcessResultSelections.processResultId, latestResult.id),
+      );
+    expect(selections.map(({ proposalId }) => proposalId)).toEqual([
+      advanced.id,
+    ]);
+  });
+
   it('replaces a pipeline selection held for approval', async ({
     task,
     onTestFinished,
@@ -362,9 +415,11 @@ describe.concurrent('publishDevelopedProposals', () => {
 async function createPublishSetup({
   testData,
   onTestFinished,
+  hideEntries = true,
 }: {
   testData: TestDecisionsDataManager;
   onTestFinished: OnTestFinished;
+  hideEntries?: boolean;
 }) {
   const [{ setup, instanceId, source }, { terms }] = await Promise.all([
     createDevelopPhaseSetup({ testData }),
@@ -374,7 +429,9 @@ async function createPublishSetup({
   if (!termA || !termB) {
     throw new Error('Expected two category terms');
   }
-  await hideEntriesByDefault(instanceId);
+  if (hideEntries) {
+    await hideEntriesByDefault(instanceId);
+  }
 
   return { setup, instanceId, source, termA, termB };
 }
