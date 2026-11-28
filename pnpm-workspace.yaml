@@ -46,3 +46,47 @@ catalog:
   # Peer of extension-collaboration(-caret); declared so the lockfile can't
   # keep an older auto-installed copy below the range they require.
   '@tiptap/y-tiptap': ^3.3.1
+overrides:
+  '@opentelemetry/sdk-metrics': ^2.2.0
+  '@supabase/ssr': $@supabase/ssr
+  '@supabase/supabase-js': $@supabase/supabase-js
+  '@tanstack/query-sync-storage-persister': $@tanstack/query-sync-storage-persister
+  '@tanstack/react-query': $@tanstack/react-query
+  '@tanstack/react-query-persist-client': $@tanstack/react-query-persist-client
+  '@trpc/client': $@trpc/client
+  '@trpc/react-query': $@trpc/react-query
+  '@trpc/server': $@trpc/server
+  '@types/pg': 8.11.11
+  '@types/react': $@types/react
+  '@types/react-dom': $@types/react-dom
+  '@types/three': $@types/three
+  axios: ^1.21.1
+  concurrently: $concurrently
+  cookie: $cookie
+  cross-env: $cross-env
+  dotenv: $dotenv
+  js-yaml: $js-yaml
+  motion: $motion
+  nanoid@<3.3.18: 3.3.18
+  postcss: $postcss
+  react: $react
+  react-dom: $react-dom
+  react-resizable-panels: $react-resizable-panels
+  server-only: $server-only
+  supabase: $supabase
+  superjson: $superjson
+  tsx: $tsx
+  turbo: $turbo
+  typescript: $typescript
+  undici: 5.27.1
+  zustand: $zustand
+allowBuilds:
+  '@parcel/watcher': true
+  '@posthog/cli': true
+  '@swc/core': true
+  '@tailwindcss/oxide': true
+  core-js: true
+  esbuild: true
+  inngest-cli: true
+  protobufjs: true
+  sharp: true
