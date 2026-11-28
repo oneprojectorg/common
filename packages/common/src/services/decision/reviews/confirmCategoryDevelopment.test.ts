@@ -12,7 +12,7 @@ import { NotFoundError } from '../../../utils';
 import { confirmCategoryDevelopment } from './confirmCategoryDevelopment';
 
 // Each case reads the shared `event.send` spy, so the cases run in sequence.
-describe.sequential('confirmCategoryDevelopment', () => {
+describe('confirmCategoryDevelopment', { concurrent: false }, () => {
   it('sends one event for the assignment of a reviewer who confirms it', async ({
     task,
     onTestFinished,
