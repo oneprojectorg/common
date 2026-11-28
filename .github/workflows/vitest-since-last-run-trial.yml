@@ -150,7 +150,7 @@ jobs:
         run: |
           start=$(date +%s)
           status=0
-          pnpm exec turbo run test --force --continue -- --since-last-run > "$RUNNER_TEMP/run1.log" 2>&1 || status=$?
+          pnpm exec turbo run test --force --continue --log-prefix=task -- --since-last-run > "$RUNNER_TEMP/run1.log" 2>&1 || status=$?
           echo "run1 $(( $(date +%s) - start )) $status" >> "$RUNNER_TEMP/runs.txt"
           cat "$RUNNER_TEMP/run1.log"
 
@@ -158,7 +158,7 @@ jobs:
         run: |
           start=$(date +%s)
           status=0
-          pnpm exec turbo run test --force --continue -- --since-last-run > "$RUNNER_TEMP/run2.log" 2>&1 || status=$?
+          pnpm exec turbo run test --force --continue --log-prefix=task -- --since-last-run > "$RUNNER_TEMP/run2.log" 2>&1 || status=$?
           echo "run2 $(( $(date +%s) - start )) $status" >> "$RUNNER_TEMP/runs.txt"
           cat "$RUNNER_TEMP/run2.log"
 
@@ -170,7 +170,7 @@ jobs:
           done
           start=$(date +%s)
           status=0
-          pnpm exec turbo run test --force --continue -- --since-last-run > "$RUNNER_TEMP/run3.log" 2>&1 || status=$?
+          pnpm exec turbo run test --force --continue --log-prefix=task -- --since-last-run > "$RUNNER_TEMP/run3.log" 2>&1 || status=$?
           echo "run3 $(( $(date +%s) - start )) $status" >> "$RUNNER_TEMP/runs.txt"
           cat "$RUNNER_TEMP/run3.log"
 
