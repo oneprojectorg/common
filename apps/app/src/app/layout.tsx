@@ -1,6 +1,6 @@
 import { TRPCProvider } from '@op/api/client';
 import { getSSRCookies } from '@op/api/ssrCookies';
-import { APP_NAME, OPURLConfig, printNFO } from '@op/core';
+import { APP_NAME, OPURLConfig } from '@op/core';
 import '@op/styles';
 import { DirectionProvider } from '@op/sense/Direction';
 import { Toaster } from '@op/sense/Toast';
@@ -8,7 +8,6 @@ import { TooltipProvider } from '@op/sense/Tooltip';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import type { Metadata, Viewport } from 'next';
 import { getLocale, getMessages } from 'next-intl/server';
-import Script from 'next/script';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 
 import { IconProvider } from '@/components/IconProvider';
@@ -73,11 +72,6 @@ const RootLayout = async ({ children }: { children: React.ReactNode }) => {
 
   return (
     <html lang={locale} dir={dir} className="h-full">
-      <head>
-        <Script id="nfo-script" strategy="beforeInteractive">
-          {printNFO()}
-        </Script>
-      </head>
       <TRPCProvider ssrCookies={ssrCookies}>
         <QueryInvalidationSubscriber />
         <body className="h-full overflow-x-hidden text-base text-foreground antialiased">
