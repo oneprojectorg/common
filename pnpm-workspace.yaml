@@ -49,3 +49,6 @@ catalog:
   '@tiptap/extension-text-align': ^3.30.5
   '@tiptap/extension-underline': ^3.30.5
   '@tiptap/suggestion': ^3.30.5
+  # Peer of extension-collaboration(-caret); declared so the lockfile can't
+  # keep an older auto-installed copy below the range they require.
+  '@tiptap/y-tiptap': ^3.3.1

@@ -72,6 +72,7 @@
     "@tiptap/starter-kit": "catalog:",
     "@tiptap/static-renderer": "catalog:",
     "@tiptap/suggestion": "catalog:",
+    "@tiptap/y-tiptap": "catalog:",
     "@vercel/otel": "^2.1.0",
     "access-zones": "catalog:",
     "ajv-errors": "^3.0.0",
