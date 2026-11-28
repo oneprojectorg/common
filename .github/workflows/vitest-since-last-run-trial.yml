@@ -1,0 +1,241 @@
+name: Vitest since-last-run trial
+
+# Temporary measurement for the Vitest 5.1 trial PR. Do not merge. It checks
+# whether `vitest run --since-last-run` skips unchanged tests on CI when the
+# dependency records are restored from the Actions cache.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: Since-last-run trial
+    runs-on: blacksmith-4vcpu-ubuntu-2204
+
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:55321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0
+      SUPABASE_URL: http://127.0.0.1:55321
+      SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU
+      SUPABASE_SERVICE_ROLE: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55322/postgres
+      NEXT_PUBLIC_POSTHOG_KEY: test_posthog_key
+      NO_COLOR: '1'
+      # Workspaces that have a `vitest run` test script.
+      TEST_DIRS: >-
+        packages/common services/api services/workflows apps/app packages/ai
+        packages/analytics packages/core packages/logging services/cache
+        services/collab services/emails services/realtime
+      # A service file that few tests import, touched before run 3.
+      TOUCHED_FILE: packages/common/src/services/decision/reviews/confirmCategoryDevelopment.ts
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          # The git-times probe reads every file's last commit time.
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install pnpm
+        run: corepack prepare pnpm@latest --activate
+
+      - name: Authenticate to the Tiptap Pro registry
+        env:
+          TIPTAP_PRO_TOKEN: ${{ secrets.TIPTAP_PRO_TOKEN }}
+        run: |
+          pnpm config set "@tiptap-pro:registry" "https://registry.tiptap.dev/"
+          pnpm config set "//registry.tiptap.dev/:_authToken" "$TIPTAP_PRO_TOKEN"
+
+      - name: Get pnpm store directory
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
+
+      - name: Setup pnpm cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Use CI config
+        run: cp supabase/supabase-ci.toml supabase/config.toml
+
+      - name: Start Supabase
+        run: |
+          if grep -qx 'stack = true' supabase/config.toml; then
+            pnpm exec supabase start --runtime native --eager
+          else
+            pnpm exec supabase start
+          fi
+
+      - name: Check Supabase status
+        run: pnpm exec supabase status
+
+      - name: Wait for Supabase to be ready and run migrations
+        run: pnpm w:db migrate:test
+
+      - name: Restore the Vitest records
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            apps/*/node_modules/.vite/vitest
+            packages/*/node_modules/.vite/vitest
+            services/*/node_modules/.vite/vitest
+          key: vitest-records-${{ github.run_id }}
+          restore-keys: vitest-records-
+
+      - name: Inspect the restored records
+        env:
+          CACHE_HIT: ${{ steps.restore.outputs.cache-hit }}
+          MATCHED_KEY: ${{ steps.restore.outputs.cache-matched-key }}
+        run: |
+          echo "cache-hit=${CACHE_HIT:-false} matched-key=${MATCHED_KEY:-none}"
+          find apps packages services -path '*/node_modules/.vite/vitest/*' -name 'dependencies.json' -printf '%p %s bytes\n' || true
+          du -sch apps/*/node_modules/.vite/vitest packages/*/node_modules/.vite/vitest services/*/node_modules/.vite/vitest 2>/dev/null | tail -1 || true
+          {
+            echo "restore_hit=${CACHE_HIT:-false}"
+            echo "restore_key=${MATCHED_KEY:-none}"
+            echo "records=$(find apps packages services -path '*/node_modules/.vite/vitest/*' -name 'dependencies.json' | wc -l)"
+          } > "$RUNNER_TEMP/restore.env"
+
+      - name: Count the test files and probe the selection without running
+        run: |
+          probe() {
+            local label=$1; shift
+            for dir in $TEST_DIRS; do
+              n=$( (cd "$dir" && pnpm exec vitest list --filesOnly "$@" 2>&1) | grep -cE '\.(test|spec)\.[cm]?[jt]sx?' || true)
+              printf '%s\t%s\t%s\n' "$label" "$dir" "$n" >> "$RUNNER_TEMP/probes.tsv"
+            done
+          }
+          probe total
+          probe checkout --since-last-run
+          # Experiment: give every tracked file its last commit time, so only
+          # files committed after the recorded run look changed.
+          git log --format='@%ct' --name-only --no-renames HEAD | node -e '
+            const fs = require("node:fs");
+            const seen = new Set();
+            let time = 0;
+            for (const line of fs.readFileSync(0, "utf8").split("\n")) {
+              if (line.startsWith("@")) { time = Number(line.slice(1)); continue; }
+              if (!line || seen.has(line)) continue;
+              seen.add(line);
+              try { fs.utimesSync(line, time, time); } catch {}
+            }
+          '
+          probe git-times --since-last-run
+          # Back to fresh-checkout times for run 1.
+          git ls-files -z | xargs -0 touch
+          cat "$RUNNER_TEMP/probes.tsv"
+
+      - name: Run 1, since-last-run after checkout
+        run: |
+          start=$(date +%s)
+          status=0
+          pnpm exec turbo run test --force --continue -- --since-last-run > "$RUNNER_TEMP/run1.log" 2>&1 || status=$?
+          echo "run1 $(( $(date +%s) - start )) $status" >> "$RUNNER_TEMP/runs.txt"
+          cat "$RUNNER_TEMP/run1.log"
+
+      - name: Run 2, since-last-run with no change
+        run: |
+          start=$(date +%s)
+          status=0
+          pnpm exec turbo run test --force --continue -- --since-last-run > "$RUNNER_TEMP/run2.log" 2>&1 || status=$?
+          echo "run2 $(( $(date +%s) - start )) $status" >> "$RUNNER_TEMP/runs.txt"
+          cat "$RUNNER_TEMP/run2.log"
+
+      - name: Run 3, since-last-run after touching one service file
+        run: |
+          touch "$TOUCHED_FILE"
+          for dir in $TEST_DIRS; do
+            (cd "$dir" && pnpm exec vitest list --filesOnly --since-last-run 2>&1) | grep -E '\.(test|spec)\.[cm]?[jt]sx?' | sed "s|^|$dir: |" >> "$RUNNER_TEMP/run3-selected.txt" || true
+          done
+          start=$(date +%s)
+          status=0
+          pnpm exec turbo run test --force --continue -- --since-last-run > "$RUNNER_TEMP/run3.log" 2>&1 || status=$?
+          echo "run3 $(( $(date +%s) - start )) $status" >> "$RUNNER_TEMP/runs.txt"
+          cat "$RUNNER_TEMP/run3.log"
+
+      - name: Save the Vitest records
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            apps/*/node_modules/.vite/vitest
+            packages/*/node_modules/.vite/vitest
+            services/*/node_modules/.vite/vitest
+          key: vitest-records-${{ github.run_id }}
+
+      - name: Write the summary
+        if: always()
+        run: |
+          selected() {
+            local log=$1 name=$2 lines
+            lines=$(grep -F "$name:test:" "$log" 2>/dev/null)
+            if echo "$lines" | grep -q 'Affected'; then
+              echo "$lines" | grep 'Affected' | head -1 | sed -E 's/.*Affected +([0-9]+) of ([0-9]+).*/\1 of \2/'
+            elif echo "$lines" | grep -q 'No changed files'; then
+              echo '0 (no changed files)'
+            elif [ -n "$lines" ]; then
+              echo "$lines" | grep -E 'Test Files|No test files|No affected' | head -1 | sed -E "s/^$name:test: *//"
+            else
+              echo 'not run'
+            fi
+          }
+          duration() {
+            grep -F "$1:test:" "$2" 2>/dev/null | grep -E 'Duration' | head -1 | sed -E 's/.*Duration +([0-9.]+m?s).*/\1/'
+          }
+          probe() {
+            awk -F'\t' -v l="$1" -v d="$2" '$1 == l && $2 == d { print $3 }' "$RUNNER_TEMP/probes.tsv" 2>/dev/null
+          }
+          {
+            echo '## Vitest since-last-run trial'
+            echo
+            cat "$RUNNER_TEMP/restore.env" 2>/dev/null | sed 's/^/- /'
+            echo
+            echo '| Run | Wall time (s) | Exit |'
+            echo '|---|---|---|'
+            awk '{ print "| " $1 " | " $2 " | " $3 " |" }' "$RUNNER_TEMP/runs.txt" 2>/dev/null
+            echo
+            echo '| Workspace | Files | Probe: checkout times | Probe: git times | Run 1 | Run 2 | Run 3 |'
+            echo '|---|---|---|---|---|---|---|'
+            for dir in $TEST_DIRS; do
+              name=$(node -p "require('./$dir/package.json').name")
+              r1="$(selected "$RUNNER_TEMP/run1.log" "$name"), $(duration "$name" "$RUNNER_TEMP/run1.log")"
+              r2="$(selected "$RUNNER_TEMP/run2.log" "$name"), $(duration "$name" "$RUNNER_TEMP/run2.log")"
+              r3="$(selected "$RUNNER_TEMP/run3.log" "$name"), $(duration "$name" "$RUNNER_TEMP/run3.log")"
+              echo "| $name | $(probe total "$dir") | $(probe checkout "$dir") | $(probe git-times "$dir") | $r1 | $r2 | $r3 |"
+            done
+            echo
+            echo "<details><summary>Run 3 selection after touching $TOUCHED_FILE ($(wc -l < "$RUNNER_TEMP/run3-selected.txt" 2>/dev/null || echo 0) files)</summary>"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/run3-selected.txt" 2>/dev/null
+            echo '```'
+            echo '</details>'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail when a run failed
+        run: |
+          if awk '$3 != 0 { failed = 1 } END { exit !failed }' "$RUNNER_TEMP/runs.txt"; then
+            cat "$RUNNER_TEMP/runs.txt"
+            exit 1
+          fi
