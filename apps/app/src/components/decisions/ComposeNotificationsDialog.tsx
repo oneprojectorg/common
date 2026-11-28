@@ -41,6 +41,8 @@ interface ComposeNotificationsDialogProps {
   onConfirm: ConfirmResultsHandler;
   isSubmitting: boolean;
   triggerLabel: ReactNode;
+  /** False while what the admin starts from is still loading. */
+  canOpen?: boolean;
 }
 
 export type ConfirmResultsHandler = (
@@ -80,6 +82,7 @@ export const ComposeNotificationsDialog = ({
   onConfirm,
   isSubmitting,
   triggerLabel,
+  canOpen = true,
 }: ComposeNotificationsDialogProps) => {
   const t = useTranslations();
 
@@ -149,7 +152,9 @@ export const ComposeNotificationsDialog = ({
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger
-        render={<Button disabled={!canConfirm}>{triggerLabel}</Button>}
+        render={
+          <Button disabled={!canConfirm || !canOpen}>{triggerLabel}</Button>
+        }
       />
 
       <DialogContent className={STEP_WIDTH[step]}>

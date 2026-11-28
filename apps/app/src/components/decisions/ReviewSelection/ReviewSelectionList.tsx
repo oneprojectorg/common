@@ -7,6 +7,8 @@ import type {
   ResultNotificationMessages,
 } from '@op/common/client';
 import { getProcessBudget, getRubricScoringInfo } from '@op/common/client';
+import { Alert, AlertAction, AlertDescription } from '@op/sense/Alert';
+import { Button } from '@op/sense/Button';
 import {
   Empty,
   EmptyDescription,
@@ -18,7 +20,7 @@ import { Header3 } from '@op/sense/Header';
 import { toast } from '@op/sense/Toast';
 import { notFound } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { LuLeaf } from 'react-icons/lu';
+import { LuLeaf, LuTriangleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -226,6 +228,24 @@ export function ReviewSelectionList({
           </Header3>
         </div>
 
+        {pipelinePicksQuery.isError ? (
+          <Alert variant="destructive">
+            <LuTriangleAlert aria-hidden />
+            <AlertDescription>
+              {t('decisions.review.loadProposalsError')}
+            </AlertDescription>
+            <AlertAction>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => pipelinePicksQuery.refetch()}
+              >
+                {t('Try again')}
+              </Button>
+            </AlertAction>
+          </Alert>
+        ) : null}
+
         {items.length === 0 ? (
           <Empty>
             <EmptyHeader>
@@ -264,6 +284,8 @@ export function ReviewSelectionList({
           onConfirmOpenChange={setIsConfirmOpen}
           onConfirm={handleConfirm}
           isSubmitting={submitMutation.isPending}
+          // Confirming before the pipeline's picks load would drop them unseen.
+          canOpen={hasSeededPipelinePicks}
           awards={awardsAmounts ? awards : undefined}
           processBudget={processBudget}
         />
