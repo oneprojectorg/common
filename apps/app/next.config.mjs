@@ -129,8 +129,7 @@ const config = {
             // location" button calls navigator.geolocation.getCurrentPosition.
             // Locking it to () disables geolocation for our own origin too.
             key: 'Permissions-Policy',
-            value:
-              'camera=(), microphone=(), geolocation=(self), interest-cohort=()',
+            value: 'camera=(), microphone=(), geolocation=(self)',
           },
           {
             // Names the report-to group both policies reference.
