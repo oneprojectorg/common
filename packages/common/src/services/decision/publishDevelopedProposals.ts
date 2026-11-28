@@ -244,10 +244,16 @@ export async function publishDevelopedProposals({
         })
         .where(eq(stateTransitionHistory.id, latestRow.id));
 
-      // On the last phase, publishing is what settles the decision: record its
-      // results with the published proposals, as a manual selection does.
+      // On the last phase, publishing is what settles the decision: record the
+      // proposals it published as the results, as a manual selection does.
+      // The phase also holds entries publishing left hidden, so its members
+      // are not the winners.
       if (isLastPhase(currentStateId, phases)) {
-        await processResults({ processInstanceId, tx });
+        await processResults({
+          processInstanceId,
+          tx,
+          proposalIds: published.map(({ id }) => id),
+        });
       }
 
       return {

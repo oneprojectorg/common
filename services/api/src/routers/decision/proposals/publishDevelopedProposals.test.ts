@@ -243,9 +243,10 @@ describe.concurrent('publishDevelopedProposals', () => {
       .where(
         eq(decisionProcessResultSelections.processResultId, latestResult.id),
       );
-    expect(selections.map(({ proposalId }) => proposalId)).toContain(
+    // Only what publishing made visible is a winner.
+    expect(selections.map(({ proposalId }) => proposalId)).toEqual([
       advanced.id,
-    );
+    ]);
   });
 
   it('replaces a pipeline selection held for approval', async ({
