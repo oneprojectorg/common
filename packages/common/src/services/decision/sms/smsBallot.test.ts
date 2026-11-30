@@ -19,6 +19,7 @@ import {
 } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
+import { type PhoneNumber, parsePhoneNumber } from '../../notification/schemas';
 import type { DecisionSchemaDefinition } from '../schemas/types';
 import {
   addSmsBallotPicks,
@@ -74,9 +75,9 @@ class SmsBallotFixture {
     onTestFinished(() => this.cleanup());
   }
 
-  private nextPhone(): `+${number}` {
+  private nextPhone(): PhoneNumber {
     const suffix = `${Math.abs(this.hash())}${this.counter++}`.slice(0, 7);
-    return `+1500555${suffix.padStart(4, '0')}` as `+${number}`;
+    return parsePhoneNumber(`+1500555${suffix.padStart(4, '0')}`);
   }
 
   private hash(): number {
