@@ -53,7 +53,9 @@ export function getCurrencySymbol(currency: string): string {
   if (!isValidCurrencyCode(currency)) {
     return currency;
   }
-  const part = new Intl.NumberFormat(undefined, {
+  // Fixed locale: server and browser defaults can differ ("US$" vs "$") and
+  // break hydration.
+  const part = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency,
     currencyDisplay: 'narrowSymbol',

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDisplayTimeZone } from '@/hooks/useDisplayTimeZone';
 import { trpc } from '@op/api/client';
 import { Button } from '@op/sense/Button';
 import {
@@ -30,6 +31,7 @@ const VoteSuccessModalSuspense = ({
   instanceId,
 }: VoteSuccessModalProps) => {
   const t = useTranslations('decisions.proposals');
+  const timeZone = useDisplayTimeZone();
 
   const [processInstance] = trpc.decision.getInstance.useSuspenseQuery({
     instanceId,
@@ -75,7 +77,7 @@ const VoteSuccessModalSuspense = ({
                     {nextSteps.map((step) => (
                       <li key={step.id} className="flex items-start gap-2">
                         <span aria-hidden>•</span>
-                        <span>{formatStepForDisplay(step)}</span>
+                        <span>{formatStepForDisplay(step, timeZone)}</span>
                       </li>
                     ))}
                   </ul>

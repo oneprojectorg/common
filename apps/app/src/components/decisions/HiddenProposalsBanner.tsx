@@ -1,5 +1,6 @@
 'use client';
 
+import { useDisplayTimeZone } from '@/hooks/useDisplayTimeZone';
 import { formatDate } from '@/utils/formatting';
 import { Alert, AlertDescription } from '@op/sense/Alert';
 import { useLocale } from 'next-intl';
@@ -18,11 +19,13 @@ export function HiddenProposalsBanner({
 }: HiddenProposalsBannerProps) {
   const t = useTranslations('decisions.proposals');
   const locale = useLocale();
+  const timeZone = useDisplayTimeZone();
 
   const formattedDate = currentPhaseEndDate
     ? formatDate(currentPhaseEndDate, locale, {
         month: 'short',
         day: 'numeric',
+        timeZone,
       })
     : undefined;
 

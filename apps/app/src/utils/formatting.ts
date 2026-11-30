@@ -1,6 +1,14 @@
 /**
  * Shared formatting utilities for consistent display across the application
  */
+import { APP_TIME_ZONE } from '@/lib/i18n/config';
+
+// Date-only strings ("2026-06-01") are calendar dates, not instants.
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+export function formatNumber(value: number, locale: string = 'en-US'): string {
+  return new Intl.NumberFormat(locale).format(value);
+}
 
 /**
  * Format currency amount using locale-aware formatting
@@ -54,7 +62,35 @@ export function formatDate(
     return formatDate(new Date().toISOString(), locale, options);
   }
 
-  return new Date(dateString).toLocaleDateString(locale, options);
+  return new Date(dateString).toLocaleDateString(locale, {
+    timeZone: APP_TIME_ZONE,
+    ...options,
+    ...(DATE_ONLY.test(dateString) && { timeZone: 'UTC' }),
+  });
+}
+
+/**
+ * Includes the time and zone: phases end at an exact instant, not at the end
+ * of a day.
+ */
+export const DEADLINE_FORMAT = {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+} as const;
+
+export function formatDeadline(
+  dateString: string,
+  locale: string = 'en-US',
+  timeZone: string = APP_TIME_ZONE,
+): string {
+  return new Date(dateString).toLocaleString(locale, {
+    ...DEADLINE_FORMAT,
+    timeZone,
+  });
 }
 
 /**
@@ -111,11 +147,10 @@ export function formatFileSize(bytes: number): string {
 }
 
 /**
- * Date-time format options for UTC timestamps
- * Used with next-intl's useFormatter().dateTime()
+ * Date-time format options for next-intl's `useFormatter().dateTime()`.
+ * Pair with `useDisplayTimeZone()` for the zone.
  */
-export const DATE_TIME_UTC_FORMAT = {
-  timeZone: 'UTC',
+export const DATE_TIME_FORMAT = {
   year: 'numeric',
   month: 'short',
   day: 'numeric',

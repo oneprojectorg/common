@@ -9,6 +9,12 @@ export const i18nConfig = {
 
 export type Locale = SupportedLocale;
 
+/**
+ * Shared by server and client so formatted dates match during hydration
+ * (React #418). The server cannot know the viewer's zone.
+ */
+export const APP_TIME_ZONE = 'UTC';
+
 const RTL_LOCALES = new Set<SupportedLocale>(['ar']);
 
 export const getLocaleDirection = (locale: string): 'ltr' | 'rtl' =>

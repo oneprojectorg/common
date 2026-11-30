@@ -1,5 +1,7 @@
 'use client';
 
+import { useDisplayTimeZone } from '@/hooks/useDisplayTimeZone';
+import { formatDate } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
 import { ProcessStatus } from '@op/api/encoders';
 import type {
@@ -19,7 +21,7 @@ import {
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { toast } from '@op/sense/Toast';
-import { useFormatter } from 'next-intl';
+import { useFormatter, useLocale } from 'next-intl';
 import { Suspense, useState } from 'react';
 import { LuArrowLeft, LuArrowUpRight, LuCheck, LuCopy } from 'react-icons/lu';
 
@@ -63,6 +65,7 @@ const DecisionInstanceDetailContent = ({
 }) => {
   const t = useTranslations();
   const format = useFormatter();
+  const timeZone = useDisplayTimeZone();
   const [detail] = trpc.platform.admin.getDecisionInstance.useSuspenseQuery({
     instanceId,
   });
@@ -128,7 +131,7 @@ const DecisionInstanceDetailContent = ({
             label={t('admin.createdLabel')}
             value={
               createdAt
-                ? format.dateTime(createdAt, { dateStyle: 'medium' })
+                ? format.dateTime(createdAt, { dateStyle: 'medium', timeZone })
                 : '—'
             }
           />
@@ -219,12 +222,13 @@ const PhaseCard = ({
   currentIndex: number;
 }) => {
   const t = useTranslations();
-  const format = useFormatter();
+  const locale = useLocale();
+  const timeZone = useDisplayTimeZone();
 
-  const formatDate = (value: string | null) =>
-    value ? format.dateTime(new Date(value), { dateStyle: 'medium' }) : null;
-  const startDate = formatDate(phase.startDate);
-  const endDate = formatDate(phase.endDate);
+  const formatPhaseDate = (value: string | null) =>
+    value ? formatDate(value, locale, { dateStyle: 'medium', timeZone }) : null;
+  const startDate = formatPhaseDate(phase.startDate);
+  const endDate = formatPhaseDate(phase.endDate);
   const dates =
     startDate && endDate
       ? t('admin.dateRange', { start: startDate, end: endDate })
