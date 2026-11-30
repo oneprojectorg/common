@@ -310,6 +310,25 @@ describe('cache() — in-process LRU (L1)', () => {
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
+  it('does not serve a Redis hit from the L1 after Redis drops, for a skipMemCache caller', async () => {
+    fakeRedis.get.mockResolvedValue(JSON.stringify('redis-value'));
+
+    const fetcher = vi.fn().mockResolvedValue('fresh-value');
+    const read = () =>
+      cache({
+        type: 'platform',
+        params: ['skip-l1-hit-then-drop-1'],
+        options: { skipMemCache: true },
+        fetch: fetcher,
+      });
+
+    await expect(read()).resolves.toBe('redis-value');
+
+    fakeRedis.isReady = false;
+    await expect(read()).resolves.toBe('fresh-value');
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
   it('always fetches for a skipMemCache caller while the Redis client is not ready', async () => {
     fakeRedis.isReady = false;
 

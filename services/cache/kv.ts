@@ -244,7 +244,11 @@ export const cache = async <T>({
     cacheMetrics.recordTimeout({ layer: 'race', keyType: type });
   } else if (raced.status === 'hit') {
     cacheMetrics.recordHit({ type: 'kv', source: 'redis', keyType: type });
-    memCache.set(cacheKey, { data: raced.data }, { ttl: memTtl });
+    // A skipMemCache caller reads the L1 only while Redis is away. This copy's
+    // clock restarts on every hit, so serving it then would stretch the bound.
+    if (!skipMemCache) {
+      memCache.set(cacheKey, { data: raced.data }, { ttl: memTtl });
+    }
     return raced.data as Awaited<T>;
   } else if (raced.status === 'timeout') {
     cacheMetrics.recordTimeout({ layer: 'command', keyType: type });
