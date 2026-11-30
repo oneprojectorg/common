@@ -73,6 +73,30 @@ describe('formatDeadline', () => {
   });
 });
 
+describe('formatDate in the viewer zone', () => {
+  const shortDate = { month: 'short', day: 'numeric' } as const;
+
+  it('keeps a date picked east of UTC on the picked day', () => {
+    const julySixthInBerlin = '2026-07-05T22:00:00.000Z';
+
+    expect(
+      formatDate(julySixthInBerlin, 'en-US', {
+        ...shortDate,
+        timeZone: 'Europe/Berlin',
+      }),
+    ).toBe('Jul 6');
+  });
+
+  it('renders a date-only value as the same calendar day in any zone', () => {
+    expect(
+      formatDate('2026-07-06', 'en-US', {
+        ...shortDate,
+        timeZone: 'America/Los_Angeles',
+      }),
+    ).toBe('Jul 6');
+  });
+});
+
 describe('formatDateRange', () => {
   it('renders the same range in a western time zone as in UTC', () => {
     const range = () =>

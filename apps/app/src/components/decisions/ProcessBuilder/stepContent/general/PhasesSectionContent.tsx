@@ -1,5 +1,6 @@
 'use client';
 
+import { useDisplayTimeZone } from '@/hooks/useDisplayTimeZone';
 import { trpc } from '@op/api/client';
 import type { PhaseDefinition } from '@op/api/encoders';
 import {
@@ -23,7 +24,6 @@ import { useMemo, useState } from 'react';
 import { LuCheck, LuCircleAlert, LuPlus, LuTrash2 } from 'react-icons/lu';
 
 import { type TranslateFn, useTranslations } from '@/lib/i18n';
-import { APP_TIME_ZONE } from '@/lib/i18n/config';
 
 import { useProcessBuilderAutosave } from '../../ProcessBuilderAutosaveContext';
 import { SaveStatusIndicator } from '../../components/SaveStatusIndicator';
@@ -66,6 +66,7 @@ export function PhasesSectionContent({
   const locale = useLocale();
   const [, setSectionParam] = useQueryState('section', { history: 'push' });
   const setSection = (sectionId: string) => setSectionParam(sectionId);
+  const timeZone = useDisplayTimeZone();
 
   // "Jan 15 – Feb 15" for a configured phase — formatRange handles locale,
   // same-month collapsing, and RTL; falls back to the end date alone.
@@ -74,9 +75,9 @@ export function PhasesSectionContent({
       new Intl.DateTimeFormat(locale, {
         month: 'short',
         day: 'numeric',
-        timeZone: APP_TIME_ZONE,
+        timeZone,
       }),
-    [locale],
+    [locale, timeZone],
   );
   const phaseDateRange = (phase: PhaseDefinition): string | null => {
     if (!phase.endDate) {

@@ -3,6 +3,9 @@
  */
 import { APP_TIME_ZONE } from '@/lib/i18n/config';
 
+// Date-only strings ("2026-06-01") are calendar dates, not instants.
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
 export function formatNumber(value: number, locale: string = 'en-US'): string {
   return new Intl.NumberFormat(locale).format(value);
 }
@@ -62,6 +65,7 @@ export function formatDate(
   return new Date(dateString).toLocaleDateString(locale, {
     timeZone: APP_TIME_ZONE,
     ...options,
+    ...(DATE_ONLY.test(dateString) && { timeZone: 'UTC' }),
   });
 }
 

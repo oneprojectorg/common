@@ -44,12 +44,17 @@ export function getNextSteps(
   return upcomingPhases;
 }
 
-export function formatStepForDisplay(step: NextStep): string {
+export function formatStepForDisplay(step: NextStep, timeZone: string): string {
   if (!step.startDate) {
     return step.name;
   }
 
-  const formattedDate = formatDate(step.startDate);
+  const formattedDate = formatDate(step.startDate, undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone,
+  });
 
   return `${step.name} on ${formattedDate}`;
 }
