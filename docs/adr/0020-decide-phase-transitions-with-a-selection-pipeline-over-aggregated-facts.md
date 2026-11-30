@@ -25,7 +25,8 @@ The service builds the pipeline's context once per transition:
 - `voteData`: per proposal, from `aggregateProposalMetrics`: vote, approval,
   like and follow counts, and `rankCounts` (selections per rank). No scores.
 - `variables`: the departing phase's settings, such as `budget`. A variable
-  that the pipeline defines overrides a setting with the same name.
+  that the pipeline defines is a default; a setting with the same name
+  overrides it.
 
 Blocks read only that context and never query the database. A field
 expression reads `proposalData.*` from the proposal and `voteData.*` from the

@@ -245,7 +245,7 @@ async function advanceInstanceTransitions({
         instanceId: processInstanceId,
         fromPhaseId,
         toPhaseId: transition.toStateId,
-        phases: current.phases,
+        phases: advanceResult.phases,
         advanceResult,
       });
 

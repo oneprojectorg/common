@@ -47,6 +47,8 @@ export type AdvancePhaseResult =
       selectedProposalIds: string[];
       /** The attached proposals stay out of the phase until an admin confirms them. */
       selectionAwaitingApproval: boolean;
+      /** The phases as read under the lock; post-advance work uses these, not the caller's snapshot. */
+      phases: Awaited<ReturnType<typeof getPhases>>;
     };
 
 /**
@@ -242,6 +244,7 @@ export async function advancePhase(
     transitionHistoryId: insertedTransition.id,
     selectedProposalIds,
     selectionAwaitingApproval,
+    phases: lockedPhases,
   };
 }
 
