@@ -43,7 +43,7 @@ export const Group: Story = {
   ),
 };
 
-/** Two cards keep the width they have in a group of three. */
+/** Two cards keep the width they have in a group of three, centred. */
 export const GroupOfTwo: Story = {
   render: () => (
     <StatCardGroup>
