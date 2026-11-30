@@ -586,6 +586,7 @@
     "removePublicAccessSuccess": "এই সিদ্ধান্তটি আর সার্বজনীন নয়।"
   },
   "commonDashboard": {
+    "backToAppLink": "Common-এ ফিরে যান",
     "pageTitle": "Common ড্যাশবোর্ড",
     "periodLabel": "সময়কাল",
     "monthPeriod": "মাস",

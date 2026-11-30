@@ -586,6 +586,7 @@
     "removePublicAccessSuccess": "Go'aankan hadda ma aha mid dadweyne."
   },
   "commonDashboard": {
+    "backToAppLink": "Ku noqo Common",
     "pageTitle": "Dashboard-ka Common",
     "periodLabel": "Muddada",
     "monthPeriod": "Bil",

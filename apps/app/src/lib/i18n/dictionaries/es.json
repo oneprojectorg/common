@@ -586,6 +586,7 @@
     "removePublicAccessSuccess": "Esta decisión ya no es pública."
   },
   "commonDashboard": {
+    "backToAppLink": "Volver a Common",
     "pageTitle": "Panel de Common",
     "periodLabel": "Período",
     "monthPeriod": "Mes",
