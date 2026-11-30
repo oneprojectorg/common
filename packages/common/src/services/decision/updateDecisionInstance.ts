@@ -33,6 +33,7 @@ import {
 } from './lockProcessInstance';
 import {
   type ProcessPhaseWithProfile,
+  phaseIdOf,
   reconcilePhases,
   toInstanceDataPhase,
 } from './phaseHelpers';
@@ -176,19 +177,16 @@ export const updateDecisionInstance = async ({
       : { phaseEndDateChanges: [] };
 
     // A draft starts on its first phase, whatever its current phase still names.
-    const [firstPhase] = isBeingPublished
-      ? await getPhases({
-          instance: { id: instanceId, instanceData: locked.instanceData },
-          db: tx,
-        })
-      : [];
+    const firstPhaseId = isBeingPublished
+      ? await getFirstPhaseId({ tx, instanceId, locked, saved })
+      : undefined;
 
     const [updatedInstance] = await tx
       .update(processInstances)
       .set({
         ...updateData,
         ...(saved.instanceData && { instanceData: saved.instanceData }),
-        ...(firstPhase && { currentStateId: firstPhase.phaseId }),
+        ...(firstPhaseId && { currentStateId: firstPhaseId }),
         updatedAt: new Date().toISOString(),
       })
       .where(eq(processInstances.id, instanceId))
@@ -336,6 +334,30 @@ interface SavedInstanceData {
   instanceData?: DecisionInstanceData;
   phases?: ProcessPhaseWithProfile[];
   phaseEndDateChanges: PhaseEndDateChange[];
+}
+
+// Reuses the rows the save just wrote; reads them only when the save left phases alone.
+async function getFirstPhaseId({
+  tx,
+  instanceId,
+  locked,
+  saved,
+}: {
+  tx: TransactionType;
+  instanceId: string;
+  locked: LockedProcessInstance;
+  saved: SavedInstanceData;
+}): Promise<string | undefined> {
+  if (saved.phases) {
+    const [first] = saved.phases;
+    return first && phaseIdOf(first);
+  }
+
+  const [first] = await getPhases({
+    instance: { id: instanceId, instanceData: locked.instanceData },
+    db: tx,
+  });
+  return first?.phaseId;
 }
 
 // Phases go to rows; instanceData keeps the phases it was created with.
