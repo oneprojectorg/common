@@ -1,18 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  flushAnalytics,
   trackImageUpload,
   trackRelationshipAdded,
   trackUserPost,
 } from './utils';
 
-const { capture } = vi.hoisted(() => ({
+const { capture, flush } = vi.hoisted(() => ({
   capture: vi.fn(),
+  flush: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock('./client', () => ({
   default: () => ({
     capture,
+    flush,
     identify() {},
     async shutdown() {},
   }),
@@ -167,5 +170,27 @@ describe('trackRelationshipAdded', () => {
     await trackRelationshipAdded('user-1', ['partner']);
 
     expect(capture).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('flushAnalytics', () => {
+  afterEach(() => {
+    flush.mockReset();
+    vi.restoreAllMocks();
+  });
+
+  it('sends the queued events to PostHog', async () => {
+    flush.mockResolvedValue(undefined);
+
+    await flushAnalytics();
+
+    expect(flush).toHaveBeenCalledOnce();
+  });
+
+  it('resolves when PostHog fails to receive the events', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    flush.mockRejectedValue(new Error('PostHog unavailable'));
+
+    await expect(flushAnalytics()).resolves.toBeUndefined();
   });
 });
