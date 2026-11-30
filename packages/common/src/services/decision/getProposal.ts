@@ -20,32 +20,18 @@ import {
 } from './getProposalDocumentsContent';
 import { getProposalRelationshipData } from './getProposalRelationshipData';
 import { resolvePhases } from './instancePhases';
+import { isDevelopWindowOpen } from './isDevelopWindowOpen';
 import {
   type DecisionRolePermissions,
   decisionPermission,
   fromDecisionBitField,
 } from './permissions';
 import { isAnonymousAuthor } from './proposalAuthor';
-import {
-  hasDecisionAdminPermission,
-  hasProposalContentEditPermission,
-  resolveProposalContentEditAccess,
-} from './proposalContentEditAccess';
 import { type ProposalData, parseProposalData } from './proposalDataSchema';
 import { isDecisionProfileAdmin, isDevelopedEntry } from './proposalVisibility';
 import { resolveProposalTemplate } from './resolveProposalTemplate';
-import { isLastPhase } from './schemas/instanceData';
 import { ProposalTemplateSchema } from './types';
-
-type ProposalWithInstance = Proposal & { processInstance: ProcessInstance };
-
-type ProposalAccess = { access: DecisionRolePermissions; isEditable: boolean };
-
-type ProposalRolePermissions = {
-  access: DecisionRolePermissions;
-  canEditContent: boolean;
-  isDecisionAdmin: boolean;
-};
+import { isPostSubmissionEditingAllowed } from './utils/phaseSettings';
 
 /** Attachment with signed URL for accessing the file */
 type AttachmentWithUrl = {
@@ -285,47 +271,13 @@ async function getProposalEngagementCounts(profileId: string | null) {
   };
 }
 
-/** The caller's permissions on a proposal, and whether they may edit its content now. */
-export const getProposalAccess = async ({
+export const getPermissionsOnProposal = async ({
   user,
   proposal,
 }: {
   user: User | undefined;
-  proposal: ProposalWithInstance;
-}): Promise<ProposalAccess> => {
-  const { access, canEditContent, isDecisionAdmin } =
-    await getPermissionsOnProposal({ user, proposal });
-
-  // Skips the phase load for a caller who may never edit.
-  if (!canEditContent) {
-    return { access, isEditable: false };
-  }
-
-  const instance = await resolvePhases({ instance: proposal.processInstance });
-
-  // `updateProposal` refuses every edit in the results phase before its gate.
-  if (isLastPhase(instance.currentStateId, instance.phases)) {
-    return { access, isEditable: false };
-  }
-
-  const contentEditAccess = await resolveProposalContentEditAccess({
-    canEditContent,
-    isDecisionAdmin,
-    proposal,
-    instance,
-  });
-
-  return { access, isEditable: contentEditAccess === 'allowed' };
-};
-
-/** What the caller may do on a proposal by role alone. */
-const getPermissionsOnProposal = async ({
-  user,
-  proposal,
-}: {
-  user: User | undefined;
-  proposal: ProposalWithInstance;
-}): Promise<ProposalRolePermissions> => {
+  proposal: Proposal & { processInstance: ProcessInstance };
+}): Promise<{ access: DecisionRolePermissions; isEditable: boolean }> => {
   const roles = await getProfileAccessRoles({
     user,
     profileId: proposal.profileId,
@@ -344,45 +296,69 @@ const getPermissionsOnProposal = async ({
     access.admin = true;
   }
 
-  if (!proposal.processInstance.profileId) {
-    return { access, canEditContent: false, isDecisionAdmin: false };
-  }
-
   // The comment / post-write gate in `assertPostWriteAccess` walks proposal
   // targets up to the parent decision via `resolvePostRoots` and admits
   // `{ profile: ADMIN }` OR `{ decisions: SUBMIT_PROPOSALS }` on the decision
   // profile — bits that live on `profileUsers` for the *decision* profile,
   // not the proposal profile. Mirror that OR on `access.submitProposals` so
   // the frontend can mirror the server gate and hide the comment box only
-  // for callers who'd be rejected on submit. Leave the other `access` bits
-  // on proposal-profile roles.
-  const decisionRoles = await getProfileAccessRoles({
-    user,
-    profileId: proposal.processInstance.profileId,
-  });
-  if (
-    checkPermission(
-      [
-        { profile: permission.ADMIN },
-        { decisions: decisionPermission.SUBMIT_PROPOSALS },
-      ],
+  // for callers who'd be rejected on submit. Leave the other bits
+  // (update / admin) on proposal-profile roles — editability and admin
+  // signal are separate concerns from comment access.
+  let canUpdateInDecision = false;
+  if (proposal.processInstance.profileId) {
+    const decisionRoles = await getProfileAccessRoles({
+      user,
+      profileId: proposal.processInstance.profileId,
+    });
+    // `updateProposal` admits this bit on the decision as well as `access.update`.
+    canUpdateInDecision = checkPermission(
+      { decisions: permission.UPDATE },
       decisionRoles,
-    )
-  ) {
-    access.submitProposals = true;
+    );
+    if (
+      checkPermission(
+        [
+          { profile: permission.ADMIN },
+          { decisions: decisionPermission.SUBMIT_PROPOSALS },
+        ],
+        decisionRoles,
+      )
+    ) {
+      access.submitProposals = true;
+    }
   }
 
   return {
     access,
-    canEditContent: hasProposalContentEditPermission({
-      proposalRoles: roles,
-      instanceRoles: decisionRoles,
-    }),
-    isDecisionAdmin: hasDecisionAdminPermission({
-      instanceRoles: decisionRoles,
-    }),
+    isEditable:
+      (access.update || canUpdateInDecision) &&
+      (await isStatusEditable({ proposal })),
   };
 };
+
+/**
+ * A draft is always editable; a submitted proposal while the phase allows
+ * editing or the develop window is open.
+ */
+async function isStatusEditable({
+  proposal,
+}: {
+  proposal: Proposal & { processInstance: ProcessInstance };
+}): Promise<boolean> {
+  if (proposal.status === ProposalStatus.DRAFT) {
+    return true;
+  }
+
+  const instance = await resolvePhases({ instance: proposal.processInstance });
+
+  return (
+    isPostSubmissionEditingAllowed({
+      phases: instance.phases,
+      currentPhaseId: instance.currentStateId,
+    }) || (await isDevelopWindowOpen({ instance }))
+  );
+}
 
 async function isProposalDevelopedEntry(proposalId: string): Promise<boolean> {
   const [entry] = await db

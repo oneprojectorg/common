@@ -14,7 +14,7 @@ import { isDecisionProfileAdmin } from './proposalVisibility';
  * develop lock (`assertDevelopUnlocked`) and authors this developed proposal
  * or is an admin of the decision.
  */
-export async function assertDevelopedProposalStatusAccess<
+export async function assertDevelopedProposalAuthor<
   TInstance extends {
     id: string;
     profileId: string | null;
