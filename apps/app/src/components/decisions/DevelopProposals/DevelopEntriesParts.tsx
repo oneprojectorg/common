@@ -36,6 +36,7 @@ import {
   decisionProposalDevelopHref,
   decisionProposalHref,
 } from '../proposalHrefs';
+import { useCurrentHref } from '../useCurrentHref';
 
 interface DevelopEntriesQuery {
   processInstanceId: string;
@@ -176,6 +177,7 @@ export function DevelopEntryTitleCell({
 }) {
   const t = useTranslations();
   const openInSheet = useOpenProposalInSheet();
+  const from = useCurrentHref();
   const title = entry.profile.name || t('decisions.develop.untitledEntry');
 
   return (
@@ -186,6 +188,7 @@ export function DevelopEntryTitleCell({
             ? decisionProposalDevelopHref({
                 decisionSlug,
                 profileId: entry.profileId,
+                from,
               })
             : decisionProposalHref({
                 decisionSlug,

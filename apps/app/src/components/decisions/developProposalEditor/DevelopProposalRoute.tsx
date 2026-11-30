@@ -16,7 +16,7 @@ import {
 import { Spinner } from '@op/sense/Spinner';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import type { JSONContent } from '@tiptap/react';
-import { notFound } from 'next/navigation';
+import { notFound, useSearchParams } from 'next/navigation';
 import { type ComponentProps, type ReactNode, Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -25,7 +25,7 @@ import { DocumentNotAvailable } from '../DocumentNotAvailable';
 import { compileProposalSchema } from '../forms/proposal';
 import { getSchemaName } from '../getSchemaName';
 import { ProposalFormRenderer } from '../proposalEditor/ProposalFormRenderer';
-import { decisionRootHref } from '../proposalHrefs';
+import { DEVELOP_FROM_PARAM, decisionRootHref } from '../proposalHrefs';
 import { useLiveProposalDocument } from '../useLiveProposalDocument';
 import { DevelopProposalEditor } from './DevelopProposalEditor';
 import { DevelopProposalFrame } from './DevelopProposalFrame';
@@ -52,6 +52,10 @@ export function DevelopProposalRoute({
   decisionSlug: string;
 }) {
   const t = useTranslations();
+  const backHref = getDevelopBackHref({
+    decisionSlug,
+    from: useSearchParams().get(DEVELOP_FROM_PARAM),
+  });
   const [{ items }] = trpc.decision.listProposalRelationships.useSuspenseQuery({
     targetProposalId: proposal.id,
     relationshipType: ProposalRelationshipType.DEVELOPED,
@@ -69,6 +73,7 @@ export function DevelopProposalRoute({
         instance={instance}
         proposal={proposal}
         decisionSlug={decisionSlug}
+        backHref={backHref}
       />
     );
   }
@@ -84,7 +89,6 @@ export function DevelopProposalRoute({
     instance.access?.admin || instance.access?.developProposals,
   );
 
-  const backHref = getDevelopBackHref(decisionSlug);
   const heading = getSchemaName({
     template,
     fallback: t('decisions.developEditor.entryHeading'),
@@ -240,16 +244,18 @@ function DevelopSourceWithoutEntry({
   instance,
   proposal,
   decisionSlug,
+  backHref,
 }: {
   instance: ProcessInstance;
   proposal: Proposal;
   decisionSlug: string;
+  backHref: string;
 }) {
   const t = useTranslations('decisions');
 
   return (
     <NotAdvancedFrame
-      backHref={getDevelopBackHref(decisionSlug)}
+      backHref={backHref}
       source={
         <InstanceSourceColumn
           instance={instance}
@@ -409,8 +415,27 @@ function getStoredFragments(
   );
 }
 
-function getDevelopBackHref(decisionSlug: string): string {
-  return `/decisions/${decisionSlug}/current`;
+/**
+ * The page the editor was opened from, when it is a page of this decision, so
+ * the link cannot leave the app; otherwise the decision's root screen.
+ */
+function getDevelopBackHref({
+  decisionSlug,
+  from,
+}: {
+  decisionSlug: string;
+  from: string | null;
+}): string {
+  const decisionRoot = `/decisions/${decisionSlug}`;
+
+  if (
+    from !== null &&
+    (from.startsWith(`${decisionRoot}/`) || from.startsWith(`${decisionRoot}?`))
+  ) {
+    return from;
+  }
+
+  return `${decisionRoot}/current`;
 }
 
 function isJsonContent(value: unknown): value is JSONContent {

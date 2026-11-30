@@ -8,6 +8,7 @@ import { useTransition } from 'react';
 import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { decisionProposalDevelopHref } from '../proposalHrefs';
+import { useCurrentHref } from '../useCurrentHref';
 
 /**
  * Creates an entry of the develop phase from one source and opens it in the
@@ -23,6 +24,7 @@ export function usePrepareDevelopEntry({
   const t = useTranslations('decisions.develop');
   const router = useRouter();
   const [isNavigating, startNavigating] = useTransition();
+  const from = useCurrentHref();
 
   const createEntry = trpc.decision.createDevelopedProposal.useMutation({
     onSuccess: (entry) => {
@@ -31,6 +33,7 @@ export function usePrepareDevelopEntry({
           decisionProposalDevelopHref({
             decisionSlug,
             profileId: entry.profileId,
+            from,
           }),
         );
       });
