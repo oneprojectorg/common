@@ -215,7 +215,10 @@ function ResultsPageContent({
               className="mx-auto mt-4 w-full max-w-page"
             />
           </Suspense>
+          {/* With no stat cards the tabs come first; the margin makes up the
+              3rem the cards would otherwise leave above them. */}
           <DecisionResultsTabs
+            className="first:mt-8"
             showBallotTab={showBallotTab}
             showMyProposalsTab={showMyProposalsTab}
           >
