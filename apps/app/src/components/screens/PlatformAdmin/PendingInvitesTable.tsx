@@ -15,8 +15,9 @@ import {
   TableHeader,
   TableRow,
 } from '@op/sense/Table';
+import { cn } from '@op/sense/lib/utils';
 import { useFormatter } from 'next-intl';
-import { Suspense, useDeferredValue, useId } from 'react';
+import { Suspense, useDeferredValue, useEffect, useId, useState } from 'react';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
@@ -29,15 +30,25 @@ export const PendingInvitesTable = ({
 }) => {
   const t = useTranslations();
   const headingId = useId();
-  // Keeps the previous result, and its status region, mounted while the next search loads.
+  // Keeps the previous result on screen while the next search loads.
   const deferredSearchQuery = useDeferredValue(searchQuery);
+  const isStale = searchQuery !== deferredSearchQuery;
+  // Lives outside Suspense so screen readers announce changes to it.
+  const [statusMessage, setStatusMessage] = useState('');
 
   return (
-    <section className="mt-8">
+    <section
+      className={cn('mt-8', isStale && 'opacity-60')}
+      aria-busy={isStale}
+    >
+      <p className="sr-only" role="status">
+        {statusMessage}
+      </p>
       <Header2 id={headingId} className="mb-4 text-title">
         {t('admin.pendingInvitesTitle')}
       </Header2>
       <APIErrorBoundary
+        resetKeys={[deferredSearchQuery]}
         fallbacks={{
           default: () => (
             <p className="text-muted-foreground">
@@ -50,6 +61,7 @@ export const PendingInvitesTable = ({
           <PendingInvitesTableSuspense
             searchQuery={deferredSearchQuery}
             headingId={headingId}
+            onStatusMessageChange={setStatusMessage}
           />
         </Suspense>
       </APIErrorBoundary>
@@ -60,21 +72,30 @@ export const PendingInvitesTable = ({
 const PendingInvitesTableSuspense = ({
   searchQuery,
   headingId,
+  onStatusMessageChange,
 }: {
   searchQuery: string;
   headingId: string;
+  onStatusMessageChange: (message: string) => void;
 }) => {
   const t = useTranslations();
   const [{ items: invites, hasMore }] =
     trpc.platform.admin.listPendingInvites.useSuspenseQuery({
       query: searchQuery,
     });
+  const truncatedHint = t('admin.pendingInvitesTruncatedHint', {
+    count: invites.length,
+  });
+  const statusMessage = hasMore
+    ? truncatedHint
+    : t('admin.pendingInvitesCount', { count: invites.length });
+
+  useEffect(() => {
+    onStatusMessageChange(statusMessage);
+  }, [statusMessage, onStatusMessageChange]);
 
   return (
     <>
-      <p className="sr-only" role="status">
-        {t('admin.pendingInvitesCount', { count: invites.length })}
-      </p>
       {invites.length === 0 ? (
         <p className="text-muted-foreground">
           {t('admin.noPendingInvitesEmpty')}
@@ -97,11 +118,7 @@ const PendingInvitesTableSuspense = ({
             </TableBody>
           </Table>
           {hasMore ? (
-            <p className="mt-4 text-muted-foreground">
-              {t('admin.pendingInvitesTruncatedHint', {
-                count: invites.length,
-              })}
-            </p>
+            <p className="mt-4 text-muted-foreground">{truncatedHint}</p>
           ) : null}
         </>
       )}
