@@ -276,24 +276,26 @@ export function DecisionStateRouter({
   /** Use legacy getInstance endpoint (for /profile/[slug]/decisions/[id] route) */
   useLegacy?: boolean;
 }) {
-  return (
-    <CategoryTermMessagesProvider decisionSlug={decisionSlug}>
-      {useLegacy ? (
-        <ProposalSheetProvider
-          slug={slug}
-          instanceId={instanceId}
-          decisionSlug={decisionSlug}
-        >
-          <DecisionStateRouterLegacy instanceId={instanceId} slug={slug} />
-          <ProposalSheet />
-        </ProposalSheetProvider>
-      ) : (
+  if (!useLegacy) {
+    return (
+      <CategoryTermMessagesProvider decisionSlug={decisionSlug}>
         <DecisionStateRouterNew
           instanceId={instanceId}
           slug={slug}
           decisionSlug={decisionSlug}
         />
-      )}
-    </CategoryTermMessagesProvider>
+      </CategoryTermMessagesProvider>
+    );
+  }
+
+  return (
+    <ProposalSheetProvider
+      slug={slug}
+      instanceId={instanceId}
+      decisionSlug={decisionSlug}
+    >
+      <DecisionStateRouterLegacy instanceId={instanceId} slug={slug} />
+      <ProposalSheet />
+    </ProposalSheetProvider>
   );
 }
