@@ -90,13 +90,22 @@ function trackPhaseAdvanced({
         $process_person_profile: false,
       };
 
-  waitUntil(
-    trackPhaseTransitionConfirmed(distinctId, input.instanceId, properties),
-  );
-
-  if (isResultsPhase) {
+  try {
     waitUntil(
-      trackResultsPhaseReached(distinctId, input.instanceId, properties),
+      trackPhaseTransitionConfirmed(distinctId, input.instanceId, properties),
     );
+
+    if (isResultsPhase) {
+      waitUntil(
+        trackResultsPhaseReached(distinctId, input.instanceId, properties),
+      );
+    }
+  } catch (error) {
+    // waitUntil can throw synchronously off-Vercel (no request context).
+    // Swallow here so analytics never skips review assignments or results.
+    logger.error('Failed to schedule phase transition tracking', {
+      instanceId: input.instanceId,
+      error,
+    });
   }
 }

@@ -17,9 +17,14 @@ export const processTransitions = inngest.createFunction(
   { cron: '0 0 * * *' },
   async ({ step }) => {
     const result = await step.run('process-phase-transitions', async () => {
-      const transitionResult = await processDecisionsTransitions();
-      await flushAnalytics();
-      return transitionResult;
+      try {
+        return await processDecisionsTransitions();
+      } finally {
+        // Send the phase events before the step ends, even when it fails.
+        await flushAnalytics().catch((error) => {
+          logger.error('Failed to flush analytics events', { error });
+        });
+      }
     });
 
     if (result.failed > 0) {

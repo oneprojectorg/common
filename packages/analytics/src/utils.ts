@@ -62,14 +62,10 @@ export async function trackEventWithContext(
 /**
  * Send queued events now. Call it at the end of a background job, where the
  * process can stop before the batch interval sends them.
- * Errors are caught and logged so analytics never breaks the calling flow.
+ * Rejects when the send fails; the caller logs the error.
  */
 export async function flushAnalytics(): Promise<void> {
-  try {
-    await posthog.flush();
-  } catch (err) {
-    console.error('Failed to flush analytics events', err);
-  }
+  await posthog.flush();
 }
 
 /**

@@ -176,7 +176,6 @@ describe('trackImageUpload', () => {
 describe('flushAnalytics', () => {
   afterEach(() => {
     posthogFlush.mockReset();
-    vi.restoreAllMocks();
   });
 
   it('sends the queued events to PostHog', async () => {
@@ -187,10 +186,9 @@ describe('flushAnalytics', () => {
     expect(posthogFlush).toHaveBeenCalledOnce();
   });
 
-  it('resolves when PostHog fails to receive the events', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('rejects when PostHog fails to receive the events', async () => {
     posthogFlush.mockRejectedValue(new Error('PostHog unavailable'));
 
-    await expect(flushAnalytics()).resolves.toBeUndefined();
+    await expect(flushAnalytics()).rejects.toThrow('PostHog unavailable');
   });
 });
