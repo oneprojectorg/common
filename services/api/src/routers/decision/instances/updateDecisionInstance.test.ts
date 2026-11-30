@@ -744,63 +744,6 @@ describe.concurrent('updateDecisionInstance', () => {
     expect(firstPhase?.settings?.maxProposalsPerMember).toBe(10);
   });
 
-  it('attaches the ranked budget count to a ranked voting phase with a budget', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
-      proposalTemplate: {
-        type: 'object',
-        properties: {
-          title: { type: 'string' },
-          budget: { type: 'object', 'x-format': 'money' },
-        },
-      },
-    });
-    const instanceId = setup.instance.instance.id;
-    const caller = await createAuthenticatedCaller(setup.userEmail);
-    const [phaseId] = (await loadInstancePhases(instanceId)).map(
-      (phase) => phase.phaseId,
-    );
-    if (!phaseId) {
-      throw new Error('No phases found in instance');
-    }
-    const savedPhase = async () =>
-      (await loadInstancePhases(instanceId)).find(
-        (phase) => phase.phaseId === phaseId,
-      );
-
-    await caller.decision.updateDecisionInstance({
-      instanceId,
-      phases: [
-        {
-          phaseId,
-          rules: { voting: { submit: true, ranked: true } },
-          settings: { budget: 1000 },
-        },
-      ],
-    });
-    expect(
-      (await savedPhase())?.selectionPipeline?.blocks.map((block) => block.id),
-    ).toEqual(['rank-points', 'sort-by-rank-points', 'fit-budget']);
-
-    // Clearing the budget hands selection back to the admin.
-    await caller.decision.updateDecisionInstance({
-      instanceId,
-      phases: [
-        {
-          phaseId,
-          rules: { voting: { submit: true, ranked: true } },
-          settings: {},
-        },
-      ],
-    });
-    expect((await savedPhase())?.selectionPipeline).toBeUndefined();
-  });
-
   it('inserts every phase row on a save of a decision that has none', async ({
     task,
     onTestFinished,
@@ -2069,44 +2012,6 @@ describe.concurrent('updateDecisionInstance', () => {
         ],
       }),
     ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
-  });
-
-  it('rejects a ranked selection budget when the template prices nothing', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
-      proposalTemplate: {
-        type: 'object',
-        properties: { title: { type: 'string' } },
-      },
-    });
-
-    const instance = setup.instance;
-    const phaseId = await getFirstPhaseId(instance.instance.id);
-    const caller = await createAuthenticatedCaller(setup.userEmail);
-
-    await expect(
-      caller.decision.updateDecisionInstance({
-        instanceId: instance.instance.id,
-        phases: [
-          {
-            phaseId,
-            rules: { voting: { submit: true, ranked: true } },
-            settings: { budget: 5000 },
-          },
-        ],
-      }),
-    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
-
-    const stored = (await loadInstancePhases(instance.instance.id)).find(
-      (p) => p.phaseId === phaseId,
-    );
-    expect(stored?.selectionPipeline?.blocks).toEqual([]);
   });
 });
 

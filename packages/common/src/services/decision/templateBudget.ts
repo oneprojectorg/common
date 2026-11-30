@@ -41,7 +41,7 @@ export function getProcessBudget({
 }): number | undefined {
   const budgets = (phases ?? []).map((phase) => ({
     phaseId: phase.phaseId,
-    budget: getPhaseBudget(phase),
+    budget: readBudget(phase.settings),
   }));
   const current = budgets.find(
     ({ phaseId, budget }) => phaseId === currentPhaseId && budget !== undefined,
@@ -51,12 +51,11 @@ export function getProcessBudget({
     ?.budget;
 }
 
-/** The budget a phase's settings hold; an invalid value means none. */
-export function getPhaseBudget(phase: {
-  settings?: Record<string, unknown> | null;
-}): number | undefined {
-  const value = phase.settings?.budget;
+const readBudget = (
+  settings: Record<string, unknown> | null | undefined,
+): number | undefined => {
+  const value = settings?.budget;
   return typeof value === 'number' && Number.isFinite(value) && value > 0
     ? value
     : undefined;
-}
+};

@@ -5,8 +5,6 @@ import { trpc } from '@op/api/client';
 import type { PhaseDefinition, PhaseRules } from '@op/api/encoders';
 import {
   allowsComments,
-  getPhaseBudget,
-  isRankedVoting,
   isReviewPhase,
   isVotingPhase,
 } from '@op/common/client';
@@ -29,7 +27,6 @@ import {
 } from '@op/sense/Field';
 import { Header1 } from '@op/sense/Header';
 import { Input } from '@op/sense/Input';
-import { NumberField } from '@op/sense/NumberField';
 import { RequiredAsterisk } from '@op/sense/RequiredAsterisk';
 import {
   Select,
@@ -93,7 +90,6 @@ const toPayload = (phases: PhaseDefinition[]) =>
     startDate: p.startDate,
     endDate: p.endDate,
     rules: p.rules,
-    ...(p.settings && { settings: p.settings }),
   }));
 
 function PhaseDetailForm({
@@ -139,12 +135,10 @@ function PhaseDetailForm({
         headline: p.headline,
         additionalInfo: p.additionalInfo,
         rules: p.rules ?? {},
-        settings: p.settings,
         startDate: p.startDate,
         endDate: p.endDate,
       })) ??
-      // A template phase's `settings` is not instance settings; never save it.
-      templatePhases?.map(({ settings: _settings, ...p }) => p) ??
+      templatePhases ??
       []
     );
   })();
@@ -200,17 +194,6 @@ function PhaseDetailForm({
           ),
         },
       };
-    });
-  };
-
-  // Replaces the phase's settings whole, so a cleared budget drops its key.
-  const updateBudget = (budget: number | null) => {
-    const { budget: _budget, ...otherSettings } = phase?.settings ?? {};
-    updatePhase({
-      settings:
-        budget !== null && budget > 0
-          ? { ...otherSettings, budget }
-          : otherSettings,
     });
   };
 
@@ -506,32 +489,6 @@ function PhaseDetailForm({
                   voting: { ...phase.rules?.voting, maxVotesPerMember },
                 })
               }
-            />
-          </ToggleRow>
-        )}
-        {isVotingPhase(phase) && (
-          <ToggleRow
-            label={t('decisions.processBuilder.rankedVotingLabel')}
-            description={t('decisions.processBuilder.rankedVotingHint')}
-          >
-            <Switch
-              checked={isRankedVoting(phase)}
-              onCheckedChange={(ranked) =>
-                updateRules({ voting: { ...phase.rules?.voting, ranked } })
-              }
-            />
-          </ToggleRow>
-        )}
-        {isVotingPhase(phase) && isRankedVoting(phase) && (
-          <ToggleRow
-            label={t('decisions.processBuilder.selectionBudgetLabel')}
-            description={t('decisions.processBuilder.selectionBudgetHint')}
-          >
-            <NumberField
-              value={getPhaseBudget(phase) ?? null}
-              onChange={updateBudget}
-              minValue={0}
-              className="w-40 shrink-0"
             />
           </ToggleRow>
         )}
