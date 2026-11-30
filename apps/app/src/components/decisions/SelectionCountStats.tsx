@@ -32,11 +32,12 @@ export function SelectionCountStats({
     : null;
 
   return (
-    // Held to the page width while the list under it runs full width; with
-    // the body's padding and the list's gap, 2rem above and below.
+    // Held to the page width while the list under it runs full width. The
+    // margins even out the space around it: the list's gap and the toolbar's
+    // own padding put 2.75rem below, so the top is made up to the same.
     <StatCardGroup
       aria-live="polite"
-      className="mx-auto mt-4 mb-2 w-full max-w-page sm:mt-0"
+      className="mx-auto mt-7 mb-2 w-full max-w-page sm:mt-3"
     >
       {/* Turnout is the one figure fetched here; without it the rest stand. */}
       <APIErrorBoundary fallbacks={{ default: () => null }}>
