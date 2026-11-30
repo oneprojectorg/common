@@ -99,7 +99,8 @@ describe.concurrent('profile.list', () => {
     };
   };
 
-  // Stops after more items than expected, so a cursor loop can't spin forever.
+  // Stops after more items or pages than expected, so a cursor loop can't
+  // spin forever, even on empty pages.
   const listAllPages = async (
     caller: ReturnType<typeof createCaller>,
     // The list input is optional (`void | undefined | {...}`); Omit on that
@@ -115,6 +116,7 @@ describe.concurrent('profile.list', () => {
   ) => {
     const ids: string[] = [];
     let cursor: string | null = null;
+    let pages = 0;
     do {
       const page: Awaited<ReturnType<typeof caller.list>> = await caller.list({
         ...input,
@@ -122,7 +124,8 @@ describe.concurrent('profile.list', () => {
       });
       ids.push(...page.items.map((item) => item.id));
       cursor = page.next;
-    } while (cursor && ids.length <= expectedCount);
+      pages++;
+    } while (cursor && ids.length <= expectedCount && pages <= expectedCount);
     return ids;
   };
 
@@ -199,7 +202,7 @@ describe.concurrent('profile.list', () => {
     );
 
     // Equal sorted lists of unique ids also rule out duplicates.
-    expect(allIds.sort()).toEqual(profileIds.sort());
+    expect([...allIds].sort()).toEqual([...profileIds].sort());
   });
 
   it('should eventually return null next cursor', async ({
