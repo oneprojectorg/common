@@ -1372,6 +1372,8 @@
       "pointsHint": "Minden szavazólap 5 pontot ad az 1. helyen rangsorolt javaslatnak, 4-et a 2.-nak, és így tovább, az 5. vagy későbbi helyért 1 pont jár. Egy javaslat pontjai az összes szavazólapról összeadódnak.",
       "votersHint": "Hány szavazólap rangsorolta ezt a javaslatot bármelyik helyen. A sorrendet először a pontok döntik el. Ha két javaslat pontszáma azonos, az kerül előre, amelyik több szavazólapon szerepel.",
       "rankedFirstHint": "Hány szavazólap tette ezt a javaslatot az első helyre.",
+      "columnHintLabel": "A(z) {column} oszlopról",
+      "placeBadge": "#{place}",
       "costLabel": "Költség",
       "skippedBadge": "Kihagyva",
       "skippedReason": "Költsége {cost}. Csak {available} maradt, amikor sorra került.",

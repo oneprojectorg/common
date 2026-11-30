@@ -1372,6 +1372,8 @@
       "pointsHint": "Warqad kasta oo cod ah waxay siisaa doorashadeeda 1aad 5 dhibcood, tan 2aad 4, sidaas ayayna u socotaa ilaa 1 dhibic oo la siiyo doorashada 5aad ama wixii ka dambeeya. Dhibcaha soo jeedintu waxay isugu geeyaan dhammaan warqadaha codka.",
       "votersHint": "Immisa warqadood oo cod ah ayaa soo jeedintan meel kasta ku darajeeyay. Dhibcaha ayaa marka hore go'aamiya kala horraynta. Marka laba soo jeedin ay dhibco isku mid yihiin, tan ku jirta warqado badan ayaa hor marta.",
       "rankedFirstHint": "Immisa warqadood oo cod ah ayaa soo jeedintan kaalinta koowaad geliyay.",
+      "columnHintLabel": "Ku saabsan {column}",
+      "placeBadge": "#{place}",
       "costLabel": "Kharashka",
       "skippedBadge": "Waa laga booday",
       "skippedReason": "Kharashkiisu waa {cost}. Kaliya {available} ayaa hadhay markii uu soo gaadhay.",

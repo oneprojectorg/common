@@ -410,11 +410,13 @@ describe.concurrent('advancePhase', () => {
       d.id,
       c.id,
     ]);
-    expect(candidates.selectionCount).toMatchObject([
+    expect(candidates.selectionCount).toEqual([
       {
         proposalId: a.id,
         position: 1,
         rankPoints: 10,
+        voteCount: 2,
+        firstRankCount: 2,
         cost: 400,
         budgetAvailable: 1000,
         isSelected: true,
@@ -423,6 +425,8 @@ describe.concurrent('advancePhase', () => {
         proposalId: b.id,
         position: 2,
         rankPoints: 8,
+        voteCount: 2,
+        firstRankCount: 0,
         cost: 500,
         budgetAvailable: 600,
         isSelected: true,
@@ -430,6 +434,9 @@ describe.concurrent('advancePhase', () => {
       {
         proposalId: d.id,
         position: 3,
+        rankPoints: 5,
+        voteCount: 2,
+        firstRankCount: 0,
         cost: 300,
         budgetAvailable: 100,
         isSelected: false,
@@ -438,6 +445,8 @@ describe.concurrent('advancePhase', () => {
         proposalId: c.id,
         position: 4,
         rankPoints: 3,
+        voteCount: 1,
+        firstRankCount: 0,
         cost: 100,
         budgetAvailable: 100,
         isSelected: true,
@@ -462,6 +471,49 @@ describe.concurrent('advancePhase', () => {
       { id: c.id, selectionRank: 4, rankPoints: 3 },
       { id: d.id, selectionRank: null, rankPoints: null },
     ]);
+
+    // Confirmed: the list is the admin's now, so the count is not offered.
+    const confirmed = await caller.decision.listSelectionCandidates({
+      processInstanceId: instanceId,
+    });
+    expect(confirmed.selectionCount).toEqual([]);
+  });
+
+  it('follows a chosen sort order instead of the held count', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId } = await seedRankedBudgetVoting(
+      testData,
+      task.id,
+    );
+    await setPhaseBudgets(instanceId, { submission: 1, voting: 1000 });
+    await holdPhaseSelection(instanceId, 'voting');
+    await callAdvancePhase(
+      { setup, dbInstance: await reloadInstance(instanceId) },
+      { fromPhaseId: 'voting', toPhaseId: 'results' },
+    );
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const [oldest, newest] = await Promise.all([
+      caller.decision.listSelectionCandidates({
+        processInstanceId: instanceId,
+        sortOrder: 'oldest',
+      }),
+      caller.decision.listSelectionCandidates({
+        processInstanceId: instanceId,
+        sortOrder: 'newest',
+      }),
+    ]);
+
+    const createdAt = oldest.items.map((item) => item.createdAt ?? '');
+    expect(createdAt).toEqual([...createdAt].sort());
+    expect(newest.items.map(({ id }) => id)).toEqual(
+      oldest.items.map(({ id }) => id).reverse(),
+    );
+    // The count itself still comes back for the columns.
+    expect(oldest.selectionCount).toHaveLength(4);
   });
 
   it('fails the transition when the departing phase has no budget setting', async ({

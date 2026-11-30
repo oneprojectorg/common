@@ -205,9 +205,12 @@ function PhaseDetailForm({
 
   // Replaces the phase's settings whole, so a cleared budget drops its key.
   const updateBudget = (budget: number | null) => {
-    const { budget: _budget, ...rest } = phase?.settings ?? {};
+    const { budget: _budget, ...otherSettings } = phase?.settings ?? {};
     updatePhase({
-      settings: budget !== null && budget > 0 ? { ...rest, budget } : rest,
+      settings:
+        budget !== null && budget > 0
+          ? { ...otherSettings, budget }
+          : otherSettings,
     });
   };
 

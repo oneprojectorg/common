@@ -1372,6 +1372,8 @@
       "pointsHint": "Chaque bulletin donne 5 points à son 1er choix, 4 à son 2e, et ainsi de suite jusqu’à 1 point pour un 5e choix ou au-delà. Les points d’une proposition s’additionnent sur tous les bulletins.",
       "votersHint": "Nombre de bulletins ayant classé cette proposition, quelle que soit la position. Les points décident d’abord de l’ordre. Si deux propositions sont à égalité de points, celle qui figure sur le plus de bulletins passe devant.",
       "rankedFirstHint": "Nombre de bulletins ayant placé cette proposition en premier.",
+      "columnHintLabel": "À propos de {column}",
+      "placeBadge": "#{place}",
       "costLabel": "Coût",
       "skippedBadge": "Ignorée",
       "skippedReason": "Coûte {cost}. Il ne restait que {available} quand son tour est venu.",

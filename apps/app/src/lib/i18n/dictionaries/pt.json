@@ -1372,6 +1372,8 @@
       "pointsHint": "Cada cédula dá 5 pontos à sua 1.ª escolha, 4 à 2.ª e assim por diante, até 1 ponto para a 5.ª escolha ou posteriores. Os pontos de uma proposta somam-se em todas as cédulas.",
       "votersHint": "Quantas cédulas classificaram esta proposta em qualquer posição. Os pontos decidem primeiro a ordem. Quando duas propostas empatam em pontos, fica à frente a que aparece em mais cédulas.",
       "rankedFirstHint": "Quantas cédulas colocaram esta proposta em primeiro lugar.",
+      "columnHintLabel": "Sobre {column}",
+      "placeBadge": "#{place}",
       "costLabel": "Custo",
       "skippedBadge": "Ignorada",
       "skippedReason": "Custa {cost}. Só restavam {available} quando chegou a sua vez.",

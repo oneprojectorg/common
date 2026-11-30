@@ -1,4 +1,5 @@
 import { type DbClient, db as defaultDb } from '@op/db/client';
+import { logger } from '@op/logging';
 import { z } from 'zod';
 
 import {
@@ -52,6 +53,12 @@ export async function getInboundSelection({
   }
 
   const stored = storedCountSchema.safeParse(inbound.transitionData);
+  if (!stored.success && hasStoredCount(inbound.transitionData)) {
+    logger.warn('Stored selection count does not match its schema', {
+      processInstanceId,
+      phaseId,
+    });
+  }
 
   return {
     isConfirmed: inbound.selectionConfirmedAt !== null,
@@ -69,6 +76,11 @@ export async function getInboundSelection({
 }
 
 const storedCountSchema = z.object({ selectionCount: selectionCountSchema });
+
+const hasStoredCount = (transitionData: unknown): boolean =>
+  typeof transitionData === 'object' &&
+  transitionData !== null &&
+  'selectionCount' in transitionData;
 
 const readNumber = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;

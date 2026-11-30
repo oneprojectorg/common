@@ -32,7 +32,7 @@ import { Link, useTranslations } from '@/lib/i18n';
 
 import { getBudgetCurrency } from './BudgetDisplay';
 import { AdvanceToggleButton } from './selection/AdvanceToggleButton';
-import { AwardCell } from './selection/AwardCell';
+import { AwardCell, AwardColumnLabel } from './selection/AwardCell';
 import { ProposalRowMenu } from './selection/ProposalRowMenu';
 import { SelectionCard } from './selection/SelectionCard';
 import { SelectionCategoryChips } from './selection/SelectionCategoryChips';
@@ -127,8 +127,12 @@ export const SelectableProposalsTable = ({
     ? proposals.filter((proposal) => !isBelowLine(proposal))
     : proposals;
   const belowLine = drawsBudgetLine ? proposals.filter(isBelowLine) : [];
+  // A selected proposal is never folded: confirming acts on it.
+  const foldable = belowLine.filter(
+    (proposal) => !selectedSet.has(proposal.id),
+  );
   const budgetLineToggle =
-    belowLine.length > 0 ? (
+    foldable.length > 0 ? (
       <Button
         variant="outline"
         size="sm"
@@ -139,7 +143,7 @@ export const SelectableProposalsTable = ({
           isBelowLineShown
             ? 'decisions.review.hideBelowBudgetLine'
             : 'decisions.review.showBelowBudgetLine',
-          { count: belowLine.length },
+          { count: foldable.length },
         )}
         {isBelowLineShown ? (
           <LuChevronUp aria-hidden />
@@ -148,7 +152,9 @@ export const SelectableProposalsTable = ({
         )}
       </Button>
     ) : null;
-  const shownBelowLine = isBelowLineShown ? belowLine : [];
+  const shownBelowLine = isBelowLineShown
+    ? belowLine
+    : belowLine.filter((proposal) => selectedSet.has(proposal.id));
 
   const rowProps = (proposal: Proposal): SelectableRowProps => ({
     proposal,
@@ -223,15 +229,21 @@ export const SelectableProposalsTable = ({
             <>
               <TableHead className="text-end">
                 {t('decisions.review.pointsLabel')}
-                <ColumnHint>{t('decisions.review.pointsHint')}</ColumnHint>
+                <ColumnHint column={t('decisions.review.pointsLabel')}>
+                  {t('decisions.review.pointsHint')}
+                </ColumnHint>
               </TableHead>
               <TableHead className="text-end">
                 {t('decisions.review.votersLabel')}
-                <ColumnHint>{t('decisions.review.votersHint')}</ColumnHint>
+                <ColumnHint column={t('decisions.review.votersLabel')}>
+                  {t('decisions.review.votersHint')}
+                </ColumnHint>
               </TableHead>
               <TableHead className="text-end">
                 {t('decisions.review.rankedFirstLabel')}
-                <ColumnHint>{t('decisions.review.rankedFirstHint')}</ColumnHint>
+                <ColumnHint column={t('decisions.review.rankedFirstLabel')}>
+                  {t('decisions.review.rankedFirstHint')}
+                </ColumnHint>
               </TableHead>
               <TableHead className="text-end">
                 {t('decisions.review.costLabel')}
@@ -245,7 +257,7 @@ export const SelectableProposalsTable = ({
           ) : null}
           {awards ? (
             <TableHead className="text-end">
-              {t('decisions.review.awardLabel')}
+              <AwardColumnLabel />
             </TableHead>
           ) : (
             <TableHead className="w-32 text-end">
@@ -467,7 +479,7 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
         {count ? (
           <>
             <span className="text-sm text-muted-foreground tabular-nums">
-              #{count.position}
+              {t('decisions.review.placeBadge', { place: count.position })}
             </span>
             {count.rankPoints !== null ? (
               <span className="text-base">
@@ -527,8 +539,20 @@ const CountCell = ({ children }: { children: ReactNode }) => (
   </TableCell>
 );
 
-/** An info button beside a column header; hovering or focusing it explains the column. */
-function ColumnHint({ children }: { children: string }) {
+/**
+ * An info button beside a column header; hovering or focusing it explains the
+ * column. The button is named for the column and described by the hint, so
+ * the sentence does not become part of the header's name.
+ */
+function ColumnHint({
+  column,
+  children,
+}: {
+  column: string;
+  children: string;
+}) {
+  const t = useTranslations();
+
   return (
     <Tooltip>
       <TooltipTrigger
@@ -536,7 +560,8 @@ function ColumnHint({ children }: { children: string }) {
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label={children}
+            aria-label={t('decisions.review.columnHintLabel', { column })}
+            aria-description={children}
             className="ms-1 align-middle text-muted-foreground"
           >
             <LuInfo aria-hidden />

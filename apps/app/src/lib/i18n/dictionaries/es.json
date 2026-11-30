@@ -1372,6 +1372,8 @@
       "pointsHint": "Cada papeleta da 5 puntos a su 1.ª opción, 4 a la 2.ª y así hasta 1 punto para la 5.ª opción o posteriores. Los puntos de una propuesta se suman entre todas las papeletas.",
       "votersHint": "Cuántas papeletas clasificaron esta propuesta en cualquier posición. Los puntos deciden primero el orden. Si dos propuestas empatan en puntos, va primero la que aparece en más papeletas.",
       "rankedFirstHint": "Cuántas papeletas pusieron esta propuesta en primer lugar.",
+      "columnHintLabel": "Acerca de {column}",
+      "placeBadge": "#{place}",
       "costLabel": "Coste",
       "skippedBadge": "Omitida",
       "skippedReason": "Cuesta {cost}. Solo quedaban {available} cuando llegó su turno.",
