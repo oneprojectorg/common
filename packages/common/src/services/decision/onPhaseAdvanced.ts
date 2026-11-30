@@ -81,13 +81,19 @@ function trackPhaseAdvanced({
 }): void {
   // A scheduled advance has no user, so it is attributed to the instance
   // without creating a PostHog person for it.
-  const distinctId = input.triggeredByUserId ?? input.instanceId;
-  const properties = {
+  const { triggeredByUserId } = input;
+  const phaseProperties = {
     from_phase_id: input.fromPhaseId,
     to_phase_id: input.toPhaseId,
-    trigger: input.triggeredByUserId ? 'manual' : 'automatic',
-    ...(input.triggeredByUserId ? {} : { $process_person_profile: false }),
   };
+  const distinctId = triggeredByUserId ?? input.instanceId;
+  const properties = triggeredByUserId
+    ? { ...phaseProperties, trigger: 'manual' }
+    : {
+        ...phaseProperties,
+        trigger: 'automatic',
+        $process_person_profile: false,
+      };
 
   void trackPhaseTransitionConfirmed(distinctId, input.instanceId, properties);
 
