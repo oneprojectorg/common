@@ -73,6 +73,10 @@ export const LoginPanel = () => {
     clearPhoneFlow,
   } = useAuthPanelStore();
 
+  // Stays true after a successful verify, so the button cannot be pressed
+  // again while the page unloads.
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   /** Lands the visitor wherever the email flow would have landed them. */
   const finishSignIn = useCallback(() => {
     // The phone fields persist, so without this the next visit to /login in
@@ -211,19 +215,15 @@ export const LoginPanel = () => {
     }
   };
 
-  // Stays true after a successful verify, so the button cannot be pressed
-  // again while the page unloads.
-  const [isVerifying, setIsVerifying] = useState(false);
-
   const isLoading =
-    isVerifying || (isPhone ? phoneFlow.isLoading : login.isFetching);
+    isSubmitting || (isPhone ? phoneFlow.isLoading : login.isFetching);
 
   const verifyCode = async () => {
-    if (isVerifying) {
+    if (isSubmitting) {
       return;
     }
 
-    setIsVerifying(true);
+    setIsSubmitting(true);
     let isSignedIn = false;
     try {
       isSignedIn = isPhone
@@ -231,7 +231,7 @@ export const LoginPanel = () => {
         : await handleTokenSubmit();
     } finally {
       if (!isSignedIn) {
-        setIsVerifying(false);
+        setIsSubmitting(false);
       }
     }
   };

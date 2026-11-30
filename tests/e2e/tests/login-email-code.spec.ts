@@ -71,16 +71,18 @@ test.describe('Login by email code', () => {
       await route.continue();
     });
 
-    await page
-      .getByRole('textbox', { name: 'Enter verification code' })
-      .fill(code);
+    try {
+      await page
+        .getByRole('textbox', { name: 'Enter verification code' })
+        .fill(code);
 
-    // A loading Button hides its label, so its name is the spinner's.
-    const verifyButton = page.getByRole('button', { name: 'Loading' });
-    await expect(verifyButton).toHaveAttribute('aria-busy', 'true');
-    await expect(verifyButton).toBeDisabled();
-
-    releaseVerify();
+      // A loading Button hides its label, so its name is the spinner's.
+      const verifyButton = page.getByRole('button', { name: 'Loading' });
+      await expect(verifyButton).toHaveAttribute('aria-busy', 'true');
+      await expect(verifyButton).toBeDisabled();
+    } finally {
+      releaseVerify();
+    }
 
     await expect(page).not.toHaveURL(/\/login/, { timeout: 20_000 });
     await expect(
