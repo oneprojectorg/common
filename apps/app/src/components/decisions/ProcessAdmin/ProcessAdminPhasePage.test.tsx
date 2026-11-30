@@ -724,6 +724,25 @@ describe('ProcessAdminPhasePage', () => {
     );
   });
 
+  it('starts a new window rather than run one across an earlier phase', () => {
+    query.phases = [
+      {
+        ...review,
+        startDate: '2026-04-10T00:00:00.000Z',
+        endDate: '2026-04-15T00:00:00.000Z',
+      },
+      { ...vote, startDate: undefined, endDate: undefined },
+    ];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(dateButton('Voting window'));
+    fireEvent.click(day('2026-04-09'));
+    fireEvent.click(day('2026-04-16'));
+    fireEvent.click(day('2026-04-20'));
+
+    expect(dateButton('Voting window').textContent).toBe('Apr 16 - Apr 20');
+  });
+
   it('sets a results phase to one day', () => {
     const results = {
       ...review,

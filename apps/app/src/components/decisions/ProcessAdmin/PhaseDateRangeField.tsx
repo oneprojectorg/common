@@ -106,11 +106,16 @@ export function PhaseDateRangeField({
                 setRangeStart(day);
                 return;
               }
-              if (day < rangeStart) {
-                commit(day, rangeStart);
+              const [from, to] =
+                day < rangeStart ? [day, rangeStart] : [rangeStart, day];
+              // A window cannot run across an earlier phase's, so that click starts a new one.
+              if (
+                taken.some((window) => window.from <= to && window.to >= from)
+              ) {
+                setRangeStart(day);
                 return;
               }
-              commit(rangeStart, day);
+              commit(from, to);
             }}
           />
         )}
