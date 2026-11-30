@@ -27,7 +27,6 @@ const readStatus = async (instanceId: string) => {
   return instance.status;
 };
 
-/** Rewrites one phase row's end date; `undefined` clears it. */
 const setPhaseEndDate = async (
   instanceId: string,
   phaseId: string,
@@ -45,11 +44,6 @@ const setPhaseEndDate = async (
     .where(eq(processPhases.id, row.id));
 };
 
-/**
- * Turns an instance into a legacy one: phases live only in instanceData, with
- * the given end dates, and no phase rows exist. The phase profiles go too
- * (they cascade to the rows), as neither existed before phases became rows.
- */
 const makeLegacyInstance = async (
   instanceId: string,
   endDates: Record<string, string>,
@@ -109,7 +103,6 @@ describe.concurrent('completeEndedDecisions', () => {
     expect(first.failed).toBe(0);
     await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
 
-    // No longer published, so the second sweep leaves it alone.
     const second = await completeEndedDecisions();
     expect(second.failed).toBe(0);
     await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
@@ -127,7 +120,6 @@ describe.concurrent('completeEndedDecisions', () => {
     });
     const instanceId = setup.instance.instance.id;
 
-    // Still in 'initial'; both end dates in the past.
     await setPhaseEndDate(instanceId, 'initial', PAST);
     await setPhaseEndDate(instanceId, 'final', PAST);
 
@@ -291,7 +283,6 @@ describe.concurrent('completeEndedDecisions', () => {
     await completeEndedDecisions();
     await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
 
-    // 'final' is no longer the last phase, so the decision has somewhere to go.
     await updateDecisionInstance({
       instanceId,
       phases: [

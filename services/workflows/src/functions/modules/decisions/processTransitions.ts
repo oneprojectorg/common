@@ -30,8 +30,6 @@ export const processTransitions = inngest.createFunction(
       });
     }
 
-    // After the transitions, so a decision whose final transition fired in
-    // this run completes now instead of on tomorrow's run.
     const completion = await step.run('complete-ended-decisions', async () => {
       return await completeEndedDecisions();
     });

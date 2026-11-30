@@ -12,14 +12,6 @@ export interface CompleteEndedDecisionsResult {
   errors: Array<{ processInstanceId: string; error: string }>;
 }
 
-/**
- * Mark every published decision whose last phase has ended as completed
- * (see `isDecisionComplete` for the exact rule). Called by cron after
- * `processDecisionsTransitions`, so a decision whose final transition fired
- * in the same run completes immediately instead of a day later. Idempotent
- * and unbounded by date, so the first run also completes decisions that
- * ended before this sweep existed.
- */
 export async function completeEndedDecisions({
   now = new Date().toISOString(),
 }: { now?: string } = {}): Promise<CompleteEndedDecisionsResult> {
@@ -29,10 +21,6 @@ export async function completeEndedDecisions({
     errors: [],
   };
 
-  // Phase end dates live in jsonb (phase rows, with the instanceData
-  // fallback), so the candidate set narrows on the status column in SQL and
-  // the end-date check runs here. This is a full sweep, not a user-facing
-  // paginated read.
   const published = await db
     .select({
       id: processInstances.id,
@@ -54,8 +42,6 @@ export async function completeEndedDecisions({
     }
 
     try {
-      // Optimistic lock, as in advancePhase: a concurrent advance or status
-      // change makes this a no-op and the next run re-evaluates.
       const updated = await db
         .update(processInstances)
         .set({ status: ProcessStatus.COMPLETED, updatedAt: now })
