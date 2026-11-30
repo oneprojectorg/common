@@ -1379,7 +1379,7 @@
       "budgetLineLabel": "Xadka miisaaniyadda. Waxaa hadhay {left}.",
       "hideBelowBudgetLine": "{count, plural, one {Qari # soo-jeedin oo ka hooseysa xadka miisaaniyadda} other {Qari # soo-jeedimood oo ka hooseeya xadka miisaaniyadda}}",
       "showBelowBudgetLine": "{count, plural, one {Muuji # soo-jeedin oo ka hooseysa xadka miisaaniyadda} other {Muuji # soo-jeedimood oo ka hooseeya xadka miisaaniyadda}}",
-      "valueOfTotal": "<highlight>{value}</highlight> ka mid ah {total}",
+      "valueOfTotal": "{value} <detail>ka mid ah {total}</detail>",
       "countSelectedNote": "Tirintu way dooratay kan.",
       "countNotSelectedNote": "Tirintu ma dooran kan."
     },

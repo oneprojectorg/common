@@ -1379,7 +1379,7 @@
       "budgetLineLabel": "Limite du budget. Il reste {left}.",
       "hideBelowBudgetLine": "{count, plural, one {Masquer # proposition sous la ligne budgétaire} other {Masquer # propositions sous la ligne budgétaire}}",
       "showBelowBudgetLine": "{count, plural, one {Afficher # proposition sous la ligne budgétaire} other {Afficher # propositions sous la ligne budgétaire}}",
-      "valueOfTotal": "<highlight>{value}</highlight> sur {total}",
+      "valueOfTotal": "{value} <detail>sur {total}</detail>",
       "countSelectedNote": "Le décompte a sélectionné cette proposition.",
       "countNotSelectedNote": "Le décompte n’a pas sélectionné cette proposition."
     },

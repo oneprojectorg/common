@@ -1379,7 +1379,7 @@
       "budgetLineLabel": "Budget line. {left} is left.",
       "hideBelowBudgetLine": "{count, plural, one {Hide # proposal below the budget line} other {Hide # proposals below the budget line}}",
       "showBelowBudgetLine": "{count, plural, one {Show # proposal below the budget line} other {Show # proposals below the budget line}}",
-      "valueOfTotal": "<highlight>{value}</highlight> of {total}",
+      "valueOfTotal": "{value} <detail>of {total}</detail>",
       "countSelectedNote": "The count selected this.",
       "countNotSelectedNote": "The count did not select this."
     },

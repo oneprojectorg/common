@@ -1379,7 +1379,7 @@
       "budgetLineLabel": "বাজেট সীমা। {left} বাকি আছে।",
       "hideBelowBudgetLine": "{count, plural, one {বাজেট রেখার নিচের #টি প্রস্তাব লুকান} other {বাজেট রেখার নিচের #টি প্রস্তাব লুকান}}",
       "showBelowBudgetLine": "{count, plural, one {বাজেট রেখার নিচের #টি প্রস্তাব দেখান} other {বাজেট রেখার নিচের #টি প্রস্তাব দেখান}}",
-      "valueOfTotal": "{total}-এর মধ্যে <highlight>{value}</highlight>",
+      "valueOfTotal": "<detail>{total}-এর মধ্যে</detail> {value}",
       "countSelectedNote": "গণনায় এটি নির্বাচিত হয়েছিল।",
       "countNotSelectedNote": "গণনায় এটি নির্বাচিত হয়নি।"
     },

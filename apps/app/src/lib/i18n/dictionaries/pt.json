@@ -1379,7 +1379,7 @@
       "budgetLineLabel": "Linha do orçamento. Restam {left}.",
       "hideBelowBudgetLine": "{count, plural, one {Ocultar # proposta abaixo da linha do orçamento} other {Ocultar # propostas abaixo da linha do orçamento}}",
       "showBelowBudgetLine": "{count, plural, one {Mostrar # proposta abaixo da linha do orçamento} other {Mostrar # propostas abaixo da linha do orçamento}}",
-      "valueOfTotal": "<highlight>{value}</highlight> de {total}",
+      "valueOfTotal": "{value} <detail>de {total}</detail>",
       "countSelectedNote": "A contagem selecionou esta proposta.",
       "countNotSelectedNote": "A contagem não selecionou esta proposta."
     },

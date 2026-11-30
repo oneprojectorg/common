@@ -4,7 +4,7 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { formatCurrency } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
 import type { MoneyAmount } from '@op/common/client';
-import { Card, CardContent } from '@op/sense/Card';
+import { StatCard, StatCardDetail, StatCardGroup } from '@op/sense/StatCard';
 import { useFormatter } from 'next-intl';
 import { type ReactNode, Suspense } from 'react';
 
@@ -32,10 +32,7 @@ export function SelectionCountStats({
     : null;
 
   return (
-    <div
-      aria-live="polite"
-      className="grid auto-cols-fr gap-6 md:grid-flow-col"
-    >
+    <StatCardGroup aria-live="polite">
       {/* Turnout is the one figure fetched here; without it the rest stand. */}
       <APIErrorBoundary fallbacks={{ default: () => null }}>
         <Suspense fallback={null}>
@@ -43,12 +40,12 @@ export function SelectionCountStats({
         </Suspense>
       </APIErrorBoundary>
       <StatCard label={t('proposalsSelectedStat')}>
-        <StatValue>{format.number(numSelected)}</StatValue>
+        {format.number(numSelected)}
       </StatCard>
       {allocated && total ? (
         <StatCard label={t('totalAllocatedStat')}>
           {processBudget === undefined ? (
-            <StatValue>{total}</StatValue>
+            total
           ) : (
             <ValueOfTotal
               value={total}
@@ -61,7 +58,7 @@ export function SelectionCountStats({
           )}
         </StatCard>
       ) : null}
-    </div>
+    </StatCardGroup>
   );
 }
 
@@ -82,34 +79,13 @@ function VotersStat({ processInstanceId }: { processInstanceId: string }) {
   );
 }
 
-const StatCard = ({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) => (
-  <Card>
-    <CardContent className="flex flex-col gap-1">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="text-sm text-muted-foreground">{children}</span>
-    </CardContent>
-  </Card>
-);
-
-const StatValue = ({ children }: { children: ReactNode }) => (
-  <span className="font-serif text-headline text-foreground tabular-nums">
-    {children}
-  </span>
-);
-
-/** The figure at headline size, and what it is out of beside it in small type. */
+/** The figure, and what it is out of beside it in small type. */
 function ValueOfTotal({ value, total }: { value: string; total: string }) {
   const t = useTranslations('decisions.review');
 
   return t.rich('valueOfTotal', {
     value,
     total,
-    highlight: (chunks: ReactNode) => <StatValue>{chunks}</StatValue>,
+    detail: (chunks: ReactNode) => <StatCardDetail>{chunks}</StatCardDetail>,
   });
 }
