@@ -1,6 +1,6 @@
 'use client';
 
-import { formatDate, formatDateRange } from '@/utils/formatting';
+import { formatDateRange } from '@/utils/formatting';
 import { Button } from '@op/sense/Button';
 import { Calendar } from '@op/sense/Calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@op/sense/Popover';
@@ -38,12 +38,7 @@ export function PhaseDateRangeField({
   const taken = getTakenRanges(earlierWindows);
   const firstFree = getFirstFreeDay(earlierWindows);
   const text = single
-    ? value.startDate || value.endDate
-      ? formatDate(value.startDate ?? value.endDate, locale, {
-          month: 'short',
-          day: 'numeric',
-        })
-      : ''
+    ? formatDateRange(value.startDate ?? value.endDate, undefined, locale)
     : formatDateRange(value.startDate, value.endDate, locale);
 
   const commit = (from: Date, to: Date) => {
@@ -125,7 +120,7 @@ export function PhaseDateRangeField({
 }
 
 /** Stored days are UTC midnight; noon local keeps the calendar on the same day in every time zone. */
-export function toCalendarDay(stored: string | undefined): Date | undefined {
+function toCalendarDay(stored: string | undefined): Date | undefined {
   if (!stored) {
     return undefined;
   }
@@ -141,7 +136,7 @@ export function toCalendarDay(stored: string | undefined): Date | undefined {
   );
 }
 
-export function toStoredDay(day: Date): string {
+function toStoredDay(day: Date): string {
   return new Date(
     Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()),
   ).toISOString();
