@@ -1,3 +1,7 @@
+import {
+  trackPhaseTransitionConfirmed,
+  trackResultsPhaseReached,
+} from '@op/analytics';
 import { Events, event } from '@op/events';
 import { logger } from '@op/logging';
 
@@ -13,6 +17,8 @@ export interface OnPhaseAdvancedInput {
   toPhaseId: string;
   phases: PhaseInstanceData[];
   advanceResult: AdvancePhaseResult & { conflict: false };
+  /** Auth user id of the admin who advanced the phase. Omit for a scheduled advance. */
+  triggeredByUserId?: string;
 }
 
 /**
@@ -40,11 +46,14 @@ export async function onPhaseAdvanced(
       });
     });
 
+  const isResultsPhase = isLastPhase(input.toPhaseId, input.phases);
+  trackPhaseAdvanced({ input, isResultsPhase });
+
   if (targetPhase && isReviewPhase(targetPhase)) {
     await runGenerateReviewAssignments(input);
   }
 
-  if (isLastPhase(input.toPhaseId, input.phases)) {
+  if (isResultsPhase) {
     // Best-effort: processResults stamps its own failure row; don't abort the post-advance flow.
     try {
       await processResults({ processInstanceId: input.instanceId });
@@ -54,5 +63,29 @@ export async function onPhaseAdvanced(
         error,
       });
     }
+  }
+}
+
+function trackPhaseAdvanced({
+  input,
+  isResultsPhase,
+}: {
+  input: OnPhaseAdvancedInput;
+  isResultsPhase: boolean;
+}): void {
+  // A scheduled advance has no user, so it is attributed to the instance
+  // without creating a PostHog person for it.
+  const distinctId = input.triggeredByUserId ?? input.instanceId;
+  const properties = {
+    from_phase_id: input.fromPhaseId,
+    to_phase_id: input.toPhaseId,
+    trigger: input.triggeredByUserId ? 'manual' : 'automatic',
+    ...(input.triggeredByUserId ? {} : { $process_person_profile: false }),
+  };
+
+  void trackPhaseTransitionConfirmed(distinctId, input.instanceId, properties);
+
+  if (isResultsPhase) {
+    void trackResultsPhaseReached(distinctId, input.instanceId, properties);
   }
 }
