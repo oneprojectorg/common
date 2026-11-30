@@ -16,7 +16,7 @@ import {
   TableRow,
 } from '@op/sense/Table';
 import { useFormatter } from 'next-intl';
-import { Suspense } from 'react';
+import { Suspense, useDeferredValue, useId } from 'react';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
@@ -28,10 +28,13 @@ export const PendingInvitesTable = ({
   searchQuery: string;
 }) => {
   const t = useTranslations();
+  const headingId = useId();
+  // Keeps the previous result, and its status region, mounted while the next search loads.
+  const deferredSearchQuery = useDeferredValue(searchQuery);
 
   return (
     <section className="mt-8">
-      <Header2 className="mb-4 text-title">
+      <Header2 id={headingId} className="mb-4 text-title">
         {t('admin.pendingInvitesTitle')}
       </Header2>
       <APIErrorBoundary
@@ -44,7 +47,10 @@ export const PendingInvitesTable = ({
         }}
       >
         <Suspense fallback={<Skeleton className="h-24 w-full" />}>
-          <PendingInvitesTableSuspense searchQuery={searchQuery} />
+          <PendingInvitesTableSuspense
+            searchQuery={deferredSearchQuery}
+            headingId={headingId}
+          />
         </Suspense>
       </APIErrorBoundary>
     </section>
@@ -53,8 +59,10 @@ export const PendingInvitesTable = ({
 
 const PendingInvitesTableSuspense = ({
   searchQuery,
+  headingId,
 }: {
   searchQuery: string;
+  headingId: string;
 }) => {
   const t = useTranslations();
   const [{ items: invites, hasMore }] =
@@ -62,39 +70,41 @@ const PendingInvitesTableSuspense = ({
       query: searchQuery,
     });
 
-  if (invites.length === 0) {
-    return (
-      <p className="text-muted-foreground" role="status">
-        {t('admin.noPendingInvitesEmpty')}
-      </p>
-    );
-  }
-
   return (
     <>
       <p className="sr-only" role="status">
         {t('admin.pendingInvitesCount', { count: invites.length })}
       </p>
-      <Table aria-label={t('admin.pendingInvitesTitle')}>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t('Email')}</TableHead>
-            <TableHead>{t('admin.processColumn')}</TableHead>
-            <TableHead>{t('Role')}</TableHead>
-            <TableHead>{t('admin.invitedColumn')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {invites.map((invite) => (
-            <PendingInviteRow key={invite.id} invite={invite} />
-          ))}
-        </TableBody>
-      </Table>
-      {hasMore ? (
-        <p className="mt-4 text-muted-foreground">
-          {t('admin.pendingInvitesTruncatedHint', { count: invites.length })}
+      {invites.length === 0 ? (
+        <p className="text-muted-foreground">
+          {t('admin.noPendingInvitesEmpty')}
         </p>
-      ) : null}
+      ) : (
+        <>
+          <Table aria-labelledby={headingId}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('Email')}</TableHead>
+                <TableHead>{t('admin.processColumn')}</TableHead>
+                <TableHead>{t('Role')}</TableHead>
+                <TableHead>{t('admin.invitedColumn')}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {invites.map((invite) => (
+                <PendingInviteRow key={invite.id} invite={invite} />
+              ))}
+            </TableBody>
+          </Table>
+          {hasMore ? (
+            <p className="mt-4 text-muted-foreground">
+              {t('admin.pendingInvitesTruncatedHint', {
+                count: invites.length,
+              })}
+            </p>
+          ) : null}
+        </>
+      )}
     </>
   );
 };

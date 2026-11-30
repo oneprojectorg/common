@@ -1,6 +1,7 @@
 import { db } from '@op/db/client';
 import { EntityType } from '@op/db/schema';
 
+import type { AccessRoleMinimal } from '../access/schemas/accessRole';
 import { escapeLikePattern } from '../decision/utils/search';
 
 const PENDING_INVITES_LIMIT = 50;
@@ -9,7 +10,7 @@ type PendingInvite = {
   id: string;
   email: string;
   createdAt: string | null;
-  accessRole: { id: string; name: string; description: string | null };
+  accessRole: AccessRoleMinimal;
   processInstance: { id: string; name: string } | null;
 };
 
