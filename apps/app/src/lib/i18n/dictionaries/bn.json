@@ -2255,7 +2255,18 @@
       "adminAdded": "<bdi>{name}</bdi> এখন একজন অ্যাডমিন।",
       "adminRemoved": "<bdi>{name}</bdi> আর অ্যাডমিন নন।",
       "adminInviteWithdrawn": "<bdi>{name}</bdi>-এর আমন্ত্রণ প্রত্যাহার করা হয়েছে।",
-      "adminSearchError": "লোকজন খোঁজা যায়নি। আবার চেষ্টা করুন।"
+      "adminSearchError": "লোকজন খোঁজা যায়নি। আবার চেষ্টা করুন।",
+      "phaseOptionsTitle": "বিকল্প",
+      "phaseOption": {
+        "privateSubmissions": "ব্যক্তিগত জমা",
+        "privateSubmissionsDescription": "মানুষ যা পাঠায় তা কেবল আয়োজকরাই দেখতে পান।",
+        "editAfterSubmitting": "জমা দেওয়ার পরে সম্পাদনা",
+        "editAfterSubmittingDescription": "পর্যায় শেষ না হওয়া পর্যন্ত লেখকরা পরিবর্তন করতে পারেন।",
+        "blindReview": "অন্ধ পর্যালোচনা",
+        "blindReviewDescription": "পর্যালোচকরা একে অপরের স্কোর দেখতে পান না।",
+        "revisionRequests": "সংশোধনের অনুরোধ",
+        "revisionRequestsDescription": "পর্যালোচকরা পরিবর্তনের জন্য একটি প্রস্তাব ফেরত পাঠাতে পারেন।"
+      }
     }
   },
   "loadingProgress": "লোড হচ্ছে...",

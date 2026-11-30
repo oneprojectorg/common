@@ -992,6 +992,78 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(dateButton('Review period').hasAttribute('disabled')).toBe(true);
   });
+
+  it('offers a collecting phase its options and saves the whole rule set', () => {
+    query.phases = [
+      { ...review, rules: { proposals: { submit: true, edit: true } } },
+    ];
+    renderPage('a1b2c3d4');
+
+    const editAfter = screen.getByRole('switch', {
+      name: 'Edit after submitting',
+    });
+    expect(editAfter.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('switch', { name: 'Blind review' })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Private submissions' }),
+    );
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            proposals: { submit: true, edit: true, defaults: { hidden: true } },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('starts a review phase blind, and opens its reviews when switched off', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const blind = screen.getByRole('switch', { name: 'Blind review' });
+    expect(blind.getAttribute('aria-checked')).toBe('true');
+    expect(
+      screen
+        .getByRole('switch', { name: 'Revision requests' })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
+
+    fireEvent.click(blind);
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rules: { reviews: { submit: true, openReviews: true } } },
+      },
+    ]);
+  });
+
+  it('has no options card on a voting phase', () => {
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    expect(screen.queryByText('Options')).toBeNull();
+  });
+
+  it('locks the options of a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    expect(
+      screen
+        .getByRole('switch', { name: 'Blind review' })
+        .hasAttribute('data-disabled'),
+    ).toBe(true);
+  });
 });
 
 const dateButton = (title: string) =>

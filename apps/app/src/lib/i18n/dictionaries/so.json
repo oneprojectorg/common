@@ -2255,7 +2255,18 @@
       "adminAdded": "<bdi>{name}</bdi> hadda waa maamule.",
       "adminRemoved": "<bdi>{name}</bdi> mar dambe maamule ma aha.",
       "adminInviteWithdrawn": "Casuumaadda <bdi>{name}</bdi> waa la joojiyay.",
-      "adminSearchError": "Dadka lama raadin karin. Isku day mar kale."
+      "adminSearchError": "Dadka lama raadin karin. Isku day mar kale.",
+      "phaseOptionsTitle": "Doorashooyin",
+      "phaseOption": {
+        "privateSubmissions": "Soo gudbin gaar ah",
+        "privateSubmissionsDescription": "Waxa dadku soo diraan waxaa arka qabanqaabiyeyaasha oo keliya.",
+        "editAfterSubmitting": "Wax ka beddel kadib soo gudbinta",
+        "editAfterSubmittingDescription": "Qorayaashu wax way ka beddeli karaan ilaa wejigu xirmo.",
+        "blindReview": "Dib-u-eegis indha-la'aan ah",
+        "blindReviewDescription": "Dib-u-eegayaashu ma arkaan dhibcaha midba midka kale siiyay.",
+        "revisionRequests": "Codsiyada dib-u-habeynta",
+        "revisionRequestsDescription": "Dib-u-eegayaashu waxay soo celin karaan soo jeedin si wax looga beddelo."
+      }
     }
   },
   "loadingProgress": "Waa la soo rarayaa...",

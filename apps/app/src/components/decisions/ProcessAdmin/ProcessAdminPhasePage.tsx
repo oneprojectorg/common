@@ -26,6 +26,7 @@ import { useTranslations } from '@/lib/i18n';
 import { ButtonLink } from '@/components/ButtonLink';
 
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
+import { PhaseOptionsCard } from './PhaseOptionsCard';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
 import { getAdminPhaseKind } from './adminPhaseKind';
@@ -218,6 +219,12 @@ function PhaseEditor({
               earlierPhases={earlierPhases}
               disabled={!canEdit}
               onChange={draft.setWindow}
+            />
+            <PhaseOptionsCard
+              kind={kind}
+              rules={draft.values.rules}
+              disabled={!canEdit}
+              onChange={(rules) => draft.setField('rules', rules)}
             />
           </PhaseSettingsColumn>
         </PhaseColumns>

@@ -2255,7 +2255,18 @@
       "adminAdded": "<bdi>{name}</bdi> mostantól adminisztrátor.",
       "adminRemoved": "<bdi>{name}</bdi> már nem adminisztrátor.",
       "adminInviteWithdrawn": "<bdi>{name}</bdi> meghívója visszavonva.",
-      "adminSearchError": "Nem sikerült személyeket keresni. Próbálja újra."
+      "adminSearchError": "Nem sikerült személyeket keresni. Próbálja újra.",
+      "phaseOptionsTitle": "Beállítások",
+      "phaseOption": {
+        "privateSubmissions": "Privát beküldések",
+        "privateSubmissionsDescription": "A beküldött anyagokat csak a szervezők látják.",
+        "editAfterSubmitting": "Szerkesztés beküldés után",
+        "editAfterSubmittingDescription": "A szerzők a szakasz lezárásáig módosíthatnak.",
+        "blindReview": "Vak értékelés",
+        "blindReviewDescription": "Az értékelők nem látják egymás pontszámait.",
+        "revisionRequests": "Átdolgozási kérések",
+        "revisionRequestsDescription": "Az értékelők módosításra visszaküldhetnek egy javaslatot."
+      }
     }
   },
   "loadingProgress": "Betöltés...",

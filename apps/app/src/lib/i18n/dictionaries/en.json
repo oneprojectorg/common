@@ -2255,7 +2255,18 @@
       "adminAdded": "<bdi>{name}</bdi> is now an admin.",
       "adminRemoved": "<bdi>{name}</bdi> is no longer an admin.",
       "adminInviteWithdrawn": "The invitation to <bdi>{name}</bdi> was withdrawn.",
-      "adminSearchError": "Could not search for people. Try again."
+      "adminSearchError": "Could not search for people. Try again.",
+      "phaseOptionsTitle": "Options",
+      "phaseOption": {
+        "privateSubmissions": "Private submissions",
+        "privateSubmissionsDescription": "Only organizers see what people send in.",
+        "editAfterSubmitting": "Edit after submitting",
+        "editAfterSubmittingDescription": "Authors can revise until the phase closes.",
+        "blindReview": "Blind review",
+        "blindReviewDescription": "Reviewers can’t see each other’s scores.",
+        "revisionRequests": "Revision requests",
+        "revisionRequestsDescription": "Reviewers can send a proposal back for changes."
+      }
     }
   },
   "loadingProgress": "Loading...",
