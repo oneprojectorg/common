@@ -8,6 +8,7 @@ import {
 import { logger } from '@op/logging';
 
 import { CommonError, NotFoundError } from '../../utils';
+import { getInboundSelection } from './getInboundSelection';
 import {
   type PhaseScopedInstance,
   getProposalIdsForPhase,
@@ -106,12 +107,19 @@ async function runProcessResults({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  const [selectedProposalIds, voterCount] = await Promise.all([
-    proposalIds
-      ? [...proposalIds]
-      : getProposalIdsForPhase({ instance: resolvedInstance, db: tx }),
-    fetchVoterCount({ db: tx, processInstanceId }),
-  ]);
+  const [selectedProposalIds, voterCount, inboundSelection] = await Promise.all(
+    [
+      proposalIds
+        ? [...proposalIds]
+        : getProposalIdsForPhase({ instance: resolvedInstance, db: tx }),
+      fetchVoterCount({ db: tx, processInstanceId }),
+      getInboundSelection({
+        processInstanceId,
+        phaseId: resolvedInstance.currentStateId,
+        db: tx,
+      }),
+    ],
+  );
 
   return writeResultRow({
     tx,
@@ -120,6 +128,12 @@ async function runProcessResults({
     selectedProposalIds,
     voterCount,
     allocations,
+    positions: new Map(
+      selectedProposalIds.flatMap((id) => {
+        const position = inboundSelection?.outcomes.get(id)?.position;
+        return typeof position === 'number' ? [[id, position]] : [];
+      }),
+    ),
   });
 }
 
@@ -163,6 +177,7 @@ async function writeResultRow({
   selectedProposalIds,
   voterCount,
   allocations,
+  positions = new Map(),
 }: {
   tx: DbClient;
   processInstanceId: string;
@@ -170,7 +185,13 @@ async function writeResultRow({
   selectedProposalIds: string[];
   voterCount: number;
   allocations?: ReadonlyMap<string, number>;
+  /** Each proposal's place in the selection pipeline's order, where it has one. */
+  positions?: ReadonlyMap<string, number>;
 }): Promise<string> {
+  // No pipeline order means one shared rank. Under one, a proposal the admin
+  // added has no place and sorts after those that do.
+  const hasPipelineOrder = positions.size > 0;
+
   const [row] = await tx
     .insert(decisionProcessResults)
     .values({
@@ -194,7 +215,9 @@ async function writeResultRow({
         return {
           processResultId: row.id,
           proposalId,
-          selectionRank: 0,
+          selectionRank: hasPipelineOrder
+            ? (positions.get(proposalId) ?? null)
+            : 0,
           // numeric column: drizzle takes it as a string to keep precision.
           allocated: amount === undefined ? null : String(amount),
         };

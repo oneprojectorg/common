@@ -15,3 +15,7 @@ export function getPipelineMetadata(
 
   return isObject ? { ...metadata } : {};
 }
+
+/** A number the pipeline stored in metadata; null for anything else. */
+export const readNumber = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;

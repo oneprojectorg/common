@@ -48,6 +48,9 @@ export async function executeSelectionPipeline(
 
       // Update current proposals
       currentProposals = result.proposals;
+      if (result.walked) {
+        context.walked = result.walked;
+      }
 
       // Store output
       const outputName = block.output || `block_${block.id}_output`;

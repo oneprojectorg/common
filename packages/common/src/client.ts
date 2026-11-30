@@ -496,3 +496,9 @@ export {
   type DashboardPeriod,
   type DashboardSurveyResult,
 } from './services/platform/dashboard/schemas';
+export {
+  type SelectionCountRow,
+  selectionCountRowSchema,
+  type SelectionSortOrder,
+  selectionSortOrderSchema,
+} from './services/decision/schemas/selectionCount';

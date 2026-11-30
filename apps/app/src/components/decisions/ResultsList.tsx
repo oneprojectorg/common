@@ -2,6 +2,16 @@
 
 import { formatAwardedAmount } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
+import { Badge } from '@op/sense/Badge';
+import { Button } from '@op/sense/Button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@op/sense/Dialog';
 import {
   Empty,
   EmptyDescription,
@@ -51,6 +61,9 @@ export const ResultsList = ({
   }
 
   const showVotes = slug !== 'cowop' && Boolean(resultStats?.membersVoted);
+  const countedByPoints = proposals.some(
+    (proposal) => proposal.rankPoints != null,
+  );
 
   return (
     <ProposalListSection
@@ -58,6 +71,7 @@ export const ResultsList = ({
         count: total,
       })}
     >
+      {countedByPoints ? <HowResultsWereCounted /> : null}
       <ProposalMasonry>
         {proposals.map((proposal) => {
           const viewHref = proposalHref({
@@ -88,6 +102,17 @@ export const ResultsList = ({
               headerBadge={null}
               showMetrics
               totalVotes={showVotes ? (proposal.voteCount ?? 0) : undefined}
+              status={
+                proposal.rankPoints != null &&
+                proposal.selectionRank != null ? (
+                  <Badge variant="secondary">
+                    {t('decisions.rankPointsBadge', {
+                      place: proposal.selectionRank,
+                      points: proposal.rankPoints,
+                    })}
+                  </Badge>
+                ) : undefined
+              }
               awardedLabel={
                 awardedText ? (
                   <StatusBadge variant="success" icon={false}>
@@ -100,6 +125,25 @@ export const ResultsList = ({
         })}
       </ProposalMasonry>
     </ProposalListSection>
+  );
+};
+
+const HowResultsWereCounted = () => {
+  const t = useTranslations('decisions');
+  return (
+    <Dialog>
+      <DialogTrigger
+        render={<Button variant="link" className="-mt-2 self-start px-0" />}
+      >
+        {t('howResultsCountedAction')}
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('pointsOrderTitle')}</DialogTitle>
+          <DialogDescription>{t('pointsOrderBody')}</DialogDescription>
+        </DialogHeader>
+      </DialogContent>
+    </Dialog>
   );
 };
 

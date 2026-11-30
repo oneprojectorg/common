@@ -41,6 +41,7 @@ export class BudgetBlock implements BlockExecutor<BudgetBlockType> {
     }
 
     const accepted: Proposal[] = [];
+    const walkedProposals: Proposal[] = [];
     let acceptedTotal = 0;
     let walkUnit: AmountUnit | undefined;
 
@@ -61,11 +62,6 @@ export class BudgetBlock implements BlockExecutor<BudgetBlockType> {
           );
         }
       }
-      const total = sumAmounts([acceptedTotal, cost]);
-      if (!isAtMost({ amount: total, limit: budget })) {
-        continue;
-      }
-
       const walked: Proposal = structuredClone(proposal);
       setValueByPath(walked, 'metadata.position', index + 1);
       setValueByPath(walked, 'metadata.cost', cost);
@@ -74,10 +70,16 @@ export class BudgetBlock implements BlockExecutor<BudgetBlockType> {
         'metadata.budgetAvailable',
         sumAmounts([budget, -acceptedTotal]),
       );
+      walkedProposals.push(walked);
+
+      const total = sumAmounts([acceptedTotal, cost]);
+      if (!isAtMost({ amount: total, limit: budget })) {
+        continue;
+      }
       accepted.push(walked);
       acceptedTotal = total;
     }
 
-    return { proposals: accepted };
+    return { proposals: accepted, walked: walkedProposals };
   }
 }
