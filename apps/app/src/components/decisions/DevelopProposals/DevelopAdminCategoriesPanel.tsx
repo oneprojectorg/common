@@ -20,13 +20,11 @@ import { useFormatter } from 'next-intl';
 import { type ReactNode, Suspense } from 'react';
 import { LuLeaf } from 'react-icons/lu';
 
-import { useTranslations } from '@/lib/i18n';
-
-import { ButtonLink } from '@/components/ButtonLink';
+import { Link, useTranslations } from '@/lib/i18n';
 
 import { getCategoryConfirmedAt } from './developCategoryStatus';
 
-/** Each category's name links to that category's page at `getCategoryHref`. */
+/** Each category row links to that category's page at `getCategoryHref`. */
 export function DevelopAdminCategoriesPanel({
   processInstanceId,
   getCategoryHref,
@@ -149,16 +147,16 @@ function CategoryRow({
   const isConfirmed = getCategoryConfirmedAt(status) !== null;
 
   return (
-    <TableRow>
+    // `transform-gpu` is load-bearing: WebKit ignores `position: relative` on
+    // a <tr>, so without it the link's ::after overlay covers the whole table.
+    <TableRow className="relative transform-gpu">
       <TableRowHeader className="py-4 whitespace-normal">
-        <ButtonLink
-          variant="link"
-          size="inline"
+        <Link
           href={href}
-          className="justify-start text-start whitespace-normal text-foreground"
+          className="static text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
         >
           <bdi>{category.name}</bdi>
-        </ButtonLink>
+        </Link>
       </TableRowHeader>
       <TableCell className="py-4 tabular-nums">{sourceCount}</TableCell>
       <TableCell className="py-4 tabular-nums">
