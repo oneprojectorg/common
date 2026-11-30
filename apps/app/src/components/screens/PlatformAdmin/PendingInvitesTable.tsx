@@ -28,7 +28,7 @@ export const PendingInvitesTable = ({
 }: {
   searchQuery: string;
 }) => {
-  const t = useTranslations();
+  const t = useTranslations('admin');
   const headingId = useId();
   // Keeps the previous result on screen while the next search loads.
   const deferredSearchQuery = useDeferredValue(searchQuery);
@@ -45,7 +45,7 @@ export const PendingInvitesTable = ({
         {statusMessage}
       </p>
       <Header2 id={headingId} className="mb-4 text-title">
-        {t('admin.pendingInvitesTitle')}
+        {t('pendingInvitesTitle')}
       </Header2>
       <APIErrorBoundary
         resetKeys={[deferredSearchQuery]}
@@ -76,17 +76,18 @@ const PendingInvitesTableSuspense = ({
   headingId: string;
   onStatusMessageChange: (message: string) => void;
 }) => {
-  const t = useTranslations();
+  const t = useTranslations('admin');
+  const tShared = useTranslations();
   const [{ items: invites, hasMore }] =
     trpc.platform.admin.listPendingInvites.useSuspenseQuery({
       query: searchQuery,
     });
-  const truncatedHint = t('admin.pendingInvitesTruncatedHint', {
+  const truncatedHint = t('pendingInvitesTruncatedHint', {
     count: invites.length,
   });
   const statusMessage = hasMore
     ? truncatedHint
-    : t('admin.pendingInvitesCount', { count: invites.length });
+    : t('pendingInvitesCount', { count: invites.length });
 
   useEffect(() => {
     onStatusMessageChange(statusMessage);
@@ -95,18 +96,16 @@ const PendingInvitesTableSuspense = ({
   return (
     <>
       {invites.length === 0 ? (
-        <p className="text-muted-foreground">
-          {t('admin.noPendingInvitesEmpty')}
-        </p>
+        <p className="text-muted-foreground">{t('noPendingInvitesEmpty')}</p>
       ) : (
         <>
           <Table aria-labelledby={headingId}>
             <TableHeader>
               <TableRow>
-                <TableHead>{t('Email')}</TableHead>
-                <TableHead>{t('admin.processColumn')}</TableHead>
-                <TableHead>{t('Role')}</TableHead>
-                <TableHead>{t('admin.invitedColumn')}</TableHead>
+                <TableHead>{tShared('Email')}</TableHead>
+                <TableHead>{t('processColumn')}</TableHead>
+                <TableHead>{tShared('Role')}</TableHead>
+                <TableHead>{t('invitedColumn')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -129,8 +128,8 @@ const PendingInvitesLoadError = ({
 }: {
   onStatusMessageChange: (message: string) => void;
 }) => {
-  const t = useTranslations();
-  const message = t('admin.pendingInvitesLoadError');
+  const t = useTranslations('admin');
+  const message = t('pendingInvitesLoadError');
 
   useEffect(() => {
     onStatusMessageChange(message);
@@ -142,7 +141,9 @@ const PendingInvitesLoadError = ({
 const PendingInviteRow = ({ invite }: { invite: PendingInvite }) => {
   return (
     <TableRow>
-      <TableCell>{invite.email}</TableCell>
+      <TableCell>
+        <bdi>{invite.email}</bdi>
+      </TableCell>
       <TableCell>
         {invite.processInstance ? (
           <Link href={`/admin/decisions/${invite.processInstance.id}`}>
