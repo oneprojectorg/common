@@ -1779,6 +1779,7 @@
       "noSourcesDescription": "تظهر هنا مقترحات المرحلة السابقة.",
       "noAssignedSourcesDescription": "لم يتم تعيين أي مقترحات لك بعد.",
       "searchEntriesLabel": "ابحث حسب العنوان",
+      "searchSourcesLabel": "ابحث حسب العنوان",
       "statusColumn": "الحالة",
       "untitledEntry": "بلا عنوان",
       "entryDeliberatingStatus": "قيد المداولة",
@@ -1839,7 +1840,8 @@
       "decisionColumn": "القرار",
       "sourceAdvancingStatus": "يتقدم",
       "sourceUnderConsiderationStatus": "قيد الدراسة",
-      "noFilteredSourcesDescription": "جرّب فئة أخرى."
+      "noMatchingSourcesDescription": "جرّب بحثًا آخر.",
+      "noFilteredSourcesDescription": "جرّب بحثًا آخر أو فئة أخرى."
     },
     "suggestedWinnersHint": "اخترنا المقترحات الفائزة المقترحة بناءً على قواعد التصويت والميزانية الإجمالية.",
     "votingOpenHeading": "حان وقت التصويت.",

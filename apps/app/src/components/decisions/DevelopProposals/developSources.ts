@@ -20,18 +20,22 @@ export function getDevelopSourcesInput({
   sourcePhaseId,
   scope,
   categoryId,
+  search,
 }: {
   processInstanceId: string;
   sourcePhaseId: string;
   scope: DevelopSourceScope;
   /** Keeps the sources of one category. Omit for every source in scope. */
   categoryId?: string;
+  /** Keeps the sources whose title matches. Omit for every source. */
+  search?: string;
 }) {
   return {
     processInstanceId,
     phaseIds: [sourcePhaseId],
     scope,
     categoryIds: categoryId ? [categoryId] : undefined,
+    search: search || undefined,
     limit: PROPOSALS_PAGE_LIMIT,
   };
 }

@@ -16,7 +16,7 @@ import {
   nextCursor,
   resolveReviewSettings,
 } from '@op/common/client';
-import { useInfiniteScroll } from '@op/hooks';
+import { useDebounce, useInfiniteScroll } from '@op/hooks';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import {
@@ -44,7 +44,9 @@ import {
   type MouseEventHandler,
   type ReactNode,
   useCallback,
+  useDeferredValue,
   useMemo,
+  useState,
   useTransition,
 } from 'react';
 import { LuCheck, LuLeaf, LuPencil } from 'react-icons/lu';
@@ -53,6 +55,7 @@ import { Link, useRouter, useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
+import { FilterBar, FilterBarSearch, FilterBarStart } from '../FilterBar';
 import { useOpenProposalInSheet } from '../ProposalSheet/proposalSheetState';
 import {
   decisionProposalDevelopHref,
@@ -92,6 +95,15 @@ interface SourcesTableProps {
   /** Show the overall-recommendation column: the caller may read the reviews. */
   showRecommendations: boolean;
   decisionSlug: string;
+  search: SourcesSearch;
+}
+
+interface SourcesSearch {
+  /** The text in the search box. */
+  value: string;
+  onChange: (value: string) => void;
+  /** The term the rows are read for, which lags the box. */
+  query: string;
 }
 
 const RECOMMENDATION_INTENT: Record<RecommendationValue, StatusDotIntent> = {
@@ -110,7 +122,8 @@ const RECOMMENDATION_INTENT: Record<RecommendationValue, StatusDotIntent> = {
  * sees every source; anyone else sees the sources assigned to them.
  *
  * The list comes page by page from the API in its own order (newest first);
- * nothing is sorted or filtered here.
+ * the search by title also runs in the API, so nothing is sorted or filtered
+ * here.
  */
 export function DevelopSourcesPanel(props: DevelopSourcesPanelProps) {
   return (
@@ -170,6 +183,10 @@ function SourcesPanelShell({
   renderTable: (props: SourcesTableProps) => ReactNode;
 }) {
   const scope = getDevelopSourceScope(instance);
+  const [search, setSearch] = useState('');
+  const [debouncedSearch] = useDebounce(search.trim(), 200);
+  // Deferred so the current rows stay on screen while the next ones load.
+  const searchQuery = useDeferredValue(debouncedSearch);
 
   if (!sourcePhase) {
     return (
@@ -206,6 +223,7 @@ function SourcesPanelShell({
         category,
         showRecommendations: canReadReviews,
         decisionSlug,
+        search: { value: search, onChange: setSearch, query: searchQuery },
       })}
     </ProposalReviewDecorationProvider>
   );
@@ -345,6 +363,7 @@ function useDevelopSourcesPage({
   sourcePhaseId,
   scope,
   category,
+  search,
 }: SourcesTableProps) {
   const [data, { fetchNextPage, hasNextPage, isFetchingNextPage }] =
     trpc.decision.listDevelopSources.useSuspenseInfiniteQuery(
@@ -353,6 +372,7 @@ function useDevelopSourcesPage({
         sourcePhaseId,
         scope,
         categoryId: category?.id,
+        search: search.query,
       }),
       { getNextPageParam: nextCursor },
     );
@@ -385,6 +405,7 @@ function SourcesTable({
   scope,
   category,
   showRecommendations,
+  search,
   sourcesPage,
   renderTitle,
   renderActions,
@@ -398,14 +419,23 @@ function SourcesTable({
 
   return (
     <div className="flex flex-col gap-10">
-      {/* The Entries tab's search row's height, so the count holds still
-          across tabs. */}
-      <div aria-live="polite" className="flex min-h-11 items-center">
-        <SourcesCountHeading count={total} category={category} />
-      </div>
+      <FilterBar>
+        <FilterBarStart>
+          {/* The Entries tab's search row's height, so the count holds still
+              across tabs. */}
+          <div aria-live="polite" className="flex min-h-11 items-center">
+            <SourcesCountHeading count={total} category={category} />
+          </div>
+          <FilterBarSearch
+            value={search.value}
+            onChange={search.onChange}
+            label={t('develop.searchSourcesLabel')}
+          />
+        </FilterBarStart>
+      </FilterBar>
 
       {sources.length === 0 ? (
-        <NoSourcesEmpty scope={scope} />
+        <SourcesEmpty scope={scope} isSearching={Boolean(search.query)} />
       ) : (
         <div className="flex flex-col">
           <Table
@@ -738,6 +768,45 @@ export function NoSourcesEmpty({ scope }: { scope: DevelopSourceScope }) {
       </EmptyHeader>
     </Empty>
   );
+}
+
+/** What the Proposals tab shows when a search or a filter keeps no source. */
+export function NoMatchingSourcesEmpty({
+  description,
+}: {
+  description: string;
+}) {
+  const t = useTranslations();
+
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <LuLeaf aria-hidden className="size-5" />
+        </EmptyMedia>
+        <EmptyTitle render={<h3 />}>{t('No results')}</EmptyTitle>
+        <EmptyDescription>{description}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
+}
+
+function SourcesEmpty({
+  scope,
+  isSearching,
+}: {
+  scope: DevelopSourceScope;
+  isSearching: boolean;
+}) {
+  const t = useTranslations('decisions.develop');
+
+  if (isSearching) {
+    return (
+      <NoMatchingSourcesEmpty description={t('noMatchingSourcesDescription')} />
+    );
+  }
+
+  return <NoSourcesEmpty scope={scope} />;
 }
 
 /** The server refuses a caller who confirmed their work with a 409. */

@@ -34,6 +34,7 @@ import {
   DevelopSourcesEmpty,
   DevelopSourcesNextPage,
   DevelopSourcesProvider,
+  DevelopSourcesSearch,
   DevelopSourcesTable,
   useDevelopSources,
 } from './DevelopSourcesParts';
@@ -108,6 +109,7 @@ export function DevelopAdminSourcesPanel({
                   </Suspense>
                 </APIErrorBoundary>
               </div>
+              <DevelopSourcesSearch />
             </FilterBarStart>
             <FilterBarEnd>
               <APIErrorBoundary fallbacks={{ default: () => null }}>

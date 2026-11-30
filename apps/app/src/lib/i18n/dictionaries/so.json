@@ -1779,6 +1779,7 @@
       "noSourcesDescription": "Soo jeedinta wejigii hore halkan ayay ka muuqdaan.",
       "noAssignedSourcesDescription": "Wali laguuma xilsaarin wax soo jeedin ah.",
       "searchEntriesLabel": "Ku raadi cinwaanka",
+      "searchSourcesLabel": "Ku raadi cinwaanka",
       "statusColumn": "Xaalad",
       "untitledEntry": "Aan cinwaan lahayn",
       "entryDeliberatingStatus": "Wadatashi socda",
@@ -1839,7 +1840,8 @@
       "decisionColumn": "Go'aan",
       "sourceAdvancingStatus": "Horumaraya",
       "sourceUnderConsiderationStatus": "Waa la tixgelinayaa",
-      "noFilteredSourcesDescription": "Isku day qayb kale."
+      "noMatchingSourcesDescription": "Isku day raadin kale.",
+      "noFilteredSourcesDescription": "Isku day raadin kale ama qayb kale."
     },
     "suggestedWinnersHint": "Waxaan dooranay soo jeedimaha guusha helay ee la soo jeediyay iyadoo lagu salaynayo xeerarka codeynta iyo wadarta miisaaniyada.",
     "votingOpenHeading": "WAA WAKHTIGII CODAYNTA.",

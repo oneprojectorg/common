@@ -1779,6 +1779,7 @@
       "noSourcesDescription": "Les propositions de la phase précédente s’affichent ici.",
       "noAssignedSourcesDescription": "Aucune proposition ne vous est encore assignée.",
       "searchEntriesLabel": "Rechercher par titre",
+      "searchSourcesLabel": "Rechercher par titre",
       "statusColumn": "Statut",
       "untitledEntry": "Sans titre",
       "entryDeliberatingStatus": "En délibération",
@@ -1839,7 +1840,8 @@
       "decisionColumn": "Décision",
       "sourceAdvancingStatus": "Avance",
       "sourceUnderConsiderationStatus": "À l'étude",
-      "noFilteredSourcesDescription": "Essayez une autre catégorie."
+      "noMatchingSourcesDescription": "Essayez une autre recherche.",
+      "noFilteredSourcesDescription": "Essayez une autre recherche ou catégorie."
     },
     "suggestedWinnersHint": "Nous avons sélectionné les propositions gagnantes suggérées en fonction des règles de vote et du budget total.",
     "votingOpenHeading": "C'EST L'HEURE DE VOTER.",

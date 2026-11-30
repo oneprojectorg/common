@@ -1779,6 +1779,7 @@
       "noSourcesDescription": "Itt jelennek meg az előző szakasz javaslatai.",
       "noAssignedSourcesDescription": "Még nincs hozzád rendelt javaslat.",
       "searchEntriesLabel": "Keresés cím alapján",
+      "searchSourcesLabel": "Keresés cím alapján",
       "statusColumn": "Állapot",
       "untitledEntry": "Cím nélküli",
       "entryDeliberatingStatus": "Tanácskozás alatt",
@@ -1839,7 +1840,8 @@
       "decisionColumn": "Döntés",
       "sourceAdvancingStatus": "Továbbjut",
       "sourceUnderConsiderationStatus": "Mérlegelés alatt",
-      "noFilteredSourcesDescription": "Próbálj másik kategóriát."
+      "noMatchingSourcesDescription": "Próbálj másik keresést.",
+      "noFilteredSourcesDescription": "Próbálj másik keresést vagy kategóriát."
     },
     "suggestedWinnersHint": "A javasolt nyertes javaslatokat a szavazási szabályok és a teljes költségvetés alapján választottuk ki.",
     "votingOpenHeading": "ITT AZ IDEJE SZAVAZNI.",
