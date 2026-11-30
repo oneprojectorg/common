@@ -100,7 +100,7 @@ export const SelectableProposalsTable = ({
   selectedIds,
   onToggle,
   getProposalHref,
-  showVotes = false,
+  showVotes: showVotesColumn = false,
   count,
   isCountOrder = false,
   showBudget: showBudgetColumn = true,
@@ -112,6 +112,7 @@ export const SelectableProposalsTable = ({
   const selectedSet = new Set(selectedIds);
   const showCount = (count?.size ?? 0) > 0;
   const showBudget = showBudgetColumn && !awards && !showCount;
+  const showVotes = showVotesColumn && !showCount;
   const [isBelowLineShown, setIsBelowLineShown] = useState(false);
   // The place of the last proposal the count selected.
   const budgetLine = Math.max(
@@ -122,7 +123,7 @@ export const SelectableProposalsTable = ({
   );
   const isBelowLine = (proposal: Proposal) =>
     (count?.get(proposal.id)?.position ?? Infinity) > budgetLine;
-  const drawsBudgetLine = showCount && isCountOrder && budgetLine > 0;
+  const drawsBudgetLine = isCountOrder && budgetLine > 0;
   const aboveLine = drawsBudgetLine
     ? proposals.filter((proposal) => !isBelowLine(proposal))
     : proposals;
@@ -160,7 +161,7 @@ export const SelectableProposalsTable = ({
     proposal,
     isSelected: selectedSet.has(proposal.id),
     href: getProposalHref?.(proposal),
-    showVotes: showVotes && !showCount,
+    showVotes,
     showCount,
     count: count?.get(proposal.id),
     isSkipped:
@@ -227,32 +228,24 @@ export const SelectableProposalsTable = ({
           ) : null}
           {showCount ? (
             <>
-              <TableHead className="text-end">
-                {t('decisions.review.pointsLabel')}
-                <ColumnHint column={t('decisions.review.pointsLabel')}>
-                  {t('decisions.review.pointsHint')}
-                </ColumnHint>
-              </TableHead>
-              <TableHead className="text-end">
-                {t('decisions.review.votersLabel')}
-                <ColumnHint column={t('decisions.review.votersLabel')}>
-                  {t('decisions.review.votersHint')}
-                </ColumnHint>
-              </TableHead>
-              <TableHead className="text-end">
-                {t('decisions.review.rankedFirstLabel')}
-                <ColumnHint column={t('decisions.review.rankedFirstLabel')}>
-                  {t('decisions.review.rankedFirstHint')}
-                </ColumnHint>
-              </TableHead>
-              <TableHead className="text-end">
-                {t('decisions.review.costLabel')}
-              </TableHead>
+              <CountHead
+                label={t('decisions.review.pointsLabel')}
+                hint={t('decisions.review.pointsHint')}
+              />
+              <CountHead
+                label={t('decisions.review.votersLabel')}
+                hint={t('decisions.review.votersHint')}
+              />
+              <CountHead
+                label={t('decisions.review.rankedFirstLabel')}
+                hint={t('decisions.review.rankedFirstHint')}
+              />
+              <CountHead label={t('decisions.review.costLabel')} />
             </>
           ) : (
             <TableHead>{t('decisions.categoryLabel')}</TableHead>
           )}
-          {showVotes && !showCount ? (
+          {showVotes ? (
             <TableHead>{t('decisions.review.votesLabel')}</TableHead>
           ) : null}
           {awards ? (
@@ -537,6 +530,13 @@ const CountCell = ({ children }: { children: ReactNode }) => (
   <TableCell className="text-end tabular-nums">
     {children ?? <span className="text-sm text-muted-foreground">—</span>}
   </TableCell>
+);
+
+const CountHead = ({ label, hint }: { label: string; hint?: string }) => (
+  <TableHead className="text-end">
+    {label}
+    {hint ? <ColumnHint column={label}>{hint}</ColumnHint> : null}
+  </TableHead>
 );
 
 /**

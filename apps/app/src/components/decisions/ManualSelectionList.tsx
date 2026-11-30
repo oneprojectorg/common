@@ -97,7 +97,9 @@ export const ManualSelectionList = ({
     () => new Map(selectionCount?.map((row) => [row.proposalId, row])),
     [selectionCount],
   );
-  const sortOrder = chosenSortOrder ?? (count.size > 0 ? 'funding' : 'votes');
+  const hasCount = count.size > 0;
+  const sortOrder =
+    chosenSortOrder ?? candidatesQuery.data?.sortOrder ?? 'votes';
 
   // Keyed by the inbound transition, so a revert and re-advance starts clean.
   const [selectedIds, setSelectedIds] = useManualSelection(
@@ -386,7 +388,7 @@ export const ManualSelectionList = ({
   return (
     <ProposalCardDialogProvider mergePhaseId={previousPhaseId}>
       <div className="relative flex flex-col gap-6 pb-20">
-        {count.size > 0 ? (
+        {hasCount ? (
           <SelectionCountStats
             processInstanceId={instanceId}
             numSelected={numSelected}
@@ -396,7 +398,7 @@ export const ManualSelectionList = ({
         ) : null}
         <ManualSelectionToolbar
           count={candidates.length}
-          hasFundingOrder={count.size > 0}
+          hasFundingOrder={hasCount}
           categories={categories}
           filters={toolbarFilters}
           onChange={handleToolbarChange}

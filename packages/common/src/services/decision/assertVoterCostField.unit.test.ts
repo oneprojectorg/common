@@ -10,6 +10,7 @@ import { db } from '@op/db/client';
 import { ValidationError } from '../../utils';
 import { assertVoterCostField } from './assertVoterCostField';
 import type { DecisionInstanceData } from './schemas/instanceData';
+import { rankedChoiceBudgetPipeline } from './selectionPipeline/rankedChoiceBudgetPipeline';
 import type { ProposalTemplateSchema } from './types';
 
 const PROCESS_ID = 'process-1';
@@ -112,6 +113,33 @@ describe('assertVoterCostField', () => {
         processId: PROCESS_ID,
       }),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('rejects a selection budget when the template collects no budget', async () => {
+    const withCount = (proposalTemplate: ProposalTemplateSchema) => {
+      const data = instanceData({ proposalTemplate });
+      return {
+        ...data,
+        phases: data.phases.map((phase) =>
+          phase.phaseId === 'voting'
+            ? { ...phase, selectionPipeline: rankedChoiceBudgetPipeline }
+            : phase,
+        ),
+      };
+    };
+
+    await expect(
+      assertVoterCostField({
+        instanceData: withCount(template({})),
+        processId: PROCESS_ID,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      assertVoterCostField({
+        instanceData: withCount(budgetTemplate),
+        processId: PROCESS_ID,
+      }),
+    ).resolves.toBeUndefined();
   });
 
   it('reads the process schema when the instance carries no template', async () => {

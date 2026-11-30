@@ -752,6 +752,13 @@ describe.concurrent('updateDecisionInstance', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
+      proposalTemplate: {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          budget: { type: 'object', 'x-format': 'money' },
+        },
+      },
     });
     const instanceId = setup.instance.instance.id;
     const caller = await createAuthenticatedCaller(setup.userEmail);
@@ -2062,6 +2069,44 @@ describe.concurrent('updateDecisionInstance', () => {
         ],
       }),
     ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+  });
+
+  it('rejects a ranked selection budget when the template prices nothing', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: {
+        type: 'object',
+        properties: { title: { type: 'string' } },
+      },
+    });
+
+    const instance = setup.instance;
+    const phaseId = await getFirstPhaseId(instance.instance.id);
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.updateDecisionInstance({
+        instanceId: instance.instance.id,
+        phases: [
+          {
+            phaseId,
+            rules: { voting: { submit: true, ranked: true } },
+            settings: { budget: 5000 },
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+
+    const stored = (await loadInstancePhases(instance.instance.id)).find(
+      (p) => p.phaseId === phaseId,
+    );
+    expect(stored?.selectionPipeline?.blocks).toEqual([]);
   });
 });
 

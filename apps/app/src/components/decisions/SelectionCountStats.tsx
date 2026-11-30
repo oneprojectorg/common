@@ -10,6 +10,7 @@ import { Suspense } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { DecisionStat, DecisionStats } from './DecisionStats';
+import { ParticipantsVotedStat } from './VotingProgressStats';
 
 interface SelectionCountStatsProps {
   processInstanceId: string;
@@ -68,16 +69,9 @@ export function SelectionCountStats({
 }
 
 function VotersStat({ processInstanceId }: { processInstanceId: string }) {
-  const t = useTranslations('decisions');
-  const format = useFormatter();
   const [progress] = trpc.decision.getVotingProgress.useSuspenseQuery({
     processInstanceId,
   });
 
-  return (
-    <DecisionStat
-      value={`${format.number(progress.participantsVotedCount)}/${format.number(progress.participantsEligibleCount)}`}
-      label={t('participantsVotedStat')}
-    />
-  );
+  return <ParticipantsVotedStat progress={progress} />;
 }

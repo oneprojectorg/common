@@ -11,7 +11,10 @@ import { getPhases } from './instancePhases';
 import { isLegacyInstanceData } from './isLegacyInstance';
 import { listProposals } from './listProposals';
 import type { Proposal } from './schemas/proposal';
-import type { SelectionCountRow } from './schemas/selectionCount';
+import type {
+  SelectionCountRow,
+  SelectionSortOrder,
+} from './schemas/selectionCount';
 
 export interface SelectionCandidates {
   items: Proposal[];
@@ -28,6 +31,8 @@ export interface SelectionCandidates {
    * reached. Empty without such a pipeline.
    */
   selectionCount: SelectionCountRow[];
+  /** The order `items` came back in: the one asked for, or the default. */
+  sortOrder: SelectionSortOrder;
 }
 
 interface ListSelectionCandidatesInput {
@@ -36,10 +41,11 @@ interface ListSelectionCandidatesInput {
   /** Filter via the canonical `proposalCategories` join, not `proposalData.category`. */
   categoryId?: string;
   /**
-   * `funding` follows the held pipeline's count. Left out, it is `funding`
-   * when there is a count and `votes`, highest-voted first, when there is not.
+   * `funding` follows the held pipeline's count, and is `votes` when there
+   * is no count to follow. Left out, it is `funding` when there is a count
+   * and `votes`, highest-voted first, when there is not.
    */
-  sortOrder?: 'funding' | 'votes' | 'newest' | 'oldest';
+  sortOrder?: SelectionSortOrder;
   db?: DbClient;
 }
 
@@ -82,6 +88,7 @@ export async function listSelectionCandidates({
       totalCandidates: 0,
       pipelinePickIds: [],
       selectionCount: [],
+      sortOrder: resolveSortOrder({ sortOrder, hasCount: false }),
     };
   }
 
@@ -98,20 +105,29 @@ export async function listSelectionCandidates({
     getInboundSelection({
       processInstanceId,
       phaseId: instance.currentStateId,
+      includeCount: true,
       db,
     }),
   ]);
   const totalCandidates = phaseCandidateIds.length;
   // Held only: once confirmed, the attachments are the admin's list.
-  const held = inbound && !inbound.isConfirmed ? inbound.outcomes : undefined;
-  const pipelinePickIds = phaseCandidateIds.filter((id) => held?.has(id));
+  const held = inbound && !inbound.isConfirmed ? inbound : undefined;
+  const pipelinePickIds = phaseCandidateIds.filter((id) =>
+    held?.outcomes.has(id),
+  );
   const poolIds = new Set(phaseCandidateIds);
   const selectionCount =
-    inbound && !inbound.isConfirmed
-      ? (inbound.count?.rows.filter((row) => poolIds.has(row.proposalId)) ?? [])
-      : [];
-  const pool = { totalCandidates, pipelinePickIds, selectionCount };
-  const sort = sortOrder ?? (selectionCount.length > 0 ? 'funding' : 'votes');
+    held?.count?.rows.filter((row) => poolIds.has(row.proposalId)) ?? [];
+  const sort = resolveSortOrder({
+    sortOrder,
+    hasCount: selectionCount.length > 0,
+  });
+  const pool = {
+    totalCandidates,
+    pipelinePickIds,
+    selectionCount,
+    sortOrder: sort,
+  };
 
   if (categoryRows?.length === 0) {
     return { items: [], ...pool };
@@ -147,6 +163,22 @@ export async function listSelectionCandidates({
     items: sort === 'funding' ? inCountOrder(items, selectionCount) : items,
     ...pool,
   };
+}
+
+/**
+ * `funding` is the held count's order. Without a count there is none to
+ * follow, so the list is in vote order and says so.
+ */
+function resolveSortOrder({
+  sortOrder,
+  hasCount,
+}: {
+  sortOrder: SelectionSortOrder | undefined;
+  hasCount: boolean;
+}): SelectionSortOrder {
+  const defaultSort = hasCount ? 'funding' : 'votes';
+
+  return sortOrder === 'funding' ? defaultSort : (sortOrder ?? defaultSort);
 }
 
 /**

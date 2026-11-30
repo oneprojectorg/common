@@ -1,5 +1,7 @@
 'use client';
 
+import type { SelectionSortOrder } from '@op/common/client';
+
 import { useTranslations } from '@/lib/i18n';
 
 import { CategoryFilterSelect } from './CategoryFilterSelect';
@@ -12,7 +14,7 @@ interface Category {
   name: string;
 }
 
-export type SortOrder = 'funding' | 'votes' | 'newest' | 'oldest';
+export type SortOrder = SelectionSortOrder;
 
 export interface SelectionFilters {
   selectedCategory: string;

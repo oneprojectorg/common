@@ -3,6 +3,7 @@ import {
   list,
   proposalSchema,
   selectionCountRowSchema,
+  selectionSortOrderSchema,
 } from '@op/common/client';
 import { z } from 'zod';
 
@@ -11,13 +12,14 @@ import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
 const listSelectionCandidatesInputSchema = z.object({
   processInstanceId: z.uuid(),
   categoryId: z.uuid().optional(),
-  sortOrder: z.enum(['funding', 'votes', 'newest', 'oldest']).optional(),
+  sortOrder: selectionSortOrderSchema.optional(),
 });
 
 const listSelectionCandidatesOutputSchema = list(proposalSchema).extend({
   totalCandidates: z.number().int().nonnegative(),
   pipelinePickIds: z.array(z.string()),
   selectionCount: z.array(selectionCountRowSchema),
+  sortOrder: selectionSortOrderSchema,
 });
 
 export const listSelectionCandidatesRouter = router({

@@ -500,4 +500,6 @@ export {
 export {
   type SelectionCountRow,
   selectionCountRowSchema,
+  type SelectionSortOrder,
+  selectionSortOrderSchema,
 } from './services/decision/schemas/selectionCount';
