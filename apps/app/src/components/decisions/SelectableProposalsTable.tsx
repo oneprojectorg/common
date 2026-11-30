@@ -15,7 +15,6 @@ import { memo } from 'react';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
-import { getCategoryTerm } from './categoryTerm';
 import { AdvanceToggleButton } from './selection/AdvanceToggleButton';
 import { AwardCell } from './selection/AwardCell';
 import { ProposalRowMenu } from './selection/ProposalRowMenu';
@@ -25,7 +24,6 @@ import { resolvePresentationFields } from './selection/proposalPresentation';
 import type { ProposalAwards } from './useProposalAwards';
 
 interface SelectableProposalsTableProps {
-  decisionSlug: string;
   proposals: Proposal[];
   selectedIds: string[];
   /** Must be referentially stable, or the row memoization is defeated. */
@@ -68,7 +66,6 @@ interface SelectableRowProps {
 }
 
 export const SelectableProposalsTable = ({
-  decisionSlug,
   proposals,
   selectedIds,
   onToggle,
@@ -129,11 +126,7 @@ export const SelectableProposalsTable = ({
           {showBudget ? (
             <TableHead>{t('decisions.budgetLabel')}</TableHead>
           ) : null}
-          <TableHead>
-            {t('decisions.categoryColumn', {
-              term: getCategoryTerm(decisionSlug),
-            })}
-          </TableHead>
+          <TableHead>{t('decisions.categoryLabel')}</TableHead>
           {showVotes ? (
             <TableHead>{t('decisions.review.votesLabel')}</TableHead>
           ) : null}

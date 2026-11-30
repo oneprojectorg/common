@@ -23,7 +23,6 @@ import {
   CollaborativeTextField,
   CollaborativeTitleField,
 } from '../../collaboration';
-import { type CategoryTerm, getCategoryTerm } from '../categoryTerm';
 import { LabeledFieldSet } from '../forms/LabeledFieldSet';
 import type { FieldDescriptor } from '../forms/types';
 import { LocationMapView } from '../location/LocationMapView';
@@ -66,7 +65,6 @@ interface ProposalFormRendererProps {
    * overlay / out-of-area check scope to the right decision.
    */
   decisionProfileId: string | null;
-  decisionSlug: string | undefined;
   /** Called when any system field value changes. */
   onFieldChange: (key: string, value: unknown) => void;
   /** Called with the editor instance when a rich-text field gains focus. */
@@ -134,7 +132,6 @@ function renderField(
   decisionProfileId: string | null,
   onFieldChange: (key: string, value: unknown) => void,
   t: TranslateFn,
-  categoryTerm: CategoryTerm,
   mode: 'edit-collaborative' | 'preview-version',
   previewVersionFragmentContents: Record<string, JSONContent | null>,
   onEditorFocus?: (editor: Editor) => void,
@@ -180,10 +177,7 @@ function renderField(
     const options = extractOptions(schema);
     const isMultipleSelection = schemaAllowsMultipleSelection(schema);
     const categoryLabel =
-      schema.title ??
-      t('decisions.proposals.selectCategoryPlaceholder', {
-        term: categoryTerm,
-      });
+      schema.title ?? t('decisions.proposals.selectCategoryPlaceholder');
 
     if (isReadonlyMode) {
       const selectedValues = parseCategoryFragmentValue(
@@ -202,9 +196,7 @@ function renderField(
           }
           title={categoryLabel}
           required={field.required}
-          placeholder={t('decisions.proposals.selectCategoryLabel', {
-            term: categoryTerm,
-          })}
+          placeholder={t('decisions.proposals.selectCategoryLabel')}
         />
       );
     }
@@ -411,7 +403,6 @@ export function ProposalFormRenderer({
   fields,
   draft,
   decisionProfileId,
-  decisionSlug,
   onFieldChange,
   onEditorFocus,
   onEditorBlur,
@@ -419,7 +410,6 @@ export function ProposalFormRenderer({
   previewVersionFragmentContents = {},
 }: ProposalFormRendererProps) {
   const t = useTranslations();
-  const categoryTerm = getCategoryTerm(decisionSlug);
 
   const titleField = fields.find((f) => f.key === 'title');
   const categoryField = fields.find((f) => f.key === 'category');
@@ -433,7 +423,6 @@ export function ProposalFormRenderer({
       decisionProfileId,
       onFieldChange,
       t,
-      categoryTerm,
       mode,
       previewVersionFragmentContents,
       onEditorFocus,

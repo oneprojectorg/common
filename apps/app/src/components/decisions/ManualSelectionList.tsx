@@ -375,7 +375,6 @@ export const ManualSelectionList = ({
           </Empty>
         ) : (
           <SelectableProposalsTable
-            decisionSlug={decisionSlug}
             proposals={candidates}
             selectedIds={selectedIds}
             onToggle={toggleProposal}

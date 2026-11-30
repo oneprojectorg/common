@@ -127,7 +127,6 @@ export function DevelopProposalRoute({
         initialProposal={proposal}
         template={template}
         decisionProfileId={instance.profileId ?? null}
-        decisionSlug={decisionSlug}
       />
     </DevelopProposalFrame>
   );
@@ -359,12 +358,10 @@ function ReadOnlyFields({
   initialProposal,
   template,
   decisionProfileId,
-  decisionSlug,
 }: {
   initialProposal: Proposal;
   template: ProposalTemplateSchema;
   decisionProfileId: string | null;
-  decisionSlug: string;
 }) {
   const { proposal, documentState } = useLiveProposalDocument(initialProposal);
 
@@ -390,7 +387,6 @@ function ReadOnlyFields({
         location: null,
       }}
       decisionProfileId={decisionProfileId}
-      decisionSlug={decisionSlug}
       onFieldChange={() => {}}
       mode="preview-version"
       previewVersionFragmentContents={getStoredFragments(proposal)}
