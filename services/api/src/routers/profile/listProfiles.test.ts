@@ -102,8 +102,13 @@ describe.concurrent('profile.list', () => {
   // Stops after more items than expected, so a cursor loop can't spin forever.
   const listAllPages = async (
     caller: ReturnType<typeof createCaller>,
+    // The list input is optional (`void | undefined | {...}`); Omit on that
+    // union keeps no keys, so strip the empty members or nothing is checked.
     input: Omit<
-      Parameters<ReturnType<typeof createCaller>['list']>[0],
+      Exclude<
+        Parameters<ReturnType<typeof createCaller>['list']>[0],
+        void | undefined
+      >,
       'cursor'
     >,
     expectedCount: number,
