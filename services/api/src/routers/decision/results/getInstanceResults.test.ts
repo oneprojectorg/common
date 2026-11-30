@@ -207,7 +207,7 @@ describe.concurrent('getInstanceResults', () => {
     expect(secondPage.next).toBeNull();
   });
 
-  it('rejects a cursor that does not carry a vote count', async ({
+  it('rejects a stale or malformed cursor as invalid input', async ({
     task,
     onTestFinished,
   }) => {
@@ -222,6 +222,12 @@ describe.concurrent('getInstanceResults', () => {
 
     await expect(
       caller.decision.getInstanceResults({ instanceId, cursor: staleCursor }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+    await expect(
+      caller.decision.getInstanceResults({
+        instanceId,
+        cursor: 'not-a-cursor',
+      }),
     ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
   });
 

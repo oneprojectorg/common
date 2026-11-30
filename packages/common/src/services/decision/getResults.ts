@@ -215,7 +215,13 @@ export const getLatestResultWithProposals = async ({
 };
 
 const parseSelectionCursor = (cursor: string): SelectionCursor => {
-  const parsed = selectionCursorSchema.safeParse(decodeCursor(cursor));
+  let decoded: unknown;
+  try {
+    decoded = decodeCursor<unknown>(cursor);
+  } catch {
+    throw new ValidationError('Invalid cursor');
+  }
+  const parsed = selectionCursorSchema.safeParse(decoded);
   if (!parsed.success) {
     throw new ValidationError('Invalid cursor');
   }
