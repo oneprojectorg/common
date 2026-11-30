@@ -206,11 +206,13 @@ function ResultsPageContent({
       <div className="flex w-full justify-center border-t bg-white">
         <div className="flex w-full flex-col gap-8 p-4">
           <Suspense
-            fallback={<Skeleton className="mx-auto h-24 w-full max-w-page" />}
+            fallback={
+              <Skeleton className="mx-auto mt-4 h-24 w-full max-w-page" />
+            }
           >
             <ResultsStats
               instanceId={instanceId}
-              className="mx-auto w-full max-w-page"
+              className="mx-auto mt-4 w-full max-w-page"
             />
           </Suspense>
           <DecisionResultsTabs

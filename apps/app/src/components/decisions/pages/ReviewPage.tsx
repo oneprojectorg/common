@@ -142,10 +142,12 @@ export function ReviewPage({
         <div className="w-full p-4 sm:p-8">
           <div className="mx-auto flex w-full max-w-page flex-col gap-8">
             {isAdmin ? (
-              <ReviewProgressStats
-                processInstanceId={instance.id}
-                phaseId={currentPhase.phaseId}
-              />
+              <div className="mt-4 sm:mt-0">
+                <ReviewProgressStats
+                  processInstanceId={instance.id}
+                  phaseId={currentPhase.phaseId}
+                />
+              </div>
             ) : null}
             {canReview ? (
               <Tabs

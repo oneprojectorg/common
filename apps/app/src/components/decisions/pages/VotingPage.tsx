@@ -108,7 +108,7 @@ export function VotingPage({
       <div className="flex w-full justify-center bg-white">
         <div className="flex w-full flex-col gap-8 p-4 sm:p-8">
           {instance.access?.admin ? (
-            <div className="mx-auto w-full max-w-page">
+            <div className="mx-auto mt-4 w-full max-w-page sm:mt-0">
               <VotingProgressStats processInstanceId={instanceId} />
             </div>
           ) : null}
