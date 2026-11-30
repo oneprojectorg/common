@@ -58,6 +58,7 @@ describe('organization.create', () => {
     onTestFinished,
   }) => {
     const caller = await createGatingCallers(onTestFinished).networkJwt();
+    const { authUserId } = await caller.account.getMyAccount();
 
     const organization = await caller.organization.create({
       ...input,
@@ -65,7 +66,7 @@ describe('organization.create', () => {
     });
 
     expect(trackOrganizationSetupComplete).toHaveBeenCalledWith(
-      expect.any(String),
+      authUserId,
       organization.id,
     );
   });
