@@ -2169,7 +2169,7 @@
       "adminRoleMissing": "This process has no admin role to add people to.",
       "adminSearchLabel": "Search people on Common, or type an email address",
       "adminSearchPlaceholder": "Search a name, or type an email address",
-      "inviteSent": "Invitation sent to <bdi>{email}</bdi>",
+      "inviteSent": "Invitation sent to <bdi>{email}</bdi>.",
       "inviteFailed": "<bdi>{email}</bdi> could not be invited.",
       "inviteMovedToAdmin": "<bdi>{email}</bdi> will be an admin once they accept the invitation.",
       "queuedInviteMovedToAdmin": "<bdi>{email}</bdi> will be an admin once they accept. Their invitation is sent when the process is published.",

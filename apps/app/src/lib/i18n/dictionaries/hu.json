@@ -2169,7 +2169,7 @@
       "adminRoleMissing": "Ennek a folyamatnak nincs adminisztrátori szerepköre, amelyhez embereket lehetne adni.",
       "adminSearchLabel": "Keressen embereket a Commonon, vagy írjon be egy e-mail-címet",
       "adminSearchPlaceholder": "Keressen egy nevet, vagy írjon be egy e-mail-címet",
-      "inviteSent": "Meghívó elküldve ide: <bdi>{email}</bdi>",
+      "inviteSent": "Meghívó elküldve ide: <bdi>{email}</bdi>.",
       "inviteFailed": "Nem sikerült meghívni: <bdi>{email}</bdi>.",
       "inviteMovedToAdmin": "<bdi>{email}</bdi> a meghívó elfogadásával adminisztrátor lesz.",
       "queuedInviteMovedToAdmin": "<bdi>{email}</bdi> a meghívó elfogadásával adminisztrátor lesz. A meghívót a folyamat közzétételekor küldjük el.",

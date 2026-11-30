@@ -2169,7 +2169,7 @@
       "adminRoleMissing": "Este processo não tem uma função de administrador para adicionar pessoas.",
       "adminSearchLabel": "Busque pessoas no Common ou digite um e-mail",
       "adminSearchPlaceholder": "Busque um nome ou digite um e-mail",
-      "inviteSent": "Convite enviado para <bdi>{email}</bdi>",
+      "inviteSent": "Convite enviado para <bdi>{email}</bdi>.",
       "inviteFailed": "Não foi possível convidar <bdi>{email}</bdi>.",
       "inviteMovedToAdmin": "<bdi>{email}</bdi> será administrador ao aceitar o convite.",
       "queuedInviteMovedToAdmin": "<bdi>{email}</bdi> será administrador ao aceitar o convite, que será enviado quando o processo for publicado.",

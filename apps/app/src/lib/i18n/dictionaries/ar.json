@@ -2169,7 +2169,7 @@
       "adminRoleMissing": "ليس لهذه العملية دور مسؤول يمكن إضافة الأشخاص إليه.",
       "adminSearchLabel": "ابحث عن أشخاص على Common، أو اكتب عنوان بريد إلكتروني",
       "adminSearchPlaceholder": "ابحث عن اسم، أو اكتب عنوان بريد إلكتروني",
-      "inviteSent": "تم إرسال الدعوة إلى <bdi>{email}</bdi>",
+      "inviteSent": "تم إرسال الدعوة إلى <bdi>{email}</bdi>.",
       "inviteFailed": "تعذّرت دعوة <bdi>{email}</bdi>.",
       "inviteMovedToAdmin": "سيصبح <bdi>{email}</bdi> مسؤولًا عند قبول الدعوة.",
       "queuedInviteMovedToAdmin": "سيصبح <bdi>{email}</bdi> مسؤولًا عند قبول الدعوة. ستُرسل الدعوة عند نشر العملية.",

@@ -399,6 +399,7 @@ function AdminPicker({
     data: searchResults,
     isFetching,
     isError,
+    isPlaceholderData,
   } = trpc.profile.search.useQuery(
     { q: debouncedQuery, types: [EntityType.INDIVIDUAL] },
     {
@@ -409,8 +410,14 @@ function AdminPicker({
   );
 
   const typedEmail = query.trim();
+  const isAwaitingResults =
+    typedEmail.length >= 2 && debouncedQuery !== typedEmail;
+  const currentResults =
+    isSearching && !isAwaitingResults && !isPlaceholderData
+      ? searchResults
+      : undefined;
   const options = useMemo<PickerOption[]>(() => {
-    const people = (searchResults ?? [])
+    const people = (currentResults ?? [])
       .flatMap(({ results }) => results)
       .sort((a, b) => b.rank - a.rank)
       .flatMap((result) => {
@@ -429,10 +436,10 @@ function AdminPicker({
           ...people,
         ]
       : people;
-  }, [searchResults, takenEmails, typedEmail]);
+  }, [currentResults, takenEmails, typedEmail]);
 
   let emptyContent: ReactNode = tShared('No results');
-  if (isFetching) {
+  if (isFetching || isAwaitingResults) {
     emptyContent = (
       <Spinner className="size-4" aria-label={tShared('loadingProgress')} />
     );

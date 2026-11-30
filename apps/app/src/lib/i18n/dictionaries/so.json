@@ -2169,7 +2169,7 @@
       "adminRoleMissing": "Habraacan ma laha doorka maamule oo dad lagu dari karo.",
       "adminSearchLabel": "Ka raadi dadka Common, ama geli cinwaanka iimeelka",
       "adminSearchPlaceholder": "Raadi magac, ama geli cinwaanka iimeelka",
-      "inviteSent": "Casuumaadda waa loo diray <bdi>{email}</bdi>",
+      "inviteSent": "Casuumaadda waa loo diray <bdi>{email}</bdi>.",
       "inviteFailed": "<bdi>{email}</bdi> lama casuumi karin.",
       "inviteMovedToAdmin": "<bdi>{email}</bdi> wuxuu noqonayaa maamule marka uu aqbalo casuumaadda.",
       "queuedInviteMovedToAdmin": "<bdi>{email}</bdi> wuxuu noqonayaa maamule marka uu aqbalo casuumaadda. Casuumaadda waxaa la diri doonaa marka habka la daabaco.",
