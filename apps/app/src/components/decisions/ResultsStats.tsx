@@ -2,10 +2,9 @@
 
 import { formatCurrency } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
+import { StatCard, StatCardGroup } from '@op/sense/StatCard';
 
 import { useTranslations } from '@/lib/i18n';
-
-import { DecisionStat, DecisionStats } from './DecisionStats';
 
 interface ResultsStatsProps {
   instanceId: string;
@@ -23,23 +22,18 @@ export function ResultsStats({ instanceId }: ResultsStatsProps) {
   }
 
   return (
-    <DecisionStats>
+    <StatCardGroup>
       {stats.membersVoted > 0 && (
-        <DecisionStat
-          value={stats.membersVoted}
-          label={t('membersVotedStat')}
-        />
+        <StatCard label={t('membersVotedStat')}>{stats.membersVoted}</StatCard>
       )}
-      <DecisionStat
-        value={stats.proposalsFunded}
-        label={t('proposalsSelectedStat')}
-      />
+      <StatCard label={t('proposalsSelectedStat')}>
+        {stats.proposalsFunded}
+      </StatCard>
       {stats.totalAllocated > 0 && (
-        <DecisionStat
-          value={formatCurrency(stats.totalAllocated)}
-          label={t('totalAllocatedStat')}
-        />
+        <StatCard label={t('totalAllocatedStat')}>
+          {formatCurrency(stats.totalAllocated)}
+        </StatCard>
       )}
-    </DecisionStats>
+    </StatCardGroup>
   );
 }

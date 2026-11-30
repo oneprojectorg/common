@@ -129,7 +129,6 @@ export function ReviewPage({
               <ReviewProgressStats
                 processInstanceId={instance.id}
                 phaseId={currentPhase.phaseId}
-                hasImage={hasHeroImage}
               />
             ) : (
               <DecisionActionBar

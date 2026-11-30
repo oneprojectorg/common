@@ -91,10 +91,7 @@ export function VotingPage({
           />
 
           {instance.access?.admin ? (
-            <VotingProgressStats
-              processInstanceId={instanceId}
-              hasImage={hasHeroImage}
-            />
+            <VotingProgressStats processInstanceId={instanceId} />
           ) : null}
 
           <MemberParticipationFacePile

@@ -16,7 +16,7 @@ vi.mock('@op/api/client', () => ({
   },
 }));
 
-const renderStats = (daysLeft: number | null, hasImage?: boolean) => {
+const renderStats = (daysLeft: number | null) => {
   useSuspenseQuery.mockReturnValue([
     {
       participantsVotedCount: 412,
@@ -27,7 +27,7 @@ const renderStats = (daysLeft: number | null, hasImage?: boolean) => {
   ]);
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <VotingProgressStats processInstanceId="instance" hasImage={hasImage} />
+      <VotingProgressStats processInstanceId="instance" />
     </NextIntlClientProvider>,
   );
 };
@@ -47,18 +47,6 @@ describe('VotingProgressStats', () => {
     renderStats(null);
     expect(screen.getByText('Turnout')).toBeTruthy();
     expect(screen.queryByText('Days left')).toBeNull();
-  });
-
-  it('uses white text over a banner image and the foreground colour otherwise', () => {
-    renderStats(9, true);
-    expect(screen.getByText('Turnout').closest('.text-white')).toBeTruthy();
-    cleanup();
-
-    renderStats(9, false);
-    expect(screen.getByText('Turnout').closest('.text-white')).toBeNull();
-    expect(
-      screen.getByText('Turnout').closest('.text-foreground'),
-    ).toBeTruthy();
   });
 
   it('shows the default error when the stats cannot load', () => {

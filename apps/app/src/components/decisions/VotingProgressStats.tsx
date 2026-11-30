@@ -3,7 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import { Skeleton } from '@op/sense/Skeleton';
-import { cn } from '@op/sense/lib/utils';
+import { StatCard, StatCardGroup } from '@op/sense/StatCard';
 import { useFormatter } from 'next-intl';
 import { Suspense } from 'react';
 
@@ -11,21 +11,13 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ErrorMessage } from '@/components/ErrorMessage';
 
-import { DecisionStat, DecisionStats } from './DecisionStats';
-
 export function VotingProgressStats({
   processInstanceId,
-  hasImage = false,
 }: {
   processInstanceId: string;
-  /** Over a banner image the stats use white text. */
-  hasImage?: boolean;
 }) {
   return (
-    <div
-      aria-live="polite"
-      className={cn('text-center', hasImage ? 'text-white' : 'text-foreground')}
-    >
+    <div aria-live="polite">
       <APIErrorBoundary fallbacks={{ default: () => <ErrorMessage /> }}>
         <Suspense fallback={<VotingProgressStatsSkeleton />}>
           <VotingProgressStatsSuspense processInstanceId={processInstanceId} />
@@ -48,40 +40,30 @@ function VotingProgressStatsSuspense({
   });
 
   return (
-    <DecisionStats>
-      <DecisionStat
-        value={`${format.number(progress.participantsVotedCount)}/${format.number(progress.participantsEligibleCount)}`}
-        label={t('participantsVotedStat')}
-      />
-      <DecisionStat
-        value={format.number(progress.turnoutPercentage / 100, {
-          style: 'percent',
-        })}
-        label={t('turnoutStat')}
-      />
+    <StatCardGroup>
+      <StatCard label={t('participantsVotedStat')}>
+        {`${format.number(progress.participantsVotedCount)}/${format.number(progress.participantsEligibleCount)}`}
+      </StatCard>
+      <StatCard label={t('turnoutStat')}>
+        {format.number(progress.turnoutPercentage / 100, { style: 'percent' })}
+      </StatCard>
       {progress.daysLeft !== null ? (
-        <DecisionStat
-          value={format.number(progress.daysLeft)}
-          label={t('daysLeftStat')}
-        />
+        <StatCard label={t('daysLeftStat')}>
+          {format.number(progress.daysLeft)}
+        </StatCard>
       ) : null}
-    </DecisionStats>
+    </StatCardGroup>
   );
 }
 
 function VotingProgressStatsSkeleton() {
-  const placeholder = (
-    <DecisionStat
-      value={<Skeleton className="h-8 w-16" />}
-      label={<Skeleton className="h-4 w-24" />}
-    />
-  );
-
   return (
-    <DecisionStats>
-      {placeholder}
-      {placeholder}
-      {placeholder}
-    </DecisionStats>
+    <StatCardGroup>
+      {Array.from({ length: 3 }, (_, i) => (
+        <StatCard key={i} label={<Skeleton className="h-4 w-24" />}>
+          <Skeleton className="h-8 w-16" />
+        </StatCard>
+      ))}
+    </StatCardGroup>
   );
 }
