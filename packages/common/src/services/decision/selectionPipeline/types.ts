@@ -1,4 +1,5 @@
 import type { Proposal } from '@op/db/schema';
+import type { AmountUnit } from '@op/types/amountUnit';
 
 /**
  * Top-level selection pipeline definition
@@ -23,6 +24,7 @@ export type Block =
   | LimitBlock
   | SortBlock
   | ScoreBlock
+  | BudgetBlock
   | DebugBlock;
 
 /**
@@ -143,6 +145,14 @@ export interface ScoringCriteria {
 }
 
 /**
+ * Budget block - accepts proposals in order while their cost fits what is left
+ */
+export interface BudgetBlock extends BaseBlock {
+  type: 'budget';
+  budget: number | Expression;
+}
+
+/**
  * Debug block - log intermediate state
  */
 export interface DebugBlock extends BaseBlock {
@@ -233,14 +243,27 @@ export interface VariableExpression {
 /**
  * What an expression reads. A `field` expression reads `record`. A `variable`
  * expression reads `variables`, then `outputs`. A block that evaluates per
- * proposal passes the proposal as `record`; a block that evaluates once passes
- * its execution context.
+ * proposal passes the proposal row, with its vote metrics under `voteData`,
+ * as `record`; a block that evaluates once passes its execution context.
  */
 export interface ExpressionContext {
   record: unknown;
   variables: Record<string, unknown>;
   outputs: Record<string, unknown>;
 }
+
+/** A proposal's price in the unit its own form declares; `null` is unpriced. */
+export interface ProposalCost {
+  amount: number | null;
+  unit: AmountUnit;
+}
+
+/**
+ * A proposal's price for the selection, or the error to raise if the
+ * selection needs it. A proposal the pipeline drops before pricing it must
+ * not block the advance.
+ */
+export type PhaseProposalCosts = ReadonlyMap<string, ProposalCost | Error>;
 
 /** Runtime context passed to every pipeline block during evaluation. */
 export interface ExecutionContext {
@@ -250,6 +273,7 @@ export interface ExecutionContext {
   };
   variables: Record<string, any>;
   outputs: Record<string, any>;
+  proposalCosts?: PhaseProposalCosts;
 }
 
 /**
@@ -264,6 +288,8 @@ export interface VoteAggregation {
   rejectionCount: number; // For decision votes
   abstainCount: number; // For decision votes
   approvalRate: number; // approvalCount / voteCount
+  rankCounts: { [rank: number]: number }; // keyed by 1-based rank
+  rankedVoteCount: number; // Votes that carry a rank; an unranked vote counts in voteCount only
   participationRate?: number; // voteCount / totalEligibleVoters
   votes: any[]; // Raw vote records
   // Additional custom metrics can be added here

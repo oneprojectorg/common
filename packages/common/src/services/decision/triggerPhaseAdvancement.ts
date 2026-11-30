@@ -127,7 +127,7 @@ export async function triggerPhaseAdvancement({
     instanceId,
     fromPhaseId,
     toPhaseId,
-    phases,
+    phases: advanceResult.phases,
     advanceResult,
   });
 

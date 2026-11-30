@@ -172,6 +172,11 @@ export const blockSchema: z.ZodType<Block, Block> = z.lazy(() =>
     }),
     z.strictObject({
       ...blockBase,
+      type: z.literal('budget'),
+      budget: numberOrExpression,
+    }),
+    z.strictObject({
+      ...blockBase,
       type: z.literal('debug'),
       message: z.string().optional(),
       logFields: z.array(z.string()).optional(),
@@ -179,13 +184,38 @@ export const blockSchema: z.ZodType<Block, Block> = z.lazy(() =>
   ]),
 );
 
+/** Branches nested inside branches; the engine and its helpers recurse per level. */
+export const MAX_BRANCH_DEPTH = 8;
+
 // For writes; the read-side encoders stay lenient.
 export const selectionPipelineSchema: z.ZodType<
   SelectionPipeline,
   SelectionPipeline
-> = z.strictObject({
-  version: z.string().min(1),
-  blocks: z.array(blockSchema),
-  output: z.string().optional(),
-  variables: z.record(z.string(), z.unknown()).optional(),
-});
+> = z
+  .strictObject({
+    version: z.string().min(1),
+    blocks: z.array(blockSchema),
+    output: z.string().optional(),
+    variables: z.record(z.string(), z.unknown()).optional(),
+  })
+  .refine(
+    (pipeline) => !nestsDeeperThan(pipeline.blocks, MAX_BRANCH_DEPTH),
+    `Branches can nest at most ${MAX_BRANCH_DEPTH} levels deep`,
+  );
+
+/** Stops at the limit, so its own recursion is bounded. */
+function nestsDeeperThan(blocks: Block[], remaining: number): boolean {
+  return blocks.some((block) => {
+    if (block.type !== 'branch') {
+      return false;
+    }
+    if (remaining === 0) {
+      return true;
+    }
+    const nested = [
+      ...block.branches.map((branch) => branch.blocks),
+      ...(block.default ? [block.default.blocks] : []),
+    ];
+    return nested.some((inner) => nestsDeeperThan(inner, remaining - 1));
+  });
+}

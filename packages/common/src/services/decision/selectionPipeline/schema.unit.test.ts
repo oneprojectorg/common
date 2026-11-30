@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import * as pipelineFixtures from '../../../../testing/helpers/pipelineSchemas';
 import { decisionTemplates } from '../schemas/definitions';
-import { selectionPipelineSchema } from './schema';
+import { MAX_BRANCH_DEPTH, selectionPipelineSchema } from './schema';
 
 const knownPipelines = [
   ...Object.values(decisionTemplates),
@@ -78,6 +78,27 @@ describe('selectionPipelineSchema', () => {
     expect(selectionPipelineSchema.parse(pipeline)).toEqual(pipeline);
   });
 
+  it.each([
+    ['a literal', 1000],
+    ['a variable', { variable: 'budget' }],
+  ])('accepts a budget block whose budget is %s', (_, budget) => {
+    const pipeline = {
+      version: '1.0.0',
+      blocks: [{ id: 'fit', type: 'budget', budget }],
+    };
+
+    expect(selectionPipelineSchema.parse(pipeline)).toEqual(pipeline);
+  });
+
+  it('rejects a budget block without a budget', () => {
+    expect(
+      selectionPipelineSchema.safeParse({
+        version: '1.0.0',
+        blocks: [{ id: 'fit', type: 'budget' }],
+      }).success,
+    ).toBe(false);
+  });
+
   it('rejects a block type no executor handles', () => {
     expect(
       selectionPipelineSchema.safeParse({
@@ -103,6 +124,29 @@ describe('selectionPipelineSchema', () => {
         blocks: [{ id: 'top', type: 'limit', count: 3, cap: 10 }],
       }).success,
     ).toBe(false);
+  });
+
+  it('bounds how deep branches nest', () => {
+    const nest = (depth: number): unknown[] =>
+      depth === 0
+        ? []
+        : [
+            {
+              id: `route-${depth}`,
+              type: 'branch',
+              branches: [
+                { condition: { value: true }, blocks: nest(depth - 1) },
+              ],
+            },
+          ];
+    const parse = (depth: number) =>
+      selectionPipelineSchema.safeParse({
+        version: '1.0.0',
+        blocks: nest(depth),
+      }).success;
+
+    expect(parse(MAX_BRANCH_DEPTH)).toBe(true);
+    expect(parse(MAX_BRANCH_DEPTH + 1)).toBe(false);
   });
 
   it.each([

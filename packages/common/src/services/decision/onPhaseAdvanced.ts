@@ -12,7 +12,7 @@ export interface OnPhaseAdvancedInput {
   fromPhaseId: string;
   toPhaseId: string;
   phases: PhaseInstanceData[];
-  advanceResult: AdvancePhaseResult & { conflict: false };
+  advanceResult: Omit<AdvancePhaseResult & { conflict: false }, 'phases'>;
 }
 
 /**
