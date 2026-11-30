@@ -473,6 +473,25 @@ describe('ProcessAdminPhasePage', () => {
     ).toBe(true);
   });
 
+  it('drops an unsaved rename once the phase locks, so it cannot return on unlock', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phases = [review, vote];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    query.currentStateId = 'vote';
+    rerender(page('a1b2c3d4'));
+    query.currentStateId = 'review';
+    query.phases = [{ ...review, name: 'Panel review' }, vote];
+    rerender(page('a1b2c3d4'));
+
+    expect(heading()).toBe('Panel review');
+    expect(
+      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
   it('locks the name of a phase the live process has left', () => {
     query.status = 'published';
     query.currentStateId = 'vote';

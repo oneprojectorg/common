@@ -154,8 +154,11 @@ function PhaseEditor({
   const name = canEdit ? (draftName ?? savedName) : savedName;
   const isDirty = canEdit && name !== savedName;
 
-  // A draft the server already holds would hide a later rename made elsewhere.
-  if (draftName === savedName && !savePhase.isPending) {
+  // A draft the server already holds, or one hidden by a lock, would later mask a rename made elsewhere.
+  if (
+    draftName !== null &&
+    (!canEdit || (draftName === savedName && !savePhase.isPending))
+  ) {
     setDraftName(null);
   }
 
