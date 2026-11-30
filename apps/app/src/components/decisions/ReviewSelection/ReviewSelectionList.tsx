@@ -19,7 +19,7 @@ import {
 import { Header3 } from '@op/sense/Header';
 import { toast } from '@op/sense/Toast';
 import { notFound } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { LuLeaf, LuTriangleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -31,7 +31,7 @@ import { SelectionFooter } from '../SelectionFooter';
 import { useManualAwardDraft } from '../useManualAwardDraft';
 import {
   useManualSelection,
-  usePipelinePicksSeeded,
+  useSeedPipelinePicks,
 } from '../useManualSelection';
 import { useProposalAwards } from '../useProposalAwards';
 import {
@@ -69,8 +69,8 @@ export function ReviewSelectionList({
   }
 
   // Persisted in localStorage so selection survives navigation to the
-  // per-proposal review summary and back.
-  // Keyed by the inbound transition, so a revert and re-advance starts clean.
+  // per-proposal review summary and back; keyed by the inbound transition, so
+  // a revert and re-advance starts clean.
   const [advancingIds, setAdvancingIds] = useManualSelection(
     processInstanceId,
     previousPhaseId,
@@ -96,45 +96,19 @@ export function ReviewSelectionList({
       phaseId: previousPhaseId,
     });
 
-  // A held pipeline selection is where the admin starts: tick its picks once
-  // per visit, unless the stored draft already holds a pick.
   const pipelinePicksQuery = trpc.decision.listSelectionCandidates.useQuery({
     processInstanceId,
   });
-  const [hasSeededPipelinePicks, setHasSeededPipelinePicks] =
-    usePipelinePicksSeeded(
-      processInstanceId,
-      previousPhaseId,
-      instance.inboundTransitionId,
-    );
-  useEffect(() => {
-    // Wait for this visit's data: a cached result can be a previous visit's.
-    const candidates = pipelinePicksQuery.data?.items;
-    if (
-      hasSeededPipelinePicks ||
-      !candidates ||
-      pipelinePicksQuery.isFetching
-    ) {
-      return;
-    }
-    setHasSeededPipelinePicks(true);
-    if (advancingIds.length > 0) {
-      return;
-    }
-    const pipelinePicks = candidates
-      .filter((proposal) => proposal.selectedByPipeline)
-      .map((proposal) => proposal.id);
-    if (pipelinePicks.length > 0) {
-      setAdvancingIds(pipelinePicks);
-    }
-  }, [
-    hasSeededPipelinePicks,
-    pipelinePicksQuery.data,
-    pipelinePicksQuery.isFetching,
-    advancingIds,
-    setAdvancingIds,
-    setHasSeededPipelinePicks,
-  ]);
+  const hasSeededPipelinePicks = useSeedPipelinePicks({
+    instanceId: processInstanceId,
+    phaseId: previousPhaseId,
+    visitId: instance.inboundTransitionId,
+    pickIds: pipelinePicksQuery.isFetching
+      ? undefined
+      : pipelinePicksQuery.data?.pipelinePickIds,
+    keepDraft: advancingIds.length > 0,
+    setSelectedIds: setAdvancingIds,
+  });
   const utils = trpc.useUtils();
 
   const { totalPoints, hasScoring } = useMemo(() => {

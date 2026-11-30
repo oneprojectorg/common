@@ -1,6 +1,7 @@
 'use client';
 
 import { createSyncedLocalStorage } from './syncedLocalStorage';
+import { withVisit } from './useManualSelection';
 import type { AwardDraft, AwardEdits } from './useProposalAwards';
 
 const KEY_PREFIX = '@op/manual-awards';
@@ -38,6 +39,7 @@ export function useManualAwardDraft(
   phaseId: string,
   visitId?: string | null,
 ): AwardDraft {
-  const key = storageKey(instanceId, phaseId);
-  return useSyncedAwardEdits(visitId ? `${key}:${visitId}` : key);
+  return useSyncedAwardEdits(
+    withVisit(storageKey(instanceId, phaseId), visitId),
+  );
 }

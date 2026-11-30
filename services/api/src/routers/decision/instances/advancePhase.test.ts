@@ -617,9 +617,7 @@ describe.concurrent('advancePhase', () => {
       processInstanceId: instanceId,
     });
     expect(candidates.totalCandidates).toBe(3);
-    expect(
-      candidates.items.filter((item) => item.selectedByPipeline),
-    ).toHaveLength(2);
+    expect(candidates.pipelinePickIds).toHaveLength(2);
 
     // The admin's list replaces the held selection.
     await caller.decision.submitManualSelection({

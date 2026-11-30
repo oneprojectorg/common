@@ -11,15 +11,15 @@ import { isLegacyInstanceData } from './isLegacyInstance';
 import { listProposals } from './listProposals';
 import type { Proposal } from './schemas/proposal';
 
-export interface SelectionCandidate extends Proposal {
-  /** The inbound selection pipeline chose it; the transition awaits approval. */
-  selectedByPipeline: boolean;
-}
-
 export interface SelectionCandidates {
-  items: SelectionCandidate[];
+  items: Proposal[];
   /** Size of the whole eligible pool, before `categoryId` narrows it. */
   totalCandidates: number;
+  /**
+   * Pool proposals the inbound selection pipeline chose while the transition
+   * awaits approval. Like `totalCandidates`, not narrowed by `categoryId`.
+   */
+  pipelinePickIds: string[];
 }
 
 interface ListSelectionCandidatesInput {
@@ -70,18 +70,12 @@ export async function listSelectionCandidates({
 
   const previousPhaseId = await resolvePreviousPhaseId({ instance, db });
   if (!previousPhaseId) {
-    return { items: [], totalCandidates: 0 };
+    return { items: [], totalCandidates: 0, pipelinePickIds: [] };
   }
 
-  const pipelineSelectedIds = await resolveHeldSelection({
-    processInstanceId,
-    currentStateId: instance.currentStateId,
-    db,
-  });
-
-  // Resolved unconditionally: `totalCandidates` describes the unfiltered pool
-  // even when the filter matches nothing.
-  const [phaseCandidateIds, categoryRows] = await Promise.all([
+  // Resolved unconditionally: `totalCandidates` and `pipelinePickIds` describe
+  // the unfiltered pool even when the filter matches nothing.
+  const [phaseCandidateIds, categoryRows, heldIds] = await Promise.all([
     getProposalIdsForPhase({ instance, phaseId: previousPhaseId, db }),
     categoryId
       ? db
@@ -89,11 +83,17 @@ export async function listSelectionCandidates({
           .from(proposalCategories)
           .where(eq(proposalCategories.taxonomyTermId, categoryId))
       : undefined,
+    resolveHeldSelection({
+      processInstanceId,
+      currentStateId: instance.currentStateId,
+      db,
+    }),
   ]);
   const totalCandidates = phaseCandidateIds.length;
+  const pipelinePickIds = phaseCandidateIds.filter((id) => heldIds.has(id));
 
   if (categoryRows?.length === 0) {
-    return { items: [], totalCandidates };
+    return { items: [], totalCandidates, pipelinePickIds };
   }
 
   const categoryProposalIds = categoryRows
@@ -105,7 +105,7 @@ export async function listSelectionCandidates({
     : phaseCandidateIds;
 
   if (candidateIds.length === 0) {
-    return { items: [], totalCandidates };
+    return { items: [], totalCandidates, pipelinePickIds };
   }
 
   // Single relational query: `listProposals` joins the vote-count subquery via
@@ -122,13 +122,7 @@ export async function listSelectionCandidates({
     user,
   });
 
-  return {
-    items: items.map((item) => ({
-      ...item,
-      selectedByPipeline: pipelineSelectedIds.has(item.id),
-    })),
-    totalCandidates,
-  };
+  return { items, totalCandidates, pipelinePickIds };
 }
 
 /**

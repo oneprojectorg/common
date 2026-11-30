@@ -10,10 +10,9 @@ const listSelectionCandidatesInputSchema = z.object({
   sortOrder: z.enum(['votes', 'newest', 'oldest']).default('votes'),
 });
 
-const listSelectionCandidatesOutputSchema = list(
-  proposalSchema.extend({ selectedByPipeline: z.boolean() }),
-).extend({
+const listSelectionCandidatesOutputSchema = list(proposalSchema).extend({
   totalCandidates: z.number().int().nonnegative(),
+  pipelinePickIds: z.array(z.string()),
 });
 
 export const listSelectionCandidatesRouter = router({

@@ -22,6 +22,11 @@ export type ManualSelectionStatus = (
   inboundTransitionId: string | null;
 };
 
+const NO_INBOUND_TRANSITION: ManualSelectionStatus = {
+  selectionsAreConfirmed: true,
+  inboundTransitionId: null,
+};
+
 /**
  * Is the current phase's inbound transition still awaiting a manual selection?
  *
@@ -38,29 +43,29 @@ export async function resolveManualSelectionStatus({
   dbClient?: DbClient;
 }): Promise<ManualSelectionStatus> {
   if (isLegacyInstanceData(instance.instanceData)) {
-    return { selectionsAreConfirmed: true, inboundTransitionId: null };
+    return NO_INBOUND_TRANSITION;
   }
 
   const currentStateId = instance.currentStateId;
   if (!currentStateId) {
-    return { selectionsAreConfirmed: true, inboundTransitionId: null };
+    return NO_INBOUND_TRANSITION;
   }
 
   const { phases } = instance;
   if (phases.length === 0) {
-    return { selectionsAreConfirmed: true, inboundTransitionId: null };
+    return NO_INBOUND_TRANSITION;
   }
 
   const currentPhaseIndex = phases.findIndex(
     (p) => p.phaseId === currentStateId,
   );
   if (currentPhaseIndex <= 0) {
-    return { selectionsAreConfirmed: true, inboundTransitionId: null };
+    return NO_INBOUND_TRANSITION;
   }
 
   const previousPhase = phases[currentPhaseIndex - 1];
   if (!previousPhase) {
-    return { selectionsAreConfirmed: true, inboundTransitionId: null };
+    return NO_INBOUND_TRANSITION;
   }
 
   const latestRow = await dbClient.query.stateTransitionHistory.findFirst({
@@ -74,7 +79,7 @@ export async function resolveManualSelectionStatus({
   });
 
   if (!latestRow || latestRow.toStateId !== currentStateId) {
-    return { selectionsAreConfirmed: true, inboundTransitionId: null };
+    return NO_INBOUND_TRANSITION;
   }
   const inboundTransitionId = latestRow.id;
 

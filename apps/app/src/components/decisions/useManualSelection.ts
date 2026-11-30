@@ -1,5 +1,7 @@
 'use client';
 
+import { useEffect } from 'react';
+
 import {
   type SyncedSetter,
   createSyncedLocalStorage,
@@ -58,6 +60,52 @@ export function usePipelinePicksSeeded(
   );
 }
 
-function withVisit(key: string, visitId: string | null | undefined): string {
+/**
+ * A held pipeline selection is where the admin starts: ticks its picks once
+ * per visit. Returns whether that has happened, so the caller can hold the
+ * confirm until the picks are on screen.
+ */
+export function useSeedPipelinePicks({
+  instanceId,
+  phaseId,
+  visitId,
+  pickIds,
+  keepDraft,
+  setSelectedIds,
+}: {
+  instanceId: string;
+  phaseId: string;
+  visitId: string | null | undefined;
+  /**
+   * Undefined until this visit's picks have settled: a cached result can be a
+   * previous visit's.
+   */
+  pickIds: readonly string[] | undefined;
+  /** The stored draft already holds a pick, so it wins over the pipeline's. */
+  keepDraft: boolean;
+  setSelectedIds: SyncedSetter<string[]>;
+}): boolean {
+  const [hasSeeded, setHasSeeded] = usePipelinePicksSeeded(
+    instanceId,
+    phaseId,
+    visitId,
+  );
+  useEffect(() => {
+    if (hasSeeded || !pickIds) {
+      return;
+    }
+    setHasSeeded(true);
+    if (!keepDraft && pickIds.length > 0) {
+      setSelectedIds([...pickIds]);
+    }
+  }, [hasSeeded, pickIds, keepDraft, setSelectedIds, setHasSeeded]);
+  return hasSeeded;
+}
+
+/** Scopes a draft's storage key to one visit to the phase. */
+export function withVisit(
+  key: string,
+  visitId: string | null | undefined,
+): string {
   return visitId ? `${key}:${visitId}` : key;
 }

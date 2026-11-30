@@ -35,10 +35,7 @@ import { SelectableProposalsTable } from './SelectableProposalsTable';
 import { SelectionFooter } from './SelectionFooter';
 import { ALL_CATEGORIES } from './proposalFilterQuery';
 import { useManualAwardDraft } from './useManualAwardDraft';
-import {
-  useManualSelection,
-  usePipelinePicksSeeded,
-} from './useManualSelection';
+import { useManualSelection, useSeedPipelinePicks } from './useManualSelection';
 import { useProposalAwards } from './useProposalAwards';
 
 interface ManualSelectionListProps {
@@ -94,8 +91,7 @@ export const ManualSelectionList = ({
   const candidates = candidatesQuery.data?.items;
   const totalCandidates = candidatesQuery.data?.totalCandidates ?? 0;
 
-  // Keyed by the inbound transition: a revert deletes it, so re-entering the
-  // phase starts from a clean draft and the new pipeline picks.
+  // Keyed by the inbound transition, so a revert and re-advance starts clean.
   const [selectedIds, setSelectedIds] = useManualSelection(
     instanceId,
     instance.currentStateId,
@@ -150,42 +146,6 @@ export const ManualSelectionList = ({
     setSelectedIds,
   ]);
 
-  // A held pipeline selection is where the admin starts: tick its picks once
-  // per phase, from the settled unfiltered pool, unless a stored draft still
-  // holds a pick from that pool.
-  const [hasSeededPipelinePicks, setHasSeededPipelinePicks] =
-    usePipelinePicksSeeded(
-      instanceId,
-      instance.currentStateId,
-      instance.inboundTransitionId,
-    );
-  useEffect(() => {
-    if (
-      hasSeededPipelinePicks ||
-      !candidates ||
-      categoryId ||
-      candidatesQuery.isFetching
-    ) {
-      return;
-    }
-    setHasSeededPipelinePicks(true);
-    const poolIds = new Set(candidates.map((p) => p.id));
-    if (selectedIds.some((id) => poolIds.has(id))) return;
-    const pipelinePicks = candidates
-      .filter((proposal) => proposal.selectedByPipeline)
-      .map((proposal) => proposal.id);
-    if (pipelinePicks.length > 0) {
-      setSelectedIds(pipelinePicks);
-    }
-  }, [
-    hasSeededPipelinePicks,
-    candidates,
-    categoryId,
-    candidatesQuery.isFetching,
-    selectedIds,
-    setSelectedIds,
-  ]);
-
   // The cache fills after an effect, so read candidates for the first render.
   const selectedProposals = useMemo(() => {
     const candidateById = new Map(
@@ -206,6 +166,22 @@ export const ManualSelectionList = ({
     () => new Set(candidates?.map((proposal) => proposal.id)),
     [candidates],
   );
+
+  // Seeded from the settled unfiltered pool, unless the stored draft still
+  // holds a pick from that pool. The pruning effect above runs in the same
+  // commit, so the draft is tested against the pool rather than for emptiness.
+  const hasSeededPipelinePicks = useSeedPipelinePicks({
+    instanceId,
+    phaseId: instance.currentStateId,
+    visitId: instance.inboundTransitionId,
+    pickIds:
+      categoryId || candidatesQuery.isFetching
+        ? undefined
+        : candidatesQuery.data?.pipelinePickIds,
+    keepDraft: selectedIds.some((id) => listedIds.has(id)),
+    setSelectedIds,
+  });
+
   const awardProposals = useMemo(
     () => [
       ...(candidates ?? []),
