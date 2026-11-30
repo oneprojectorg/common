@@ -114,7 +114,6 @@ export function DevelopAdminSourcesPanel({
                 <Suspense fallback={<CategoryFilterSkeleton />}>
                   <DevelopAdminSourceCategoryFilterSuspense
                     processInstanceId={processInstanceId}
-                    decisionSlug={decisionSlug}
                   />
                 </Suspense>
               </APIErrorBoundary>
@@ -182,10 +181,8 @@ function DevelopAdminSourcesCountSuspense({
 
 function DevelopAdminSourceCategoryFilterSuspense({
   processInstanceId,
-  decisionSlug,
 }: {
   processInstanceId: string;
-  decisionSlug: string;
 }) {
   const [{ items: categories }] = trpc.decision.getCategories.useSuspenseQuery({
     processInstanceId,
@@ -204,7 +201,6 @@ function DevelopAdminSourceCategoryFilterSuspense({
 
   return (
     <CategoryFilterSelect
-      decisionSlug={decisionSlug}
       categories={categories}
       selectedCategory={isKnownCategory ? categoryParam : ALL_CATEGORIES}
       onSelectCategory={(category) => {

@@ -23,7 +23,6 @@ export interface ProposalControls {
   sortOrder: string;
   setSortOrder: (sort: string) => void;
   categories: { id: string; name: string }[];
-  decisionSlug: string | undefined;
 }
 
 export const ProposalsListFilterBar = ({
@@ -55,7 +54,6 @@ export const ProposalsListFilterBar = ({
       <FilterBarEnd>
         <FilterBarSelect {...leadingSelect} />
         <CategoryFilterSelect
-          decisionSlug={controls.decisionSlug}
           categories={controls.categories}
           selectedCategory={controls.selectedCategory}
           onSelectCategory={controls.setSelectedCategory}

@@ -10,7 +10,6 @@ export const CategoryFilterSelect = ({
   onSelectCategory,
   className,
 }: {
-  decisionSlug: string | undefined;
   categories: { id: string; name: string }[];
   selectedCategory: string;
   onSelectCategory: (category: string) => void;
