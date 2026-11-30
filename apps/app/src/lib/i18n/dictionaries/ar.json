@@ -1379,7 +1379,9 @@
       "skippedReason": "تكلفته {cost}. لم يتبقَّ سوى {available} عندما حان دوره.",
       "hideBelowBudgetLine": "{count, plural, zero {إخفاء المقترحات تحت خط الميزانية} one {إخفاء مقترح واحد تحت خط الميزانية} two {إخفاء مقترحين تحت خط الميزانية} few {إخفاء # مقترحات تحت خط الميزانية} many {إخفاء # مقترحًا تحت خط الميزانية} other {إخفاء # مقترح تحت خط الميزانية}}",
       "showBelowBudgetLine": "{count, plural, zero {إظهار المقترحات تحت خط الميزانية} one {إظهار مقترح واحد تحت خط الميزانية} two {إظهار مقترحين تحت خط الميزانية} few {إظهار # مقترحات تحت خط الميزانية} many {إظهار # مقترحًا تحت خط الميزانية} other {إظهار # مقترح تحت خط الميزانية}}",
-      "amountOfBudget": "{amount} من {budget}"
+      "valueOfTotal": "<highlight>{value}</highlight> من {total}",
+      "countSelectedNote": "اختار الفرز هذا المقترح.",
+      "countNotSelectedNote": "لم يختر الفرز هذا المقترح."
     },
     "proposals": {
       "amountRequested": "تم طلب {amount}",

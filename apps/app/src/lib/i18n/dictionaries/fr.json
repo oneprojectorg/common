@@ -1379,7 +1379,9 @@
       "skippedReason": "Coûte {cost}. Il ne restait que {available} quand son tour est venu.",
       "hideBelowBudgetLine": "{count, plural, one {Masquer # proposition sous la ligne budgétaire} other {Masquer # propositions sous la ligne budgétaire}}",
       "showBelowBudgetLine": "{count, plural, one {Afficher # proposition sous la ligne budgétaire} other {Afficher # propositions sous la ligne budgétaire}}",
-      "amountOfBudget": "{amount} sur {budget}"
+      "valueOfTotal": "<highlight>{value}</highlight> sur {total}",
+      "countSelectedNote": "Le décompte a sélectionné cette proposition.",
+      "countNotSelectedNote": "Le décompte n’a pas sélectionné cette proposition."
     },
     "proposals": {
       "amountRequested": "{amount} demandé",

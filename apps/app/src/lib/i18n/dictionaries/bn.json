@@ -1379,7 +1379,9 @@
       "skippedReason": "খরচ {cost}। এর পালা আসার সময় মাত্র {available} বাকি ছিল।",
       "hideBelowBudgetLine": "{count, plural, one {বাজেট রেখার নিচের #টি প্রস্তাব লুকান} other {বাজেট রেখার নিচের #টি প্রস্তাব লুকান}}",
       "showBelowBudgetLine": "{count, plural, one {বাজেট রেখার নিচের #টি প্রস্তাব দেখান} other {বাজেট রেখার নিচের #টি প্রস্তাব দেখান}}",
-      "amountOfBudget": "{budget}-এর মধ্যে {amount}"
+      "valueOfTotal": "{total}-এর মধ্যে <highlight>{value}</highlight>",
+      "countSelectedNote": "গণনায় এটি নির্বাচিত হয়েছিল।",
+      "countNotSelectedNote": "গণনায় এটি নির্বাচিত হয়নি।"
     },
     "proposals": {
       "amountRequested": "{amount} অনুরোধ করা হয়েছে",

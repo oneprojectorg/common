@@ -1379,7 +1379,9 @@
       "skippedReason": "Költsége {cost}. Csak {available} maradt, amikor sorra került.",
       "hideBelowBudgetLine": "{count, plural, one {# javaslat elrejtése a költségvetési vonal alatt} other {# javaslat elrejtése a költségvetési vonal alatt}}",
       "showBelowBudgetLine": "{count, plural, one {# javaslat megjelenítése a költségvetési vonal alatt} other {# javaslat megjelenítése a költségvetési vonal alatt}}",
-      "amountOfBudget": "{amount} / {budget}"
+      "valueOfTotal": "<highlight>{value}</highlight> / {total}",
+      "countSelectedNote": "A számlálás kiválasztotta ezt a javaslatot.",
+      "countNotSelectedNote": "A számlálás nem választotta ki ezt a javaslatot."
     },
     "proposals": {
       "amountRequested": "{amount} igényelve",

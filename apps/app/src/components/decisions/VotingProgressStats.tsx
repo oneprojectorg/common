@@ -40,14 +40,13 @@ function VotingProgressStatsSuspense({
   });
 
   return (
-    <DecisionStats>
-      <ParticipantsVotedStat progress={progress} />
-      <DecisionStat
-        value={format.number(progress.turnoutPercentage / 100, {
-          style: 'percent',
-        })}
-        label={t('turnoutStat')}
-      />
+    <StatCardGroup>
+      <StatCard label={t('participantsVotedStat')}>
+        {`${format.number(progress.participantsVotedCount)}/${format.number(progress.participantsEligibleCount)}`}
+      </StatCard>
+      <StatCard label={t('turnoutStat')}>
+        {format.number(progress.turnoutPercentage / 100, { style: 'percent' })}
+      </StatCard>
       {progress.daysLeft !== null ? (
         <StatCard label={t('daysLeftStat')}>
           {format.number(progress.daysLeft)}
@@ -66,25 +65,5 @@ function VotingProgressStatsSkeleton() {
         </StatCard>
       ))}
     </StatCardGroup>
-  );
-}
-
-/** Voters out of those eligible, as "12/40". */
-export function ParticipantsVotedStat({
-  progress,
-}: {
-  progress: {
-    participantsVotedCount: number;
-    participantsEligibleCount: number;
-  };
-}) {
-  const t = useTranslations('decisions');
-  const format = useFormatter();
-
-  return (
-    <DecisionStat
-      value={`${format.number(progress.participantsVotedCount)}/${format.number(progress.participantsEligibleCount)}`}
-      label={t('participantsVotedStat')}
-    />
   );
 }

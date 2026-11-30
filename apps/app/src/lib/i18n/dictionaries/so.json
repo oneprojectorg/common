@@ -1379,7 +1379,9 @@
       "skippedReason": "Kharashkiisu waa {cost}. Kaliya {available} ayaa hadhay markii uu soo gaadhay.",
       "hideBelowBudgetLine": "{count, plural, one {Qari # soo-jeedin oo ka hooseysa xadka miisaaniyadda} other {Qari # soo-jeedimood oo ka hooseeya xadka miisaaniyadda}}",
       "showBelowBudgetLine": "{count, plural, one {Muuji # soo-jeedin oo ka hooseysa xadka miisaaniyadda} other {Muuji # soo-jeedimood oo ka hooseeya xadka miisaaniyadda}}",
-      "amountOfBudget": "{amount} ka mid ah {budget}"
+      "valueOfTotal": "<highlight>{value}</highlight> ka mid ah {total}",
+      "countSelectedNote": "Tirintu way dooratay kan.",
+      "countNotSelectedNote": "Tirintu ma dooran kan."
     },
     "proposals": {
       "amountRequested": "{amount} la codsaday",
