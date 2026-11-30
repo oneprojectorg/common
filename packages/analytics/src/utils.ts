@@ -657,3 +657,52 @@ export async function trackPhaseEndDateChanged(
     }),
   );
 }
+
+/**
+ * Track every committed phase advance, manual or automatic.
+ * Pass the instance id as `distinctId` when no user triggered the advance.
+ */
+export async function trackPhaseTransitionConfirmed(
+  distinctId: string,
+  processId: string,
+  additionalProps?: Record<string, any>,
+): Promise<void> {
+  await trackEventWithContext(
+    distinctId,
+    'phase_transition_confirmed',
+    getDecisionCommonProperties({
+      decisionInstanceId: processId,
+      additionalProps,
+    }),
+  );
+}
+
+/**
+ * Track when a process advances into its last (results) phase.
+ */
+export async function trackResultsPhaseReached(
+  distinctId: string,
+  processId: string,
+  additionalProps?: Record<string, any>,
+): Promise<void> {
+  await trackEventWithContext(
+    distinctId,
+    'results_phase_reached',
+    getDecisionCommonProperties({
+      decisionInstanceId: processId,
+      additionalProps,
+    }),
+  );
+}
+
+/**
+ * Track when a user finishes setting up a new organization
+ */
+export async function trackOrganizationSetupComplete(
+  userId: string,
+  organizationId: string,
+): Promise<void> {
+  await trackEventWithContext(userId, 'organisation_setup_complete', {
+    organization_id: organizationId,
+  });
+}

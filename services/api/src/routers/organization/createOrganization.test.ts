@@ -1,9 +1,18 @@
+import { trackOrganizationSetupComplete } from '@op/analytics';
+import { describe, expect, it, vi } from 'vitest';
+
 import {
   accessTierGatingCell,
   describeAccessTierGating,
   expectFailsAccessTierGate,
   expectPassesAccessTierGate,
 } from '../../test/helpers/gating';
+import { createGatingCallers } from '../../test/helpers/gating/callers';
+
+vi.mock('@op/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@op/analytics')>()),
+  trackOrganizationSetupComplete: vi.fn().mockResolvedValue(undefined),
+}));
 
 const input = { website: 'https://example.com', orgType: 'x', bio: 'x' };
 
@@ -42,4 +51,22 @@ describeAccessTierGating('organization.create', {
       await expectPassesAccessTierGate(caller.organization.create(input));
     },
   ),
+});
+
+describe('organization.create', () => {
+  it('reports organisation setup complete for the new organization', async ({
+    onTestFinished,
+  }) => {
+    const caller = await createGatingCallers(onTestFinished).networkJwt();
+
+    const organization = await caller.organization.create({
+      ...input,
+      orgType: 'other',
+    });
+
+    expect(trackOrganizationSetupComplete).toHaveBeenCalledWith(
+      expect.any(String),
+      organization.id,
+    );
+  });
 });

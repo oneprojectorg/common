@@ -129,6 +129,7 @@ export async function triggerPhaseAdvancement({
     toPhaseId,
     phases: advanceResult.phases,
     advanceResult,
+    triggeredByUserId: user.id,
   });
 
   return {
