@@ -215,7 +215,6 @@ function ReviewAllProposalsContent({
         </FilterBarStart>
         <FilterBarEnd>
           <CategoryFilterSelect
-            decisionSlug={decisionSlug}
             categories={categories}
             selectedCategory={filters.selectedCategory}
             onSelectCategory={filters.setSelectedCategory}

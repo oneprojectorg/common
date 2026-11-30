@@ -470,7 +470,6 @@ const ProposalsListContent = ({
     sortOrder,
     setSortOrder,
     categories,
-    decisionSlug,
   };
 
   // One sentinel definition for both views — map mode renders it inside the

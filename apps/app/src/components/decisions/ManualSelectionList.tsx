@@ -381,7 +381,6 @@ export const ManualSelectionList = ({
         <ManualSelectionToolbar
           count={candidates.length}
           categories={categories}
-          decisionSlug={decisionSlug}
           filters={toolbarFilters}
           onChange={handleToolbarChange}
           pinOffset={pinOffset}

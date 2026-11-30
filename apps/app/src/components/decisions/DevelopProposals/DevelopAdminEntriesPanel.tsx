@@ -22,7 +22,6 @@ import { useTranslations } from '@/lib/i18n';
 import { CategoryFilterSelect } from '../CategoryFilterSelect';
 import { FilterBar, FilterBarEnd, FilterBarStart } from '../FilterBar';
 import { ProposalsLoadError } from '../ProposalsLoadError';
-import { usesDistrictCategoryTerm } from '../categoryTerm';
 import { ALL_CATEGORIES } from '../proposalFilterQuery';
 import {
   DevelopEntriesEmpty,
@@ -89,7 +88,6 @@ export function DevelopAdminEntriesPanel({
               <Suspense fallback={<CategoryFilterSkeleton />}>
                 <DevelopAdminCategoryFilterSuspense
                   processInstanceId={processInstanceId}
-                  decisionSlug={decisionSlug}
                 />
               </Suspense>
             </APIErrorBoundary>
@@ -99,10 +97,7 @@ export function DevelopAdminEntriesPanel({
         <APIErrorBoundary fallbacks={{ default: () => <ProposalsLoadError /> }}>
           <Suspense
             fallback={
-              <DevelopAdminEntriesTableSkeleton
-                entryName={entryName}
-                decisionSlug={decisionSlug}
-              />
+              <DevelopAdminEntriesTableSkeleton entryName={entryName} />
             }
           >
             <DevelopAdminEntriesTableSuspense
@@ -159,10 +154,8 @@ function DevelopAdminEntriesCountSuspense({
 
 function DevelopAdminCategoryFilterSuspense({
   processInstanceId,
-  decisionSlug,
 }: {
   processInstanceId: string;
-  decisionSlug: string;
 }) {
   const [{ items: categories }] = trpc.decision.getCategories.useSuspenseQuery({
     processInstanceId,
@@ -181,7 +174,6 @@ function DevelopAdminCategoryFilterSuspense({
 
   return (
     <CategoryFilterSelect
-      decisionSlug={decisionSlug}
       categories={categories}
       selectedCategory={isKnownCategory ? categoryParam : ALL_CATEGORIES}
       onSelectCategory={(category) => {
@@ -216,11 +208,9 @@ function DevelopAdminEntriesTableSuspense({
   if (entries.length === 0) {
     return (
       <DevelopEntriesEmpty
-        narrowedDescription={
-          usesDistrictCategoryTerm(decisionSlug)
-            ? t('decisions.develop.noFilteredEntriesDistrictDescription')
-            : t('decisions.develop.noFilteredEntriesDescription')
-        }
+        narrowedDescription={t(
+          'decisions.develop.noFilteredEntriesDescription',
+        )}
       />
     );
   }
@@ -228,10 +218,7 @@ function DevelopAdminEntriesTableSuspense({
   return (
     <div className="flex flex-col">
       <DevelopEntriesTable entryName={entryName}>
-        <DevelopAdminEntriesTableHeader
-          entryName={entryName}
-          decisionSlug={decisionSlug}
-        />
+        <DevelopAdminEntriesTableHeader entryName={entryName} />
         <TableBody>
           {entries.map((entry) => (
             <TableRow key={entry.id}>
@@ -266,13 +253,7 @@ function DevelopAdminEntriesTableSuspense({
 }
 
 // Shared with the skeleton so its columns and height match.
-function DevelopAdminEntriesTableHeader({
-  entryName,
-  decisionSlug,
-}: {
-  entryName: string;
-  decisionSlug: string;
-}) {
+function DevelopAdminEntriesTableHeader({ entryName }: { entryName: string }) {
   const t = useTranslations();
 
   return (
@@ -282,9 +263,7 @@ function DevelopAdminEntriesTableHeader({
           <bdi>{entryName}</bdi>
         </TableHead>
         <TableHead scope="col" className="w-48">
-          {usesDistrictCategoryTerm(decisionSlug)
-            ? t('decisions.develop.districtColumn')
-            : t('decisions.develop.categoryColumn')}
+          {t('decisions.develop.categoryColumn')}
         </TableHead>
         <TableHead scope="col" className="w-30">
           {t('decisions.budgetLabel')}
@@ -352,18 +331,13 @@ function DevelopAdminEntrySkeletonRows({ count }: { count: number }) {
 
 function DevelopAdminEntriesTableSkeleton({
   entryName,
-  decisionSlug,
 }: {
   entryName: string;
-  decisionSlug: string;
 }) {
   return (
     <div className="flex flex-col" aria-hidden>
       <DevelopEntriesTable entryName={entryName}>
-        <DevelopAdminEntriesTableHeader
-          entryName={entryName}
-          decisionSlug={decisionSlug}
-        />
+        <DevelopAdminEntriesTableHeader entryName={entryName} />
         <TableBody>
           <DevelopAdminEntrySkeletonRows count={4} />
         </TableBody>

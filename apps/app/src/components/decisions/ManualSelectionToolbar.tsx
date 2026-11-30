@@ -22,7 +22,6 @@ export interface SelectionFilters {
 interface ManualSelectionToolbarProps {
   count: number;
   categories: Category[];
-  decisionSlug: string;
   filters: SelectionFilters;
   onChange: (patch: Partial<SelectionFilters>) => void;
   /** Px offset where the bar pins (clears the floating phase toggle). */
@@ -32,7 +31,6 @@ interface ManualSelectionToolbarProps {
 export const ManualSelectionToolbar = ({
   count,
   categories,
-  decisionSlug,
   filters,
   onChange,
   pinOffset,
@@ -45,7 +43,6 @@ export const ManualSelectionToolbar = ({
       <ProposalCount count={count} />
       <FilterBarEnd>
         <CategoryFilterSelect
-          decisionSlug={decisionSlug}
           categories={categories}
           selectedCategory={selectedCategory}
           onSelectCategory={(category) =>

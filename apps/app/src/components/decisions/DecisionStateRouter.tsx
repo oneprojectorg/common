@@ -11,6 +11,7 @@ import {
 import { notFound } from 'next/navigation';
 import { useCallback } from 'react';
 
+import { CategoryTermMessagesProvider } from './CategoryTermMessagesProvider';
 import { ProposalSheet } from './ProposalSheet/ProposalSheet';
 import { ProposalSheetProvider } from './ProposalSheet/ProposalSheetProvider';
 import { ReadOnlyProposalSheet } from './ProposalSheet/ReadOnlyProposalSheet';
@@ -277,11 +278,13 @@ export function DecisionStateRouter({
 }) {
   if (!useLegacy) {
     return (
-      <DecisionStateRouterNew
-        instanceId={instanceId}
-        slug={slug}
-        decisionSlug={decisionSlug}
-      />
+      <CategoryTermMessagesProvider decisionSlug={decisionSlug}>
+        <DecisionStateRouterNew
+          instanceId={instanceId}
+          slug={slug}
+          decisionSlug={decisionSlug}
+        />
+      </CategoryTermMessagesProvider>
     );
   }
 

@@ -15,7 +15,6 @@ import { useTranslations } from '@/lib/i18n';
 import { CategoryFilterSelect } from '../CategoryFilterSelect';
 import { FilterBar, FilterBarEnd, FilterBarStart } from '../FilterBar';
 import { ProposalsLoadError } from '../ProposalsLoadError';
-import { usesDistrictCategoryTerm } from '../categoryTerm';
 import { ALL_CATEGORIES } from '../proposalFilterQuery';
 import { ProposalReviewDecorationProvider } from '../proposalReviewDecoration';
 import {
@@ -105,7 +104,6 @@ export function DevelopAdminSourcesPanel({
                   >
                     <DevelopAdminSourcesCountSuspense
                       processInstanceId={processInstanceId}
-                      decisionSlug={decisionSlug}
                     />
                   </Suspense>
                 </APIErrorBoundary>
@@ -116,7 +114,6 @@ export function DevelopAdminSourcesPanel({
                 <Suspense fallback={<CategoryFilterSkeleton />}>
                   <DevelopAdminSourceCategoryFilterSuspense
                     processInstanceId={processInstanceId}
-                    decisionSlug={decisionSlug}
                   />
                 </Suspense>
               </APIErrorBoundary>
@@ -126,12 +123,8 @@ export function DevelopAdminSourcesPanel({
           <APIErrorBoundary
             fallbacks={{ default: () => <ProposalsLoadError /> }}
           >
-            <Suspense
-              fallback={
-                <DevelopAdminSourcesTableSkeleton decisionSlug={decisionSlug} />
-              }
-            >
-              <DevelopAdminSourcesTableSuspense decisionSlug={decisionSlug} />
+            <Suspense fallback={<DevelopAdminSourcesTableSkeleton />}>
+              <DevelopAdminSourcesTableSuspense />
             </Suspense>
           </APIErrorBoundary>
         </div>
@@ -144,10 +137,8 @@ export function DevelopAdminSourcesPanel({
 // adds no request.
 function DevelopAdminSourcesCountSuspense({
   processInstanceId,
-  decisionSlug,
 }: {
   processInstanceId: string;
-  decisionSlug: string;
 }) {
   const t = useTranslations('decisions.develop');
   const [{ items: categories }] = trpc.decision.getCategories.useSuspenseQuery({
@@ -180,25 +171,18 @@ function DevelopAdminSourcesCountSuspense({
 
   return (
     <Header2 className="text-title font-normal">
-      {usesDistrictCategoryTerm(decisionSlug)
-        ? t('sourcesAcrossDistrictsCount', {
-            count,
-            categories: categories.length,
-          })
-        : t('sourcesAcrossCategoriesCount', {
-            count,
-            categories: categories.length,
-          })}
+      {t('sourcesAcrossCategoriesCount', {
+        count,
+        categories: categories.length,
+      })}
     </Header2>
   );
 }
 
 function DevelopAdminSourceCategoryFilterSuspense({
   processInstanceId,
-  decisionSlug,
 }: {
   processInstanceId: string;
-  decisionSlug: string;
 }) {
   const [{ items: categories }] = trpc.decision.getCategories.useSuspenseQuery({
     processInstanceId,
@@ -217,7 +201,6 @@ function DevelopAdminSourceCategoryFilterSuspense({
 
   return (
     <CategoryFilterSelect
-      decisionSlug={decisionSlug}
       categories={categories}
       selectedCategory={isKnownCategory ? categoryParam : ALL_CATEGORIES}
       onSelectCategory={(category) => {
@@ -228,22 +211,14 @@ function DevelopAdminSourceCategoryFilterSuspense({
   );
 }
 
-function DevelopAdminSourcesTableSuspense({
-  decisionSlug,
-}: {
-  decisionSlug: string;
-}) {
+function DevelopAdminSourcesTableSuspense() {
   const t = useTranslations('decisions.develop');
   const { sources } = useDevelopSources();
 
   if (sources.length === 0) {
     return (
       <DevelopSourcesEmpty
-        narrowedDescription={
-          usesDistrictCategoryTerm(decisionSlug)
-            ? t('noFilteredSourcesDistrictDescription')
-            : t('noFilteredSourcesDescription')
-        }
+        narrowedDescription={t('noFilteredSourcesDescription')}
       />
     );
   }
@@ -251,7 +226,7 @@ function DevelopAdminSourcesTableSuspense({
   return (
     <div className="flex flex-col">
       <DevelopSourcesTable>
-        <DevelopAdminSourcesTableHeader decisionSlug={decisionSlug} />
+        <DevelopAdminSourcesTableHeader />
         <TableBody>
           {sources.map((source) => (
             <TableRow key={source.id}>
@@ -279,11 +254,7 @@ function DevelopAdminSourcesTableSuspense({
 }
 
 // Shared with the skeleton so its columns and height match.
-function DevelopAdminSourcesTableHeader({
-  decisionSlug,
-}: {
-  decisionSlug: string;
-}) {
+function DevelopAdminSourcesTableHeader() {
   const t = useTranslations('decisions');
 
   return (
@@ -291,9 +262,7 @@ function DevelopAdminSourcesTableHeader({
       <TableRow>
         <TableHead scope="col">{t('develop.nameColumn')}</TableHead>
         <TableHead scope="col" className="w-48">
-          {usesDistrictCategoryTerm(decisionSlug)
-            ? t('develop.districtColumn')
-            : t('develop.categoryColumn')}
+          {t('develop.categoryColumn')}
         </TableHead>
         <TableHead scope="col" className="w-72">
           {t('review.overallRecommendationLabel')}
@@ -321,15 +290,11 @@ function DevelopAdminSourceSkeletonRows({ count }: { count: number }) {
   );
 }
 
-function DevelopAdminSourcesTableSkeleton({
-  decisionSlug,
-}: {
-  decisionSlug: string;
-}) {
+function DevelopAdminSourcesTableSkeleton() {
   return (
     <div className="flex flex-col" aria-hidden>
       <DevelopSourcesTable>
-        <DevelopAdminSourcesTableHeader decisionSlug={decisionSlug} />
+        <DevelopAdminSourcesTableHeader />
         <TableBody>
           <DevelopAdminSourceSkeletonRows count={4} />
         </TableBody>
