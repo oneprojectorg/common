@@ -305,17 +305,13 @@ export const getPermissionsOnProposal = async ({
   // for callers who'd be rejected on submit. Leave the other bits
   // (update / admin) on proposal-profile roles — editability and admin
   // signal are separate concerns from comment access.
-  let canUpdateInDecision = false;
+  let isDecisionAdmin = false;
   if (proposal.processInstance.profileId) {
     const decisionRoles = await getProfileAccessRoles({
       user,
       profileId: proposal.processInstance.profileId,
     });
-    // `updateProposal` admits this bit on the decision as well as `access.update`.
-    canUpdateInDecision = checkPermission(
-      { decisions: permission.UPDATE },
-      decisionRoles,
-    );
+    isDecisionAdmin = isDecisionProfileAdmin(decisionRoles);
     if (
       checkPermission(
         [
@@ -332,7 +328,7 @@ export const getPermissionsOnProposal = async ({
   return {
     access,
     isEditable:
-      (access.update || canUpdateInDecision) &&
+      (access.update || isDecisionAdmin) &&
       (await isStatusEditable({ proposal })),
   };
 };

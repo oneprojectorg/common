@@ -255,7 +255,7 @@ describe.concurrent('getProposal', () => {
     expect(result.isEditable).toBe(true);
   });
 
-  it('marks an advanced entry editable for a decision admin who is not its member while the develop window is open, and not for a non-member without admin', async ({
+  it('marks an advanced entry editable for a decision admin who is not its member while the develop window is open, and not for a plain member', async ({
     task,
     onTestFinished,
   }) => {
@@ -264,13 +264,17 @@ describe.concurrent('getProposal', () => {
       testData,
     });
     await addResultsPhase({ instanceId });
-    const [author, otherDeveloper] = await Promise.all([
+    // The seeded Member role holds `decisions: UPDATE` on the decision.
+    const [author, plainMember] = await Promise.all([
       createDevelopProposalsMember({ testData, setup }),
-      createDevelopProposalsMember({ testData, setup }),
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [setup.instance.profileId],
+      }),
     ]);
-    const [authorCaller, otherCaller, adminCaller] = await Promise.all([
+    const [authorCaller, memberCaller, adminCaller] = await Promise.all([
       createAuthenticatedCaller(author.email),
-      createAuthenticatedCaller(otherDeveloper.email),
+      createAuthenticatedCaller(plainMember.email),
       createAuthenticatedCaller(setup.userEmail),
     ]);
     const entry = await authorCaller.decision.createDevelopedProposal({
@@ -283,13 +287,13 @@ describe.concurrent('getProposal', () => {
       proposalId: entry.id,
     });
 
-    const [adminView, otherView] = await Promise.all([
+    const [adminView, memberView] = await Promise.all([
       adminCaller.decision.getProposal({ profileId: entry.profileId }),
-      otherCaller.decision.getProposal({ profileId: entry.profileId }),
+      memberCaller.decision.getProposal({ profileId: entry.profileId }),
     ]);
 
     expect(adminView.isEditable).toBe(true);
-    expect(otherView.isEditable).toBe(false);
+    expect(memberView.isEditable).toBe(false);
   });
 
   // Mirrors the server `assertPostWriteAccess` comment gate — a decision
