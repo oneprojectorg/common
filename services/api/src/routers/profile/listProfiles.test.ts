@@ -66,6 +66,61 @@ describe.concurrent('profile.list', () => {
     };
   };
 
+  // Scopes a list to this test's organizations, so concurrent writes from
+  // other tests can't move rows between pages.
+  const createTaggedOrgs = async (
+    count: number,
+    taskId: string,
+    onTestFinished: (fn: () => void | Promise<void>) => void,
+  ) => {
+    const testData = new TestOrganizationDataManager(taskId, onTestFinished);
+    const { focusAreaId } = await createTerms(taskId, onTestFinished);
+    const orgs = await Promise.all(
+      Array.from({ length: count }, () =>
+        testData.createOrganization({ users: { admin: 1 } }),
+      ),
+    );
+    await db.insert(organizationsTerms).values(
+      orgs.map(({ organization }) => ({
+        organizationId: organization.id,
+        taxonomyTermId: focusAreaId,
+      })),
+    );
+    const [firstOrg] = orgs;
+    if (!firstOrg) {
+      throw new Error('Failed to create organizations');
+    }
+    const { session } = await createIsolatedSession(firstOrg.adminUser.email);
+    const caller = createCaller(await createTestContextWithSession(session));
+    return {
+      focusAreaId,
+      profileIds: orgs.map(({ organization }) => organization.profileId),
+      caller,
+    };
+  };
+
+  // Stops after more items than expected, so a cursor loop can't spin forever.
+  const listAllPages = async (
+    caller: ReturnType<typeof createCaller>,
+    input: Omit<
+      Parameters<ReturnType<typeof createCaller>['list']>[0],
+      'cursor'
+    >,
+    expectedCount: number,
+  ) => {
+    const ids: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Awaited<ReturnType<typeof caller.list>> = await caller.list({
+        ...input,
+        cursor,
+      });
+      ids.push(...page.items.map((item) => item.id));
+      cursor = page.next;
+    } while (cursor && ids.length <= expectedCount);
+    return ids;
+  };
+
   it('should return paginated response structure', async ({
     task,
     onTestFinished,
@@ -126,45 +181,20 @@ describe.concurrent('profile.list', () => {
     task,
     onTestFinished,
   }) => {
-    const testData = new TestOrganizationDataManager(task.id, onTestFinished);
-    // Scope the list to this test's organizations, so concurrent writes from
-    // other tests can't move rows between pages.
-    const { focusAreaId } = await createTerms(task.id, onTestFinished);
-    const orgs = await Promise.all(
-      Array.from({ length: 5 }, () =>
-        testData.createOrganization({ users: { admin: 1 } }),
-      ),
+    const { focusAreaId, profileIds, caller } = await createTaggedOrgs(
+      5,
+      task.id,
+      onTestFinished,
     );
-    await db.insert(organizationsTerms).values(
-      orgs.map(({ organization }) => ({
-        organizationId: organization.id,
-        taxonomyTermId: focusAreaId,
-      })),
+
+    const allIds = await listAllPages(
+      caller,
+      { limit: 2, types: [EntityType.ORG], focusAreaIds: [focusAreaId] },
+      profileIds.length,
     );
-    const profileIds = orgs.map(({ organization }) => organization.profileId);
 
-    const [firstOrg] = orgs;
-    if (!firstOrg) {
-      throw new Error('Failed to create organizations');
-    }
-    const { session } = await createIsolatedSession(firstOrg.adminUser.email);
-    const caller = createCaller(await createTestContextWithSession(session));
-
-    const allIds: string[] = [];
-    let cursor: string | null = null;
-    do {
-      const page: Awaited<ReturnType<typeof caller.list>> = await caller.list({
-        limit: 2,
-        cursor,
-        types: [EntityType.ORG],
-        focusAreaIds: [focusAreaId],
-      });
-      allIds.push(...page.items.map((item) => item.id));
-      cursor = page.next;
-    } while (cursor && allIds.length <= profileIds.length);
-
-    expect(new Set(allIds).size).toBe(allIds.length);
-    expect([...allIds].sort()).toEqual([...profileIds].sort());
+    // Equal sorted lists of unique ids also rule out duplicates.
+    expect(allIds.sort()).toEqual(profileIds.sort());
   });
 
   it('should eventually return null next cursor', async ({
@@ -343,24 +373,10 @@ describe.concurrent('profile.list', () => {
     ] as const)(
       'pages through equal %s values (%s) in id order',
       async ([orderBy, dir], { task, onTestFinished }) => {
-        const testData = new TestOrganizationDataManager(
+        const { focusAreaId, profileIds, caller } = await createTaggedOrgs(
+          3,
           task.id,
           onTestFinished,
-        );
-        const { focusAreaId } = await createTerms(task.id, onTestFinished);
-        const orgs = await Promise.all([
-          testData.createOrganization({ users: { admin: 1 } }),
-          testData.createOrganization({ users: { admin: 1 } }),
-          testData.createOrganization({ users: { admin: 1 } }),
-        ]);
-        await db.insert(organizationsTerms).values(
-          orgs.map(({ organization }) => ({
-            organizationId: organization.id,
-            taxonomyTermId: focusAreaId,
-          })),
-        );
-        const profileIds = orgs.map(
-          ({ organization }) => organization.profileId,
         );
         await db
           .update(profiles)
@@ -370,32 +386,17 @@ describe.concurrent('profile.list', () => {
           })
           .where(inArray(profiles.id, profileIds));
 
-        const [firstOrg] = orgs;
-        if (!firstOrg) {
-          throw new Error('Failed to create organizations');
-        }
-        const { session } = await createIsolatedSession(
-          firstOrg.adminUser.email,
+        const seen = await listAllPages(
+          caller,
+          {
+            limit: 1,
+            types: [EntityType.ORG],
+            focusAreaIds: [focusAreaId],
+            orderBy,
+            dir,
+          },
+          profileIds.length,
         );
-        const caller = createCaller(
-          await createTestContextWithSession(session),
-        );
-
-        const seen: string[] = [];
-        let cursor: string | null = null;
-        do {
-          const page: Awaited<ReturnType<typeof caller.list>> =
-            await caller.list({
-              limit: 1,
-              types: [EntityType.ORG],
-              focusAreaIds: [focusAreaId],
-              orderBy,
-              dir,
-              cursor,
-            });
-          seen.push(...page.items.map((item) => item.id));
-          cursor = page.next;
-        } while (cursor && seen.length <= profileIds.length);
 
         const idOrder = [...profileIds].sort();
         expect(seen).toEqual(dir === 'asc' ? idOrder : idOrder.reverse());
