@@ -17,10 +17,16 @@ import {
   TableHeader,
   TableRow,
 } from '@op/sense/Table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
 import { cn } from '@op/sense/lib/utils';
 import { screens } from '@op/styles/constants';
 import { type ReactNode, memo, useState } from 'react';
-import { LuChevronDown, LuChevronUp } from 'react-icons/lu';
+import {
+  LuChevronDown,
+  LuChevronUp,
+  LuInfo,
+  LuStepForward,
+} from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
@@ -217,12 +223,15 @@ export const SelectableProposalsTable = ({
             <>
               <TableHead className="text-end">
                 {t('decisions.review.pointsLabel')}
+                <ColumnHint>{t('decisions.review.pointsHint')}</ColumnHint>
               </TableHead>
               <TableHead className="text-end">
                 {t('decisions.review.votersLabel')}
+                <ColumnHint>{t('decisions.review.votersHint')}</ColumnHint>
               </TableHead>
               <TableHead className="text-end">
                 {t('decisions.review.rankedFirstLabel')}
+                <ColumnHint>{t('decisions.review.rankedFirstHint')}</ColumnHint>
               </TableHead>
               <TableHead className="text-end">
                 {t('decisions.review.costLabel')}
@@ -518,6 +527,29 @@ const CountCell = ({ children }: { children: ReactNode }) => (
   </TableCell>
 );
 
+/** An info button beside a column header; hovering or focusing it explains the column. */
+function ColumnHint({ children }: { children: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={children}
+            className="ms-1 align-middle text-muted-foreground"
+          >
+            <LuInfo aria-hidden />
+          </Button>
+        }
+      />
+      <TooltipContent className="text-start whitespace-normal">
+        {children}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 const SkippedNote = ({
   count,
   currency,
@@ -529,7 +561,14 @@ const SkippedNote = ({
 
   return (
     <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-      <Badge variant="warning">{t('decisions.review.skippedBadge')}</Badge>
+      <Badge variant="warning">
+        <LuStepForward
+          aria-hidden
+          data-icon="inline-start"
+          className="text-warning rtl:-scale-x-100"
+        />
+        {t('decisions.review.skippedBadge')}
+      </Badge>
       {t('decisions.review.skippedReason', {
         cost: formatCurrency(count.cost, undefined, currency),
         available: formatCurrency(count.budgetAvailable, undefined, currency),
