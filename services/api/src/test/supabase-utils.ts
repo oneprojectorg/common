@@ -94,9 +94,15 @@ export async function createTestContextWithSession(
 /**
  * Creates a tRPC caller authenticated as the given user.
  */
-export async function createAuthenticatedCaller(email: string) {
+export async function createAuthenticatedCaller(
+  email: string,
+  overrides: Partial<TContext> = {},
+) {
   const { session } = await createIsolatedSession(email);
-  return createCaller(await createTestContextWithSession(session));
+  return createCaller({
+    ...(await createTestContextWithSession(session)),
+    ...overrides,
+  });
 }
 
 /**
@@ -104,10 +110,8 @@ export async function createAuthenticatedCaller(email: string) {
  * its mutations register.
  */
 export async function createChannelRecordingCaller(email: string) {
-  const { session } = await createIsolatedSession(email);
   const mutationChannels: ChannelName[] = [];
-  const caller = createCaller({
-    ...(await createTestContextWithSession(session)),
+  const caller = await createAuthenticatedCaller(email, {
     registerMutationChannels: (channels) => {
       mutationChannels.push(...channels);
     },
