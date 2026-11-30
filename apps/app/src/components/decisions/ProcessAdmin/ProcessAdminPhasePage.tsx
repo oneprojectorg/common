@@ -154,27 +154,16 @@ function PhaseEditor({
   const name = canEdit ? (draftName ?? savedName) : savedName;
   const isDirty = canEdit && name !== savedName;
 
-  const commitName = (next: string) => {
-    setDraftName(next === savedName && !savePhase.isPending ? null : next);
-  };
+  // A draft the server already holds would hide a later rename made elsewhere.
+  if (draftName === savedName && !savePhase.isPending) {
+    setDraftName(null);
+  }
 
   const save = () => {
     if (!rowId || !isDirty) {
       return;
     }
-    const sentName = name;
-    const previousName = savedName;
-    savePhase.mutate(
-      { phaseId: rowId, name: sentName },
-      {
-        onSuccess: () =>
-          setDraftName((current) => (current === sentName ? null : current)),
-        onError: () =>
-          setDraftName((current) =>
-            current === previousName ? null : current,
-          ),
-      },
-    );
+    savePhase.mutate({ phaseId: rowId, name });
   };
 
   return (
@@ -205,7 +194,7 @@ function PhaseEditor({
           disabled={!canEdit}
           iconClassName="size-5"
           className="font-serif text-display font-light"
-          onCommit={commitName}
+          onCommit={setDraftName}
         />
       </PhaseTitle>
       <Tabs defaultValue="setup" className="flex flex-col gap-6">

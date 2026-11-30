@@ -20,8 +20,6 @@ interface SaveHook {
 
 interface Save {
   input: unknown;
-  onSuccess?: () => void;
-  onError?: () => void;
 }
 
 const { query, toast, logger } = vi.hoisted(() => {
@@ -76,8 +74,8 @@ vi.mock('@op/api/client', () => ({
           query.saveHook = hook;
           return {
             isPending: query.pending,
-            mutate: (input: unknown, call?: Omit<Save, 'input'>) => {
-              query.saves.push({ input, ...call });
+            mutate: (input: unknown) => {
+              query.saves.push({ input });
             },
           };
         },
@@ -138,6 +136,24 @@ const rename = (from: string, to: string) => {
 };
 
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
+
+const saveButton = () => screen.getByRole('button', { name: 'Save' });
+
+type Rerender = ReturnType<typeof renderPage>['rerender'];
+
+const startSave = (rerender: Rerender) => {
+  fireEvent.click(saveButton());
+  query.pending = true;
+  rerender(page('a1b2c3d4'));
+};
+
+const settle = (rerender: Rerender, savedName?: string) => {
+  query.pending = false;
+  if (savedName !== undefined) {
+    query.phases = [{ ...review, name: savedName }];
+  }
+  rerender(page('a1b2c3d4'));
+};
 
 const vote = {
   ...review,
@@ -290,9 +306,7 @@ describe('ProcessAdminPhasePage', () => {
       { phaseId: 'row-review', name: 'Shortlisting' },
     ]);
 
-    query.phases = [{ ...review, name: 'Shortlisting' }];
-    rerender(page('a1b2c3d4'));
-    act(() => query.saves[0]?.onSuccess?.());
+    settle(rerender, 'Shortlisting');
 
     expect(heading()).toBe('Shortlisting');
     expect(save.hasAttribute('disabled')).toBe(true);
@@ -303,33 +317,40 @@ describe('ProcessAdminPhasePage', () => {
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    startSave(rerender);
     rename('Shortlisting', 'Final shortlist');
-
-    query.phases = [{ ...review, name: 'Shortlisting' }];
-    rerender(page('a1b2c3d4'));
-    act(() => query.saves[0]?.onSuccess?.());
+    settle(rerender, 'Shortlisting');
 
     expect(heading()).toBe('Final shortlist');
-    expect(
-      screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
-    ).toBe(false);
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
   it('keeps the rename and says so when the save fails', () => {
     query.phases = [review];
-    renderPage('a1b2c3d4');
+    const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    startSave(rerender);
     act(() => query.saveHook.onError?.(new Error('save failed')));
+    settle(rerender);
 
     expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
     expect(logger.error).toHaveBeenCalled();
     expect(heading()).toBe('Shortlisting');
-    expect(
-      screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
-    ).toBe(false);
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('keeps a rename made while a failing save was in flight', () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+    rename('Shortlisting', 'Final shortlist');
+    settle(rerender);
+
+    expect(heading()).toBe('Final shortlist');
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
   it('drops a rename that is undone, so a later rename elsewhere shows', () => {
@@ -338,17 +359,24 @@ describe('ProcessAdminPhasePage', () => {
 
     rename('Review', 'Shortlisting');
     rename('Shortlisting', 'Review');
-    expect(
-      screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
-    ).toBe(true);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
 
-    query.phases = [{ ...review, name: 'Panel review' }];
-    rerender(page('a1b2c3d4'));
+    settle(rerender, 'Panel review');
 
     expect(heading()).toBe('Panel review');
-    expect(
-      screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
-    ).toBe(true);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('drops an unsaved rename once someone else saves it, so their next rename shows', () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    settle(rerender, 'Shortlisting');
+    settle(rerender, 'Panel review');
+
+    expect(heading()).toBe('Panel review');
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
   it('keeps a rename undone while its save was in flight', () => {
@@ -356,20 +384,12 @@ describe('ProcessAdminPhasePage', () => {
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    query.pending = true;
-    rerender(page('a1b2c3d4'));
+    startSave(rerender);
     rename('Shortlisting', 'Review');
-
-    query.pending = false;
-    query.phases = [{ ...review, name: 'Shortlisting' }];
-    rerender(page('a1b2c3d4'));
-    act(() => query.saves[0]?.onSuccess?.());
+    settle(rerender, 'Shortlisting');
 
     expect(heading()).toBe('Review');
-    expect(
-      screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
-    ).toBe(false);
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
   it('drops a rename undone during a save that fails, so a later rename elsewhere shows', () => {
@@ -377,22 +397,44 @@ describe('ProcessAdminPhasePage', () => {
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    query.pending = true;
-    rerender(page('a1b2c3d4'));
+    startSave(rerender);
     rename('Shortlisting', 'Review');
-
-    query.pending = false;
-    rerender(page('a1b2c3d4'));
-    act(() => query.saves[0]?.onError?.());
-
-    query.phases = [{ ...review, name: 'Panel review' }];
-    rerender(page('a1b2c3d4'));
+    settle(rerender);
+    settle(rerender, 'Panel review');
 
     expect(heading()).toBe('Panel review');
-    expect(
-      screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
-    ).toBe(true);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('keeps an old name typed during a failing save after a rename elsewhere', () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+    query.phases = [{ ...review, name: 'Panel review' }];
+    rerender(page('a1b2c3d4'));
+    rename('Shortlisting', 'Review');
+    settle(rerender);
+
+    expect(heading()).toBe('Review');
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('drops a name typed during a failing save once it matches a rename elsewhere', () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+    query.phases = [{ ...review, name: 'Panel review' }];
+    rerender(page('a1b2c3d4'));
+    rename('Shortlisting', 'Panel review');
+    settle(rerender);
+    settle(rerender, 'Final review');
+
+    expect(heading()).toBe('Final review');
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
   it('shows the saved name once an unsaved rename gets locked', () => {
