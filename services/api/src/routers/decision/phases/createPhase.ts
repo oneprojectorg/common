@@ -37,7 +37,7 @@ export const createPhaseRouter = router({
       });
 
       ctx.registerMutationChannels([
-        Channels.decisionInstance(input.instanceId),
+        Channels.decisionInstance(phase.processInstanceId),
       ]);
 
       return createPhaseOutputSchema.parse({
