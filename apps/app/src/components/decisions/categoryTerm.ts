@@ -1,10 +1,9 @@
+export type CategoryTerm = 'category' | 'district';
+
 /**
- * TODO: This is a hardcoded, per-decision copy override — the Columbus
- * decision refers to its categories as "districts", matched here on its
- * decision slug. Replace this with a proper configurable terminology/labeling
- * mechanism (e.g. per-process category term settings) instead of matching on
- * a hardcoded slug so we don't accrue more of these.
+ * TODO: a hardcoded match on one decision's slug. Per-process terminology
+ * configuration should replace it.
  */
-export const usesDistrictCategoryTerm = (
+export const getCategoryTerm = (
   decisionSlug: string | undefined,
-): boolean => decisionSlug === 'columbus';
+): CategoryTerm => (decisionSlug === 'columbus' ? 'district' : 'category');

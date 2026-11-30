@@ -22,7 +22,7 @@ import { useTranslations } from '@/lib/i18n';
 import { CategoryFilterSelect } from '../CategoryFilterSelect';
 import { FilterBar, FilterBarEnd, FilterBarStart } from '../FilterBar';
 import { ProposalsLoadError } from '../ProposalsLoadError';
-import { usesDistrictCategoryTerm } from '../categoryTerm';
+import { getCategoryTerm } from '../categoryTerm';
 import { ALL_CATEGORIES } from '../proposalFilterQuery';
 import {
   DevelopEntriesEmpty,
@@ -216,11 +216,10 @@ function DevelopAdminEntriesTableSuspense({
   if (entries.length === 0) {
     return (
       <DevelopEntriesEmpty
-        narrowedDescription={
-          usesDistrictCategoryTerm(decisionSlug)
-            ? t('decisions.develop.noFilteredEntriesDistrictDescription')
-            : t('decisions.develop.noFilteredEntriesDescription')
-        }
+        narrowedDescription={t(
+          'decisions.develop.noFilteredEntriesDescription',
+          { term: getCategoryTerm(decisionSlug) },
+        )}
       />
     );
   }
@@ -282,9 +281,9 @@ function DevelopAdminEntriesTableHeader({
           <bdi>{entryName}</bdi>
         </TableHead>
         <TableHead scope="col" className="w-48">
-          {usesDistrictCategoryTerm(decisionSlug)
-            ? t('decisions.develop.districtColumn')
-            : t('decisions.develop.categoryColumn')}
+          {t('decisions.develop.categoryColumn', {
+            term: getCategoryTerm(decisionSlug),
+          })}
         </TableHead>
         <TableHead scope="col" className="w-30">
           {t('decisions.budgetLabel')}

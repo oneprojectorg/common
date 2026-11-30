@@ -156,6 +156,7 @@ export function DevelopProposalsList({
         <FooterConfirmAction
           developState={developState}
           processInstanceId={processInstanceId}
+          decisionSlug={decisionSlug}
           advancingCount={advancing.total}
           sourcesInput={sourcesInput}
         />
@@ -183,11 +184,13 @@ export function DevelopProposalsListSkeleton() {
 function FooterConfirmAction({
   developState,
   processInstanceId,
+  decisionSlug,
   advancingCount,
   sourcesInput,
 }: {
   developState: DevelopConfirmStateSchema;
   processInstanceId: string;
+  decisionSlug: string;
   advancingCount: number;
   sourcesInput?: DevelopSourcesInput;
 }) {
@@ -208,6 +211,7 @@ function FooterConfirmAction({
     <ConfirmSelectionsAction
       processInstanceId={processInstanceId}
       categoryNames={developState.categoryNames}
+      decisionSlug={decisionSlug}
       advancingCount={advancingCount}
       sourcesInput={sourcesInput}
     />

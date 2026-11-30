@@ -1,13 +1,10 @@
 import { useTranslations } from '@/lib/i18n';
 
 import { FilterBarSelect } from './FilterBar';
-import { usesDistrictCategoryTerm } from './categoryTerm';
+import { getCategoryTerm } from './categoryTerm';
 import { ALL_CATEGORIES } from './proposalFilterQuery';
 
-/**
- * Category filter dropdown shared by the decision lists, including the
- * per-decision "districts" copy override.
- */
+/** Category filter dropdown shared by the decision lists. */
 export const CategoryFilterSelect = ({
   decisionSlug,
   categories,
@@ -23,22 +20,18 @@ export const CategoryFilterSelect = ({
 }) => {
   const t = useTranslations('decisions.proposals');
 
-  const usesDistricts = usesDistrictCategoryTerm(decisionSlug);
+  const term = getCategoryTerm(decisionSlug);
 
   return (
     <FilterBarSelect
       value={selectedCategory}
       onChange={onSelectCategory}
       className={className}
-      label={
-        usesDistricts ? t('filterByDistrictLabel') : t('filterByCategoryLabel')
-      }
+      label={t('filterByCategoryLabel', { term })}
       items={[
         {
           id: ALL_CATEGORIES,
-          label: usesDistricts
-            ? t('allDistrictsOption')
-            : t('allCategoriesOption'),
+          label: t('allCategoriesOption', { term }),
         },
         ...categories.map((category) => ({
           id: category.id,

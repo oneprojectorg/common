@@ -22,6 +22,7 @@ import {
   getDevelopSourcesInput,
 } from '../DevelopProposals/developSources';
 import { ProposalsLoadError } from '../ProposalsLoadError';
+import { getCategoryTerm } from '../categoryTerm';
 import { DevelopPageContent } from './DevelopPageShell';
 
 interface DevelopAdminCategoryPageProps {
@@ -79,7 +80,7 @@ function DevelopAdminCategorySourcesSuspense({
   const status = items.find((item) => item.category.id === categoryId);
 
   if (!status) {
-    return <CategoryNotFound />;
+    return <CategoryNotFound decisionSlug={decisionSlug} />;
   }
 
   const panelProps = {
@@ -99,6 +100,7 @@ function DevelopAdminCategorySourcesSuspense({
       <DevelopSourcesPanel {...panelProps} />
       <DevelopAdminCategoryFooter
         processInstanceId={instance.id}
+        decisionSlug={decisionSlug}
         status={status}
         sourcesInput={
           sourcePhase
@@ -115,7 +117,7 @@ function DevelopAdminCategorySourcesSuspense({
   );
 }
 
-function CategoryNotFound() {
+function CategoryNotFound({ decisionSlug }: { decisionSlug: string }) {
   const t = useTranslations('decisions.develop');
 
   return (
@@ -124,7 +126,9 @@ function CategoryNotFound() {
         <EmptyMedia variant="icon">
           <LuLeaf aria-hidden className="size-5" />
         </EmptyMedia>
-        <EmptyTitle render={<h2 />}>{t('categoryNotFoundTitle')}</EmptyTitle>
+        <EmptyTitle render={<h2 />}>
+          {t('categoryNotFoundTitle', { term: getCategoryTerm(decisionSlug) })}
+        </EmptyTitle>
       </EmptyHeader>
     </Empty>
   );

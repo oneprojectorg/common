@@ -15,7 +15,7 @@ import { useTranslations } from '@/lib/i18n';
 import { CategoryFilterSelect } from '../CategoryFilterSelect';
 import { FilterBar, FilterBarEnd, FilterBarStart } from '../FilterBar';
 import { ProposalsLoadError } from '../ProposalsLoadError';
-import { usesDistrictCategoryTerm } from '../categoryTerm';
+import { getCategoryTerm } from '../categoryTerm';
 import { ALL_CATEGORIES } from '../proposalFilterQuery';
 import { ProposalReviewDecorationProvider } from '../proposalReviewDecoration';
 import {
@@ -180,15 +180,11 @@ function DevelopAdminSourcesCountSuspense({
 
   return (
     <Header2 className="text-title font-normal">
-      {usesDistrictCategoryTerm(decisionSlug)
-        ? t('sourcesAcrossDistrictsCount', {
-            count,
-            categories: categories.length,
-          })
-        : t('sourcesAcrossCategoriesCount', {
-            count,
-            categories: categories.length,
-          })}
+      {t('sourcesAcrossCategoriesCount', {
+        count,
+        categories: categories.length,
+        term: getCategoryTerm(decisionSlug),
+      })}
     </Header2>
   );
 }
@@ -239,11 +235,9 @@ function DevelopAdminSourcesTableSuspense({
   if (sources.length === 0) {
     return (
       <DevelopSourcesEmpty
-        narrowedDescription={
-          usesDistrictCategoryTerm(decisionSlug)
-            ? t('noFilteredSourcesDistrictDescription')
-            : t('noFilteredSourcesDescription')
-        }
+        narrowedDescription={t('noFilteredSourcesDescription', {
+          term: getCategoryTerm(decisionSlug),
+        })}
       />
     );
   }
@@ -291,9 +285,9 @@ function DevelopAdminSourcesTableHeader({
       <TableRow>
         <TableHead scope="col">{t('develop.nameColumn')}</TableHead>
         <TableHead scope="col" className="w-48">
-          {usesDistrictCategoryTerm(decisionSlug)
-            ? t('develop.districtColumn')
-            : t('develop.categoryColumn')}
+          {t('develop.categoryColumn', {
+            term: getCategoryTerm(decisionSlug),
+          })}
         </TableHead>
         <TableHead scope="col" className="w-72">
           {t('review.overallRecommendationLabel')}

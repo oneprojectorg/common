@@ -9,6 +9,7 @@ import { useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { getCategoryTerm } from '../categoryTerm';
 import {
   ConfirmSelectionsDialog,
   DevelopConfirmFooter,
@@ -20,6 +21,7 @@ import type { DevelopSourcesInput } from './developSources';
 
 interface CategoryActionProps {
   processInstanceId: string;
+  decisionSlug: string;
   category: CategoryWithReviewerStatusSchema['category'];
 }
 
@@ -30,10 +32,12 @@ interface CategoryActionProps {
  */
 export function DevelopAdminCategoryFooter({
   processInstanceId,
+  decisionSlug,
   status,
   sourcesInput,
 }: {
   processInstanceId: string;
+  decisionSlug: string;
   status: CategoryWithReviewerStatusSchema;
   /** The category's sources query input. Omit when the phase has no sources. */
   sourcesInput?: DevelopSourcesInput;
@@ -42,6 +46,7 @@ export function DevelopAdminCategoryFooter({
     <DevelopConfirmFooter advancingCount={status.advancingCount}>
       <CategoryAction
         processInstanceId={processInstanceId}
+        decisionSlug={decisionSlug}
         status={status}
         sourcesInput={sourcesInput}
       />
@@ -51,10 +56,12 @@ export function DevelopAdminCategoryFooter({
 
 function CategoryAction({
   processInstanceId,
+  decisionSlug,
   status,
   sourcesInput,
 }: {
   processInstanceId: string;
+  decisionSlug: string;
   status: CategoryWithReviewerStatusSchema;
   sourcesInput?: DevelopSourcesInput;
 }) {
@@ -66,6 +73,7 @@ function CategoryAction({
     return (
       <UnconfirmCategoryAction
         processInstanceId={processInstanceId}
+        decisionSlug={decisionSlug}
         category={status.category}
       />
     );
@@ -74,6 +82,7 @@ function CategoryAction({
   return (
     <ConfirmCategoryAction
       processInstanceId={processInstanceId}
+      decisionSlug={decisionSlug}
       category={status.category}
       advancingCount={status.advancingCount}
       sourcesInput={sourcesInput}
@@ -83,6 +92,7 @@ function CategoryAction({
 
 function ConfirmCategoryAction({
   processInstanceId,
+  decisionSlug,
   category,
   advancingCount,
   sourcesInput,
@@ -99,7 +109,11 @@ function ConfirmCategoryAction({
     },
     onError: (error) => {
       logger.error('Failed to confirm a category for an admin', { error });
-      toast.error(t('confirmCategorySelectionsError'));
+      toast.error(
+        t('confirmCategorySelectionsError', {
+          term: getCategoryTerm(decisionSlug),
+        }),
+      );
     },
   });
 
@@ -130,9 +144,11 @@ function ConfirmCategoryAction({
 
 function UnconfirmCategoryAction({
   processInstanceId,
+  decisionSlug,
   category,
 }: CategoryActionProps) {
   const t = useTranslations('decisions.develop');
+  const term = getCategoryTerm(decisionSlug);
   const [isOpen, setIsOpen] = useState(false);
   const unconfirm = trpc.decision.unconfirmCategoryDevelopment.useMutation({
     onSuccess: () => {
@@ -141,7 +157,7 @@ function UnconfirmCategoryAction({
     },
     onError: (error) => {
       logger.error('Failed to unconfirm a category for an admin', { error });
-      toast.error(t('unconfirmCategorySelectionsError'));
+      toast.error(t('unconfirmCategorySelectionsError', { term }));
     },
   });
 
@@ -155,7 +171,7 @@ function UnconfirmCategoryAction({
       })}
       description={
         <DialogDescription>
-          {t('unconfirmCategorySelectionsDescription')}
+          {t('unconfirmCategorySelectionsDescription', { term })}
         </DialogDescription>
       }
       isPending={unconfirm.isPending}

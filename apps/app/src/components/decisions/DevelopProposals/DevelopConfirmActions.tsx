@@ -29,6 +29,7 @@ import { LuCircleCheck, LuX } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { getCategoryTerm } from '../categoryTerm';
 import { type DevelopSourcesInput, isSourceAdvancing } from './developSources';
 import { getHttpStatus } from './getHttpStatus';
 
@@ -63,9 +64,11 @@ type AdvanceCounts = {
 export function ConfirmSelectionsAction({
   processInstanceId,
   categoryNames,
+  decisionSlug,
   advancingCount,
   sourcesInput,
 }: ConfirmActionProps & {
+  decisionSlug: string;
   advancingCount: number;
   /** The sources table's query input. Omit when the phase has no sources. */
   sourcesInput?: DevelopSourcesInput;
@@ -105,7 +108,10 @@ export function ConfirmSelectionsAction({
         <SourcesAdvanceDescription
           sourcesInput={sourcesInput}
           renderDescription={(counts) =>
-            t('confirmSelectionsDescription', counts)
+            t('confirmSelectionsDescription', {
+              ...counts,
+              term: getCategoryTerm(decisionSlug),
+            })
           }
         />
       }

@@ -25,6 +25,7 @@ import { LuRefreshCcw } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { getCategoryTerm } from '../categoryTerm';
 import { AdvanceToggleButton } from '../selection/AdvanceToggleButton';
 import { AwardCell } from '../selection/AwardCell';
 import { ProposalRowMenu } from '../selection/ProposalRowMenu';
@@ -101,7 +102,11 @@ export function ReviewSelectionTable({
           {showBudget ? (
             <TableHead scope="col">{t('decisions.budgetLabel')}</TableHead>
           ) : null}
-          <TableHead scope="col">{t('decisions.categoryLabel')}</TableHead>
+          <TableHead scope="col">
+            {t('decisions.categoryColumn', {
+              term: getCategoryTerm(decisionSlug),
+            })}
+          </TableHead>
           <TableHead scope="col">
             {t('decisions.review.overallRecommendationLabel')}
           </TableHead>

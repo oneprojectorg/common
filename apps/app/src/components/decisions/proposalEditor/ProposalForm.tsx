@@ -54,6 +54,7 @@ interface ProposalFormActions {
 
 interface ProposalFormMeta {
   decisionProfileId: string | null;
+  decisionSlug: string | undefined;
 }
 
 interface ProposalFormContextValue {
@@ -160,7 +161,7 @@ export function ProposalFormFields() {
   const {
     state: { draft, fields },
     actions: { updateField },
-    meta: { decisionProfileId },
+    meta: { decisionProfileId, decisionSlug },
   } = useProposalForm();
   const versionPreview = useOptionalVersionPreview();
 
@@ -169,6 +170,7 @@ export function ProposalFormFields() {
       fields={fields}
       draft={draft}
       decisionProfileId={decisionProfileId}
+      decisionSlug={decisionSlug}
       onFieldChange={updateField}
       mode={versionPreview ? 'preview-version' : 'edit-collaborative'}
       previewVersionFragmentContents={versionPreview?.fragmentContents}
@@ -283,7 +285,10 @@ function ProposalFormStateProvider({
   const value: ProposalFormContextValue = {
     state: { draft, isDraft, fields },
     actions: { updateField: handleFieldChange, validate, save },
-    meta: { decisionProfileId: instance.profileId ?? null },
+    meta: {
+      decisionProfileId: instance.profileId ?? null,
+      decisionSlug: instance.slug ?? undefined,
+    },
   };
 
   return <ProposalFormContext value={value}>{children}</ProposalFormContext>;
