@@ -1,4 +1,3 @@
-import { isFeatureEnabled } from '@op/analytics';
 import {
   type PhoneSignupConfirmation,
   type PhoneSignupState,
@@ -7,6 +6,7 @@ import {
   discardUnconfirmedPhoneSignup,
   findDecisionPhoneNumber,
   getPhoneSignupState,
+  isServerFeatureEnabled,
   parsePhoneNumber,
   PHONE_SIGNUP_REPLY_WINDOW_MINUTES,
   recordPhoneSignupConsent,
@@ -92,10 +92,10 @@ export const handleUnknownSmsSignup = inngest.createFunction(
     const resolved = await step.run(
       'check-known-number',
       async (): Promise<SignupContext | PhoneSignupState> => {
-        const flagEnabled = await isFeatureEnabled(
-          SMS_SIGNUP_FEATURE_FLAG,
-          'server',
-        );
+        const flagEnabled = await isServerFeatureEnabled({
+          key: SMS_SIGNUP_FEATURE_FLAG,
+          distinctId: 'server',
+        });
         if (!flagEnabled || !to) {
           return {
             flagEnabled,
@@ -133,7 +133,10 @@ export const handleUnknownSmsSignup = inngest.createFunction(
         ? resolved
         : {
             flagEnabled: await step.run('check-feature-flag', () =>
-              isFeatureEnabled(SMS_SIGNUP_FEATURE_FLAG, 'server'),
+              isServerFeatureEnabled({
+                key: SMS_SIGNUP_FEATURE_FLAG,
+                distinctId: 'server',
+              }),
             ),
             state: resolved,
             line:
@@ -364,7 +367,10 @@ export const handleUnknownSmsSignup = inngest.createFunction(
                   ? confirmedState.profileId
                   : null,
               ),
-          isFeatureEnabled(SMS_COMMANDS_FEATURE_FLAG, 'server'),
+          isServerFeatureEnabled({
+            key: SMS_COMMANDS_FEATURE_FLAG,
+            distinctId: 'server',
+          }),
         ]);
         return { profileId, commandsEnabled };
       },
