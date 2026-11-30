@@ -53,7 +53,11 @@ export const ResultsList = ({
   const showVotes = slug !== 'cowop' && Boolean(resultStats?.membersVoted);
 
   return (
-    <ProposalListSection heading={t('decisions.selectedProposalsHeading')}>
+    <ProposalListSection
+      heading={t('decisions.proposals.selectedProposalCount', {
+        count: proposals.length,
+      })}
+    >
       <ProposalMasonry>
         {proposals.map((proposal) => {
           const viewHref = proposalHref({

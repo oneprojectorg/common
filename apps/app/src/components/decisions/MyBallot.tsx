@@ -91,7 +91,11 @@ const MyBallotProposals = ({
   });
 
   return (
-    <ProposalListSection heading={t('decisions.review.myBallotHeading')}>
+    <ProposalListSection
+      heading={t('decisions.proposals.proposalCount', {
+        count: proposals.length,
+      })}
+    >
       <ProposalMasonry>
         {proposals.map((proposal) => {
           const viewHref = proposalHref({

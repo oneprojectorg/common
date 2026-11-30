@@ -22,15 +22,24 @@ export function ResultsStats({ instanceId, className }: ResultsStatsProps) {
     return null;
   }
 
+  const hasVotes = stats.membersVoted > 0;
+  const hasAllocation = stats.totalAllocated > 0;
+
+  // The list under the tabs already counts the selected proposals, so that
+  // figure alone, with no vote and no money beside it, is not worth a row.
+  if (!hasVotes && !hasAllocation) {
+    return null;
+  }
+
   return (
     <StatCardGroup className={className}>
-      {stats.membersVoted > 0 && (
+      {hasVotes && (
         <StatCard label={t('membersVotedStat')}>{stats.membersVoted}</StatCard>
       )}
       <StatCard label={t('proposalsSelectedStat')}>
         {stats.proposalsFunded}
       </StatCard>
-      {stats.totalAllocated > 0 && (
+      {hasAllocation && (
         <StatCard label={t('totalAllocatedStat')}>
           {formatCurrency(stats.totalAllocated)}
         </StatCard>

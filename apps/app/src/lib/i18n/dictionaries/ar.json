@@ -1221,7 +1221,6 @@
       "manageReviewerAssignmentsTitle": "إدارة تعيينات {name}",
       "manageAssignmentsAction": "إدارة التعيينات",
       "sortMostVotes": "الأكثر تصويتًا",
-      "myBallotHeading": "بطاقة اقتراعي",
       "myReviewTab": "مراجعتي",
       "statusNeedsReview": "يحتاج إلى مراجعة",
       "newRevisionLabel": "تعديل جديد",
@@ -1362,6 +1361,7 @@
     "proposals": {
       "amountRequested": "تم طلب {amount}",
       "proposalCount": "{count, plural, zero {لا مقترحات} one {مقترح واحد} two {مقترحان} few {# مقترحات} many {# مقترحًا} other {# مقترح}}",
+      "selectedProposalCount": "{count, plural, zero {لا مقترحات مُختارة} one {مقترح واحد مُختار} two {مقترحان مُختاران} few {# مقترحات مُختارة} many {# مقترحًا مُختارًا} other {# مقترح مُختار}}",
       "characterCount": "{count} من {max} حرفًا",
       "proposalCountPlain": "{count, plural, zero {لا مقترحات} one {مقترح واحد} two {مقترحان} few {# مقترحات} many {# مقترحًا} other {# مقترح}}",
       "reviewedCount": "تمت مراجعة {count}",
@@ -1853,7 +1853,6 @@
     "resultsNotProcessedNotice": "لم تتم معالجة نتائج هذه العملية بعد.",
     "noResultsYet": "لا توجد نتائج بعد لهذا القرار.",
     "resultsSectionsLabel": "أقسام النتائج",
-    "selectedProposalsHeading": "المقترحات المُختارة",
     "proposalsSelectedStat": "المقترحات المُختارة",
     "membersVotedStat": "الأعضاء الذين صوتوا",
     "totalAllocatedStat": "إجمالي المخصص",

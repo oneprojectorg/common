@@ -1221,7 +1221,6 @@
       "manageReviewerAssignmentsTitle": "Manage {name}'s assignments",
       "manageAssignmentsAction": "Manage assignments",
       "sortMostVotes": "Most votes",
-      "myBallotHeading": "My Ballot",
       "myReviewTab": "My review",
       "statusNeedsReview": "Needs Review",
       "newRevisionLabel": "New revision",
@@ -1362,6 +1361,7 @@
     "proposals": {
       "amountRequested": "{amount} requested",
       "proposalCount": "{count, plural, one {# proposal} other {# proposals}}",
+      "selectedProposalCount": "{count, plural, one {# selected proposal} other {# selected proposals}}",
       "characterCount": "{count} of {max} characters",
       "proposalCountPlain": "{count, plural, one {# proposal} other {# proposals}}",
       "reviewedCount": "{count} Reviewed",
@@ -1853,7 +1853,6 @@
     "resultsNotProcessedNotice": "Results for this process haven't been processed yet.",
     "noResultsYet": "No results yet for this decision.",
     "resultsSectionsLabel": "Results sections",
-    "selectedProposalsHeading": "Selected Proposals",
     "proposalsSelectedStat": "Proposals Selected",
     "membersVotedStat": "Members Voted",
     "totalAllocatedStat": "Total Allocated",
