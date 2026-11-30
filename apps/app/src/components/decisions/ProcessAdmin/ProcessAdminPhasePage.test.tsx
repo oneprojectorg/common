@@ -607,4 +607,15 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
+
+  it('goes Back without asking while the only changes are being saved', () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
 });

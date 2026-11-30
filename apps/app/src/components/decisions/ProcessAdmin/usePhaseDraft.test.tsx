@@ -8,7 +8,11 @@ import { usePhaseDraft } from './usePhaseDraft';
 const { mutation } = vi.hoisted(() => {
   const mutation: {
     isPending: boolean;
-    calls: { input: unknown; onSuccess?: () => void }[];
+    calls: {
+      input: unknown;
+      onSuccess?: () => void;
+      onSettled?: () => void;
+    }[];
   } = { isPending: false, calls: [] };
 
   return { mutation };
@@ -17,8 +21,11 @@ const { mutation } = vi.hoisted(() => {
 vi.mock('./useSavePhase', () => ({
   useSavePhase: () => ({
     isPending: mutation.isPending,
-    mutate: (input: unknown, options?: { onSuccess?: () => void }) => {
-      mutation.calls.push({ input, onSuccess: options?.onSuccess });
+    mutate: (
+      input: unknown,
+      options?: { onSuccess?: () => void; onSettled?: () => void },
+    ) => {
+      mutation.calls.push({ input, ...options });
     },
   }),
 }));
@@ -49,19 +56,20 @@ describe('usePhaseDraft', () => {
   it('sends only the fields that changed, with data fields under data', () => {
     const { result } = renderDraft();
 
-    act(() => result.current.setField('endDate', '2026-03-27T00:00:00.000Z'));
     act(() =>
-      result.current.setField('rules', {
-        reviews: { submit: true, allowRevisions: true },
-        proposals: { submit: false },
+      result.current.setWindow({
+        startDate: '2026-03-01T00:00:00.000Z',
+        endDate: '2026-03-27T00:00:00.000Z',
       }),
     );
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
     act(() => result.current.save());
 
     expect(mutation.calls.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-review',
         data: {
+          startDate: '2026-03-01T00:00:00.000Z',
           endDate: '2026-03-27T00:00:00.000Z',
           rules: {
             reviews: { submit: true, allowRevisions: true },
@@ -72,39 +80,97 @@ describe('usePhaseDraft', () => {
     ]);
   });
 
-  it('treats rules with the same values in another key order as unchanged', () => {
-    const { result } = renderDraft();
+  it('keeps both ends of an edited window when one end matches the server', () => {
+    const { result, rerender } = renderDraft();
 
     act(() =>
-      result.current.setField('rules', {
-        proposals: { submit: false },
-        reviews: { submit: true },
+      result.current.setWindow({
+        startDate: review.startDate,
+        endDate: '2026-03-10T00:00:00.000Z',
       }),
     );
+    rerender({
+      phase: { ...review, startDate: '2026-03-15T00:00:00.000Z' },
+      canEdit: true,
+    });
 
+    expect(result.current.values.window).toEqual({
+      startDate: review.startDate,
+      endDate: '2026-03-10T00:00:00.000Z',
+    });
+  });
+
+  it('lays edited rules over rules saved elsewhere', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    rerender({
+      phase: {
+        ...review,
+        rules: {
+          ...review.rules,
+          reviews: { submit: true, openReviews: true },
+        },
+      },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.reviews).toEqual({
+      submit: true,
+      openReviews: true,
+      allowRevisions: true,
+    });
+  });
+
+  it('is clean once an edited rule is set back to unset', () => {
+    const { result } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    expect(result.current.isDirty).toBe(true);
+
+    act(() =>
+      result.current.editRules({ reviews: { allowRevisions: undefined } }),
+    );
     expect(result.current.isDirty).toBe(false);
+  });
+
+  it('counts only changes made after a save was sent as unsent', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.setName('Shortlist'));
+    act(() => result.current.save());
+    mutation.isPending = true;
+    rerender({ phase: review, canEdit: true });
+    expect(result.current.hasUnsentChanges).toBe(false);
+
+    act(() => result.current.setName('Final shortlist'));
+    expect(result.current.hasUnsentChanges).toBe(true);
   });
 
   it('keeps a field edited after the save was sent, and drops the saved one', () => {
     const { result, rerender } = renderDraft();
 
-    act(() => result.current.setField('name', 'Shortlist'));
+    act(() => result.current.setName('Shortlist'));
     act(() => result.current.save());
     mutation.isPending = true;
-    act(() => result.current.setField('endDate', '2026-03-27T00:00:00.000Z'));
+    const window = {
+      startDate: review.startDate,
+      endDate: '2026-03-27T00:00:00.000Z',
+    };
+    act(() => result.current.setWindow(window));
     mutation.isPending = false;
     rerender({ phase: { ...review, name: 'Shortlist' }, canEdit: true });
     act(() => mutation.calls[0]?.onSuccess?.());
 
     expect(result.current.values.name).toBe('Shortlist');
-    expect(result.current.values.endDate).toBe('2026-03-27T00:00:00.000Z');
+    expect(result.current.values.window).toEqual(window);
     expect(result.current.isDirty).toBe(true);
   });
 
   it('shows and sends nothing while the phase is locked', () => {
     const { result } = renderDraft(review, false);
 
-    act(() => result.current.setField('name', 'Shortlist'));
+    act(() => result.current.setName('Shortlist'));
     act(() => result.current.save());
 
     expect(result.current.values.name).toBe('Review');

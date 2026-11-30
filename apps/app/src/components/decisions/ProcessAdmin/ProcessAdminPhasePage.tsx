@@ -151,7 +151,7 @@ function PhaseEditor({
   return (
     <PhasePageFrame
       slug={slug}
-      hasUnsavedChanges={draft.isDirty}
+      hasUnsavedChanges={draft.hasUnsentChanges}
       action={
         <div className="flex items-center gap-3">
           <p
@@ -189,7 +189,7 @@ function PhaseEditor({
           disabled={!canEdit}
           iconClassName="size-5"
           className="font-serif text-display font-light"
-          onCommit={(name) => draft.setField('name', name)}
+          onCommit={draft.setName}
         />
       </PhaseTitle>
       <Tabs defaultValue="setup" className="flex flex-col gap-6">

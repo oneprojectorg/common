@@ -5,18 +5,25 @@ import { useState } from 'react';
 
 import { useSavePhase } from './useSavePhase';
 
-export interface PhaseFields {
-  name: string;
-  startDate: string | undefined;
-  endDate: string | undefined;
-  rules: DecisionPhase['rules'];
+export type PhaseRules = NonNullable<DecisionPhase['rules']>;
+
+export interface PhaseWindow {
+  startDate?: string;
+  endDate?: string;
 }
 
-type PhaseDraft = Partial<PhaseFields>;
+export interface PhaseFields {
+  name: string;
+  window: PhaseWindow;
+  rules: PhaseRules;
+}
 
 type PhaseField = keyof PhaseFields;
 
-const PHASE_FIELDS: PhaseField[] = ['name', 'startDate', 'endDate', 'rules'];
+/** `rules` holds only the edited rules, laid over the latest saved ones, so a rule saved elsewhere still shows. */
+type PhaseDraft = Partial<PhaseFields>;
+
+const PHASE_FIELDS: PhaseField[] = ['name', 'window', 'rules'];
 
 export function usePhaseDraft({
   slug,
@@ -29,41 +36,48 @@ export function usePhaseDraft({
 }) {
   const savePhase = useSavePhase(slug);
   const [draft, setDraft] = useState<PhaseDraft>({});
+  const [sent, setSent] = useState<PhaseDraft | null>(null);
   const saved = getPhaseFields(phase);
+  const edited = applyDraft(saved, draft);
+  const isSaved = (field: PhaseField) =>
+    isSameValue(edited[field], saved[field]);
 
   // A field the server already holds, or one hidden by a lock, would later mask an edit made elsewhere.
   const pruned = pruneDraft(
     draft,
-    (field) =>
-      !canEdit ||
-      (isSameValue(draft[field], saved[field]) && !savePhase.isPending),
+    (field) => !canEdit || (isSaved(field) && !savePhase.isPending),
   );
   if (pruned !== draft) {
     setDraft(pruned);
   }
 
-  const changes = canEdit
-    ? pruneDraft(draft, (field) => isSameValue(draft[field], saved[field]))
-    : {};
-  const values: PhaseFields = { ...saved, ...changes };
-  const isDirty = Object.keys(changes).length > 0;
-
-  const setField = <Field extends PhaseField>(
-    field: Field,
-    value: PhaseFields[Field],
-  ) => setDraft((current) => ({ ...current, [field]: value }));
+  const dirtyFields = canEdit
+    ? PHASE_FIELDS.filter((field) => field in draft && !isSaved(field))
+    : [];
+  const values = canEdit ? edited : saved;
+  const isDirty = dirtyFields.length > 0;
+  const hasUnsentChanges = dirtyFields.some(
+    (field) => !sent || !isSameValue(draft[field], sent[field]),
+  );
 
   const save = () => {
     const rowId = phase.id;
     if (!rowId || !isDirty) {
       return;
     }
-    const { name, ...data } = changes;
+    const dirty = new Set(dirtyFields);
+    const sentDraft = pruneDraft(draft, (field) => !dirty.has(field));
+    setSent(sentDraft);
     savePhase.mutate(
       {
         phaseId: rowId,
-        ...(name !== undefined && { name }),
-        ...(Object.keys(data).length > 0 && { data }),
+        ...(dirty.has('name') && { name: edited.name }),
+        ...((dirty.has('window') || dirty.has('rules')) && {
+          data: {
+            ...(dirty.has('window') && edited.window),
+            ...(dirty.has('rules') && { rules: edited.rules }),
+          },
+        }),
       },
       {
         // Spent even if an edit elsewhere has since replaced them on the server.
@@ -72,17 +86,27 @@ export function usePhaseDraft({
             pruneDraft(
               current,
               (field) =>
-                field in changes && isSameValue(current[field], changes[field]),
+                field in sentDraft &&
+                isSameValue(current[field], sentDraft[field]),
             ),
           ),
+        onSettled: () => setSent(null),
       },
     );
   };
 
   return {
     values,
-    setField,
+    setName: (name: string) => setDraft((current) => ({ ...current, name })),
+    setWindow: (window: PhaseWindow) =>
+      setDraft((current) => ({ ...current, window })),
+    editRules: (patch: PhaseRules) =>
+      setDraft((current) => ({
+        ...current,
+        rules: current.rules ? mergeRules(current.rules, patch) : patch,
+      })),
     isDirty,
+    hasUnsentChanges,
     isSaving: savePhase.isPending,
     save,
   };
@@ -91,10 +115,35 @@ export function usePhaseDraft({
 function getPhaseFields(phase: DecisionPhase): PhaseFields {
   return {
     name: phase.name ?? '',
-    startDate: phase.startDate,
-    endDate: phase.endDate,
-    rules: phase.rules,
+    window: { startDate: phase.startDate, endDate: phase.endDate },
+    rules: phase.rules ?? {},
   };
+}
+
+function applyDraft(saved: PhaseFields, draft: PhaseDraft): PhaseFields {
+  return {
+    name: draft.name ?? saved.name,
+    window: draft.window ?? saved.window,
+    rules: draft.rules ? mergeRules(saved.rules, draft.rules) : saved.rules,
+  };
+}
+
+/** A key set to `undefined` in the patch removes the rule. */
+function mergeRules(base: PhaseRules, patch: PhaseRules): PhaseRules {
+  const merged = { ...base, ...patch };
+  if (patch.proposals) {
+    merged.proposals = { ...base.proposals, ...patch.proposals };
+    if (patch.proposals.defaults) {
+      merged.proposals.defaults = {
+        ...base.proposals?.defaults,
+        ...patch.proposals.defaults,
+      };
+    }
+  }
+  if (patch.reviews) {
+    merged.reviews = { ...base.reviews, ...patch.reviews };
+  }
+  return merged;
 }
 
 /** Returns the same draft when nothing drops, so a render can prune without looping. */
@@ -115,6 +164,7 @@ function pruneDraft(
   return kept;
 }
 
+/** JSON equality where a missing key, `undefined` and an empty object all mean "not set". */
 function isSameValue(a: unknown, b: unknown): boolean {
   if (a === b) {
     return true;
@@ -127,11 +177,13 @@ function isSameValue(a: unknown, b: unknown): boolean {
       a.every((item, index) => isSameValue(item, b[index]))
     );
   }
-  if (!isRecord(a) || !isRecord(b)) {
+  const left = a === undefined ? {} : a;
+  const right = b === undefined ? {} : b;
+  if (!isRecord(left) || !isRecord(right)) {
     return false;
   }
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  return [...keys].every((key) => isSameValue(a[key], b[key]));
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  return [...keys].every((key) => isSameValue(left[key], right[key]));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
