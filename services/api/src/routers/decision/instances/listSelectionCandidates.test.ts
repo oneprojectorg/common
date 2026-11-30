@@ -9,8 +9,6 @@ import {
   ProcessStatus,
   ProposalStatus,
   decisionTransitionProposals,
-  decisionsVoteProposals,
-  decisionsVoteSubmissions,
   processInstances,
   proposalCategories,
   stateTransitionHistory,
@@ -24,6 +22,7 @@ import {
   describeDecisionAccessTierGating,
   expectFailsAccessTierGate,
 } from '../../../test/helpers/gating/decision';
+import { seedBallot } from '../../../test/helpers/voteTestUtils';
 import {
   createIsolatedSession,
   createTestContextWithSession,
@@ -63,49 +62,6 @@ async function seedInstance(testData: TestDecisionsDataManager): Promise<{
 type DecisionSetupOrganization = Awaited<
   ReturnType<TestDecisionsDataManager['createDecisionSetup']>
 >['organization'];
-
-/**
- * Inserts one ballot (vote submission + N vote-proposal join rows) for a single
- * voter. The unique constraint on (processInstanceId, submittedByProfileId)
- * means each voter can submit only once per instance — callers must supply a
- * fresh voter profileId per call.
- */
-async function seedBallot({
-  processInstanceId,
-  voterProfileId,
-  proposalIds,
-}: {
-  processInstanceId: string;
-  voterProfileId: string;
-  proposalIds: string[];
-}) {
-  const [submission] = await db
-    .insert(decisionsVoteSubmissions)
-    .values({
-      processInstanceId,
-      submittedByProfileId: voterProfileId,
-      voteData: {
-        schemaVersion: '1.0.0',
-        schemaType: 'simple',
-        submissionMetadata: { timestamp: new Date().toISOString() },
-        validationSignature: 'test-signature',
-      },
-    })
-    .returning({ id: decisionsVoteSubmissions.id });
-
-  if (!submission) {
-    throw new Error('Failed to seed vote submission');
-  }
-
-  if (proposalIds.length > 0) {
-    await db.insert(decisionsVoteProposals).values(
-      proposalIds.map((proposalId) => ({
-        voteSubmissionId: submission.id,
-        proposalId,
-      })),
-    );
-  }
-}
 
 describe.concurrent('listSelectionCandidates', () => {
   it('returns candidates from the previous phase when awaiting manual selection', async ({

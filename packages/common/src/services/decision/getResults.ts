@@ -1,4 +1,4 @@
-import { and, asc, db, desc, eq, gt, inArray, or } from '@op/db/client';
+import { and, asc, db, desc, eq, gt, lt, or, sql } from '@op/db/client';
 import {
   decisionProcessResultSelections,
   decisionProcessResults,
@@ -7,7 +7,6 @@ import {
   processInstances,
 } from '@op/db/schema';
 import { permission } from 'access-zones';
-import { count as countFn } from 'drizzle-orm';
 
 import {
   PAGE_LIMIT,
@@ -19,8 +18,7 @@ import {
 import { type AccessUser, assertInstanceProfileAccess } from '../access';
 import { listProposals } from './listProposals';
 
-// Uses selectionRank with id as tiebreaker for stable ordering
-type SelectionCursor = { selectionRank: number | null; id: string };
+type SelectionCursor = { voteCount: number; id: string };
 
 type ResultProposalItem = Awaited<
   ReturnType<typeof listProposals>
@@ -77,50 +75,53 @@ export const getLatestResultWithProposals = async ({
     return null;
   }
 
-  // Decode cursor to get the last selectionRank and id from previous page
-  const cursorData = cursor ? decodeCursor<SelectionCursor>(cursor) : null;
+  // Scoped to this instance so ballots from another instance can't inflate it.
+  const voteCounts = db
+    .select({
+      proposalId: decisionsVoteProposals.proposalId,
+      count: sql<number>`count(*)::int`.as('vote_count'),
+    })
+    .from(decisionsVoteProposals)
+    .innerJoin(
+      decisionsVoteSubmissions,
+      eq(decisionsVoteProposals.voteSubmissionId, decisionsVoteSubmissions.id),
+    )
+    .where(eq(decisionsVoteSubmissions.processInstanceId, processInstanceId))
+    .groupBy(decisionsVoteProposals.proposalId)
+    .as('vote_counts');
+  const voteCount = sql<number>`coalesce(${voteCounts.count}, 0)`;
 
-  // Build cursor condition - fetch items after the cursor position
-  // Uses (selectionRank, id) for stable ordering even when ranks are equal
+  const cursorData = cursor ? decodeCursor<SelectionCursor>(cursor) : null;
   const cursorCondition = cursorData
-    ? cursorData.selectionRank !== null
-      ? or(
-          gt(
-            decisionProcessResultSelections.selectionRank,
-            cursorData.selectionRank,
-          ),
-          and(
-            eq(
-              decisionProcessResultSelections.selectionRank,
-              cursorData.selectionRank,
-            ),
-            gt(decisionProcessResultSelections.id, cursorData.id),
-          ),
-        )
-      : gt(decisionProcessResultSelections.id, cursorData.id) // If rank is null, just use id
+    ? or(
+        lt(voteCount, cursorData.voteCount),
+        and(
+          eq(voteCount, cursorData.voteCount),
+          gt(decisionProcessResultSelections.id, cursorData.id),
+        ),
+      )
     : undefined;
 
-  // Fetch selections with cursor-based pagination
   const paginatedSelections = await db
     .select({
       id: decisionProcessResultSelections.id,
       proposalId: decisionProcessResultSelections.proposalId,
       selectionRank: decisionProcessResultSelections.selectionRank,
       allocated: decisionProcessResultSelections.allocated,
+      voteCount,
     })
     .from(decisionProcessResultSelections)
+    .leftJoin(
+      voteCounts,
+      eq(voteCounts.proposalId, decisionProcessResultSelections.proposalId),
+    )
     .where(
-      cursorCondition
-        ? and(
-            eq(decisionProcessResultSelections.processResultId, result.id),
-            cursorCondition,
-          )
-        : eq(decisionProcessResultSelections.processResultId, result.id),
+      and(
+        eq(decisionProcessResultSelections.processResultId, result.id),
+        cursorCondition,
+      ),
     )
-    .orderBy(
-      asc(decisionProcessResultSelections.selectionRank),
-      asc(decisionProcessResultSelections.id),
-    )
+    .orderBy(desc(voteCount), asc(decisionProcessResultSelections.id))
     .limit(limit + 1); // Fetch one extra to check hasMore
 
   if (paginatedSelections.length === 0) {
@@ -137,60 +138,20 @@ export const getLatestResultWithProposals = async ({
     : paginatedSelections;
   const paginatedProposalIds = selections.map((s) => s.proposalId);
 
-  const [voteCounts, { items: enrichedProposals }] = await Promise.all([
-    db
-      .select({
-        proposalId: decisionsVoteProposals.proposalId,
-        count: countFn(),
-      })
-      .from(decisionsVoteProposals)
-      .innerJoin(
-        decisionsVoteSubmissions,
-        eq(
-          decisionsVoteProposals.voteSubmissionId,
-          decisionsVoteSubmissions.id,
-        ),
-      )
-      .where(
-        and(
-          inArray(decisionsVoteProposals.proposalId, paginatedProposalIds),
-          eq(decisionsVoteSubmissions.processInstanceId, processInstanceId),
-        ),
-      )
-      .groupBy(decisionsVoteProposals.proposalId),
-    listProposals({
-      input: {
-        processInstanceId,
-        proposalIds: paginatedProposalIds,
-        limit: paginatedProposalIds.length,
-      },
-      user,
-    }),
-  ]);
-
-  const voteCountMap = new Map(
-    voteCounts.map((vc) => [vc.proposalId, Number(vc.count)]),
-  );
-
-  const selectionDataMap = new Map(
-    selections.map((s) => [
-      s.proposalId,
-      {
-        selectionRank: s.selectionRank,
-        voteCount: voteCountMap.get(s.proposalId) ?? 0,
-        allocated: s.allocated,
-      },
-    ]),
-  );
+  const { items: enrichedProposals } = await listProposals({
+    input: {
+      processInstanceId,
+      proposalIds: paginatedProposalIds,
+      limit: paginatedProposalIds.length,
+    },
+    user,
+  });
 
   const proposalMap = new Map(enrichedProposals.map((p) => [p.id, p]));
 
-  // Map proposals to match the DB-ordered selection rank
-  // The order is maintained from selections which was sorted by selectionRank at DB level
   const proposalsWithRankAndVotes = selections
     .map((selection) => {
       const proposal = proposalMap.get(selection.proposalId);
-      const selectionData = selectionDataMap.get(selection.proposalId);
 
       // Proposal must exist since we queried for these specific IDs
       if (!proposal) {
@@ -199,9 +160,9 @@ export const getLatestResultWithProposals = async ({
 
       return {
         ...proposal,
-        selectionRank: selectionData?.selectionRank ?? null,
-        voteCount: selectionData?.voteCount ?? 0,
-        allocated: selectionData?.allocated ?? null,
+        selectionRank: selection.selectionRank,
+        voteCount: selection.voteCount,
+        allocated: selection.allocated,
       };
     })
     .filter((p) => p !== null);
@@ -211,7 +172,7 @@ export const getLatestResultWithProposals = async ({
   const nextCursor =
     hasMore && lastItem
       ? encodeCursor<SelectionCursor>({
-          selectionRank: lastItem.selectionRank,
+          voteCount: lastItem.voteCount,
           id: lastItem.id,
         })
       : null;

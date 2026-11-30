@@ -2,7 +2,13 @@ import {
   TestDecisionsDataManager,
   schemaWithoutPipeline,
 } from '@op/common/testing';
-import { ProcessStatus, ProposalStatus } from '@op/db/schema';
+import { db, eq } from '@op/db/client';
+import {
+  ProcessStatus,
+  ProposalStatus,
+  decisionProcessResultSelections,
+} from '@op/db/schema';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -11,6 +17,7 @@ import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
 } from '../../../test/helpers/gating/decision';
+import { seedBallot } from '../../../test/helpers/voteTestUtils';
 import {
   createIsolatedSession,
   createTestContextWithSession,
@@ -104,6 +111,103 @@ describe.concurrent('getInstanceResults', () => {
     // longer ship documentContent, so stripping it blanks every results card.
     expect(item?.previewText).toBe('This is rich content');
     expect(item?.documentContent).toBeUndefined();
+  });
+
+  it('orders the selected proposals by descending vote count across pages', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      processSchema: schemaWithZeroSelectingReview,
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const [low, high, mid] = await Promise.all(
+      ['Low', 'High', 'Mid'].map((title) =>
+        testData.createProposal({
+          userEmail: setup.userEmail,
+          processInstanceId: instanceId,
+          proposalData: { title: `${title} ${task.id}` },
+          status: ProposalStatus.APPROVED,
+        }),
+      ),
+    );
+    if (!low || !high || !mid) {
+      throw new Error('Failed to seed proposals');
+    }
+
+    await caller.decision.transitionFromPhase({ instanceId });
+    await caller.decision.transitionFromPhase({ instanceId });
+    await caller.decision.submitManualSelection({
+      processInstanceId: instanceId,
+      proposalIds: [low.id, high.id, mid.id],
+    });
+
+    // Selection ids are random; pin them in ascending low < mid < high order
+    // so an id-ordered list fails this test.
+    const [lowId, midId, highId] = [
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+    ].sort();
+    await Promise.all(
+      [
+        [low.id, lowId],
+        [mid.id, midId],
+        [high.id, highId],
+      ].map(([proposalId, selectionId]) =>
+        db
+          .update(decisionProcessResultSelections)
+          .set({ id: selectionId })
+          .where(eq(decisionProcessResultSelections.proposalId, proposalId)),
+      ),
+    );
+
+    // Overlapping ballots give high=3, mid=2, low=1.
+    const voters = await Promise.all(
+      [1, 2, 3].map(() =>
+        testData.createMemberUser({
+          organization: setup.organization,
+          instanceProfileIds: [setup.instance.profileId],
+        }),
+      ),
+    );
+    const ballots = [[high.id], [high.id, mid.id], [high.id, mid.id, low.id]];
+    await Promise.all(
+      voters.map((voter, index) =>
+        seedBallot({
+          processInstanceId: instanceId,
+          voterProfileId: voter.profileId,
+          proposalIds: ballots[index] ?? [],
+        }),
+      ),
+    );
+
+    const firstPage = await caller.decision.getInstanceResults({
+      instanceId,
+      limit: 2,
+    });
+    expect(
+      firstPage.items.map(({ id, voteCount }) => ({ id, voteCount })),
+    ).toEqual([
+      { id: high.id, voteCount: 3 },
+      { id: mid.id, voteCount: 2 },
+    ]);
+    expect(firstPage.next).not.toBeNull();
+
+    const secondPage = await caller.decision.getInstanceResults({
+      instanceId,
+      limit: 2,
+      cursor: firstPage.next,
+    });
+    expect(
+      secondPage.items.map(({ id, voteCount }) => ({ id, voteCount })),
+    ).toEqual([{ id: low.id, voteCount: 1 }]);
+    expect(secondPage.next).toBeNull();
   });
 
   it('returns the selected proposals to a no-JWT visitor on a public decision', async ({
