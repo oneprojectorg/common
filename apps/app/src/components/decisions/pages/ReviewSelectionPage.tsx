@@ -67,27 +67,25 @@ export function ReviewSelectionPage({
 
       <div className="flex w-full justify-center border-t bg-white">
         <div className="w-full p-4 sm:p-8">
-          <div className="mx-auto w-full max-w-page">
-            <APIErrorBoundary
-              fallbacks={{ default: () => <ProposalsLoadError /> }}
-            >
-              <Suspense
-                fallback={
-                  <ReviewSelectionListSkeleton
-                    showScore={showScore}
-                    showBudget={showBudget && !isFinalPhase}
-                  />
-                }
-              >
-                <ReviewSelectionList
-                  instance={instance}
-                  previousPhaseId={previousPhaseId}
-                  showBudget={showBudget}
-                  isFinalPhase={isFinalPhase}
+          <APIErrorBoundary
+            fallbacks={{ default: () => <ProposalsLoadError /> }}
+          >
+            <Suspense
+              fallback={
+                <ReviewSelectionListSkeleton
+                  showScore={showScore}
+                  showBudget={showBudget && !isFinalPhase}
                 />
-              </Suspense>
-            </APIErrorBoundary>
-          </div>
+              }
+            >
+              <ReviewSelectionList
+                instance={instance}
+                previousPhaseId={previousPhaseId}
+                showBudget={showBudget}
+                isFinalPhase={isFinalPhase}
+              />
+            </Suspense>
+          </APIErrorBoundary>
         </div>
       </div>
     </div>

@@ -32,7 +32,12 @@ export function SelectionCountStats({
     : null;
 
   return (
-    <StatCardGroup aria-live="polite">
+    // Held to the page width while the list under it runs full width; with
+    // the body's padding and the list's gap, 2rem above and below.
+    <StatCardGroup
+      aria-live="polite"
+      className="mx-auto mt-4 mb-2 w-full max-w-page sm:mt-0"
+    >
       {/* Turnout is the one figure fetched here; without it the rest stand. */}
       <APIErrorBoundary fallbacks={{ default: () => null }}>
         <Suspense fallback={null}>

@@ -41,7 +41,7 @@ export function FinalPhaseManualSelectionPage({
 
       <div className="flex w-full justify-center border-t bg-white">
         <div className="w-full p-4 sm:p-8">
-          <div className="mx-auto flex w-full max-w-page flex-col gap-6">
+          <div className="flex flex-col gap-6">
             <APIErrorBoundary
               fallbacks={{
                 default: () => (
