@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { trackUserPost } from './utils';
+import {
+  trackImageUpload,
+  trackRelationshipAdded,
+  trackUserPost,
+} from './utils';
 
 const { capture } = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -60,6 +64,22 @@ describe('trackUserPost', () => {
     });
   });
 
+  it('reports an attachment without a mime type as a file with no file_type', async () => {
+    await trackUserPost('user-1', '', [{}]);
+
+    expect(lastEvent()?.properties).toMatchObject({ media: 'file' });
+    expect(lastEvent()?.properties).not.toHaveProperty('file_type');
+  });
+
+  it('reports the attachment, not the link, when a post has both', async () => {
+    await trackUserPost('user-1', 'see https://a.example', [
+      { metadata: { mimetype: 'image/png' } },
+    ]);
+
+    expect(lastEvent()?.properties).toMatchObject({ media: 'image' });
+    expect(lastEvent()?.properties).not.toHaveProperty('links_count');
+  });
+
   it('reports a text with links as a link post and counts them', async () => {
     await trackUserPost(
       'user-1',
@@ -91,5 +111,61 @@ describe('trackUserPost', () => {
       has_text: false,
       text_length: 0,
     });
+  });
+});
+
+describe('trackImageUpload', () => {
+  afterEach(() => {
+    capture.mockReset();
+  });
+
+  it.each([
+    ['profile', false, 'profile_picture_successfully_uploaded'],
+    ['profile', true, 'profile_picture_successfully_edited'],
+    ['banner', false, 'banner_picture_successfully_uploaded'],
+    ['banner', true, 'banner_picture_successfully_edited'],
+  ] as const)(
+    'reports a %s image with isEdit %s as %s',
+    async (imageType, isEdit, event) => {
+      await trackImageUpload('user-1', imageType, isEdit);
+
+      expect(lastEvent()).toMatchObject({ distinctId: 'user-1', event });
+    },
+  );
+});
+
+describe('trackRelationshipAdded', () => {
+  afterEach(() => {
+    capture.mockReset();
+  });
+
+  it('reports one general event plus one canonical type per funding relationship', async () => {
+    await trackRelationshipAdded('user-1', [
+      'funding',
+      'funds',
+      'fundedBy',
+      'fundedby',
+      'mutualfunding',
+      'partner',
+    ]);
+
+    const events = capture.mock.calls.map(([event]) => event);
+    expect(events[0]).toMatchObject({
+      event: 'user_added_relationship',
+      properties: { relationship_count: 6 },
+    });
+    expect(events.slice(1).map((event) => event.properties?.type)).toEqual([
+      'funds',
+      'funds',
+      'fundedby',
+      'fundedby',
+      'mutualfunding',
+    ]);
+  });
+
+  it('reports only the general event when no relationship is a funding one', async () => {
+    await trackRelationshipAdded('user-1', ['partner']);
+
+    expect(capture).toHaveBeenCalledTimes(1);
   });
 });
