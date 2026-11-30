@@ -42,7 +42,7 @@ export function PhaseWindowCard({
       {previousPhase ? (
         <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
           <LuCalendarClock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          <span>
+          <span className="min-w-0 wrap-anywhere">
             {previousPhase.endDate
               ? t.rich('previousPhaseEnds', {
                   phaseName: previousPhase.name ?? previousPhase.phaseId,
