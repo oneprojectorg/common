@@ -29,6 +29,7 @@ const { query, toast, logger } = vi.hoisted(() => {
     status: string;
     currentStateId: string | null;
     error: Error | null;
+    pending: boolean;
     saveHook: SaveHook;
     saves: Save[];
   } = {
@@ -36,6 +37,7 @@ const { query, toast, logger } = vi.hoisted(() => {
     status: 'draft',
     currentStateId: null,
     error: null,
+    pending: false,
     saveHook: {},
     saves: [],
   };
@@ -72,7 +74,7 @@ vi.mock('@op/api/client', () => ({
         useMutation: (hook: SaveHook) => {
           query.saveHook = hook;
           return {
-            isPending: false,
+            isPending: query.pending,
             mutate: (input: unknown, call?: { onSuccess?: () => void }) => {
               query.saves.push({ input, onSuccess: call?.onSuccess });
             },
@@ -121,6 +123,7 @@ afterEach(() => {
   query.status = 'draft';
   query.currentStateId = null;
   query.error = null;
+  query.pending = false;
   query.saves = [];
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -345,6 +348,27 @@ describe('ProcessAdminPhasePage', () => {
     expect(
       screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
     ).toBe(true);
+  });
+
+  it('keeps a rename undone while its save was in flight', () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    query.pending = true;
+    rerender(page('a1b2c3d4'));
+    rename('Shortlisting', 'Review');
+
+    query.pending = false;
+    query.phases = [{ ...review, name: 'Shortlisting' }];
+    rerender(page('a1b2c3d4'));
+    act(() => query.saves[0]?.onSuccess?.());
+
+    expect(heading()).toBe('Review');
+    expect(
+      screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
+    ).toBe(false);
   });
 
   it('shows the saved name once an unsaved rename gets locked', () => {

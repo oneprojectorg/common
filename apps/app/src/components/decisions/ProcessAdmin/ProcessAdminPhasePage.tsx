@@ -155,7 +155,7 @@ function PhaseEditor({
   const isDirty = canEdit && name !== savedName;
 
   const commitName = (next: string) => {
-    setDraftName(next === savedName ? null : next);
+    setDraftName(next === savedName && !savePhase.isPending ? null : next);
   };
 
   const save = () => {
