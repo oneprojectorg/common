@@ -89,7 +89,8 @@ export const AwardSummaryStep = ({
       <DialogFooter>
         <Button
           onClick={onContinue}
-          disabled={proposals.length === 0 || !awards.canConfirm}
+          // Zero winners is a valid outcome to confirm.
+          disabled={!awards.canConfirm}
         >
           {t('Continue')}
         </Button>

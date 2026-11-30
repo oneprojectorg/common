@@ -12,6 +12,7 @@ const listSelectionCandidatesInputSchema = z.object({
 
 const listSelectionCandidatesOutputSchema = list(proposalSchema).extend({
   totalCandidates: z.number().int().nonnegative(),
+  pipelinePickIds: z.array(z.string()),
 });
 
 export const listSelectionCandidatesRouter = router({

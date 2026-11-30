@@ -30,6 +30,8 @@ interface SelectionFooterProps {
   onConfirmOpenChange: (open: boolean) => void;
   onConfirm: ConfirmResultsHandler;
   isSubmitting: boolean;
+  /** False while what the admin starts from is still loading. */
+  canOpen?: boolean;
   awards?: ProposalAwards;
   processBudget?: number;
 }
@@ -45,6 +47,7 @@ export const SelectionFooter = ({
   onConfirmOpenChange,
   onConfirm,
   isSubmitting,
+  canOpen,
   awards,
   processBudget,
 }: SelectionFooterProps) => {
@@ -95,6 +98,7 @@ export const SelectionFooter = ({
           onOpenChange={onConfirmOpenChange}
           onConfirm={onConfirm}
           isSubmitting={isSubmitting}
+          canOpen={canOpen}
           triggerLabel={
             publishesResults ? (
               <>

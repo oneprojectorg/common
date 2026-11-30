@@ -41,6 +41,8 @@ interface ComposeNotificationsDialogProps {
   onConfirm: ConfirmResultsHandler;
   isSubmitting: boolean;
   triggerLabel: ReactNode;
+  /** False while what the admin starts from is still loading. */
+  canOpen?: boolean;
 }
 
 export type ConfirmResultsHandler = (
@@ -80,6 +82,7 @@ export const ComposeNotificationsDialog = ({
   onConfirm,
   isSubmitting,
   triggerLabel,
+  canOpen = true,
 }: ComposeNotificationsDialogProps) => {
   const t = useTranslations();
 
@@ -150,9 +153,7 @@ export const ComposeNotificationsDialog = ({
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger
         render={
-          <Button disabled={selectedCount === 0 || !canConfirm}>
-            {triggerLabel}
-          </Button>
+          <Button disabled={!canConfirm || !canOpen}>{triggerLabel}</Button>
         }
       />
 
@@ -276,7 +277,7 @@ export const ComposeNotificationsDialog = ({
                 onSend={() => confirm(messages)}
                 onSkip={() => confirm()}
                 canSend={!hasError}
-                hasSelection={selectedCount > 0 && canConfirm}
+                canConfirm={canConfirm}
                 isSubmitting={isSubmitting}
               />
             </DialogFooter>
@@ -291,18 +292,18 @@ const ConfirmButtons = ({
   onSend,
   onSkip,
   canSend,
-  hasSelection,
+  canConfirm,
   isSubmitting,
 }: {
   onSend: () => void;
   onSkip: () => void;
   canSend: boolean;
-  hasSelection: boolean;
+  canConfirm: boolean;
   isSubmitting: boolean;
 }) => {
   const t = useTranslations();
   const [pendingAction, setPendingAction] = useState<'send' | 'skip'>('send');
-  const isDisabled = !hasSelection || isSubmitting;
+  const isDisabled = !canConfirm || isSubmitting;
 
   return (
     <>

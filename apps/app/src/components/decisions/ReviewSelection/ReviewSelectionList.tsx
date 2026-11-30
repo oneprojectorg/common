@@ -7,6 +7,8 @@ import type {
   ResultNotificationMessages,
 } from '@op/common/client';
 import { getProcessBudget, getRubricScoringInfo } from '@op/common/client';
+import { Alert, AlertAction, AlertDescription } from '@op/sense/Alert';
+import { Button } from '@op/sense/Button';
 import {
   Empty,
   EmptyDescription,
@@ -18,7 +20,7 @@ import { Header3 } from '@op/sense/Header';
 import { toast } from '@op/sense/Toast';
 import { notFound } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { LuLeaf } from 'react-icons/lu';
+import { LuLeaf, LuTriangleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -27,7 +29,10 @@ import { Bullet } from '@/components/Bullet';
 import { ProposalCardDialogProvider } from '../ProposalCardDialogContext';
 import { SelectionFooter } from '../SelectionFooter';
 import { useManualAwardDraft } from '../useManualAwardDraft';
-import { useManualSelection } from '../useManualSelection';
+import {
+  useManualSelection,
+  useSeedPipelinePicks,
+} from '../useManualSelection';
 import { useProposalAwards } from '../useProposalAwards';
 import {
   ReviewSelectionTable,
@@ -64,13 +69,19 @@ export function ReviewSelectionList({
   }
 
   // Persisted in localStorage so selection survives navigation to the
-  // per-proposal review summary and back.
+  // per-proposal review summary and back; keyed by the inbound transition, so
+  // a revert and re-advance starts clean.
   const [advancingIds, setAdvancingIds] = useManualSelection(
     processInstanceId,
     previousPhaseId,
+    instance.inboundTransitionId,
   );
   const advancing = useMemo(() => new Set(advancingIds), [advancingIds]);
-  const awardDraft = useManualAwardDraft(processInstanceId, previousPhaseId);
+  const awardDraft = useManualAwardDraft(
+    processInstanceId,
+    previousPhaseId,
+    instance.inboundTransitionId,
+  );
   const [, setAwardDraft] = awardDraft;
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const awardsAmounts = isFinalPhase && showBudget;
@@ -84,6 +95,20 @@ export function ReviewSelectionList({
       processInstanceId,
       phaseId: previousPhaseId,
     });
+
+  const pipelinePicksQuery = trpc.decision.listSelectionCandidates.useQuery({
+    processInstanceId,
+  });
+  const hasSeededPipelinePicks = useSeedPipelinePicks({
+    instanceId: processInstanceId,
+    phaseId: previousPhaseId,
+    visitId: instance.inboundTransitionId,
+    pickIds: pipelinePicksQuery.isFetching
+      ? undefined
+      : pipelinePicksQuery.data?.pipelinePickIds,
+    keepDraft: advancingIds.length > 0,
+    setSelectedIds: setAdvancingIds,
+  });
   const utils = trpc.useUtils();
 
   const { totalPoints, hasScoring } = useMemo(() => {
@@ -177,6 +202,24 @@ export function ReviewSelectionList({
           </Header3>
         </div>
 
+        {pipelinePicksQuery.isError ? (
+          <Alert variant="destructive">
+            <LuTriangleAlert aria-hidden />
+            <AlertDescription>
+              {t('decisions.review.loadProposalsError')}
+            </AlertDescription>
+            <AlertAction>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => pipelinePicksQuery.refetch()}
+              >
+                {t('Try again')}
+              </Button>
+            </AlertAction>
+          </Alert>
+        ) : null}
+
         {items.length === 0 ? (
           <Empty>
             <EmptyHeader>
@@ -215,6 +258,8 @@ export function ReviewSelectionList({
           onConfirmOpenChange={setIsConfirmOpen}
           onConfirm={handleConfirm}
           isSubmitting={submitMutation.isPending}
+          // Confirming before the pipeline's picks load would drop them unseen.
+          canOpen={hasSeededPipelinePicks}
           awards={awardsAmounts ? awards : undefined}
           processBudget={processBudget}
         />

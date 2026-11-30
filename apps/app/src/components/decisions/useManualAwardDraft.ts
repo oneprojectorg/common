@@ -1,6 +1,7 @@
 'use client';
 
 import { createSyncedLocalStorage } from './syncedLocalStorage';
+import { withVisit } from './useManualSelection';
 import type { AwardDraft, AwardEdits } from './useProposalAwards';
 
 const KEY_PREFIX = '@op/manual-awards';
@@ -32,9 +33,13 @@ const useSyncedAwardEdits = createSyncedLocalStorage<AwardEdits>({
     Object.keys(edits).length === 0 ? null : JSON.stringify(edits),
 });
 
+/** Award edits for one visit to the phase; see `useManualSelection`. */
 export function useManualAwardDraft(
   instanceId: string,
   phaseId: string,
+  visitId?: string | null,
 ): AwardDraft {
-  return useSyncedAwardEdits(storageKey(instanceId, phaseId));
+  return useSyncedAwardEdits(
+    withVisit(storageKey(instanceId, phaseId), visitId),
+  );
 }

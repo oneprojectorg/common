@@ -15,6 +15,11 @@ export interface SelectionCandidates {
   items: Proposal[];
   /** Size of the whole eligible pool, before `categoryId` narrows it. */
   totalCandidates: number;
+  /**
+   * Pool proposals the inbound selection pipeline chose while the transition
+   * awaits approval. Like `totalCandidates`, not narrowed by `categoryId`.
+   */
+  pipelinePickIds: string[];
 }
 
 interface ListSelectionCandidatesInput {
@@ -65,12 +70,12 @@ export async function listSelectionCandidates({
 
   const previousPhaseId = await resolvePreviousPhaseId({ instance, db });
   if (!previousPhaseId) {
-    return { items: [], totalCandidates: 0 };
+    return { items: [], totalCandidates: 0, pipelinePickIds: [] };
   }
 
-  // Resolved unconditionally: `totalCandidates` describes the unfiltered pool
-  // even when the filter matches nothing.
-  const [phaseCandidateIds, categoryRows] = await Promise.all([
+  // Resolved unconditionally: `totalCandidates` and `pipelinePickIds` describe
+  // the unfiltered pool even when the filter matches nothing.
+  const [phaseCandidateIds, categoryRows, heldIds] = await Promise.all([
     getProposalIdsForPhase({ instance, phaseId: previousPhaseId, db }),
     categoryId
       ? db
@@ -78,11 +83,17 @@ export async function listSelectionCandidates({
           .from(proposalCategories)
           .where(eq(proposalCategories.taxonomyTermId, categoryId))
       : undefined,
+    resolveHeldSelection({
+      processInstanceId,
+      currentStateId: instance.currentStateId,
+      db,
+    }),
   ]);
   const totalCandidates = phaseCandidateIds.length;
+  const pipelinePickIds = phaseCandidateIds.filter((id) => heldIds.has(id));
 
   if (categoryRows?.length === 0) {
-    return { items: [], totalCandidates };
+    return { items: [], totalCandidates, pipelinePickIds };
   }
 
   const categoryProposalIds = categoryRows
@@ -94,7 +105,7 @@ export async function listSelectionCandidates({
     : phaseCandidateIds;
 
   if (candidateIds.length === 0) {
-    return { items: [], totalCandidates };
+    return { items: [], totalCandidates, pipelinePickIds };
   }
 
   // Single relational query: `listProposals` joins the vote-count subquery via
@@ -111,7 +122,36 @@ export async function listSelectionCandidates({
     user,
   });
 
-  return { items, totalCandidates };
+  return { items, totalCandidates, pipelinePickIds };
+}
+
+/**
+ * The proposals the pipeline attached to the latest inbound transition while
+ * it awaits approval. Empty once confirmed, or when the phase was entered
+ * without a pipeline.
+ */
+async function resolveHeldSelection({
+  processInstanceId,
+  currentStateId,
+  db,
+}: {
+  processInstanceId: string;
+  currentStateId: string | null;
+  db: DbClient;
+}): Promise<Set<string>> {
+  if (!currentStateId) {
+    return new Set();
+  }
+  const inbound = await db.query.stateTransitionHistory.findFirst({
+    where: { processInstanceId, toStateId: currentStateId },
+    orderBy: { transitionedAt: 'desc' },
+    columns: { selectionConfirmedAt: true },
+    with: { transitionProposals: { columns: { proposalId: true } } },
+  });
+  if (!inbound || inbound.selectionConfirmedAt !== null) {
+    return new Set();
+  }
+  return new Set(inbound.transitionProposals.map((row) => row.proposalId));
 }
 
 async function resolvePreviousPhaseId({
