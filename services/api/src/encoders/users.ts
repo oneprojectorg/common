@@ -3,7 +3,12 @@ import {
   organizationUserSchema,
   profileUserWithProfileSchema,
 } from '@op/common/client';
-import { authUsers, users } from '@op/db/schema';
+import {
+  authUsers,
+  processInstances,
+  profileInvites,
+  users,
+} from '@op/db/schema';
 import type { ZonePermissions } from 'access-zones';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -95,6 +100,18 @@ export type CommonUser = z.infer<typeof userEncoder>;
 export const adminUserEncoder = userEncoder.extend({
   lastSignInAt: createSelectSchema(authUsers).shape.lastSignInAt.nullish(),
 });
+
+// Platform-admin search entry: a pending invite to a decision process.
+export const prospectUserEncoder = createSelectSchema(profileInvites)
+  .pick({ id: true, email: true, createdAt: true, notifiedAt: true })
+  .extend({
+    accessRole: accessRoleMinimalSchema,
+    processInstance: createSelectSchema(processInstances)
+      .pick({ id: true, name: true })
+      .nullable(),
+  });
+
+export type ProspectUser = z.infer<typeof prospectUserEncoder>;
 
 /**
  * Encode a DB user row into a `CommonUser`. `isAnonymous` comes from the

@@ -49,6 +49,7 @@ import {
   FilterBarStart,
 } from '@/components/decisions/FilterBar';
 
+import { ProspectUsersTable } from './ProspectUsersTable';
 import { UsersRowCells } from './UsersRow';
 
 /** Anonymous-account filter options for the users list */
@@ -197,6 +198,9 @@ export const UsersTable = () => {
           includeAnonymous={includeAnonymous}
         />
       </Suspense>
+      {debouncedQuery.trim().length >= 2 ? (
+        <ProspectUsersTable searchQuery={debouncedQuery} />
+      ) : null}
     </div>
   );
 };
