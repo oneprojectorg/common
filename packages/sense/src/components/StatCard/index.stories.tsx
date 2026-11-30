@@ -43,6 +43,18 @@ export const Group: Story = {
   ),
 };
 
+/** Two cards keep the width they have in a group of three. */
+export const GroupOfTwo: Story = {
+  render: () => (
+    <StatCardGroup>
+      <StatCard label="Participants voted">
+        148 <StatCardDetail>of 320</StatCardDetail>
+      </StatCard>
+      <StatCard label="Proposals selected">12</StatCard>
+    </StatCardGroup>
+  ),
+};
+
 export const Loading: Story = {
   render: () => (
     <StatCardGroup>

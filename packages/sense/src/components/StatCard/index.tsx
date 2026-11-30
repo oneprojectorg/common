@@ -35,15 +35,13 @@ function StatCardDetail({ className, ...props }: ComponentProps<'span'>) {
 }
 
 /**
- * Equal-width `StatCard`s: one column on a phone, one row from `sm` up however
- * many there are.
+ * `StatCard`s in thirds: one column on a phone, three to a row from `sm` up.
+ * A card is a third of the row however many there are, so a group of two
+ * keeps the size of a group of three and leaves the last third empty.
  */
 function StatCardGroup({ className, ...props }: ComponentProps<'div'>) {
   return (
-    <div
-      className={cn('grid auto-cols-fr gap-4 sm:grid-flow-col', className)}
-      {...props}
-    />
+    <div className={cn('grid gap-4 sm:grid-cols-3', className)} {...props} />
   );
 }
 
