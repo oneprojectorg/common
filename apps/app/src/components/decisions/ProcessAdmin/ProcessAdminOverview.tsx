@@ -4,7 +4,6 @@ import { useCanLinkToProfile } from '@/hooks/useCanLinkToProfile';
 import { getPublicUrl } from '@/utils';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
-import { trpc } from '@op/api/client';
 import type { ProcessInstance } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
 import {
@@ -51,6 +50,7 @@ import {
   STATUS_BADGE_VARIANT,
   getProcessAdminStatus,
 } from './processAdminStatus';
+import { useProcessAdminDecision } from './useProcessAdminDecision';
 
 interface ProcessAdminOverviewProps {
   slug: string;
@@ -101,11 +101,7 @@ function ProcessAdminOverviewSuspense({
   isOpen,
   aboutSlot,
 }: ProcessAdminOverviewProps) {
-  // Server-seeded data registers no realtime channels until a client fetch.
-  const [decisionProfile] = trpc.decision.getDecisionBySlug.useSuspenseQuery(
-    { slug },
-    { refetchOnMount: 'always' },
-  );
+  const [decisionProfile] = useProcessAdminDecision(slug);
   const instance = decisionProfile.processInstance;
   const status = getProcessAdminStatus(instance.status);
   const t = useTranslations('decisions.processAdmin');

@@ -2,7 +2,6 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { isolateBidi } from '@/utils/isolateBidi';
-import { trpc } from '@op/api/client';
 import type { DecisionPhase } from '@op/api/encoders';
 import { MAX_PHASE_NAME_LENGTH } from '@op/common/client';
 import { APP_NAME } from '@op/core';
@@ -30,6 +29,7 @@ import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { getProcessAdminStatus } from './processAdminStatus';
+import { useProcessAdminDecision } from './useProcessAdminDecision';
 import { useSavePhase } from './useSavePhase';
 
 export function ProcessAdminPhasePage({
@@ -84,11 +84,7 @@ function ProcessAdminPhasePageSuspense({
   phaseSlug: string;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  // Server-seeded data registers no realtime channels until a client fetch.
-  const [decisionProfile] = trpc.decision.getDecisionBySlug.useSuspenseQuery(
-    { slug },
-    { refetchOnMount: 'always' },
-  );
+  const [decisionProfile] = useProcessAdminDecision(slug);
   const { phases, status, currentStateId } = decisionProfile.processInstance;
   const index = phases.findIndex((candidate) => candidate.slug === phaseSlug);
   const phase = phases[index];
