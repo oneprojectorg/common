@@ -282,6 +282,7 @@ export interface VoteAggregation {
   abstainCount: number; // For decision votes
   approvalRate: number; // approvalCount / voteCount
   rankCounts: { [rank: number]: number }; // keyed by 1-based rank
+  rankedVoteCount: number; // Votes that carry a rank; an unranked vote counts in voteCount only
   participationRate?: number; // voteCount / totalEligibleVoters
   votes: any[]; // Raw vote records
   // Additional custom metrics can be added here

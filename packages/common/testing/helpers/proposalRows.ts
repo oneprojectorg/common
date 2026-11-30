@@ -38,6 +38,7 @@ export function buildVoteAggregation(
     abstainCount: 0,
     approvalRate: 0,
     rankCounts: {},
+    rankedVoteCount: 0,
     votes: [],
     ...overrides,
   };

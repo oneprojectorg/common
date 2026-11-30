@@ -13,6 +13,7 @@ interface Seed {
   id: string;
   budget: number;
   rankCounts: { [rank: number]: number };
+  unrankedVotes?: number;
   createdAt?: string;
 }
 
@@ -23,14 +24,21 @@ function buildContext(seeds: Seed[], budget: number): ExecutionContext {
     ),
     proposalCosts: new Map(seeds.map(({ id, budget: cost }) => [id, cost])),
     voteData: Object.fromEntries(
-      seeds.map(({ id, rankCounts }) => [
-        id,
-        buildVoteAggregation({
-          proposalId: id,
-          rankCounts,
-          voteCount: Object.values(rankCounts).reduce((sum, n) => sum + n, 0),
-        }),
-      ]),
+      seeds.map(({ id, rankCounts, unrankedVotes = 0 }) => {
+        const rankedVoteCount = Object.values(rankCounts).reduce(
+          (sum, n) => sum + n,
+          0,
+        );
+        return [
+          id,
+          buildVoteAggregation({
+            proposalId: id,
+            rankCounts,
+            rankedVoteCount,
+            voteCount: rankedVoteCount + unrankedVotes,
+          }),
+        ];
+      }),
     ),
     variables: { budget },
     outputs: {},
@@ -58,6 +66,20 @@ describe('rankedChoiceBudgetPipeline', () => {
     expect(getPipelineMetadata(selected!).rankPoints).toBe(
       5 + 4 + 3 + 2 + 1 + 1,
     );
+  });
+
+  it('gives an unranked vote no points', async () => {
+    const context = buildContext(
+      [{ id: 'p', budget: 1, rankCounts: { 1: 1, 6: 1 }, unrankedVotes: 3 }],
+      10,
+    );
+
+    const [selected] = await executeSelectionPipeline(
+      rankedChoiceBudgetPipeline,
+      context,
+    );
+
+    expect(getPipelineMetadata(selected!).rankPoints).toBe(5 + 1);
   });
 
   it('orders proposals by points and skips the ones the remaining budget cannot cover', async () => {

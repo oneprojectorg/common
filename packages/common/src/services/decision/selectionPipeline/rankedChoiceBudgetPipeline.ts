@@ -17,7 +17,7 @@ export const rankedChoiceBudgetPipeline: SelectionPipeline = {
           expression: {
             operator: 'subtract',
             operands: [
-              { field: 'voteData.voteCount' },
+              { field: 'voteData.rankedVoteCount' },
               { field: 'voteData.rankCounts.1' },
               { field: 'voteData.rankCounts.2' },
               { field: 'voteData.rankCounts.3' },

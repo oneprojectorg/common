@@ -109,6 +109,7 @@ type VoteSummary = Pick<
   | 'abstainCount'
   | 'approvalRate'
   | 'rankCounts'
+  | 'rankedVoteCount'
 >;
 
 function summarizeVotes(
@@ -118,10 +119,12 @@ function summarizeVotes(
   let rejectionCount = 0;
   let abstainCount = 0;
   const rankCounts: { [rank: number]: number } = {};
+  let rankedVoteCount = 0;
 
   for (const vote of votes) {
     if (vote.rank != null) {
       rankCounts[vote.rank] = (rankCounts[vote.rank] ?? 0) + 1;
+      rankedVoteCount++;
     }
 
     const voteData = vote.voteData as Record<string, unknown> | null;
@@ -143,5 +146,6 @@ function summarizeVotes(
     abstainCount,
     approvalRate: voteCount > 0 ? approvalCount / voteCount : 0,
     rankCounts,
+    rankedVoteCount,
   };
 }
