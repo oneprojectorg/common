@@ -586,7 +586,6 @@
     "removePublicAccessSuccess": "Ez a döntés már nem nyilvános."
   },
   "commonDashboard": {
-    "backToAppLink": "Vissza a Commonhoz",
     "pageTitle": "Common irányítópult",
     "periodLabel": "Időszak",
     "monthPeriod": "Hónap",

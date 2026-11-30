@@ -1,11 +1,10 @@
 import { getUser } from '@/utils/getUser';
 import { assertWalledGardenAccess } from '@/utils/walledGarden';
 import type { ReactNode } from 'react';
-import { LuArrowLeft } from 'react-icons/lu';
 
-import { getTranslations } from '@/lib/i18n';
+import { Link, getTranslations } from '@/lib/i18n';
 
-import { ButtonLink } from '@/components/ButtonLink';
+import { CommonLogo } from '@/components/CommonLogo';
 import { UserAvatarMenu } from '@/components/SiteHeader/UserAvatarMenu';
 
 import { assertStaffViewer } from './assertStaffViewer';
@@ -29,19 +28,13 @@ export default async function InternalLayout({
 }
 
 const InternalHeader = async () => {
-  const t = await getTranslations('commonDashboard');
+  const t = await getTranslations();
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b bg-background px-4 md:px-6">
-      <ButtonLink
-        href="/"
-        variant="link"
-        aria-label={t('backToAppLink')}
-        className="px-0 max-md:size-11"
-      >
-        <LuArrowLeft className="size-4 rtl:-scale-x-100" />
-        <span className="hidden md:inline">{t('backToAppLink')}</span>
-      </ButtonLink>
+      <Link href="/" aria-label={t('Home')}>
+        <CommonLogo />
+      </Link>
       <UserAvatarMenu />
     </header>
   );
