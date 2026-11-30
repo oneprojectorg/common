@@ -62,6 +62,8 @@ interface ProcessAdminsPanelProps {
 
 type PickerOption = AdminPickerOption<ProfileSearchResult>;
 
+type AvatarProfile = ComponentProps<typeof ProfileAvatar>['profile'];
+
 interface PendingAdmin {
   /** The picked email, lowercased. */
   key: string;
@@ -524,8 +526,8 @@ function AdminRow({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const user = useMaybeUser();
-  const name =
-    admin.profile?.name || admin.name || admin.email || t('unnamedAdmin');
+  const display = getMemberDisplay(admin, t('unnamedAdmin'));
+  const { name } = display;
   const isSelf =
     (admin.profile?.id !== undefined && admin.profile.id === user?.profileId) ||
     (hasEmail(admin) && admin.email === user?.email);
@@ -549,13 +551,6 @@ function AdminRow({
     },
   });
 
-  let description = admin.profile?.name
-    ? (admin.email ?? undefined)
-    : undefined;
-  if (isRemoving) {
-    description = t('removingAdminLabel');
-  }
-
   let action: ReactNode = null;
   if (isSelf) {
     action = <Badge variant="secondary">{t('youBadge')}</Badge>;
@@ -572,10 +567,8 @@ function AdminRow({
 
   return (
     <AdminListRow
-      name={name}
-      profile={{ ...admin.profile, name, email: admin.email }}
-      description={description}
-      isBusy={isRemoving}
+      {...display}
+      state={isRemoving ? 'removing' : undefined}
       action={action}
     />
   );
@@ -583,24 +576,16 @@ function AdminRow({
 
 function PendingMemberRow({ member }: { member: ProfileUser }) {
   const t = useTranslations('decisions.processAdmin');
-  const name =
-    member.profile?.name || member.name || member.email || t('unnamedAdmin');
 
   return (
     <AdminListRow
-      name={name}
-      profile={{ ...member.profile, name, email: member.email }}
-      description={
-        member.profile?.name ? (member.email ?? undefined) : undefined
-      }
-      isBusy
-      status={t('addingAdminLabel')}
+      {...getMemberDisplay(member, t('unnamedAdmin'))}
+      state="adding"
     />
   );
 }
 
 function PendingInviteRow({ pending }: { pending: PendingInvite }) {
-  const t = useTranslations('decisions.processAdmin');
   const tDecisions = useTranslations('decisions');
   const { option, movedInvite } = pending;
   const invitee =
@@ -609,11 +594,9 @@ function PendingInviteRow({ pending }: { pending: PendingInvite }) {
 
   return (
     <AdminListRow
-      name={invitee?.name || option.email}
-      profile={invitee ?? { email: option.email }}
+      {...getInviteDisplay(invitee, option.email)}
       description={tDecisions('invitedStatus')}
-      isBusy
-      status={t('addingAdminLabel')}
+      state="adding"
     />
   );
 }
@@ -633,7 +616,8 @@ function InviteRow({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tDecisions = useTranslations('decisions');
-  const name = invite.inviteeProfile?.name || invite.email;
+  const display = getInviteDisplay(invite.inviteeProfile, invite.email);
+  const { name } = display;
 
   const deleteInvite = trpc.profile.deleteProfileInvite.useMutation();
   const { triggerRef, remove } = usePendingRemoval({
@@ -647,12 +631,9 @@ function InviteRow({
 
   return (
     <AdminListRow
-      name={name}
-      profile={invite.inviteeProfile ?? { email: invite.email }}
-      description={
-        isRemoving ? t('removingAdminLabel') : tDecisions('invitedStatus')
-      }
-      isBusy={isRemoving}
+      {...display}
+      description={tDecisions('invitedStatus')}
+      state={isRemoving ? 'removing' : undefined}
       action={
         <RemoveMenu
           triggerRef={triggerRef}
@@ -669,17 +650,18 @@ function AdminListRow({
   name,
   profile,
   description,
-  isBusy,
+  state,
   action,
-  status,
 }: {
   name: string;
-  profile: ComponentProps<typeof ProfileAvatar>['profile'];
+  profile: AvatarProfile;
   description?: string;
-  isBusy: boolean;
+  state?: 'adding' | 'removing';
   action?: ReactNode;
-  status?: string;
 }) {
+  const t = useTranslations('decisions.processAdmin');
+  const isBusy = state !== undefined;
+
   return (
     <li
       aria-busy={isBusy}
@@ -696,13 +678,30 @@ function AdminListRow({
             />
           }
           title={name}
-          description={description}
+          description={
+            state === 'removing' ? t('removingAdminLabel') : description
+          }
         />
       </div>
       {action}
-      {status ? <span className="sr-only">{status}</span> : null}
+      {state === 'adding' ? (
+        <span className="sr-only">{t('addingAdminLabel')}</span>
+      ) : null}
     </li>
   );
+}
+
+function getMemberDisplay(member: ProfileUser, unnamed: string) {
+  const name = member.profile?.name || member.name || member.email || unnamed;
+  return {
+    name,
+    profile: { ...member.profile, name, email: member.email },
+    description: member.profile?.name ? (member.email ?? undefined) : undefined,
+  };
+}
+
+function getInviteDisplay(invitee: AvatarProfile, email: string) {
+  return { name: invitee?.name || email, profile: invitee ?? { email } };
 }
 
 function usePendingRemoval({
