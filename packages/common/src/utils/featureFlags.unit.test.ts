@@ -27,6 +27,7 @@ const params = { key: 'new_process_admin_enabled', distinctId: 'auth-1' };
 describe('isServerFeatureEnabled', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
     areFeatureFlagsForcedOn.mockReturnValue(false);
     cache.mockImplementation(async ({ fetch }) => fetch());
   });
@@ -47,7 +48,8 @@ describe('isServerFeatureEnabled', () => {
     expect(cache).not.toHaveBeenCalled();
   });
 
-  it('caches every flag for a user under one key, outside the L1', async () => {
+  it('caches every flag for a user under one key, outside the L1, when Redis keeps the bound', async () => {
+    vi.stubEnv('REDIS_URL', 'redis://localhost:6379');
     getAllFlags.mockResolvedValue({ [params.key]: true, other: false });
 
     await expect(isServerFeatureEnabled(params)).resolves.toBe(true);
@@ -57,6 +59,18 @@ describe('isServerFeatureEnabled', () => {
         type: 'featureFlags',
         params: [params.distinctId],
         options: expect.objectContaining({ skipMemCache: true }),
+      }),
+    );
+  });
+
+  it('keeps the in-process copy when no Redis is configured, so reads stay local', async () => {
+    vi.stubEnv('REDIS_URL', '');
+    getAllFlags.mockResolvedValue({ [params.key]: true });
+
+    await expect(isServerFeatureEnabled(params)).resolves.toBe(true);
+    expect(cache).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({ skipMemCache: false }),
       }),
     );
   });

@@ -37,8 +37,10 @@ export const isServerFeatureEnabled = async ({
     fetch: () => readFlags(distinctId),
     options: {
       ttl: TTL,
-      // The L1 copy of a Redis hit restarts the clock; Redis alone keeps the bound.
-      skipMemCache: true,
+      // With Redis, the L1 copy of a hit would restart the clock, so Redis
+      // alone keeps the bound. Without Redis, the L1 is the only cache, and
+      // skipping it would ask PostHog on every read.
+      skipMemCache: Boolean(process.env.REDIS_URL),
     },
   });
 
