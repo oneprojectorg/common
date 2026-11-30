@@ -1082,6 +1082,38 @@ describe.concurrent('listProposalRelationships', () => {
     expect(authorResult.items).toMatchObject([{ proposal: { id: source.id } }]);
   });
 
+  it('lists the source of a draft develop entry for an admin who is not its author', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, source, caller } =
+      await createMergeableProposals(testData);
+
+    const developer = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const entry = await testData.createProposal({
+      userEmail: developer.email,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Draft Entry', description: 'Developed' },
+    });
+    await db.insert(proposalRelationships).values({
+      processInstanceId: instanceId,
+      sourceProposalId: source.id,
+      targetProposalId: entry.id,
+      relationshipType: ProposalRelationshipType.DEVELOPED,
+    });
+
+    const result = await caller.decision.listProposalRelationships({
+      targetProposalId: entry.id,
+      relationshipType: ProposalRelationshipType.DEVELOPED,
+    });
+
+    expect(result.items).toMatchObject([{ proposal: { id: source.id } }]);
+  });
+
   it('rejects a caller with no access to the decision', async ({
     task,
     onTestFinished,

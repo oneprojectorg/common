@@ -1,10 +1,12 @@
 import { type SQL, and, db, eq, inArray, isNull, ne, or } from '@op/db/client';
 import {
   ProfileRelationshipType,
+  ProposalRelationshipType,
   ProposalStatus,
   Visibility,
   profileRelationships,
   profileUsers,
+  proposalRelationships,
   proposals,
 } from '@op/db/schema';
 import { type NormalizedRole, checkPermission, permission } from 'access-zones';
@@ -28,11 +30,13 @@ export const getProposalReadContext = ({
   decisionRoles: NormalizedRole[];
 }): ProposalReadContext => ({
   accountUserId: resolveAccountUserId(user),
-  isInstanceAdmin: checkPermission(
-    { profile: permission.ADMIN },
-    decisionRoles,
-  ),
+  isInstanceAdmin: isDecisionProfileAdmin(decisionRoles),
 });
+
+/** `{ profile: ADMIN }` on the decision's profile: the admin who may read every developed entry. */
+export const isDecisionProfileAdmin = (
+  decisionRoles: NormalizedRole[],
+): boolean => checkPermission({ profile: permission.ADMIN }, decisionRoles);
 
 /** Gone for everyone, admins included — no exception reaches these. */
 const isPresent = (proposalsTable: typeof proposals): SQL =>
@@ -71,6 +75,27 @@ export const isProposalProfileMember = (
           .from(profileUsers)
           .where(eq(profileUsers.authUserId, accountUserId)),
       );
+
+/**
+ * The target of a live `developed` edge: an entry prepared for its source. An
+ * admin must see a draft one, or the source looks unprepared and gets a duplicate.
+ */
+export const isDevelopedEntry = (proposalsTable: typeof proposals): SQL =>
+  inArray(
+    proposalsTable.id,
+    db
+      .select({ id: proposalRelationships.targetProposalId })
+      .from(proposalRelationships)
+      .where(
+        and(
+          eq(
+            proposalRelationships.relationshipType,
+            ProposalRelationshipType.DEVELOPED,
+          ),
+          isNull(proposalRelationships.deletedAt),
+        ),
+      ),
+  );
 
 /**
  * Proposals the profile has liked directly, matching `isLikedByUser` on the
@@ -112,9 +137,13 @@ export const isProposalReadable = (
     isPresent(proposalsTable),
     or(
       // `isUnrestricted` only ever admits non-drafts, so for an admin it costs
-      // a visibility check and a moderation subquery to widen nothing.
+      // a visibility check and a moderation subquery to widen nothing. Other
+      // drafts stay private to the proposal's own profile.
       isInstanceAdmin
-        ? ne(proposalsTable.status, ProposalStatus.DRAFT)
+        ? or(
+            ne(proposalsTable.status, ProposalStatus.DRAFT),
+            isDevelopedEntry(proposalsTable),
+          )!
         : isUnrestricted(proposalsTable),
       isProposalProfileMember(proposalsTable, accountUserId),
     )!,

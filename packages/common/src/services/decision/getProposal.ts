@@ -5,7 +5,7 @@ import type {
   Profile,
   Proposal,
 } from '@op/db/schema';
-import { ProposalStatus, Visibility } from '@op/db/schema';
+import { ProposalStatus, Visibility, proposals } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { checkPermission, permission } from 'access-zones';
 
@@ -28,6 +28,7 @@ import {
 } from './permissions';
 import { isAnonymousAuthor } from './proposalAuthor';
 import { type ProposalData, parseProposalData } from './proposalDataSchema';
+import { isDecisionProfileAdmin, isDevelopedEntry } from './proposalVisibility';
 import { resolveProposalTemplate } from './resolveProposalTemplate';
 import { ProposalTemplateSchema } from './types';
 import { isPostSubmissionEditingAllowed } from './utils/phaseSettings';
@@ -146,17 +147,15 @@ export const getProposal = async ({
       profileId: proposal.profileId,
     });
     const hasProposalAccess = proposalRoles.length > 0;
-    const isInstanceAdmin = checkPermission(
-      { profile: permission.ADMIN },
-      instanceRoles,
-    );
+    const isInstanceAdmin = isDecisionProfileAdmin(instanceRoles);
 
-    // Drafts are visible only to proposal-level access (not instance admins);
-    // hidden and flagged proposals are visible to that audience OR instance
-    // admins.
-    const visibleToCaller = isDraft
-      ? hasProposalAccess
-      : hasProposalAccess || isInstanceAdmin;
+    // Hidden and flagged proposals are visible to proposal-level access OR
+    // instance admins. A draft reaches an admin only as a developed entry, so
+    // the admin sees which sources already have one.
+    const visibleToCaller =
+      hasProposalAccess ||
+      (isInstanceAdmin &&
+        (!isDraft || (await isProposalDevelopedEntry(proposal.id))));
     if (!visibleToCaller) {
       throw new NotFoundError('Proposal', profileId);
     }
@@ -306,11 +305,13 @@ export const getPermissionsOnProposal = async ({
   // for callers who'd be rejected on submit. Leave the other bits
   // (update / admin) on proposal-profile roles — editability and admin
   // signal are separate concerns from comment access.
+  let isDecisionAdmin = false;
   if (proposal.processInstance.profileId) {
     const decisionRoles = await getProfileAccessRoles({
       user,
       profileId: proposal.processInstance.profileId,
     });
+    isDecisionAdmin = isDecisionProfileAdmin(decisionRoles);
     if (
       checkPermission(
         [
@@ -326,7 +327,9 @@ export const getPermissionsOnProposal = async ({
 
   return {
     access,
-    isEditable: access.update && (await isStatusEditable({ proposal })),
+    isEditable:
+      (access.update || isDecisionAdmin) &&
+      (await isStatusEditable({ proposal })),
   };
 };
 
@@ -351,4 +354,13 @@ async function isStatusEditable({
       currentPhaseId: instance.currentStateId,
     }) || (await isDevelopWindowOpen({ instance }))
   );
+}
+
+async function isProposalDevelopedEntry(proposalId: string): Promise<boolean> {
+  const [entry] = await db
+    .select({ id: proposals.id })
+    .from(proposals)
+    .where(and(eq(proposals.id, proposalId), isDevelopedEntry(proposals)))
+    .limit(1);
+  return entry !== undefined;
 }

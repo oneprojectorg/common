@@ -19,9 +19,8 @@ import {
  * source id, oldest edge first. One query for the whole page. A source with no
  * readable entry has no key.
  *
- * Readability is `getProposal`'s gate (`isProposalReadable`): a draft only for
- * members of the entry's own profile, a hidden or flagged entry also for an
- * instance admin.
+ * Readability is `getProposal`'s gate (`isProposalReadable`): an entry, draft
+ * or not, is readable by members of its own profile and by an instance admin.
  *
  * Each draft entry costs one document read for `isSubmittable`.
  */

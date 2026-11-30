@@ -1,5 +1,10 @@
 import { mockCollab, textFragment } from '@op/collab/testing';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  addResultsPhase,
+  createDevelopPhaseSetup,
+  createDevelopProposalsMember,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
   ProposalStatus,
@@ -41,6 +46,22 @@ const createCaller = createCallerFactory(appRouter);
 async function createAuthenticatedCaller(email: string) {
   const { session } = await createIsolatedSession(email);
   return createCaller(await createTestContextWithSession(session));
+}
+
+/** A develop phase whose draft entry belongs to a member, not to the admin. */
+async function createDraftDevelopEntry(testData: TestDecisionsDataManager) {
+  const { setup, instanceId, source } = await createDevelopPhaseSetup({
+    testData,
+  });
+  const developer = await createDevelopProposalsMember({ testData, setup });
+  const developerCaller = await createAuthenticatedCaller(developer.email);
+  const entry = await developerCaller.decision.createDevelopedProposal({
+    processInstanceId: instanceId,
+    sourceProposalIds: [source.id],
+    proposalData: { title: 'Developed entry' },
+  });
+  testData.trackProfileForCleanup(entry.profileId);
+  return { setup, instanceId, entry };
 }
 
 describe.concurrent('getProposal', () => {
@@ -232,6 +253,47 @@ describe.concurrent('getProposal', () => {
     });
 
     expect(result.isEditable).toBe(true);
+  });
+
+  it('marks an advanced entry editable for a decision admin who is not its member while the develop window is open, and not for a plain member', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, source } = await createDevelopPhaseSetup({
+      testData,
+    });
+    await addResultsPhase({ instanceId });
+    // The seeded Member role holds `decisions: UPDATE` on the decision.
+    const [author, plainMember] = await Promise.all([
+      createDevelopProposalsMember({ testData, setup }),
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [setup.instance.profileId],
+      }),
+    ]);
+    const [authorCaller, memberCaller, adminCaller] = await Promise.all([
+      createAuthenticatedCaller(author.email),
+      createAuthenticatedCaller(plainMember.email),
+      createAuthenticatedCaller(setup.userEmail),
+    ]);
+    const entry = await authorCaller.decision.createDevelopedProposal({
+      processInstanceId: instanceId,
+      sourceProposalIds: [source.id],
+      proposalData: { title: 'Developed' },
+    });
+    testData.trackProfileForCleanup(entry.profileId);
+    await authorCaller.decision.submitDevelopedProposal({
+      proposalId: entry.id,
+    });
+
+    const [adminView, memberView] = await Promise.all([
+      adminCaller.decision.getProposal({ profileId: entry.profileId }),
+      memberCaller.decision.getProposal({ profileId: entry.profileId }),
+    ]);
+
+    expect(adminView.isEditable).toBe(true);
+    expect(memberView.isEditable).toBe(false);
   });
 
   // Mirrors the server `assertPostWriteAccess` comment gate — a decision
@@ -1599,6 +1661,99 @@ describe.concurrent('getProposal', () => {
       viewerCaller.decision.getProposal({
         profileId: proposal.profileId,
       }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
+  });
+
+  it("returns another person's draft develop entry to an instance admin", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, entry } = await createDraftDevelopEntry(testData);
+    const adminCaller = await createAuthenticatedCaller(setup.userEmail);
+
+    const result = await adminCaller.decision.getProposal({
+      profileId: entry.profileId,
+    });
+
+    expect(result.id).toBe(entry.id);
+    expect(result.status).toBe(ProposalStatus.DRAFT);
+  });
+
+  it("lets an instance admin who is not a member edit and advance another person's draft develop entry", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, entry } =
+      await createDraftDevelopEntry(testData);
+    await addResultsPhase({ instanceId });
+    const author = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const ordinaryDraft = await testData.createProposal({
+      userEmail: author.email,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Ordinary draft' },
+    });
+    const adminCaller = await createAuthenticatedCaller(setup.userEmail);
+
+    const adminView = await adminCaller.decision.getProposal({
+      profileId: entry.profileId,
+    });
+    expect(adminView.isEditable).toBe(true);
+
+    await expect(
+      adminCaller.decision.updateProposal({
+        proposalId: entry.id,
+        data: { title: 'Edited by an admin' },
+      }),
+    ).resolves.toMatchObject({ id: entry.id });
+
+    const submitted = await adminCaller.decision.submitDevelopedProposal({
+      proposalId: entry.id,
+    });
+    expect(submitted.status).toBe(ProposalStatus.SUBMITTED);
+
+    await expect(
+      adminCaller.decision.getProposal({ profileId: ordinaryDraft.profileId }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
+  });
+
+  it("hides another person's ordinary draft from an instance admin", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId } = await createDraftDevelopEntry(testData);
+    const author = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const ordinaryDraft = await testData.createProposal({
+      userEmail: author.email,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Ordinary draft' },
+    });
+    const adminCaller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      adminCaller.decision.getProposal({ profileId: ordinaryDraft.profileId }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
+  });
+
+  it('hides a draft develop entry from a member who is not its author', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, entry } = await createDraftDevelopEntry(testData);
+    const otherMember = await createDevelopProposalsMember({ testData, setup });
+    const otherCaller = await createAuthenticatedCaller(otherMember.email);
+
+    await expect(
+      otherCaller.decision.getProposal({ profileId: entry.profileId }),
     ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
   });
 
