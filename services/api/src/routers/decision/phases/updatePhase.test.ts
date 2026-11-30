@@ -40,6 +40,22 @@ describe.concurrent('updatePhase', () => {
     ]);
   });
 
+  it('broadcasts nothing when the update is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, createMemberEmail } = await setupPhase(task, onTestFinished);
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      await createMemberEmail(),
+    );
+
+    await expect(
+      caller.decision.updatePhase({ phaseId: phase.id, name: 'Final Review' }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+
+    expect(mutationChannels).toEqual([]);
+  });
+
   it('renames the phase and keeps the slug and data', async ({
     task,
     onTestFinished,
