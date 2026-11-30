@@ -592,7 +592,6 @@
     "quarterPeriod": "ربع سنة",
     "yearToDatePeriod": "منذ بداية العام",
     "allTimePeriod": "منذ الإطلاق",
-    "scopeStatus": "المعروض: جميع العمليات · {period}",
     "dataAsOfStatus": "البيانات حتى <time>{date}</time>",
     "growthHeading": "نمو المنصة",
     "newUsersLabel": "مستخدمون جدد",

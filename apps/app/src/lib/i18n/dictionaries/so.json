@@ -592,7 +592,6 @@
     "quarterPeriod": "Rubuc",
     "yearToDatePeriod": "Bilowga sanadka ilaa hadda",
     "allTimePeriod": "Tan iyo bilowgii",
-    "scopeStatus": "Waxa la muujinayaa: Dhammaan hababka · {period}",
     "dataAsOfStatus": "Xogta ilaa <time>{date}</time>",
     "growthHeading": "Kobaca madasha",
     "newUsersLabel": "Isticmaalayaal cusub",

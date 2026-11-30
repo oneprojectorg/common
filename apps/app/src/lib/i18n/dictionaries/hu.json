@@ -592,7 +592,6 @@
     "quarterPeriod": "Negyedév",
     "yearToDatePeriod": "Év elejétől",
     "allTimePeriod": "Indulás óta",
-    "scopeStatus": "Megjelenítve: Minden folyamat · {period}",
     "dataAsOfStatus": "Adatok állapota: <time>{date}</time>",
     "growthHeading": "Platformnövekedés",
     "newUsersLabel": "Új felhasználók",

@@ -592,7 +592,6 @@
     "quarterPeriod": "ত্রৈমাসিক",
     "yearToDatePeriod": "বছরের শুরু থেকে",
     "allTimePeriod": "শুরু থেকে",
-    "scopeStatus": "দেখানো হচ্ছে: সব প্রক্রিয়া · {period}",
     "dataAsOfStatus": "ডেটা <time>{date}</time> পর্যন্ত",
     "growthHeading": "প্ল্যাটফর্মের বৃদ্ধি",
     "newUsersLabel": "নতুন ব্যবহারকারী",

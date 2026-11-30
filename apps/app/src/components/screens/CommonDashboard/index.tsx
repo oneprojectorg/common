@@ -54,9 +54,17 @@ export const CommonDashboard = () => {
 
   return (
     <div className="flex flex-col gap-8">
-      <Header1 className="text-headline">{t('pageTitle')}</Header1>
+      <div className="flex flex-col gap-2">
+        <Header1 className="text-headline">{t('pageTitle')}</Header1>
+        {/* The metrics boundary below already shows the load error. */}
+        <APIErrorBoundary fallbacks={{ default: () => null }}>
+          <Suspense fallback={<DataAsOfSkeleton />}>
+            <DataAsOfSuspense />
+          </Suspense>
+        </APIErrorBoundary>
+      </div>
       <APIErrorBoundary fallbacks={{ default: () => <DashboardError /> }}>
-        <Suspense fallback={<CommonDashboardSkeleton />}>
+        <Suspense fallback={<MetricsSkeleton />}>
           <CommonDashboardSuspense />
         </Suspense>
       </APIErrorBoundary>
@@ -66,26 +74,17 @@ export const CommonDashboard = () => {
 };
 
 export const CommonDashboardSkeleton = () => (
-  <div className="flex flex-col gap-10">
-    <div className="flex flex-col gap-4">
-      <Skeleton className="h-12 w-full sm:w-80" />
-      <Skeleton className="h-10 w-64" />
+  <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-2">
+      <Skeleton className="h-10 w-72" />
+      <DataAsOfSkeleton />
     </div>
-    <SkeletonCardGrid cardCount={3} />
-    <SkeletonCardGrid cardCount={3} />
-    <SkeletonCardGrid cardCount={1} />
-    <SkeletonCardGrid cardCount={3} />
-    <SkeletonCardGrid cardCount={1} />
+    <MetricsSkeleton />
   </div>
 );
 
 const CommonDashboardSuspense = () => {
-  // Each load computes the metrics live and carries every period, so a period
-  // switch or a remount must not start a new computation.
-  const [metrics] = trpc.platform.getDashboardMetrics.useSuspenseQuery(
-    undefined,
-    { staleTime: Infinity },
-  );
+  const metrics = useDashboardMetricsSuspense();
   const [period, setPeriod] = useQueryState(
     'period',
     parseAsStringLiteral(DASHBOARD_PERIODS).withDefault('ytd'),
@@ -105,7 +104,7 @@ const CommonDashboardSuspense = () => {
       value={period}
       onValueChange={handlePeriodValueChange}
     >
-      <PeriodHeader period={period} dataAsOf={metrics.dataAsOf} />
+      <PeriodHeader />
       {DASHBOARD_PERIODS.map((option) => (
         <TabsContent
           key={option}
@@ -123,55 +122,50 @@ const CommonDashboardSuspense = () => {
   );
 };
 
-const PeriodHeader = ({
-  period,
-  dataAsOf,
-}: {
-  period: DashboardPeriod;
-  dataAsOf: string;
-}) => {
+const DataAsOfSuspense = () => {
   const t = useTranslations('commonDashboard');
   const format = useFormatter();
   const timeZone = useViewerTimeZone();
-  const periodLabels = usePeriodLabels();
+  const { dataAsOf } = useDashboardMetricsSuspense();
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* On a wrapper: sense's `line` variant draws only the indicator. Below
-          `sm` the four tabs share the full width and wrap their labels, so the
-          list fits a phone screen. */}
-      <div className="border-b">
-        <TabsList
-          variant="line"
-          aria-label={t('periodLabel')}
-          className="max-sm:w-full max-sm:group-data-horizontal/tabs:h-auto"
-        >
-          {DASHBOARD_PERIODS.map((option) => (
-            <TabsTrigger
-              key={option}
-              value={option}
-              className="max-sm:min-w-0 max-sm:px-2 max-sm:text-sm max-sm:whitespace-normal"
-            >
-              {periodLabels[option]}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </div>
-      <div className="flex flex-col gap-1 text-sm text-muted-foreground">
-        <p aria-live="polite">
-          {t('scopeStatus', { period: periodLabels[period] })}
-        </p>
-        <p>
-          {t.rich('dataAsOfStatus', {
-            date: format.dateTime(new Date(dataAsOf), {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-              timeZone,
-            }),
-            time: (chunks) => <time dateTime={dataAsOf}>{chunks}</time>,
-          })}
-        </p>
-      </div>
+    <p className="text-sm text-muted-foreground">
+      {t.rich('dataAsOfStatus', {
+        date: format.dateTime(new Date(dataAsOf), {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+          timeZone,
+        }),
+        time: (chunks) => <time dateTime={dataAsOf}>{chunks}</time>,
+      })}
+    </p>
+  );
+};
+
+const PeriodHeader = () => {
+  const t = useTranslations('commonDashboard');
+  const periodLabels = usePeriodLabels();
+
+  // On a wrapper: sense's `line` variant draws only the indicator. Below `sm`
+  // the four tabs share the full width and wrap their labels, so the list fits
+  // a phone screen.
+  return (
+    <div className="border-b">
+      <TabsList
+        variant="line"
+        aria-label={t('periodLabel')}
+        className="max-sm:w-full max-sm:group-data-horizontal/tabs:h-auto"
+      >
+        {DASHBOARD_PERIODS.map((option) => (
+          <TabsTrigger
+            key={option}
+            value={option}
+            className="max-sm:min-w-0 max-sm:px-2 max-sm:text-sm max-sm:whitespace-normal"
+          >
+            {periodLabels[option]}
+          </TabsTrigger>
+        ))}
+      </TabsList>
     </div>
   );
 };
@@ -453,6 +447,19 @@ const StatHint = ({ children }: { children: ReactNode }) => (
   <p className="text-sm text-muted-foreground">{children}</p>
 );
 
+const DataAsOfSkeleton = () => <Skeleton className="h-5 w-56" />;
+
+const MetricsSkeleton = () => (
+  <div className="flex flex-col gap-10">
+    <Skeleton className="h-12 w-full sm:w-80" />
+    <SkeletonCardGrid cardCount={3} />
+    <SkeletonCardGrid cardCount={3} />
+    <SkeletonCardGrid cardCount={1} />
+    <SkeletonCardGrid cardCount={3} />
+    <SkeletonCardGrid cardCount={1} />
+  </div>
+);
+
 const SkeletonCardGrid = ({ cardCount }: { cardCount: number }) => (
   <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
     {[...Array(cardCount)].map((_, index) => (
@@ -589,6 +596,16 @@ const DashboardError = () => {
       </CardContent>
     </Card>
   );
+};
+
+// Each load computes the metrics live and carries every period, so a period
+// switch, a remount or a second reader must not start a new computation.
+const useDashboardMetricsSuspense = (): DashboardMetrics => {
+  const [metrics] = trpc.platform.getDashboardMetrics.useSuspenseQuery(
+    undefined,
+    { staleTime: Infinity },
+  );
+  return metrics;
 };
 
 const useMetricText = (): MetricTextResolver => {

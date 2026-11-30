@@ -592,7 +592,6 @@
     "quarterPeriod": "Trimestre",
     "yearToDatePeriod": "En lo que va del año",
     "allTimePeriod": "Todo el tiempo",
-    "scopeStatus": "Se muestra: Todos los procesos · {period}",
     "dataAsOfStatus": "Datos a fecha de <time>{date}</time>",
     "growthHeading": "Crecimiento de la plataforma",
     "newUsersLabel": "Usuarios nuevos",

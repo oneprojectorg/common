@@ -592,7 +592,6 @@
     "quarterPeriod": "Quarter",
     "yearToDatePeriod": "YTD",
     "allTimePeriod": "All-time",
-    "scopeStatus": "Showing: All processes · {period}",
     "dataAsOfStatus": "Data as of <time>{date}</time>",
     "growthHeading": "Platform growth",
     "newUsersLabel": "New users",
