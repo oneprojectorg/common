@@ -472,6 +472,16 @@ describe.concurrent('advancePhase', () => {
       { id: d.id, selectionRank: null, rankPoints: null },
     ]);
 
+    // d sits past this page, and still keeps the result from reading as
+    // counted by points alone.
+    const firstPage = await caller.decision.getInstanceResults({
+      instanceId,
+      limit: 2,
+    });
+    expect(firstPage.items.map(({ id }) => id)).toEqual([a.id, c.id]);
+    expect(firstPage.total).toBe(3);
+    expect(firstPage.isCountedByPoints).toBe(false);
+
     // Confirmed: the list is the admin's now, so the count is not offered.
     const confirmed = await caller.decision.listSelectionCandidates({
       processInstanceId: instanceId,

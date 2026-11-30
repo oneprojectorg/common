@@ -54,18 +54,13 @@ export const ResultsList = ({
     }),
   ]);
 
-  const { items: proposals, total } = instanceResults;
+  const { items: proposals, total, isCountedByPoints } = instanceResults;
 
   if (!proposals || proposals.length === 0) {
     return <NoProposalsFound />;
   }
 
   const showVotes = slug !== 'cowop' && Boolean(resultStats?.membersVoted);
-  // Every one, not some: a proposal the admin added has no points, and the
-  // explanation says the whole list was selected in points order.
-  const countedByPoints = proposals.every(
-    (proposal) => proposal.rankPoints != null,
-  );
 
   return (
     <ProposalListSection
@@ -73,7 +68,7 @@ export const ResultsList = ({
         count: total,
       })}
     >
-      {countedByPoints ? <HowResultsWereCounted /> : null}
+      {isCountedByPoints ? <HowResultsWereCounted /> : null}
       <ProposalMasonry>
         {proposals.map((proposal) => {
           const viewHref = proposalHref({

@@ -264,6 +264,8 @@ export const legacyInstanceResultsEncoder = paginated(
 ).extend({
   /** Every selected proposal, not only the page in `items`. */
   total: z.number(),
+  /** Whether every selected proposal, on this page or not, has rank points. */
+  isCountedByPoints: z.boolean(),
 });
 
 // Input Schemas
