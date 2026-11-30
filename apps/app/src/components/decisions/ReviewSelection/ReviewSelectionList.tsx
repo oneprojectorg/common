@@ -6,7 +6,11 @@ import type {
   ProposalAllocation,
   ResultNotificationMessages,
 } from '@op/common/client';
-import { getProcessBudget, getRubricScoringInfo } from '@op/common/client';
+import {
+  getProcessBudget,
+  getRubricScoringInfo,
+  getTemplateBudgetCurrency,
+} from '@op/common/client';
 import { Alert, AlertAction, AlertDescription } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
 import {
@@ -139,6 +143,9 @@ export function ReviewSelectionList({
     selectedIds,
     isEnabled: awardsAmounts,
     processBudget,
+    currency: getTemplateBudgetCurrency(
+      instance.instanceData?.proposalTemplate,
+    ),
     draft: awardDraft,
   });
 

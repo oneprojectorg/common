@@ -53,6 +53,8 @@ interface SelectableProposalsTableProps {
   showBudget?: boolean;
   /** Offer Edit in the row menu. Proposals can't be edited in the results phase. */
   canEditProposals?: boolean;
+  /** The process's currency, for amounts no proposal budget prices. */
+  currency?: string;
   awards?: ProposalAwards;
 }
 
@@ -100,6 +102,7 @@ export const SelectableProposalsTable = ({
   isCountOrder = false,
   showBudget: showBudgetColumn = true,
   canEditProposals = true,
+  currency: processCurrency = getBudgetCurrency(undefined),
   awards,
 }: SelectableProposalsTableProps) => {
   const t = useTranslations();
@@ -124,8 +127,7 @@ export const SelectableProposalsTable = ({
         left: formatCurrency(
           lineRow.budgetAvailable - lineRow.cost,
           undefined,
-          awards?.getCurrency(lineRow.proposalId) ??
-            getBudgetCurrency(undefined),
+          awards?.getCurrency(lineRow.proposalId) ?? processCurrency,
         ),
       })
     : undefined;
@@ -176,7 +178,7 @@ export const SelectableProposalsTable = ({
     count: count?.get(proposal.id),
     isSkipped:
       count?.get(proposal.id)?.isSelected === false && !isBelowLine(proposal),
-    currency: awards?.getCurrency(proposal.id) ?? getBudgetCurrency(undefined),
+    currency: awards?.getCurrency(proposal.id) ?? processCurrency,
     showBudget,
     canEditProposals,
     onToggle,

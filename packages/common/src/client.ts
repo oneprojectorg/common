@@ -225,6 +225,7 @@ export {
   getPhaseBudget,
   getProcessBudget,
   type ProcessBudgetPhase,
+  getTemplateBudgetCurrency,
   templateCollectsBudget,
 } from './services/decision/templateBudget';
 export {

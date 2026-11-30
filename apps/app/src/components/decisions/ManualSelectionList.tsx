@@ -7,7 +7,11 @@ import type {
   ProposalAllocation,
   ResultNotificationMessages,
 } from '@op/common/client';
-import { getProcessBudget, templateCollectsBudget } from '@op/common/client';
+import {
+  getProcessBudget,
+  getTemplateBudgetCurrency,
+  templateCollectsBudget,
+} from '@op/common/client';
 import { Alert, AlertAction, AlertDescription } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
 import {
@@ -120,6 +124,9 @@ export const ManualSelectionList = ({
   const showBudget = templateCollectsBudget(
     instance.instanceData?.proposalTemplate,
   );
+  const processCurrency = getTemplateBudgetCurrency(
+    instance.instanceData?.proposalTemplate,
+  );
   const awardsAmounts = isFinalPhase && showBudget;
   const processBudget = getProcessBudget({
     phases: instance.instanceData?.phases,
@@ -204,6 +211,7 @@ export const ManualSelectionList = ({
     selectedIds: confirmIds,
     isEnabled: awardsAmounts,
     processBudget,
+    currency: processCurrency,
     draft: awardDraft,
   });
 
@@ -448,6 +456,7 @@ export const ManualSelectionList = ({
             count={count}
             isCountOrder={sortOrder === 'funding'}
             showBudget={showBudget}
+            currency={processCurrency}
             canEditProposals={!isFinalPhase}
             awards={awardsAmounts ? awards : undefined}
           />
