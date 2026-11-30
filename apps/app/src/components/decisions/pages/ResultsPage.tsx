@@ -188,10 +188,6 @@ function ResultsPageContent({
             showTranslateLink={false}
           />
 
-          <Suspense fallback={<Skeleton className="h-12 w-full" />}>
-            <ResultsStats instanceId={instanceId} />
-          </Suspense>
-
           {['cowop', 'one-project'].includes(profileSlug) ? (
             <DecisionActionBar
               instanceId={instanceId}
@@ -208,7 +204,10 @@ function ResultsPageContent({
       </DecisionHeroBanner>
 
       <div className="flex w-full justify-center border-t bg-white">
-        <div className="w-full p-4">
+        <div className="flex w-full flex-col gap-8 p-4">
+          <Suspense fallback={<Skeleton className="h-24 w-full" />}>
+            <ResultsStats instanceId={instanceId} />
+          </Suspense>
           <DecisionResultsTabs
             showBallotTab={showBallotTab}
             showMyProposalsTab={showMyProposalsTab}
