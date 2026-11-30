@@ -60,6 +60,7 @@ import type { ProcessConfig } from './schemas/types';
 import type { RubricTemplateSchema } from './types';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
 import { hasAboutText } from './utils/aboutText';
+import { isDecisionComplete } from './utils/decisionCompletion';
 import { resolvePhaseKind } from './utils/phaseSettings';
 
 /**
@@ -210,6 +211,20 @@ export const updateDecisionInstance = async ({
     const publishedPhases = isBeingPublished
       ? await getPublishedPhases({ tx, instanceId, locked, saved })
       : [];
+    // A completed decision is one whose last phase has ended. If this save
+    // rewrote the phases so that no longer holds (the end date moved out, was
+    // cleared, or a phase was appended), the materialized status goes back to
+    // published here rather than waiting for the completion sweep.
+    const revertsCompletion =
+      status === undefined &&
+      locked.status === ProcessStatus.COMPLETED &&
+      saved.phases !== undefined &&
+      !isDecisionComplete({
+        phases: saved.phases.map(toInstanceDataPhase),
+        currentStateId: locked.currentStateId,
+        now: new Date().toISOString(),
+      });
+
     // A draft starts on its first phase, whatever its current phase still names.
     const firstPhaseId = publishedPhases[0]?.phaseId;
 
@@ -217,6 +232,7 @@ export const updateDecisionInstance = async ({
       .update(processInstances)
       .set({
         ...updateData,
+        ...(revertsCompletion && { status: ProcessStatus.PUBLISHED }),
         ...(saved.instanceData && { instanceData: saved.instanceData }),
         ...(firstPhaseId && { currentStateId: firstPhaseId }),
         updatedAt: new Date().toISOString(),
