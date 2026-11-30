@@ -233,6 +233,8 @@ function EditablePhaseCard({
   nowOpenLabel = 'Now open!',
   editLink,
 }: EditingPhaseCardProps) {
+  const timeZone = useDisplayTimeZone();
+
   return useRender({
     render: editLink,
     defaultTagName: 'a',
@@ -250,7 +252,7 @@ function EditablePhaseCard({
             <div className="flex min-w-0 flex-col">
               <PhaseName name={name} />
               <span className="min-h-5 text-sm text-muted-foreground">
-                {formatDateRange(startDate, endDate, locale)}
+                {formatDateRange(startDate, endDate, locale, timeZone)}
               </span>
             </div>
           </div>
