@@ -71,6 +71,10 @@ if (REDIS_URL) {
   }
 }
 
+// For a caller deciding whether Redis can bound its staleness right now, e.g.
+// one that skips the L1 only while a ready Redis serves the cached copy.
+export const isRedisAvailable = (): boolean => redis?.isReady === true;
+
 const TypeMap = {
   search: 'search',
   geonames: 'geonames',

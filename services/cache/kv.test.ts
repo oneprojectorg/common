@@ -291,6 +291,53 @@ describe('cache() — in-process LRU (L1)', () => {
     expect(fetcher).toHaveBeenCalledOnce();
     expect(fakeRedis.get.mock.calls.length).toBe(redisGetsAfterFirst);
   });
+
+  it('keeps skipMemCache off the L1 while Redis is ready, so Redis alone bounds staleness', async () => {
+    fakeRedis.get.mockResolvedValue(null);
+    fakeRedis.setEx.mockResolvedValue('OK');
+
+    const fetcher = vi.fn().mockResolvedValue('db-value');
+    const read = () =>
+      cache({
+        type: 'platform',
+        params: ['skip-l1-ready-1'],
+        options: { skipMemCache: true },
+        fetch: fetcher,
+      });
+
+    await expect(read()).resolves.toBe('db-value');
+    await expect(read()).resolves.toBe('db-value');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it('always fetches for a skipMemCache caller while the Redis client is not ready', async () => {
+    fakeRedis.isReady = false;
+
+    const fetcher = vi.fn().mockResolvedValue('db-value');
+    const read = () =>
+      cache({
+        type: 'platform',
+        params: ['skip-l1-not-ready-1'],
+        options: { skipMemCache: true },
+        fetch: fetcher,
+      });
+
+    await expect(read()).resolves.toBe('db-value');
+    await expect(read()).resolves.toBe('db-value');
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('isRedisAvailable()', () => {
+  it('answers true only while the client is ready', async () => {
+    const { isRedisAvailable } = await import('./kv');
+
+    fakeRedis.isReady = true;
+    expect(isRedisAvailable()).toBe(true);
+
+    fakeRedis.isReady = false;
+    expect(isRedisAvailable()).toBe(false);
+  });
 });
 
 describe('get()', () => {

@@ -1,6 +1,6 @@
 import { PostHogClient } from '@op/analytics';
 import { areFeatureFlagsForcedOn } from '@op/analytics/client-utils';
-import { cache } from '@op/cache';
+import { cache, isRedisAvailable } from '@op/cache';
 import { logger } from '@op/logging';
 
 const TTL = 60 * 1000;
@@ -12,8 +12,8 @@ type Flags = Record<string, string | boolean>;
  * identifies a user only after tracking consent.
  *
  * One PostHog request per user per {@link TTL} answers every flag. posthog-node
- * reports an outage as an empty map, so every flag reads as off until the
- * cached answer expires.
+ * reports an outage as an empty map, so every flag reads as off while the
+ * outage lasts; the empty map is never cached.
  */
 export const isServerFeatureEnabled = async ({
   key,
@@ -37,14 +37,15 @@ export const isServerFeatureEnabled = async ({
     fetch: () => readFlags(distinctId),
     options: {
       ttl: TTL,
-      // With Redis, the L1 copy of a hit would restart the clock, so Redis
-      // alone keeps the bound. Without Redis, the L1 is the only cache, and
-      // skipping it would ask PostHog on every read.
-      skipMemCache: Boolean(process.env.REDIS_URL),
+      // The L1 copy of a Redis hit restarts the clock, so a ready Redis keeps
+      // the bound alone. Without one, the L1 is the only cache, and skipping
+      // it would ask PostHog on every read.
+      skipMemCache: isRedisAvailable(),
+      skipCacheWrite: (result) => Object.keys(result).length === 0,
     },
   });
 
-  // A variant string counts as on, as it does for `isFeatureEnabled`.
+  // A variant string counts as on, as posthog-node's `isFeatureEnabled` treats it.
   return Boolean(flags[key]);
 };
 
