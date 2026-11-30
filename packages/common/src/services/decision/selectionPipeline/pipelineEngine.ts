@@ -105,6 +105,29 @@ async function executeBranchBlock(
 ): Promise<Proposal[]> {
   const expressionContext = { ...blockContext, record: blockContext };
 
+  // A nested run works on its own copy of the context, so what its blocks
+  // leave there has to be handed back: without it a budget inside a branch
+  // selects proposals but the transition keeps no count for them.
+  const runNested = async (
+    blocks: SelectionPipeline['blocks'],
+  ): Promise<Proposal[]> => {
+    const nestedContext: ExecutionContext = {
+      ...blockContext,
+      outputs: { ...blockContext.outputs },
+      variables: { ...blockContext.variables },
+    };
+    const results = await executeSelectionPipeline(
+      { version: '1.0.0', blocks },
+      nestedContext,
+    );
+
+    if (nestedContext.walked) {
+      parentContext.walked = nestedContext.walked;
+    }
+
+    return results;
+  };
+
   // Check each branch condition
   for (const branch of block.branches) {
     const conditionResult = evaluateExpression(
@@ -113,17 +136,7 @@ async function executeBranchBlock(
     );
 
     if (conditionResult) {
-      // Execute this branch's blocks as a nested pipeline
-      const branchPipeline: SelectionPipeline = {
-        version: '1.0.0',
-        blocks: branch.blocks,
-      };
-
-      const branchResults = await executeSelectionPipeline(branchPipeline, {
-        ...blockContext,
-        outputs: { ...blockContext.outputs },
-        variables: { ...blockContext.variables },
-      });
+      const branchResults = await runNested(branch.blocks);
 
       // Store branch output
       if (branch.output) {
@@ -136,16 +149,7 @@ async function executeBranchBlock(
 
   // Execute default branch if no condition matched
   if (block.default) {
-    const defaultPipeline: SelectionPipeline = {
-      version: '1.0.0',
-      blocks: block.default.blocks,
-    };
-
-    const defaultResults = await executeSelectionPipeline(defaultPipeline, {
-      ...blockContext,
-      outputs: { ...blockContext.outputs },
-      variables: { ...blockContext.variables },
-    });
+    const defaultResults = await runNested(block.default.blocks);
 
     // Store default output
     if (block.default.output) {

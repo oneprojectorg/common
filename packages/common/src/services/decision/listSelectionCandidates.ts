@@ -41,8 +41,9 @@ interface ListSelectionCandidatesInput {
   /** Filter via the canonical `proposalCategories` join, not `proposalData.category`. */
   categoryId?: string;
   /**
-   * `funding` follows the held pipeline's count. Left out, it is `funding`
-   * when there is a count and `votes`, highest-voted first, when there is not.
+   * `funding` follows the held pipeline's count, and is `votes` when there
+   * is no count to follow. Left out, it is `funding` when there is a count
+   * and `votes`, highest-voted first, when there is not.
    */
   sortOrder?: SelectionSortOrder;
   db?: DbClient;
@@ -87,7 +88,7 @@ export async function listSelectionCandidates({
       totalCandidates: 0,
       pipelinePickIds: [],
       selectionCount: [],
-      sortOrder: sortOrder ?? 'votes',
+      sortOrder: resolveSortOrder({ sortOrder, hasCount: false }),
     };
   }
 
@@ -117,7 +118,10 @@ export async function listSelectionCandidates({
   const poolIds = new Set(phaseCandidateIds);
   const selectionCount =
     held?.count?.rows.filter((row) => poolIds.has(row.proposalId)) ?? [];
-  const sort = sortOrder ?? (selectionCount.length > 0 ? 'funding' : 'votes');
+  const sort = resolveSortOrder({
+    sortOrder,
+    hasCount: selectionCount.length > 0,
+  });
   const pool = {
     totalCandidates,
     pipelinePickIds,
@@ -159,6 +163,22 @@ export async function listSelectionCandidates({
     items: sort === 'funding' ? inCountOrder(items, selectionCount) : items,
     ...pool,
   };
+}
+
+/**
+ * `funding` is the held count's order. Without a count there is none to
+ * follow, so the list is in vote order and says so.
+ */
+function resolveSortOrder({
+  sortOrder,
+  hasCount,
+}: {
+  sortOrder: SelectionSortOrder | undefined;
+  hasCount: boolean;
+}): SelectionSortOrder {
+  const defaultSort = hasCount ? 'funding' : 'votes';
+
+  return sortOrder === 'funding' ? defaultSort : (sortOrder ?? defaultSort);
 }
 
 /**
