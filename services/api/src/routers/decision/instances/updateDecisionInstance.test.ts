@@ -744,6 +744,56 @@ describe.concurrent('updateDecisionInstance', () => {
     expect(firstPhase?.settings?.maxProposalsPerMember).toBe(10);
   });
 
+  it('attaches the ranked budget count to a ranked voting phase with a budget', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const [phaseId] = (await loadInstancePhases(instanceId)).map(
+      (phase) => phase.phaseId,
+    );
+    if (!phaseId) {
+      throw new Error('No phases found in instance');
+    }
+    const savedPhase = async () =>
+      (await loadInstancePhases(instanceId)).find(
+        (phase) => phase.phaseId === phaseId,
+      );
+
+    await caller.decision.updateDecisionInstance({
+      instanceId,
+      phases: [
+        {
+          phaseId,
+          rules: { voting: { submit: true, ranked: true } },
+          settings: { budget: 1000 },
+        },
+      ],
+    });
+    expect(
+      (await savedPhase())?.selectionPipeline?.blocks.map((block) => block.id),
+    ).toEqual(['rank-points', 'sort-by-rank-points', 'fit-budget']);
+
+    // Clearing the budget hands selection back to the admin.
+    await caller.decision.updateDecisionInstance({
+      instanceId,
+      phases: [
+        {
+          phaseId,
+          rules: { voting: { submit: true, ranked: true } },
+          settings: {},
+        },
+      ],
+    });
+    expect((await savedPhase())?.selectionPipeline).toBeUndefined();
+  });
+
   it('inserts every phase row on a save of a decision that has none', async ({
     task,
     onTestFinished,

@@ -6,6 +6,7 @@ import {
   hasPhaseUpdates,
 } from './getUpdatedInstanceData';
 import type { DecisionInstanceData } from './schemas/instanceData';
+import { defaultSelectionPipeline } from './selectionPipeline/defaults';
 import { rankedChoiceBudgetPipeline } from './selectionPipeline/rankedChoiceBudgetPipeline';
 import type { RubricTemplateSchema } from './types';
 
@@ -236,7 +237,7 @@ describe('getUpdatedInstanceData', () => {
   });
 
   it('leaves a pipeline it did not attach alone', () => {
-    const custom = { version: '1.0.0', blocks: [] };
+    const custom = defaultSelectionPipeline;
     const phases = existing().phases.map((phase) =>
       phase.phaseId === 'voting'
         ? { ...phase, selectionPipeline: custom }
@@ -264,6 +265,37 @@ describe('getUpdatedInstanceData', () => {
 
     expect(unranked?.selectionPipeline).toEqual(custom);
     expect(ranked?.selectionPipeline).toEqual(custom);
+  });
+
+  it("replaces the template's pass-all pipeline on a ranked voting phase with a budget", () => {
+    const passAll = { version: '1.0.0', blocks: [] };
+    const phases = existing().phases.map((phase) =>
+      phase.phaseId === 'voting'
+        ? { ...phase, selectionPipeline: passAll }
+        : phase,
+    );
+
+    const [unranked] = getUpdatedInstanceData({
+      existing: existing(),
+      existingPhases: phases,
+      update: { phases: [{ phaseId: 'voting' }] },
+    }).phases;
+    const [ranked] = getUpdatedInstanceData({
+      existing: existing(),
+      existingPhases: phases,
+      update: {
+        phases: [
+          {
+            phaseId: 'voting',
+            rules: { voting: { submit: true, ranked: true } },
+            settings: { budget: 1000 },
+          },
+        ],
+      },
+    }).phases;
+
+    expect(unranked?.selectionPipeline).toEqual(passAll);
+    expect(ranked?.selectionPipeline).toEqual(rankedChoiceBudgetPipeline);
   });
 
   it('merges phases onto existingPhases and keeps the stored ones in instanceData', () => {

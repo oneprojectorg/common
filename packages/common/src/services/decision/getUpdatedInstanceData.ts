@@ -178,8 +178,8 @@ function mergePhases(
 /**
  * The builder has no pipeline editor, so the rules stand in for one: a ranked
  * Voting phase with a budget counts by points under that budget. A pipeline
- * the phase already holds is kept; ours is removed once the rules stop asking
- * for it.
+ * with blocks of its own is kept; ours is removed once the rules stop asking
+ * for it, which leaves the selection to an admin.
  */
 function withRankedBudgetPipeline(phase: PhaseInstanceData): PhaseInstanceData {
   const countsRankedBudget =
@@ -188,7 +188,8 @@ function withRankedBudgetPipeline(phase: PhaseInstanceData): PhaseInstanceData {
     getPhaseBudget(phase) !== undefined;
 
   if (countsRankedBudget) {
-    return phase.selectionPipeline
+    // An empty pipeline is the template's pass-all, not a count someone wrote.
+    return phase.selectionPipeline?.blocks.length
       ? phase
       : { ...phase, selectionPipeline: rankedChoiceBudgetPipeline };
   }
