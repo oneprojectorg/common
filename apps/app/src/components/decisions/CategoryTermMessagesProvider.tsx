@@ -1,16 +1,13 @@
 'use client';
 
-import {
-  type AbstractIntlMessages,
-  NextIntlClientProvider,
-  useLocale,
-  useMessages,
-} from 'next-intl';
+import { NextIntlClientProvider, useLocale, useMessages } from 'next-intl';
 import { type ReactNode, useMemo } from 'react';
 
 import categoryTermMessages from './categoryTermMessages.json';
 
-const overlayByLocale: Record<string, AbstractIntlMessages | undefined> =
+type Overlay = (typeof categoryTermMessages)['en'];
+
+const overlayByLocale: Record<string, Overlay | undefined> =
   categoryTermMessages;
 
 /**
@@ -27,50 +24,30 @@ export function CategoryTermMessagesProvider({
   decisionSlug: string | undefined;
   children: ReactNode;
 }) {
-  if (decisionSlug !== 'columbus') {
-    return children;
-  }
-
-  return <DistrictMessagesProvider>{children}</DistrictMessagesProvider>;
-}
-
-function DistrictMessagesProvider({ children }: { children: ReactNode }) {
   const locale = useLocale();
   const messages = useMessages();
-  const mergedMessages = useMemo(() => {
-    const merged = { ...messages };
-    overlayMessages({
-      target: merged,
-      overlay: overlayByLocale[locale] ?? {},
-    });
-    return merged;
-  }, [locale, messages]);
+  const overlay =
+    decisionSlug === 'columbus' ? overlayByLocale[locale] : undefined;
+  const mergedMessages = useMemo(
+    () =>
+      overlay && {
+        ...messages,
+        decisions: {
+          ...messages.decisions,
+          develop: { ...messages.decisions.develop, ...overlay.develop },
+          proposals: { ...messages.decisions.proposals, ...overlay.proposals },
+        },
+      },
+    [messages, overlay],
+  );
+
+  if (!mergedMessages) {
+    return children;
+  }
 
   return (
     <NextIntlClientProvider locale={locale} messages={mergedMessages}>
       {children}
     </NextIntlClientProvider>
   );
-}
-
-/** Writes `overlay` into `target`, copying each namespace on the way down. */
-function overlayMessages({
-  target,
-  overlay,
-}: {
-  target: AbstractIntlMessages;
-  overlay: AbstractIntlMessages;
-}) {
-  for (const [key, value] of Object.entries(overlay)) {
-    const current = target[key];
-
-    if (typeof value === 'string' || typeof current !== 'object') {
-      target[key] = value;
-      continue;
-    }
-
-    const copy = { ...current };
-    overlayMessages({ target: copy, overlay: value });
-    target[key] = copy;
-  }
 }
