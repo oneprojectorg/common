@@ -61,7 +61,9 @@ export const ResultsList = ({
   }
 
   const showVotes = slug !== 'cowop' && Boolean(resultStats?.membersVoted);
-  const countedByPoints = proposals.some(
+  // Every one, not some: a proposal the admin added has no points, and the
+  // explanation says the whole list was selected in points order.
+  const countedByPoints = proposals.every(
     (proposal) => proposal.rankPoints != null,
   );
 
