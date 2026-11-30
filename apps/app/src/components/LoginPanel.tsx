@@ -215,8 +215,8 @@ export const LoginPanel = () => {
     }
   };
 
-  const isLoading =
-    isSubmitting || (isPhone ? phoneFlow.isLoading : login.isFetching);
+  const isRequestLoading = isPhone ? phoneFlow.isLoading : login.isFetching;
+  const isLoading = isSubmitting || isRequestLoading;
 
   const verifyCode = async () => {
     if (isSubmitting) {
@@ -344,7 +344,9 @@ export const LoginPanel = () => {
             <AuthCodeField
               channel={activeChannel}
               value={token}
-              isDisabled={isLoading}
+              // Not isLoading: disabling the field on submit drops its focus,
+              // so a rejected email code would need a click to retype.
+              isDisabled={isRequestLoading}
               error={codeError}
               onChange={changeToken}
               onSubmit={verifyCode}
