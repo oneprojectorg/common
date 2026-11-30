@@ -1,7 +1,7 @@
 'use client';
 
 import { getPublicUrl } from '@/utils';
-import { trpc } from '@op/api/client';
+import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
 import type { ProcessInstance } from '@op/api/encoders';
 import { Avatar, AvatarFallback, AvatarImage } from '@op/sense/Avatar';
 import { Button } from '@op/sense/Button';
@@ -20,18 +20,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@op/sense/Select';
-import { type ReactNode, useId, useMemo } from 'react';
+import { type ReactNode, useId } from 'react';
 import { LuChevronDown } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { type StewardOption, useStewardOptions } from '../useStewardOptions';
 import { useSaveInstance } from './useSaveInstance';
-
-interface StewardOption {
-  id: string;
-  name: string;
-  avatarImageName?: string | null;
-}
 
 /** The draft hero's steward name as a menu of the profiles you administer. Renders `fallback` when you may not change it. */
 export function ProcessAdminStewardMenu({
@@ -47,7 +42,7 @@ export function ProcessAdminStewardMenu({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const hintId = useId();
-  const { options, canChange } = useStewardOptions(instance);
+  const { options, canChange } = useAdminStewardOptions(instance);
   const saveInstance = useSaveInstance(slug);
 
   if (!canChange) {
@@ -105,7 +100,7 @@ export function ProcessAdminStewardSelect({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const selectId = useId();
-  const { options, canChange } = useStewardOptions(instance);
+  const { options, canChange } = useAdminStewardOptions(instance);
   const saveInstance = useSaveInstance(slug);
   const stewardId = instance.steward?.id ?? null;
   const shownId = saveInstance.isPending
@@ -154,7 +149,7 @@ function StewardAvatar({ option }: { option: StewardOption }) {
     <Avatar className="size-6 shrink-0">
       {option.avatarImageName ? (
         <AvatarImage
-          src={getPublicUrl(option.avatarImageName) ?? undefined}
+          {...getAvatarImageProps(getPublicUrl(option.avatarImageName))}
           alt=""
         />
       ) : null}
@@ -163,34 +158,10 @@ function StewardAvatar({ option }: { option: StewardOption }) {
   );
 }
 
-// The caller's own profile and the organisations they administer, plus the
-// current steward so the control never shows a blank. Only an admin of the
-// owning profile may change it.
-function useStewardOptions(instance: ProcessInstance): {
-  options: StewardOption[];
-  canChange: boolean;
-} {
-  const [{ items: userProfiles }] =
-    trpc.account.getUserProfiles.useSuspenseQuery();
-  const steward = instance.steward;
+// Only an admin of the owning profile may change the steward.
+function useAdminStewardOptions(instance: ProcessInstance) {
+  const { userProfiles, options } = useStewardOptions(instance.steward);
   const ownerId = instance.owner?.id;
-
-  const options = useMemo(() => {
-    const items: StewardOption[] = userProfiles.map((profile) => ({
-      id: profile.id,
-      name: profile.name,
-      avatarImageName: profile.avatarImage?.name,
-    }));
-    if (steward && !items.some((item) => item.id === steward.id)) {
-      items.push({
-        id: steward.id,
-        name: steward.name,
-        avatarImageName: steward.avatarImage?.name,
-      });
-    }
-    return items;
-  }, [userProfiles, steward]);
-
   const canChange =
     ownerId !== undefined &&
     userProfiles.some((profile) => profile.id === ownerId);
