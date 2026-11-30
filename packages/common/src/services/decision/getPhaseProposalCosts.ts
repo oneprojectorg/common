@@ -3,23 +3,15 @@ import type { Proposal } from '@op/db/schema';
 import { CommonError, ValidationError } from '../../utils';
 import { getFieldUnit } from './fieldUnit';
 import {
+  type ProposalCostResult,
   ProposalCostUnavailableError,
   UnpriceableCostError,
   priceProposals,
 } from './getProposalCosts';
 import { resolveProposalTemplate } from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
+import type { PhaseProposalCosts } from './selectionPipeline/types';
 import { getVoterCostField } from './utils/phaseSettings';
-
-/**
- * A proposal's price for the selection, or the error to raise if the
- * selection needs it. A proposal the pipeline drops before pricing it must
- * not block the advance.
- */
-export type PhaseProposalCosts = ReadonlyMap<
-  string,
-  number | null | CommonError
->;
 
 /** Priced from the live documents, as ballots are. */
 export async function getPhaseProposalCosts({
@@ -60,7 +52,7 @@ export async function getPhaseProposalCosts({
 }
 
 function toSelectionError(
-  result: number | null | UnpriceableCostError | ProposalCostUnavailableError,
+  result: ProposalCostResult,
 ): number | null | CommonError {
   if (result instanceof UnpriceableCostError) {
     return new ValidationError(

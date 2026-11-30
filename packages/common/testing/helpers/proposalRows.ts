@@ -5,8 +5,6 @@ import type { VoteAggregation } from '../../src/services/decision/selectionPipel
 
 const FIXTURE_TIMESTAMP = '2026-01-01T00:00:00.000Z';
 
-export const money = (amount: number) => ({ amount, currency: 'USD' });
-
 export function buildProposalRow(
   overrides: Partial<Proposal> & { id: string },
 ): Proposal {

@@ -45,11 +45,7 @@ export {
   schemaWithThreePhasesAndPipelines,
   schemaWithoutPipeline,
 } from './helpers/pipelineSchemas';
-export {
-  buildProposalRow,
-  buildVoteAggregation,
-  money,
-} from './helpers/proposalRows';
+export { buildProposalRow, buildVoteAggregation } from './helpers/proposalRows';
 
 export {
   addUserToOrganization,

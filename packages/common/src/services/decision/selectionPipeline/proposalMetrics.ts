@@ -73,19 +73,12 @@ export async function aggregateProposalMetrics(
   }
 
   // Group vote rows by proposal
-  const proposalVotesMap = new Map<
-    string,
-    Array<{ voteData: unknown; submissionId: string; rank: number | null }>
-  >();
+  const proposalVotesMap = new Map<string, typeof voteRows>();
   for (const row of voteRows) {
     if (!proposalVotesMap.has(row.proposalId)) {
       proposalVotesMap.set(row.proposalId, []);
     }
-    proposalVotesMap.get(row.proposalId)!.push({
-      voteData: row.voteData,
-      submissionId: row.submissionId,
-      rank: row.rank,
-    });
+    proposalVotesMap.get(row.proposalId)!.push(row);
   }
 
   // Build aggregation per proposal

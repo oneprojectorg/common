@@ -37,7 +37,7 @@ export class BudgetBlock implements BlockExecutor<BudgetBlockType> {
     const accepted: Proposal[] = [];
     let acceptedTotal = 0;
 
-    context.proposals.forEach((proposal, index) => {
+    for (const [index, proposal] of context.proposals.entries()) {
       const priced = proposalCosts.get(proposal.id);
       // Only a proposal the walk reaches can block the selection.
       if (priced instanceof Error) {
@@ -45,21 +45,22 @@ export class BudgetBlock implements BlockExecutor<BudgetBlockType> {
       }
       // Unpriced costs nothing, as on a ballot.
       const cost = priced ?? 0;
-      const budgetAvailable = sumAmounts([budget, -acceptedTotal]);
-      const fits = isAtMost({
-        amount: sumAmounts([acceptedTotal, cost]),
-        limit: budget,
-      });
+      const total = sumAmounts([acceptedTotal, cost]);
+      if (!isAtMost({ amount: total, limit: budget })) {
+        continue;
+      }
+
       const walked: Proposal = structuredClone(proposal);
       setValueByPath(walked, 'metadata.position', index + 1);
       setValueByPath(walked, 'metadata.cost', cost);
-      setValueByPath(walked, 'metadata.budgetAvailable', budgetAvailable);
-
-      if (fits) {
-        acceptedTotal = sumAmounts([acceptedTotal, cost]);
-        accepted.push(walked);
-      }
-    });
+      setValueByPath(
+        walked,
+        'metadata.budgetAvailable',
+        sumAmounts([budget, -acceptedTotal]),
+      );
+      accepted.push(walked);
+      acceptedTotal = total;
+    }
 
     return { proposals: accepted };
   }

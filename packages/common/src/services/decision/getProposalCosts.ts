@@ -10,10 +10,11 @@ import type { ProposalTemplateSchema } from './types';
 export type ProposalCosts = ReadonlyMap<string, number | null>;
 
 /** A proposal's price, or why it has none; left for the caller to throw. */
-export type ProposalCostResults = ReadonlyMap<
-  string,
-  number | null | UnpriceableCostError | ProposalCostUnavailableError
->;
+export type ProposalCostResult =
+  | number
+  | null
+  | UnpriceableCostError
+  | ProposalCostUnavailableError;
 
 /** One proposal's cost is filled in but cannot be priced; the message is worded for a ballot. */
 export class UnpriceableCostError extends BallotCostError {
@@ -73,7 +74,7 @@ export async function priceProposals({
    * free; a selection that funds what it picks passes `'throw'`.
    */
   otherUnit?: 'free' | 'throw';
-}): Promise<ProposalCostResults> {
+}): Promise<ReadonlyMap<string, ProposalCostResult>> {
   const documentContentMap = await getProposalDocumentsContent(
     proposals.map(({ id, proposalData }) => ({
       id,
@@ -84,57 +85,48 @@ export async function priceProposals({
   );
 
   return new Map(
-    proposals.map(
-      ({
-        id,
-        proposalData,
-      }): [
-        string,
-        number | null | UnpriceableCostError | ProposalCostUnavailableError,
-      ] => {
-        const documentContent = documentContentMap.get(id);
+    proposals.map(({ id, proposalData }): [string, ProposalCostResult] => {
+      const documentContent = documentContentMap.get(id);
 
-        // Charging the stale snapshot could let an over-budget ballot through.
-        if (documentContent?.type === 'unavailable') {
-          if (unreadable === 'null') {
-            return [id, null];
-          }
-          return [
-            id,
-            new ProposalCostUnavailableError(
-              parseProposalData(proposalData).title ?? id,
-            ),
-          ];
+      // Charging the stale snapshot could let an over-budget ballot through.
+      if (documentContent?.type === 'unavailable') {
+        if (unreadable === 'null') {
+          return [id, null];
         }
+        return [
+          id,
+          new ProposalCostUnavailableError(
+            parseProposalData(proposalData).title ?? id,
+          ),
+        ];
+      }
 
-        const value =
-          documentContent?.type === 'json'
-            ? resolveDocumentFieldValues({
-                fragments: documentContent.fragments,
-                proposalTemplate,
-                keys: [voterCostField],
-              })[voterCostField]
-            : parseProposalData(proposalData)[voterCostField];
-        const amount = getFieldAmount({ value, unit });
+      const value =
+        documentContent?.type === 'json'
+          ? resolveDocumentFieldValues({
+              fragments: documentContent.fragments,
+              proposalTemplate,
+              keys: [voterCostField],
+            })[voterCostField]
+          : parseProposalData(proposalData)[voterCostField];
+      const amount = getFieldAmount({ value, unit });
 
-        // A cost that is filled in but unreadable must not ride free on a capped ballot.
-        const unpriceable =
-          amount === null &&
-          (otherUnit === 'throw'
-            ? isFilledIn(value)
-            : typeof value === 'string' && value.trim().length > 0);
-        if (unpriceable) {
-          if (unreadable === 'null') {
-            return [id, null];
-          }
-          const title = parseProposalData(proposalData).title ?? id;
-
-          return [id, new UnpriceableCostError(voterCostField, title)];
+      // A cost that is filled in but unreadable must not ride free on a capped ballot.
+      const unpriceable =
+        amount === null &&
+        isFilledIn(value) &&
+        (otherUnit === 'throw' || typeof value === 'string');
+      if (unpriceable) {
+        if (unreadable === 'null') {
+          return [id, null];
         }
+        const title = parseProposalData(proposalData).title ?? id;
 
-        return [id, amount];
-      },
-    ),
+        return [id, new UnpriceableCostError(voterCostField, title)];
+      }
+
+      return [id, amount];
+    }),
   );
 }
 

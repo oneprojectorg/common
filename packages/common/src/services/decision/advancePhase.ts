@@ -79,14 +79,6 @@ export async function advancePhase(
     now = new Date().toISOString(),
   } = input;
   const instanceId = instance.id;
-  const { phases } = instance;
-
-  const departingPhase = phases.find((p) => p.phaseId === fromPhaseId);
-  if (!departingPhase) {
-    throw new Error(
-      `Phase ${fromPhaseId} not found in phases for instance ${instanceId}`,
-    );
-  }
 
   // Lock the instance row so a concurrent submitManualSelection can't
   // attach proposals to the inbound transition while we're advancing out.
@@ -146,7 +138,7 @@ export async function advancePhase(
 
   // Default to pass-none; phases opt into pass-all via an empty-blocks pipeline.
   let selectedProposalIds: string[] = [];
-  let selectedMetadata: Map<string, Record<string, unknown>> | undefined;
+  const selectedMetadata = new Map<string, Record<string, unknown>>();
 
   if (selectionPipeline) {
     const [proposalMetrics, proposalCosts] = await Promise.all([
@@ -169,9 +161,9 @@ export async function advancePhase(
     };
     const selected = await executeSelectionPipeline(selectionPipeline, context);
     selectedProposalIds = selected.map((p) => p.id);
-    selectedMetadata = new Map(
-      selected.map((p) => [p.id, getPipelineMetadata(p)]),
-    );
+    for (const proposal of selected) {
+      selectedMetadata.set(proposal.id, getPipelineMetadata(proposal));
+    }
   }
 
   // An empty selection has nothing to approve; holding it would block the phase
