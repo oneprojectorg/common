@@ -163,7 +163,15 @@ function PhaseEditor({
     if (!rowId || !isDirty) {
       return;
     }
-    savePhase.mutate({ phaseId: rowId, name });
+    const sentName = name;
+    savePhase.mutate(
+      { phaseId: rowId, name: sentName },
+      {
+        // The server took this name, so the draft is spent even if a rename elsewhere has since replaced it.
+        onSuccess: () =>
+          setDraftName((current) => (current === sentName ? null : current)),
+      },
+    );
   };
 
   return (

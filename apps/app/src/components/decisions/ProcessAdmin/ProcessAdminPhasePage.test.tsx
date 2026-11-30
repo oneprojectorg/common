@@ -20,6 +20,7 @@ interface SaveHook {
 
 interface Save {
   input: unknown;
+  onSuccess?: () => void;
 }
 
 const { query, toast, logger } = vi.hoisted(() => {
@@ -74,8 +75,8 @@ vi.mock('@op/api/client', () => ({
           query.saveHook = hook;
           return {
             isPending: query.pending,
-            mutate: (input: unknown) => {
-              query.saves.push({ input });
+            mutate: (input: unknown, call?: { onSuccess?: () => void }) => {
+              query.saves.push({ input, onSuccess: call?.onSuccess });
             },
           };
         },
@@ -320,6 +321,7 @@ describe('ProcessAdminPhasePage', () => {
     startSave(rerender);
     rename('Shortlisting', 'Final shortlist');
     settle(rerender, 'Shortlisting');
+    act(() => query.saves[0]?.onSuccess?.());
 
     expect(heading()).toBe('Final shortlist');
     expect(saveButton().hasAttribute('disabled')).toBe(false);
@@ -387,6 +389,7 @@ describe('ProcessAdminPhasePage', () => {
     startSave(rerender);
     rename('Shortlisting', 'Review');
     settle(rerender, 'Shortlisting');
+    act(() => query.saves[0]?.onSuccess?.());
 
     expect(heading()).toBe('Review');
     expect(saveButton().hasAttribute('disabled')).toBe(false);
@@ -434,6 +437,21 @@ describe('ProcessAdminPhasePage', () => {
     settle(rerender, 'Final review');
 
     expect(heading()).toBe('Final review');
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('drops a saved rename once a newer rename elsewhere lands during the save', () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+    query.phases = [{ ...review, name: 'Panel review' }];
+    rerender(page('a1b2c3d4'));
+    settle(rerender, 'Panel review');
+    act(() => query.saves[0]?.onSuccess?.());
+
+    expect(heading()).toBe('Panel review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
