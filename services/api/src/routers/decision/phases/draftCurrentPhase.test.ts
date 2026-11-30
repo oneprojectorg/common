@@ -3,7 +3,10 @@ import { db, eq } from '@op/db/client';
 import { ProcessStatus, processInstances } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
-import { loadPhaseRows } from '../../../test/helpers/phaseTestUtils';
+import {
+  loadInstanceData,
+  loadPhaseRows,
+} from '../../../test/helpers/phaseTestUtils';
 import { createAuthenticatedCaller } from '../../../test/supabase-utils';
 
 // A current phase id that names no phase of the decision.
@@ -138,7 +141,11 @@ const setupDraft = async (
     grantAccess: true,
   });
   const instanceId = setup.instance.instance.id;
-  const [first, second] = (await loadPhaseRows(instanceId)).map((row) => {
+  const [rows, adminCaller] = await Promise.all([
+    loadPhaseRows(instanceId),
+    createAuthenticatedCaller(setup.userEmail),
+  ]);
+  const [first, second] = rows.map((row) => {
     const { phaseId } = row.data;
     if (!phaseId) {
       throw new Error('Fixture phases need a template phase id');
@@ -152,7 +159,7 @@ const setupDraft = async (
   return {
     testData,
     instanceId,
-    adminCaller: await createAuthenticatedCaller(setup.userEmail),
+    adminCaller,
     first,
     second,
   };
@@ -164,10 +171,5 @@ const setCurrentPhaseId = (instanceId: string, currentStateId: string) =>
     .set({ currentStateId })
     .where(eq(processInstances.id, instanceId));
 
-const loadCurrentPhaseId = async (instanceId: string) => {
-  const instance = await db.query.processInstances.findFirst({
-    where: { id: instanceId },
-    columns: { currentStateId: true },
-  });
-  return instance?.currentStateId;
-};
+const loadCurrentPhaseId = async (instanceId: string) =>
+  (await loadInstanceData(instanceId)).instance.currentStateId;

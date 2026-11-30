@@ -117,17 +117,18 @@ const keepDraftOnFirstPhase = async ({
   phases: ProcessPhaseWithProfile[];
 }) => {
   const [first] = phases;
+  const firstPhaseId = first && phaseIdOf(first);
   if (
     locked.status !== ProcessStatus.DRAFT ||
-    !first ||
-    locked.currentStateId === phaseIdOf(first)
+    !firstPhaseId ||
+    locked.currentStateId === firstPhaseId
   ) {
     return;
   }
 
   await tx
     .update(processInstances)
-    .set({ currentStateId: phaseIdOf(first) })
+    .set({ currentStateId: firstPhaseId })
     .where(eq(processInstances.id, processInstanceId));
 };
 
