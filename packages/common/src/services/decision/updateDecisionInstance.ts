@@ -211,10 +211,7 @@ export const updateDecisionInstance = async ({
     const publishedPhases = isBeingPublished
       ? await getPublishedPhases({ tx, instanceId, locked, saved })
       : [];
-    // A completed decision is one whose last phase has ended. If this save
-    // rewrote the phases so that no longer holds (the end date moved out, was
-    // cleared, or a phase was appended), the materialized status goes back to
-    // published here rather than waiting for the completion sweep.
+
     const revertsCompletion =
       status === undefined &&
       locked.status === ProcessStatus.COMPLETED &&
