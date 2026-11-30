@@ -84,9 +84,11 @@ function ProcessAdminPhasePageSuspense({
   phaseSlug: string;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const [decisionProfile] = trpc.decision.getDecisionBySlug.useSuspenseQuery({
-    slug,
-  });
+  // Server-seeded data registers no realtime channels until a client fetch.
+  const [decisionProfile] = trpc.decision.getDecisionBySlug.useSuspenseQuery(
+    { slug },
+    { refetchOnMount: 'always' },
+  );
   const { phases, status, currentStateId } = decisionProfile.processInstance;
   const index = phases.findIndex((candidate) => candidate.slug === phaseSlug);
   const phase = phases[index];

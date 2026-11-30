@@ -101,9 +101,11 @@ function ProcessAdminOverviewSuspense({
   isOpen,
   aboutSlot,
 }: ProcessAdminOverviewProps) {
-  const [decisionProfile] = trpc.decision.getDecisionBySlug.useSuspenseQuery({
-    slug,
-  });
+  // Server-seeded data registers no realtime channels until a client fetch.
+  const [decisionProfile] = trpc.decision.getDecisionBySlug.useSuspenseQuery(
+    { slug },
+    { refetchOnMount: 'always' },
+  );
   const instance = decisionProfile.processInstance;
   const status = getProcessAdminStatus(instance.status);
   const t = useTranslations('decisions.processAdmin');
