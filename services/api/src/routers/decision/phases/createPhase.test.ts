@@ -53,6 +53,33 @@ describe.concurrent('createPhase', () => {
     expect(mutationChannels).toEqual([Channels.decisionInstance(instanceId)]);
   });
 
+  it('broadcasts nothing when the create is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, setup, instanceId } = await setupDecision(
+      task,
+      onTestFinished,
+    );
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      member.email,
+    );
+
+    await expect(
+      caller.decision.createPhase({
+        instanceId,
+        name: 'Submissions',
+        sortOrder: 0,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+
+    expect(mutationChannels).toEqual([]);
+  });
+
   it('creates a phase and its profile as a decision admin', async ({
     task,
     onTestFinished,

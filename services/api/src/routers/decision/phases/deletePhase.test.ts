@@ -37,6 +37,22 @@ describe.concurrent('deletePhase', () => {
     ]);
   });
 
+  it('broadcasts nothing when the delete is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, createMemberEmail } = await setupPhase(task, onTestFinished);
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      await createMemberEmail(),
+    );
+
+    await expect(
+      caller.decision.deletePhase({ phaseId: phase.id }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+
+    expect(mutationChannels).toEqual([]);
+  });
+
   it('deletes the phase and its profile', async ({ task, onTestFinished }) => {
     const { phase, adminCaller, trackProfileForCleanup } = await setupPhase(
       task,
