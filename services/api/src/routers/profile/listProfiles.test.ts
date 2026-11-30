@@ -20,6 +20,117 @@ import { createCallerFactory } from '../../trpcFactory';
 describe.concurrent('profile.list', () => {
   const createCaller = createCallerFactory(profileRouter);
 
+  const createTerms = async (
+    taskId: string,
+    onTestFinished: (fn: () => Promise<void>) => void,
+  ) => {
+    const [focusArea, otherFocusArea, strategy] = await db
+      .insert(taxonomyTerms)
+      .values([
+        {
+          termUri: `test:focus:${taskId}`,
+          label: `Test Focus ${taskId}`,
+          facet: 'focusArea',
+        },
+        {
+          termUri: `test:focus2:${taskId}`,
+          label: `Test Focus 2 ${taskId}`,
+          facet: 'focusArea',
+        },
+        {
+          termUri: `test:strategy:${taskId}`,
+          label: `Test Strategy ${taskId}`,
+          facet: 'strategy',
+        },
+      ])
+      .returning({ id: taxonomyTerms.id });
+    if (!focusArea || !otherFocusArea || !strategy) {
+      throw new Error('Failed to insert taxonomy term fixtures');
+    }
+    // Deleting a term cascades to organizations_terms/_strategies.
+    onTestFinished(async () => {
+      await db
+        .delete(taxonomyTerms)
+        .where(
+          inArray(taxonomyTerms.id, [
+            focusArea.id,
+            otherFocusArea.id,
+            strategy.id,
+          ]),
+        );
+    });
+    return {
+      focusAreaId: focusArea.id,
+      otherFocusAreaId: otherFocusArea.id,
+      strategyId: strategy.id,
+    };
+  };
+
+  // Scopes a list to this test's organizations, so concurrent writes from
+  // other tests can't move rows between pages.
+  const createTaggedOrgs = async (
+    count: number,
+    taskId: string,
+    onTestFinished: (fn: () => void | Promise<void>) => void,
+  ) => {
+    const testData = new TestOrganizationDataManager(taskId, onTestFinished);
+    const { focusAreaId } = await createTerms(taskId, onTestFinished);
+    const orgs = await Promise.all(
+      Array.from({ length: count }, () =>
+        testData.createOrganization({ users: { admin: 1 } }),
+      ),
+    );
+    await db.insert(organizationsTerms).values(
+      orgs.map(({ organization }) => ({
+        organizationId: organization.id,
+        taxonomyTermId: focusAreaId,
+      })),
+    );
+    const [firstOrg] = orgs;
+    if (!firstOrg) {
+      throw new Error('Failed to create organizations');
+    }
+    const { session } = await createIsolatedSession(firstOrg.adminUser.email);
+    const caller = createCaller(await createTestContextWithSession(session));
+    return {
+      focusAreaId,
+      profileIds: orgs.map(({ organization }) => organization.profileId),
+      caller,
+    };
+  };
+
+  // Stops after more items or pages than expected, so a cursor loop can't
+  // spin forever, even on empty pages.
+  const listAllPages = async (
+    caller: ReturnType<typeof createCaller>,
+    // The list input is optional (`void | undefined | {...}`); Omit on that
+    // union keeps no keys, so strip the empty members or nothing is checked.
+    input: Omit<
+      Exclude<
+        Parameters<ReturnType<typeof createCaller>['list']>[0],
+        void | undefined
+      >,
+      'cursor'
+    >,
+    expectedCount: number,
+  ) => {
+    const ids: string[] = [];
+    let cursor: string | null = null;
+    let pages = 0;
+    do {
+      const page: Awaited<ReturnType<typeof caller.list>> = await caller.list({
+        ...input,
+        cursor,
+      });
+      ids.push(...page.items.map((item) => item.id));
+      cursor = page.next;
+      pages++;
+    } while (cursor && ids.length <= expectedCount && pages <= expectedCount);
+    // A cursor left after the cap means paging never ended.
+    expect(cursor).toBeNull();
+    return ids;
+  };
+
   it('should return paginated response structure', async ({
     task,
     onTestFinished,
@@ -80,40 +191,20 @@ describe.concurrent('profile.list', () => {
     task,
     onTestFinished,
   }) => {
-    const testData = new TestOrganizationDataManager(task.id, onTestFinished);
-    const { adminUser } = await testData.createOrganization({
-      users: { admin: 1 },
-    });
+    const { focusAreaId, profileIds, caller } = await createTaggedOrgs(
+      5,
+      task.id,
+      onTestFinished,
+    );
 
-    const { session } = await createIsolatedSession(adminUser.email);
-    const caller = createCaller(await createTestContextWithSession(session));
+    const allIds = await listAllPages(
+      caller,
+      { limit: 2, types: [EntityType.ORG], focusAreaIds: [focusAreaId] },
+      profileIds.length,
+    );
 
-    // Collect IDs across multiple pages
-    const allIds: string[] = [];
-    let cursor: string | null | undefined = undefined;
-    let pageCount = 0;
-    const maxPages = 10; // Check first 10 pages
-
-    while (pageCount < maxPages) {
-      const result = await caller.list({
-        limit: 5,
-        cursor,
-        types: [EntityType.ORG],
-      });
-
-      allIds.push(...result.items.map((item) => item.id));
-
-      if (!result.next) {
-        break;
-      }
-
-      cursor = result.next;
-      pageCount++;
-    }
-
-    // Verify no duplicates
-    const uniqueIds = new Set(allIds);
-    expect(uniqueIds.size).toBe(allIds.length);
+    // Equal sorted lists of unique ids also rule out duplicates.
+    expect([...allIds].sort()).toEqual([...profileIds].sort());
   });
 
   it('should eventually return null next cursor', async ({
@@ -154,52 +245,6 @@ describe.concurrent('profile.list', () => {
   });
 
   describe('term filters and ordering', () => {
-    const createTerms = async (
-      taskId: string,
-      onTestFinished: (fn: () => Promise<void>) => void,
-    ) => {
-      const [focusArea, otherFocusArea, strategy] = await db
-        .insert(taxonomyTerms)
-        .values([
-          {
-            termUri: `test:focus:${taskId}`,
-            label: `Test Focus ${taskId}`,
-            facet: 'focusArea',
-          },
-          {
-            termUri: `test:focus2:${taskId}`,
-            label: `Test Focus 2 ${taskId}`,
-            facet: 'focusArea',
-          },
-          {
-            termUri: `test:strategy:${taskId}`,
-            label: `Test Strategy ${taskId}`,
-            facet: 'strategy',
-          },
-        ])
-        .returning({ id: taxonomyTerms.id });
-      if (!focusArea || !otherFocusArea || !strategy) {
-        throw new Error('Failed to insert taxonomy term fixtures');
-      }
-      // Deleting a term cascades to organizations_terms/_strategies.
-      onTestFinished(async () => {
-        await db
-          .delete(taxonomyTerms)
-          .where(
-            inArray(taxonomyTerms.id, [
-              focusArea.id,
-              otherFocusArea.id,
-              strategy.id,
-            ]),
-          );
-      });
-      return {
-        focusAreaId: focusArea.id,
-        otherFocusAreaId: otherFocusArea.id,
-        strategyId: strategy.id,
-      };
-    };
-
     it('returns only organizations tagged with the focus area', async ({
       task,
       onTestFinished,
@@ -338,24 +383,10 @@ describe.concurrent('profile.list', () => {
     ] as const)(
       'pages through equal %s values (%s) in id order',
       async ([orderBy, dir], { task, onTestFinished }) => {
-        const testData = new TestOrganizationDataManager(
+        const { focusAreaId, profileIds, caller } = await createTaggedOrgs(
+          3,
           task.id,
           onTestFinished,
-        );
-        const { focusAreaId } = await createTerms(task.id, onTestFinished);
-        const orgs = await Promise.all([
-          testData.createOrganization({ users: { admin: 1 } }),
-          testData.createOrganization({ users: { admin: 1 } }),
-          testData.createOrganization({ users: { admin: 1 } }),
-        ]);
-        await db.insert(organizationsTerms).values(
-          orgs.map(({ organization }) => ({
-            organizationId: organization.id,
-            taxonomyTermId: focusAreaId,
-          })),
-        );
-        const profileIds = orgs.map(
-          ({ organization }) => organization.profileId,
         );
         await db
           .update(profiles)
@@ -365,32 +396,17 @@ describe.concurrent('profile.list', () => {
           })
           .where(inArray(profiles.id, profileIds));
 
-        const [firstOrg] = orgs;
-        if (!firstOrg) {
-          throw new Error('Failed to create organizations');
-        }
-        const { session } = await createIsolatedSession(
-          firstOrg.adminUser.email,
+        const seen = await listAllPages(
+          caller,
+          {
+            limit: 1,
+            types: [EntityType.ORG],
+            focusAreaIds: [focusAreaId],
+            orderBy,
+            dir,
+          },
+          profileIds.length,
         );
-        const caller = createCaller(
-          await createTestContextWithSession(session),
-        );
-
-        const seen: string[] = [];
-        let cursor: string | null = null;
-        do {
-          const page: Awaited<ReturnType<typeof caller.list>> =
-            await caller.list({
-              limit: 1,
-              types: [EntityType.ORG],
-              focusAreaIds: [focusAreaId],
-              orderBy,
-              dir,
-              cursor,
-            });
-          seen.push(...page.items.map((item) => item.id));
-          cursor = page.next;
-        } while (cursor && seen.length <= profileIds.length);
 
         const idOrder = [...profileIds].sort();
         expect(seen).toEqual(dir === 'asc' ? idOrder : idOrder.reverse());
