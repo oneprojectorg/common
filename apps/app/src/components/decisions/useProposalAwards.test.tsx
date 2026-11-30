@@ -85,7 +85,7 @@ describe('useProposalAwards', () => {
     ]);
   });
 
-  it('flags an empty or zero award on a selected row and blocks the confirm', () => {
+  it('flags an empty or negative award on a selected row, takes zero, and blocks the confirm', () => {
     const { result } = renderAwards();
 
     act(() => result.current.setAmount('solar', null));
@@ -93,10 +93,10 @@ describe('useProposalAwards', () => {
     expect(result.current.invalidSelectedIds).toEqual(['solar']);
     expect(result.current.canConfirm).toBe(false);
 
-    act(() => result.current.setAmount('solar', 0));
+    act(() => result.current.setAmount('solar', -1));
     expect(result.current.invalidSelectedIds).toEqual(['solar']);
 
-    act(() => result.current.setAmount('solar', 1));
+    act(() => result.current.setAmount('solar', 0));
     expect(result.current.invalidSelectedIds).toEqual([]);
     expect(result.current.canConfirm).toBe(true);
   });

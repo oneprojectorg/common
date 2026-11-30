@@ -1343,7 +1343,7 @@
       "sentTimeAgo": "Envoyé {timeAgo}",
       "selectedProposalsHeading": "Propositions sélectionnées",
       "awardAmountsDescription": "Tous les participants verront les propositions sélectionnées et le montant attribué à chacune.",
-      "awardedAmountError": "Saisissez un montant supérieur à 0",
+      "awardedAmountError": "Saisissez un montant de 0 ou plus",
       "awardLabel": "Montant attribué",
       "awardForProposalLabel": "Montant attribué à {title}",
       "requestedAmount": "Demandé : {amount}",

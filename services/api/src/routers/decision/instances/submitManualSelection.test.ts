@@ -833,6 +833,84 @@ describe.concurrent('submitManualSelection', () => {
     );
   });
 
+  it('stores an award of zero as zero and refuses a negative one', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, userEmail, caller } = await seedInstance(testData);
+
+    const [p1, p2] = await Promise.all([
+      testData.createProposal({
+        userEmail,
+        processInstanceId: instanceId,
+        proposalData: { title: `Proposal 1 ${task.id}` },
+        status: ProposalStatus.SUBMITTED,
+      }),
+      testData.createProposal({
+        userEmail,
+        processInstanceId: instanceId,
+        proposalData: { title: `Proposal 2 ${task.id}` },
+        status: ProposalStatus.SUBMITTED,
+      }),
+    ]);
+
+    await testData.advancePhase({
+      instanceId,
+      fromPhaseId: 'submission',
+      toPhaseId: 'review',
+    });
+    await db
+      .delete(decisionTransitionProposals)
+      .where(eq(decisionTransitionProposals.processInstanceId, instanceId));
+    await db
+      .update(stateTransitionHistory)
+      .set({ selectionConfirmedAt: null })
+      .where(eq(stateTransitionHistory.processInstanceId, instanceId));
+
+    await expect(
+      caller.decision.submitManualSelection({
+        processInstanceId: instanceId,
+        proposalIds: [p1.id, p2.id],
+        allocations: [
+          { proposalId: p1.id, amount: -1 },
+          { proposalId: p2.id, amount: 500 },
+        ],
+      }),
+    ).rejects.toThrow();
+
+    await caller.decision.submitManualSelection({
+      processInstanceId: instanceId,
+      proposalIds: [p1.id, p2.id],
+      allocations: [
+        { proposalId: p1.id, amount: 0 },
+        { proposalId: p2.id, amount: 500 },
+      ],
+    });
+
+    const selections = await db
+      .select({
+        proposalId: decisionProcessResultSelections.proposalId,
+        allocated: decisionProcessResultSelections.allocated,
+      })
+      .from(decisionProcessResultSelections)
+      .innerJoin(
+        decisionProcessResults,
+        eq(
+          decisionProcessResultSelections.processResultId,
+          decisionProcessResults.id,
+        ),
+      )
+      .where(eq(decisionProcessResults.processInstanceId, instanceId));
+    // Null would mean "no award"; a free winner is awarded 0.
+    const zero = selections.find((s) => s.proposalId === p1.id);
+    expect(zero?.allocated).not.toBeNull();
+    expect(Number(zero?.allocated)).toBe(0);
+    expect(
+      Number(selections.find((s) => s.proposalId === p2.id)?.allocated),
+    ).toBe(500);
+  });
+
   it.for([
     {
       payload: 'awarded amounts',

@@ -1343,7 +1343,7 @@
       "sentTimeAgo": "Elküldve {timeAgo}",
       "selectedProposalsHeading": "Kiválasztott javaslatok",
       "awardAmountsDescription": "Minden résztvevő látni fogja a kiválasztott javaslatokat és az egyes javaslatoknak odaítélt összeget.",
-      "awardedAmountError": "Adjon meg 0-nál nagyobb összeget",
+      "awardedAmountError": "Adjon meg 0 vagy annál nagyobb összeget",
       "awardLabel": "Odaítélt összeg",
       "awardForProposalLabel": "{title} odaítélt összege",
       "requestedAmount": "Igényelt: {amount}",
