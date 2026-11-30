@@ -9,7 +9,15 @@ import {
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  vi,
+} from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminsPanel } from './ProcessAdminsPanel';
@@ -24,6 +32,7 @@ const { data, spies, mutation } = vi.hoisted(() => {
     invites: object[];
     searchResults: object[] | undefined;
     searchFailed: boolean;
+    searchIsPlaceholder: boolean;
     loadFails: boolean;
     debouncedQuery: string | undefined;
   } = {
@@ -32,6 +41,7 @@ const { data, spies, mutation } = vi.hoisted(() => {
     invites: [],
     searchResults: undefined,
     searchFailed: false,
+    searchIsPlaceholder: false,
     loadFails: false,
     debouncedQuery: undefined,
   };
@@ -98,6 +108,7 @@ vi.mock('@op/api/client', () => ({
           data: data.searchResults,
           isFetching: false,
           isError: data.searchFailed,
+          isPlaceholderData: data.searchIsPlaceholder,
         }),
       },
       invite: mutation(spies.invite),
@@ -174,16 +185,21 @@ const pickEmail = async (
 const toastMarkup = (spy: Mock) =>
   spy.mock.calls.map(([message]) => renderToStaticMarkup(<>{message}</>));
 
+beforeEach(() => {
+  data.debouncedQuery = undefined;
+  data.roles = [role(ADMIN, 'Admin'), role(REVIEWER, 'Reviewer')];
+  data.members = [];
+  data.invites = [];
+  data.searchResults = undefined;
+  data.searchFailed = false;
+  data.searchIsPlaceholder = false;
+  data.loadFails = false;
+});
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   vi.restoreAllMocks();
-  data.debouncedQuery = undefined;
-  data.roles = [role(ADMIN, 'Admin'), role(REVIEWER, 'Reviewer')];
-  data.invites = [];
-  data.searchResults = undefined;
-  data.searchFailed = false;
-  data.loadFails = false;
 });
 
 const deferred = () => {
@@ -415,7 +431,7 @@ describe('ProcessAdminsPanel', () => {
     expect(spies.updateUserRoles).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(toastMarkup(spies.toastSuccess)).toEqual([
-        'Invitation sent to <bdi>fresh@example.org</bdi>',
+        'Invitation sent to <bdi>fresh@example.org</bdi>.',
       ]),
     );
     expect(spies.toastError).not.toHaveBeenCalled();
@@ -441,6 +457,36 @@ describe('ProcessAdminsPanel', () => {
     refetch.resolve();
 
     await waitFor(() => expect(screen.queryByText('Adding…')).toBeNull());
+  });
+
+  it('shows a confirmed admin once while their pending row is still held', async () => {
+    data.members = [
+      member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
+    ];
+    spies.invite.mockResolvedValueOnce({ details: { failed: [] } });
+    const refetch = deferred();
+    spies.invalidateUsers.mockReturnValueOnce(refetch.promise);
+    const panel = () => (
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ProcessAdminsPanel profileId="profile-1" />
+      </NextIntlClientProvider>
+    );
+    const view = render(panel());
+    const user = userEvent.setup();
+
+    await pickEmail(user, 'fresh@example.org');
+    await waitFor(() => expect(spies.invalidateUsers).toHaveBeenCalled());
+    expect(screen.getByText('Adding…')).toBeTruthy();
+
+    data.invites = [
+      { id: 'inv-fresh', email: 'fresh@example.org', accessRoleId: ADMIN },
+    ];
+    view.rerender(panel());
+
+    expect(within(adminList()).getAllByText('fresh@example.org')).toHaveLength(
+      1,
+    );
+    refetch.resolve();
   });
 
   it('says so when the invite comes back as failed', async () => {
@@ -694,6 +740,31 @@ describe('ProcessAdminsPanel', () => {
     expect(document.activeElement).toBe(searchBox());
   });
 
+  it('keeps the invitation when withdrawing it fails', async () => {
+    data.members = [
+      member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
+    ];
+    data.invites = [
+      { id: 'inv-admin', email: 'new@example.org', accessRoleId: ADMIN },
+    ];
+    spies.deleteInvite.mockRejectedValueOnce(new Error('boom'));
+    const user = renderPanel();
+
+    await removeVia(user, 'new@example.org');
+
+    await waitFor(() =>
+      expect(spies.toastError).toHaveBeenCalledWith(
+        'This admin could not be removed.',
+      ),
+    );
+    expect(spies.logError).toHaveBeenCalledWith(
+      'Process admin invite removal failed',
+      { error: expect.any(Error) },
+    );
+    expect(spies.toastSuccess).not.toHaveBeenCalled();
+    expect(within(adminList()).getByText('new@example.org')).toBeTruthy();
+  });
+
   it('keeps the admin and their roles when dropping the admin role fails', async () => {
     data.members = [
       member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
@@ -791,7 +862,7 @@ describe('ProcessAdminsPanel', () => {
 
     await waitFor(() =>
       expect(toastMarkup(spies.toastSuccess)).toEqual([
-        'Invitation sent to <bdi>fresh@example.org</bdi>',
+        'Invitation sent to <bdi>fresh@example.org</bdi>.',
       ]),
     );
     expect(spies.toastError).not.toHaveBeenCalled();
@@ -1061,6 +1132,38 @@ describe('ProcessAdminsPanel', () => {
 
     await user.type(input, 'i');
     expect(await screen.findByRole('option', { name: /Nina/ })).toBeTruthy();
+  });
+
+  it('offers no one from a search that has not caught up with the input', async () => {
+    data.members = [
+      member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
+    ];
+    data.debouncedQuery = 'al';
+    data.searchResults = [{ results: [person('alice', 'Alice')] }];
+    const user = renderPanel();
+
+    await user.type(searchBox(), 'bob@example.org');
+
+    expect(
+      await screen.findByRole('option', { name: 'Invite bob@example.org' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /Alice/ })).toBeNull();
+  });
+
+  it('offers no one from the previous search while the new one loads', async () => {
+    data.members = [
+      member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
+    ];
+    data.searchIsPlaceholder = true;
+    data.searchResults = [{ results: [person('alice', 'Alice')] }];
+    const user = renderPanel();
+
+    await user.type(searchBox(), 'bob@example.org');
+
+    expect(
+      await screen.findByRole('option', { name: 'Invite bob@example.org' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('option', { name: /Alice/ })).toBeNull();
   });
 
   it('says so when the process has no admin role', () => {
