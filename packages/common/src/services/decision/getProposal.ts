@@ -32,7 +32,7 @@ import {
   resolveProposalContentEditAccess,
 } from './proposalContentEditAccess';
 import { type ProposalData, parseProposalData } from './proposalDataSchema';
-import { isDevelopedEntry } from './proposalVisibility';
+import { isDecisionProfileAdmin, isDevelopedEntry } from './proposalVisibility';
 import { resolveProposalTemplate } from './resolveProposalTemplate';
 import { isLastPhase } from './schemas/instanceData';
 import { ProposalTemplateSchema } from './types';
@@ -161,10 +161,7 @@ export const getProposal = async ({
       profileId: proposal.profileId,
     });
     const hasProposalAccess = proposalRoles.length > 0;
-    const isInstanceAdmin = checkPermission(
-      { profile: permission.ADMIN },
-      instanceRoles,
-    );
+    const isInstanceAdmin = isDecisionProfileAdmin(instanceRoles);
 
     // Hidden and flagged proposals are visible to proposal-level access OR
     // instance admins. A draft reaches an admin only as a developed entry, so

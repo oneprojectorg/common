@@ -1773,6 +1773,47 @@ describe.concurrent('getProposal', () => {
     expect(result.status).toBe(ProposalStatus.DRAFT);
   });
 
+  it("lets an instance admin who is not a member edit and advance another person's draft develop entry", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, entry } =
+      await createDraftDevelopEntry(testData);
+    await addResultsPhase({ instanceId });
+    const author = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const ordinaryDraft = await testData.createProposal({
+      userEmail: author.email,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Ordinary draft' },
+    });
+    const adminCaller = await createAuthenticatedCaller(setup.userEmail);
+
+    const adminView = await adminCaller.decision.getProposal({
+      profileId: entry.profileId,
+    });
+    expect(adminView.isEditable).toBe(true);
+
+    await expect(
+      adminCaller.decision.updateProposal({
+        proposalId: entry.id,
+        data: { title: 'Edited by an admin' },
+      }),
+    ).resolves.toMatchObject({ id: entry.id });
+
+    const submitted = await adminCaller.decision.submitDevelopedProposal({
+      proposalId: entry.id,
+    });
+    expect(submitted.status).toBe(ProposalStatus.SUBMITTED);
+
+    await expect(
+      adminCaller.decision.getProposal({ profileId: ordinaryDraft.profileId }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
+  });
+
   it("hides another person's ordinary draft from an instance admin", async ({
     task,
     onTestFinished,

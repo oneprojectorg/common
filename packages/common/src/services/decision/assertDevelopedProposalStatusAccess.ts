@@ -1,13 +1,13 @@
 import { db } from '@op/db/client';
 import { ProposalRelationshipType } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import { checkPermission, permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError, ValidationError } from '../../utils';
 import { getProfileAccessRoles, getProfileAccessUser } from '../access';
 import { assertProposalDevelopAccess } from './assertProposalDevelopAccess';
 import { assertDevelopUnlocked } from './developLock';
 import { getPhases } from './instancePhases';
+import { isDecisionProfileAdmin } from './proposalVisibility';
 
 /**
  * Asserts the caller may develop in the current phase, is not held by the
@@ -74,12 +74,8 @@ export async function assertDevelopedProposalStatusAccess<
       profileId: instance.profileId,
     });
 
-    if (
-      !checkPermission(
-        [{ profile: permission.ADMIN }, { decisions: permission.ADMIN }],
-        instanceRoles,
-      )
-    ) {
+    // The same admin who may read the entry, so nobody advances an entry they cannot open.
+    if (!isDecisionProfileAdmin(instanceRoles)) {
       throw new UnauthorizedError(
         'Only an author of this proposal or an admin of the decision can change its status',
       );

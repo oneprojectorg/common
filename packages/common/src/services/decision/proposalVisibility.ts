@@ -30,11 +30,13 @@ export const getProposalReadContext = ({
   decisionRoles: NormalizedRole[];
 }): ProposalReadContext => ({
   accountUserId: resolveAccountUserId(user),
-  isInstanceAdmin: checkPermission(
-    { profile: permission.ADMIN },
-    decisionRoles,
-  ),
+  isInstanceAdmin: isDecisionProfileAdmin(decisionRoles),
 });
+
+/** `{ profile: ADMIN }` on the decision's profile: the admin who may read every developed entry. */
+export const isDecisionProfileAdmin = (
+  decisionRoles: NormalizedRole[],
+): boolean => checkPermission({ profile: permission.ADMIN }, decisionRoles);
 
 /** Gone for everyone, admins included — no exception reaches these. */
 const isPresent = (proposalsTable: typeof proposals): SQL =>
