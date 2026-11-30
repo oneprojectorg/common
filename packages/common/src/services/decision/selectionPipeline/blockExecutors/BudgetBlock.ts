@@ -1,7 +1,13 @@
 import type { Proposal } from '@op/db/schema';
+import type { AmountUnit } from '@op/types/amountUnit';
 
 import { ValidationError } from '../../../../utils';
-import { isAtMost, sumAmounts } from '../../fieldUnit';
+import {
+  getUnitLabel,
+  isAtMost,
+  isSameUnit,
+  sumAmounts,
+} from '../../fieldUnit';
 import { evaluateExpression, setValueByPath } from '../expressionEvaluator';
 import type {
   BlockExecutionResult,
@@ -36,6 +42,7 @@ export class BudgetBlock implements BlockExecutor<BudgetBlockType> {
 
     const accepted: Proposal[] = [];
     let acceptedTotal = 0;
+    let walkUnit: AmountUnit | undefined;
 
     for (const [index, proposal] of context.proposals.entries()) {
       const priced = proposalCosts.get(proposal.id);
@@ -43,8 +50,17 @@ export class BudgetBlock implements BlockExecutor<BudgetBlockType> {
       if (priced instanceof Error) {
         throw priced;
       }
-      // Unpriced costs nothing, as on a ballot.
-      const cost = priced ?? 0;
+      // Unpriced costs nothing, as on a ballot, whatever its unit.
+      const cost = priced?.amount ?? 0;
+      if (priced && priced.amount !== null) {
+        walkUnit ??= priced.unit;
+        // One budget cannot count unlike units; only the walked proposals matter.
+        if (!isSameUnit(priced.unit, walkUnit)) {
+          throw new ValidationError(
+            `Selection is misconfigured: the proposals price their cost in different units (${getUnitLabel(walkUnit)}, ${getUnitLabel(priced.unit)}), so one budget cannot count them together.`,
+          );
+        }
+      }
       const total = sumAmounts([acceptedTotal, cost]);
       if (!isAtMost({ amount: total, limit: budget })) {
         continue;

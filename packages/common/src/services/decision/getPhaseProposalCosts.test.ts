@@ -109,7 +109,9 @@ describe.concurrent('getPhaseProposalCosts', () => {
       proposals: [row],
     });
 
-    expect([...costs]).toEqual([[created.id, 250]]);
+    expect([...costs]).toEqual([
+      [created.id, { amount: 250, unit: { kind: 'currency', code: 'USD' } }],
+    ]);
   });
 
   it('gives a proposal an error when its form does not price the cost field', async ({
@@ -190,7 +192,7 @@ describe.concurrent('getPhaseProposalCosts', () => {
     expect(costs.get(created.id)).toBeInstanceOf(ValidationError);
   });
 
-  it('gives every proposal an error when their forms price in different units', async ({
+  it('tags each cost with the unit of its own form', async ({
     task,
     onTestFinished,
   }) => {
@@ -211,6 +213,18 @@ describe.concurrent('getPhaseProposalCosts', () => {
     );
     if (!dollars || !euros) {
       throw new Error('Proposals not created');
+    }
+    for (const [created, currency] of [
+      [dollars, 'USD'],
+      [euros, 'EUR'],
+    ] as const) {
+      const { collaborationDocId } = parseProposalData(created.proposalData);
+      if (!collaborationDocId) {
+        throw new Error('Proposal has no collaboration document');
+      }
+      mockCollab.setDocFragments(collaborationDocId, {
+        budget: JSON.stringify({ amount: 5, currency }),
+      });
     }
     const [formSchema] = await db
       .insert(formSchemas)
@@ -239,7 +253,13 @@ describe.concurrent('getPhaseProposalCosts', () => {
       proposals: rows,
     });
 
-    expect(costs.get(dollars.id)).toBeInstanceOf(ValidationError);
-    expect(costs.get(euros.id)).toBeInstanceOf(ValidationError);
+    expect(costs.get(dollars.id)).toEqual({
+      amount: 5,
+      unit: { kind: 'currency', code: 'USD' },
+    });
+    expect(costs.get(euros.id)).toEqual({
+      amount: 5,
+      unit: { kind: 'currency', code: 'EUR' },
+    });
   });
 });

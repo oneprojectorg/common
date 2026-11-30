@@ -6,12 +6,23 @@ import { getPipelineMetadata } from '../getPipelineMetadata';
 import type {
   BudgetBlock as BudgetBlockType,
   ExecutionContext,
+  ProposalCost,
 } from '../types';
 import { BudgetBlock } from './BudgetBlock';
 
 const costs = { a: 400, b: 500, c: 200, d: 100 };
 const proposals = Object.keys(costs).map((id) => buildProposalRow({ id }));
-const proposalCosts = new Map(Object.entries(costs));
+const usd = (amount: number | null): ProposalCost => ({
+  amount,
+  unit: { kind: 'currency', code: 'USD' },
+});
+const eur = (amount: number | null): ProposalCost => ({
+  amount,
+  unit: { kind: 'currency', code: 'EUR' },
+});
+const proposalCosts = new Map<string, ProposalCost | Error>(
+  Object.entries(costs).map(([id, amount]) => [id, usd(amount)]),
+);
 
 function run(
   budget: BudgetBlockType['budget'],
@@ -61,7 +72,7 @@ describe('BudgetBlock', () => {
 
   it('treats a proposal without a price as free', () => {
     const free = buildProposalRow({ id: 'free' });
-    const unpriced = new Map([...proposalCosts, ['free', null]]);
+    const unpriced = new Map([...proposalCosts, ['free', eur(null)]]);
 
     expect(
       ids(
@@ -74,10 +85,7 @@ describe('BudgetBlock', () => {
   it('raises the pricing error of a proposal it reaches', () => {
     const broken = buildProposalRow({ id: 'broken' });
     const failure = new ValidationError('cannot price broken');
-    const withFailure = new Map<string, number | null | ValidationError>([
-      ...proposalCosts,
-      ['broken', failure],
-    ]);
+    const withFailure = new Map([...proposalCosts, ['broken', failure]]);
 
     expect(() =>
       run(1000, {
@@ -88,7 +96,7 @@ describe('BudgetBlock', () => {
   });
 
   it('ignores the pricing error of a proposal an earlier block dropped', () => {
-    const withFailure = new Map<string, number | null | ValidationError>([
+    const withFailure = new Map([
       ...proposalCosts,
       ['dropped', new ValidationError('cannot price dropped')],
     ]);
@@ -100,11 +108,30 @@ describe('BudgetBlock', () => {
     ]);
   });
 
+  it('refuses to count costs in different units together', () => {
+    const euro = buildProposalRow({ id: 'euro' });
+    const mixed = new Map([...proposalCosts, ['euro', eur(50)]]);
+
+    expect(() =>
+      run(1000, { proposals: [...proposals, euro], proposalCosts: mixed }),
+    ).toThrow(ValidationError);
+  });
+
+  it('ignores the unit of a proposal an earlier block dropped', () => {
+    const mixed = new Map([...proposalCosts, ['dropped', eur(50)]]);
+
+    expect(ids(run(1000, { proposalCosts: mixed }).proposals)).toEqual([
+      'a',
+      'b',
+      'd',
+    ]);
+  });
+
   it('adds decimal costs without drift', () => {
     const cents = [0.1, 0.2].map((_, i) => buildProposalRow({ id: `c${i}` }));
     const centCosts = new Map([
-      ['c0', 0.1],
-      ['c1', 0.2],
+      ['c0', usd(0.1)],
+      ['c1', usd(0.2)],
     ]);
 
     expect(

@@ -1,4 +1,5 @@
 import type { Proposal } from '@op/db/schema';
+import type { AmountUnit } from '@op/types/amountUnit';
 
 /**
  * Top-level selection pipeline definition
@@ -251,12 +252,18 @@ export interface ExpressionContext {
   outputs: Record<string, unknown>;
 }
 
+/** A proposal's price in the unit its own form declares; `null` is unpriced. */
+export interface ProposalCost {
+  amount: number | null;
+  unit: AmountUnit;
+}
+
 /**
  * A proposal's price for the selection, or the error to raise if the
  * selection needs it. A proposal the pipeline drops before pricing it must
  * not block the advance.
  */
-export type PhaseProposalCosts = ReadonlyMap<string, number | null | Error>;
+export type PhaseProposalCosts = ReadonlyMap<string, ProposalCost | Error>;
 
 /** Runtime context passed to every pipeline block during evaluation. */
 export interface ExecutionContext {

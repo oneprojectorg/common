@@ -22,7 +22,12 @@ function buildContext(seeds: Seed[], budget: number): ExecutionContext {
     proposals: seeds.map(({ id, createdAt }) =>
       buildProposalRow({ id, ...(createdAt && { createdAt }) }),
     ),
-    proposalCosts: new Map(seeds.map(({ id, budget: cost }) => [id, cost])),
+    proposalCosts: new Map(
+      seeds.map(({ id, budget: amount }) => [
+        id,
+        { amount, unit: { kind: 'currency', code: 'USD' } },
+      ]),
+    ),
     voteData: Object.fromEntries(
       seeds.map(({ id, rankCounts, unrankedVotes = 0 }) => {
         const rankedVoteCount = Object.values(rankCounts).reduce(

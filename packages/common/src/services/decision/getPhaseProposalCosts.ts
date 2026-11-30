@@ -1,7 +1,7 @@
 import type { ProcessInstance, Proposal } from '@op/db/schema';
 
 import { CommonError, ValidationError } from '../../utils';
-import { getFieldUnit, getUnitLabel, isSameUnit } from './fieldUnit';
+import { getFieldUnit } from './fieldUnit';
 import {
   type ProposalCostResult,
   ProposalCostUnavailableError,
@@ -11,15 +11,18 @@ import {
 import { parseProposalData } from './proposalDataSchema';
 import { resolveProposalTemplates } from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
-import type { PhaseProposalCosts } from './selectionPipeline/types';
+import type {
+  PhaseProposalCosts,
+  ProposalCost,
+} from './selectionPipeline/types';
 import type { ProposalTemplateSchema } from './types';
 import { getVoterCostField } from './utils/phaseSettings';
 
 /**
  * Priced from the live documents, as ballots are, each proposal against its
  * own form. A proposal whose form does not price the cost field gets an error,
- * never a free pass. So does every proposal when the forms price the field in
- * different units: one budget cannot count them together.
+ * never a free pass. Each cost carries its form's unit, so the budget walk
+ * can refuse to count unlike units together.
  */
 export async function getPhaseProposalCosts({
   instanceData,
@@ -54,12 +57,6 @@ export async function getPhaseProposalCosts({
     group,
     unit: getFieldUnit(proposalTemplate?.properties?.[voterCostField]),
   }));
-  const units = groups.flatMap(({ unit }) => (unit ? [unit] : []));
-  const [firstUnit] = units;
-  const mixedUnits =
-    firstUnit !== undefined &&
-    units.some((unit) => !isSameUnit(unit, firstUnit));
-  const unitLabels = [...new Set(units.map(getUnitLabel))].join(', ');
 
   const priced = await Promise.all(
     groups.map(
@@ -67,21 +64,12 @@ export async function getPhaseProposalCosts({
         proposalTemplate,
         group,
         unit,
-      }): Promise<Array<[string, number | null | CommonError]>> => {
+      }): Promise<Array<[string, ProposalCost | CommonError]>> => {
         if (!unit) {
           return group.map((proposal) => [
             proposal.id,
             new ValidationError(
               `Selection is misconfigured: "${voterCostField}" is not a priced field on the form of "${parseProposalData(proposal.proposalData).title ?? proposal.id}".`,
-            ),
-          ]);
-        }
-
-        if (mixedUnits) {
-          return group.map((proposal) => [
-            proposal.id,
-            new ValidationError(
-              `Selection is misconfigured: the proposals price "${voterCostField}" in different units (${unitLabels}), so one budget cannot count them together.`,
             ),
           ]);
         }
@@ -94,10 +82,10 @@ export async function getPhaseProposalCosts({
           otherUnit: 'throw',
         });
 
-        return [...results].map(([id, result]) => [
-          id,
-          toSelectionError(result),
-        ]);
+        return [...results].map(([id, result]) => {
+          const amount = toSelectionError(result);
+          return [id, amount instanceof Error ? amount : { amount, unit }];
+        });
       },
     ),
   );
