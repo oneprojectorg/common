@@ -1,3 +1,4 @@
+import { flushAnalytics } from '@op/analytics';
 import { processDecisionsTransitions } from '@op/common';
 import { inngest } from '@op/events';
 import { logger } from '@op/logging';
@@ -16,7 +17,9 @@ export const processTransitions = inngest.createFunction(
   { cron: '0 0 * * *' },
   async ({ step }) => {
     const result = await step.run('process-phase-transitions', async () => {
-      return await processDecisionsTransitions();
+      const transitionResult = await processDecisionsTransitions();
+      await flushAnalytics();
+      return transitionResult;
     });
 
     if (result.failed > 0) {

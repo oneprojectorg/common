@@ -1,20 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  flushAnalytics,
   isFeatureEnabled,
   trackImageUpload,
   trackRelationshipAdded,
   trackUserPost,
 } from './utils';
 
-const { posthogCapture, posthogIsFeatureEnabled } = vi.hoisted(() => ({
-  posthogCapture: vi.fn(),
-  posthogIsFeatureEnabled: vi.fn<() => Promise<boolean | undefined>>(),
-}));
+const { posthogCapture, posthogFlush, posthogIsFeatureEnabled } = vi.hoisted(
+  () => ({
+    posthogCapture: vi.fn(),
+    posthogFlush: vi.fn<() => Promise<void>>(),
+    posthogIsFeatureEnabled: vi.fn<() => Promise<boolean | undefined>>(),
+  }),
+);
 
 vi.mock('./client', () => ({
   default: () => ({
     capture: posthogCapture,
+    flush: posthogFlush,
     identify() {},
     isFeatureEnabled: posthogIsFeatureEnabled,
     async shutdown() {},
@@ -166,4 +171,26 @@ describe('trackImageUpload', () => {
       });
     },
   );
+});
+
+describe('flushAnalytics', () => {
+  afterEach(() => {
+    posthogFlush.mockReset();
+    vi.restoreAllMocks();
+  });
+
+  it('sends the queued events to PostHog', async () => {
+    posthogFlush.mockResolvedValue(undefined);
+
+    await flushAnalytics();
+
+    expect(posthogFlush).toHaveBeenCalledOnce();
+  });
+
+  it('resolves when PostHog fails to receive the events', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    posthogFlush.mockRejectedValue(new Error('PostHog unavailable'));
+
+    await expect(flushAnalytics()).resolves.toBeUndefined();
+  });
 });

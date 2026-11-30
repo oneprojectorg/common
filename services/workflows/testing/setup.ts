@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 vi.mock('@op/analytics/client', () => ({
   default: () => ({
     capture() {},
+    async flush() {},
     identify() {},
     async isFeatureEnabled() {
       return false;
