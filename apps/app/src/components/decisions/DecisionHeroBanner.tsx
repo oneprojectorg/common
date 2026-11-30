@@ -6,7 +6,7 @@ import { ReactNode } from 'react';
  * Wraps a phase page's top banner with the admin-uploaded hero image — the
  * same blurred-photo + dark-scrim treatment as the overview hero
  * (OverviewHero in DecisionOverview.tsx, which shares
- * DecisionHeroBackgroundImage). With an image the banner is at least 21:9 of
+ * DecisionHeroBackgroundImage). With an image the banner is at least 10:9 of
  * its width, its content centred in that height; without one it is only as
  * tall as its content.
  */
@@ -25,12 +25,12 @@ export function DecisionHeroBanner({
       {heroImageUrl ? (
         <>
           <DecisionHeroBackgroundImage imageUrl={heroImageUrl} />
-          {/* Holds the banner to at least 21:9 of its width. A sibling in
+          {/* Holds the banner to at least 10:9 of its width. A sibling in
               the content's grid cell and not `aspect-ratio` on the section,
               which clips its overflow and so would cut off taller content. */}
           <div
             aria-hidden="true"
-            className="col-start-1 row-start-1 aspect-21/9"
+            className="col-start-1 row-start-1 aspect-10/9"
           />
         </>
       ) : null}
