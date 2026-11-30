@@ -1,4 +1,5 @@
 import { getPublicUrl } from '@/utils';
+import { cn } from '@op/sense/lib/utils';
 import Image from 'next/image';
 import { ReactNode } from 'react';
 
@@ -6,9 +7,9 @@ import { ReactNode } from 'react';
  * Wraps a phase page's top banner with the admin-uploaded hero image — the
  * same blurred-photo + dark-scrim treatment as the overview hero
  * (OverviewHero in DecisionOverview.tsx, which shares
- * DecisionHeroBackgroundImage). With an image the banner is at least 10:9 of
- * its width, its content centred in that height; without one it is only as
- * tall as its content.
+ * DecisionHeroBackgroundImage). With an image the banner is at least 320px
+ * tall, its content centred in that height; without one it is only as tall
+ * as its content.
  */
 export function DecisionHeroBanner({
   heroImagePath,
@@ -21,20 +22,14 @@ export function DecisionHeroBanner({
   const heroImageUrl = getPublicUrl(heroImagePath);
 
   return (
-    <section className="relative grid w-full overflow-hidden bg-muted">
-      {heroImageUrl ? (
-        <>
-          <DecisionHeroBackgroundImage imageUrl={heroImageUrl} />
-          {/* Holds the banner to at least 10:9 of its width. A sibling in
-              the content's grid cell and not `aspect-ratio` on the section,
-              which clips its overflow and so would cut off taller content. */}
-          <div
-            aria-hidden="true"
-            className="col-start-1 row-start-1 aspect-10/9"
-          />
-        </>
-      ) : null}
-      <div className="relative z-10 col-start-1 row-start-1 flex min-w-0 flex-col justify-center">
+    <section className="relative w-full overflow-hidden bg-muted">
+      {heroImageUrl && <DecisionHeroBackgroundImage imageUrl={heroImageUrl} />}
+      <div
+        className={cn(
+          'relative z-10',
+          heroImageUrl && 'flex min-h-80 flex-col justify-center',
+        )}
+      >
         {children}
       </div>
     </section>
