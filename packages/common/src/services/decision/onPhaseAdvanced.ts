@@ -1,5 +1,10 @@
+import {
+  trackPhaseTransitionConfirmed,
+  trackResultsPhaseReached,
+} from '@op/analytics';
 import { Events, event } from '@op/events';
 import { logger } from '@op/logging';
+import { waitUntil } from '@vercel/functions';
 
 import type { AdvancePhaseResult } from './advancePhase';
 import { processResults } from './processResults';
@@ -13,6 +18,8 @@ export interface OnPhaseAdvancedInput {
   toPhaseId: string;
   phases: PhaseInstanceData[];
   advanceResult: AdvancePhaseResult & { conflict: false };
+  /** Auth user id of the admin who advanced the phase. Omit for a scheduled advance. */
+  triggeredByUserId?: string;
 }
 
 /**
@@ -40,11 +47,14 @@ export async function onPhaseAdvanced(
       });
     });
 
+  const isResultsPhase = isLastPhase(input.toPhaseId, input.phases);
+  trackPhaseAdvanced({ input, isResultsPhase });
+
   if (targetPhase && isReviewPhase(targetPhase)) {
     await runGenerateReviewAssignments(input);
   }
 
-  if (isLastPhase(input.toPhaseId, input.phases)) {
+  if (isResultsPhase) {
     // Best-effort: processResults stamps its own failure row; don't abort the post-advance flow.
     try {
       await processResults({ processInstanceId: input.instanceId });
@@ -54,5 +64,49 @@ export async function onPhaseAdvanced(
         error,
       });
     }
+  }
+}
+
+function trackPhaseAdvanced({
+  input,
+  isResultsPhase,
+}: {
+  input: OnPhaseAdvancedInput;
+  isResultsPhase: boolean;
+}): void {
+  // A scheduled advance has no user, so it is attributed to the instance
+  // without creating a PostHog person for it.
+  const { triggeredByUserId } = input;
+  const phaseProperties = {
+    from_phase_id: input.fromPhaseId,
+    to_phase_id: input.toPhaseId,
+  };
+  const distinctId = triggeredByUserId ?? input.instanceId;
+  const properties = triggeredByUserId
+    ? { ...phaseProperties, trigger: 'manual' }
+    : {
+        ...phaseProperties,
+        trigger: 'automatic',
+        $process_person_profile: false,
+      };
+
+  try {
+    waitUntil(
+      trackPhaseTransitionConfirmed(distinctId, input.instanceId, properties),
+    );
+
+    if (isResultsPhase) {
+      waitUntil(
+        trackResultsPhaseReached(distinctId, input.instanceId, properties),
+      );
+    }
+  } catch (error) {
+    // waitUntil throws synchronously when it does not get a promise. Off
+    // Vercel (no request context) it does nothing. Swallow any error here so
+    // analytics never skips review assignments or results.
+    logger.error('Failed to schedule phase transition tracking', {
+      instanceId: input.instanceId,
+      error,
+    });
   }
 }

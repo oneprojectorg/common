@@ -60,6 +60,15 @@ export async function trackEventWithContext(
 }
 
 /**
+ * Send queued events now. Call it at the end of a background job, where the
+ * process can stop before the batch interval sends them.
+ * Rejects when the send fails; the caller logs the error.
+ */
+export async function flushAnalytics(): Promise<void> {
+  await posthog.flush();
+}
+
+/**
  * Set person properties
  */
 export async function identifyUser({
@@ -668,4 +677,53 @@ export async function trackPhaseEndDateChanged(
       additionalProps,
     }),
   );
+}
+
+/**
+ * Track every committed phase advance, manual or automatic.
+ * Pass the instance id as `distinctId` when no user triggered the advance.
+ */
+export async function trackPhaseTransitionConfirmed(
+  distinctId: string,
+  processId: string,
+  additionalProps?: Record<string, any>,
+): Promise<void> {
+  await trackEventWithContext(
+    distinctId,
+    'phase_transition_confirmed',
+    getDecisionCommonProperties({
+      decisionInstanceId: processId,
+      additionalProps,
+    }),
+  );
+}
+
+/**
+ * Track when a process advances into its last (results) phase.
+ */
+export async function trackResultsPhaseReached(
+  distinctId: string,
+  processId: string,
+  additionalProps?: Record<string, any>,
+): Promise<void> {
+  await trackEventWithContext(
+    distinctId,
+    'results_phase_reached',
+    getDecisionCommonProperties({
+      decisionInstanceId: processId,
+      additionalProps,
+    }),
+  );
+}
+
+/**
+ * Track when a user finishes setting up a new organization
+ */
+export async function trackOrganizationSetupComplete(
+  userId: string,
+  organizationId: string,
+): Promise<void> {
+  await trackEventWithContext(userId, 'organisation_setup_complete', {
+    organization_id: organizationId,
+  });
 }

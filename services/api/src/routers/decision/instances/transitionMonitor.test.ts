@@ -1,3 +1,7 @@
+import {
+  trackPhaseTransitionConfirmed,
+  trackResultsPhaseReached,
+} from '@op/analytics';
 import { processDecisionsTransitions } from '@op/common';
 import {
   TestDecisionsDataManager,
@@ -16,7 +20,7 @@ import {
   users,
 } from '@op/db/schema';
 import { event } from '@op/events';
-import { type MockInstance, describe, expect, it } from 'vitest';
+import { type MockInstance, describe, expect, it, vi } from 'vitest';
 
 import { appRouter } from '../..';
 import { advanceAlong } from '../../../test/helpers/phaseTestUtils';
@@ -25,6 +29,12 @@ import {
   createTestContextWithSession,
 } from '../../../test/supabase-utils';
 import { createCallerFactory } from '../../../trpcFactory';
+
+vi.mock('@op/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@op/analytics')>()),
+  trackPhaseTransitionConfirmed: vi.fn().mockResolvedValue(undefined),
+  trackResultsPhaseReached: vi.fn().mockResolvedValue(undefined),
+}));
 
 const createCaller = createCallerFactory(appRouter);
 
@@ -271,6 +281,21 @@ describe('processDecisionsTransitions', () => {
     // All 3 transitions (submission→review, review→voting, voting→results) were due
     // so the instance should have advanced to the final state
     expect(instance!.currentStateId).toBe('results');
+
+    const scheduledAdvanceProperties = expect.objectContaining({
+      trigger: 'automatic',
+      $process_person_profile: false,
+    });
+    expect(trackPhaseTransitionConfirmed).toHaveBeenCalledWith(
+      instanceId,
+      instanceId,
+      scheduledAdvanceProperties,
+    );
+    expect(trackResultsPhaseReached).toHaveBeenCalledWith(
+      instanceId,
+      instanceId,
+      scheduledAdvanceProperties,
+    );
 
     // Verify updatedAt was set by the monitor
     expect(instance!.updatedAt).toBeDefined();
