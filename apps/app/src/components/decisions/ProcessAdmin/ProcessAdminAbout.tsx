@@ -1,9 +1,7 @@
 'use client';
 
-import { trpc } from '@op/api/client';
 import { sanitizeTiptapDoc } from '@op/common/client';
 import { useDebouncedCallback } from '@op/hooks';
-import { logger } from '@op/logging/client';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,7 +14,6 @@ import {
 import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
 import { RichTextEditor, RichTextViewer } from '@op/sense/RichTextEditor';
-import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
 import { type Extensions, type JSONContent, generateJSON } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
@@ -38,6 +35,7 @@ import { getProposalExtensions } from '@/components/RichTextEditor/editorConfig'
 
 import { OverviewAbout } from '../DecisionOverview';
 import { AdminEmptyState } from './AdminEmptyState';
+import { useSaveInstance } from './useSaveInstance';
 
 const DRAFT_SAVE_DELAY_MS = 1000;
 const EMPTY_DOC: JSONContent = {
@@ -97,15 +95,21 @@ function DraftAbout({
   const headingId = useId();
   const { extensions, seed, setSaved } = useAboutBody(body);
   const [status, setStatus] = useState<DraftSaveStatus>('idle');
+  const saveInstance = useSaveInstance(slug);
 
-  const { sendSave } = useOrderedBodySaves({
-    slug,
-    instanceId,
-    onSaved: setSaved,
-    onIdle: (ok) => setStatus(ok ? 'saved' : 'idle'),
-  });
+  // Only the latest save's callbacks run, so the status settles with the last one.
   const saveAfterPause = useDebouncedCallback(
-    (nextBody: JSONContent) => sendSave(nextBody),
+    (nextBody: JSONContent) =>
+      saveInstance.mutate(
+        { instanceId, overview: { body: nextBody } },
+        {
+          onSuccess: () => {
+            setSaved(nextBody);
+            setStatus('saved');
+          },
+          onError: () => setStatus('idle'),
+        },
+      ),
     DRAFT_SAVE_DELAY_MS,
   );
   // Leaving the page within the pause still sends the last edit.
@@ -162,23 +166,20 @@ function LiveAbout({
   const headingId = useId();
   const { extensions, seed, saved, setSaved } = useAboutBody(body);
   const [isOpen, setIsOpen] = useState(false);
-  const [draft, setDraft] = useState<JSONContent | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
+  const draft = useRef<JSONContent | null>(null);
   const baseline = useRef('');
-  const isDirty = draft !== null && JSON.stringify(draft) !== baseline.current;
-
-  const { sendSave, isSaving } = useOrderedBodySaves({
-    slug,
-    instanceId,
-    onSaved: setSaved,
-  });
+  const getDirtyDraft = () =>
+    draft.current !== null && JSON.stringify(draft.current) !== baseline.current
+      ? draft.current
+      : null;
+  const saveInstance = useSaveInstance(slug);
 
   const close = () => {
     setIsOpen(false);
-    setDraft(null);
     editButton.current?.focus();
   };
   const open = () => {
@@ -189,16 +190,25 @@ function LiveAbout({
           : EMPTY_DOC
         : seed,
     );
-    setDraft(null);
+    draft.current = null;
     setIsOpen(true);
   };
   // The editor stays up until the save lands, so a failed save keeps the text.
   const commit = () => {
-    if (!isDirty || draft === null) {
+    const dirtyDraft = getDirtyDraft();
+    if (dirtyDraft === null) {
       close();
       return;
     }
-    sendSave(draft, close);
+    saveInstance.mutate(
+      { instanceId, overview: { body: dirtyDraft } },
+      {
+        onSuccess: () => {
+          setSaved(dirtyDraft);
+          close();
+        },
+      },
+    );
   };
 
   // Escape discards. Focus leaving the box does not: the editor holds a
@@ -235,7 +245,7 @@ function LiveAbout({
       ) {
         return;
       }
-      if (!isDirty) {
+      if (getDirtyDraft() === null) {
         close();
         return;
       }
@@ -253,7 +263,7 @@ function LiveAbout({
     document.addEventListener('pointerdown', onPointerDown, true);
     return () =>
       document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [isOpen, isConfirming, isDirty]);
+  }, [isOpen, isConfirming]);
 
   let readView: ReactNode;
   if (saved) {
@@ -287,7 +297,7 @@ function LiveAbout({
             size="inline"
             className="shrink-0 text-label"
             aria-describedby={headingId}
-            disabled={isSaving}
+            disabled={saveInstance.isPending}
             onClick={isOpen ? commit : open}
           >
             {isOpen ? null : <LuPencil className="size-3.5" aria-hidden />}
@@ -305,7 +315,9 @@ function LiveAbout({
             extensions={extensions}
             content={seed}
             headingId={headingId}
-            onChangeJSON={setDraft}
+            onChangeJSON={(nextBody) => {
+              draft.current = nextBody;
+            }}
           />
         ) : (
           readView
@@ -432,69 +444,4 @@ function useAboutBody(body: AboutBody | undefined) {
   const [saved, setSaved] = useState<JSONContent | null>(null);
 
   return { extensions, saved, setSaved, seed: saved ?? storedContent ?? '' };
-}
-
-/**
- * Saves to one row go out in order: one in flight, the latest waiting behind
- * it, and the query is invalidated once the last one settles.
- */
-function useOrderedBodySaves({
-  slug,
-  instanceId,
-  onSaved,
-  onIdle,
-}: {
-  slug: string;
-  instanceId: string;
-  onSaved: (body: JSONContent) => void;
-  /** Fires once the queue drains; `ok` is false when the last save failed. */
-  onIdle?: (ok: boolean) => void;
-}) {
-  const t = useTranslations('decisions.processAdmin');
-  const utils = trpc.useUtils();
-  const inFlight = useRef(false);
-  const waiting = useRef<JSONContent | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-
-  // The queue drains and the query refreshes from the hook-level callbacks,
-  // which still run after this component unmounts; per-call ones do not.
-  const updateInstance = trpc.decision.updateDecisionInstance.useMutation({
-    onSuccess: (_data, variables) => {
-      const savedBody = variables.overview?.body;
-      if (typeof savedBody === 'object') {
-        onSaved(savedBody);
-      }
-    },
-    onError: (error) => {
-      logger.error('Process About save failed', { error });
-      toast.error(t('saveError'));
-    },
-    onSettled: (_data, error) => {
-      inFlight.current = false;
-      const next = waiting.current;
-      waiting.current = null;
-      if (next) {
-        sendSave(next);
-        return;
-      }
-      setIsSaving(false);
-      onIdle?.(error === null);
-      void utils.decision.getDecisionBySlug.invalidate({ slug });
-    },
-  });
-
-  const sendSave = (nextBody: JSONContent, onSuccess?: () => void) => {
-    if (inFlight.current) {
-      waiting.current = nextBody;
-      return;
-    }
-    inFlight.current = true;
-    setIsSaving(true);
-    updateInstance.mutate(
-      { instanceId, overview: { body: nextBody } },
-      { onSuccess },
-    );
-  };
-
-  return { sendSave, isSaving };
 }
