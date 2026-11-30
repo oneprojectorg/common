@@ -73,14 +73,17 @@ export function selectResultNotificationTemplate({
 /**
  * Never falls back to the requested budget: that would tell a selected author
  * they were awarded exactly what they asked for, in an email we can't take
- * back.
+ * back. The currency is the one the award was entered in: the proposal's
+ * budget's, else the process's.
  */
 export function formatResultAmount({
   allocated,
   budget,
+  processCurrency,
 }: {
   allocated: string | null;
   budget: BudgetData | undefined;
+  processCurrency?: string;
 }): string {
   const amount = allocated === null ? null : Number(allocated);
 
@@ -88,7 +91,9 @@ export function formatResultAmount({
     return '';
   }
 
-  const currency = budget?.currency;
+  const currency = isValidCurrencyCode(budget?.currency)
+    ? budget.currency
+    : processCurrency;
 
   return new Intl.NumberFormat('en-US', {
     style: 'currency',

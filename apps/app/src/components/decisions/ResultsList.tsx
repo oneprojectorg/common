@@ -36,9 +36,12 @@ export const ResultsList = ({
   slug,
   instanceId,
   decisionSlug,
+  processCurrency,
 }: {
   slug: string;
   instanceId: string;
+  /** Prices an award made to a proposal that asked for no budget. */
+  processCurrency: string;
   /** Decision profile slug for building proposal links in the new route structure */
   decisionSlug?: string;
 }) => {
@@ -61,13 +64,14 @@ export const ResultsList = ({
   }
 
   const showVotes = slug !== 'cowop' && Boolean(resultStats?.membersVoted);
-  const countedByPoints = proposals.some(
-    (proposal) => proposal.rankPoints != null,
-  );
 
   return (
-    <ProposalListSection heading={t('decisions.selectedProposalsHeading')}>
-      {countedByPoints ? <HowResultsWereCounted /> : null}
+    <ProposalListSection
+      heading={t('decisions.proposals.selectedProposalCount', {
+        count: total,
+      })}
+    >
+      {isCountedByPoints ? <HowResultsWereCounted /> : null}
       <ProposalMasonry>
         {proposals.map((proposal) => {
           const viewHref = proposalHref({
@@ -83,6 +87,7 @@ export const ResultsList = ({
                   getAllocatedAmount({
                     allocated: proposal.allocated,
                     budget: resolveProposalSystemFields(proposal).budget,
+                    processCurrency,
                   }),
                 )
               : undefined;
