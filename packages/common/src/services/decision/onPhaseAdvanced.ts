@@ -101,8 +101,9 @@ function trackPhaseAdvanced({
       );
     }
   } catch (error) {
-    // waitUntil can throw synchronously off-Vercel (no request context).
-    // Swallow here so analytics never skips review assignments or results.
+    // waitUntil throws synchronously when it does not get a promise. Off
+    // Vercel (no request context) it does nothing. Swallow any error here so
+    // analytics never skips review assignments or results.
     logger.error('Failed to schedule phase transition tracking', {
       instanceId: input.instanceId,
       error,
