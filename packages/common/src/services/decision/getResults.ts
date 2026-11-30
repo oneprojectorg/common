@@ -1,4 +1,15 @@
-import { and, asc, db, desc, eq, gt, lt, or, sql } from '@op/db/client';
+import {
+  and,
+  asc,
+  db,
+  desc,
+  eq,
+  gt,
+  inArray,
+  lt,
+  or,
+  sql,
+} from '@op/db/client';
 import {
   decisionProcessResultSelections,
   decisionProcessResults,
@@ -7,18 +18,25 @@ import {
   processInstances,
 } from '@op/db/schema';
 import { permission } from 'access-zones';
+import { z } from 'zod';
 
 import {
   PAGE_LIMIT,
   NotFoundError,
   type Paginated,
+  ValidationError,
   decodeCursor,
   encodeCursor,
 } from '../../utils';
 import { type AccessUser, assertInstanceProfileAccess } from '../access';
 import { listProposals } from './listProposals';
 
-type SelectionCursor = { voteCount: number; id: string };
+const selectionCursorSchema = z.object({
+  voteCount: z.number().int().nonnegative(),
+  id: z.uuid(),
+});
+
+type SelectionCursor = z.infer<typeof selectionCursorSchema>;
 
 type ResultProposalItem = Awaited<
   ReturnType<typeof listProposals>
@@ -75,7 +93,7 @@ export const getLatestResultWithProposals = async ({
     return null;
   }
 
-  // Scoped to this instance so ballots from another instance can't inflate it.
+  // db.select: a grouped count joined in for ORDER BY, which db.query can't express.
   const voteCounts = db
     .select({
       proposalId: decisionsVoteProposals.proposalId,
@@ -86,12 +104,25 @@ export const getLatestResultWithProposals = async ({
       decisionsVoteSubmissions,
       eq(decisionsVoteProposals.voteSubmissionId, decisionsVoteSubmissions.id),
     )
-    .where(eq(decisionsVoteSubmissions.processInstanceId, processInstanceId))
+    .where(
+      and(
+        eq(decisionsVoteSubmissions.processInstanceId, processInstanceId),
+        inArray(
+          decisionsVoteProposals.proposalId,
+          db
+            .select({ proposalId: decisionProcessResultSelections.proposalId })
+            .from(decisionProcessResultSelections)
+            .where(
+              eq(decisionProcessResultSelections.processResultId, result.id),
+            ),
+        ),
+      ),
+    )
     .groupBy(decisionsVoteProposals.proposalId)
     .as('vote_counts');
   const voteCount = sql<number>`coalesce(${voteCounts.count}, 0)`;
 
-  const cursorData = cursor ? decodeCursor<SelectionCursor>(cursor) : null;
+  const cursorData = cursor ? parseSelectionCursor(cursor) : null;
   const cursorCondition = cursorData
     ? or(
         lt(voteCount, cursorData.voteCount),
@@ -153,7 +184,7 @@ export const getLatestResultWithProposals = async ({
     .map((selection) => {
       const proposal = proposalMap.get(selection.proposalId);
 
-      // Proposal must exist since we queried for these specific IDs
+      // listProposals drops proposals hidden from the caller.
       if (!proposal) {
         return null;
       }
@@ -181,4 +212,12 @@ export const getLatestResultWithProposals = async ({
     items: proposalsWithRankAndVotes,
     next: nextCursor,
   };
+};
+
+const parseSelectionCursor = (cursor: string): SelectionCursor => {
+  const parsed = selectionCursorSchema.safeParse(decodeCursor(cursor));
+  if (!parsed.success) {
+    throw new ValidationError('Invalid cursor');
+  }
+  return parsed.data;
 };

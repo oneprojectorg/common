@@ -126,8 +126,9 @@ describe.concurrent('getInstanceResults', () => {
     const instanceId = setup.instance.instance.id;
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
-    const [low, high, mid] = await Promise.all(
-      ['Low', 'High', 'Mid'].map((title) =>
+    // Expected order: high=3, mid=2, tieFirst=1, tieSecond=1, zero=0.
+    const [zero, tieSecond, tieFirst, mid, high] = await Promise.all(
+      ['Zero', 'Tie second', 'Tie first', 'Mid', 'High'].map((title) =>
         testData.createProposal({
           userEmail: setup.userEmail,
           processInstanceId: instanceId,
@@ -136,7 +137,7 @@ describe.concurrent('getInstanceResults', () => {
         }),
       ),
     );
-    if (!low || !high || !mid) {
+    if (!zero || !tieSecond || !tieFirst || !mid || !high) {
       throw new Error('Failed to seed proposals');
     }
 
@@ -144,70 +145,84 @@ describe.concurrent('getInstanceResults', () => {
     await caller.decision.transitionFromPhase({ instanceId });
     await caller.decision.submitManualSelection({
       processInstanceId: instanceId,
-      proposalIds: [low.id, high.id, mid.id],
+      proposalIds: [zero.id, tieSecond.id, tieFirst.id, mid.id, high.id],
     });
 
-    // Selection ids are random; pin them in ascending low < mid < high order
-    // so an id-ordered list fails this test.
-    const [lowId, midId, highId] = [
-      randomUUID(),
-      randomUUID(),
-      randomUUID(),
-    ].sort();
+    // Selection ids are random, and no row references them. Pin them so id
+    // order differs from vote order, and so the tie breaks tieFirst first.
+    const selectionIds = Array.from({ length: 5 }, () => randomUUID()).sort();
     await Promise.all(
-      [
-        [low.id, lowId],
-        [mid.id, midId],
-        [high.id, highId],
-      ].map(([proposalId, selectionId]) =>
+      [zero, tieFirst, tieSecond, mid, high].map((proposal, index) =>
         db
           .update(decisionProcessResultSelections)
-          .set({ id: selectionId })
-          .where(eq(decisionProcessResultSelections.proposalId, proposalId)),
+          .set({ id: selectionIds[index] })
+          .where(eq(decisionProcessResultSelections.proposalId, proposal.id)),
       ),
     );
 
-    // Overlapping ballots give high=3, mid=2, low=1.
-    const voters = await Promise.all(
-      [1, 2, 3].map(() =>
-        testData.createMemberUser({
+    const ballots = [
+      [high.id],
+      [high.id, mid.id, tieFirst.id],
+      [high.id, mid.id, tieSecond.id],
+    ];
+    await Promise.all(
+      ballots.map(async (proposalIds) => {
+        const voter = await testData.createMemberUser({
           organization: setup.organization,
           instanceProfileIds: [setup.instance.profileId],
-        }),
-      ),
-    );
-    const ballots = [[high.id], [high.id, mid.id], [high.id, mid.id, low.id]];
-    await Promise.all(
-      voters.map((voter, index) =>
-        seedBallot({
+        });
+        await seedBallot({
           processInstanceId: instanceId,
           voterProfileId: voter.profileId,
-          proposalIds: ballots[index] ?? [],
-        }),
-      ),
+          proposalIds,
+        });
+      }),
     );
 
+    // The page boundary falls between the two tied proposals.
     const firstPage = await caller.decision.getInstanceResults({
       instanceId,
-      limit: 2,
+      limit: 3,
     });
     expect(
       firstPage.items.map(({ id, voteCount }) => ({ id, voteCount })),
     ).toEqual([
       { id: high.id, voteCount: 3 },
       { id: mid.id, voteCount: 2 },
+      { id: tieFirst.id, voteCount: 1 },
     ]);
     expect(firstPage.next).not.toBeNull();
 
     const secondPage = await caller.decision.getInstanceResults({
       instanceId,
-      limit: 2,
+      limit: 3,
       cursor: firstPage.next,
     });
     expect(
       secondPage.items.map(({ id, voteCount }) => ({ id, voteCount })),
-    ).toEqual([{ id: low.id, voteCount: 1 }]);
+    ).toEqual([
+      { id: tieSecond.id, voteCount: 1 },
+      { id: zero.id, voteCount: 0 },
+    ]);
     expect(secondPage.next).toBeNull();
+  });
+
+  it('rejects a cursor that does not carry a vote count', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { caller, instanceId } = await createInstanceWithSelectedProposal(
+      testData,
+      task.id,
+    );
+    const staleCursor = Buffer.from(
+      JSON.stringify({ selectionRank: 0, id: randomUUID() }),
+    ).toString('base64');
+
+    await expect(
+      caller.decision.getInstanceResults({ instanceId, cursor: staleCursor }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
   });
 
   it('returns the selected proposals to a no-JWT visitor on a public decision', async ({
