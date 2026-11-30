@@ -23,7 +23,7 @@ interface Save {
   onSuccess?: () => void;
 }
 
-const { query, toast, logger } = vi.hoisted(() => {
+const { query, toast, logger, navigation } = vi.hoisted(() => {
   const query: {
     phases: DecisionPhase[];
     status: string;
@@ -46,6 +46,7 @@ const { query, toast, logger } = vi.hoisted(() => {
     query,
     toast: { success: vi.fn(), error: vi.fn() },
     logger: { error: vi.fn() },
+    navigation: { push: vi.fn() },
   };
 });
 
@@ -90,7 +91,11 @@ vi.mock('@op/logging/client', () => ({ logger }));
 // The i18n Link prefetches through the app router, which a unit test has none of.
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useRouter: () => ({ prefetch: () => {}, push: () => {}, refresh: () => {} }),
+  useRouter: () => ({
+    prefetch: () => {},
+    push: navigation.push,
+    refresh: () => {},
+  }),
   usePathname: () => '/',
 }));
 vi.mock('@/hooks/useForesight', () => ({
@@ -553,5 +558,53 @@ describe('ProcessAdminPhasePage', () => {
     expect(
       screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
     ).toBe(true);
+  });
+
+  it('says a phase has unsaved changes, and that it is saving', () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+    const note = () => document.querySelector('[aria-live="polite"]');
+
+    expect(note()?.textContent).toBe('');
+
+    rename('Review', 'Shortlisting');
+    expect(note()?.textContent).toBe('Unsaved changes');
+
+    startSave(rerender);
+    expect(note()?.textContent).toBe('Saving…');
+
+    settle(rerender, 'Shortlisting');
+    expect(note()?.textContent).toBe('');
+  });
+
+  it('asks before Back throws away unsaved changes', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+
+    expect(screen.getByRole('alertdialog').textContent).toContain(
+      'Discard your changes?',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(heading()).toBe('Shortlisting');
+    expect(navigation.push).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(navigation.push).toHaveBeenCalledWith(
+      expect.stringContaining('/decisions/community-fund/manage'),
+    );
+  });
+
+  it('goes Back without asking when nothing is unsaved', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });

@@ -1,0 +1,50 @@
+'use client';
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@op/sense/AlertDialog';
+
+import { useRouter, useTranslations } from '@/lib/i18n';
+
+export function DiscardChangesDialog({
+  open,
+  onOpenChange,
+  leaveHref,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  leaveHref: string;
+}) {
+  const t = useTranslations('decisions.processAdmin');
+  const tShared = useTranslations();
+  const router = useRouter();
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t('discardPhaseChangesTitle')}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('discardPhaseChangesDescription')}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() => router.push(leaveHref)}
+          >
+            {tShared('Discard')}
+          </AlertDialogAction>
+          <AlertDialogCancel>{tShared('Keep editing')}</AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
