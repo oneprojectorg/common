@@ -47,8 +47,8 @@ export const writePhasesWithLock = async <T>({
 
 /**
  * Runs a row write for an instance the caller has locked, checks and
- * renumbers the rows it leaves, and reschedules the transitions of a decision
- * past draft.
+ * renumbers the rows it leaves, keeps a draft on its first phase, and
+ * reschedules the transitions of a decision past draft.
  */
 export const writePhasesInTx = async <T>({
   tx,
