@@ -672,4 +672,104 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
+
+  it('saves a picked window as two whole days', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-04'));
+    fireEvent.click(day('2026-03-12'));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          startDate: '2026-03-04T00:00:00.000Z',
+          endDate: '2026-03-12T00:00:00.000Z',
+        },
+      },
+    ]);
+  });
+
+  it('takes the window in either click order', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-12'));
+    fireEvent.click(day('2026-03-04'));
+
+    expect(dateButton('Review period').textContent).toBe('Mar 4 - Mar 12');
+  });
+
+  it('keeps earlier windows out of reach and opens on the day after them', () => {
+    query.phases = [
+      {
+        ...review,
+        startDate: '2026-04-01T00:00:00.000Z',
+        endDate: '2026-04-20T00:00:00.000Z',
+      },
+      { ...vote, startDate: undefined, endDate: undefined },
+    ];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(dateButton('Voting window'));
+
+    expect(day('2026-04-10').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
+    expect(screen.getAllByRole('grid')[0]?.getAttribute('aria-label')).toBe(
+      'April 2026',
+    );
+  });
+
+  it('sets a results phase to one day', () => {
+    const results = {
+      ...review,
+      id: 'row-results',
+      slug: 'f0e1d2c3',
+      phaseId: 'results',
+      name: 'Results',
+      rules: {},
+      startDate: '2026-04-02T12:00:00.000Z',
+      endDate: undefined,
+    };
+    query.phases = [results];
+    renderPage('f0e1d2c3');
+
+    fireEvent.click(dateButton('When results are shared'));
+    fireEvent.click(day('2026-04-09'));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-results',
+        data: {
+          startDate: '2026-04-09T00:00:00.000Z',
+          endDate: '2026-04-09T00:00:00.000Z',
+        },
+      },
+    ]);
+  });
+
+  it('locks the window of a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    expect(dateButton('Review period').hasAttribute('disabled')).toBe(true);
+  });
 });
+
+const dateButton = (title: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${title}`) });
+
+const day = (date: string) => {
+  const button = document.querySelector(`[data-day="${date}"] button`);
+  if (!(button instanceof HTMLElement)) {
+    throw new Error(`No calendar day ${date}`);
+  }
+  return button;
+};

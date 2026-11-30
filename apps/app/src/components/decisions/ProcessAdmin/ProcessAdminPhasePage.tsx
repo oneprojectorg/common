@@ -112,7 +112,7 @@ function ProcessAdminPhasePageSuspense({
           key={phase.id ?? phase.phaseId}
           slug={slug}
           phase={phase}
-          previousPhase={phases[index - 1]}
+          earlierPhases={phases.slice(0, index)}
           isDraft={isDraft}
           isLocked={isPastPhase({ isDraft, currentStateId, phases, index })}
         />
@@ -132,13 +132,13 @@ function ProcessAdminPhasePageSuspense({
 function PhaseEditor({
   slug,
   phase,
-  previousPhase,
+  earlierPhases,
   isDraft,
   isLocked,
 }: {
   slug: string;
   phase: DecisionPhase;
-  previousPhase: DecisionPhase | undefined;
+  earlierPhases: DecisionPhase[];
   isDraft: boolean;
   isLocked: boolean;
 }) {
@@ -212,9 +212,11 @@ function PhaseEditor({
           </TabsContent>
           <PhaseSettingsColumn>
             <PhaseWindowCard
-              phase={phase}
               kind={kind}
-              previousPhase={previousPhase}
+              value={draft.values.window}
+              earlierPhases={earlierPhases}
+              disabled={!canEdit}
+              onChange={draft.setWindow}
             />
           </PhaseSettingsColumn>
         </PhaseColumns>
