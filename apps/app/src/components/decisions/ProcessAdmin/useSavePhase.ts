@@ -13,7 +13,7 @@ export function useSavePhase(slug: string) {
 
   return trpc.decision.updatePhase.useMutation({
     scope: { id: `process-admin-save:${slug}` },
-    onSuccess: (saved) => {
+    onSuccess: async (saved) => {
       utils.decision.getDecisionBySlug.setData({ slug }, (current) => {
         if (!current) {
           return current;
@@ -40,6 +40,7 @@ export function useSavePhase(slug: string) {
         };
       });
       toast.success(t('phaseSaved'));
+      await utils.decision.getDecisionBySlug.invalidate({ slug });
     },
     onError: (error) => {
       logger.error('Phase save failed', { error });
