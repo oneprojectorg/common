@@ -4,7 +4,12 @@ import {
   schemaWithRankedBudgetPipeline,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { ProcessStatus, ProposalStatus, proposals } from '@op/db/schema';
+import {
+  ProcessStatus,
+  ProposalStatus,
+  formSchemas,
+  proposals,
+} from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { ValidationError } from '../../utils';
@@ -12,16 +17,18 @@ import { getPhaseProposalCosts } from './getPhaseProposalCosts';
 import { parseProposalData } from './proposalDataSchema';
 import type { DecisionSchemaDefinition } from './schemas/types';
 
+const unpricedTemplate = {
+  type: 'object',
+  properties: {
+    title: { type: 'string', 'x-format': 'short-text' },
+    budget: { type: 'string', 'x-format': 'short-text' },
+  },
+};
+
 const schemaWithUnpricedBudget: DecisionSchemaDefinition = {
   ...schemaWithRankedBudgetPipeline,
   id: 'ranked-budget-unpriced-schema',
-  proposalTemplate: {
-    type: 'object',
-    properties: {
-      title: { type: 'string', 'x-format': 'short-text' },
-      budget: { type: 'string', 'x-format': 'short-text' },
-    },
-  },
+  proposalTemplate: unpricedTemplate,
 };
 
 async function seedInstance(
@@ -90,23 +97,81 @@ describe.concurrent('getPhaseProposalCosts', () => {
     expect([...costs]).toEqual([[created.id, 250]]);
   });
 
-  it('rejects a phase whose cost field is not priced by the template', async ({
+  it('gives a proposal an error when its form does not price the cost field', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { instance, votingPhase } = await seedInstance(
+    const { setup, instance, votingPhase } = await seedInstance(
       testData,
       schemaWithUnpricedBudget,
     );
+    const created = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instance.id,
+      proposalData: { title: `Unpriced ${task.id}` },
+      status: ProposalStatus.SUBMITTED,
+    });
+    const [row] = await db
+      .select()
+      .from(proposals)
+      .where(eq(proposals.id, created.id));
+    if (!row) {
+      throw new Error('Proposal row missing');
+    }
 
-    await expect(
-      getPhaseProposalCosts({
-        instanceData: instance.instanceData,
-        processId: instance.processId,
-        phase: votingPhase,
-        proposals: [],
-      }),
-    ).rejects.toThrow(ValidationError);
+    const costs = await getPhaseProposalCosts({
+      instanceData: instance.instanceData,
+      processId: instance.processId,
+      phase: votingPhase,
+      proposals: [row],
+    });
+
+    expect(costs.get(created.id)).toBeInstanceOf(ValidationError);
+  });
+
+  it('prices a proposal against its own form, not the instance template', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance, votingPhase } = await seedInstance(
+      testData,
+      schemaWithRankedBudgetPipeline,
+    );
+    const created = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instance.id,
+      proposalData: { title: `Own form ${task.id}` },
+      status: ProposalStatus.SUBMITTED,
+    });
+    const [formSchema] = await db
+      .insert(formSchemas)
+      .values({
+        processInstanceId: instance.id,
+        name: `Unpriced form ${task.id}`,
+        schema: unpricedTemplate,
+      })
+      .returning({ id: formSchemas.id });
+    if (!formSchema) {
+      throw new Error('Form schema not created');
+    }
+    const [row] = await db
+      .update(proposals)
+      .set({ formSchemaId: formSchema.id })
+      .where(eq(proposals.id, created.id))
+      .returning();
+    if (!row) {
+      throw new Error('Proposal row missing');
+    }
+
+    const costs = await getPhaseProposalCosts({
+      instanceData: instance.instanceData,
+      processId: instance.processId,
+      phase: votingPhase,
+      proposals: [row],
+    });
+
+    expect(costs.get(created.id)).toBeInstanceOf(ValidationError);
   });
 });

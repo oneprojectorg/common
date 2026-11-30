@@ -1,4 +1,4 @@
-import type { Proposal } from '@op/db/schema';
+import type { ProcessInstance, Proposal } from '@op/db/schema';
 
 import { CommonError, ValidationError } from '../../utils';
 import { getFieldUnit } from './fieldUnit';
@@ -8,47 +8,81 @@ import {
   UnpriceableCostError,
   priceProposals,
 } from './getProposalCosts';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { parseProposalData } from './proposalDataSchema';
+import { resolveProposalTemplates } from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type { PhaseProposalCosts } from './selectionPipeline/types';
+import type { ProposalTemplateSchema } from './types';
 import { getVoterCostField } from './utils/phaseSettings';
 
-/** Priced from the live documents, as ballots are. */
+/**
+ * Priced from the live documents, as ballots are, each proposal against its
+ * own form. A proposal whose form does not price the cost field gets an error,
+ * never a free pass.
+ */
 export async function getPhaseProposalCosts({
   instanceData,
   processId,
   phase,
   proposals,
 }: {
-  instanceData: unknown;
+  instanceData: ProcessInstance['instanceData'];
   processId: string | null;
   phase: PhaseInstanceData;
   proposals: Proposal[];
 }): Promise<PhaseProposalCosts> {
   const voterCostField = getVoterCostField(phase);
-  const proposalTemplate = await resolveProposalTemplate(
-    instanceData,
-    processId,
-  );
-  const unit = getFieldUnit(proposalTemplate?.properties?.[voterCostField]);
-
-  if (!unit) {
-    throw new ValidationError(
-      `Selection is misconfigured: "${voterCostField}" is not a priced field on the proposal template.`,
-    );
-  }
-
-  const results = await priceProposals({
+  const templateOf = await resolveProposalTemplates({
     proposals,
-    proposalTemplate,
-    voterCostField,
-    unit,
-    otherUnit: 'throw',
+    instance: { instanceData, processId },
   });
 
-  return new Map(
-    [...results].map(([id, result]) => [id, toSelectionError(result)]),
+  const byTemplate = new Map<ProposalTemplateSchema | null, Proposal[]>();
+  for (const proposal of proposals) {
+    const template = templateOf(proposal.id);
+    const group = byTemplate.get(template);
+    if (group) {
+      group.push(proposal);
+    } else {
+      byTemplate.set(template, [proposal]);
+    }
+  }
+
+  const priced = await Promise.all(
+    [...byTemplate].map(
+      async ([proposalTemplate, group]): Promise<
+        Array<[string, number | null | CommonError]>
+      > => {
+        const unit = getFieldUnit(
+          proposalTemplate?.properties?.[voterCostField],
+        );
+
+        if (!unit) {
+          return group.map((proposal) => [
+            proposal.id,
+            new ValidationError(
+              `Selection is misconfigured: "${voterCostField}" is not a priced field on the form of "${parseProposalData(proposal.proposalData).title ?? proposal.id}".`,
+            ),
+          ]);
+        }
+
+        const results = await priceProposals({
+          proposals: group,
+          proposalTemplate,
+          voterCostField,
+          unit,
+          otherUnit: 'throw',
+        });
+
+        return [...results].map(([id, result]) => [
+          id,
+          toSelectionError(result),
+        ]);
+      },
+    ),
   );
+
+  return new Map(priced.flat());
 }
 
 function toSelectionError(

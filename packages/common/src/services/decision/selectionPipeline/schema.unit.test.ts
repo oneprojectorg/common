@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import * as pipelineFixtures from '../../../../testing/helpers/pipelineSchemas';
 import { decisionTemplates } from '../schemas/definitions';
-import { selectionPipelineSchema } from './schema';
+import { MAX_BRANCH_DEPTH, selectionPipelineSchema } from './schema';
 
 const knownPipelines = [
   ...Object.values(decisionTemplates),
@@ -124,6 +124,29 @@ describe('selectionPipelineSchema', () => {
         blocks: [{ id: 'top', type: 'limit', count: 3, cap: 10 }],
       }).success,
     ).toBe(false);
+  });
+
+  it('bounds how deep branches nest', () => {
+    const nest = (depth: number): unknown[] =>
+      depth === 0
+        ? []
+        : [
+            {
+              id: `route-${depth}`,
+              type: 'branch',
+              branches: [
+                { condition: { value: true }, blocks: nest(depth - 1) },
+              ],
+            },
+          ];
+    const parse = (depth: number) =>
+      selectionPipelineSchema.safeParse({
+        version: '1.0.0',
+        blocks: nest(depth),
+      }).success;
+
+    expect(parse(MAX_BRANCH_DEPTH)).toBe(true);
+    expect(parse(MAX_BRANCH_DEPTH + 1)).toBe(false);
   });
 
   it.each([
