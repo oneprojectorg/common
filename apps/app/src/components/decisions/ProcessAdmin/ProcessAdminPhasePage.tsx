@@ -224,7 +224,7 @@ function PhaseEditor({
               kind={kind}
               rules={draft.values.rules}
               disabled={!canEdit}
-              onChange={(rules) => draft.setField('rules', rules)}
+              onChange={draft.editRules}
             />
           </PhaseSettingsColumn>
         </PhaseColumns>

@@ -1,6 +1,5 @@
 'use client';
 
-import type { DecisionPhase } from '@op/api/encoders';
 import { canEditProposals, hasOpenReviews } from '@op/common/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@op/sense/Card';
 import { Field, FieldDescription, FieldLabel } from '@op/sense/Field';
@@ -10,8 +9,7 @@ import { useId } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import type { AdminPhaseKind } from './adminPhaseKind';
-
-type PhaseRules = NonNullable<DecisionPhase['rules']>;
+import type { PhaseRules } from './usePhaseDraft';
 
 type PhaseOption =
   | 'privateSubmissions'
@@ -26,9 +24,9 @@ export function PhaseOptionsCard({
   onChange,
 }: {
   kind: AdminPhaseKind;
-  rules: DecisionPhase['rules'];
+  rules: PhaseRules;
   disabled: boolean;
-  onChange: (rules: PhaseRules) => void;
+  onChange: (patch: PhaseRules) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const options = getPhaseOptions(kind);
@@ -48,11 +46,9 @@ export function PhaseOptionsCard({
             key={option}
             title={t(`phaseOption.${option}`)}
             description={t(`phaseOption.${option}Description`)}
-            checked={isOptionOn(rules ?? {}, option)}
+            checked={isOptionOn(rules, option)}
             disabled={disabled}
-            onCheckedChange={(on) =>
-              onChange(setOption(rules ?? {}, option, on))
-            }
+            onCheckedChange={(on) => onChange(getOptionPatch(option, on))}
           />
         ))}
       </CardContent>
@@ -86,26 +82,17 @@ function isOptionOn(rules: PhaseRules, option: PhaseOption): boolean {
   }
 }
 
-function setOption(
-  rules: PhaseRules,
-  option: PhaseOption,
-  on: boolean,
-): PhaseRules {
+/** A patch over the stored rules; an option switched to its unset meaning removes the rule. */
+function getOptionPatch(option: PhaseOption, on: boolean): PhaseRules {
   switch (option) {
     case 'privateSubmissions':
-      return {
-        ...rules,
-        proposals: {
-          ...rules.proposals,
-          defaults: { ...rules.proposals?.defaults, hidden: on },
-        },
-      };
+      return { proposals: { defaults: { hidden: on || undefined } } };
     case 'editAfterSubmitting':
-      return { ...rules, proposals: { ...rules.proposals, edit: on } };
+      return { proposals: { edit: on || undefined } };
     case 'blindReview':
-      return { ...rules, reviews: { ...rules.reviews, openReviews: !on } };
+      return { reviews: { openReviews: on ? undefined : true } };
     case 'revisionRequests':
-      return { ...rules, reviews: { ...rules.reviews, allowRevisions: on } };
+      return { reviews: { allowRevisions: on || undefined } };
   }
 }
 

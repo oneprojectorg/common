@@ -1045,6 +1045,18 @@ describe('ProcessAdminPhasePage', () => {
     ]);
   });
 
+  it('is clean again once a switch is set back', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const revisions = screen.getByRole('switch', { name: 'Revision requests' });
+    fireEvent.click(revisions);
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(revisions);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
   it('has no options card on a voting phase', () => {
     query.phases = [vote];
     renderPage('e5f6a7b8');
