@@ -51,9 +51,7 @@ export const PendingInvitesTable = ({
         resetKeys={[deferredSearchQuery]}
         fallbacks={{
           default: () => (
-            <p className="text-muted-foreground">
-              {t('admin.pendingInvitesLoadError')}
-            </p>
+            <PendingInvitesLoadError onStatusMessageChange={setStatusMessage} />
           ),
         }}
       >
@@ -124,6 +122,21 @@ const PendingInvitesTableSuspense = ({
       )}
     </>
   );
+};
+
+const PendingInvitesLoadError = ({
+  onStatusMessageChange,
+}: {
+  onStatusMessageChange: (message: string) => void;
+}) => {
+  const t = useTranslations();
+  const message = t('admin.pendingInvitesLoadError');
+
+  useEffect(() => {
+    onStatusMessageChange(message);
+  }, [message, onStatusMessageChange]);
+
+  return <p className="text-muted-foreground">{message}</p>;
 };
 
 const PendingInviteRow = ({ invite }: { invite: PendingInvite }) => {
