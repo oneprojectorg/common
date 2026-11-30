@@ -40,6 +40,7 @@ export function useSavePhase(slug: string) {
         };
       });
       toast.success(t('phaseSaved'));
+      // Restarts a fetch already in flight: it read before this save and would restore the old name.
       await utils.decision.getDecisionBySlug.invalidate({ slug });
     },
     onError: (error) => {
