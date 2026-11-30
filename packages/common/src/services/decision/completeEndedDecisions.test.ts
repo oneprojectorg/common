@@ -1,10 +1,16 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
-import { ProcessStatus, processInstances, processPhases } from '@op/db/schema';
+import { db, eq, inArray } from '@op/db/client';
+import {
+  ProcessStatus,
+  processInstances,
+  processPhases,
+  profiles,
+} from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { completeEndedDecisions } from './completeEndedDecisions';
 import { listPhases, phaseIdOf } from './phaseHelpers';
+import { getInstancePhases } from './schemas/instanceData';
 import { updateDecisionInstance } from './updateDecisionInstance';
 
 const PAST = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -37,6 +43,45 @@ const setPhaseEndDate = async (
     .update(processPhases)
     .set({ data: endDate === undefined ? data : { ...data, endDate } })
     .where(eq(processPhases.id, row.id));
+};
+
+/**
+ * Turns an instance into a legacy one: phases live only in instanceData, with
+ * the given end dates, and no phase rows exist. The phase profiles go too
+ * (they cascade to the rows), as neither existed before phases became rows.
+ */
+const makeLegacyInstance = async (
+  instanceId: string,
+  endDates: Record<string, string>,
+) => {
+  const record = await db.query.processInstances.findFirst({
+    where: { id: instanceId },
+    columns: { instanceData: true },
+  });
+  if (
+    !record ||
+    typeof record.instanceData !== 'object' ||
+    record.instanceData === null
+  ) {
+    throw new Error(`Instance ${instanceId} has no instance data`);
+  }
+
+  const phases = getInstancePhases(record.instanceData).map((phase) => {
+    const endDate = endDates[phase.phaseId];
+    return endDate ? { ...phase, endDate } : phase;
+  });
+
+  const rows = await listPhases({ db, processInstanceId: instanceId });
+  await db.delete(profiles).where(
+    inArray(
+      profiles.id,
+      rows.map((row) => row.profileId),
+    ),
+  );
+  await db
+    .update(processInstances)
+    .set({ instanceData: { ...record.instanceData, phases } })
+    .where(eq(processInstances.id, instanceId));
 };
 
 describe.concurrent('completeEndedDecisions', () => {
@@ -199,5 +244,64 @@ describe.concurrent('completeEndedDecisions', () => {
     });
 
     await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
+  });
+
+  it('given a legacy instance whose phases live only in instanceData, then the sweep still completes it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+
+    await makeLegacyInstance(instanceId, { final: PAST });
+    await db
+      .update(processInstances)
+      .set({ currentStateId: 'final' })
+      .where(eq(processInstances.id, instanceId));
+
+    const result = await completeEndedDecisions();
+    expect(result.failed).toBe(0);
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
+  });
+
+  it('given a completed decision that gains a phase after its last, then the update reverts it to published', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+
+    const advanced = await testData.advancePhase({
+      instanceId,
+      fromPhaseId: 'initial',
+      toPhaseId: 'final',
+    });
+    expect(advanced).toMatchObject({ conflict: false });
+    await setPhaseEndDate(instanceId, 'final', PAST);
+    await completeEndedDecisions();
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
+
+    // 'final' is no longer the last phase, so the decision has somewhere to go.
+    await updateDecisionInstance({
+      instanceId,
+      phases: [
+        { phaseId: 'initial' },
+        { phaseId: 'final' },
+        { phaseId: 'wrap-up', name: 'Wrap-up', endDate: FUTURE },
+      ],
+      user: setup.user,
+    });
+
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.PUBLISHED);
   });
 });
