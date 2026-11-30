@@ -1373,7 +1373,6 @@
       "votersHint": "Cuántas papeletas clasificaron esta propuesta en cualquier posición. Los puntos deciden primero el orden. Si dos propuestas empatan en puntos, va primero la que aparece en más papeletas.",
       "rankedFirstHint": "Cuántas papeletas pusieron esta propuesta en primer lugar.",
       "columnHintLabel": "Acerca de {column}",
-      "placeBadge": "#{place}",
       "costLabel": "Coste",
       "skippedBadge": "Omitida",
       "skippedReason": "Cuesta {cost}. Solo quedaban {available} cuando llegó su turno.",

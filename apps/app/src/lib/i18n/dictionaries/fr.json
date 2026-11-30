@@ -1373,7 +1373,6 @@
       "votersHint": "Nombre de bulletins ayant classé cette proposition, quelle que soit la position. Les points décident d’abord de l’ordre. Si deux propositions sont à égalité de points, celle qui figure sur le plus de bulletins passe devant.",
       "rankedFirstHint": "Nombre de bulletins ayant placé cette proposition en premier.",
       "columnHintLabel": "À propos de {column}",
-      "placeBadge": "#{place}",
       "costLabel": "Coût",
       "skippedBadge": "Ignorée",
       "skippedReason": "Coûte {cost}. Il ne restait que {available} quand son tour est venu.",

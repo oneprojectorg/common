@@ -347,15 +347,7 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
       {showCount ? (
         <TableCell>
           {count ? (
-            <BadgeNumber
-              variant="secondary"
-              className={cn(
-                'tabular-nums',
-                isMuted && 'bg-muted text-muted-foreground',
-              )}
-            >
-              {count.position}
-            </BadgeNumber>
+            <PlaceBadge place={count.position} isMuted={isMuted} />
           ) : (
             <span className="text-sm text-muted-foreground">—</span>
           )}
@@ -501,8 +493,14 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
         )}
         {count ? (
           <>
-            <span className="text-sm text-muted-foreground tabular-nums">
-              {t('decisions.review.placeBadge', { place: count.position })}
+            <span>
+              <span className="sr-only">
+                {t('decisions.review.placeLabel')}{' '}
+              </span>
+              <PlaceBadge
+                place={count.position}
+                isMuted={props.isSkipped && !isSelected}
+              />
             </span>
             {count.rankPoints !== null ? (
               <span className="text-base">
@@ -554,6 +552,25 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
 });
 
 /** A count figure; a dash for a proposal the count never walked. */
+/** A proposal's place in the count's order, on a round badge. */
+const PlaceBadge = ({
+  place,
+  isMuted,
+}: {
+  place: number;
+  isMuted: boolean;
+}) => (
+  <BadgeNumber
+    variant="secondary"
+    className={cn(
+      'text-sm font-normal tabular-nums',
+      isMuted && 'bg-muted text-muted-foreground',
+    )}
+  >
+    {place}
+  </BadgeNumber>
+);
+
 const CountCell = ({
   isMuted,
   children,

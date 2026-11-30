@@ -1373,7 +1373,6 @@
       "votersHint": "Immisa warqadood oo cod ah ayaa soo jeedintan meel kasta ku darajeeyay. Dhibcaha ayaa marka hore go'aamiya kala horraynta. Marka laba soo jeedin ay dhibco isku mid yihiin, tan ku jirta warqado badan ayaa hor marta.",
       "rankedFirstHint": "Immisa warqadood oo cod ah ayaa soo jeedintan kaalinta koowaad geliyay.",
       "columnHintLabel": "Ku saabsan {column}",
-      "placeBadge": "#{place}",
       "costLabel": "Kharashka",
       "skippedBadge": "Waa laga booday",
       "skippedReason": "Kharashkiisu waa {cost}. Kaliya {available} ayaa hadhay markii uu soo gaadhay.",

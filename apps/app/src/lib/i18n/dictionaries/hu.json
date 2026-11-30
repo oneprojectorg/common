@@ -1373,7 +1373,6 @@
       "votersHint": "Hány szavazólap rangsorolta ezt a javaslatot bármelyik helyen. A sorrendet először a pontok döntik el. Ha két javaslat pontszáma azonos, az kerül előre, amelyik több szavazólapon szerepel.",
       "rankedFirstHint": "Hány szavazólap tette ezt a javaslatot az első helyre.",
       "columnHintLabel": "A(z) {column} oszlopról",
-      "placeBadge": "#{place}",
       "costLabel": "Költség",
       "skippedBadge": "Kihagyva",
       "skippedReason": "Költsége {cost}. Csak {available} maradt, amikor sorra került.",

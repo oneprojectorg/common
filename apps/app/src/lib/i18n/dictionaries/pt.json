@@ -1373,7 +1373,6 @@
       "votersHint": "Quantas cédulas classificaram esta proposta em qualquer posição. Os pontos decidem primeiro a ordem. Quando duas propostas empatam em pontos, fica à frente a que aparece em mais cédulas.",
       "rankedFirstHint": "Quantas cédulas colocaram esta proposta em primeiro lugar.",
       "columnHintLabel": "Sobre {column}",
-      "placeBadge": "#{place}",
       "costLabel": "Custo",
       "skippedBadge": "Ignorada",
       "skippedReason": "Custa {cost}. Só restavam {available} quando chegou a sua vez.",
