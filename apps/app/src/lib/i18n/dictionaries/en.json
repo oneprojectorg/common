@@ -1349,7 +1349,7 @@
       "sentTimeAgo": "Sent {timeAgo}",
       "selectedProposalsHeading": "Selected proposals",
       "awardAmountsDescription": "Every participant will see the selected proposals and the amount each one is awarded.",
-      "awardedAmountError": "Enter an amount greater than 0",
+      "awardedAmountError": "Enter an amount of 0 or more",
       "awardLabel": "Award",
       "awardForProposalLabel": "Award for {title}",
       "requestedAmount": "Requested {amount}",

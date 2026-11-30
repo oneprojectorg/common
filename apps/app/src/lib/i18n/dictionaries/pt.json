@@ -1349,7 +1349,7 @@
       "sentTimeAgo": "Enviado {timeAgo}",
       "selectedProposalsHeading": "Propostas selecionadas",
       "awardAmountsDescription": "Todos os participantes verão as propostas selecionadas e o valor concedido a cada uma.",
-      "awardedAmountError": "Insira um valor maior que 0",
+      "awardedAmountError": "Insira um valor de 0 ou mais",
       "awardLabel": "Valor atribuído",
       "awardForProposalLabel": "Valor atribuído a {title}",
       "requestedAmount": "Solicitado: {amount}",
