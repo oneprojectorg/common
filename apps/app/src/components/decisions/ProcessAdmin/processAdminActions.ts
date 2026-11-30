@@ -33,7 +33,7 @@ type AdminRemoveAction =
 /** The default decision role is named Admin; a custom role with the admin bit is the fallback, never the first choice. */
 export function findAdminRole<R extends AdminRole>(roles: R[]): R | undefined {
   return (
-    roles.find((role) => role.name === 'Admin') ??
+    roles.find((role) => role.name === 'Admin' && role.permissions?.admin) ??
     roles.find((role) => role.permissions?.admin)
   );
 }

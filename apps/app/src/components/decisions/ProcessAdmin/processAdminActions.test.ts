@@ -57,6 +57,15 @@ describe('findAdminRole', () => {
 
     expect(findAdminRole(roles)?.id).toBe('custom');
   });
+
+  it('skips a role named Admin that lacks the admin bit', () => {
+    const roles = [
+      { id: 'impostor', name: 'Admin', permissions: { admin: false } },
+      { id: ADMIN, name: 'Stewards', permissions: { admin: true } },
+    ];
+
+    expect(findAdminRole(roles)?.id).toBe(ADMIN);
+  });
 });
 
 describe('getAdminPickAction', () => {

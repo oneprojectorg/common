@@ -413,7 +413,6 @@ function AdminPicker({
   const options = useMemo<PickerOption[]>(() => {
     const people = (currentResults ?? [])
       .flatMap(({ results }) => results)
-      .sort((a, b) => b.rank - a.rank)
       .flatMap((result) => {
         const email = result.user?.email;
         if (!email || takenEmails.has(email.toLowerCase())) {
