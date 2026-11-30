@@ -7,12 +7,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import messages from '../../lib/i18n/dictionaries/en.json';
 import { RankedCountIntroDialog } from './RankedCountIntroDialog';
 
-const renderDialog = (instanceId = 'instance') =>
-  render(
-    <NextIntlClientProvider locale="en" messages={messages}>
-      <RankedCountIntroDialog instanceId={instanceId} />
-    </NextIntlClientProvider>,
-  );
+const dialog = (instanceId: string) => (
+  <NextIntlClientProvider locale="en" messages={messages}>
+    <RankedCountIntroDialog instanceId={instanceId} />
+  </NextIntlClientProvider>
+);
+
+const renderDialog = (instanceId = 'instance') => render(dialog(instanceId));
 
 describe('RankedCountIntroDialog', () => {
   beforeEach(installMemoryStorage);
@@ -38,6 +39,15 @@ describe('RankedCountIntroDialog', () => {
 
     cleanup();
     renderDialog('another-instance');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('opens for the next decision when the admin navigates without a remount', () => {
+    const { rerender } = renderDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'Review the count' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    rerender(dialog('another-instance'));
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
 });

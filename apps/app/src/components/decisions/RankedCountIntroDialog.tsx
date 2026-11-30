@@ -32,6 +32,16 @@ export const RankedCountIntroDialog = ({
   instanceId,
 }: {
   instanceId: string;
+}) => (
+  // Keyed: the seen flag is read from storage once per mount, so a client
+  // navigation to another decision must not reuse this one's.
+  <RankedCountIntroDialogContent key={instanceId} instanceId={instanceId} />
+);
+
+const RankedCountIntroDialogContent = ({
+  instanceId,
+}: {
+  instanceId: string;
 }) => {
   const t = useTranslations('decisions');
   const [isSeen, setIsSeen] = useLocalStorage(

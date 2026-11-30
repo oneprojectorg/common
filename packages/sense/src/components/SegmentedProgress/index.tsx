@@ -41,12 +41,14 @@ function SegmentedProgress({
       className={cn('w-full', className)}
       {...props}
     >
-      <ProgressTrack className="h-2 gap-0.5">
+      <ProgressTrack className="h-2">
         {filled.map(({ id, value }) => (
           <span
             key={id}
             data-slot="segmented-progress-segment"
-            className="h-full shrink-0 bg-primary"
+            // The gap is a clear border inside the segment's width, not a gap
+            // on the track, so segments end where their share of `max` does.
+            className="h-full shrink-0 border-e-2 border-transparent bg-primary bg-clip-padding"
             style={{ width: `${(value / max) * 100}%` }}
           />
         ))}
