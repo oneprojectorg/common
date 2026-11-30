@@ -1,4 +1,4 @@
-import { db } from '@op/db/client';
+import { db, sql } from '@op/db/client';
 import { type DecisionsVoteDraft, decisionsVoteDrafts } from '@op/db/schema';
 
 import { NotFoundError } from '../../utils';
@@ -25,13 +25,17 @@ export async function ensureBallotDraft({
   authUserId,
 }: DraftKey): Promise<DecisionsVoteDraft> {
   const profileId = await getIndividualProfileId(authUserId);
-  await db
+  const [draft] = await db
     .insert(decisionsVoteDrafts)
     .values({ processInstanceId, profileId })
-    .onConflictDoNothing();
-  const draft = await db.query.decisionsVoteDrafts.findFirst({
-    where: { processInstanceId, profileId },
-  });
+    .onConflictDoUpdate({
+      target: [
+        decisionsVoteDrafts.processInstanceId,
+        decisionsVoteDrafts.profileId,
+      ],
+      set: { updatedAt: sql`(now() AT TIME ZONE 'utc'::text)` },
+    })
+    .returning();
 
   if (!draft) {
     throw new NotFoundError('Ballot draft', processInstanceId);

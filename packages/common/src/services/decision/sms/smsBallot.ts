@@ -1,4 +1,4 @@
-import { and, asc, db, eq, inArray, isNull } from '@op/db/client';
+import { and, asc, db, eq, inArray, isNull, sql } from '@op/db/client';
 import {
   decisionsVoteDraftProposals,
   decisionsVoteDrafts,
@@ -19,7 +19,7 @@ import { getIndividualProfileId } from '../../access';
 import { ensureBallotDraft, findBallotDraft } from '../ballotDraft';
 import { ensureChatSession } from '../chatSession';
 import { getFieldUnit, isAtMost, sumAmounts } from '../fieldUnit';
-import { getBallotProposalByCode } from '../getBallotProposalByCode';
+import { getBallotProposalFilter } from '../getBallotProposalFilter';
 import { getProposalCosts } from '../getProposalCosts';
 import type { InstanceWithPhases } from '../instancePhases';
 import { resolveProposalTemplate } from '../resolveProposalTemplate';
@@ -87,7 +87,23 @@ const getPricing = async (
   };
 };
 
-const getPickRows = async (ids: string[]) => {
+interface PickRow {
+  id: string;
+  code: number | null;
+  title: string;
+  proposalData: unknown;
+}
+
+const orderRows = <Row extends { id: string }>(
+  ids: readonly string[],
+  rowById: ReadonlyMap<string, Row>,
+): Row[] =>
+  ids.flatMap((id) => {
+    const row = rowById.get(id);
+    return row ? [row] : [];
+  });
+
+const getPickRows = async (ids: string[]): Promise<PickRow[]> => {
   if (ids.length === 0) {
     return [];
   }
@@ -107,33 +123,42 @@ const getPickRows = async (ids: string[]) => {
         isNull(proposals.moderationDetachedAt),
       ),
     );
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  return ids.flatMap((id) => {
-    const row = byId.get(id);
-    return row ? [row] : [];
-  });
+  return orderRows(ids, new Map(rows.map((row) => [row.id, row])));
 };
 
 const savePicks = async (draftId: string, picks: string[]): Promise<void> => {
-  await db.transaction(async (tx) => {
-    await tx
+  if (picks.length === 0) {
+    await db
       .delete(decisionsVoteDraftProposals)
       .where(eq(decisionsVoteDraftProposals.voteDraftId, draftId));
-    if (picks.length > 0) {
-      await tx.insert(decisionsVoteDraftProposals).values(
-        picks.map((proposalId, index) => ({
-          voteDraftId: draftId,
-          proposalId,
-          rank: index + 1,
-        })),
-      );
-    }
-  });
+    return;
+  }
+  // One statement instead of a four-roundtrip transaction. The aggregate over
+  // `deleted` makes the delete finish before any insert, so the partial
+  // (vote_draft_id, rank) unique index never sees old and new ranks together.
+  const values = sql.join(
+    picks.map(
+      (proposalId, index) =>
+        sql`(${draftId}::uuid, ${proposalId}::uuid, ${index + 1}::integer)`,
+    ),
+    sql`, `,
+  );
+  await db.execute(sql`
+    WITH deleted AS (
+      DELETE FROM decisions_vote_draft_proposals
+      WHERE vote_draft_id = ${draftId}
+      RETURNING 1
+    )
+    INSERT INTO decisions_vote_draft_proposals (vote_draft_id, proposal_id, rank)
+    SELECT v.vote_draft_id, v.proposal_id, v.rank
+    FROM (VALUES ${values}) AS v(vote_draft_id, proposal_id, rank)
+    CROSS JOIN (SELECT count(*) AS removed FROM deleted) AS d
+  `);
 };
 
 const getDraftPicks = async (
   draft: { id: string },
-  extraIds: string[] = [],
+  extraRows: readonly PickRow[] = [],
 ) => {
   const pickRows = await db
     .select({ proposalId: decisionsVoteDraftProposals.proposalId })
@@ -144,9 +169,13 @@ const getDraftPicks = async (
       asc(decisionsVoteDraftProposals.createdAt),
     );
   const stored = pickRows.map((row) => row.proposalId);
-  const rows = await getPickRows([...stored, ...extraIds]);
-  const found = new Set(rows.map((row) => row.id));
-  const picks = stored.filter((id) => found.has(id));
+  const storedRows = await getPickRows(stored);
+  const storedIds = new Set(storedRows.map((row) => row.id));
+  const rows = [
+    ...storedRows,
+    ...extraRows.filter((row) => !storedIds.has(row.id)),
+  ];
+  const picks = stored.filter((id) => storedIds.has(id));
   if (picks.length !== stored.length) {
     await savePicks(draft.id, picks);
   }
@@ -210,18 +239,8 @@ export async function findCastBallot(key: BallotKey): Promise<string | null> {
 export async function summarizeSmsBallot(
   key: BallotKey,
 ): Promise<SmsBallotSummary> {
-  const scope = await loadBallotScope(key);
-  const [draft, pricing] = await Promise.all([
-    findBallotDraft({
-      processInstanceId: key.instanceId,
-      authUserId: key.authUserId,
-    }),
-    getPricing(scope.instance),
-  ]);
-  const { rows } = draft ? await getDraftPicks(draft) : { rows: [] };
-  const costs = await priceRows(rows, pricing);
-
-  return summarize(scope, pricing, rows, costs);
+  const { picks, summarizePicks } = await loadPickContext(key);
+  return summarizePicks(picks);
 }
 
 export type SmsPickResult =
@@ -247,40 +266,56 @@ export async function addSmsBallotPicks({
 }> {
   const key = { authUserId, instanceId };
   const scope = await loadBallotScope(key);
-  const [draft, pricing] = await Promise.all([
+  const [draft, pricing, ballotFilter] = await Promise.all([
     ensureBallotDraft({
       processInstanceId: instanceId,
       authUserId,
     }),
     getPricing(scope.instance),
+    getBallotProposalFilter({
+      instance: scope.instance,
+      taxonomyTermId: scope.taxonomyTermId,
+    }),
     ensureChatSession({
       processInstanceId: instanceId,
       authUserId,
       phoneNumberId,
     }),
   ]);
-  const candidates = await Promise.all(
-    codes.map(async (code) => ({
-      code,
-      proposal: await getBallotProposalByCode({
-        instance: scope.instance,
-        taxonomyTermId: scope.taxonomyTermId,
-        code,
-      }),
-    })),
-  );
-  const candidateIds = candidates.flatMap(({ proposal }) =>
-    proposal ? [proposal.id] : [],
-  );
-  const { picks: kept, rows } = await getDraftPicks(draft, candidateIds);
+  // One db.select resolves every code through the ballot filter's SQL
+  // predicate; the per-code helper also fetched documents this op never reads.
+  const candidateRows: PickRow[] =
+    ballotFilter.isEmpty || codes.length === 0
+      ? []
+      : await db
+          .select({
+            id: proposals.id,
+            code: proposals.shortCode,
+            title: profiles.name,
+            proposalData: proposals.proposalData,
+          })
+          .from(proposals)
+          .innerJoin(profiles, eq(profiles.id, proposals.profileId))
+          .where(
+            and(
+              ballotFilter.where(proposals),
+              inArray(proposals.shortCode, codes),
+            ),
+          );
+  const rowByCode = new Map(candidateRows.map((row) => [row.code, row]));
+  const candidates = codes.map((code) => ({
+    code,
+    candidate: rowByCode.get(code) ?? null,
+  }));
+  const { picks: kept, rows } = await getDraftPicks(draft, candidateRows);
   const costs = await priceRows(rows, pricing);
   const rowById = new Map(rows.map((row) => [row.id, row]));
 
   const picks = [...kept];
   const results: SmsPickResult[] = [];
-  for (const { code, proposal } of candidates) {
-    const row = proposal ? rowById.get(proposal.id) : undefined;
-    if (!proposal || !row) {
+  for (const { code, candidate } of candidates) {
+    const row = candidate ? rowById.get(candidate.id) : undefined;
+    if (!candidate || !row) {
       results.push({ status: 'unknown', code });
       continue;
     }
@@ -325,15 +360,10 @@ export async function addSmsBallotPicks({
 
   // `rows` already holds every kept and candidate proposal, so the summary
   // needs no further read.
-  const pickRows = picks.flatMap((id) => {
-    const row = rowById.get(id);
-    return row ? [row] : [];
-  });
-
   return {
     results,
     hadPicks: kept.length > 0,
-    summary: summarize(scope, pricing, pickRows, costs),
+    summary: summarize(scope, pricing, orderRows(picks, rowById), costs),
   };
 }
 
@@ -358,15 +388,22 @@ const loadPickContext = async (key: BallotKey) => {
   const summarizePicks = async (
     pickIds: string[],
   ): Promise<SmsBallotSummary> => {
-    const pickRows = pickIds.flatMap((id) => {
-      const row = rowById.get(id);
-      return row ? [row] : [];
-    });
+    const pickRows = orderRows(pickIds, rowById);
     const costs = await priceRows(pickRows, pricing);
     return summarize(scope, pricing, pickRows, costs);
   };
 
   return { draft, picks, rows, summarizePicks };
+};
+
+const findPick = (
+  picks: readonly string[],
+  rows: readonly PickRow[],
+  code: number,
+): { index: number; row: PickRow } | null => {
+  const match = rows.find((row) => row.code === code);
+  const index = match ? picks.indexOf(match.id) : -1;
+  return match && index !== -1 ? { index, row: match } : null;
 };
 
 export async function removeSmsBallotPick({
@@ -379,10 +416,9 @@ export async function removeSmsBallotPick({
 }> {
   const key = { authUserId, instanceId };
   const { draft, picks, rows, summarizePicks } = await loadPickContext(key);
-  const match = rows.find((row) => row.code === code);
-  const index = match ? picks.indexOf(match.id) : -1;
+  const found = draft ? findPick(picks, rows, code) : null;
 
-  if (!draft || !match || index === -1) {
+  if (!draft || !found) {
     return {
       change: { status: 'not_on_ballot', code },
       summary: await summarizePicks(picks),
@@ -390,17 +426,17 @@ export async function removeSmsBallotPick({
   }
 
   const nextPicks = [...picks];
-  nextPicks.splice(index, 1);
+  nextPicks.splice(found.index, 1);
   await savePicks(draft.id, nextPicks);
 
   return {
     change: {
       status: 'removed',
-      position: index + 1,
+      position: found.index + 1,
       pick: {
-        id: match.id,
+        id: found.row.id,
         code,
-        title: match.title,
+        title: found.row.title,
         cost: null,
       },
     },
@@ -419,10 +455,9 @@ export async function moveSmsBallotPick({
 }> {
   const key = { authUserId, instanceId };
   const { draft, picks, rows, summarizePicks } = await loadPickContext(key);
-  const match = rows.find((row) => row.code === code);
-  const index = match ? picks.indexOf(match.id) : -1;
+  const found = draft ? findPick(picks, rows, code) : null;
 
-  if (!draft || !match || index === -1) {
+  if (!draft || !found) {
     return {
       change: { status: 'not_on_ballot', code },
       summary: await summarizePicks(picks),
@@ -431,22 +466,20 @@ export async function moveSmsBallotPick({
 
   const target = Math.min(Math.max(position, 1), picks.length) - 1;
   const nextPicks = [...picks];
-  nextPicks.splice(index, 1);
-  nextPicks.splice(target, 0, match.id);
+  nextPicks.splice(found.index, 1);
+  nextPicks.splice(target, 0, found.row.id);
   await savePicks(draft.id, nextPicks);
   const summary = await summarizePicks(nextPicks);
-  const pick = summary.picks.find((entry) => entry.code === code);
+  // `nextPicks[target]` is the moved pick by construction; the guard only
+  // narrows the indexed access.
+  const pick = summary.picks[target];
 
   if (!pick) {
     return { change: { status: 'not_on_ballot', code }, summary };
   }
 
   return {
-    change: {
-      status: 'moved',
-      position: summary.picks.indexOf(pick) + 1,
-      pick,
-    },
+    change: { status: 'moved', position: target + 1, pick },
     summary,
   };
 }

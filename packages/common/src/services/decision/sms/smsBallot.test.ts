@@ -1,26 +1,11 @@
-import {
-  createDecisionInstance,
-  createDecisionProcess,
-  createProposal,
-  grantDecisionProfileAccess,
-  readProfileIdForAuthUser,
-} from '@op/common/testing/data';
-import {
-  TestPhoneAuthDataManager,
-  advanceInstancePhase,
-} from '@op/common/testing/helpers';
-import { mockCollab } from '@op/common/testing/mocks/collab';
-import { db, inArray, or, eq } from '@op/db/client';
-import {
-  ProposalStatus,
-  processInstances,
-  processPhases,
-  profiles,
-} from '@op/db/schema';
+import { mockCollab, textFragment } from '@op/collab/testing';
+import { TestDecisionsDataManager } from '@op/common/testing';
+import { ProcessStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
-import { type PhoneNumber, parsePhoneNumber } from '../../notification/schemas';
+import { parseProposalData } from '../proposalDataSchema';
 import type { DecisionSchemaDefinition } from '../schemas/types';
+import { submitProposal } from '../submitProposal';
 import {
   addSmsBallotPicks,
   moveSmsBallotPick,
@@ -28,17 +13,17 @@ import {
   summarizeSmsBallot,
 } from './smsBallot';
 
-type RegisterCleanup = (fn: () => void | Promise<void>) => void;
-
-const votingSchema = (votingRules: {
+interface VotingRules {
   voterBudget?: number;
   maxVotesPerMember?: number;
   ranked?: boolean;
-}): DecisionSchemaDefinition => ({
-  id: 'sms-ballot-test',
+}
+
+const votingSchema = (voting: VotingRules): DecisionSchemaDefinition => ({
+  id: 'sms-ballot-writes',
   version: '1.0.0',
-  name: 'SMS Ballot Test',
-  description: 'A voting-phase decision for ballot service tests',
+  name: 'SMS ballot writes',
+  description: 'A submission phase followed by a budgeted voting phase',
   phases: [
     {
       id: 'submission',
@@ -46,179 +31,98 @@ const votingSchema = (votingRules: {
       rules: {
         proposals: { submit: true },
         voting: { submit: false },
-        advancement: { method: 'manual' as const, needsApproval: false },
+        advancement: { method: 'manual', needsApproval: false },
       },
-      selectionPipeline: { version: '1.0.0', blocks: [] },
+      selectionPipeline: {
+        version: '1.0.0',
+        blocks: [{ id: 'all', type: 'limit', count: 10 }],
+      },
     },
     {
       id: 'voting',
       name: 'Voting',
       rules: {
         proposals: { submit: false },
-        voting: { submit: true, voterCostField: 'budget', ...votingRules },
-        advancement: { method: 'manual' as const },
+        voting: { submit: true, ...voting },
       },
     },
   ],
 });
 
-class SmsBallotFixture {
-  private readonly phoneAuth: TestPhoneAuthDataManager;
-  private readonly profileIds: string[] = [];
-  private counter = 0;
+const proposalTemplate = {
+  type: 'object',
+  required: ['title'],
+  'x-field-order': ['title', 'budget'],
+  properties: {
+    title: { type: 'string', title: 'Title', 'x-format': 'short-text' },
+    budget: {
+      type: 'object',
+      title: 'Budget',
+      'x-format': 'money',
+      properties: {
+        amount: { type: 'number' },
+        currency: { type: 'string', default: 'USD' },
+      },
+    },
+  },
+};
 
-  constructor(
-    private readonly testId: string,
-    onTestFinished: RegisterCleanup,
-  ) {
-    this.phoneAuth = new TestPhoneAuthDataManager(testId, onTestFinished);
-    onTestFinished(() => this.cleanup());
-  }
-
-  private nextPhone(): PhoneNumber {
-    const suffix = `${Math.abs(this.hash())}${this.counter++}`.slice(0, 7);
-    return parsePhoneNumber(`+1500555${suffix.padStart(4, '0')}`);
-  }
-
-  private hash(): number {
-    let value = 0;
-    for (const char of this.testId) {
-      value = (value * 31 + char.charCodeAt(0)) | 0;
+const seedVotingDecision = async (
+  testData: TestDecisionsDataManager,
+  voting: VotingRules,
+  budgets: readonly number[],
+) => {
+  const setup = await testData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+    status: ProcessStatus.PUBLISHED,
+    processSchema: votingSchema(voting),
+    proposalTemplate,
+  });
+  const instanceId = setup.instance.instance.id;
+  for (const [index, budget] of budgets.entries()) {
+    const title = `Proposal ${index + 1}`;
+    const draft = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title, budget },
+    });
+    const { collaborationDocId } = parseProposalData(draft.proposalData);
+    if (!collaborationDocId) {
+      throw new Error(
+        `Draft ${draft.id} was created without a collaboration document`,
+      );
     }
-    return value % 10_000;
-  }
-
-  async createVoter() {
-    const authUserId = await this.phoneAuth.createUser({
-      phone: this.nextPhone(),
-      confirmed: true,
+    mockCollab.setDocFragmentResponses(collaborationDocId, {
+      title: textFragment(title),
+      budget: textFragment(JSON.stringify({ amount: budget, currency: 'USD' })),
     });
-    return {
-      authUserId,
-      profileId: await readProfileIdForAuthUser(authUserId),
-      email: null,
-    };
-  }
-
-  async createVotingInstance({
-    proposals: proposalBudgets,
-    votingRules = {},
-  }: {
-    proposals: number[];
-    votingRules?: {
-      voterBudget?: number;
-      maxVotesPerMember?: number;
-      ranked?: boolean;
-    };
-  }) {
-    const owner = await this.createVoter();
-    const schema = votingSchema(votingRules);
-    const process = await createDecisionProcess({
-      createdByProfileId: owner.profileId,
-      schema,
+    await submitProposal({
+      data: { proposalId: draft.id },
+      authUserId: setup.user.id,
     });
-    const { instance, profileId } = await createDecisionInstance({
-      processId: process.id,
-      ownerProfileId: owner.profileId,
-      authUserId: owner.authUserId,
-      email: owner.email,
-      schema,
-    });
-    this.profileIds.push(profileId);
-
-    const codes: number[] = [];
-    for (const [index, budget] of proposalBudgets.entries()) {
-      const title = `Proposal ${index + 1}`;
-      const proposal = await createProposal({
-        processInstanceId: instance.id,
-        submittedByProfileId: owner.profileId,
-        status: ProposalStatus.SUBMITTED,
-        proposalData: {
-          title,
-          budget: { amount: budget, currency: 'USD' },
-        },
-      });
-      this.profileIds.push(proposal.profileId);
-      const { collaborationDocId } = proposal.proposalData as {
-        collaborationDocId?: string;
-      };
-      if (collaborationDocId) {
-        mockCollab.setDocFragments(collaborationDocId, {
-          title,
-          budget: JSON.stringify({ amount: budget, currency: 'USD' }),
-        });
-      }
-      const row = await db.query.proposals.findFirst({
-        where: { id: proposal.id },
-        columns: { shortCode: true },
-      });
-      if (row?.shortCode == null) {
-        throw new Error(`Proposal ${proposal.id} has no short code`);
-      }
-      codes.push(row.shortCode);
-    }
-
-    const advanced = await advanceInstancePhase({
-      instanceId: instance.id,
-      fromPhaseId: 'submission',
-      toPhaseId: 'voting',
-    });
-    if (advanced.conflict) {
-      throw new Error(`Could not open voting on ${instance.id}`);
-    }
-
-    return { instanceId: instance.id, instanceProfileId: profileId, codes };
   }
+  await testData.advancePhase({
+    instanceId,
+    fromPhaseId: 'submission',
+    toPhaseId: 'voting',
+  });
+  // Short codes are claimed on submission, in order, starting at 101.
+  const codes = budgets.map((_, index) => 101 + index);
+  return { key: { authUserId: setup.user.id, instanceId }, codes };
+};
 
-  async addVoter(instanceProfileId: string) {
-    const voter = await this.createVoter();
-    await grantDecisionProfileAccess({
-      profileId: instanceProfileId,
-      authUserId: voter.authUserId,
-      email: voter.email,
-      isAdmin: false,
-    });
-    return voter;
-  }
-
-  private async cleanup() {
-    if (this.profileIds.length > 0) {
-      // An instance's phase profiles outlive it unless deleted with it.
-      await db
-        .delete(profiles)
-        .where(
-          or(
-            inArray(profiles.id, this.profileIds),
-            inArray(
-              profiles.id,
-              db
-                .select({ id: processPhases.profileId })
-                .from(processPhases)
-                .innerJoin(
-                  processInstances,
-                  eq(processInstances.id, processPhases.processInstanceId),
-                )
-                .where(inArray(processInstances.profileId, this.profileIds)),
-            ),
-          ),
-        );
-    }
-  }
-}
-
-describe('smsBallot', () => {
+describe.concurrent('smsBallot', () => {
   it('adds picks in order, prices them, and reports the remaining budget', async ({
     task,
     onTestFinished,
   }) => {
-    const fixture = new SmsBallotFixture(task.id, onTestFinished);
-    const { instanceId, instanceProfileId, codes } =
-      await fixture.createVotingInstance({
-        proposals: [100, 250],
-        votingRules: { voterBudget: 1000 },
-      });
-    const voter = await fixture.addVoter(instanceProfileId);
-    const key = { authUserId: voter.authUserId, instanceId };
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { key, codes } = await seedVotingDecision(
+      testData,
+      { voterBudget: 1000 },
+      [100, 250],
+    );
 
     const added = await addSmsBallotPicks({ ...key, codes });
 
@@ -250,11 +154,8 @@ describe('smsBallot', () => {
     task,
     onTestFinished,
   }) => {
-    const fixture = new SmsBallotFixture(task.id, onTestFinished);
-    const { instanceId, instanceProfileId, codes } =
-      await fixture.createVotingInstance({ proposals: [100] });
-    const voter = await fixture.addVoter(instanceProfileId);
-    const key = { authUserId: voter.authUserId, instanceId };
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { key, codes } = await seedVotingDecision(testData, {}, [100]);
     const code = codes[0];
     if (code === undefined) {
       throw new Error('Seeding produced no code');
@@ -278,14 +179,12 @@ describe('smsBallot', () => {
     task,
     onTestFinished,
   }) => {
-    const fixture = new SmsBallotFixture(task.id, onTestFinished);
-    const { instanceId, instanceProfileId, codes } =
-      await fixture.createVotingInstance({
-        proposals: [600, 500, 100],
-        votingRules: { voterBudget: 1000, maxVotesPerMember: 2 },
-      });
-    const voter = await fixture.addVoter(instanceProfileId);
-    const key = { authUserId: voter.authUserId, instanceId };
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { key, codes } = await seedVotingDecision(
+      testData,
+      { voterBudget: 1000, maxVotesPerMember: 2 },
+      [600, 500, 100],
+    );
 
     const outcome = await addSmsBallotPicks({ ...key, codes });
 
@@ -307,14 +206,12 @@ describe('smsBallot', () => {
     task,
     onTestFinished,
   }) => {
-    const fixture = new SmsBallotFixture(task.id, onTestFinished);
-    const { instanceId, instanceProfileId, codes } =
-      await fixture.createVotingInstance({
-        proposals: [100, 250],
-        votingRules: { voterBudget: 1000 },
-      });
-    const voter = await fixture.addVoter(instanceProfileId);
-    const key = { authUserId: voter.authUserId, instanceId };
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { key, codes } = await seedVotingDecision(
+      testData,
+      { voterBudget: 1000 },
+      [100, 250],
+    );
     await addSmsBallotPicks({ ...key, codes });
     const code = codes[0];
     if (code === undefined) {
@@ -340,14 +237,12 @@ describe('smsBallot', () => {
     task,
     onTestFinished,
   }) => {
-    const fixture = new SmsBallotFixture(task.id, onTestFinished);
-    const { instanceId, instanceProfileId, codes } =
-      await fixture.createVotingInstance({
-        proposals: [100, 250, 400],
-        votingRules: { voterBudget: 1000, ranked: true },
-      });
-    const voter = await fixture.addVoter(instanceProfileId);
-    const key = { authUserId: voter.authUserId, instanceId };
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { key, codes } = await seedVotingDecision(
+      testData,
+      { voterBudget: 1000, ranked: true },
+      [100, 250, 400],
+    );
     await addSmsBallotPicks({ ...key, codes });
     const lastCode = codes[2];
     if (lastCode === undefined) {
