@@ -22,7 +22,6 @@ import { Link, useTranslations } from '@/lib/i18n';
 
 import { TimestampTooltip } from './TimestampTooltip';
 
-/** Pending invites to decision processes whose email matches the users search */
 export const PendingInvitesTable = ({
   searchQuery,
 }: {
@@ -31,7 +30,7 @@ export const PendingInvitesTable = ({
   const t = useTranslations();
 
   return (
-    <section className="mt-8" aria-live="polite">
+    <section className="mt-8">
       <Header2 className="mb-4 text-title">
         {t('admin.pendingInvitesTitle')}
       </Header2>
@@ -58,33 +57,45 @@ const PendingInvitesTableSuspense = ({
   searchQuery: string;
 }) => {
   const t = useTranslations();
-  const [{ items: invites }] =
+  const [{ items: invites, hasMore }] =
     trpc.platform.admin.listPendingInvites.useSuspenseQuery({
       query: searchQuery,
     });
 
   if (invites.length === 0) {
     return (
-      <p className="text-muted-foreground">{t('admin.noPendingInvites')}</p>
+      <p className="text-muted-foreground" role="status">
+        {t('admin.noPendingInvitesEmpty')}
+      </p>
     );
   }
 
   return (
-    <Table aria-label={t('admin.pendingInvitesTitle')}>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t('Email')}</TableHead>
-          <TableHead>{t('admin.processColumn')}</TableHead>
-          <TableHead>{t('Role')}</TableHead>
-          <TableHead>{t('admin.invitedColumn')}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {invites.map((invite) => (
-          <PendingInviteRow key={invite.id} invite={invite} />
-        ))}
-      </TableBody>
-    </Table>
+    <>
+      <p className="sr-only" role="status">
+        {t('admin.pendingInvitesCount', { count: invites.length })}
+      </p>
+      <Table aria-label={t('admin.pendingInvitesTitle')}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('Email')}</TableHead>
+            <TableHead>{t('admin.processColumn')}</TableHead>
+            <TableHead>{t('Role')}</TableHead>
+            <TableHead>{t('admin.invitedColumn')}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {invites.map((invite) => (
+            <PendingInviteRow key={invite.id} invite={invite} />
+          ))}
+        </TableBody>
+      </Table>
+      {hasMore ? (
+        <p className="mt-4 text-muted-foreground">
+          {t('admin.pendingInvitesTruncatedHint', { count: invites.length })}
+        </p>
+      ) : null}
+    </>
   );
 };
 

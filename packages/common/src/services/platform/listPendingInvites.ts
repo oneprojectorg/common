@@ -5,13 +5,21 @@ import { escapeLikePattern } from '../decision/utils/search';
 
 const PENDING_INVITES_LIMIT = 50;
 
-/**
- * List pending invites to decision processes whose email contains `query`, so
- * platform admins can find the process that invited a person before the person
- * accepts.
- */
-export const listPendingInvites = async ({ query }: { query: string }) =>
-  db.query.profileInvites.findMany({
+type PendingInvite = {
+  id: string;
+  email: string;
+  createdAt: string | null;
+  accessRole: { id: string; name: string; description: string | null };
+  processInstance: { id: string; name: string } | null;
+};
+
+/** Newest pending decision-process invites whose email contains `query`. */
+export const listPendingInvites = async ({
+  query,
+}: {
+  query: string;
+}): Promise<{ items: PendingInvite[]; hasMore: boolean }> => {
+  const invites = await db.query.profileInvites.findMany({
     columns: { id: true, email: true, createdAt: true },
     where: {
       acceptedOn: { isNull: true },
@@ -26,5 +34,16 @@ export const listPendingInvites = async ({ query }: { query: string }) =>
       },
     },
     orderBy: { createdAt: 'desc', id: 'desc' },
-    limit: PENDING_INVITES_LIMIT,
+    limit: PENDING_INVITES_LIMIT + 1,
   });
+
+  return {
+    items: invites
+      .slice(0, PENDING_INVITES_LIMIT)
+      .map(({ profile, ...invite }) => ({
+        ...invite,
+        processInstance: profile.processInstance,
+      })),
+    hasMore: invites.length > PENDING_INVITES_LIMIT,
+  };
+};

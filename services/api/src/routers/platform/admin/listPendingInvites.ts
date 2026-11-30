@@ -12,17 +12,6 @@ export const listPendingInvitesRouter = router({
     .use(withRateLimited({ windowSize: 10, maxRequests: 10 }))
     .use(withAuthenticatedPlatformAdmin)
     .input(z.object({ query: z.string().trim().min(2).max(256) }))
-    .output(list(pendingInviteEncoder))
-    .query(async ({ input }) => {
-      const invites = await listPendingInvites({ query: input.query });
-
-      return {
-        items: invites.map((invite) =>
-          pendingInviteEncoder.parse({
-            ...invite,
-            processInstance: invite.profile.processInstance,
-          }),
-        ),
-      };
-    }),
+    .output(list(pendingInviteEncoder).extend({ hasMore: z.boolean() }))
+    .query(({ input }) => listPendingInvites({ query: input.query })),
 });

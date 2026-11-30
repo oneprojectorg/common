@@ -92,6 +92,7 @@ export const UsersTable = () => {
   const utils = trpc.useUtils();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery] = useDebounce(searchQuery, 200);
+  const trimmedQuery = debouncedQuery.trim();
   const [anonFilter, setAnonFilter] = useState<AnonFilter>('exclude');
   const includeAnonymous = anonFilter === 'include';
   const [isExporting, startExportTransition] = useTransition();
@@ -199,8 +200,8 @@ export const UsersTable = () => {
           includeAnonymous={includeAnonymous}
         />
       </Suspense>
-      {isSearchQueryLongEnough(debouncedQuery.trim()) ? (
-        <PendingInvitesTable searchQuery={debouncedQuery.trim()} />
+      {isSearchQueryLongEnough(trimmedQuery) ? (
+        <PendingInvitesTable searchQuery={trimmedQuery} />
       ) : null}
     </div>
   );

@@ -65,7 +65,7 @@ export const profileInviteEncoder = createSelectSchema(profileInvites)
 
 export type ProfileInvite = z.infer<typeof profileInviteEncoder>;
 
-// Pending invite to a decision process returned by platform.admin.listPendingInvites
+// Pending decision-process invite with its role and process
 export const pendingInviteEncoder = profileInviteEncoder
   .pick({ id: true, email: true, createdAt: true })
   .extend({
