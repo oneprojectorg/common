@@ -11,7 +11,7 @@ import { Button } from '@op/sense/Button';
 import { SocialLinks } from '@op/sense/SocialLinks';
 import { createSBBrowserClient } from '@op/supabase/client';
 import { useSearchParams } from 'next/navigation';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { LuCircleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -175,9 +175,9 @@ export const LoginPanel = () => {
     });
   };
 
-  const handleTokenSubmit = useCallback(async () => {
+  const handleTokenSubmit = useCallback(async (): Promise<boolean> => {
     if (!token) {
-      return;
+      return false;
     }
 
     const { data, error } = await supabase.auth.verifyOtp({
@@ -188,9 +188,10 @@ export const LoginPanel = () => {
 
     if (data.user && data.session && data.user.role === 'authenticated') {
       finishSignIn();
-    } else {
-      setTokenError(error?.message ?? t('auth.verifyCodeError'));
+      return true;
     }
+    setTokenError(error?.message ?? t('auth.verifyCodeError'));
+    return false;
   }, [email, token, supabase, finishSignIn, setTokenError, t]);
 
   const sendError = isPhone ? phoneFlow.error : undefined;
@@ -210,15 +211,28 @@ export const LoginPanel = () => {
     }
   };
 
-  // Email code verification runs straight against Supabase, so only the
-  // phone channel has a loading flag for it.
-  const isLoading = isPhone ? phoneFlow.isLoading : login.isFetching;
+  // Stays true after a successful verify, so the button cannot be pressed
+  // again while the page unloads.
+  const [isVerifying, setIsVerifying] = useState(false);
 
-  const verifyCode = () => {
-    if (isPhone) {
-      void phoneFlow.submitCode();
-    } else {
-      void handleTokenSubmit();
+  const isLoading =
+    isVerifying || (isPhone ? phoneFlow.isLoading : login.isFetching);
+
+  const verifyCode = async () => {
+    if (isVerifying) {
+      return;
+    }
+
+    setIsVerifying(true);
+    let isSignedIn = false;
+    try {
+      isSignedIn = isPhone
+        ? await phoneFlow.submitCode()
+        : await handleTokenSubmit();
+    } finally {
+      if (!isSignedIn) {
+        setIsVerifying(false);
+      }
     }
   };
 
@@ -390,7 +404,9 @@ export const LoginPanel = () => {
                 }
                 isLoading={isLoading}
                 canSwitchChannel={smsLoginEnabled}
-                onVerify={verifyCode}
+                onVerify={() => {
+                  void verifyCode();
+                }}
                 onResend={resendCode}
                 onBack={backToContact}
               />
