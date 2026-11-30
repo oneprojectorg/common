@@ -522,7 +522,7 @@ describe.concurrent('decision.listDevelopSources developedProposals', () => {
       developedAt: new Date(now),
       status: ProposalStatus.DRAFT,
     });
-    await developEntry({
+    const otherDraft = await developEntry({
       testData,
       context,
       source: otherDraftSource,
@@ -575,11 +575,11 @@ describe.concurrent('decision.listDevelopSources developedProposals', () => {
     expect(authorView.get(submittedSource.id)).toEqual([submitted]);
     expect(authorView.get(two.id)).toEqual([firstOfTwo, secondOfTwo]);
 
-    // An admin never sees another person's draft.
+    // An admin sees every draft entry, so no source looks unprepared.
     const adminView = developedBySource(adminPage);
     expect(adminView.get(noEntry.id)).toEqual([]);
-    expect(adminView.get(ownDraftSource.id)).toEqual([]);
-    expect(adminView.get(otherDraftSource.id)).toEqual([]);
+    expect(adminView.get(ownDraftSource.id)).toEqual([ownDraft]);
+    expect(adminView.get(otherDraftSource.id)).toEqual([otherDraft]);
     expect(adminView.get(submittedSource.id)).toEqual([submitted]);
     expect(adminView.get(two.id)).toEqual([firstOfTwo, secondOfTwo]);
 
