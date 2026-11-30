@@ -19,6 +19,7 @@ import {
 } from './getProposalsForPhase';
 import { getPhases } from './instancePhases';
 import { normalizeBudget } from './proposalDataSchema';
+import { getInstanceProposalTemplate } from './resolveProposalTemplate';
 import {
   type ResultNotificationMessages,
   type ResultNotificationOutcome,
@@ -27,6 +28,7 @@ import {
   resultNotificationMessagesSchema,
 } from './resultNotificationTemplate';
 import type { TransitionData } from './schemas/transitionData';
+import { getTemplateBudgetCurrency } from './templateBudget';
 import { isProposalReachable } from './utils/proposal';
 
 const DEFAULT_GREETING_NAME = 'there';
@@ -161,6 +163,9 @@ export async function listResultNotificationRecipients({
     (await getPhases({ instance })).find(
       ({ phaseId }) => phaseId === composed.toStateId,
     )?.name ?? '';
+  const processCurrency = getTemplateBudgetCurrency(
+    getInstanceProposalTemplate(instance.instanceData),
+  );
   const recipients = reachable.flatMap((proposal) =>
     toRecipients({
       proposal,
@@ -170,6 +175,7 @@ export async function listResultNotificationRecipients({
       ),
       names,
       phase,
+      processCurrency,
     }),
   );
 
@@ -241,6 +247,7 @@ function toRecipients({
   audience,
   names,
   phase,
+  processCurrency,
 }: {
   proposal: {
     id: string;
@@ -252,6 +259,8 @@ function toRecipients({
   audience: Array<EmailRecipient>;
   names: Map<string, string>;
   phase: string;
+  /** Prices an award made to a proposal that asked for no budget. */
+  processCurrency: string;
 }): Array<ResultNotificationRecipient> {
   const outcome: ResultNotificationOutcome =
     allocated === undefined ? 'notSelected' : 'selected';
@@ -262,6 +271,7 @@ function toRecipients({
           budget: normalizeBudget(
             (proposal.proposalData as { budget?: unknown } | null)?.budget,
           ),
+          processCurrency,
         })
       : '';
 

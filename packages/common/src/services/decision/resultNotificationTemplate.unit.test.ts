@@ -54,6 +54,26 @@ describe('formatResultAmount', () => {
     ).toBe('€8,000');
   });
 
+  it('prices an award to a proposal with no budget in the process currency', () => {
+    expect(
+      formatResultAmount({
+        allocated: '500',
+        budget: undefined,
+        processCurrency: 'EUR',
+      }),
+    ).toBe('€500');
+  });
+
+  it('keeps the proposal budget’s currency over the process currency', () => {
+    expect(
+      formatResultAmount({
+        allocated: '500',
+        budget: { amount: 900, currency: 'GBP' },
+        processCurrency: 'EUR',
+      }),
+    ).toBe('£500');
+  });
+
   // The regression that matters: falling back to the budget would tell every
   // selected author they were awarded exactly what they asked for.
   it('never falls back to the requested budget when nothing was allocated', () => {

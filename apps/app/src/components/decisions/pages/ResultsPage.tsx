@@ -4,7 +4,7 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { ProposalFilter } from '@op/api/encoders';
-import { hasVotingPhase } from '@op/common/client';
+import { getTemplateBudgetCurrency, hasVotingPhase } from '@op/common/client';
 import { match } from '@op/core';
 import {
   Empty,
@@ -58,6 +58,7 @@ interface ResultsPageInstance {
       rules?: { voting?: { submit?: boolean } };
     }[];
     overview?: { heroImage?: string } | null;
+    proposalTemplate?: Parameters<typeof getTemplateBudgetCurrency>[0];
   } | null;
 }
 
@@ -245,6 +246,9 @@ function ResultsPageContent({
                     slug={profileSlug}
                     instanceId={instanceId}
                     decisionSlug={decisionSlug}
+                    processCurrency={getTemplateBudgetCurrency(
+                      instance.instanceData?.proposalTemplate,
+                    )}
                   />
                 </Suspense>
               </APIErrorBoundary>
