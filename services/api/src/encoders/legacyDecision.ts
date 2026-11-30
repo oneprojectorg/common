@@ -257,7 +257,12 @@ export const legacyProcessInstanceListEncoder = z.object({
   hasMore: z.boolean(),
 });
 
-export const legacyInstanceResultsEncoder = paginated(legacyProposalEncoder);
+export const legacyInstanceResultsEncoder = paginated(
+  legacyProposalEncoder,
+).extend({
+  /** Every selected proposal, not only the page in `items`. */
+  total: z.number(),
+});
 
 // Input Schemas
 export const legacyCreateProcessInputSchema = z.object({

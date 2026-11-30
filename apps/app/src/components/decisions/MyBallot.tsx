@@ -85,15 +85,16 @@ const MyBallotProposals = ({
   const t = useTranslations();
   const openInSheet = useOpenProposalInSheet();
 
-  const [{ items: proposals }] = trpc.decision.listProposals.useSuspenseQuery({
-    processInstanceId: instanceId,
-    votedByProfileId,
-  });
+  const [{ items: proposals, total }] =
+    trpc.decision.listProposals.useSuspenseQuery({
+      processInstanceId: instanceId,
+      votedByProfileId,
+    });
 
   return (
     <ProposalListSection
       heading={t('decisions.proposals.proposalCount', {
-        count: proposals.length,
+        count: total,
       })}
     >
       <ProposalMasonry>

@@ -40,7 +40,13 @@ export const getLatestResultWithProposals = async ({
   user?: AccessUser;
   limit?: number;
   cursor?: string | null;
-}): Promise<Paginated<ResultProposalItem> | null> => {
+}): Promise<
+  | (Paginated<ResultProposalItem> & {
+      /** Every selection in the result, not only this page's. */
+      total: number;
+    })
+  | null
+> => {
   const instance = await db
     .select({
       id: processInstances.id,
@@ -101,32 +107,40 @@ export const getLatestResultWithProposals = async ({
     : undefined;
 
   // Fetch selections with cursor-based pagination
-  const paginatedSelections = await db
-    .select({
-      id: decisionProcessResultSelections.id,
-      proposalId: decisionProcessResultSelections.proposalId,
-      selectionRank: decisionProcessResultSelections.selectionRank,
-      allocated: decisionProcessResultSelections.allocated,
-    })
-    .from(decisionProcessResultSelections)
-    .where(
-      cursorCondition
-        ? and(
-            eq(decisionProcessResultSelections.processResultId, result.id),
-            cursorCondition,
-          )
-        : eq(decisionProcessResultSelections.processResultId, result.id),
-    )
-    .orderBy(
-      asc(decisionProcessResultSelections.selectionRank),
-      asc(decisionProcessResultSelections.id),
-    )
-    .limit(limit + 1); // Fetch one extra to check hasMore
+  // The cursor narrows the page only, so `total` stays the full count.
+  const [paginatedSelections, total] = await Promise.all([
+    db
+      .select({
+        id: decisionProcessResultSelections.id,
+        proposalId: decisionProcessResultSelections.proposalId,
+        selectionRank: decisionProcessResultSelections.selectionRank,
+        allocated: decisionProcessResultSelections.allocated,
+      })
+      .from(decisionProcessResultSelections)
+      .where(
+        cursorCondition
+          ? and(
+              eq(decisionProcessResultSelections.processResultId, result.id),
+              cursorCondition,
+            )
+          : eq(decisionProcessResultSelections.processResultId, result.id),
+      )
+      .orderBy(
+        asc(decisionProcessResultSelections.selectionRank),
+        asc(decisionProcessResultSelections.id),
+      )
+      .limit(limit + 1), // Fetch one extra to check hasMore
+    db.$count(
+      decisionProcessResultSelections,
+      eq(decisionProcessResultSelections.processResultId, result.id),
+    ),
+  ]);
 
   if (paginatedSelections.length === 0) {
     return {
       items: [],
       next: null,
+      total,
     };
   }
 
@@ -219,5 +233,6 @@ export const getLatestResultWithProposals = async ({
   return {
     items: proposalsWithRankAndVotes,
     next: nextCursor,
+    total,
   };
 };

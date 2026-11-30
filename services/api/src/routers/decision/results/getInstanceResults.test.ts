@@ -106,6 +106,56 @@ describe.concurrent('getInstanceResults', () => {
     expect(item?.documentContent).toBeUndefined();
   });
 
+  // The results heading counts the selection, which a page of it cannot do.
+  it('returns the total of every selected proposal, not only the page', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      processSchema: schemaWithZeroSelectingReview,
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const selected = await Promise.all(
+      ['One', 'Two', 'Three'].map((name) =>
+        testData.createProposal({
+          userEmail: setup.userEmail,
+          processInstanceId: instanceId,
+          proposalData: { title: `${name} ${task.id}` },
+          status: ProposalStatus.APPROVED,
+        }),
+      ),
+    );
+
+    await caller.decision.transitionFromPhase({ instanceId });
+    await caller.decision.transitionFromPhase({ instanceId });
+    await caller.decision.submitManualSelection({
+      processInstanceId: instanceId,
+      proposalIds: selected.map((proposal) => proposal.id),
+    });
+
+    const firstPage = await caller.decision.getInstanceResults({
+      instanceId,
+      limit: 2,
+    });
+
+    expect(firstPage.items).toHaveLength(2);
+    expect(firstPage.total).toBe(3);
+
+    const secondPage = await caller.decision.getInstanceResults({
+      instanceId,
+      limit: 2,
+      cursor: firstPage.next,
+    });
+
+    expect(secondPage.items).toHaveLength(1);
+    expect(secondPage.total).toBe(3);
+  });
+
   it('returns the selected proposals to a no-JWT visitor on a public decision', async ({
     task,
     onTestFinished,

@@ -44,7 +44,7 @@ export const ResultsList = ({
     }),
   ]);
 
-  const { items: proposals } = instanceResults;
+  const { items: proposals, total } = instanceResults;
 
   if (!proposals || proposals.length === 0) {
     return <NoProposalsFound />;
@@ -55,7 +55,7 @@ export const ResultsList = ({
   return (
     <ProposalListSection
       heading={t('decisions.proposals.selectedProposalCount', {
-        count: proposals.length,
+        count: total,
       })}
     >
       <ProposalMasonry>
