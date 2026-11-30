@@ -34,10 +34,6 @@ export const I18nProvider = ({ children, messages, locale }: Props) => {
     <NextIntlClientProvider
       locale={locale}
       messages={messages}
-      // Without this the client provider has no time zone, so `format.dateTime`
-      // falls back to the browser's while the server renders in the one
-      // `request.ts` sets — the two passes then disagree and hydration fails
-      // (React #418). Same constant on both sides keeps them equal.
       timeZone={APP_TIME_ZONE}
       onError={(error: { code: string; message?: string }): void => {
         if (
@@ -45,8 +41,7 @@ export const I18nProvider = ({ children, messages, locale }: Props) => {
           error.code === IntlErrorCode.ENVIRONMENT_FALLBACK
         ) {
           // MISSING_MESSAGE: natural keys strategy — sweep back later for translations
-          // ENVIRONMENT_FALLBACK: `now` still falls back client-side, which is
-          // non-fatal (relative times are rendered after mount)
+          // ENVIRONMENT_FALLBACK: `now` fallbacks are non-fatal client-side
           return;
         }
         logger.error('NextIntlClientProvider error', {

@@ -11,13 +11,6 @@ import {
 
 const originalTimeZone = process.env.TZ;
 
-/**
- * Re-runs `read` with the process pinned to `timeZone`.
- *
- * Node re-reads `process.env.TZ` on the next date/Intl operation, so this
- * reproduces what a browser west of UTC renders while the server sits in UTC —
- * the exact pair of renders that has to agree for hydration to succeed.
- */
 const inTimeZone = <T>(timeZone: string, read: () => T): T => {
   process.env.TZ = timeZone;
   try {
@@ -31,8 +24,6 @@ afterEach(() => {
   process.env.TZ = originalTimeZone;
 });
 
-// Production stores phase dates at midnight Eastern, so the UTC instant lands
-// in the small hours — the window where an unpinned formatter disagrees.
 const MIDNIGHT_EASTERN = '2026-07-06T04:00:00.000Z';
 
 describe('formatDate', () => {
@@ -68,9 +59,6 @@ describe('formatDate', () => {
 });
 
 describe('formatDeadline', () => {
-  // A phase end is enforced at this exact instant: the transition is scheduled
-  // for it and the cron fires the moment it comes due. So the string has to
-  // tell each viewer the wall-clock time they actually have to beat.
   it('gives each viewer their own wall-clock cutoff for one instant', () => {
     expect(formatDeadline(MIDNIGHT_EASTERN, 'en-US', 'America/New_York')).toBe(
       'Jul 6, 2026, 12:00 AM EDT',

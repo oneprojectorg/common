@@ -53,9 +53,8 @@ export function getCurrencySymbol(currency: string): string {
   if (!isValidCurrencyCode(currency)) {
     return currency;
   }
-  // Named locale, not the runtime default: the default is the server's during
-  // SSR and the browser's on the client, and the two disagree on the symbol
-  // for some currency/locale pairs ("US$" vs "$"), which fails hydration.
+  // Fixed locale: server and browser defaults can differ ("US$" vs "$") and
+  // break hydration.
   const part = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency,

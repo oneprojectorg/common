@@ -31,7 +31,6 @@ function App() {
   );
 }
 
-/** Makes the "browser" report a zone that differs from the pinned server one. */
 function stubViewerTimeZone(timeZone: string) {
   const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(

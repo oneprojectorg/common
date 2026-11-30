@@ -1,16 +1,8 @@
 /**
- * Shared formatting utilities for consistent display across the application.
- *
- * Every helper here names its locale and time zone rather than letting `Intl`
- * fall back to the runtime default. The default is the server's during SSR and
- * the browser's on the client, so an implicit one makes the two renders
- * disagree and hydration fails (React #418).
+ * Shared formatting utilities for consistent display across the application
  */
 import { APP_TIME_ZONE } from '@/lib/i18n/config';
 
-/**
- * Format a plain number using locale-aware grouping.
- */
 export function formatNumber(value: number, locale: string = 'en-US'): string {
   return new Intl.NumberFormat(locale).format(value);
 }
@@ -52,11 +44,7 @@ export function formatAwardedAmount({
 }
 
 /**
- * Format single date using locale-aware formatting.
- *
- * Renders in `APP_TIME_ZONE` unless `options` names another one. Pass an
- * explicit `timeZone` only for a value that is genuinely local to the viewer
- * and rendered after mount.
+ * Format single date using locale-aware formatting
  */
 export function formatDate(
   dateString: string | null | undefined,
@@ -78,18 +66,8 @@ export function formatDate(
 }
 
 /**
- * Format a moment the viewer has to act before — a phase close, a results
- * announcement.
- *
- * Always carries the time and the zone, because a phase end is enforced at an
- * exact instant: `buildExpectedTransitions` schedules the transition at the
- * stored `endDate` and the cron in `transitionMonitor` fires it the moment it
- * comes due. Rendering only the calendar day tells a viewer west of the zone
- * the date was picked in that they have until the end of a day that is already
- * over for the process.
- *
- * Pass `timeZone` from `useDisplayTimeZone()` so the string is the viewer's
- * own wall-clock time once mounted.
+ * Includes the time and zone: phases end at an exact instant, not at the end
+ * of a day.
  */
 export const DEADLINE_FORMAT = {
   year: 'numeric',
@@ -165,11 +143,8 @@ export function formatFileSize(bytes: number): string {
 }
 
 /**
- * Date-time format options for a full timestamp, with no zone of its own.
- *
- * Used with next-intl's `useFormatter().dateTime()`. Pair it with
- * `useDisplayTimeZone()` at the call site so the timestamp renders in the
- * viewer's zone after mount without breaking hydration.
+ * Date-time format options for next-intl's `useFormatter().dateTime()`.
+ * Pair with `useDisplayTimeZone()` for the zone.
  */
 export const DATE_TIME_FORMAT = {
   year: 'numeric',

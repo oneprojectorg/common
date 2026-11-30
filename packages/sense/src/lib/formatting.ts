@@ -1,8 +1,5 @@
-// Date-only labels (phase ranges in steppers and cards) must format
-// identically on the server and in the browser or hydration fails (React #418):
-// "2026-07-06T04:00:00Z" is "Jul 6" in UTC and "Jul 5" in America/Los_Angeles.
-// An unset `timeZone` resolves to the runtime's, which differs between the two
-// passes, so pin it. Matches the app's next-intl `timeZone`.
+// Pinned so server and client render the same day. Matches the app's
+// `APP_TIME_ZONE`.
 const DISPLAY_TIME_ZONE = 'UTC';
 
 export function formatDate(dateString: string, locale: string = 'en-US') {
