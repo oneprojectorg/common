@@ -6,19 +6,18 @@ import { describe, expect, it } from 'vitest';
 import { loadPhaseRows } from '../../../test/helpers/phaseTestUtils';
 import { createAuthenticatedCaller } from '../../../test/supabase-utils';
 
+// A current phase id that names no phase of the decision.
+const DELETED_PHASE_ID = 'deleted-phase';
+
 describe.concurrent("a draft decision's current phase", () => {
   it('moves to the new first phase when the first phase is deleted', async ({
     task,
     onTestFinished,
   }) => {
-    const { instanceId, adminCaller, rows } = await setupDraft(
+    const { instanceId, adminCaller, first, second } = await setupDraft(
       task,
       onTestFinished,
     );
-    const [first, second] = rows;
-    if (!first || !second) {
-      throw new Error('Fixture needs two phases');
-    }
     expect(await loadCurrentPhaseId(instanceId)).toBe(first.data.phaseId);
 
     await adminCaller.decision.deletePhase({ phaseId: first.id });
@@ -30,66 +29,104 @@ describe.concurrent("a draft decision's current phase", () => {
     task,
     onTestFinished,
   }) => {
-    const { instanceId, adminCaller, rows } = await setupDraft(
+    const { instanceId, adminCaller, first, second } = await setupDraft(
       task,
       onTestFinished,
     );
-    const last = rows.at(-1);
-    if (!last || rows.length < 2) {
-      throw new Error('Fixture needs two phases');
-    }
-
-    await adminCaller.decision.reorderPhases({
-      instanceId,
-      phases: [last, ...rows.slice(0, -1)].map(({ id }) => ({ phaseId: id })),
-    });
-
-    expect(await loadCurrentPhaseId(instanceId)).toBe(last.data.phaseId);
-  });
-
-  it('is the first phase once published, even when it named a deleted phase', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { instanceId, adminCaller, rows } = await setupDraft(
-      task,
-      onTestFinished,
-    );
-    await db
-      .update(processInstances)
-      .set({ currentStateId: 'deleted-phase' })
-      .where(eq(processInstances.id, instanceId));
-
-    await adminCaller.decision.updateDecisionInstance({
-      instanceId,
-      status: ProcessStatus.PUBLISHED,
-    });
-
-    expect(await loadCurrentPhaseId(instanceId)).toBe(rows[0]?.data.phaseId);
-  });
-
-  it('stays put on a published decision when its phases are reordered', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { instanceId, adminCaller, rows } = await setupDraft(
-      task,
-      onTestFinished,
-    );
-    await adminCaller.decision.updateDecisionInstance({
-      instanceId,
-      status: ProcessStatus.PUBLISHED,
-    });
-    const [first, second] = rows;
-    if (!first || !second) {
-      throw new Error('Fixture needs two phases');
-    }
 
     await adminCaller.decision.reorderPhases({
       instanceId,
       phases: [second, first].map(({ id }) => ({ phaseId: id })),
     });
 
+    expect(await loadCurrentPhaseId(instanceId)).toBe(second.data.phaseId);
+  });
+
+  it('moves to a phase created at the top', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, testData } = await setupDraft(
+      task,
+      onTestFinished,
+    );
+
+    const created = await adminCaller.decision.createPhase({
+      instanceId,
+      name: 'Kickoff',
+      sortOrder: 0,
+    });
+    testData.trackProfileForCleanup(created.profileId);
+
+    const [top] = await loadPhaseRows(instanceId);
+    expect(top?.id).toBe(created.id);
+    expect(await loadCurrentPhaseId(instanceId)).toBe(
+      top?.data.phaseId ?? top?.slug,
+    );
+  });
+
+  it('is the first phase once published, even when it named a deleted phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, first } = await setupDraft(
+      task,
+      onTestFinished,
+    );
+    await setCurrentPhaseId(instanceId, DELETED_PHASE_ID);
+    expect(await loadCurrentPhaseId(instanceId)).toBe(DELETED_PHASE_ID);
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    expect(await loadCurrentPhaseId(instanceId)).toBe(first.data.phaseId);
+  });
+
+  it('is the first phase of the order a publishing save writes', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, first, second } = await setupDraft(
+      task,
+      onTestFinished,
+    );
+    await setCurrentPhaseId(instanceId, DELETED_PHASE_ID);
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+      phases: [second, first].map(({ data }) => ({
+        phaseId: data.phaseId ?? '',
+      })),
+    });
+
+    expect(await loadCurrentPhaseId(instanceId)).toBe(second.data.phaseId);
+  });
+
+  it('stays put on a published decision when its phases are reordered', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, first, second } = await setupDraft(
+      task,
+      onTestFinished,
+    );
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    await adminCaller.decision.reorderPhases({
+      instanceId,
+      phases: [second, first].map(({ id }) => ({ phaseId: id })),
+    });
+
+    expect((await loadPhaseRows(instanceId)).map(({ id }) => id)).toEqual([
+      second.id,
+      first.id,
+    ]);
     expect(await loadCurrentPhaseId(instanceId)).toBe(first.data.phaseId);
   });
 });
@@ -104,13 +141,25 @@ const setupDraft = async (
     grantAccess: true,
   });
   const instanceId = setup.instance.instance.id;
+  const [first, second] = await loadPhaseRows(instanceId);
+  if (!first || !second) {
+    throw new Error('Fixture needs two phases');
+  }
 
   return {
+    testData,
     instanceId,
     adminCaller: await createAuthenticatedCaller(setup.userEmail),
-    rows: await loadPhaseRows(instanceId),
+    first,
+    second,
   };
 };
+
+const setCurrentPhaseId = (instanceId: string, currentStateId: string) =>
+  db
+    .update(processInstances)
+    .set({ currentStateId })
+    .where(eq(processInstances.id, instanceId));
 
 const loadCurrentPhaseId = async (instanceId: string) => {
   const instance = await db.query.processInstances.findFirst({
