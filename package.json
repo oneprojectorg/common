@@ -157,6 +157,7 @@
       "@types/react-dom": "$@types/react-dom",
       "@types/three": "$@types/three",
       "@xyflow/react": "$@xyflow/react",
+      "axios": "^1.21.1",
       "concurrently": "$concurrently",
       "cookie": "$cookie",
       "cross-env": "$cross-env",
