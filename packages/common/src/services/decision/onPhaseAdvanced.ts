@@ -4,6 +4,7 @@ import {
 } from '@op/analytics';
 import { Events, event } from '@op/events';
 import { logger } from '@op/logging';
+import { waitUntil } from '@vercel/functions';
 
 import type { AdvancePhaseResult } from './advancePhase';
 import { processResults } from './processResults';
@@ -95,9 +96,13 @@ function trackPhaseAdvanced({
         $process_person_profile: false,
       };
 
-  void trackPhaseTransitionConfirmed(distinctId, input.instanceId, properties);
+  waitUntil(
+    trackPhaseTransitionConfirmed(distinctId, input.instanceId, properties),
+  );
 
   if (isResultsPhase) {
-    void trackResultsPhaseReached(distinctId, input.instanceId, properties);
+    waitUntil(
+      trackResultsPhaseReached(distinctId, input.instanceId, properties),
+    );
   }
 }
