@@ -21,6 +21,7 @@ interface SaveHook {
 interface Save {
   input: unknown;
   onSuccess?: () => void;
+  onError?: () => void;
 }
 
 const { query, toast, logger } = vi.hoisted(() => {
@@ -75,8 +76,8 @@ vi.mock('@op/api/client', () => ({
           query.saveHook = hook;
           return {
             isPending: query.pending,
-            mutate: (input: unknown, call?: { onSuccess?: () => void }) => {
-              query.saves.push({ input, onSuccess: call?.onSuccess });
+            mutate: (input: unknown, call?: Omit<Save, 'input'>) => {
+              query.saves.push({ input, ...call });
             },
           };
         },
@@ -369,6 +370,29 @@ describe('ProcessAdminPhasePage', () => {
     expect(
       screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
     ).toBe(false);
+  });
+
+  it('drops a rename undone during a save that fails, so a later rename elsewhere shows', () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    query.pending = true;
+    rerender(page('a1b2c3d4'));
+    rename('Shortlisting', 'Review');
+
+    query.pending = false;
+    rerender(page('a1b2c3d4'));
+    act(() => query.saves[0]?.onError?.());
+
+    query.phases = [{ ...review, name: 'Panel review' }];
+    rerender(page('a1b2c3d4'));
+
+    expect(heading()).toBe('Panel review');
+    expect(
+      screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
+    ).toBe(true);
   });
 
   it('shows the saved name once an unsaved rename gets locked', () => {

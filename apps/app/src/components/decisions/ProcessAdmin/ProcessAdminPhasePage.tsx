@@ -163,11 +163,16 @@ function PhaseEditor({
       return;
     }
     const sentName = name;
+    const previousName = savedName;
     savePhase.mutate(
       { phaseId: rowId, name: sentName },
       {
         onSuccess: () =>
           setDraftName((current) => (current === sentName ? null : current)),
+        onError: () =>
+          setDraftName((current) =>
+            current === previousName ? null : current,
+          ),
       },
     );
   };
