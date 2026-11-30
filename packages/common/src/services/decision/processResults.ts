@@ -32,11 +32,14 @@ export async function processResults({
   tx,
   instance,
   allocations,
+  proposalIds,
 }: {
   processInstanceId: string;
   tx?: DbClient;
   instance?: PhaseScopedInstance;
   allocations?: ReadonlyMap<string, number>;
+  /** The winners, when the caller settled them; otherwise the phase's members. */
+  proposalIds?: readonly string[];
 }): Promise<string> {
   if (tx) {
     return runProcessResults({
@@ -44,6 +47,7 @@ export async function processResults({
       processInstanceId,
       preloadedInstance: instance,
       allocations,
+      proposalIds,
     });
   }
 
@@ -54,6 +58,7 @@ export async function processResults({
         processInstanceId,
         preloadedInstance: instance,
         allocations,
+        proposalIds,
       }),
     );
   } catch (error) {
@@ -85,11 +90,13 @@ async function runProcessResults({
   processInstanceId,
   preloadedInstance,
   allocations,
+  proposalIds,
 }: {
   tx: DbClient;
   processInstanceId: string;
   preloadedInstance?: PhaseScopedInstance;
   allocations?: ReadonlyMap<string, number>;
+  proposalIds?: readonly string[];
 }): Promise<string> {
   const resolvedInstance =
     preloadedInstance ??
@@ -100,7 +107,9 @@ async function runProcessResults({
   }
 
   const [selectedProposalIds, voterCount] = await Promise.all([
-    getProposalIdsForPhase({ instance: resolvedInstance, db: tx }),
+    proposalIds
+      ? [...proposalIds]
+      : getProposalIdsForPhase({ instance: resolvedInstance, db: tx }),
     fetchVoterCount({ db: tx, processInstanceId }),
   ]);
 

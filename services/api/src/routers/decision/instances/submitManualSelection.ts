@@ -15,7 +15,8 @@ import { trackManualSelectionSubmitted } from '../../../utils/analytics';
 
 const submitManualSelectionInputSchema = z.object({
   processInstanceId: z.uuid(),
-  proposalIds: z.array(z.uuid()).min(1),
+  // Empty confirms a selection that advances nothing.
+  proposalIds: z.array(z.uuid()),
   resultNotifications: resultNotificationMessagesSchema.optional(),
   // Validated in the service.
   allocations: z.array(proposalAllocationSchema).optional(),

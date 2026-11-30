@@ -25,7 +25,9 @@ import { isEveryCategoryDevelopConfirmed } from './developLock';
 import { getPhases } from './instancePhases';
 import { lockProcessInstanceOrThrow } from './lockProcessInstance';
 import { activeProposalPredicate } from './phaseEligibility';
+import { processResults } from './processResults';
 import type { PublishDevelopedProposalsResult } from './schemas/developSources';
+import { isLastPhase } from './schemas/instanceData';
 import type {
   ManualSelectionAudit,
   TransitionData,
@@ -40,7 +42,8 @@ import { isDevelopPhase } from './utils/phaseSettings';
  * live `developed` edge) that are hidden become visible, and the inbound
  * transition gets the `manualSelection` stamp that `submitManualSelection`
  * writes, with no proposal attached. That stamp confirms the selections of
- * the phase, which closes the develop window.
+ * the phase, which closes the develop window. A pipeline selection held for
+ * approval is replaced: its attachments are removed and the hold cleared.
  */
 export async function publishDevelopedProposals({
   processInstanceId,
@@ -155,21 +158,29 @@ export async function publishDevelopedProposals({
         );
       }
 
-      const attached = await tx
-        .select({ proposalId: decisionTransitionProposals.proposalId })
-        .from(decisionTransitionProposals)
-        .where(
-          eq(decisionTransitionProposals.transitionHistoryId, latestRow.id),
-        )
-        .limit(1);
+      if (latestRow.selectionConfirmedAt === null) {
+        // Publishing is the admin's confirmation here: the developed entries
+        // replace the pipeline's held picks, as an admin's selection would.
+        await tx
+          .delete(decisionTransitionProposals)
+          .where(
+            eq(decisionTransitionProposals.transitionHistoryId, latestRow.id),
+          );
+      } else {
+        const attached = await tx
+          .select({ proposalId: decisionTransitionProposals.proposalId })
+          .from(decisionTransitionProposals)
+          .where(
+            eq(decisionTransitionProposals.transitionHistoryId, latestRow.id),
+          )
+          .limit(1);
 
-      // A settled selection, or proposals a pipeline attached, confirm the
-      // phase already; the attachments cover transitions the previous
-      // deployment wrote during the rollout without selectionConfirmedAt.
-      if (latestRow.selectionConfirmedAt !== null || attached.length > 0) {
-        throw new ValidationError(
-          'Developed proposals cannot be published for this phase',
-        );
+        // Proposals attached by a selection pipeline confirm the phase already.
+        if (attached.length > 0) {
+          throw new ValidationError(
+            'Developed proposals cannot be published for this phase',
+          );
+        }
       }
 
       const everyCategoryConfirmed = await isEveryCategoryDevelopConfirmed({
@@ -184,36 +195,33 @@ export async function publishDevelopedProposals({
         );
       }
 
+      // A submitted, live entry developed from a source in this process.
+      const developedEntry = and(
+        eq(proposals.processInstanceId, processInstanceId),
+        eq(proposals.status, ProposalStatus.SUBMITTED),
+        activeProposalPredicate(proposals),
+        exists(
+          tx
+            .select({ id: proposalRelationships.id })
+            .from(proposalRelationships)
+            .where(
+              and(
+                eq(proposalRelationships.processInstanceId, processInstanceId),
+                eq(proposalRelationships.targetProposalId, proposals.id),
+                eq(
+                  proposalRelationships.relationshipType,
+                  ProposalRelationshipType.DEVELOPED,
+                ),
+                isNull(proposalRelationships.deletedAt),
+              ),
+            ),
+        ),
+      );
+
       const published = await tx
         .update(proposals)
         .set({ visibility: Visibility.VISIBLE })
-        .where(
-          and(
-            eq(proposals.processInstanceId, processInstanceId),
-            eq(proposals.status, ProposalStatus.SUBMITTED),
-            eq(proposals.visibility, Visibility.HIDDEN),
-            activeProposalPredicate(proposals),
-            exists(
-              tx
-                .select({ id: proposalRelationships.id })
-                .from(proposalRelationships)
-                .where(
-                  and(
-                    eq(
-                      proposalRelationships.processInstanceId,
-                      processInstanceId,
-                    ),
-                    eq(proposalRelationships.targetProposalId, proposals.id),
-                    eq(
-                      proposalRelationships.relationshipType,
-                      ProposalRelationshipType.DEVELOPED,
-                    ),
-                    isNull(proposalRelationships.deletedAt),
-                  ),
-                ),
-            ),
-          ),
-        )
+        .where(and(developedEntry, eq(proposals.visibility, Visibility.HIDDEN)))
         .returning({ id: proposals.id });
 
       const confirmedAt = new Date();
@@ -232,6 +240,26 @@ export async function publishDevelopedProposals({
             : {}),
         })
         .where(eq(stateTransitionHistory.id, latestRow.id));
+
+      // On the last phase, publishing is what settles the decision: record the
+      // developed entries it confirmed as the results, as a manual selection
+      // does. The phase also holds entries publishing left hidden, so its
+      // members are not the winners.
+      if (isLastPhase(currentStateId, phases)) {
+        // Every visible developed entry wins, including any that were never
+        // hidden (the phase may not hide entries by default).
+        const winners = await tx
+          .select({ id: proposals.id })
+          .from(proposals)
+          .where(
+            and(developedEntry, eq(proposals.visibility, Visibility.VISIBLE)),
+          );
+        await processResults({
+          processInstanceId,
+          tx,
+          proposalIds: winners.map(({ id }) => id),
+        });
+      }
 
       return {
         previousPhaseId: previousPhase.phaseId,
