@@ -134,36 +134,28 @@ function DetailsSection({
   const nameId = useId();
   const counterId = useId();
   const errorId = useId();
-  const [draft, setDraft] = useState(name);
-  const [isDirty, setIsDirty] = useState(false);
-  const [seenName, setSeenName] = useState(name);
+  const [edit, setEdit] = useState<string | null>(null);
   const saveInstance = useSaveInstance(slug);
-
-  // A rename that lands from elsewhere replaces an untouched draft; a draft
-  // being typed keeps the user's text.
-  if (name !== seenName) {
-    setSeenName(name);
-    if (!isDirty) {
-      setDraft(name);
-    }
-  }
+  const savingName = saveInstance.isPending
+    ? saveInstance.variables.name
+    : undefined;
+  const draft = edit ?? savingName ?? name;
 
   const trimmed = draft.trim();
   const isTooShort = trimmed.length < PROCESS_NAME_MIN_LENGTH;
 
-  // Enter and the blur that follows both land here; the dirty flag makes the
+  // Enter and the blur that follows both land here; clearing the edit makes the
   // second a no-op.
   const commitName = () => {
-    if (!isDirty || isTooShort) {
+    if (edit === null || isTooShort) {
       return;
     }
-    setIsDirty(false);
-    setDraft(trimmed);
+    setEdit(null);
     if (trimmed !== name) {
       // A failed save keeps the typed name and lets the next blur or Enter retry it.
       saveInstance.mutate(
         { instanceId, name: trimmed },
-        { onError: () => setIsDirty(true) },
+        { onError: () => setEdit((current) => current ?? trimmed) },
       );
     }
   };
@@ -194,10 +186,7 @@ function DetailsSection({
           dir="auto"
           aria-invalid={isTooShort || undefined}
           aria-describedby={isTooShort ? `${counterId} ${errorId}` : counterId}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setIsDirty(true);
-          }}
+          onChange={(event) => setEdit(event.target.value)}
           onBlur={commitName}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
