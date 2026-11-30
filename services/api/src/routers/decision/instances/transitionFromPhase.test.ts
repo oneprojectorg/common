@@ -82,19 +82,22 @@ describe('transitionFromPhase', () => {
 
     expect(dbInstance!.currentStateId).toBe('final');
 
-    const { authUserId } = await caller.account.getMyAccount();
+    const account = await caller.account.getMyAccount();
+    if (!account) {
+      throw new Error('Expected the caller to have an account');
+    }
     const expectedPhaseProperties = expect.objectContaining({
       from_phase_id: 'initial',
       to_phase_id: 'final',
       trigger: 'manual',
     });
     expect(trackPhaseTransitionConfirmed).toHaveBeenCalledWith(
-      authUserId,
+      account.authUserId,
       instance.instance.id,
       expectedPhaseProperties,
     );
     expect(trackResultsPhaseReached).toHaveBeenCalledWith(
-      authUserId,
+      account.authUserId,
       instance.instance.id,
       expectedPhaseProperties,
     );
