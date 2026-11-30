@@ -1,7 +1,7 @@
 import type { ProcessInstance, Proposal } from '@op/db/schema';
 
 import { CommonError, ValidationError } from '../../utils';
-import { getFieldUnit } from './fieldUnit';
+import { getFieldUnit, getUnitLabel, isSameUnit } from './fieldUnit';
 import {
   type ProposalCostResult,
   ProposalCostUnavailableError,
@@ -18,7 +18,8 @@ import { getVoterCostField } from './utils/phaseSettings';
 /**
  * Priced from the live documents, as ballots are, each proposal against its
  * own form. A proposal whose form does not price the cost field gets an error,
- * never a free pass.
+ * never a free pass. So does every proposal when the forms price the field in
+ * different units: one budget cannot count them together.
  */
 export async function getPhaseProposalCosts({
   instanceData,
@@ -48,20 +49,39 @@ export async function getPhaseProposalCosts({
     }
   }
 
-  const priced = await Promise.all(
-    [...byTemplate].map(
-      async ([proposalTemplate, group]): Promise<
-        Array<[string, number | null | CommonError]>
-      > => {
-        const unit = getFieldUnit(
-          proposalTemplate?.properties?.[voterCostField],
-        );
+  const groups = [...byTemplate].map(([proposalTemplate, group]) => ({
+    proposalTemplate,
+    group,
+    unit: getFieldUnit(proposalTemplate?.properties?.[voterCostField]),
+  }));
+  const units = groups.flatMap(({ unit }) => (unit ? [unit] : []));
+  const [firstUnit] = units;
+  const mixedUnits =
+    firstUnit !== undefined &&
+    units.some((unit) => !isSameUnit(unit, firstUnit));
+  const unitLabels = [...new Set(units.map(getUnitLabel))].join(', ');
 
+  const priced = await Promise.all(
+    groups.map(
+      async ({
+        proposalTemplate,
+        group,
+        unit,
+      }): Promise<Array<[string, number | null | CommonError]>> => {
         if (!unit) {
           return group.map((proposal) => [
             proposal.id,
             new ValidationError(
               `Selection is misconfigured: "${voterCostField}" is not a priced field on the form of "${parseProposalData(proposal.proposalData).title ?? proposal.id}".`,
+            ),
+          ]);
+        }
+
+        if (mixedUnits) {
+          return group.map((proposal) => [
+            proposal.id,
+            new ValidationError(
+              `Selection is misconfigured: the proposals price "${voterCostField}" in different units (${unitLabels}), so one budget cannot count them together.`,
             ),
           ]);
         }

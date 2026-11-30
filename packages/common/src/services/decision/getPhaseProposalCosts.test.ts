@@ -3,7 +3,7 @@ import {
   TestDecisionsDataManager,
   schemaWithRankedBudgetPipeline,
 } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
+import { db, eq, inArray } from '@op/db/client';
 import {
   ProcessStatus,
   ProposalStatus,
@@ -22,6 +22,21 @@ const unpricedTemplate = {
   properties: {
     title: { type: 'string', 'x-format': 'short-text' },
     budget: { type: 'string', 'x-format': 'short-text' },
+  },
+};
+
+const euroTemplate = {
+  type: 'object',
+  properties: {
+    title: { type: 'string', 'x-format': 'short-text' },
+    budget: {
+      type: 'object',
+      'x-format': 'money',
+      properties: {
+        amount: { type: 'number' },
+        currency: { type: 'string', default: 'EUR' },
+      },
+    },
   },
 };
 
@@ -173,5 +188,58 @@ describe.concurrent('getPhaseProposalCosts', () => {
     });
 
     expect(costs.get(created.id)).toBeInstanceOf(ValidationError);
+  });
+
+  it('gives every proposal an error when their forms price in different units', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance, votingPhase } = await seedInstance(
+      testData,
+      schemaWithRankedBudgetPipeline,
+    );
+    const [dollars, euros] = await Promise.all(
+      ['Dollars', 'Euros'].map((title) =>
+        testData.createProposal({
+          userEmail: setup.userEmail,
+          processInstanceId: instance.id,
+          proposalData: { title: `${title} ${task.id}` },
+          status: ProposalStatus.SUBMITTED,
+        }),
+      ),
+    );
+    if (!dollars || !euros) {
+      throw new Error('Proposals not created');
+    }
+    const [formSchema] = await db
+      .insert(formSchemas)
+      .values({
+        processInstanceId: instance.id,
+        name: `Euro form ${task.id}`,
+        schema: euroTemplate,
+      })
+      .returning({ id: formSchemas.id });
+    if (!formSchema) {
+      throw new Error('Form schema not created');
+    }
+    await db
+      .update(proposals)
+      .set({ formSchemaId: formSchema.id })
+      .where(eq(proposals.id, euros.id));
+    const rows = await db
+      .select()
+      .from(proposals)
+      .where(inArray(proposals.id, [dollars.id, euros.id]));
+
+    const costs = await getPhaseProposalCosts({
+      instanceData: instance.instanceData,
+      processId: instance.processId,
+      phase: votingPhase,
+      proposals: rows,
+    });
+
+    expect(costs.get(dollars.id)).toBeInstanceOf(ValidationError);
+    expect(costs.get(euros.id)).toBeInstanceOf(ValidationError);
   });
 });

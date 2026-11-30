@@ -580,6 +580,7 @@ function makeVotes({
     abstainCount: 0,
     approvalRate: 0,
     rankCounts: {},
+    rankedVoteCount: 0,
     votes: [],
   };
 }
