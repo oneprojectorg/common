@@ -18,11 +18,11 @@ describe.concurrent("a draft decision's current phase", () => {
       task,
       onTestFinished,
     );
-    expect(await loadCurrentPhaseId(instanceId)).toBe(first.data.phaseId);
+    expect(await loadCurrentPhaseId(instanceId)).toBe(first.phaseId);
 
     await adminCaller.decision.deletePhase({ phaseId: first.id });
 
-    expect(await loadCurrentPhaseId(instanceId)).toBe(second.data.phaseId);
+    expect(await loadCurrentPhaseId(instanceId)).toBe(second.phaseId);
   });
 
   it('moves to whichever phase a reorder puts first', async ({
@@ -39,7 +39,7 @@ describe.concurrent("a draft decision's current phase", () => {
       phases: [second, first].map(({ id }) => ({ phaseId: id })),
     });
 
-    expect(await loadCurrentPhaseId(instanceId)).toBe(second.data.phaseId);
+    expect(await loadCurrentPhaseId(instanceId)).toBe(second.phaseId);
   });
 
   it('moves to a phase created at the top', async ({
@@ -60,9 +60,8 @@ describe.concurrent("a draft decision's current phase", () => {
 
     const [top] = await loadPhaseRows(instanceId);
     expect(top?.id).toBe(created.id);
-    expect(await loadCurrentPhaseId(instanceId)).toBe(
-      top?.data.phaseId ?? top?.slug,
-    );
+    // A phase created here has no template key, so its profile slug is its id.
+    expect(await loadCurrentPhaseId(instanceId)).toBe(created.slug);
   });
 
   it('is the first phase once published, even when it named a deleted phase', async ({
@@ -81,7 +80,7 @@ describe.concurrent("a draft decision's current phase", () => {
       status: ProcessStatus.PUBLISHED,
     });
 
-    expect(await loadCurrentPhaseId(instanceId)).toBe(first.data.phaseId);
+    expect(await loadCurrentPhaseId(instanceId)).toBe(first.phaseId);
   });
 
   it('is the first phase of the order a publishing save writes', async ({
@@ -97,12 +96,10 @@ describe.concurrent("a draft decision's current phase", () => {
     await adminCaller.decision.updateDecisionInstance({
       instanceId,
       status: ProcessStatus.PUBLISHED,
-      phases: [second, first].map(({ data }) => ({
-        phaseId: data.phaseId ?? '',
-      })),
+      phases: [second, first].map(({ phaseId }) => ({ phaseId })),
     });
 
-    expect(await loadCurrentPhaseId(instanceId)).toBe(second.data.phaseId);
+    expect(await loadCurrentPhaseId(instanceId)).toBe(second.phaseId);
   });
 
   it('stays put on a published decision when its phases are reordered', async ({
@@ -127,7 +124,7 @@ describe.concurrent("a draft decision's current phase", () => {
       second.id,
       first.id,
     ]);
-    expect(await loadCurrentPhaseId(instanceId)).toBe(first.data.phaseId);
+    expect(await loadCurrentPhaseId(instanceId)).toBe(first.phaseId);
   });
 });
 
@@ -141,7 +138,13 @@ const setupDraft = async (
     grantAccess: true,
   });
   const instanceId = setup.instance.instance.id;
-  const [first, second] = await loadPhaseRows(instanceId);
+  const [first, second] = (await loadPhaseRows(instanceId)).map((row) => {
+    const { phaseId } = row.data;
+    if (!phaseId) {
+      throw new Error('Fixture phases need a template phase id');
+    }
+    return { ...row, phaseId };
+  });
   if (!first || !second) {
     throw new Error('Fixture needs two phases');
   }
