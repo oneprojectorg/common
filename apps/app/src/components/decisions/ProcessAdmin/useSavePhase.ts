@@ -40,9 +40,7 @@ export function useSavePhase(slug: string) {
         };
       });
       toast.success(t('phaseSaved'));
-      await utils.decision.getDecisionBySlug.invalidate({ slug }, undefined, {
-        cancelRefetch: false,
-      });
+      await utils.decision.getDecisionBySlug.invalidate({ slug });
     },
     onError: (error) => {
       logger.error('Phase save failed', { error });

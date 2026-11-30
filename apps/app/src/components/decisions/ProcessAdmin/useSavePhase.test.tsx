@@ -88,6 +88,15 @@ describe('useSavePhase', () => {
         },
       },
     });
-    expect(utils.decision.getDecisionBySlug.invalidate).toHaveBeenCalled();
+  });
+
+  it('restarts a refetch already in flight, so it cannot restore the old name', async () => {
+    renderHook(() => useSavePhase('community-fund'), { wrapper });
+
+    await captured.hook.onSuccess?.({ id: 'row-review', name: 'Shortlist' });
+
+    expect(utils.decision.getDecisionBySlug.invalidate).toHaveBeenCalledWith({
+      slug: 'community-fund',
+    });
   });
 });
