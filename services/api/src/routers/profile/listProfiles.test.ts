@@ -126,6 +126,8 @@ describe.concurrent('profile.list', () => {
       cursor = page.next;
       pages++;
     } while (cursor && ids.length <= expectedCount && pages <= expectedCount);
+    // A cursor left after the cap means paging never ended.
+    expect(cursor).toBeNull();
     return ids;
   };
 
