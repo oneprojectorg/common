@@ -1377,7 +1377,15 @@
       "showBelowBudgetLine": "{count, plural, one {Muuji # soo-jeedin oo ka hooseysa xadka miisaaniyadda} other {Muuji # soo-jeedimood oo ka hooseeya xadka miisaaniyadda}}",
       "valueOfTotal": "{value} <detail>ka mid ah {total}</detail>",
       "countSelectedNote": "Tirintu way dooratay kan.",
-      "countNotSelectedNote": "Tirintu ma dooran kan."
+      "countNotSelectedNote": "Tirintu ma dooran kan.",
+      "countIntroExampleLabel": "Tusaale leh laba soo-jeedin oo la sameeyay",
+      "countIntroSampleTitle1": "Dhismayaal hooska ah",
+      "countIntroSampleDetail1": "12 codbixiye ayaa kaalinta 1aad geliyay",
+      "countIntroSampleTitle2": "Meelaha baaskiilka la dhigo",
+      "countIntroSampleDetail2": "20 codbixiye ayaa kaalinta 4aad geliyay",
+      "countIntroBody": "Qayb kasta oo ka mid ah xariiqdu waa hal codbixiye. Doorashada 1aad waxay u dhigantaa 5 dhibcood, doorashada 2aad 4, sidaasna ku soco. Sidaas darteed 12 codbixiye oo Dhismayaal hooska ah geliyay kaalinta 1aad waxay ka adkaadaan 20 geliyay Meelaha baaskiilka la dhigo kaalinta 4aad. Soo-jeedinnada waxaa loo maalgeliyaa sida dhibcuhu u kala horreeyaan. Mid ka qaalisan lacagta hartay waa la boodaa, tirintuna waxay u gudubtaa kan xiga.",
+      "countIntroNote": "Tirintu sidan ayay u kala horraysiisay soo-jeedinnada. Beddel wax kasta oo aad u baahan tahay ka hor intaadan wadaagin.",
+      "countIntroAction": "Dib u eeg tirinta"
     },
     "proposals": {
       "amountRequested": "{amount} la codsaday",

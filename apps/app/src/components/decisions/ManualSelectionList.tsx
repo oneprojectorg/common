@@ -35,6 +35,7 @@ import {
   type SelectionFilters,
 } from './ManualSelectionToolbar';
 import { ProposalCardDialogProvider } from './ProposalCardDialogContext';
+import { RankedCountIntroDialog } from './RankedCountIntroDialog';
 import { SelectableProposalsTable } from './SelectableProposalsTable';
 import { SelectionCountStats } from './SelectionCountStats';
 import { SelectionFooter } from './SelectionFooter';
@@ -401,6 +402,7 @@ export const ManualSelectionList = ({
   return (
     <ProposalCardDialogProvider mergePhaseId={previousPhaseId}>
       <div className="relative flex flex-col gap-6 pb-20">
+        {hasCount ? <RankedCountIntroDialog instanceId={instanceId} /> : null}
         {hasCount ? (
           <SelectionCountStats
             processInstanceId={instanceId}

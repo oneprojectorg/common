@@ -1377,7 +1377,15 @@
       "showBelowBudgetLine": "{count, plural, one {# javaslat megjelenítése a költségvetési vonal alatt} other {# javaslat megjelenítése a költségvetési vonal alatt}}",
       "valueOfTotal": "{value} <detail>/ {total}</detail>",
       "countSelectedNote": "A számlálás kiválasztotta ezt a javaslatot.",
-      "countNotSelectedNote": "A számlálás nem választotta ki ezt a javaslatot."
+      "countNotSelectedNote": "A számlálás nem választotta ki ezt a javaslatot.",
+      "countIntroExampleLabel": "Példa két kitalált javaslattal",
+      "countIntroSampleTitle1": "Árnyékolók",
+      "countIntroSampleDetail1": "12 szavazó az 1. helyre rangsorolta",
+      "countIntroSampleTitle2": "Kerékpártárolók",
+      "countIntroSampleDetail2": "20 szavazó a 4. helyre rangsorolta",
+      "countIntroBody": "A sáv minden darabja egy szavazó. Az 1. hely 5 pontot ér, a 2. hely 4-et, és így tovább. Ezért az a 12 szavazó, aki az Árnyékolókat az 1. helyre tette, megelőzi azt a 20-at, aki a Kerékpártárolókat a 4. helyre tette. A javaslatok a pontok sorrendjében kapnak támogatást. Amelyik többe kerül, mint a megmaradt pénz, az kimarad, és a számlálás a következőre lép.",
+      "countIntroNote": "A számlálás így rendezte sorba a javaslatokat. Megosztás előtt módosítson bármit, amit szükséges.",
+      "countIntroAction": "A számlálás áttekintése"
     },
     "proposals": {
       "amountRequested": "{amount} igényelve",

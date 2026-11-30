@@ -1377,7 +1377,15 @@
       "showBelowBudgetLine": "{count, plural, one {Mostrar # proposta abaixo da linha do orçamento} other {Mostrar # propostas abaixo da linha do orçamento}}",
       "valueOfTotal": "{value} <detail>de {total}</detail>",
       "countSelectedNote": "A contagem selecionou esta proposta.",
-      "countNotSelectedNote": "A contagem não selecionou esta proposta."
+      "countNotSelectedNote": "A contagem não selecionou esta proposta.",
+      "countIntroExampleLabel": "Um exemplo com duas propostas inventadas",
+      "countIntroSampleTitle1": "Estruturas de sombra",
+      "countIntroSampleDetail1": "12 votantes colocaram-na em 1.º lugar",
+      "countIntroSampleTitle2": "Bicicletários",
+      "countIntroSampleDetail2": "20 votantes colocaram-na em 4.º lugar",
+      "countIntroBody": "Cada pedaço de uma barra é um votante. Uma 1.ª escolha vale 5 pontos, uma 2.ª escolha 4, e assim por diante. Por isso, 12 votantes que colocaram Estruturas de sombra em 1.º lugar superam 20 que colocaram Bicicletários em 4.º. As propostas são financiadas por ordem de pontos. Uma que custe mais do que o dinheiro restante é ignorada, e a contagem passa para a seguinte.",
+      "countIntroNote": "A contagem ordenou as propostas desta forma. Altere o que for preciso antes de partilhar.",
+      "countIntroAction": "Rever a contagem"
     },
     "proposals": {
       "amountRequested": "{amount} solicitado",

@@ -1377,7 +1377,15 @@
       "showBelowBudgetLine": "{count, plural, one {Afficher # proposition sous la ligne budgétaire} other {Afficher # propositions sous la ligne budgétaire}}",
       "valueOfTotal": "{value} <detail>sur {total}</detail>",
       "countSelectedNote": "Le décompte a sélectionné cette proposition.",
-      "countNotSelectedNote": "Le décompte n’a pas sélectionné cette proposition."
+      "countNotSelectedNote": "Le décompte n’a pas sélectionné cette proposition.",
+      "countIntroExampleLabel": "Un exemple avec deux propositions inventées",
+      "countIntroSampleTitle1": "Structures d’ombrage",
+      "countIntroSampleDetail1": "12 votants l’ont classée 1re",
+      "countIntroSampleTitle2": "Supports à vélos",
+      "countIntroSampleDetail2": "20 votants l’ont classée 4e",
+      "countIntroBody": "Chaque segment d’une barre représente un votant. Un 1er choix vaut 5 points, un 2e choix 4, et ainsi de suite. Ainsi, 12 votants qui ont classé Structures d’ombrage 1re l’emportent sur 20 qui ont classé Supports à vélos 4e. Les propositions sont financées dans l’ordre des points. Celle qui coûte plus que l’argent restant est ignorée, et le décompte passe à la suivante.",
+      "countIntroNote": "Le décompte a classé les propositions de cette façon. Modifiez ce qu’il faut avant de partager.",
+      "countIntroAction": "Examiner le décompte"
     },
     "proposals": {
       "amountRequested": "{amount} demandé",

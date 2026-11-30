@@ -1377,7 +1377,15 @@
       "showBelowBudgetLine": "{count, plural, one {Show # proposal below the budget line} other {Show # proposals below the budget line}}",
       "valueOfTotal": "{value} <detail>of {total}</detail>",
       "countSelectedNote": "The count selected this.",
-      "countNotSelectedNote": "The count did not select this."
+      "countNotSelectedNote": "The count did not select this.",
+      "countIntroExampleLabel": "An example with two made-up proposals",
+      "countIntroSampleTitle1": "Shade structures",
+      "countIntroSampleDetail1": "12 voters ranked it 1st",
+      "countIntroSampleTitle2": "Bike racks",
+      "countIntroSampleDetail2": "20 voters ranked it 4th",
+      "countIntroBody": "Each piece of a bar is one voter. A 1st choice is worth 5 points, a 2nd choice 4, and so on. So 12 voters who ranked Shade structures 1st beat 20 who ranked Bike racks 4th. Proposals are funded in points order. One that costs more than the money left is skipped, and the count moves on to the next.",
+      "countIntroNote": "The count ordered the proposals this way. Change anything you need to before you share.",
+      "countIntroAction": "Review the count"
     },
     "proposals": {
       "amountRequested": "{amount} requested",
