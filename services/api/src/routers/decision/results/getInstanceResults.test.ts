@@ -2,7 +2,8 @@ import {
   TestDecisionsDataManager,
   schemaWithoutPipeline,
 } from '@op/common/testing';
-import { ProcessStatus, ProposalStatus } from '@op/db/schema';
+import { ProcessStatus, ProposalStatus, proposals } from '@op/db/schema';
+import { db, eq } from '@op/db/test';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -154,6 +155,53 @@ describe.concurrent('getInstanceResults', () => {
 
     expect(secondPage.items).toHaveLength(1);
     expect(secondPage.total).toBe(3);
+  });
+
+  // A selection row outlives its proposal; the heading counts what is listed.
+  it('leaves a selected proposal deleted after publishing out of the total', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      processSchema: schemaWithZeroSelectingReview,
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const selected = await Promise.all(
+      ['One', 'Two', 'Three'].map((name) =>
+        testData.createProposal({
+          userEmail: setup.userEmail,
+          processInstanceId: instanceId,
+          proposalData: { title: `${name} ${task.id}` },
+          status: ProposalStatus.APPROVED,
+        }),
+      ),
+    );
+
+    await caller.decision.transitionFromPhase({ instanceId });
+    await caller.decision.transitionFromPhase({ instanceId });
+    await caller.decision.submitManualSelection({
+      processInstanceId: instanceId,
+      proposalIds: selected.map((proposal) => proposal.id),
+    });
+
+    const [deleted] = selected;
+    if (!deleted) {
+      throw new Error('No proposal was created');
+    }
+    await db
+      .update(proposals)
+      .set({ deletedAt: new Date().toISOString() })
+      .where(eq(proposals.id, deleted.id));
+
+    const result = await caller.decision.getInstanceResults({ instanceId });
+
+    expect(result.items).toHaveLength(2);
+    expect(result.total).toBe(2);
   });
 
   it('returns the selected proposals to a no-JWT visitor on a public decision', async ({
