@@ -105,10 +105,12 @@ export function VotingPage({
         </div>
       </DecisionHeroBanner>
 
-      <div className="flex w-full justify-center bg-white p-4 sm:p-8">
-        <div className="flex w-full max-w-page flex-col gap-8">
+      <div className="flex w-full justify-center bg-white">
+        <div className="flex w-full flex-col gap-8 p-4 sm:p-8">
           {instance.access?.admin ? (
-            <VotingProgressStats processInstanceId={instanceId} />
+            <div className="mx-auto w-full max-w-page">
+              <VotingProgressStats processInstanceId={instanceId} />
+            </div>
           ) : null}
           <Suspense fallback={<ProposalListSkeleton />}>
             <ProposalsList

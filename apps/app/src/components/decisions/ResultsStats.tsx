@@ -8,9 +8,10 @@ import { useTranslations } from '@/lib/i18n';
 
 interface ResultsStatsProps {
   instanceId: string;
+  className?: string;
 }
 
-export function ResultsStats({ instanceId }: ResultsStatsProps) {
+export function ResultsStats({ instanceId, className }: ResultsStatsProps) {
   const t = useTranslations('decisions');
 
   const [stats] = trpc.decision.getResultsStats.useSuspenseQuery({
@@ -22,7 +23,7 @@ export function ResultsStats({ instanceId }: ResultsStatsProps) {
   }
 
   return (
-    <StatCardGroup>
+    <StatCardGroup className={className}>
       {stats.membersVoted > 0 && (
         <StatCard label={t('membersVotedStat')}>{stats.membersVoted}</StatCard>
       )}
