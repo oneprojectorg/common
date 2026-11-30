@@ -11,6 +11,7 @@ import {
 import { notFound } from 'next/navigation';
 import { useCallback } from 'react';
 
+import { CategoryTermMessagesProvider } from './CategoryTermMessagesProvider';
 import { ProposalSheet } from './ProposalSheet/ProposalSheet';
 import { ProposalSheetProvider } from './ProposalSheet/ProposalSheetProvider';
 import { ReadOnlyProposalSheet } from './ProposalSheet/ReadOnlyProposalSheet';
@@ -275,24 +276,24 @@ export function DecisionStateRouter({
   /** Use legacy getInstance endpoint (for /profile/[slug]/decisions/[id] route) */
   useLegacy?: boolean;
 }) {
-  if (!useLegacy) {
-    return (
-      <DecisionStateRouterNew
-        instanceId={instanceId}
-        slug={slug}
-        decisionSlug={decisionSlug}
-      />
-    );
-  }
-
   return (
-    <ProposalSheetProvider
-      slug={slug}
-      instanceId={instanceId}
-      decisionSlug={decisionSlug}
-    >
-      <DecisionStateRouterLegacy instanceId={instanceId} slug={slug} />
-      <ProposalSheet />
-    </ProposalSheetProvider>
+    <CategoryTermMessagesProvider decisionSlug={decisionSlug}>
+      {useLegacy ? (
+        <ProposalSheetProvider
+          slug={slug}
+          instanceId={instanceId}
+          decisionSlug={decisionSlug}
+        >
+          <DecisionStateRouterLegacy instanceId={instanceId} slug={slug} />
+          <ProposalSheet />
+        </ProposalSheetProvider>
+      ) : (
+        <DecisionStateRouterNew
+          instanceId={instanceId}
+          slug={slug}
+          decisionSlug={decisionSlug}
+        />
+      )}
+    </CategoryTermMessagesProvider>
   );
 }

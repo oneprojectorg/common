@@ -29,17 +29,14 @@ import { Suspense, useState } from 'react';
 
 import { type TranslateFn, useTranslations } from '@/lib/i18n';
 
-import { type CategoryTerm, getCategoryTerm } from '../categoryTerm';
 import { getCategoryConfirmedAt } from './developCategoryStatus';
 import { getHttpStatus } from './getHttpStatus';
 
 export function DevelopAdminPublishFooter({
   processInstanceId,
-  decisionSlug,
   votingStartDate,
 }: {
   processInstanceId: string;
-  decisionSlug: string;
   votingStartDate?: string;
 }) {
   return (
@@ -49,10 +46,7 @@ export function DevelopAdminPublishFooter({
         <div role="status" aria-live="polite" className="min-w-0 text-base">
           <APIErrorBoundary fallbacks={{ default: () => null }}>
             <Suspense fallback={<Skeleton aria-hidden className="h-5 w-48" />}>
-              <PublishStatusSuspense
-                processInstanceId={processInstanceId}
-                decisionSlug={decisionSlug}
-              />
+              <PublishStatusSuspense processInstanceId={processInstanceId} />
             </Suspense>
           </APIErrorBoundary>
         </div>
@@ -68,7 +62,6 @@ export function DevelopAdminPublishFooter({
             <Suspense fallback={null}>
               <WaitingCategoriesSuspense
                 processInstanceId={processInstanceId}
-                decisionSlug={decisionSlug}
               />
             </Suspense>
           </APIErrorBoundary>
@@ -77,7 +70,6 @@ export function DevelopAdminPublishFooter({
           <Suspense fallback={<Skeleton aria-hidden className="h-11 w-36" />}>
             <PublishActionSuspense
               processInstanceId={processInstanceId}
-              decisionSlug={decisionSlug}
               votingStartDate={votingStartDate}
             />
           </Suspense>
@@ -89,10 +81,8 @@ export function DevelopAdminPublishFooter({
 
 function PublishStatusSuspense({
   processInstanceId,
-  decisionSlug,
 }: {
   processInstanceId: string;
-  decisionSlug: string;
 }) {
   const t = useTranslations('decisions.develop');
   const [{ items }] = trpc.decision.listCategoryReviewerStatus.useSuspenseQuery(
@@ -101,21 +91,18 @@ function PublishStatusSuspense({
     },
   );
   const { advancing, confirmed, assigned } = getPublishTotals(items);
-  const term = getCategoryTerm(decisionSlug);
 
   if (assigned === 0) {
-    return t('noMappedCategoriesStatus', { term });
+    return t('noMappedCategoriesStatus');
   }
 
-  return t('advancingAcrossCategories', { advancing, confirmed, term });
+  return t('advancingAcrossCategories', { advancing, confirmed });
 }
 
 function WaitingCategoriesSuspense({
   processInstanceId,
-  decisionSlug,
 }: {
   processInstanceId: string;
-  decisionSlug: string;
 }) {
   const t = useTranslations('decisions.develop');
   const [{ items }] = trpc.decision.listCategoryReviewerStatus.useSuspenseQuery(
@@ -132,19 +119,14 @@ function WaitingCategoriesSuspense({
     return null;
   }
 
-  return t('waitingOnCategories', {
-    count: waitingCount,
-    term: getCategoryTerm(decisionSlug),
-  });
+  return t('waitingOnCategories', { count: waitingCount });
 }
 
 function PublishActionSuspense({
   processInstanceId,
-  decisionSlug,
   votingStartDate,
 }: {
   processInstanceId: string;
-  decisionSlug: string;
   votingStartDate?: string;
 }) {
   const t = useTranslations('decisions.develop');
@@ -161,23 +143,17 @@ function PublishActionSuspense({
     },
   );
   const { advancing, confirmed } = getPublishTotals(items);
-  const term = getCategoryTerm(decisionSlug);
   const description = votingStartDate
     ? t('publishVotingDescription', {
         count: advancing,
         categories: confirmed,
-        term,
         date: format.dateTime(new Date(votingStartDate), {
           month: 'short',
           day: 'numeric',
           year: 'numeric',
         }),
       })
-    : t('publishDescription', {
-        count: advancing,
-        categories: confirmed,
-        term,
-      });
+    : t('publishDescription', { count: advancing, categories: confirmed });
   const publish = trpc.decision.publishDevelopedProposals.useMutation({
     onSuccess: () => {
       setIsOpen(false);
@@ -186,9 +162,7 @@ function PublishActionSuspense({
     onError: (error) => {
       logger.error('Failed to publish developed proposals', { error });
       setIsOpen(false);
-      toast.error(
-        getPublishErrorMessage({ status: getHttpStatus(error), term, t }),
-      );
+      toast.error(getPublishErrorMessage({ status: getHttpStatus(error), t }));
     },
   });
 
@@ -233,15 +207,13 @@ function getPublishTotals(items: CategoryWithReviewerStatusSchema[]) {
 
 function getPublishErrorMessage({
   status,
-  term,
   t,
 }: {
   status: number | undefined;
-  term: CategoryTerm;
   t: TranslateFn<'decisions.develop'>;
 }): string {
   if (status === 400) {
-    return t('publishNotConfirmedError', { term });
+    return t('publishNotConfirmedError');
   }
 
   if (status === 409) {

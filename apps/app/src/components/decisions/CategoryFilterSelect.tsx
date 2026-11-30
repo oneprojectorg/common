@@ -1,12 +1,10 @@
 import { useTranslations } from '@/lib/i18n';
 
 import { FilterBarSelect } from './FilterBar';
-import { getCategoryTerm } from './categoryTerm';
 import { ALL_CATEGORIES } from './proposalFilterQuery';
 
 /** Category filter dropdown shared by the decision lists. */
 export const CategoryFilterSelect = ({
-  decisionSlug,
   categories,
   selectedCategory,
   onSelectCategory,
@@ -20,18 +18,16 @@ export const CategoryFilterSelect = ({
 }) => {
   const t = useTranslations('decisions.proposals');
 
-  const term = getCategoryTerm(decisionSlug);
-
   return (
     <FilterBarSelect
       value={selectedCategory}
       onChange={onSelectCategory}
       className={className}
-      label={t('filterByCategoryLabel', { term })}
+      label={t('filterByCategoryLabel')}
       items={[
         {
           id: ALL_CATEGORIES,
-          label: t('allCategoriesOption', { term }),
+          label: t('allCategoriesOption'),
         },
         ...categories.map((category) => ({
           id: category.id,

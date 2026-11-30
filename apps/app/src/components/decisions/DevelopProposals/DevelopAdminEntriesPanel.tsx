@@ -22,7 +22,6 @@ import { useTranslations } from '@/lib/i18n';
 import { CategoryFilterSelect } from '../CategoryFilterSelect';
 import { FilterBar, FilterBarEnd, FilterBarStart } from '../FilterBar';
 import { ProposalsLoadError } from '../ProposalsLoadError';
-import { getCategoryTerm } from '../categoryTerm';
 import { ALL_CATEGORIES } from '../proposalFilterQuery';
 import {
   DevelopEntriesEmpty,
@@ -99,10 +98,7 @@ export function DevelopAdminEntriesPanel({
         <APIErrorBoundary fallbacks={{ default: () => <ProposalsLoadError /> }}>
           <Suspense
             fallback={
-              <DevelopAdminEntriesTableSkeleton
-                entryName={entryName}
-                decisionSlug={decisionSlug}
-              />
+              <DevelopAdminEntriesTableSkeleton entryName={entryName} />
             }
           >
             <DevelopAdminEntriesTableSuspense
@@ -218,7 +214,6 @@ function DevelopAdminEntriesTableSuspense({
       <DevelopEntriesEmpty
         narrowedDescription={t(
           'decisions.develop.noFilteredEntriesDescription',
-          { term: getCategoryTerm(decisionSlug) },
         )}
       />
     );
@@ -227,10 +222,7 @@ function DevelopAdminEntriesTableSuspense({
   return (
     <div className="flex flex-col">
       <DevelopEntriesTable entryName={entryName}>
-        <DevelopAdminEntriesTableHeader
-          entryName={entryName}
-          decisionSlug={decisionSlug}
-        />
+        <DevelopAdminEntriesTableHeader entryName={entryName} />
         <TableBody>
           {entries.map((entry) => (
             <TableRow key={entry.id}>
@@ -265,13 +257,7 @@ function DevelopAdminEntriesTableSuspense({
 }
 
 // Shared with the skeleton so its columns and height match.
-function DevelopAdminEntriesTableHeader({
-  entryName,
-  decisionSlug,
-}: {
-  entryName: string;
-  decisionSlug: string;
-}) {
+function DevelopAdminEntriesTableHeader({ entryName }: { entryName: string }) {
   const t = useTranslations();
 
   return (
@@ -281,9 +267,7 @@ function DevelopAdminEntriesTableHeader({
           <bdi>{entryName}</bdi>
         </TableHead>
         <TableHead scope="col" className="w-48">
-          {t('decisions.develop.categoryColumn', {
-            term: getCategoryTerm(decisionSlug),
-          })}
+          {t('decisions.develop.categoryColumn')}
         </TableHead>
         <TableHead scope="col" className="w-30">
           {t('decisions.budgetLabel')}
@@ -351,18 +335,13 @@ function DevelopAdminEntrySkeletonRows({ count }: { count: number }) {
 
 function DevelopAdminEntriesTableSkeleton({
   entryName,
-  decisionSlug,
 }: {
   entryName: string;
-  decisionSlug: string;
 }) {
   return (
     <div className="flex flex-col" aria-hidden>
       <DevelopEntriesTable entryName={entryName}>
-        <DevelopAdminEntriesTableHeader
-          entryName={entryName}
-          decisionSlug={decisionSlug}
-        />
+        <DevelopAdminEntriesTableHeader entryName={entryName} />
         <TableBody>
           <DevelopAdminEntrySkeletonRows count={4} />
         </TableBody>

@@ -24,17 +24,14 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
-import { getCategoryTerm } from '../categoryTerm';
 import { getCategoryConfirmedAt } from './developCategoryStatus';
 
 /** Each category's name links to that category's page at `getCategoryHref`. */
 export function DevelopAdminCategoriesPanel({
   processInstanceId,
-  decisionSlug,
   getCategoryHref,
 }: {
   processInstanceId: string;
-  decisionSlug: string;
   getCategoryHref: (categoryId: string) => string;
 }) {
   return (
@@ -44,26 +41,16 @@ export function DevelopAdminCategoriesPanel({
         <div role="status" aria-live="polite">
           <APIErrorBoundary fallbacks={{ default: () => null }}>
             <Suspense fallback={<Skeleton aria-hidden className="h-7 w-40" />}>
-              <CategoriesCountSuspense
-                processInstanceId={processInstanceId}
-                decisionSlug={decisionSlug}
-              />
+              <CategoriesCountSuspense processInstanceId={processInstanceId} />
             </Suspense>
           </APIErrorBoundary>
         </div>
       </div>
 
-      <APIErrorBoundary
-        fallbacks={{
-          default: () => <CategoriesLoadError decisionSlug={decisionSlug} />,
-        }}
-      >
-        <Suspense
-          fallback={<CategoriesTableSkeleton decisionSlug={decisionSlug} />}
-        >
+      <APIErrorBoundary fallbacks={{ default: () => <CategoriesLoadError /> }}>
+        <Suspense fallback={<CategoriesTableSkeleton />}>
           <CategoriesTableSuspense
             processInstanceId={processInstanceId}
-            decisionSlug={decisionSlug}
             getCategoryHref={getCategoryHref}
           />
         </Suspense>
@@ -74,10 +61,8 @@ export function DevelopAdminCategoriesPanel({
 
 function CategoriesCountSuspense({
   processInstanceId,
-  decisionSlug,
 }: {
   processInstanceId: string;
-  decisionSlug: string;
 }) {
   const t = useTranslations('decisions.develop');
   const [{ items }] = trpc.decision.listCategoryReviewerStatus.useSuspenseQuery(
@@ -88,21 +73,16 @@ function CategoriesCountSuspense({
 
   return (
     <Header2 className="text-title font-normal">
-      {t('categoriesCount', {
-        count: items.length,
-        term: getCategoryTerm(decisionSlug),
-      })}
+      {t('categoriesCount', { count: items.length })}
     </Header2>
   );
 }
 
 function CategoriesTableSuspense({
   processInstanceId,
-  decisionSlug,
   getCategoryHref,
 }: {
   processInstanceId: string;
-  decisionSlug: string;
   getCategoryHref: (categoryId: string) => string;
 }) {
   const [{ items }] = trpc.decision.listCategoryReviewerStatus.useSuspenseQuery(
@@ -116,7 +96,7 @@ function CategoriesTableSuspense({
   }
 
   return (
-    <CategoriesTable decisionSlug={decisionSlug}>
+    <CategoriesTable>
       <TableBody>
         {items.map((status) => (
           <CategoryRow
@@ -130,24 +110,17 @@ function CategoriesTableSuspense({
   );
 }
 
-function CategoriesTable({
-  decisionSlug,
-  children,
-}: {
-  decisionSlug: string;
-  children: ReactNode;
-}) {
+function CategoriesTable({ children }: { children: ReactNode }) {
   const t = useTranslations('decisions.develop');
-  const term = getCategoryTerm(decisionSlug);
 
   return (
     <Table
-      aria-label={t('categoriesTableLabel', { term })}
+      aria-label={t('categoriesTableLabel')}
       className="min-w-3xl table-fixed [&_tr>*:first-child]:ps-0 [&_tr>*:last-child]:pe-0"
     >
       <TableHeader>
         <TableRow>
-          <TableHead scope="col">{t('categoryColumn', { term })}</TableHead>
+          <TableHead scope="col">{t('categoryColumn')}</TableHead>
           <TableHead scope="col" className="w-48">
             {t('underConsiderationColumn')}
           </TableHead>
@@ -243,10 +216,10 @@ function CategoryStatus({
   );
 }
 
-function CategoriesTableSkeleton({ decisionSlug }: { decisionSlug: string }) {
+function CategoriesTableSkeleton() {
   return (
     <div aria-hidden>
-      <CategoriesTable decisionSlug={decisionSlug}>
+      <CategoriesTable>
         <TableBody>
           {Array.from({ length: 4 }).map((_, index) => (
             <TableRow key={index}>
@@ -270,7 +243,7 @@ function CategoriesTableSkeleton({ decisionSlug }: { decisionSlug: string }) {
   );
 }
 
-function CategoriesLoadError({ decisionSlug }: { decisionSlug: string }) {
+function CategoriesLoadError() {
   const t = useTranslations('decisions.develop');
 
   return (
@@ -279,9 +252,7 @@ function CategoriesLoadError({ decisionSlug }: { decisionSlug: string }) {
         <EmptyMedia variant="icon">
           <LuLeaf className="size-6" />
         </EmptyMedia>
-        <EmptyTitle>
-          {t('categoriesLoadError', { term: getCategoryTerm(decisionSlug) })}
-        </EmptyTitle>
+        <EmptyTitle>{t('categoriesLoadError')}</EmptyTitle>
       </EmptyHeader>
     </Empty>
   );

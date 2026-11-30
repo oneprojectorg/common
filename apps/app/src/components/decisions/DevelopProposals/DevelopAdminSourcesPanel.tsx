@@ -15,7 +15,6 @@ import { useTranslations } from '@/lib/i18n';
 import { CategoryFilterSelect } from '../CategoryFilterSelect';
 import { FilterBar, FilterBarEnd, FilterBarStart } from '../FilterBar';
 import { ProposalsLoadError } from '../ProposalsLoadError';
-import { getCategoryTerm } from '../categoryTerm';
 import { ALL_CATEGORIES } from '../proposalFilterQuery';
 import { ProposalReviewDecorationProvider } from '../proposalReviewDecoration';
 import {
@@ -105,7 +104,6 @@ export function DevelopAdminSourcesPanel({
                   >
                     <DevelopAdminSourcesCountSuspense
                       processInstanceId={processInstanceId}
-                      decisionSlug={decisionSlug}
                     />
                   </Suspense>
                 </APIErrorBoundary>
@@ -126,12 +124,8 @@ export function DevelopAdminSourcesPanel({
           <APIErrorBoundary
             fallbacks={{ default: () => <ProposalsLoadError /> }}
           >
-            <Suspense
-              fallback={
-                <DevelopAdminSourcesTableSkeleton decisionSlug={decisionSlug} />
-              }
-            >
-              <DevelopAdminSourcesTableSuspense decisionSlug={decisionSlug} />
+            <Suspense fallback={<DevelopAdminSourcesTableSkeleton />}>
+              <DevelopAdminSourcesTableSuspense />
             </Suspense>
           </APIErrorBoundary>
         </div>
@@ -144,10 +138,8 @@ export function DevelopAdminSourcesPanel({
 // adds no request.
 function DevelopAdminSourcesCountSuspense({
   processInstanceId,
-  decisionSlug,
 }: {
   processInstanceId: string;
-  decisionSlug: string;
 }) {
   const t = useTranslations('decisions.develop');
   const [{ items: categories }] = trpc.decision.getCategories.useSuspenseQuery({
@@ -183,7 +175,6 @@ function DevelopAdminSourcesCountSuspense({
       {t('sourcesAcrossCategoriesCount', {
         count,
         categories: categories.length,
-        term: getCategoryTerm(decisionSlug),
       })}
     </Header2>
   );
@@ -224,20 +215,14 @@ function DevelopAdminSourceCategoryFilterSuspense({
   );
 }
 
-function DevelopAdminSourcesTableSuspense({
-  decisionSlug,
-}: {
-  decisionSlug: string;
-}) {
+function DevelopAdminSourcesTableSuspense() {
   const t = useTranslations('decisions.develop');
   const { sources } = useDevelopSources();
 
   if (sources.length === 0) {
     return (
       <DevelopSourcesEmpty
-        narrowedDescription={t('noFilteredSourcesDescription', {
-          term: getCategoryTerm(decisionSlug),
-        })}
+        narrowedDescription={t('noFilteredSourcesDescription')}
       />
     );
   }
@@ -245,7 +230,7 @@ function DevelopAdminSourcesTableSuspense({
   return (
     <div className="flex flex-col">
       <DevelopSourcesTable>
-        <DevelopAdminSourcesTableHeader decisionSlug={decisionSlug} />
+        <DevelopAdminSourcesTableHeader />
         <TableBody>
           {sources.map((source) => (
             <TableRow key={source.id}>
@@ -273,11 +258,7 @@ function DevelopAdminSourcesTableSuspense({
 }
 
 // Shared with the skeleton so its columns and height match.
-function DevelopAdminSourcesTableHeader({
-  decisionSlug,
-}: {
-  decisionSlug: string;
-}) {
+function DevelopAdminSourcesTableHeader() {
   const t = useTranslations('decisions');
 
   return (
@@ -285,9 +266,7 @@ function DevelopAdminSourcesTableHeader({
       <TableRow>
         <TableHead scope="col">{t('develop.nameColumn')}</TableHead>
         <TableHead scope="col" className="w-48">
-          {t('develop.categoryColumn', {
-            term: getCategoryTerm(decisionSlug),
-          })}
+          {t('develop.categoryColumn')}
         </TableHead>
         <TableHead scope="col" className="w-72">
           {t('review.overallRecommendationLabel')}
@@ -315,15 +294,11 @@ function DevelopAdminSourceSkeletonRows({ count }: { count: number }) {
   );
 }
 
-function DevelopAdminSourcesTableSkeleton({
-  decisionSlug,
-}: {
-  decisionSlug: string;
-}) {
+function DevelopAdminSourcesTableSkeleton() {
   return (
     <div className="flex flex-col" aria-hidden>
       <DevelopSourcesTable>
-        <DevelopAdminSourcesTableHeader decisionSlug={decisionSlug} />
+        <DevelopAdminSourcesTableHeader />
         <TableBody>
           <DevelopAdminSourceSkeletonRows count={4} />
         </TableBody>

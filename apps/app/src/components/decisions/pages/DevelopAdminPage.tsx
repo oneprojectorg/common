@@ -21,7 +21,6 @@ import { DevelopAdminCategoriesPanel } from '../DevelopProposals/DevelopAdminCat
 import { DevelopAdminEntriesPanel } from '../DevelopProposals/DevelopAdminEntriesPanel';
 import { DevelopAdminPublishFooter } from '../DevelopProposals/DevelopAdminPublishFooter';
 import { DevelopAdminSourcesPanel } from '../DevelopProposals/DevelopAdminSourcesPanel';
-import { getCategoryTerm } from '../categoryTerm';
 import { DevelopAdminCategoryPage } from './DevelopAdminCategoryPage';
 import { DevelopPageShell } from './DevelopPageShell';
 
@@ -102,9 +101,7 @@ export function DevelopAdminPage({
           className="[&>[data-slot=tabs-trigger]:first-child]:ps-0"
         >
           <TabsTrigger value="categories">
-            {t('develop.categoriesTab', {
-              term: getCategoryTerm(decisionSlug),
-            })}
+            {t('develop.categoriesTab')}
           </TabsTrigger>
           <TabsTrigger value="proposals">{t('allProposalsTab')}</TabsTrigger>
           <TabsTrigger value="entries">
@@ -123,7 +120,6 @@ export function DevelopAdminPage({
         <TabsContent value="categories">
           <DevelopAdminCategoriesPanel
             processInstanceId={instance.id}
-            decisionSlug={decisionSlug}
             getCategoryHref={getCategoryHref}
           />
         </TabsContent>
@@ -148,7 +144,6 @@ export function DevelopAdminPage({
 
       <DevelopAdminPublishFooter
         processInstanceId={instance.id}
-        decisionSlug={decisionSlug}
         votingStartDate={votingStartDate}
       />
     </DevelopPageShell>
