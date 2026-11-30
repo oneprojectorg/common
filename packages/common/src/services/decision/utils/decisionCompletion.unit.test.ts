@@ -55,9 +55,9 @@ describe('isDecisionComplete', () => {
   });
 
   it('fails closed on a missing current state, no phases, or a bad date', () => {
-    expect(
-      isDecisionComplete({ phases, currentStateId: null, now: NOW }),
-    ).toBe(false);
+    expect(isDecisionComplete({ phases, currentStateId: null, now: NOW })).toBe(
+      false,
+    );
     expect(
       isDecisionComplete({ phases: [], currentStateId: 'final', now: NOW }),
     ).toBe(false);

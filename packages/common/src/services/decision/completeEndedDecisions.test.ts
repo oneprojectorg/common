@@ -62,16 +62,12 @@ describe.concurrent('completeEndedDecisions', () => {
 
     const first = await completeEndedDecisions();
     expect(first.failed).toBe(0);
-    await expect(readStatus(instanceId)).resolves.toBe(
-      ProcessStatus.COMPLETED,
-    );
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
 
     // No longer published, so the second sweep leaves it alone.
     const second = await completeEndedDecisions();
     expect(second.failed).toBe(0);
-    await expect(readStatus(instanceId)).resolves.toBe(
-      ProcessStatus.COMPLETED,
-    );
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
   });
 
   it('given a decision stuck in an earlier phase, then it stays published even though the last phase dates have passed', async ({
@@ -91,9 +87,7 @@ describe.concurrent('completeEndedDecisions', () => {
     await setPhaseEndDate(instanceId, 'final', PAST);
 
     await completeEndedDecisions();
-    await expect(readStatus(instanceId)).resolves.toBe(
-      ProcessStatus.PUBLISHED,
-    );
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.PUBLISHED);
   });
 
   it('given a last phase with no end date, then the decision never auto-completes', async ({
@@ -117,9 +111,7 @@ describe.concurrent('completeEndedDecisions', () => {
     await setPhaseEndDate(instanceId, 'final', undefined);
 
     await completeEndedDecisions();
-    await expect(readStatus(instanceId)).resolves.toBe(
-      ProcessStatus.PUBLISHED,
-    );
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.PUBLISHED);
   });
 
   it('given a draft whose phases all ended, then the sweep does not touch it', async ({
@@ -165,9 +157,7 @@ describe.concurrent('completeEndedDecisions', () => {
     expect(advanced).toMatchObject({ conflict: false });
     await setPhaseEndDate(instanceId, 'final', PAST);
     await completeEndedDecisions();
-    await expect(readStatus(instanceId)).resolves.toBe(
-      ProcessStatus.COMPLETED,
-    );
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
 
     await updateDecisionInstance({
       instanceId,
@@ -175,9 +165,7 @@ describe.concurrent('completeEndedDecisions', () => {
       user: setup.user,
     });
 
-    await expect(readStatus(instanceId)).resolves.toBe(
-      ProcessStatus.PUBLISHED,
-    );
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.PUBLISHED);
   });
 
   it('given a completed decision edited without moving the end date, then it stays completed', async ({
@@ -210,8 +198,6 @@ describe.concurrent('completeEndedDecisions', () => {
       user: setup.user,
     });
 
-    await expect(readStatus(instanceId)).resolves.toBe(
-      ProcessStatus.COMPLETED,
-    );
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
   });
 });
