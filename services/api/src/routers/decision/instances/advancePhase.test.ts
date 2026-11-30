@@ -403,55 +403,18 @@ describe.concurrent('advancePhase', () => {
     const candidates = await caller.decision.listSelectionCandidates({
       processInstanceId: instanceId,
     });
-    // Count order, with d where the budget skipped it.
+    // The picks lead in count order; d, which the budget skipped, follows.
     expect(candidates.items.map(({ id }) => id)).toEqual([
       a.id,
       b.id,
-      d.id,
       c.id,
+      d.id,
     ]);
-    expect(candidates.selectionCount).toEqual([
-      {
-        proposalId: a.id,
-        position: 1,
-        rankPoints: 10,
-        voteCount: 2,
-        firstRankCount: 2,
-        cost: 400,
-        budgetAvailable: 1000,
-        isSelected: true,
-      },
-      {
-        proposalId: b.id,
-        position: 2,
-        rankPoints: 8,
-        voteCount: 2,
-        firstRankCount: 0,
-        cost: 500,
-        budgetAvailable: 600,
-        isSelected: true,
-      },
-      {
-        proposalId: d.id,
-        position: 3,
-        rankPoints: 5,
-        voteCount: 2,
-        firstRankCount: 0,
-        cost: 300,
-        budgetAvailable: 100,
-        isSelected: false,
-      },
-      {
-        proposalId: c.id,
-        position: 4,
-        rankPoints: 3,
-        voteCount: 1,
-        firstRankCount: 0,
-        cost: 100,
-        budgetAvailable: 100,
-        isSelected: true,
-      },
-    ]);
+    expect(candidates.pipelineOutcomes).toEqual({
+      [a.id]: { position: 1, rankPoints: 10 },
+      [b.id]: { position: 2, rankPoints: 8 },
+      [c.id]: { position: 4, rankPoints: 3 },
+    });
 
     // The admin drops b and adds d, which the count gave no place.
     await caller.decision.submitManualSelection({
@@ -471,59 +434,6 @@ describe.concurrent('advancePhase', () => {
       { id: c.id, selectionRank: 4, rankPoints: 3 },
       { id: d.id, selectionRank: null, rankPoints: null },
     ]);
-
-    // d sits past this page, and still keeps the result from reading as
-    // counted by points alone.
-    const firstPage = await caller.decision.getInstanceResults({
-      instanceId,
-      limit: 2,
-    });
-    expect(firstPage.items.map(({ id }) => id)).toEqual([a.id, c.id]);
-    expect(firstPage.total).toBe(3);
-    expect(firstPage.isCountedByPoints).toBe(false);
-
-    // Confirmed: the list is the admin's now, so the count is not offered.
-    const confirmed = await caller.decision.listSelectionCandidates({
-      processInstanceId: instanceId,
-    });
-    expect(confirmed.selectionCount).toEqual([]);
-  });
-
-  it('follows a chosen sort order instead of the held count', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { setup, instanceId } = await seedRankedBudgetVoting(
-      testData,
-      task.id,
-    );
-    await setPhaseBudgets(instanceId, { submission: 1, voting: 1000 });
-    await holdPhaseSelection(instanceId, 'voting');
-    await callAdvancePhase(
-      { setup, dbInstance: await reloadInstance(instanceId) },
-      { fromPhaseId: 'voting', toPhaseId: 'results' },
-    );
-
-    const caller = await createAuthenticatedCaller(setup.userEmail);
-    const [oldest, newest] = await Promise.all([
-      caller.decision.listSelectionCandidates({
-        processInstanceId: instanceId,
-        sortOrder: 'oldest',
-      }),
-      caller.decision.listSelectionCandidates({
-        processInstanceId: instanceId,
-        sortOrder: 'newest',
-      }),
-    ]);
-
-    const createdAt = oldest.items.map((item) => item.createdAt ?? '');
-    expect(createdAt).toEqual([...createdAt].sort());
-    expect(newest.items.map(({ id }) => id)).toEqual(
-      oldest.items.map(({ id }) => id).reverse(),
-    );
-    // The count itself still comes back for the columns.
-    expect(oldest.selectionCount).toHaveLength(4);
   });
 
   it('fails the transition when the departing phase has no budget setting', async ({

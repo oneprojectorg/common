@@ -31,6 +31,8 @@ interface SelectableProposalsTableProps {
   getProposalHref?: (proposal: Proposal) => string;
   /** Show the per-proposal vote count column. Only used by the final-phase view. */
   showVotes?: boolean;
+  /** Ranked-choice points by proposal id; adds the column when any exist. */
+  rankPoints?: Readonly<Record<string, number | null>>;
   /** Show the budget column. False when the proposal template collects no budget. */
   showBudget?: boolean;
   /** Offer Edit in the row menu. Proposals can't be edited in the results phase. */
@@ -54,6 +56,8 @@ interface SelectableRowProps {
   isSelected: boolean;
   href: string | undefined;
   showVotes: boolean;
+  /** Undefined hides the points; null is a proposal the count left out. */
+  points: number | null | undefined;
   showBudget: boolean;
   canEditProposals: boolean;
   onToggle: (proposalId: string) => void;
@@ -71,6 +75,7 @@ export const SelectableProposalsTable = ({
   onToggle,
   getProposalHref,
   showVotes = false,
+  rankPoints,
   showBudget: showBudgetColumn = true,
   canEditProposals = true,
   awards,
@@ -79,12 +84,16 @@ export const SelectableProposalsTable = ({
   const isMobile = useMediaQuery(`(max-width: ${screens.md})`);
   const selectedSet = new Set(selectedIds);
   const showBudget = showBudgetColumn && !awards;
+  const showPoints = Object.values(rankPoints ?? {}).some(
+    (points) => points !== null,
+  );
 
   const rowProps = (proposal: Proposal): SelectableRowProps => ({
     proposal,
     isSelected: selectedSet.has(proposal.id),
     href: getProposalHref?.(proposal),
     showVotes,
+    points: showPoints ? (rankPoints?.[proposal.id] ?? null) : undefined,
     showBudget,
     canEditProposals,
     onToggle,
@@ -127,6 +136,9 @@ export const SelectableProposalsTable = ({
             <TableHead>{t('decisions.budgetLabel')}</TableHead>
           ) : null}
           <TableHead>{t('decisions.categoryLabel')}</TableHead>
+          {showPoints ? (
+            <TableHead>{t('decisions.review.pointsLabel')}</TableHead>
+          ) : null}
           {showVotes ? (
             <TableHead>{t('decisions.review.votesLabel')}</TableHead>
           ) : null}
@@ -177,6 +189,7 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
     isSelected,
     href,
     showVotes,
+    points,
     showBudget,
     canEditProposals,
     onToggle,
@@ -223,6 +236,15 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
       <TableCell>
         <SelectionCategoryChips labels={fields.categories} />
       </TableCell>
+      {points !== undefined ? (
+        <TableCell>
+          {points !== null ? (
+            <span className="text-base">{points}</span>
+          ) : (
+            <span className="text-sm text-muted-foreground">—</span>
+          )}
+        </TableCell>
+      ) : null}
       {showVotes ? (
         <TableCell>
           <span className="text-base">
@@ -264,7 +286,15 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
 const SelectableProposalCard = memo(function SelectableProposalCard(
   props: SelectableRowProps,
 ) {
-  const { proposal, isSelected, href, showVotes, showBudget, onToggle } = props;
+  const {
+    proposal,
+    isSelected,
+    href,
+    showVotes,
+    points,
+    showBudget,
+    onToggle,
+  } = props;
   const t = useTranslations();
   const award = rowAward(props);
   const fields = resolvePresentationFields({
@@ -299,6 +329,11 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
           <span className="text-base">{fields.budget}</span>
         ) : null}
         <SelectionCategoryChips labels={fields.categories} />
+        {points != null ? (
+          <span className="text-base">
+            {t('decisions.review.pointsCount', { count: points })}
+          </span>
+        ) : null}
         {showVotes ? (
           <span className="text-sm text-muted-foreground">
             {t('decisions.review.votesCount', {

@@ -18,8 +18,13 @@ const listSelectionCandidatesInputSchema = z.object({
 const listSelectionCandidatesOutputSchema = list(proposalSchema).extend({
   totalCandidates: z.number().int().nonnegative(),
   pipelinePickIds: z.array(z.string()),
-  selectionCount: z.array(selectionCountRowSchema),
-  sortOrder: selectionSortOrderSchema,
+  pipelineOutcomes: z.record(
+    z.string(),
+    z.object({
+      position: z.number().nullable(),
+      rankPoints: z.number().nullable(),
+    }),
+  ),
 });
 
 export const listSelectionCandidatesRouter = router({

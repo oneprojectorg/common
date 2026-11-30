@@ -117,11 +117,6 @@ export const getLatestResultWithProposals = async ({
           // Unranked rows sort last, so every one of them is still ahead.
           isNull(decisionProcessResultSelections.selectionRank),
         )
-      : // Past the ranked rows: only unranked ones are still ahead.
-        and(
-          isNull(decisionProcessResultSelections.selectionRank),
-          gt(decisionProcessResultSelections.id, cursorData.id),
-        )
     : undefined;
 
   // Fetch selections with cursor-based pagination
@@ -186,7 +181,7 @@ export const getLatestResultWithProposals = async ({
     : paginatedSelections;
   const paginatedProposalIds = selections.map((s) => s.proposalId);
 
-  const [voteCounts, { items: enrichedProposals }, total, inboundSelection] =
+  const [voteCounts, { items: enrichedProposals }, inboundSelection] =
     await Promise.all([
       db
         .select({
@@ -216,7 +211,6 @@ export const getLatestResultWithProposals = async ({
         },
         user,
       }),
-      countVisibleSelections(),
       getInboundSelection({
         processInstanceId,
         phaseId: instance[0].currentStateId,

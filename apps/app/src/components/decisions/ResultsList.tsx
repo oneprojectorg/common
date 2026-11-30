@@ -61,14 +61,13 @@ export const ResultsList = ({
   }
 
   const showVotes = slug !== 'cowop' && Boolean(resultStats?.membersVoted);
+  const countedByPoints = proposals.some(
+    (proposal) => proposal.rankPoints != null,
+  );
 
   return (
-    <ProposalListSection
-      heading={t('decisions.proposals.selectedProposalCount', {
-        count: total,
-      })}
-    >
-      {isCountedByPoints ? <HowResultsWereCounted /> : null}
+    <ProposalListSection heading={t('decisions.selectedProposalsHeading')}>
+      {countedByPoints ? <HowResultsWereCounted /> : null}
       <ProposalMasonry>
         {proposals.map((proposal) => {
           const viewHref = proposalHref({

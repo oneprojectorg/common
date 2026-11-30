@@ -90,6 +90,15 @@ export const ManualSelectionList = ({
   );
   const candidates = candidatesQuery.data?.items;
   const totalCandidates = candidatesQuery.data?.totalCandidates ?? 0;
+  const rankPoints = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(candidatesQuery.data?.pipelineOutcomes ?? {}).map(
+          ([id, outcome]) => [id, outcome.rankPoints],
+        ),
+      ),
+    [candidatesQuery.data?.pipelineOutcomes],
+  );
 
   // Keyed by the inbound transition, so a revert and re-advance starts clean.
   const [selectedIds, setSelectedIds] = useManualSelection(
@@ -426,6 +435,7 @@ export const ManualSelectionList = ({
               `/decisions/${decisionSlug}/proposal/${p.profileId}`
             }
             showVotes={isFinalPhase}
+            rankPoints={rankPoints}
             showBudget={showBudget}
             canEditProposals={!isFinalPhase}
             awards={awardsAmounts ? awards : undefined}

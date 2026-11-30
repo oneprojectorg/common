@@ -6,6 +6,7 @@ import {
   hasPhaseUpdates,
 } from './getUpdatedInstanceData';
 import type { DecisionInstanceData } from './schemas/instanceData';
+import { rankedChoiceBudgetPipeline } from './selectionPipeline/rankedChoiceBudgetPipeline';
 import type { RubricTemplateSchema } from './types';
 
 const existing = (): DecisionInstanceData => ({
@@ -201,6 +202,68 @@ describe('getUpdatedInstanceData', () => {
       endDate: '2026-02-28',
       rules: { voting: { submit: true } },
     });
+  });
+
+  it('counts a ranked voting phase with a budget by points under that budget', () => {
+    const save = (
+      phases: DecisionInstanceData['phases'],
+      voting: Partial<DecisionInstanceData['phases'][number]>,
+    ) =>
+      getUpdatedInstanceData({
+        existing: existing(),
+        existingPhases: phases,
+        update: { phases: [{ phaseId: 'voting', ...voting }] },
+      }).phases[0];
+
+    const ranked = save(existing().phases, {
+      rules: { voting: { submit: true, ranked: true } },
+      settings: { budget: 1000 },
+    });
+    expect(ranked?.selectionPipeline).toEqual(rankedChoiceBudgetPipeline);
+
+    // No budget, no count: the admin selects by hand.
+    expect(
+      save(existing().phases, {
+        rules: { voting: { submit: true, ranked: true } },
+      })?.selectionPipeline,
+    ).toBeUndefined();
+
+    // Clearing the budget takes our pipeline off again.
+    const stored = existing().phases.map((phase) =>
+      phase.phaseId === 'voting' && ranked ? ranked : phase,
+    );
+    expect(save(stored, { settings: {} })?.selectionPipeline).toBeUndefined();
+  });
+
+  it('leaves a pipeline it did not attach alone', () => {
+    const custom = { version: '1.0.0', blocks: [] };
+    const phases = existing().phases.map((phase) =>
+      phase.phaseId === 'voting'
+        ? { ...phase, selectionPipeline: custom }
+        : phase,
+    );
+
+    const [unranked] = getUpdatedInstanceData({
+      existing: existing(),
+      existingPhases: phases,
+      update: { phases: [{ phaseId: 'voting' }] },
+    }).phases;
+    const [ranked] = getUpdatedInstanceData({
+      existing: existing(),
+      existingPhases: phases,
+      update: {
+        phases: [
+          {
+            phaseId: 'voting',
+            rules: { voting: { submit: true, ranked: true } },
+            settings: { budget: 1000 },
+          },
+        ],
+      },
+    }).phases;
+
+    expect(unranked?.selectionPipeline).toEqual(custom);
+    expect(ranked?.selectionPipeline).toEqual(custom);
   });
 
   it('merges phases onto existingPhases and keeps the stored ones in instanceData', () => {

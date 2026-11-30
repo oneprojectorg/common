@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type {
   DecisionInstanceData,
   InstanceOverview,
@@ -5,7 +7,10 @@ import type {
   PhaseOverride,
 } from './schemas/instanceData';
 import type { ProcessConfig } from './schemas/types';
+import { rankedChoiceBudgetPipeline } from './selectionPipeline/rankedChoiceBudgetPipeline';
+import { getPhaseBudget } from './templateBudget';
 import type { ProposalTemplateSchema, RubricTemplateSchema } from './types';
+import { isRankedVoting, isVotingPhase } from './utils/phaseSettings';
 
 export interface InstanceDataUpdate {
   config?: ProcessConfig;
@@ -166,8 +171,34 @@ function mergePhases(
       delete merged.headline;
     }
 
-    return merged;
+    return withRankedBudgetPipeline(merged);
   });
+}
+
+/**
+ * The builder has no pipeline editor, so the rules stand in for one: a ranked
+ * Voting phase with a budget counts by points under that budget. A pipeline
+ * the phase already holds is kept; ours is removed once the rules stop asking
+ * for it.
+ */
+function withRankedBudgetPipeline(phase: PhaseInstanceData): PhaseInstanceData {
+  const countsRankedBudget =
+    isVotingPhase(phase) &&
+    isRankedVoting(phase) &&
+    getPhaseBudget(phase) !== undefined;
+
+  if (countsRankedBudget) {
+    return phase.selectionPipeline
+      ? phase
+      : { ...phase, selectionPipeline: rankedChoiceBudgetPipeline };
+  }
+
+  if (isDeepStrictEqual(phase.selectionPipeline, rankedChoiceBudgetPipeline)) {
+    const { selectionPipeline: _selectionPipeline, ...rest } = phase;
+    return rest;
+  }
+
+  return phase;
 }
 
 // Only phases whose end date really changed, so the caller can emit

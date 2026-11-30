@@ -1,12 +1,4 @@
 import { type DbClient, db as defaultDb } from '@op/db/client';
-import { logger } from '@op/logging';
-import { z } from 'zod';
-
-import {
-  type SelectionCount,
-  selectionCountSchema,
-} from './schemas/selectionCount';
-import { readNumber } from './selectionPipeline/getPipelineMetadata';
 
 /** What the selection pipeline stored for one proposal it selected. */
 export interface SelectionOutcome {
@@ -20,8 +12,6 @@ export interface InboundSelection {
   isConfirmed: boolean;
   /** Keyed by proposal id; an admin's own attachment has null fields. */
   outcomes: Map<string, SelectionOutcome>;
-  /** Every proposal the pipeline's budget walked, in its order. Read on request. */
-  count: SelectionCount | undefined;
 }
 
 /**
@@ -32,51 +22,29 @@ export interface InboundSelection {
 export async function getInboundSelection({
   processInstanceId,
   phaseId,
-  includeCount = false,
   db = defaultDb,
 }: {
   processInstanceId: string;
   phaseId: string | null;
-  /** The count is a row per walked proposal; most readers want the outcomes alone. */
-  includeCount?: boolean;
   db?: DbClient;
 }): Promise<InboundSelection | undefined> {
   if (!phaseId) {
     return undefined;
   }
-  const latest = {
+  const inbound = await db.query.stateTransitionHistory.findFirst({
     where: { processInstanceId, toStateId: phaseId },
     orderBy: { transitionedAt: 'desc' },
+    columns: { selectionConfirmedAt: true },
     with: {
       transitionProposals: { columns: { proposalId: true, metadata: true } },
     },
-  } as const;
-  const inbound = includeCount
-    ? await db.query.stateTransitionHistory.findFirst({
-        ...latest,
-        columns: { selectionConfirmedAt: true, transitionData: true },
-      })
-    : await db.query.stateTransitionHistory.findFirst({
-        ...latest,
-        columns: { selectionConfirmedAt: true },
-      });
+  });
   if (!inbound) {
     return undefined;
   }
 
-  const stored = storedCountSchema.safeParse(
-    ('transitionData' in inbound ? inbound.transitionData : null) ?? {},
-  );
-  if (!stored.success) {
-    logger.warn('Stored selection count does not match its schema', {
-      processInstanceId,
-      phaseId,
-    });
-  }
-
   return {
     isConfirmed: inbound.selectionConfirmedAt !== null,
-    count: stored.success ? stored.data.selectionCount : undefined,
     outcomes: new Map(
       inbound.transitionProposals.map((row) => [
         row.proposalId,
@@ -89,6 +57,5 @@ export async function getInboundSelection({
   };
 }
 
-const storedCountSchema = z.object({
-  selectionCount: selectionCountSchema.optional(),
-});
+const readNumber = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;

@@ -222,6 +222,7 @@ export {
   getLocationFieldMapView,
 } from './services/decision/templateLocation';
 export {
+  getPhaseBudget,
   getProcessBudget,
   type ProcessBudgetPhase,
   templateCollectsBudget,

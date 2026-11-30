@@ -129,10 +129,10 @@ async function runProcessResults({
     voterCount,
     allocations,
     positions: new Map(
-      selectedProposalIds.flatMap((id) => {
-        const position = inboundSelection?.outcomes.get(id)?.position;
-        return typeof position === 'number' ? [[id, position]] : [];
-      }),
+      selectedProposalIds.map((id) => [
+        id,
+        inboundSelection?.outcomes.get(id)?.position ?? null,
+      ]),
     ),
   });
 }
@@ -177,7 +177,7 @@ async function writeResultRow({
   selectedProposalIds,
   voterCount,
   allocations,
-  positions = new Map(),
+  positions,
 }: {
   tx: DbClient;
   processInstanceId: string;
@@ -186,11 +186,13 @@ async function writeResultRow({
   voterCount: number;
   allocations?: ReadonlyMap<string, number>;
   /** Each proposal's place in the selection pipeline's order, where it has one. */
-  positions?: ReadonlyMap<string, number>;
+  positions?: ReadonlyMap<string, number | null>;
 }): Promise<string> {
   // No pipeline order means one shared rank. Under one, a proposal the admin
   // added has no place and sorts after those that do.
-  const hasPipelineOrder = positions.size > 0;
+  const hasPipelineOrder = [...(positions?.values() ?? [])].some(
+    (position) => position !== null,
+  );
 
   const [row] = await tx
     .insert(decisionProcessResults)
@@ -216,7 +218,7 @@ async function writeResultRow({
           processResultId: row.id,
           proposalId,
           selectionRank: hasPipelineOrder
-            ? (positions.get(proposalId) ?? null)
+            ? (positions?.get(proposalId) ?? null)
             : 0,
           // numeric column: drizzle takes it as a string to keep precision.
           allocated: amount === undefined ? null : String(amount),
