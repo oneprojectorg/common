@@ -32,7 +32,6 @@ const { data, spies, mutation } = vi.hoisted(() => {
     invites: object[];
     searchResults: object[] | undefined;
     searchFailed: boolean;
-    searchIsPlaceholder: boolean;
     loadFails: boolean;
     debouncedQuery: string | undefined;
   } = {
@@ -41,7 +40,6 @@ const { data, spies, mutation } = vi.hoisted(() => {
     invites: [],
     searchResults: undefined,
     searchFailed: false,
-    searchIsPlaceholder: false,
     loadFails: false,
     debouncedQuery: undefined,
   };
@@ -108,7 +106,6 @@ vi.mock('@op/api/client', () => ({
           data: data.searchResults,
           isFetching: false,
           isError: data.searchFailed,
-          isPlaceholderData: data.searchIsPlaceholder,
         }),
       },
       invite: mutation(spies.invite),
@@ -158,12 +155,14 @@ const member = ({
   roles: roles.map((roleId) => ({ id: roleId, name: roleId })),
 });
 
+const panelElement = () => (
+  <NextIntlClientProvider locale="en" messages={en}>
+    <ProcessAdminsPanel profileId="profile-1" />
+  </NextIntlClientProvider>
+);
+
 const renderPanel = () => {
-  render(
-    <NextIntlClientProvider locale="en" messages={en}>
-      <ProcessAdminsPanel profileId="profile-1" />
-    </NextIntlClientProvider>,
-  );
+  render(panelElement());
   return userEvent.setup();
 };
 
@@ -192,7 +191,6 @@ beforeEach(() => {
   data.invites = [];
   data.searchResults = undefined;
   data.searchFailed = false;
-  data.searchIsPlaceholder = false;
   data.loadFails = false;
 });
 
@@ -466,12 +464,7 @@ describe('ProcessAdminsPanel', () => {
     spies.invite.mockResolvedValueOnce({ details: { failed: [] } });
     const refetch = deferred();
     spies.invalidateUsers.mockReturnValueOnce(refetch.promise);
-    const panel = () => (
-      <NextIntlClientProvider locale="en" messages={en}>
-        <ProcessAdminsPanel profileId="profile-1" />
-      </NextIntlClientProvider>
-    );
-    const view = render(panel());
+    const view = render(panelElement());
     const user = userEvent.setup();
 
     await pickEmail(user, 'fresh@example.org');
@@ -481,7 +474,7 @@ describe('ProcessAdminsPanel', () => {
     data.invites = [
       { id: 'inv-fresh', email: 'fresh@example.org', accessRoleId: ADMIN },
     ];
-    view.rerender(panel());
+    view.rerender(panelElement());
 
     expect(within(adminList()).getAllByText('fresh@example.org')).toHaveLength(
       1,
@@ -1134,27 +1127,11 @@ describe('ProcessAdminsPanel', () => {
     expect(await screen.findByRole('option', { name: /Nina/ })).toBeTruthy();
   });
 
-  it('offers no one from a search that has not caught up with the input', async () => {
+  it('offers no one from a search behind the input', async () => {
     data.members = [
       member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
     ];
     data.debouncedQuery = 'al';
-    data.searchResults = [{ results: [person('alice', 'Alice')] }];
-    const user = renderPanel();
-
-    await user.type(searchBox(), 'bob@example.org');
-
-    expect(
-      await screen.findByRole('option', { name: 'Invite bob@example.org' }),
-    ).toBeTruthy();
-    expect(screen.queryByRole('option', { name: /Alice/ })).toBeNull();
-  });
-
-  it('offers no one from the previous search while the new one loads', async () => {
-    data.members = [
-      member({ id: 'me', name: 'Me', roles: [ADMIN], profileId: 'p-me' }),
-    ];
-    data.searchIsPlaceholder = true;
     data.searchResults = [{ results: [person('alice', 'Alice')] }];
     const user = renderPanel();
 

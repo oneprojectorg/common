@@ -399,23 +399,15 @@ function AdminPicker({
     data: searchResults,
     isFetching,
     isError,
-    isPlaceholderData,
   } = trpc.profile.search.useQuery(
     { q: debouncedQuery, types: [EntityType.INDIVIDUAL] },
-    {
-      enabled: isSearching,
-      staleTime: 30_000,
-      placeholderData: (previous) => previous,
-    },
+    { enabled: isSearching, staleTime: 30_000 },
   );
 
   const typedEmail = query.trim();
-  const isAwaitingResults =
-    typedEmail.length >= 2 && debouncedQuery !== typedEmail;
+  const isAwaitingResults = debouncedQuery !== typedEmail;
   const currentResults =
-    isSearching && !isAwaitingResults && !isPlaceholderData
-      ? searchResults
-      : undefined;
+    isSearching && !isAwaitingResults ? searchResults : undefined;
   const options = useMemo<PickerOption[]>(() => {
     const people = (currentResults ?? [])
       .flatMap(({ results }) => results)
