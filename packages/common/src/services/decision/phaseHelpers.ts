@@ -481,7 +481,7 @@ const listPhaseRowsByInstance = async ({
 
   for (const { processInstanceId, data, ...phase } of rows) {
     const phases = phasesByInstance.get(processInstanceId) ?? [];
-    phases.push({ ...phase, data: isPhaseRowData(data) ? data : {} });
+    phases.push({ ...phase, data: toPhaseRowData(data) });
     phasesByInstance.set(processInstanceId, phases);
   }
 
@@ -493,6 +493,17 @@ const isJsonObject = (value: unknown): value is Record<string, unknown> =>
 
 const isPhaseRowData = (value: unknown): value is PhaseRowData =>
   isJsonObject(value);
+
+// No phase field is nullable, but older rows can hold null; read it as unset so one row cannot fail a whole response.
+const toPhaseRowData = (value: unknown): PhaseRowData => {
+  if (!isJsonObject(value)) {
+    return {};
+  }
+  const data = Object.fromEntries(
+    Object.entries(value).filter(([, field]) => field !== null),
+  );
+  return isPhaseRowData(data) ? data : {};
+};
 
 // Shape only; Ajv compiles it when the settings are checked.
 const isSettingsSchema = (value: unknown): value is PhaseSettingsSchema =>

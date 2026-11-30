@@ -1,4 +1,6 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
+import { db, eq } from '@op/db/client';
+import { processPhases } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -143,6 +145,33 @@ describe.concurrent('getDecisionBySlug', () => {
 
     const after = await caller.decision.getDecisionBySlug({ slug });
     expect(after.processInstance.name).toBe(newName);
+  });
+
+  it('reads a null selection pipeline or proposal template on a phase row as unset', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    await db
+      .update(processPhases)
+      .set({ data: { selectionPipeline: null, proposalTemplate: null } })
+      .where(eq(processPhases.processInstanceId, setup.instance.instance.id));
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getDecisionBySlug({
+      slug: setup.instance.slug,
+    });
+
+    const phases = result.processInstance.instanceData.phases ?? [];
+    expect(phases.length).toBeGreaterThan(0);
+    for (const phase of phases) {
+      expect(phase).not.toHaveProperty('selectionPipeline');
+      expect(phase).not.toHaveProperty('proposalTemplate');
+    }
   });
 });
 
