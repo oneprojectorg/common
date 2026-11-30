@@ -106,7 +106,7 @@ export const SelectableProposalsTable = ({
   const selectedSet = new Set(selectedIds);
   const showCount = (count?.size ?? 0) > 0;
   const showBudget = showBudgetColumn && !awards && !showCount;
-  const [isBelowLineShown, setIsBelowLineShown] = useState(true);
+  const [isBelowLineShown, setIsBelowLineShown] = useState(false);
   // The place of the last proposal the count selected.
   const budgetLine = Math.max(
     0,
