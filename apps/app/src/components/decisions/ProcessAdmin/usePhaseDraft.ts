@@ -1,18 +1,16 @@
 'use client';
 
-import type { DecisionPhase } from '@op/api/encoders';
+import type { DecisionPhase, PhaseRules } from '@op/api/encoders';
 import { useState } from 'react';
 
 import { useSavePhase } from './useSavePhase';
-
-export type PhaseRules = NonNullable<DecisionPhase['rules']>;
 
 export interface PhaseWindow {
   startDate?: string;
   endDate?: string;
 }
 
-export interface PhaseFields {
+interface PhaseFields {
   name: string;
   window: PhaseWindow;
   rules: PhaseRules;
@@ -51,10 +49,9 @@ export function usePhaseDraft({
     setDraft(pruned);
   }
 
-  const dirtyFields = canEdit
-    ? PHASE_FIELDS.filter((field) => field in draft && !isSaved(field))
-    : [];
-  const values = canEdit ? edited : saved;
+  const dirtyFields = PHASE_FIELDS.filter(
+    (field) => field in draft && !isSaved(field),
+  );
   const isDirty = dirtyFields.length > 0;
   const hasUnsentChanges = dirtyFields.some(
     (field) => !sent || !isSameValue(draft[field], sent[field]),
@@ -96,7 +93,7 @@ export function usePhaseDraft({
   };
 
   return {
-    values,
+    values: edited,
     setName: (name: string) => setDraft((current) => ({ ...current, name })),
     setWindow: (window: PhaseWindow) =>
       setDraft((current) => ({ ...current, window })),
@@ -130,20 +127,31 @@ function applyDraft(saved: PhaseFields, draft: PhaseDraft): PhaseFields {
 
 /** A key set to `undefined` in the patch removes the rule. */
 function mergeRules(base: PhaseRules, patch: PhaseRules): PhaseRules {
-  const merged = { ...base, ...patch };
-  if (patch.proposals) {
-    merged.proposals = { ...base.proposals, ...patch.proposals };
-    if (patch.proposals.defaults) {
-      merged.proposals.defaults = {
-        ...base.proposals?.defaults,
-        ...patch.proposals.defaults,
-      };
-    }
-  }
-  if (patch.reviews) {
-    merged.reviews = { ...base.reviews, ...patch.reviews };
-  }
-  return merged;
+  return {
+    ...base,
+    ...patch,
+    proposals: mergeSection(
+      base.proposals,
+      patch.proposals && {
+        ...patch.proposals,
+        defaults: mergeSection(
+          base.proposals?.defaults,
+          patch.proposals.defaults,
+        ),
+      },
+    ),
+    voting: mergeSection(base.voting, patch.voting),
+    comments: mergeSection(base.comments, patch.comments),
+    advancement: mergeSection(base.advancement, patch.advancement),
+    reviews: mergeSection(base.reviews, patch.reviews),
+  };
+}
+
+function mergeSection<Section extends object>(
+  base: Section | undefined,
+  patch: Section | undefined,
+): Section | undefined {
+  return patch ? { ...base, ...patch } : base;
 }
 
 /** Returns the same draft when nothing drops, so a render can prune without looping. */
