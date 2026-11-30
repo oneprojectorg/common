@@ -175,11 +175,20 @@ export const updateDecisionInstance = async ({
         })
       : { phaseEndDateChanges: [] };
 
+    // A draft starts on its first phase, whatever its current phase still names.
+    const [firstPhase] = isBeingPublished
+      ? await getPhases({
+          instance: { id: instanceId, instanceData: locked.instanceData },
+          db: tx,
+        })
+      : [];
+
     const [updatedInstance] = await tx
       .update(processInstances)
       .set({
         ...updateData,
         ...(saved.instanceData && { instanceData: saved.instanceData }),
+        ...(firstPhase && { currentStateId: firstPhase.phaseId }),
         updatedAt: new Date().toISOString(),
       })
       .where(eq(processInstances.id, instanceId))

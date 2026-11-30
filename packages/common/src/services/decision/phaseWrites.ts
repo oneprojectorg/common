@@ -1,5 +1,5 @@
 import { type TransactionType, db, eq } from '@op/db/client';
-import { ProcessStatus, processPhases } from '@op/db/schema';
+import { ProcessStatus, processInstances, processPhases } from '@op/db/schema';
 
 import { invalidateDecisionInstance } from './decisionCache';
 import {
@@ -87,6 +87,7 @@ export const writePhasesInTx = async <T>({
     rows: listed,
     previousRowIds: new Set(before.map(({ id }) => id)),
   });
+  await keepDraftOnFirstPhase({ tx, processInstanceId, locked, phases });
 
   if (syncTransitions && locked.status !== ProcessStatus.DRAFT) {
     await updateTransitionsForProcess({
@@ -101,6 +102,33 @@ export const writePhasesInTx = async <T>({
   }
 
   return { result, phases };
+};
+
+// A draft has not started, so its current phase is whichever phase is first.
+const keepDraftOnFirstPhase = async ({
+  tx,
+  processInstanceId,
+  locked,
+  phases,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  locked: LockedProcessInstance;
+  phases: ProcessPhaseWithProfile[];
+}) => {
+  const [first] = phases;
+  if (
+    locked.status !== ProcessStatus.DRAFT ||
+    !first ||
+    locked.currentStateId === phaseIdOf(first)
+  ) {
+    return;
+  }
+
+  await tx
+    .update(processInstances)
+    .set({ currentStateId: phaseIdOf(first) })
+    .where(eq(processInstances.id, processInstanceId));
 };
 
 // A row added at a taken sortOrder goes before the one already there.
