@@ -1,3 +1,4 @@
+import type { ChannelName } from '@op/common/realtime';
 import { createIsolatedSession } from '@op/common/testing';
 import { createServerClient } from '@supabase/ssr';
 import type { Session } from '@supabase/supabase-js';
@@ -96,4 +97,21 @@ export async function createTestContextWithSession(
 export async function createAuthenticatedCaller(email: string) {
   const { session } = await createIsolatedSession(email);
   return createCaller(await createTestContextWithSession(session));
+}
+
+/**
+ * Creates a caller authenticated as the given user that records the channels
+ * its mutations register.
+ */
+export async function createChannelRecordingCaller(email: string) {
+  const { session } = await createIsolatedSession(email);
+  const mutationChannels: ChannelName[] = [];
+  const caller = createCaller({
+    ...(await createTestContextWithSession(session)),
+    registerMutationChannels: (channels) => {
+      mutationChannels.push(...channels);
+    },
+  });
+
+  return { caller, mutationChannels };
 }

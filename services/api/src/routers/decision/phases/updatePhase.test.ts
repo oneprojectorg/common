@@ -1,4 +1,4 @@
-import type { PhaseData } from '@op/common';
+import { Channels, type PhaseData } from '@op/common';
 import {
   TestDecisionsDataManager,
   dateAdvancementSchema,
@@ -16,9 +16,30 @@ import {
   setupPhase,
   setupPublishedDateDecision,
 } from '../../../test/helpers/phaseTestUtils';
-import { createAuthenticatedCaller } from '../../../test/supabase-utils';
+import {
+  createAuthenticatedCaller,
+  createChannelRecordingCaller,
+} from '../../../test/supabase-utils';
 
 describe.concurrent('updatePhase', () => {
+  it('broadcasts on the decision instance channel', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminEmail } = await setupPhase(task, onTestFinished);
+    const { caller, mutationChannels } =
+      await createChannelRecordingCaller(adminEmail);
+
+    await caller.decision.updatePhase({
+      phaseId: phase.id,
+      name: 'Final Review',
+    });
+
+    expect(mutationChannels).toEqual([
+      Channels.decisionInstance(phase.processInstanceId),
+    ]);
+  });
+
   it('renames the phase and keeps the slug and data', async ({
     task,
     onTestFinished,
