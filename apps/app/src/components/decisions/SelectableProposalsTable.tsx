@@ -116,6 +116,19 @@ export const SelectableProposalsTable = ({
       .filter((row) => row.isSelected)
       .map((row) => row.position),
   );
+  const lineRow = [...(count?.values() ?? [])].find(
+    (row) => row.position === budgetLine,
+  );
+  const budgetLineLabel = lineRow
+    ? t('decisions.review.budgetLineLabel', {
+        left: formatCurrency(
+          lineRow.budgetAvailable - lineRow.cost,
+          undefined,
+          awards?.getCurrency(lineRow.proposalId) ??
+            getBudgetCurrency(undefined),
+        ),
+      })
+    : undefined;
   const isBelowLine = (proposal: Proposal) =>
     (count?.get(proposal.id)?.position ?? Infinity) > budgetLine;
   const drawsBudgetLine = isCountOrder && budgetLine > 0;
@@ -131,6 +144,7 @@ export const SelectableProposalsTable = ({
     foldable.length > 0 ? (
       <Button
         variant="outline"
+        title={budgetLineLabel}
         aria-expanded={isBelowLineShown}
         onClick={() => setIsBelowLineShown((shown) => !shown)}
       >
@@ -191,6 +205,7 @@ export const SelectableProposalsTable = ({
         ))}
         {belowLine.length > 0 ? (
           <li className="flex justify-center border-t border-input pt-3">
+            <span className="sr-only">{budgetLineLabel}</span>
             {budgetLineToggle}
           </li>
         ) : null}
@@ -271,14 +286,16 @@ export const SelectableProposalsTable = ({
         // Its own body: the last row above drops its hairline, so the budget
         // line is the one rule between the two.
         <TableBody className="border-t border-input">
-          {budgetLineToggle ? (
-            <TableRow className="border-0 hover:bg-transparent">
-              {/* Wider than any column set, so it always spans the table. */}
-              <TableCell colSpan={9} className="py-4 text-center">
-                {budgetLineToggle}
-              </TableCell>
-            </TableRow>
-          ) : null}
+          <TableRow className="border-0 hover:bg-transparent">
+            {/* Wider than any column set, so it always spans the table. */}
+            <TableCell
+              colSpan={9}
+              className={cn('text-center', budgetLineToggle ? 'py-4' : 'p-0')}
+            >
+              <span className="sr-only">{budgetLineLabel}</span>
+              {budgetLineToggle}
+            </TableCell>
+          </TableRow>
           {shownBelowLine.map((proposal) => (
             <SelectableProposalRow key={proposal.id} {...rowProps(proposal)} />
           ))}

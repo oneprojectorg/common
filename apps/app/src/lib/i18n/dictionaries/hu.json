@@ -1377,6 +1377,7 @@
       "costLabel": "Költség",
       "skippedBadge": "Kihagyva",
       "skippedReason": "Költsége {cost}. Csak {available} maradt, amikor sorra került.",
+      "budgetLineLabel": "Költségvetési határ. {left} maradt.",
       "hideBelowBudgetLine": "{count, plural, one {# javaslat elrejtése a költségvetési vonal alatt} other {# javaslat elrejtése a költségvetési vonal alatt}}",
       "showBelowBudgetLine": "{count, plural, one {# javaslat megjelenítése a költségvetési vonal alatt} other {# javaslat megjelenítése a költségvetési vonal alatt}}",
       "valueOfTotal": "<highlight>{value}</highlight> / {total}",

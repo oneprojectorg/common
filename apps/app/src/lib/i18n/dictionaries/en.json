@@ -1377,6 +1377,7 @@
       "costLabel": "Cost",
       "skippedBadge": "Skipped",
       "skippedReason": "Costs {cost}. Only {available} was left when its turn came.",
+      "budgetLineLabel": "Budget line. {left} is left.",
       "hideBelowBudgetLine": "{count, plural, one {Hide # proposal below the budget line} other {Hide # proposals below the budget line}}",
       "showBelowBudgetLine": "{count, plural, one {Show # proposal below the budget line} other {Show # proposals below the budget line}}",
       "valueOfTotal": "<highlight>{value}</highlight> of {total}",

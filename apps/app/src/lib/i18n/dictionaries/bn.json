@@ -1377,6 +1377,7 @@
       "costLabel": "খরচ",
       "skippedBadge": "বাদ পড়েছে",
       "skippedReason": "খরচ {cost}। এর পালা আসার সময় মাত্র {available} বাকি ছিল।",
+      "budgetLineLabel": "বাজেট সীমা। {left} বাকি আছে।",
       "hideBelowBudgetLine": "{count, plural, one {বাজেট রেখার নিচের #টি প্রস্তাব লুকান} other {বাজেট রেখার নিচের #টি প্রস্তাব লুকান}}",
       "showBelowBudgetLine": "{count, plural, one {বাজেট রেখার নিচের #টি প্রস্তাব দেখান} other {বাজেট রেখার নিচের #টি প্রস্তাব দেখান}}",
       "valueOfTotal": "{total}-এর মধ্যে <highlight>{value}</highlight>",

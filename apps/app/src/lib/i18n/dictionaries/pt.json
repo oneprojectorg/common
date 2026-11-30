@@ -1377,6 +1377,7 @@
       "costLabel": "Custo",
       "skippedBadge": "Ignorada",
       "skippedReason": "Custa {cost}. Só restavam {available} quando chegou a sua vez.",
+      "budgetLineLabel": "Linha do orçamento. Restam {left}.",
       "hideBelowBudgetLine": "{count, plural, one {Ocultar # proposta abaixo da linha do orçamento} other {Ocultar # propostas abaixo da linha do orçamento}}",
       "showBelowBudgetLine": "{count, plural, one {Mostrar # proposta abaixo da linha do orçamento} other {Mostrar # propostas abaixo da linha do orçamento}}",
       "valueOfTotal": "<highlight>{value}</highlight> de {total}",
