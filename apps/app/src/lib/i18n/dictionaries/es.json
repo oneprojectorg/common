@@ -1362,7 +1362,19 @@
       "awardsOverBudgetWarning": "Los montos otorgados superan el presupuesto de la fase. Cierra este diálogo y redúcelos en la tabla",
       "hiddenSelectedWarning": "{count, plural, one {# propuesta seleccionada está oculta por el filtro actual, así que su monto no se puede editar} other {# propuestas seleccionadas están ocultas por el filtro actual, así que sus montos no se pueden editar}}",
       "showAllProposalsAction": "Mostrar todas las propuestas",
-      "totalAwardedLabel": "Total otorgado"
+      "totalAwardedLabel": "Total otorgado",
+      "sortFundingOrder": "Orden de financiación",
+      "placeLabel": "Puesto",
+      "votersLabel": "Votantes",
+      "votersCount": "{count, plural, one {# votante} other {# votantes}}",
+      "rankedFirstLabel": "1.ª opción",
+      "rankedFirstCount": "{count, plural, one {# lo puso 1.º} other {# lo pusieron 1.º}}",
+      "costLabel": "Coste",
+      "skippedBadge": "Omitida",
+      "skippedReason": "Cuesta {cost}. Solo quedaban {available} cuando llegó su turno.",
+      "hideBelowBudgetLine": "{count, plural, one {Ocultar # propuesta bajo la línea de presupuesto} other {Ocultar # propuestas bajo la línea de presupuesto}}",
+      "showBelowBudgetLine": "{count, plural, one {Mostrar # propuesta bajo la línea de presupuesto} other {Mostrar # propuestas bajo la línea de presupuesto}}",
+      "amountOfBudget": "{amount} de {budget}"
     },
     "proposals": {
       "amountRequested": "{amount} solicitado",

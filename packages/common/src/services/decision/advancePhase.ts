@@ -21,10 +21,7 @@ import {
   aggregateProposalMetrics,
   executeSelectionPipeline,
 } from './selectionPipeline';
-import {
-  getPipelineMetadata,
-  readNumber,
-} from './selectionPipeline/getPipelineMetadata';
+import { getPipelineMetadata } from './selectionPipeline/getPipelineMetadata';
 import type {
   ExecutionContext,
   VoteAggregation,
@@ -295,6 +292,9 @@ function toSelectionCountRows({
     };
   });
 }
+
+const readNumber = (value: unknown): number | null =>
+  typeof value === 'number' && Number.isFinite(value) ? value : null;
 
 /**
  * A held selection blocks the next advance: a scheduled transition would

@@ -1362,7 +1362,19 @@
       "awardsOverBudgetWarning": "প্রদত্ত অর্থের পরিমাণ পর্যায়ের বাজেটের চেয়ে বেশি। এই ডায়ালগটি বন্ধ করে টেবিলে সেগুলি কমান",
       "hiddenSelectedWarning": "{count, plural, one {নির্বাচিত #টি প্রস্তাব বর্তমান ফিল্টারে লুকানো আছে, তাই এর প্রদত্ত অর্থ সম্পাদনা করা যাচ্ছে না} other {নির্বাচিত #টি প্রস্তাব বর্তমান ফিল্টারে লুকানো আছে, তাই সেগুলির প্রদত্ত অর্থ সম্পাদনা করা যাচ্ছে না}}",
       "showAllProposalsAction": "সব প্রস্তাব দেখান",
-      "totalAwardedLabel": "মোট প্রদত্ত"
+      "totalAwardedLabel": "মোট প্রদত্ত",
+      "sortFundingOrder": "অর্থায়নের ক্রম",
+      "placeLabel": "স্থান",
+      "votersLabel": "ভোটার",
+      "votersCount": "{count, plural, one {# জন ভোটার} other {# জন ভোটার}}",
+      "rankedFirstLabel": "১ম পছন্দ",
+      "rankedFirstCount": "{count, plural, one {# জন ১ম পছন্দ দিয়েছেন} other {# জন ১ম পছন্দ দিয়েছেন}}",
+      "costLabel": "খরচ",
+      "skippedBadge": "বাদ পড়েছে",
+      "skippedReason": "খরচ {cost}। এর পালা আসার সময় মাত্র {available} বাকি ছিল।",
+      "hideBelowBudgetLine": "{count, plural, one {বাজেট রেখার নিচের #টি প্রস্তাব লুকান} other {বাজেট রেখার নিচের #টি প্রস্তাব লুকান}}",
+      "showBelowBudgetLine": "{count, plural, one {বাজেট রেখার নিচের #টি প্রস্তাব দেখান} other {বাজেট রেখার নিচের #টি প্রস্তাব দেখান}}",
+      "amountOfBudget": "{budget}-এর মধ্যে {amount}"
     },
     "proposals": {
       "amountRequested": "{amount} অনুরোধ করা হয়েছে",

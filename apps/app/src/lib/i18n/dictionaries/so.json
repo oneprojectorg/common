@@ -1362,7 +1362,19 @@
       "awardsOverBudgetWarning": "Lacagaha la bixiyey waxay ka badan yihiin miisaaniyadda wejigan. Xir sanduuqan wadahadalka oo ku yaree miiska",
       "hiddenSelectedWarning": "{count, plural, one {# soo jeedin oo la doortay ayaa ku qarsoon shaandhaynta hadda jirta, sidaas darteed lacagteeda lama beddeli karo} other {# soo jeedin oo la doortay ayaa ku qarsoon shaandhaynta hadda jirta, sidaas darteed lacagahooda lama beddeli karo}}",
       "showAllProposalsAction": "Muuji dhammaan soo jeedinta",
-      "totalAwardedLabel": "Wadarta la bixiyay"
+      "totalAwardedLabel": "Wadarta la bixiyay",
+      "sortFundingOrder": "Hab-kala-horraynta maalgelinta",
+      "placeLabel": "Kaalinta",
+      "votersLabel": "Codeeyayaal",
+      "votersCount": "{count, plural, one {# codeeye} other {# codeeyayaal}}",
+      "rankedFirstLabel": "Kaalinta 1aad",
+      "rankedFirstCount": "{count, plural, one {# ayaa kaalinta 1aad geliyay} other {# ayaa kaalinta 1aad geliyay}}",
+      "costLabel": "Kharashka",
+      "skippedBadge": "Waa laga booday",
+      "skippedReason": "Kharashkiisu waa {cost}. Kaliya {available} ayaa hadhay markii uu soo gaadhay.",
+      "hideBelowBudgetLine": "{count, plural, one {Qari # soo-jeedin oo ka hooseysa xadka miisaaniyadda} other {Qari # soo-jeedimood oo ka hooseeya xadka miisaaniyadda}}",
+      "showBelowBudgetLine": "{count, plural, one {Muuji # soo-jeedin oo ka hooseysa xadka miisaaniyadda} other {Muuji # soo-jeedimood oo ka hooseeya xadka miisaaniyadda}}",
+      "amountOfBudget": "{amount} ka mid ah {budget}"
     },
     "proposals": {
       "amountRequested": "{amount} la codsaday",

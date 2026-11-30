@@ -27,13 +27,3 @@ export const selectionCountSchema = z.object({
 
 export type SelectionCountRow = z.infer<typeof selectionCountRowSchema>;
 export type SelectionCount = z.infer<typeof selectionCountSchema>;
-
-/** How the admin's candidate list is ordered; `funding` follows the count. */
-export const selectionSortOrderSchema = z.enum([
-  'funding',
-  'votes',
-  'newest',
-  'oldest',
-]);
-
-export type SelectionSortOrder = z.infer<typeof selectionSortOrderSchema>;

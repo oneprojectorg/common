@@ -12,7 +12,7 @@ interface Category {
   name: string;
 }
 
-export type SortOrder = 'votes' | 'newest' | 'oldest';
+export type SortOrder = 'funding' | 'votes' | 'newest' | 'oldest';
 
 export interface SelectionFilters {
   selectedCategory: string;
@@ -21,6 +21,8 @@ export interface SelectionFilters {
 
 interface ManualSelectionToolbarProps {
   count: number;
+  /** Offer the selection count's own order. */
+  hasFundingOrder?: boolean;
   categories: Category[];
   filters: SelectionFilters;
   onChange: (patch: Partial<SelectionFilters>) => void;
@@ -30,6 +32,7 @@ interface ManualSelectionToolbarProps {
 
 export const ManualSelectionToolbar = ({
   count,
+  hasFundingOrder = false,
   categories,
   filters,
   onChange,
@@ -37,6 +40,10 @@ export const ManualSelectionToolbar = ({
 }: ManualSelectionToolbarProps) => {
   const t = useTranslations();
   const { selectedCategory, sortOrder } = filters;
+  const fundingOption: { id: SortOrder; label: string } = {
+    id: 'funding',
+    label: t('decisions.review.sortFundingOrder'),
+  };
 
   return (
     <StickyFilterBar pinOffset={pinOffset}>
@@ -54,6 +61,7 @@ export const ManualSelectionToolbar = ({
           onChange={(key) => onChange({ sortOrder: key })}
           label={t('decisions.proposals.sortProposalsLabel')}
           items={[
+            ...(hasFundingOrder ? [fundingOption] : []),
             { id: 'votes', label: t('decisions.review.sortMostVotes') },
             { id: 'newest', label: t('decisions.proposals.sortNewestOption') },
             { id: 'oldest', label: t('decisions.proposals.sortOldestOption') },

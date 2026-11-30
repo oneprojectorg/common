@@ -5,19 +5,13 @@ import { permission } from 'access-zones';
 
 import { CommonError, NotFoundError } from '../../utils';
 import { assertProfileAccess } from '../assert';
-import {
-  type SelectionOutcome,
-  getInboundSelection,
-} from './getInboundSelection';
+import { getInboundSelection } from './getInboundSelection';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getPhases } from './instancePhases';
 import { isLegacyInstanceData } from './isLegacyInstance';
 import { listProposals } from './listProposals';
 import type { Proposal } from './schemas/proposal';
-import type {
-  SelectionCountRow,
-  SelectionSortOrder,
-} from './schemas/selectionCount';
+import type { SelectionCountRow } from './schemas/selectionCount';
 
 export interface SelectionCandidates {
   items: Proposal[];
@@ -29,10 +23,11 @@ export interface SelectionCandidates {
    */
   pipelinePickIds: string[];
   /**
-   * What the pipeline computed for each of `pipelinePickIds`. With the `votes`
-   * sort, the picks lead `items` in the pipeline's order.
+   * The held pipeline's count for every pool proposal its budget walked, in
+   * its order: the picks, the ones it skipped and the ones the budget never
+   * reached. Empty without such a pipeline.
    */
-  pipelineOutcomes: Record<string, SelectionOutcome>;
+  selectionCount: SelectionCountRow[];
 }
 
 interface ListSelectionCandidatesInput {
@@ -41,11 +36,10 @@ interface ListSelectionCandidatesInput {
   /** Filter via the canonical `proposalCategories` join, not `proposalData.category`. */
   categoryId?: string;
   /**
-   * `funding` follows the held pipeline's count, and is `votes` when there
-   * is no count to follow. Left out, it is `funding` when there is a count
-   * and `votes`, highest-voted first, when there is not.
+   * `funding` follows the held pipeline's count. Left out, it is `funding`
+   * when there is a count and `votes`, highest-voted first, when there is not.
    */
-  sortOrder?: SelectionSortOrder;
+  sortOrder?: 'funding' | 'votes' | 'newest' | 'oldest';
   db?: DbClient;
 }
 
@@ -87,7 +81,7 @@ export async function listSelectionCandidates({
       items: [],
       totalCandidates: 0,
       pipelinePickIds: [],
-      pipelineOutcomes: {},
+      selectionCount: [],
     };
   }
 
@@ -111,13 +105,13 @@ export async function listSelectionCandidates({
   // Held only: once confirmed, the attachments are the admin's list.
   const held = inbound && !inbound.isConfirmed ? inbound.outcomes : undefined;
   const pipelinePickIds = phaseCandidateIds.filter((id) => held?.has(id));
-  const pipelineOutcomes = Object.fromEntries(
-    pipelinePickIds.flatMap((id) => {
-      const outcome = held?.get(id);
-      return outcome ? [[id, outcome]] : [];
-    }),
-  );
-  const pool = { totalCandidates, pipelinePickIds, pipelineOutcomes };
+  const poolIds = new Set(phaseCandidateIds);
+  const selectionCount =
+    inbound && !inbound.isConfirmed
+      ? (inbound.count?.rows.filter((row) => poolIds.has(row.proposalId)) ?? [])
+      : [];
+  const pool = { totalCandidates, pipelinePickIds, selectionCount };
+  const sort = sortOrder ?? (selectionCount.length > 0 ? 'funding' : 'votes');
 
   if (categoryRows?.length === 0) {
     return { items: [], ...pool };
@@ -150,35 +144,28 @@ export async function listSelectionCandidates({
   });
 
   return {
-    items: sortOrder === 'votes' ? leadWithPipelineOrder(items, held) : items,
+    items: sort === 'funding' ? inCountOrder(items, selectionCount) : items,
     ...pool,
   };
 }
 
 /**
- * The pipeline's picks in its own order, then the rest as the database
- * ordered them. The pipeline's order lives on the held attachments, not in a
- * column the proposal query can sort by, and the list is the whole pool.
+ * The proposals the count walked in its order, then the rest as the database
+ * ordered them. The count's order lives on the transition, not in a column
+ * the proposal query can sort by, and the list is the whole pool.
  */
-function leadWithPipelineOrder(
+function inCountOrder(
   items: Proposal[],
-  held: ReadonlyMap<string, SelectionOutcome> | undefined,
+  selectionCount: readonly SelectionCountRow[],
 ): Proposal[] {
-  const placed = items.flatMap((proposal) => {
-    const position = held?.get(proposal.id)?.position;
-    return typeof position === 'number' ? [{ proposal, position }] : [];
+  const byId = new Map(items.map((proposal) => [proposal.id, proposal]));
+  const counted = selectionCount.flatMap((row) => {
+    const proposal = byId.get(row.proposalId);
+    return proposal ? [proposal] : [];
   });
-  if (placed.length === 0) {
-    return items;
-  }
-  const placedIds = new Set(placed.map(({ proposal }) => proposal.id));
+  const countedIds = new Set(counted.map((proposal) => proposal.id));
 
-  return [
-    ...placed
-      .sort((a, b) => a.position - b.position)
-      .map(({ proposal }) => proposal),
-    ...items.filter((proposal) => !placedIds.has(proposal.id)),
-  ];
+  return [...counted, ...items.filter((p) => !countedIds.has(p.id))];
 }
 
 async function resolvePreviousPhaseId({

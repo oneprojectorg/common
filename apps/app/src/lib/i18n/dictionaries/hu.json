@@ -1362,7 +1362,19 @@
       "awardsOverBudgetWarning": "Az odaítélt összegek meghaladják a szakasz keretét. Zárd be ezt a párbeszédablakot, és csökkentsd őket a táblázatban",
       "hiddenSelectedWarning": "{count, plural, one {# kiválasztott javaslatot elrejt a jelenlegi szűrő, így az összege nem szerkeszthető} other {# kiválasztott javaslatot elrejt a jelenlegi szűrő, így az összegeik nem szerkeszthetők}}",
       "showAllProposalsAction": "Összes javaslat megjelenítése",
-      "totalAwardedLabel": "Összesen odaítélve"
+      "totalAwardedLabel": "Összesen odaítélve",
+      "sortFundingOrder": "Finanszírozási sorrend",
+      "placeLabel": "Helyezés",
+      "votersLabel": "Szavazók",
+      "votersCount": "{count, plural, one {# szavazó} other {# szavazó}}",
+      "rankedFirstLabel": "1. helyre rangsorolta",
+      "rankedFirstCount": "{count, plural, one {# fő rangsorolta 1. helyre} other {# fő rangsorolta 1. helyre}}",
+      "costLabel": "Költség",
+      "skippedBadge": "Kihagyva",
+      "skippedReason": "Költsége {cost}. Csak {available} maradt, amikor sorra került.",
+      "hideBelowBudgetLine": "{count, plural, one {# javaslat elrejtése a költségvetési vonal alatt} other {# javaslat elrejtése a költségvetési vonal alatt}}",
+      "showBelowBudgetLine": "{count, plural, one {# javaslat megjelenítése a költségvetési vonal alatt} other {# javaslat megjelenítése a költségvetési vonal alatt}}",
+      "amountOfBudget": "{amount} / {budget}"
     },
     "proposals": {
       "amountRequested": "{amount} igényelve",

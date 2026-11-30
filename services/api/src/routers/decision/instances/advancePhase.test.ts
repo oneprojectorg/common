@@ -403,18 +403,46 @@ describe.concurrent('advancePhase', () => {
     const candidates = await caller.decision.listSelectionCandidates({
       processInstanceId: instanceId,
     });
-    // The picks lead in count order; d, which the budget skipped, follows.
+    // Count order, with d where the budget skipped it.
     expect(candidates.items.map(({ id }) => id)).toEqual([
       a.id,
       b.id,
-      c.id,
       d.id,
+      c.id,
     ]);
-    expect(candidates.pipelineOutcomes).toEqual({
-      [a.id]: { position: 1, rankPoints: 10 },
-      [b.id]: { position: 2, rankPoints: 8 },
-      [c.id]: { position: 4, rankPoints: 3 },
-    });
+    expect(candidates.selectionCount).toMatchObject([
+      {
+        proposalId: a.id,
+        position: 1,
+        rankPoints: 10,
+        cost: 400,
+        budgetAvailable: 1000,
+        isSelected: true,
+      },
+      {
+        proposalId: b.id,
+        position: 2,
+        rankPoints: 8,
+        cost: 500,
+        budgetAvailable: 600,
+        isSelected: true,
+      },
+      {
+        proposalId: d.id,
+        position: 3,
+        cost: 300,
+        budgetAvailable: 100,
+        isSelected: false,
+      },
+      {
+        proposalId: c.id,
+        position: 4,
+        rankPoints: 3,
+        cost: 100,
+        budgetAvailable: 100,
+        isSelected: true,
+      },
+    ]);
 
     // The admin drops b and adds d, which the count gave no place.
     await caller.decision.submitManualSelection({

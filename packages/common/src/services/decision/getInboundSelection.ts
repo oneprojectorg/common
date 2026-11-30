@@ -1,4 +1,10 @@
 import { type DbClient, db as defaultDb } from '@op/db/client';
+import { z } from 'zod';
+
+import {
+  type SelectionCount,
+  selectionCountSchema,
+} from './schemas/selectionCount';
 
 /** What the selection pipeline stored for one proposal it selected. */
 export interface SelectionOutcome {
@@ -12,6 +18,8 @@ export interface InboundSelection {
   isConfirmed: boolean;
   /** Keyed by proposal id; an admin's own attachment has null fields. */
   outcomes: Map<string, SelectionOutcome>;
+  /** Every proposal the pipeline's budget walked, in its order. */
+  count: SelectionCount | undefined;
 }
 
 /**
@@ -34,7 +42,7 @@ export async function getInboundSelection({
   const inbound = await db.query.stateTransitionHistory.findFirst({
     where: { processInstanceId, toStateId: phaseId },
     orderBy: { transitionedAt: 'desc' },
-    columns: { selectionConfirmedAt: true },
+    columns: { selectionConfirmedAt: true, transitionData: true },
     with: {
       transitionProposals: { columns: { proposalId: true, metadata: true } },
     },
@@ -43,8 +51,11 @@ export async function getInboundSelection({
     return undefined;
   }
 
+  const stored = storedCountSchema.safeParse(inbound.transitionData);
+
   return {
     isConfirmed: inbound.selectionConfirmedAt !== null,
+    count: stored.success ? stored.data.selectionCount : undefined,
     outcomes: new Map(
       inbound.transitionProposals.map((row) => [
         row.proposalId,
@@ -56,6 +67,8 @@ export async function getInboundSelection({
     ),
   };
 }
+
+const storedCountSchema = z.object({ selectionCount: selectionCountSchema });
 
 const readNumber = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
