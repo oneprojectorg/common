@@ -7,7 +7,7 @@ import { listAllDecisionInstancesRouter } from './listAllDecisionInstances';
 import { listAllOrganizationsRouter } from './listAllOrganizations';
 import { listAllUsersRouter } from './listAllUsers';
 import { listDecisionReviewAssignmentsRouter } from './listDecisionReviewAssignments';
-import { listProspectUsersRouter } from './listProspectUsers';
+import { listPendingInvitesRouter } from './listPendingInvites';
 import { makeDecisionPublicRouter } from './makeDecisionPublic';
 import { removeDecisionPublicAccessRouter } from './removeDecisionPublicAccess';
 import { revertDecisionPhaseRouter } from './revertDecisionPhase';
@@ -22,7 +22,7 @@ export const platformAdminRouter = mergeRouters(
   listAllOrganizationsRouter,
   listAllUsersRouter,
   listDecisionReviewAssignmentsRouter,
-  listProspectUsersRouter,
+  listPendingInvitesRouter,
   makeDecisionPublicRouter,
   removeDecisionPublicAccessRouter,
   revertDecisionPhaseRouter,

@@ -1,5 +1,8 @@
-import { profileMinimalSchema } from '@op/common/client';
-import { organizations, profileInvites } from '@op/db/schema';
+import {
+  accessRoleMinimalSchema,
+  profileMinimalSchema,
+} from '@op/common/client';
+import { organizations, processInstances, profileInvites } from '@op/db/schema';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
@@ -61,3 +64,15 @@ export const profileInviteEncoder = createSelectSchema(profileInvites)
   });
 
 export type ProfileInvite = z.infer<typeof profileInviteEncoder>;
+
+// Pending invite to a decision process returned by platform.admin.listPendingInvites
+export const pendingInviteEncoder = profileInviteEncoder
+  .pick({ id: true, email: true, createdAt: true })
+  .extend({
+    accessRole: accessRoleMinimalSchema,
+    processInstance: createSelectSchema(processInstances)
+      .pick({ id: true, name: true })
+      .nullable(),
+  });
+
+export type PendingInvite = z.infer<typeof pendingInviteEncoder>;

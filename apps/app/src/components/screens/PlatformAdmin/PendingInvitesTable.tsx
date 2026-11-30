@@ -3,6 +3,8 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { DATE_TIME_UTC_FORMAT } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
+import type { PendingInvite } from '@op/api/encoders';
+import { useRelativeTime } from '@op/hooks';
 import { Header2 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
 import {
@@ -18,8 +20,10 @@ import { Suspense } from 'react';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { TimestampTooltip } from './TimestampTooltip';
+
 /** Pending invites to decision processes whose email matches the users search */
-export const ProspectUsersTable = ({
+export const PendingInvitesTable = ({
   searchQuery,
 }: {
   searchQuery: string;
@@ -41,22 +45,21 @@ export const ProspectUsersTable = ({
         }}
       >
         <Suspense fallback={<Skeleton className="h-24 w-full" />}>
-          <ProspectUsersTableSuspense searchQuery={searchQuery} />
+          <PendingInvitesTableSuspense searchQuery={searchQuery} />
         </Suspense>
       </APIErrorBoundary>
     </section>
   );
 };
 
-const ProspectUsersTableSuspense = ({
+const PendingInvitesTableSuspense = ({
   searchQuery,
 }: {
   searchQuery: string;
 }) => {
   const t = useTranslations();
-  const format = useFormatter();
   const [{ items: invites }] =
-    trpc.platform.admin.listProspectUsers.useSuspenseQuery({
+    trpc.platform.admin.listPendingInvites.useSuspenseQuery({
       query: searchQuery,
     });
 
@@ -78,31 +81,45 @@ const ProspectUsersTableSuspense = ({
       </TableHeader>
       <TableBody>
         {invites.map((invite) => (
-          <TableRow key={invite.id}>
-            <TableCell>{invite.email}</TableCell>
-            <TableCell>
-              {invite.processInstance ? (
-                <Link href={`/admin/decisions/${invite.processInstance.id}`}>
-                  <bdi>{invite.processInstance.name}</bdi>
-                </Link>
-              ) : (
-                '—'
-              )}
-            </TableCell>
-            <TableCell className="text-muted-foreground">
-              <bdi>{invite.accessRole.name}</bdi>
-            </TableCell>
-            <TableCell className="text-muted-foreground">
-              {invite.createdAt
-                ? format.dateTime(
-                    new Date(invite.createdAt),
-                    DATE_TIME_UTC_FORMAT,
-                  )
-                : '—'}
-            </TableCell>
-          </TableRow>
+          <PendingInviteRow key={invite.id} invite={invite} />
         ))}
       </TableBody>
     </Table>
+  );
+};
+
+const PendingInviteRow = ({ invite }: { invite: PendingInvite }) => {
+  return (
+    <TableRow>
+      <TableCell>{invite.email}</TableCell>
+      <TableCell>
+        {invite.processInstance ? (
+          <Link href={`/admin/decisions/${invite.processInstance.id}`}>
+            <bdi>{invite.processInstance.name}</bdi>
+          </Link>
+        ) : (
+          '—'
+        )}
+      </TableCell>
+      <TableCell className="text-muted-foreground">
+        <bdi>{invite.accessRole.name}</bdi>
+      </TableCell>
+      <TableCell className="text-muted-foreground">
+        {invite.createdAt ? <InvitedAt createdAt={invite.createdAt} /> : '—'}
+      </TableCell>
+    </TableRow>
+  );
+};
+
+const InvitedAt = ({ createdAt }: { createdAt: string }) => {
+  const format = useFormatter();
+  const relativeCreatedAt = useRelativeTime(createdAt);
+
+  return (
+    <TimestampTooltip
+      title={format.dateTime(new Date(createdAt), DATE_TIME_UTC_FORMAT)}
+    >
+      {relativeCreatedAt}
+    </TimestampTooltip>
   );
 };
