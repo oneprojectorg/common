@@ -3,6 +3,7 @@ import { TestDecisionsDataManager } from '@op/common/testing';
 import { ProcessStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
+import { deleteProposal } from '../deleteProposal';
 import { parseProposalData } from '../proposalDataSchema';
 import type { DecisionSchemaDefinition } from '../schemas/types';
 import { submitProposal } from '../submitProposal';
@@ -80,6 +81,7 @@ const seedVotingDecision = async (
     proposalTemplate,
   });
   const instanceId = setup.instance.instance.id;
+  const submitted = [];
   for (const [index, budget] of budgets.entries()) {
     const title = `Proposal ${index + 1}`;
     const draft = await testData.createProposal({
@@ -97,10 +99,12 @@ const seedVotingDecision = async (
       title: textFragment(title),
       budget: textFragment(JSON.stringify({ amount: budget, currency: 'USD' })),
     });
-    await submitProposal({
-      data: { proposalId: draft.id },
-      authUserId: setup.user.id,
-    });
+    submitted.push(
+      await submitProposal({
+        data: { proposalId: draft.id },
+        authUserId: setup.user.id,
+      }),
+    );
   }
   await testData.advancePhase({
     instanceId,
@@ -109,7 +113,12 @@ const seedVotingDecision = async (
   });
   // Short codes are claimed on submission, in order, starting at 101.
   const codes = budgets.map((_, index) => 101 + index);
-  return { key: { authUserId: setup.user.id, instanceId }, codes };
+  return {
+    key: { authUserId: setup.user.id, instanceId },
+    codes,
+    submitted,
+    user: setup.user,
+  };
 };
 
 describe.concurrent('smsBallot', () => {
@@ -161,7 +170,12 @@ describe.concurrent('smsBallot', () => {
       throw new Error('Seeding produced no code');
     }
 
-    await addSmsBallotPicks({ ...key, codes: [code] });
+    const twice = await addSmsBallotPicks({ ...key, codes: [code, code] });
+    expect(twice.results.map((result) => result.status)).toEqual([
+      'added',
+      'duplicate',
+    ]);
+
     const again = await addSmsBallotPicks({ ...key, codes: [code, 999_999] });
 
     expect(again.hadPicks).toBe(true);
@@ -173,6 +187,58 @@ describe.concurrent('smsBallot', () => {
       },
       { status: 'unknown', code: 999_999 },
     ]);
+
+    const empty = await addSmsBallotPicks({ ...key, codes: [] });
+    expect(empty.results).toEqual([]);
+    expect(empty.hadPicks).toBe(true);
+    expect(empty.summary.picks.map((pick) => pick.code)).toEqual([code]);
+  });
+
+  it('answers a voter with no draft with not on the ballot and an empty summary, creating nothing', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { key, codes } = await seedVotingDecision(testData, {}, [100]);
+    const code = codes[0];
+    if (code === undefined) {
+      throw new Error('Seeding produced no code');
+    }
+
+    const removed = await removeSmsBallotPick({ ...key, code });
+    expect(removed.change).toEqual({ status: 'not_on_ballot', code });
+    expect(removed.summary.picks).toEqual([]);
+
+    const moved = await moveSmsBallotPick({ ...key, code, position: 1 });
+    expect(moved.change).toEqual({ status: 'not_on_ballot', code });
+    expect(moved.summary.picks).toEqual([]);
+  });
+
+  it('drops a deleted proposal from the ballot and refuses its code as unknown', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { key, codes, submitted, user } = await seedVotingDecision(
+      testData,
+      { voterBudget: 1000 },
+      [100, 250],
+    );
+    await addSmsBallotPicks({ ...key, codes });
+    const deletedId = submitted[0]?.id;
+    const deletedCode = codes[0];
+    if (deletedId === undefined || deletedCode === undefined) {
+      throw new Error('Seeding produced no proposal');
+    }
+
+    await deleteProposal({ proposalId: deletedId, user });
+
+    const summary = await summarizeSmsBallot(key);
+    expect(summary.picks.map((pick) => pick.code)).toEqual([codes[1]]);
+
+    const readded = await addSmsBallotPicks({ ...key, codes: [deletedCode] });
+    expect(readded.results).toEqual([{ status: 'unknown', code: deletedCode }]);
+    expect(readded.summary.picks.map((pick) => pick.code)).toEqual([codes[1]]);
   });
 
   it('refuses a pick past maxVotesPerMember and one past the budget', async ({
@@ -261,6 +327,20 @@ describe.concurrent('smsBallot', () => {
       codes[0],
       codes[1],
     ]);
+
+    const persisted = await summarizeSmsBallot(key);
+    expect(persisted.picks.map((pick) => pick.code)).toEqual([
+      codes[2],
+      codes[0],
+      codes[1],
+    ]);
+
+    const low = await moveSmsBallotPick({
+      ...key,
+      code: lastCode,
+      position: 0,
+    });
+    expect(low.change).toMatchObject({ status: 'moved', position: 1 });
 
     const clamped = await moveSmsBallotPick({
       ...key,
