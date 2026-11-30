@@ -636,9 +636,7 @@ describe('ProcessAdminOverview', () => {
     expect(
       screen.getByRole('heading', { name: 'Neighbourhood Fund', level: 1 }),
     ).toBeTruthy();
-    expect(utils.invalidate).toHaveBeenCalledWith({ slug: SLUG }, undefined, {
-      cancelRefetch: false,
-    });
+    expect(utils.invalidate).toHaveBeenCalledWith({ slug: SLUG });
     expect(toast.error).not.toHaveBeenCalled();
   });
 
