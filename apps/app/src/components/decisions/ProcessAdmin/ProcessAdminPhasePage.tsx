@@ -18,7 +18,13 @@ import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
-import { Suspense, type ReactNode, useEffect, useState } from 'react';
+import {
+  type ComponentProps,
+  Suspense,
+  type ReactNode,
+  useEffect,
+  useState,
+} from 'react';
 import { LuArrowLeft } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -87,7 +93,8 @@ function ProcessAdminPhasePageSuspense({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const [decisionProfile] = useProcessAdminDecision(slug);
-  const { phases, status, currentStateId } = decisionProfile.processInstance;
+  const { phases, status, currentStateId, instanceData } =
+    decisionProfile.processInstance;
   const index = phases.findIndex((candidate) => candidate.slug === phaseSlug);
   const phase = phases[index];
   const isDraft = getProcessAdminStatus(status) === 'draft';
@@ -114,6 +121,7 @@ function ProcessAdminPhasePageSuspense({
           slug={slug}
           phase={phase}
           earlierPhases={phases.slice(0, index)}
+          reviewsConfig={instanceData.config}
           isDraft={isDraft}
           isLocked={isPastPhase({ isDraft, currentStateId, phases, index })}
         />
@@ -134,12 +142,14 @@ function PhaseEditor({
   slug,
   phase,
   earlierPhases,
+  reviewsConfig,
   isDraft,
   isLocked,
 }: {
   slug: string;
   phase: DecisionPhase;
   earlierPhases: DecisionPhase[];
+  reviewsConfig: ComponentProps<typeof PhaseOptionsCard>['reviewsConfig'];
   isDraft: boolean;
   isLocked: boolean;
 }) {
@@ -223,6 +233,7 @@ function PhaseEditor({
             <PhaseOptionsCard
               kind={kind}
               rules={draft.values.rules}
+              reviewsConfig={reviewsConfig}
               disabled={!canEdit}
               onChange={draft.editRules}
             />

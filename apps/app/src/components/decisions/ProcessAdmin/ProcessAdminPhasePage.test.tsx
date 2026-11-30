@@ -31,6 +31,7 @@ const { query, toast, logger, navigation } = vi.hoisted(() => {
     phases: DecisionPhase[];
     status: string;
     currentStateId: string | null;
+    config: { reviewsAllowRevisions?: boolean } | undefined;
     error: Error | null;
     pending: boolean;
     saveHook: SaveHook;
@@ -39,6 +40,7 @@ const { query, toast, logger, navigation } = vi.hoisted(() => {
     phases: [],
     status: 'draft',
     currentStateId: null,
+    config: undefined,
     error: null,
     pending: false,
     saveHook: {},
@@ -69,6 +71,7 @@ vi.mock('@op/api/client', () => ({
                 phases: query.phases,
                 status: query.status,
                 currentStateId: query.currentStateId,
+                instanceData: { config: query.config },
               },
             },
           ];
@@ -138,6 +141,7 @@ afterEach(() => {
   query.phases = [];
   query.status = 'draft';
   query.currentStateId = null;
+  query.config = undefined;
   query.error = null;
   query.pending = false;
   query.saves = [];
@@ -1032,7 +1036,7 @@ describe('ProcessAdminPhasePage', () => {
       screen
         .getByRole('switch', { name: 'Revision requests' })
         .getAttribute('aria-checked'),
-    ).toBe('false');
+    ).toBe('true');
 
     fireEvent.click(blind);
     fireEvent.click(saveButton());
@@ -1046,15 +1050,34 @@ describe('ProcessAdminPhasePage', () => {
   });
 
   it('is clean again once a switch is set back', () => {
+    query.phases = [{ ...review, rules: { proposals: { submit: true } } }];
+    renderPage('a1b2c3d4');
+
+    const hidden = screen.getByRole('switch', { name: 'Private submissions' });
+    fireEvent.click(hidden);
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(hidden);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('reads unset revision requests from the process review settings', () => {
+    query.config = { reviewsAllowRevisions: false };
     query.phases = [review];
     renderPage('a1b2c3d4');
 
     const revisions = screen.getByRole('switch', { name: 'Revision requests' });
-    fireEvent.click(revisions);
-    expect(saveButton().hasAttribute('disabled')).toBe(false);
+    expect(revisions.getAttribute('aria-checked')).toBe('false');
 
     fireEvent.click(revisions);
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rules: { reviews: { submit: true, allowRevisions: true } } },
+      },
+    ]);
   });
 
   it('has no options card on a voting phase', () => {

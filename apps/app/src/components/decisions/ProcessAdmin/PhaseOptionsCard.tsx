@@ -1,15 +1,21 @@
 'use client';
 
-import { canEditProposals, hasOpenReviews } from '@op/common/client';
-import { Card, CardContent, CardHeader, CardTitle } from '@op/sense/Card';
-import { Field, FieldDescription, FieldLabel } from '@op/sense/Field';
+import type { PhaseRules } from '@op/api/encoders';
+import {
+  canEditProposals,
+  hasOpenReviews,
+  resolveReviewSettings,
+} from '@op/common/client';
 import { Switch } from '@op/sense/Switch';
-import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { ToggleRow } from '@/components/layout/split/form/ToggleRow';
+
+import { SettingsCard } from './ProcessAdminPhaseSettings';
 import type { AdminPhaseKind } from './adminPhaseKind';
-import type { PhaseRules } from './usePhaseDraft';
+
+type ReviewsConfig = Parameters<typeof resolveReviewSettings>[0]['config'];
 
 type PhaseOption =
   | 'privateSubmissions'
@@ -20,11 +26,14 @@ type PhaseOption =
 export function PhaseOptionsCard({
   kind,
   rules,
+  reviewsConfig,
   disabled,
   onChange,
 }: {
   kind: AdminPhaseKind;
   rules: PhaseRules;
+  /** The process-wide review settings older decisions keep; a review rule the phase leaves unset falls back to them. */
+  reviewsConfig: ReviewsConfig;
   disabled: boolean;
   onChange: (patch: PhaseRules) => void;
 }) {
@@ -36,23 +45,22 @@ export function PhaseOptionsCard({
   }
 
   return (
-    <Card className="shadow-none">
-      <CardHeader>
-        <CardTitle className="text-label">{t('phaseOptionsTitle')}</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
-        {options.map((option) => (
-          <OptionRow
-            key={option}
-            title={t(`phaseOption.${option}`)}
-            description={t(`phaseOption.${option}Description`)}
-            checked={isOptionOn(rules, option)}
+    <SettingsCard title={t('phaseOptionsTitle')} contentClassName="gap-4">
+      {options.map((option) => (
+        <ToggleRow
+          key={option}
+          label={t(`phaseOption.${option}`)}
+          description={t(`phaseOption.${option}Description`)}
+          className="items-start py-0"
+        >
+          <Switch
+            checked={isOptionOn(rules, option, reviewsConfig)}
             disabled={disabled}
             onCheckedChange={(on) => onChange(getOptionPatch(option, on))}
           />
-        ))}
-      </CardContent>
-    </Card>
+        </ToggleRow>
+      ))}
+    </SettingsCard>
   );
 }
 
@@ -69,7 +77,11 @@ function getPhaseOptions(kind: AdminPhaseKind): PhaseOption[] {
   }
 }
 
-function isOptionOn(rules: PhaseRules, option: PhaseOption): boolean {
+function isOptionOn(
+  rules: PhaseRules,
+  option: PhaseOption,
+  reviewsConfig: ReviewsConfig,
+): boolean {
   switch (option) {
     case 'privateSubmissions':
       return rules.proposals?.defaults?.hidden ?? false;
@@ -78,11 +90,13 @@ function isOptionOn(rules: PhaseRules, option: PhaseOption): boolean {
     case 'blindReview':
       return !hasOpenReviews({ rules });
     case 'revisionRequests':
-      return rules.reviews?.allowRevisions ?? false;
+      return resolveReviewSettings(
+        { config: reviewsConfig, phases: [{ phaseId: 'phase', rules }] },
+        'phase',
+      ).allowRevisions;
   }
 }
 
-/** A patch over the stored rules; an option switched to its unset meaning removes the rule. */
 function getOptionPatch(option: PhaseOption, on: boolean): PhaseRules {
   switch (option) {
     case 'privateSubmissions':
@@ -92,39 +106,6 @@ function getOptionPatch(option: PhaseOption, on: boolean): PhaseRules {
     case 'blindReview':
       return { reviews: { openReviews: on ? undefined : true } };
     case 'revisionRequests':
-      return { reviews: { allowRevisions: on || undefined } };
+      return { reviews: { allowRevisions: on } };
   }
-}
-
-function OptionRow({
-  title,
-  description,
-  checked,
-  disabled,
-  onCheckedChange,
-}: {
-  title: string;
-  description: string;
-  checked: boolean;
-  disabled: boolean;
-  onCheckedChange: (checked: boolean) => void;
-}) {
-  const id = useId();
-  const descriptionId = useId();
-
-  return (
-    <Field orientation="horizontal" className="items-start gap-3">
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <FieldLabel htmlFor={id}>{title}</FieldLabel>
-        <FieldDescription id={descriptionId}>{description}</FieldDescription>
-      </div>
-      <Switch
-        id={id}
-        aria-describedby={descriptionId}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onCheckedChange}
-      />
-    </Field>
-  );
 }
