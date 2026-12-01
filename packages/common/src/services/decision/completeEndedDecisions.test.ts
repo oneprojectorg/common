@@ -10,6 +10,7 @@ import {
 } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
+import { ValidationError } from '../../utils';
 import { completeEndedDecisions } from './completeEndedDecisions';
 import { createPhase } from './createPhase';
 import { listPhases, phaseIdOf } from './phaseHelpers';
@@ -247,6 +248,92 @@ describe.concurrent('completeEndedDecisions', () => {
     });
 
     await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
+  });
+
+  it('given a decision that does not satisfy the completion rule, then a manual COMPLETED write is rejected', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+
+    await expect(
+      updateDecisionInstance({
+        instanceId,
+        status: ProcessStatus.COMPLETED,
+        user: setup.user,
+      }),
+    ).rejects.toThrow(ValidationError);
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.PUBLISHED);
+  });
+
+  it('given a decision in its ended last phase, then a manual COMPLETED write succeeds', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+
+    const advanced = await testData.advancePhase({
+      instanceId,
+      fromPhaseId: 'initial',
+      toPhaseId: 'final',
+    });
+    expect(advanced).toMatchObject({ conflict: false });
+    await setPhaseEndDate(instanceId, 'final', PAST);
+
+    await updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.COMPLETED,
+      user: setup.user,
+    });
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
+  });
+
+  it('given a sweep run with an older now, then the completion stamps updatedAt at write time', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+
+    const advanced = await testData.advancePhase({
+      instanceId,
+      fromPhaseId: 'initial',
+      toPhaseId: 'final',
+    });
+    expect(advanced).toMatchObject({ conflict: false });
+    const threeDaysAgo = new Date(
+      Date.now() - 3 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    await setPhaseEndDate(instanceId, 'final', threeDaysAgo);
+
+    const result = await completeEndedDecisions({ now: PAST });
+    expect(result.failed).toBe(0);
+
+    const instance = await db.query.processInstances.findFirst({
+      where: { id: instanceId },
+      columns: { status: true, updatedAt: true },
+    });
+    expect(instance?.status).toBe(ProcessStatus.COMPLETED);
+    expect(Date.parse(instance?.updatedAt ?? '')).toBeGreaterThan(
+      Date.now() - 60 * 1000,
+    );
   });
 
   it('given a legacy instance whose phases live only in instanceData, then the sweep still completes it', async ({

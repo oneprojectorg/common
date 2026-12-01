@@ -13,7 +13,12 @@ import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
 
-import { CommonError, NotFoundError, UnauthorizedError } from '../../utils';
+import {
+  CommonError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from '../../utils';
 import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
 import { assertVoterCostField } from './assertVoterCostField';
@@ -177,6 +182,28 @@ export const updateDecisionInstance = async ({
           update: instanceDataFields,
         })
       : { phaseEndDateChanges: [] };
+
+    // Fail closed: a decision completes only when the completion rule holds,
+    // or any later phase edit would silently reopen it.
+    if (status === ProcessStatus.COMPLETED) {
+      const nextPhases = saved.phases
+        ? saved.phases.map(toInstanceDataPhase)
+        : await getPhases({
+            instance: { id: instanceId, instanceData: locked.instanceData },
+            db: tx,
+          });
+      if (
+        !isDecisionComplete({
+          phases: nextPhases,
+          currentStateId: locked.currentStateId,
+          now: new Date().toISOString(),
+        })
+      ) {
+        throw new ValidationError(
+          'A decision completes only in its ended last phase',
+        );
+      }
+    }
 
     const revertsCompletion =
       status === undefined &&
