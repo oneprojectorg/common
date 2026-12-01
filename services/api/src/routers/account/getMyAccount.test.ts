@@ -104,6 +104,8 @@ describe.concurrent('account.getMyAccount: resolution by tier', () => {
 
     const account = await caller.account.getMyAccount();
     expect(account?.phone).toMatch(/^\+1500555\d{4}$/);
+    // GoTrue reports the missing email as '', which must read as null.
+    expect(account?.email).toBeNull();
   });
 
   it('resolves a null phone for an email-only account', async ({
@@ -125,11 +127,15 @@ describe.concurrent('account.getMyAccount: resolution by tier', () => {
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
     const before = await caller.account.getMyAccount();
-    expect(before?.authUserId).toBeDefined();
-    const authUserId = before?.authUserId ?? '';
+    if (!before) {
+      throw new Error('account not resolved');
+    }
+    const { authUserId } = before;
 
-    // Make the two sources disagree: the users.email mirror goes wrong, and
-    // the cache re-reads it. Only the JWT holds the right address.
+    // Make the two sources disagree. The sync_user_email trigger is the only
+    // production writer of users.email and cannot be driven from here, so
+    // write the mirror directly and purge the cache so it re-reads the wrong
+    // row. The email must come from the JWT, not the row.
     await db
       .update(users)
       .set({ email: `stale-${task.id}@example.test` })

@@ -80,8 +80,7 @@ export const userEncoder = createSelectSchema(users)
     tosAcceptedOn: z.string().nullish(),
     privacyAcceptedOn: z.string().nullish(),
     isAnonymous: z.boolean(),
-    // From the auth user, not the users row: GoTrue owns the sign-in phone.
-    // Null means no phone; absent means the caller did not load it.
+    // Absent when the caller did not load the auth user (the admin list).
     phone: z.string().nullish(),
     // Closed-network membership; authoritative only via `encodeUser`.
     isNetworkMember: z.boolean().default(false),
@@ -121,10 +120,7 @@ export const encodeUser = ({
   userEncoder.parse({
     ...user,
     isAnonymous: Boolean(authUser.is_anonymous),
-    // GoTrue owns both sign-in channels, so read them from the auth user:
-    // the users.email mirror sits behind a long-lived server cache, while
-    // the JWT is fresh after every refreshSession. GoTrue reports a missing
-    // channel as '', and stores the phone without the leading `+`.
+    // GoTrue owns both sign-in channels and reports a missing one as ''.
     email: authUser.email ? authUser.email : null,
     phone: authUser.phone ? fromGoTruePhoneFormat(authUser.phone) : null,
     isNetworkMember,
