@@ -1,8 +1,4 @@
-import { invalidate } from '@op/cache';
-import {
-  invalidateProfileCaches,
-  updateUserProfile as updateUserProfileService,
-} from '@op/common';
+import { updateUserProfile as updateUserProfileService } from '@op/common';
 
 import { encodeUser, userEncoder } from '../../encoders';
 import { authenticatedConfirmedProcedure, router } from '../../trpcFactory';
@@ -21,13 +17,6 @@ const updateUserProfile = router({
         input,
         user,
       });
-
-      await Promise.all([
-        invalidate({ type: 'user', params: [user.id] }),
-        result.profileId
-          ? invalidateProfileCaches({ profileId: result.profileId })
-          : undefined,
-      ]);
 
       return encodeUser({ user: result, authUser: user });
     }),

@@ -1,4 +1,4 @@
-import { invalidateProfileCaches, updateOrganization } from '@op/common';
+import { updateOrganization } from '@op/common';
 import { waitUntil } from '@vercel/functions';
 
 import { organizationsEncoder } from '../../encoders/organizations';
@@ -38,8 +38,6 @@ export const updateOrganizationRouter = router({
           );
         }
       }
-
-      await invalidateProfileCaches({ profileId: org.profile.id });
 
       return organizationsEncoder.parse(org);
     }),

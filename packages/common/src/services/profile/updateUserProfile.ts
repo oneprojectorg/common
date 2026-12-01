@@ -1,3 +1,4 @@
+import { invalidate } from '@op/cache';
 import { db, eq } from '@op/db/client';
 import {
   EntityType,
@@ -8,6 +9,7 @@ import {
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
+import { invalidateProfileCaches } from './invalidateProfileCaches';
 import { generateUniqueProfileSlug } from './utils';
 
 const textOrNull = (value: string | null | undefined): string | null =>
@@ -223,6 +225,10 @@ export const updateUserProfile = async ({
   if (!updatedUser) {
     throw new Error('User not found after update');
   }
+
+  await (updatedUser.profileId
+    ? invalidateProfileCaches({ profileId: updatedUser.profileId })
+    : invalidate({ type: 'user', params: [user.id] }));
 
   return updatedUser;
 };

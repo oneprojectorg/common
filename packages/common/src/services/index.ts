@@ -32,7 +32,6 @@ export {
   removeProfileUser,
   signProfileImageUploadUrl,
   saveProfileImage,
-  invalidateProfileCaches,
 } from './profile';
 export {
   addRelationship as addProfileRelationship,
