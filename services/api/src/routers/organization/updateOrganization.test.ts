@@ -2,7 +2,7 @@ import { invalidateMultiple } from '@op/cache';
 import { TestOrganizationDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { users } from '@op/db/schema';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   accessTierGatingCell,
@@ -114,6 +114,35 @@ describe('organization.update', () => {
     expect(invalidateMultiple).toHaveBeenCalledWith({
       type: 'user',
       paramsList: expect.arrayContaining([[formerMember.authUserId]]),
+    });
+  });
+
+  it('busts the cached account of a user acting as the org', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestOrganizationDataManager(task.id, onTestFinished);
+    const { organization, adminUser } = await testData.createOrganization({
+      users: { admin: 1 },
+    });
+    const { adminUser: actingUser } = await testData.createOrganization({
+      users: { admin: 1 },
+    });
+    await db
+      .update(users)
+      .set({ currentProfileId: organization.profileId })
+      .where(eq(users.authUserId, actingUser.authUserId));
+    const caller = await createAuthenticatedCaller(adminUser.email);
+    vi.mocked(invalidateMultiple).mockClear();
+
+    await caller.organization.update({
+      id: organization.id,
+      name: `Renamed ${task.id}`,
+    });
+
+    expect(invalidateMultiple).toHaveBeenCalledWith({
+      type: 'user',
+      paramsList: expect.arrayContaining([[actingUser.authUserId]]),
     });
   });
 });

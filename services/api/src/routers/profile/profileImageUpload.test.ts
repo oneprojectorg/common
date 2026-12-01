@@ -3,10 +3,10 @@ import {
   TestDecisionsDataManager,
   schemaWithoutPipeline,
 } from '@op/common/testing';
-import { db } from '@op/db/client';
-import { ProcessStatus, ProposalStatus } from '@op/db/schema';
+import { db, eq } from '@op/db/client';
+import { ProcessStatus, ProposalStatus, processInstances } from '@op/db/schema';
 import { Buffer } from 'node:buffer';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   accessTierGatingCell,
@@ -321,6 +321,7 @@ describe.concurrent('saveProfileImage', () => {
       setup.userEmail,
     );
     const caller = await createAuthenticatedCaller(setup.userEmail);
+    vi.mocked(invalidateMultiple).mockClear();
 
     const signed = await uploadProfileImageForTest({
       caller,
@@ -329,6 +330,49 @@ describe.concurrent('saveProfileImage', () => {
     });
     await caller.profile.saveProfileImage({
       profileId: ownerProfileId,
+      storagePath: signed.storagePath,
+      mimeType: 'image/png',
+      imageType: 'avatar',
+    });
+
+    expect(invalidateMultiple).toHaveBeenCalledWith({
+      type: 'decision',
+      paramsList: expect.arrayContaining([[instanceId, 'instance:v2']]),
+    });
+    expect(invalidateMultiple).toHaveBeenCalledWith({
+      type: 'profileUser',
+      paramsList: expect.arrayContaining([
+        [ownerProfileId, expect.stringContaining(setup.user.id)],
+      ]),
+    });
+  });
+
+  it.sequential('busts the cached decisions the profile stewards', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      processSchema: schemaWithoutPipeline,
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const profileId = await getPersonalProfileId(caller);
+    await db
+      .update(processInstances)
+      .set({ stewardProfileId: profileId })
+      .where(eq(processInstances.id, instanceId));
+    vi.mocked(invalidateMultiple).mockClear();
+
+    const signed = await uploadProfileImageForTest({
+      caller,
+      profileId,
+      imageType: 'avatar',
+    });
+    await caller.profile.saveProfileImage({
+      profileId,
       storagePath: signed.storagePath,
       mimeType: 'image/png',
       imageType: 'avatar',
