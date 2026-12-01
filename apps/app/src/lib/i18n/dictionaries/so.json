@@ -2261,7 +2261,8 @@
     "deleteAccountConfirmBody": "Bogga shakhsigaaga iyo akoonkaaga waa la saari doonaa. Tan dib looma celin karo.",
     "savingStatus": "Waa la kaydinayaa…",
     "savedStatus": "Waa la kaydiyay",
-    "saveErrorStatus": "Isbeddelkaaga lama kaydin karin. Mar kale isku day."
+    "saveErrorStatus": "Isbeddelkaaga lama kaydin karin. Mar kale isku day.",
+    "smsComingSoon": "Ogeysiisyada SMS dhawaan ayay imanayaan."
   },
   "Alpha": "Alpha",
   "Exit": "Ka bax"

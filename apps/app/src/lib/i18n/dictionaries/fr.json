@@ -2261,7 +2261,8 @@
     "deleteAccountConfirmBody": "Votre profil et votre compte seront supprimés. Cette action est irréversible.",
     "savingStatus": "Enregistrement…",
     "savedStatus": "Enregistré",
-    "saveErrorStatus": "Nous n’avons pas pu enregistrer votre modification. Réessayez."
+    "saveErrorStatus": "Nous n’avons pas pu enregistrer votre modification. Réessayez.",
+    "smsComingSoon": "Les notifications par SMS arrivent bientôt."
   },
   "Alpha": "Alpha",
   "Exit": "Quitter"

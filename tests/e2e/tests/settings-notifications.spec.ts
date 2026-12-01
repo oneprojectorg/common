@@ -76,7 +76,9 @@ test.describe('Settings — notification preferences', () => {
     ]) {
       const group = dialog.getByRole('group', { name });
       await expect(group.getByRole('switch', { name: 'Email' })).toBeChecked();
-      await expect(group.getByRole('switch', { name: 'SMS' })).toBeChecked();
+      const smsSwitch = group.getByRole('switch', { name: 'SMS' });
+      await expect(smsSwitch).toBeChecked();
+      await expect(smsSwitch).toBeDisabled();
     }
   });
 
@@ -86,12 +88,12 @@ test.describe('Settings — notification preferences', () => {
     const member = await signInFreshMember(page);
     const dialog = await openNotificationSettings(page);
 
-    const smsSwitch = dialog
+    const emailSwitch = dialog
       .getByRole('group', { name: 'Process updates' })
-      .getByRole('switch', { name: 'SMS' });
-    await smsSwitch.click();
+      .getByRole('switch', { name: 'Email' });
+    await emailSwitch.click();
 
-    await expect(smsSwitch).not.toBeChecked();
+    await expect(emailSwitch).not.toBeChecked();
     await expect(dialog.getByText('Saved', { exact: true })).toBeVisible({
       timeout: 15_000,
     });
@@ -99,7 +101,7 @@ test.describe('Settings — notification preferences', () => {
       .poll(() => readStoredPreferences(member.authUserId), {
         timeout: 15_000,
       })
-      .toEqual({ processUpdates: { sms: false } });
+      .toEqual({ processUpdates: { email: false } });
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     const reopened = await openNotificationSettings(page);
@@ -107,15 +109,15 @@ test.describe('Settings — notification preferences', () => {
       name: 'Process updates',
     });
     await expect(
-      processUpdates.getByRole('switch', { name: 'SMS' }),
+      processUpdates.getByRole('switch', { name: 'Email' }),
     ).not.toBeChecked();
     await expect(
-      processUpdates.getByRole('switch', { name: 'Email' }),
+      processUpdates.getByRole('switch', { name: 'SMS' }),
     ).toBeChecked();
     await expect(
       reopened
         .getByRole('group', { name: 'Things you follow' })
-        .getByRole('switch', { name: 'SMS' }),
+        .getByRole('switch', { name: 'Email' }),
     ).toBeChecked();
   });
 
@@ -133,7 +135,6 @@ test.describe('Settings — notification preferences', () => {
     ]) {
       const group = dialog.getByRole('group', { name });
       await group.getByRole('switch', { name: 'Email' }).click();
-      await group.getByRole('switch', { name: 'SMS' }).click();
     }
 
     await expect(dialog.getByText('Saved', { exact: true })).toBeVisible({
@@ -144,10 +145,10 @@ test.describe('Settings — notification preferences', () => {
         timeout: 15_000,
       })
       .toEqual({
-        proposalsAndComments: { email: false, sms: false },
-        thingsYouFollow: { email: false, sms: false },
-        processUpdates: { email: false, sms: false },
-        relationshipRequests: { email: false, sms: false },
+        proposalsAndComments: { email: false },
+        thingsYouFollow: { email: false },
+        processUpdates: { email: false },
+        relationshipRequests: { email: false },
       });
   });
 

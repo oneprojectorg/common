@@ -2261,7 +2261,8 @@
     "deleteAccountConfirmBody": "A profilját és a fiókját eltávolítjuk. Ez nem vonható vissza.",
     "savingStatus": "Mentés…",
     "savedStatus": "Mentve",
-    "saveErrorStatus": "Nem sikerült menteni a módosítást. Próbáld újra."
+    "saveErrorStatus": "Nem sikerült menteni a módosítást. Próbáld újra.",
+    "smsComingSoon": "Az SMS-értesítések hamarosan érkeznek."
   },
   "Alpha": "Alfa",
   "Exit": "Kilépés"

@@ -2261,7 +2261,8 @@
     "deleteAccountConfirmBody": "Se eliminarán tu perfil y tu cuenta. Esta acción no se puede deshacer.",
     "savingStatus": "Guardando…",
     "savedStatus": "Guardado",
-    "saveErrorStatus": "No pudimos guardar tu cambio. Inténtalo de nuevo."
+    "saveErrorStatus": "No pudimos guardar tu cambio. Inténtalo de nuevo.",
+    "smsComingSoon": "Las notificaciones por SMS llegarán pronto."
   },
   "Alpha": "Alfa",
   "Exit": "Salir"

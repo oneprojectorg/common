@@ -2261,7 +2261,8 @@
     "deleteAccountConfirmBody": "Seu perfil e sua conta serão removidos. Não é possível desfazer.",
     "savingStatus": "Salvando…",
     "savedStatus": "Salvo",
-    "saveErrorStatus": "Não foi possível salvar sua alteração. Tente novamente."
+    "saveErrorStatus": "Não foi possível salvar sua alteração. Tente novamente.",
+    "smsComingSoon": "As notificações por SMS chegarão em breve."
   },
   "Alpha": "Alfa",
   "Exit": "Sair"

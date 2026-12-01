@@ -61,13 +61,26 @@ describe('NotificationSettings', () => {
   it('given a member turns a channel off, then it reports the topic, the channel and the new value', async () => {
     const { setNotification, user } = renderSettings();
 
-    await user.click(switchIn('Relationship requests', 'SMS'));
+    await user.click(switchIn('Relationship requests', 'Email'));
 
     expect(setNotification).toHaveBeenCalledWith(
       'relationshipRequests',
-      'sms',
+      'email',
       false,
     );
+  });
+
+  it('given the senders do not honour SMS yet, then every SMS switch is disabled and inert', async () => {
+    const { setNotification, user } = renderSettings();
+
+    const smsSwitch = switchIn('Process updates', 'SMS');
+    expect(
+      smsSwitch.hasAttribute('disabled') ||
+        smsSwitch.getAttribute('aria-disabled') === 'true',
+    ).toBe(true);
+
+    await user.click(smsSwitch);
+    expect(setNotification).not.toHaveBeenCalled();
   });
 
   it('given a member with no phone number, then the SMS switches are not offered', () => {
