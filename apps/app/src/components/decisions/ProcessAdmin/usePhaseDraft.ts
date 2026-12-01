@@ -27,10 +27,10 @@ const PHASE_FIELDS: PhaseField[] = ['name', 'window', 'rules'];
 /** Unsaved drafts by decision and phase, so an edit outlives leaving the page (browser Back included) until a reload. */
 export const usePhaseDraftStore = create<{
   drafts: Record<string, PhaseDraft>;
-  keep: (key: string, draft: PhaseDraft) => void;
+  storeDraft: (key: string, draft: PhaseDraft) => void;
 }>()((set) => ({
   drafts: {},
-  keep: (key, draft) =>
+  storeDraft: (key, draft) =>
     set((state) => {
       const drafts = { ...state.drafts };
       if (Object.keys(draft).length > 0) {
@@ -53,11 +53,11 @@ export function usePhaseDraft({
 }) {
   const savePhase = useSavePhase(slug);
   const key = `${slug}:${phase.id ?? phase.phaseId}`;
-  const keep = usePhaseDraftStore((state) => state.keep);
+  const storeDraft = usePhaseDraftStore((state) => state.storeDraft);
   const [draft, setDraft] = useState<PhaseDraft>(
     () => usePhaseDraftStore.getState().drafts[key] ?? {},
   );
-  useEffect(() => keep(key, draft), [keep, key, draft]);
+  useEffect(() => storeDraft(key, draft), [storeDraft, key, draft]);
   const [sent, setSent] = useState<PhaseDraft | null>(null);
   const saved = getPhaseFields(phase);
   const edited = applyDraft(saved, draft);
@@ -140,7 +140,7 @@ export function usePhaseDraft({
         rules: current.rules ? mergeRules(current.rules, patch) : patch,
       })),
     discard: () => {
-      keep(key, {});
+      storeDraft(key, {});
       setDraft({});
     },
     isDirty,

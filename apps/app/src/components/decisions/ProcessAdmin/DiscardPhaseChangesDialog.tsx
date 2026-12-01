@@ -13,7 +13,7 @@ import {
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
-export function DiscardChangesDialog({
+export function DiscardPhaseChangesDialog({
   open,
   onOpenChange,
   leaveHref,

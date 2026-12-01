@@ -611,6 +611,8 @@ describe('ProcessAdminPhasePage', () => {
     });
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(heading()).toBe('Shortlisting');
+    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it('keeps unsaved changes when the page is left another way, such as browser Back', () => {

@@ -203,6 +203,47 @@ describe('usePhaseDraft', () => {
     });
   });
 
+  it('sends only the rules when only the rules changed', () => {
+    const { result } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            reviews: { submit: true, allowRevisions: true },
+            proposals: { submit: false },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('keeps each phase’s unsaved draft apart from other phases and decisions', () => {
+    const first = renderDraft();
+    act(() => first.result.current.setName('Shortlist'));
+    first.unmount();
+
+    const otherPhase = renderHook(() =>
+      usePhaseDraft({
+        slug: 'community-fund',
+        phase: { ...review, id: 'row-vote', phaseId: 'vote', name: 'Vote' },
+        canEdit: true,
+      }),
+    );
+    const otherDecision = renderHook(() =>
+      usePhaseDraft({ slug: 'city-budget', phase: review, canEdit: true }),
+    );
+    const samePhase = renderDraft();
+
+    expect(otherPhase.result.current.values.name).toBe('Vote');
+    expect(otherDecision.result.current.values.name).toBe('Review');
+    expect(samePhase.result.current.values.name).toBe('Shortlist');
+  });
+
   it('keeps a failed save’s edits as unsent', () => {
     const { result, rerender } = renderDraft();
 

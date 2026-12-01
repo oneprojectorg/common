@@ -25,7 +25,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
-import { DiscardChangesDialog } from './DiscardChangesDialog';
+import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
 import { getAdminPhaseKind } from './adminPhaseKind';
@@ -306,7 +306,7 @@ function PhasePageFrame({
         {children}
       </main>
       {backHref ? (
-        <DiscardChangesDialog
+        <DiscardPhaseChangesDialog
           open={isConfirmingLeave}
           onOpenChange={setIsConfirmingLeave}
           leaveHref={backHref}
