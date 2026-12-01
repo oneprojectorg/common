@@ -6,6 +6,11 @@ const meta: Meta<typeof Toaster> = {
   title: 'Primitives/Toast',
   component: Toaster,
   tags: ['autodocs'],
+  parameters: {
+    // Every Toaster shows every toast from the shared manager; an iframe per
+    // story keeps the docs page from drawing each toast once per story.
+    docs: { story: { inline: false, iframeHeight: 360 } },
+  },
 };
 
 export default meta;
@@ -46,6 +51,39 @@ export const Default: Story = {
         onClick={() => toast.error('Something went wrong')}
       >
         Error
+      </Button>
+      <Toaster />
+    </div>
+  ),
+};
+
+const showStack = () => {
+  toast('Draft saved', { duration: 0 });
+  toast.success('Proposal submitted', {
+    description: 'Reviewers will see it when the review phase opens.',
+    duration: 0,
+  });
+  toast.info('Link copied', {
+    description:
+      'https://common.oneproject.org/decisions/participatory-budgeting-2026/proposals/a-very-long-identifier-without-any-spaces-1234567890',
+    duration: 0,
+  });
+  const id = toast('Proposal moved to review', {
+    description: 'The author has been notified.',
+    action: { label: 'Undo', onClick: () => toast.close(id) },
+    duration: 0,
+  });
+};
+
+/** Four toasts that never auto-dismiss, at different heights, including an action and an unbroken URL. Hover the stack to expand it. */
+export const Stacked: Story = {
+  render: () => (
+    <div className="flex flex-wrap gap-4">
+      <Button variant="outline" onClick={showStack}>
+        Show stack
+      </Button>
+      <Button variant="ghost" onClick={() => toast.close()}>
+        Clear all
       </Button>
       <Toaster />
     </div>
