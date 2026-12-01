@@ -1075,6 +1075,28 @@ describe('ProcessAdminPhasePage', () => {
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
+  it.each([
+    {
+      name: 'Private submissions',
+      rules: { proposals: { submit: true, defaults: { hidden: false } } },
+    },
+    {
+      name: 'Blind review',
+      rules: { reviews: { submit: true, openReviews: false } },
+    },
+  ])(
+    'is clean again once $name, saved as an explicit off rule, is set back',
+    ({ name, rules }) => {
+      query.phases = [{ ...review, rules }];
+      renderPage('a1b2c3d4');
+
+      const option = screen.getByRole('switch', { name });
+      fireEvent.click(option);
+      fireEvent.click(option);
+      expect(saveButton().hasAttribute('disabled')).toBe(true);
+    },
+  );
+
   it('is clean again once inherited revision requests are set back', () => {
     query.config = { reviewsAllowRevisions: false };
     query.phases = [review];
