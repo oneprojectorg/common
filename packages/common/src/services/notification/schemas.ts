@@ -66,7 +66,8 @@ export type GoTruePhoneFormat = z.infer<typeof goTruePhoneSchema>;
 export const toGoTruePhoneFormat = (phone: PhoneNumber): GoTruePhoneFormat =>
   goTruePhoneSchema.parse(phone);
 
-export const fromGoTruePhoneFormat = (phone: string): string => `+${phone}`;
+export const fromGoTruePhoneFormat = (phone: string): string =>
+  phone.startsWith('+') ? phone : `+${phone}`;
 
 const SMS_CODE_PATTERN = /^\d{4,10}$/;
 

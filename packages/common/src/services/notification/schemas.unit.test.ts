@@ -3,6 +3,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ValidationError } from '../../utils/error';
 import {
   extractSmsCode,
+  fromGoTruePhoneFormat,
   type GoTruePhoneFormat,
   isValidTypedPhoneNumber,
   normalizePhoneNumber,
@@ -153,6 +154,16 @@ describe('isValidTypedPhoneNumber', () => {
  * the `+` never matches, so this is what an inbound-SMS handler must use
  * before it compares a caller's number to a stored one.
  */
+describe('fromGoTruePhoneFormat', () => {
+  it('restores the leading + on a stored GoTrue number', () => {
+    expect(fromGoTruePhoneFormat('15005550006')).toBe('+15005550006');
+  });
+
+  it('keeps a number that already carries its +', () => {
+    expect(fromGoTruePhoneFormat('+15005550006')).toBe('+15005550006');
+  });
+});
+
 describe('toGoTruePhoneFormat', () => {
   it.each([
     ['+15005550006', '15005550006', 'a US number'],
