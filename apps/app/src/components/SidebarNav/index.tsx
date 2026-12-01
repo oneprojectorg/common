@@ -16,6 +16,7 @@ import {
   SidebarSeparator,
   useSidebar,
 } from '@op/sense/Sidebar';
+import { cn } from '@op/sense/lib/utils';
 import { ReactNode, Suspense, useState } from 'react';
 import { LuActivity, LuHouse, LuMessageCircle, LuUsers } from 'react-icons/lu';
 
@@ -33,7 +34,8 @@ const MAX_SIDEBAR_DECISIONS = 3;
 
 const ACTIVE_DECISIONS_LIST_ID = 'sidebar-active-decisions';
 
-export const SidebarNav = () => {
+/** `hasBorder` rules the nav off from pages whose content runs grey or full-bleed up to it. */
+export const SidebarNav = ({ hasBorder = false }: { hasBorder?: boolean }) => {
   const t = useTranslations();
   const pathname = usePathname();
   // The Sidebar positions itself with physical left/right, so the side has to
@@ -46,7 +48,10 @@ export const SidebarNav = () => {
     <Sidebar
       side={isRtl ? 'right' : 'left'}
       collapsible="offcanvas"
-      className="top-(--header-height) h-[calc(100svh-var(--header-height))]! border-none"
+      className={cn(
+        'top-(--header-height) h-[calc(100svh-var(--header-height))]!',
+        !hasBorder && 'border-none',
+      )}
     >
       <SidebarContent className="gap-4 overscroll-contain ps-6 pe-4 pt-4 pb-8">
         <SidebarGroup className="p-0">

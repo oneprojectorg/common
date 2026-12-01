@@ -53,7 +53,7 @@ export function ProcessAdminFrame({
         <AppTopBar slug={slug} process={process} />
       )}
       <div className="flex flex-1">
-        {isDraft ? null : <SidebarNav />}
+        {isDraft ? null : <SidebarNav hasBorder />}
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       </div>
     </SidebarProvider>
