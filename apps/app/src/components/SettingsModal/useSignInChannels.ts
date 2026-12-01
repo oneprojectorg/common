@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  type EmailChangeUser,
+  type PhoneChangeUser,
   isEmailChangeApplied,
   isPhoneChangeApplied,
 } from '@/hooks/channelChangeApplied';
@@ -21,21 +23,12 @@ export type RequestChannelCodeResult =
 export type VerifyChannelCodeResult =
   | {
       ok: true;
-      /**
-       * The first half of GoTrue's double email confirmation was accepted;
-       * the change applies once the code sent to the other address is
-       * entered too.
-       */
+      /** First half of the double email confirmation accepted; the code sent to the other address completes it. */
       pendingOtherEmailCode: boolean;
     }
   | { ok: false; reason: PhoneVerifyFailure };
 
-/**
- * Change or add the sign-in email and phone of a full account with
- * `updateUser` plus an OTP check. `useClaimAccount` is the anonymous-session
- * counterpart; this hook owns only the Supabase calls, and the UI state
- * stays in `SignInChannelRow`.
- */
+/** Change the sign-in channels of a full account; `useClaimAccount` is the anonymous-session counterpart. */
 export function useSignInChannels() {
   const supabase = createSBBrowserClient();
   const utils = trpc.useUtils();
@@ -56,12 +49,7 @@ export function useSignInChannels() {
       value: string;
     }): Promise<RequestChannelCodeResult> => {
       let attributes: { email: string } | { phone: string };
-      let isApplied: (user: {
-        email?: string;
-        new_email?: string;
-        phone?: string;
-        new_phone?: string;
-      }) => boolean;
+      let isApplied: (user: EmailChangeUser & PhoneChangeUser) => boolean;
 
       if (channel === 'phone') {
         const parsed = safeParsePhoneNumber(normalizePhoneNumber(value));
@@ -80,6 +68,7 @@ export function useSignInChannels() {
       if (error) {
         // A taken address or number gets the same generic copy as every
         // other failure, so the reply never confirms an account exists.
+        // Only the code is logged: the raw message can echo the value.
         if (error.code !== `${channel}_exists`) {
           logger.error('settings: requestChannelCode failed', {
             channel,
@@ -121,7 +110,8 @@ export function useSignInChannels() {
             });
 
       if (answer.error) {
-        logger.error('settings: verifyChannelCode failed', {
+        // A mistyped or stale code is an expected outcome, not an exception.
+        logger.warn('settings: verifyChannelCode failed', {
           channel,
           code: answer.error.code,
           status: answer.error.status,
@@ -129,13 +119,15 @@ export function useSignInChannels() {
         return { ok: false, reason: toVerifyFailureReason(answer.error) };
       }
 
-      const { user, session } = answer.data;
-      if (channel === 'email' && !session && user?.new_email) {
-        return { ok: true, pendingOtherEmailCode: true };
-      }
-      if (!session && !user) {
-        // GoTrue answered 200 with nothing to show for it. Report a failed
-        // check rather than claim a change it did not confirm.
+      // Only a session proves the change applied. GoTrue answers the first
+      // accepted code of a double email confirmation with 200 and no
+      // session, and supabase-js then fabricates a "user" from the bare
+      // message body, so the user object proves nothing.
+      const { session } = answer.data;
+      if (!session) {
+        if (channel === 'email') {
+          return { ok: true, pendingOtherEmailCode: true };
+        }
         return { ok: false, reason: 'wrong_code' };
       }
 

@@ -1,11 +1,11 @@
 import { type PhoneNumber, toGoTruePhoneFormat } from '@op/common/client';
 
-interface EmailChangeUser {
+export interface EmailChangeUser {
   email?: string;
   new_email?: string;
 }
 
-interface PhoneChangeUser {
+export interface PhoneChangeUser {
   phone?: string;
   new_phone?: string;
 }
@@ -21,8 +21,7 @@ export const isEmailChangeApplied = ({
 }: {
   user: EmailChangeUser | null | undefined;
   email: string;
-}): boolean =>
-  user?.email === email.trim().toLowerCase() && !user?.new_email;
+}): boolean => user?.email === email.trim().toLowerCase() && !user?.new_email;
 
 export const isPhoneChangeApplied = ({
   user,

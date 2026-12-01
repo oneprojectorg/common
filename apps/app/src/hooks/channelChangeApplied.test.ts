@@ -33,6 +33,23 @@ describe('isEmailChangeApplied', () => {
       false,
     );
   });
+
+  it('reports pending when the response carries no user', () => {
+    expect(
+      isEmailChangeApplied({ user: null, email: 'member@example.test' }),
+    ).toBe(false);
+    expect(
+      isEmailChangeApplied({ user: undefined, email: 'member@example.test' }),
+    ).toBe(false);
+  });
+
+  it("treats GoTrue's empty-string new_email as no pending change", () => {
+    const user = { email: 'member@example.test', new_email: '' };
+
+    expect(isEmailChangeApplied({ user, email: 'member@example.test' })).toBe(
+      true,
+    );
+  });
 });
 
 describe('isPhoneChangeApplied', () => {
@@ -54,5 +71,16 @@ describe('isPhoneChangeApplied', () => {
     const user = { phone: '15005559999', new_phone: undefined };
 
     expect(isPhoneChangeApplied({ user, phone })).toBe(false);
+  });
+
+  it('reports pending when the response carries no user', () => {
+    expect(isPhoneChangeApplied({ user: null, phone })).toBe(false);
+    expect(isPhoneChangeApplied({ user: undefined, phone })).toBe(false);
+  });
+
+  it("treats GoTrue's empty-string new_phone as no pending change", () => {
+    const user = { phone: '15005551234', new_phone: '' };
+
+    expect(isPhoneChangeApplied({ user, phone })).toBe(true);
   });
 });

@@ -122,12 +122,18 @@ export const SignInChannelRow = ({
     setConfirmation({ id: confirmationCount.current, message, tone });
   };
 
+  // Bumped on every open and close, so a request that resolves after Cancel
+  // cannot take over a newly opened editor.
+  const editorGeneration = useRef(0);
+
   const close = () => {
+    editorGeneration.current += 1;
     setEditor(null);
     restoreFocus.current = true;
   };
 
   const open = (mode: EditMode) => {
+    editorGeneration.current += 1;
     setConfirmation(null);
     setEditor({
       step: 'enter',
@@ -167,21 +173,16 @@ export const SignInChannelRow = ({
       previous?.step === 'code' ? { ...previous, ...patch } : previous,
     );
 
-  // Shared by the enter step and Resend: ask for a code, and finish at once
-  // on deployments that apply the change without one.
+  // Shared by the enter step and Resend: ask for a code. 'applied' means a
+  // deployment without confirmations applied the change on the spot.
   const sendCode = async (
     draft: string,
-    mode: EditMode,
-  ): Promise<'sent' | 'failed' | 'saved'> => {
+  ): Promise<'sent' | 'failed' | 'applied'> => {
     const result = await onRequestCode({ channel, value: draft });
     if (!result.ok) {
       return 'failed';
     }
-    if (!result.needsOtp) {
-      handleSaved(mode);
-      return 'saved';
-    }
-    return 'sent';
+    return result.needsOtp ? 'sent' : 'applied';
   };
 
   const submitValue = async (event: FormEvent<HTMLFormElement>) => {
@@ -197,9 +198,17 @@ export const SignInChannelRow = ({
     }
 
     const { draft, mode } = activeEditor;
+    const generation = editorGeneration.current;
     setEditor({ ...activeEditor, pending: true, error: null });
-    const outcome = await sendCode(draft, mode);
+    const outcome = await sendCode(draft);
 
+    if (editorGeneration.current !== generation) {
+      return;
+    }
+    if (outcome === 'applied') {
+      handleSaved(mode);
+      return;
+    }
     if (outcome === 'failed') {
       patchEnterStep({ pending: false, error: 'sendFailed' });
       return;
@@ -234,13 +243,19 @@ export const SignInChannelRow = ({
     }
 
     const { mode } = activeEditor;
+    const generation = editorGeneration.current;
     setEditor({ ...activeEditor, pending: true, error: null });
+    // The second code of a double confirmation went to the current address,
+    // and GoTrue checks each code against the address it was sent to.
     const result = await onVerifyCode({
       channel,
-      value: activeEditor.value,
+      value: activeEditor.forCurrentEmail && value ? value : activeEditor.value,
       token: activeEditor.code,
     });
 
+    if (editorGeneration.current !== generation) {
+      return;
+    }
     if (!result.ok) {
       patchCodeStep({ pending: false, error: result.reason });
       return;
@@ -264,9 +279,17 @@ export const SignInChannelRow = ({
     }
 
     const { mode } = activeEditor;
+    const generation = editorGeneration.current;
     setEditor({ ...activeEditor, pending: true, error: null });
-    const outcome = await sendCode(activeEditor.value, mode);
+    const outcome = await sendCode(activeEditor.value);
 
+    if (editorGeneration.current !== generation) {
+      return;
+    }
+    if (outcome === 'applied') {
+      handleSaved(mode);
+      return;
+    }
     if (outcome === 'failed') {
       patchCodeStep({ pending: false, resent: false, error: 'sendFailed' });
       return;
@@ -553,7 +576,12 @@ const EnterCodeStep = ({
     >
       <Field>
         {/* block: the label's default flex row would gap around the address in the sentence */}
-        <FieldLabel htmlFor={codeId} className="block font-normal">
+        {/* aria-live: the prompt swaps to the current address mid-flow with no navigation */}
+        <FieldLabel
+          htmlFor={codeId}
+          aria-live="polite"
+          className="block font-normal"
+        >
           {codeLabel}
         </FieldLabel>
         <InputOTP
@@ -667,7 +695,7 @@ const StepActions = ({
       <Button type="button" variant="outline" onClick={onCancel}>
         {tShared('Cancel')}
       </Button>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" loading={pending}>
         {submitLabel}
       </Button>
     </div>
