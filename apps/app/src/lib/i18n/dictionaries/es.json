@@ -1377,7 +1377,15 @@
       "showBelowBudgetLine": "{count, plural, one {Mostrar # propuesta bajo la línea de presupuesto} other {Mostrar # propuestas bajo la línea de presupuesto}}",
       "valueOfTotal": "{value} <detail>de {total}</detail>",
       "countSelectedNote": "El recuento seleccionó esta propuesta.",
-      "countNotSelectedNote": "El recuento no seleccionó esta propuesta."
+      "countNotSelectedNote": "El recuento no seleccionó esta propuesta.",
+      "countIntroExampleLabel": "Un ejemplo con dos propuestas inventadas",
+      "countIntroSampleTitle1": "Estructuras de sombra",
+      "countIntroSampleDetail1": "12 votantes la pusieron en 1.er lugar",
+      "countIntroSampleTitle2": "Aparcabicicletas",
+      "countIntroSampleDetail2": "20 votantes la pusieron en 4.º lugar",
+      "countIntroBody": "Cada tramo de una barra es un votante. Una 1.ª opción vale 5 puntos, una 2.ª opción 4, y así sucesivamente. Por eso, 12 votantes que pusieron Estructuras de sombra en 1.er lugar superan a 20 que pusieron Aparcabicicletas en 4.º. Las propuestas se financian por orden de puntos. Si una cuesta más que el dinero que queda, se omite y el recuento pasa a la siguiente.",
+      "countIntroNote": "El recuento ordenó las propuestas de esta manera. Cambia lo que necesites antes de compartir.",
+      "countIntroAction": "Revisar el recuento"
     },
     "proposals": {
       "amountRequested": "{amount} solicitado",

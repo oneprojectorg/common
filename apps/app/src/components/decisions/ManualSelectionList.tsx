@@ -35,6 +35,7 @@ import {
   type SelectionFilters,
 } from './ManualSelectionToolbar';
 import { ProposalCardDialogProvider } from './ProposalCardDialogContext';
+import { RankedCountIntroDialog } from './RankedCountIntroDialog';
 import { SelectableProposalsTable } from './SelectableProposalsTable';
 import { SelectionCountStats } from './SelectionCountStats';
 import { SelectionFooter } from './SelectionFooter';
@@ -102,6 +103,10 @@ export const ManualSelectionList = ({
     [selectionCount],
   );
   const hasCount = count.size > 0;
+  // A budget pipeline can order by something other than ranked points; the
+  // intro explains points, so it needs a count that has them.
+  const isCountedByPoints =
+    selectionCount?.some((row) => row.rankPoints != null) ?? false;
   // Funding order goes when the count does; the server's answer stands in.
   const sortOrder =
     (chosenSortOrder === 'funding' && !hasCount
@@ -401,6 +406,9 @@ export const ManualSelectionList = ({
   return (
     <ProposalCardDialogProvider mergePhaseId={previousPhaseId}>
       <div className="relative flex flex-col gap-6 pb-20">
+        {isCountedByPoints ? (
+          <RankedCountIntroDialog instanceId={instanceId} />
+        ) : null}
         {hasCount ? (
           <SelectionCountStats
             processInstanceId={instanceId}
