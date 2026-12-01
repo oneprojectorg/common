@@ -1,3 +1,7 @@
+import { invalidate } from '@op/cache';
+import { TestDecisionsDataManager } from '@op/common/testing';
+import { db, eq } from '@op/db/client';
+import { users } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,6 +10,7 @@ import {
   expectPassesAccessTierGate,
 } from '../../test/helpers/gating';
 import { createGatingCallers } from '../../test/helpers/gating/callers';
+import { createAuthenticatedCaller } from '../../test/supabase-utils';
 
 // Open procedure: every tier is admitted past the gate; what each tier
 // resolves to is covered separately below.
@@ -109,6 +114,30 @@ describe.concurrent('account.getMyAccount: resolution by tier', () => {
 
     const account = await caller.account.getMyAccount();
     expect(account?.phone).toBeNull();
+  });
+
+  it('serves the email from the JWT even when the cached users row is stale', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ grantAccess: true });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const before = await caller.account.getMyAccount();
+    expect(before?.authUserId).toBeDefined();
+    const authUserId = before?.authUserId ?? '';
+
+    // Make the two sources disagree: the users.email mirror goes wrong, and
+    // the cache re-reads it. Only the JWT holds the right address.
+    await db
+      .update(users)
+      .set({ email: `stale-${task.id}@example.test` })
+      .where(eq(users.authUserId, authUserId));
+    await invalidate({ type: 'user', params: [authUserId] });
+
+    const after = await caller.account.getMyAccount();
+    expect(after?.email).toBe(setup.userEmail);
   });
 
   it('reports network membership for a network email', async ({

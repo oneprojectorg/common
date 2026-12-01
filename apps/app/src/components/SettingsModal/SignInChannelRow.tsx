@@ -1,5 +1,6 @@
 'use client';
 
+import type { PhoneVerifyFailure } from '@/hooks/phoneAuth/types';
 import { Button } from '@op/sense/Button';
 import {
   Field,
@@ -40,10 +41,14 @@ interface SignInChannelRowProps {
   channel: SignInChannel;
   value: string | null;
   otherValue: string | null;
-  onRequestCode: (value: string) => Promise<RequestChannelCodeResult>;
-  onVerifyCode: (params: {
+  onRequestCode: (params: {
+    channel: SignInChannel;
     value: string;
-    code: string;
+  }) => Promise<RequestChannelCodeResult>;
+  onVerifyCode: (params: {
+    channel: SignInChannel;
+    value: string;
+    token: string;
   }) => Promise<VerifyChannelCodeResult>;
   /** Omit to hide the Remove action. */
   onRemove?: () => void;
@@ -53,12 +58,7 @@ type EditMode = 'add' | 'change';
 
 type EnterError = ChannelValueError | 'sendFailed';
 
-type CodeError =
-  | 'incomplete'
-  | 'wrong'
-  | 'expired'
-  | 'checkFailed'
-  | 'sendFailed';
+type CodeError = 'incomplete' | 'sendFailed' | PhoneVerifyFailure;
 
 type Editor =
   | {
@@ -153,6 +153,37 @@ export const SignInChannelRow = ({
     close();
   };
 
+  const patchEnterStep = (
+    patch: Partial<Omit<Extract<Editor, { step: 'enter' }>, 'step'>>,
+  ) =>
+    setEditor((previous) =>
+      previous?.step === 'enter' ? { ...previous, ...patch } : previous,
+    );
+
+  const patchCodeStep = (
+    patch: Partial<Omit<Extract<Editor, { step: 'code' }>, 'step'>>,
+  ) =>
+    setEditor((previous) =>
+      previous?.step === 'code' ? { ...previous, ...patch } : previous,
+    );
+
+  // Shared by the enter step and Resend: ask for a code, and finish at once
+  // on deployments that apply the change without one.
+  const sendCode = async (
+    draft: string,
+    mode: EditMode,
+  ): Promise<'sent' | 'failed' | 'saved'> => {
+    const result = await onRequestCode({ channel, value: draft });
+    if (!result.ok) {
+      return 'failed';
+    }
+    if (!result.needsOtp) {
+      handleSaved(mode);
+      return 'saved';
+    }
+    return 'sent';
+  };
+
   const submitValue = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (activeEditor?.step !== 'enter' || activeEditor.pending) {
@@ -167,34 +198,28 @@ export const SignInChannelRow = ({
 
     const { draft, mode } = activeEditor;
     setEditor({ ...activeEditor, pending: true, error: null });
-    const result = await onRequestCode(draft);
+    const outcome = await sendCode(draft, mode);
 
-    if (!result.ok) {
+    if (outcome === 'failed') {
+      patchEnterStep({ pending: false, error: 'sendFailed' });
+      return;
+    }
+    if (outcome === 'sent') {
       setEditor((previous) =>
         previous?.step === 'enter'
-          ? { ...previous, pending: false, error: 'sendFailed' }
+          ? {
+              step: 'code',
+              mode: previous.mode,
+              value: formatChannelValue(channel, draft),
+              code: '',
+              error: null,
+              resent: false,
+              pending: false,
+              forCurrentEmail: false,
+            }
           : previous,
       );
-      return;
     }
-    if (!result.needsOtp) {
-      handleSaved(mode);
-      return;
-    }
-    setEditor((previous) =>
-      previous?.step === 'enter'
-        ? {
-            step: 'code',
-            mode: previous.mode,
-            value: formatChannelValue(channel, draft),
-            code: '',
-            error: null,
-            resent: false,
-            pending: false,
-            forCurrentEmail: false,
-          }
-        : previous,
-    );
   };
 
   const submitCode = async (event: FormEvent<HTMLFormElement>) => {
@@ -211,37 +236,23 @@ export const SignInChannelRow = ({
     const { mode } = activeEditor;
     setEditor({ ...activeEditor, pending: true, error: null });
     const result = await onVerifyCode({
+      channel,
       value: activeEditor.value,
-      code: activeEditor.code,
+      token: activeEditor.code,
     });
 
     if (!result.ok) {
-      let error: CodeError = 'checkFailed';
-      if (result.reason === 'expired') {
-        error = 'expired';
-      } else if (result.reason === 'wrong_code') {
-        error = 'wrong';
-      }
-      setEditor((previous) =>
-        previous?.step === 'code'
-          ? { ...previous, pending: false, error }
-          : previous,
-      );
+      patchCodeStep({ pending: false, error: result.reason });
       return;
     }
     if (result.pendingOtherEmailCode) {
-      setEditor((previous) =>
-        previous?.step === 'code'
-          ? {
-              ...previous,
-              pending: false,
-              code: '',
-              error: null,
-              resent: false,
-              forCurrentEmail: true,
-            }
-          : previous,
-      );
+      patchCodeStep({
+        pending: false,
+        code: '',
+        error: null,
+        resent: false,
+        forCurrentEmail: true,
+      });
       return;
     }
     handleSaved(mode);
@@ -254,33 +265,22 @@ export const SignInChannelRow = ({
 
     const { mode } = activeEditor;
     setEditor({ ...activeEditor, pending: true, error: null });
-    const result = await onRequestCode(activeEditor.value);
+    const outcome = await sendCode(activeEditor.value, mode);
 
-    if (!result.ok) {
-      setEditor((previous) =>
-        previous?.step === 'code'
-          ? { ...previous, pending: false, resent: false, error: 'sendFailed' }
-          : previous,
-      );
+    if (outcome === 'failed') {
+      patchCodeStep({ pending: false, resent: false, error: 'sendFailed' });
       return;
     }
-    if (!result.needsOtp) {
-      handleSaved(mode);
-      return;
+    if (outcome === 'sent') {
+      // The resend restarts the change, so the next code is for the new value.
+      patchCodeStep({
+        pending: false,
+        code: '',
+        error: null,
+        resent: true,
+        forCurrentEmail: false,
+      });
     }
-    // The resend restarts the change, so the next code is for the new value.
-    setEditor((previous) =>
-      previous?.step === 'code'
-        ? {
-            ...previous,
-            pending: false,
-            code: '',
-            error: null,
-            resent: true,
-            forCurrentEmail: false,
-          }
-        : previous,
-    );
   };
 
   const confirmRemove = () => {
@@ -401,11 +401,11 @@ const useChannelCopy = (channel: SignInChannel) => {
         removeAction: t('removeEmailAction'),
         added: t('emailAdded'),
         removed: t('emailRemoved'),
-        sendFailed: t('emailCodeNotSentError'),
         errors: {
           required: t('emailRequiredError'),
           invalid: t('emailInvalidError'),
           unchanged: t('emailUnchangedError'),
+          sendFailed: t('emailCodeNotSentError'),
         },
       }
     : {
@@ -419,11 +419,11 @@ const useChannelCopy = (channel: SignInChannel) => {
         removeAction: t('removePhoneAction'),
         added: t('phoneAdded'),
         removed: t('phoneRemoved'),
-        sendFailed: t('phoneCodeNotSentError'),
         errors: {
           required: t('phoneRequiredError'),
           invalid: t('phoneInvalidError'),
           unchanged: t('phoneUnchangedError'),
+          sendFailed: t('phoneCodeNotSentError'),
         },
       };
 };
@@ -445,13 +445,6 @@ const EnterValueStep = ({
   const copy = useChannelCopy(channel);
   const inputId = useId();
   const messageId = useId();
-
-  let errorCopy: string | null = null;
-  if (editor.error === 'sendFailed') {
-    errorCopy = copy.sendFailed;
-  } else if (editor.error) {
-    errorCopy = copy.errors[editor.error];
-  }
 
   return (
     <form
@@ -483,8 +476,8 @@ const EnterValueStep = ({
           aria-describedby={messageId}
           className="sm:max-w-80"
         />
-        {errorCopy ? (
-          <FieldError id={messageId}>{errorCopy}</FieldError>
+        {editor.error ? (
+          <FieldError id={messageId}>{copy.errors[editor.error]}</FieldError>
         ) : (
           <FieldDescription id={messageId}>{copy.sendHint}</FieldDescription>
         )}
@@ -545,10 +538,10 @@ const EnterCodeStep = ({
 
   const errorCopyByCode: Record<CodeError, string> = {
     incomplete: t('codeIncompleteError'),
-    wrong: t('codeInvalidError'),
+    wrong_code: t('codeInvalidError'),
     expired: t('codeExpiredError'),
-    checkFailed: t('codeCheckFailedError'),
-    sendFailed: copy.sendFailed,
+    unknown: t('codeCheckFailedError'),
+    sendFailed: copy.errors.sendFailed,
   };
 
   return (

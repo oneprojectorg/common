@@ -59,23 +59,15 @@ export const AccountSettings = ({
           channel="email"
           value={email}
           otherValue={phone}
-          onRequestCode={(value) =>
-            requestChannelCode({ channel: 'email', value })
-          }
-          onVerifyCode={({ value, code }) =>
-            verifyChannelCode({ channel: 'email', value, token: code })
-          }
+          onRequestCode={requestChannelCode}
+          onVerifyCode={verifyChannelCode}
         />
         <SignInChannelRow
           channel="phone"
           value={phone}
           otherValue={email}
-          onRequestCode={(value) =>
-            requestChannelCode({ channel: 'phone', value })
-          }
-          onVerifyCode={({ value, code }) =>
-            verifyChannelCode({ channel: 'phone', value, token: code })
-          }
+          onRequestCode={requestChannelCode}
+          onVerifyCode={verifyChannelCode}
         />
         <Field orientation="horizontal" className="items-start gap-4">
           <FieldContent className="gap-0">

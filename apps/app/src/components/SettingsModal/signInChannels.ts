@@ -6,9 +6,6 @@ export type SignInChannel = 'email' | 'phone';
 
 export type ChannelValueError = 'required' | 'invalid' | 'unchanged';
 
-export const otherChannel = (channel: SignInChannel): SignInChannel =>
-  channel === 'email' ? 'phone' : 'email';
-
 export const validateChannelValue = (
   channel: SignInChannel,
   value: string,
