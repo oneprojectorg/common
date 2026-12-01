@@ -818,6 +818,26 @@ describe('ProcessAdminPhasePage', () => {
     expect(day('2026-03-01').hasAttribute('disabled')).toBe(false);
   });
 
+  it('stores both ends as whole days when only one of them changes', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-01'));
+    fireEvent.click(day('2026-03-01'));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          startDate: '2026-03-01T00:00:00.000Z',
+          endDate: '2026-03-01T00:00:00.000Z',
+        },
+      },
+    ]);
+  });
+
   it('keeps the stored times when the same days are picked again', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');

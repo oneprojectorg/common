@@ -42,10 +42,14 @@ export function PhaseDateRangeField({
     : formatDateRange(value.startDate, value.endDate, locale);
 
   const commit = (from: Date, to: Date) => {
-    onChange({
-      startDate: keepStoredTime(from, value.startDate),
-      endDate: keepStoredTime(to, value.endDate),
-    });
+    // The same days picked again keep their stored times, so it is not an edit; any change stores both as whole days.
+    const isUnchanged =
+      start && end && isSameDay(from, start) && isSameDay(to, end);
+    onChange(
+      isUnchanged
+        ? value
+        : { startDate: toStoredDay(from), endDate: toStoredDay(to) },
+    );
     setRangeStart(null);
     setIsOpen(false);
   };
@@ -141,19 +145,12 @@ function toStoredDay(day: Date): string {
   ).toISOString();
 }
 
-/** A day picked again keeps the time already stored on it, so it is not an edit. */
-function keepStoredTime(day: Date, stored: string | undefined): string {
-  const storedDay = toCalendarDay(stored);
-  if (
-    stored &&
-    storedDay &&
-    storedDay.getFullYear() === day.getFullYear() &&
-    storedDay.getMonth() === day.getMonth() &&
-    storedDay.getDate() === day.getDate()
-  ) {
-    return stored;
-  }
-  return toStoredDay(day);
+function isSameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
 }
 
 function getFirstFreeDay(windows: PhaseWindow[]): Date | undefined {
