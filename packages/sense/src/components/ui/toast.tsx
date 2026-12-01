@@ -161,7 +161,7 @@ function ToastClose({
   return (
     <ToastPrimitive.Close
       data-slot="toast-close"
-      aria-label="Close toast"
+      aria-label="Close notification"
       render={render}
       className={cn(
         "absolute start-0 top-0 z-1 size-5 -translate-x-1/3 -translate-y-1/3 rounded-full bg-popover text-foreground after:absolute after:-inset-1 after:content-[''] rtl:translate-x-1/3",
@@ -206,13 +206,13 @@ function ToastIcon({ type }: { type: string | undefined }) {
   );
 }
 
-function ToastList() {
+function ToastList({ closeLabel }: { closeLabel: string }) {
   const { toasts } = ToastPrimitive.useToastManager();
 
   return toasts.map((toastItem) => (
     <ToastRoot key={toastItem.id} toast={toastItem}>
       <ToastContent>
-        <ToastClose />
+        <ToastClose aria-label={closeLabel} />
         <ToastIcon type={toastItem.type} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <ToastTitle />
@@ -224,17 +224,23 @@ function ToastList() {
   ));
 }
 
+type ToasterProps = ToastPrimitive.Provider.Props & {
+  /** Accessible name of each toast's close button. Pass a translated string. */
+  closeLabel?: string;
+};
+
 function Toaster({
   children,
   toastManager = manager,
+  closeLabel = 'Close notification',
   ...props
-}: ToastPrimitive.Provider.Props) {
+}: ToasterProps) {
   return (
     <ToastPrimitive.Provider toastManager={toastManager} {...props}>
       {children}
       <ToastPrimitive.Portal data-slot="toast-portal">
         <ToastViewport>
-          <ToastList />
+          <ToastList closeLabel={closeLabel} />
         </ToastViewport>
       </ToastPrimitive.Portal>
     </ToastPrimitive.Provider>

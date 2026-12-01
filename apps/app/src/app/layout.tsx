@@ -10,6 +10,8 @@ import type { Metadata, Viewport } from 'next';
 import { getLocale, getMessages } from 'next-intl/server';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 
+import { getTranslations } from '@/lib/i18n';
+
 import { IconProvider } from '@/components/IconProvider';
 
 import { CookieConsentBanner } from '../components/CookieConsentBanner';
@@ -62,11 +64,12 @@ const RootLayout = async ({ children }: { children: React.ReactNode }) => {
   //
   // getMessages() with no locale argument shares getLocale()'s memoized
   // request config, so these can all resolve in parallel.
-  const [ssrCookies, locale, messages, consentRequired] = await Promise.all([
+  const [ssrCookies, locale, messages, consentRequired, t] = await Promise.all([
     getSSRCookies(),
     getLocale(),
     getMessages(),
     getCookieConsentRequired(),
+    getTranslations(),
   ]);
   const dir = getLocaleDirection(locale);
 
@@ -100,7 +103,7 @@ const RootLayout = async ({ children }: { children: React.ReactNode }) => {
               </OTelBrowserProvider>
             </I18nProvider>
             <ReactQueryDevtools initialIsOpen={false} />
-            <Toaster />
+            <Toaster closeLabel={t('Close notification')} />
           </DirectionProvider>
         </body>
       </TRPCProvider>
