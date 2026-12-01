@@ -1,0 +1,97 @@
+'use client';
+
+import type { ProcessInstance } from '@op/api/encoders';
+import { SidebarProvider } from '@op/sense/Sidebar';
+import { StatusBadge } from '@op/sense/StatusBadge';
+import type { ReactNode } from 'react';
+
+import { useTranslations } from '@/lib/i18n';
+
+import { ButtonLink } from '@/components/ButtonLink';
+import { LocaleChooser } from '@/components/LocaleChooser';
+import { SidebarNav } from '@/components/SidebarNav';
+import { HeaderAccountMenu, HeaderStart } from '@/components/SiteHeader';
+
+import { ProcessAdminLaunchButton } from './ProcessAdminLaunchButton';
+import { ProcessAdminSettingsDialog } from './ProcessAdminSettingsDialog';
+import { ProcessAdminsDialog } from './ProcessAdminsDialog';
+import { getProcessAdminStatus } from './processAdminStatus';
+
+interface ProcessAdminFrameProps {
+  slug: string;
+  /** Omitted when the process failed to load: the bar then offers only the app's own controls. */
+  process?: { name: string; instance: ProcessInstance };
+  children: ReactNode;
+}
+
+/**
+ * The admin page's chrome. A draft gets the setup bar; every other state, and
+ * a failed load, gets the app's own bar with its menu beside the page.
+ */
+export function ProcessAdminFrame({
+  slug,
+  process,
+  children,
+}: ProcessAdminFrameProps) {
+  const status = process
+    ? getProcessAdminStatus(process.instance.status)
+    : undefined;
+  const isDraft = process !== undefined && status === 'draft';
+
+  return (
+    <SidebarProvider
+      defaultOpen={false}
+      className="min-h-dvh flex-col bg-background [--header-height:--spacing(14)]"
+    >
+      {isDraft ? (
+        <DraftTopBar instance={process.instance} />
+      ) : (
+        <header className="sticky top-0 z-30 border-b bg-background">
+          <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
+            <HeaderStart />
+            <div className="flex items-center gap-2 md:gap-3">
+              {process && status === 'live' ? (
+                <ProcessAdminSettingsDialog
+                  slug={slug}
+                  name={process.name}
+                  instance={process.instance}
+                />
+              ) : null}
+              <LocaleChooser />
+              <HeaderAccountMenu />
+            </div>
+          </div>
+        </header>
+      )}
+      <div className="flex flex-1">
+        {isDraft ? null : <SidebarNav />}
+        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      </div>
+    </SidebarProvider>
+  );
+}
+
+function DraftTopBar({ instance }: { instance: ProcessInstance }) {
+  const t = useTranslations('decisions.processAdmin');
+
+  return (
+    <header className="sticky top-0 z-30 border-b bg-accent">
+      <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 md:px-6">
+        <div className="flex min-w-0 items-center">
+          <ButtonLink href="/decisions" variant="link">
+            {t('saveAndExitAction')}
+          </ButtonLink>
+        </div>
+        <StatusBadge variant="inactive" icon={false}>
+          {t('draftProcessBadge')}
+        </StatusBadge>
+        <div className="flex items-center justify-end gap-2">
+          {instance.profileId ? (
+            <ProcessAdminsDialog profileId={instance.profileId} />
+          ) : null}
+          <ProcessAdminLaunchButton />
+        </div>
+      </div>
+    </header>
+  );
+}

@@ -150,6 +150,15 @@ vi.mock('./ProcessAdminsDialog', () => ({
     </button>
   ),
 }));
+vi.mock('@/components/SidebarNav', () => ({
+  SidebarNav: () => <nav data-testid="sidebar-nav" />,
+}));
+vi.mock('@/components/LocaleChooser', () => ({
+  LocaleChooser: () => <div data-testid="locale-chooser" />,
+}));
+vi.mock('@/components/SiteHeader/UserAvatarMenu', () => ({
+  UserAvatarMenu: () => <div data-testid="account-menu" />,
+}));
 vi.mock('./ProcessAdminsPanel', () => ({
   ProcessAdminsPanel: ({ profileId }: { profileId: string }) => (
     <div data-testid="admins-panel" data-profile-id={profileId} />
@@ -357,15 +366,16 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByText('No pinned resources')).toBeNull();
   });
 
-  it('keeps the way back, and no status or actions, when the process fails to load', () => {
+  it('keeps the app menu and home, and no process actions, when the process fails to load', () => {
     query.error = new Error('load failed');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     renderOverview();
 
     expect(screen.getByText("Couldn't load the overview")).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Back to editor' })).toBeTruthy();
-    expect(screen.queryByText('Live')).toBeNull();
-    expect(screen.queryByRole('link', { name: 'View process' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Save and exit' })).toBeNull();
   });
 
   it('renders the server-rendered About body over the plain description', () => {
@@ -580,25 +590,33 @@ describe('ProcessAdminOverview', () => {
     expect(screen.getByText('Amal Haddad', { selector: 'bdi' })).toBeTruthy();
   });
 
+  it('marks a draft and lets its admin save and exit to the decisions list', () => {
+    seed({ status: ProcessStatus.DRAFT });
+    renderOverview();
+
+    expect(screen.getByText('Draft process')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Save and exit' }).getAttribute('href'),
+    ).toMatch(/\/decisions$/);
+    expect(screen.queryByRole('link', { name: 'Home' })).toBeNull();
+    expect(screen.queryByTestId('sidebar-nav')).toBeNull();
+  });
+
   it.each([
-    [ProcessStatus.DRAFT, 'Draft'],
-    [ProcessStatus.PUBLISHED, 'Live'],
-    [ProcessStatus.COMPLETED, 'Completed'],
-    [ProcessStatus.CANCELLED, 'Cancelled'],
-  ])('labels a %s process as %s', (status, label) => {
+    ProcessStatus.PUBLISHED,
+    ProcessStatus.COMPLETED,
+    ProcessStatus.CANCELLED,
+  ])('gives a %s process the app bar and menu, not the draft bar', (status) => {
     seed({ status });
     renderOverview();
 
-    expect(screen.getByText(label)).toBeTruthy();
-  });
-
-  it('links back to the editor', () => {
-    seed({});
-    renderOverview();
-
-    expect(
-      screen.getByRole('link', { name: 'Back to editor' }).getAttribute('href'),
-    ).toContain(`/decisions/${SLUG}/edit`);
+    expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy();
+    expect(screen.getByTestId('sidebar-nav')).toBeTruthy();
+    expect(screen.getByTestId('locale-chooser')).toBeTruthy();
+    expect(screen.getByTestId('account-menu')).toBeTruthy();
+    expect(screen.queryByText('Draft process')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Save and exit' })).toBeNull();
   });
 
   it('gives a draft its admins and an inert launch, not Settings', () => {
@@ -612,7 +630,6 @@ describe('ProcessAdminOverview', () => {
         .getAttribute('aria-disabled'),
     ).toBe('true');
     expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'View process' })).toBeNull();
   });
 
   it('opens the admins of the process it shows', () => {
@@ -634,25 +651,21 @@ describe('ProcessAdminOverview', () => {
     expect(screen.getByRole('button', { name: 'Launch process' })).toBeTruthy();
   });
 
-  it('gives a live process Settings and the public view, not a launch', () => {
+  it('gives a live process Settings, not a launch', () => {
     seed({});
     renderOverview();
 
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: 'View process' }).getAttribute('href'),
-    ).toContain(`/decisions/${SLUG}`);
     expect(screen.queryByRole('button', { name: 'Launch process' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
   });
 
   it.each([ProcessStatus.COMPLETED, ProcessStatus.CANCELLED])(
-    'gives a %s process the public view but no Settings',
+    'gives a %s process no Settings',
     (status) => {
       seed({ status });
       renderOverview();
 
-      expect(screen.getByRole('link', { name: 'View process' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
     },
   );
@@ -1250,7 +1263,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.type(aboutField(), 'Half a sentence');
-    await user.click(screen.getByRole('link', { name: 'View process' }));
+    await user.click(screen.getByRole('link', { name: 'Home' }));
 
     const dialog = await screen.findByRole('alertdialog', {
       name: 'Keep your changes?',
@@ -1270,7 +1283,7 @@ describe('ProcessAdminOverview', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.click(screen.getByRole('link', { name: 'View process' }));
+    await user.click(screen.getByRole('link', { name: 'Home' }));
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(
@@ -1344,7 +1357,7 @@ describe('ProcessAdminOverview', () => {
     await user.type(aboutField(), 'First');
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await user.type(aboutField(), ' and more');
-    await user.click(screen.getByRole('link', { name: 'View process' }));
+    await user.click(screen.getByRole('link', { name: 'Home' }));
 
     expect(
       await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
@@ -1359,7 +1372,7 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.type(aboutField(), 'First');
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.click(screen.getByRole('link', { name: 'View process' }));
+    await user.click(screen.getByRole('link', { name: 'Home' }));
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
@@ -1374,7 +1387,7 @@ describe('ProcessAdminOverview', () => {
     await user.type(aboutField(), 'First');
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await failSave();
-    await user.click(screen.getByRole('link', { name: 'View process' }));
+    await user.click(screen.getByRole('link', { name: 'Home' }));
 
     expect(
       await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
@@ -1499,7 +1512,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.type(aboutField(), 'Half a sentence');
-    screen.getByRole('link', { name: 'View process' }).focus();
+    screen.getByRole('link', { name: 'Home' }).focus();
     await user.keyboard('{Enter}');
 
     expect(
@@ -1514,7 +1527,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.type(aboutField(), 'Still writing');
-    await user.click(screen.getByRole('link', { name: 'View process' }));
+    await user.click(screen.getByRole('link', { name: 'Home' }));
     const dialog = await screen.findByRole('alertdialog');
     await user.click(
       within(dialog).getByRole('button', { name: 'Keep editing' }),
@@ -1531,7 +1544,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.type(aboutField(), 'Keep me');
-    await user.click(screen.getByRole('link', { name: 'View process' }));
+    await user.click(screen.getByRole('link', { name: 'Home' }));
     const dialog = await screen.findByRole('alertdialog');
     await user.click(
       within(dialog).getByRole('button', { name: 'Save changes' }),
