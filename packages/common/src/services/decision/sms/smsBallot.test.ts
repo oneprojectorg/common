@@ -1,9 +1,11 @@
 import { mockCollab, textFragment } from '@op/collab/testing';
 import { TestDecisionsDataManager } from '@op/common/testing';
+import { db, eq } from '@op/db/client';
 import { ProcessStatus } from '@op/db/schema';
+import { proposals } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
-import { deleteProposal } from '../deleteProposal';
+import { findBallotDraft } from '../ballotDraft';
 import { parseProposalData } from '../proposalDataSchema';
 import type { DecisionSchemaDefinition } from '../schemas/types';
 import { submitProposal } from '../submitProposal';
@@ -212,14 +214,21 @@ describe.concurrent('smsBallot', () => {
     const moved = await moveSmsBallotPick({ ...key, code, position: 1 });
     expect(moved.change).toEqual({ status: 'not_on_ballot', code });
     expect(moved.summary.picks).toEqual([]);
+
+    await expect(
+      findBallotDraft({
+        processInstanceId: key.instanceId,
+        authUserId: key.authUserId,
+      }),
+    ).resolves.toBeNull();
   });
 
-  it('drops a deleted proposal from the ballot and refuses its code as unknown', async ({
+  it('repairs the draft when a picked proposal is soft-deleted and refuses its code as unknown', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { key, codes, submitted, user } = await seedVotingDecision(
+    const { key, codes, submitted } = await seedVotingDecision(
       testData,
       { voterBudget: 1000 },
       [100, 250],
@@ -231,10 +240,29 @@ describe.concurrent('smsBallot', () => {
       throw new Error('Seeding produced no proposal');
     }
 
-    await deleteProposal({ proposalId: deletedId, user });
+    // Mirrors the soft delete unmergeProposal writes. A hard delete would
+    // cascade the pick row away and never exercise the repair.
+    await db
+      .update(proposals)
+      .set({ deletedAt: new Date().toISOString() })
+      .where(eq(proposals.id, deletedId));
 
     const summary = await summarizeSmsBallot(key);
     expect(summary.picks.map((pick) => pick.code)).toEqual([codes[1]]);
+
+    // The repair must reach the database, not only the re-filtered read.
+    const draft = await findBallotDraft({
+      processInstanceId: key.instanceId,
+      authUserId: key.authUserId,
+    });
+    if (!draft) {
+      throw new Error('The draft disappeared after the repair');
+    }
+    const persisted = await db.query.decisionsVoteDraftProposals.findMany({
+      where: { voteDraftId: draft.id },
+      columns: { proposalId: true, rank: true },
+    });
+    expect(persisted).toEqual([{ proposalId: submitted[1]?.id, rank: 1 }]);
 
     const readded = await addSmsBallotPicks({ ...key, codes: [deletedCode] });
     expect(readded.results).toEqual([{ status: 'unknown', code: deletedCode }]);

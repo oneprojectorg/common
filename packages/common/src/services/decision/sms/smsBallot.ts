@@ -9,6 +9,7 @@ import type { AmountUnit } from '@op/types/amountUnit';
 
 import {
   BallotCostError,
+  ConflictError,
   NotFoundError,
   UnauthorizedError,
   ValidationError,
@@ -155,7 +156,7 @@ const savePicks = async (draftId: string, picks: string[]): Promise<void> => {
       WHERE ${decisionsVoteDraftProposals.voteDraftId} = ${draftId}
       RETURNING 1
     )
-    INSERT INTO ${decisionsVoteDraftProposals} (${sql.identifier('vote_draft_id')}, ${sql.identifier('proposal_id')}, ${sql.identifier('rank')})
+    INSERT INTO ${decisionsVoteDraftProposals} (${sql.identifier(decisionsVoteDraftProposals.voteDraftId.name)}, ${sql.identifier(decisionsVoteDraftProposals.proposalId.name)}, ${sql.identifier(decisionsVoteDraftProposals.rank.name)})
     SELECT v.vote_draft_id, v.proposal_id, v.rank
     FROM (VALUES ${values}) AS v(vote_draft_id, proposal_id, rank)
     CROSS JOIN (SELECT count(*) AS removed FROM deleted) AS d
@@ -489,12 +490,11 @@ export async function moveSmsBallotPick({
   nextPicks.splice(target, 0, found.row.id);
   await savePicks(draft.id, nextPicks);
   const summary = await summarizePicks(nextPicks);
-  const pick = summary.picks.find((entry) => entry.id === found.row.id) ?? {
-    id: found.row.id,
-    code: found.row.code,
-    title: found.row.title,
-    cost: null,
-  };
+  const pick = summary.picks.find((entry) => entry.id === found.row.id);
+
+  if (!pick) {
+    throw new ConflictError('The moved pick is missing from the summary');
+  }
 
   return {
     change: { status: 'moved', position: target + 1, pick },
