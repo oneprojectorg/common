@@ -193,7 +193,7 @@ function ProcessAdminTopBar({
         <ProcessAdminLaunchButton />
       </>
     );
-  } else if (process) {
+  } else if (process && status === 'live') {
     actions = (
       <>
         <ProcessAdminSettingsDialog
@@ -205,6 +205,12 @@ function ProcessAdminTopBar({
           {t('viewProcess')}
         </ButtonLink>
       </>
+    );
+  } else if (process) {
+    actions = (
+      <ButtonLink href={`/decisions/${slug}`} variant="link">
+        {t('viewProcess')}
+      </ButtonLink>
     );
   }
 

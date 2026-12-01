@@ -32,10 +32,12 @@ import { useSaveInstance } from './useSaveInstance';
 const SECTIONS = ['details', 'admins', 'visibility'] as const;
 type SettingsSection = (typeof SECTIONS)[number];
 
-const isSection = (value: unknown): value is SettingsSection =>
-  SECTIONS.some((section) => section === value);
-
 const PANEL_CLASSNAME = 'min-w-0 flex-1 overflow-y-auto p-6';
+
+interface NameEdit {
+  value: string;
+  nameAtStart: string;
+}
 
 interface ProcessAdminSettingsDialogProps {
   slug: string;
@@ -43,7 +45,6 @@ interface ProcessAdminSettingsDialogProps {
   instance: ProcessInstance;
 }
 
-/** The live process's Settings: details, admins and visibility, each change saved as it is made. */
 export function ProcessAdminSettingsDialog({
   slug,
   name,
@@ -51,6 +52,8 @@ export function ProcessAdminSettingsDialog({
 }: ProcessAdminSettingsDialogProps) {
   const t = useTranslations('decisions');
   const [section, setSection] = useState<SettingsSection>('details');
+  // Held above the dialog content so the visibility lock outlives a closed dialog.
+  const saveVisibility = useSaveInstance(slug);
   const sectionLabels: Record<SettingsSection, string> = {
     details: t('processAdmin.detailsSection'),
     admins: t('processAdmin.adminsSection'),
@@ -94,7 +97,7 @@ export function ProcessAdminSettingsDialog({
               </TabsTrigger>
             ))}
           </TabsList>
-          <TabsContent value="details" className={PANEL_CLASSNAME}>
+          <TabsContent value="details" keepMounted className={PANEL_CLASSNAME}>
             <DetailsSection slug={slug} name={name} instanceId={instance.id} />
           </TabsContent>
           <TabsContent value="admins" className={PANEL_CLASSNAME}>
@@ -107,9 +110,13 @@ export function ProcessAdminSettingsDialog({
               ) : null}
             </div>
           </TabsContent>
-          <TabsContent value="visibility" className={PANEL_CLASSNAME}>
+          <TabsContent
+            value="visibility"
+            keepMounted
+            className={PANEL_CLASSNAME}
+          >
             <VisibilitySection
-              slug={slug}
+              saveInstance={saveVisibility}
               instanceId={instance.id}
               isPrivate={Boolean(instance.instanceData.config?.isPrivate)}
             />
@@ -134,30 +141,29 @@ function DetailsSection({
   const nameId = useId();
   const counterId = useId();
   const errorId = useId();
-  const [edit, setEdit] = useState<string | null>(null);
+  const [edit, setEdit] = useState<NameEdit | null>(null);
   const saveInstance = useSaveInstance(slug);
-  const savingName = saveInstance.isPending
-    ? saveInstance.variables.name
-    : undefined;
-  const draft = edit ?? savingName ?? name;
+  const shownName =
+    (saveInstance.isPending ? saveInstance.variables.name : undefined) ?? name;
+  const draft = edit?.value ?? shownName;
 
   const trimmed = draft.trim();
   const isTooShort = trimmed.length < PROCESS_NAME_MIN_LENGTH;
 
-  // Enter and the blur that follows both land here; clearing the edit makes the
-  // second a no-op.
   const commitName = () => {
     if (edit === null || isTooShort) {
       return;
     }
     setEdit(null);
-    if (trimmed !== name) {
-      // A failed save keeps the typed name and lets the next blur or Enter retry it.
-      saveInstance.mutate(
-        { instanceId, name: trimmed },
-        { onError: () => setEdit((current) => current ?? trimmed) },
-      );
+    // An edit that ends where it started saves nothing, so it cannot undo another admin's rename.
+    if (trimmed === edit.nameAtStart || trimmed === shownName) {
+      return;
     }
+    const failedEdit = { value: trimmed, nameAtStart: edit.nameAtStart };
+    saveInstance.mutate(
+      { instanceId, name: trimmed },
+      { onError: () => setEdit((current) => current ?? failedEdit) },
+    );
   };
 
   const processUrl =
@@ -186,10 +192,16 @@ function DetailsSection({
           dir="auto"
           aria-invalid={isTooShort || undefined}
           aria-describedby={isTooShort ? `${counterId} ${errorId}` : counterId}
-          onChange={(event) => setEdit(event.target.value)}
+          onChange={(event) => {
+            const { value } = event.target;
+            setEdit((current) => ({
+              value,
+              nameAtStart: current?.nameAtStart ?? shownName,
+            }));
+          }}
           onBlur={commitName}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
               event.preventDefault();
               commitName();
             }
@@ -227,17 +239,16 @@ function DetailsSection({
 }
 
 function VisibilitySection({
-  slug,
+  saveInstance,
   instanceId,
   isPrivate,
 }: {
-  slug: string;
+  saveInstance: ReturnType<typeof useSaveInstance>;
   instanceId: string;
   isPrivate: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const optionId = useId();
-  const saveInstance = useSaveInstance(slug);
   const shownPrivate = saveInstance.isPending
     ? (saveInstance.variables.config?.isPrivate ?? isPrivate)
     : isPrivate;
@@ -250,8 +261,7 @@ function VisibilitySection({
       <RadioGroup
         value={shownPrivate ? 'unlisted' : 'public'}
         aria-label={t('visibilitySection')}
-        // Locked while a save runs, so two quick choices cannot race and the
-        // last one to finish win over the last one chosen.
+        // Locked while a save runs, so the last save to finish cannot beat the last choice.
         disabled={saveInstance.isPending}
         className="gap-3"
         onValueChange={(value) => {
@@ -295,4 +305,8 @@ function VisibilitySection({
       </RadioGroup>
     </div>
   );
+}
+
+function isSection(value: unknown): value is SettingsSection {
+  return SECTIONS.some((section) => section === value);
 }

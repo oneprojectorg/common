@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { ProcessStatus } from '@op/api/encoders';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -132,6 +138,11 @@ vi.mock('./ProcessAdminsDialog', () => ({
     <button type="button" data-profile-id={profileId}>
       Manage admins
     </button>
+  ),
+}));
+vi.mock('./ProcessAdminsPanel', () => ({
+  ProcessAdminsPanel: ({ profileId }: { profileId: string }) => (
+    <div data-testid="admins-panel" data-profile-id={profileId} />
   ),
 }));
 vi.mock('@op/sense/Toast', () => ({ toast }));
@@ -568,6 +579,17 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
   });
 
+  it.each([ProcessStatus.COMPLETED, ProcessStatus.CANCELLED])(
+    'gives a %s process the public view but no Settings',
+    (status) => {
+      seed({ status });
+      renderOverview();
+
+      expect(screen.getByRole('link', { name: 'View process' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+    },
+  );
+
   it('edits a draft title in place and keeps a live title read-only', () => {
     seed({ status: ProcessStatus.DRAFT });
     const { unmount } = renderOverview();
@@ -722,6 +744,7 @@ describe('ProcessAdminOverview', () => {
     await user.type(field, 'New Fund{Enter}');
     await user.tab();
 
+    expect(document.activeElement).not.toBe(field);
     expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
     expect(updateInstance.mutate).toHaveBeenCalledWith(
       { instanceId: 'instance-1', name: 'New Fund' },
@@ -747,6 +770,179 @@ describe('ProcessAdminOverview', () => {
       { instanceId: 'instance-1', name: 'New Fund' },
       expect.anything(),
     );
+  });
+
+  const openSettings = async () => {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    const field = await screen.findByRole('textbox', { name: 'Process name' });
+    return { user, field };
+  };
+
+  it('saves the trimmed name and shows it once saved', async () => {
+    seed({});
+    const { rerender } = renderOverview();
+    const { user, field } = await openSettings();
+
+    await user.clear(field);
+    await user.type(field, '  New Fund  {Enter}');
+    expect(updateInstance.mutate).toHaveBeenCalledWith(
+      { instanceId: 'instance-1', name: 'New Fund' },
+      expect.anything(),
+    );
+
+    seed({ name: 'New Fund' });
+    await succeedSave({ name: 'New Fund' });
+    rerender(overview());
+
+    expect(field).toHaveProperty('value', 'New Fund');
+  });
+
+  it('saves nothing when the name is untouched or only gains spaces', async () => {
+    seed({});
+    renderOverview();
+    const { user, field } = await openSettings();
+
+    await user.click(field);
+    await user.tab();
+    await user.type(field, '   {Enter}');
+
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+  });
+
+  it('follows a rename made elsewhere while the field is untouched', async () => {
+    seed({});
+    const { rerender } = renderOverview();
+    const { field } = await openSettings();
+
+    seed({ name: 'Neighborhood Fund' });
+    rerender(overview());
+
+    expect(field).toHaveProperty('value', 'Neighborhood Fund');
+  });
+
+  it('does not undo a rename made elsewhere with an edit that changed nothing', async () => {
+    seed({});
+    const { rerender } = renderOverview();
+    const { user, field } = await openSettings();
+
+    await user.type(field, 'x{Backspace}');
+    seed({ name: 'Neighborhood Fund' });
+    rerender(overview());
+    await user.tab();
+
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+    expect(field).toHaveProperty('value', 'Neighborhood Fund');
+  });
+
+  it('saves a change back to the old name made while a rename saves', async () => {
+    seed({});
+    renderOverview();
+    const { user, field } = await openSettings();
+
+    await user.clear(field);
+    await user.type(field, 'New Fund{Enter}');
+    await user.clear(field);
+    await user.type(field, 'Community Fund{Enter}');
+
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(2);
+    expect(updateInstance.mutate).toHaveBeenLastCalledWith(
+      { instanceId: 'instance-1', name: 'Community Fund' },
+      expect.anything(),
+    );
+  });
+
+  it('does not save on the Enter that confirms an input method candidate', async () => {
+    seed({});
+    renderOverview();
+    const { user, field } = await openSettings();
+
+    await user.clear(field);
+    await user.type(field, 'New Fund');
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true });
+
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+  });
+
+  it('saves a name of exactly the minimum length', async () => {
+    seed({});
+    renderOverview();
+    const { user, field } = await openSettings();
+
+    await user.clear(field);
+    await user.type(field, 'abc{Enter}');
+
+    expect(updateInstance.mutate).toHaveBeenCalledWith(
+      { instanceId: 'instance-1', name: 'abc' },
+      expect.anything(),
+    );
+  });
+
+  it('saves a too-short name once it is long enough', async () => {
+    seed({});
+    renderOverview();
+    const { user, field } = await openSettings();
+
+    await user.clear(field);
+    await user.type(field, 'ab');
+    await user.tab();
+    await user.type(field, 'cd{Enter}');
+
+    expect(
+      screen.queryByText('The name needs at least 3 characters.'),
+    ).toBeNull();
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+    expect(updateInstance.mutate).toHaveBeenCalledWith(
+      { instanceId: 'instance-1', name: 'abcd' },
+      expect.anything(),
+    );
+  });
+
+  it('keeps a failed rename after switching away and back', async () => {
+    seed({});
+    renderOverview();
+    const { user, field } = await openSettings();
+
+    await user.clear(field);
+    await user.type(field, 'New Fund{Enter}');
+    await user.click(screen.getByRole('tab', { name: 'Visibility' }));
+    await failSave();
+    await user.click(screen.getByRole('tab', { name: 'Process details' }));
+
+    expect(
+      screen.getByRole('textbox', { name: 'Process name' }),
+    ).toHaveProperty('value', 'New Fund');
+  });
+
+  it('opens Settings on the details after it closed on another section', async () => {
+    seed({});
+    renderOverview();
+    const { user } = await openSettings();
+
+    await user.click(screen.getByRole('tab', { name: 'Visibility' }));
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+
+    expect(
+      await screen.findByRole('textbox', { name: 'Process name' }),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('tab', { name: 'Process details' })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
+  });
+
+  it('shows the admins of the process in the Admins section', async () => {
+    seed({ profileId: 'profile-7' });
+    renderOverview();
+    const { user } = await openSettings();
+
+    await user.click(screen.getByRole('tab', { name: 'Admins' }));
+
+    expect(
+      screen.getByTestId('admins-panel').getAttribute('data-profile-id'),
+    ).toBe('profile-7');
   });
 
   it('keeps a too-short name out of Settings saves and says why', async () => {
@@ -803,6 +999,42 @@ describe('ProcessAdminOverview', () => {
         .getByRole('radio', { name: /Public/ })
         .getAttribute('aria-checked'),
     ).toBe('true');
+  });
+
+  it('locks the visibility while it saves, even after Settings closes and reopens', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(await screen.findByRole('tab', { name: 'Visibility' }));
+    await user.click(await screen.findByRole('radio', { name: /Unlisted/ }));
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(await screen.findByRole('tab', { name: 'Visibility' }));
+    await user.click(screen.getByRole('radio', { name: /Public/ }));
+
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+    expect(
+      screen
+        .getByRole('radio', { name: /Public/ })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+
+  it('makes an unlisted process public', async () => {
+    seed({ isPrivate: true });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+    await user.click(await screen.findByRole('tab', { name: 'Visibility' }));
+    await user.click(await screen.findByRole('radio', { name: /Public/ }));
+
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      config: { isPrivate: false },
+    });
   });
 
   it('names the banner control by whether there is a banner', () => {
