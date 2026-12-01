@@ -80,7 +80,6 @@ export const userEncoder = createSelectSchema(users)
     tosAcceptedOn: z.string().nullish(),
     privacyAcceptedOn: z.string().nullish(),
     isAnonymous: z.boolean(),
-    // Absent when the caller did not load the auth user (the admin list).
     phone: z.string().nullish(),
     // Closed-network membership; authoritative only via `encodeUser`.
     isNetworkMember: z.boolean().default(false),
@@ -120,7 +119,6 @@ export const encodeUser = ({
   userEncoder.parse({
     ...user,
     isAnonymous: Boolean(authUser.is_anonymous),
-    // GoTrue owns both sign-in channels and reports a missing one as ''.
     email: authUser.email ? authUser.email : null,
     phone: authUser.phone ? fromGoTruePhoneFormat(authUser.phone) : null,
     isNetworkMember,

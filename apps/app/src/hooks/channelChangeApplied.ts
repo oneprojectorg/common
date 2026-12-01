@@ -10,11 +10,6 @@ export interface PhoneChangeUser {
   new_phone?: string;
 }
 
-// `updateUser({ email | phone })` applies the change on the spot when the
-// deployment autoconfirms it; a pending change would dead-end on a code
-// screen with no code sent. GoTrue lowercases the stored email and stores
-// the phone without the leading `+`, so compare on its formats.
-
 export const isEmailChangeApplied = ({
   user,
   email,

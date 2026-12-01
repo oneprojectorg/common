@@ -65,8 +65,6 @@ const startAdd = async (user: ReturnType<typeof userEvent.setup>) => {
 
 afterEach(async () => {
   cleanup();
-  // input-otp schedules uncleared 0/10/50ms timeouts on every value change;
-  // let them fire before the jsdom environment is torn down.
   await new Promise((resolve) => setTimeout(resolve, 60));
 });
 
@@ -179,8 +177,6 @@ describe('SignInChannelRow', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText(/email updated/i)).toBeTruthy();
-    // GoTrue checks each code against the address it was sent to, so the
-    // second call must carry the current address.
     expect(onVerifyCode).toHaveBeenLastCalledWith({
       channel: 'email',
       value: 'old@example.test',
