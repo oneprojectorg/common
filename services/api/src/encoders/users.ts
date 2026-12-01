@@ -79,6 +79,9 @@ export const userEncoder = createSelectSchema(users)
     tosAcceptedOn: z.string().nullish(),
     privacyAcceptedOn: z.string().nullish(),
     isAnonymous: z.boolean(),
+    // From the auth user, not the users row: GoTrue holds the confirmed
+    // phone. Null means no phone; absent means the caller did not load it.
+    phone: z.string().nullish(),
     // Closed-network membership; authoritative only via `encodeUser`.
     isNetworkMember: z.boolean().default(false),
     avatarImage: storageItemEncoder.nullish(),
@@ -107,11 +110,13 @@ export const encodeUser = ({
   isNetworkMember,
 }: {
   user: Record<string, unknown>;
-  authUser: { is_anonymous?: boolean | null };
+  authUser: { is_anonymous?: boolean | null; phone?: string | null };
   isNetworkMember?: boolean;
 }): CommonUser =>
   userEncoder.parse({
     ...user,
     isAnonymous: Boolean(authUser.is_anonymous),
+    // GoTrue stores the number without the leading `+`; expose E.164.
+    phone: authUser.phone ? `+${authUser.phone}` : null,
     isNetworkMember,
   });
