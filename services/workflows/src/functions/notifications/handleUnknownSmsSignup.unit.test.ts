@@ -14,7 +14,10 @@ import {
 } from '@op/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@op/common', () => {
+vi.mock('@op/common', async () => {
+  const { parseProposalCodes } = await vi.importActual<
+    typeof import('../../../../../packages/common/src/services/sms/parseProposalCodes')
+  >('@op/common/src/services/sms/parseProposalCodes');
   class ValidationError extends Error {}
   return {
     confirmPhoneSignupCode: vi.fn(),
@@ -27,14 +30,7 @@ vi.mock('@op/common', () => {
     recordPhoneSignupConsent: vi.fn(),
     requestPhoneSignupCode: vi.fn(),
     PHONE_SIGNUP_REPLY_WINDOW_MINUTES: 10,
-    // Mirrors parseProposalCodes in @op/common/src/services/sms.
-    parseProposalCodes: (body: string) => {
-      const tokens = body.split(/[\s,]+/).filter(Boolean);
-      return tokens.length > 0 &&
-        tokens.every((token) => /^\d{3,10}$/.test(token))
-        ? [...new Set(tokens.map(Number))]
-        : null;
-    },
+    parseProposalCodes,
     parsePhoneNumber: (value: string) => value,
     safeParsePhoneNumber: (value: string) =>
       value === 'not-e164'
@@ -48,9 +44,10 @@ vi.mock('@op/common', () => {
   };
 });
 
+import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
+
 import { smsInboundEvent } from '../../../testing/smsInboundEvent';
 import { handleUnknownSmsSignup } from './handleUnknownSmsSignup';
-import { SMS_COMMANDS_FEATURE_FLAG } from './smsReply';
 
 type SendSms = NonNullable<SmsProvider['sendSms']>;
 

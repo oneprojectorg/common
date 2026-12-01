@@ -6,6 +6,7 @@ import {
   parsePhoneNumber,
 } from '@op/common';
 import { assertNever } from '@op/core';
+import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
 
@@ -32,7 +33,6 @@ import {
 } from './smsInboundLimits';
 import {
   INVALID_PHONE_RESULT,
-  SMS_COMMANDS_FEATURE_FLAG,
   SMS_UNAVAILABLE_RESULT,
   createTextSender,
   parseInboundNumber,

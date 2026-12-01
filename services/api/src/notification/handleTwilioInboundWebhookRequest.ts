@@ -1,7 +1,9 @@
 import {
+  SMS_COMMAND_ACK_MESSAGE,
   extractSmsCode,
   getPhoneSignupState,
   isCarrierKeyword,
+  isServerFeatureEnabled,
   parseCarrierKeyword,
   parseProposalCodes,
   parseSmsCommand,
@@ -9,7 +11,7 @@ import {
   safeParsePhoneNumber,
   verifyTwilioWebhookSignature,
 } from '@op/common';
-import type { SmsKeyword } from '@op/core/sms';
+import { SMS_COMMANDS_FEATURE_FLAG, type SmsKeyword } from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
 
@@ -18,8 +20,7 @@ const EMPTY_TWIML = '<Response></Response>';
 // later; the quick help is the exception, and a stranger's text starts the
 // signup flow, which answers on its own.
 const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set(['info-help']);
-const COMMAND_ACK_TWIML =
-  '<Response><Message>Just a moment...</Message></Response>';
+const COMMAND_ACK_TWIML = `<Response><Message>${SMS_COMMAND_ACK_MESSAGE}</Message></Response>`;
 
 export interface TwilioInboundWebhookRequest {
   rawBody: string;
@@ -101,11 +102,19 @@ export const handleTwilioInboundWebhookRequest = async ({
     messageSid: message.messageSid,
   });
 
+  const slowCommand =
+    keyword !== null
+      ? !ACK_EXEMPT_KEYWORDS.has(keyword)
+      : parseProposalCodes(message.body) !== null;
+  // Fail closed: when the kill switch is off or unreadable, the pipeline sends
+  // nothing, so an ack would promise a reply that never comes.
   const acknowledge =
     typeof authUserId === 'string' &&
-    (keyword !== null
-      ? !ACK_EXEMPT_KEYWORDS.has(keyword)
-      : parseProposalCodes(message.body) !== null);
+    slowCommand &&
+    (await isServerFeatureEnabled({
+      key: SMS_COMMANDS_FEATURE_FLAG,
+      distinctId: 'server',
+    }));
 
   return {
     status: 200,

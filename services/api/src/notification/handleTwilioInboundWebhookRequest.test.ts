@@ -2,9 +2,21 @@ import { parsePhoneNumber } from '@op/common';
 import { TestPhoneAuthDataManager } from '@op/common/testing/helpers';
 import { Events, inngest } from '@op/events';
 import { createHmac } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { handleTwilioInboundWebhookRequest } from './handleTwilioInboundWebhookRequest';
+
+const { getAllFlags } = vi.hoisted(() => ({
+  getAllFlags: vi.fn<() => Promise<Record<string, boolean>>>(),
+}));
+
+// The ack gate reads the sms-commands flag through isServerFeatureEnabled,
+// whose PostHog client this stub answers.
+vi.mock('@op/analytics', () => ({ PostHogClient: () => ({ getAllFlags }) }));
+
+beforeEach(() => {
+  getAllFlags.mockResolvedValue({ 'sms-commands': true });
+});
 
 const AUTH_TOKEN = 'test-auth-token';
 const URL = 'https://example.org/api/v1/notifications/twilio/inbound';
@@ -186,6 +198,28 @@ describe('handleTwilioInboundWebhookRequest', () => {
     testData.cleanupByPhoneOnFinish(phone);
     await testData.createUser({ phone, confirmed: true });
     const params = { ...MESSAGE_PARAMS, From: phone, Body: 'hello there' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+  });
+
+  it('given the sms-commands flag is off, when a confirmed number texts a command, then the reply stays empty', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    getAllFlags.mockResolvedValue({});
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550774');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'VOTE' };
     const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
 
     const response = await handleTwilioInboundWebhookRequest({
