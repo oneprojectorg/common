@@ -6,6 +6,7 @@ import {
   processInstances,
   stateTransitionHistory,
 } from '@op/db/schema';
+import { amountUnitSchema } from '@op/types/amountUnit';
 
 import { ConflictError } from '../../utils';
 import { attachProposalsToTransition } from './attachProposalsToTransition';
@@ -282,6 +283,7 @@ function toSelectionCountRows({
   return walked.map((proposal, index) => {
     const metadata = getPipelineMetadata(proposal);
     const votes = voteData[proposal.id];
+    const unit = amountUnitSchema.safeParse(metadata.unit);
 
     return {
       proposalId: proposal.id,
@@ -291,6 +293,7 @@ function toSelectionCountRows({
       firstRankCount: votes?.rankCounts[1] ?? 0,
       cost: readNumber(metadata.cost) ?? 0,
       budgetAvailable: readNumber(metadata.budgetAvailable) ?? 0,
+      ...(unit.success && { unit: unit.data }),
       isSelected: selectedIds.has(proposal.id),
     };
   });

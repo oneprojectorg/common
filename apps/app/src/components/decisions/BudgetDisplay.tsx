@@ -34,16 +34,22 @@ export function formatBudget(value: BudgetInput): string | null {
 /**
  * A selection's awarded amount as money. `allocated` is a bare numeric, which
  * the budget parser would read as legacy USD; the award is made in the
- * proposal's own budget currency.
+ * proposal's own budget currency, or the process's when it asked for none —
+ * the same choice `useProposalAwards` shows the admin who enters it.
  */
 export function getAllocatedAmount({
   allocated,
   budget,
+  processCurrency,
 }: {
   allocated: string;
   budget: BudgetInput;
+  processCurrency: string;
 }): MoneyAmount {
-  return { amount: Number(allocated), currency: getBudgetCurrency(budget) };
+  return {
+    amount: Number(allocated),
+    currency: normalizeBudget(budget)?.currency ?? processCurrency,
+  };
 }
 
 /** The currency a proposal is funded in: its budget's, else the default. */

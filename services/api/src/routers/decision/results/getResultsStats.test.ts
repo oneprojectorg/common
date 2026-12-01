@@ -1,3 +1,4 @@
+import type { BudgetInput } from '@op/common/client';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
@@ -26,37 +27,45 @@ async function createAuthenticatedCaller(email: string) {
   return createCaller(await createTestContextWithSession(session));
 }
 
-/** Mints one successful result (5 voters) with a single selection allocated 1000. */
-async function createResultWithOneSelection(
+/**
+ * Mints one successful result (5 voters) with the given selections; by
+ * default a single one allocated 1000.
+ */
+async function createResultWithSelections(
   testData: TestDecisionsDataManager,
   userEmail: string,
   instanceId: string,
+  selections: { allocated: string; budget?: BudgetInput }[] = [
+    { allocated: '1000' },
+  ],
 ) {
-  const proposal = await testData.createProposal({
-    userEmail,
-    processInstanceId: instanceId,
-    proposalData: { title: 'Test Proposal' },
-  });
-
   const [resultRecord] = await db
     .insert(decisionProcessResults)
     .values({
       processInstanceId: instanceId,
       success: true,
       voterCount: 5,
-      selectedCount: 1,
+      selectedCount: selections.length,
     })
     .returning();
   if (!resultRecord) {
     throw new Error('Failed to insert decision process result');
   }
 
-  await db.insert(decisionProcessResultSelections).values({
-    processResultId: resultRecord.id,
-    proposalId: proposal.id,
-    allocated: '1000',
-    selectionRank: 1,
-  });
+  for (const [index, { allocated, budget }] of selections.entries()) {
+    const proposal = await testData.createProposal({
+      userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: `Test Proposal ${index + 1}`, budget },
+    });
+
+    await db.insert(decisionProcessResultSelections).values({
+      processResultId: resultRecord.id,
+      proposalId: proposal.id,
+      allocated,
+      selectionRank: index + 1,
+    });
+  }
 }
 
 describe.concurrent('getResultsStats', () => {
@@ -207,7 +216,7 @@ describe.concurrent('getResultsStats', () => {
     });
 
     const { instance } = setup.instance;
-    await createResultWithOneSelection(testData, setup.userEmail, instance.id);
+    await createResultWithSelections(testData, setup.userEmail, instance.id);
 
     // Create an org member (no profile access) — relies on org-level fallback
     const memberUser = await testData.createMemberUser({
@@ -224,7 +233,53 @@ describe.concurrent('getResultsStats', () => {
     expect(result).not.toBeNull();
     expect(result!.membersVoted).toBe(5);
     expect(result!.proposalsFunded).toBe(1);
-    expect(result!.totalAllocated).toBe(1000);
+    expect(result!.totalAllocated).toEqual({ amount: 1000, currency: 'USD' });
+  });
+
+  it('totals the awards in the currency the proposals asked in', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const { instance } = setup.instance;
+    await createResultWithSelections(testData, setup.userEmail, instance.id, [
+      { allocated: '400', budget: { amount: 500, currency: 'EUR' } },
+      { allocated: '100', budget: { amount: 100, currency: 'EUR' } },
+    ]);
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getResultsStats({
+      instanceId: instance.id,
+    });
+
+    expect(result!.totalAllocated).toEqual({ amount: 500, currency: 'EUR' });
+  });
+
+  it('gives no total when the awards are in more than one currency', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const { instance } = setup.instance;
+    await createResultWithSelections(testData, setup.userEmail, instance.id, [
+      { allocated: '400', budget: { amount: 400, currency: 'USD' } },
+      { allocated: '400', budget: { amount: 400, currency: 'EUR' } },
+    ]);
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getResultsStats({
+      instanceId: instance.id,
+    });
+
+    expect(result).toMatchObject({ proposalsFunded: 2, totalAllocated: null });
   });
 
   it('should throw UNAUTHORIZED when user is not in the organization', async ({
@@ -263,7 +318,7 @@ describe.concurrent('getResultsStats', () => {
       grantAccess: true,
     });
     const { instance, profileId } = setup.instance;
-    await createResultWithOneSelection(testData, setup.userEmail, instance.id);
+    await createResultWithSelections(testData, setup.userEmail, instance.id);
 
     await testData.makeDecisionPublic(profileId);
 
@@ -275,7 +330,7 @@ describe.concurrent('getResultsStats', () => {
     expect(result).toEqual({
       membersVoted: 5,
       proposalsFunded: 1,
-      totalAllocated: 1000,
+      totalAllocated: { amount: 1000, currency: 'USD' },
     });
   });
 
@@ -290,7 +345,7 @@ describe.concurrent('getResultsStats', () => {
       grantAccess: true,
     });
     const { instance, profileId } = setup.instance;
-    await createResultWithOneSelection(testData, setup.userEmail, instance.id);
+    await createResultWithSelections(testData, setup.userEmail, instance.id);
 
     await testData.makeDecisionPublic(profileId);
 
@@ -302,7 +357,7 @@ describe.concurrent('getResultsStats', () => {
     expect(result).toEqual({
       membersVoted: 5,
       proposalsFunded: 1,
-      totalAllocated: 1000,
+      totalAllocated: { amount: 1000, currency: 'USD' },
     });
   });
 
@@ -317,7 +372,7 @@ describe.concurrent('getResultsStats', () => {
       grantAccess: true,
     });
     const { instance } = setup.instance;
-    await createResultWithOneSelection(testData, setup.userEmail, instance.id);
+    await createResultWithSelections(testData, setup.userEmail, instance.id);
 
     // A member read fills the per-instance stats cache first.
     const memberCaller = await createAuthenticatedCaller(setup.userEmail);

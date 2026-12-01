@@ -1,3 +1,4 @@
+import { amountUnitSchema } from '@op/types/amountUnit';
 import { z } from 'zod';
 
 /** One proposal as a budget block walked it, selected or not. */
@@ -13,6 +14,12 @@ export const selectionCountRowSchema = z.object({
   cost: z.number(),
   /** Budget left when the walk reached the proposal. */
   budgetAvailable: z.number(),
+  /**
+   * What `cost` and `budgetAvailable` are in: a currency, or a custom unit
+   * such as points. Absent when the walk priced no proposal, and on counts
+   * stored before the unit was kept.
+   */
+  unit: amountUnitSchema.optional(),
   isSelected: z.boolean(),
 });
 

@@ -8,14 +8,18 @@ import {
 } from '@op/db/schema';
 import { permission } from 'access-zones';
 
+import type { MoneyAmount } from '../../money';
 import { NotFoundError } from '../../utils';
 import { type AccessUser, assertInstanceProfileAccess } from '../access';
-import { extractBudgetValue } from './proposalDataSchema';
+import { normalizeBudget } from './proposalDataSchema';
+import { readProposalTemplate } from './resolveProposalTemplate';
+import { getTemplateBudgetCurrency } from './templateBudget';
 
 type ResultsStats = {
   membersVoted: number;
   proposalsFunded: number;
-  totalAllocated: number;
+  /** Null when the awards are in more than one currency: no sum is honest. */
+  totalAllocated: MoneyAmount | null;
 };
 
 export const getResultsStats = async ({
@@ -30,6 +34,7 @@ export const getResultsStats = async ({
       instanceId: processInstances.id,
       profileId: processInstances.profileId,
       ownerProfileId: processInstances.ownerProfileId,
+      instanceData: processInstances.instanceData,
     })
     .from(processInstances)
     .where(eq(processInstances.id, instanceId))
@@ -50,18 +55,26 @@ export const getResultsStats = async ({
     orgFallbackPermissions: [{ decisions: permission.READ }],
   });
 
+  const processCurrency = getTemplateBudgetCurrency(
+    readProposalTemplate(instance[0].instanceData),
+  );
+
   // The cache key is the instance id alone, so the access assert must run
   // before the cache is read.
   return cache({
     type: 'decision',
-    params: [instanceId, 'stats'],
-    fetch: () => computeResultsStats(instanceId),
+    params: [instanceId, 'stats:v2'],
+    fetch: () => computeResultsStats({ instanceId, processCurrency }),
   });
 };
 
-const computeResultsStats = async (
-  instanceId: string,
-): Promise<ResultsStats | null> => {
+const computeResultsStats = async ({
+  instanceId,
+  processCurrency,
+}: {
+  instanceId: string;
+  processCurrency: string;
+}): Promise<ResultsStats | null> => {
   // Failed and reverted runs stay as audit records; they are not the current
   // results, so they resolve to "no results" rather than an error.
   const result = await db._query.decisionProcessResults.findFirst({
@@ -98,24 +111,60 @@ const computeResultsStats = async (
     return {
       membersVoted,
       proposalsFunded: 0,
-      totalAllocated: 0,
+      totalAllocated: { amount: 0, currency: processCurrency },
     };
   }
 
-  // Sum up the allocated amounts (or fall back to budgets from proposalData)
-  const totalAllocated = selectedProposalsWithData.reduce((sum, item) => {
-    // Use allocated amount if it exists, otherwise fall back to budget
-    if (item.allocated !== null) {
-      const allocatedNum = Number(item.allocated);
-      return sum + (Number.isNaN(allocatedNum) ? 0 : allocatedNum);
-    }
+  const amounts = selectedProposalsWithData.flatMap((item) => {
     const proposalData = item.proposalData as Record<string, unknown>;
-    return sum + extractBudgetValue(proposalData?.budget);
-  }, 0);
+    const amount = getSelectionAmount({
+      allocated: item.allocated,
+      budget: normalizeBudget(proposalData?.budget),
+      processCurrency,
+    });
+    return amount ? [amount] : [];
+  });
 
   return {
     membersVoted,
     proposalsFunded,
-    totalAllocated,
+    totalAllocated: sumInOneCurrency(amounts, processCurrency),
   };
 };
+
+/**
+ * What a selection was funded with, priced as the result cards price it: the
+ * award in the proposal's budget currency, else the process's; or, with no
+ * award, the budget the proposal asked for.
+ */
+function getSelectionAmount({
+  allocated,
+  budget,
+  processCurrency,
+}: {
+  allocated: string | null;
+  budget: MoneyAmount | undefined;
+  processCurrency: string;
+}): MoneyAmount | undefined {
+  if (allocated === null) {
+    return budget;
+  }
+  const amount = Number(allocated);
+  return Number.isNaN(amount)
+    ? undefined
+    : { amount, currency: budget?.currency ?? processCurrency };
+}
+
+function sumInOneCurrency(
+  amounts: MoneyAmount[],
+  processCurrency: string,
+): MoneyAmount | null {
+  const currencies = new Set(amounts.map(({ currency }) => currency));
+  if (currencies.size > 1) {
+    return null;
+  }
+  return {
+    amount: amounts.reduce((sum, { amount }) => sum + amount, 0),
+    currency: [...currencies][0] ?? processCurrency,
+  };
+}

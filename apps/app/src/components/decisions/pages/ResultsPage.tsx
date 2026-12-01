@@ -4,7 +4,11 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { ProposalFilter } from '@op/api/encoders';
-import { hasVotingPhase } from '@op/common/client';
+import {
+  type ProposalTemplateSchema,
+  getTemplateBudgetCurrency,
+  hasVotingPhase,
+} from '@op/common/client';
 import { match } from '@op/core';
 import {
   Empty,
@@ -58,6 +62,7 @@ interface ResultsPageInstance {
       rules?: { voting?: { submit?: boolean } };
     }[];
     overview?: { heroImage?: string } | null;
+    proposalTemplate?: ProposalTemplateSchema | null;
   } | null;
 }
 
@@ -168,6 +173,9 @@ function ResultsPageContent({
   });
 
   const heroImagePath = instance.instanceData?.overview?.heroImage;
+  const processCurrency = getTemplateBudgetCurrency(
+    instance.instanceData?.proposalTemplate,
+  );
   const hasHeroImage = Boolean(heroImagePath);
 
   return (
@@ -245,6 +253,7 @@ function ResultsPageContent({
                     slug={profileSlug}
                     instanceId={instanceId}
                     decisionSlug={decisionSlug}
+                    processCurrency={processCurrency}
                   />
                 </Suspense>
               </APIErrorBoundary>

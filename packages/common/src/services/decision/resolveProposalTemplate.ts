@@ -99,7 +99,13 @@ const isProposalTemplate = (value: unknown): value is ProposalTemplateSchema =>
     (Array.isArray(value['x-field-order']) &&
       value['x-field-order'].every((field) => typeof field === 'string')));
 
-const templateOf = (data: unknown): ProposalTemplateSchema | null =>
+/**
+ * The proposal template held under `proposalTemplate` in an instance's data
+ * or a process's schema, if any.
+ */
+export const readProposalTemplate = (
+  data: unknown,
+): ProposalTemplateSchema | null =>
   isRecord(data) && isProposalTemplate(data.proposalTemplate)
     ? data.proposalTemplate
     : null;
@@ -119,7 +125,7 @@ async function resolveInstanceTemplate({
   instanceData: unknown;
   processId: string | null;
 }): Promise<ProposalTemplateSchema | null> {
-  const fromInstance = templateOf(instanceData);
+  const fromInstance = readProposalTemplate(instanceData);
 
   if (fromInstance) {
     return fromInstance;
@@ -134,5 +140,5 @@ async function resolveInstanceTemplate({
     columns: { processSchema: true },
   });
 
-  return templateOf(process?.processSchema);
+  return readProposalTemplate(process?.processSchema);
 }

@@ -620,13 +620,13 @@ describe('submitManualSelection allocations', () => {
       new RegExp(`Proposal ${PROPOSAL_A} has more than one awarded amount`),
     ],
     [
-      'an amount is zero',
+      'an amount is negative',
       [
-        { proposalId: PROPOSAL_A, amount: 0 },
+        { proposalId: PROPOSAL_A, amount: -1 },
         { proposalId: PROPOSAL_B, amount: 500 },
       ],
       new RegExp(
-        `Awarded amount for proposal ${PROPOSAL_A} must be a number greater than 0`,
+        `Awarded amount for proposal ${PROPOSAL_A} must be a number of 0 or more`,
       ),
     ],
     [
@@ -644,7 +644,7 @@ describe('submitManualSelection allocations', () => {
         { proposalId: PROPOSAL_B, amount: 500 },
       ],
       new RegExp(
-        `Awarded amount for proposal ${PROPOSAL_A} must be a number greater than 0`,
+        `Awarded amount for proposal ${PROPOSAL_A} must be a number of 0 or more`,
       ),
     ],
   ])('refuses to publish when %s', async (_label, allocations, message) => {

@@ -80,6 +80,14 @@ export class BudgetBlock implements BlockExecutor<BudgetBlockType> {
       acceptedTotal = total;
     }
 
+    // The budget and every cost share the walk's unit, so the count can show
+    // them in it rather than in the process currency.
+    if (walkUnit) {
+      for (const walked of walkedProposals) {
+        setValueByPath(walked, 'metadata.unit', walkUnit);
+      }
+    }
+
     return { proposals: accepted, walked: walkedProposals };
   }
 }

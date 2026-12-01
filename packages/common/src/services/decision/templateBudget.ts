@@ -1,3 +1,5 @@
+import { DEFAULT_MONEY_CURRENCY } from '../../money';
+import { resolveMoneyFieldCurrency } from './rubric/money';
 import type { ProposalTemplateSchema } from './types';
 
 /**
@@ -9,6 +11,17 @@ export function templateCollectsBudget(
   template: ProposalTemplateSchema | null | undefined,
 ): boolean {
   return Boolean(template?.properties && 'budget' in template.properties);
+}
+
+/**
+ * The currency a process is budgeted in: the one its proposal template's
+ * budget field pins, else the default.
+ */
+export function getTemplateBudgetCurrency(
+  template: ProposalTemplateSchema | null | undefined,
+): string {
+  const budget = template?.properties?.budget;
+  return budget ? resolveMoneyFieldCurrency(budget) : DEFAULT_MONEY_CURRENCY;
 }
 
 export interface ProcessBudgetPhase {
