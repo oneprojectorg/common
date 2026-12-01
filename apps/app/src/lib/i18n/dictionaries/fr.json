@@ -928,6 +928,8 @@
       "configureAction": "Configurer",
       "deletePhaseTitle": "Supprimer la phase ?",
       "deletePhaseConfirm": "Êtes-vous sûr de vouloir supprimer cette phase ? Cette action est irréversible.",
+      "startedPhasesLockedError": "Ce processus est en cours : les phases jusqu'à la phase actuelle ne peuvent pas être ajoutées, supprimées ni déplacées. Vous pouvez toujours modifier les phases suivantes.",
+      "currentPhaseMissingError": "La phase actuelle de ce processus est introuvable : les phases ne peuvent pas être ajoutées, supprimées ni déplacées.",
       "processNamePlaceholder": "Entrez un nom de processus",
       "processDescriptionPlaceholder": "Entrez une description",
       "processSettingsHint": "Définissez les détails clés de votre processus de décision.",

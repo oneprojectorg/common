@@ -928,6 +928,8 @@
       "configureAction": "Configurar",
       "deletePhaseTitle": "¿Eliminar fase?",
       "deletePhaseConfirm": "¿Estás seguro de que quieres eliminar esta fase? Esta acción no se puede deshacer.",
+      "startedPhasesLockedError": "Este proceso está en marcha, así que no se pueden añadir, eliminar ni mover las fases hasta la actual. Aún puedes cambiar las fases posteriores.",
+      "currentPhaseMissingError": "No se encuentra la fase actual de este proceso, así que no se pueden añadir, eliminar ni mover fases.",
       "processNamePlaceholder": "Ingresa un nombre para el proceso",
       "processDescriptionPlaceholder": "Ingresa una descripción",
       "processSettingsHint": "Defina los detalles clave de su proceso de decisión.",
