@@ -74,22 +74,14 @@ const invalidateAccounts = async (profileId: string): Promise<void> => {
       .where(eq(organizations.profileId, profileId)),
   ]);
 
-  const authUserIds = new Set(
-    lookups.flatMap((lookup) =>
-      lookup.status === 'fulfilled'
-        ? lookup.value.map((row) => row.authUserId)
-        : [],
-    ),
-  );
+  const { rows, failedLookup } = splitLookups(lookups);
+  const authUserIds = new Set(rows.map((row) => row.authUserId));
 
   await invalidateMultiple({
     type: 'user',
     paramsList: [...authUserIds].map((authUserId) => [authUserId]),
   });
 
-  const failedLookup = lookups.find(
-    (lookup): lookup is PromiseRejectedResult => lookup.status === 'rejected',
-  );
   if (failedLookup) {
     throw failedLookup.reason;
   }
@@ -109,7 +101,7 @@ const invalidateOrganization = async (profileId: string): Promise<void> => {
 };
 
 const invalidateDecisions = async (profileId: string): Promise<void> => {
-  const [ownedOrStewardedInstances, submittedInstances] = await Promise.all([
+  const lookups = await Promise.allSettled([
     db
       .select({ id: processInstances.id })
       .from(processInstances)
@@ -134,11 +126,8 @@ const invalidateDecisions = async (profileId: string): Promise<void> => {
       ),
   ]);
 
-  const instanceIds = new Set(
-    [...ownedOrStewardedInstances, ...submittedInstances].map(
-      (instance) => instance.id,
-    ),
-  );
+  const { rows, failedLookup } = splitLookups(lookups);
+  const instanceIds = new Set(rows.map((instance) => instance.id));
 
   await pMap(
     instanceIds,
@@ -148,4 +137,17 @@ const invalidateDecisions = async (profileId: string): Promise<void> => {
       stopOnError: false,
     },
   );
+
+  if (failedLookup) {
+    throw failedLookup.reason;
+  }
 };
+
+const splitLookups = <Row>(lookups: PromiseSettledResult<Row[]>[]) => ({
+  rows: lookups.flatMap((lookup) =>
+    lookup.status === 'fulfilled' ? lookup.value : [],
+  ),
+  failedLookup: lookups.find(
+    (lookup): lookup is PromiseRejectedResult => lookup.status === 'rejected',
+  ),
+});

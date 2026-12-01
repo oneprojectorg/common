@@ -1,23 +1,22 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useInvalidateProfileQueries } from './useInvalidateProfileQueries';
 
-const spies = vi.hoisted(() => {
-  const spy = () => vi.fn(() => Promise.resolve());
-  return {
-    getMyAccount: spy(),
-    getUserProfiles: spy(),
-    getBySlug: spy(),
-    profileList: spy(),
-    search: spy(),
-    profileListUsers: spy(),
-    organizationListUsers: spy(),
-    listPosts: spy(),
-    listDecisionProfiles: spy(),
-  };
-});
+const spies = vi.hoisted(() => ({
+  getMyAccount: vi.fn(),
+  getBySlug: vi.fn(),
+  getUserProfiles: vi.fn(),
+  profileList: vi.fn(),
+  search: vi.fn(),
+  profileListUsers: vi.fn(),
+  organizationListUsers: vi.fn(),
+  listPosts: vi.fn(),
+  listDecisionProfiles: vi.fn(),
+}));
+
+const { getMyAccount, getBySlug, ...backgroundSpies } = spies;
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -43,24 +42,53 @@ vi.mock('@op/api/client', () => ({
   },
 }));
 
+const NEVER_SETTLES = () => new Promise<void>(() => {});
+const PENDING = Symbol('pending');
+
+const settledOrPending = (promise: Promise<unknown>) =>
+  Promise.race([
+    promise.then(() => 'settled'),
+    new Promise((resolve) => setTimeout(() => resolve(PENDING), 20)),
+  ]);
+
 describe('useInvalidateProfileQueries', () => {
+  beforeEach(() => {
+    for (const spy of Object.values(spies)) {
+      spy.mockReset().mockResolvedValue(undefined);
+    }
+  });
+
   it('refetches every query that shows the profile', async () => {
     const { result } = renderHook(() => useInvalidateProfileQueries());
 
     await result.current({ slug: 'renamed-profile' });
 
-    expect(spies.getBySlug).toHaveBeenCalledWith({ slug: 'renamed-profile' });
+    expect(getBySlug).toHaveBeenCalledWith({ slug: 'renamed-profile' });
     for (const spy of Object.values(spies)) {
       expect(spy).toHaveBeenCalledOnce();
     }
   });
 
   it('resolves without waiting for the list refetches', async () => {
-    spies.listPosts.mockReturnValueOnce(new Promise(() => {}));
+    for (const spy of Object.values(backgroundSpies)) {
+      spy.mockImplementation(NEVER_SETTLES);
+    }
     const { result } = renderHook(() => useInvalidateProfileQueries());
 
-    await expect(
-      result.current({ slug: 'renamed-profile' }),
-    ).resolves.toBeDefined();
+    expect(await settledOrPending(result.current({ slug: 'renamed' }))).toBe(
+      'settled',
+    );
+  });
+
+  it.each([
+    ['account', getMyAccount],
+    ['profile page', getBySlug],
+  ])('waits for the %s refetch', async (_name, spy) => {
+    spy.mockImplementation(NEVER_SETTLES);
+    const { result } = renderHook(() => useInvalidateProfileQueries());
+
+    expect(await settledOrPending(result.current({ slug: 'renamed' }))).toBe(
+      PENDING,
+    );
   });
 });
