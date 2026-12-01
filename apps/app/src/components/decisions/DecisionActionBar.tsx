@@ -63,7 +63,7 @@ export const DecisionActionBar = ({
               <DialogHeader>
                 <DialogTitle>{label ?? t('aboutProcessAction')}</DialogTitle>
               </DialogHeader>
-              <div className="max-h-[70vh] overflow-y-auto px-6 py-4">
+              <div className="max-h-[70vh] overflow-y-auto px-6 pt-4 pb-6">
                 {markup && description ? (
                   <div
                     dir="auto"
