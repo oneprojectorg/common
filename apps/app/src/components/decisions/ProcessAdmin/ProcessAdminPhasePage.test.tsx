@@ -724,7 +724,7 @@ describe('ProcessAdminPhasePage', () => {
     );
   });
 
-  it('starts a new window rather than run one across an earlier phase', () => {
+  it('keeps every day up to the previous phase’s end out of reach', () => {
     query.phases = [
       {
         ...review,
@@ -736,11 +736,30 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('e5f6a7b8');
 
     fireEvent.click(dateButton('Voting window'));
-    fireEvent.click(day('2026-04-09'));
-    fireEvent.click(day('2026-04-16'));
-    fireEvent.click(day('2026-04-20'));
 
-    expect(dateButton('Voting window').textContent).toBe('Apr 16 - Apr 20');
+    expect(day('2026-04-05').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-15').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-16').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('leaves every day open on the first phase', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+
+    expect(day('2026-03-01').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('keeps the stored times when the same days are picked again', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-01'));
+    fireEvent.click(day('2026-03-20'));
+
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
   it('sets a results phase to one day', () => {

@@ -35,14 +35,17 @@ export function PhaseDateRangeField({
 
   const start = toCalendarDay(value.startDate);
   const end = toCalendarDay(value.endDate);
-  const taken = getTakenRanges(earlierWindows);
   const firstFree = getFirstFreeDay(earlierWindows);
+  const beforeFirstFree = firstFree && { before: firstFree };
   const text = single
     ? formatDateRange(value.startDate ?? value.endDate, undefined, locale)
     : formatDateRange(value.startDate, value.endDate, locale);
 
   const commit = (from: Date, to: Date) => {
-    onChange({ startDate: toStoredDay(from), endDate: toStoredDay(to) });
+    onChange({
+      startDate: keepStoredTime(from, value.startDate),
+      endDate: keepStoredTime(to, value.endDate),
+    });
     setRangeStart(null);
     setIsOpen(false);
   };
@@ -78,7 +81,7 @@ export function PhaseDateRangeField({
             mode="single"
             selected={start ?? end}
             defaultMonth={start ?? end ?? firstFree}
-            disabled={taken}
+            disabled={beforeFirstFree}
             onSelect={(date) => {
               if (date) {
                 commit(date, date);
@@ -95,22 +98,17 @@ export function PhaseDateRangeField({
                 : { from: start, to: end }
             }
             defaultMonth={start ?? firstFree}
-            disabled={taken}
+            disabled={beforeFirstFree}
             onSelect={(_range, day) => {
               if (!rangeStart) {
                 setRangeStart(day);
                 return;
               }
-              const [from, to] =
-                day < rangeStart ? [day, rangeStart] : [rangeStart, day];
-              // A window cannot run across an earlier phase's, so that click starts a new one.
-              if (
-                taken.some((window) => window.from <= to && window.to >= from)
-              ) {
-                setRangeStart(day);
-                return;
+              if (day < rangeStart) {
+                commit(day, rangeStart);
+              } else {
+                commit(rangeStart, day);
               }
-              commit(from, to);
             }}
           />
         )}
@@ -142,12 +140,19 @@ function toStoredDay(day: Date): string {
   ).toISOString();
 }
 
-function getTakenRanges(windows: PhaseWindow[]): { from: Date; to: Date }[] {
-  return windows.flatMap((window) => {
-    const from = toCalendarDay(window.startDate);
-    const to = toCalendarDay(window.endDate);
-    return from && to ? [{ from, to }] : [];
-  });
+/** A day picked again keeps the time already stored on it, so it is not an edit. */
+function keepStoredTime(day: Date, stored: string | undefined): string {
+  const storedDay = toCalendarDay(stored);
+  if (
+    stored &&
+    storedDay &&
+    storedDay.getFullYear() === day.getFullYear() &&
+    storedDay.getMonth() === day.getMonth() &&
+    storedDay.getDate() === day.getDate()
+  ) {
+    return stored;
+  }
+  return toStoredDay(day);
 }
 
 function getFirstFreeDay(windows: PhaseWindow[]): Date | undefined {
