@@ -31,6 +31,7 @@ const Harness = ({
     proposals: [solar],
     selectedIds: isSelected ? ['solar'] : [],
     isEnabled: true,
+    currency: 'USD',
   });
 
   return (

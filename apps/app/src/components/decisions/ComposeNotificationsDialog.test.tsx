@@ -61,6 +61,7 @@ const renderDialog = ({
       selectedIds: selected.map(({ id }) => id),
       isEnabled: awardsAmounts,
       processBudget,
+      currency: 'USD',
       draft: [edits, () => {}],
     });
     return (

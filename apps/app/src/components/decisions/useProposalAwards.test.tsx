@@ -39,6 +39,7 @@ const renderAwards = (
         proposals,
         selectedIds: ['solar', 'bike'],
         isEnabled: true,
+        currency: 'USD',
         ...options,
         ...props,
       }),
@@ -272,6 +273,7 @@ describe('useProposalAwards', () => {
         proposals,
         selectedIds: ['solar', 'bike'],
         isEnabled: true,
+        currency: 'USD',
         draft: [edits, setEdits],
       });
       return { awards, edits };
@@ -290,6 +292,7 @@ describe('useProposalAwards', () => {
         proposals,
         selectedIds: ['solar', 'gone'],
         isEnabled: true,
+        currency: 'USD',
         draft: [{ gone: 999 }, () => {}],
       }),
     );

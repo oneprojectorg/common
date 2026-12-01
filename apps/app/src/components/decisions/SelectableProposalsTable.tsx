@@ -25,7 +25,6 @@ import { LuChevronDown, LuInfo, LuStepForward } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
-import { getBudgetCurrency } from './BudgetDisplay';
 import { formatBallotAmount } from './ballot';
 import { AdvanceToggleButton } from './selection/AdvanceToggleButton';
 import { AwardCell, AwardColumnLabel } from './selection/AwardCell';
@@ -55,7 +54,7 @@ interface SelectableProposalsTableProps {
   /** Offer Edit in the row menu. Proposals can't be edited in the results phase. */
   canEditProposals?: boolean;
   /** The process's currency, for amounts no proposal budget prices. */
-  currency?: string;
+  currency: string;
   awards?: ProposalAwards;
 }
 
@@ -106,7 +105,7 @@ export const SelectableProposalsTable = ({
   isCountOrder = false,
   showBudget: showBudgetColumn = true,
   canEditProposals = true,
-  currency: processCurrency = getBudgetCurrency(undefined),
+  currency: processCurrency,
   awards,
 }: SelectableProposalsTableProps) => {
   const t = useTranslations();

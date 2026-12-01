@@ -45,7 +45,7 @@ export const useProposalAwards = ({
   selectedIds,
   isEnabled,
   processBudget,
-  currency: processCurrency = getBudgetCurrency(undefined),
+  currency: processCurrency,
   draft,
 }: {
   proposals: readonly AwardProposal[];
@@ -53,7 +53,7 @@ export const useProposalAwards = ({
   isEnabled: boolean;
   processBudget?: number;
   /** The process's currency, for a proposal that asked for no budget. */
-  currency?: string;
+  currency: string;
   draft?: AwardDraft;
 }): ProposalAwards => {
   const own = useState<AwardEdits>({});

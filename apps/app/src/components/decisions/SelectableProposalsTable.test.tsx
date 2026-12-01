@@ -91,6 +91,7 @@ const renderTable = (
         onToggle={() => {}}
         count={count}
         isCountOrder
+        currency="USD"
         {...props}
       />
     </NextIntlClientProvider>,
