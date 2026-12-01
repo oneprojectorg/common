@@ -238,6 +238,9 @@ published source lags its declared dependency versions. Reapply if you re-run
   active tab, no card) for a settings-style nav column. Not in the registry.
 - `sidebar.tsx` — `Sidebar` takes a `borderless` prop that drops the `sidebar`
   variant's edge border. Not in the registry.
+- `sidebar.tsx` — the ⌘B / Ctrl+B toggle skips a keydown whose default is
+  already prevented, so a rich-text editor's Bold shortcut no longer also opens
+  or closes the sidebar.
 - `scroll-area.tsx` — dropped an unused `import * as React from "react"` that
   fails `noUnusedLocals`.
 - `sheet.tsx` — moved the panel width out of the `data-[side=left|right]:`
