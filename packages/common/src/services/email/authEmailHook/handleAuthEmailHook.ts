@@ -3,13 +3,18 @@ import { z } from 'zod';
 
 import { verifyStandardWebhookSignature } from './verifyStandardWebhookSignature';
 
-export type AuthEmailKind = 'signup' | 'login' | 'emailChange';
+export type AuthEmailSend =
+  | { to: string; kind: 'signup' | 'login' | 'emailClaim'; token: string }
+  | {
+      to: string;
+      kind: 'emailChange';
+      token: string;
+      currentEmail: string;
+      newEmail: string;
+    }
+  | { to: string; kind: 'emailChangedNotice'; newEmail: string };
 
-export interface AuthEmailSend {
-  to: string;
-  kind: AuthEmailKind;
-  token: string;
-}
+export type AuthEmailKind = AuthEmailSend['kind'];
 
 export interface AuthEmailHookParams {
   rawBody: string;
@@ -41,6 +46,7 @@ const payloadSchema = z.object({
     email_action_type: z.string(),
     token: z.string().nullish(),
     token_new: z.string().nullish(),
+    old_email: z.string().nullish(),
   }),
 });
 
@@ -81,19 +87,37 @@ const planSends = ({
       // address must confirm too (secure change on, account has an email).
       // Otherwise the one code, in `token`, belongs to the new address.
       const newToken = tokenNew || token;
-      const sends: AuthEmailSend[] = [];
-      if (tokenNew && user.email && token) {
-        sends.push({ to: user.email, kind: 'emailChange', token });
+      const newEmail = user.new_email;
+      if (!newEmail || !newToken) {
+        return [];
       }
-      if (user.new_email && newToken) {
-        sends.push({
-          to: user.new_email,
-          kind: 'emailChange',
-          token: newToken,
-        });
+      const currentEmail = user.email;
+      // No current email: an anonymous visitor claiming their account.
+      if (!currentEmail) {
+        return [{ to: newEmail, kind: 'emailClaim', token: newToken }];
       }
-      return sends;
+      const changeTo = (to: string, code: string): AuthEmailSend => ({
+        to,
+        kind: 'emailChange',
+        token: code,
+        currentEmail,
+        newEmail,
+      });
+      return tokenNew && token
+        ? [changeTo(currentEmail, token), changeTo(newEmail, newToken)]
+        : [changeTo(newEmail, newToken)];
     }
+    case 'email_changed_notification':
+      // `user.email` is already the new address; the notice goes to the old one.
+      return data.old_email && user.email
+        ? [
+            {
+              to: data.old_email,
+              kind: 'emailChangedNotice',
+              newEmail: user.email,
+            },
+          ]
+        : [];
     default:
       return undefined;
   }

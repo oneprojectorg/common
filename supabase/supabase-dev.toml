@@ -97,9 +97,11 @@ content_path = "./supabase/templates/email_change.html"
 # GoTrue skips them and POSTs the code to the API, which renders the same
 # sources and sends the email itself; the hosted project runs this way.
 # GoTrue then sends every email type through the hook and has no template
-# fallback, so an email the API does not handle (recovery, invite, the
-# security notifications) fails the request that triggered it; keep those off
-# in the hosted project or add them to the handler first. Off by default
+# fallback, so an email the API does not handle (recovery, invite,
+# reauthentication) fails the request that triggered it; keep those off in
+# the hosted project or add them to the handler first. Of the security
+# notifications the API sends only "email changed"; GoTrue logs and drops any
+# other one it is asked to send. Off by default
 # here because GoTrue must reach a running API server from inside its
 # container, and the test/CI/e2e configs have none. To turn it on, start the
 # API, set SEND_EMAIL_HOOK_SECRETS to the same value, and enable it.

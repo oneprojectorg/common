@@ -96,7 +96,7 @@ describe('handleAuthEmailHook', () => {
 
     expect(result.status).toBe(200);
     expect(sentTo()).toEqual([
-      { to: 'new@example.org', kind: 'emailChange', token: '0987654321' },
+      { to: 'new@example.org', kind: 'emailClaim', token: '0987654321' },
     ]);
   });
 
@@ -114,7 +114,13 @@ describe('handleAuthEmailHook', () => {
 
     expect(result.status).toBe(200);
     expect(sentTo()).toEqual([
-      { to: 'new@example.org', kind: 'emailChange', token: '0987654321' },
+      {
+        to: 'new@example.org',
+        kind: 'emailChange',
+        token: '0987654321',
+        currentEmail: 'person@example.org',
+        newEmail: 'new@example.org',
+      },
     ]);
   });
 
@@ -129,10 +135,60 @@ describe('handleAuthEmailHook', () => {
     );
 
     expect(result.status).toBe(200);
+    const change = {
+      kind: 'emailChange',
+      currentEmail: 'person@example.org',
+      newEmail: 'new@example.org',
+    };
     expect(sentTo()).toEqual([
-      { to: 'person@example.org', kind: 'emailChange', token: '1111111111' },
-      { to: 'new@example.org', kind: 'emailChange', token: '2222222222' },
+      { ...change, to: 'person@example.org', token: '1111111111' },
+      { ...change, to: 'new@example.org', token: '2222222222' },
     ]);
+  });
+
+  it('sends the email-changed notice to the old address', async () => {
+    // GoTrue has already applied the change, so `user.email` is the new address.
+    const result = await run(
+      signedRequest(
+        payload('email_changed_notification', {
+          user: { email: 'new@example.org' },
+          emailData: { token: '', old_email: 'old@example.org' },
+        }),
+      ),
+    );
+
+    expect(result.status).toBe(200);
+    expect(sentTo()).toEqual([
+      {
+        to: 'old@example.org',
+        kind: 'emailChangedNotice',
+        newEmail: 'new@example.org',
+      },
+    ]);
+  });
+
+  it('refuses an email-changed notice without an old address', async () => {
+    const result = await run(
+      signedRequest(
+        payload('email_changed_notification', {
+          emailData: { token: '', old_email: '' },
+        }),
+      ),
+    );
+
+    expect(result.status).toBe(400);
+    expect(sendAuthEmail).not.toHaveBeenCalled();
+  });
+
+  it('refuses a security notification this app does not send', async () => {
+    const result = await run(
+      signedRequest(
+        payload('password_changed_notification', { emailData: { token: '' } }),
+      ),
+    );
+
+    expect(result.status).toBe(400);
+    expect(sendAuthEmail).not.toHaveBeenCalled();
   });
 
   it('refuses an email change that carries no code', async () => {
