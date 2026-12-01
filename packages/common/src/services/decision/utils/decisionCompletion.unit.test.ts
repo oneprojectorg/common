@@ -31,7 +31,10 @@ describe('isDecisionComplete', () => {
   it('stays active while the last phase has not ended', () => {
     expect(
       isDecisionComplete({
-        phases: [phases[0]!, { phaseId: 'final', endDate: FUTURE }],
+        phases: [
+          { phaseId: 'initial', endDate: PAST },
+          { phaseId: 'final', endDate: FUTURE },
+        ],
         currentStateId: 'final',
         now: NOW,
       }),
@@ -47,7 +50,7 @@ describe('isDecisionComplete', () => {
   it('never completes a last phase with no end date', () => {
     expect(
       isDecisionComplete({
-        phases: [phases[0]!, { phaseId: 'final' }],
+        phases: [{ phaseId: 'initial', endDate: PAST }, { phaseId: 'final' }],
         currentStateId: 'final',
         now: NOW,
       }),

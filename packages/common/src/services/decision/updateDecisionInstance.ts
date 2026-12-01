@@ -26,7 +26,6 @@ import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
 import { assertVoterCostField } from './assertVoterCostField';
 import { parseComposedTemplateType } from './composeInstanceTemplate';
-import { awaitsSelectionConfirmation } from './completeEndedDecisions';
 import { createTransitionsForProcess } from './createTransitionsForProcess';
 import { sendDecisionInvites } from './decisionInvites';
 import {
@@ -37,6 +36,7 @@ import {
   hasNonPhaseUpdate,
   hasPhaseUpdates,
 } from './getUpdatedInstanceData';
+import { hasPendingSelection } from './hasPendingSelection';
 import { getPhases } from './instancePhases';
 import {
   type LockedProcessInstance,
@@ -216,6 +216,12 @@ export const updateDecisionInstance = async ({
     // Fail closed: a decision completes only when the completion rule holds,
     // or any later phase edit would silently reopen it.
     if (status === ProcessStatus.COMPLETED) {
+      if (
+        locked.status !== ProcessStatus.PUBLISHED &&
+        locked.status !== ProcessStatus.COMPLETED
+      ) {
+        throw new ValidationError('Only a published decision can be completed');
+      }
       const { currentStateId } = locked;
       const nextPhases = saved.phases
         ? saved.phases.map(toInstanceDataPhase)
@@ -236,7 +242,7 @@ export const updateDecisionInstance = async ({
         );
       }
       if (
-        await awaitsSelectionConfirmation({
+        await hasPendingSelection({
           dbClient: tx,
           instanceId,
           instanceData: locked.instanceData,

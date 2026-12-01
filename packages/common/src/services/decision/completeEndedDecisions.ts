@@ -1,15 +1,12 @@
-import { type DbClient, db, eq } from '@op/db/client';
+import { and, db, eq } from '@op/db/client';
 import { ProcessStatus, processInstances } from '@op/db/schema';
 import { logger } from '@op/logging';
 
 import { invalidateDecisionInstance } from './decisionCache';
-import { getProposalIdsForPhase } from './getProposalsForPhase';
+import { hasPendingSelection } from './hasPendingSelection';
 import { resolvePhases, resolvePhasesForAll } from './instancePhases';
-import { isLegacyInstanceData } from './isLegacyInstance';
 import { lockProcessInstance } from './lockProcessInstance';
-import type { PhaseInstanceData } from './schemas/instanceData';
 import { isDecisionComplete } from './utils/decisionCompletion';
-import { getPreviousPhases } from './utils/phaseOrder';
 
 export interface CompleteEndedDecisionsResult {
   completed: number;
@@ -26,14 +23,10 @@ export async function completeEndedDecisions({
     errors: [],
   };
 
-  const published = await db
-    .select({
-      id: processInstances.id,
-      instanceData: processInstances.instanceData,
-      currentStateId: processInstances.currentStateId,
-    })
-    .from(processInstances)
-    .where(eq(processInstances.status, ProcessStatus.PUBLISHED));
+  const published = await db.query.processInstances.findMany({
+    where: { status: ProcessStatus.PUBLISHED },
+    columns: { id: true, instanceData: true, currentStateId: true },
+  });
 
   const instances = await resolvePhasesForAll({ instances: published });
 
@@ -112,7 +105,7 @@ const completeDecisionWithLock = ({
     }
 
     if (
-      await awaitsSelectionConfirmation({
+      await hasPendingSelection({
         dbClient: tx,
         instanceId,
         instanceData: locked.instanceData,
@@ -123,69 +116,21 @@ const completeDecisionWithLock = ({
       return false;
     }
 
-    await tx
+    // The status predicate restates the lock's re-read, so the write stays
+    // safe if the lock is ever moved.
+    const [completed] = await tx
       .update(processInstances)
       .set({
         status: ProcessStatus.COMPLETED,
         updatedAt: new Date().toISOString(),
       })
-      .where(eq(processInstances.id, instanceId));
+      .where(
+        and(
+          eq(processInstances.id, instanceId),
+          eq(processInstances.status, ProcessStatus.PUBLISHED),
+        ),
+      )
+      .returning({ id: processInstances.id });
 
-    return true;
+    return completed !== undefined;
   });
-
-/**
- * An unconfirmed selection into the ended phase defers completion while an
- * admin can still act on it, because `submitManualSelection` needs a
- * published instance: picks held for approval, or candidates from the
- * previous phase an admin can still select, pipeline or not. An empty
- * selection with nothing left to pick can never be confirmed, so it does
- * not hold the decision open.
- */
-export const awaitsSelectionConfirmation = async ({
-  dbClient,
-  instanceId,
-  instanceData,
-  currentStateId,
-  phases,
-}: {
-  dbClient: DbClient;
-  instanceId: string;
-  instanceData: unknown;
-  currentStateId: string;
-  phases: PhaseInstanceData[];
-}): Promise<boolean> => {
-  // `submitManualSelection` rejects a legacy instance, so no admin can ever
-  // confirm its selection — it must not hold completion.
-  if (isLegacyInstanceData(instanceData)) {
-    return false;
-  }
-
-  const inbound = await dbClient.query.stateTransitionHistory.findFirst({
-    where: { processInstanceId: instanceId, toStateId: currentStateId },
-    orderBy: { transitionedAt: 'desc' },
-    columns: { selectionConfirmedAt: true },
-    with: {
-      transitionProposals: { columns: { proposalId: true }, limit: 1 },
-    },
-  });
-  if (!inbound || inbound.selectionConfirmedAt !== null) {
-    return false;
-  }
-
-  if (inbound.transitionProposals.length > 0) {
-    return true;
-  }
-
-  const previousPhase = getPreviousPhases({ phases }, currentStateId).at(-1);
-  if (!previousPhase) {
-    return false;
-  }
-
-  const candidateIds = await getProposalIdsForPhase({
-    instance: { id: instanceId, instanceData, currentStateId },
-    phaseId: previousPhase.phaseId,
-    db: dbClient,
-  });
-  return candidateIds.length > 0;
-};
