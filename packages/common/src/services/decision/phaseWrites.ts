@@ -2,6 +2,7 @@ import { type TransactionType, db, eq } from '@op/db/client';
 import { ProcessStatus, processInstances, processPhases } from '@op/db/schema';
 
 import { invalidateDecisionInstance } from './decisionCache';
+import { attachPhaseRows } from './instancePhases';
 import {
   type LockedProcessInstance,
   lockProcessInstanceOrThrow,
@@ -16,6 +17,7 @@ import {
 } from './phaseHelpers';
 import { getInstancePhases } from './schemas/instanceData';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
+import { isDecisionComplete } from './utils/decisionCompletion';
 
 type StoredPhases = Pick<LockedProcessInstance, 'status' | 'currentStateId'> & {
   phases: ProcessPhaseWithProfile[];
@@ -38,7 +40,20 @@ export const writePhasesWithLock = async <T>({
       instanceId: processInstanceId,
     });
 
-    return writePhasesInTx({ tx, processInstanceId, locked, write });
+    const written = await writePhasesInTx({
+      tx,
+      processInstanceId,
+      locked,
+      write,
+    });
+    await reopenWhenNoLongerComplete({
+      tx,
+      processInstanceId,
+      locked,
+      phases: written.phases,
+    });
+
+    return written;
   });
 
   await invalidateDecisionInstance(processInstanceId);
@@ -141,6 +156,46 @@ const keepDraftOnFirstPhase = async ({
   await tx
     .update(processInstances)
     .set({ currentStateId: firstPhaseId })
+    .where(eq(processInstances.id, processInstanceId));
+};
+
+// `updateDecisionInstance` reverts a completion its phase edits undo; the
+// phase endpoints share this writer, so the same rule lives here for them.
+const reopenWhenNoLongerComplete = async ({
+  tx,
+  processInstanceId,
+  locked,
+  phases,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  locked: LockedProcessInstance;
+  phases: ProcessPhaseWithProfile[];
+}) => {
+  if (locked.status !== ProcessStatus.COMPLETED) {
+    return;
+  }
+
+  const { phases: writtenPhases } = attachPhaseRows({
+    instance: { id: processInstanceId, instanceData: locked.instanceData },
+    storedPhases: phases,
+  });
+  if (
+    isDecisionComplete({
+      phases: writtenPhases,
+      currentStateId: locked.currentStateId,
+      now: new Date().toISOString(),
+    })
+  ) {
+    return;
+  }
+
+  await tx
+    .update(processInstances)
+    .set({
+      status: ProcessStatus.PUBLISHED,
+      updatedAt: new Date().toISOString(),
+    })
     .where(eq(processInstances.id, processInstanceId));
 };
 

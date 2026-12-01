@@ -300,10 +300,10 @@ function toSelectionCountRows({
 }
 
 /**
- * A held selection blocks the next advance: a scheduled transition would
- * otherwise move on while the phase's attachments are still unconfirmed.
+ * A held selection blocks the next advance and the completion sweep: either
+ * would move on while the phase's attachments are still unconfirmed.
  */
-async function assertInboundSelectionApproved({
+export async function assertInboundSelectionApproved({
   db,
   instanceId,
   phaseId,
