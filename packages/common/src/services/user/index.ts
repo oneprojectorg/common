@@ -1,4 +1,5 @@
 import { cache } from '@op/cache';
+import { allowedEmailDomains } from '@op/core';
 import { and, db, eq, sql } from '@op/db/client';
 import {
   allowList,
@@ -63,12 +64,18 @@ export const getAllowListUser = async ({
   };
 };
 
-/** Cached closed-network ("walled garden") membership: an allow-list entry. */
+/** Cached closed-network ("walled garden") membership: a network email domain or an allow-list entry. */
 export const getNetworkMembership = async (
   email?: string | null,
 ): Promise<boolean> => {
   if (!email) {
     return false;
+  }
+
+  const domain = email.toLowerCase().split('@')[1];
+
+  if (domain && allowedEmailDomains.includes(domain)) {
+    return true;
   }
 
   const allowed = await cache({
