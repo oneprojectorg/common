@@ -162,7 +162,8 @@ const requestedOf = (proposal: AwardProposal): MoneyAmount | undefined => {
     return requestedCache.get(proposal);
   }
   const { budget } = resolveProposalSystemFields(proposal);
-  const requested = budget?.amount
+  // A budget of 0 is a request for nothing, not a missing one.
+  const requested = budget
     ? { amount: budget.amount, currency: getBudgetCurrency(budget) }
     : undefined;
   requestedCache.set(proposal, requested);

@@ -111,6 +111,27 @@ describe('useProposalAwards', () => {
     expect(result.current.canConfirm).toBe(true);
   });
 
+  it('awards a proposal that asked for nothing its 0, in its own currency', () => {
+    const free = proposal('free', { amount: 0, currency: 'EUR' });
+    const { result } = renderAwards({
+      proposals: [solar, free],
+      selectedIds: ['solar', 'free'],
+    });
+
+    expect(result.current.amounts.get('free')).toBe(0);
+    expect(result.current.getRequested('free')).toEqual({
+      amount: 0,
+      currency: 'EUR',
+    });
+    expect(result.current.getCurrency('free')).toBe('EUR');
+    expect(result.current.hasAdjusted('free')).toBe(false);
+    expect(result.current.invalidSelectedIds).toEqual([]);
+    expect(result.current.allocations()).toEqual([
+      { proposalId: 'solar', amount: 12000 },
+      { proposalId: 'free', amount: 0 },
+    ]);
+  });
+
   it('treats a selected proposal without a requested budget as invalid until an amount is typed', () => {
     const { result } = renderAwards({
       proposals: [solar, unbudgeted],
