@@ -301,7 +301,13 @@ export async function assertProposalUpdateAccess({
     if (!checkPermission({ decisions: permission.ADMIN }, instanceRoles)) {
       throw new UnauthorizedError("You don't have access to do this");
     }
-    return;
+
+    // A mixed payload is also a content write, so it falls through to the
+    // content gate instead of riding the admin branch.
+    const { status, visibility, ...contentFields } = data;
+    if (!Object.values(contentFields).some((value) => value !== undefined)) {
+      return;
+    }
   }
 
   const proposalRoles = await getProfileAccessRoles({

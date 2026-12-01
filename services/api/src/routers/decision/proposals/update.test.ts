@@ -1292,6 +1292,94 @@ describe.concurrent('updateProposal data authorization', () => {
     expect(result.profile.name).toBe('Edited by collaborator');
   });
 
+  it('rejects a mixed payload that smuggles content past the admin status branch', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+
+    const instance = setup.instance;
+
+    const [author, adminCaller] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+      createAuthenticatedCaller(setup.userEmail),
+    ]);
+
+    const proposal = await testData.createProposal({
+      userEmail: author.email,
+      processInstanceId: instance.instance.id,
+      proposalData: { title: 'Member Proposal' },
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    await expect(
+      adminCaller.decision.updateProposal({
+        proposalId: proposal.id,
+        data: {
+          status: ProposalStatus.APPROVED,
+          proposalData: {
+            ...parseProposalData(proposal.proposalData),
+            title: 'Smuggled edit',
+          },
+        },
+      }),
+    ).rejects.toMatchObject({
+      cause: { statusCode: 403 },
+    });
+
+    const row = await db.query.proposals.findFirst({
+      where: { id: proposal.id },
+      columns: { proposalData: true, status: true },
+    });
+    expect(parseProposalData(row?.proposalData).title).toBe('Member Proposal');
+    expect(row?.status).toBe(ProposalStatus.SUBMITTED);
+  });
+
+  it('lets a decision admin change status and visibility on a proposal they did not author', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+
+    const instance = setup.instance;
+
+    const [author, adminCaller] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+      createAuthenticatedCaller(setup.userEmail),
+    ]);
+
+    const proposal = await testData.createProposal({
+      userEmail: author.email,
+      processInstanceId: instance.instance.id,
+      proposalData: { title: 'Member Proposal' },
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    const result = await adminCaller.decision.updateProposal({
+      proposalId: proposal.id,
+      data: { status: ProposalStatus.APPROVED, visibility: Visibility.HIDDEN },
+    });
+
+    expect(result.status).toBe(ProposalStatus.APPROVED);
+    expect(result.visibility).toBe(Visibility.HIDDEN);
+  });
+
   it('reports isEditable false to a decision admin with no standing on the proposal', async ({
     task,
     onTestFinished,
@@ -1371,6 +1459,14 @@ describe.concurrent('updateProposal data authorization', () => {
     ).rejects.toMatchObject({
       cause: { statusCode: 403 },
     });
+
+    const row = await db.query.proposals.findFirst({
+      where: { id: proposal.id },
+      columns: { proposalData: true },
+    });
+    expect(parseProposalData(row?.proposalData).title).toBe(
+      'Admin Reviewed Proposal',
+    );
   });
 
   it('rejects another process member editing or renaming a draft they did not author', async ({
@@ -1424,6 +1520,12 @@ describe.concurrent('updateProposal data authorization', () => {
     ).rejects.toMatchObject({
       cause: { statusCode: 403 },
     });
+
+    const row = await db.query.proposals.findFirst({
+      where: { id: draft.id },
+      columns: { proposalData: true },
+    });
+    expect(parseProposalData(row?.proposalData).title).toBe('Private Draft');
   });
 });
 
