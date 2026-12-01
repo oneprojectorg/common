@@ -268,8 +268,7 @@ describe('SignInChannelRow', () => {
 
   it('removes the channel after the confirm question when a handler is wired', async () => {
     const onRemove = vi.fn();
-    renderRow({ value: 'member@example.test', onRemove });
-    const user = userEvent.setup();
+    const { user } = renderRow({ value: 'member@example.test', onRemove });
 
     await user.click(screen.getByRole('button', { name: 'Remove' }));
     await user.click(
