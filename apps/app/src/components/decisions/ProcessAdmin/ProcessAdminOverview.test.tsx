@@ -174,6 +174,8 @@ vi.mock('./ProcessAdminsPanel', () => ({
   ),
 }));
 vi.mock('@op/sense/Toast', () => ({ toast }));
+const posthog = vi.hoisted(() => ({ capture: vi.fn() }));
+vi.mock('posthog-js/react', () => ({ usePostHog: () => posthog }));
 
 vi.mock('@/components/Resources/PinnedResourceCard', () => ({
   PinnedResourceCard: ({ resource }: { resource: { title: string } }) => (
@@ -960,6 +962,66 @@ describe('ProcessAdminOverview', () => {
 
     expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
     expect(launchButton()).toBeTruthy();
+  });
+
+  it('launches a ready draft with the visibility chosen in the dialog', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    await user.click(screen.getByRole('button', { name: 'Launch process' }));
+    const dialog = screen.getByRole('dialog', { name: 'Launch process' });
+    expect(
+      within(dialog)
+        .getByRole('radio', { name: /Public/ })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+
+    await user.click(within(dialog).getByRole('radio', { name: /Unlisted/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      status: ProcessStatus.PUBLISHED,
+      config: { isPrivate: true },
+    });
+    await succeedSave({ processInstance: {}, didPublish: true });
+    expect(toast.success).toHaveBeenCalledWith('Your process is live.');
+    expect(posthog.capture).toHaveBeenCalledWith(
+      'process_launch_confirmed',
+      expect.anything(),
+    );
+  });
+
+  it('starts the dialog from the saved visibility and saves nothing on Cancel', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase], isPrivate: true });
+    renderOverview();
+
+    await user.click(screen.getByRole('button', { name: 'Launch process' }));
+    const dialog = screen.getByRole('dialog', { name: 'Launch process' });
+    expect(
+      within(dialog)
+        .getByRole('radio', { name: /Unlisted/ })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+  });
+
+  it('opens no launch dialog while the first phase is not ready', async () => {
+    const user = userEvent.setup();
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, endDate: null }],
+    });
+    renderOverview();
+
+    await user.click(screen.getByRole('button', { name: 'Launch process' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('gives a live process Settings, not a launch', () => {
