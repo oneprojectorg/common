@@ -4,6 +4,7 @@ import type { DecisionPhase, InstanceData } from '@op/api/encoders';
 import { isPhaseReady } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
+import { cn } from '@op/sense/lib/utils';
 import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -20,37 +21,36 @@ export function ProcessAdminLaunchButton({
   const t = useTranslations('decisions.processAdmin');
   const hintId = useId();
   const blocker = getLaunchBlocker({ phases, templates });
+  const hint = blocker === null ? null : t(blocker);
 
-  if (blocker === null) {
-    return <Button>{t('launchAction')}</Button>;
-  }
-
-  const hint =
-    blocker === 'noPhases'
-      ? t('launchBlockedNoPhases')
-      : t('launchBlockedFirstPhase');
-
+  // One button across readiness changes, so a live refetch keeps its focus.
   // aria-disabled, not disabled: a disabled button takes no hover or focus, so its tooltip would be unreachable.
   return (
     <>
-      <Tooltip>
+      <Tooltip disabled={hint === null}>
         <TooltipTrigger
           render={
             <Button
-              aria-disabled
-              aria-describedby={hintId}
-              className="cursor-not-allowed opacity-50"
-              onClick={(event) => event.preventDefault()}
+              aria-disabled={hint !== null || undefined}
+              aria-describedby={hint === null ? undefined : hintId}
+              className={cn(hint !== null && 'cursor-not-allowed opacity-50')}
+              onClick={(event) => {
+                if (hint !== null) {
+                  event.preventDefault();
+                }
+              }}
             />
           }
         >
           {t('launchAction')}
         </TooltipTrigger>
-        <TooltipContent>{hint}</TooltipContent>
+        {hint === null ? null : <TooltipContent>{hint}</TooltipContent>}
       </Tooltip>
-      <span id={hintId} className="sr-only">
-        {hint}
-      </span>
+      {hint === null ? null : (
+        <span id={hintId} className="sr-only">
+          {hint}
+        </span>
+      )}
     </>
   );
 }
@@ -58,14 +58,17 @@ export function ProcessAdminLaunchButton({
 function getLaunchBlocker({
   phases,
   templates,
-}: ProcessAdminLaunchButtonProps): 'noPhases' | 'firstPhaseNotReady' | null {
+}: ProcessAdminLaunchButtonProps):
+  | 'launchBlockedNoPhases'
+  | 'launchBlockedFirstPhase'
+  | null {
   const [firstPhase] = phases;
 
   if (!firstPhase) {
-    return 'noPhases';
+    return 'launchBlockedNoPhases';
   }
 
   return isPhaseReady({ phase: firstPhase, decision: templates })
     ? null
-    : 'firstPhaseNotReady';
+    : 'launchBlockedFirstPhase';
 }

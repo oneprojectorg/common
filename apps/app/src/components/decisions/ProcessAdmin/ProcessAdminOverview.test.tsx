@@ -907,6 +907,22 @@ describe('ProcessAdminOverview', () => {
     expect(launch.hasAttribute('aria-describedby')).toBe(false);
   });
 
+  it('keeps focus on the launch when a refetch makes the first phase ready', () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, startDate: null }],
+    });
+    const { rerender } = renderOverview();
+    act(() => screen.getByRole('button', { name: 'Launch process' }).focus());
+
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    rerender(overview());
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Launch process' }),
+    );
+  });
+
   it('enables the launch when a refetch brings the first phase its dates', () => {
     seed({
       status: ProcessStatus.DRAFT,
