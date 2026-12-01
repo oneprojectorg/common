@@ -970,7 +970,7 @@ describe('ProcessAdminOverview', () => {
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
 
-    await user.click(screen.getByRole('button', { name: 'Launch process' }));
+    await user.click(launchButton());
     const dialog = screen.getByRole('dialog', { name: 'Launch process' });
     expect(
       within(dialog)
@@ -999,7 +999,7 @@ describe('ProcessAdminOverview', () => {
     seed({ status: ProcessStatus.DRAFT, phases: [phase], isPrivate: true });
     renderOverview();
 
-    await user.click(screen.getByRole('button', { name: 'Launch process' }));
+    await user.click(launchButton());
     const dialog = screen.getByRole('dialog', { name: 'Launch process' });
     expect(
       within(dialog)
@@ -1016,7 +1016,7 @@ describe('ProcessAdminOverview', () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     const { rerender } = renderOverview();
-    await user.click(screen.getByRole('button', { name: 'Launch process' }));
+    await user.click(launchButton());
     expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
 
     seed({
@@ -1036,7 +1036,7 @@ describe('ProcessAdminOverview', () => {
     });
     renderOverview();
 
-    await user.click(screen.getByRole('button', { name: 'Launch process' }));
+    await user.click(launchButton());
 
     expect(screen.queryByRole('dialog')).toBeNull();
   });

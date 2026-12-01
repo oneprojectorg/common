@@ -62,9 +62,15 @@ export function ProcessAdminLaunchDialog({
     >
       <DialogContent showCloseButton={!saveInstance.isPending}>
         <LaunchForm
-          instanceId={instanceId}
           isPrivate={isPrivate}
-          saveInstance={saveInstance}
+          isPending={saveInstance.isPending}
+          onLaunch={(chosenPrivate) =>
+            saveInstance.mutate({
+              instanceId,
+              status: ProcessStatus.PUBLISHED,
+              config: { isPrivate: chosenPrivate },
+            })
+          }
           onCancel={() => onOpenChange(false)}
         />
       </DialogContent>
@@ -74,27 +80,19 @@ export function ProcessAdminLaunchDialog({
 
 /** Mounted only while the dialog is open, so each opening starts from the saved visibility. */
 function LaunchForm({
-  instanceId,
   isPrivate,
-  saveInstance,
+  isPending,
+  onLaunch,
   onCancel,
 }: {
-  instanceId: string;
   isPrivate: boolean;
-  saveInstance: ReturnType<typeof useSaveInstance>;
+  isPending: boolean;
+  onLaunch: (isPrivate: boolean) => void;
   onCancel: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
   const [chosenPrivate, setChosenPrivate] = useState(isPrivate);
-
-  const launch = () => {
-    saveInstance.mutate({
-      instanceId,
-      status: ProcessStatus.PUBLISHED,
-      config: { isPrivate: chosenPrivate },
-    });
-  };
 
   return (
     <>
@@ -107,18 +105,14 @@ function LaunchForm({
         <ProcessAdminVisibilityOptions
           isPrivate={chosenPrivate}
           onChange={setChosenPrivate}
-          disabled={saveInstance.isPending}
+          disabled={isPending}
         />
       </div>
       <DialogFooter>
-        <Button
-          variant="outline"
-          disabled={saveInstance.isPending}
-          onClick={onCancel}
-        >
+        <Button variant="outline" disabled={isPending} onClick={onCancel}>
           {tShared('Cancel')}
         </Button>
-        <Button loading={saveInstance.isPending} onClick={launch}>
+        <Button loading={isPending} onClick={() => onLaunch(chosenPrivate)}>
           {t('launchConfirmAction')}
         </Button>
       </DialogFooter>
