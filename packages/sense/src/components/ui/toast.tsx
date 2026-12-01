@@ -13,6 +13,7 @@ import {
 
 import { cn } from '../../lib/utils';
 import { Button } from './button';
+import { useDirection } from './direction';
 
 // Base UI's toast manager, created outside React so the `toast.*` facade below
 // can fire from anywhere (a global, framework-agnostic entry point).
@@ -68,11 +69,7 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
       className={cn(
-        // Above the z-50 dialog/sheet layer. The Toaster mounts once at the app
-        // root, so its portal sits earlier in the DOM than a dialog's — at equal
-        // z-index the dialog wins and a toast raised from inside one (e.g. "link
-        // copied" in the share modal) renders behind the scrim.
-        'pointer-events-none fixed inset-x-4 bottom-4 z-60 mx-auto w-auto outline-none sm:right-6 sm:bottom-6 sm:left-auto sm:mx-0 sm:w-89',
+        'pointer-events-none absolute inset-x-4 bottom-4 mx-auto w-auto outline-none sm:start-auto sm:end-6 sm:bottom-6 sm:mx-0 sm:w-89',
         className,
       )}
       {...props}
@@ -85,7 +82,7 @@ function ToastRoot({ className, ...props }: ToastPrimitive.Root.Props) {
     <ToastPrimitive.Root
       data-slot="toast"
       className={cn(
-        'group/toast pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full rounded-lg border bg-popover wrap-anywhere text-popover-foreground shadow-lg will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'group/toast pointer-events-auto absolute end-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full rounded-lg border bg-popover wrap-anywhere text-popover-foreground shadow-lg will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
         // Reduced motion zeroes --motion: every transform snaps, toasts only fade.
         '[--motion:1] motion-reduce:[--motion:0]',
         '[--behind:min(var(--toast-index),1)] [--gap:0.875rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--lift:calc(var(--toast-index)*var(--gap)*-1)] [--offset-y:calc(var(--toast-offset-y)*-1+var(--lift))] [--scale:calc(1-var(--toast-index)*0.05)] [--y:var(--lift)] data-expanded:[--scale:1] data-expanded:[--y:var(--offset-y)]',
@@ -210,11 +207,21 @@ function ToastIcon({ type }: { type: string | undefined }) {
   );
 }
 
-function ToastList({ closeLabel }: { closeLabel: string }) {
+function ToastList({
+  closeLabel,
+  direction,
+}: {
+  closeLabel: string;
+  direction: 'ltr' | 'rtl';
+}) {
   const { toasts } = ToastPrimitive.useToastManager();
 
   return toasts.map((toastItem) => (
-    <ToastRoot key={toastItem.id} toast={toastItem}>
+    <ToastRoot
+      key={toastItem.id}
+      toast={toastItem}
+      swipeDirection={['down', direction === 'rtl' ? 'left' : 'right']}
+    >
       <ToastContent>
         <ToastClose aria-label={closeLabel} />
         <ToastIcon type={toastItem.type} />
@@ -234,13 +241,27 @@ function Toaster({
   closeLabel = 'Close',
   ...props
 }: ToasterProps) {
+  const direction = useDirection();
+
   return (
     <ToastPrimitive.Provider toastManager={toastManager} {...props}>
       {children}
       <ToastPrimitive.Portal data-slot="toast-portal">
-        <ToastViewport>
-          <ToastList closeLabel={closeLabel} />
-        </ToastViewport>
+        {/* Above the z-50 dialog/sheet layer. The Toaster mounts once at the
+            app root, so its portal sits earlier in the DOM than a dialog's — at
+            equal z-index the dialog wins and a toast raised from inside one
+            renders behind the scrim. The layer carries `dir` because a fixed
+            box's logical insets resolve against <html dir>; the absolute
+            viewport inside resolves against this layer instead. */}
+        <div
+          data-slot="toast-layer"
+          dir={direction}
+          className="pointer-events-none fixed inset-0 z-60"
+        >
+          <ToastViewport>
+            <ToastList closeLabel={closeLabel} direction={direction} />
+          </ToastViewport>
+        </div>
       </ToastPrimitive.Portal>
     </ToastPrimitive.Provider>
   );

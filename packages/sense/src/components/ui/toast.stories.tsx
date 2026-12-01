@@ -1,4 +1,5 @@
 import { Button } from '@op/sense/Button';
+import { DirectionProvider } from '@op/sense/Direction';
 import { Toaster, toast } from '@op/sense/Toast';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
@@ -102,5 +103,28 @@ export const TranslatedCloseLabel: Story = {
       </Button>
       <Toaster closeLabel="Cerrar" />
     </div>
+  ),
+};
+
+/** Inside an RTL `DirectionProvider` the stack sits in the bottom-left corner on wide screens and swipes away down or to the left. */
+export const RightToLeft: Story = {
+  render: () => (
+    <DirectionProvider direction="rtl">
+      <div dir="rtl" className="flex flex-wrap gap-4">
+        <Button
+          variant="outline"
+          onClick={() => {
+            toast('تم حفظ المسودة', { duration: 0 });
+            toast.success('تم إرسال المقترح', {
+              description: 'سيراه المراجعون عند بدء مرحلة المراجعة.',
+              duration: 0,
+            });
+          }}
+        >
+          عرض الإشعارات
+        </Button>
+        <Toaster closeLabel="إغلاق" />
+      </div>
+    </DirectionProvider>
   ),
 };
