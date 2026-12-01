@@ -38,6 +38,12 @@ function getCloseButtons() {
   ];
 }
 
+function getViewport() {
+  return document.body.querySelector<HTMLElement>(
+    '[data-slot="toast-viewport"]',
+  );
+}
+
 describe('Toaster close button', () => {
   it('uses the closeLabel it is given as the accessible name', () => {
     showToast(<Toaster closeLabel="Cerrar" />, 'Guardado');
@@ -57,34 +63,19 @@ describe('Toaster close button', () => {
 });
 
 describe('Toaster direction', () => {
-  function getViewport() {
-    return document.body.querySelector<HTMLElement>(
-      '[data-slot="toast-viewport"]',
-    );
-  }
-
   it('anchors the viewport to the direction context in RTL', () => {
-    act(() => {
-      root.render(
-        <DirectionProvider direction="rtl">
-          <Toaster />
-        </DirectionProvider>,
-      );
-    });
-    act(() => {
-      toast('تم الحفظ');
-    });
+    showToast(
+      <DirectionProvider direction="rtl">
+        <Toaster />
+      </DirectionProvider>,
+      'تم الحفظ',
+    );
 
     expect(getViewport()?.getAttribute('dir')).toBe('rtl');
   });
 
   it('defaults the viewport to LTR without a direction context', () => {
-    act(() => {
-      root.render(<Toaster />);
-    });
-    act(() => {
-      toast('Saved');
-    });
+    showToast(<Toaster />, 'Saved');
 
     expect(getViewport()?.getAttribute('dir')).toBe('ltr');
   });
