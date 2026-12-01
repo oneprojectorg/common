@@ -1063,8 +1063,20 @@ describe('ProcessAdminOverview', () => {
       description: 'Change who is stewarding this',
     });
     await user.click(trigger);
+    expect(
+      (
+        await screen.findByRole('menuitemradio', {
+          name: /East Side Collective/,
+        })
+      ).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(
+      screen
+        .getByRole('menuitemradio', { name: /West End Trust/ })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
     await user.click(
-      await screen.findByRole('menuitem', { name: /West End Trust/ }),
+      screen.getByRole('menuitemradio', { name: /West End Trust/ }),
     );
 
     expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
@@ -1090,7 +1102,7 @@ describe('ProcessAdminOverview', () => {
       await screen.findByRole('button', { name: 'East Side Collective' }),
     );
     await user.click(
-      await screen.findByRole('menuitem', { name: /West End Trust/ }),
+      await screen.findByRole('menuitemradio', { name: /West End Trust/ }),
     );
 
     const trigger = screen.getByRole('button', { name: /West End Trust/ });
@@ -1113,7 +1125,7 @@ describe('ProcessAdminOverview', () => {
       await screen.findByRole('button', { name: 'Choose a steward' }),
     );
     await user.click(
-      await screen.findByRole('menuitem', { name: /West End Trust/ }),
+      await screen.findByRole('menuitemradio', { name: /West End Trust/ }),
     );
 
     expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({

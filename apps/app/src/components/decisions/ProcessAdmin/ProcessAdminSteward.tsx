@@ -7,7 +7,8 @@ import { Button } from '@op/sense/Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
 import { Field, FieldLabel } from '@op/sense/Field';
@@ -47,9 +48,8 @@ export function ProcessAdminStewardMenu({
   const pendingId = saveInstance.isPending
     ? saveInstance.variables.stewardProfileId
     : undefined;
-  const shownSteward = options.find(
-    (option) => option.id === (pendingId ?? instance.steward?.id),
-  );
+  const shownId = pendingId ?? instance.steward?.id;
+  const shownSteward = options.find((option) => option.id === shownId);
 
   if (!canChange) {
     return fallback;
@@ -64,7 +64,7 @@ export function ProcessAdminStewardMenu({
               variant="bare"
               disabled={saveInstance.isPending}
               aria-describedby={hintId}
-              className="h-auto gap-1 rounded-md px-1.5 py-0.5 text-base font-normal underline hover:bg-muted"
+              className="h-auto gap-1 rounded-md px-1.5 py-0.5 text-base font-normal underline hover:bg-primary/10"
             />
           }
         >
@@ -77,21 +77,28 @@ export function ProcessAdminStewardMenu({
           <LuChevronDown className="size-4" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="center">
-          {options.map((option) => (
-            <DropdownMenuItem
-              key={option.id}
-              disabled={option.id === instance.steward?.id}
-              onClick={() =>
+          <DropdownMenuRadioGroup
+            value={shownId ?? null}
+            onValueChange={(value) => {
+              if (typeof value === 'string' && value !== instance.steward?.id) {
                 saveInstance.mutate({
                   instanceId: instance.id,
-                  stewardProfileId: option.id,
-                })
+                  stewardProfileId: value,
+                });
               }
-            >
-              <StewardAvatar option={option} />
-              <bdi>{option.name}</bdi>
-            </DropdownMenuItem>
-          ))}
+            }}
+          >
+            {options.map((option) => (
+              <DropdownMenuRadioItem
+                key={option.id}
+                value={option.id}
+                closeOnClick
+              >
+                <StewardAvatar option={option} />
+                <bdi>{option.name}</bdi>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
       <span id={hintId} className="sr-only">
