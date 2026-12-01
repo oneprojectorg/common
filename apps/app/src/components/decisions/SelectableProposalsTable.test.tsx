@@ -3,10 +3,12 @@ import type { Proposal, SelectionCountRow } from '@op/common/client';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import messages from '../../lib/i18n/dictionaries/en.json';
 import { SelectableProposalsTable } from './SelectableProposalsTable';
+import { useProposalAwards } from './useProposalAwards';
 
 vi.mock('@op/hooks', () => ({ useMediaQuery: () => false }));
 vi.mock('./selection/ProposalRowMenu', () => ({
@@ -54,7 +56,33 @@ const count = new Map(
   ].map((item) => [item.proposalId, item]),
 );
 
-const renderTable = (selectedIds: string[]) =>
+/** The table as the selection screen mounts it: with awards to enter. */
+const AwardingTable = ({ currency }: { currency: string }) => {
+  const selectedIds = ['garden', 'mural'];
+  const awards = useProposalAwards({
+    proposals,
+    selectedIds,
+    isEnabled: true,
+    currency,
+  });
+
+  return (
+    <SelectableProposalsTable
+      proposals={proposals}
+      selectedIds={selectedIds}
+      onToggle={() => {}}
+      count={count}
+      isCountOrder
+      currency={currency}
+      awards={awards}
+    />
+  );
+};
+
+const renderTable = (
+  selectedIds: string[],
+  props: Partial<ComponentProps<typeof SelectableProposalsTable>> = {},
+) =>
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <SelectableProposalsTable
@@ -63,6 +91,7 @@ const renderTable = (selectedIds: string[]) =>
         onToggle={() => {}}
         count={count}
         isCountOrder
+        {...props}
       />
     </NextIntlClientProvider>,
   );
@@ -104,7 +133,48 @@ describe('SelectableProposalsTable with a count', () => {
 
     expect(screen.getByRole('button', { name: 'About Points' })).toBeTruthy();
     expect(
-      screen.getByRole('columnheader', { name: /^Points/ }).textContent,
+      screen.getByRole('columnheader', { name: 'Points' }).textContent,
     ).not.toContain('Each ballot');
+  });
+
+  // The proposals asked in USD; the budget they were measured against is the
+  // process's.
+  it('prices what the budget had left in the process currency', () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AwardingTable currency="EUR" />
+      </NextIntlClientProvider>,
+    );
+
+    expect(
+      screen.getByText('Costs $400. Only €300 was left when its turn came.'),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: /below the budget line/ })
+        .getAttribute('title'),
+    ).toBe('Budget line. €0 is left.');
+  });
+
+  it('runs the budget line across every column', () => {
+    renderTable(['garden', 'mural']);
+
+    const line = screen
+      .getByRole('button', { name: /below the budget line/ })
+      .closest('td');
+
+    expect(line?.colSpan).toBe(screen.getAllByRole('columnheader').length);
+  });
+});
+
+describe('SelectableProposalsTable without a count', () => {
+  it('shows budget and category in place of the count columns', () => {
+    renderTable([], { count: undefined, isCountOrder: false });
+
+    expect(screen.getByRole('columnheader', { name: 'Budget' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Category' })).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: 'Points' })).toBeNull();
+    expect(screen.getByText('Orchard')).toBeTruthy();
+    expect(screen.queryByText('Skipped')).toBeNull();
   });
 });

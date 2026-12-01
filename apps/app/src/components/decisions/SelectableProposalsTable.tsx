@@ -80,7 +80,10 @@ interface SelectableRowProps {
   count: SelectionCountRow | undefined;
   /** The count passed it over for cost and took a later proposal. */
   isSkipped: boolean;
+  /** What this proposal's own amounts are in. */
   currency: string;
+  /** What the budget the count measured against is in. */
+  processCurrency: string;
   showBudget: boolean;
   canEditProposals: boolean;
   onToggle: (proposalId: string) => void;
@@ -111,6 +114,10 @@ export const SelectableProposalsTable = ({
   const showCount = (count?.size ?? 0) > 0;
   const showBudget = showBudgetColumn && !awards && !showCount;
   const showVotes = showVotesColumn && !showCount;
+  // Proposal, award or select, and options; then what each mode adds: place
+  // and the four count figures, or category with budget and votes.
+  const columnCount =
+    3 + (showCount ? 5 : 1) + (showBudget ? 1 : 0) + (showVotes ? 1 : 0);
   const [isBelowLineShown, setIsBelowLineShown] = useState(false);
   // The place of the last proposal the count selected.
   const budgetLine = Math.max(
@@ -127,7 +134,7 @@ export const SelectableProposalsTable = ({
         left: formatCurrency(
           lineRow.budgetAvailable - lineRow.cost,
           undefined,
-          awards?.getCurrency(lineRow.proposalId) ?? processCurrency,
+          processCurrency,
         ),
       })
     : undefined;
@@ -179,6 +186,7 @@ export const SelectableProposalsTable = ({
     isSkipped:
       count?.get(proposal.id)?.isSelected === false && !isBelowLine(proposal),
     currency: awards?.getCurrency(proposal.id) ?? processCurrency,
+    processCurrency,
     showBudget,
     canEditProposals,
     onToggle,
@@ -207,8 +215,9 @@ export const SelectableProposalsTable = ({
         ))}
         {belowLine.length > 0 ? (
           <li className="flex justify-center border-t border-input pt-3">
-            <span className="sr-only">{budgetLineLabel}</span>
-            {budgetLineToggle}
+            {budgetLineToggle ?? (
+              <span className="sr-only">{budgetLineLabel}</span>
+            )}
           </li>
         ) : null}
         {shownBelowLine.map((proposal) => (
@@ -289,13 +298,14 @@ export const SelectableProposalsTable = ({
         // line is the one rule between the two.
         <TableBody className="border-t border-input">
           <TableRow className="border-0 hover:bg-transparent">
-            {/* Wider than any column set, so it always spans the table. */}
             <TableCell
-              colSpan={9}
+              colSpan={columnCount}
               className={cn('text-center', budgetLineToggle ? 'py-4' : 'p-0')}
             >
-              <span className="sr-only">{budgetLineLabel}</span>
-              {budgetLineToggle}
+              {/* The toggle carries the label as its title. */}
+              {budgetLineToggle ?? (
+                <span className="sr-only">{budgetLineLabel}</span>
+              )}
             </TableCell>
           </TableRow>
           {shownBelowLine.map((proposal) => (
@@ -553,7 +563,6 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
   );
 });
 
-/** A count figure; a dash for a proposal the count never walked. */
 /** A proposal's place in the count's order, on a round badge. */
 const PlaceBadge = ({
   place,
@@ -573,6 +582,7 @@ const PlaceBadge = ({
   </BadgeNumber>
 );
 
+/** A count figure; a dash for a proposal the count never walked. */
 const CountCell = ({
   isMuted,
   children,
@@ -588,7 +598,8 @@ const CountCell = ({
 );
 
 const CountHead = ({ label, hint }: { label: string; hint?: string }) => (
-  <TableHead className="text-end">
+  // Named outright, or the hint button's name would run into the column's.
+  <TableHead aria-label={label} className="text-end">
     {label}
     {hint ? <ColumnHint column={label}>{hint}</ColumnHint> : null}
   </TableHead>
@@ -644,6 +655,7 @@ const CountNotes = ({
   isSelected,
   isSkipped,
   currency,
+  processCurrency,
 }: SelectableRowProps) => {
   const t = useTranslations('decisions.review');
   const countSelected = count?.isSelected ?? false;
@@ -660,7 +672,11 @@ const CountNotes = ({
         </span>
       ) : null}
       {isSkipped && count ? (
-        <SkippedNote count={count} currency={currency} />
+        <SkippedNote
+          count={count}
+          currency={currency}
+          processCurrency={processCurrency}
+        />
       ) : null}
     </>
   );
@@ -669,9 +685,13 @@ const CountNotes = ({
 const SkippedNote = ({
   count,
   currency,
+  processCurrency,
 }: {
   count: SelectionCountRow;
+  /** What the proposal asked in. */
   currency: string;
+  /** What the budget it was measured against is held in. */
+  processCurrency: string;
 }) => {
   const t = useTranslations();
 
@@ -687,7 +707,11 @@ const SkippedNote = ({
       </Badge>
       {t('decisions.review.skippedReason', {
         cost: formatCurrency(count.cost, undefined, currency),
-        available: formatCurrency(count.budgetAvailable, undefined, currency),
+        available: formatCurrency(
+          count.budgetAvailable,
+          undefined,
+          processCurrency,
+        ),
       })}
     </span>
   );

@@ -16,13 +16,17 @@ vi.mock('@op/api/client', () => ({
   },
 }));
 
-const renderStats = (totalAllocated: number, membersVoted = 3) => {
+const renderStats = (
+  totalAllocated: number,
+  membersVoted = 3,
+  currency = 'USD',
+) => {
   useSuspenseQuery.mockReturnValue([
     { membersVoted, proposalsFunded: 2, totalAllocated },
   ]);
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <ResultsStats instanceId="instance" />
+      <ResultsStats instanceId="instance" currency={currency} />
     </NextIntlClientProvider>,
   );
 };
@@ -33,6 +37,11 @@ describe('ResultsStats', () => {
   it('shows the total allocated when money was allocated', () => {
     renderStats(1000);
     expect(screen.getByText('Total Allocated')).toBeTruthy();
+  });
+
+  it('shows the total in the process currency', () => {
+    renderStats(1000, 3, 'EUR');
+    expect(screen.getByText('€1,000')).toBeTruthy();
   });
 
   it('hides the total allocated when nothing was allocated', () => {

@@ -50,6 +50,7 @@ describe('formatResultAmount', () => {
       formatResultAmount({
         allocated: '8000',
         budget: { amount: 12000, currency: 'EUR' },
+        processCurrency: 'USD',
       }),
     ).toBe('€8,000');
   });
@@ -81,21 +82,27 @@ describe('formatResultAmount', () => {
       formatResultAmount({
         allocated: null,
         budget: { amount: 4500, currency: 'EUR' },
+        processCurrency: 'EUR',
       }),
     ).toBe('');
   });
 
   it('returns empty when the allocation is unparseable', () => {
-    expect(formatResultAmount({ allocated: 'not-a-number', budget: {} })).toBe(
-      '',
-    );
+    expect(
+      formatResultAmount({
+        allocated: 'not-a-number',
+        budget: {},
+        processCurrency: 'USD',
+      }),
+    ).toBe('');
   });
 
-  it('falls back to USD when the stored currency is not a real code', () => {
+  it('falls back to USD when neither currency is a real code', () => {
     expect(
       formatResultAmount({
         allocated: '100',
         budget: { amount: 100, currency: 'NOTACODE' },
+        processCurrency: 'nope',
       }),
     ).toBe('$100');
   });

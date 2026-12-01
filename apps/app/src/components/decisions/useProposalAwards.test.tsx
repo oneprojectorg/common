@@ -188,6 +188,28 @@ describe('useProposalAwards', () => {
     expect(result.current.canConfirm).toBe(false);
   });
 
+  it('prices an unbudgeted winner in the process currency', () => {
+    const { result } = renderAwards({
+      proposals: [euro, unbudgeted],
+      selectedIds: ['euro', 'blank'],
+      processBudget: 10000,
+      currency: 'EUR',
+    });
+
+    act(() => result.current.setAmount('blank', 500));
+
+    expect(result.current.getCurrency('blank')).toBe('EUR');
+    expect(result.current.hasMixedCurrencies).toBe(false);
+    expect(result.current.total).toEqual({ amount: 4500, currency: 'EUR' });
+    expect(result.current.canConfirm).toBe(true);
+  });
+
+  it('anchors the total at zero in the process currency when nothing is selected', () => {
+    const { result } = renderAwards({ selectedIds: [], currency: 'EUR' });
+
+    expect(result.current.total).toEqual({ amount: 0, currency: 'EUR' });
+  });
+
   it('anchors the total at zero in the default currency when nothing is selected', () => {
     const { result } = renderAwards({ selectedIds: [] });
 

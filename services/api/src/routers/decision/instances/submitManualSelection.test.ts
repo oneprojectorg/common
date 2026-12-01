@@ -877,7 +877,7 @@ describe.concurrent('submitManualSelection', () => {
           { proposalId: p2.id, amount: 500 },
         ],
       }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 
     await caller.decision.submitManualSelection({
       processInstanceId: instanceId,

@@ -1,5 +1,5 @@
 import { DEFAULT_MONEY_CURRENCY } from '../../money';
-import { getMoneyFieldCurrency } from './rubric/money';
+import { resolveMoneyFieldCurrency } from './rubric/money';
 import type { ProposalTemplateSchema } from './types';
 
 /**
@@ -21,10 +21,7 @@ export function getTemplateBudgetCurrency(
   template: ProposalTemplateSchema | null | undefined,
 ): string {
   const budget = template?.properties?.budget;
-  return (
-    (budget ? getMoneyFieldCurrency(budget) : undefined) ??
-    DEFAULT_MONEY_CURRENCY
-  );
+  return budget ? resolveMoneyFieldCurrency(budget) : DEFAULT_MONEY_CURRENCY;
 }
 
 export interface ProcessBudgetPhase {

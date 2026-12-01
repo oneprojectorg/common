@@ -83,7 +83,7 @@ export function formatResultAmount({
 }: {
   allocated: string | null;
   budget: BudgetData | undefined;
-  processCurrency?: string;
+  processCurrency: string;
 }): string {
   const amount = allocated === null ? null : Number(allocated);
 

@@ -8,10 +8,16 @@ import { useTranslations } from '@/lib/i18n';
 
 interface ResultsStatsProps {
   instanceId: string;
+  /** The process's currency, which the allocated total is in. */
+  currency: string;
   className?: string;
 }
 
-export function ResultsStats({ instanceId, className }: ResultsStatsProps) {
+export function ResultsStats({
+  instanceId,
+  currency,
+  className,
+}: ResultsStatsProps) {
   const t = useTranslations('decisions');
 
   const [stats] = trpc.decision.getResultsStats.useSuspenseQuery({
@@ -41,7 +47,7 @@ export function ResultsStats({ instanceId, className }: ResultsStatsProps) {
       </StatCard>
       {hasAllocation && (
         <StatCard label={t('totalAllocatedStat')}>
-          {formatCurrency(stats.totalAllocated)}
+          {formatCurrency(stats.totalAllocated, undefined, currency)}
         </StatCard>
       )}
     </StatCardGroup>

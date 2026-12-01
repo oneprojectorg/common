@@ -27,34 +27,35 @@ export function SelectionCountStats({
 }: SelectionCountStatsProps) {
   const t = useTranslations('decisions');
   const format = useFormatter();
-  const total = allocated
-    ? formatCurrency(allocated.amount, undefined, allocated.currency)
-    : null;
 
   return (
     // Held to the page width while the list under it runs full width. The
     // margins even out the space around it: the list's gap and the toolbar's
     // own padding put 2.75rem below, so the top is made up to the same.
-    <StatCardGroup
-      aria-live="polite"
-      className="mx-auto mt-7 mb-2 w-full max-w-page sm:mt-3"
-    >
+    //
+    // Not a live region: the footer announces the selected count, and the
+    // total changes with every keystroke in an award field.
+    <StatCardGroup className="mx-auto mt-7 mb-2 w-full max-w-page sm:mt-3">
       {/* Turnout is the one figure fetched here; without it the rest stand. */}
       <APIErrorBoundary fallbacks={{ default: () => null }}>
         <Suspense fallback={null}>
-          <VotersStat processInstanceId={processInstanceId} />
+          <ParticipantsVotedStat processInstanceId={processInstanceId} />
         </Suspense>
       </APIErrorBoundary>
       <StatCard label={t('proposalsSelectedStat')}>
         {format.number(numSelected)}
       </StatCard>
-      {allocated && total ? (
+      {allocated ? (
         <StatCard label={t('totalAllocatedStat')}>
           {processBudget === undefined ? (
-            total
+            formatCurrency(allocated.amount, undefined, allocated.currency)
           ) : (
             <ValueOfTotal
-              value={total}
+              value={formatCurrency(
+                allocated.amount,
+                undefined,
+                allocated.currency,
+              )}
               total={formatCurrency(
                 processBudget,
                 undefined,
@@ -68,7 +69,11 @@ export function SelectionCountStats({
   );
 }
 
-function VotersStat({ processInstanceId }: { processInstanceId: string }) {
+function ParticipantsVotedStat({
+  processInstanceId,
+}: {
+  processInstanceId: string;
+}) {
   const t = useTranslations('decisions');
   const format = useFormatter();
   const [progress] = trpc.decision.getVotingProgress.useSuspenseQuery({

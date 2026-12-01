@@ -71,7 +71,7 @@ export const ManualSelectionList = ({
   const [selectedCategory, setSelectedCategory] =
     useState<string>(ALL_CATEGORIES);
   // Unset, the server picks: the count's order when there is one, else votes.
-  const [chosenSortOrder, setSortOrder] =
+  const [chosenSortOrder, setChosenSortOrder] =
     useState<SelectionFilters['sortOrder']>();
 
   const categoryId =
@@ -102,8 +102,13 @@ export const ManualSelectionList = ({
     [selectionCount],
   );
   const hasCount = count.size > 0;
+  // Funding order goes when the count does; the server's answer stands in.
   const sortOrder =
-    chosenSortOrder ?? candidatesQuery.data?.sortOrder ?? 'votes';
+    (chosenSortOrder === 'funding' && !hasCount
+      ? undefined
+      : chosenSortOrder) ??
+    candidatesQuery.data?.sortOrder ??
+    'votes';
 
   // Keyed by the inbound transition, so a revert and re-advance starts clean.
   const [selectedIds, setSelectedIds] = useManualSelection(
@@ -273,7 +278,7 @@ export const ManualSelectionList = ({
         setSelectedCategory(patch.selectedCategory);
       }
       if (patch.sortOrder !== undefined) {
-        setSortOrder(patch.sortOrder);
+        setChosenSortOrder(patch.sortOrder);
       }
     },
     [],
