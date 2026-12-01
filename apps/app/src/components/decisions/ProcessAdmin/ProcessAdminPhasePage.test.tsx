@@ -599,6 +599,18 @@ describe('ProcessAdminPhasePage', () => {
     );
   });
 
+  it('lets Back open in a new tab without asking', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }), {
+      metaKey: true,
+    });
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('goes Back without asking when nothing is unsaved', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');

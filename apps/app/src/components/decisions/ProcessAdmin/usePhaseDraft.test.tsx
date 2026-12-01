@@ -134,6 +134,42 @@ describe('usePhaseDraft', () => {
     expect(result.current.isDirty).toBe(false);
   });
 
+  it('forgets a rule set back to its saved value, so a change saved elsewhere shows', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    act(() => result.current.editRules({ proposals: { submit: true } }));
+    act(() => result.current.editRules({ proposals: { submit: false } }));
+    rerender({
+      phase: { ...review, rules: { ...review.rules, proposals: {} } },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.proposals).toEqual({});
+    expect(result.current.values.rules.reviews).toEqual({
+      submit: true,
+      allowRevisions: true,
+    });
+  });
+
+  it('keeps a failed save’s edits as unsent', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.setName('Shortlist'));
+    act(() => result.current.save());
+    mutation.isPending = true;
+    rerender({ phase: review, canEdit: true });
+    mutation.isPending = false;
+    act(() => mutation.calls[0]?.onSettled?.());
+
+    expect(mutation.calls[0]?.input).toEqual({
+      phaseId: 'row-review',
+      name: 'Shortlist',
+    });
+    expect(result.current.values.name).toBe('Shortlist');
+    expect(result.current.hasUnsentChanges).toBe(true);
+  });
+
   it('counts only changes made after a save was sent as unsent', () => {
     const { result, rerender } = renderDraft();
 

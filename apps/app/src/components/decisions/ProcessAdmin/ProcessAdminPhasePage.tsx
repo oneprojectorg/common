@@ -147,6 +147,12 @@ function PhaseEditor({
   const kind = getAdminPhaseKind(phase);
   const canEdit = !isLocked && phase.id !== null;
   const draft = usePhaseDraft({ slug, phase, canEdit });
+  let saveState: string | null = null;
+  if (draft.isSaving) {
+    saveState = t('phaseSaving');
+  } else if (draft.isDirty) {
+    saveState = t('phaseUnsavedChanges');
+  }
 
   return (
     <PhasePageFrame
@@ -158,11 +164,7 @@ function PhaseEditor({
             aria-live="polite"
             className="sr-only text-sm text-muted-foreground sm:not-sr-only"
           >
-            {draft.isSaving
-              ? t('phaseSaving')
-              : draft.isDirty
-                ? t('phaseUnsavedChanges')
-                : null}
+            {saveState}
           </p>
           <Button
             disabled={!draft.isDirty}
@@ -276,7 +278,13 @@ function PhasePageFrame({
               href={backHref}
               variant="link"
               onClick={(event) => {
-                if (hasUnsavedChanges) {
+                const opensElsewhere =
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey;
+                if (hasUnsavedChanges && !opensElsewhere) {
                   event.preventDefault();
                   setIsConfirmingLeave(true);
                 }

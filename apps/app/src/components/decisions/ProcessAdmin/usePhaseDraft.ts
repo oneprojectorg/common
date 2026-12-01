@@ -98,10 +98,16 @@ export function usePhaseDraft({
     setWindow: (window: PhaseWindow) =>
       setDraft((current) => ({ ...current, window })),
     editRules: (patch: PhaseRules) =>
-      setDraft((current) => ({
-        ...current,
-        rules: current.rules ? mergeRules(current.rules, patch) : patch,
-      })),
+      setDraft((current) => {
+        const rules = current.rules ? mergeRules(current.rules, patch) : patch;
+        return {
+          ...current,
+          // Mid-save the cache still holds the old rules, so a rule set back to them is still an edit.
+          rules: savePhase.isPending
+            ? rules
+            : dropSavedRules(rules, saved.rules),
+        };
+      }),
     isDirty,
     hasUnsentChanges,
     isSaving: savePhase.isPending,
@@ -152,6 +158,40 @@ function mergeSection<Section extends object>(
   patch: Section | undefined,
 ): Section | undefined {
   return patch ? { ...base, ...patch } : base;
+}
+
+/** Drops each edited rule already equal to the saved one, so it cannot mask a later change to that rule made elsewhere. */
+function dropSavedRules(patch: PhaseRules, saved: PhaseRules): PhaseRules {
+  const defaults = dropSavedKeys(
+    patch.proposals?.defaults,
+    saved.proposals?.defaults,
+  );
+  return {
+    proposals: dropSavedKeys(
+      patch.proposals && { ...patch.proposals, defaults },
+      saved.proposals,
+    ),
+    voting: dropSavedKeys(patch.voting, saved.voting),
+    comments: dropSavedKeys(patch.comments, saved.comments),
+    advancement: dropSavedKeys(patch.advancement, saved.advancement),
+    reviews: dropSavedKeys(patch.reviews, saved.reviews),
+  };
+}
+
+function dropSavedKeys<Section extends object>(
+  patch: Section | undefined,
+  saved: Section | undefined,
+): Section | undefined {
+  if (!patch) {
+    return undefined;
+  }
+  const kept = { ...patch };
+  for (const [key, value] of Object.entries(kept)) {
+    if (isSameValue(value, isRecord(saved) ? saved[key] : undefined)) {
+      Reflect.deleteProperty(kept, key);
+    }
+  }
+  return Object.keys(kept).length > 0 ? kept : undefined;
 }
 
 /** Returns the same draft when nothing drops, so a render can prune without looping. */
