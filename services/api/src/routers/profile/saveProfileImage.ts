@@ -9,7 +9,7 @@ import { trackImageUpload } from '../../utils/analytics';
 /**
  * Records a profile avatar/banner uploaded directly to storage via a signed
  * URL (see `signProfileImageUploadUrl`). Validation + persistence live in the
- * @op/common service; this wrapper only adds analytics.
+ * @op/common service.
  */
 export const saveProfileImageRouter = router({
   saveProfileImage: authenticatedConfirmedProcedure()
@@ -27,8 +27,6 @@ export const saveProfileImageRouter = router({
         input,
         user: ctx.user,
       });
-      // getMyAccount serves the cached user, whose profile/currentProfile
-      // carry the avatar and banner shown in the header and edit form.
       await invalidate({
         type: 'user',
         params: [ctx.user.id],

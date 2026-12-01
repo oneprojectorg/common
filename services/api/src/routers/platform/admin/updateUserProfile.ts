@@ -36,7 +36,7 @@ export const updateUserProfileRouter = router({
         user: targetUserData.user,
       });
 
-      await invalidate({ type: 'user', params: [authUserId] });
+      await invalidate({ type: 'user', params: [targetUserData.user.id] });
 
       return encodeUser({ user: result, authUser: targetUserData.user });
     }),

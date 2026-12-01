@@ -83,11 +83,12 @@ describe.concurrent('platform.admin.updateUserProfile', () => {
     const { session } = await createIsolatedSession(platformAdmin.email);
     const caller = createCaller(await createTestContextWithSession(session));
 
-    await caller.updateUserProfile({
+    const result = await caller.updateUserProfile({
       authUserId: targetUser.authUserId,
       data: { name: 'Renamed By Admin' },
     });
 
+    expect(result.profile?.name).toBe('Renamed By Admin');
     expect(invalidate).toHaveBeenCalledWith({
       type: 'user',
       params: [targetUser.authUserId],
