@@ -1840,6 +1840,7 @@
       "decisionColumn": "Decisión",
       "sourceAdvancingStatus": "Avanza",
       "sourceUnderConsiderationStatus": "En consideración",
+      "ofTotalSources": "de {total, plural, one {# propuesta} other {# propuestas}}",
       "noMatchingSourcesDescription": "Prueba con otra búsqueda.",
       "noFilteredSourcesDescription": "Prueba con otra búsqueda o categoría."
     },

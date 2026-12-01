@@ -1840,6 +1840,7 @@
       "decisionColumn": "القرار",
       "sourceAdvancingStatus": "يتقدم",
       "sourceUnderConsiderationStatus": "قيد الدراسة",
+      "ofTotalSources": "من {total, plural, zero {مقترح} one {مقترح واحد} two {مقترحين} few {# مقترحات} many {# مقترحًا} other {# مقترح}}",
       "noMatchingSourcesDescription": "جرّب بحثًا آخر.",
       "noFilteredSourcesDescription": "جرّب بحثًا آخر أو فئة أخرى."
     },

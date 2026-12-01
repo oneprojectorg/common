@@ -1840,6 +1840,7 @@
       "decisionColumn": "Go'aan",
       "sourceAdvancingStatus": "Horumaraya",
       "sourceUnderConsiderationStatus": "Waa la tixgelinayaa",
+      "ofTotalSources": "ka mid ah {total, plural, one {# soo jeedin} other {# soo jeedimo}}",
       "noMatchingSourcesDescription": "Isku day raadin kale.",
       "noFilteredSourcesDescription": "Isku day raadin kale ama qayb kale."
     },

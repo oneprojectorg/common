@@ -139,6 +139,20 @@ export function useDevelopSources() {
   };
 }
 
+/**
+ * The total of the list before the search, for "2 of 6". Without a search it
+ * is the table's list; with one it is already cached, so it adds no request.
+ */
+export function useUnsearchedDevelopSourcesTotal() {
+  const { query } = useDevelopSourcesContext().meta;
+  const [data] = trpc.decision.listDevelopSources.useSuspenseInfiniteQuery(
+    getDevelopSourcesInput({ ...query, search: undefined }),
+    { getNextPageParam: nextCursor },
+  );
+
+  return data.pages[0]?.total ?? 0;
+}
+
 export function DevelopSourcesSearch() {
   const t = useTranslations('decisions.develop');
   const { state, actions } = useDevelopSourcesContext();

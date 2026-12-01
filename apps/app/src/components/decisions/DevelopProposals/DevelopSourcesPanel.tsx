@@ -365,15 +365,22 @@ function useDevelopSourcesPage({
   category,
   search,
 }: SourcesTableProps) {
+  const input = {
+    processInstanceId,
+    sourcePhaseId,
+    scope,
+    categoryId: category?.id,
+  };
+  // The list before the search, for "2 of 6". Without a search it is the
+  // list below; with one it is already cached, so it adds no request.
+  const [unsearched] =
+    trpc.decision.listDevelopSources.useSuspenseInfiniteQuery(
+      getDevelopSourcesInput(input),
+      { getNextPageParam: nextCursor },
+    );
   const [data, { fetchNextPage, hasNextPage, isFetchingNextPage }] =
     trpc.decision.listDevelopSources.useSuspenseInfiniteQuery(
-      getDevelopSourcesInput({
-        processInstanceId,
-        sourcePhaseId,
-        scope,
-        categoryId: category?.id,
-        search: search.query,
-      }),
+      getDevelopSourcesInput({ ...input, search: search.query }),
       { getNextPageParam: nextCursor },
     );
 
@@ -395,6 +402,7 @@ function useDevelopSourcesPage({
   return {
     sources,
     total: data.pages[0]?.total ?? 0,
+    unsearchedTotal: unsearched.pages[0]?.total ?? 0,
     nextPageRef,
     shouldShowTrigger,
     isFetchingNextPage,
@@ -415,7 +423,7 @@ function SourcesTable({
   renderActions: (source: DevelopSource, title: string) => ReactNode;
 }) {
   const t = useTranslations('decisions');
-  const { sources, total } = sourcesPage;
+  const { sources, total, unsearchedTotal } = sourcesPage;
 
   return (
     <div className="flex flex-col gap-10">
@@ -424,7 +432,11 @@ function SourcesTable({
           {/* The Entries tab's search row's height, so the count holds still
               across tabs. */}
           <div aria-live="polite" className="flex min-h-11 items-center">
-            <SourcesCountHeading count={total} category={category} />
+            <SourcesCountHeading
+              count={total}
+              total={unsearchedTotal}
+              category={category}
+            />
           </div>
           <FilterBarSearch
             value={search.value}
@@ -516,12 +528,19 @@ function SourcesTable({
 
 function SourcesCountHeading({
   count,
+  total,
   category,
 }: {
   count: number;
+  /** The count before the search. Omit when nothing is searched. */
+  total?: number;
   category?: DevelopSourcesCategory;
 }) {
   const t = useTranslations('decisions.develop');
+
+  if (total != null && count < total) {
+    return <SourcesOfTotalCount count={count} total={total} />;
+  }
 
   return (
     <Header2 className="text-title font-normal">
@@ -533,6 +552,29 @@ function SourcesCountHeading({
           })
         : t('sourcesCount', { count })}
     </Header2>
+  );
+}
+
+/**
+ * "2 of 6 proposals" while a search keeps fewer sources than the list has,
+ * in the shape of the proposals list's `ProposalCount`.
+ */
+export function SourcesOfTotalCount({
+  count,
+  total,
+}: {
+  count: number;
+  total: number;
+}) {
+  const t = useTranslations('decisions.develop');
+
+  return (
+    <span className="flex items-baseline gap-1">
+      <Header2 className="text-title font-normal">{count}</Header2>
+      <span className="text-base text-muted-foreground">
+        {t('ofTotalSources', { total })}
+      </span>
+    </span>
   );
 }
 

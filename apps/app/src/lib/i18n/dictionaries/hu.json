@@ -1840,6 +1840,7 @@
       "decisionColumn": "Döntés",
       "sourceAdvancingStatus": "Továbbjut",
       "sourceUnderConsiderationStatus": "Mérlegelés alatt",
+      "ofTotalSources": "{total, plural, one {/ # javaslat} other {/ # javaslat}}",
       "noMatchingSourcesDescription": "Próbálj másik keresést.",
       "noFilteredSourcesDescription": "Próbálj másik keresést vagy kategóriát."
     },

@@ -1840,6 +1840,7 @@
       "decisionColumn": "সিদ্ধান্ত",
       "sourceAdvancingStatus": "এগিয়ে যাচ্ছে",
       "sourceUnderConsiderationStatus": "বিবেচনাধীন",
+      "ofTotalSources": "{total, plural, one {# প্রস্তাবের} other {# প্রস্তাবের}} মধ্যে",
       "noMatchingSourcesDescription": "অন্যভাবে খুঁজে দেখুন।",
       "noFilteredSourcesDescription": "অন্যভাবে খুঁজুন বা অন্য বিভাগ বেছে নিন।"
     },
