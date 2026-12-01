@@ -16,13 +16,11 @@ export const UpdateProfileModal = ({
   profile,
   isOpen,
   onOpenChange,
-  onSuccess,
 }: {
   authUserId: User['authUserId'];
   profile: Profile;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  onSuccess?: () => void;
 }) => {
   const t = useTranslations('profile');
 
@@ -35,10 +33,7 @@ export const UpdateProfileModal = ({
         <UpdateProfileForm
           authUserId={authUserId}
           profile={profile}
-          onSuccess={() => {
-            onSuccess?.();
-            onOpenChange(false);
-          }}
+          onSuccess={() => onOpenChange(false)}
           className="p-6"
         />
       </DialogContent>

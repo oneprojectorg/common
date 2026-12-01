@@ -242,16 +242,21 @@ export const BaseUpdateProfileForm = forwardRef<
           )}
         </FormContainer>
         <DialogFooter>
-          <form.SubmitButton
-            className="sm:w-auto"
-            loading={
-              isSubmitting ||
-              avatarUpload.isUploading ||
-              bannerUpload.isUploading
-            }
-          >
-            {t('Save')}
-          </form.SubmitButton>
+          <form.Subscribe selector={(formState) => formState.isSubmitting}>
+            {(isFormSubmitting) => (
+              <form.SubmitButton
+                className="sm:w-auto"
+                loading={
+                  isSubmitting ||
+                  isFormSubmitting ||
+                  avatarUpload.isUploading ||
+                  bannerUpload.isUploading
+                }
+              >
+                {t('Save')}
+              </form.SubmitButton>
+            )}
+          </form.Subscribe>
         </DialogFooter>
       </form>
     );
