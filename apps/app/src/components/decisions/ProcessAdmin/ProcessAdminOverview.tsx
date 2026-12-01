@@ -33,6 +33,7 @@ import {
 } from '../OverviewPinnedResources';
 import { AdminEmptyState } from './AdminEmptyState';
 import { ProcessAdminAbout } from './ProcessAdminAbout';
+import { ProcessAdminAddPhaseMenu } from './ProcessAdminAddPhaseMenu';
 import { ProcessAdminBanner } from './ProcessAdminBanner';
 import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
@@ -117,6 +118,7 @@ function ProcessAdminOverviewSuspense({
           <div className="flex min-w-0 flex-1 flex-col gap-10">
             <ProcessAdminPhaseRail
               slug={slug}
+              instanceId={instance.id}
               phases={instance.phases}
               currentStateId={instance.currentStateId}
               templates={instance.instanceData}
@@ -285,6 +287,7 @@ function ProcessAdminHero({
 
 function ProcessAdminPhaseRail({
   slug,
+  instanceId,
   phases,
   currentStateId,
   templates,
@@ -293,7 +296,7 @@ function ProcessAdminPhaseRail({
 }: Pick<
   ComponentProps<typeof ProcessAdminPhaseTimeline>,
   'slug' | 'phases' | 'currentStateId' | 'templates'
-> & { isOpen: boolean; isDraft: boolean }) {
+> & { instanceId: string; isOpen: boolean; isDraft: boolean }) {
   const t = useTranslations('decisions');
   const tShared = useTranslations();
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
@@ -337,12 +340,14 @@ function ProcessAdminPhaseRail({
           hasStarted={isOpen}
           isEditing={isEditing}
         />
-      ) : (
-        <AdminEmptyState
-          title={t('processAdmin.noPhasesTitle')}
-          description={t('processAdmin.noPhasesDescription')}
+      ) : null}
+      {isEditing || phases.length === 0 ? (
+        <ProcessAdminAddPhaseMenu
+          slug={slug}
+          instanceId={instanceId}
+          phases={phases}
         />
-      )}
+      ) : null}
     </section>
   );
 }
