@@ -618,17 +618,15 @@ function AdvanceEntryButton({
   disabled: boolean;
 }) {
   const t = useTranslations('decisions.develop');
-  // The status the mutation returned, held until the list row has it.
-  const [heldStatus, setHeldStatus] = useState<string | null>(null);
-
-  if (heldStatus !== null && heldStatus === entry.status) {
-    setHeldStatus(null);
+  const [heldStatus, setHeldStatus] = useState<string | null>();
+  if (heldStatus != null && heldStatus === entry.status) {
+    setHeldStatus(undefined);
   }
 
   // No invalidation: the submit and the unsubmit publish on the decision's
   // proposals channel, which this list subscribes to.
   const submitEntry = trpc.decision.submitDevelopedProposal.useMutation({
-    onSuccess: (proposal) => setHeldStatus(proposal.status ?? null),
+    onSuccess: ({ status }) => setHeldStatus(status),
     onError: (error) => {
       logger.error('Failed to advance a develop entry', { error });
       const status = getHttpStatus(error);
@@ -643,7 +641,7 @@ function AdvanceEntryButton({
     },
   });
   const unsubmitEntry = trpc.decision.unsubmitDevelopedProposal.useMutation({
-    onSuccess: (proposal) => setHeldStatus(proposal.status ?? null),
+    onSuccess: ({ status }) => setHeldStatus(status),
     onError: (error) => {
       logger.error('Failed to un-advance a develop entry', { error });
       toast.error(
