@@ -195,13 +195,6 @@ const UpdatesTabContent = ({
   canReadUpdates: boolean;
 }) => {
   const t = useTranslations();
-  const utils = trpc.useUtils();
-
-  const handlePostSuccess = useCallback(() => {
-    void utils.posts.listProfilePosts.invalidate({
-      profileId: decisionProfileId,
-    });
-  }, [utils, decisionProfileId]);
 
   return (
     <div className="flex flex-col px-4 pt-4 pb-8 sm:px-6">
@@ -211,7 +204,6 @@ const UpdatesTabContent = ({
             profileId={decisionProfileId}
             placeholder={t('decisions.updateComposerPlaceholder')}
             label={t('Post')}
-            onSuccess={handlePostSuccess}
           />
         ) : null}
         {canReadUpdates ? (

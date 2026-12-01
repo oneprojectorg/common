@@ -149,7 +149,6 @@ export function ReviewSelectionList({
 
   const submitMutation = trpc.decision.submitManualSelection.useMutation({
     onSuccess: () => {
-      utils.decision.getInstance.invalidate({ instanceId: processInstanceId });
       setAdvancingIds([]);
       setAwardDraft({});
       setIsConfirmOpen(false);
