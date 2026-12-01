@@ -2111,7 +2111,7 @@
       "addBannerAction": "Banner hozzáadása",
       "launchAction": "Folyamat indítása",
       "saveAndExitAction": "Mentés és kilépés",
-      "draftProcessBadge": "Piszkozat folyamat",
+      "draftProcessBadge": "Folyamatpiszkozat",
       "editPhases": "Szerkesztés: fázisok",
       "phasePageTitle": "{phaseName} · {decisionName}",
       "phaseNotFound": "Ez a fázis már nem létezik",

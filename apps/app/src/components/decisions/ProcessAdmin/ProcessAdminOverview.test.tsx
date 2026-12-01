@@ -376,6 +376,9 @@ describe('ProcessAdminOverview', () => {
     expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Save and exit' })).toBeNull();
+    expect(screen.queryByText('Draft process')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Launch process' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
   });
 
   it('renders the server-rendered About body over the plain description', () => {
@@ -599,6 +602,7 @@ describe('ProcessAdminOverview', () => {
       screen.getByRole('link', { name: 'Save and exit' }).getAttribute('href'),
     ).toMatch(/\/decisions$/);
     expect(screen.queryByRole('link', { name: 'Home' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Toggle sidebar' })).toBeNull();
     expect(screen.queryByTestId('sidebar-nav')).toBeNull();
   });
 

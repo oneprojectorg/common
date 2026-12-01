@@ -87,11 +87,13 @@ export const HeaderStart = ({ className }: { className?: string }) => {
 /** The signed-in account menu with its loading and error placeholders. */
 export const HeaderAccountMenu = () => (
   <ErrorBoundary
-    fallback={<div className="size-10 rounded-full border bg-white shadow" />}
+    fallback={
+      <div className="size-10 rounded-full border bg-background shadow" />
+    }
   >
     <Suspense
       fallback={
-        <Skeleton className="size-10 rounded-full border bg-white shadow" />
+        <Skeleton className="size-10 rounded-full border bg-background shadow" />
       }
     >
       <UserAvatarMenu />
