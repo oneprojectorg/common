@@ -257,6 +257,19 @@ describe('ProcessAdminsPanel', () => {
     expect(screen.queryByText('other@example.org')).toBeNull();
   });
 
+  it('marks you by email whatever its case, and offers you no removal', () => {
+    data.roles = [role(ADMIN, 'Admin')];
+    data.members = [
+      member({ id: 'ME', name: 'Me', roles: [ADMIN] }),
+      member({ id: 'rita', name: 'Rita', roles: [ADMIN] }),
+    ];
+    renderPanel();
+
+    expect(screen.getByText('You')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Manage Me' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Manage Rita' })).toBeTruthy();
+  });
+
   it('never offers to remove the only admin', () => {
     data.members = [member({ id: 'rita', name: 'Rita', roles: [ADMIN] })];
     renderPanel();

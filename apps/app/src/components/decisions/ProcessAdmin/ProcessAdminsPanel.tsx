@@ -529,7 +529,8 @@ function AdminRow({
   const { name } = display;
   const isSelf =
     (admin.profile?.id !== undefined && admin.profile.id === user?.profileId) ||
-    (hasEmail(admin) && admin.email === user?.email);
+    (hasEmail(admin) &&
+      admin.email.toLowerCase() === user?.email?.toLowerCase());
 
   const demote = trpc.profile.updateUserRoles.useMutation();
   const removeUser = trpc.profile.removeUser.useMutation();
