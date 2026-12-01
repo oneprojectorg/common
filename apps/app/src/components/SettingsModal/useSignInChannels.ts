@@ -128,7 +128,12 @@ export function useSignInChannels() {
         if (channel === 'email') {
           return { ok: true, pendingOtherEmailCode: true };
         }
-        return { ok: false, reason: 'wrong_code' };
+        // A phone verify that answers 200 without a session is not a user
+        // mistake; report it as unknown and leave a trace.
+        logger.error('settings: phone verify returned no session', {
+          channel,
+        });
+        return { ok: false, reason: 'unknown' };
       }
 
       await refreshAccount();
