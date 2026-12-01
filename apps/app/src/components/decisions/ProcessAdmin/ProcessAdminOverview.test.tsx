@@ -1093,7 +1093,44 @@ describe('ProcessAdminOverview', () => {
       await screen.findByRole('menuitem', { name: /West End Trust/ }),
     );
 
-    expect(screen.getByRole('button', { name: 'West End Trust' })).toBeTruthy();
+    const trigger = screen.getByRole('button', { name: /West End Trust/ });
+    expect(trigger.querySelector('[data-slot="avatar"]')).toBeTruthy();
+    expect(
+      trigger.closest('p')?.querySelectorAll('[data-slot="avatar"]'),
+    ).toHaveLength(1);
+  });
+
+  it('lets an admin choose a steward for a draft that has none', async () => {
+    query.userProfiles = [
+      { id: 'org-1', name: 'East Side Collective' },
+      { id: 'org-2', name: 'West End Trust' },
+    ];
+    seed({ status: ProcessStatus.DRAFT, owner: { id: 'org-1' } });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Choose a steward' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: /West End Trust/ }),
+    );
+
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      stewardProfileId: 'org-2',
+    });
+  });
+
+  it('shows no steward prompt to an admin who may not choose one', async () => {
+    query.userProfiles = [{ id: 'org-1', name: 'East Side Collective' }];
+    seed({ status: ProcessStatus.DRAFT, owner: { id: 'org-9' } });
+    renderOverview();
+
+    await screen.findByRole('button', { name: 'Manage admins' });
+    expect(
+      screen.queryByRole('button', { name: 'Choose a steward' }),
+    ).toBeNull();
   });
 
   it('shows the chosen steward in Settings while it saves and the stored one when it fails', async () => {

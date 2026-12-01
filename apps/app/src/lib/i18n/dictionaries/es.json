@@ -2195,6 +2195,7 @@
       "visibilityUnlisted": "No listado",
       "visibilityUnlistedHint": "No aparece en los procesos de Common. Cualquiera con el enlace puede abrirlo.",
       "changeStewardHint": "Cambiar quién gestiona este proceso",
+      "chooseStewardAction": "Elegir quién lo gestiona",
       "stewardLabel": "Gestionado por",
       "aboutPlaceholder": "Escribe lo que los participantes necesitan saber sobre este proceso — sus objetivos, el calendario, quién lo dirige y cómo participar.",
       "keepChangesTitle": "¿Conservar los cambios?",

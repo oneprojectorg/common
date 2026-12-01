@@ -2195,6 +2195,7 @@
       "visibilityUnlisted": "Unlisted",
       "visibilityUnlistedHint": "Not listed in Common's processes. Anyone with the link can open it.",
       "changeStewardHint": "Change who is stewarding this",
+      "chooseStewardAction": "Choose a steward",
       "stewardLabel": "Stewarded by",
       "aboutPlaceholder": "Write what participants need to know about this process — its goals, timeline, who's running it, how to participate.",
       "keepChangesTitle": "Keep your changes?",

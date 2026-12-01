@@ -2195,6 +2195,7 @@
       "visibilityUnlisted": "غير مدرجة",
       "visibilityUnlistedHint": "غير مدرجة ضمن عمليات Common. يمكن لأي شخص لديه الرابط فتحها.",
       "changeStewardHint": "تغيير من يشرف على هذه العملية",
+      "chooseStewardAction": "اختيار المشرف",
       "stewardLabel": "بإشراف",
       "aboutPlaceholder": "اكتب ما يحتاج المشاركون إلى معرفته عن هذه العملية — أهدافها وجدولها الزمني ومن يديرها وكيفية المشاركة.",
       "keepChangesTitle": "هل تريد الاحتفاظ بتغييراتك؟",

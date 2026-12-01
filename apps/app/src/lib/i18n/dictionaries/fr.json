@@ -2195,6 +2195,7 @@
       "visibilityUnlisted": "Non répertorié",
       "visibilityUnlistedHint": "Non répertorié parmi les processus de Common. Toute personne disposant du lien peut l’ouvrir.",
       "changeStewardHint": "Changer la personne qui gère ce processus",
+      "chooseStewardAction": "Choisir qui le gère",
       "stewardLabel": "Géré par",
       "aboutPlaceholder": "Écrivez ce que les participants doivent savoir sur ce processus — ses objectifs, son calendrier, qui le pilote, comment participer.",
       "keepChangesTitle": "Conserver vos modifications ?",

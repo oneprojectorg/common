@@ -28,7 +28,7 @@ import { useTranslations } from '@/lib/i18n';
 import { type StewardOption, useStewardOptions } from '../useStewardOptions';
 import { useSaveInstance } from './useSaveInstance';
 
-/** The draft hero's steward name as a menu of the profiles you administer. Renders `fallback` when you may not change it. */
+/** The draft hero's steward as a menu of the profiles you administer, or a prompt to choose one when there is none. Renders `fallback` when you may not change it. */
 export function ProcessAdminStewardMenu({
   slug,
   instance,
@@ -37,7 +37,7 @@ export function ProcessAdminStewardMenu({
 }: {
   slug: string;
   instance: ProcessInstance;
-  name: string;
+  name: string | null;
   fallback: ReactNode;
 }) {
   const t = useTranslations('decisions.processAdmin');
@@ -47,8 +47,9 @@ export function ProcessAdminStewardMenu({
   const pendingId = saveInstance.isPending
     ? saveInstance.variables.stewardProfileId
     : undefined;
-  const shownName =
-    options.find((option) => option.id === pendingId)?.name ?? name;
+  const shownSteward = options.find(
+    (option) => option.id === (pendingId ?? instance.steward?.id),
+  );
 
   if (!canChange) {
     return fallback;
@@ -67,7 +68,12 @@ export function ProcessAdminStewardMenu({
             />
           }
         >
-          <bdi>{shownName}</bdi>
+          {shownSteward ? <StewardAvatar option={shownSteward} /> : null}
+          {shownSteward || name ? (
+            <bdi>{shownSteward?.name ?? name}</bdi>
+          ) : (
+            t('chooseStewardAction')
+          )}
           <LuChevronDown className="size-4" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="center">

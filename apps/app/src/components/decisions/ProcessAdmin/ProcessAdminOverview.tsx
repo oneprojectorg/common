@@ -256,6 +256,17 @@ function ProcessAdminHero({
   const steward = instance.steward;
   const stewardSlug = canLinkToProfile ? steward?.slug : undefined;
 
+  const stewardAvatar = steward ? (
+    <ProfileAvatar
+      name={steward.name}
+      {...getAvatarImageProps(getPublicUrl(steward.avatarImage?.name))}
+      alt=""
+      size="sm"
+    />
+  ) : null;
+  // A draft's menu draws the avatar beside the name, so a new choice shows both while it saves.
+  const isStewardMenu = status === 'draft' && Boolean(steward);
+
   // A draft changes its steward in place, from the profiles the admin
   // administers; the static name stands in until that list has loaded.
   const renderStewardName = (chunks: ReactNode) => {
@@ -266,17 +277,23 @@ function ProcessAdminHero({
     ) : (
       <bdi>{chunks}</bdi>
     );
-    if (status !== 'draft' || !steward) {
+    if (!isStewardMenu || !steward) {
       return plain;
     }
+    const plainWithAvatar = (
+      <span className="inline-flex items-center gap-1.5">
+        {stewardAvatar}
+        {plain}
+      </span>
+    );
     return (
-      <APIErrorBoundary fallbacks={{ default: () => plain }}>
-        <Suspense fallback={plain}>
+      <APIErrorBoundary fallbacks={{ default: () => plainWithAvatar }}>
+        <Suspense fallback={plainWithAvatar}>
           <ProcessAdminStewardMenu
             slug={slug}
             instance={instance}
             name={steward.name}
-            fallback={plain}
+            fallback={plainWithAvatar}
           />
         </Suspense>
       </APIErrorBoundary>
@@ -285,12 +302,7 @@ function ProcessAdminHero({
 
   const stewardLine = steward ? (
     <p className="flex items-center justify-center gap-1.5">
-      <ProfileAvatar
-        name={steward.name}
-        {...getAvatarImageProps(getPublicUrl(steward.avatarImage?.name))}
-        alt=""
-        size="sm"
-      />
+      {isStewardMenu ? null : stewardAvatar}
       <span className="flex items-center gap-1">
         {t.rich('processAdmin.stewardedBy', {
           name: steward.name,
@@ -299,6 +311,20 @@ function ProcessAdminHero({
       </span>
     </p>
   ) : undefined;
+  // A deleted steward profile leaves a draft with none; an admin who may choose one can do it here.
+  const chooseStewardLine =
+    status === 'draft' && !steward ? (
+      <APIErrorBoundary fallbacks={{ default: () => null }}>
+        <Suspense fallback={null}>
+          <ProcessAdminStewardMenu
+            slug={slug}
+            instance={instance}
+            name={null}
+            fallback={null}
+          />
+        </Suspense>
+      </APIErrorBoundary>
+    ) : undefined;
 
   return (
     <DecisionHeroBanner heroImagePath={overview?.heroImage}>
@@ -323,7 +349,7 @@ function ProcessAdminHero({
           hasImage={hasImage}
           showTranslateLink={false}
           className="gap-3"
-          description={stewardLine}
+          description={stewardLine ?? chooseStewardLine}
         >
           {showBrowseProposals ? (
             <ButtonLink
