@@ -1,3 +1,4 @@
+import { Channels } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
@@ -21,12 +22,64 @@ import {
   setupPublishedDateDecision,
   setupPublishedDecisionAtThirdPhase,
 } from '../../../test/helpers/phaseTestUtils';
-import { createAuthenticatedCaller } from '../../../test/supabase-utils';
+import {
+  createAuthenticatedCaller,
+  createChannelRecordingCaller,
+} from '../../../test/supabase-utils';
 
 type OnTestFinished = (fn: () => void | Promise<void>) => void;
 type Caller = Awaited<ReturnType<typeof createAuthenticatedCaller>>;
 
 describe.concurrent('createPhase', () => {
+  it('broadcasts on the decision instance channel', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, setup, instanceId } = await setupDecision(
+      task,
+      onTestFinished,
+    );
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      setup.userEmail,
+    );
+
+    const result = await caller.decision.createPhase({
+      instanceId,
+      name: 'Submissions',
+      sortOrder: 0,
+    });
+    testData.trackProfileForCleanup(result.profileId);
+
+    expect(mutationChannels).toEqual([Channels.decisionInstance(instanceId)]);
+  });
+
+  it('broadcasts nothing when the create is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, setup, instanceId } = await setupDecision(
+      task,
+      onTestFinished,
+    );
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      member.email,
+    );
+
+    await expect(
+      caller.decision.createPhase({
+        instanceId,
+        name: 'Submissions',
+        sortOrder: 0,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+
+    expect(mutationChannels).toEqual([]);
+  });
+
   it('creates a phase and its profile as a decision admin', async ({
     task,
     onTestFinished,

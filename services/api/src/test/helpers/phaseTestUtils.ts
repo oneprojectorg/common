@@ -48,13 +48,16 @@ export async function setupPhase(
     exceptRowId: phase.id,
   });
 
-  const createMemberCaller = async () => {
+  const createMemberEmail = async () => {
     const member = await testData.createMemberUser({
       organization: setup.organization,
       instanceProfileIds: [setup.instance.profileId],
     });
-    return createAuthenticatedCaller(member.email);
+    return member.email;
   };
+
+  const createMemberCaller = async () =>
+    createAuthenticatedCaller(await createMemberEmail());
 
   const createOtherDecisionAdminCaller = async () => {
     const other = await testData.createDecisionSetup({
@@ -74,9 +77,11 @@ export async function setupPhase(
 
   return {
     phase,
+    adminEmail: setup.userEmail,
     adminCaller,
     trackProfileForCleanup: (profileId: string) =>
       testData.trackProfileForCleanup(profileId),
+    createMemberEmail,
     createMemberCaller,
     createOtherDecisionAdminCaller,
     createOutsiderCaller,

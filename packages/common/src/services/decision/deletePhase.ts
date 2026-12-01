@@ -12,7 +12,7 @@ export const deletePhase = async ({
 }: {
   user: User;
   phaseId: string;
-}): Promise<void> => {
+}): Promise<{ processInstanceId: string }> => {
   const phase = await getPhaseAsDecisionAdmin({ user, phaseId });
 
   await writePhasesWithLock({
@@ -29,4 +29,6 @@ export const deletePhase = async ({
       }
     },
   });
+
+  return { processInstanceId: phase.processInstanceId };
 };

@@ -1,4 +1,4 @@
-import { MAX_PHASES_PER_DECISION } from '@op/common';
+import { Channels, MAX_PHASES_PER_DECISION } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -12,9 +12,63 @@ import {
   setupPhase,
   setupPublishedDateDecision,
 } from '../../../test/helpers/phaseTestUtils';
-import { createAuthenticatedCaller } from '../../../test/supabase-utils';
+import {
+  createAuthenticatedCaller,
+  createChannelRecordingCaller,
+} from '../../../test/supabase-utils';
 
 describe.concurrent('reorderPhases', () => {
+  it('broadcasts on the decision instance channel', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phases, instanceId, adminEmail } = await setupPhases(
+      task,
+      onTestFinished,
+    );
+    const [review, vote, results] = phases;
+    const { caller, mutationChannels } =
+      await createChannelRecordingCaller(adminEmail);
+
+    await caller.decision.reorderPhases({
+      instanceId,
+      phases: [
+        { phaseId: results.id },
+        { phaseId: review.id },
+        { phaseId: vote.id },
+      ],
+    });
+
+    expect(mutationChannels).toEqual([Channels.decisionInstance(instanceId)]);
+  });
+
+  it('broadcasts nothing when the reorder is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phases, instanceId, createMemberEmail } = await setupPhases(
+      task,
+      onTestFinished,
+    );
+    const [review, vote, results] = phases;
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      await createMemberEmail(),
+    );
+
+    await expect(
+      caller.decision.reorderPhases({
+        instanceId,
+        phases: [
+          { phaseId: results.id },
+          { phaseId: review.id },
+          { phaseId: vote.id },
+        ],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+
+    expect(mutationChannels).toEqual([]);
+  });
+
   it('sets the new order and returns the phases in it', async ({
     task,
     onTestFinished,

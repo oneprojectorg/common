@@ -1,3 +1,4 @@
+import type { ChannelName } from '@op/common/realtime';
 import { createIsolatedSession } from '@op/common/testing';
 import { createServerClient } from '@supabase/ssr';
 import type { Session } from '@supabase/supabase-js';
@@ -94,6 +95,33 @@ export async function createTestContextWithSession(
  * Creates a tRPC caller authenticated as the given user.
  */
 export async function createAuthenticatedCaller(email: string) {
+  return createCallerWithContext({ email });
+}
+
+export async function createChannelRecordingCaller(email: string) {
+  const mutationChannels: ChannelName[] = [];
+  const caller = await createCallerWithContext({
+    email,
+    overrides: {
+      registerMutationChannels: (channels) => {
+        mutationChannels.push(...channels);
+      },
+    },
+  });
+
+  return { caller, mutationChannels };
+}
+
+async function createCallerWithContext({
+  email,
+  overrides = {},
+}: {
+  email: string;
+  overrides?: Partial<TContext>;
+}) {
   const { session } = await createIsolatedSession(email);
-  return createCaller(await createTestContextWithSession(session));
+  return createCaller({
+    ...(await createTestContextWithSession(session)),
+    ...overrides,
+  });
 }

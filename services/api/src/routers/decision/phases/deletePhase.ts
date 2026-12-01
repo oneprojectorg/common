@@ -1,4 +1,4 @@
-import { deletePhase } from '@op/common';
+import { Channels, deletePhase } from '@op/common';
 import { z } from 'zod';
 
 import { authenticatedConfirmedProcedure, router } from '../../../trpcFactory';
@@ -9,6 +9,13 @@ export const deletePhaseRouter = router({
   })
     .input(z.object({ phaseId: z.uuid() }))
     .mutation(async ({ ctx, input }) => {
-      await deletePhase({ user: ctx.user, phaseId: input.phaseId });
+      const { processInstanceId } = await deletePhase({
+        user: ctx.user,
+        phaseId: input.phaseId,
+      });
+
+      ctx.registerMutationChannels([
+        Channels.decisionInstance(processInstanceId),
+      ]);
     }),
 });

@@ -1,3 +1,4 @@
+import { Channels } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import { ProcessStatus, decisionProcessTransitions } from '@op/db/schema';
@@ -13,9 +14,45 @@ import {
   setupPublishedDateDecision,
   setupPublishedDecisionAtThirdPhase,
 } from '../../../test/helpers/phaseTestUtils';
-import { createAuthenticatedCaller } from '../../../test/supabase-utils';
+import {
+  createAuthenticatedCaller,
+  createChannelRecordingCaller,
+} from '../../../test/supabase-utils';
 
 describe.concurrent('deletePhase', () => {
+  it('broadcasts on the decision instance channel', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, adminEmail, trackProfileForCleanup } =
+      await setupPhase(task, onTestFinished);
+    await addPhase({ adminCaller, trackProfileForCleanup, phase });
+    const { caller, mutationChannels } =
+      await createChannelRecordingCaller(adminEmail);
+
+    await caller.decision.deletePhase({ phaseId: phase.id });
+
+    expect(mutationChannels).toEqual([
+      Channels.decisionInstance(phase.processInstanceId),
+    ]);
+  });
+
+  it('broadcasts nothing when the delete is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, createMemberEmail } = await setupPhase(task, onTestFinished);
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      await createMemberEmail(),
+    );
+
+    await expect(
+      caller.decision.deletePhase({ phaseId: phase.id }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+
+    expect(mutationChannels).toEqual([]);
+  });
+
   it('deletes the phase and its profile', async ({ task, onTestFinished }) => {
     const { phase, adminCaller, trackProfileForCleanup } = await setupPhase(
       task,
