@@ -33,6 +33,7 @@ import { Link, useTranslations } from '@/lib/i18n';
 
 import { decisionProposalDevelopHref } from '../proposalHrefs';
 import { useReportProposalsForReviewDecoration } from '../proposalReviewDecoration';
+import { useCurrentHref } from '../useCurrentHref';
 import { NoSourcesEmpty, SourceRecommendations } from './DevelopSourcesPanel';
 import {
   type DevelopSourceScope,
@@ -177,6 +178,7 @@ export function DevelopSourceNameCell({
 export function DevelopSourceEntryTitle({ source }: { source: DevelopSource }) {
   const t = useTranslations('decisions');
   const { actions, meta } = useDevelopSourcesContext();
+  const from = useCurrentHref();
   const title = source.profile.name || t('proposals.untitledProposal');
   const entry = getAdvancingEntry(source) ?? source.developedProposals[0];
 
@@ -186,6 +188,7 @@ export function DevelopSourceEntryTitle({ source }: { source: DevelopSource }) {
         href={decisionProposalDevelopHref({
           decisionSlug: meta.decisionSlug,
           profileId: entry.profileId,
+          from,
         })}
         className="text-base font-strong text-foreground hover:underline"
       >

@@ -75,6 +75,12 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
   ),
 }));
 
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usePathname: () => '/en/decisions/decision/current',
+  useSearchParams: () => new URLSearchParams('developCategory=parks'),
+}));
+
 vi.mock('../proposalReviewDecoration', () => ({
   ProposalReviewDecorationProvider: ({ children }: { children: ReactNode }) =>
     children,
@@ -215,7 +221,12 @@ describe('DevelopAdminCategoryPage', () => {
 
     expect(
       screen.getByRole('link', { name: 'Edit Draft source' }),
-    ).toHaveProperty('href', expect.stringContaining('draft-entry-profile'));
+    ).toHaveProperty(
+      'href',
+      expect.stringContaining(
+        '/decisions/decision/proposal/draft-entry-profile/develop?from=%2Fdecisions%2Fdecision%2Fcurrent%3FdevelopCategory%3Dparks',
+      ),
+    );
     screen.getByRole('button', { name: 'Advance Draft source' }).click();
     expect(submitMutate).toHaveBeenCalledWith({ proposalId: 'draft-entry' });
 

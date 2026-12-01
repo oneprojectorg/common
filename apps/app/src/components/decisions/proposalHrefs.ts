@@ -43,15 +43,48 @@ export function decisionProposalHref({
   return `/decisions/${decisionSlug}/proposal/${profileId}`;
 }
 
+/** The query parameter that holds the page the develop editor returns to. */
+export const DEVELOP_FROM_PARAM = 'from';
+
 /**
  * The develop view of a proposal: the editor of an entry developed from
  * sources, or a source of the current develop phase that has no entry yet.
+ * `from` is the page the editor returns to; omit it for the decision's root.
  */
-export function decisionProposalDevelopHref(route: {
+export function decisionProposalDevelopHref({
+  from,
+  ...route
+}: {
   decisionSlug: string;
   profileId: string;
+  from?: string;
 }): string {
-  return `${decisionProposalHref(route)}/develop`;
+  const href = `${decisionProposalHref(route)}/develop`;
+
+  return from
+    ? `${href}?${new URLSearchParams({ [DEVELOP_FROM_PARAM]: from })}`
+    : href;
+}
+
+/**
+ * The page the editor was opened from when it is the decision's root screen,
+ * with any query (such as a category page); otherwise the root screen. Only the
+ * query may vary, so the value cannot lead to another page.
+ */
+export function getDevelopBackHref({
+  decisionSlug,
+  from,
+}: {
+  decisionSlug: string;
+  from: string | null;
+}): string {
+  const rootHref = `/decisions/${decisionSlug}/current`;
+
+  if (from === rootHref || from?.startsWith(`${rootHref}?`)) {
+    return from;
+  }
+
+  return rootHref;
 }
 
 export function proposalReviewsHref(route: ProposalRoute): string {

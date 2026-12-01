@@ -63,6 +63,7 @@ import {
   useProposalReviewAggregates,
   useReportProposalsForReviewDecoration,
 } from '../proposalReviewDecoration';
+import { useCurrentHref } from '../useCurrentHref';
 import {
   type DevelopSourceScope,
   getDevelopSourceScope,
@@ -218,6 +219,7 @@ function EditableSourcesTable(props: SourcesTableProps) {
   const openInSheet = useOpenProposalInSheet();
   const [isNavigating, startNavigating] = useTransition();
   const sourcesPage = useDevelopSourcesPage(props);
+  const from = useCurrentHref();
 
   const createEntry = trpc.decision.createDevelopedProposal.useMutation({
     onSuccess: (entry) => {
@@ -226,6 +228,7 @@ function EditableSourcesTable(props: SourcesTableProps) {
           decisionProposalDevelopHref({
             decisionSlug,
             profileId: entry.profileId,
+            from,
           }),
         );
       });
@@ -286,6 +289,7 @@ function EditableSourcesTable(props: SourcesTableProps) {
         const entryHref = decisionProposalDevelopHref({
           decisionSlug,
           profileId: developedEntry.profileId,
+          from,
         });
 
         // Advanced from the editor, which names the empty fields.
@@ -314,6 +318,7 @@ function EditableSourcesTable(props: SourcesTableProps) {
 function ReadOnlySourcesTable(props: SourcesTableProps) {
   const { decisionSlug } = props;
   const sourcesPage = useDevelopSourcesPage(props);
+  const from = useCurrentHref();
 
   return (
     <SourcesTable
@@ -327,6 +332,7 @@ function ReadOnlySourcesTable(props: SourcesTableProps) {
             // The source's own develop view says it has no entry yet.
             profileId:
               source.developedProposals[0]?.profileId ?? source.profileId,
+            from,
           })}
         />
       )}
