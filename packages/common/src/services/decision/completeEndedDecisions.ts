@@ -6,7 +6,7 @@ import { invalidateDecisionInstance } from './decisionCache';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { resolvePhases, resolvePhasesForAll } from './instancePhases';
 import { isLegacyInstanceData } from './isLegacyInstance';
-import { lockProcessInstanceOrThrow } from './lockProcessInstance';
+import { lockProcessInstance } from './lockProcessInstance';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import { isDecisionComplete } from './utils/decisionCompletion';
 import { getPreviousPhases } from './utils/phaseOrder';
@@ -52,7 +52,6 @@ export async function completeEndedDecisions({
       }
 
       result.completed++;
-      await invalidateDecisionInstance(instance.id);
     } catch (error) {
       result.failed++;
       result.errors.push({
@@ -60,6 +59,17 @@ export async function completeEndedDecisions({
         error: error instanceof Error ? error.message : 'Unknown error',
       });
       logger.error('Failed to complete an ended decision', {
+        error,
+        processInstanceId: instance.id,
+      });
+      continue;
+    }
+
+    // The decision completed; a stale cache is not a failed completion.
+    try {
+      await invalidateDecisionInstance(instance.id);
+    } catch (error) {
+      logger.error('Failed to invalidate a completed decision cache', {
         error,
         processInstanceId: instance.id,
       });
@@ -82,9 +92,14 @@ const completeDecisionWithLock = ({
   now: string;
 }): Promise<boolean> =>
   db.transaction(async (tx) => {
-    const locked = await lockProcessInstanceOrThrow({ db: tx, instanceId });
-    const { currentStateId } = locked;
-    if (locked.status !== ProcessStatus.PUBLISHED || !currentStateId) {
+    // A row deleted since the scan is a skip, not a failure.
+    const locked = await lockProcessInstance({ db: tx, instanceId });
+    const currentStateId = locked?.currentStateId;
+    if (
+      !locked ||
+      locked.status !== ProcessStatus.PUBLISHED ||
+      !currentStateId
+    ) {
       return false;
     }
 
@@ -110,7 +125,10 @@ const completeDecisionWithLock = ({
 
     await tx
       .update(processInstances)
-      .set({ status: ProcessStatus.COMPLETED, updatedAt: now })
+      .set({
+        status: ProcessStatus.COMPLETED,
+        updatedAt: new Date().toISOString(),
+      })
       .where(eq(processInstances.id, instanceId));
 
     return true;
