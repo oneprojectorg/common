@@ -1,7 +1,8 @@
 'use client';
 
 import type { DecisionPhase, PhaseRules } from '@op/api/encoders';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { create } from 'zustand';
 
 import { useSavePhase } from './useSavePhase';
 
@@ -23,6 +24,24 @@ type PhaseDraft = Partial<PhaseFields>;
 
 const PHASE_FIELDS: PhaseField[] = ['name', 'window', 'rules'];
 
+/** Unsaved drafts by decision and phase, so an edit outlives leaving the page (browser Back included) until a reload. */
+export const usePhaseDraftStore = create<{
+  drafts: Record<string, PhaseDraft>;
+  keep: (key: string, draft: PhaseDraft) => void;
+}>()((set) => ({
+  drafts: {},
+  keep: (key, draft) =>
+    set((state) => {
+      const drafts = { ...state.drafts };
+      if (Object.keys(draft).length > 0) {
+        drafts[key] = draft;
+      } else {
+        delete drafts[key];
+      }
+      return { drafts };
+    }),
+}));
+
 export function usePhaseDraft({
   slug,
   phase,
@@ -33,7 +52,12 @@ export function usePhaseDraft({
   canEdit: boolean;
 }) {
   const savePhase = useSavePhase(slug);
-  const [draft, setDraft] = useState<PhaseDraft>({});
+  const key = `${slug}:${phase.id ?? phase.phaseId}`;
+  const keep = usePhaseDraftStore((state) => state.keep);
+  const [draft, setDraft] = useState<PhaseDraft>(
+    () => usePhaseDraftStore.getState().drafts[key] ?? {},
+  );
+  useEffect(() => keep(key, draft), [keep, key, draft]);
   const [sent, setSent] = useState<PhaseDraft | null>(null);
   const saved = getPhaseFields(phase);
   const edited = applyDraft(saved, draft);
@@ -115,6 +139,10 @@ export function usePhaseDraft({
         ...current,
         rules: current.rules ? mergeRules(current.rules, patch) : patch,
       })),
+    discard: () => {
+      keep(key, {});
+      setDraft({});
+    },
     isDirty,
     hasUnsentChanges,
     isSaving: savePhase.isPending,

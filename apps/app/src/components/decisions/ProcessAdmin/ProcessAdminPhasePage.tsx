@@ -158,6 +158,7 @@ function PhaseEditor({
     <PhasePageFrame
       slug={slug}
       hasUnsavedChanges={draft.hasUnsentChanges}
+      onDiscard={draft.discard}
       action={
         <div className="flex items-center gap-3">
           <p
@@ -248,12 +249,14 @@ function PhasePageFrame({
   slug,
   action,
   hasUnsavedChanges = false,
+  onDiscard,
   children,
 }: {
   /** Omitted while loading, when the route's params are not available yet. */
   slug?: string;
   action?: ReactNode;
   hasUnsavedChanges?: boolean;
+  onDiscard?: () => void;
   children: ReactNode;
 }) {
   const tShared = useTranslations();
@@ -307,6 +310,7 @@ function PhasePageFrame({
           open={isConfirmingLeave}
           onOpenChange={setIsConfirmingLeave}
           leaveHref={backHref}
+          onDiscard={onDiscard}
         />
       ) : null}
     </div>

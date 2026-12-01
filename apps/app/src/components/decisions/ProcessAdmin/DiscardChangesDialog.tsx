@@ -17,10 +17,12 @@ export function DiscardChangesDialog({
   open,
   onOpenChange,
   leaveHref,
+  onDiscard,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   leaveHref: string;
+  onDiscard?: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
@@ -41,6 +43,7 @@ export function DiscardChangesDialog({
             variant="destructive"
             onClick={() => {
               onOpenChange(false);
+              onDiscard?.();
               router.push(leaveHref);
             }}
           >

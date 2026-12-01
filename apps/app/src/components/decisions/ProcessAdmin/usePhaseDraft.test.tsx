@@ -3,7 +3,7 @@ import type { DecisionPhase } from '@op/api/encoders';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { usePhaseDraft } from './usePhaseDraft';
+import { usePhaseDraft, usePhaseDraftStore } from './usePhaseDraft';
 
 const { mutation } = vi.hoisted(() => {
   const mutation: {
@@ -48,6 +48,7 @@ const renderDraft = (phase: DecisionPhase = review, canEdit = true) =>
   );
 
 afterEach(() => {
+  usePhaseDraftStore.setState({ drafts: {} });
   mutation.isPending = false;
   mutation.calls = [];
 });

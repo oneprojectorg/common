@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
+import { usePhaseDraftStore } from './usePhaseDraft';
 
 interface SaveHook {
   onError?: (error: Error) => void;
@@ -124,6 +125,7 @@ const renderPage = (phaseSlug: string) => render(page(phaseSlug));
 
 afterEach(() => {
   cleanup();
+  usePhaseDraftStore.setState({ drafts: {} });
   query.phases = [];
   query.status = 'draft';
   query.currentStateId = null;
@@ -609,6 +611,31 @@ describe('ProcessAdminPhasePage', () => {
     });
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('keeps unsaved changes when the page is left another way, such as browser Back', () => {
+    query.phases = [review];
+    const { unmount } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    unmount();
+    renderPage('a1b2c3d4');
+
+    expect(heading()).toBe('Shortlisting');
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('forgets the changes it was told to discard', () => {
+    query.phases = [review];
+    const { unmount } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    unmount();
+    renderPage('a1b2c3d4');
+
+    expect(heading()).toBe('Review');
   });
 
   it('goes Back without asking when nothing is unsaved', () => {
