@@ -20,7 +20,8 @@ export type ProposalSelection = z.infer<typeof proposalSelectionSchema>;
  */
 export const proposalAllocationSchema = z.object({
   proposalId: z.uuid(),
-  amount: z.number().positive(),
+  // Zero is an award: some winning proposals cost nothing.
+  amount: z.number().nonnegative(),
 });
 
 export type ProposalAllocation = z.infer<typeof proposalAllocationSchema>;

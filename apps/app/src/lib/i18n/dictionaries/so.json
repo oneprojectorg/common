@@ -1343,7 +1343,7 @@
       "sentTimeAgo": "La diray {timeAgo}",
       "selectedProposalsHeading": "Soo jeedimaha la xushay",
       "awardAmountsDescription": "Ka-qaybgale kasta wuxuu arki doonaa soo-jeedinta la doortay iyo qadarka la siiyay mid kasta.",
-      "awardedAmountError": "Geli qadar ka weyn 0",
+      "awardedAmountError": "Geli qadar ah 0 ama ka badan",
       "awardLabel": "Abaalmarin",
       "awardForProposalLabel": "Abaalmarinta {title}",
       "requestedAmount": "La codsaday {amount}",

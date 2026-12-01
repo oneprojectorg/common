@@ -85,7 +85,7 @@ describe('useProposalAwards', () => {
     ]);
   });
 
-  it('flags an empty or zero award on a selected row and blocks the confirm', () => {
+  it('flags an empty or negative award on a selected row, takes zero, and blocks the confirm', () => {
     const { result } = renderAwards();
 
     act(() => result.current.setAmount('solar', null));
@@ -93,10 +93,10 @@ describe('useProposalAwards', () => {
     expect(result.current.invalidSelectedIds).toEqual(['solar']);
     expect(result.current.canConfirm).toBe(false);
 
-    act(() => result.current.setAmount('solar', 0));
+    act(() => result.current.setAmount('solar', -1));
     expect(result.current.invalidSelectedIds).toEqual(['solar']);
 
-    act(() => result.current.setAmount('solar', 1));
+    act(() => result.current.setAmount('solar', 0));
     expect(result.current.invalidSelectedIds).toEqual([]);
     expect(result.current.canConfirm).toBe(true);
   });
@@ -109,6 +109,27 @@ describe('useProposalAwards', () => {
     expect(result.current.isValid('garden')).toBe(false);
     expect(result.current.invalidSelectedIds).toEqual([]);
     expect(result.current.canConfirm).toBe(true);
+  });
+
+  it('awards a proposal that asked for nothing its 0, in its own currency', () => {
+    const free = proposal('free', { amount: 0, currency: 'EUR' });
+    const { result } = renderAwards({
+      proposals: [solar, free],
+      selectedIds: ['solar', 'free'],
+    });
+
+    expect(result.current.amounts.get('free')).toBe(0);
+    expect(result.current.getRequested('free')).toEqual({
+      amount: 0,
+      currency: 'EUR',
+    });
+    expect(result.current.getCurrency('free')).toBe('EUR');
+    expect(result.current.hasAdjusted('free')).toBe(false);
+    expect(result.current.invalidSelectedIds).toEqual([]);
+    expect(result.current.allocations()).toEqual([
+      { proposalId: 'solar', amount: 12000 },
+      { proposalId: 'free', amount: 0 },
+    ]);
   });
 
   it('treats a selected proposal without a requested budget as invalid until an amount is typed', () => {

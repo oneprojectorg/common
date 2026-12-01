@@ -1343,7 +1343,7 @@
       "sentTimeAgo": "أُرسل {timeAgo}",
       "selectedProposalsHeading": "المقترحات المُختارة",
       "awardAmountsDescription": "سيرى جميع المشاركين المقترحات المختارة والمبلغ الممنوح لكل منها.",
-      "awardedAmountError": "أدخل مبلغًا أكبر من 0",
+      "awardedAmountError": "أدخل مبلغًا يساوي 0 أو أكثر",
       "awardLabel": "الجائزة",
       "awardForProposalLabel": "الجائزة لـ {title}",
       "requestedAmount": "المطلوب {amount}",

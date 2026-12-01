@@ -427,7 +427,7 @@ function parseAllocations({
       throw new ValidationError(
         parsed.error.issues[0]?.path[0] === 'proposalId'
           ? `Awarded amount names an invalid proposal id: ${proposalId}`
-          : `Awarded amount for proposal ${proposalId} must be a number greater than 0`,
+          : `Awarded amount for proposal ${proposalId} must be a number of 0 or more`,
       );
     }
     if (!selected.has(proposalId)) {
