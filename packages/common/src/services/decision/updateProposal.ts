@@ -310,12 +310,13 @@ export async function assertProposalUpdateAccess({
     }
   }
 
-  const proposalRoles = await getProfileAccessRoles({
-    user: { id: user.id },
-    profileId: proposal.profileId,
-  });
-
-  if (!canEditProposalContent(proposalRoles)) {
+  if (
+    !(await canEditProposalContent({
+      user: { id: user.id },
+      proposal,
+      instance: processInstance,
+    }))
+  ) {
     throw new UnauthorizedError("You don't have access to do this");
   }
 

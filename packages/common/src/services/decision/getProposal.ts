@@ -327,7 +327,11 @@ export const getPermissionsOnProposal = async ({
   return {
     access,
     isEditable:
-      canEditProposalContent(roles) && (await isStatusEditable({ proposal })),
+      (await canEditProposalContent({
+        user,
+        proposal,
+        instance: proposal.processInstance,
+      })) && (await isStatusEditable({ proposal })),
   };
 };
 
