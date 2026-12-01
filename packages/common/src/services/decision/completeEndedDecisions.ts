@@ -1,15 +1,14 @@
-import { db, eq } from '@op/db/client';
+import { type DbClient, db, eq } from '@op/db/client';
 import { ProcessStatus, processInstances } from '@op/db/schema';
 import { logger } from '@op/logging';
 
-import {
-  SelectionAwaitingApprovalError,
-  assertInboundSelectionApproved,
-} from './advancePhase';
 import { invalidateDecisionInstance } from './decisionCache';
+import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { resolvePhases, resolvePhasesForAll } from './instancePhases';
 import { lockProcessInstanceOrThrow } from './lockProcessInstance';
+import type { PhaseInstanceData } from './schemas/instanceData';
 import { isDecisionComplete } from './utils/decisionCompletion';
+import { getPreviousPhases } from './utils/phaseOrder';
 
 export interface CompleteEndedDecisionsResult {
   completed: number;
@@ -54,12 +53,6 @@ export async function completeEndedDecisions({
       result.completed++;
       await invalidateDecisionInstance(instance.id);
     } catch (error) {
-      // The admin's confirmation needs a published instance; the sweep after
-      // the confirm completes the decision.
-      if (error instanceof SelectionAwaitingApprovalError) {
-        continue;
-      }
-
       result.failed++;
       result.errors.push({
         processInstanceId: instance.id,
@@ -78,7 +71,7 @@ export async function completeEndedDecisions({
 /**
  * The scan above runs on a snapshot, so the write re-reads the status and
  * phases under the lock every phase writer takes. False means the decision
- * no longer qualifies.
+ * no longer qualifies, or its last phase's selection still awaits an admin.
  */
 const completeDecisionWithLock = ({
   instanceId,
@@ -102,11 +95,17 @@ const completeDecisionWithLock = ({
       return false;
     }
 
-    await assertInboundSelectionApproved({
-      db: tx,
-      instanceId,
-      phaseId: currentStateId,
-    });
+    if (
+      await awaitsSelectionConfirmation({
+        dbClient: tx,
+        instanceId,
+        instanceData: locked.instanceData,
+        currentStateId,
+        phases,
+      })
+    ) {
+      return false;
+    }
 
     await tx
       .update(processInstances)
@@ -115,3 +114,53 @@ const completeDecisionWithLock = ({
 
     return true;
   });
+
+/**
+ * An unconfirmed selection into the ended phase defers completion while an
+ * admin can still act on it, because `submitManualSelection` needs a
+ * published instance: picks held for approval, or a configured pipeline
+ * whose candidates an admin can still select. An empty selection with
+ * nothing left to pick can never be confirmed, so it does not hold the
+ * decision open.
+ */
+const awaitsSelectionConfirmation = async ({
+  dbClient,
+  instanceId,
+  instanceData,
+  currentStateId,
+  phases,
+}: {
+  dbClient: DbClient;
+  instanceId: string;
+  instanceData: unknown;
+  currentStateId: string;
+  phases: PhaseInstanceData[];
+}): Promise<boolean> => {
+  const inbound = await dbClient.query.stateTransitionHistory.findFirst({
+    where: { processInstanceId: instanceId, toStateId: currentStateId },
+    orderBy: { transitionedAt: 'desc' },
+    columns: { selectionConfirmedAt: true },
+    with: {
+      transitionProposals: { columns: { proposalId: true }, limit: 1 },
+    },
+  });
+  if (!inbound || inbound.selectionConfirmedAt !== null) {
+    return false;
+  }
+
+  if (inbound.transitionProposals.length > 0) {
+    return true;
+  }
+
+  const previousPhase = getPreviousPhases({ phases }, currentStateId).at(-1);
+  if (!previousPhase?.selectionPipeline) {
+    return false;
+  }
+
+  const candidateIds = await getProposalIdsForPhase({
+    instance: { id: instanceId, instanceData, currentStateId },
+    phaseId: previousPhase.phaseId,
+    db: dbClient,
+  });
+  return candidateIds.length > 0;
+};
