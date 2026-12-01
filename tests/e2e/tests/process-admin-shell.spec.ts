@@ -43,8 +43,14 @@ test.describe('Process admin shell', () => {
       }),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByRole('link', { name: 'Back to editor' }),
-    ).toHaveAttribute('href', new RegExp(`/decisions/${instance.slug}/edit$`));
+      authenticatedPage.getByRole('button', { name: 'Settings' }),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('button', { name: 'Toggle sidebar' }),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByRole('link', { name: 'Save and exit' }),
+    ).toHaveCount(0);
   });
 
   test('a participant who is not an admin cannot open the manage page', async ({
