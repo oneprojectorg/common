@@ -65,7 +65,7 @@ export const signUpNonAllowlistedUser = (onTestFinished: RegisterCleanup) =>
 /** Inserts an allow-list entry for the email and registers its teardown. */
 export const inviteEmail = async (
   email: string,
-  onTestFinished: RegisterCleanup,
+  onTestFinished: (fn: () => Promise<void>) => void,
 ) => {
   await db.insert(allowList).values({ email });
   onTestFinished(async () => {

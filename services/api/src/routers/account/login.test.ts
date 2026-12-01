@@ -3,8 +3,6 @@ import {
   signUpAllowlistedUser,
   signUpNonAllowlistedUser,
 } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
-import { allowList } from '@op/db/schema';
 import { randomUUID } from 'crypto';
 import { describe, expect, it } from 'vitest';
 
@@ -35,10 +33,7 @@ const loginInvited = async (
   onTestFinished: GatingTestCtx['onTestFinished'],
 ) => {
   const email = `gate-${randomUUID()}@example.com`;
-  await db.insert(allowList).values({ email });
-  onTestFinished(async () => {
-    await db.delete(allowList).where(eq(allowList.email, email));
-  });
+  await inviteEmail(email, onTestFinished);
   return caller.account.login({ email, usingOAuth: true });
 };
 

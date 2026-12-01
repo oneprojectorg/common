@@ -134,9 +134,7 @@ export async function teardown() {
     .delete(schema.authUsers)
     .where(inArray(schema.authUsers.id, [...GLOBAL_USER_IDS]));
 
-  // Delete the allow-list entries that the user fixtures add for the network
-  // test domain (see networkMember.ts). Those fixtures register no per-test
-  // teardown for them.
+  // Delete the fixture allow-list entries from networkMember.ts.
   await db
     .delete(schema.allowList)
     .where(ilike(schema.allowList.email, `%@${NETWORK_TEST_EMAIL_DOMAIN}`));

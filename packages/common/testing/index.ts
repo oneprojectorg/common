@@ -1,4 +1,7 @@
-export { TEST_USER_DEFAULT_PASSWORD } from './constants';
+export {
+  NETWORK_TEST_EMAIL_DOMAIN,
+  TEST_USER_DEFAULT_PASSWORD,
+} from './constants';
 export {
   createIsolatedSession,
   createIsolatedTestClient,

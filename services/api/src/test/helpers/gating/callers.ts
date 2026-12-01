@@ -1,4 +1,5 @@
 import { parsePhoneNumber } from '@op/common';
+import { NETWORK_TEST_EMAIL_DOMAIN } from '@op/common/testing';
 import { db } from '@op/db/client';
 import { profiles, users } from '@op/db/schema';
 import { inArray } from 'drizzle-orm';
@@ -131,7 +132,7 @@ export const createGatingCallers = (
       email ? existingCaller(email) : freshCaller('example.com'),
 
     networkJwt: async (email?: string) =>
-      email ? existingCaller(email) : freshCaller('oneproject.org'),
+      email ? existingCaller(email) : freshCaller(NETWORK_TEST_EMAIL_DOMAIN),
 
     phoneJwt: async () => {
       const { session, authUserId } = await createPhoneAccount();
