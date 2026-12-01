@@ -50,7 +50,6 @@ export function getAdminPhaseKind(phase: DecisionPhase): AdminPhaseKind {
   return 'Results';
 }
 
-/** The kinds the add-phase menu offers: every kind but a single-use one the process already has. */
 export function getAddablePhaseKinds(
   phases: DecisionPhase[],
 ): AdminPhaseKind[] {
