@@ -15,8 +15,6 @@ export type AuthEmailSend =
     }
   | { to: string; kind: 'emailChangedNotice'; newEmail: string };
 
-export type AuthEmailKind = AuthEmailSend['kind'];
-
 export interface AuthEmailHookParams {
   rawBody: string;
   headers: Headers;

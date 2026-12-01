@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Text } from 'react-email';
 
 import EmailTemplate from '../components/EmailTemplate';
@@ -14,6 +15,12 @@ interface OPEmailChangeConfirmEmailProps {
   bothCodesNeeded: boolean;
 }
 
+interface RecipientCopy {
+  intro: ReactNode;
+  otherCode: string;
+  ignore: string;
+}
+
 /** The `email_change` auth email for an account that already has an email. */
 export const OPEmailChangeConfirmEmail = ({
   token,
@@ -21,37 +28,23 @@ export const OPEmailChangeConfirmEmail = ({
   newEmail,
   bothCodesNeeded,
 }: OPEmailChangeConfirmEmailProps) => {
+  const copy = recipientCopy(newEmail)[recipient];
+
   return (
     <EmailTemplate previewText="Your Common confirmation code">
       <Header>Confirm your email change</Header>
-      {recipient === 'current' ? (
-        <Text className="mt-8 text-lg">
-          You asked to change the email on your Common account to{' '}
-          <strong>{newEmail}</strong>. Enter the code below in your open browser
-          window.
-        </Text>
-      ) : (
-        <Text className="mt-8 text-lg">
-          Enter the code below in your open browser window to use this address
-          for your Common account.
-        </Text>
-      )}
+      <Text className="mt-8 text-lg">{copy.intro}</Text>
 
       <OtpCode token={token} />
 
       {bothCodesNeeded ? (
         <Text className="text-lg">
-          {recipient === 'current'
-            ? `We also sent a code to ${newEmail}. The change goes through only once you enter both codes.`
-            : 'We also sent a code to your current email. The change goes through only once you enter both codes.'}
+          {copy.otherCode} The change goes through only once you enter both
+          codes.
         </Text>
       ) : null}
 
-      <Text className="text-lg">
-        {recipient === 'current'
-          ? 'If you didn’t ask for this, ignore this email. Your email stays the same.'
-          : 'If you didn’t expect this email, ignore it. Someone may have typed your address by mistake.'}
-      </Text>
+      <Text className="text-lg">{copy.ignore}</Text>
 
       <OtpFootnote />
     </EmailTemplate>
@@ -68,3 +61,28 @@ OPEmailChangeConfirmEmail.PreviewProps = {
 } satisfies OPEmailChangeConfirmEmailProps;
 
 export default OPEmailChangeConfirmEmail;
+
+// The other-code line names what is needed, not what was sent: the other send can fail.
+const recipientCopy = (
+  newEmail: string,
+): Record<OPEmailChangeConfirmEmailProps['recipient'], RecipientCopy> => ({
+  current: {
+    intro: (
+      <>
+        You asked to change the email on your Common account to{' '}
+        <strong>{newEmail}</strong>. Enter the code below in your open browser
+        window.
+      </>
+    ),
+    otherCode: `You’ll also need the code sent to ${newEmail}.`,
+    ignore:
+      'If you didn’t ask for this, ignore this email. Your email stays the same.',
+  },
+  new: {
+    intro:
+      'Enter the code below in your open browser window to use this address for your Common account.',
+    otherCode: 'You’ll also need the code sent to the account’s current email.',
+    ignore:
+      'If you didn’t expect this email, ignore it. Someone may have typed your address by mistake.',
+  },
+});

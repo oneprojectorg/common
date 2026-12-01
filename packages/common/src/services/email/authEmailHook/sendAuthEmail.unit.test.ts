@@ -78,8 +78,10 @@ describe('sendAuthEmail', () => {
     const html = await render(send.component());
     expect(html).toContain('4815162342');
     expect(html).toContain('<strong>new@example.org</strong>');
-    expect(html).toContain('We also sent a code to new@example.org');
+    expect(html).toContain('also need the code sent to new@example.org');
     expect(html).toContain('Your email stays the same');
+    expect(html).not.toContain('the account’s current email');
+    expect(html).not.toContain('Someone may have typed your address');
   });
 
   it('tells the new address only what it needs, with no mention of the account', async () => {
@@ -94,9 +96,12 @@ describe('sendAuthEmail', () => {
 
     const html = await render(lastSend().component());
     expect(html).toContain('4815162342');
-    expect(html).toContain('We also sent a code to your current email');
+    expect(html).toContain(
+      'also need the code sent to the account’s current email',
+    );
     expect(html).toContain('Someone may have typed your address by mistake');
     expect(html).not.toContain('Your email stays the same');
+    expect(html).not.toContain('You asked to change the email');
   });
 
   it('leaves out the second-code line when only the new address gets a code', async () => {
@@ -111,7 +116,7 @@ describe('sendAuthEmail', () => {
 
     const html = await render(lastSend().component());
     expect(html).toContain('4815162342');
-    expect(html).not.toContain('We also sent a code');
+    expect(html).not.toContain('also need the code');
   });
 
   it('renders the email-changed notice with the new address and no code', async () => {
@@ -126,7 +131,9 @@ describe('sendAuthEmail', () => {
     expect(send.subject).toBe('Your Common email was changed');
 
     const html = await render(send.component());
-    expect(html).toContain('new@example.org');
+    expect(html).toContain('was changed from this address to');
+    expect(html).toContain('<strong>new@example.org</strong>');
+    expect(html).toContain('If you didn’t make this change');
     expect(html).not.toContain('{{ .Token }}');
   });
 });

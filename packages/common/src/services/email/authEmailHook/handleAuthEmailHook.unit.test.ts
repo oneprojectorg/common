@@ -201,18 +201,26 @@ describe('handleAuthEmailHook', () => {
     ]);
   });
 
-  it('refuses an email-changed notice without an old address', async () => {
-    const result = await run(
-      signedRequest(
-        payload('email_changed_notification', {
-          emailData: { token: '', old_email: '' },
-        }),
-      ),
-    );
+  it.each([
+    ['an empty old address', { email: 'new@example.org' }, { old_email: '' }],
+    ['no old address', { email: 'new@example.org' }, { old_email: null }],
+    ['no new address', { email: null }, { old_email: 'old@example.org' }],
+  ])(
+    'refuses an email-changed notice with %s',
+    async (_case, user, emailData) => {
+      const result = await run(
+        signedRequest(
+          payload('email_changed_notification', {
+            user,
+            emailData: { token: '', ...emailData },
+          }),
+        ),
+      );
 
-    expect(result.status).toBe(400);
-    expect(sendAuthEmail).not.toHaveBeenCalled();
-  });
+      expect(result.status).toBe(400);
+      expect(sendAuthEmail).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses a security notification this app does not send', async () => {
     const result = await run(
@@ -238,6 +246,26 @@ describe('handleAuthEmailHook', () => {
     expect(result.status).toBe(400);
     expect(sendAuthEmail).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['an account with an email', 'person@example.org'],
+    ['an anonymous account', null],
+  ])(
+    'refuses an email change with codes but no new address, for %s',
+    async (_case, email) => {
+      const result = await run(
+        signedRequest(
+          payload('email_change', {
+            user: { email, new_email: null },
+            emailData: { token: '1111111111', token_new: '2222222222' },
+          }),
+        ),
+      );
+
+      expect(result.status).toBe(400);
+      expect(sendAuthEmail).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses an action type this app never triggers', async () => {
     const result = await run(signedRequest(payload('recovery')));
@@ -310,21 +338,29 @@ describe('handleAuthEmailHook', () => {
     expect(result.body).toMatchObject({ error: { http_code: 500 } });
   });
 
-  it('still attempts both email-change sends and answers 500 when one fails', async () => {
-    sendAuthEmail
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(new Error('smtp down'));
+  it.each([
+    ['the current-address send', 0],
+    ['the new-address send', 1],
+  ])(
+    'still attempts both email-change sends and answers 500 when %s fails',
+    async (_case, failingIndex) => {
+      sendAuthEmail.mockImplementation(async () => {
+        if (sendAuthEmail.mock.calls.length - 1 === failingIndex) {
+          throw new Error('smtp down');
+        }
+      });
 
-    const result = await run(
-      signedRequest(
-        payload('email_change', {
-          user: { new_email: 'new@example.org' },
-          emailData: { token: '1111111111', token_new: '2222222222' },
-        }),
-      ),
-    );
+      const result = await run(
+        signedRequest(
+          payload('email_change', {
+            user: { new_email: 'new@example.org' },
+            emailData: { token: '1111111111', token_new: '2222222222' },
+          }),
+        ),
+      );
 
-    expect(result.status).toBe(500);
-    expect(sendAuthEmail).toHaveBeenCalledTimes(2);
-  });
+      expect(result.status).toBe(500);
+      expect(sendAuthEmail).toHaveBeenCalledTimes(2);
+    },
+  );
 });
