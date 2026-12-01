@@ -66,6 +66,27 @@ export function decisionProposalDevelopHref({
     : href;
 }
 
+/**
+ * The page the editor was opened from when it is the decision's root screen,
+ * with any query (such as a category page); otherwise the root screen. Only the
+ * query may vary, so the value cannot lead to another page.
+ */
+export function getDevelopBackHref({
+  decisionSlug,
+  from,
+}: {
+  decisionSlug: string;
+  from: string | null;
+}): string {
+  const rootHref = `/decisions/${decisionSlug}/current`;
+
+  if (from === rootHref || from?.startsWith(`${rootHref}?`)) {
+    return from;
+  }
+
+  return rootHref;
+}
+
 export function proposalReviewsHref(route: ProposalRoute): string {
   return `${proposalHref(route)}/reviews`;
 }

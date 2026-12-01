@@ -78,7 +78,7 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   usePathname: () => '/en/decisions/decision/current',
-  useSearchParams: () => new URLSearchParams('category=parks'),
+  useSearchParams: () => new URLSearchParams('developCategory=parks'),
 }));
 
 vi.mock('../proposalReviewDecoration', () => ({
@@ -224,7 +224,7 @@ describe('DevelopAdminCategoryPage', () => {
     ).toHaveProperty(
       'href',
       expect.stringContaining(
-        '/decisions/decision/proposal/draft-entry-profile/develop?from=%2Fdecisions%2Fdecision%2Fcurrent%3Fcategory%3Dparks',
+        '/decisions/decision/proposal/draft-entry-profile/develop?from=%2Fdecisions%2Fdecision%2Fcurrent%3FdevelopCategory%3Dparks',
       ),
     );
     screen.getByRole('button', { name: 'Advance Draft source' }).click();

@@ -25,7 +25,11 @@ import { DocumentNotAvailable } from '../DocumentNotAvailable';
 import { compileProposalSchema } from '../forms/proposal';
 import { getSchemaName } from '../getSchemaName';
 import { ProposalFormRenderer } from '../proposalEditor/ProposalFormRenderer';
-import { DEVELOP_FROM_PARAM, decisionRootHref } from '../proposalHrefs';
+import {
+  DEVELOP_FROM_PARAM,
+  decisionRootHref,
+  getDevelopBackHref,
+} from '../proposalHrefs';
 import { useLiveProposalDocument } from '../useLiveProposalDocument';
 import { DevelopProposalEditor } from './DevelopProposalEditor';
 import { DevelopProposalFrame } from './DevelopProposalFrame';
@@ -413,27 +417,6 @@ function getStoredFragments(
       ([key, fragment]) => [key, isJsonContent(fragment) ? fragment : null],
     ),
   );
-}
-
-/**
- * The page the editor was opened from when it is the decision's root screen,
- * with any query (such as a category page); otherwise the root screen. Only the
- * query may vary, so the value cannot lead to another page.
- */
-function getDevelopBackHref({
-  decisionSlug,
-  from,
-}: {
-  decisionSlug: string;
-  from: string | null;
-}): string {
-  const rootHref = `/decisions/${decisionSlug}/current`;
-
-  if (from === rootHref || from?.startsWith(`${rootHref}?`)) {
-    return from;
-  }
-
-  return rootHref;
 }
 
 function isJsonContent(value: unknown): value is JSONContent {
