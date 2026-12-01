@@ -2272,7 +2272,24 @@
         "blindReviewConfirmAction": "Kikapcsolás",
         "revisionRequests": "Átdolgozási kérések",
         "revisionRequestsDescription": "Az értékelők módosításra visszaküldhetnek egy javaslatot."
-      }
+      },
+      "reviewAllocationTitle": "Értékelések elosztása",
+      "reviewAllocationChange": "Az értékelések elosztásának módosítása",
+      "reviewAllocationQuestion": "Hogyan osszuk el a javaslatokat értékelésre?",
+      "reviewAllocationMode": {
+        "open": "Mindenki számára nyitott",
+        "openDescription": "Bármelyik értékelő bármelyik javaslatot értékelheti.",
+        "evenly": "Egyenlő elosztás",
+        "evenlyDescription": "A javaslatokat egyenlően osztja el az értékelők között.",
+        "group": "Javaslatkategória szerint",
+        "groupDescription": "A javaslatokat kategória szerint rendeli az értékelőkhöz.",
+        "manual": "Kézzel osztom ki",
+        "manualDescription": "Ön választja ki az értékelőket minden javaslathoz."
+      },
+      "reviewsStartedTitle": "Az értékelések már elkezdődtek",
+      "reviewsStartedDescription": "Valaki már befejezett egy értékelést. Az értékelők megtartják a már kiosztott javaslataikat; az új elosztás az ettől kezdve ebbe a szakaszba érkező javaslatokra vonatkozik.",
+      "reviewsStartedKeep": "Maradjon így",
+      "reviewsStartedChange": "Módosítás mégis"
     }
   },
   "loadingProgress": "Betöltés...",
@@ -2385,5 +2402,6 @@
     "smsComingSoon": "Az SMS-értesítések hamarosan érkeznek."
   },
   "Alpha": "Alfa",
-  "Exit": "Kilépés"
+  "Exit": "Kilépés",
+  "Change": "Módosítás"
 }

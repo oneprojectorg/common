@@ -79,6 +79,9 @@ vi.mock('@op/api/client', () => ({
           ];
         },
       },
+      listPhaseReviewAssignments: {
+        useSuspenseQuery: () => [{ reviewers: [] }],
+      },
       updatePhase: {
         useMutation: (hook: SaveHook) => {
           query.saveHook = hook;
@@ -1479,6 +1482,53 @@ describe('ProcessAdminPhasePage', () => {
     for (const option of screen.getAllByRole('switch')) {
       expect(option.hasAttribute('data-disabled')).toBe(false);
     }
+  });
+
+  it('saves a review allocation chosen on a review phase with the phase', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change review allocation' }),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: /Divide evenly/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            reviews: {
+              submit: true,
+              policy: 'single_reviewer',
+              scope: 'all',
+            },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('has no review allocation card on a voting phase', () => {
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    expect(screen.queryByText('Review allocation')).toBeNull();
+  });
+
+  it('locks the review allocation of a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Change review allocation' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
   });
 });
 

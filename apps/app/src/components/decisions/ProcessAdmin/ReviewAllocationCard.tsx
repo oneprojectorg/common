@@ -1,0 +1,266 @@
+'use client';
+
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { trpc } from '@op/api/client';
+import type { PhaseRules } from '@op/api/encoders';
+import { resolveReviewSettings } from '@op/common/client';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@op/sense/AlertDialog';
+import { Button } from '@op/sense/Button';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@op/sense/Dialog';
+import { OptionBox } from '@op/sense/OptionBox';
+import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
+import { Suspense, useId, useState } from 'react';
+
+import { useTranslations } from '@/lib/i18n';
+
+import { SettingsCard } from './ProcessAdminPhaseSettings';
+
+type ReviewsConfig = Parameters<typeof resolveReviewSettings>[0]['config'];
+
+type ReviewAllocationMode = 'open' | 'evenly' | 'group' | 'manual';
+
+type ReviewAllocationProps = {
+  rules: PhaseRules;
+  savedRules: PhaseRules;
+  /** The process-wide review settings older decisions keep; a policy the phase leaves unset falls back to them. */
+  reviewsConfig: ReviewsConfig;
+  disabled: boolean;
+  onChange: (patch: PhaseRules) => void;
+};
+
+const REVIEW_ALLOCATION_MODES: ReviewAllocationMode[] = [
+  'open',
+  'evenly',
+  'group',
+  'manual',
+];
+
+const MODE_RULES = {
+  open: { policy: 'full_coverage', scope: 'all' },
+  evenly: { policy: 'single_reviewer', scope: 'all' },
+  group: { policy: 'full_coverage', scope: 'by_category' },
+  manual: { policy: 'none', scope: 'all' },
+} satisfies Record<ReviewAllocationMode, PhaseRules['reviews']>;
+
+export function ReviewAllocationCard({
+  processInstanceId,
+  phaseId,
+  isCurrentPhase,
+  ...props
+}: ReviewAllocationProps & {
+  processInstanceId: string;
+  phaseId: string;
+  /** Only the current phase can hold reviews, so only it is checked for finished ones. */
+  isCurrentPhase: boolean;
+}) {
+  if (!isCurrentPhase) {
+    return <ReviewAllocation {...props} hasFinishedReviews={false} />;
+  }
+
+  return (
+    <APIErrorBoundary
+      fallbacks={{
+        default: () => <ReviewAllocation {...props} hasFinishedReviews />,
+      }}
+    >
+      <Suspense
+        fallback={<ReviewAllocation {...props} disabled hasFinishedReviews />}
+      >
+        <CurrentPhaseReviewAllocation
+          {...props}
+          processInstanceId={processInstanceId}
+          phaseId={phaseId}
+        />
+      </Suspense>
+    </APIErrorBoundary>
+  );
+}
+
+function CurrentPhaseReviewAllocation({
+  processInstanceId,
+  phaseId,
+  ...props
+}: ReviewAllocationProps & { processInstanceId: string; phaseId: string }) {
+  const [assignments] =
+    trpc.decision.listPhaseReviewAssignments.useSuspenseQuery({
+      processInstanceId,
+      phaseId,
+    });
+  const hasFinishedReviews = assignments.reviewers.some(
+    (reviewer) => reviewer.submittedCount > 0,
+  );
+
+  return (
+    <ReviewAllocation {...props} hasFinishedReviews={hasFinishedReviews} />
+  );
+}
+
+function ReviewAllocation({
+  rules,
+  savedRules,
+  reviewsConfig,
+  disabled,
+  hasFinishedReviews,
+  onChange,
+}: ReviewAllocationProps & { hasFinishedReviews: boolean }) {
+  const t = useTranslations('decisions.processAdmin');
+  const tShared = useTranslations();
+  const mode = getReviewAllocationMode(rules, reviewsConfig);
+  const [isChoosing, setIsChoosing] = useState(false);
+  const [choice, setChoice] = useState(mode);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const optionIdPrefix = useId();
+  const questionId = useId();
+
+  const apply = () => {
+    onChange(getModePatch(choice, savedRules, reviewsConfig));
+    setIsChoosing(false);
+    setIsConfirming(false);
+  };
+
+  return (
+    <SettingsCard title={t('reviewAllocationTitle')}>
+      <div aria-live="polite" className="flex flex-col gap-1">
+        <p className="font-medium">{t(`reviewAllocationMode.${mode}`)}</p>
+        <p className="text-sm text-muted-foreground">
+          {t(`reviewAllocationMode.${mode}Description`)}
+        </p>
+      </div>
+      <Button
+        variant="link"
+        className="self-start px-0"
+        disabled={disabled}
+        aria-label={t('reviewAllocationChange')}
+        onClick={() => {
+          setChoice(mode);
+          setIsChoosing(true);
+        }}
+      >
+        {tShared('Change')}
+      </Button>
+      <Dialog open={isChoosing} onOpenChange={setIsChoosing}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('reviewAllocationTitle')}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-3 px-6 py-4">
+            <p id={questionId} className="text-muted-foreground">
+              {t('reviewAllocationQuestion')}
+            </p>
+            <RadioGroup
+              value={choice}
+              onValueChange={(value) => {
+                const next = REVIEW_ALLOCATION_MODES.find(
+                  (candidate) => candidate === value,
+                );
+                if (next) {
+                  setChoice(next);
+                }
+              }}
+              aria-labelledby={questionId}
+              className="gap-3"
+            >
+              {REVIEW_ALLOCATION_MODES.map((option) => (
+                <OptionBox
+                  key={option}
+                  htmlFor={`${optionIdPrefix}-${option}`}
+                  control={
+                    <RadioGroupItem
+                      id={`${optionIdPrefix}-${option}`}
+                      value={option}
+                    />
+                  }
+                  label={t(`reviewAllocationMode.${option}`)}
+                  description={t(`reviewAllocationMode.${option}Description`)}
+                  className="rounded-xl p-4"
+                />
+              ))}
+            </RadioGroup>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsChoosing(false)}>
+              {tShared('Cancel')}
+            </Button>
+            <Button
+              disabled={choice === mode}
+              onClick={() => {
+                if (hasFinishedReviews) {
+                  setIsConfirming(true);
+                } else {
+                  apply();
+                }
+              }}
+            >
+              {tShared('Done')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('reviewsStartedTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('reviewsStartedDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('reviewsStartedKeep')}</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={apply}>
+              {t('reviewsStartedChange')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </SettingsCard>
+  );
+}
+
+function getReviewAllocationMode(
+  rules: PhaseRules,
+  reviewsConfig: ReviewsConfig,
+): ReviewAllocationMode {
+  const { policy, scope } = resolveReviewSettings(
+    { config: reviewsConfig, phases: [{ phaseId: 'phase', rules }] },
+    'phase',
+  );
+  if (policy === 'none') {
+    return 'manual';
+  }
+  if (scope === 'by_category') {
+    return 'group';
+  }
+  return policy === 'single_reviewer' ? 'evenly' : 'open';
+}
+
+/** Choosing the saved mode restores the saved rules as they were stored, so it is not an edit. */
+function getModePatch(
+  mode: ReviewAllocationMode,
+  savedRules: PhaseRules,
+  reviewsConfig: ReviewsConfig,
+): PhaseRules {
+  if (mode === getReviewAllocationMode(savedRules, reviewsConfig)) {
+    return {
+      reviews: {
+        policy: savedRules.reviews?.policy,
+        scope: savedRules.reviews?.scope,
+      },
+    };
+  }
+  return { reviews: MODE_RULES[mode] };
+}

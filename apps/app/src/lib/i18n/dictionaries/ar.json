@@ -2272,7 +2272,24 @@
         "blindReviewConfirmAction": "إيقاف",
         "revisionRequests": "طلبات التعديل",
         "revisionRequestsDescription": "يمكن للمراجعين إعادة مقترح لإجراء تغييرات عليه."
-      }
+      },
+      "reviewAllocationTitle": "توزيع المراجعات",
+      "reviewAllocationChange": "تغيير توزيع المراجعات",
+      "reviewAllocationQuestion": "كيف يجب توزيع المقترحات للمراجعة؟",
+      "reviewAllocationMode": {
+        "open": "مفتوح للجميع",
+        "openDescription": "يمكن لأي مراجع مراجعة أي مقترح.",
+        "evenly": "التقسيم بالتساوي",
+        "evenlyDescription": "توزيع المقترحات بالتساوي على المراجعين.",
+        "group": "حسب فئة المقترح",
+        "groupDescription": "إسناد المقترحات إلى المراجعين حسب الفئة.",
+        "manual": "سأسند يدويًا",
+        "manualDescription": "تختار بنفسك المراجعين لكل مقترح."
+      },
+      "reviewsStartedTitle": "بدأت المراجعات بالفعل",
+      "reviewsStartedDescription": "أنهى شخص ما مراجعة بالفعل. يحتفظ المراجعون بالمقترحات التي لديهم؛ ويُطبَّق التوزيع الجديد على المقترحات التي تصل إلى هذه المرحلة من الآن فصاعدًا.",
+      "reviewsStartedKeep": "إبقاؤه كما هو",
+      "reviewsStartedChange": "تغييره على أي حال"
     }
   },
   "loadingProgress": "جارٍ التحميل...",
@@ -2385,5 +2402,6 @@
     "smsComingSoon": "إشعارات الرسائل النصية القصيرة قادمة قريبًا."
   },
   "Alpha": "ألفا",
-  "Exit": "خروج"
+  "Exit": "خروج",
+  "Change": "تغيير"
 }

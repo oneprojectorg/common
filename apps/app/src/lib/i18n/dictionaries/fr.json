@@ -2272,7 +2272,24 @@
         "blindReviewConfirmAction": "Désactiver",
         "revisionRequests": "Demandes de révision",
         "revisionRequestsDescription": "Les évaluateurs peuvent renvoyer une proposition pour qu’elle soit modifiée."
-      }
+      },
+      "reviewAllocationTitle": "Répartition des évaluations",
+      "reviewAllocationChange": "Modifier la répartition des évaluations",
+      "reviewAllocationQuestion": "Comment les propositions doivent-elles être réparties pour évaluation ?",
+      "reviewAllocationMode": {
+        "open": "Ouverte à tous",
+        "openDescription": "Tout évaluateur peut évaluer n’importe quelle proposition.",
+        "evenly": "Répartir équitablement",
+        "evenlyDescription": "Répartit les propositions équitablement entre les évaluateurs.",
+        "group": "Par catégorie de proposition",
+        "groupDescription": "Attribue les propositions aux évaluateurs selon leur catégorie.",
+        "manual": "J’attribuerai manuellement",
+        "manualDescription": "Vous choisissez vous-même les évaluateurs de chaque proposition."
+      },
+      "reviewsStartedTitle": "Les évaluations ont déjà commencé",
+      "reviewsStartedDescription": "Quelqu’un a déjà terminé une évaluation. Les évaluateurs gardent les propositions qu’ils ont déjà ; la nouvelle répartition s’applique aux propositions qui arrivent dans cette phase à partir de maintenant.",
+      "reviewsStartedKeep": "La garder telle quelle",
+      "reviewsStartedChange": "La modifier quand même"
     }
   },
   "loadingProgress": "En train de charger…",
@@ -2385,5 +2402,6 @@
     "smsComingSoon": "Les notifications par SMS arrivent bientôt."
   },
   "Alpha": "Alpha",
-  "Exit": "Quitter"
+  "Exit": "Quitter",
+  "Change": "Modifier"
 }
