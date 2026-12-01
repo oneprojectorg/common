@@ -26,12 +26,14 @@ type PhaseOption =
 export function PhaseOptionsCard({
   kind,
   rules,
+  savedRules,
   reviewsConfig,
   disabled,
   onChange,
 }: {
   kind: AdminPhaseKind;
   rules: PhaseRules;
+  savedRules: PhaseRules;
   /** The process-wide review settings older decisions keep; a review rule the phase leaves unset falls back to them. */
   reviewsConfig: ReviewsConfig;
   disabled: boolean;
@@ -56,7 +58,9 @@ export function PhaseOptionsCard({
           <Switch
             checked={isOptionOn(rules, option, reviewsConfig)}
             disabled={disabled}
-            onCheckedChange={(on) => onChange(getOptionPatch(option, on))}
+            onCheckedChange={(on) =>
+              onChange(getOptionPatch(option, on, savedRules, reviewsConfig))
+            }
           />
         </ToggleRow>
       ))}
@@ -97,15 +101,44 @@ function isOptionOn(
   }
 }
 
-function getOptionPatch(option: PhaseOption, on: boolean): PhaseRules {
+/** A switch set back to its saved state restores the saved rule as it was stored, so it is not an edit. */
+function getOptionPatch(
+  option: PhaseOption,
+  on: boolean,
+  savedRules: PhaseRules,
+  reviewsConfig: ReviewsConfig,
+): PhaseRules {
+  const isRestore = on === isOptionOn(savedRules, option, reviewsConfig);
   switch (option) {
     case 'privateSubmissions':
-      return { proposals: { defaults: { hidden: on || undefined } } };
+      return {
+        proposals: {
+          defaults: {
+            hidden: isRestore
+              ? savedRules.proposals?.defaults?.hidden
+              : on || undefined,
+          },
+        },
+      };
     case 'editAfterSubmitting':
-      return { proposals: { edit: on || undefined } };
+      return {
+        proposals: {
+          edit: isRestore ? savedRules.proposals?.edit : on || undefined,
+        },
+      };
     case 'blindReview':
-      return { reviews: { openReviews: on ? undefined : true } };
+      return {
+        reviews: {
+          openReviews: isRestore
+            ? savedRules.reviews?.openReviews
+            : !on || undefined,
+        },
+      };
     case 'revisionRequests':
-      return { reviews: { allowRevisions: on } };
+      return {
+        reviews: {
+          allowRevisions: isRestore ? savedRules.reviews?.allowRevisions : on,
+        },
+      };
   }
 }

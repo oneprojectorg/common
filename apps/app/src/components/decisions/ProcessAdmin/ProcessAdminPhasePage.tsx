@@ -233,6 +233,7 @@ function PhaseEditor({
             <PhaseOptionsCard
               kind={kind}
               rules={draft.values.rules}
+              savedRules={draft.savedRules}
               reviewsConfig={reviewsConfig}
               disabled={!canEdit}
               onChange={draft.editRules}

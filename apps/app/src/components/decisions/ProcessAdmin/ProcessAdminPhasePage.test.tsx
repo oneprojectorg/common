@@ -1061,6 +1061,87 @@ describe('ProcessAdminPhasePage', () => {
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
+  it('is clean again once a switch saved as off by the old builder is set back', () => {
+    query.phases = [
+      { ...review, rules: { proposals: { submit: true, edit: false } } },
+    ];
+    renderPage('a1b2c3d4');
+
+    const editAfter = screen.getByRole('switch', {
+      name: 'Edit after submitting',
+    });
+    fireEvent.click(editAfter);
+    fireEvent.click(editAfter);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('is clean again once inherited revision requests are set back', () => {
+    query.config = { reviewsAllowRevisions: false };
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const revisions = screen.getByRole('switch', { name: 'Revision requests' });
+    fireEvent.click(revisions);
+    fireEvent.click(revisions);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('removes a collecting option’s rule when it is switched off', () => {
+    query.phases = [
+      {
+        ...review,
+        rules: {
+          proposals: { submit: true, edit: true, defaults: { hidden: true } },
+        },
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Private submissions' }),
+    );
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Edit after submitting' }),
+    );
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rules: { proposals: { submit: true, defaults: {} } } },
+      },
+    ]);
+  });
+
+  it('removes the open-reviews rule when blind review is switched back on', () => {
+    query.phases = [
+      { ...review, rules: { reviews: { submit: true, openReviews: true } } },
+    ];
+    renderPage('a1b2c3d4');
+
+    const blind = screen.getByRole('switch', { name: 'Blind review' });
+    expect(blind.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(blind);
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      { phaseId: 'row-review', data: { rules: { reviews: { submit: true } } } },
+    ]);
+  });
+
+  it('offers a develop phase the collecting options', () => {
+    query.phases = [{ ...review, rules: { proposals: { develop: true } } }];
+    renderPage('a1b2c3d4');
+
+    expect(
+      screen.getByRole('switch', { name: 'Private submissions' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: 'Edit after submitting' }),
+    ).toBeTruthy();
+  });
+
   it('reads unset revision requests from the process review settings', () => {
     query.config = { reviewsAllowRevisions: false };
     query.phases = [review];
