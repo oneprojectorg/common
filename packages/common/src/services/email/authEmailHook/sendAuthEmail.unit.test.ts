@@ -23,14 +23,21 @@ beforeEach(() => {
   mailer.mockResolvedValue(undefined);
 });
 
+const CODE_EMAIL_COPY = {
+  signup:
+    'Your confirmation code is ready below. Enter it in your open browser window, and',
+  login: 'Your login code is ready below',
+  emailClaim: 'to finish creating your profile',
+};
+
 describe('sendAuthEmail', () => {
   it.each([
-    ['signup', 'Confirm your email', 'Confirm your email'],
-    ['login', 'Your Common login code', 'Login'],
-    ['emailClaim', 'Confirm your email', 'Confirm your email'],
+    ['signup', 'Confirm your email'],
+    ['login', 'Your Common login code'],
+    ['emailClaim', 'Confirm your email'],
   ] as const)(
-    'renders the %s email with its subject and the code',
-    async (kind, subject, heading) => {
+    'renders the %s email with its subject, its own copy and the code',
+    async (kind, subject) => {
       await sendAuthEmail({
         to: 'person@example.org',
         kind,
@@ -44,27 +51,67 @@ describe('sendAuthEmail', () => {
       const html = await render(send.component());
       expect(html).toContain('4815162342');
       expect(html).not.toContain('{{ .Token }}');
-      expect(html).toContain(heading);
+      for (const [otherKind, copy] of Object.entries(CODE_EMAIL_COPY)) {
+        if (otherKind === kind) {
+          expect(html).toContain(copy);
+        } else {
+          expect(html).not.toContain(copy);
+        }
+      }
     },
   );
 
-  it('renders the email-change confirmation with both addresses and the code', async () => {
+  it('tells the current address where the change goes and that both codes are needed', async () => {
     await sendAuthEmail({
-      to: 'new@example.org',
+      to: 'old@example.org',
       kind: 'emailChange',
       token: '4815162342',
-      currentEmail: 'old@example.org',
+      recipient: 'current',
       newEmail: 'new@example.org',
+      bothCodesNeeded: true,
     });
 
     const send = lastSend();
-    expect(send.to).toBe('new@example.org');
+    expect(send.to).toBe('old@example.org');
     expect(send.subject).toBe('Confirm your email change');
 
     const html = await render(send.component());
     expect(html).toContain('4815162342');
-    expect(html).toContain('old@example.org');
-    expect(html).toContain('new@example.org');
+    expect(html).toContain('<strong>new@example.org</strong>');
+    expect(html).toContain('We also sent a code to new@example.org');
+    expect(html).toContain('Your email stays the same');
+  });
+
+  it('tells the new address only what it needs, with no mention of the account', async () => {
+    await sendAuthEmail({
+      to: 'new@example.org',
+      kind: 'emailChange',
+      token: '4815162342',
+      recipient: 'new',
+      newEmail: 'new@example.org',
+      bothCodesNeeded: true,
+    });
+
+    const html = await render(lastSend().component());
+    expect(html).toContain('4815162342');
+    expect(html).toContain('We also sent a code to your current email');
+    expect(html).toContain('Someone may have typed your address by mistake');
+    expect(html).not.toContain('Your email stays the same');
+  });
+
+  it('leaves out the second-code line when only the new address gets a code', async () => {
+    await sendAuthEmail({
+      to: 'new@example.org',
+      kind: 'emailChange',
+      token: '4815162342',
+      recipient: 'new',
+      newEmail: 'new@example.org',
+      bothCodesNeeded: false,
+    });
+
+    const html = await render(lastSend().component());
+    expect(html).toContain('4815162342');
+    expect(html).not.toContain('We also sent a code');
   });
 
   it('renders the email-changed notice with the new address and no code', async () => {

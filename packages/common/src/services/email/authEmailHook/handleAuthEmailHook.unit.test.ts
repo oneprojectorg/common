@@ -118,8 +118,9 @@ describe('handleAuthEmailHook', () => {
         to: 'new@example.org',
         kind: 'emailChange',
         token: '0987654321',
-        currentEmail: 'person@example.org',
+        recipient: 'new',
         newEmail: 'new@example.org',
+        bothCodesNeeded: false,
       },
     ]);
   });
@@ -137,12 +138,45 @@ describe('handleAuthEmailHook', () => {
     expect(result.status).toBe(200);
     const change = {
       kind: 'emailChange',
-      currentEmail: 'person@example.org',
       newEmail: 'new@example.org',
+      bothCodesNeeded: true,
     };
     expect(sentTo()).toEqual([
-      { ...change, to: 'person@example.org', token: '1111111111' },
-      { ...change, to: 'new@example.org', token: '2222222222' },
+      {
+        ...change,
+        to: 'person@example.org',
+        token: '1111111111',
+        recipient: 'current',
+      },
+      {
+        ...change,
+        to: 'new@example.org',
+        token: '2222222222',
+        recipient: 'new',
+      },
+    ]);
+  });
+
+  it('sends only to the new address when GoTrue sends a new-address code alone', async () => {
+    const result = await run(
+      signedRequest(
+        payload('email_change', {
+          user: { new_email: 'new@example.org' },
+          emailData: { token: '', token_new: '2222222222' },
+        }),
+      ),
+    );
+
+    expect(result.status).toBe(200);
+    expect(sentTo()).toEqual([
+      {
+        to: 'new@example.org',
+        kind: 'emailChange',
+        token: '2222222222',
+        recipient: 'new',
+        newEmail: 'new@example.org',
+        bothCodesNeeded: false,
+      },
     ]);
   });
 

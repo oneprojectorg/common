@@ -9,8 +9,9 @@ export type AuthEmailSend =
       to: string;
       kind: 'emailChange';
       token: string;
-      currentEmail: string;
+      recipient: 'current' | 'new';
       newEmail: string;
+      bothCodesNeeded: boolean;
     }
   | { to: string; kind: 'emailChangedNotice'; newEmail: string };
 
@@ -96,16 +97,26 @@ const planSends = ({
       if (!currentEmail) {
         return [{ to: newEmail, kind: 'emailClaim', token: newToken }];
       }
-      const changeTo = (to: string, code: string): AuthEmailSend => ({
-        to,
+      const bothCodesNeeded = Boolean(tokenNew && token);
+      const toNew: AuthEmailSend = {
+        to: newEmail,
         kind: 'emailChange',
-        token: code,
-        currentEmail,
+        token: newToken,
+        recipient: 'new',
         newEmail,
-      });
-      return tokenNew && token
-        ? [changeTo(currentEmail, token), changeTo(newEmail, newToken)]
-        : [changeTo(newEmail, newToken)];
+        bothCodesNeeded,
+      };
+      return bothCodesNeeded
+        ? [
+            {
+              ...toNew,
+              to: currentEmail,
+              token,
+              recipient: 'current',
+            },
+            toNew,
+          ]
+        : [toNew];
     }
     case 'email_changed_notification':
       // `user.email` is already the new address; the notice goes to the old one.

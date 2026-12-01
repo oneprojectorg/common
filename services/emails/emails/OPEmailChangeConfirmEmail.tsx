@@ -7,33 +7,50 @@ import { OtpFootnote } from '../components/OtpFootnote';
 
 interface OPEmailChangeConfirmEmailProps {
   token: string;
-  currentEmail: string;
+  /** The new address is unverified, so its copy never names the current one. */
+  recipient: 'current' | 'new';
   newEmail: string;
+  /** Secure email change: each address got a code and both must be entered. */
+  bothCodesNeeded: boolean;
 }
 
-/**
- * The `email_change` auth email for an account that already has an email.
- * With secure email change on, each address gets its own code in this email.
- */
+/** The `email_change` auth email for an account that already has an email. */
 export const OPEmailChangeConfirmEmail = ({
   token,
-  currentEmail,
+  recipient,
   newEmail,
+  bothCodesNeeded,
 }: OPEmailChangeConfirmEmailProps) => {
   return (
     <EmailTemplate previewText="Your Common confirmation code">
       <Header>Confirm your email change</Header>
-      <Text className="mt-8 text-lg">
-        You asked to change the email on your Common account from{' '}
-        <strong>{currentEmail}</strong> to <strong>{newEmail}</strong>. Enter
-        the code below in your open browser window to confirm the change.
-      </Text>
+      {recipient === 'current' ? (
+        <Text className="mt-8 text-lg">
+          You asked to change the email on your Common account to{' '}
+          <strong>{newEmail}</strong>. Enter the code below in your open browser
+          window.
+        </Text>
+      ) : (
+        <Text className="mt-8 text-lg">
+          Enter the code below in your open browser window to use this address
+          for your Common account.
+        </Text>
+      )}
 
       <OtpCode token={token} />
 
+      {bothCodesNeeded ? (
+        <Text className="text-lg">
+          {recipient === 'current'
+            ? `We also sent a code to ${newEmail}. The change goes through only once you enter both codes.`
+            : 'We also sent a code to your current email. The change goes through only once you enter both codes.'}
+        </Text>
+      ) : null}
+
       <Text className="text-lg">
-        If you didn’t ask for this, ignore this email. Your email stays the
-        same.
+        {recipient === 'current'
+          ? 'If you didn’t ask for this, ignore this email. Your email stays the same.'
+          : 'If you didn’t expect this email, ignore it. Someone may have typed your address by mistake.'}
       </Text>
 
       <OtpFootnote />
@@ -45,8 +62,9 @@ OPEmailChangeConfirmEmail.subject = 'Confirm your email change';
 
 OPEmailChangeConfirmEmail.PreviewProps = {
   token: '2138295687',
-  currentEmail: 'old@example.org',
+  recipient: 'current',
   newEmail: 'new@example.org',
+  bothCodesNeeded: true,
 } satisfies OPEmailChangeConfirmEmailProps;
 
 export default OPEmailChangeConfirmEmail;

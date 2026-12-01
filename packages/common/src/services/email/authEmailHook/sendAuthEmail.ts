@@ -27,8 +27,9 @@ export const sendAuthEmail = async (send: AuthEmailSend): Promise<void> => {
           component: () =>
             Email({
               token: send.token,
-              currentEmail: send.currentEmail,
+              recipient: send.recipient,
               newEmail: send.newEmail,
+              bothCodesNeeded: send.bothCodesNeeded,
             }),
         };
       }
