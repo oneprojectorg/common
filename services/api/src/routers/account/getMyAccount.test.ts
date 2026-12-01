@@ -89,6 +89,28 @@ describe.concurrent('account.getMyAccount: resolution by tier', () => {
     expect(account?.isNetworkMember).toBe(false);
   });
 
+  it('resolves the phone in E.164 for a phone-only account', async ({
+    onTestFinished,
+  }) => {
+    // GoTrue stores the number without the leading `+`; the encoder restores
+    // it so every client reads one format.
+    const callers = createGatingCallers(onTestFinished);
+    const caller = await callers.phoneJwt();
+
+    const account = await caller.account.getMyAccount();
+    expect(account?.phone).toMatch(/^\+1500555\d{4}$/);
+  });
+
+  it('resolves a null phone for an email-only account', async ({
+    onTestFinished,
+  }) => {
+    const callers = createGatingCallers(onTestFinished);
+    const caller = await callers.networkJwt();
+
+    const account = await caller.account.getMyAccount();
+    expect(account?.phone).toBeNull();
+  });
+
   it('reports network membership for a network email', async ({
     onTestFinished,
   }) => {
