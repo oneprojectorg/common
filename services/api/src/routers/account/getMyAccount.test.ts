@@ -97,14 +97,11 @@ describe.concurrent('account.getMyAccount: resolution by tier', () => {
   it('resolves the phone in E.164 for a phone-only account', async ({
     onTestFinished,
   }) => {
-    // GoTrue stores the number without the leading `+`; the encoder restores
-    // it so every client reads one format.
     const callers = createGatingCallers(onTestFinished);
     const caller = await callers.phoneJwt();
 
     const account = await caller.account.getMyAccount();
     expect(account?.phone).toMatch(/^\+1500555\d{4}$/);
-    // GoTrue reports the missing email as '', which must read as null.
     expect(account?.email).toBeNull();
   });
 
@@ -132,10 +129,6 @@ describe.concurrent('account.getMyAccount: resolution by tier', () => {
     }
     const { authUserId } = before;
 
-    // Make the two sources disagree. The sync_user_email trigger is the only
-    // production writer of users.email and cannot be driven from here, so
-    // write the mirror directly and purge the cache so it re-reads the wrong
-    // row. The email must come from the JWT, not the row.
     await db
       .update(users)
       .set({ email: `stale-${task.id}@example.test` })

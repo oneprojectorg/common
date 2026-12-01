@@ -55,9 +55,6 @@ test.describe('Settings — notification preferences', () => {
       supabaseAdmin: admin,
       users: { admin: 1, member: 0 },
     });
-    // The SMS column renders only for an account that holds a confirmed
-    // phone, and the pane reads the real account now, not a mock. The 500
-    // 555 range is reserved for testing; the suffix keeps workers apart.
     const suffix = String(
       (Number.parseInt(randomUUID().slice(0, 8), 16) % 9000) + 1000,
     );

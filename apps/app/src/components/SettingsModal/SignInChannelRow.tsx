@@ -51,7 +51,6 @@ interface SignInChannelRowProps {
     value: string;
     token: string;
   }) => Promise<VerifyChannelCodeResult>;
-  /** Omit to hide the Remove action. */
   onRemove?: () => void;
 }
 
@@ -77,7 +76,6 @@ type Editor =
       error: CodeError | null;
       resent: boolean;
       pending: boolean;
-      /** Double email confirmation: this code went to the current address. */
       forCurrentEmail: boolean;
     }
   | { step: 'remove' };
@@ -121,8 +119,6 @@ export const SignInChannelRow = ({
     setConfirmation({ id: confirmationCount.current, message, tone });
   };
 
-  // Bumped on every open and close, so a request that resolves after Cancel
-  // cannot take over a newly opened editor.
   const editorGeneration = useRef(0);
 
   const close = () => {
@@ -147,7 +143,6 @@ export const SignInChannelRow = ({
     if (mode === 'add') {
       confirm(copy.added, 'success');
     } else if (channel === 'email') {
-      // sent to the old address in case someone else changed it
       confirm(
         t.rich('emailUpdated', { email: value ?? '', value: isolateValue }),
         'success',
@@ -172,8 +167,6 @@ export const SignInChannelRow = ({
       previous?.step === 'code' ? { ...previous, ...patch } : previous,
     );
 
-  // Shared by the enter step and Resend: ask for a code. 'applied' means a
-  // deployment without confirmations applied the change on the spot.
   const sendCode = async (
     draft: string,
   ): Promise<'sent' | 'failed' | 'applied'> => {
@@ -244,8 +237,6 @@ export const SignInChannelRow = ({
     const { mode } = activeEditor;
     const generation = editorGeneration.current;
     setEditor({ ...activeEditor, pending: true, error: null });
-    // The second code of a double confirmation went to the current address,
-    // and GoTrue checks each code against the address it was sent to.
     const result = await onVerifyCode({
       channel,
       value: activeEditor.forCurrentEmail && value ? value : activeEditor.value,
@@ -294,7 +285,6 @@ export const SignInChannelRow = ({
       return;
     }
     if (outcome === 'sent') {
-      // The resend restarts the change, so the next code is for the new value.
       patchCodeStep({
         pending: false,
         code: '',
@@ -566,8 +556,6 @@ const EnterCodeStep = ({
     sendFailed: copy.errors.sendFailed,
   };
 
-  // Email codes come from GoTrue and SMS codes from Twilio Verify, and each
-  // sets its own length on this deployment.
   const codeLength = getAuthOtpLength(channel);
 
   return (
@@ -579,7 +567,6 @@ const EnterCodeStep = ({
     >
       <Field>
         {/* block: the label's default flex row would gap around the address in the sentence */}
-        {/* aria-live: the prompt swaps to the current address mid-flow with no navigation */}
         <FieldLabel
           htmlFor={codeId}
           aria-live="polite"
