@@ -51,6 +51,7 @@ const setPhaseEndDate = async (
 const makeLegacyInstance = async (
   instanceId: string,
   endDates: Record<string, string>,
+  currentStateId?: string,
 ) => {
   const record = await db.query.processInstances.findFirst({
     where: { id: instanceId },
@@ -78,7 +79,13 @@ const makeLegacyInstance = async (
   );
   await db
     .update(processInstances)
-    .set({ instanceData: { ...record.instanceData, phases } })
+    .set({
+      instanceData: {
+        ...record.instanceData,
+        phases,
+        ...(currentStateId ? { currentStateId } : {}),
+      },
+    })
     .where(eq(processInstances.id, instanceId));
 };
 
@@ -402,6 +409,66 @@ describe.concurrent('completeEndedDecisions', () => {
       );
 
     await completeEndedDecisions();
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
+  });
+
+  it('given a legacy instance whose inbound selection was never confirmed, then the sweep still completes it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+      processSchema: {
+        id: 'legacy-held-selection',
+        version: '1.0.0',
+        name: 'Legacy Held Selection',
+        phases: [
+          {
+            id: 'initial',
+            name: 'Initial Phase',
+            rules: {
+              proposals: { submit: true },
+              advancement: { method: 'manual' },
+            },
+            selectionPipeline: { version: '1.0.0', blocks: [] },
+          },
+          {
+            id: 'final',
+            name: 'Final Phase',
+            rules: { advancement: { method: 'manual' } },
+          },
+        ],
+      },
+    });
+    const instanceId = setup.instance.instance.id;
+
+    await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Legacy pick' },
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    const advanced = await testData.advancePhase({
+      instanceId,
+      fromPhaseId: 'initial',
+      toPhaseId: 'final',
+    });
+    expect(advanced).toMatchObject({
+      conflict: false,
+      selectionAwaitingApproval: true,
+    });
+
+    // A legacy instance cannot confirm a selection (`submitManualSelection`
+    // rejects it), so its unconfirmed inbound transition must not hold the
+    // decision open.
+    await makeLegacyInstance(instanceId, { final: PAST }, 'final');
+
+    const swept = await completeEndedDecisions();
+    expect(swept.failed).toBe(0);
     await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
   });
 
