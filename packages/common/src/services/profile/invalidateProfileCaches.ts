@@ -23,57 +23,87 @@ const DECISION_INVALIDATION_CONCURRENCY = 5;
  * Drops every cached copy of a profile's name and images: the account of each
  * user whose cached account embeds it, the organization it belongs to, the
  * decisions it owns or stewards, and the submitter face-pile of every decision
- * its owner submitted a proposal to. Runs after the write has committed, so a
- * failure is logged rather than thrown.
+ * its owner submitted a proposal to. Runs after the write has committed, so
+ * each part is best effort: a failure is logged and the other parts still run.
  */
 export const invalidateProfileCaches = async ({
   profileId,
 }: {
   profileId: string;
 }): Promise<void> => {
-  try {
-    await invalidateAllCopies(profileId);
-  } catch (error) {
-    logger.error('Failed to invalidate profile caches', { error, profileId });
+  const results = await Promise.allSettled([
+    invalidateAccounts(profileId),
+    invalidateOrganization(profileId),
+    invalidateProfileUserCacheForProfile(profileId),
+    invalidateDecisions(profileId),
+  ]);
+
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      logger.error('Failed to invalidate profile caches', {
+        error: result.reason,
+        profileId,
+      });
+    }
   }
 };
 
-const invalidateAllCopies = async (profileId: string) => {
-  const [
-    accountRows,
-    organizationRows,
-    organizationMemberRows,
-    lastOrganizationUserRows,
-    ledInstances,
-    submittedInstances,
-  ] = await Promise.all([
-    db
-      .select({ authUserId: users.authUserId })
-      .from(users)
-      .where(
-        or(
-          eq(users.profileId, profileId),
-          eq(users.currentProfileId, profileId),
+const invalidateAccounts = async (profileId: string): Promise<void> => {
+  const [accountRows, organizationMemberRows, lastOrganizationUserRows] =
+    await Promise.all([
+      db
+        .select({ authUserId: users.authUserId })
+        .from(users)
+        .where(
+          or(
+            eq(users.profileId, profileId),
+            eq(users.currentProfileId, profileId),
+          ),
         ),
-      ),
-    db
-      .select({ id: organizations.id, slug: profiles.slug })
-      .from(organizations)
-      .innerJoin(profiles, eq(profiles.id, organizations.profileId))
-      .where(eq(organizations.profileId, profileId)),
-    db
-      .select({ authUserId: organizationUsers.authUserId })
-      .from(organizationUsers)
-      .innerJoin(
-        organizations,
-        eq(organizations.id, organizationUsers.organizationId),
-      )
-      .where(eq(organizations.profileId, profileId)),
-    db
-      .select({ authUserId: users.authUserId })
-      .from(users)
-      .innerJoin(organizations, eq(organizations.id, users.lastOrgId))
-      .where(eq(organizations.profileId, profileId)),
+      db
+        .select({ authUserId: organizationUsers.authUserId })
+        .from(organizationUsers)
+        .innerJoin(
+          organizations,
+          eq(organizations.id, organizationUsers.organizationId),
+        )
+        .where(eq(organizations.profileId, profileId)),
+      db
+        .select({ authUserId: users.authUserId })
+        .from(users)
+        .innerJoin(organizations, eq(organizations.id, users.lastOrgId))
+        .where(eq(organizations.profileId, profileId)),
+    ]);
+
+  const authUserIds = new Set(
+    [
+      ...accountRows,
+      ...organizationMemberRows,
+      ...lastOrganizationUserRows,
+    ].map((row) => row.authUserId),
+  );
+
+  await invalidateMultiple({
+    type: 'user',
+    paramsList: [...authUserIds].map((authUserId) => [authUserId]),
+  });
+};
+
+const invalidateOrganization = async (profileId: string): Promise<void> => {
+  const organizationRows = await db
+    .select({ slug: profiles.slug })
+    .from(organizations)
+    .innerJoin(profiles, eq(profiles.id, organizations.profileId))
+    .where(eq(organizations.profileId, profileId));
+
+  await invalidateMultiple({
+    type: 'organization',
+    paramsList: organizationRows.map((organization) => [organization.slug]),
+  });
+};
+
+const invalidateDecisions = async (profileId: string): Promise<void> => {
+  const [ownedOrStewardedInstances, submittedInstances] = await Promise.all([
     db
       .select({ id: processInstances.id })
       .from(processInstances)
@@ -98,32 +128,18 @@ const invalidateAllCopies = async (profileId: string) => {
       ),
   ]);
 
-  const accountAuthUserIds = new Set(
-    [
-      ...accountRows,
-      ...organizationMemberRows,
-      ...lastOrganizationUserRows,
-    ].map((row) => row.authUserId),
-  );
   const instanceIds = new Set(
-    [...ledInstances, ...submittedInstances].map((instance) => instance.id),
+    [...ownedOrStewardedInstances, ...submittedInstances].map(
+      (instance) => instance.id,
+    ),
   );
 
-  await Promise.all([
-    invalidateMultiple({
-      type: 'user',
-      paramsList: [...accountAuthUserIds].map((authUserId) => [authUserId]),
-    }),
-    invalidateMultiple({
-      type: 'organization',
-      paramsList: organizationRows.flatMap((organization) => [
-        [organization.id],
-        [organization.slug],
-      ]),
-    }),
-    invalidateProfileUserCacheForProfile(profileId),
-    pMap(instanceIds, (instanceId) => invalidateDecisionInstance(instanceId), {
+  await pMap(
+    instanceIds,
+    (instanceId) => invalidateDecisionInstance(instanceId),
+    {
       concurrency: DECISION_INVALIDATION_CONCURRENCY,
-    }),
-  ]);
+      stopOnError: false,
+    },
+  );
 };

@@ -1,6 +1,7 @@
 import { invalidateMultiple } from '@op/cache';
 import { TestOrganizationDataManager } from '@op/common/testing';
-import { describe, expect, it } from 'vitest';
+import { logger } from '@op/logging';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   accessTierGatingCell,
@@ -88,5 +89,36 @@ describe('platform.admin.updateUserProfile', () => {
       type: 'user',
       paramsList: expect.arrayContaining([[targetUser.authUserId]]),
     });
+  });
+
+  it('saves the profile when cache invalidation fails', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestOrganizationDataManager(task.id, onTestFinished);
+    const { adminUser: platformAdmin } = await testData.createOrganization({
+      users: { admin: 1 },
+      emailDomain: 'oneproject.org',
+    });
+    const { adminUser: targetUser } = await testData.createOrganization({
+      users: { admin: 1 },
+      emailDomain: 'example.com',
+    });
+    const { session } = await createIsolatedSession(platformAdmin.email);
+    const caller = createCaller(await createTestContextWithSession(session));
+    vi.mocked(invalidateMultiple).mockRejectedValueOnce(
+      new Error('Redis unavailable'),
+    );
+
+    const result = await caller.updateUserProfile({
+      authUserId: targetUser.authUserId,
+      data: { name: 'Saved Despite Cache' },
+    });
+
+    expect(result.profile?.name).toBe('Saved Despite Cache');
+    expect(logger.error).toHaveBeenCalledWith(
+      'Failed to invalidate profile caches',
+      expect.objectContaining({ profileId: result.profileId }),
+    );
   });
 });

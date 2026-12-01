@@ -1,5 +1,7 @@
 import { invalidateMultiple } from '@op/cache';
 import { TestOrganizationDataManager } from '@op/common/testing';
+import { db, eq } from '@op/db/client';
+import { users } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -73,14 +75,45 @@ describe('organization.update', () => {
 
     expect(invalidateMultiple).toHaveBeenCalledWith({
       type: 'organization',
-      paramsList: expect.arrayContaining([
-        [organization.id],
-        [result.profile?.slug],
-      ]),
+      paramsList: expect.arrayContaining([[result.profile?.slug]]),
     });
     expect(invalidateMultiple).toHaveBeenCalledWith({
       type: 'user',
       paramsList: expect.arrayContaining([[member.authUserId]]),
+    });
+  });
+
+  it('busts the cached account of a former member whose last org it is', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestOrganizationDataManager(task.id, onTestFinished);
+    const { organization, adminUser } = await testData.createOrganization({
+      users: { admin: 1 },
+    });
+    const { adminUser: formerMember } = await testData.createOrganization({
+      users: { admin: 1 },
+    });
+    const setLastOrgId = (lastOrgId: string | null) =>
+      db
+        .update(users)
+        .set({ lastOrgId })
+        .where(eq(users.authUserId, formerMember.authUserId));
+    await setLastOrgId(organization.id);
+    const caller = await createAuthenticatedCaller(adminUser.email);
+
+    try {
+      await caller.organization.update({
+        id: organization.id,
+        name: `Renamed ${task.id}`,
+      });
+    } finally {
+      await setLastOrgId(null);
+    }
+
+    expect(invalidateMultiple).toHaveBeenCalledWith({
+      type: 'user',
+      paramsList: expect.arrayContaining([[formerMember.authUserId]]),
     });
   });
 });

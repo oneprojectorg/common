@@ -248,9 +248,13 @@ describe.concurrent('saveProfileImage', () => {
       type: 'user',
       paramsList: expect.arrayContaining([[member.authUserId]]),
     });
+    const orgProfile = await db.query.profiles.findFirst({
+      where: { id: orgProfileId },
+      columns: { slug: true },
+    });
     expect(invalidateMultiple).toHaveBeenCalledWith({
       type: 'organization',
-      paramsList: expect.arrayContaining([[setup.organization.id]]),
+      paramsList: expect.arrayContaining([[orgProfile?.slug]]),
     });
   });
 
