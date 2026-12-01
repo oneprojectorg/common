@@ -1,3 +1,4 @@
+import { invalidate } from '@op/cache';
 import { NotFoundError, updateUserProfile } from '@op/common';
 import { createSBServiceClient } from '@op/supabase/server';
 import { z } from 'zod';
@@ -34,6 +35,8 @@ export const updateUserProfileRouter = router({
         input: data,
         user: targetUserData.user,
       });
+
+      await invalidate({ type: 'user', params: [authUserId] });
 
       return encodeUser({ user: result, authUser: targetUserData.user });
     }),
