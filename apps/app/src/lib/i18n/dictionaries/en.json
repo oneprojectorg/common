@@ -1779,6 +1779,7 @@
       "noSourcesDescription": "Proposals from the last phase show here.",
       "noAssignedSourcesDescription": "No proposals are assigned to you yet.",
       "searchEntriesLabel": "Search by title",
+      "searchSourcesLabel": "Search by title",
       "statusColumn": "Status",
       "untitledEntry": "Untitled",
       "entryDeliberatingStatus": "Deliberating",
@@ -1839,7 +1840,9 @@
       "decisionColumn": "Decision",
       "sourceAdvancingStatus": "Advancing",
       "sourceUnderConsiderationStatus": "Under consideration",
-      "noFilteredSourcesDescription": "Try another category."
+      "ofTotalSources": "of {total, plural, one {# proposal} other {# proposals}}",
+      "noMatchingSourcesDescription": "Try another search.",
+      "noFilteredSourcesDescription": "Try another search or category."
     },
     "suggestedWinnersHint": "We've selected the suggested winning proposals based on voting rules and total budget.",
     "votingOpenHeading": "TIME TO VOTE.",

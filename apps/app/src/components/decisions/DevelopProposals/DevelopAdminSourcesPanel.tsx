@@ -22,7 +22,7 @@ import {
   DevelopEntryCategoryCell,
 } from './DevelopAdminEntriesPanel';
 import { DevelopEntryTextCellSkeleton } from './DevelopEntriesParts';
-import { NoSourcesEmpty } from './DevelopSourcesPanel';
+import { NoSourcesEmpty, SourcesOfTotalCount } from './DevelopSourcesPanel';
 import {
   DevelopSourceDecisionCell,
   DevelopSourceDecisionCellSkeleton,
@@ -34,8 +34,10 @@ import {
   DevelopSourcesEmpty,
   DevelopSourcesNextPage,
   DevelopSourcesProvider,
+  DevelopSourcesSearch,
   DevelopSourcesTable,
   useDevelopSources,
+  useUnsearchedDevelopSourcesTotal,
 } from './DevelopSourcesParts';
 
 // Not `category` or `entryCategory`, which the other lists on this route use.
@@ -108,6 +110,7 @@ export function DevelopAdminSourcesPanel({
                   </Suspense>
                 </APIErrorBoundary>
               </div>
+              <DevelopSourcesSearch />
             </FilterBarStart>
             <FilterBarEnd>
               <APIErrorBoundary fallbacks={{ default: () => null }}>
@@ -144,10 +147,15 @@ function DevelopAdminSourcesCountSuspense({
   const [{ items: categories }] = trpc.decision.getCategories.useSuspenseQuery({
     processInstanceId,
   });
+  const unsearchedTotal = useUnsearchedDevelopSourcesTotal();
   const { total: count, categoryId } = useDevelopSources();
   const category = categoryId
     ? categories.find((item) => item.id === categoryId)
     : undefined;
+
+  if (count < unsearchedTotal) {
+    return <SourcesOfTotalCount count={count} total={unsearchedTotal} />;
+  }
 
   if (category) {
     return (

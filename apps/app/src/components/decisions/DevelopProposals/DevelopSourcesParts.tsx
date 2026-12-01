@@ -6,15 +6,8 @@ import {
   isVotingEligible,
   nextCursor,
 } from '@op/common/client';
-import { useInfiniteScroll } from '@op/hooks';
+import { useDebounce, useInfiniteScroll } from '@op/hooks';
 import { Button } from '@op/sense/Button';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Table, TableCell, TableRowHeader } from '@op/sense/Table';
@@ -26,14 +19,19 @@ import {
   useContext,
   useDeferredValue,
   useMemo,
+  useState,
 } from 'react';
-import { LuLeaf } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { FilterBarSearch } from '../FilterBar';
 import { decisionProposalDevelopHref } from '../proposalHrefs';
 import { useReportProposalsForReviewDecoration } from '../proposalReviewDecoration';
-import { NoSourcesEmpty, SourceRecommendations } from './DevelopSourcesPanel';
+import {
+  NoMatchingSourcesEmpty,
+  NoSourcesEmpty,
+  SourceRecommendations,
+} from './DevelopSourcesPanel';
 import {
   type DevelopSourceScope,
   getDevelopSourcesInput,
@@ -45,11 +43,16 @@ interface DevelopSourcesQuery {
   sourcePhaseId: string;
   scope: DevelopSourceScope;
   categoryId: string | undefined;
+  search: string;
 }
 
 interface DevelopSourcesContextValue {
+  state: {
+    search: string;
+  };
   actions: {
     prepare: (source: DevelopSource) => void;
+    setSearch: (search: string) => void;
   };
   meta: {
     query: DevelopSourcesQuery;
@@ -77,7 +80,10 @@ export function DevelopSourcesProvider({
   decisionSlug: string;
   children: ReactNode;
 }) {
+  const [search, setSearch] = useState('');
+  const [debouncedSearch] = useDebounce(search.trim(), 200);
   // Deferred so the current rows stay on screen while the next ones load.
+  const deferredSearch = useDeferredValue(debouncedSearch);
   const deferredCategoryId = useDeferredValue(categoryId);
   const { prepare } = usePrepareDevelopEntry({
     processInstanceId,
@@ -85,15 +91,17 @@ export function DevelopSourcesProvider({
   });
 
   const value: DevelopSourcesContextValue = {
-    actions: { prepare },
+    state: { search },
+    actions: { prepare, setSearch },
     meta: {
       query: {
         processInstanceId,
         sourcePhaseId,
         scope,
         categoryId: deferredCategoryId,
+        search: deferredSearch,
       },
-      isNarrowed: Boolean(deferredCategoryId),
+      isNarrowed: Boolean(deferredSearch || deferredCategoryId),
       decisionSlug,
     },
   };
@@ -129,6 +137,33 @@ export function useDevelopSources() {
     hasNextPage,
     isFetchingNextPage,
   };
+}
+
+/**
+ * The total of the list before the search, for "2 of 6". Without a search it
+ * is the table's list; with one it is already cached, so it adds no request.
+ */
+export function useUnsearchedDevelopSourcesTotal() {
+  const { query } = useDevelopSourcesContext().meta;
+  const [data] = trpc.decision.listDevelopSources.useSuspenseInfiniteQuery(
+    getDevelopSourcesInput({ ...query, search: undefined }),
+    { getNextPageParam: nextCursor },
+  );
+
+  return data.pages[0]?.total ?? 0;
+}
+
+export function DevelopSourcesSearch() {
+  const t = useTranslations('decisions.develop');
+  const { state, actions } = useDevelopSourcesContext();
+
+  return (
+    <FilterBarSearch
+      value={state.search}
+      onChange={actions.setSearch}
+      label={t('searchSourcesLabel')}
+    />
+  );
 }
 
 export function DevelopSourcesTable({ children }: { children: ReactNode }) {
@@ -248,24 +283,13 @@ export function DevelopSourcesEmpty({
 }: {
   narrowedDescription: string;
 }) {
-  const t = useTranslations();
   const { isNarrowed, query } = useDevelopSourcesContext().meta;
 
   if (!isNarrowed) {
     return <NoSourcesEmpty scope={query.scope} />;
   }
 
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <LuLeaf aria-hidden className="size-5" />
-        </EmptyMedia>
-        <EmptyTitle render={<h3 />}>{t('No results')}</EmptyTitle>
-        <EmptyDescription>{narrowedDescription}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
-  );
+  return <NoMatchingSourcesEmpty description={narrowedDescription} />;
 }
 
 export function DevelopSourcesNextPage({ children }: { children: ReactNode }) {

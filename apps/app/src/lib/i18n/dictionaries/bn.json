@@ -1779,6 +1779,7 @@
       "noSourcesDescription": "আগের পর্বের প্রস্তাবগুলো এখানে দেখা যাবে।",
       "noAssignedSourcesDescription": "আপনাকে এখনো কোনো প্রস্তাব বরাদ্দ করা হয়নি।",
       "searchEntriesLabel": "শিরোনাম দিয়ে খুঁজুন",
+      "searchSourcesLabel": "শিরোনাম দিয়ে খুঁজুন",
       "statusColumn": "অবস্থা",
       "untitledEntry": "শিরোনামহীন",
       "entryDeliberatingStatus": "বিবেচনা চলছে",
@@ -1839,7 +1840,9 @@
       "decisionColumn": "সিদ্ধান্ত",
       "sourceAdvancingStatus": "এগিয়ে যাচ্ছে",
       "sourceUnderConsiderationStatus": "বিবেচনাধীন",
-      "noFilteredSourcesDescription": "অন্য বিভাগ বেছে নিন।"
+      "ofTotalSources": "{total, plural, one {# প্রস্তাবের} other {# প্রস্তাবের}} মধ্যে",
+      "noMatchingSourcesDescription": "অন্যভাবে খুঁজে দেখুন।",
+      "noFilteredSourcesDescription": "অন্যভাবে খুঁজুন বা অন্য বিভাগ বেছে নিন।"
     },
     "suggestedWinnersHint": "ভোটিং নিয়ম এবং মোট বাজেটের ভিত্তিতে আমরা প্রস্তাবিত বিজয়ী প্রস্তাবগুলি নির্বাচন করেছি।",
     "votingOpenHeading": "ভোট দেওয়ার সময় হয়েছে।",
