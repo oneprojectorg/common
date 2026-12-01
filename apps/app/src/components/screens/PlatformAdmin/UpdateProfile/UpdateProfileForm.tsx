@@ -39,11 +39,10 @@ export const UpdateProfileForm = ({
     await refetchEditedProfile();
   };
 
-  const refetchEditedProfile = () =>
-    Promise.all([
-      utils.platform.admin.listAllUsers.invalidate(),
-      invalidateProfileQueries({ slug: profile.slug }),
-    ]);
+  const refetchEditedProfile = () => {
+    void utils.platform.admin.listAllUsers.invalidate();
+    return invalidateProfileQueries({ slug: profile.slug });
+  };
 
   return (
     <BaseUpdateProfileForm
