@@ -71,15 +71,16 @@ export function usePhaseDraft({
       update(usePhaseDraftStore.getState().drafts[key] ?? NO_DRAFT),
     );
   const saved = getPhaseFields(phase);
-  const isSavedIn = (draft: PhaseDraft, field: PhaseField) =>
-    isSameValue(applyDraft(saved, draft)[field], saved[field]);
+  const storedValues = applyDraft(saved, stored);
 
   // A field or rule the server already holds, or one hidden by a lock, would later mask an edit made elsewhere.
   // Mid-save the cache still holds the old values, so one set back to them is still an edit.
-  let draft = pruneDraft(
-    stored,
-    (field) => !canEdit || (isSavedIn(stored, field) && !isSaving),
-  );
+  let draft = canEdit
+    ? pruneDraft(
+        stored,
+        (field) => !isSaving && isSameValue(storedValues[field], saved[field]),
+      )
+    : NO_DRAFT;
   if (draft.rules && !isSaving) {
     const rules = dropSavedRules(draft.rules, saved.rules);
     if (rules !== draft.rules) {
@@ -92,15 +93,16 @@ export function usePhaseDraft({
     }
   }, [draft, stored, storeDraft, key]);
 
-  const edited = applyDraft(saved, draft);
+  const edited = draft === stored ? storedValues : applyDraft(saved, draft);
   const dirtyFields = PHASE_FIELDS.filter(
-    (field) => field in draft && !isSavedIn(draft, field),
+    (field) => field in draft && !isSameValue(edited[field], saved[field]),
   );
   const isDirty = dirtyFields.length > 0;
   // A field in a pending save is unsent if it differs from what was sent, even when it matches the old saved value.
   const hasUnsentChanges = PHASE_FIELDS.some((field) =>
     sent && field in sent
-      ? field in draft && !isSameDraft(draft[field], sent[field])
+      ? field in draft &&
+        !isSameValue(draft[field], sent[field], { exact: true })
       : dirtyFields.includes(field),
   );
 
@@ -109,17 +111,18 @@ export function usePhaseDraft({
     if (!rowId || !isDirty || isSaving) {
       return;
     }
-    const dirty = new Set(dirtyFields);
-    const sentDraft = pruneDraft(draft, (field) => !dirty.has(field));
+    // Outside a save the render prune leaves only dirty fields, so the draft is what is sent.
+    const sentDraft = draft;
     const sentRules = edited.rules;
     // Spent even if an edit elsewhere has since replaced them on the server.
     const spend = (current: PhaseDraft): PhaseDraft => {
       const spent = pruneDraft(
         current,
         (field) =>
-          field in sentDraft && isSameDraft(current[field], sentDraft[field]),
+          field in sentDraft &&
+          isSameValue(current[field], sentDraft[field], { exact: true }),
       );
-      if (!spent.rules || !dirty.has('rules')) {
+      if (!spent.rules || !sentDraft.rules) {
         return spent;
       }
       // Rules edited during the save keep the field; the sent ones among them are spent too.
@@ -129,11 +132,11 @@ export function usePhaseDraft({
     savePhase
       .mutateAsync({
         phaseId: rowId,
-        ...(dirty.has('name') && { name: edited.name }),
-        ...((dirty.has('window') || dirty.has('rules')) && {
+        ...('name' in sentDraft && { name: edited.name }),
+        ...(('window' in sentDraft || 'rules' in sentDraft) && {
           data: {
-            ...(dirty.has('window') && edited.window),
-            ...(dirty.has('rules') && { rules: edited.rules }),
+            ...('window' in sentDraft && edited.window),
+            ...('rules' in sentDraft && { rules: edited.rules }),
           },
         }),
       })
@@ -290,8 +293,15 @@ function pruneDraft(
   return kept;
 }
 
-/** JSON equality where a missing key, `undefined` and an empty object all mean "not set". */
-function isSameValue(a: unknown, b: unknown): boolean {
+/**
+ * JSON equality where a missing key, `undefined` and an empty object all mean "not set", as the server reads them.
+ * `exact` compares drafts instead: there a rule set to `undefined` removes it, so it differs from a rule left out.
+ */
+function isSameValue(
+  a: unknown,
+  b: unknown,
+  { exact = false }: { exact?: boolean } = {},
+): boolean {
   if (a === b) {
     return true;
   }
@@ -300,38 +310,19 @@ function isSameValue(a: unknown, b: unknown): boolean {
       Array.isArray(a) &&
       Array.isArray(b) &&
       a.length === b.length &&
-      a.every((item, index) => isSameValue(item, b[index]))
+      a.every((item, index) => isSameValue(item, b[index], { exact }))
     );
   }
-  const left = a === undefined ? {} : a;
-  const right = b === undefined ? {} : b;
+  const left = !exact && a === undefined ? {} : a;
+  const right = !exact && b === undefined ? {} : b;
   if (!isRecord(left) || !isRecord(right)) {
     return false;
   }
   const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-  return [...keys].every((key) => isSameValue(left[key], right[key]));
-}
-
-/** Exact equality between drafts: a rule set to `undefined` removes it, so it differs from a rule left out. */
-function isSameDraft(a: unknown, b: unknown): boolean {
-  if (a === b) {
-    return true;
-  }
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return (
-      Array.isArray(a) &&
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((item, index) => isSameDraft(item, b[index]))
-    );
-  }
-  if (!isRecord(a) || !isRecord(b)) {
-    return false;
-  }
-  const keys = Object.keys(a);
-  return (
-    keys.length === Object.keys(b).length &&
-    keys.every((key) => key in b && isSameDraft(a[key], b[key]))
+  return [...keys].every(
+    (key) =>
+      (!exact || (key in left && key in right)) &&
+      isSameValue(left[key], right[key], { exact }),
   );
 }
 
