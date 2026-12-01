@@ -23,22 +23,23 @@ import { i18nConfig } from '@/lib/i18n/config';
 
 import { localeDisplayNames, useLocaleSwitch } from '../LocaleChooser';
 import { SignInChannelRow } from './SignInChannelRow';
-import type {
-  AccountSettingsActions,
-  AccountSettingsValues,
-} from './useSettingsMockState';
+import { useSignInChannels } from './useSignInChannels';
 
-type AccountSettingsProps = AccountSettingsValues & AccountSettingsActions;
+interface AccountSettingsProps {
+  email: string | null;
+  phone: string | null;
+  twoStepEnabled: boolean;
+  setTwoStepEnabled: (enabled: boolean) => void;
+}
 
 export const AccountSettings = ({
   email,
   phone,
   twoStepEnabled,
-  setChannel,
-  removeChannel,
   setTwoStepEnabled,
 }: AccountSettingsProps) => {
   const t = useTranslations('settings');
+  const { requestChannelCode, verifyChannelCode } = useSignInChannels();
   const twoStepId = useId();
   const twoStepHintId = useId();
   const hasBothChannels = Boolean(email && phone);
@@ -58,15 +59,23 @@ export const AccountSettings = ({
           channel="email"
           value={email}
           otherValue={phone}
-          onSave={(value) => setChannel('email', value)}
-          onRemove={() => removeChannel('email')}
+          onRequestCode={(value) =>
+            requestChannelCode({ channel: 'email', value })
+          }
+          onVerifyCode={({ value, code }) =>
+            verifyChannelCode({ channel: 'email', value, token: code })
+          }
         />
         <SignInChannelRow
           channel="phone"
           value={phone}
           otherValue={email}
-          onSave={(value) => setChannel('phone', value)}
-          onRemove={() => removeChannel('phone')}
+          onRequestCode={(value) =>
+            requestChannelCode({ channel: 'phone', value })
+          }
+          onVerifyCode={({ value, code }) =>
+            verifyChannelCode({ channel: 'phone', value, token: code })
+          }
         />
         <Field orientation="horizontal" className="items-start gap-4">
           <FieldContent className="gap-0">
