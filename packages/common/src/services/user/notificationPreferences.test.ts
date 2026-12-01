@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
+  filterByNotificationPreference,
   getNotificationPreferences,
   updateNotificationPreferences,
 } from './notificationPreferences';
@@ -196,5 +197,84 @@ describe.concurrent('notificationPreferences', () => {
       }),
     ).rejects.toMatchObject({ name: 'NotFoundError' });
     await expect(readStoredPreferences(authUserId)).resolves.toBeUndefined();
+  });
+});
+
+describe.concurrent('filterByNotificationPreference', () => {
+  it('given members with no saved preferences, when a send filters, then everyone stays', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const first = await testData.createStandaloneUser();
+    const second = await testData.createStandaloneUser();
+    const recipients = [
+      { authUserId: first.authUserId, email: 'a@example.org' },
+      { authUserId: second.authUserId, email: 'b@example.org' },
+    ];
+
+    await expect(
+      filterByNotificationPreference({
+        recipients,
+        category: 'proposalsAndComments',
+        channel: 'email',
+      }),
+    ).resolves.toEqual(recipients);
+  });
+
+  it('given a member turned a category channel off, when that category sends, then only they are dropped', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const optedOut = await testData.createStandaloneUser();
+    const kept = await testData.createStandaloneUser();
+    await updateNotificationPreferences({
+      authUserId: optedOut.authUserId,
+      patch: { proposalsAndComments: { email: false } },
+    });
+    const recipients = [
+      { authUserId: optedOut.authUserId },
+      { authUserId: kept.authUserId },
+    ];
+
+    await expect(
+      filterByNotificationPreference({
+        recipients,
+        category: 'proposalsAndComments',
+        channel: 'email',
+      }),
+    ).resolves.toEqual([{ authUserId: kept.authUserId }]);
+
+    // The same member still hears from the categories they left on.
+    await expect(
+      filterByNotificationPreference({
+        recipients,
+        category: 'processUpdates',
+        channel: 'email',
+      }),
+    ).resolves.toEqual(recipients);
+  });
+
+  it('given a recipient without a users row, when a send filters, then they keep the default and stay', async () => {
+    const recipients = [{ authUserId: randomUUID() }];
+
+    await expect(
+      filterByNotificationPreference({
+        recipients,
+        category: 'processUpdates',
+        channel: 'email',
+      }),
+    ).resolves.toEqual(recipients);
+  });
+
+  it('given no recipients, when a send filters, then no query is needed and nothing returns', async () => {
+    await expect(
+      filterByNotificationPreference({
+        recipients: [],
+        category: 'thingsYouFollow',
+        channel: 'sms',
+      }),
+    ).resolves.toEqual([]);
   });
 });

@@ -1,4 +1,5 @@
 import {
+  filterByNotificationPreference,
   listProcessParticipants,
   resolveManualSelectionStatus,
   resolvePhases,
@@ -93,7 +94,11 @@ export const sendPhaseTransitionNotification = inngest.createFunction(
     // The Members panel alone misses public submitters, who are the majority
     // of an open process.
     const participants = await step.run('get-participants', async () =>
-      listProcessParticipants({ processInstanceId }),
+      filterByNotificationPreference({
+        recipients: await listProcessParticipants({ processInstanceId }),
+        category: 'processUpdates',
+        channel: 'email',
+      }),
     );
 
     // The service is channel-agnostic, so address filtering is this sender's

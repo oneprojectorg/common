@@ -1,4 +1,4 @@
-import { type SQL, db, eq, sql } from '@op/db/client';
+import { type SQL, db, eq, inArray, sql } from '@op/db/client';
 import {
   type NotificationCategory,
   type NotificationChannel,
@@ -92,6 +92,54 @@ export const getNotificationPreferences = async ({
   }
 
   return resolveNotificationPreferences(row.notificationPreferences);
+};
+
+/**
+ * Drops the recipients who turned this category's channel off in settings.
+ *
+ * Every notification sender calls this where its recipient list is final;
+ * receipts of a member's own action, moderation alerts, and invites stay
+ * ungated on purpose. A recipient without a users row keeps the default
+ * (every channel on), matching resolveNotificationPreferences.
+ */
+export const filterByNotificationPreference = async <
+  T extends { authUserId: string },
+>({
+  recipients,
+  category,
+  channel,
+}: {
+  recipients: ReadonlyArray<T>;
+  category: NotificationCategory;
+  channel: NotificationChannel;
+}): Promise<Array<T>> => {
+  if (recipients.length === 0) {
+    return [];
+  }
+
+  const authUserIds = [
+    ...new Set(recipients.map(({ authUserId }) => authUserId)),
+  ];
+  const rows = await db
+    .select({
+      authUserId: users.authUserId,
+      notificationPreferences: users.notificationPreferences,
+    })
+    .from(users)
+    .where(inArray(users.authUserId, authUserIds));
+
+  const enabledById = new Map(
+    rows.map((row) => [
+      row.authUserId,
+      resolveNotificationPreferences(row.notificationPreferences)[category][
+        channel
+      ],
+    ]),
+  );
+
+  return recipients.filter(
+    ({ authUserId }) => enabledById.get(authUserId) ?? true,
+  );
 };
 
 export const updateNotificationPreferences = async ({

@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // `eq`/`inArray` record (column, value) pairs so the tests can pin which row
 // each query addresses.
+vi.mock('../user/notificationPreferences', () => ({
+  // Pass-through: preference filtering has its own integration tests.
+  filterByNotificationPreference: vi.fn(
+    async ({ recipients }: { recipients: Array<unknown> }) => recipients,
+  ),
+}));
+
 vi.mock('@op/db/client', () => {
   const selections: { rows: Array<unknown> } = { rows: [] };
   const transitions: { rows: Array<unknown> } = { rows: [] };
