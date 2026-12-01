@@ -1,4 +1,4 @@
-import { invalidate } from '@op/cache';
+import { invalidateMultiple } from '@op/cache';
 import { TestOrganizationDataManager } from '@op/common/testing';
 import { describe, expect, it } from 'vitest';
 
@@ -84,9 +84,9 @@ describe('platform.admin.updateUserProfile', () => {
     });
 
     expect(result.profile?.name).toBe('Renamed By Admin');
-    expect(invalidate).toHaveBeenCalledWith({
+    expect(invalidateMultiple).toHaveBeenCalledWith({
       type: 'user',
-      params: [targetUser.authUserId],
+      paramsList: expect.arrayContaining([[targetUser.authUserId]]),
     });
   });
 });

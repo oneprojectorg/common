@@ -1,5 +1,5 @@
-import { invalidate } from '@op/cache';
-import { and, db, eq, inArray, isNull, ne, or } from '@op/db/client';
+import { invalidateMultiple } from '@op/cache';
+import { and, db, eq, isNull, ne, or } from '@op/db/client';
 import {
   ProposalStatus,
   Visibility,
@@ -11,6 +11,7 @@ import {
   users,
 } from '@op/db/schema';
 
+import { invalidateProfileUserCacheForProfile } from '../access/permissions';
 import { invalidateDecisionInstance } from '../decision/decisionCache';
 
 /**
@@ -23,78 +24,62 @@ export const invalidateProfileCaches = async ({
 }: {
   profileId: string;
 }) => {
-  const [accountRows, profileMemberRows, organizationRows] = await Promise.all([
-    db
-      .select({ authUserId: users.authUserId, profileId: users.profileId })
-      .from(users)
-      .where(
-        or(
-          eq(users.profileId, profileId),
-          eq(users.currentProfileId, profileId),
+  const [accountRows, orgRows, orgMemberRows, submittedInstances] =
+    await Promise.all([
+      db
+        .select({ authUserId: users.authUserId })
+        .from(users)
+        .where(
+          or(
+            eq(users.profileId, profileId),
+            eq(users.currentProfileId, profileId),
+          ),
         ),
-      ),
-    db
-      .select({ authUserId: profileUsers.authUserId })
-      .from(profileUsers)
-      .where(eq(profileUsers.profileId, profileId)),
-    db
-      .select({
-        id: organizations.id,
-        slug: profiles.slug,
-        memberAuthUserId: organizationUsers.authUserId,
-      })
-      .from(organizations)
-      .innerJoin(profiles, eq(profiles.id, organizations.profileId))
-      .leftJoin(
-        organizationUsers,
-        eq(organizationUsers.organizationId, organizations.id),
-      )
-      .where(eq(organizations.profileId, profileId)),
-  ]);
+      db
+        .select({ id: organizations.id, slug: profiles.slug })
+        .from(organizations)
+        .innerJoin(profiles, eq(profiles.id, organizations.profileId))
+        .where(eq(organizations.profileId, profileId)),
+      db
+        .select({ authUserId: organizationUsers.authUserId })
+        .from(organizationUsers)
+        .innerJoin(
+          organizations,
+          eq(organizations.id, organizationUsers.organizationId),
+        )
+        .where(eq(organizations.profileId, profileId)),
+      db
+        .selectDistinct({ id: proposals.processInstanceId })
+        .from(proposals)
+        .innerJoin(
+          profileUsers,
+          eq(profileUsers.profileId, proposals.profileId),
+        )
+        .innerJoin(users, eq(users.authUserId, profileUsers.authUserId))
+        .where(
+          and(
+            eq(users.profileId, profileId),
+            ne(proposals.status, ProposalStatus.DRAFT),
+            eq(proposals.visibility, Visibility.VISIBLE),
+            isNull(proposals.deletedAt),
+          ),
+        ),
+    ]);
 
-  const ownerAuthUserIds = accountRows
-    .filter((row) => row.profileId === profileId)
-    .map((row) => row.authUserId);
-
-  const submittedInstances =
-    ownerAuthUserIds.length > 0
-      ? await db
-          .selectDistinct({ id: proposals.processInstanceId })
-          .from(proposals)
-          .innerJoin(
-            profileUsers,
-            eq(profileUsers.profileId, proposals.profileId),
-          )
-          .where(
-            and(
-              inArray(profileUsers.authUserId, ownerAuthUserIds),
-              ne(proposals.status, ProposalStatus.DRAFT),
-              eq(proposals.visibility, Visibility.VISIBLE),
-              isNull(proposals.deletedAt),
-            ),
-          )
-      : [];
-
-  const accountAuthUserIds = new Set<string>();
-  for (const row of [...accountRows, ...profileMemberRows]) {
-    accountAuthUserIds.add(row.authUserId);
-  }
-  const organizationKeys = new Set<string>();
-  for (const row of organizationRows) {
-    organizationKeys.add(row.id);
-    organizationKeys.add(row.slug);
-    if (row.memberAuthUserId) {
-      accountAuthUserIds.add(row.memberAuthUserId);
-    }
-  }
+  const accountAuthUserIds = new Set(
+    [...accountRows, ...orgMemberRows].map((row) => row.authUserId),
+  );
 
   await Promise.all([
-    ...[...accountAuthUserIds].map((authUserId) =>
-      invalidate({ type: 'user', params: [authUserId] }),
-    ),
-    ...[...organizationKeys].map((key) =>
-      invalidate({ type: 'organization', params: [key] }),
-    ),
+    invalidateMultiple({
+      type: 'user',
+      paramsList: [...accountAuthUserIds].map((authUserId) => [authUserId]),
+    }),
+    invalidateMultiple({
+      type: 'organization',
+      paramsList: orgRows.flatMap((org) => [[org.id], [org.slug]]),
+    }),
+    invalidateProfileUserCacheForProfile(profileId),
     ...submittedInstances.map((instance) =>
       invalidateDecisionInstance(instance.id),
     ),

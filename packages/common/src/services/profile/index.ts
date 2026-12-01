@@ -15,7 +15,6 @@ export * from './updateProfileUserRole';
 export * from './removeProfileUser';
 export * from './signProfileImageUploadUrl';
 export * from './saveProfileImage';
-export * from './invalidateProfileCaches';
 export * from './getProfileUserWithRelations';
 export * from './requests';
 export * from './schemas';

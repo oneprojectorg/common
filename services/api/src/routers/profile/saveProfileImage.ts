@@ -1,8 +1,4 @@
-import { invalidate } from '@op/cache';
-import {
-  invalidateProfileCaches,
-  saveProfileImage as saveProfileImageService,
-} from '@op/common';
+import { saveProfileImage as saveProfileImageService } from '@op/common';
 import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 
@@ -30,10 +26,6 @@ export const saveProfileImageRouter = router({
         input,
         user: ctx.user,
       });
-      await Promise.all([
-        invalidate({ type: 'user', params: [ctx.user.id] }),
-        invalidateProfileCaches({ profileId: input.profileId }),
-      ]);
       waitUntil(
         trackImageUpload(
           ctx,

@@ -1,4 +1,4 @@
-import { invalidate, invalidateMultiple } from '@op/cache';
+import { invalidateMultiple } from '@op/cache';
 import {
   TestDecisionsDataManager,
   schemaWithoutPipeline,
@@ -143,9 +143,9 @@ describe.concurrent('saveProfileImage', () => {
 
     // Tests run without Redis, so a stale getMyAccount can't be observed
     // end-to-end; assert the bust itself.
-    expect(invalidate).toHaveBeenCalledWith({
+    expect(invalidateMultiple).toHaveBeenCalledWith({
       type: 'user',
-      params: [setup.user.id],
+      paramsList: expect.arrayContaining([[setup.user.id]]),
     });
   });
 
@@ -244,13 +244,13 @@ describe.concurrent('saveProfileImage', () => {
       imageType: 'avatar',
     });
 
-    expect(invalidate).toHaveBeenCalledWith({
+    expect(invalidateMultiple).toHaveBeenCalledWith({
       type: 'user',
-      params: [member.authUserId],
+      paramsList: expect.arrayContaining([[member.authUserId]]),
     });
-    expect(invalidate).toHaveBeenCalledWith({
+    expect(invalidateMultiple).toHaveBeenCalledWith({
       type: 'organization',
-      params: [setup.organization.id],
+      paramsList: expect.arrayContaining([[setup.organization.id]]),
     });
   });
 
