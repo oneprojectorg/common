@@ -27,6 +27,14 @@ vi.mock('@op/common', () => {
     recordPhoneSignupConsent: vi.fn(),
     requestPhoneSignupCode: vi.fn(),
     PHONE_SIGNUP_REPLY_WINDOW_MINUTES: 10,
+    // Mirrors parseProposalCodes in @op/common/src/services/sms.
+    parseProposalCodes: (body: string) => {
+      const tokens = body.split(/[\s,]+/).filter(Boolean);
+      return tokens.length > 0 &&
+        tokens.every((token) => /^\d{3,10}$/.test(token))
+        ? [...new Set(tokens.map(Number))]
+        : null;
+    },
     parsePhoneNumber: (value: string) => value,
     safeParsePhoneNumber: (value: string) =>
       value === 'not-e164'

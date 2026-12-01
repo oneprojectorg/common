@@ -124,6 +124,93 @@ describe('handleTwilioInboundWebhookRequest', () => {
     );
   });
 
+  it('given a slow command from a confirmed number, when handled, then the reply acknowledges while the answer is prepared', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550771');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'VOTE' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({
+      status: 200,
+      body: '<Response><Message>Just a moment...</Message></Response>',
+    });
+    expect(inngest.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ keyword: 'vote' }),
+      }),
+    );
+  });
+
+  it('given proposal codes from a confirmed number, when handled, then the reply acknowledges', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550772');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: '101 102' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response.body).toBe(
+      '<Response><Message>Just a moment...</Message></Response>',
+    );
+  });
+
+  it('given free text from a confirmed number, when handled, then the reply stays empty', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550773');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'hello there' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+  });
+
+  it('given a slow command from an unknown number, when handled, then the reply stays empty because signup answers it', async () => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    const params = { ...MESSAGE_PARAMS, Body: 'VOTE' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+  });
+
   it('given a text that was the retired JOIN keyword, when forwarded, then the event carries no keyword and keeps the text', async () => {
     process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
     const params = { ...MESSAGE_PARAMS, Body: ' Join! ' };

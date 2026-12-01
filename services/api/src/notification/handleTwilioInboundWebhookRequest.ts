@@ -3,13 +3,23 @@ import {
   getPhoneSignupState,
   isCarrierKeyword,
   parseCarrierKeyword,
+  parseProposalCodes,
   parseSmsCommand,
   parseTwilioInboundMessage,
   safeParsePhoneNumber,
   verifyTwilioWebhookSignature,
 } from '@op/common';
+import type { SmsKeyword } from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
+
+const EMPTY_TWIML = '<Response></Response>';
+// Every command reply crosses several Inngest invocations and arrives seconds
+// later; the quick help is the exception, and a stranger's text starts the
+// signup flow, which answers on its own.
+const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set(['info-help']);
+const COMMAND_ACK_TWIML =
+  '<Response><Message>Just a moment...</Message></Response>';
 
 export interface TwilioInboundWebhookRequest {
   rawBody: string;
@@ -66,7 +76,7 @@ export const handleTwilioInboundWebhookRequest = async ({
       messageSid: message.messageSid,
       carrierKeyword,
     });
-    return { status: 200, body: '<Response></Response>' };
+    return { status: 200, body: EMPTY_TWIML };
   }
 
   const { keyword, argument } = parseSmsCommand(message.body);
@@ -91,7 +101,16 @@ export const handleTwilioInboundWebhookRequest = async ({
     messageSid: message.messageSid,
   });
 
-  return { status: 200, body: '<Response></Response>' };
+  const acknowledge =
+    typeof authUserId === 'string' &&
+    (keyword !== null
+      ? !ACK_EXEMPT_KEYWORDS.has(keyword)
+      : parseProposalCodes(message.body) !== null);
+
+  return {
+    status: 200,
+    body: acknowledge ? COMMAND_ACK_TWIML : EMPTY_TWIML,
+  };
 };
 
 const resolveInboundAccount = async (
