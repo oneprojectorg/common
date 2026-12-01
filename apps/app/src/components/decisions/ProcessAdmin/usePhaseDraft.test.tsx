@@ -50,7 +50,7 @@ const renderDraft = (phase: DecisionPhase = review, canEdit = true) =>
   );
 
 afterEach(() => {
-  usePhaseDraftStore.setState({ drafts: {} });
+  usePhaseDraftStore.setState({ drafts: {}, sent: {} });
   mutation.isPending = false;
   mutation.calls = [];
 });
@@ -257,6 +257,114 @@ describe('usePhaseDraft', () => {
 
     expect(back.result.current.values.name).toBe('Final');
     expect(back.result.current.isDirty).toBe(false);
+  });
+
+  it('keeps an undo made during a save when the page is opened again before it lands', async () => {
+    const first = renderDraft();
+    act(() => first.result.current.setName('Shortlist'));
+    act(() => first.result.current.save());
+    act(() => first.result.current.setName('Review'));
+    first.unmount();
+
+    const back = renderDraft();
+    expect(back.result.current.isSaving).toBe(true);
+    expect(back.result.current.values.name).toBe('Review');
+    expect(back.result.current.hasUnsentChanges).toBe(true);
+
+    back.rerender({ phase: { ...review, name: 'Shortlist' }, canEdit: true });
+    await act(async () => mutation.calls[0]?.succeed());
+
+    expect(back.result.current.values.name).toBe('Review');
+    expect(back.result.current.isDirty).toBe(true);
+  });
+
+  it('spends saved rules after the page has closed', async () => {
+    const first = renderDraft();
+    act(() =>
+      first.result.current.editRules({ reviews: { allowRevisions: true } }),
+    );
+    act(() => first.result.current.save());
+    first.unmount();
+    await act(async () => mutation.calls[0]?.succeed());
+
+    const back = renderDraft({
+      ...review,
+      rules: { ...review.rules, reviews: { submit: true } },
+    });
+
+    expect(back.result.current.values.rules.reviews).toEqual({ submit: true });
+    expect(back.result.current.isDirty).toBe(false);
+  });
+
+  it('keeps a failed save’s edits after the page has closed', async () => {
+    const first = renderDraft();
+    act(() => first.result.current.setName('Shortlist'));
+    act(() => first.result.current.save());
+    first.unmount();
+    await act(async () => mutation.calls[0]?.fail());
+
+    const back = renderDraft();
+
+    expect(back.result.current.values.name).toBe('Shortlist');
+    expect(back.result.current.isDirty).toBe(true);
+    expect(back.result.current.isSaving).toBe(false);
+  });
+
+  it('does not let a switch turned on and off again mask a later change elsewhere', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.editRules({ proposals: { edit: true } }));
+    act(() =>
+      result.current.editRules({ proposals: { defaults: { hidden: true } } }),
+    );
+    act(() =>
+      result.current.editRules({
+        proposals: { defaults: { hidden: undefined } },
+      }),
+    );
+    rerender({
+      phase: {
+        ...review,
+        rules: {
+          ...review.rules,
+          proposals: { submit: false, defaults: { hidden: true } },
+        },
+      },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.proposals?.defaults).toEqual({
+      hidden: true,
+    });
+  });
+
+  it('keeps a rule removed during a save, and counts it as unsent', async () => {
+    const saved = {
+      ...review,
+      rules: { reviews: { submit: true, openReviews: true } },
+    };
+    const { result, rerender } = renderDraft(saved);
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: false } }));
+    act(() => result.current.save());
+    act(() =>
+      result.current.editRules({ reviews: { openReviews: undefined } }),
+    );
+    expect(result.current.hasUnsentChanges).toBe(true);
+
+    rerender({
+      phase: {
+        ...saved,
+        rules: {
+          reviews: { submit: true, openReviews: true, allowRevisions: false },
+        },
+      },
+      canEdit: true,
+    });
+    await act(async () => mutation.calls[0]?.succeed());
+
+    expect(result.current.values.rules.reviews?.openReviews).toBeUndefined();
+    expect(result.current.isDirty).toBe(true);
   });
 
   it('counts an undo made during a save as unsent', () => {

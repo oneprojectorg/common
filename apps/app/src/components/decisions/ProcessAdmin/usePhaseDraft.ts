@@ -1,7 +1,7 @@
 'use client';
 
 import type { DecisionPhase, PhaseRules } from '@op/api/encoders';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { create } from 'zustand';
 
 import { useSavePhase } from './useSavePhase';
@@ -24,22 +24,30 @@ type PhaseDraft = Partial<PhaseFields>;
 
 const PHASE_FIELDS: PhaseField[] = ['name', 'window', 'rules'];
 
-/** Unsaved drafts by decision and phase, so an edit outlives leaving the page (browser Back included) until a reload. */
+const NO_DRAFT: PhaseDraft = {};
+
+/**
+ * Unsaved drafts, and what an in-flight save sent, by decision and phase. Both outlive leaving the page
+ * (browser Back included) until a reload, so a page opened again mid-save still knows the save is running.
+ */
 export const usePhaseDraftStore = create<{
   drafts: Record<string, PhaseDraft>;
+  sent: Record<string, PhaseDraft>;
   storeDraft: (key: string, draft: PhaseDraft) => void;
+  storeSent: (key: string, sent: PhaseDraft | null) => void;
 }>()((set) => ({
   drafts: {},
+  sent: {},
   storeDraft: (key, draft) =>
-    set((state) => {
-      const drafts = { ...state.drafts };
-      if (Object.keys(draft).length > 0) {
-        drafts[key] = draft;
-      } else {
-        delete drafts[key];
-      }
-      return { drafts };
-    }),
+    set((state) => ({
+      drafts: withEntry(
+        state.drafts,
+        key,
+        Object.keys(draft).length > 0 ? draft : null,
+      ),
+    })),
+  storeSent: (key, sent) =>
+    set((state) => ({ sent: withEntry(state.sent, key, sent) })),
 }));
 
 export function usePhaseDraft({
@@ -53,47 +61,52 @@ export function usePhaseDraft({
 }) {
   const savePhase = useSavePhase(slug);
   const key = `${slug}:${phase.id ?? phase.phaseId}`;
-  const storeDraft = usePhaseDraftStore((state) => state.storeDraft);
-  const [draft, setDraft] = useState<PhaseDraft>(
-    () => usePhaseDraftStore.getState().drafts[key] ?? {},
-  );
-  useEffect(() => storeDraft(key, draft), [storeDraft, key, draft]);
-  const [sent, setSent] = useState<PhaseDraft | null>(null);
+  const stored = usePhaseDraftStore((state) => state.drafts[key]) ?? NO_DRAFT;
+  const sent = usePhaseDraftStore((state) => state.sent[key]) ?? null;
+  const { storeDraft, storeSent } = usePhaseDraftStore.getState();
+  const isSaving = sent !== null;
+  const updateDraft = (update: (current: PhaseDraft) => PhaseDraft) =>
+    storeDraft(
+      key,
+      update(usePhaseDraftStore.getState().drafts[key] ?? NO_DRAFT),
+    );
   const saved = getPhaseFields(phase);
-  const edited = applyDraft(saved, draft);
-  const isSaved = (field: PhaseField) =>
-    isSameValue(edited[field], saved[field]);
+  const isSavedIn = (draft: PhaseDraft, field: PhaseField) =>
+    isSameValue(applyDraft(saved, draft)[field], saved[field]);
 
   // A field or rule the server already holds, or one hidden by a lock, would later mask an edit made elsewhere.
   // Mid-save the cache still holds the old values, so one set back to them is still an edit.
-  let pruned = pruneDraft(
-    draft,
-    (field) => !canEdit || (isSaved(field) && !savePhase.isPending),
+  let draft = pruneDraft(
+    stored,
+    (field) => !canEdit || (isSavedIn(stored, field) && !isSaving),
   );
-  if (pruned.rules && !savePhase.isPending) {
-    const rules = dropSavedRules(pruned.rules, saved.rules);
-    if (!isSameValue(rules, pruned.rules)) {
-      pruned = { ...pruned, rules };
+  if (draft.rules && !isSaving) {
+    const rules = dropSavedRules(draft.rules, saved.rules);
+    if (rules !== draft.rules) {
+      draft = { ...draft, rules };
     }
   }
-  if (pruned !== draft) {
-    setDraft(pruned);
-  }
+  useEffect(() => {
+    if (draft !== stored) {
+      storeDraft(key, draft);
+    }
+  }, [draft, stored, storeDraft, key]);
 
+  const edited = applyDraft(saved, draft);
   const dirtyFields = PHASE_FIELDS.filter(
-    (field) => field in draft && !isSaved(field),
+    (field) => field in draft && !isSavedIn(draft, field),
   );
   const isDirty = dirtyFields.length > 0;
   // A field in a pending save is unsent if it differs from what was sent, even when it matches the old saved value.
   const hasUnsentChanges = PHASE_FIELDS.some((field) =>
     sent && field in sent
-      ? field in draft && !isSameValue(draft[field], sent[field])
+      ? field in draft && !isSameDraft(draft[field], sent[field])
       : dirtyFields.includes(field),
   );
 
   const save = () => {
     const rowId = phase.id;
-    if (!rowId || !isDirty) {
+    if (!rowId || !isDirty || isSaving) {
       return;
     }
     const dirty = new Set(dirtyFields);
@@ -104,7 +117,7 @@ export function usePhaseDraft({
       const spent = pruneDraft(
         current,
         (field) =>
-          field in sentDraft && isSameValue(current[field], sentDraft[field]),
+          field in sentDraft && isSameDraft(current[field], sentDraft[field]),
       );
       if (!spent.rules || !dirty.has('rules')) {
         return spent;
@@ -112,7 +125,7 @@ export function usePhaseDraft({
       // Rules edited during the save keep the field; the sent ones among them are spent too.
       return { ...spent, rules: dropSavedRules(spent.rules, sentRules) };
     };
-    setSent(sentDraft);
+    storeSent(key, sentDraft);
     savePhase
       .mutateAsync({
         phaseId: rowId,
@@ -125,39 +138,44 @@ export function usePhaseDraft({
         }),
       })
       .then(
-        // Unlike mutate's callbacks, this runs after the page has closed, so the stored draft is spent too.
-        () => {
-          const stored = usePhaseDraftStore.getState().drafts[key];
-          if (stored) {
-            storeDraft(key, spend(stored));
-          }
-          setDraft(spend);
-        },
+        // Unlike mutate's callbacks, this runs after the page has closed too.
+        () => updateDraft(spend),
         // useSavePhase reports the failure; the draft stays for a retry.
         () => undefined,
       )
-      .finally(() => setSent(null));
+      .finally(() => storeSent(key, null));
   };
 
   return {
     values: edited,
-    setName: (name: string) => setDraft((current) => ({ ...current, name })),
+    setName: (name: string) => updateDraft((current) => ({ ...current, name })),
     setWindow: (window: PhaseWindow) =>
-      setDraft((current) => ({ ...current, window })),
+      updateDraft((current) => ({ ...current, window })),
     editRules: (patch: PhaseRules) =>
-      setDraft((current) => ({
+      updateDraft((current) => ({
         ...current,
         rules: current.rules ? mergeRules(current.rules, patch) : patch,
       })),
-    discard: () => {
-      storeDraft(key, {});
-      setDraft({});
-    },
+    discard: () => storeDraft(key, {}),
     isDirty,
     hasUnsentChanges,
-    isSaving: savePhase.isPending,
+    isSaving,
     save,
   };
+}
+
+function withEntry<Value>(
+  entries: Record<string, Value>,
+  key: string,
+  value: Value | null,
+): Record<string, Value> {
+  const next = { ...entries };
+  if (value === null) {
+    delete next[key];
+  } else {
+    next[key] = value;
+  }
+  return next;
 }
 
 function getPhaseFields(phase: DecisionPhase): PhaseFields {
@@ -205,15 +223,17 @@ function mergeSection<Section extends object>(
   return patch ? { ...base, ...patch } : base;
 }
 
-/** Drops each edited rule already equal to the saved one, so it cannot mask a later change to that rule made elsewhere. */
+/** Drops each edited rule already equal to the saved one, so it cannot mask a later change to that rule made elsewhere. Returns the same patch when nothing drops. */
 function dropSavedRules(patch: PhaseRules, saved: PhaseRules): PhaseRules {
   const defaults = dropSavedKeys(
     patch.proposals?.defaults,
     saved.proposals?.defaults,
   );
-  return {
+  const next: PhaseRules = {
     proposals: dropSavedKeys(
-      patch.proposals && { ...patch.proposals, defaults },
+      patch.proposals && defaults !== patch.proposals.defaults
+        ? { ...patch.proposals, defaults }
+        : patch.proposals,
       saved.proposals,
     ),
     voting: dropSavedKeys(patch.voting, saved.voting),
@@ -221,20 +241,33 @@ function dropSavedRules(patch: PhaseRules, saved: PhaseRules): PhaseRules {
     advancement: dropSavedKeys(patch.advancement, saved.advancement),
     reviews: dropSavedKeys(patch.reviews, saved.reviews),
   };
+  const isUnchanged =
+    next.proposals === patch.proposals &&
+    next.voting === patch.voting &&
+    next.comments === patch.comments &&
+    next.advancement === patch.advancement &&
+    next.reviews === patch.reviews;
+  return isUnchanged ? patch : next;
 }
 
+/** Returns the same section when nothing drops. */
 function dropSavedKeys<Section extends object>(
   patch: Section | undefined,
   saved: Section | undefined,
 ): Section | undefined {
   if (!patch) {
-    return undefined;
+    return patch;
   }
   const kept = { ...patch };
+  let isChanged = false;
   for (const [key, value] of Object.entries(kept)) {
     if (isSameValue(value, isRecord(saved) ? saved[key] : undefined)) {
       Reflect.deleteProperty(kept, key);
+      isChanged = true;
     }
+  }
+  if (!isChanged) {
+    return patch;
   }
   return Object.keys(kept).length > 0 ? kept : undefined;
 }
@@ -277,6 +310,29 @@ function isSameValue(a: unknown, b: unknown): boolean {
   }
   const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
   return [...keys].every((key) => isSameValue(left[key], right[key]));
+}
+
+/** Exact equality between drafts: a rule set to `undefined` removes it, so it differs from a rule left out. */
+function isSameDraft(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, index) => isSameDraft(item, b[index]))
+    );
+  }
+  if (!isRecord(a) || !isRecord(b)) {
+    return false;
+  }
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => key in b && isSameDraft(a[key], b[key]))
+  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

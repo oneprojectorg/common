@@ -21,7 +21,8 @@ interface SaveHook {
 
 interface Save {
   input: unknown;
-  onSuccess?: () => void;
+  onSuccess: () => void;
+  onFailure: () => void;
 }
 
 const { query, toast, logger, navigation } = vi.hoisted(() => {
@@ -78,8 +79,12 @@ vi.mock('@op/api/client', () => ({
           return {
             isPending: query.pending,
             mutateAsync: (input: unknown) =>
-              new Promise<void>((resolve) => {
-                query.saves.push({ input, onSuccess: () => resolve() });
+              new Promise<void>((resolve, reject) => {
+                query.saves.push({
+                  input,
+                  onSuccess: () => resolve(),
+                  onFailure: () => reject(new Error('save failed')),
+                });
               }),
           };
         },
@@ -126,7 +131,7 @@ const renderPage = (phaseSlug: string) => render(page(phaseSlug));
 
 afterEach(() => {
   cleanup();
-  usePhaseDraftStore.setState({ drafts: {} });
+  usePhaseDraftStore.setState({ drafts: {}, sent: {} });
   query.phases = [];
   query.status = 'draft';
   query.currentStateId = null;
@@ -156,11 +161,18 @@ const startSave = (rerender: Rerender) => {
   rerender(page('a1b2c3d4'));
 };
 
-const settle = (rerender: Rerender, savedName?: string) => {
+/** Lands the latest save with the given name, or fails it when no name is given. */
+const settle = async (rerender: Rerender, savedName?: string) => {
   query.pending = false;
   if (savedName !== undefined) {
     query.phases = [{ ...review, name: savedName }];
   }
+  // As in the app: the saved data reaches the page before the save resolves.
+  rerender(page('a1b2c3d4'));
+  const latest = query.saves.at(-1);
+  await act(async () =>
+    savedName === undefined ? latest?.onFailure() : latest?.onSuccess(),
+  );
   rerender(page('a1b2c3d4'));
 };
 
@@ -299,7 +311,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.getByRole('link', { name: 'Back' })).toBeTruthy();
   });
 
-  it('saves a renamed phase from the header, then settles', () => {
+  it('saves a renamed phase from the header, then settles', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
@@ -315,7 +327,7 @@ describe('ProcessAdminPhasePage', () => {
       { phaseId: 'row-review', name: 'Shortlisting' },
     ]);
 
-    settle(rerender, 'Shortlisting');
+    await settle(rerender, 'Shortlisting');
 
     expect(heading()).toBe('Shortlisting');
     expect(save.hasAttribute('disabled')).toBe(true);
@@ -328,21 +340,21 @@ describe('ProcessAdminPhasePage', () => {
     rename('Review', 'Shortlisting');
     startSave(rerender);
     rename('Shortlisting', 'Final shortlist');
-    settle(rerender, 'Shortlisting');
-    await act(async () => query.saves[0]?.onSuccess?.());
+    await settle(rerender, 'Shortlisting');
+    await act(async () => query.saves[0]?.onSuccess());
 
     expect(heading()).toBe('Final shortlist');
     expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
-  it('keeps the rename and says so when the save fails', () => {
+  it('keeps the rename and says so when the save fails', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
     startSave(rerender);
     act(() => query.saveHook.onError?.(new Error('save failed')));
-    settle(rerender);
+    await settle(rerender);
 
     expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
     expect(logger.error).toHaveBeenCalled();
@@ -350,20 +362,20 @@ describe('ProcessAdminPhasePage', () => {
     expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
-  it('keeps a rename made while a failing save was in flight', () => {
+  it('keeps a rename made while a failing save was in flight', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
     startSave(rerender);
     rename('Shortlisting', 'Final shortlist');
-    settle(rerender);
+    await settle(rerender);
 
     expect(heading()).toBe('Final shortlist');
     expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
-  it('drops a rename that is undone, so a later rename elsewhere shows', () => {
+  it('drops a rename that is undone, so a later rename elsewhere shows', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
@@ -371,19 +383,19 @@ describe('ProcessAdminPhasePage', () => {
     rename('Shortlisting', 'Review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
 
-    settle(rerender, 'Panel review');
+    await settle(rerender, 'Panel review');
 
     expect(heading()).toBe('Panel review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
-  it('drops an unsaved rename once someone else saves it, so their next rename shows', () => {
+  it('drops an unsaved rename once someone else saves it, so their next rename shows', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
-    settle(rerender, 'Shortlisting');
-    settle(rerender, 'Panel review');
+    await settle(rerender, 'Shortlisting');
+    await settle(rerender, 'Panel review');
 
     expect(heading()).toBe('Panel review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
@@ -396,28 +408,28 @@ describe('ProcessAdminPhasePage', () => {
     rename('Review', 'Shortlisting');
     startSave(rerender);
     rename('Shortlisting', 'Review');
-    settle(rerender, 'Shortlisting');
-    await act(async () => query.saves[0]?.onSuccess?.());
+    await settle(rerender, 'Shortlisting');
+    await act(async () => query.saves[0]?.onSuccess());
 
     expect(heading()).toBe('Review');
     expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
-  it('drops a rename undone during a save that fails, so a later rename elsewhere shows', () => {
+  it('drops a rename undone during a save that fails, so a later rename elsewhere shows', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
     startSave(rerender);
     rename('Shortlisting', 'Review');
-    settle(rerender);
-    settle(rerender, 'Panel review');
+    await settle(rerender);
+    await settle(rerender, 'Panel review');
 
     expect(heading()).toBe('Panel review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
-  it('keeps an old name typed during a failing save after a rename elsewhere', () => {
+  it('keeps an old name typed during a failing save after a rename elsewhere', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
@@ -426,13 +438,13 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [{ ...review, name: 'Panel review' }];
     rerender(page('a1b2c3d4'));
     rename('Shortlisting', 'Review');
-    settle(rerender);
+    await settle(rerender);
 
     expect(heading()).toBe('Review');
     expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
-  it('drops a name typed during a failing save once it matches a rename elsewhere', () => {
+  it('drops a name typed during a failing save once it matches a rename elsewhere', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
@@ -441,8 +453,8 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [{ ...review, name: 'Panel review' }];
     rerender(page('a1b2c3d4'));
     rename('Shortlisting', 'Panel review');
-    settle(rerender);
-    settle(rerender, 'Final review');
+    await settle(rerender);
+    await settle(rerender, 'Final review');
 
     expect(heading()).toBe('Final review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
@@ -456,8 +468,8 @@ describe('ProcessAdminPhasePage', () => {
     startSave(rerender);
     query.phases = [{ ...review, name: 'Panel review' }];
     rerender(page('a1b2c3d4'));
-    settle(rerender, 'Panel review');
-    await act(async () => query.saves[0]?.onSuccess?.());
+    await settle(rerender, 'Panel review');
+    await act(async () => query.saves[0]?.onSuccess());
 
     expect(heading()).toBe('Panel review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
@@ -563,7 +575,7 @@ describe('ProcessAdminPhasePage', () => {
     ).toBe(true);
   });
 
-  it('says a phase has unsaved changes, and that it is saving', () => {
+  it('says a phase has unsaved changes, and that it is saving', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
     const note = () => document.querySelector('[aria-live="polite"]');
@@ -576,7 +588,7 @@ describe('ProcessAdminPhasePage', () => {
     startSave(rerender);
     expect(note()?.textContent).toBe('Saving…');
 
-    settle(rerender, 'Shortlisting');
+    await settle(rerender, 'Shortlisting');
     expect(note()?.textContent).toBe('');
   });
 
