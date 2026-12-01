@@ -12,9 +12,12 @@ import {
   users,
 } from '@op/db/schema';
 import { logger } from '@op/logging';
+import pMap from 'p-map';
 
 import { invalidateProfileUserCacheForProfile } from '../access/permissions';
 import { invalidateDecisionInstance } from '../decision/decisionCache';
+
+const DECISION_INVALIDATION_CONCURRENCY = 5;
 
 /**
  * Drops every cached copy of a profile's name and images: the account of each
@@ -119,8 +122,8 @@ const invalidateAllCopies = async (profileId: string) => {
       ]),
     }),
     invalidateProfileUserCacheForProfile(profileId),
-    ...[...instanceIds].map((instanceId) =>
-      invalidateDecisionInstance(instanceId),
-    ),
+    pMap(instanceIds, (instanceId) => invalidateDecisionInstance(instanceId), {
+      concurrency: DECISION_INVALIDATION_CONCURRENCY,
+    }),
   ]);
 };
