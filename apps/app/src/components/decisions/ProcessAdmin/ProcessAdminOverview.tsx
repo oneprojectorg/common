@@ -35,12 +35,12 @@ import {
 import { AdminEmptyState } from './AdminEmptyState';
 import { ProcessAdminAbout } from './ProcessAdminAbout';
 import { ProcessAdminBanner } from './ProcessAdminBanner';
+import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { ProcessAdminOverviewSkeleton } from './ProcessAdminOverviewSkeleton';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
 import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
 import { ProcessAdminTitle } from './ProcessAdminTitle';
-import { ProcessAdminFrame } from './ProcessAdminTopBar';
 import {
   type ProcessAdminStatus,
   getProcessAdminStatus,

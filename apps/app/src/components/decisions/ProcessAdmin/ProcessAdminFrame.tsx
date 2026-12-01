@@ -17,10 +17,15 @@ import { ProcessAdminSettingsDialog } from './ProcessAdminSettingsDialog';
 import { ProcessAdminsDialog } from './ProcessAdminsDialog';
 import { getProcessAdminStatus } from './processAdminStatus';
 
+interface AdminProcess {
+  name: string;
+  instance: ProcessInstance;
+}
+
 interface ProcessAdminFrameProps {
   slug: string;
   /** Omitted when the process failed to load: the bar then offers only the app's own controls. */
-  process?: { name: string; instance: ProcessInstance };
+  process?: AdminProcess;
   children: ReactNode;
 }
 
@@ -33,10 +38,9 @@ export function ProcessAdminFrame({
   process,
   children,
 }: ProcessAdminFrameProps) {
-  const status = process
-    ? getProcessAdminStatus(process.instance.status)
-    : undefined;
-  const isDraft = process !== undefined && status === 'draft';
+  const isDraft =
+    process !== undefined &&
+    getProcessAdminStatus(process.instance.status) === 'draft';
 
   return (
     <SidebarProvider
@@ -46,28 +50,44 @@ export function ProcessAdminFrame({
       {isDraft ? (
         <DraftTopBar instance={process.instance} />
       ) : (
-        <header className="sticky top-0 z-30 border-b bg-background">
-          <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
-            <HeaderStart />
-            <div className="flex items-center gap-2 md:gap-3">
-              {process && status === 'live' ? (
-                <ProcessAdminSettingsDialog
-                  slug={slug}
-                  name={process.name}
-                  instance={process.instance}
-                />
-              ) : null}
-              <LocaleChooser />
-              <HeaderAccountMenu />
-            </div>
-          </div>
-        </header>
+        <AppTopBar slug={slug} process={process} />
       )}
       <div className="flex flex-1">
         {isDraft ? null : <SidebarNav />}
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       </div>
     </SidebarProvider>
+  );
+}
+
+function AppTopBar({
+  slug,
+  process,
+}: {
+  slug: string;
+  process?: AdminProcess;
+}) {
+  const isLive =
+    process !== undefined &&
+    getProcessAdminStatus(process.instance.status) === 'live';
+
+  return (
+    <header className="sticky top-0 z-30 border-b bg-background">
+      <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
+        <HeaderStart />
+        <div className="flex items-center gap-2 md:gap-3">
+          {isLive ? (
+            <ProcessAdminSettingsDialog
+              slug={slug}
+              name={process.name}
+              instance={process.instance}
+            />
+          ) : null}
+          <LocaleChooser />
+          <HeaderAccountMenu />
+        </div>
+      </div>
+    </header>
   );
 }
 
