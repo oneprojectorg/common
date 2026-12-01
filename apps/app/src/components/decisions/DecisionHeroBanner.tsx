@@ -1,4 +1,5 @@
 import { getPublicUrl } from '@/utils';
+import { cn } from '@op/sense/lib/utils';
 import Image from 'next/image';
 import { ReactNode } from 'react';
 
@@ -6,8 +7,9 @@ import { ReactNode } from 'react';
  * Wraps a phase page's top banner with the admin-uploaded hero image — the
  * same blurred-photo + dark-scrim treatment as the overview hero
  * (OverviewHero in DecisionOverview.tsx, which shares
- * DecisionHeroBackgroundImage). Renders children unwrapped when no image is
- * set, so imageless processes keep the plain banner.
+ * DecisionHeroBackgroundImage). With an image the banner is at least 320px
+ * tall, its content centred in that height; without one it is only as tall
+ * as its content.
  */
 export function DecisionHeroBanner({
   heroImagePath,
@@ -22,7 +24,14 @@ export function DecisionHeroBanner({
   return (
     <section className="relative w-full overflow-hidden bg-muted">
       {heroImageUrl && <DecisionHeroBackgroundImage imageUrl={heroImageUrl} />}
-      <div className="relative z-10">{children}</div>
+      <div
+        className={cn(
+          'relative z-10',
+          heroImageUrl && 'flex min-h-80 flex-col justify-center',
+        )}
+      >
+        {children}
+      </div>
     </section>
   );
 }

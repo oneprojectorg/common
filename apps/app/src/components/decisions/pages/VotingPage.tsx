@@ -90,13 +90,6 @@ export function VotingPage({
             hasImage={hasHeroImage}
           />
 
-          {instance.access?.admin ? (
-            <VotingProgressStats
-              processInstanceId={instanceId}
-              hasImage={hasHeroImage}
-            />
-          ) : null}
-
           <MemberParticipationFacePile
             submitters={submitters}
             total={total}
@@ -113,7 +106,12 @@ export function VotingPage({
       </DecisionHeroBanner>
 
       <div className="flex w-full justify-center bg-white">
-        <div className="w-full p-4 sm:p-8">
+        <div className="flex w-full flex-col gap-8 p-4 sm:p-8">
+          {instance.access?.admin ? (
+            <div className="mx-auto mt-4 w-full max-w-page sm:mt-0">
+              <VotingProgressStats processInstanceId={instanceId} />
+            </div>
+          ) : null}
           <Suspense fallback={<ProposalListSkeleton />}>
             <ProposalsList
               slug={slug}

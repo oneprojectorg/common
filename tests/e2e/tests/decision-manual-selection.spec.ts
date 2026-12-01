@@ -505,7 +505,7 @@ test.describe('Decision Manual Selection — full flow', () => {
       .catch(() => {});
 
     const fundedHeading = authenticatedPage.getByRole('heading', {
-      name: 'Selected Proposals',
+      name: '2 selected proposals',
     });
     await expect(fundedHeading).toBeVisible({ timeout: 15_000 });
 

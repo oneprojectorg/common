@@ -1221,7 +1221,6 @@
       "manageReviewerAssignmentsTitle": "{name} kiosztásainak kezelése",
       "manageAssignmentsAction": "Kiosztások kezelése",
       "sortMostVotes": "Legtöbb szavazat",
-      "myBallotHeading": "Az én szavazólapom",
       "myReviewTab": "Az én értékelésem",
       "statusNeedsReview": "Értékelésre vár",
       "newRevisionLabel": "Új átdolgozás",
@@ -1362,6 +1361,7 @@
     "proposals": {
       "amountRequested": "{amount} igényelve",
       "proposalCount": "{count, plural, one {# javaslat} other {# javaslat}}",
+      "selectedProposalCount": "{count, plural, one {# kiválasztott javaslat} other {# kiválasztott javaslat}}",
       "characterCount": "{max} karakterből {count}",
       "proposalCountPlain": "{count, plural, one {# javaslat} other {# javaslat}}",
       "reviewedCount": "{count} értékelve",
@@ -1853,7 +1853,6 @@
     "resultsNotProcessedNotice": "Ennek a folyamatnak az eredményeit még nem dolgoztuk fel.",
     "noResultsYet": "Ehhez a döntéshez még nincsenek eredmények.",
     "resultsSectionsLabel": "Eredményszakaszok",
-    "selectedProposalsHeading": "Kiválasztott javaslatok",
     "proposalsSelectedStat": "Kiválasztott javaslatok",
     "membersVotedStat": "Szavazó tagok",
     "totalAllocatedStat": "Összesen elosztva",

@@ -188,10 +188,6 @@ function ResultsPageContent({
             showTranslateLink={false}
           />
 
-          <Suspense fallback={<Skeleton className="h-12 w-full" />}>
-            <ResultsStats instanceId={instanceId} />
-          </Suspense>
-
           {['cowop', 'one-project'].includes(profileSlug) ? (
             <DecisionActionBar
               instanceId={instanceId}
@@ -208,8 +204,21 @@ function ResultsPageContent({
       </DecisionHeroBanner>
 
       <div className="flex w-full justify-center border-t bg-white">
-        <div className="w-full p-4">
+        <div className="flex w-full flex-col gap-8 p-4">
+          <Suspense
+            fallback={
+              <Skeleton className="mx-auto mt-4 h-24 w-full max-w-page" />
+            }
+          >
+            <ResultsStats
+              instanceId={instanceId}
+              className="mx-auto mt-4 w-full max-w-page"
+            />
+          </Suspense>
+          {/* With no stat cards the tabs come first; the margin makes up the
+              3rem the cards would otherwise leave above them. */}
           <DecisionResultsTabs
+            className="first:mt-8"
             showBallotTab={showBallotTab}
             showMyProposalsTab={showMyProposalsTab}
           >

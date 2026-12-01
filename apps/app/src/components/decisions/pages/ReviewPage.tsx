@@ -125,13 +125,7 @@ export function ReviewPage({
             }
             hasImage={hasHeroImage}
           >
-            {isAdmin ? (
-              <ReviewProgressStats
-                processInstanceId={instance.id}
-                phaseId={currentPhase.phaseId}
-                hasImage={hasHeroImage}
-              />
-            ) : (
+            {isAdmin ? null : (
               <DecisionActionBar
                 instanceId={instance.id}
                 description={phaseAdditionalInfo}
@@ -146,7 +140,15 @@ export function ReviewPage({
 
       <div className="flex w-full justify-center bg-white">
         <div className="w-full p-4 sm:p-8">
-          <div className="mx-auto w-full max-w-page">
+          <div className="mx-auto flex w-full max-w-page flex-col gap-8">
+            {isAdmin ? (
+              <div className="mt-4 sm:mt-0">
+                <ReviewProgressStats
+                  processInstanceId={instance.id}
+                  phaseId={currentPhase.phaseId}
+                />
+              </div>
+            ) : null}
             {canReview ? (
               <Tabs
                 className="gap-6"

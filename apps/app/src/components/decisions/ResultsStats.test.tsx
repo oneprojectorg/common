@@ -16,9 +16,9 @@ vi.mock('@op/api/client', () => ({
   },
 }));
 
-const renderStats = (totalAllocated: number) => {
+const renderStats = (totalAllocated: number, membersVoted = 3) => {
   useSuspenseQuery.mockReturnValue([
-    { membersVoted: 3, proposalsFunded: 2, totalAllocated },
+    { membersVoted, proposalsFunded: 2, totalAllocated },
   ]);
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
@@ -39,5 +39,10 @@ describe('ResultsStats', () => {
     renderStats(0);
     expect(screen.queryByText('Total Allocated')).toBeNull();
     expect(screen.getByText('Proposals Selected')).toBeTruthy();
+  });
+
+  it('shows nothing when the selected count would stand alone', () => {
+    renderStats(0, 0);
+    expect(screen.queryByText('Proposals Selected')).toBeNull();
   });
 });

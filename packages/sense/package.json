@@ -100,6 +100,7 @@
     "./Sortable": "./src/components/Sortable/index.ts",
     "./SplitPane": "./src/components/SplitPane/index.tsx",
     "./Spinner": "./src/components/ui/spinner.tsx",
+    "./StatCard": "./src/components/StatCard/index.tsx",
     "./StatusBadge": "./src/components/StatusBadge/index.tsx",
     "./StatusDot": "./src/components/StatusDot/index.tsx",
     "./Stepper": "./src/components/Stepper/index.ts",

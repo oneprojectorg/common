@@ -44,7 +44,7 @@ export const ResultsList = ({
     }),
   ]);
 
-  const { items: proposals } = instanceResults;
+  const { items: proposals, total } = instanceResults;
 
   if (!proposals || proposals.length === 0) {
     return <NoProposalsFound />;
@@ -53,7 +53,11 @@ export const ResultsList = ({
   const showVotes = slug !== 'cowop' && Boolean(resultStats?.membersVoted);
 
   return (
-    <ProposalListSection heading={t('decisions.selectedProposalsHeading')}>
+    <ProposalListSection
+      heading={t('decisions.proposals.selectedProposalCount', {
+        count: total,
+      })}
+    >
       <ProposalMasonry>
         {proposals.map((proposal) => {
           const viewHref = proposalHref({

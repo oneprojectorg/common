@@ -40,7 +40,16 @@ export const getLatestResultWithProposals = async ({
   user?: AccessUser;
   limit?: number;
   cursor?: string | null;
-}): Promise<Paginated<ResultProposalItem> | null> => {
+}): Promise<
+  | (Paginated<ResultProposalItem> & {
+      /**
+       * The selections this viewer can see across every page: counted under
+       * the filter that shapes `items`, so the two never disagree.
+       */
+      total: number;
+    })
+  | null
+> => {
   const instance = await db
     .select({
       id: processInstances.id,
@@ -101,32 +110,56 @@ export const getLatestResultWithProposals = async ({
     : undefined;
 
   // Fetch selections with cursor-based pagination
-  const paginatedSelections = await db
-    .select({
-      id: decisionProcessResultSelections.id,
-      proposalId: decisionProcessResultSelections.proposalId,
-      selectionRank: decisionProcessResultSelections.selectionRank,
-      allocated: decisionProcessResultSelections.allocated,
-    })
-    .from(decisionProcessResultSelections)
-    .where(
-      cursorCondition
-        ? and(
-            eq(decisionProcessResultSelections.processResultId, result.id),
-            cursorCondition,
-          )
-        : eq(decisionProcessResultSelections.processResultId, result.id),
-    )
-    .orderBy(
-      asc(decisionProcessResultSelections.selectionRank),
-      asc(decisionProcessResultSelections.id),
-    )
-    .limit(limit + 1); // Fetch one extra to check hasMore
+  // The cursor narrows the page only, so `total` stays the full count.
+  const [paginatedSelections, selectedIds] = await Promise.all([
+    db
+      .select({
+        id: decisionProcessResultSelections.id,
+        proposalId: decisionProcessResultSelections.proposalId,
+        selectionRank: decisionProcessResultSelections.selectionRank,
+        allocated: decisionProcessResultSelections.allocated,
+      })
+      .from(decisionProcessResultSelections)
+      .where(
+        cursorCondition
+          ? and(
+              eq(decisionProcessResultSelections.processResultId, result.id),
+              cursorCondition,
+            )
+          : eq(decisionProcessResultSelections.processResultId, result.id),
+      )
+      .orderBy(
+        asc(decisionProcessResultSelections.selectionRank),
+        asc(decisionProcessResultSelections.id),
+      )
+      .limit(limit + 1), // Fetch one extra to check hasMore
+    db
+      .select({ proposalId: decisionProcessResultSelections.proposalId })
+      .from(decisionProcessResultSelections)
+      .where(eq(decisionProcessResultSelections.processResultId, result.id)),
+  ]);
+
+  // A selection row outlives a proposal that is later deleted, hidden or
+  // flagged, and `listProposals` drops those from the page. Its own count over
+  // the whole selection applies the same filter for this viewer.
+  const countVisibleSelections = async () => {
+    const { total } = await listProposals({
+      input: {
+        processInstanceId,
+        proposalIds: selectedIds.map(({ proposalId }) => proposalId),
+        limit: 1,
+      },
+      user,
+    });
+
+    return total;
+  };
 
   if (paginatedSelections.length === 0) {
     return {
       items: [],
       next: null,
+      total: await countVisibleSelections(),
     };
   }
 
@@ -137,7 +170,7 @@ export const getLatestResultWithProposals = async ({
     : paginatedSelections;
   const paginatedProposalIds = selections.map((s) => s.proposalId);
 
-  const [voteCounts, { items: enrichedProposals }] = await Promise.all([
+  const [voteCounts, { items: enrichedProposals }, total] = await Promise.all([
     db
       .select({
         proposalId: decisionsVoteProposals.proposalId,
@@ -166,6 +199,7 @@ export const getLatestResultWithProposals = async ({
       },
       user,
     }),
+    countVisibleSelections(),
   ]);
 
   const voteCountMap = new Map(
@@ -219,5 +253,6 @@ export const getLatestResultWithProposals = async ({
   return {
     items: proposalsWithRankAndVotes,
     next: nextCursor,
+    total,
   };
 };

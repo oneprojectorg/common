@@ -3,7 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import { Skeleton } from '@op/sense/Skeleton';
-import { cn } from '@op/sense/lib/utils';
+import { StatCard, StatCardGroup } from '@op/sense/StatCard';
 import { Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -11,12 +11,9 @@ import { useTranslations } from '@/lib/i18n';
 export function ReviewProgressStats({
   processInstanceId,
   phaseId,
-  hasImage = false,
 }: {
   processInstanceId: string;
   phaseId: string;
-  /** Over a banner image the charcoal stats lose contrast — use white. */
-  hasImage?: boolean;
 }) {
   return (
     <APIErrorBoundary fallbacks={{ default: () => null }}>
@@ -24,7 +21,6 @@ export function ReviewProgressStats({
         <ReviewProgressStatsContent
           processInstanceId={processInstanceId}
           phaseId={phaseId}
-          hasImage={hasImage}
         />
       </Suspense>
     </APIErrorBoundary>
@@ -34,11 +30,9 @@ export function ReviewProgressStats({
 function ReviewProgressStatsContent({
   processInstanceId,
   phaseId,
-  hasImage,
 }: {
   processInstanceId: string;
   phaseId: string;
-  hasImage?: boolean;
 }) {
   const t = useTranslations('decisions.review');
 
@@ -48,75 +42,28 @@ function ReviewProgressStatsContent({
   });
 
   return (
-    <StatsRow>
-      <ReviewProgressStat
-        value={`${progress.proposalsReviewedCount}/${progress.proposalsTotalCount}`}
-        label={t('proposalsReviewedStat')}
-        hasImage={hasImage}
-      />
-      <Divider />
-      <ReviewProgressStat
-        value={`${progress.activeReviewersCount}/${progress.reviewersTotalCount}`}
-        label={t('activeReviewersHeading')}
-        hasImage={hasImage}
-      />
+    <StatCardGroup>
+      <StatCard label={t('proposalsReviewedStat')}>
+        {`${progress.proposalsReviewedCount}/${progress.proposalsTotalCount}`}
+      </StatCard>
+      <StatCard label={t('activeReviewersHeading')}>
+        {`${progress.activeReviewersCount}/${progress.reviewersTotalCount}`}
+      </StatCard>
       {progress.daysLeft !== null ? (
-        <>
-          <Divider />
-          <ReviewProgressStat
-            value={String(progress.daysLeft)}
-            label={t('daysLeftLabel')}
-            hasImage={hasImage}
-          />
-        </>
+        <StatCard label={t('daysLeftLabel')}>{progress.daysLeft}</StatCard>
       ) : null}
-    </StatsRow>
+    </StatCardGroup>
   );
 }
 
 function ReviewProgressStatsSkeleton() {
   return (
-    <StatsRow>
-      {Array.from({ length: 3 }).map((_, i) => (
-        <div key={i} className="flex w-24 flex-col items-center gap-2">
-          <Skeleton className="h-7 w-16" />
-          <Skeleton className="h-4 w-24" />
-        </div>
+    <StatCardGroup>
+      {Array.from({ length: 3 }, (_, i) => (
+        <StatCard key={i} label={<Skeleton className="h-4 w-24" />}>
+          <Skeleton className="h-8 w-16" />
+        </StatCard>
       ))}
-    </StatsRow>
+    </StatCardGroup>
   );
-}
-
-function StatsRow({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex w-full flex-wrap items-center justify-center gap-6 py-2">
-      {children}
-    </div>
-  );
-}
-
-function ReviewProgressStat({
-  value,
-  label,
-  hasImage,
-}: {
-  value: string;
-  label: string;
-  hasImage?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        'flex flex-col items-center',
-        hasImage ? 'text-white' : 'text-foreground',
-      )}
-    >
-      <span className="font-serif text-headline font-light">{value}</span>
-      <span className="text-sm whitespace-nowrap">{label}</span>
-    </div>
-  );
-}
-
-function Divider() {
-  return <div className="h-8 w-px bg-border" />;
 }

@@ -1221,7 +1221,6 @@
       "manageReviewerAssignmentsTitle": "{name}-এর নির্ধারণ পরিচালনা করুন",
       "manageAssignmentsAction": "নির্ধারণ পরিচালনা করুন",
       "sortMostVotes": "সর্বাধিক ভোট",
-      "myBallotHeading": "আমার ব্যালট",
       "myReviewTab": "আমার পর্যালোচনা",
       "statusNeedsReview": "পর্যালোচনা প্রয়োজন",
       "newRevisionLabel": "নতুন সংশোধন",
@@ -1362,6 +1361,7 @@
     "proposals": {
       "amountRequested": "{amount} অনুরোধ করা হয়েছে",
       "proposalCount": "{count, plural, one {#টি প্রস্তাব} other {#টি প্রস্তাব}}",
+      "selectedProposalCount": "{count, plural, one {#টি নির্বাচিত প্রস্তাব} other {#টি নির্বাচিত প্রস্তাব}}",
       "characterCount": "{max}-এর মধ্যে {count} অক্ষর",
       "proposalCountPlain": "{count, plural, other {#টি প্রস্তাব}}",
       "reviewedCount": "{count} পর্যালোচিত",
@@ -1853,7 +1853,6 @@
     "resultsNotProcessedNotice": "এই প্রক্রিয়ার ফলাফল এখনও প্রক্রিয়া করা হয়নি।",
     "noResultsYet": "এই সিদ্ধান্তের জন্য এখনও কোন ফলাফল নেই।",
     "resultsSectionsLabel": "ফলাফলের বিভাগসমূহ",
-    "selectedProposalsHeading": "নির্বাচিত প্রস্তাব",
     "proposalsSelectedStat": "নির্বাচিত প্রস্তাব",
     "membersVotedStat": "সদস্য ভোট দিয়েছেন",
     "totalAllocatedStat": "মোট বরাদ্দ করা হয়েছে",

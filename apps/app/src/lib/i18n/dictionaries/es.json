@@ -1221,7 +1221,6 @@
       "manageReviewerAssignmentsTitle": "Gestionar las asignaciones de {name}",
       "manageAssignmentsAction": "Gestionar asignaciones",
       "sortMostVotes": "Más votos",
-      "myBallotHeading": "Mi voto",
       "myReviewTab": "Mi revisión",
       "statusNeedsReview": "Necesita revisión",
       "newRevisionLabel": "Nueva revisión",
@@ -1362,6 +1361,7 @@
     "proposals": {
       "amountRequested": "{amount} solicitado",
       "proposalCount": "{count, plural, one {# propuesta} other {# propuestas}}",
+      "selectedProposalCount": "{count, plural, one {# propuesta seleccionada} other {# propuestas seleccionadas}}",
       "characterCount": "{count} de {max} caracteres",
       "proposalCountPlain": "{count, plural, one {# propuesta} other {# propuestas}}",
       "reviewedCount": "{count} revisadas",
@@ -1853,7 +1853,6 @@
     "resultsNotProcessedNotice": "Los resultados de este proceso aún no se han procesado.",
     "noResultsYet": "Aún no hay resultados para esta decisión.",
     "resultsSectionsLabel": "Secciones de resultados",
-    "selectedProposalsHeading": "Propuestas seleccionadas",
     "proposalsSelectedStat": "Propuestas seleccionadas",
     "membersVotedStat": "Miembros que votaron",
     "totalAllocatedStat": "Total asignado",

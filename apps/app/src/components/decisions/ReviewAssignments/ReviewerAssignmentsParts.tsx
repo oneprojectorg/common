@@ -3,7 +3,6 @@
 import type { ReviewerAssignments } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
 import { Button } from '@op/sense/Button';
-import { Card } from '@op/sense/Card';
 import {
   Empty,
   EmptyContent,
@@ -13,9 +12,10 @@ import {
   EmptyTitle,
 } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
+import { StatCard } from '@op/sense/StatCard';
 import { cn } from '@op/sense/lib/utils';
 import { useFormatter } from 'next-intl';
-import { type ReactNode, useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { LuBell, LuListChecks, LuUserX, LuUsers } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -238,17 +238,6 @@ export function ReviewerStats({
           : '—'}
       </StatCard>
     </div>
-  );
-}
-
-function StatCard({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <Card className="gap-0 p-4">
-      <span className="truncate text-base text-muted-foreground">{label}</span>
-      <span className="font-serif text-headline whitespace-nowrap tabular-nums">
-        {children}
-      </span>
-    </Card>
   );
 }
 

@@ -1221,7 +1221,6 @@
       "manageReviewerAssignmentsTitle": "Maamul qoondaynta {name}",
       "manageAssignmentsAction": "Maamul qoondaynta",
       "sortMostVotes": "Codadka ugu badan",
-      "myBallotHeading": "Codkaaga",
       "myReviewTab": "Dib-u-eegistayda",
       "statusNeedsReview": "Dib-u-eegis U Baahan",
       "newRevisionLabel": "Dib-u-habeyn cusub",
@@ -1362,6 +1361,7 @@
     "proposals": {
       "amountRequested": "{amount} la codsaday",
       "proposalCount": "{count, plural, one {# soo jeedin} other {# soo jeedimo}}",
+      "selectedProposalCount": "{count, plural, one {# soo jeedin la xushay} other {# soo jeedimo la xushay}}",
       "characterCount": "{count} ka mid ah {max} xaraf",
       "proposalCountPlain": "{count, plural, one {# soo jeedin} other {# soo jeedimo}}",
       "reviewedCount": "{count} la dib u eegay",
@@ -1853,7 +1853,6 @@
     "resultsNotProcessedNotice": "Natiijooyinka habkan weli lama habayn.",
     "noResultsYet": "Wali natiijoyin lama helin go'aankaan.",
     "resultsSectionsLabel": "Qaybaha natiijooyinka",
-    "selectedProposalsHeading": "Soo Jeedimaha La Xushay",
     "proposalsSelectedStat": "Soo Jeedimo La Xushay",
     "membersVotedStat": "Xubno Cod Bixiyay",
     "totalAllocatedStat": "Wadarta La Qoondeeyay",
