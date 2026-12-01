@@ -59,6 +59,16 @@ describe('getAddablePhaseKinds', () => {
       getAddablePhaseKinds(phasesOf('Collect', 'Review', 'Vote', 'Results')),
     ).toEqual(['Review', 'Develop', 'Vote']);
   });
+
+  it('counts a reviewing phase that also takes proposals as collecting', () => {
+    const mixed = {
+      ...phase,
+      rules: { reviews: { submit: true }, proposals: { submit: true } },
+    };
+
+    expect(getAddablePhaseKinds([mixed])).not.toContain('Collect');
+    expect(isPhaseKindBlocked([mixed], 'Develop')).toBe(false);
+  });
 });
 
 describe('isPhaseKindBlocked', () => {

@@ -33,7 +33,10 @@ import {
 } from '../OverviewPinnedResources';
 import { AdminEmptyState } from './AdminEmptyState';
 import { ProcessAdminAbout } from './ProcessAdminAbout';
-import { ProcessAdminAddPhaseMenu } from './ProcessAdminAddPhaseMenu';
+import {
+  ProcessAdminAddPhaseMenu,
+  useCreatePhase,
+} from './ProcessAdminAddPhaseMenu';
 import { ProcessAdminBanner } from './ProcessAdminBanner';
 import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
@@ -301,6 +304,7 @@ function ProcessAdminPhaseRail({
   const tShared = useTranslations();
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
   const isEditing = isDraft || isEditingLaunched;
+  const createPhase = useCreatePhase(slug);
 
   return (
     <section className="flex flex-col gap-4">
@@ -343,9 +347,9 @@ function ProcessAdminPhaseRail({
       ) : null}
       {isEditing || phases.length === 0 ? (
         <ProcessAdminAddPhaseMenu
-          slug={slug}
           instanceId={instanceId}
           phases={phases}
+          createPhase={createPhase}
         />
       ) : null}
     </section>

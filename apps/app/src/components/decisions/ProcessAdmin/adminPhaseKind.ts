@@ -55,6 +55,9 @@ export function getAddablePhaseKinds(
   phases: DecisionPhase[],
 ): AdminPhaseKind[] {
   const present = new Set(phases.map(getAdminPhaseKind));
+  if (phases.some(isSubmitPhase)) {
+    present.add('Collect');
+  }
 
   return ADD_PHASE_KINDS.filter(
     (kind) => !(SINGLE_PHASE_KINDS.includes(kind) && present.has(kind)),
@@ -66,10 +69,7 @@ export function isPhaseKindBlocked(
   phases: DecisionPhase[],
   kind: AdminPhaseKind,
 ): boolean {
-  return (
-    kind === 'Develop' &&
-    !phases.some((phase) => getAdminPhaseKind(phase) === 'Collect')
-  );
+  return kind === 'Develop' && !phases.some(isSubmitPhase);
 }
 
 /** The capabilities a kind's preset writes; the kind itself is never stored. */

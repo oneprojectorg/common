@@ -23,16 +23,15 @@ import {
 
 /** Appends a phase of the picked kind: a filled button on an empty rail, a link under the list otherwise. */
 export function ProcessAdminAddPhaseMenu({
-  slug,
   instanceId,
   phases,
+  createPhase,
 }: {
-  slug: string;
   instanceId: string;
   phases: DecisionPhase[];
+  createPhase: ReturnType<typeof useCreatePhase>;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const createPhase = useCreatePhase(slug);
   const addable = getAddablePhaseKinds(phases);
 
   if (addable.length === 0) {
@@ -88,7 +87,8 @@ export function ProcessAdminAddPhaseMenu({
   );
 }
 
-function useCreatePhase(slug: string) {
+/** Lives in the rail, which stays mounted, so closing and reopening Edit cannot pick again before the add lands. */
+export function useCreatePhase(slug: string) {
   const t = useTranslations('decisions.processAdmin');
   const utils = trpc.useUtils();
 

@@ -569,6 +569,26 @@ describe('ProcessAdminOverview', () => {
     expect(createPhase.mutate).not.toHaveBeenCalled();
   });
 
+  it('keeps Add a phase busy across Done and Edit while an add is in flight', async () => {
+    seed({ phases: [votePhase], currentStateId: 'vote' });
+    renderOverview(true);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Collect input' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+
+    expect(
+      screen
+        .getByRole('button', { name: /^Add a phase/ })
+        .getAttribute('aria-busy'),
+    ).toBe('true');
+  });
+
   it('toasts and logs when adding a phase fails', async () => {
     seed({ status: ProcessStatus.DRAFT });
     renderOverview();
