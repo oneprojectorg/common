@@ -18,12 +18,14 @@ const verified: VerifyChannelCodeResult = {
 };
 
 const renderRow = ({
+  channel = 'email',
   value = null,
   otherValue = '+1-500-555-0100',
   onRequestCode = vi.fn(async () => needsOtp),
   onVerifyCode = vi.fn(async () => verified),
   onRemove,
 }: {
+  channel?: 'email' | 'phone';
   value?: string | null;
   otherValue?: string | null;
   onRequestCode?: (params: {
@@ -40,7 +42,7 @@ const renderRow = ({
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <SignInChannelRow
-        channel="email"
+        channel={channel}
         value={value}
         otherValue={otherValue}
         onRequestCode={onRequestCode}
@@ -61,7 +63,12 @@ const startAdd = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole('button', { name: 'Send code' }));
 };
 
-afterEach(cleanup);
+afterEach(async () => {
+  cleanup();
+  // input-otp schedules uncleared 0/10/50ms timeouts on every value change;
+  // let them fire before the jsdom environment is torn down.
+  await new Promise((resolve) => setTimeout(resolve, 60));
+});
 
 describe('SignInChannelRow', () => {
   it('asks for a code and moves to the code step when the request succeeds', async () => {
@@ -172,6 +179,39 @@ describe('SignInChannelRow', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText(/email updated/i)).toBeTruthy();
+    // GoTrue checks each code against the address it was sent to, so the
+    // second call must carry the current address.
+    expect(onVerifyCode).toHaveBeenLastCalledWith({
+      channel: 'email',
+      value: 'old@example.test',
+      token: '222222',
+    });
+  });
+
+  it('shows the error on the current-address code without losing the second step', async () => {
+    const onVerifyCode = vi.fn(
+      async ({ token }: { value: string; token: string }) => {
+        if (token === '111111') {
+          return { ok: true as const, pendingOtherEmailCode: true };
+        }
+        return { ok: false as const, reason: 'wrong_code' as const };
+      },
+    );
+    const { user } = renderRow({ value: 'old@example.test', onVerifyCode });
+
+    await user.click(screen.getByRole('button', { name: 'Change' }));
+    await user.clear(screen.getByLabelText('New email'));
+    await user.type(screen.getByLabelText('New email'), 'new@example.test');
+    await user.click(screen.getByRole('button', { name: 'Send code' }));
+    await user.type(screen.getByLabelText(/code we sent to/i), '111111');
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    const secondLabel = await screen.findByLabelText(/current address/i);
+    await user.type(secondLabel, '999999');
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    expect(await screen.findByText(/code does not match/i)).toBeTruthy();
+    expect(screen.getByLabelText(/current address/i)).toBeTruthy();
   });
 
   it('requests a new code on resend', async () => {
@@ -186,9 +226,57 @@ describe('SignInChannelRow', () => {
     expect(await screen.findByText('Code sent again.')).toBeTruthy();
   });
 
+  it('confirms a phone code against the formatted number', async () => {
+    const { onRequestCode, onVerifyCode, user } = renderRow({
+      channel: 'phone',
+      otherValue: 'member@example.test',
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.type(screen.getByLabelText('Phone number'), '+1 500 555 0123');
+    await user.click(screen.getByRole('button', { name: 'Send code' }));
+    await user.type(screen.getByLabelText(/code we texted to/i), '123456');
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    expect(await screen.findByText('Phone number added.')).toBeTruthy();
+    expect(onRequestCode).toHaveBeenCalledWith({
+      channel: 'phone',
+      value: '+1 500 555 0123',
+    });
+    expect(onVerifyCode).toHaveBeenCalledWith({
+      channel: 'phone',
+      value: '+1-500-555-0123',
+      token: '123456',
+    });
+  });
+
   it('hides Remove when no remove handler is wired', () => {
     renderRow({ value: 'member@example.test' });
 
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+  });
+
+  it('hides Remove when the account has no other channel to keep', () => {
+    renderRow({
+      value: 'member@example.test',
+      otherValue: null,
+      onRemove: vi.fn(),
+    });
+
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+  });
+
+  it('removes the channel after the confirm question when a handler is wired', async () => {
+    const onRemove = vi.fn();
+    renderRow({ value: 'member@example.test', onRemove });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Remove email address' }),
+    );
+
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Email address removed.')).toBeTruthy();
   });
 });
