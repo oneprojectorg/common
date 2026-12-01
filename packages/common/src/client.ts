@@ -475,6 +475,7 @@ export {
   safeParsePhoneNumber,
   toGoTruePhoneFormat,
 } from './services/notification/schemas';
+export type { PhoneNumber } from './services/notification/schemas';
 export {
   SMS_MAX_BODY_LENGTH,
   clipSmsText,
