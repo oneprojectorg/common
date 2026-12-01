@@ -416,9 +416,9 @@ function getStoredFragments(
 }
 
 /**
- * The decision's root screen, with the query of the page the editor was opened
- * from (such as a category page) when that page is the root screen. The path
- * is compared after parsing, so `..` segments cannot lead elsewhere.
+ * The page the editor was opened from when it is the decision's root screen,
+ * with any query (such as a category page); otherwise the root screen. Only the
+ * query may vary, so the value cannot lead to another page.
  */
 function getDevelopBackHref({
   decisionSlug,
@@ -428,15 +428,12 @@ function getDevelopBackHref({
   from: string | null;
 }): string {
   const rootHref = `/decisions/${decisionSlug}/current`;
-  const base = 'http://localhost';
 
-  if (from === null || !URL.canParse(from, base)) {
-    return rootHref;
+  if (from === rootHref || from?.startsWith(`${rootHref}?`)) {
+    return from;
   }
 
-  const origin = new URL(from, base);
-
-  return origin.pathname === rootHref ? `${rootHref}${origin.search}` : rootHref;
+  return rootHref;
 }
 
 function isJsonContent(value: unknown): value is JSONContent {
