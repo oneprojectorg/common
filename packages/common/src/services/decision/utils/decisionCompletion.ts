@@ -8,7 +8,7 @@ export function isDecisionComplete({
   now,
 }: {
   phases: readonly CompletionPhase[];
-  currentStateId: string | null | undefined;
+  currentStateId?: string | null;
   now: string;
 }): boolean {
   const lastPhase = phases.at(-1);
