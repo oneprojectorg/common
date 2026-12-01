@@ -162,11 +162,11 @@ export const UpdateOrganizationForm = forwardRef<
     try {
       await updateOrganization.mutateAsync(updateData);
 
+      void utils.organization.getOrganizationsByProfile.invalidate();
       await Promise.all([
         utils.organization.getBySlug.invalidate({
           slug: profile.profile.slug,
         }),
-        utils.organization.getOrganizationsByProfile.invalidate(),
         invalidateProfileQueries({ slug: profile.profile.slug }),
       ]);
       router.refresh();
