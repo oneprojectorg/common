@@ -28,6 +28,11 @@ type ToastOptions = {
   action?: { label: React.ReactNode; onClick: () => void };
 };
 
+type ToasterProps = ToastPrimitive.Provider.Props & {
+  /** Accessible name of each toast's close button. Pass a translated string. */
+  closeLabel?: string;
+};
+
 const emit =
   (type: string | undefined) =>
   (message: React.ReactNode, opts?: ToastOptions) =>
@@ -222,11 +227,6 @@ function ToastList({ closeLabel }: { closeLabel: string }) {
     </ToastRoot>
   ));
 }
-
-type ToasterProps = ToastPrimitive.Provider.Props & {
-  /** Accessible name of each toast's close button. Pass a translated string. */
-  closeLabel?: string;
-};
 
 function Toaster({
   children,

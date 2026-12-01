@@ -89,3 +89,18 @@ export const Stacked: Story = {
     </div>
   ),
 };
+
+/** `closeLabel` sets the close button's accessible name. The app passes a translated string; here it is Spanish. Inspect the close button in the A11y panel. */
+export const TranslatedCloseLabel: Story = {
+  render: () => (
+    <div className="flex flex-wrap gap-4">
+      <Button
+        variant="outline"
+        onClick={() => toast.success('Cambios guardados', { duration: 0 })}
+      >
+        Show toast
+      </Button>
+      <Toaster closeLabel="Cerrar" />
+    </div>
+  ),
+};
