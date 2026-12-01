@@ -188,40 +188,40 @@ export const getLatestResultWithProposals = async ({
 
   const [voteCounts, { items: enrichedProposals }, total, inboundSelection] =
     await Promise.all([
-    db
-      .select({
-        proposalId: decisionsVoteProposals.proposalId,
-        count: countFn(),
-      })
-      .from(decisionsVoteProposals)
-      .innerJoin(
-        decisionsVoteSubmissions,
-        eq(
-          decisionsVoteProposals.voteSubmissionId,
-          decisionsVoteSubmissions.id,
-        ),
-      )
-      .where(
-        and(
-          inArray(decisionsVoteProposals.proposalId, paginatedProposalIds),
-          eq(decisionsVoteSubmissions.processInstanceId, processInstanceId),
-        ),
-      )
-      .groupBy(decisionsVoteProposals.proposalId),
-    listProposals({
-      input: {
+      db
+        .select({
+          proposalId: decisionsVoteProposals.proposalId,
+          count: countFn(),
+        })
+        .from(decisionsVoteProposals)
+        .innerJoin(
+          decisionsVoteSubmissions,
+          eq(
+            decisionsVoteProposals.voteSubmissionId,
+            decisionsVoteSubmissions.id,
+          ),
+        )
+        .where(
+          and(
+            inArray(decisionsVoteProposals.proposalId, paginatedProposalIds),
+            eq(decisionsVoteSubmissions.processInstanceId, processInstanceId),
+          ),
+        )
+        .groupBy(decisionsVoteProposals.proposalId),
+      listProposals({
+        input: {
+          processInstanceId,
+          proposalIds: paginatedProposalIds,
+          limit: paginatedProposalIds.length,
+        },
+        user,
+      }),
+      countVisibleSelections(),
+      getInboundSelection({
         processInstanceId,
-        proposalIds: paginatedProposalIds,
-        limit: paginatedProposalIds.length,
-      },
-      user,
-    }),
-    countVisibleSelections(),
-    getInboundSelection({
-      processInstanceId,
-      phaseId: instance[0].currentStateId,
-    }),
-  ]);
+        phaseId: instance[0].currentStateId,
+      }),
+    ]);
 
   const voteCountMap = new Map(
     voteCounts.map((vc) => [vc.proposalId, Number(vc.count)]),
