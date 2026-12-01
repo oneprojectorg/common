@@ -22,6 +22,7 @@ import { AccountSettings } from './AccountSettings';
 import { NotificationSettingsPane } from './NotificationSettingsPane';
 import { PrivacySettings } from './PrivacySettings';
 import { YourDataSettings } from './YourDataSettings';
+import { formatChannelValue } from './signInChannels';
 import { useSettingsMockState } from './useSettingsMockState';
 
 interface SettingsModalProps {
@@ -39,6 +40,8 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
   const isSidebarLayout = useMediaQuery(`(min-width: ${screens.sm})`);
   const [section, setSection] = useState<SettingsSection>('account');
   const settings = useSettingsMockState(user.email ?? null);
+  const email = user.email ?? null;
+  const phone = user.phone ? formatChannelValue('phone', user.phone) : null;
   const accountTabRef = useRef<HTMLButtonElement>(null);
 
   const goToAccount = () => {
@@ -111,11 +114,9 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
 
           <TabsContent value="account" className={PANEL_CLASS_NAME}>
             <AccountSettings
-              email={settings.email}
-              phone={settings.phone}
+              email={email}
+              phone={phone}
               twoStepEnabled={settings.twoStepEnabled}
-              setChannel={settings.setChannel}
-              removeChannel={settings.removeChannel}
               setTwoStepEnabled={settings.setTwoStepEnabled}
             />
           </TabsContent>
@@ -128,8 +129,8 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
           </TabsContent>
           <TabsContent value="notifications" className={PANEL_CLASS_NAME}>
             <NotificationSettingsPane
-              email={settings.email}
-              phone={settings.phone}
+              email={email}
+              phone={phone}
               onGoToAccount={goToAccount}
             />
           </TabsContent>

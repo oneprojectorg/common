@@ -2,20 +2,6 @@
 
 import { useState } from 'react';
 
-import { type SignInChannel, otherChannel } from './signInChannels';
-
-export interface AccountSettingsValues {
-  email: string | null;
-  phone: string | null;
-  twoStepEnabled: boolean;
-}
-
-export interface AccountSettingsActions {
-  setChannel: (channel: SignInChannel, value: string) => void;
-  removeChannel: (channel: SignInChannel) => void;
-  setTwoStepEnabled: (enabled: boolean) => void;
-}
-
 export type ParticipationMode = 'name' | 'anonymous';
 
 /** How the user appears in one decision process they joined. */
@@ -28,17 +14,17 @@ export interface ProcessPrivacy {
   mode: ParticipationMode;
 }
 
-interface SettingsMockState extends AccountSettingsValues {
+interface SettingsMockState {
+  twoStepEnabled: boolean;
   processes: Array<ProcessPrivacy>;
 }
 
-interface SettingsMockActions extends AccountSettingsActions {
+interface SettingsMockActions {
+  setTwoStepEnabled: (enabled: boolean) => void;
   setParticipationMode: (processId: string, mode: ParticipationMode) => void;
 }
 
-// TODO: replace with the settings API; nothing is saved and all but the email is a placeholder
-const MOCK_PHONE = '+1-555-555-5555';
-
+// TODO: replace with the settings API; nothing is saved and all is a placeholder
 const MOCK_PROCESSES: Array<ProcessPrivacy> = [
   {
     id: 'our-voice-our-choice',
@@ -67,35 +53,12 @@ export const useSettingsMockState = (
   initialEmail: string | null,
 ): SettingsMockState & SettingsMockActions => {
   const [state, setState] = useState<SettingsMockState>(() => ({
-    email: initialEmail,
-    phone: MOCK_PHONE,
     twoStepEnabled: Boolean(initialEmail),
     processes: MOCK_PROCESSES,
   }));
 
-  const setChannel = (channel: SignInChannel, value: string) =>
-    setState((prev) =>
-      channel === 'email'
-        ? { ...prev, email: value }
-        : { ...prev, phone: value },
-    );
-
-  const removeChannel = (channel: SignInChannel) =>
-    setState((prev) => {
-      if (!prev[otherChannel(channel)]) {
-        return prev;
-      }
-
-      return channel === 'email'
-        ? { ...prev, email: null, twoStepEnabled: false }
-        : { ...prev, phone: null, twoStepEnabled: false };
-    });
-
   const setTwoStepEnabled = (enabled: boolean) =>
-    setState((prev) => ({
-      ...prev,
-      twoStepEnabled: enabled && Boolean(prev.email && prev.phone),
-    }));
+    setState((prev) => ({ ...prev, twoStepEnabled: enabled }));
 
   const setParticipationMode = (processId: string, mode: ParticipationMode) =>
     setState((prev) => ({
@@ -107,8 +70,6 @@ export const useSettingsMockState = (
 
   return {
     ...state,
-    setChannel,
-    removeChannel,
     setTwoStepEnabled,
     setParticipationMode,
   };
