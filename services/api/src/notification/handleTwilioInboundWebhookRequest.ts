@@ -106,8 +106,8 @@ export const handleTwilioInboundWebhookRequest = async ({
     keyword !== null
       ? !ACK_EXEMPT_KEYWORDS.has(keyword)
       : parseProposalCodes(message.body) !== null;
-  // Fail closed: when the kill switch is off or unreadable, the pipeline sends
-  // nothing, so an ack would promise a reply that never comes.
+  // When the kill switch is off or unreadable, the pipeline sends nothing, so
+  // no ack goes out. The cached read can lag a switch-off by its 60s TTL.
   const acknowledge =
     typeof authUserId === 'string' &&
     slowCommand &&

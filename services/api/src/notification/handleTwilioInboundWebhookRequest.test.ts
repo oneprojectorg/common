@@ -1,22 +1,15 @@
 import { parsePhoneNumber } from '@op/common';
 import { TestPhoneAuthDataManager } from '@op/common/testing/helpers';
+// The ack gate reads the sms-commands flag through isServerFeatureEnabled; the
+// shared setup's PostHog stub answers through this spy. The ack-sending cases
+// instead force flags on through NEXT_PUBLIC_E2E, which never reaches the
+// flag cache, so no test can serve another test a cached answer.
+import { mockGetAllFlags } from '@op/common/testing/mocks/posthog';
 import { Events, inngest } from '@op/events';
 import { createHmac } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { handleTwilioInboundWebhookRequest } from './handleTwilioInboundWebhookRequest';
-
-const { getAllFlags } = vi.hoisted(() => ({
-  getAllFlags: vi.fn<() => Promise<Record<string, boolean>>>(),
-}));
-
-// The ack gate reads the sms-commands flag through isServerFeatureEnabled,
-// whose PostHog client this stub answers.
-vi.mock('@op/analytics', () => ({ PostHogClient: () => ({ getAllFlags }) }));
-
-beforeEach(() => {
-  getAllFlags.mockResolvedValue({ 'sms-commands': true });
-});
 
 const AUTH_TOKEN = 'test-auth-token';
 const URL = 'https://example.org/api/v1/notifications/twilio/inbound';
@@ -45,6 +38,7 @@ const rawBodyOf = (params: Record<string, string>): string =>
 
 afterEach(() => {
   delete process.env.TWILIO_AUTH_TOKEN;
+  vi.unstubAllEnvs();
 });
 
 describe('handleTwilioInboundWebhookRequest', () => {
@@ -141,6 +135,7 @@ describe('handleTwilioInboundWebhookRequest', () => {
     onTestFinished,
   }) => {
     process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
     const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
     const phone = parsePhoneNumber('+15005550771');
     testData.cleanupByPhoneOnFinish(phone);
@@ -170,6 +165,7 @@ describe('handleTwilioInboundWebhookRequest', () => {
     onTestFinished,
   }) => {
     process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
     const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
     const phone = parsePhoneNumber('+15005550772');
     testData.cleanupByPhoneOnFinish(phone);
@@ -214,12 +210,59 @@ describe('handleTwilioInboundWebhookRequest', () => {
     onTestFinished,
   }) => {
     process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
-    getAllFlags.mockResolvedValue({});
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'false');
     const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
     const phone = parsePhoneNumber('+15005550774');
     testData.cleanupByPhoneOnFinish(phone);
     await testData.createUser({ phone, confirmed: true });
     const params = { ...MESSAGE_PARAMS, From: phone, Body: 'VOTE' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+    expect(mockGetAllFlags).toHaveBeenCalled();
+  });
+
+  it('given the flag lookup fails, when a confirmed number texts a command, then no ack promises a reply', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'false');
+    mockGetAllFlags.mockRejectedValueOnce(new Error('posthog down'));
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550775');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'VOTE' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+    expect(mockGetAllFlags).toHaveBeenCalledTimes(1);
+  });
+
+  it('given the quick help keyword from a confirmed number, when handled, then the reply stays empty', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550776');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'info-help' };
     const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
 
     const response = await handleTwilioInboundWebhookRequest({

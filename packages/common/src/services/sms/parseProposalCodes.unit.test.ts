@@ -11,6 +11,7 @@ describe('parseProposalCodes', () => {
     expect(parseProposalCodes('101 vote')).toBeNull();
     expect(parseProposalCodes('12')).toBeNull();
     expect(parseProposalCodes('')).toBeNull();
+    expect(parseProposalCodes(',')).toBeNull();
   });
 });
 
