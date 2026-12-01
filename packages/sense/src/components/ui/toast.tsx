@@ -69,14 +69,7 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
       className={cn(
-        // Above the z-50 dialog/sheet layer. The Toaster mounts once at the app
-        // root, so its portal sits earlier in the DOM than a dialog's — at equal
-        // z-index the dialog wins and a toast raised from inside one (e.g. "link
-        // copied" in the share modal) renders behind the scrim.
-        'pointer-events-none fixed inset-x-4 bottom-4 z-60 mx-auto w-auto outline-none sm:bottom-6 sm:mx-0 sm:w-89',
-        // A fixed box's logical insets follow <html dir>, not its own `dir`;
-        // key the corner to the viewport's `dir` so it agrees with the swipe.
-        'sm:ltr:right-6 sm:ltr:left-auto sm:rtl:right-auto sm:rtl:left-6',
+        'pointer-events-none absolute inset-x-4 bottom-4 mx-auto w-auto outline-none sm:start-auto sm:end-6 sm:bottom-6 sm:mx-0 sm:w-89',
         className,
       )}
       {...props}
@@ -254,9 +247,21 @@ function Toaster({
     <ToastPrimitive.Provider toastManager={toastManager} {...props}>
       {children}
       <ToastPrimitive.Portal data-slot="toast-portal">
-        <ToastViewport dir={direction}>
-          <ToastList closeLabel={closeLabel} direction={direction} />
-        </ToastViewport>
+        {/* Above the z-50 dialog/sheet layer. The Toaster mounts once at the
+            app root, so its portal sits earlier in the DOM than a dialog's — at
+            equal z-index the dialog wins and a toast raised from inside one
+            renders behind the scrim. The layer carries `dir` because a fixed
+            box's logical insets resolve against <html dir>; the absolute
+            viewport inside resolves against this layer instead. */}
+        <div
+          data-slot="toast-layer"
+          dir={direction}
+          className="pointer-events-none fixed inset-0 z-60"
+        >
+          <ToastViewport>
+            <ToastList closeLabel={closeLabel} direction={direction} />
+          </ToastViewport>
+        </div>
       </ToastPrimitive.Portal>
     </ToastPrimitive.Provider>
   );
