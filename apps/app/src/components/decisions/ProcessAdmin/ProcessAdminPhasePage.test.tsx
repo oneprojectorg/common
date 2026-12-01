@@ -742,6 +742,73 @@ describe('ProcessAdminPhasePage', () => {
     expect(day('2026-04-16').hasAttribute('disabled')).toBe(false);
   });
 
+  it('bounds the window at the latest end among all earlier phases', () => {
+    query.phases = [
+      {
+        ...review,
+        id: 'row-collect',
+        slug: '0a1b2c3d',
+        phaseId: 'collect',
+        name: 'Collect',
+        startDate: '2026-04-01T00:00:00.000Z',
+        endDate: '2026-04-20T00:00:00.000Z',
+      },
+      {
+        ...review,
+        startDate: '2026-04-05T00:00:00.000Z',
+        endDate: '2026-04-10T00:00:00.000Z',
+      },
+      { ...vote, startDate: undefined, endDate: undefined },
+    ];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(dateButton('Voting window'));
+
+    expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('bounds the window at the start of an earlier phase that has no end', () => {
+    query.phases = [
+      { ...review, startDate: '2026-04-12T00:00:00.000Z', endDate: undefined },
+      { ...vote, startDate: undefined, endDate: undefined },
+    ];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(dateButton('Voting window'));
+
+    expect(day('2026-04-12').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-13').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('bounds a results day at the previous phase’s end, and takes the picked day again', () => {
+    query.phases = [
+      {
+        ...review,
+        startDate: '2026-04-01T00:00:00.000Z',
+        endDate: '2026-04-20T00:00:00.000Z',
+      },
+      {
+        ...review,
+        id: 'row-results',
+        slug: 'f0e1d2c3',
+        phaseId: 'results',
+        name: 'Results',
+        rules: {},
+        startDate: '2026-04-25T00:00:00.000Z',
+        endDate: '2026-04-25T00:00:00.000Z',
+      },
+    ];
+    renderPage('f0e1d2c3');
+
+    fireEvent.click(dateButton('When results are shared'));
+    expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(day('2026-04-25'));
+    expect(screen.queryByRole('grid')).toBeNull();
+  });
+
   it('leaves every day open on the first phase', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');

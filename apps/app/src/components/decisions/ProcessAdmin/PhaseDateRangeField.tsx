@@ -79,6 +79,7 @@ export function PhaseDateRangeField({
         {single ? (
           <Calendar
             mode="single"
+            required
             selected={start ?? end}
             defaultMonth={start ?? end ?? firstFree}
             disabled={beforeFirstFree}
