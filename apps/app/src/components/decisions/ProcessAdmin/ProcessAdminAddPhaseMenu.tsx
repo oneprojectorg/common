@@ -22,7 +22,6 @@ import {
   isPhaseKindBlocked,
 } from './adminPhaseKind';
 
-/** Appends a phase of the picked kind: a filled button on an empty rail, a link under the list otherwise. */
 export function ProcessAdminAddPhaseMenu({
   instanceId,
   phases,
@@ -34,11 +33,6 @@ export function ProcessAdminAddPhaseMenu({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const addable = getAddablePhaseKinds(phases);
-
-  if (addable.length === 0) {
-    return null;
-  }
-
   const isEmpty = phases.length === 0;
 
   return (
@@ -77,7 +71,11 @@ export function ProcessAdminAddPhaseMenu({
               <span className="flex flex-col">
                 {label}
                 {isBlocked ? (
-                  <span className="text-sm">{t('addPhaseNeedsCollect')}</span>
+                  <span className="text-sm">
+                    {t('addPhaseNeedsCollect', {
+                      kind: t('addPhaseKindCollect'),
+                    })}
+                  </span>
                 ) : null}
               </span>
             </DropdownMenuItem>

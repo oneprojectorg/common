@@ -34,12 +34,17 @@ describe('getAdminPhaseKind', () => {
 });
 
 describe('getPhaseKindRules', () => {
-  it.each<AdminPhaseKind>(['Collect', 'Review', 'Develop', 'Vote', 'Results'])(
-    'writes capabilities that read back as %s',
-    (kind) => {
-      expect(
-        getAdminPhaseKind({ ...phase, rules: getPhaseKindRules(kind) }),
-      ).toBe(kind);
+  it.each<[AdminPhaseKind, object]>([
+    ['Collect', { proposals: { submit: true } }],
+    ['Review', { reviews: { submit: true } }],
+    ['Develop', { proposals: { develop: true } }],
+    ['Vote', { voting: { submit: true } }],
+    ['Results', {}],
+  ])(
+    'writes exactly the capabilities of %s, which read back as it',
+    (kind, rules) => {
+      expect(getPhaseKindRules(kind)).toEqual(rules);
+      expect(getAdminPhaseKind({ ...phase, rules })).toBe(kind);
     },
   );
 });
@@ -55,10 +60,22 @@ describe('getAddablePhaseKinds', () => {
     ]);
   });
 
-  it('drops collecting and results once the process has them', () => {
-    expect(
-      getAddablePhaseKinds(phasesOf('Collect', 'Review', 'Vote', 'Results')),
-    ).toEqual(['Review', 'Develop', 'Vote']);
+  it('drops collecting once the process collects', () => {
+    expect(getAddablePhaseKinds(phasesOf('Collect', 'Vote'))).toEqual([
+      'Review',
+      'Develop',
+      'Vote',
+      'Results',
+    ]);
+  });
+
+  it('drops results once the process reports', () => {
+    expect(getAddablePhaseKinds(phasesOf('Vote', 'Results'))).toEqual([
+      'Collect',
+      'Review',
+      'Develop',
+      'Vote',
+    ]);
   });
 
   it('counts a reviewing phase that also takes proposals as collecting', () => {
@@ -92,5 +109,10 @@ describe('getNewPhaseIndex', () => {
 
   it('goes in before a closing results phase, so results stays last', () => {
     expect(getNewPhaseIndex(phasesOf('Collect', 'Vote', 'Results'))).toBe(2);
+    expect(getNewPhaseIndex(phasesOf('Results'))).toBe(0);
+  });
+
+  it('appends after a results phase that is not last', () => {
+    expect(getNewPhaseIndex(phasesOf('Results', 'Vote'))).toBe(2);
   });
 });

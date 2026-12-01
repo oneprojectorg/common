@@ -339,6 +339,14 @@ const developPhase = {
   rules: { proposals: { develop: true } },
 };
 const ballotPhase = { ...votePhase, rules: { voting: { submit: true } } };
+const resultsPhase = {
+  ...votePhase,
+  id: 'row-results',
+  slug: 'f3a4b5c6',
+  phaseId: 'results',
+  name: 'Results',
+  rules: {},
+};
 const editorHref = (phaseSlug: string) =>
   `/en/decisions/${SLUG}/manage/phase/${phaseSlug}`;
 
@@ -351,11 +359,12 @@ afterEach(() => {
 });
 
 describe('ProcessAdminOverview', () => {
-  it('shows the empty states for an empty process', () => {
+  it('offers Add a phase in place of a phases empty state, beside the other empty states', () => {
     seed({});
     renderOverview();
 
     expect(screen.getByRole('button', { name: 'Add a phase' })).toBeTruthy();
+    expect(screen.queryByText('No phases yet')).toBeNull();
     expect(screen.getByText('No pinned resources')).toBeTruthy();
     expect(screen.getByText('No description yet')).toBeTruthy();
   });
@@ -583,22 +592,15 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await user.click(screen.getByRole('button', { name: 'Edit phases' }));
 
-    expect(
-      screen
-        .getByRole('button', { name: /^Add a phase/ })
-        .getAttribute('aria-busy'),
-    ).toBe('true');
+    const trigger = screen.getByRole('button', { name: /^Add a phase/ });
+    expect(trigger.getAttribute('aria-busy')).toBe('true');
+    expect(trigger.hasAttribute('disabled')).toBe(true);
+    await user.click(trigger);
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    expect(createPhase.mutate).toHaveBeenCalledTimes(1);
   });
 
   it('adds a phase before the results phase, which stays last', async () => {
-    const resultsPhase = {
-      ...votePhase,
-      id: 'row-results',
-      slug: 'f3a4b5c6',
-      phaseId: 'results',
-      name: 'Results',
-      rules: {},
-    };
     seed({
       status: ProcessStatus.DRAFT,
       phases: [
@@ -617,6 +619,44 @@ describe('ProcessAdminOverview', () => {
       {},
     );
   });
+
+  it.each([
+    [
+      'its current phase is before a closing results phase',
+      [phase, resultsPhase],
+      'submit',
+    ],
+    ['it has no current phase', [phase, resultsPhase], null],
+    ['its current phase is last and not results', [phase, ballotPhase], 'vote'],
+  ])(
+    'offers Add a phase on a live process when %s',
+    async (_case, phases, currentStateId) => {
+      seed({ phases, currentStateId });
+      renderOverview(true);
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+
+      expect(screen.getByRole('button', { name: 'Add a phase' })).toBeTruthy();
+    },
+  );
+
+  it.each([ProcessStatus.COMPLETED, ProcessStatus.CANCELLED])(
+    'offers no add on a %s process',
+    async (status) => {
+      seed({ status, phases: [phase, ballotPhase], currentStateId: 'submit' });
+      const { unmount } = renderOverview(true);
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+      expect(screen.queryByRole('button', { name: 'Add a phase' })).toBeNull();
+      unmount();
+
+      seed({ status });
+      renderOverview();
+      expect(screen.queryByRole('button', { name: 'Add a phase' })).toBeNull();
+    },
+  );
 
   it('offers no add on a live process whose results phase is running', async () => {
     seed({

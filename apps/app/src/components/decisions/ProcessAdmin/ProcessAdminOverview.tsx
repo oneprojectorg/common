@@ -127,7 +127,7 @@ function ProcessAdminOverviewSuspense({
               currentStateId={instance.currentStateId}
               templates={instance.instanceData}
               isOpen={isOpen}
-              isDraft={status === 'draft'}
+              status={status}
             />
             {instance.profileId ? (
               <APIErrorBoundary
@@ -296,21 +296,23 @@ function ProcessAdminPhaseRail({
   currentStateId,
   templates,
   isOpen,
-  isDraft,
+  status,
 }: Pick<
   ComponentProps<typeof ProcessAdminPhaseTimeline>,
   'slug' | 'phases' | 'currentStateId' | 'templates'
-> & { instanceId: string; isOpen: boolean; isDraft: boolean }) {
+> & { instanceId: string; isOpen: boolean; status: ProcessAdminStatus }) {
   const t = useTranslations('decisions');
   const tShared = useTranslations();
+  const isDraft = status === 'draft';
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
   const isEditing = isDraft || isEditingLaunched;
   const createPhase = useCreatePhase(slug);
   // On a live process a new phase must land after the current one, so none can go in before a running results phase.
   const canAddPhase =
     isDraft ||
-    phases.findIndex((phase) => phase.phaseId === currentStateId) <
-      getNewPhaseIndex(phases);
+    (status === 'live' &&
+      phases.findIndex((phase) => phase.phaseId === currentStateId) <
+        getNewPhaseIndex(phases));
 
   return (
     <section className="flex flex-col gap-4">

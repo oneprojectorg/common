@@ -2138,7 +2138,7 @@
       "addPhaseKindDevelop": "Develop input",
       "addPhaseKindVote": "Vote",
       "addPhaseKindResults": "Share results",
-      "addPhaseNeedsCollect": "Add a Collect input phase first",
+      "addPhaseNeedsCollect": "Add a {kind} phase first",
       "phaseAdded": "Phase added.",
       "noResourcesTitle": "No pinned resources",
       "noResourcesDescription": "Guides, documents and links participants can refer to.",

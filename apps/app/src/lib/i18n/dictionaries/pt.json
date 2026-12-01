@@ -2138,7 +2138,7 @@
       "addPhaseKindDevelop": "Desenvolver contribuições",
       "addPhaseKindVote": "Votar",
       "addPhaseKindResults": "Compartilhar resultados",
-      "addPhaseNeedsCollect": "Adicione primeiro uma fase de Coletar contribuições",
+      "addPhaseNeedsCollect": "Adicione primeiro uma fase de {kind}",
       "phaseAdded": "Fase adicionada.",
       "noResourcesTitle": "Nenhum recurso fixado",
       "noResourcesDescription": "Guias, documentos e links que os participantes podem consultar.",

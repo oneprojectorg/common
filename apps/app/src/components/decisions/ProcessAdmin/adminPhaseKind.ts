@@ -6,22 +6,17 @@ import {
   isVotingPhase,
 } from '@op/common/client';
 
-export type AdminPhaseKind =
-  | 'Collect'
-  | 'Review'
-  | 'Develop'
-  | 'Vote'
-  | 'Results';
-
-type PhaseRules = NonNullable<DecisionPhase['rules']>;
-
-const ADD_PHASE_KINDS: AdminPhaseKind[] = [
+const ADD_PHASE_KINDS = [
   'Collect',
   'Review',
   'Develop',
   'Vote',
   'Results',
-];
+] as const;
+
+export type AdminPhaseKind = (typeof ADD_PHASE_KINDS)[number];
+
+type PhaseRules = NonNullable<DecisionPhase['rules']>;
 
 // A process collects once and reports once; the other kinds can repeat.
 const SINGLE_PHASE_KINDS: AdminPhaseKind[] = ['Collect', 'Results'];
@@ -72,7 +67,6 @@ export function getNewPhaseIndex(phases: DecisionPhase[]): number {
     : phases.length;
 }
 
-/** Develop works on what a collecting phase took in, so it waits for one. */
 export function isPhaseKindBlocked(
   phases: DecisionPhase[],
   kind: AdminPhaseKind,

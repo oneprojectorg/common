@@ -2138,7 +2138,7 @@
       "addPhaseKindDevelop": "تطوير المساهمات",
       "addPhaseKindVote": "التصويت",
       "addPhaseKindResults": "مشاركة النتائج",
-      "addPhaseNeedsCollect": "أضِف مرحلة «جمع المساهمات» أولاً",
+      "addPhaseNeedsCollect": "أضِف مرحلة «{kind}» أولاً",
       "phaseAdded": "تمت إضافة المرحلة.",
       "noResourcesTitle": "لا توجد موارد مثبتة",
       "noResourcesDescription": "أدلة ومستندات وروابط يمكن للمشاركين الرجوع إليها.",

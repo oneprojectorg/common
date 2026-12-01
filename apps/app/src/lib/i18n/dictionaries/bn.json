@@ -2138,7 +2138,7 @@
       "addPhaseKindDevelop": "মতামত উন্নয়ন",
       "addPhaseKindVote": "ভোট",
       "addPhaseKindResults": "ফলাফল প্রকাশ",
-      "addPhaseNeedsCollect": "আগে একটি “মতামত সংগ্রহ” পর্যায় যোগ করুন",
+      "addPhaseNeedsCollect": "আগে একটি “{kind}” পর্যায় যোগ করুন",
       "phaseAdded": "পর্যায় যোগ করা হয়েছে।",
       "noResourcesTitle": "কোনো পিন করা রিসোর্স নেই",
       "noResourcesDescription": "গাইড, নথি ও লিঙ্ক যা অংশগ্রহণকারীরা দেখে নিতে পারেন।",

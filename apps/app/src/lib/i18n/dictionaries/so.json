@@ -2138,7 +2138,7 @@
       "addPhaseKindDevelop": "Horumari fikradaha",
       "addPhaseKindVote": "Codee",
       "addPhaseKindResults": "La wadaag natiijooyinka",
-      "addPhaseNeedsCollect": "Marka hore ku dar weji “Ururi fikradaha”",
+      "addPhaseNeedsCollect": "Marka hore ku dar weji “{kind}”",
       "phaseAdded": "Wejiga waa la daray.",
       "noResourcesTitle": "Ma jiraan agab la dhejiyay",
       "noResourcesDescription": "Hagayaal, dukumentiyo iyo xiriiriyeyaal ay ka faa'iidaysan karaan ka qaybgalayaashu.",
