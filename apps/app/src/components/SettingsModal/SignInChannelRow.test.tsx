@@ -118,7 +118,7 @@ describe('SignInChannelRow', () => {
     const { user } = renderRow({ onVerifyCode });
 
     await startAdd(user);
-    await user.type(screen.getByLabelText(/code we sent to/i), '123456');
+    await user.type(screen.getByLabelText(/code we sent to/i), '1234567890');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText(/code does not match/i)).toBeTruthy();
@@ -132,7 +132,7 @@ describe('SignInChannelRow', () => {
     const { user } = renderRow({ onVerifyCode });
 
     await startAdd(user);
-    await user.type(screen.getByLabelText(/code we sent to/i), '123456');
+    await user.type(screen.getByLabelText(/code we sent to/i), '1234567890');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText(/code expired/i)).toBeTruthy();
@@ -142,21 +142,21 @@ describe('SignInChannelRow', () => {
     const { onVerifyCode, user } = renderRow();
 
     await startAdd(user);
-    await user.type(screen.getByLabelText(/code we sent to/i), '123456');
+    await user.type(screen.getByLabelText(/code we sent to/i), '1234567890');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText('Email address added.')).toBeTruthy();
     expect(onVerifyCode).toHaveBeenCalledWith({
       channel: 'email',
       value: 'member@example.test',
-      token: '123456',
+      token: '1234567890',
     });
   });
 
   it('asks for the current-address code after the first half of the double confirmation', async () => {
     const onVerifyCode = vi.fn(
       async ({ token }: { value: string; token: string }) =>
-        token === '111111'
+        token === '1111111111'
           ? { ok: true as const, pendingOtherEmailCode: true }
           : verified,
     );
@@ -169,13 +169,13 @@ describe('SignInChannelRow', () => {
     await user.clear(screen.getByLabelText('New email'));
     await user.type(screen.getByLabelText('New email'), 'new@example.test');
     await user.click(screen.getByRole('button', { name: 'Send code' }));
-    await user.type(screen.getByLabelText(/code we sent to/i), '111111');
+    await user.type(screen.getByLabelText(/code we sent to/i), '1111111111');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
     const secondLabel = await screen.findByLabelText(/current address/i);
     expect(secondLabel).toBeTruthy();
 
-    await user.type(secondLabel, '222222');
+    await user.type(secondLabel, '2222222222');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText(/email updated/i)).toBeTruthy();
@@ -184,14 +184,14 @@ describe('SignInChannelRow', () => {
     expect(onVerifyCode).toHaveBeenLastCalledWith({
       channel: 'email',
       value: 'old@example.test',
-      token: '222222',
+      token: '2222222222',
     });
   });
 
   it('shows the error on the current-address code without losing the second step', async () => {
     const onVerifyCode = vi.fn(
       async ({ token }: { value: string; token: string }) => {
-        if (token === '111111') {
+        if (token === '1111111111') {
           return { ok: true as const, pendingOtherEmailCode: true };
         }
         return { ok: false as const, reason: 'wrong_code' as const };
@@ -203,11 +203,11 @@ describe('SignInChannelRow', () => {
     await user.clear(screen.getByLabelText('New email'));
     await user.type(screen.getByLabelText('New email'), 'new@example.test');
     await user.click(screen.getByRole('button', { name: 'Send code' }));
-    await user.type(screen.getByLabelText(/code we sent to/i), '111111');
+    await user.type(screen.getByLabelText(/code we sent to/i), '1111111111');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
     const secondLabel = await screen.findByLabelText(/current address/i);
-    await user.type(secondLabel, '999999');
+    await user.type(secondLabel, '9999999999');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText(/code does not match/i)).toBeTruthy();

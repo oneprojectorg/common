@@ -1,6 +1,7 @@
 'use client';
 
 import type { PhoneVerifyFailure } from '@/hooks/phoneAuth/types';
+import { getAuthOtpLength } from '@op/core';
 import { Button } from '@op/sense/Button';
 import {
   Field,
@@ -80,8 +81,6 @@ type Editor =
       forCurrentEmail: boolean;
     }
   | { step: 'remove' };
-
-const CODE_LENGTH = 6;
 
 export const SignInChannelRow = ({
   channel,
@@ -237,7 +236,7 @@ export const SignInChannelRow = ({
       return;
     }
 
-    if (activeEditor.code.length !== CODE_LENGTH) {
+    if (activeEditor.code.length !== getAuthOtpLength(channel)) {
       setEditor({ ...activeEditor, error: 'incomplete' });
       return;
     }
@@ -567,6 +566,10 @@ const EnterCodeStep = ({
     sendFailed: copy.errors.sendFailed,
   };
 
+  // Email codes come from GoTrue and SMS codes from Twilio Verify, and each
+  // sets its own length on this deployment.
+  const codeLength = getAuthOtpLength(channel);
+
   return (
     <form
       noValidate
@@ -587,7 +590,7 @@ const EnterCodeStep = ({
         <InputOTP
           id={codeId}
           autoFocus
-          maxLength={CODE_LENGTH}
+          maxLength={codeLength}
           pattern={DIGITS_ONLY_PATTERN}
           pasteTransformer={keepDigits}
           inputMode="numeric"
@@ -599,7 +602,7 @@ const EnterCodeStep = ({
         >
           {/* codes read LTR in every language */}
           <InputOTPGroup dir="ltr">
-            {Array.from({ length: CODE_LENGTH }, (_, index) => (
+            {Array.from({ length: codeLength }, (_, index) => (
               <InputOTPSlot
                 key={index}
                 index={index}
