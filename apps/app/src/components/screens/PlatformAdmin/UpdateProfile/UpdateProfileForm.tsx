@@ -1,3 +1,4 @@
+import { useInvalidateProfileQueries } from '@/hooks/useInvalidateProfileQueries';
 import { textOrNull } from '@/utils/textOrNull';
 import { trpc } from '@op/api/client';
 import type { Profile } from '@op/api/encoders';
@@ -21,6 +22,7 @@ export const UpdateProfileForm = ({
   className?: string;
 }) => {
   const utils = trpc.useUtils();
+  const invalidateProfileQueries = useInvalidateProfileQueries();
   const updateProfile = trpc.platform.admin.updateUserProfile.useMutation();
 
   const handleSubmit = async (value: FormFields) => {
@@ -35,10 +37,12 @@ export const UpdateProfileForm = ({
       },
     });
     utils.platform.admin.listAllUsers.invalidate();
+    invalidateProfileQueries({ slug: profile.slug });
   };
 
   const handleImageUploadSuccess = () => {
     utils.platform.admin.listAllUsers.invalidate();
+    invalidateProfileQueries({ slug: profile.slug });
   };
 
   return (
