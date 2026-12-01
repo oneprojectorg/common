@@ -5,6 +5,7 @@ import { logger } from '@op/logging';
 import { invalidateDecisionInstance } from './decisionCache';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { resolvePhases, resolvePhasesForAll } from './instancePhases';
+import { isLegacyInstanceData } from './isLegacyInstance';
 import { lockProcessInstanceOrThrow } from './lockProcessInstance';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import { isDecisionComplete } from './utils/decisionCompletion';
@@ -136,6 +137,12 @@ const awaitsSelectionConfirmation = async ({
   currentStateId: string;
   phases: PhaseInstanceData[];
 }): Promise<boolean> => {
+  // `submitManualSelection` rejects a legacy instance, so no admin can ever
+  // confirm its selection — it must not hold completion.
+  if (isLegacyInstanceData(instanceData)) {
+    return false;
+  }
+
   const inbound = await dbClient.query.stateTransitionHistory.findFirst({
     where: { processInstanceId: instanceId, toStateId: currentStateId },
     orderBy: { transitionedAt: 'desc' },
