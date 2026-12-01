@@ -222,3 +222,40 @@ export const CollapsibleIcons: Story = {
     </SidebarProvider>
   ),
 };
+
+// `borderless` drops the edge border, leaving the sidebar's tint to set it off
+// from a white page. Compare with CollapsibleIcons, which keeps the border.
+export const Borderless: Story = {
+  parameters: { layout: 'fullscreen' },
+  render: () => (
+    <SidebarProvider>
+      <Sidebar borderless>
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {workspaceNav.map(({ label, icon: Icon }) => (
+                  <SidebarMenuItem key={label}>
+                    <SidebarMenuButton isActive={label === 'Decisions'}>
+                      <Icon />
+                      <span>{label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
+      </Sidebar>
+      <SidebarInset>
+        <header className="flex h-14 items-center gap-2 border-b px-4">
+          <SidebarTrigger />
+        </header>
+        <div className="flex-1 p-4 text-sm text-muted-foreground">
+          Content area
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
+  ),
+};

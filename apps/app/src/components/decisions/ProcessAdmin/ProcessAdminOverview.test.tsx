@@ -151,8 +151,8 @@ vi.mock('./ProcessAdminsDialog', () => ({
   ),
 }));
 vi.mock('@/components/SidebarNav', () => ({
-  SidebarNav: ({ hasBorder }: { hasBorder?: boolean }) => (
-    <nav data-testid="sidebar-nav" data-has-border={hasBorder} />
+  SidebarNav: ({ borderless }: { borderless?: boolean }) => (
+    <nav data-testid="sidebar-nav" data-borderless={borderless} />
   ),
 }));
 vi.mock('@/components/LocaleChooser', () => ({
@@ -619,8 +619,8 @@ describe('ProcessAdminOverview', () => {
     expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy();
     expect(
-      screen.getByTestId('sidebar-nav').getAttribute('data-has-border'),
-    ).toBe('true');
+      screen.getByTestId('sidebar-nav').hasAttribute('data-borderless'),
+    ).toBe(false);
     expect(screen.getByTestId('locale-chooser')).toBeTruthy();
     expect(screen.getByTestId('account-menu')).toBeTruthy();
     expect(screen.queryByText('Draft process')).toBeNull();
