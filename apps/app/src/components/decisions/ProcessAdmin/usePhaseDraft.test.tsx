@@ -152,6 +152,38 @@ describe('usePhaseDraft', () => {
     });
   });
 
+  it('forgets a saved rule while a rule edited during the save stays, so a later change elsewhere shows', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() =>
+      result.current.editRules({ proposals: { defaults: { hidden: true } } }),
+    );
+    act(() => result.current.save());
+    mutation.isPending = true;
+    rerender({ phase: review, canEdit: true });
+    act(() => result.current.editRules({ proposals: { edit: true } }));
+    mutation.isPending = false;
+    const savedRules = {
+      ...review.rules,
+      proposals: { submit: false, defaults: { hidden: true } },
+    };
+    rerender({ phase: { ...review, rules: savedRules }, canEdit: true });
+    act(() => mutation.calls[0]?.onSuccess?.());
+    rerender({
+      phase: {
+        ...review,
+        rules: { ...savedRules, proposals: { submit: false, defaults: {} } },
+      },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.proposals).toEqual({
+      submit: false,
+      edit: true,
+      defaults: {},
+    });
+  });
+
   it('keeps a failed save’s edits as unsent', () => {
     const { result, rerender } = renderDraft();
 

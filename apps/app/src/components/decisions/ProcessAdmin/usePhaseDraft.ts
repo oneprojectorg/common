@@ -40,11 +40,18 @@ export function usePhaseDraft({
   const isSaved = (field: PhaseField) =>
     isSameValue(edited[field], saved[field]);
 
-  // A field the server already holds, or one hidden by a lock, would later mask an edit made elsewhere.
-  const pruned = pruneDraft(
+  // A field or rule the server already holds, or one hidden by a lock, would later mask an edit made elsewhere.
+  // Mid-save the cache still holds the old values, so one set back to them is still an edit.
+  let pruned = pruneDraft(
     draft,
     (field) => !canEdit || (isSaved(field) && !savePhase.isPending),
   );
+  if (pruned.rules && !savePhase.isPending) {
+    const rules = dropSavedRules(pruned.rules, saved.rules);
+    if (!isSameValue(rules, pruned.rules)) {
+      pruned = { ...pruned, rules };
+    }
+  }
   if (pruned !== draft) {
     setDraft(pruned);
   }
@@ -98,16 +105,10 @@ export function usePhaseDraft({
     setWindow: (window: PhaseWindow) =>
       setDraft((current) => ({ ...current, window })),
     editRules: (patch: PhaseRules) =>
-      setDraft((current) => {
-        const rules = current.rules ? mergeRules(current.rules, patch) : patch;
-        return {
-          ...current,
-          // Mid-save the cache still holds the old rules, so a rule set back to them is still an edit.
-          rules: savePhase.isPending
-            ? rules
-            : dropSavedRules(rules, saved.rules),
-        };
-      }),
+      setDraft((current) => ({
+        ...current,
+        rules: current.rules ? mergeRules(current.rules, patch) : patch,
+      })),
     isDirty,
     hasUnsentChanges,
     isSaving: savePhase.isPending,
