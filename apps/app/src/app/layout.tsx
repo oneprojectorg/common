@@ -103,7 +103,7 @@ const RootLayout = async ({ children }: { children: React.ReactNode }) => {
               </OTelBrowserProvider>
             </I18nProvider>
             <ReactQueryDevtools initialIsOpen={false} />
-            <Toaster closeLabel={t('Close notification')} />
+            <Toaster closeLabel={t('Close')} />
           </DirectionProvider>
         </body>
       </TRPCProvider>

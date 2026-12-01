@@ -161,7 +161,6 @@ function ToastClose({
   return (
     <ToastPrimitive.Close
       data-slot="toast-close"
-      aria-label="Close notification"
       render={render}
       className={cn(
         "absolute start-0 top-0 z-1 size-5 -translate-x-1/3 -translate-y-1/3 rounded-full bg-popover text-foreground after:absolute after:-inset-1 after:content-[''] rtl:translate-x-1/3",
@@ -232,7 +231,7 @@ type ToasterProps = ToastPrimitive.Provider.Props & {
 function Toaster({
   children,
   toastManager = manager,
-  closeLabel = 'Close notification',
+  closeLabel = 'Close',
   ...props
 }: ToasterProps) {
   return (
