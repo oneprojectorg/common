@@ -1,6 +1,5 @@
+import type { NormalizedRole } from 'access-zones';
 import { checkPermission, permission } from 'access-zones';
-
-import type { NormalizedRole } from '../access';
 
 // Content edits require standing on the proposal's OWN profile. The gate bit
 // is READ because it is the one bit a co-author's grant carries in every
