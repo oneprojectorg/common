@@ -36,14 +36,14 @@ export const UpdateProfileForm = ({
         focusAreas: value.focusAreas || undefined,
       },
     });
-    utils.platform.admin.listAllUsers.invalidate();
-    invalidateProfileQueries({ slug: profile.slug });
+    await refetchEditedProfile();
   };
 
-  const handleImageUploadSuccess = () => {
-    utils.platform.admin.listAllUsers.invalidate();
-    invalidateProfileQueries({ slug: profile.slug });
-  };
+  const refetchEditedProfile = () =>
+    Promise.all([
+      utils.platform.admin.listAllUsers.invalidate(),
+      invalidateProfileQueries({ slug: profile.slug }),
+    ]);
 
   return (
     <BaseUpdateProfileForm
@@ -52,7 +52,7 @@ export const UpdateProfileForm = ({
       className={className}
       formId="platform-admin-update-profile-form"
       onSubmit={handleSubmit}
-      onImageUploadSuccess={handleImageUploadSuccess}
+      onImageUploadSuccess={refetchEditedProfile}
       isSubmitting={updateProfile.isPending}
     />
   );

@@ -34,15 +34,16 @@ export const UpdateProfileForm = forwardRef<
       website: value.website || undefined,
       focusAreas: value.focusAreas || undefined,
     });
-    invalidateProfileQueries({ slug: profile.slug });
-    utils.individual.getTermsByProfile.invalidate({
-      profileId,
-    });
+    await Promise.all([
+      invalidateProfileQueries({ slug: profile.slug }),
+      utils.individual.getTermsByProfile.invalidate({
+        profileId,
+      }),
+    ]);
   };
 
-  const handleImageUploadSuccess = () => {
+  const handleImageUploadSuccess = () =>
     invalidateProfileQueries({ slug: profile.slug });
-  };
 
   return (
     <BaseUpdateProfileForm

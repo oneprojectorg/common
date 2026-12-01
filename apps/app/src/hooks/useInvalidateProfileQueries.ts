@@ -9,6 +9,10 @@ export const useInvalidateProfileQueries = () => {
       utils.account.getUserProfiles.invalidate(),
       utils.profile.getBySlug.invalidate({ slug }),
       utils.profile.list.invalidate(),
+      utils.profile.search.invalidate(),
+      utils.profile.listUsers.invalidate(),
+      utils.organization.listUsers.invalidate(),
+      utils.organization.listPosts.invalidate(),
       utils.decision.listDecisionProfiles.invalidate(),
     ]);
 };
