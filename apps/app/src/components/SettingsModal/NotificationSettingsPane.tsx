@@ -46,6 +46,10 @@ const saveNotificationPatch = createSaveQueue<PreferencesPatch>({
   onIdle: () => onSavesSettled(),
 });
 
+// What the queue has not finished saving. A remount's fresh fetch does not
+// include it yet, so the pane lays it over the fetched preferences.
+let unsavedPatch: PreferencesPatch = {};
+
 export const NotificationSettingsPane = (
   props: NotificationSettingsPaneProps,
 ) => (
@@ -74,6 +78,7 @@ const SavedNotificationSettings = ({
   useEffect(() => {
     runSave = (patch) => update.mutateAsync(patch);
     onSavesSettled = () => {
+      unsavedPatch = {};
       void utils.account.getNotificationPreferences.invalidate();
     };
   });
@@ -86,6 +91,7 @@ const SavedNotificationSettings = ({
     const patch: PreferencesPatch = {
       [CATEGORY_BY_TOPIC[topic]]: { [channel]: enabled },
     };
+    unsavedPatch = mergePatches(unsavedPatch, patch);
     await utils.account.getNotificationPreferences.cancel();
     utils.account.getNotificationPreferences.setData(undefined, (prev) =>
       prev ? applyPatch(prev, patch) : prev,
@@ -107,7 +113,9 @@ const SavedNotificationSettings = ({
       <NotificationSettings
         email={email}
         phone={phone}
-        notifications={toTopicPreferences(preferences)}
+        notifications={toTopicPreferences(
+          applyPatch(preferences, unsavedPatch),
+        )}
         setNotification={(topic, channel, enabled) => {
           void setNotification(topic, channel, enabled);
         }}
