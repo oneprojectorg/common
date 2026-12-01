@@ -333,8 +333,11 @@ export {
 export {
   REVIEWS_POLICIES,
   REVIEWS_SCOPES,
+  RESULTS_DISPLAYS,
+  getResultsDisplay,
   phaseReviewSettingsSchema,
   type PhaseReviewSettings,
+  type ResultsDisplay,
   type ReviewsScope,
   type UiSchema,
   type VoterEnrolmentRule,

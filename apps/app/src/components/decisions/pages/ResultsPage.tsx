@@ -6,6 +6,7 @@ import { trpc } from '@op/api/client';
 import { ProposalFilter } from '@op/api/encoders';
 import {
   type ProposalTemplateSchema,
+  type ResultsDisplay,
   getTemplateBudgetCurrency,
   hasVotingPhase,
 } from '@op/common/client';
@@ -90,6 +91,7 @@ export function ResultsPage({
   instanceId,
   profileSlug,
   decisionSlug,
+  display = 'full',
   useLegacy = false,
   pinOffset,
 }: {
@@ -98,6 +100,7 @@ export function ResultsPage({
   profileSlug: string;
   /** Decision profile slug (e.g. "pp-decides-season-5") — used for building proposal links in the new route structure */
   decisionSlug?: string;
+  display?: ResultsDisplay;
   /** Use legacy getInstance endpoint (for /profile/[slug]/decisions/[id] route) */
   useLegacy?: boolean;
   /** Sticky filter-bar pin offset, forwarded to ProposalsList. */
@@ -114,6 +117,7 @@ export function ResultsPage({
       instanceId={instanceId}
       profileSlug={profileSlug}
       decisionSlug={decisionSlug}
+      display={display}
       instance={instance}
       pinOffset={pinOffset}
     />
@@ -124,6 +128,7 @@ function ResultsPageContent({
   instanceId,
   profileSlug,
   decisionSlug,
+  display = 'full',
   instance,
   isLegacy = false,
   pinOffset,
@@ -131,6 +136,7 @@ function ResultsPageContent({
   instanceId: string;
   profileSlug: string;
   decisionSlug?: string;
+  display?: ResultsDisplay;
   instance: ResultsPageInstance;
   isLegacy?: boolean;
   pinOffset?: number;
@@ -254,6 +260,7 @@ function ResultsPageContent({
                     instanceId={instanceId}
                     decisionSlug={decisionSlug}
                     processCurrency={processCurrency}
+                    display={display}
                   />
                 </Suspense>
               </APIErrorBoundary>

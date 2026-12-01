@@ -3,6 +3,7 @@
 import type { RouterOutput } from '@op/api';
 import { trpc } from '@op/api/client';
 import {
+  getResultsDisplay,
   isDevelopPhase,
   isLastPhase,
   isReviewPhase,
@@ -234,6 +235,7 @@ function DecisionPage({
         instanceId={instanceId}
         profileSlug={slug}
         decisionSlug={decisionSlug}
+        display={getResultsDisplay(currentPhase?.rules)}
         pinOffset={DECISION_VIEW_PIN_OFFSET}
       />
     );
