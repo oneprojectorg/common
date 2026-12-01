@@ -49,11 +49,12 @@ const MOCK_PROCESSES: Array<ProcessPrivacy> = [
   },
 ];
 
-export const useSettingsMockState = (
-  initialEmail: string | null,
-): SettingsMockState & SettingsMockActions => {
+export const useSettingsMockState = (): SettingsMockState &
+  SettingsMockActions => {
   const [state, setState] = useState<SettingsMockState>(() => ({
-    twoStepEnabled: Boolean(initialEmail),
+    // Off until a backend stores the setting: showing it on would claim a
+    // protection that does not exist.
+    twoStepEnabled: false,
     processes: MOCK_PROCESSES,
   }));
 

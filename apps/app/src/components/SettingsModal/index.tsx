@@ -41,7 +41,7 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
   const [section, setSection] = useState<SettingsSection>('account');
   const email = user.email ?? null;
   const phone = user.phone ? formatChannelValue('phone', user.phone) : null;
-  const settings = useSettingsMockState(email);
+  const settings = useSettingsMockState();
   const accountTabRef = useRef<HTMLButtonElement>(null);
 
   const goToAccount = () => {
