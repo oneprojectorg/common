@@ -1363,6 +1363,51 @@ describe('ProcessAdminOverview', () => {
     ).toBeTruthy();
   });
 
+  it('returns focus to Edit once the save under an Escape lands', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'First');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.type(aboutField(), ' and more');
+    await user.keyboard('{Escape}');
+    await succeedSave(profile({ body: paragraphDoc('First') }));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Edit' }),
+    );
+  });
+
+  it('reads a cleared About as missing, falling back to the description', () => {
+    seed({ description: 'Plain description', body: paragraphDoc('') });
+    renderOverview();
+
+    expect(screen.queryByTestId('about-viewer')).toBeNull();
+    expect(screen.getByText('Plain description')).toBeTruthy();
+  });
+
+  it('shows the empty About state for a cleared body with no description', () => {
+    seed({ body: { type: 'doc', content: [{ type: 'paragraph' }] } });
+    renderOverview();
+
+    expect(screen.queryByTestId('about-viewer')).toBeNull();
+    expect(screen.getByText('No description yet')).toBeTruthy();
+  });
+
+  it('starts an edit of a cleared About from the description', async () => {
+    seed({ description: 'Plain description', body: '<p></p>' });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+
+    expect((aboutField() as HTMLTextAreaElement).value).toContain(
+      'Plain description',
+    );
+  });
+
   it('keeps a failed live About save open with its text', async () => {
     seed({});
     renderOverview();

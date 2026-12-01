@@ -40,6 +40,7 @@ import {
 
 import { OverviewAbout } from '../DecisionOverview';
 import { AdminEmptyState } from './AdminEmptyState';
+import { hasViewableOverviewBody } from './hasViewableOverviewBody';
 import type { ProcessAdminStatus } from './processAdminStatus';
 import { useSaveInstance } from './useSaveInstance';
 
@@ -55,7 +56,6 @@ type AboutBody = string | JSONContent;
 interface ProcessAdminAboutProps {
   slug: string;
   instanceId: string;
-  /** A draft's editor is always up; a live process edits behind Edit; a finished one only reads. */
   status: ProcessAdminStatus;
   /** The stored body, TipTap JSON or legacy HTML. */
   body?: AboutBody;
@@ -64,7 +64,6 @@ interface ProcessAdminAboutProps {
   aboutSlot: ReactNode;
 }
 
-/** The About section, edited where it sits. */
 export function ProcessAdminAbout({
   slug,
   instanceId,
@@ -76,13 +75,14 @@ export function ProcessAdminAbout({
   // The server-rendered slot shows the body the page loaded with, so it is stale once that body changes.
   const [loadedBody] = useState(body);
   const isSlotCurrent = body === loadedBody;
+  const storedBody = hasViewableOverviewBody(body) ? body : undefined;
 
   if (status === 'draft') {
     return (
       <DraftAbout
         slug={slug}
         instanceId={instanceId}
-        body={body}
+        body={storedBody}
         description={description}
       />
     );
@@ -90,7 +90,7 @@ export function ProcessAdminAbout({
   if (status !== 'live') {
     return (
       <ReadOnlyAbout
-        body={body}
+        body={storedBody}
         description={description}
         aboutSlot={isSlotCurrent ? aboutSlot : null}
       />
@@ -100,14 +100,13 @@ export function ProcessAdminAbout({
     <LiveAbout
       slug={slug}
       instanceId={instanceId}
-      body={body}
+      body={storedBody}
       description={description}
       aboutSlot={isSlotCurrent ? aboutSlot : null}
     />
   );
 }
 
-/** The editor is always up and writes through, a keystroke's pause later. */
 function DraftAbout({
   slug,
   instanceId,
@@ -175,10 +174,6 @@ function DraftAbout({
   );
 }
 
-/**
- * Edit swaps the editor into the reading box, Done or Save commits, Escape
- * discards, and clicking away asks only when something was typed.
- */
 function LiveAbout({
   slug,
   instanceId,
@@ -210,9 +205,10 @@ function LiveAbout({
       : null;
   const saveInstance = useSaveInstance(slug);
 
+  const returnFocus = useRef(false);
   const close = () => {
     setIsOpen(false);
-    editButton.current?.focus();
+    returnFocus.current = true;
   };
   const open = () => {
     baseline.current = JSON.stringify(
@@ -268,10 +264,16 @@ function LiveAbout({
     return () => node?.removeEventListener('keydown', onKeyDown);
   }, [isOpen]);
 
-  // Clicking away ends the edit: silently when clean, after asking when dirty.
-  // A dirty click, by pointer or keyboard, is a question, so it is swallowed.
-  // Text already on its way to the server is not dirty, so leaving does not ask again.
   const isSaving = saveInstance.isPending;
+  // Edit is disabled while a save runs, so focus returns once it can take it.
+  useEffect(() => {
+    if (returnFocus.current && !isOpen && !isSaving) {
+      returnFocus.current = false;
+      editButton.current?.focus();
+    }
+  }, [isOpen, isSaving]);
+
+  // Text already on its way to the server is not dirty, so leaving does not ask again.
   useEffect(() => {
     if (!isOpen || isConfirming) {
       return;

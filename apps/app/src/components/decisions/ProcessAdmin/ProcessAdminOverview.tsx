@@ -267,8 +267,6 @@ function ProcessAdminHero({
   // A draft's menu draws the avatar beside the name, so a new choice shows both while it saves.
   const isStewardMenu = status === 'draft' && Boolean(steward);
 
-  // A draft changes its steward in place, from the profiles the admin
-  // administers; the static name stands in until that list has loaded.
   const renderStewardName = (chunks: ReactNode) => {
     const plain = stewardSlug ? (
       <Link href={`/profile/${stewardSlug}`} className="underline">
