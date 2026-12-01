@@ -6,7 +6,10 @@ import {
   getPhases,
   updateDecisionInstance,
 } from '@op/common';
-import { MAX_PHASE_NAME_LENGTH } from '@op/common/client';
+import {
+  MAX_PHASE_NAME_LENGTH,
+  STARTED_PHASES_LOCKED,
+} from '@op/common/client';
 import {
   TestDecisionsDataManager,
   dateAdvancementSchema,
@@ -24,6 +27,7 @@ import {
   expectPassesAccessTierGate,
 } from '../../../test/helpers/gating/decision';
 import {
+  DAY_MS,
   loadBlobPhases,
   loadInstanceData,
   loadInstancePhases,
@@ -2184,7 +2188,7 @@ describe.concurrent('voting enrolment rule', () => {
   });
 });
 
-describe.concurrent('updateDecisionInstance past phases', () => {
+describe.concurrent('updateDecisionInstance started phases', () => {
   // The phase list as the process builder sends it on save.
   const toBuilderPhases = (rows: Awaited<ReturnType<typeof loadPhaseRows>>) =>
     rows.map((row) => ({
@@ -2195,22 +2199,23 @@ describe.concurrent('updateDecisionInstance past phases', () => {
       endDate: row.data.endDate,
       rules: row.data.rules ?? {},
     }));
+  const withoutReview = (rows: Awaited<ReturnType<typeof loadPhaseRows>>) =>
+    toBuilderPhases(rows).filter(({ phaseId }) => phaseId !== 'review');
 
-  it('saves the builder phase list with new text on a past phase and a new end date on the current one', async ({
+  it('saves new fields on a past phase and a new start date on the current one', async ({
     task,
     onTestFinished,
   }) => {
     const { instanceId, adminCaller } =
       await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
-    const endDate = new Date(
-      Date.now() + 30 * 24 * 60 * 60 * 1000,
-    ).toISOString();
+    const endDate = new Date(Date.now() + 2 * DAY_MS).toISOString();
+    const startDate = new Date(Date.now() - DAY_MS).toISOString();
     const phases = toBuilderPhases(await loadPhaseRows(instanceId)).map(
       (phase) =>
         phase.phaseId === 'review'
-          ? { ...phase, description: 'Narrow the field' }
+          ? { ...phase, description: 'Narrow the field', endDate }
           : phase.phaseId === 'voting'
-            ? { ...phase, endDate }
+            ? { ...phase, startDate }
             : phase,
     );
 
@@ -2218,13 +2223,13 @@ describe.concurrent('updateDecisionInstance past phases', () => {
 
     expect(await loadPhaseRows(instanceId)).toMatchObject([
       { data: { phaseId: 'submission' } },
-      { data: { phaseId: 'review', description: 'Narrow the field' } },
-      { data: { phaseId: 'voting', endDate } },
+      { data: { phaseId: 'review', description: 'Narrow the field', endDate } },
+      { data: { phaseId: 'voting', startDate } },
       { data: { phaseId: 'results' } },
     ]);
   });
 
-  it('refuses a builder phase list without a phase the decision has left', async ({
+  it('refuses a phase list without a phase the decision has left', async ({
     task,
     onTestFinished,
   }) => {
@@ -2235,22 +2240,16 @@ describe.concurrent('updateDecisionInstance past phases', () => {
     await expect(
       adminCaller.decision.updateDecisionInstance({
         instanceId,
-        phases: toBuilderPhases(rowsBefore).filter(
-          ({ phaseId }) => phaseId !== 'review',
-        ),
+        phases: withoutReview(rowsBefore),
       }),
     ).rejects.toMatchObject({
-      cause: {
-        name: 'ValidationError',
-        message:
-          'Phases up to the current phase cannot be removed, added or reordered',
-      },
+      cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },
     });
 
     expect(await loadPhaseRows(instanceId)).toEqual(rowsBefore);
   });
 
-  it('saves a builder phase list with a new name on a phase the decision has left while it is a draft', async ({
+  it('saves a phase list without a phase the decision has left while it is a draft', async ({
     task,
     onTestFinished,
   }) => {
@@ -2258,78 +2257,35 @@ describe.concurrent('updateDecisionInstance past phases', () => {
       task,
       onTestFinished,
     );
-    const phases = (await loadBuilderPhases(adminCaller, instanceId)).map(
-      (phase) =>
-        phase.phaseId === 'submission'
-          ? { ...phase, name: 'Proposals' }
-          : phase,
-    );
 
-    await adminCaller.decision.updateDecisionInstance({ instanceId, phases });
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      phases: withoutReview(await loadPhaseRows(instanceId)),
+    });
 
     expect(await loadPhaseRows(instanceId)).toMatchObject([
-      { name: 'Proposals', data: { phaseId: 'submission' } },
-      { data: { phaseId: 'review' } },
+      { data: { phaseId: 'submission' } },
       { data: { phaseId: 'voting' } },
       { data: { phaseId: 'results' } },
     ]);
   });
 
-  it('publishes a draft and edits a phase it has left in the same save', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { instanceId, adminCaller } = await setupDraftDecisionWithPastPhases(
-      task,
-      onTestFinished,
-    );
-    const phases = (await loadBuilderPhases(adminCaller, instanceId)).map(
-      (phase) =>
-        phase.phaseId === 'submission'
-          ? { ...phase, name: 'Proposals' }
-          : phase,
-    );
-
-    await adminCaller.decision.updateDecisionInstance({
-      instanceId,
-      status: ProcessStatus.PUBLISHED,
-      phases,
-    });
-
-    expect((await loadInstanceData(instanceId)).instance.status).toBe(
-      ProcessStatus.PUBLISHED,
-    );
-    expect((await loadPhaseRows(instanceId))[0]).toMatchObject({
-      name: 'Proposals',
-      data: { phaseId: 'submission' },
-    });
-  });
-
-  it('refuses moving a published decision to draft with an edit to a phase it has left in the same save', async ({
+  it('refuses moving a published decision to draft and removing a phase it has left in the same save', async ({
     task,
     onTestFinished,
   }) => {
     const { instanceId, adminCaller } =
       await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
     const rowsBefore = await loadPhaseRows(instanceId);
-    const phases = (await loadBuilderPhases(adminCaller, instanceId)).map(
-      (phase) =>
-        phase.phaseId === 'submission'
-          ? { ...phase, name: 'Proposals' }
-          : phase,
-    );
 
     await expect(
       adminCaller.decision.updateDecisionInstance({
         instanceId,
         status: ProcessStatus.DRAFT,
-        phases,
+        phases: withoutReview(rowsBefore),
       }),
     ).rejects.toMatchObject({
-      cause: {
-        name: 'ValidationError',
-        message: 'The past phase "Submission" cannot be edited',
-      },
+      cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },
     });
 
     expect((await loadInstanceData(instanceId)).instance.status).toBe(

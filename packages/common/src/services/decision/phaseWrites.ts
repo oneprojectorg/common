@@ -8,12 +8,11 @@ import {
 } from './lockProcessInstance';
 import {
   type ProcessPhaseWithProfile,
-  assertPastPhasesUnchanged,
   assertPhaseRowInvariants,
+  assertStartedPhasesKept,
   listPhases,
   phaseIdOf,
   reconcilePhases,
-  toInstanceDataPhase,
 } from './phaseHelpers';
 import { getInstancePhases } from './schemas/instanceData';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
@@ -95,9 +94,9 @@ export const writePhasesInTx = async <T>({
   await keepDraftOnFirstPhase({ tx, processInstanceId, locked, phases });
 
   if (storedStatus !== ProcessStatus.DRAFT) {
-    assertPastPhasesUnchanged({
-      before: before.map(toInstanceDataPhase),
-      after: phases.map(toInstanceDataPhase),
+    assertStartedPhasesKept({
+      before: before.map(phaseIdOf),
+      after: phases.map(phaseIdOf),
       currentStateId: locked.currentStateId,
     });
   }

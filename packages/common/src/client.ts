@@ -42,6 +42,8 @@ export {
   getInstanceCurrentPhase,
 } from './services/decision/utils/instance';
 export {
+  CURRENT_PHASE_MISSING,
+  STARTED_PHASES_LOCKED,
   getPhaseIndex,
   getPreviousPhases,
   isPhaseAtOrBefore,

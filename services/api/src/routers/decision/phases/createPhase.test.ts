@@ -1,4 +1,4 @@
-import { Channels } from '@op/common';
+import { Channels, STARTED_PHASES_LOCKED } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
@@ -19,6 +19,7 @@ import {
   loadInstancePhases,
   loadPhaseRows,
   loadTransitionLinks,
+  setupDraftDecisionWithPastPhases,
   setupPublishedDateDecision,
   setupPublishedDecisionAtThirdPhase,
 } from '../../../test/helpers/phaseTestUtils';
@@ -599,11 +600,7 @@ describe.concurrent('createPhase', () => {
         sortOrder: rows.voting.sortOrder,
       }),
     ).rejects.toMatchObject({
-      cause: {
-        name: 'ValidationError',
-        message:
-          'Phases up to the current phase cannot be removed, added or reordered',
-      },
+      cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },
     });
 
     expect(await loadPhaseRows(instanceId)).toEqual(rowsBefore);
@@ -630,6 +627,29 @@ describe.concurrent('createPhase', () => {
       { id: rows.voting.id },
       { id: added.id },
       { id: rows.results.id },
+    ]);
+  });
+
+  it('adds a phase before the current one while the decision is a draft', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, rows, testData } =
+      await setupDraftDecisionWithPastPhases(task, onTestFinished);
+
+    const added = await adminCaller.decision.createPhase({
+      instanceId,
+      name: 'Added',
+      sortOrder: rows.review.sortOrder,
+    });
+    testData.trackProfileForCleanup(added.profileId);
+
+    expect((await loadPhaseRows(instanceId)).map(({ id }) => id)).toEqual([
+      rows.submission.id,
+      added.id,
+      rows.review.id,
+      rows.voting.id,
+      rows.results.id,
     ]);
   });
 

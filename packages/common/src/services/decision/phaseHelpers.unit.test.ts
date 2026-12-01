@@ -2,12 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ValidationError } from '../../utils';
 import {
-  assertPastPhasesUnchanged,
   assertPhaseNamesFit,
   assertPhasesCanBeMinted,
+  assertStartedPhasesKept,
 } from './phaseHelpers';
-import type { PhaseInstanceData } from './schemas/instanceData';
 import { MAX_PHASE_NAME_LENGTH } from './schemas/phaseName';
+import {
+  CURRENT_PHASE_MISSING,
+  STARTED_PHASES_LOCKED,
+} from './utils/phaseOrder';
 
 vi.mock('@op/db/client', () => ({ db: {} }));
 vi.mock('../assert', () => ({ assertProfileAccess: vi.fn() }));
@@ -57,89 +60,26 @@ describe('assertPhaseNamesFit', () => {
   });
 });
 
-describe('assertPastPhasesUnchanged', () => {
-  const dateRules = { advancement: { method: 'date' as const } };
-  const before: PhaseInstanceData[] = [
-    {
-      phaseId: 'submission',
-      name: 'Submission',
-      description: 'Send proposals',
-      rules: dateRules,
-      startDate: '2026-06-01T00:00:00.000Z',
-      endDate: '2026-07-01T00:00:00.000Z',
-    },
-    {
-      phaseId: 'review',
-      name: 'Review',
-      startDate: '2026-07-01T00:00:00.000Z',
-      endDate: '2026-08-01T00:00:00.000Z',
-    },
-    {
-      phaseId: 'voting',
-      name: 'Voting',
-      rules: dateRules,
-      startDate: '2026-08-01T00:00:00.000Z',
-      endDate: '2026-09-01T00:00:00.000Z',
-    },
-    { phaseId: 'results', name: 'Results' },
-  ];
-  const [submission, review, voting, results] = before as [
-    PhaseInstanceData,
-    PhaseInstanceData,
-    PhaseInstanceData,
-    PhaseInstanceData,
-  ];
+describe('assertStartedPhasesKept', () => {
+  const before = ['submission', 'review', 'voting', 'appeals', 'results'];
   const assertAfter =
-    (after: PhaseInstanceData[], currentStateId: string | null = 'voting') =>
+    (after: string[], currentStateId: string | null = 'voting') =>
     () =>
-      assertPastPhasesUnchanged({ before, after, currentStateId });
+      assertStartedPhasesKept({ before, after, currentStateId });
 
   it.for([
     { label: 'an unchanged list', after: before },
     {
-      label: 'new text on a past phase',
-      after: [
-        { ...submission, name: 'Ideas', description: 'New', headline: 'Hi' },
-        review,
-        voting,
-        results,
-      ],
+      label: 'a phase added after the current one',
+      after: ['submission', 'review', 'voting', 'extra', 'appeals', 'results'],
     },
     {
-      label: 'a resave that spells an absent rule set as empty',
-      after: [submission, { ...review, rules: {} }, voting, results],
+      label: 'a phase removed after the current one',
+      after: ['submission', 'review', 'voting', 'results'],
     },
     {
-      label: 'a resave of the same instant in another format',
-      after: [
-        { ...submission, endDate: '2026-07-01T00:00:00Z' },
-        review,
-        voting,
-        results,
-      ],
-    },
-    {
-      label: 'a new end date and advancement on the current phase',
-      after: [
-        submission,
-        review,
-        {
-          ...voting,
-          endDate: '2026-10-01T00:00:00.000Z',
-          rules: { advancement: { method: 'manual' as const } },
-        },
-        results,
-      ],
-    },
-    {
-      label: 'phases added, removed and reordered after the current one',
-      after: [
-        submission,
-        review,
-        voting,
-        { phaseId: 'appeals' },
-        { ...results, rules: dateRules },
-      ],
+      label: 'phases reordered after the current one',
+      after: ['submission', 'review', 'voting', 'results', 'appeals'],
     },
   ])('accepts $label', ({ after }) => {
     expect(assertAfter(after)).not.toThrow();
@@ -148,69 +88,38 @@ describe('assertPastPhasesUnchanged', () => {
   it.for([
     {
       label: 'a past phase deleted',
-      after: [submission, voting, results],
-      message: /cannot be removed, added or reordered/,
+      after: ['submission', 'voting', 'appeals', 'results'],
     },
     {
       label: 'a phase inserted before the current one',
-      after: [submission, { phaseId: 'extra' }, review, voting, results],
-      message: /cannot be removed, added or reordered/,
+      after: ['submission', 'review', 'extra', 'voting', 'appeals', 'results'],
     },
     {
       label: 'past phases swapped',
-      after: [review, submission, voting, results],
-      message: /cannot be removed, added or reordered/,
+      after: ['review', 'submission', 'voting', 'appeals', 'results'],
     },
     {
-      label: 'the current phase moved',
-      after: [submission, review, results, voting],
-      message: /cannot be removed, added or reordered/,
+      label: 'the current phase moved later',
+      after: ['submission', 'review', 'appeals', 'voting', 'results'],
     },
     {
-      label: 'a past phase end date changed',
-      after: [
-        { ...submission, endDate: '2026-07-02T00:00:00.000Z' },
-        review,
-        voting,
-        results,
-      ],
-      message: /past phase "Submission"/,
+      label: 'the current phase deleted',
+      after: ['submission', 'review', 'appeals', 'results'],
     },
-    {
-      label: 'a past phase advancement changed',
-      after: [submission, { ...review, rules: dateRules }, voting, results],
-      message: /past phase "Review"/,
-    },
-    {
-      label: 'a past phase settings changed',
-      after: [
-        { ...submission, settings: { budget: 10 } },
-        review,
-        voting,
-        results,
-      ],
-      message: /past phase "Submission"/,
-    },
-    {
-      label: 'the current phase start date changed',
-      after: [
-        submission,
-        review,
-        { ...voting, startDate: '2026-08-02T00:00:00.000Z' },
-        results,
-      ],
-      message: /start date of the current phase/,
-    },
-  ])('refuses $label', ({ after, message }) => {
+  ])('refuses $label', ({ after }) => {
     expect(assertAfter(after)).toThrow(ValidationError);
-    expect(assertAfter(after)).toThrow(message);
+    expect(assertAfter(after)).toThrow(STARTED_PHASES_LOCKED);
   });
 
   it('accepts any change when the decision has no current phase', () => {
-    expect(assertAfter([results, voting], null)).not.toThrow();
+    expect(assertAfter(['results', 'voting'], null)).not.toThrow();
   });
 
-  it('refuses every change when the current phase is not in the list', () => {
-    expect(assertAfter(before, 'gone')).toThrow(/current phase is missing/);
+  it('refuses a structure change when the current phase is not in the list', () => {
+    expect(assertAfter(['submission'], 'gone')).toThrow(CURRENT_PHASE_MISSING);
+  });
+
+  it('accepts an unchanged list when the current phase is not in the list', () => {
+    expect(assertAfter(before, 'gone')).not.toThrow();
   });
 });

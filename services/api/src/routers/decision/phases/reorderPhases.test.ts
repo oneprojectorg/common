@@ -1,4 +1,8 @@
-import { Channels, MAX_PHASES_PER_DECISION } from '@op/common';
+import {
+  Channels,
+  MAX_PHASES_PER_DECISION,
+  STARTED_PHASES_LOCKED,
+} from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -252,11 +256,7 @@ describe.concurrent('reorderPhases', () => {
         phases: [extra, final, initial].map(({ id }) => ({ phaseId: id })),
       }),
     ).rejects.toMatchObject({
-      cause: {
-        name: 'ValidationError',
-        message:
-          'Phases up to the current phase cannot be removed, added or reordered',
-      },
+      cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },
     });
 
     expect(await loadTransitionLinks(instanceId)).toEqual(linksBefore);
@@ -404,57 +404,52 @@ describe.concurrent('reorderPhases past phases', () => {
         ),
       }),
     ).rejects.toMatchObject({
-      cause: {
-        name: 'ValidationError',
-        message:
-          'Phases up to the current phase cannot be removed, added or reordered',
-      },
+      cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },
     });
 
     expect(await loadPhaseRows(instanceId)).toEqual(rowsBefore);
   });
 
-  it.for([
-    {
-      label: 'a new end date on a past phase',
-      phase: 'review',
-      dates: { endDate: new Date(Date.now() + 20 * DAY_MS).toISOString() },
-      message: 'The past phase "Review" cannot be edited',
-    },
-    {
-      label: 'a new start date on the current phase',
-      phase: 'voting',
-      dates: { startDate: new Date(Date.now() - DAY_MS).toISOString() },
-      message: 'The start date of the current phase cannot be changed',
-    },
-  ] as const)(
-    'refuses $label sent with the order',
-    async ({ phase, dates, message }, { task, onTestFinished }) => {
-      const { instanceId, adminCaller, rows } =
-        await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
-      const rowsBefore = await loadPhaseRows(instanceId);
-
-      await expect(
-        adminCaller.decision.reorderPhases({
-          instanceId,
-          phases: rowsBefore.map(({ id }) =>
-            id === rows[phase].id ? { phaseId: id, ...dates } : { phaseId: id },
-          ),
-        }),
-      ).rejects.toMatchObject({ cause: { name: 'ValidationError', message } });
-
-      expect(await loadPhaseRows(instanceId)).toEqual(rowsBefore);
-    },
-  );
-
-  it('accepts the same order with new dates on a later phase', async ({
+  it('accepts the same order with new dates on a past and the current phase', async ({
     task,
     onTestFinished,
   }) => {
     const { instanceId, adminCaller, rows } =
       await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
-    const startDate = new Date(Date.now() + 5 * DAY_MS).toISOString();
-    const endDate = new Date(Date.now() + 10 * DAY_MS).toISOString();
+    const endDate = new Date(Date.now() + 5 * DAY_MS).toISOString();
+    const startDate = new Date(Date.now() - DAY_MS).toISOString();
+
+    await adminCaller.decision.reorderPhases({
+      instanceId,
+      phases: [
+        { phaseId: rows.submission.id },
+        { phaseId: rows.review.id, endDate },
+        { phaseId: rows.voting.id, startDate },
+        { phaseId: rows.results.id },
+      ],
+    });
+
+    expect(await loadPhaseRows(instanceId)).toMatchObject([
+      { id: rows.submission.id, data: rows.submission.data },
+      { id: rows.review.id, data: { ...rows.review.data, endDate } },
+      { id: rows.voting.id, data: { ...rows.voting.data, startDate } },
+      { id: rows.results.id, data: rows.results.data },
+    ]);
+  });
+
+  it('reorders the phases after the current one', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, rows, testData } =
+      await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+    const added = await adminCaller.decision.createPhase({
+      instanceId,
+      name: 'Appeals',
+      sortOrder: rows.results.sortOrder,
+    });
+    testData.trackProfileForCleanup(added.profileId);
+    const endDate = new Date(Date.now() + 5 * DAY_MS).toISOString();
 
     await adminCaller.decision.reorderPhases({
       instanceId,
@@ -462,18 +457,17 @@ describe.concurrent('reorderPhases past phases', () => {
         { phaseId: rows.submission.id },
         { phaseId: rows.review.id },
         { phaseId: rows.voting.id },
-        { phaseId: rows.results.id, startDate, endDate },
+        { phaseId: rows.results.id, endDate },
+        { phaseId: added.id },
       ],
     });
 
-    expect(await loadPhaseRows(instanceId)).toMatchObject([
-      { id: rows.submission.id, data: rows.submission.data },
-      { id: rows.review.id, data: rows.review.data },
-      { id: rows.voting.id, data: rows.voting.data },
-      {
-        id: rows.results.id,
-        data: { ...rows.results.data, startDate, endDate },
-      },
+    expect((await loadPhaseRows(instanceId)).map(({ id }) => id)).toEqual([
+      rows.submission.id,
+      rows.review.id,
+      rows.voting.id,
+      rows.results.id,
+      added.id,
     ]);
   });
 

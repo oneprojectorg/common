@@ -13,7 +13,6 @@ import {
   createUnauthenticatedCaller,
   loadPhaseRows,
   loadTransitionLinks,
-  setupDraftDecisionWithPastPhases,
   setupPhase,
   setupPublishedDateDecision,
   setupPublishedDecisionAtThirdPhase,
@@ -713,35 +712,7 @@ describe.concurrent('updatePhase', () => {
     expect(await loadTransitionLinks(instanceId)).toEqual(before);
   });
 
-  it('refuses a new end date on a phase the decision has left', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { instanceId, adminCaller, rows } =
-      await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
-    const linksBefore = await loadTransitionLinks(instanceId);
-
-    await expect(
-      adminCaller.decision.updatePhase({
-        phaseId: rows.review.id,
-        data: { endDate: new Date().toISOString() },
-      }),
-    ).rejects.toMatchObject({
-      cause: {
-        name: 'ValidationError',
-        message:
-          'Only the name and text of the past phase "Review" can be edited',
-      },
-    });
-
-    await expectPhase(rows.review, {
-      name: rows.review.name,
-      data: rows.review.data,
-    });
-    expect(await loadTransitionLinks(instanceId)).toEqual(linksBefore);
-  });
-
-  it('edits the name and text of a past phase and the end date of the current one', async ({
+  it('edits the dates and text of a phase a published decision has left', async ({
     task,
     onTestFinished,
   }) => {
@@ -750,74 +721,18 @@ describe.concurrent('updatePhase', () => {
       onTestFinished,
     );
     const endDate = new Date(
-      Date.now() + 30 * 24 * 60 * 60 * 1000,
+      Date.now() + 5 * 24 * 60 * 60 * 1000,
     ).toISOString();
 
     await adminCaller.decision.updatePhase({
       phaseId: rows.review.id,
       name: 'Shortlist',
-      data: { description: 'Narrow the field' },
-    });
-    await adminCaller.decision.updatePhase({
-      phaseId: rows.voting.id,
-      data: { endDate },
+      data: { description: 'Narrow the field', endDate },
     });
 
     await expectPhase(rows.review, {
       name: 'Shortlist',
-      data: { ...rows.review.data, description: 'Narrow the field' },
-    });
-    await expectPhase(rows.voting, {
-      name: rows.voting.name,
-      data: { ...rows.voting.data, endDate },
-    });
-  });
-
-  it('refuses a new start date on the current phase', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { adminCaller, rows } = await setupPublishedDecisionAtThirdPhase(
-      task,
-      onTestFinished,
-    );
-
-    await expect(
-      adminCaller.decision.updatePhase({
-        phaseId: rows.voting.id,
-        data: { startDate: new Date(Date.now() - DAY_MS).toISOString() },
-      }),
-    ).rejects.toMatchObject({
-      cause: {
-        name: 'ValidationError',
-        message: 'The start date of the current phase cannot be changed',
-      },
-    });
-
-    await expectPhase(rows.voting, {
-      name: rows.voting.name,
-      data: rows.voting.data,
-    });
-  });
-
-  it('edits a phase the decision has left while it is a draft', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { adminCaller, rows } = await setupDraftDecisionWithPastPhases(
-      task,
-      onTestFinished,
-    );
-
-    await adminCaller.decision.updatePhase({
-      phaseId: rows.review.id,
-      name: 'Shortlist',
-      data: { description: 'Pick the best' },
-    });
-
-    await expectPhase(rows.review, {
-      name: 'Shortlist',
-      data: { ...rows.review.data, description: 'Pick the best' },
+      data: { ...rows.review.data, description: 'Narrow the field', endDate },
     });
   });
 

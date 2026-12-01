@@ -1,4 +1,4 @@
-import { Channels } from '@op/common';
+import { Channels, STARTED_PHASES_LOCKED } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import { ProcessStatus, decisionProcessTransitions } from '@op/db/schema';
@@ -10,6 +10,7 @@ import {
   createUnauthenticatedCaller,
   loadPhaseRows,
   loadTransitionLinks,
+  setupDraftDecisionWithPastPhases,
   setupPhase,
   setupPublishedDateDecision,
   setupPublishedDecisionAtThirdPhase,
@@ -165,15 +166,27 @@ describe.concurrent('deletePhase', () => {
     await expect(
       adminCaller.decision.deletePhase({ phaseId: rows.review.id }),
     ).rejects.toMatchObject({
-      cause: {
-        name: 'ValidationError',
-        message:
-          'Phases up to the current phase cannot be removed, added or reordered',
-      },
+      cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },
     });
 
     expect(await loadPhaseRows(instanceId)).toEqual(rowsBefore);
     expect(await loadTransitionLinks(instanceId)).toEqual(linksBefore);
+  });
+
+  it('deletes a phase the decision has left while it is a draft', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, rows } =
+      await setupDraftDecisionWithPastPhases(task, onTestFinished);
+
+    await adminCaller.decision.deletePhase({ phaseId: rows.review.id });
+
+    expect((await loadPhaseRows(instanceId)).map(({ id }) => id)).toEqual([
+      rows.submission.id,
+      rows.voting.id,
+      rows.results.id,
+    ]);
   });
 
   it('rejects a member without decisions ADMIN', async ({
