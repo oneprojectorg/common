@@ -143,7 +143,7 @@ function ToastDescription({
 
 function ToastAction({
   className,
-  render = <Button size="xs" />,
+  render = <Button size="sm" />,
   ...props
 }: ToastPrimitive.Action.Props) {
   return (
