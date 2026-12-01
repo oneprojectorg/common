@@ -26,6 +26,7 @@ import { withBoundaryCategoryLabel } from './boundaryCategory';
 import { getProposalFragmentNames } from './getProposalFragmentNames';
 import { getPhases } from './instancePhases';
 import { isDevelopWindowOpen } from './isDevelopWindowOpen';
+import { canEditProposalContent } from './proposalAuth';
 import type {
   CheckpointVersion,
   ProposalDataInput,
@@ -292,12 +293,11 @@ export async function assertProposalUpdateAccess({
     throw new UnauthorizedError("You don't have access to do this");
   }
 
-  const instanceRoles = await getProfileAccessRoles({
-    user: { id: user.id },
-    profileId: processInstance.profileId,
-  });
-
   if (data.status || data.visibility) {
+    const instanceRoles = await getProfileAccessRoles({
+      user: { id: user.id },
+      profileId: processInstance.profileId,
+    });
     if (!checkPermission({ decisions: permission.ADMIN }, instanceRoles)) {
       throw new UnauthorizedError("You don't have access to do this");
     }
@@ -309,9 +309,7 @@ export async function assertProposalUpdateAccess({
     profileId: proposal.profileId,
   });
 
-  // Content edits require standing on the proposal's own profile. READ is the
-  // one bit a co-author holds in every environment's grants.
-  if (!checkPermission({ profile: permission.READ }, proposalRoles)) {
+  if (!canEditProposalContent(proposalRoles)) {
     throw new UnauthorizedError("You don't have access to do this");
   }
 
@@ -325,6 +323,10 @@ export async function assertProposalUpdateAccess({
     return;
   }
 
+  const instanceRoles = await getProfileAccessRoles({
+    user: { id: user.id },
+    profileId: processInstance.profileId,
+  });
   const isInstanceAdmin = checkPermission(
     [{ profile: permission.ADMIN }, { decisions: permission.ADMIN }],
     instanceRoles,

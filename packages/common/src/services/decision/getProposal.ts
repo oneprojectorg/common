@@ -26,6 +26,7 @@ import {
   decisionPermission,
   fromDecisionBitField,
 } from './permissions';
+import { canEditProposalContent } from './proposalAuth';
 import { isAnonymousAuthor } from './proposalAuthor';
 import { type ProposalData, parseProposalData } from './proposalDataSchema';
 import { isDecisionProfileAdmin, isDevelopedEntry } from './proposalVisibility';
@@ -325,9 +326,8 @@ export const getPermissionsOnProposal = async ({
 
   return {
     access,
-    // Mirrors `updateProposal`: content edits need standing on the proposal's
-    // own profile, so a decision admin without it gets no edit affordance.
-    isEditable: access.update && (await isStatusEditable({ proposal })),
+    isEditable:
+      canEditProposalContent(roles) && (await isStatusEditable({ proposal })),
   };
 };
 

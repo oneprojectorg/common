@@ -1190,7 +1190,7 @@ describe.concurrent('updateProposal checkpointVersion', () => {
   });
 });
 
-/** The rule and its rationale live on the gate in `updateProposal`. */
+/** The rule and its rationale live in `canEditProposalContent` (proposalAuth.ts). */
 describe.concurrent('updateProposal data authorization', () => {
   it('lets the author edit their own proposal data', async ({
     task,
@@ -1256,23 +1256,23 @@ describe.concurrent('updateProposal data authorization', () => {
       }),
     ]);
 
-    const proposal = await testData.createProposal({
-      userEmail: author.email,
-      processInstanceId: instance.instance.id,
-      proposalData: { title: 'Shared Proposal' },
-    });
+    const [proposal, collaboratorCaller] = await Promise.all([
+      testData.createProposal({
+        userEmail: author.email,
+        processInstanceId: instance.instance.id,
+        proposalData: { title: 'Shared Proposal' },
+      }),
+      createAuthenticatedCaller(collaborator.email),
+    ]);
 
     // Mirrors an accepted share invite: the Member role on the proposal's own
     // profile (profile READ only) plus membership of the parent process.
-    const [, collaboratorCaller] = await Promise.all([
-      testData.grantProfileAccess(
-        proposal.profileId,
-        collaborator.authUserId,
-        collaborator.email,
-        false,
-      ),
-      createAuthenticatedCaller(collaborator.email),
-    ]);
+    await testData.grantProfileAccess(
+      proposal.profileId,
+      collaborator.authUserId,
+      collaborator.email,
+      false,
+    );
 
     const result = await collaboratorCaller.decision.updateProposal({
       proposalId: proposal.id,
@@ -1313,15 +1313,16 @@ describe.concurrent('updateProposal data authorization', () => {
       createAuthenticatedCaller(setup.userEmail),
     ]);
 
-    const proposal = await testData.createProposal({
-      userEmail: author.email,
-      processInstanceId: instance.instance.id,
-      proposalData: { title: 'Member Proposal' },
-      status: ProposalStatus.SUBMITTED,
-    });
-
     // With the phase open for editing, only the content gate decides.
-    await setProposalEditingRule(instance.instance.id, true);
+    const [proposal] = await Promise.all([
+      testData.createProposal({
+        userEmail: author.email,
+        processInstanceId: instance.instance.id,
+        proposalData: { title: 'Member Proposal' },
+        status: ProposalStatus.SUBMITTED,
+      }),
+      setProposalEditingRule(instance.instance.id, true),
+    ]);
 
     const detail = await adminCaller.decision.getProposal({
       profileId: proposal.profileId,
