@@ -39,9 +39,9 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
   // arrow keys follow the layout: up/down in the sidebar, left/right in the strip
   const isSidebarLayout = useMediaQuery(`(min-width: ${screens.sm})`);
   const [section, setSection] = useState<SettingsSection>('account');
-  const settings = useSettingsMockState(user.email ?? null);
   const email = user.email ?? null;
   const phone = user.phone ? formatChannelValue('phone', user.phone) : null;
+  const settings = useSettingsMockState(email);
   const accountTabRef = useRef<HTMLButtonElement>(null);
 
   const goToAccount = () => {

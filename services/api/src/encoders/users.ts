@@ -1,5 +1,6 @@
 import {
   accessRoleMinimalSchema,
+  fromGoTruePhoneFormat,
   organizationUserSchema,
   profileUserWithProfileSchema,
 } from '@op/common/client';
@@ -79,8 +80,8 @@ export const userEncoder = createSelectSchema(users)
     tosAcceptedOn: z.string().nullish(),
     privacyAcceptedOn: z.string().nullish(),
     isAnonymous: z.boolean(),
-    // From the auth user, not the users row: GoTrue holds the confirmed
-    // phone. Null means no phone; absent means the caller did not load it.
+    // From the auth user, not the users row: GoTrue owns the sign-in phone.
+    // Null means no phone; absent means the caller did not load it.
     phone: z.string().nullish(),
     // Closed-network membership; authoritative only via `encodeUser`.
     isNetworkMember: z.boolean().default(false),
@@ -110,13 +111,21 @@ export const encodeUser = ({
   isNetworkMember,
 }: {
   user: Record<string, unknown>;
-  authUser: { is_anonymous?: boolean | null; phone?: string | null };
+  authUser: {
+    is_anonymous?: boolean | null;
+    email?: string | null;
+    phone?: string | null;
+  };
   isNetworkMember?: boolean;
 }): CommonUser =>
   userEncoder.parse({
     ...user,
     isAnonymous: Boolean(authUser.is_anonymous),
-    // GoTrue stores the number without the leading `+`; expose E.164.
-    phone: authUser.phone ? `+${authUser.phone}` : null,
+    // GoTrue owns both sign-in channels, so read them from the auth user:
+    // the users.email mirror sits behind a long-lived server cache, while
+    // the JWT is fresh after every refreshSession. GoTrue reports a missing
+    // channel as '', and stores the phone without the leading `+`.
+    email: authUser.email ? authUser.email : null,
+    phone: authUser.phone ? fromGoTruePhoneFormat(authUser.phone) : null,
     isNetworkMember,
   });

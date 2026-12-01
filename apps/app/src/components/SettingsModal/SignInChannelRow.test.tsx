@@ -26,10 +26,14 @@ const renderRow = ({
 }: {
   value?: string | null;
   otherValue?: string | null;
-  onRequestCode?: (value: string) => Promise<RequestChannelCodeResult>;
-  onVerifyCode?: (params: {
+  onRequestCode?: (params: {
+    channel: 'email' | 'phone';
     value: string;
-    code: string;
+  }) => Promise<RequestChannelCodeResult>;
+  onVerifyCode?: (params: {
+    channel: 'email' | 'phone';
+    value: string;
+    token: string;
   }) => Promise<VerifyChannelCodeResult>;
   onRemove?: () => void;
 } = {}) => {
@@ -65,26 +69,22 @@ describe('SignInChannelRow', () => {
 
     await startAdd(user);
 
-    expect(onRequestCode).toHaveBeenCalledWith('member@example.test');
-    expect(
-      await screen.findByLabelText(/code we sent to/i),
-    ).toBeTruthy();
+    expect(onRequestCode).toHaveBeenCalledWith({
+      channel: 'email',
+      value: 'member@example.test',
+    });
+    expect(await screen.findByLabelText(/code we sent to/i)).toBeTruthy();
   });
 
   it('stays on the entry step and shows the send failure when the request fails', async () => {
     const onRequestCode = vi.fn(
-      async (): Promise<RequestChannelCodeResult> => ({
-        ok: false,
-        code: 'email_exists',
-      }),
+      async (): Promise<RequestChannelCodeResult> => ({ ok: false }),
     );
     const { user } = renderRow({ onRequestCode });
 
     await startAdd(user);
 
-    expect(
-      await screen.findByText(/couldn't send a code/i),
-    ).toBeTruthy();
+    expect(await screen.findByText(/couldn't send a code/i)).toBeTruthy();
     expect(screen.getByLabelText('Email address')).toBeTruthy();
   });
 
@@ -104,30 +104,24 @@ describe('SignInChannelRow', () => {
   });
 
   it('shows the wrong-code copy when the check fails', async () => {
-    const onVerifyCode = vi.fn(
-      async (): Promise<VerifyChannelCodeResult> => ({
-        ok: false,
-        reason: 'wrong_code',
-      }),
-    );
+    const onVerifyCode = vi.fn(async (): Promise<VerifyChannelCodeResult> => ({
+      ok: false,
+      reason: 'wrong_code',
+    }));
     const { user } = renderRow({ onVerifyCode });
 
     await startAdd(user);
     await user.type(screen.getByLabelText(/code we sent to/i), '123456');
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
 
-    expect(
-      await screen.findByText(/code does not match/i),
-    ).toBeTruthy();
+    expect(await screen.findByText(/code does not match/i)).toBeTruthy();
   });
 
   it('shows the expired copy when the code expired', async () => {
-    const onVerifyCode = vi.fn(
-      async (): Promise<VerifyChannelCodeResult> => ({
-        ok: false,
-        reason: 'expired',
-      }),
-    );
+    const onVerifyCode = vi.fn(async (): Promise<VerifyChannelCodeResult> => ({
+      ok: false,
+      reason: 'expired',
+    }));
     const { user } = renderRow({ onVerifyCode });
 
     await startAdd(user);
@@ -146,15 +140,16 @@ describe('SignInChannelRow', () => {
 
     expect(await screen.findByText('Email address added.')).toBeTruthy();
     expect(onVerifyCode).toHaveBeenCalledWith({
+      channel: 'email',
       value: 'member@example.test',
-      code: '123456',
+      token: '123456',
     });
   });
 
   it('asks for the current-address code after the first half of the double confirmation', async () => {
     const onVerifyCode = vi.fn(
-      async ({ code }: { value: string; code: string }) =>
-        code === '111111'
+      async ({ token }: { value: string; token: string }) =>
+        token === '111111'
           ? { ok: true as const, pendingOtherEmailCode: true }
           : verified,
     );
@@ -194,8 +189,6 @@ describe('SignInChannelRow', () => {
   it('hides Remove when no remove handler is wired', () => {
     renderRow({ value: 'member@example.test' });
 
-    expect(
-      screen.queryByRole('button', { name: 'Remove' }),
-    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
   });
 });

@@ -1,27 +1,22 @@
 'use client';
 
-import { trpc } from '@op/api/client';
-import { normalizePhoneNumber, safeParsePhoneNumber } from '@op/common/client';
-import { logger } from '@op/logging/client';
-import { createSBBrowserClient } from '@op/supabase/client';
-import { useCallback } from 'react';
-
 import {
   isEmailChangeApplied,
   isPhoneChangeApplied,
 } from '@/hooks/channelChangeApplied';
 import type { PhoneVerifyFailure } from '@/hooks/phoneAuth/types';
 import { toVerifyFailureReason } from '@/hooks/phoneAuth/verifyResult';
+import { trpc } from '@op/api/client';
+import { normalizePhoneNumber, safeParsePhoneNumber } from '@op/common/client';
+import { logger } from '@op/logging/client';
+import { createSBBrowserClient } from '@op/supabase/client';
+import { useCallback } from 'react';
 
 import type { SignInChannel } from './signInChannels';
 
 export type RequestChannelCodeResult =
   | { ok: true; needsOtp: boolean }
-  | {
-      ok: false;
-      /** Supabase error code (e.g. 'email_exists') — for copy mapping. */
-      code?: string;
-    };
+  | { ok: false };
 
 export type VerifyChannelCodeResult =
   | {
@@ -35,79 +30,65 @@ export type VerifyChannelCodeResult =
     }
   | { ok: false; reason: PhoneVerifyFailure };
 
-export type RequestChannelCode = (params: {
-  channel: SignInChannel;
-  value: string;
-}) => Promise<RequestChannelCodeResult>;
-
-export type VerifyChannelCode = (params: {
-  channel: SignInChannel;
-  value: string;
-  token: string;
-}) => Promise<VerifyChannelCodeResult>;
-
 /**
  * Change or add the sign-in email and phone of a full account with
  * `updateUser` plus an OTP check. `useClaimAccount` is the anonymous-session
  * counterpart; this hook owns only the Supabase calls, and the UI state
  * stays in `SignInChannelRow`.
  */
-export function useSignInChannels(): {
-  requestChannelCode: RequestChannelCode;
-  verifyChannelCode: VerifyChannelCode;
-} {
+export function useSignInChannels() {
   const supabase = createSBBrowserClient();
   const utils = trpc.useUtils();
 
   const refreshAccount = useCallback(async () => {
+    // The refreshed JWT carries the new channel, and getMyAccount reads
+    // both channels from it, so no server cache needs a purge.
     await supabase.auth.refreshSession();
-    // The users.email mirror sits behind the server's user cache, which only
-    // server mutations purge. Bust it before the refetch or getMyAccount
-    // serves the old email for hours.
-    await utils.client.account.invalidateMyAccountCache.mutate();
     await utils.account.getMyAccount.invalidate();
   }, [supabase, utils]);
 
-  const requestChannelCode: RequestChannelCode = useCallback(
-    async ({ channel, value }) => {
+  const requestChannelCode = useCallback(
+    async ({
+      channel,
+      value,
+    }: {
+      channel: SignInChannel;
+      value: string;
+    }): Promise<RequestChannelCodeResult> => {
+      let attributes: { email: string } | { phone: string };
+      let isApplied: (user: {
+        email?: string;
+        new_email?: string;
+        phone?: string;
+        new_phone?: string;
+      }) => boolean;
+
       if (channel === 'phone') {
         const parsed = safeParsePhoneNumber(normalizePhoneNumber(value));
         if (!parsed.success) {
           return { ok: false };
         }
-
-        const { data, error } = await supabase.auth.updateUser({
-          phone: parsed.data,
-        });
-        if (error) {
-          // A taken number gets the same generic copy as every other
-          // failure, so the reply never confirms an account exists.
-          if (error.code !== 'phone_exists') {
-            logger.error('settings: requestChannelCode failed', {
-              channel,
-              code: error.code,
-            });
-          }
-          return { ok: false, code: error.code };
-        }
-        if (isPhoneChangeApplied({ user: data.user, phone: parsed.data })) {
-          await refreshAccount();
-          return { ok: true, needsOtp: false };
-        }
-        return { ok: true, needsOtp: true };
+        attributes = { phone: parsed.data };
+        isApplied = (user) =>
+          isPhoneChangeApplied({ user, phone: parsed.data });
+      } else {
+        attributes = { email: value };
+        isApplied = (user) => isEmailChangeApplied({ user, email: value });
       }
 
-      const { data, error } = await supabase.auth.updateUser({ email: value });
+      const { data, error } = await supabase.auth.updateUser(attributes);
       if (error) {
-        if (error.code !== 'email_exists') {
+        // A taken address or number gets the same generic copy as every
+        // other failure, so the reply never confirms an account exists.
+        if (error.code !== `${channel}_exists`) {
           logger.error('settings: requestChannelCode failed', {
             channel,
             code: error.code,
           });
         }
-        return { ok: false, code: error.code };
+        return { ok: false };
       }
-      if (isEmailChangeApplied({ user: data.user, email: value })) {
+      if (data.user && isApplied(data.user)) {
         await refreshAccount();
         return { ok: true, needsOtp: false };
       }
@@ -116,8 +97,16 @@ export function useSignInChannels(): {
     [supabase, refreshAccount],
   );
 
-  const verifyChannelCode: VerifyChannelCode = useCallback(
-    async ({ channel, value, token }) => {
+  const verifyChannelCode = useCallback(
+    async ({
+      channel,
+      value,
+      token,
+    }: {
+      channel: SignInChannel;
+      value: string;
+      token: string;
+    }): Promise<VerifyChannelCodeResult> => {
       const answer =
         channel === 'email'
           ? await supabase.auth.verifyOtp({

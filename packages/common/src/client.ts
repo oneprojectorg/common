@@ -469,6 +469,7 @@ export function isSafeRedirectPath(path: string | null): path is string {
 // GoTrue answers the browser directly, so this is the only check the number
 // passes before Twilio Verify sees it.
 export {
+  fromGoTruePhoneFormat,
   isValidTypedPhoneNumber,
   normalizePhoneNumber,
   phoneNumberSchema,
