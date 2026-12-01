@@ -47,8 +47,13 @@ Each calculation is a block in the phase's selection pipeline:
 The service stores what the pipeline computed for each selected proposal,
 such as its points, position, cost and the budget still available before
 it, on its attachment to the transition. A proposal the pipeline did not
-select is not attached and keeps nothing; an admin can still advance it by
-hand.
+select is not attached; an admin can still advance it by hand.
+
+When the pipeline has a `budget` block, the service also stores the count
+for every proposal the block walked, selected or not, on the transition
+itself. The approval screen reads it to show the proposals the budget
+skipped and the ones it never reached beside the ones it took. Results do
+not read it.
 
 A phase whose advancement rule needs approval runs its pipeline and attaches
 the selected proposals to the transition as usual, but marks the transition

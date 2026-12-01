@@ -243,6 +243,8 @@ const legacyProposalEncoder = createSelectSchema(proposals)
     voteCount: z.number().optional(),
     // Allocated amount (for results)
     allocated: z.string().nullable().optional(),
+    // Ranked-choice points from the selection pipeline (for results)
+    rankPoints: z.number().nullable().optional(),
     // Server-computed plain-text preview — list-shaped reads (getInstanceResults
     // flows through listProposals) ship this instead of documentContent.
     previewText: z.string().optional(),
@@ -262,6 +264,8 @@ export const legacyInstanceResultsEncoder = paginated(
 ).extend({
   /** Every selected proposal, not only the page in `items`. */
   total: z.number(),
+  /** Whether every selected proposal, on this page or not, has rank points. */
+  isCountedByPoints: z.boolean(),
 });
 
 // Input Schemas

@@ -54,6 +54,17 @@ describe('BudgetBlock', () => {
     ]);
   });
 
+  it('reports every proposal it walked, including the ones it skipped', () => {
+    const result = run(1000);
+
+    expect(ids(result.walked ?? [])).toEqual(['a', 'b', 'c', 'd']);
+    expect(result.walked?.map(getPipelineMetadata)[2]).toEqual({
+      position: 3,
+      cost: 200,
+      budgetAvailable: 100,
+    });
+  });
+
   it('leaves the input rows untouched', () => {
     const before = structuredClone(proposals);
 
