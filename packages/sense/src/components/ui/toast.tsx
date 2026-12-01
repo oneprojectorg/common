@@ -122,7 +122,7 @@ function ToastTitle({ className, ...props }: ToastPrimitive.Title.Props) {
   return (
     <ToastPrimitive.Title
       data-slot="toast-title"
-      className={cn('text-sm leading-normal font-strong', className)}
+      className={cn('text-label font-strong', className)}
       {...props}
     />
   );
