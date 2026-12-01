@@ -80,15 +80,17 @@ function ToastRoot({ className, ...props }: ToastPrimitive.Root.Props) {
     <ToastPrimitive.Root
       data-slot="toast"
       className={cn(
-        'group/toast pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full rounded-lg border bg-popover text-popover-foreground shadow-lg will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'group/toast pointer-events-auto absolute right-0 bottom-0 z-[calc(1000-var(--toast-index))] w-full rounded-lg border bg-popover wrap-anywhere text-popover-foreground shadow-lg will-change-transform outline-none select-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        // Reduced motion zeroes --motion: every transform snaps, toasts only fade.
+        '[--motion:1] motion-reduce:[--motion:0]',
         '[--behind:min(var(--toast-index),1)] [--gap:0.875rem] [--height:var(--toast-frontmost-height,var(--toast-height))] [--lift:calc(var(--toast-index)*var(--gap)*-1)] [--offset-y:calc(var(--toast-offset-y)*-1+var(--lift))] [--scale:calc(1-var(--toast-index)*0.05)]',
-        'h-(--height) [transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--lift)+var(--toast-swipe-movement-y)))_scale(var(--scale))] [transition:transform_400ms,opacity_400ms,height_400ms,box-shadow_200ms]',
+        'h-(--height) [transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--lift)+var(--toast-swipe-movement-y)))_scale(var(--scale))] [transition:transform_calc(400ms*var(--motion)),opacity_400ms,height_calc(400ms*var(--motion)),box-shadow_200ms]',
         "after:absolute after:top-full after:left-0 after:h-[calc(var(--gap)+1px)] after:w-full after:content-['']",
         'data-expanded:h-(--toast-height) data-expanded:[transform:translateX(var(--toast-swipe-movement-x))_translateY(calc(var(--offset-y)+var(--toast-swipe-movement-y)))]',
-        'data-limited:pointer-events-none data-limited:opacity-0 data-starting-style:[transform:translateY(100%)] data-starting-style:opacity-0 data-swiping:[transition:none]',
-        'data-ending-style:opacity-0 [&[data-ending-style]:not([data-limited]):not([data-swipe-direction])]:[transform:translateY(calc(100%-var(--behind)*60%))] [&[data-ending-style]:not([data-limited]):not([data-swipe-direction])]:[transition:transform_calc(400ms+var(--behind)*100ms),opacity_calc(400ms-var(--behind)*200ms)]',
-        '[&[data-expanded][data-ending-style]:not([data-limited]):not([data-swipe-direction])]:[transform:translateY(calc(var(--offset-y)+100%))]',
-        'data-ending-style:data-swipe-direction:[transition:transform_200ms_ease-out,opacity_200ms_ease-out]',
+        'data-limited:pointer-events-none data-limited:opacity-0 data-starting-style:[transform:translateY(calc(100%*var(--motion)))] data-starting-style:opacity-0 data-swiping:[transition:none]',
+        'data-ending-style:opacity-0 [&[data-ending-style]:not([data-limited]):not([data-swipe-direction])]:[transform:translateY(calc((100%-var(--behind)*60%)*var(--motion)))] [&[data-ending-style]:not([data-limited]):not([data-swipe-direction])]:[transition:transform_calc((400ms+var(--behind)*100ms)*var(--motion)),opacity_calc(400ms-var(--behind)*200ms)]',
+        '[&[data-expanded][data-ending-style]:not([data-limited]):not([data-swipe-direction])]:[transform:translateY(calc(var(--offset-y)+100%*var(--motion)))]',
+        'data-ending-style:data-swipe-direction:[transition:transform_calc(200ms*var(--motion))_ease-out,opacity_200ms_ease-out]',
         'data-ending-style:data-[swipe-direction=down]:[transform:translateY(calc(var(--toast-swipe-movement-y)+100%))]',
         'data-ending-style:data-[swipe-direction=left]:[transform:translateX(calc(var(--toast-swipe-movement-x)-100%))_translateY(var(--lift))]',
         'data-ending-style:data-[swipe-direction=right]:[transform:translateX(calc(var(--toast-swipe-movement-x)+100%))_translateY(var(--lift))]',
@@ -97,7 +99,6 @@ function ToastRoot({ className, ...props }: ToastPrimitive.Root.Props) {
         'data-expanded:data-ending-style:data-[swipe-direction=left]:[transform:translateX(calc(var(--toast-swipe-movement-x)-100%))_translateY(var(--offset-y))]',
         'data-expanded:data-ending-style:data-[swipe-direction=right]:[transform:translateX(calc(var(--toast-swipe-movement-x)+100%))_translateY(var(--offset-y))]',
         'data-expanded:data-ending-style:data-[swipe-direction=up]:[transform:translateY(calc(var(--toast-swipe-movement-y)-100%))]',
-        'motion-reduce:[transition:opacity_200ms] motion-reduce:data-starting-style:[transform:none]',
         className,
       )}
       {...props}
@@ -110,7 +111,7 @@ function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
     <ToastPrimitive.Content
       data-slot="toast-content"
       className={cn(
-        'flex h-full items-center gap-1.5 p-4 transition-opacity duration-400 data-behind:opacity-0 data-expanded:opacity-100',
+        'flex h-full items-center gap-1.5 p-4 transition-opacity duration-400 data-behind:opacity-0 data-behind:not-data-expanded:pointer-events-none data-expanded:opacity-100',
         className,
       )}
       {...props}
@@ -216,13 +217,13 @@ function ToastList() {
   return toasts.map((toastItem) => (
     <ToastRoot key={toastItem.id} toast={toastItem}>
       <ToastContent>
+        <ToastClose />
         <ToastIcon type={toastItem.type} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <ToastTitle />
           <ToastDescription />
         </div>
         {toastItem.actionProps ? <ToastAction /> : null}
-        <ToastClose />
       </ToastContent>
     </ToastRoot>
   ));
