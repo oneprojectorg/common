@@ -84,8 +84,11 @@ export function usePhaseDraft({
     (field) => field in draft && !isSaved(field),
   );
   const isDirty = dirtyFields.length > 0;
-  const hasUnsentChanges = dirtyFields.some(
-    (field) => !sent || !isSameValue(draft[field], sent[field]),
+  // A field in a pending save is unsent if it differs from what was sent, even when it matches the old saved value.
+  const hasUnsentChanges = PHASE_FIELDS.some((field) =>
+    sent && field in sent
+      ? field in draft && !isSameValue(draft[field], sent[field])
+      : dirtyFields.includes(field),
   );
 
   const save = () => {
@@ -96,9 +99,22 @@ export function usePhaseDraft({
     const dirty = new Set(dirtyFields);
     const sentDraft = pruneDraft(draft, (field) => !dirty.has(field));
     const sentRules = edited.rules;
+    // Spent even if an edit elsewhere has since replaced them on the server.
+    const spend = (current: PhaseDraft): PhaseDraft => {
+      const spent = pruneDraft(
+        current,
+        (field) =>
+          field in sentDraft && isSameValue(current[field], sentDraft[field]),
+      );
+      if (!spent.rules || !dirty.has('rules')) {
+        return spent;
+      }
+      // Rules edited during the save keep the field; the sent ones among them are spent too.
+      return { ...spent, rules: dropSavedRules(spent.rules, sentRules) };
+    };
     setSent(sentDraft);
-    savePhase.mutate(
-      {
+    savePhase
+      .mutateAsync({
         phaseId: rowId,
         ...(dirty.has('name') && { name: edited.name }),
         ...((dirty.has('window') || dirty.has('rules')) && {
@@ -107,26 +123,20 @@ export function usePhaseDraft({
             ...(dirty.has('rules') && { rules: edited.rules }),
           },
         }),
-      },
-      {
-        // Spent even if an edit elsewhere has since replaced them on the server.
-        onSuccess: () =>
-          setDraft((current) => {
-            const spent = pruneDraft(
-              current,
-              (field) =>
-                field in sentDraft &&
-                isSameValue(current[field], sentDraft[field]),
-            );
-            if (!spent.rules || !dirty.has('rules')) {
-              return spent;
-            }
-            // Rules edited during the save keep the field; the sent ones among them are spent too.
-            return { ...spent, rules: dropSavedRules(spent.rules, sentRules) };
-          }),
-        onSettled: () => setSent(null),
-      },
-    );
+      })
+      .then(
+        // Unlike mutate's callbacks, this runs after the page has closed, so the stored draft is spent too.
+        () => {
+          const stored = usePhaseDraftStore.getState().drafts[key];
+          if (stored) {
+            storeDraft(key, spend(stored));
+          }
+          setDraft(spend);
+        },
+        // useSavePhase reports the failure; the draft stays for a retry.
+        () => undefined,
+      )
+      .finally(() => setSent(null));
   };
 
   return {

@@ -10,8 +10,8 @@ const { mutation } = vi.hoisted(() => {
     isPending: boolean;
     calls: {
       input: unknown;
-      onSuccess?: () => void;
-      onSettled?: () => void;
+      succeed: () => void;
+      fail: () => void;
     }[];
   } = { isPending: false, calls: [] };
 
@@ -21,12 +21,14 @@ const { mutation } = vi.hoisted(() => {
 vi.mock('./useSavePhase', () => ({
   useSavePhase: () => ({
     isPending: mutation.isPending,
-    mutate: (
-      input: unknown,
-      options?: { onSuccess?: () => void; onSettled?: () => void },
-    ) => {
-      mutation.calls.push({ input, ...options });
-    },
+    mutateAsync: (input: unknown) =>
+      new Promise<void>((resolve, reject) => {
+        mutation.calls.push({
+          input,
+          succeed: () => resolve(),
+          fail: () => reject(new Error('save failed')),
+        });
+      }),
   }),
 }));
 
@@ -153,7 +155,7 @@ describe('usePhaseDraft', () => {
     });
   });
 
-  it('forgets a saved rule while a rule edited during the save stays, so a later change elsewhere shows', () => {
+  it('forgets a saved rule while a rule edited during the save stays, so a later change elsewhere shows', async () => {
     const { result, rerender } = renderDraft();
 
     act(() =>
@@ -169,7 +171,7 @@ describe('usePhaseDraft', () => {
       proposals: { submit: false, defaults: { hidden: true } },
     };
     rerender({ phase: { ...review, rules: savedRules }, canEdit: true });
-    act(() => mutation.calls[0]?.onSuccess?.());
+    await act(async () => mutation.calls[0]?.succeed());
     rerender({
       phase: {
         ...review,
@@ -185,7 +187,7 @@ describe('usePhaseDraft', () => {
     });
   });
 
-  it('spends the sent rules on success though a rule was edited during the save', () => {
+  it('spends the sent rules on success though a rule was edited during the save', async () => {
     const { result, rerender } = renderDraft();
 
     act(() => result.current.editRules({ reviews: { openReviews: true } }));
@@ -193,7 +195,7 @@ describe('usePhaseDraft', () => {
     mutation.isPending = true;
     rerender({ phase: review, canEdit: true });
     act(() => result.current.editRules({ reviews: { allowRevisions: false } }));
-    act(() => mutation.calls[0]?.onSuccess?.());
+    await act(async () => mutation.calls[0]?.succeed());
     mutation.isPending = false;
     rerender({ phase: review, canEdit: true });
 
@@ -244,7 +246,32 @@ describe('usePhaseDraft', () => {
     expect(samePhase.result.current.values.name).toBe('Shortlist');
   });
 
-  it('keeps a failed save’s edits as unsent', () => {
+  it('spends a save that lands after the page has closed, so a later rename elsewhere shows', async () => {
+    const first = renderDraft();
+    act(() => first.result.current.setName('Shortlist'));
+    act(() => first.result.current.save());
+    first.unmount();
+    await act(async () => mutation.calls[0]?.succeed());
+
+    const back = renderDraft({ ...review, name: 'Final' });
+
+    expect(back.result.current.values.name).toBe('Final');
+    expect(back.result.current.isDirty).toBe(false);
+  });
+
+  it('counts an undo made during a save as unsent', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.setName('Shortlist'));
+    act(() => result.current.save());
+    mutation.isPending = true;
+    rerender({ phase: review, canEdit: true });
+    act(() => result.current.setName('Review'));
+
+    expect(result.current.hasUnsentChanges).toBe(true);
+  });
+
+  it('keeps a failed save’s edits as unsent', async () => {
     const { result, rerender } = renderDraft();
 
     act(() => result.current.setName('Shortlist'));
@@ -252,7 +279,7 @@ describe('usePhaseDraft', () => {
     mutation.isPending = true;
     rerender({ phase: review, canEdit: true });
     mutation.isPending = false;
-    act(() => mutation.calls[0]?.onSettled?.());
+    await act(async () => mutation.calls[0]?.fail());
 
     expect(mutation.calls[0]?.input).toEqual({
       phaseId: 'row-review',
@@ -275,7 +302,7 @@ describe('usePhaseDraft', () => {
     expect(result.current.hasUnsentChanges).toBe(true);
   });
 
-  it('keeps a field edited after the save was sent, and drops the saved one', () => {
+  it('keeps a field edited after the save was sent, and drops the saved one', async () => {
     const { result, rerender } = renderDraft();
 
     act(() => result.current.setName('Shortlist'));
@@ -288,7 +315,7 @@ describe('usePhaseDraft', () => {
     act(() => result.current.setWindow(window));
     mutation.isPending = false;
     rerender({ phase: { ...review, name: 'Shortlist' }, canEdit: true });
-    act(() => mutation.calls[0]?.onSuccess?.());
+    await act(async () => mutation.calls[0]?.succeed());
 
     expect(result.current.values.name).toBe('Shortlist');
     expect(result.current.values.window).toEqual(window);
