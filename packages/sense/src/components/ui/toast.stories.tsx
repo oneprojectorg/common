@@ -6,6 +6,11 @@ const meta: Meta<typeof Toaster> = {
   title: 'Primitives/Toast',
   component: Toaster,
   tags: ['autodocs'],
+  parameters: {
+    // Every Toaster shows every toast from the shared manager; an iframe per
+    // story keeps the docs page from drawing each toast once per story.
+    docs: { story: { inline: false, iframeHeight: 360 } },
+  },
 };
 
 export default meta;
