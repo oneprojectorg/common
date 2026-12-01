@@ -1,8 +1,10 @@
+import { OP_EMAIL_HELP } from '@op/core';
 import type { ReactNode } from 'react';
 import { Text } from 'react-email';
 
 import EmailTemplate from '../components/EmailTemplate';
 import { Header } from '../components/Header';
+import { InlineLink } from '../components/InlineLink';
 import { OtpCode } from '../components/OtpCode';
 import { OtpFootnote } from '../components/OtpFootnote';
 
@@ -18,7 +20,7 @@ interface OPEmailChangeConfirmEmailProps {
 interface RecipientCopy {
   intro: ReactNode;
   otherCode: string;
-  ignore: string;
+  notYou: ReactNode;
 }
 
 /** The `email_change` auth email for an account that already has an email. */
@@ -44,7 +46,7 @@ export const OPEmailChangeConfirmEmail = ({
         </Text>
       ) : null}
 
-      <Text className="text-lg">{copy.ignore}</Text>
+      <Text className="text-lg">{copy.notYou}</Text>
 
       <OtpFootnote />
     </EmailTemplate>
@@ -62,7 +64,6 @@ OPEmailChangeConfirmEmail.PreviewProps = {
 
 export default OPEmailChangeConfirmEmail;
 
-// The other-code line names what is needed, not what was sent: the other send can fail.
 const recipientCopy = (
   newEmail: string,
 ): Record<OPEmailChangeConfirmEmailProps['recipient'], RecipientCopy> => ({
@@ -75,14 +76,20 @@ const recipientCopy = (
       </>
     ),
     otherCode: `You’ll also need the code sent to ${newEmail}.`,
-    ignore:
-      'If you didn’t ask for this, ignore this email. Your email stays the same.',
+    notYou: (
+      <>
+        If you didn’t ask for this, don’t share this code. Your email stays the
+        same, but someone may be signed in to your account, so send us an{' '}
+        <InlineLink href={`mailto:${OP_EMAIL_HELP}`}>email</InlineLink> right
+        away.
+      </>
+    ),
   },
   new: {
     intro:
       'Enter the code below in your open browser window to use this address for your Common account.',
     otherCode: 'You’ll also need the code sent to the account’s current email.',
-    ignore:
+    notYou:
       'If you didn’t expect this email, ignore it. Someone may have typed your address by mistake.',
   },
 });

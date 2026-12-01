@@ -79,12 +79,13 @@ describe('sendAuthEmail', () => {
     expect(html).toContain('4815162342');
     expect(html).toContain('<strong>new@example.org</strong>');
     expect(html).toContain('also need the code sent to new@example.org');
-    expect(html).toContain('Your email stays the same');
+    expect(html).toContain('Your email stays');
+    expect(html).toContain('someone may be signed in to your account');
     expect(html).not.toContain('the account’s current email');
     expect(html).not.toContain('Someone may have typed your address');
   });
 
-  it('tells the new address only what it needs, with no mention of the account', async () => {
+  it('tells the new address a second code is needed, without naming the current address', async () => {
     await sendAuthEmail({
       to: 'new@example.org',
       kind: 'emailChange',
@@ -100,7 +101,8 @@ describe('sendAuthEmail', () => {
       'also need the code sent to the account’s current email',
     );
     expect(html).toContain('Someone may have typed your address by mistake');
-    expect(html).not.toContain('Your email stays the same');
+    expect(html).not.toContain('Your email stays');
+    expect(html).not.toContain('someone may be signed in');
     expect(html).not.toContain('You asked to change the email');
   });
 
