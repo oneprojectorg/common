@@ -1,5 +1,9 @@
 import { invalidate } from '@op/cache';
-import { NotFoundError, updateUserProfile } from '@op/common';
+import {
+  NotFoundError,
+  invalidateProfileCaches,
+  updateUserProfile,
+} from '@op/common';
 import { createSBServiceClient } from '@op/supabase/server';
 import { z } from 'zod';
 
@@ -36,7 +40,12 @@ export const updateUserProfileRouter = router({
         user: targetUserData.user,
       });
 
-      await invalidate({ type: 'user', params: [targetUserData.user.id] });
+      await Promise.all([
+        invalidate({ type: 'user', params: [targetUserData.user.id] }),
+        result.profileId
+          ? invalidateProfileCaches({ profileId: result.profileId })
+          : undefined,
+      ]);
 
       return encodeUser({ user: result, authUser: targetUserData.user });
     }),
