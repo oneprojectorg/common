@@ -2,7 +2,7 @@
 
 import { trpc } from '@op/api/client';
 import { Skeleton } from '@op/sense/Skeleton';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -34,6 +34,18 @@ interface NotificationSettingsPaneProps {
   onGoToAccount: () => void;
 }
 
+// The queue outlives the pane: Settings can close and reopen while saves are
+// in flight, and a second queue racing the first could land a stale patch
+// last. The pane binds these to its mutation on every render.
+let runSave: (patch: PreferencesPatch) => Promise<unknown> = () =>
+  Promise.resolve();
+let onSavesSettled: () => void = () => {};
+const saveNotificationPatch = createSaveQueue<PreferencesPatch>({
+  run: (patch) => runSave(patch),
+  merge: (pending, next) => mergePatches(pending, next),
+  onIdle: () => onSavesSettled(),
+});
+
 export const NotificationSettingsPane = (
   props: NotificationSettingsPaneProps,
 ) => (
@@ -59,15 +71,12 @@ const SavedNotificationSettings = ({
   const update = trpc.account.updateNotificationPreferences.useMutation({
     onMutate: () => utils.account.getNotificationPreferences.cancel(),
   });
-  const [save] = useState(() =>
-    createSaveQueue<PreferencesPatch>({
-      run: (patch) => update.mutateAsync(patch),
-      merge: mergePatches,
-      onIdle: () => {
-        void utils.account.getNotificationPreferences.invalidate();
-      },
-    }),
-  );
+  useEffect(() => {
+    runSave = (patch) => update.mutateAsync(patch);
+    onSavesSettled = () => {
+      void utils.account.getNotificationPreferences.invalidate();
+    };
+  });
 
   const setNotification = async (
     topic: NotificationTopic,
@@ -81,7 +90,7 @@ const SavedNotificationSettings = ({
     utils.account.getNotificationPreferences.setData(undefined, (prev) =>
       prev ? applyPatch(prev, patch) : prev,
     );
-    save(patch);
+    saveNotificationPatch(patch);
   };
 
   let status: string | null = null;
