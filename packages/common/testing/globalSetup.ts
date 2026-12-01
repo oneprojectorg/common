@@ -1,9 +1,11 @@
 import { GLOBAL_USER_IDS } from '@op/core';
 import * as schema from '@op/db/schema';
 import { ACCESS_ROLES, ACCESS_ZONES } from '@op/db/seedData/accessControl';
-import { count, eq, getTableName, inArray } from 'drizzle-orm';
+import { count, eq, getTableName, ilike, inArray } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
+
+import { NETWORK_TEST_EMAIL_DOMAIN } from './constants';
 
 /**
  * Global setup for Vitest - runs once before all test files
@@ -131,6 +133,11 @@ export async function teardown() {
   await db
     .delete(schema.authUsers)
     .where(inArray(schema.authUsers.id, [...GLOBAL_USER_IDS]));
+
+  // Delete the fixture allow-list entries from networkMember.ts.
+  await db
+    .delete(schema.allowList)
+    .where(ilike(schema.allowList.email, `%@${NETWORK_TEST_EMAIL_DOMAIN}`));
 
   console.log('✅ Deseeding completed');
 

@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 import { TEST_USER_DEFAULT_PASSWORD } from './constants';
+import { allowListNetworkTestEmail } from './networkMember';
 import { supabaseTestAdminClient, supabaseTestClient } from './setup';
 
 export { supabaseTestClient, supabaseTestAdminClient } from './setup';
@@ -28,6 +29,8 @@ export async function createTestUser(
   if (error) {
     throw new Error(`Failed to create test user: ${error.message}`);
   }
+
+  await allowListNetworkTestEmail(email);
 
   return data;
 }

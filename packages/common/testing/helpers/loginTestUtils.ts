@@ -55,7 +55,7 @@ export const signUpConfirmedUser = async (
   return { email, user, session, profileId };
 };
 
-/** A confirmed user whose email clears neither the allow-list nor a network domain. */
+/** A confirmed user whose email has no allow-list entry. */
 export const signUpNonAllowlistedUser = (onTestFinished: RegisterCleanup) =>
   signUpConfirmedUser(
     `oauth-orphan-${randomUUID()}@example.com`,
@@ -65,7 +65,7 @@ export const signUpNonAllowlistedUser = (onTestFinished: RegisterCleanup) =>
 /** Inserts an allow-list entry for the email and registers its teardown. */
 export const inviteEmail = async (
   email: string,
-  onTestFinished: RegisterCleanup,
+  onTestFinished: (fn: () => Promise<void>) => void,
 ) => {
   await db.insert(allowList).values({ email });
   onTestFinished(async () => {
@@ -73,7 +73,7 @@ export const inviteEmail = async (
   });
 };
 
-/** A confirmed user admitted by an explicit allow-list entry (non-network domain). */
+/** A confirmed user admitted by an explicit allow-list entry. */
 export const signUpAllowlistedUser = async (
   onTestFinished: RegisterCleanup,
 ) => {

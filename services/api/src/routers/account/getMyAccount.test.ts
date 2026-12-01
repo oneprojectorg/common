@@ -80,8 +80,8 @@ describe.concurrent('account.getMyAccount: resolution by tier', () => {
   it('reports no network membership for a phone-only account', async ({
     onTestFinished,
   }) => {
-    // Membership reads an email against the network domains and the allow
-    // list, and this account holds no email for either to read.
+    // Membership reads an email against the allow list, and this account
+    // holds no email to read.
     const callers = createGatingCallers(onTestFinished);
     const caller = await callers.phoneJwt();
 

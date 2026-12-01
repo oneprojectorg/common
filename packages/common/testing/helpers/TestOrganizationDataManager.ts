@@ -2,6 +2,7 @@ import { db } from '@op/db/client';
 import { type Organization, organizationUsers, profiles } from '@op/db/schema';
 import { inArray } from 'drizzle-orm';
 
+import { NETWORK_TEST_EMAIL_DOMAIN } from '../constants';
 import {
   type CreateOrganizationResult,
   type GeneratedUser,
@@ -143,7 +144,7 @@ export class TestOrganizationDataManager {
    */
   generateUserWithRole(
     role: 'Admin' | 'Member',
-    emailDomain: string = 'oneproject.org',
+    emailDomain: string = NETWORK_TEST_EMAIL_DOMAIN,
   ): SeedUserInput {
     return {
       email: generateTestEmail(this.testId, role, emailDomain),

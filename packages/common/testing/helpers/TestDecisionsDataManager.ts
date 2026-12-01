@@ -31,6 +31,7 @@ import {
   getTemplate,
   joinOrganization,
 } from '../../src';
+import { NETWORK_TEST_EMAIL_DOMAIN } from '../constants';
 import {
   claimShortCode,
   grantDecisionProfileAccess,
@@ -784,7 +785,7 @@ export class TestDecisionsDataManager {
    */
   private generateTestEmail(): string {
     const randomSuffix = randomUUID();
-    return `${this.testId}-${randomSuffix}@oneproject.org`;
+    return `${this.testId}-${randomSuffix}@${NETWORK_TEST_EMAIL_DOMAIN}`;
   }
 
   /**

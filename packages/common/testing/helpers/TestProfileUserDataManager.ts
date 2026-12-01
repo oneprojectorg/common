@@ -12,6 +12,7 @@ import { ROLES } from '@op/db/seedData/accessControl';
 import { randomUUID } from 'crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 
+import { NETWORK_TEST_EMAIL_DOMAIN } from '../constants';
 import { createTestUser, supabaseTestAdminClient } from '../supabase';
 
 interface GenerateTestProfileOptions {
@@ -98,7 +99,7 @@ export class TestProfileUserDataManager {
     const {
       users: userCounts = { admin: 1, member: 0 },
       profileName = 'Test Profile',
-      emailDomain = 'oneproject.org',
+      emailDomain = NETWORK_TEST_EMAIL_DOMAIN,
       type,
     } = opts || {};
 
@@ -229,7 +230,9 @@ export class TestProfileUserDataManager {
    * Creates an auth user without adding them to the profile.
    * Useful for testing addUser endpoint.
    */
-  async createStandaloneUser(emailDomain: string = 'oneproject.org'): Promise<{
+  async createStandaloneUser(
+    emailDomain: string = NETWORK_TEST_EMAIL_DOMAIN,
+  ): Promise<{
     authUserId: string;
     email: string;
     userProfileId: string;
@@ -295,7 +298,7 @@ export class TestProfileUserDataManager {
    */
   private generateEmail(
     role: string,
-    emailDomain: string = 'oneproject.org',
+    emailDomain: string = NETWORK_TEST_EMAIL_DOMAIN,
   ): string {
     const randomSuffix = randomUUID().slice(0, 6);
     return `${this.testId}-${role.toLowerCase()}-${randomSuffix}@${emailDomain}`;

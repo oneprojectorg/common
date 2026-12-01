@@ -11,7 +11,11 @@ import { db, eq, sql } from '@op/db/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 
-import { TEST_USER_DEFAULT_PASSWORD } from '../constants';
+import {
+  NETWORK_TEST_EMAIL_DOMAIN,
+  TEST_USER_DEFAULT_PASSWORD,
+} from '../constants';
+import { allowListNetworkTestEmail } from '../networkMember';
 
 export { TEST_USER_DEFAULT_PASSWORD };
 
@@ -81,10 +85,13 @@ export async function createUser(opts: CreateUserOptions) {
   // Mark test users as onboarded (so they aren't redirected to /start) and as
   // having accepted the current policies (so the re-acceptance gate stays shut).
   const now = new Date().toISOString();
-  await db
-    .update(users)
-    .set({ onboardedAt: now, tosAcceptedOn: now, privacyAcceptedOn: now })
-    .where(eq(users.authUserId, data.user.id));
+  await Promise.all([
+    db
+      .update(users)
+      .set({ onboardedAt: now, tosAcceptedOn: now, privacyAcceptedOn: now })
+      .where(eq(users.authUserId, data.user.id)),
+    allowListNetworkTestEmail(email),
+  ]);
 
   return {
     id: data.user.id,
@@ -95,7 +102,7 @@ export async function createUser(opts: CreateUserOptions) {
 export function generateTestEmail(
   testId: string,
   role: 'Admin' | 'Member',
-  emailDomain: string = 'oneproject.org',
+  emailDomain: string = NETWORK_TEST_EMAIL_DOMAIN,
 ): string {
   const randomSuffix = randomUUID().slice(0, 6);
   return `${testId}-${role.toLowerCase()}-${randomSuffix}@${emailDomain}`;
@@ -110,7 +117,7 @@ export async function createOrganization(
     supabaseAdmin,
     users: userCounts = { admin: 1, member: 0 },
     organizationName = 'Test Org',
-    emailDomain = 'oneproject.org',
+    emailDomain = NETWORK_TEST_EMAIL_DOMAIN,
   } = opts;
 
   const createdIds = {

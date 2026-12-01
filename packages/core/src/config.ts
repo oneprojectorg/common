@@ -259,7 +259,7 @@ export const posthogUIHost = 'https://eu.posthog.com';
 // still stamp `sessionId` onto their logs and link them to a session replay.
 export const POSTHOG_SESSION_ID_COOKIE = 'ph_session_id';
 
-export const allowedEmailDomains = ['oneproject.org', 'team.oneproject.org'];
+export const allowedEmailDomains: string[] = [];
 
 // Contact copy only — the address we render when we ask someone to reach a
 // human. Never the From address of an outbound email; that is `noReplyEmail`.

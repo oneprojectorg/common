@@ -1,6 +1,5 @@
 import {
   signUpAllowlistedUser,
-  signUpConfirmedUser,
   signUpNonAllowlistedUser,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
@@ -221,29 +220,6 @@ describe.concurrent('account.login: accepted network-member sign-in', () => {
     const { data: authAfter } =
       await supabaseTestAdminClient.auth.admin.getUserById(user.id);
     expect(authAfter?.user?.id).toBe(user.id);
-  });
-
-  it('returns true and keeps the account for a network-domain OAuth sign-in', async ({
-    onTestFinished,
-  }) => {
-    const { email, user, session, profileId } = await signUpConfirmedUser(
-      `network-${randomUUID()}@oneproject.org`,
-      onTestFinished,
-    );
-
-    const caller = createCaller(await createTestContextWithSession(session));
-    await expect(
-      caller.account.login({ email, usingOAuth: true }),
-    ).resolves.toBe(true);
-
-    const { data: authAfter } =
-      await supabaseTestAdminClient.auth.admin.getUserById(user.id);
-    expect(authAfter?.user?.id).toBe(user.id);
-
-    const profileAfter = await db.query.profiles.findFirst({
-      where: { id: profileId },
-    });
-    expect(profileAfter).toBeDefined();
   });
 });
 
