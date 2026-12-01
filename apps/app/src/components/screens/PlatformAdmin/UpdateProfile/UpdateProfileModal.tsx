@@ -22,7 +22,7 @@ export const UpdateProfileModal = ({
   profile: Profile;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }) => {
   const t = useTranslations('profile');
 
@@ -36,7 +36,7 @@ export const UpdateProfileModal = ({
           authUserId={authUserId}
           profile={profile}
           onSuccess={() => {
-            onSuccess();
+            onSuccess?.();
             onOpenChange(false);
           }}
           className="p-6"
