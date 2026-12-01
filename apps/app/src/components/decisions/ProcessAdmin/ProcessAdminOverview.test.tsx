@@ -1317,6 +1317,52 @@ describe('ProcessAdminOverview', () => {
     });
   });
 
+  it('asks before leaving with text typed while a save runs', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'First');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.type(aboutField(), ' and more');
+    await user.click(screen.getByRole('link', { name: 'View process' }));
+
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
+    ).toBeTruthy();
+  });
+
+  it('does not ask again about text already being saved', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'First');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('link', { name: 'View process' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again about text whose save failed', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'First');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await failSave();
+    await user.click(screen.getByRole('link', { name: 'View process' }));
+
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
+    ).toBeTruthy();
+  });
+
   it('keeps a failed live About save open with its text', async () => {
     seed({});
     renderOverview();

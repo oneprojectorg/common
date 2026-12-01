@@ -203,6 +203,7 @@ function LiveAbout({
   const editButton = useRef<HTMLButtonElement>(null);
   const draft = useRef<JSONContent | null>(null);
   const baseline = useRef('');
+  const sending = useRef<JSONContent | null>(null);
   const getDirtyDraft = () =>
     draft.current !== null && JSON.stringify(draft.current) !== baseline.current
       ? draft.current
@@ -232,6 +233,7 @@ function LiveAbout({
       close();
       return;
     }
+    sending.current = dirtyDraft;
     saveInstance.mutate(
       { instanceId, overview: { body: dirtyDraft } },
       {
@@ -241,6 +243,9 @@ function LiveAbout({
           } else {
             baseline.current = JSON.stringify(dirtyDraft);
           }
+        },
+        onSettled: () => {
+          sending.current = null;
         },
       },
     );
@@ -265,9 +270,10 @@ function LiveAbout({
 
   // Clicking away ends the edit: silently when clean, after asking when dirty.
   // A dirty click, by pointer or keyboard, is a question, so it is swallowed.
+  // Text already on its way to the server is not dirty, so leaving does not ask again.
   const isSaving = saveInstance.isPending;
   useEffect(() => {
-    if (!isOpen || isConfirming || isSaving) {
+    if (!isOpen || isConfirming) {
       return;
     }
     const onClick = (event: MouseEvent) => {
@@ -280,8 +286,12 @@ function LiveAbout({
       ) {
         return;
       }
-      if (getDirtyDraft() === null) {
+      const dirtyDraft = getDirtyDraft();
+      if (dirtyDraft === null) {
         close();
+        return;
+      }
+      if (dirtyDraft === sending.current) {
         return;
       }
       event.preventDefault();
@@ -290,7 +300,7 @@ function LiveAbout({
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
-  }, [isOpen, isConfirming, isSaving]);
+  }, [isOpen, isConfirming]);
 
   const readView = (
     <AboutReadView
