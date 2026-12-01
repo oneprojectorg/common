@@ -859,17 +859,74 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByRole('link', { name: 'Save and exit' })).toBeNull();
   });
 
-  it('gives a draft its admins and an inert launch, not Settings', () => {
+  it('gives a draft its admins and a launch, not Settings', () => {
     seed({ status: ProcessStatus.DRAFT });
     renderOverview();
 
     expect(screen.getByRole('button', { name: 'Manage admins' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Launch process' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+  });
+
+  it('holds the launch of a draft with no phases and says to add one', () => {
+    seed({ status: ProcessStatus.DRAFT });
+    renderOverview();
+
+    const launch = screen.getByRole('button', { name: 'Launch process' });
+    expect(launch.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      document.getElementById(launch.getAttribute('aria-describedby') ?? '')
+        ?.textContent,
+    ).toBe('Add a phase before launching.');
+  });
+
+  it('holds the launch until the first phase is set up, whatever the later phases', () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, endDate: null }, votePhase],
+    });
+    renderOverview();
+
+    const launch = screen.getByRole('button', { name: 'Launch process' });
+    expect(launch.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      document.getElementById(launch.getAttribute('aria-describedby') ?? '')
+        ?.textContent,
+    ).toBe('Finish setting up the first phase before launching.');
+  });
+
+  it('enables the launch once the first phase is set up, even with a later phase unready', () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [phase, { ...votePhase, startDate: null }],
+    });
+    renderOverview();
+
+    const launch = screen.getByRole('button', { name: 'Launch process' });
+    expect(launch.hasAttribute('aria-disabled')).toBe(false);
+    expect(launch.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('enables the launch when a refetch brings the first phase its dates', () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, startDate: null }],
+    });
+    const { rerender } = renderOverview();
     expect(
       screen
         .getByRole('button', { name: 'Launch process' })
         .getAttribute('aria-disabled'),
     ).toBe('true');
-    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    rerender(overview());
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Launch process' })
+        .hasAttribute('aria-disabled'),
+    ).toBe(false);
   });
 
   it('opens the admins of the process it shows', () => {

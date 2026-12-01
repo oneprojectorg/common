@@ -106,7 +106,11 @@ function ProcessAdminOverviewSuspense({
   return (
     <ProcessAdminFrame
       slug={slug}
-      process={{ name: decisionProfile.name, instance }}
+      process={{
+        name: decisionProfile.name,
+        instance,
+        phases: instance.phases,
+      }}
     >
       <main className="flex flex-col">
         <ProcessAdminHero

@@ -2155,6 +2155,8 @@
       "saveError": "لم يتم حفظ تغييرك.",
       "addBannerAction": "إضافة بانر",
       "launchAction": "إطلاق العملية",
+      "launchBlockedNoPhases": "أضف مرحلة قبل الإطلاق.",
+      "launchBlockedFirstPhase": "أكمل إعداد المرحلة الأولى قبل الإطلاق.",
       "saveAndExitAction": "حفظ وخروج",
       "draftProcessBadge": "عملية مسودة",
       "editPhases": "تعديل المراحل",

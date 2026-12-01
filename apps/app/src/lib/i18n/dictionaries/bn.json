@@ -2155,6 +2155,8 @@
       "saveError": "আপনার পরিবর্তন সংরক্ষণ করা হয়নি।",
       "addBannerAction": "ব্যানার যোগ করুন",
       "launchAction": "প্রক্রিয়া চালু করুন",
+      "launchBlockedNoPhases": "চালু করার আগে একটি পর্যায় যোগ করুন।",
+      "launchBlockedFirstPhase": "চালু করার আগে প্রথম পর্যায়ের সেটআপ শেষ করুন।",
       "saveAndExitAction": "সংরক্ষণ করে বেরিয়ে যান",
       "draftProcessBadge": "খসড়া প্রক্রিয়া",
       "editPhases": "পর্যায়গুলি সম্পাদনা করুন",

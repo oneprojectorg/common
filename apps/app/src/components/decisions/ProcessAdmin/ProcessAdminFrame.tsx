@@ -1,6 +1,6 @@
 'use client';
 
-import type { ProcessInstance } from '@op/api/encoders';
+import type { DecisionPhase, ProcessInstance } from '@op/api/encoders';
 import { SidebarProvider } from '@op/sense/Sidebar';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import type { ReactNode } from 'react';
@@ -21,6 +21,7 @@ import { getProcessAdminStatus } from './processAdminStatus';
 interface AdminProcess {
   name: string;
   instance: ProcessInstance;
+  phases: DecisionPhase[];
 }
 
 interface ProcessAdminFrameProps {
@@ -50,7 +51,7 @@ export function ProcessAdminFrame({
       className="min-h-dvh flex-col bg-background [--header-height:--spacing(14)]"
     >
       {isDraft ? (
-        <DraftTopBar instance={process.instance} />
+        <DraftTopBar process={process} />
       ) : (
         <AppTopBar slug={slug} process={process} />
       )}
@@ -93,8 +94,9 @@ function AppTopBar({
   );
 }
 
-function DraftTopBar({ instance }: { instance: ProcessInstance }) {
+function DraftTopBar({ process }: { process: AdminProcess }) {
   const t = useTranslations('decisions.processAdmin');
+  const { instance } = process;
 
   return (
     <header className="sticky top-0 z-30 border-b bg-accent">
@@ -111,7 +113,10 @@ function DraftTopBar({ instance }: { instance: ProcessInstance }) {
           {instance.profileId ? (
             <ProcessAdminsDialog profileId={instance.profileId} />
           ) : null}
-          <ProcessAdminLaunchButton />
+          <ProcessAdminLaunchButton
+            phases={process.phases}
+            templates={instance.instanceData}
+          />
         </div>
       </div>
     </header>
