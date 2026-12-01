@@ -74,17 +74,13 @@ const invalidateAccounts = async (profileId: string): Promise<void> => {
       .where(eq(organizations.profileId, profileId)),
   ]);
 
-  const { rows, failedLookup } = splitLookups(lookups);
+  const rows = collectLookupRows({ lookups, profileId });
   const authUserIds = new Set(rows.map((row) => row.authUserId));
 
   await invalidateMultiple({
     type: 'user',
     paramsList: [...authUserIds].map((authUserId) => [authUserId]),
   });
-
-  if (failedLookup) {
-    throw failedLookup.reason;
-  }
 };
 
 const invalidateOrganization = async (profileId: string): Promise<void> => {
@@ -126,7 +122,7 @@ const invalidateDecisions = async (profileId: string): Promise<void> => {
       ),
   ]);
 
-  const { rows, failedLookup } = splitLookups(lookups);
+  const rows = collectLookupRows({ lookups, profileId });
   const instanceIds = new Set(rows.map((instance) => instance.id));
 
   await pMap(
@@ -137,17 +133,22 @@ const invalidateDecisions = async (profileId: string): Promise<void> => {
       stopOnError: false,
     },
   );
-
-  if (failedLookup) {
-    throw failedLookup.reason;
-  }
 };
 
-const splitLookups = <Row>(lookups: PromiseSettledResult<Row[]>[]) => ({
-  rows: lookups.flatMap((lookup) =>
-    lookup.status === 'fulfilled' ? lookup.value : [],
-  ),
-  failedLookup: lookups.find(
-    (lookup): lookup is PromiseRejectedResult => lookup.status === 'rejected',
-  ),
-});
+const collectLookupRows = <Row>({
+  lookups,
+  profileId,
+}: {
+  lookups: PromiseSettledResult<Row[]>[];
+  profileId: string;
+}): Row[] =>
+  lookups.flatMap((lookup) => {
+    if (lookup.status === 'fulfilled') {
+      return lookup.value;
+    }
+    logger.error('Failed to look up cached copies of a profile', {
+      error: lookup.reason,
+      profileId,
+    });
+    return [];
+  });

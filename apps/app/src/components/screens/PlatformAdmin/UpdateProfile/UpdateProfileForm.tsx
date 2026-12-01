@@ -40,8 +40,8 @@ export const UpdateProfileForm = ({
   };
 
   const refetchEditedProfile = () => {
-    void utils.platform.admin.listAllUsers.invalidate();
-    return invalidateProfileQueries({ slug: profile.slug });
+    void invalidateProfileQueries({ slug: profile.slug });
+    return utils.platform.admin.listAllUsers.invalidate();
   };
 
   return (

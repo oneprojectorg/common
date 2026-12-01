@@ -4,7 +4,6 @@ import { useDisplayTimeZone } from '@/hooks/useDisplayTimeZone';
 import { DATE_TIME_FORMAT } from '@/utils/formatting';
 import { getAnalyticsUserUrl } from '@op/analytics/client-utils';
 import type { RouterOutput } from '@op/api/client';
-import { trpc } from '@op/api/client';
 import { useRelativeTime } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import {
@@ -44,7 +43,6 @@ export const UsersRowCells = ({ user }: { user: User }) => {
   const format = useFormatter();
   const timeZone = useDisplayTimeZone();
   const t = useTranslations();
-  const utils = trpc.useUtils();
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isAddToOrgModalOpen, setIsAddToOrgModalOpen] = useState(false);
   const createdAt = user.createdAt ? new Date(user.createdAt) : null;
@@ -157,9 +155,6 @@ export const UsersRowCells = ({ user }: { user: User }) => {
             profile={user.profile}
             isOpen={isEditModalOpen}
             onOpenChange={setIsEditModalOpen}
-            onSuccess={() => {
-              utils.platform.admin.listAllUsers.invalidate();
-            }}
           />
         ) : null}
         <AddUserToOrgModal
