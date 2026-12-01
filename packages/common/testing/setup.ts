@@ -21,11 +21,6 @@ vi.mock('@op/analytics/client', async () => {
   };
 });
 vi.mock('@op/collab', async () => import('@op/collab/testing'));
-vi.mock('@op/cache', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@op/cache')>();
-  const { mockIncrementWithStatus } = await import('./mocks/cache');
-  return { ...actual, incrementWithStatus: mockIncrementWithStatus };
-});
 vi.mock('deepl-node', async () => (await import('./mocks/deepl')).deeplMock);
 
 // Mock server-only modules before any other imports
@@ -74,6 +69,8 @@ const mockPlatformAdminEmails = {
     return email.toLowerCase().endsWith('@oneproject.org');
   },
 };
+
+vi.mock('@op/cache', async () => (await import('./mocks/cache')).cacheMock());
 
 // Mock the event system to avoid Inngest API calls in tests
 vi.mock('@op/events', async () =>

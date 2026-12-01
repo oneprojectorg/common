@@ -1,5 +1,8 @@
 import { invalidate } from '@op/cache';
-import { updateUserProfile as updateUserProfileService } from '@op/common';
+import {
+  invalidateProfileCaches,
+  updateUserProfile as updateUserProfileService,
+} from '@op/common';
 
 import { encodeUser, userEncoder } from '../../encoders';
 import { authenticatedConfirmedProcedure, router } from '../../trpcFactory';
@@ -19,13 +22,12 @@ const updateUserProfile = router({
         user,
       });
 
-      // getMyAccount serves the cached user (with profile/currentProfile
-      // names); without this, "Logged in as" and the comment-box placeholder
-      // keep the old name until the cache expires.
-      await invalidate({
-        type: 'user',
-        params: [user.id],
-      });
+      await Promise.all([
+        invalidate({ type: 'user', params: [user.id] }),
+        result.profileId
+          ? invalidateProfileCaches({ profileId: result.profileId })
+          : undefined,
+      ]);
 
       return encodeUser({ user: result, authUser: user });
     }),

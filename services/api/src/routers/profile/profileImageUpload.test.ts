@@ -1,8 +1,12 @@
-import { invalidate } from '@op/cache';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import { invalidate, invalidateMultiple } from '@op/cache';
+import {
+  TestDecisionsDataManager,
+  schemaWithoutPipeline,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
+import { ProcessStatus, ProposalStatus } from '@op/db/schema';
 import { Buffer } from 'node:buffer';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   accessTierGatingCell,
@@ -14,11 +18,6 @@ import {
   createAuthenticatedCaller,
   supabaseTestAdminClient,
 } from '../../test/supabase-utils';
-
-vi.mock('@op/cache', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@op/cache')>();
-  return { ...actual, invalidate: vi.fn(actual.invalidate) };
-});
 
 type AuthenticatedCaller = Awaited<
   ReturnType<typeof createAuthenticatedCaller>
@@ -118,7 +117,7 @@ describe.concurrent('saveProfileImage', () => {
     expect(userRow?.avatarImageId).toBe(profileRow?.avatarImageId);
   });
 
-  it('busts the cached user so getMyAccount serves the new image', async ({
+  it.sequential('busts the cached user so getMyAccount serves the new image', async ({
     task,
     onTestFinished,
   }) => {
@@ -211,6 +210,86 @@ describe.concurrent('saveProfileImage', () => {
 
     const profileRow = await getProfileImageRow(orgProfileId);
     expect(profileRow?.headerImageId).toBeTruthy();
+  });
+
+  it.sequential("busts every org member's cached user and the org when an org image changes", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 0,
+      grantAccess: true,
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const orgProfileId = setup.organization.profileId;
+    await testData.grantProfileAccess(
+      orgProfileId,
+      setup.user.id,
+      setup.userEmail,
+    );
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+    });
+
+    const signed = await uploadProfileImageForTest({
+      caller,
+      profileId: orgProfileId,
+      imageType: 'avatar',
+    });
+    await caller.profile.saveProfileImage({
+      profileId: orgProfileId,
+      storagePath: signed.storagePath,
+      mimeType: 'image/png',
+      imageType: 'avatar',
+    });
+
+    expect(invalidate).toHaveBeenCalledWith({
+      type: 'user',
+      params: [member.authUserId],
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      type: 'organization',
+      params: [setup.organization.id],
+    });
+  });
+
+  it.sequential('busts the face-pile of every decision the user submitted to', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      processSchema: schemaWithoutPipeline,
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+    await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: `Proposal ${task.id}` },
+      status: ProposalStatus.SUBMITTED,
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const profileId = await getPersonalProfileId(caller);
+
+    const signed = await uploadProfileImageForTest({
+      caller,
+      profileId,
+      imageType: 'avatar',
+    });
+    await caller.profile.saveProfileImage({
+      profileId,
+      storagePath: signed.storagePath,
+      mimeType: 'image/png',
+      imageType: 'avatar',
+    });
+
+    expect(invalidateMultiple).toHaveBeenCalledWith({
+      type: 'decision',
+      paramsList: expect.arrayContaining([[instanceId, 'submitters:v2']]),
+    });
   });
 
   it("rejects signing for another user's personal profile", async ({

@@ -1,6 +1,6 @@
 import { invalidate } from '@op/cache';
 import { TestOrganizationDataManager } from '@op/common/testing';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   accessTierGatingCell,
@@ -14,11 +14,6 @@ import {
 } from '../../../test/supabase-utils';
 import { createCallerFactory } from '../../../trpcFactory';
 import { platformAdminRouter } from './index';
-
-vi.mock('@op/cache', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@op/cache')>();
-  return { ...actual, invalidate: vi.fn(actual.invalidate) };
-});
 
 const createCaller = createCallerFactory(platformAdminRouter);
 
@@ -65,7 +60,7 @@ describeAccessTierGating('platform.admin.updateUserProfile', {
   ),
 });
 
-describe.concurrent('platform.admin.updateUserProfile', () => {
+describe('platform.admin.updateUserProfile', () => {
   it("busts the target user's cache so getMyAccount serves the new profile", async ({
     task,
     onTestFinished,
