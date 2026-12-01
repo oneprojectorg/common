@@ -2193,7 +2193,7 @@
       "visibilityPublic": "সর্বজনীন",
       "visibilityPublicHint": "Common-এর প্রক্রিয়াগুলোর তালিকায় আছে এবং খোঁজা যায়।",
       "visibilityUnlisted": "তালিকাভুক্ত নয়",
-      "visibilityUnlistedHint": "শুধু যাদের সঙ্গে শেয়ার করা হয়েছে তারাই পৌঁছাতে পারেন।",
+      "visibilityUnlistedHint": "Common-এর প্রক্রিয়াগুলোর তালিকায় নেই। লিংক থাকলে যে কেউ এটি খুলতে পারেন।",
       "adminAdded": "<bdi>{name}</bdi> এখন একজন অ্যাডমিন।",
       "adminRemoved": "<bdi>{name}</bdi> আর অ্যাডমিন নন।",
       "adminInviteWithdrawn": "<bdi>{name}</bdi>-এর আমন্ত্রণ প্রত্যাহার করা হয়েছে।",

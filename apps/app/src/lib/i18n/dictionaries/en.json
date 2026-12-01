@@ -2193,7 +2193,7 @@
       "visibilityPublic": "Public",
       "visibilityPublicHint": "Listed and searchable in Common's processes.",
       "visibilityUnlisted": "Unlisted",
-      "visibilityUnlistedHint": "Only reachable by people it's shared with.",
+      "visibilityUnlistedHint": "Not listed in Common's processes. Anyone with the link can open it.",
       "adminAdded": "<bdi>{name}</bdi> is now an admin.",
       "adminRemoved": "<bdi>{name}</bdi> is no longer an admin.",
       "adminInviteWithdrawn": "The invitation to <bdi>{name}</bdi> was withdrawn.",

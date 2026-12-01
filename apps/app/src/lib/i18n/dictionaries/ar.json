@@ -2193,7 +2193,7 @@
       "visibilityPublic": "عامة",
       "visibilityPublicHint": "مدرجة وقابلة للبحث ضمن عمليات Common.",
       "visibilityUnlisted": "غير مدرجة",
-      "visibilityUnlistedHint": "لا يصل إليها إلا من تتم مشاركتها معهم.",
+      "visibilityUnlistedHint": "غير مدرجة ضمن عمليات Common. يمكن لأي شخص لديه الرابط فتحها.",
       "adminAdded": "أصبح <bdi>{name}</bdi> مسؤولًا الآن.",
       "adminRemoved": "لم يعد <bdi>{name}</bdi> مسؤولًا.",
       "adminInviteWithdrawn": "تم سحب الدعوة الموجّهة إلى <bdi>{name}</bdi>.",

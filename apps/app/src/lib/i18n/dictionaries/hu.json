@@ -2193,7 +2193,7 @@
       "visibilityPublic": "Nyilvános",
       "visibilityPublicHint": "Szerepel a Common folyamatai között, és kereshető.",
       "visibilityUnlisted": "Nem listázott",
-      "visibilityUnlistedHint": "Csak azok érhetik el, akikkel megosztották.",
+      "visibilityUnlistedHint": "Nem szerepel a Common folyamatai között. Bárki megnyithatja, akinek megvan a link.",
       "adminAdded": "<bdi>{name}</bdi> mostantól adminisztrátor.",
       "adminRemoved": "<bdi>{name}</bdi> már nem adminisztrátor.",
       "adminInviteWithdrawn": "<bdi>{name}</bdi> meghívója visszavonva.",
