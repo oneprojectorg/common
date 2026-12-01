@@ -2258,7 +2258,10 @@
     "deleteAccountTitle": "حذف الحساب",
     "deleteAccountHint": "تتم إزالة ملفك الشخصي وحسابك.",
     "deleteAccountConfirmTitle": "هل تريد حذف حسابك؟",
-    "deleteAccountConfirmBody": "ستتم إزالة ملفك الشخصي وحسابك. لا يمكن التراجع عن هذا الإجراء."
+    "deleteAccountConfirmBody": "ستتم إزالة ملفك الشخصي وحسابك. لا يمكن التراجع عن هذا الإجراء.",
+    "savingStatus": "جارٍ الحفظ…",
+    "savedStatus": "تم الحفظ",
+    "saveErrorStatus": "تعذر حفظ التغيير. حاول مرة أخرى."
   },
   "Alpha": "ألفا",
   "Exit": "خروج"

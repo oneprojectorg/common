@@ -2258,7 +2258,10 @@
     "deleteAccountTitle": "Excluir conta",
     "deleteAccountHint": "Seu perfil e sua conta serão removidos.",
     "deleteAccountConfirmTitle": "Excluir sua conta?",
-    "deleteAccountConfirmBody": "Seu perfil e sua conta serão removidos. Não é possível desfazer."
+    "deleteAccountConfirmBody": "Seu perfil e sua conta serão removidos. Não é possível desfazer.",
+    "savingStatus": "Salvando…",
+    "savedStatus": "Salvo",
+    "saveErrorStatus": "Não foi possível salvar sua alteração. Tente novamente."
   },
   "Alpha": "Alfa",
   "Exit": "Sair"

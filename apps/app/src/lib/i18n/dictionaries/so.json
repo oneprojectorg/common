@@ -2258,7 +2258,10 @@
     "deleteAccountTitle": "Tirtir akoonka",
     "deleteAccountHint": "Bogga shakhsigaaga iyo akoonkaaga waa la saaraa.",
     "deleteAccountConfirmTitle": "Ma tirtiraysaa akoonkaaga?",
-    "deleteAccountConfirmBody": "Bogga shakhsigaaga iyo akoonkaaga waa la saari doonaa. Tan dib looma celin karo."
+    "deleteAccountConfirmBody": "Bogga shakhsigaaga iyo akoonkaaga waa la saari doonaa. Tan dib looma celin karo.",
+    "savingStatus": "Waa la kaydinayaa…",
+    "savedStatus": "Waa la kaydiyay",
+    "saveErrorStatus": "Isbeddelkaaga lama kaydin karin. Mar kale isku day."
   },
   "Alpha": "Alpha",
   "Exit": "Ka bax"

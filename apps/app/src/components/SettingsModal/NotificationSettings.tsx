@@ -14,11 +14,21 @@ import { type ReactNode, useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import type {
-  NotificationChannels,
-  NotificationPreferences,
+export type NotificationTopic =
+  | 'replies'
+  | 'follows'
+  | 'processUpdates'
+  | 'relationshipRequests';
+
+export interface NotificationChannels {
+  email: boolean;
+  sms: boolean;
+}
+
+export type NotificationPreferences = Record<
   NotificationTopic,
-} from './useSettingsMockState';
+  NotificationChannels
+>;
 
 interface NotificationSettingsProps {
   email: string | null;

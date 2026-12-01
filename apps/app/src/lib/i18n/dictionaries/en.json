@@ -2258,7 +2258,10 @@
     "deleteAccountTitle": "Delete account",
     "deleteAccountHint": "Your profile and account are removed.",
     "deleteAccountConfirmTitle": "Delete your account?",
-    "deleteAccountConfirmBody": "Your profile and account will be removed. You can't undo this."
+    "deleteAccountConfirmBody": "Your profile and account will be removed. You can't undo this.",
+    "savingStatus": "Saving…",
+    "savedStatus": "Saved",
+    "saveErrorStatus": "We could not save your change. Try again."
   },
   "Alpha": "Alpha",
   "Exit": "Exit"

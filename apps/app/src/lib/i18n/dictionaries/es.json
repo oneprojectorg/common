@@ -2258,7 +2258,10 @@
     "deleteAccountTitle": "Eliminar cuenta",
     "deleteAccountHint": "Se eliminan tu perfil y tu cuenta.",
     "deleteAccountConfirmTitle": "¿Eliminar tu cuenta?",
-    "deleteAccountConfirmBody": "Se eliminarán tu perfil y tu cuenta. Esta acción no se puede deshacer."
+    "deleteAccountConfirmBody": "Se eliminarán tu perfil y tu cuenta. Esta acción no se puede deshacer.",
+    "savingStatus": "Guardando…",
+    "savedStatus": "Guardado",
+    "saveErrorStatus": "No pudimos guardar tu cambio. Inténtalo de nuevo."
   },
   "Alpha": "Alfa",
   "Exit": "Salir"

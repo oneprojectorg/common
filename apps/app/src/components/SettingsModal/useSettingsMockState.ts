@@ -16,22 +16,6 @@ export interface AccountSettingsActions {
   setTwoStepEnabled: (enabled: boolean) => void;
 }
 
-export type NotificationTopic =
-  | 'replies'
-  | 'follows'
-  | 'processUpdates'
-  | 'relationshipRequests';
-
-export interface NotificationChannels {
-  email: boolean;
-  sms: boolean;
-}
-
-export type NotificationPreferences = Record<
-  NotificationTopic,
-  NotificationChannels
->;
-
 export type ParticipationMode = 'name' | 'anonymous';
 
 /** How the user appears in one decision process they joined. */
@@ -45,28 +29,15 @@ export interface ProcessPrivacy {
 }
 
 interface SettingsMockState extends AccountSettingsValues {
-  notifications: NotificationPreferences;
   processes: Array<ProcessPrivacy>;
 }
 
 interface SettingsMockActions extends AccountSettingsActions {
-  setNotification: (
-    topic: NotificationTopic,
-    channel: keyof NotificationChannels,
-    enabled: boolean,
-  ) => void;
   setParticipationMode: (processId: string, mode: ParticipationMode) => void;
 }
 
 // TODO: replace with the settings API; nothing is saved and all but the email is a placeholder
 const MOCK_PHONE = '+1-555-555-5555';
-
-const MOCK_NOTIFICATIONS: NotificationPreferences = {
-  replies: { email: true, sms: true },
-  follows: { email: true, sms: false },
-  processUpdates: { email: true, sms: false },
-  relationshipRequests: { email: true, sms: false },
-};
 
 const MOCK_PROCESSES: Array<ProcessPrivacy> = [
   {
@@ -99,7 +70,6 @@ export const useSettingsMockState = (
     email: initialEmail,
     phone: MOCK_PHONE,
     twoStepEnabled: Boolean(initialEmail),
-    notifications: MOCK_NOTIFICATIONS,
     processes: MOCK_PROCESSES,
   }));
 
@@ -116,34 +86,15 @@ export const useSettingsMockState = (
         return prev;
       }
 
-      const notificationChannel = channel === 'email' ? 'email' : 'sms';
-      const notifications = mapTopics(prev.notifications, (channels) => ({
-        ...channels,
-        [notificationChannel]: false,
-      }));
-
       return channel === 'email'
-        ? { ...prev, email: null, twoStepEnabled: false, notifications }
-        : { ...prev, phone: null, twoStepEnabled: false, notifications };
+        ? { ...prev, email: null, twoStepEnabled: false }
+        : { ...prev, phone: null, twoStepEnabled: false };
     });
 
   const setTwoStepEnabled = (enabled: boolean) =>
     setState((prev) => ({
       ...prev,
       twoStepEnabled: enabled && Boolean(prev.email && prev.phone),
-    }));
-
-  const setNotification = (
-    topic: NotificationTopic,
-    channel: keyof NotificationChannels,
-    enabled: boolean,
-  ) =>
-    setState((prev) => ({
-      ...prev,
-      notifications: {
-        ...prev.notifications,
-        [topic]: { ...prev.notifications[topic], [channel]: enabled },
-      },
     }));
 
   const setParticipationMode = (processId: string, mode: ParticipationMode) =>
@@ -159,17 +110,6 @@ export const useSettingsMockState = (
     setChannel,
     removeChannel,
     setTwoStepEnabled,
-    setNotification,
     setParticipationMode,
   };
 };
-
-const mapTopics = (
-  preferences: NotificationPreferences,
-  update: (channels: NotificationChannels) => NotificationChannels,
-): NotificationPreferences => ({
-  replies: update(preferences.replies),
-  follows: update(preferences.follows),
-  processUpdates: update(preferences.processUpdates),
-  relationshipRequests: update(preferences.relationshipRequests),
-});
