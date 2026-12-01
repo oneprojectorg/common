@@ -8,16 +8,10 @@ import { useTranslations } from '@/lib/i18n';
 
 interface ResultsStatsProps {
   instanceId: string;
-  /** The process's currency, which the allocated total is in. */
-  currency: string;
   className?: string;
 }
 
-export function ResultsStats({
-  instanceId,
-  currency,
-  className,
-}: ResultsStatsProps) {
+export function ResultsStats({ instanceId, className }: ResultsStatsProps) {
   const t = useTranslations('decisions');
 
   const [stats] = trpc.decision.getResultsStats.useSuspenseQuery({
@@ -29,7 +23,9 @@ export function ResultsStats({
   }
 
   const hasVotes = stats.membersVoted > 0;
-  const hasAllocation = stats.totalAllocated > 0;
+  // No total when the awards are in more than one currency.
+  const { totalAllocated } = stats;
+  const hasAllocation = totalAllocated !== null && totalAllocated.amount > 0;
 
   // The list under the tabs already counts the selected proposals, so that
   // figure alone, with no vote and no money beside it, is not worth a row.
@@ -47,7 +43,11 @@ export function ResultsStats({
       </StatCard>
       {hasAllocation && (
         <StatCard label={t('totalAllocatedStat')}>
-          {formatCurrency(stats.totalAllocated, undefined, currency)}
+          {formatCurrency(
+            totalAllocated.amount,
+            undefined,
+            totalAllocated.currency,
+          )}
         </StatCard>
       )}
     </StatCardGroup>

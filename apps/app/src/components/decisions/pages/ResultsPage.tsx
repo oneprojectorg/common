@@ -220,7 +220,6 @@ function ResultsPageContent({
           >
             <ResultsStats
               instanceId={instanceId}
-              currency={processCurrency}
               className="mx-auto mt-4 w-full max-w-page"
             />
           </Suspense>
