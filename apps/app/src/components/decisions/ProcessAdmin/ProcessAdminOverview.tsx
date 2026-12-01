@@ -152,7 +152,7 @@ function ProcessAdminOverviewSuspense({
           <ProcessAdminAbout
             slug={slug}
             instanceId={instance.id}
-            isDraft={status === 'draft'}
+            status={status}
             body={instance.instanceData.overview?.body}
             description={instance.description}
             aboutSlot={aboutSlot}

@@ -210,8 +210,16 @@ vi.mock('@op/sense/RichTextEditor', () => ({
       onChange={(event) => onChangeJSON?.(paragraphDoc(event.target.value))}
     />
   ),
-  RichTextViewer: ({ content }: { content: object }) => (
-    <div data-testid="about-viewer">{JSON.stringify(content)}</div>
+  RichTextViewer: ({
+    content,
+    extensions,
+  }: {
+    content: object;
+    extensions?: unknown[];
+  }) => (
+    <div data-testid="about-viewer" data-extensions={String(extensions)}>
+      {JSON.stringify(content)}
+    </div>
   ),
 }));
 vi.mock('@/components/RichTextEditor', () => ({
@@ -219,6 +227,7 @@ vi.mock('@/components/RichTextEditor', () => ({
 }));
 vi.mock('@/components/RichTextEditor/editorConfig', () => ({
   getProposalExtensions: () => [],
+  getViewerExtensions: () => ['viewer-extensions'],
 }));
 
 const SLUG = 'community-fund';
@@ -1064,6 +1073,29 @@ describe('ProcessAdminOverview', () => {
     });
   });
 
+  it('shows the chosen draft steward while it saves', async () => {
+    query.userProfiles = [
+      { id: 'org-1', name: 'East Side Collective' },
+      { id: 'org-2', name: 'West End Trust' },
+    ];
+    seed({
+      status: ProcessStatus.DRAFT,
+      steward: { id: 'org-1', name: 'East Side Collective' },
+      owner: { id: 'org-1' },
+    });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'East Side Collective' }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: /West End Trust/ }),
+    );
+
+    expect(screen.getByRole('button', { name: 'West End Trust' })).toBeTruthy();
+  });
+
   it('shows the chosen steward in Settings while it saves and the stored one when it fails', async () => {
     query.userProfiles = [
       { id: 'org-1', name: 'East Side Collective' },
@@ -1113,13 +1145,14 @@ describe('ProcessAdminOverview', () => {
 
   it('edits the About body of a live process behind Edit and saves on Done', async () => {
     seed({ description: 'Plain description' });
-    renderOverview();
+    const { rerender } = renderOverview();
     const user = userEvent.setup();
 
     expect(
       screen.queryByRole('textbox', { name: 'About the process' }),
     ).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.clear(aboutField());
     await user.type(aboutField(), 'Grants for the neighbourhood');
     await user.click(screen.getByRole('button', { name: 'Done' }));
 
@@ -1134,6 +1167,7 @@ describe('ProcessAdminOverview', () => {
         body: paragraphDoc('Grants for the neighbourhood'),
       }),
     );
+    rerender(overview());
     expect(
       screen.queryByRole('textbox', { name: 'About the process' }),
     ).toBeNull();
@@ -1187,6 +1221,210 @@ describe('ProcessAdminOverview', () => {
     expect(
       screen.queryByRole('textbox', { name: 'About the process' }),
     ).toBeNull();
+  });
+
+  it('reads a saved About body with the viewer extensions, so link previews survive', async () => {
+    seed({});
+    const { rerender } = renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'With a preview');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await succeedSave(profile({ body: paragraphDoc('With a preview') }));
+    rerender(overview());
+
+    expect(
+      screen.getByTestId('about-viewer').getAttribute('data-extensions'),
+    ).toBe('viewer-extensions');
+  });
+
+  it('replaces the server-rendered About with the saved body, also after reopening', async () => {
+    const slot = <p>Server body</p>;
+    seed({ body: paragraphDoc('Server body') });
+    const { rerender } = renderOverview(false, slot);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.clear(aboutField());
+    await user.type(aboutField(), 'Saved body');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await succeedSave(profile({ body: paragraphDoc('Saved body') }));
+    rerender(overview(false, slot));
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryByText('Server body')).toBeNull();
+    expect(screen.getByTestId('about-viewer').textContent).toContain(
+      'Saved body',
+    );
+  });
+
+  it('keeps text typed while a live About save runs open and unsaved', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'First');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.type(aboutField(), ' and more');
+    await succeedSave(profile({ body: paragraphDoc('First') }));
+
+    expect(aboutField()).toHaveProperty('value', 'First and more');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(2);
+    expect(updateInstance.mutate.mock.calls[1]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      overview: { body: paragraphDoc('First and more') },
+    });
+  });
+
+  it('keeps a failed live About save open with its text', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Unsaved');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await failSave();
+
+    expect(aboutField()).toHaveProperty('value', 'Unsaved');
+    expect(
+      screen.getByRole('button', { name: 'Done' }).hasAttribute('disabled'),
+    ).toBe(false);
+  });
+
+  it('reads and edits the latest About after another admin saves one', async () => {
+    seed({ body: paragraphDoc('Mine') });
+    const { rerender } = renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.clear(aboutField());
+    await user.type(aboutField(), 'Mine, edited');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await succeedSave(profile({ body: paragraphDoc('Mine, edited') }));
+
+    seed({ body: paragraphDoc('Theirs') });
+    rerender(overview());
+
+    expect(screen.getByTestId('about-viewer').textContent).toContain('Theirs');
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    expect((aboutField() as HTMLTextAreaElement).value).toContain('Theirs');
+  });
+
+  it('starts an About edit from the plain description when there is no body', async () => {
+    seed({ description: 'Grants &amp; more' });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+
+    expect((aboutField() as HTMLTextAreaElement).value).toContain(
+      'Grants & more',
+    );
+  });
+
+  it('discards an About edit on Escape from Done and returns focus to Edit', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Throwaway');
+    screen.getByRole('button', { name: 'Done' }).focus();
+    await user.keyboard('{Escape}');
+
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Edit' }),
+    );
+  });
+
+  it('asks before a keyboard-followed link abandons a dirty About edit', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Half a sentence');
+    screen.getByRole('link', { name: 'View process' }).focus();
+    await user.keyboard('{Enter}');
+
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
+    ).toBeTruthy();
+  });
+
+  it('goes back to the About edit from the prompt without saving', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Still writing');
+    await user.click(screen.getByRole('link', { name: 'View process' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Keep editing' }),
+    );
+
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+    expect(aboutField()).toHaveProperty('value', 'Still writing');
+  });
+
+  it('saves a dirty About edit from the prompt', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Keep me');
+    await user.click(screen.getByRole('link', { name: 'View process' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Save changes' }),
+    );
+
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      overview: { body: paragraphDoc('Keep me') },
+    });
+  });
+
+  it.each([ProcessStatus.COMPLETED, ProcessStatus.CANCELLED])(
+    'reads the About of a %s process without an Edit',
+    (status) => {
+      seed({ status, description: 'Finished business' });
+      renderOverview();
+
+      expect(screen.getByText('Finished business')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    },
+  );
+
+  it('does not announce Saved for draft text still waiting to be sent', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      seed({ status: ProcessStatus.DRAFT });
+      renderOverview();
+
+      fireEvent.change(aboutField(), { target: { value: 'a' } });
+      act(() => vi.advanceTimersByTime(1000));
+      expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+      fireEvent.change(aboutField(), { target: { value: 'ab' } });
+      await succeedSave(profile({ status: ProcessStatus.DRAFT }));
+
+      expect(screen.queryByText('Saved')).toBeNull();
+      expect(screen.getByText('Saving…')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('saves a draft About body after a pause, once, with the last text', () => {

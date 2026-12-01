@@ -5,6 +5,7 @@ import { useDebouncedCallback } from '@op/hooks';
 import {
   AlertDialog,
   AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -17,6 +18,7 @@ import { RichTextEditor, RichTextViewer } from '@op/sense/RichTextEditor';
 import { cn } from '@op/sense/lib/utils';
 import { type Extensions, type JSONContent, generateJSON } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
+import he from 'he';
 import {
   type ReactNode,
   type Ref,
@@ -31,10 +33,14 @@ import { LuPencil } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { RichTextEditorBubbleMenu } from '@/components/RichTextEditor';
-import { getProposalExtensions } from '@/components/RichTextEditor/editorConfig';
+import {
+  getProposalExtensions,
+  getViewerExtensions,
+} from '@/components/RichTextEditor/editorConfig';
 
 import { OverviewAbout } from '../DecisionOverview';
 import { AdminEmptyState } from './AdminEmptyState';
+import type { ProcessAdminStatus } from './processAdminStatus';
 import { useSaveInstance } from './useSaveInstance';
 
 const DRAFT_SAVE_DELAY_MS = 1000;
@@ -49,8 +55,8 @@ type AboutBody = string | JSONContent;
 interface ProcessAdminAboutProps {
   slug: string;
   instanceId: string;
-  /** A draft has no reading view to protect: the editor is always up and writes through. */
-  isDraft: boolean;
+  /** A draft's editor is always up; a live process edits behind Edit; a finished one only reads. */
+  status: ProcessAdminStatus;
   /** The stored body, TipTap JSON or legacy HTML. */
   body?: AboutBody;
   description: string | null | undefined;
@@ -62,13 +68,33 @@ interface ProcessAdminAboutProps {
 export function ProcessAdminAbout({
   slug,
   instanceId,
-  isDraft,
+  status,
   body,
   description,
   aboutSlot,
 }: ProcessAdminAboutProps) {
-  if (isDraft) {
-    return <DraftAbout slug={slug} instanceId={instanceId} body={body} />;
+  // The server-rendered slot shows the body the page loaded with, so it is stale once that body changes.
+  const [loadedBody] = useState(body);
+  const isSlotCurrent = body === loadedBody;
+
+  if (status === 'draft') {
+    return (
+      <DraftAbout
+        slug={slug}
+        instanceId={instanceId}
+        body={body}
+        description={description}
+      />
+    );
+  }
+  if (status !== 'live') {
+    return (
+      <ReadOnlyAbout
+        body={body}
+        description={description}
+        aboutSlot={isSlotCurrent ? aboutSlot : null}
+      />
+    );
   }
   return (
     <LiveAbout
@@ -76,7 +102,7 @@ export function ProcessAdminAbout({
       instanceId={instanceId}
       body={body}
       description={description}
-      aboutSlot={aboutSlot}
+      aboutSlot={isSlotCurrent ? aboutSlot : null}
     />
   );
 }
@@ -86,33 +112,37 @@ function DraftAbout({
   slug,
   instanceId,
   body,
+  description,
 }: {
   slug: string;
   instanceId: string;
   body?: AboutBody;
+  description: string | null | undefined;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const headingId = useId();
-  const { extensions, seed, setSaved } = useAboutBody(body);
+  const { extensions, seed } = useAboutBody(body, description);
   const [status, setStatus] = useState<DraftSaveStatus>('idle');
+  const latestBody = useRef<JSONContent | null>(null);
   const saveInstance = useSaveInstance(slug);
 
-  // Only the latest save's callbacks run, so the status settles with the last one.
+  // Saved is only announced for the latest text, not one a newer edit is waiting behind.
   const saveAfterPause = useDebouncedCallback(
     (nextBody: JSONContent) =>
       saveInstance.mutate(
         { instanceId, overview: { body: nextBody } },
         {
           onSuccess: () => {
-            setSaved(nextBody);
-            setStatus('saved');
+            if (latestBody.current === nextBody) {
+              setStatus('saved');
+            }
           },
           onError: () => setStatus('idle'),
         },
       ),
     DRAFT_SAVE_DELAY_MS,
   );
-  // Leaving the page within the pause still sends the last edit.
+  // Navigating away inside the app within the pause still sends the last edit.
   useEffect(() => () => void saveAfterPause.flush(), [saveAfterPause]);
 
   const statusLabels: Record<DraftSaveStatus, string> = {
@@ -136,6 +166,7 @@ function DraftAbout({
         content={seed}
         headingId={headingId}
         onChangeJSON={(nextBody) => {
+          latestBody.current = nextBody;
           setStatus('saving');
           saveAfterPause(nextBody);
         }}
@@ -164,7 +195,7 @@ function LiveAbout({
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
   const headingId = useId();
-  const { extensions, seed, saved, setSaved } = useAboutBody(body);
+  const { extensions, seed } = useAboutBody(body, description);
   const [isOpen, setIsOpen] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -193,7 +224,8 @@ function LiveAbout({
     draft.current = null;
     setIsOpen(true);
   };
-  // The editor stays up until the save lands, so a failed save keeps the text.
+  // The editor stays up until the save lands, so a failed save keeps the text,
+  // and text typed during the save stays open, unsaved, instead of vanishing.
   const commit = () => {
     const dirtyDraft = getDirtyDraft();
     if (dirtyDraft === null) {
@@ -204,8 +236,11 @@ function LiveAbout({
       { instanceId, overview: { body: dirtyDraft } },
       {
         onSuccess: () => {
-          setSaved(dirtyDraft);
-          close();
+          if (draft.current === dirtyDraft) {
+            close();
+          } else {
+            baseline.current = JSON.stringify(dirtyDraft);
+          }
         },
       },
     );
@@ -217,7 +252,7 @@ function LiveAbout({
     if (!isOpen) {
       return;
     }
-    const node = box.current;
+    const node = outer.current;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
@@ -229,16 +264,16 @@ function LiveAbout({
   }, [isOpen]);
 
   // Clicking away ends the edit: silently when clean, after asking when dirty.
-  // A dirty press is a question, so the click it would become is swallowed.
+  // A dirty click, by pointer or keyboard, is a question, so it is swallowed.
+  const isSaving = saveInstance.isPending;
   useEffect(() => {
-    if (!isOpen || isConfirming) {
+    if (!isOpen || isConfirming || isSaving) {
       return;
     }
-    const onPointerDown = (event: PointerEvent) => {
+    const onClick = (event: MouseEvent) => {
       const target = event.target;
       if (
         !(target instanceof Element) ||
-        box.current?.contains(target) ||
         outer.current?.contains(target) ||
         // The link and embed forms portal out of the box but belong to the edit.
         target.closest('[data-slot="popover-content"]')
@@ -250,39 +285,20 @@ function LiveAbout({
         return;
       }
       event.preventDefault();
-      document.addEventListener(
-        'click',
-        (click) => {
-          click.preventDefault();
-          click.stopPropagation();
-        },
-        { capture: true, once: true },
-      );
+      event.stopPropagation();
       setIsConfirming(true);
     };
-    document.addEventListener('pointerdown', onPointerDown, true);
-    return () =>
-      document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [isOpen, isConfirming]);
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [isOpen, isConfirming, isSaving]);
 
-  let readView: ReactNode;
-  if (saved) {
-    readView = <RichTextViewer content={saved} />;
-  } else if (aboutSlot || description) {
-    readView = (
-      <OverviewAbout
-        bodySlot={aboutSlot}
-        fallbackText={description ?? undefined}
-      />
-    );
-  } else {
-    readView = (
-      <AdminEmptyState
-        title={t('noAboutTitle')}
-        description={t('noAboutDescription')}
-      />
-    );
-  }
+  const readView = (
+    <AboutReadView
+      body={body}
+      description={description}
+      aboutSlot={aboutSlot}
+    />
+  );
 
   return (
     <>
@@ -297,7 +313,7 @@ function LiveAbout({
             size="inline"
             className="shrink-0 text-label"
             aria-describedby={headingId}
-            disabled={saveInstance.isPending}
+            disabled={isSaving}
             onClick={isOpen ? commit : open}
           >
             {isOpen ? null : <LuPencil className="size-3.5" aria-hidden />}
@@ -332,6 +348,7 @@ function LiveAbout({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
+            <AlertDialogCancel>{t('keepEditingAction')}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -353,6 +370,62 @@ function LiveAbout({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+function ReadOnlyAbout({
+  body,
+  description,
+  aboutSlot,
+}: {
+  body?: AboutBody;
+  description: string | null | undefined;
+  aboutSlot: ReactNode;
+}) {
+  const headingId = useId();
+
+  return (
+    <AboutFrame headingId={headingId} action={null} boxClassName="">
+      <AboutReadView
+        body={body}
+        description={description}
+        aboutSlot={aboutSlot}
+      />
+    </AboutFrame>
+  );
+}
+
+function AboutReadView({
+  body,
+  description,
+  aboutSlot,
+}: {
+  body?: AboutBody;
+  description: string | null | undefined;
+  aboutSlot: ReactNode;
+}) {
+  const t = useTranslations('decisions.processAdmin');
+  const viewerExtensions = useMemo(() => getViewerExtensions(), []);
+
+  if (aboutSlot) {
+    return <OverviewAbout bodySlot={aboutSlot} />;
+  }
+  if (body) {
+    return (
+      <RichTextViewer
+        extensions={viewerExtensions}
+        content={typeof body === 'string' ? body : sanitizeTiptapDoc(body)}
+      />
+    );
+  }
+  if (description) {
+    return <OverviewAbout fallbackText={description} />;
+  }
+  return (
+    <AdminEmptyState
+      title={t('noAboutTitle')}
+      description={t('noAboutDescription')}
+    />
   );
 }
 
@@ -427,21 +500,38 @@ function AboutEditor({
   );
 }
 
-function useAboutBody(body: AboutBody | undefined) {
+function useAboutBody(
+  body: AboutBody | undefined,
+  description: string | null | undefined,
+) {
   const extensions = useMemo(
     () => getProposalExtensions({ slashCommands: false }),
     [],
   );
   // Sanitized so an unknown node cannot make TipTap blank the doc on load.
-  const storedContent = useMemo(
-    () =>
-      typeof body === 'string' || body === undefined
-        ? body
-        : sanitizeTiptapDoc(body),
-    [body],
-  );
-  // What this client last saved; the server-rendered slot is stale after a save.
-  const [saved, setSaved] = useState<JSONContent | null>(null);
+  const seed = useMemo<AboutBody>(() => {
+    if (typeof body === 'string') {
+      return body;
+    }
+    if (body) {
+      return sanitizeTiptapDoc(body);
+    }
+    // With no body the reading view shows the plain description, so editing starts from it.
+    return description ? getTextDoc(he.decode(description)) : '';
+  }, [body, description]);
 
-  return { extensions, saved, setSaved, seed: saved ?? storedContent ?? '' };
+  return { extensions, seed };
+}
+
+function getTextDoc(text: string): JSONContent {
+  return {
+    type: 'doc',
+    content: text
+      .split(/\n+/)
+      .filter((line) => line.trim())
+      .map((line) => ({
+        type: 'paragraph',
+        content: [{ type: 'text', text: line }],
+      })),
+  };
 }

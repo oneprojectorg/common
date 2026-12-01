@@ -3,7 +3,6 @@
 import { getPublicUrl } from '@/utils';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
 import type { ProcessInstance } from '@op/api/encoders';
-import { Avatar, AvatarFallback, AvatarImage } from '@op/sense/Avatar';
 import { Button } from '@op/sense/Button';
 import {
   DropdownMenu,
@@ -12,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
 import { Field, FieldLabel } from '@op/sense/Field';
+import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import {
   Select,
   SelectContent,
@@ -44,6 +44,11 @@ export function ProcessAdminStewardMenu({
   const hintId = useId();
   const { options, canChange } = useAdminStewardOptions(instance);
   const saveInstance = useSaveInstance(slug);
+  const pendingId = saveInstance.isPending
+    ? saveInstance.variables.stewardProfileId
+    : undefined;
+  const shownName =
+    options.find((option) => option.id === pendingId)?.name ?? name;
 
   if (!canChange) {
     return fallback;
@@ -62,7 +67,7 @@ export function ProcessAdminStewardMenu({
             />
           }
         >
-          <bdi>{name}</bdi>
+          <bdi>{shownName}</bdi>
           <LuChevronDown className="size-4" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="center">
@@ -84,13 +89,13 @@ export function ProcessAdminStewardMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       <span id={hintId} className="sr-only">
-        {t('changeStewardLabel')}
+        {t('changeStewardHint')}
       </span>
     </>
   );
 }
 
-/** Settings → Process details: the same choice as a labelled select for a live process. */
+/** Settings → Process details: the same choice as a labelled select. */
 export function ProcessAdminStewardSelect({
   slug,
   instance,
@@ -106,6 +111,9 @@ export function ProcessAdminStewardSelect({
   const shownId = saveInstance.isPending
     ? (saveInstance.variables.stewardProfileId ?? stewardId)
     : stewardId;
+  const names = Object.fromEntries(
+    options.map((option) => [option.id, option.name]),
+  );
 
   return (
     <Field>
@@ -122,12 +130,14 @@ export function ProcessAdminStewardSelect({
           }
         }}
         // Without `items`, SelectValue renders the raw id.
-        items={Object.fromEntries(
-          options.map((option) => [option.id, option.name]),
-        )}
+        items={names}
       >
         <SelectTrigger id={selectId} className="w-full">
-          <SelectValue />
+          <SelectValue>
+            {(value: string | null) =>
+              value ? <bdi className="truncate">{names[value]}</bdi> : null
+            }
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
@@ -146,19 +156,15 @@ export function ProcessAdminStewardSelect({
 
 function StewardAvatar({ option }: { option: StewardOption }) {
   return (
-    <Avatar className="size-6 shrink-0">
-      {option.avatarImageName ? (
-        <AvatarImage
-          {...getAvatarImageProps(getPublicUrl(option.avatarImageName))}
-          alt=""
-        />
-      ) : null}
-      <AvatarFallback>{option.name.slice(0, 1).toUpperCase()}</AvatarFallback>
-    </Avatar>
+    <ProfileAvatar
+      name={option.name}
+      {...getAvatarImageProps(getPublicUrl(option.avatarImageName))}
+      alt=""
+      size="sm"
+    />
   );
 }
 
-// Only an admin of the owning profile may change the steward.
 function useAdminStewardOptions(instance: ProcessInstance) {
   const { userProfiles, options } = useStewardOptions(instance.steward);
   const ownerId = instance.owner?.id;
