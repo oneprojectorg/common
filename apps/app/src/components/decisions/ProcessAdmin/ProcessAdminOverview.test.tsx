@@ -1106,10 +1106,16 @@ describe('ProcessAdminOverview', () => {
     );
 
     const trigger = screen.getByRole('button', { name: /West End Trust/ });
-    expect(trigger.querySelector('[data-slot="avatar"]')).toBeTruthy();
+    expect(
+      within(trigger).getByRole('status', { name: 'Saving…' }),
+    ).toBeTruthy();
     expect(
       trigger.closest('p')?.querySelectorAll('[data-slot="avatar"]'),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
+
+    await succeedSave({ steward: { id: 'org-2', name: 'West End Trust' } });
+    expect(trigger.querySelector('[data-slot="avatar"]')).toBeTruthy();
+    expect(within(trigger).queryByRole('status')).toBeNull();
   });
 
   it('lets an admin choose a steward for a draft that has none', async () => {

@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@op/sense/Select';
+import { Spinner } from '@op/sense/Spinner';
 import { type ReactNode, useId } from 'react';
 import { LuChevronDown } from 'react-icons/lu';
 
@@ -68,7 +69,11 @@ export function ProcessAdminStewardMenu({
             />
           }
         >
-          {shownSteward ? <StewardAvatar option={shownSteward} /> : null}
+          {saveInstance.isPending ? (
+            <Spinner className="size-6" aria-label={t('savingStatus')} />
+          ) : shownSteward ? (
+            <StewardAvatar option={shownSteward} />
+          ) : null}
           {shownSteward || name ? (
             <bdi>{shownSteward?.name ?? name}</bdi>
           ) : (
