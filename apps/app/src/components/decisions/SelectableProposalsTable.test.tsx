@@ -156,6 +156,26 @@ describe('SelectableProposalsTable with a count', () => {
     ).toBe('Budget line. €0 is left.');
   });
 
+  it('shows a count taken in a custom unit in that unit, not in money', () => {
+    const hours = { kind: 'custom', label: 'hours' } as const;
+    const inHours = new Map(
+      [...count].map(([id, item]) => [id, { ...item, unit: hours }]),
+    );
+    renderTable(['garden', 'mural'], { count: inHours, currency: 'USD' });
+
+    expect(
+      screen.getByText(
+        'Costs 400 hours. Only 300 hours was left when its turn came.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByText('400 hours').length).toBeGreaterThan(0);
+    expect(
+      screen
+        .getByRole('button', { name: /below the budget line/ })
+        .getAttribute('title'),
+    ).toBe('Budget line. 0 hours is left.');
+  });
+
   it('runs the budget line across every column', () => {
     renderTable(['garden', 'mural']);
 

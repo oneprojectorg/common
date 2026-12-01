@@ -34,6 +34,8 @@ import {
 import { createCallerFactory } from '../../../trpcFactory';
 
 const createCaller = createCallerFactory(appRouter);
+// The unit the seeded proposals price their cost in.
+const usd = { kind: 'currency', code: 'USD' } as const;
 
 async function createAuthenticatedCaller(email: string) {
   const { session } = await createIsolatedSession(email);
@@ -373,10 +375,34 @@ describe.concurrent('advancePhase', () => {
       new Map([
         [
           a.id,
-          { rankPoints: 10, position: 1, cost: 400, budgetAvailable: 1000 },
+          {
+            rankPoints: 10,
+            position: 1,
+            cost: 400,
+            budgetAvailable: 1000,
+            unit: usd,
+          },
         ],
-        [b.id, { rankPoints: 8, position: 2, cost: 500, budgetAvailable: 600 }],
-        [c.id, { rankPoints: 3, position: 4, cost: 100, budgetAvailable: 100 }],
+        [
+          b.id,
+          {
+            rankPoints: 8,
+            position: 2,
+            cost: 500,
+            budgetAvailable: 600,
+            unit: usd,
+          },
+        ],
+        [
+          c.id,
+          {
+            rankPoints: 3,
+            position: 4,
+            cost: 100,
+            budgetAvailable: 100,
+            unit: usd,
+          },
+        ],
       ]),
     );
   });
@@ -419,6 +445,7 @@ describe.concurrent('advancePhase', () => {
         firstRankCount: 2,
         cost: 400,
         budgetAvailable: 1000,
+        unit: usd,
         isSelected: true,
       },
       {
@@ -429,6 +456,7 @@ describe.concurrent('advancePhase', () => {
         firstRankCount: 0,
         cost: 500,
         budgetAvailable: 600,
+        unit: usd,
         isSelected: true,
       },
       {
@@ -439,6 +467,7 @@ describe.concurrent('advancePhase', () => {
         firstRankCount: 0,
         cost: 300,
         budgetAvailable: 100,
+        unit: usd,
         isSelected: false,
       },
       {
@@ -449,6 +478,7 @@ describe.concurrent('advancePhase', () => {
         firstRankCount: 0,
         cost: 100,
         budgetAvailable: 100,
+        unit: usd,
         isSelected: true,
       },
     ]);
@@ -471,6 +501,16 @@ describe.concurrent('advancePhase', () => {
       { id: c.id, selectionRank: 4, rankPoints: 3 },
       { id: d.id, selectionRank: null, rankPoints: null },
     ]);
+
+    // d sits past this page, and still keeps the result from reading as
+    // counted by points alone.
+    const firstPage = await caller.decision.getInstanceResults({
+      instanceId,
+      limit: 2,
+    });
+    expect(firstPage.items.map(({ id }) => id)).toEqual([a.id, c.id]);
+    expect(firstPage.total).toBe(3);
+    expect(firstPage.isCountedByPoints).toBe(false);
 
     // Confirmed: the list is the admin's now, so the count is not offered.
     const confirmed = await caller.decision.listSelectionCandidates({

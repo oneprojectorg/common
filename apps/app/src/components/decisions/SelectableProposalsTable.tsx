@@ -26,6 +26,7 @@ import { LuChevronDown, LuInfo, LuStepForward } from 'react-icons/lu';
 import { Link, useTranslations } from '@/lib/i18n';
 
 import { getBudgetCurrency } from './BudgetDisplay';
+import { formatBallotAmount } from './ballot';
 import { AdvanceToggleButton } from './selection/AdvanceToggleButton';
 import { AwardCell, AwardColumnLabel } from './selection/AwardCell';
 import { ProposalRowMenu } from './selection/ProposalRowMenu';
@@ -131,11 +132,11 @@ export const SelectableProposalsTable = ({
   );
   const budgetLineLabel = lineRow
     ? t('decisions.review.budgetLineLabel', {
-        left: formatCurrency(
-          lineRow.budgetAvailable - lineRow.cost,
-          undefined,
-          processCurrency,
-        ),
+        left: formatCountAmount({
+          amount: lineRow.budgetAvailable - lineRow.cost,
+          unit: lineRow.unit,
+          currency: processCurrency,
+        }),
       })
     : undefined;
   const isBelowLine = (proposal: Proposal) =>
@@ -407,7 +408,13 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
           <CountCell isMuted={isMuted}>{count?.voteCount}</CountCell>
           <CountCell isMuted={isMuted}>{count?.firstRankCount}</CountCell>
           <CountCell isMuted={isMuted}>
-            {count ? formatCurrency(count.cost, undefined, currency) : null}
+            {count
+              ? formatCountAmount({
+                  amount: count.cost,
+                  unit: count.unit,
+                  currency,
+                })
+              : null}
           </CountCell>
         </>
       ) : (
@@ -528,7 +535,11 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
               })}
             </span>
             <span className="text-base">
-              {formatCurrency(count.cost, undefined, currency)}
+              {formatCountAmount({
+                amount: count.cost,
+                unit: count.unit,
+                currency,
+              })}
             </span>
           </>
         ) : null}
@@ -706,13 +717,35 @@ const SkippedNote = ({
         {t('decisions.review.skippedBadge')}
       </Badge>
       {t('decisions.review.skippedReason', {
-        cost: formatCurrency(count.cost, undefined, currency),
-        available: formatCurrency(
-          count.budgetAvailable,
-          undefined,
-          processCurrency,
-        ),
+        cost: formatCountAmount({
+          amount: count.cost,
+          unit: count.unit,
+          currency,
+        }),
+        available: formatCountAmount({
+          amount: count.budgetAvailable,
+          unit: count.unit,
+          currency: processCurrency,
+        }),
       })}
     </span>
   );
 };
+
+/**
+ * A count figure in the unit the count was taken in, which may be points or
+ * hours rather than money. A count stored without its unit was in money.
+ */
+function formatCountAmount({
+  amount,
+  unit,
+  currency,
+}: {
+  amount: number;
+  unit: SelectionCountRow['unit'];
+  currency: string;
+}): string {
+  return unit
+    ? formatBallotAmount({ amount, unit })
+    : formatCurrency(amount, undefined, currency);
+}
