@@ -33,7 +33,6 @@ const MAX_SIDEBAR_DECISIONS = 3;
 
 const ACTIVE_DECISIONS_LIST_ID = 'sidebar-active-decisions';
 
-/** `borderless` suits pages that sit on white, where the nav's tint already sets it off. */
 export const SidebarNav = ({
   borderless = false,
 }: {

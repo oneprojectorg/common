@@ -10,6 +10,7 @@ import { useTranslations } from '@/lib/i18n';
 import { ButtonLink } from '@/components/ButtonLink';
 import { LocaleChooser } from '@/components/LocaleChooser';
 import { SidebarNav } from '@/components/SidebarNav';
+import { SIDEBAR_NAV_STYLE } from '@/components/SidebarNav/sidebarNavStyle';
 import { HeaderAccountMenu, HeaderStart } from '@/components/SiteHeader';
 
 import { ProcessAdminLaunchButton } from './ProcessAdminLaunchButton';
@@ -45,6 +46,7 @@ export function ProcessAdminFrame({
   return (
     <SidebarProvider
       defaultOpen={false}
+      style={SIDEBAR_NAV_STYLE}
       className="min-h-dvh flex-col bg-background [--header-height:--spacing(14)]"
     >
       {isDraft ? (
