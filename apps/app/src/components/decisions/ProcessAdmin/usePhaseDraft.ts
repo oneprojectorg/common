@@ -71,6 +71,7 @@ export function usePhaseDraft({
     }
     const dirty = new Set(dirtyFields);
     const sentDraft = pruneDraft(draft, (field) => !dirty.has(field));
+    const sentRules = edited.rules;
     setSent(sentDraft);
     savePhase.mutate(
       {
@@ -86,14 +87,19 @@ export function usePhaseDraft({
       {
         // Spent even if an edit elsewhere has since replaced them on the server.
         onSuccess: () =>
-          setDraft((current) =>
-            pruneDraft(
+          setDraft((current) => {
+            const spent = pruneDraft(
               current,
               (field) =>
                 field in sentDraft &&
                 isSameValue(current[field], sentDraft[field]),
-            ),
-          ),
+            );
+            if (!spent.rules || !dirty.has('rules')) {
+              return spent;
+            }
+            // Rules edited during the save keep the field; the sent ones among them are spent too.
+            return { ...spent, rules: dropSavedRules(spent.rules, sentRules) };
+          }),
         onSettled: () => setSent(null),
       },
     );

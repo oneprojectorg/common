@@ -36,13 +36,16 @@ export function DiscardChangesDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
+          <AlertDialogCancel>{tShared('Keep editing')}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
-            onClick={() => router.push(leaveHref)}
+            onClick={() => {
+              onOpenChange(false);
+              router.push(leaveHref);
+            }}
           >
             {tShared('Discard')}
           </AlertDialogAction>
-          <AlertDialogCancel>{tShared('Keep editing')}</AlertDialogCancel>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

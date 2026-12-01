@@ -184,6 +184,24 @@ describe('usePhaseDraft', () => {
     });
   });
 
+  it('spends the sent rules on success though a rule was edited during the save', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { openReviews: true } }));
+    act(() => result.current.save());
+    mutation.isPending = true;
+    rerender({ phase: review, canEdit: true });
+    act(() => result.current.editRules({ reviews: { allowRevisions: false } }));
+    act(() => mutation.calls[0]?.onSuccess?.());
+    mutation.isPending = false;
+    rerender({ phase: review, canEdit: true });
+
+    expect(result.current.values.rules.reviews).toEqual({
+      submit: true,
+      allowRevisions: false,
+    });
+  });
+
   it('keeps a failed save’s edits as unsent', () => {
     const { result, rerender } = renderDraft();
 
