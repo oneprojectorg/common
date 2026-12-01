@@ -106,9 +106,21 @@ describe('platform.admin.updateUserProfile', () => {
     });
     const { session } = await createIsolatedSession(platformAdmin.email);
     const caller = createCaller(await createTestContextWithSession(session));
-    vi.mocked(invalidateMultiple).mockRejectedValueOnce(
-      new Error('Redis unavailable'),
-    );
+    const invalidateMultipleSpy = vi.mocked(invalidateMultiple);
+    const actualInvalidateMultiple =
+      invalidateMultipleSpy.getMockImplementation();
+    if (!actualInvalidateMultiple) {
+      throw new Error('Expected the cache mock to wrap invalidateMultiple');
+    }
+    invalidateMultipleSpy.mockImplementation(async (args) => {
+      if (args.type === 'user') {
+        throw new Error('Redis unavailable');
+      }
+      return actualInvalidateMultiple(args);
+    });
+    onTestFinished(() => {
+      invalidateMultipleSpy.mockImplementation(actualInvalidateMultiple);
+    });
 
     const result = await caller.updateUserProfile({
       authUserId: targetUser.authUserId,
@@ -119,6 +131,9 @@ describe('platform.admin.updateUserProfile', () => {
     expect(logger.error).toHaveBeenCalledWith(
       'Failed to invalidate profile caches',
       expect.objectContaining({ profileId: result.profileId }),
+    );
+    expect(invalidateMultipleSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'organization' }),
     );
   });
 });

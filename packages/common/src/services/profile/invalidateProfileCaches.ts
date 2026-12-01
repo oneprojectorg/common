@@ -49,44 +49,50 @@ export const invalidateProfileCaches = async ({
 };
 
 const invalidateAccounts = async (profileId: string): Promise<void> => {
-  const [accountRows, organizationMemberRows, lastOrganizationUserRows] =
-    await Promise.all([
-      db
-        .select({ authUserId: users.authUserId })
-        .from(users)
-        .where(
-          or(
-            eq(users.profileId, profileId),
-            eq(users.currentProfileId, profileId),
-          ),
+  const lookups = await Promise.allSettled([
+    db
+      .select({ authUserId: users.authUserId })
+      .from(users)
+      .where(
+        or(
+          eq(users.profileId, profileId),
+          eq(users.currentProfileId, profileId),
         ),
-      db
-        .select({ authUserId: organizationUsers.authUserId })
-        .from(organizationUsers)
-        .innerJoin(
-          organizations,
-          eq(organizations.id, organizationUsers.organizationId),
-        )
-        .where(eq(organizations.profileId, profileId)),
-      db
-        .select({ authUserId: users.authUserId })
-        .from(users)
-        .innerJoin(organizations, eq(organizations.id, users.lastOrgId))
-        .where(eq(organizations.profileId, profileId)),
-    ]);
+      ),
+    db
+      .select({ authUserId: organizationUsers.authUserId })
+      .from(organizationUsers)
+      .innerJoin(
+        organizations,
+        eq(organizations.id, organizationUsers.organizationId),
+      )
+      .where(eq(organizations.profileId, profileId)),
+    db
+      .select({ authUserId: users.authUserId })
+      .from(users)
+      .innerJoin(organizations, eq(organizations.id, users.lastOrgId))
+      .where(eq(organizations.profileId, profileId)),
+  ]);
 
   const authUserIds = new Set(
-    [
-      ...accountRows,
-      ...organizationMemberRows,
-      ...lastOrganizationUserRows,
-    ].map((row) => row.authUserId),
+    lookups.flatMap((lookup) =>
+      lookup.status === 'fulfilled'
+        ? lookup.value.map((row) => row.authUserId)
+        : [],
+    ),
   );
 
   await invalidateMultiple({
     type: 'user',
     paramsList: [...authUserIds].map((authUserId) => [authUserId]),
   });
+
+  const failedLookup = lookups.find(
+    (lookup): lookup is PromiseRejectedResult => lookup.status === 'rejected',
+  );
+  if (failedLookup) {
+    throw failedLookup.reason;
+  }
 };
 
 const invalidateOrganization = async (profileId: string): Promise<void> => {
