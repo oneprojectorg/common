@@ -189,8 +189,8 @@ const assertPhaseAllowsComments = async (
   }
 };
 
-// Asserts the caller is inside the walled garden (a network email domain
-// or an allow-list entry). Org-post comments are gated on this — anyone in
+// Asserts the caller is inside the walled garden (an allow-list entry).
+// Org-post comments are gated on this — anyone in
 // the walled garden can comment on any org post, regardless of per-org
 // membership. Fails closed when the caller has no resolvable email
 // (anonymous / sentinel callers).

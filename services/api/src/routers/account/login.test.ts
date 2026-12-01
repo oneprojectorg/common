@@ -1,9 +1,10 @@
 import {
   inviteEmail,
   signUpAllowlistedUser,
-  signUpConfirmedUser,
   signUpNonAllowlistedUser,
 } from '@op/common/testing';
+import { db, eq } from '@op/db/client';
+import { allowList } from '@op/db/schema';
 import { randomUUID } from 'crypto';
 import { describe, expect, it } from 'vitest';
 
@@ -12,6 +13,10 @@ import {
   accessTierGatingCell,
   describeAccessTierGating,
 } from '../../test/helpers/gating';
+import type {
+  GatingCaller,
+  GatingTestCtx,
+} from '../../test/helpers/gating/callers';
 import { createTestContextWithSession } from '../../test/supabase-utils';
 import { createCallerFactory } from '../../trpcFactory';
 
@@ -22,52 +27,65 @@ const createCaller = createCallerFactory(appRouter);
 // email against the invite allow-list, not on the session). This matrix
 // documents that all three caller kinds reach the handler identically.
 //
-// `usingOAuth: true` skips the OTP send side-effect, and an `@oneproject.org`
-// email clears the allow-list via `allowedEmailDomains`, so the handler returns
-// `true` regardless of who is calling.
-const input = { email: 'gate@oneproject.org', usingOAuth: true };
+// `usingOAuth: true` skips the OTP send side-effect, and each cell logs in with
+// a freshly invited email, so the handler returns `true` regardless of who is
+// calling.
+const loginInvited = async (
+  caller: GatingCaller,
+  onTestFinished: GatingTestCtx['onTestFinished'],
+) => {
+  const email = `gate-${randomUUID()}@example.com`;
+  await db.insert(allowList).values({ email });
+  onTestFinished(async () => {
+    await db.delete(allowList).where(eq(allowList.email, email));
+  });
+  return caller.account.login({ email, usingOAuth: true });
+};
 
 describeAccessTierGating('account.login', {
-  noJwt: accessTierGatingCell('rejects no-JWT caller', async ({ callers }) => {
-    const caller = await callers.noJwt();
-    await expect(caller.account.login(input)).resolves.toBe(true);
-  }),
+  noJwt: accessTierGatingCell(
+    'rejects no-JWT caller',
+    async ({ callers, onTestFinished }) => {
+      const caller = await callers.noJwt();
+      await expect(loginInvited(caller, onTestFinished)).resolves.toBe(true);
+    },
+  ),
 
   anonJwt: accessTierGatingCell(
     'rejects anon-JWT caller',
-    async ({ callers }) => {
+    async ({ callers, onTestFinished }) => {
       const caller = await callers.anonJwt();
-      await expect(caller.account.login(input)).resolves.toBe(true);
+      await expect(loginInvited(caller, onTestFinished)).resolves.toBe(true);
     },
   ),
 
   userJwt: accessTierGatingCell(
     'rejects user-JWT caller',
-    async ({ callers }) => {
+    async ({ callers, onTestFinished }) => {
       const caller = await callers.userJwt();
-      await expect(caller.account.login(input)).resolves.toBe(true);
+      await expect(loginInvited(caller, onTestFinished)).resolves.toBe(true);
     },
   ),
 
   networkJwt: accessTierGatingCell(
     'admits network-JWT caller',
-    async ({ callers }) => {
+    async ({ callers, onTestFinished }) => {
       const caller = await callers.networkJwt();
-      await expect(caller.account.login(input)).resolves.toBe(true);
+      await expect(loginInvited(caller, onTestFinished)).resolves.toBe(true);
     },
   ),
 });
 
 // The invite gate decides admission along two independent axes: whether the
 // email already owns an account (`auth.users`) and whether it is invited (an
-// allow-list entry, or a network email domain — `adminEmails` is not a third
-// axis, its only entry is on a network domain already). Only the no-account +
-// not-invited cell is waitlisted: an existing account may always log back in,
-// and an invited newcomer may sign up.
+// allow-list entry). The email domain is not an axis: a network-domain email
+// with no allow-list entry is not invited. Only the no-account + not-invited
+// cell is waitlisted: an existing account may always log back in, and an
+// invited newcomer may sign up.
 //
-//                     | allow-listed | network domain | not invited |
-//   no account        |    admit     |     admit      |  waitlist   |
-//   existing account  |    admit     |     admit      |    admit    |
+//                     | allow-listed | not invited |
+//   no account        |    admit     |  waitlist   |
+//   existing account  |    admit     |    admit    |
 //
 // Every cell calls with `usingOAuth: true` and no session, so it asserts the
 // gate decision alone — no OTP send or account-creation side effects, and the
@@ -89,13 +107,13 @@ describe.concurrent('account.login: allow-list × account-existence matrix', () 
     ).resolves.toBe(true);
   });
 
-  it('admits a network-domain email with no account (first-time signup)', async () => {
+  it('waitlists a network-domain email with no account and no invite', async () => {
     const email = `member-new-${randomUUID()}@oneproject.org`;
 
     const caller = await createAnonymousCaller();
     await expect(
       caller.account.login({ email, usingOAuth: true }),
-    ).resolves.toBe(true);
+    ).rejects.toThrow(/invite-only/);
   });
 
   it('waitlists an uninvited email with no account', async () => {
@@ -111,20 +129,6 @@ describe.concurrent('account.login: allow-list × account-existence matrix', () 
     onTestFinished,
   }) => {
     const { email } = await signUpAllowlistedUser(onTestFinished);
-
-    const caller = await createAnonymousCaller();
-    await expect(
-      caller.account.login({ email, usingOAuth: true }),
-    ).resolves.toBe(true);
-  });
-
-  it('admits a network-domain email with an existing account', async ({
-    onTestFinished,
-  }) => {
-    const { email } = await signUpConfirmedUser(
-      `member-${randomUUID()}@oneproject.org`,
-      onTestFinished,
-    );
 
     const caller = await createAnonymousCaller();
     await expect(

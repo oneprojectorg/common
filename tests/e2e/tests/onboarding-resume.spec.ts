@@ -20,7 +20,8 @@ import {
  * never locks it out. This holds for members and non-members alike; once
  * onboarding is complete the account is no longer pulled back in.
  *
- * `member` = a network email domain; `non-member` = anything else.
+ * `member` = the network test domain, which `createUser` allow-lists;
+ * `non-member` = anything else.
  * `createUser` marks accounts onboarded, so "unfinished" nulls `onboardedAt`.
  */
 

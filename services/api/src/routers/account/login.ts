@@ -5,12 +5,7 @@ import {
   ValidationError,
   getAllowListUser,
 } from '@op/common';
-import {
-  APP_NAME,
-  adminEmails,
-  allowedEmailDomains,
-  genericEmail,
-} from '@op/core';
+import { APP_NAME, adminEmails, genericEmail } from '@op/core';
 import { db, eq } from '@op/db/client';
 import { profiles } from '@op/db/schema';
 import { z } from 'zod';
@@ -88,11 +83,7 @@ const login = router({
         });
 
         // No account and not invited: add them to the waitlist.
-        if (
-          !allowedUserEmail?.email &&
-          !allowedEmailDomains.includes(emailDomain) &&
-          !adminEmails.includes(input.email)
-        ) {
+        if (!allowedUserEmail?.email && !adminEmails.includes(input.email)) {
           if (input.usingOAuth) {
             // The OAuth code exchange already created the account (auth.users
             // plus the trigger-created public.users row and individual profile)

@@ -35,8 +35,8 @@ export type GatingCallers = {
    */
   userJwt: (email?: string) => Promise<GatingCaller>;
   /**
-   * Tier 3 — a user who is in the network: an `@oneproject.org` member (or a
-   * non-org user on the allow list). With `email`, signs in that existing user;
+   * Tier 3 — a user who is in the network: an `@oneproject.org` fixture user,
+   * which `createTestUser` allow-lists. With `email`, signs in that existing user;
    * without, creates a throwaway one (cleaned up after the test).
    */
   networkJwt: (email?: string) => Promise<GatingCaller>;
@@ -78,8 +78,8 @@ export const createGatingCallers = (
   };
 
   // Create a throwaway, confirmed user on the given domain and sign in as them.
-  // `@oneproject.org` is in-network (tier 3); any other domain is a plain
-  // tier-2 user with no allow-list entry.
+  // `createTestUser` allow-lists `@oneproject.org`, so it is in-network (tier
+  // 3); any other domain is a plain tier-2 user with no allow-list entry.
   const freshCaller = async (domain: string) => {
     const email = `gating-${randomUUID().slice(0, 12)}@${domain}`;
     const { user } = await createTestUser(email);

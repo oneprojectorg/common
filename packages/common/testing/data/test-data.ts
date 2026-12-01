@@ -12,6 +12,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 
 import { TEST_USER_DEFAULT_PASSWORD } from '../constants';
+import { allowListNetworkTestEmail } from '../networkMember';
 
 export { TEST_USER_DEFAULT_PASSWORD };
 
@@ -85,6 +86,8 @@ export async function createUser(opts: CreateUserOptions) {
     .update(users)
     .set({ onboardedAt: now, tosAcceptedOn: now, privacyAcceptedOn: now })
     .where(eq(users.authUserId, data.user.id));
+
+  await allowListNetworkTestEmail(email);
 
   return {
     id: data.user.id,

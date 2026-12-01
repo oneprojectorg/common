@@ -55,7 +55,7 @@ describe.concurrent('organization.join', () => {
     const testData = new TestOrganizationDataManager(task.id, onTestFinished);
 
     // Create an org and set its domain to oneproject.org so the joiner can match.
-    // oneproject.org emails also bypass the allowList check in withAuthenticated.
+    // createTestUser also allow-lists oneproject.org emails for withAuthenticated.
     const { organization } = await testData.createOrganization({
       users: { admin: 1 },
       organizationName: 'Join Test Org',
@@ -153,7 +153,7 @@ describe.concurrent('organization.join', () => {
       .set({ domain: restrictedDomain })
       .where(eq(organizations.id, organization.id));
 
-    // Joiner uses oneproject.org (passes withAuthenticated) but domain won't match
+    // Joiner uses oneproject.org (allow-listed, so passes withAuthenticated) but domain won't match
     const outsiderEmail = `${task.id.slice(0, 8)}-outsider@oneproject.org`;
     const { user: authUser } = await createTestUser(outsiderEmail);
 

@@ -373,7 +373,7 @@ describe.concurrent('profile.createJoinRequest', () => {
       .set({ domain: restrictedDomain })
       .where(eq(organizations.id, organization.id));
 
-    // Create a joiner with oneproject.org (passes withAuthenticated but does NOT match org domain)
+    // Create a joiner with oneproject.org (allow-listed, so passes withAuthenticated, but does NOT match org domain)
     const joinerEmail = `${task.id.slice(0, 8)}-nomatch-joiner@oneproject.org`;
     const { user: authUser } = await createTestUser(joinerEmail);
 

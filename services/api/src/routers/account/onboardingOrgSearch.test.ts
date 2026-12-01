@@ -98,7 +98,7 @@ describe.concurrent('Onboarding Organization Search', () => {
       task,
       onTestFinished,
     }) => {
-      // Use oneproject.org to bypass allowList check in withAuthenticated middleware.
+      // createTestUser allow-lists oneproject.org, so withAuthenticated lets it through.
       const email = `${task.id.slice(0, 8)}-skip@oneproject.org`;
       const { user: authUser } = await createTestUser(email);
 
@@ -293,7 +293,7 @@ describe.concurrent('Onboarding Organization Search', () => {
       const testData = new TestOrganizationDataManager(task.id, onTestFinished);
 
       // Create an organization and set its domain to oneproject.org
-      // oneproject.org emails bypass the allowList check in withAuthenticated
+      // createTestUser allow-lists oneproject.org emails for withAuthenticated
       const { organization } = await testData.createOrganization({
         users: { admin: 1 },
         organizationName: 'DomainMatchOrg',
@@ -391,7 +391,7 @@ describe.concurrent('Onboarding Organization Search', () => {
     }) => {
       const testData = new TestOrganizationDataManager(task.id, onTestFinished);
 
-      // Use oneproject.org domain since it bypasses allowList check
+      // Use oneproject.org, which createTestUser allow-lists
       const { organization } = await testData.createOrganization({
         users: { admin: 1 },
         organizationName: 'AutoJoinOrg',
