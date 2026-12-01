@@ -61,7 +61,7 @@ describeAccessTierGating('platform.admin.updateUserProfile', {
 });
 
 describe('platform.admin.updateUserProfile', () => {
-  it("busts the target user's cache so getMyAccount serves the new profile", async ({
+  it("invalidates the target user's cached account", async ({
     task,
     onTestFinished,
   }) => {

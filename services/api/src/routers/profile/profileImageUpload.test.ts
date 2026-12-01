@@ -292,6 +292,50 @@ describe.concurrent('saveProfileImage', () => {
     });
   });
 
+  it.sequential('busts the cached decisions the profile owns', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      processSchema: schemaWithoutPipeline,
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+    const instance = await db.query.processInstances.findFirst({
+      where: { id: instanceId },
+      columns: { ownerProfileId: true },
+    });
+    if (!instance) {
+      throw new Error(`Instance ${instanceId} not found`);
+    }
+    const { ownerProfileId } = instance;
+    await testData.grantProfileAccess(
+      ownerProfileId,
+      setup.user.id,
+      setup.userEmail,
+    );
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const signed = await uploadProfileImageForTest({
+      caller,
+      profileId: ownerProfileId,
+      imageType: 'avatar',
+    });
+    await caller.profile.saveProfileImage({
+      profileId: ownerProfileId,
+      storagePath: signed.storagePath,
+      mimeType: 'image/png',
+      imageType: 'avatar',
+    });
+
+    expect(invalidateMultiple).toHaveBeenCalledWith({
+      type: 'decision',
+      paramsList: expect.arrayContaining([[instanceId, 'instance:v2']]),
+    });
+  });
+
   it("rejects signing for another user's personal profile", async ({
     task,
     onTestFinished,
