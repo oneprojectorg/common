@@ -4,6 +4,7 @@ import { exportPersonalDataRouter } from './exportPersonalData';
 import { getMyAccount } from './getMyAccount';
 import { getPersonalDataExportStatusRouter } from './getPersonalDataExportStatus';
 import { getUserProfiles } from './getUserProfiles';
+import { invalidateMyAccountCacheRouter } from './invalidateMyAccountCache';
 import { listUserInvitesRouter } from './listUserInvites';
 import login from './login';
 import { matchingDomainOrganizations } from './matchingDomainOrganizations';
@@ -17,6 +18,7 @@ const accountRouter = mergeRouters(
   getMyAccount,
   completeOnboarding,
   getUserProfiles,
+  invalidateMyAccountCacheRouter,
   listUserInvitesRouter,
   updateUserProfile,
   switchOrganization,
