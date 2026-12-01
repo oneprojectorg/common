@@ -75,10 +75,9 @@ describe('NotificationSettings', () => {
 
     expect(screen.getAllByRole('switch')).toHaveLength(4);
     expect(
-      within(screen.getByRole('group', { name: 'Process updates' })).queryByRole(
-        'switch',
-        { name: 'SMS' },
-      ),
+      within(
+        screen.getByRole('group', { name: 'Process updates' }),
+      ).queryByRole('switch', { name: 'SMS' }),
     ).toBeNull();
   });
 });
