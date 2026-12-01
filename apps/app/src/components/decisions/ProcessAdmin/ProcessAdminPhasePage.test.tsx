@@ -196,6 +196,19 @@ const vote = {
   rules: { voting: { submit: true } },
 };
 
+const results = {
+  ...review,
+  id: 'row-results',
+  slug: 'f0e1d2c3',
+  phaseId: 'results',
+  name: 'Results',
+  rules: {},
+  startDate: '2026-04-02T12:00:00.000Z',
+  endDate: undefined,
+};
+
+const resultsOption = (name: RegExp) => screen.getByRole('radio', { name });
+
 describe('ProcessAdminPhasePage', () => {
   it('shows the phase named in the URL with its kind and dates', () => {
     query.phases = [
@@ -267,6 +280,58 @@ describe('ProcessAdminPhasePage', () => {
           element.textContent === '“Review” has no end date yet.',
       ),
     ).toBeTruthy();
+  });
+
+  it('shows a results phase its display choice and saves the one picked', () => {
+    query.phases = [review, results];
+    renderPage('f0e1d2c3');
+
+    expect(
+      resultsOption(/^The full entries/).getAttribute('aria-checked'),
+    ).toBe('true');
+
+    fireEvent.click(resultsOption(/^Just the titles/));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-results',
+        data: { rules: { results: { display: 'titles' } } },
+      },
+    ]);
+  });
+
+  it('is clean again once the saved results display is picked back', () => {
+    query.phases = [review, results];
+    renderPage('f0e1d2c3');
+
+    fireEvent.click(resultsOption(/^Just the titles/));
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(resultsOption(/^The full entries/));
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('locks the results display of a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'later';
+    query.phases = [review, results, { ...vote, phaseId: 'later' }];
+    renderPage('f0e1d2c3');
+
+    fireEvent.click(resultsOption(/^Just the titles/));
+
+    expect(resultsOption(/^Just the titles/).getAttribute('aria-checked')).toBe(
+      'false',
+    );
+  });
+
+  it('shows the setup of other phases as still to come', () => {
+    query.phases = [review, vote];
+    renderPage('e5f6a7b8');
+
+    expect(screen.getByText('How voting works')).toBeTruthy();
+    expect(screen.getByText('Not ready to set up yet')).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toEqual([]);
   });
 
   it('says nothing about an earlier phase on the first one', () => {
