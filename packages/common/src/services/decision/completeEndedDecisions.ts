@@ -137,12 +137,12 @@ const completeDecisionWithLock = ({
 /**
  * An unconfirmed selection into the ended phase defers completion while an
  * admin can still act on it, because `submitManualSelection` needs a
- * published instance: picks held for approval, or a configured pipeline
- * whose candidates an admin can still select. An empty selection with
- * nothing left to pick can never be confirmed, so it does not hold the
- * decision open.
+ * published instance: picks held for approval, or candidates from the
+ * previous phase an admin can still select, pipeline or not. An empty
+ * selection with nothing left to pick can never be confirmed, so it does
+ * not hold the decision open.
  */
-const awaitsSelectionConfirmation = async ({
+export const awaitsSelectionConfirmation = async ({
   dbClient,
   instanceId,
   instanceData,
@@ -178,7 +178,7 @@ const awaitsSelectionConfirmation = async ({
   }
 
   const previousPhase = getPreviousPhases({ phases }, currentStateId).at(-1);
-  if (!previousPhase?.selectionPipeline) {
+  if (!previousPhase) {
     return false;
   }
 

@@ -628,6 +628,128 @@ describe.concurrent('completeEndedDecisions', () => {
     await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
   });
 
+  it('given an ended last phase entered without a pipeline while candidates remain, then the sweep waits for the manual selection', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+      processSchema: {
+        id: 'manual-no-pipeline',
+        version: '1.0.0',
+        name: 'Manual Without Pipeline',
+        phases: [
+          {
+            id: 'initial',
+            name: 'Initial Phase',
+            rules: {
+              proposals: { submit: true },
+              advancement: { method: 'manual' },
+            },
+          },
+          {
+            id: 'final',
+            name: 'Final Phase',
+            rules: { advancement: { method: 'manual' } },
+          },
+        ],
+      },
+    });
+    const instanceId = setup.instance.instance.id;
+
+    await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Unselected candidate' },
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    const advanced = await testData.advancePhase({
+      instanceId,
+      fromPhaseId: 'initial',
+      toPhaseId: 'final',
+    });
+    expect(advanced).toMatchObject({ conflict: false });
+    await setPhaseEndDate(instanceId, 'final', PAST);
+
+    const held = await completeEndedDecisions();
+    expect(held.failed).toBe(0);
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.PUBLISHED);
+
+    await db
+      .update(stateTransitionHistory)
+      .set({ selectionConfirmedAt: new Date() })
+      .where(
+        and(
+          eq(stateTransitionHistory.processInstanceId, instanceId),
+          eq(stateTransitionHistory.toStateId, 'final'),
+        ),
+      );
+
+    await completeEndedDecisions();
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
+  });
+
+  it('given a pending selection into the ended last phase, then a manual COMPLETED write is rejected', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+      processSchema: {
+        id: 'manual-no-pipeline-complete',
+        version: '1.0.0',
+        name: 'Manual Without Pipeline Complete',
+        phases: [
+          {
+            id: 'initial',
+            name: 'Initial Phase',
+            rules: {
+              proposals: { submit: true },
+              advancement: { method: 'manual' },
+            },
+          },
+          {
+            id: 'final',
+            name: 'Final Phase',
+            rules: { advancement: { method: 'manual' } },
+          },
+        ],
+      },
+    });
+    const instanceId = setup.instance.instance.id;
+
+    await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Pending pick' },
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    const advanced = await testData.advancePhase({
+      instanceId,
+      fromPhaseId: 'initial',
+      toPhaseId: 'final',
+    });
+    expect(advanced).toMatchObject({ conflict: false });
+    await setPhaseEndDate(instanceId, 'final', PAST);
+
+    await expect(
+      updateDecisionInstance({
+        instanceId,
+        status: ProcessStatus.COMPLETED,
+        user: setup.user,
+      }),
+    ).rejects.toThrow(ValidationError);
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.PUBLISHED);
+  });
+
   it('given an ended last phase whose pipeline had no candidates at all, then the sweep completes the decision', async ({
     task,
     onTestFinished,
