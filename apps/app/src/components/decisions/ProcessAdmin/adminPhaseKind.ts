@@ -1,10 +1,13 @@
 import type { DecisionPhase } from '@op/api/encoders';
 import {
+  getPhaseIndex,
   isDevelopPhase,
   isReviewPhase,
   isSubmitPhase,
   isVotingPhase,
 } from '@op/common/client';
+
+import type { ProcessAdminStatus } from './processAdminStatus';
 
 const ADD_PHASE_KINDS = [
   'Collect',
@@ -17,9 +20,6 @@ const ADD_PHASE_KINDS = [
 export type AdminPhaseKind = (typeof ADD_PHASE_KINDS)[number];
 
 type PhaseRules = NonNullable<DecisionPhase['rules']>;
-
-// A process collects once and reports once; the other kinds can repeat.
-const SINGLE_PHASE_KINDS: AdminPhaseKind[] = ['Collect', 'Results'];
 
 const PRESET_RULES: Record<AdminPhaseKind, PhaseRules> = {
   Collect: { proposals: { submit: true } },
@@ -45,16 +45,38 @@ export function getAdminPhaseKind(phase: DecisionPhase): AdminPhaseKind {
   return 'Results';
 }
 
+// A process collects once and reports once; the other kinds can repeat.
 export function getAddablePhaseKinds(
   phases: DecisionPhase[],
 ): AdminPhaseKind[] {
-  const present = new Set(phases.map(getAdminPhaseKind));
-  if (phases.some(isSubmitPhase)) {
-    present.add('Collect');
-  }
+  const collects = phases.some(isSubmitPhase);
+  const reports = phases.some(
+    (phase) => getAdminPhaseKind(phase) === 'Results',
+  );
 
   return ADD_PHASE_KINDS.filter(
-    (kind) => !(SINGLE_PHASE_KINDS.includes(kind) && present.has(kind)),
+    (kind) =>
+      !(kind === 'Collect' && collects) && !(kind === 'Results' && reports),
+  );
+}
+
+/** On a live process a new phase must land after the current one; a finished process takes none. */
+export function canAddPhase({
+  status,
+  phases,
+  currentStateId,
+}: {
+  status: ProcessAdminStatus;
+  phases: DecisionPhase[];
+  currentStateId: string | null | undefined;
+}): boolean {
+  if (status === 'draft') {
+    return true;
+  }
+
+  return (
+    status === 'live' &&
+    getPhaseIndex({ phases }, currentStateId ?? '') < getNewPhaseIndex(phases)
   );
 }
 

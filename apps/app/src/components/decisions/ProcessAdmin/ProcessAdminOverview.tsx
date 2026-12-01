@@ -33,10 +33,7 @@ import {
 } from '../OverviewPinnedResources';
 import { AdminEmptyState } from './AdminEmptyState';
 import { ProcessAdminAbout } from './ProcessAdminAbout';
-import {
-  ProcessAdminAddPhaseMenu,
-  useCreatePhase,
-} from './ProcessAdminAddPhaseMenu';
+import { ProcessAdminAddPhaseMenu } from './ProcessAdminAddPhaseMenu';
 import { ProcessAdminBanner } from './ProcessAdminBanner';
 import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
@@ -44,11 +41,12 @@ import { ProcessAdminOverviewSkeleton } from './ProcessAdminOverviewSkeleton';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
 import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
 import { ProcessAdminTitle } from './ProcessAdminTitle';
-import { getNewPhaseIndex } from './adminPhaseKind';
+import { canAddPhase } from './adminPhaseKind';
 import {
   type ProcessAdminStatus,
   getProcessAdminStatus,
 } from './processAdminStatus';
+import { useCreatePhase } from './useCreatePhase';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 
 interface ProcessAdminOverviewProps {
@@ -307,12 +305,6 @@ function ProcessAdminPhaseRail({
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
   const isEditing = isDraft || isEditingLaunched;
   const createPhase = useCreatePhase(slug);
-  // On a live process a new phase must land after the current one, so none can go in before a running results phase.
-  const canAddPhase =
-    isDraft ||
-    (status === 'live' &&
-      phases.findIndex((phase) => phase.phaseId === currentStateId) <
-        getNewPhaseIndex(phases));
 
   return (
     <section className="flex flex-col gap-4">
@@ -353,7 +345,8 @@ function ProcessAdminPhaseRail({
           isEditing={isEditing}
         />
       ) : null}
-      {canAddPhase && (isEditing || phases.length === 0) ? (
+      {canAddPhase({ status, phases, currentStateId }) &&
+      (isEditing || phases.length === 0) ? (
         <ProcessAdminAddPhaseMenu
           instanceId={instanceId}
           phases={phases}

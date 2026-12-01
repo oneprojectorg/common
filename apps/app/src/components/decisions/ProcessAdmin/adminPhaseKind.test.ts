@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type AdminPhaseKind,
+  canAddPhase,
   getAdminPhaseKind,
   getAddablePhaseKinds,
   getNewPhaseIndex,
@@ -115,4 +116,58 @@ describe('getNewPhaseIndex', () => {
   it('appends after a results phase that is not last', () => {
     expect(getNewPhaseIndex(phasesOf('Results', 'Vote'))).toBe(2);
   });
+});
+
+describe('canAddPhase', () => {
+  const collectThenResults = phasesOf('Collect', 'Results');
+
+  it('always takes an add on a draft', () => {
+    expect(
+      canAddPhase({
+        status: 'draft',
+        phases: collectThenResults,
+        currentStateId: 'phase-1',
+      }),
+    ).toBe(true);
+  });
+
+  it.each([
+    [
+      'the current phase is before a closing results phase',
+      collectThenResults,
+      'phase-0',
+    ],
+    ['there is no current phase', collectThenResults, null],
+    [
+      'the current phase is last and not results',
+      phasesOf('Collect', 'Vote'),
+      'phase-1',
+    ],
+  ])(
+    'takes an add on a live process when %s',
+    (_case, phases, currentStateId) => {
+      expect(canAddPhase({ status: 'live', phases, currentStateId })).toBe(
+        true,
+      );
+    },
+  );
+
+  it('takes no add on a live process whose results phase is running', () => {
+    expect(
+      canAddPhase({
+        status: 'live',
+        phases: collectThenResults,
+        currentStateId: 'phase-1',
+      }),
+    ).toBe(false);
+  });
+
+  it.each(['completed', 'cancelled'] as const)(
+    'takes no add on a %s process',
+    (status) => {
+      expect(canAddPhase({ status, phases: [], currentStateId: null })).toBe(
+        false,
+      );
+    },
+  );
 });

@@ -1,8 +1,6 @@
 'use client';
 
-import { trpc } from '@op/api/client';
 import type { DecisionPhase } from '@op/api/encoders';
-import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import {
   DropdownMenu,
@@ -10,7 +8,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
-import { toast } from '@op/sense/Toast';
 import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -21,6 +18,7 @@ import {
   getPhaseKindRules,
   isPhaseKindBlocked,
 } from './adminPhaseKind';
+import type { useCreatePhase } from './useCreatePhase';
 
 export function ProcessAdminAddPhaseMenu({
   instanceId,
@@ -84,22 +82,4 @@ export function ProcessAdminAddPhaseMenu({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
-
-/** Lives in the rail, which stays mounted, so closing and reopening Edit cannot pick again before the add lands. */
-export function useCreatePhase(slug: string) {
-  const t = useTranslations('decisions.processAdmin');
-  const utils = trpc.useUtils();
-
-  return trpc.decision.createPhase.useMutation({
-    scope: { id: `process-admin-save:${slug}` },
-    onSuccess: async () => {
-      toast.success(t('phaseAdded'));
-      await utils.decision.getDecisionBySlug.invalidate({ slug });
-    },
-    onError: (error) => {
-      logger.error('Phase create failed', { error });
-      toast.error(t('saveError'));
-    },
-  });
 }

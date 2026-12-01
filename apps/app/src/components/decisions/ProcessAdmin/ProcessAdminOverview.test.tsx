@@ -545,21 +545,15 @@ describe('ProcessAdminOverview', () => {
 
     await act(() => createPhase.succeed({ id: 'row-new' }));
     expect(toast.success).toHaveBeenCalledWith('Phase added.');
-    expect(utils.invalidate).toHaveBeenCalledWith({ slug: SLUG });
+    expect(utils.invalidate).toHaveBeenCalledWith({ slug: SLUG }, undefined, {
+      cancelRefetch: false,
+    });
   });
 
   it('hides the kinds a process can have only once, and holds Develop until something collects', async () => {
     seed({
       status: ProcessStatus.DRAFT,
-      phases: [
-        {
-          ...votePhase,
-          id: 'row-results',
-          phaseId: 'results',
-          name: 'Results',
-          rules: {},
-        },
-      ],
+      phases: [resultsPhase],
     });
     renderOverview();
     const user = userEvent.setup();
@@ -620,27 +614,6 @@ describe('ProcessAdminOverview', () => {
     );
   });
 
-  it.each([
-    [
-      'its current phase is before a closing results phase',
-      [phase, resultsPhase],
-      'submit',
-    ],
-    ['it has no current phase', [phase, resultsPhase], null],
-    ['its current phase is last and not results', [phase, ballotPhase], 'vote'],
-  ])(
-    'offers Add a phase on a live process when %s',
-    async (_case, phases, currentStateId) => {
-      seed({ phases, currentStateId });
-      renderOverview(true);
-      const user = userEvent.setup();
-
-      await user.click(screen.getByRole('button', { name: 'Edit phases' }));
-
-      expect(screen.getByRole('button', { name: 'Add a phase' })).toBeTruthy();
-    },
-  );
-
   it.each([ProcessStatus.COMPLETED, ProcessStatus.CANCELLED])(
     'offers no add on a %s process',
     async (status) => {
@@ -660,8 +633,8 @@ describe('ProcessAdminOverview', () => {
 
   it('offers no add on a live process whose results phase is running', async () => {
     seed({
-      phases: [phase, { ...votePhase, rules: {} }],
-      currentStateId: 'vote',
+      phases: [phase, resultsPhase],
+      currentStateId: 'results',
     });
     renderOverview(true);
     const user = userEvent.setup();
