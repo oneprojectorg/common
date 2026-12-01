@@ -17,6 +17,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import {
   getAddablePhaseKinds,
+  getNewPhaseIndex,
   getPhaseKindRules,
   isPhaseKindBlocked,
 } from './adminPhaseKind';
@@ -68,7 +69,7 @@ export function ProcessAdminAddPhaseMenu({
                 createPhase.mutate({
                   instanceId,
                   name: label,
-                  sortOrder: phases.length,
+                  sortOrder: getNewPhaseIndex(phases),
                   data: { rules: getPhaseKindRules(kind) },
                 })
               }

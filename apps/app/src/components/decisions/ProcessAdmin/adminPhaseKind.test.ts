@@ -4,6 +4,7 @@ import {
   type AdminPhaseKind,
   getAdminPhaseKind,
   getAddablePhaseKinds,
+  getNewPhaseIndex,
   getPhaseKindRules,
   isPhaseKindBlocked,
 } from './adminPhaseKind';
@@ -80,5 +81,16 @@ describe('isPhaseKindBlocked', () => {
   it('never blocks the other kinds', () => {
     expect(isPhaseKindBlocked([], 'Review')).toBe(false);
     expect(isPhaseKindBlocked([], 'Collect')).toBe(false);
+  });
+});
+
+describe('getNewPhaseIndex', () => {
+  it('appends at the end', () => {
+    expect(getNewPhaseIndex([])).toBe(0);
+    expect(getNewPhaseIndex(phasesOf('Collect', 'Vote'))).toBe(2);
+  });
+
+  it('goes in before a closing results phase, so results stays last', () => {
+    expect(getNewPhaseIndex(phasesOf('Collect', 'Vote', 'Results'))).toBe(2);
   });
 });

@@ -63,6 +63,15 @@ export function getAddablePhaseKinds(
   );
 }
 
+/** Where a new phase goes: at the end, but before a results phase, which stays last. */
+export function getNewPhaseIndex(phases: DecisionPhase[]): number {
+  const last = phases.at(-1);
+
+  return last && getAdminPhaseKind(last) === 'Results'
+    ? phases.length - 1
+    : phases.length;
+}
+
 /** Develop works on what a collecting phase took in, so it waits for one. */
 export function isPhaseKindBlocked(
   phases: DecisionPhase[],

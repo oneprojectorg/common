@@ -338,6 +338,7 @@ const developPhase = {
   endDate: '2026-02-28T00:00:00.000Z',
   rules: { proposals: { develop: true } },
 };
+const ballotPhase = { ...votePhase, rules: { voting: { submit: true } } };
 const editorHref = (phaseSlug: string) =>
   `/en/decisions/${SLUG}/manage/phase/${phaseSlug}`;
 
@@ -504,7 +505,7 @@ describe('ProcessAdminOverview', () => {
     expect(screen.getByRole('button', { name: 'Add a phase' })).toBeTruthy();
     unmount();
 
-    seed({ phases: [phase, votePhase], currentStateId: 'vote' });
+    seed({ phases: [phase, ballotPhase], currentStateId: 'submit' });
     renderOverview(true);
     const user = userEvent.setup();
     expect(screen.queryByRole('button', { name: 'Add a phase' })).toBeNull();
@@ -514,7 +515,7 @@ describe('ProcessAdminOverview', () => {
   });
 
   it('appends the picked kind at the end with its capabilities', async () => {
-    seed({ status: ProcessStatus.DRAFT, phases: [phase, votePhase] });
+    seed({ status: ProcessStatus.DRAFT, phases: [phase, ballotPhase] });
     renderOverview();
     const user = userEvent.setup();
 
@@ -570,7 +571,7 @@ describe('ProcessAdminOverview', () => {
   });
 
   it('keeps Add a phase busy across Done and Edit while an add is in flight', async () => {
-    seed({ phases: [votePhase], currentStateId: 'vote' });
+    seed({ phases: [ballotPhase], currentStateId: 'vote' });
     renderOverview(true);
     const user = userEvent.setup();
 
@@ -587,6 +588,47 @@ describe('ProcessAdminOverview', () => {
         .getByRole('button', { name: /^Add a phase/ })
         .getAttribute('aria-busy'),
     ).toBe('true');
+  });
+
+  it('adds a phase before the results phase, which stays last', async () => {
+    const resultsPhase = {
+      ...votePhase,
+      id: 'row-results',
+      slug: 'f3a4b5c6',
+      phaseId: 'results',
+      name: 'Results',
+      rules: {},
+    };
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [
+        { ...phase, rules: { proposals: { submit: true } } },
+        resultsPhase,
+      ],
+    });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Vote' }));
+
+    expect(createPhase.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ sortOrder: 1 }),
+      {},
+    );
+  });
+
+  it('offers no add on a live process whose results phase is running', async () => {
+    seed({
+      phases: [phase, { ...votePhase, rules: {} }],
+      currentStateId: 'vote',
+    });
+    renderOverview(true);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+
+    expect(screen.queryByRole('button', { name: 'Add a phase' })).toBeNull();
   });
 
   it('toasts and logs when adding a phase fails', async () => {

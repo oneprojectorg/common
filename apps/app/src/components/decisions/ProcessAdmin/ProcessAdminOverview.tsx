@@ -44,6 +44,7 @@ import { ProcessAdminOverviewSkeleton } from './ProcessAdminOverviewSkeleton';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
 import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
 import { ProcessAdminTitle } from './ProcessAdminTitle';
+import { getNewPhaseIndex } from './adminPhaseKind';
 import {
   type ProcessAdminStatus,
   getProcessAdminStatus,
@@ -305,6 +306,11 @@ function ProcessAdminPhaseRail({
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
   const isEditing = isDraft || isEditingLaunched;
   const createPhase = useCreatePhase(slug);
+  // On a live process a new phase must land after the current one, so none can go in before a running results phase.
+  const canAddPhase =
+    isDraft ||
+    phases.findIndex((phase) => phase.phaseId === currentStateId) <
+      getNewPhaseIndex(phases);
 
   return (
     <section className="flex flex-col gap-4">
@@ -345,7 +351,7 @@ function ProcessAdminPhaseRail({
           isEditing={isEditing}
         />
       ) : null}
-      {isEditing || phases.length === 0 ? (
+      {canAddPhase && (isEditing || phases.length === 0) ? (
         <ProcessAdminAddPhaseMenu
           instanceId={instanceId}
           phases={phases}
