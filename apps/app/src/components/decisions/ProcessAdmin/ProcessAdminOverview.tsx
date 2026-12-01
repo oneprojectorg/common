@@ -9,7 +9,6 @@ import type { ProcessInstance } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
-import { StatusBadge } from '@op/sense/StatusBadge';
 import { useRouter } from 'next/navigation';
 import {
   Suspense,
@@ -19,7 +18,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { LuArrowLeft, LuPencil } from 'react-icons/lu';
+import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 import { Link } from '@/lib/i18n/routing';
@@ -36,17 +35,14 @@ import {
 import { AdminEmptyState } from './AdminEmptyState';
 import { ProcessAdminAbout } from './ProcessAdminAbout';
 import { ProcessAdminBanner } from './ProcessAdminBanner';
-import { ProcessAdminLaunchButton } from './ProcessAdminLaunchButton';
+import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { ProcessAdminOverviewSkeleton } from './ProcessAdminOverviewSkeleton';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
-import { ProcessAdminSettingsDialog } from './ProcessAdminSettingsDialog';
 import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
 import { ProcessAdminTitle } from './ProcessAdminTitle';
-import { ProcessAdminsDialog } from './ProcessAdminsDialog';
 import {
   type ProcessAdminStatus,
-  STATUS_BADGE_VARIANT,
   getProcessAdminStatus,
 } from './processAdminStatus';
 
@@ -76,10 +72,9 @@ export function ProcessAdminOverview({
     <APIErrorBoundary
       fallbacks={{
         default: () => (
-          <div className="flex min-h-dvh flex-col bg-background">
-            <ProcessAdminTopBar slug={slug} />
+          <ProcessAdminFrame slug={slug}>
             <ProcessAdminLoadError subject="overview" />
-          </div>
+          </ProcessAdminFrame>
         ),
       }}
     >
@@ -108,11 +103,10 @@ function ProcessAdminOverviewSuspense({
   useRefreshWhenOpenInputsChange(instance);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
-      <ProcessAdminTopBar
-        slug={slug}
-        process={{ name: decisionProfile.name, instance }}
-      />
+    <ProcessAdminFrame
+      slug={slug}
+      process={{ name: decisionProfile.name, instance }}
+    >
       <main className="flex flex-col">
         <ProcessAdminHero
           slug={slug}
@@ -159,80 +153,7 @@ function ProcessAdminOverviewSuspense({
           />
         </div>
       </main>
-    </div>
-  );
-}
-
-function ProcessAdminTopBar({
-  slug,
-  process,
-}: {
-  slug: string;
-  /** Omitted when the process failed to load: the bar then shows no badge and no actions. */
-  process?: { name: string; instance: ProcessInstance };
-}) {
-  const t = useTranslations('decisions.processAdmin');
-  const statusLabels: Record<ProcessAdminStatus, string> = {
-    draft: t('statusDraft'),
-    live: t('statusLive'),
-    completed: t('statusCompleted'),
-    cancelled: t('statusCancelled'),
-  };
-  const status = process
-    ? getProcessAdminStatus(process.instance.status)
-    : undefined;
-
-  let actions: ReactNode = null;
-  if (process && status === 'draft') {
-    const { instance } = process;
-    actions = (
-      <>
-        {instance.profileId ? (
-          <ProcessAdminsDialog profileId={instance.profileId} />
-        ) : null}
-        <ProcessAdminLaunchButton />
-      </>
-    );
-  } else if (process && status === 'live') {
-    actions = (
-      <>
-        <ProcessAdminSettingsDialog
-          slug={slug}
-          name={process.name}
-          instance={process.instance}
-        />
-        <ButtonLink href={`/decisions/${slug}`} variant="link">
-          {t('viewProcess')}
-        </ButtonLink>
-      </>
-    );
-  } else if (process) {
-    actions = (
-      <ButtonLink href={`/decisions/${slug}`} variant="link">
-        {t('viewProcess')}
-      </ButtonLink>
-    );
-  }
-
-  return (
-    <header className="sticky top-0 z-30 border-b bg-accent">
-      <div className="flex h-14 items-center gap-3 px-4 md:px-6">
-        <div className="flex flex-1 justify-start">
-          <ButtonLink href={`/decisions/${slug}/edit`} variant="link">
-            <LuArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden />
-            {t('backToEditor')}
-          </ButtonLink>
-        </div>
-        {status ? (
-          <StatusBadge variant={STATUS_BADGE_VARIANT[status]} icon={false}>
-            {statusLabels[status]}
-          </StatusBadge>
-        ) : null}
-        <div className="flex flex-1 items-center justify-end gap-3">
-          {actions}
-        </div>
-      </div>
-    </header>
+    </ProcessAdminFrame>
   );
 }
 

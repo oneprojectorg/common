@@ -1,19 +1,8 @@
 import { ProcessStatus } from '@op/api/encoders';
-import type { StatusBadgeProps } from '@op/sense/StatusBadge';
 
 import { hasFirstPhaseStarted } from '../hasFirstPhaseStarted';
 
 export type ProcessAdminStatus = 'draft' | 'live' | 'completed' | 'cancelled';
-
-export const STATUS_BADGE_VARIANT: Record<
-  ProcessAdminStatus,
-  NonNullable<StatusBadgeProps['variant']>
-> = {
-  draft: 'inactive',
-  live: 'success',
-  completed: 'inactive',
-  cancelled: 'alert',
-};
 
 /** A missing or unknown status reads as the column default, `draft`. */
 export function getProcessAdminStatus(

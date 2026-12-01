@@ -11,6 +11,7 @@ import { redirect } from 'next/navigation';
 
 import { PolicyReacceptanceModal } from '@/components/PolicyReacceptanceModal';
 import { SidebarNav } from '@/components/SidebarNav';
+import { SIDEBAR_NAV_STYLE } from '@/components/SidebarNav/sidebarNavStyle';
 import { SiteHeader } from '@/components/SiteHeader';
 import { AppLayout } from '@/components/layout/split/AppLayout';
 
@@ -49,7 +50,7 @@ const AppRoot = async ({ children }: { children: React.ReactNode }) => {
         <PolicyReacceptanceModal />
         <SidebarProvider
           defaultOpen={isSidebarOpen}
-          style={{ '--sidebar-width': '19rem' } as React.CSSProperties}
+          style={SIDEBAR_NAV_STYLE}
           className="min-h-0 flex-1 flex-col overflow-hidden"
         >
           <SiteHeader />
@@ -58,7 +59,7 @@ const AppRoot = async ({ children }: { children: React.ReactNode }) => {
             // Only the main well scrolls, so the sidebar's scroll can't chain into the page.
             className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background sm:flex-row"
           >
-            <SidebarNav />
+            <SidebarNav borderless />
             <SidebarInset className="min-h-0 overflow-y-auto">
               <AppLayout>{children}</AppLayout>
             </SidebarInset>
