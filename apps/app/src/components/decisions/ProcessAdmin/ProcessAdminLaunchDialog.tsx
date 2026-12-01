@@ -36,7 +36,20 @@ export function ProcessAdminLaunchDialog({
   isOpen,
   onOpenChange,
 }: ProcessAdminLaunchDialogProps) {
-  const saveInstance = useSaveInstance(slug);
+  const t = useTranslations('decisions.processAdmin');
+  const posthog = usePostHog();
+  const saveInstance = useSaveInstance(slug, {
+    onSaved: (saved) => {
+      if (!saved.didPublish) {
+        return;
+      }
+      posthog.capture(
+        'process_launch_confirmed',
+        getDecisionCommonProperties({ decisionInstanceId: instanceId }),
+      );
+      toast.success(t('launchSucceeded'));
+    },
+  });
 
   return (
     <Dialog
@@ -73,28 +86,14 @@ function LaunchForm({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
-  const posthog = usePostHog();
   const [chosenPrivate, setChosenPrivate] = useState(isPrivate);
 
   const launch = () => {
-    saveInstance.mutate(
-      {
-        instanceId,
-        status: ProcessStatus.PUBLISHED,
-        config: { isPrivate: chosenPrivate },
-      },
-      {
-        onSuccess: (saved) => {
-          if (saved.didPublish) {
-            posthog.capture(
-              'process_launch_confirmed',
-              getDecisionCommonProperties({ decisionInstanceId: instanceId }),
-            );
-          }
-          toast.success(t('launchSucceeded'));
-        },
-      },
-    );
+    saveInstance.mutate({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+      config: { isPrivate: chosenPrivate },
+    });
   };
 
   return (

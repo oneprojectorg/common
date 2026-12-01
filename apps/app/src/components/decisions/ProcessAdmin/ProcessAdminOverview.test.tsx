@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -1009,6 +1010,22 @@ describe('ProcessAdminOverview', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
     expect(updateInstance.mutate).not.toHaveBeenCalled();
+  });
+
+  it('closes the launch dialog when a refetch leaves the first phase unready', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    const { rerender } = renderOverview();
+    await user.click(screen.getByRole('button', { name: 'Launch process' }));
+    expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
+
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, endDate: null }],
+    });
+    rerender(overview());
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('opens no launch dialog while the first phase is not ready', async () => {
