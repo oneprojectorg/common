@@ -26,6 +26,7 @@ import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
 import { assertVoterCostField } from './assertVoterCostField';
 import { parseComposedTemplateType } from './composeInstanceTemplate';
+import { awaitsSelectionConfirmation } from './completeEndedDecisions';
 import { createTransitionsForProcess } from './createTransitionsForProcess';
 import { sendDecisionInvites } from './decisionInvites';
 import {
@@ -215,6 +216,7 @@ export const updateDecisionInstance = async ({
     // Fail closed: a decision completes only when the completion rule holds,
     // or any later phase edit would silently reopen it.
     if (status === ProcessStatus.COMPLETED) {
+      const { currentStateId } = locked;
       const nextPhases = saved.phases
         ? saved.phases.map(toInstanceDataPhase)
         : await getPhases({
@@ -222,14 +224,28 @@ export const updateDecisionInstance = async ({
             db: tx,
           });
       if (
+        !currentStateId ||
         !isDecisionComplete({
           phases: nextPhases,
-          currentStateId: locked.currentStateId,
+          currentStateId,
           now: new Date().toISOString(),
         })
       ) {
         throw new ValidationError(
           'A decision completes only in its ended last phase',
+        );
+      }
+      if (
+        await awaitsSelectionConfirmation({
+          dbClient: tx,
+          instanceId,
+          instanceData: locked.instanceData,
+          currentStateId,
+          phases: nextPhases,
+        })
+      ) {
+        throw new ValidationError(
+          'The selection into the last phase awaits an admin confirmation',
         );
       }
     }
