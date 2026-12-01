@@ -52,6 +52,8 @@ export const sendReviewSubmittedNotification = inngest.createFunction(
 
     const { proposal, processInstance } = assignment;
 
+    // A completion receipt for the reviewer's own submission: it bypasses
+    // the notification-preference filter on purpose.
     const owners = await step.run('get-reviewer-recipients', () =>
       listIndividualProfileRecipients(assignment.reviewerProfileId),
     );

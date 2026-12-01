@@ -1,4 +1,7 @@
-import { listProcessParticipants } from '@op/common';
+import {
+  filterByNotificationPreference,
+  listProcessParticipants,
+} from '@op/common';
 import { selectEmailRecipients } from '@op/common/client';
 import { OPURLConfig } from '@op/core';
 import { db } from '@op/db/client';
@@ -78,7 +81,11 @@ export const sendDecisionUpdateNotification = inngest.createFunction(
     // Process-profile members alone miss public submitters, who are the
     // majority of an open process — same audience as phase transitions.
     const participants = await step.run('get-participants', async () =>
-      listProcessParticipants({ processInstanceId }),
+      filterByNotificationPreference({
+        recipients: await listProcessParticipants({ processInstanceId }),
+        category: 'processUpdates',
+        channel: 'email',
+      }),
     );
 
     // Include the author when they are a participant so they also receive

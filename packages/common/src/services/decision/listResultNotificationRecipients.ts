@@ -12,6 +12,7 @@ import {
   type EmailRecipient,
   listMemberProfileRecipientsByProfile,
 } from '../email/recipients';
+import { filterByNotificationPreference } from '../user/notificationPreferences';
 import {
   getAttachedProposalIds,
   getProposalIdsForPhase,
@@ -143,6 +144,15 @@ export async function listResultNotificationRecipients({
   const audiences = await listMemberProfileRecipientsByProfile(
     reachable.map(({ profileId }) => profileId),
   );
+  const enabledAuthUserIds = new Set(
+    (
+      await filterByNotificationPreference({
+        recipients: [...audiences.values()].flat(),
+        category: 'processUpdates',
+        channel: 'email',
+      })
+    ).map(({ authUserId }) => authUserId),
+  );
   const names = await readAuthorNames(
     [...audiences.values()].flat().map(({ authUserId }) => authUserId),
   );
@@ -155,7 +165,9 @@ export async function listResultNotificationRecipients({
     toRecipients({
       proposal,
       allocated: allocatedByProposalId.get(proposal.id),
-      audience: audiences.get(proposal.profileId) ?? [],
+      audience: (audiences.get(proposal.profileId) ?? []).filter(
+        ({ authUserId }) => enabledAuthUserIds.has(authUserId),
+      ),
       names,
       phase,
     }),

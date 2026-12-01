@@ -14,11 +14,21 @@ import { type ReactNode, useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import type {
-  NotificationChannels,
-  NotificationPreferences,
+export type NotificationTopic =
+  | 'replies'
+  | 'follows'
+  | 'processUpdates'
+  | 'relationshipRequests';
+
+export interface NotificationChannels {
+  email: boolean;
+  sms: boolean;
+}
+
+export type NotificationPreferences = Record<
   NotificationTopic,
-} from './useSettingsMockState';
+  NotificationChannels
+>;
 
 interface NotificationSettingsProps {
   email: string | null;
@@ -76,7 +86,11 @@ export const NotificationSettings = ({
           />
         ))}
       </div>
-      {phone ? null : (
+      {phone ? (
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t('smsComingSoon')}
+        </p>
+      ) : (
         <p className="mt-2 text-sm text-muted-foreground">
           {t.rich('addPhoneForTexts', { link: accountLink })}
         </p>
@@ -128,9 +142,11 @@ const NotificationRow = ({
             />
           ) : null}
           {hasPhone ? (
+            // Disabled until the senders honour the stored preference (ADR 0004).
             <ChannelSwitch
               label={t('smsLabel')}
               checked={channels.sms}
+              disabled
               onCheckedChange={(enabled) => onChange('sms', enabled)}
             />
           ) : null}
@@ -143,10 +159,13 @@ const NotificationRow = ({
 const ChannelSwitch = ({
   label,
   checked,
+  disabled = false,
   onCheckedChange,
 }: {
   label: string;
   checked: boolean;
+  /** Greys the switch out. Omit for an editable channel. */
+  disabled?: boolean;
   onCheckedChange: (checked: boolean) => void;
 }) => {
   const id = useId();
@@ -156,7 +175,12 @@ const ChannelSwitch = ({
       <FieldLabel htmlFor={id} className="font-normal">
         {label}
       </FieldLabel>
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
+      <Switch
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onCheckedChange}
+      />
     </Field>
   );
 };

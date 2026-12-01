@@ -1,4 +1,7 @@
-import { listMemberProfileRecipients } from '@op/common';
+import {
+  filterByNotificationPreference,
+  listMemberProfileRecipients,
+} from '@op/common';
 import { selectEmailRecipients } from '@op/common/client';
 import { OPURLConfig } from '@op/core';
 import { db } from '@op/db/client';
@@ -59,7 +62,13 @@ export const sendProposalSubmittedNotification = inngest.createFunction(
 
     // Step 2: Get all collaborator addresses
     const collaborators = await step.run('get-collaborators', async () =>
-      listMemberProfileRecipients(proposalData.proposalProfileId),
+      filterByNotificationPreference({
+        recipients: await listMemberProfileRecipients(
+          proposalData.proposalProfileId,
+        ),
+        category: 'proposalsAndComments',
+        channel: 'email',
+      }),
     );
 
     const recipients = selectEmailRecipients(collaborators);

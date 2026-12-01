@@ -2258,7 +2258,11 @@
     "deleteAccountTitle": "অ্যাকাউন্ট মুছুন",
     "deleteAccountHint": "এতে আপনার প্রোফাইল এবং অ্যাকাউন্ট সরিয়ে ফেলা হয়।",
     "deleteAccountConfirmTitle": "আপনার অ্যাকাউন্ট মুছবেন?",
-    "deleteAccountConfirmBody": "আপনার প্রোফাইল এবং অ্যাকাউন্ট সরিয়ে ফেলা হবে। এটি ফেরানো যাবে না।"
+    "deleteAccountConfirmBody": "আপনার প্রোফাইল এবং অ্যাকাউন্ট সরিয়ে ফেলা হবে। এটি ফেরানো যাবে না।",
+    "savingStatus": "সংরক্ষণ হচ্ছে…",
+    "savedStatus": "সংরক্ষিত",
+    "saveErrorStatus": "আপনার পরিবর্তন সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+    "smsComingSoon": "এসএমএস বিজ্ঞপ্তি শীঘ্রই আসছে।"
   },
   "Alpha": "আলফা",
   "Exit": "প্রস্থান"

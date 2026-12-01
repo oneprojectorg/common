@@ -1,4 +1,5 @@
 import {
+  filterByNotificationPreference,
   listOrganizationProfileRecipients,
   listProfileRecipients,
 } from '@op/common';
@@ -101,15 +102,22 @@ export const sendPostCommentNotification = inngest.createFunction(
     // `profileId` null; the linked organization owns them.
     const recipients = selectEmailRecipients(
       await step.run('get-recipients', async () => {
-        if (parent.recipientId && parent.recipientType) {
-          return listProfileRecipients({
-            id: parent.recipientId,
-            type: parent.recipientType,
-          });
-        }
-        return parentOrgLink
-          ? listOrganizationProfileRecipients(parentOrgLink.orgProfileId)
-          : [];
+        const candidates =
+          parent.recipientId && parent.recipientType
+            ? await listProfileRecipients({
+                id: parent.recipientId,
+                type: parent.recipientType,
+              })
+            : parentOrgLink
+              ? await listOrganizationProfileRecipients(
+                  parentOrgLink.orgProfileId,
+                )
+              : [];
+        return filterByNotificationPreference({
+          recipients: candidates,
+          category: 'proposalsAndComments',
+          channel: 'email',
+        });
       }),
     );
 

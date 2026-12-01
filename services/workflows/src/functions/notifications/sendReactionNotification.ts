@@ -1,4 +1,5 @@
 import {
+  filterByNotificationPreference,
   listOrganizationProfileRecipients,
   listProfileRecipients,
 } from '@op/common';
@@ -109,9 +110,13 @@ export const sendReactionNotification = inngest.createFunction(
       if (data.postProfileId && data.postAuthorType) {
         return {
           recipientName: data.postAuthorName,
-          candidates: await listProfileRecipients({
-            id: data.postProfileId,
-            type: data.postAuthorType,
+          candidates: await filterByNotificationPreference({
+            recipients: await listProfileRecipients({
+              id: data.postProfileId,
+              type: data.postAuthorType,
+            }),
+            category: 'proposalsAndComments',
+            channel: 'email',
           }),
         };
       }
@@ -119,7 +124,13 @@ export const sendReactionNotification = inngest.createFunction(
       return {
         recipientName: data.orgProfileName,
         candidates: data.orgProfileId
-          ? await listOrganizationProfileRecipients(data.orgProfileId)
+          ? await filterByNotificationPreference({
+              recipients: await listOrganizationProfileRecipients(
+                data.orgProfileId,
+              ),
+              category: 'proposalsAndComments',
+              channel: 'email',
+            })
           : [],
       };
     });

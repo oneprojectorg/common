@@ -19,7 +19,7 @@ import { LuX } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { AccountSettings } from './AccountSettings';
-import { NotificationSettings } from './NotificationSettings';
+import { NotificationSettingsPane } from './NotificationSettingsPane';
 import { PrivacySettings } from './PrivacySettings';
 import { YourDataSettings } from './YourDataSettings';
 import { useSettingsMockState } from './useSettingsMockState';
@@ -127,11 +127,9 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
             />
           </TabsContent>
           <TabsContent value="notifications" className={PANEL_CLASS_NAME}>
-            <NotificationSettings
+            <NotificationSettingsPane
               email={settings.email}
               phone={settings.phone}
-              notifications={settings.notifications}
-              setNotification={settings.setNotification}
               onGoToAccount={goToAccount}
             />
           </TabsContent>

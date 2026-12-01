@@ -2258,7 +2258,11 @@
     "deleteAccountTitle": "Supprimer le compte",
     "deleteAccountHint": "Cela supprime votre profil et votre compte.",
     "deleteAccountConfirmTitle": "Supprimer votre compte ?",
-    "deleteAccountConfirmBody": "Votre profil et votre compte seront supprimés. Cette action est irréversible."
+    "deleteAccountConfirmBody": "Votre profil et votre compte seront supprimés. Cette action est irréversible.",
+    "savingStatus": "Enregistrement…",
+    "savedStatus": "Enregistré",
+    "saveErrorStatus": "Nous n’avons pas pu enregistrer votre modification. Réessayez.",
+    "smsComingSoon": "Les notifications par SMS arrivent bientôt."
   },
   "Alpha": "Alpha",
   "Exit": "Quitter"
