@@ -20,7 +20,10 @@ import { assertProposalDevelopAccess } from './assertProposalDevelopAccess';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getPhases } from './instancePhases';
-import { parseProposalData } from './proposalDataSchema';
+import {
+  parseProposalData,
+  schemaAllowsMultipleSelection,
+} from './proposalDataSchema';
 import { resolveDocumentFieldValues } from './proposalListPreview';
 import {
   type ProposalReadContext,
@@ -421,8 +424,9 @@ const getProposalIdsByPhase = async ({
   );
 
 /**
- * The document assembled under the proposal's own template. No document, or
- * one that cannot be fetched, gives no data; the other inputs still fill it.
+ * The document assembled under the proposal's own template, with its stored
+ * category. No document, or one that cannot be fetched, gives only the stored
+ * category; the other inputs still fill the target.
  */
 const getAssembledProposalData = async ({
   instance,
@@ -453,6 +457,12 @@ const getAssembledProposalData = async ({
 
   return new Map(
     proposals.map((proposal) => {
+      const proposalTemplate = templateFor(proposal.id);
+      const storedCategory = getStoredCategory({
+        proposalTemplate,
+        proposalData: proposal.proposalData,
+      });
+
       const document = documents.get(proposal.id);
       if (document?.type === 'unavailable') {
         logger.warn(
@@ -461,21 +471,47 @@ const getAssembledProposalData = async ({
             proposalId: proposal.id,
           },
         );
-        return [proposal.id, {}];
+        return [proposal.id, storedCategory];
       }
       if (document?.type !== 'json') {
-        return [proposal.id, {}];
+        return [proposal.id, storedCategory];
       }
 
-      const proposalTemplate = templateFor(proposal.id);
       return [
         proposal.id,
-        resolveDocumentFieldValues({
-          fragments: document.fragments,
-          proposalTemplate,
-          keys: Object.keys(proposalTemplate?.properties ?? {}),
-        }),
+        {
+          ...resolveDocumentFieldValues({
+            fragments: document.fragments,
+            proposalTemplate,
+            keys: Object.keys(proposalTemplate?.properties ?? {}),
+          }),
+          ...storedCategory,
+        },
       ];
     }),
   );
+};
+
+/**
+ * The server derives a category (from a location boundary) into
+ * `proposal_data` only, never into the document, so the stored value wins, as
+ * in `validateProposalAgainstTemplate`.
+ */
+const getStoredCategory = ({
+  proposalTemplate,
+  proposalData,
+}: {
+  proposalTemplate: ProposalTemplateSchema | null;
+  proposalData: unknown;
+}): { category?: string | string[] } => {
+  const categorySchema = proposalTemplate?.properties?.category;
+  const categories = parseProposalData(proposalData).category;
+  if (!categorySchema || categories.length === 0) {
+    return {};
+  }
+  return {
+    category: schemaAllowsMultipleSelection(categorySchema)
+      ? categories
+      : categories[0],
+  };
 };

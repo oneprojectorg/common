@@ -78,6 +78,19 @@ const moneyField = {
   },
 } as const;
 
+const categoryField = {
+  type: 'array',
+  'x-format': 'dropdown',
+  items: {
+    type: 'string',
+    oneOf: [
+      { const: 'Parks', title: 'Parks' },
+      { const: 'Streets', title: 'Streets' },
+    ],
+  },
+  uniqueItems: true,
+} as const;
+
 const GENERATED_KEY = 'f0a8a062';
 
 const submissionForm = {
@@ -87,6 +100,7 @@ const submissionForm = {
     title: { type: 'string', 'x-format': 'short-text' },
     summary: { type: 'string', 'x-format': 'long-text' },
     location: locationField,
+    category: categoryField,
     [GENERATED_KEY]: { type: 'string', 'x-format': 'short-text' },
   },
 } as const;
@@ -118,6 +132,7 @@ const ballotForm = {
     location: locationField,
     budget: moneyField,
     description: { type: 'string', 'x-format': 'long-text' },
+    category: categoryField,
   },
 } as const;
 
@@ -741,6 +756,41 @@ describe.concurrent('getDevelopPrefill', () => {
       title: 'Splash pad',
       description: 'Summary of Splash pad',
     });
+  });
+
+  it('given a proposal whose category is stored but not in its document, when the prefill maps the category, then it fills the stored category', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, createSubmittedProposal } =
+      await seedDevelopDecision(testData);
+    const proposal = await createSubmittedProposal({ title: 'Pocket park' });
+    await db
+      .update(proposalsTable)
+      .set({
+        proposalData: {
+          ...parseProposalData(proposal.proposalData),
+          category: ['Parks'],
+        },
+      })
+      .where(eq(proposalsTable.id, proposal.id));
+
+    const result = await getDevelopPrefill({
+      instanceId,
+      inputs: [{ type: 'proposal', phaseId: SUBMISSION, id: proposal.id }],
+      target: { type: 'proposal', phaseId: BALLOT },
+      mappings: [
+        {
+          from: submissionRef,
+          to: ballotRef,
+          fields: [{ from: 'category', to: 'category' }],
+        },
+      ],
+      user: setup.user,
+    });
+
+    expect(result).toEqual({ data: { category: ['Parks'] } });
   });
 
   it('given a hidden proposal, when a caller with only Develop Proposals builds the prefill from it, then it is refused as not found while the instance admin still gets the data', async ({
