@@ -2269,7 +2269,7 @@
     "phoneSendHint": "A megerősítéshez SMS-ben küldünk egy 6 jegyű kódot erre a számra.",
     "sendCodeAction": "Kód küldése",
     "emailCodeLabel": "Írja be a 6 jegyű kódot, amelyet a(z) <value>{email}</value> címre küldtünk.",
-    "emailCurrentCodeLabel": "Most írja be a jelenlegi címére (<value>{email}</value>) küldött 6 számjegyű kódot.",
+    "emailCurrentCodeLabel": "Most írja be a 6 jegyű kódot, amelyet a jelenlegi címére (<value>{email}</value>) küldtünk.",
     "phoneCodeLabel": "Írja be a 6 jegyű kódot, amelyet SMS-ben küldtünk a(z) <value>{phone}</value> számra.",
     "resendPrompt": "Nem kapta meg?",
     "resendCodeAction": "Kód újraküldése",

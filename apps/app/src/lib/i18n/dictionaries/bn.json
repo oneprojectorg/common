@@ -2269,7 +2269,7 @@
     "phoneSendHint": "এটি নিশ্চিত করতে আমরা এই নম্বরে একটি ৬-সংখ্যার কোড টেক্সট করব।",
     "sendCodeAction": "কোড পাঠান",
     "emailCodeLabel": "আমরা <value>{email}</value>-এ যে ৬-সংখ্যার কোড পাঠিয়েছি, সেটি লিখুন।",
-    "emailCurrentCodeLabel": "এখন আপনার বর্তমান ঠিকানা <value>{email}</value>-এ পাঠানো ৬ সংখ্যার কোডটি লিখুন।",
+    "emailCurrentCodeLabel": "এখন আপনার বর্তমান ঠিকানা <value>{email}</value>-এ পাঠানো ৬-সংখ্যার কোডটি লিখুন।",
     "phoneCodeLabel": "আমরা <value>{phone}</value>-এ যে ৬-সংখ্যার কোড টেক্সট করেছি, সেটি লিখুন।",
     "resendPrompt": "কোড পাননি?",
     "resendCodeAction": "কোড আবার পাঠান",

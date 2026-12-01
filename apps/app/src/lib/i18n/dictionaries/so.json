@@ -2269,7 +2269,7 @@
     "phoneSendHint": "Waxaan lambarkan fariin qoraal ah ugu diri doonnaa koodh ka kooban 6 tiro si aan u xaqiijinno.",
     "sendCodeAction": "Dir koodhka",
     "emailCodeLabel": "Geli koodhka ka kooban 6 tiro ee aan u dirnay <value>{email}</value>.",
-    "emailCurrentCodeLabel": "Hadda geli koodhka 6-god ah ee aan u dirnay cinwaankaaga hadda jira <value>{email}</value>.",
+    "emailCurrentCodeLabel": "Hadda geli koodhka ka kooban 6 tiro ee aan u dirnay cinwaankaaga hadda jira <value>{email}</value>.",
     "phoneCodeLabel": "Geli koodhka ka kooban 6 tiro ee aan fariin qoraal ah ugu dirnay <value>{phone}</value>.",
     "resendPrompt": "Ma aadan helin?",
     "resendCodeAction": "Dib u dir koodhka",
