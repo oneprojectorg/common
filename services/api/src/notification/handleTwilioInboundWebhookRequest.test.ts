@@ -204,7 +204,7 @@ describe('handleTwilioInboundWebhookRequest', () => {
     expect(response).toEqual({ status: 200, body: '<Response></Response>' });
   });
 
-  it('given the sms-commands flag is off, when a confirmed number texts a command, then the reply stays empty', async ({
+  it.sequential('given the sms-commands flag is off, when a confirmed number texts a command, then the reply stays empty', async ({
     task,
     onTestFinished,
   }) => {
@@ -227,7 +227,7 @@ describe('handleTwilioInboundWebhookRequest', () => {
     expect(mockGetAllFlags).toHaveBeenCalled();
   });
 
-  it('given the flag lookup fails, when a confirmed number texts a command, then no ack promises a reply', async ({
+  it.sequential('given the flag lookup fails, when a confirmed number texts a command, then no ack promises a reply', async ({
     task,
     onTestFinished,
   }) => {

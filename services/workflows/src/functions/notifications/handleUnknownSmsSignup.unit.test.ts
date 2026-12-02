@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@op/common', async () => {
   const { parseProposalCodes } = await vi.importActual<
-    typeof import('../../../../../packages/common/src/services/sms/parseProposalCodes')
+    Pick<typeof import('@op/common'), 'parseProposalCodes'>
   >('@op/common/src/services/sms/parseProposalCodes');
   class ValidationError extends Error {}
   return {
