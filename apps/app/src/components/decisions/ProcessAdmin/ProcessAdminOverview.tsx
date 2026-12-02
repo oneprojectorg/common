@@ -351,6 +351,7 @@ function ProcessAdminPhaseRail({
           instanceId={instanceId}
           phases={phases}
           createPhase={createPhase}
+          onAdd={() => setIsEditingLaunched(true)}
         />
       ) : null}
     </section>

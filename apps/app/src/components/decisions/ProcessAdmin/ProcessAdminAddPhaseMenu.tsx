@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
+import { cn } from '@op/sense/lib/utils';
 import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -24,10 +25,12 @@ export function ProcessAdminAddPhaseMenu({
   instanceId,
   phases,
   createPhase,
+  onAdd,
 }: {
   instanceId: string;
   phases: DecisionPhase[];
   createPhase: ReturnType<typeof useCreatePhase>;
+  onAdd: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const addable = getAddablePhaseKinds(phases);
@@ -39,7 +42,10 @@ export function ProcessAdminAddPhaseMenu({
         render={
           <Button
             variant={isEmpty ? 'default' : 'link'}
-            className={isEmpty ? 'w-full' : 'w-fit'}
+            className={cn(
+              isEmpty ? 'w-full' : 'w-fit',
+              'aria-disabled:opacity-80',
+            )}
             loading={createPhase.isPending}
             focusableWhenDisabled
           />
@@ -58,14 +64,15 @@ export function ProcessAdminAddPhaseMenu({
               key={kind}
               disabled={isBlocked}
               className={isBlocked ? 'items-start' : undefined}
-              onClick={() =>
+              onClick={() => {
+                onAdd();
                 createPhase.mutate({
                   instanceId,
                   name: label,
                   sortOrder: getNewPhaseIndex(phases),
                   data: { rules: getPhaseKindRules(kind) },
-                })
-              }
+                });
+              }}
             >
               <span className="flex flex-col">
                 {label}

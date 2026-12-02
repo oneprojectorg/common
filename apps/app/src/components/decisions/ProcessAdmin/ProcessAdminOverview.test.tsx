@@ -610,6 +610,28 @@ describe('ProcessAdminOverview', () => {
     expect(createPhase.mutate).not.toHaveBeenCalled();
   });
 
+  it('keeps Add a phase and its focus after the first add on a live process', async () => {
+    seed({});
+    const { rerender } = renderOverview();
+    const user = userEvent.setup();
+
+    screen.getByRole('button', { name: 'Add a phase' }).focus();
+    await user.keyboard('{Enter}');
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Collect input' }),
+    );
+    const trigger = screen.getByRole('button', { name: /^Add a phase/ });
+    trigger.focus();
+
+    await act(() => createPhase.succeed({ id: 'row-new' }));
+    seed({ phases: [{ ...phase, rules: { proposals: { submit: true } } }] });
+    rerender(overview());
+
+    expect(screen.getByRole('button', { name: 'Add a phase' })).toBe(trigger);
+    expect(document.activeElement).toBe(trigger);
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+  });
+
   it('keeps Add a phase busy across Done and Edit while an add is in flight', async () => {
     seed({ phases: [ballotPhase], currentStateId: 'vote' });
     renderOverview(true);
