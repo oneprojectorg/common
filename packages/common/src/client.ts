@@ -6,6 +6,7 @@ export * from './services/decision/proposalDataSchema';
 export * from './services/decision/schemas/reviews';
 export * from './services/decision/schemas/developSources';
 export * from './services/decision/schemas/processCategory';
+export * from './services/decision/schemas/proposalExportReviewFields';
 export {
   phaseIdSchema,
   instanceRefSchema,

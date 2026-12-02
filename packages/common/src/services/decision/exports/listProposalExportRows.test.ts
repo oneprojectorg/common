@@ -3,9 +3,9 @@ import {
   createProposalReview,
 } from '@op/common/testing';
 import { ProposalReviewState } from '@op/db/schema';
-import type { ProposalExportReviewField } from '@op/events';
 import { describe, expect, it } from 'vitest';
 
+import type { ProposalExportReviewField } from '../schemas/proposalExportReviewFields';
 import type { RubricTemplateSchema } from '../types';
 import type { ProposalForExport } from './generateProposalsCsv';
 import { listProposalExportRows } from './listProposalExportRows';

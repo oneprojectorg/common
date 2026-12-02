@@ -13,6 +13,7 @@ import {
   normalizeProposalCategories,
   type ProposalData,
   parseProposalData,
+  schemaHasOptions,
 } from '../proposalDataSchema';
 import {
   collectProposalBodyDoc,
@@ -530,16 +531,12 @@ function resolveReviewAnswerValues({
         }
       }
     }
+    // Answers picked from options are short; free answers can hold commas.
     values[column.key] = [...texts].join(
-      isFreeTextField(column.fieldSchema) ? '\n' : ', ',
+      schemaHasOptions(column.fieldSchema) ? ', ' : '\n',
     );
   }
   return values;
-}
-
-function isFreeTextField(schema: XFormatPropertySchema | undefined): boolean {
-  const format = schema?.['x-format'];
-  return format === 'long-text' || format === 'short-text';
 }
 
 const PROPOSAL_COLUMNS = [

@@ -1,11 +1,11 @@
 import { db } from '@op/db/client';
 import { ProposalReviewState } from '@op/db/schema';
-import type { ProposalExportReviewField } from '@op/events';
 import { z } from 'zod';
 
 import { NotFoundError } from '../../../utils';
 import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
 import { getPhases } from '../instancePhases';
+import type { ProposalExportReviewField } from '../schemas/proposalExportReviewFields';
 import {
   type RubricReviewData,
   rubricReviewDataSchema,
@@ -13,7 +13,6 @@ import {
 } from '../schemas/reviews';
 import type { RubricTemplateSchema } from '../types';
 import { getPhaseRubricTemplate } from '../utils/phaseTemplates';
-import { EXPORT_REVIEW_QUERY_CHUNK_SIZE } from './constants';
 
 export interface ReviewPhaseForExport {
   phaseId: string;
@@ -49,7 +48,7 @@ export const listReviewAnswersForExport = async ({
   reviewFields,
 }: {
   processInstanceId: string;
-  proposalIds: readonly string[];
+  proposalIds: string[];
   /** Rubric fields to export; one that no rubric has is ignored. Absent: every field. Empty: reads nothing. */
   reviewFields?: readonly ProposalExportReviewField[];
 }): Promise<ReviewAnswersForExport> => {
@@ -104,39 +103,27 @@ export const listReviewAnswersForExport = async ({
     return { phases: [], reviewsByProposalId: new Map() };
   }
 
-  const reviewsByProposalId = new Map<string, SubmittedReviewAnswers[]>();
-
-  for (
-    let start = 0;
-    start < proposalIds.length;
-    start += EXPORT_REVIEW_QUERY_CHUNK_SIZE
-  ) {
-    const rows = await db.query.proposalReviews.findMany({
-      where: {
-        state: ProposalReviewState.SUBMITTED,
-        assignment: {
-          processInstanceId,
-          phaseId: { in: rubricPhases.map((phase) => phase.phaseId) },
-          proposalId: {
-            in: proposalIds.slice(
-              start,
-              start + EXPORT_REVIEW_QUERY_CHUNK_SIZE,
-            ),
-          },
-        },
+  const rows = await db.query.proposalReviews.findMany({
+    where: {
+      state: ProposalReviewState.SUBMITTED,
+      assignment: {
+        processInstanceId,
+        phaseId: { in: rubricPhases.map((phase) => phase.phaseId) },
+        proposalId: { in: proposalIds },
       },
-      columns: { reviewData: true },
-      with: { assignment: { columns: { proposalId: true, phaseId: true } } },
-    });
+    },
+    columns: { reviewData: true },
+    with: { assignment: { columns: { proposalId: true, phaseId: true } } },
+  });
 
-    for (const row of rows) {
-      const reviews = reviewsByProposalId.get(row.assignment.proposalId) ?? [];
-      reviews.push({
-        phaseId: row.assignment.phaseId,
-        answers: rubricReviewDataSchema.parse(row.reviewData).answers,
-      });
-      reviewsByProposalId.set(row.assignment.proposalId, reviews);
-    }
+  const reviewsByProposalId = new Map<string, SubmittedReviewAnswers[]>();
+  for (const row of rows) {
+    const reviews = reviewsByProposalId.get(row.assignment.proposalId) ?? [];
+    reviews.push({
+      phaseId: row.assignment.phaseId,
+      answers: rubricReviewDataSchema.parse(row.reviewData).answers,
+    });
+    reviewsByProposalId.set(row.assignment.proposalId, reviews);
   }
 
   return { phases: rubricPhases, reviewsByProposalId };

@@ -1,5 +1,5 @@
 import { exportProposals } from '@op/common';
-import { proposalExportReviewFieldsSchema } from '@op/events';
+import { proposalExportReviewFieldsSchema } from '@op/common/client';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';

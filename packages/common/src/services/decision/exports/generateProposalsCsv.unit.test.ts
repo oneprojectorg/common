@@ -90,7 +90,7 @@ const rubric: RubricTemplateSchema = {
         { const: 'no', title: 'No' },
       ],
     },
-    notes: { type: 'string', title: 'Notes', 'x-format': 'long-text' },
+    notes: { type: 'string', title: 'Notes' },
   },
   'x-field-order': ['feasible', 'topic', 'notes'],
 };
