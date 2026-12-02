@@ -66,10 +66,10 @@ describe('a browse page', () => {
         ],
         hasMore: true,
         heading: 'District 5 has 35 proposals. First 1:',
-        footer: 'Reply MORE for the rest, or INFO plus a code.',
+        footer: 'Reply MORE for the rest, or INFO plus a number.',
       }),
     ).toEqual([
-      'District 5 has 35 proposals. First 1:\n214 Fifth Ave crosswalk lighting ($85,000)\nReply MORE for the rest, or INFO plus a code.',
+      'District 5 has 35 proposals. First 1:\n214 Fifth Ave crosswalk lighting ($85,000)\nReply MORE for the rest, or INFO plus a number.',
     ]);
   });
 });
@@ -83,13 +83,13 @@ describe('browse refusals', () => {
 
   it('given a code that is not on the ballot, then the text repeats the code and points at PROPOSALS', () => {
     expect(formatSmsProposalNotOnBallot(999)).toBe(
-      'No proposal with code 999 is on your ballot. Text PROPOSALS to browse the ballot.',
+      'No proposal with number 999 is on your ballot. Text PROPOSALS to browse the ballot.',
     );
   });
 
   it('given the shared number, then the PROPOSALS hint carries the decision slug', () => {
     expect(formatSmsProposalNotOnBallot(999, 'park-funding')).toBe(
-      'No proposal with code 999 is on your ballot. Text PROPOSALS park-funding to browse the ballot.',
+      'No proposal with number 999 is on your ballot. Text PROPOSALS park-funding to browse the ballot.',
     );
   });
 
@@ -103,10 +103,10 @@ describe('browse refusals', () => {
 describe('browse footers', () => {
   it('then the last page and the end of the browse both name picking as the next step', () => {
     expect(SMS_BROWSE_LAST_FOOTER).toBe(
-      'Text a code to pick it, or INFO plus a code for details.',
+      'Text a number to pick it, or INFO plus a number for details.',
     );
     expect(SMS_BROWSE_END_MESSAGE).toBe(
-      'That was the last page. Text a code to pick, or PROPOSALS to start again.',
+      'That was the last page. Text a number to pick, or PROPOSALS to start again.',
     );
   });
 });

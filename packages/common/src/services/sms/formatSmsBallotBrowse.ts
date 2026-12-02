@@ -3,16 +3,16 @@ import { clipSmsText } from './text';
 const SMS_DECISION_NAME_LENGTH = 80;
 
 export const SMS_BROWSE_MORE_FOOTER =
-  'Reply MORE for the rest, or INFO plus a code.';
+  'Reply MORE for the rest, or INFO plus a number.';
 export const SMS_BROWSE_LAST_FOOTER =
-  'Text a code to pick it, or INFO plus a code for details.';
+  'Text a number to pick it, or INFO plus a number for details.';
 export const SMS_BROWSE_START_MESSAGE = 'Text PROPOSALS to start browsing.';
 export const SMS_BROWSE_END_MESSAGE =
-  'That was the last page. Text a code to pick, or PROPOSALS to start again.';
+  'That was the last page. Text a number to pick, or PROPOSALS to start again.';
 export const SMS_PROPOSALS_NEEDS_DECISION_MESSAGE =
   'Text PROPOSALS and a decision name, for example PROPOSALS columbus.';
 export const SMS_INFO_NEEDS_CODE_MESSAGE =
-  'Text INFO and a proposal code, for example INFO 214.';
+  'Text INFO and a proposal number, for example INFO 214.';
 export const SMS_INFO_NEEDS_DECISION_MESSAGE =
   'Text PROPOSALS first so INFO knows which decision.';
 
@@ -52,4 +52,4 @@ export const formatSmsProposalNotOnBallot = (
   code: number,
   slug?: string | null,
 ): string =>
-  `No proposal with code ${code} is on your ballot. Text PROPOSALS${slug ? ` ${slug}` : ''} to browse the ballot.`;
+  `No proposal with number ${code} is on your ballot. Text PROPOSALS${slug ? ` ${slug}` : ''} to browse the ballot.`;

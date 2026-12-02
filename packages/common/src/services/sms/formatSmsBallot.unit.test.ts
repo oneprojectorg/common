@@ -33,7 +33,7 @@ describe('formatSmsPicksAdded', () => {
       [
         'Pick 1: "Fifth Ave crosswalk lighting" ($85,000).',
         '$915,000 left.',
-        'Text another code, LIST to see your ballot, or DONE to review.',
+        'Text another number, LIST to see your ballot, or DONE to review.',
       ].join('\n'),
     ]);
   });
@@ -90,7 +90,7 @@ describe('formatSmsPickOverBudget', () => {
     ).toEqual([
       [
         '"Main St resurfacing" costs $600,000. You have $525,000 left.',
-        'Reply REMOVE plus a code to make room, or pick a smaller project.',
+        'Reply REMOVE plus a number to make room, or pick a smaller project.',
       ].join('\n'),
     ]);
   });
@@ -150,7 +150,7 @@ describe('formatSmsBallot', () => {
         review: false,
       }),
     ).toEqual([
-      'Your Park Funding ballot:\n1. 101 Fifth Ave crosswalk lighting $85,000.\n$85,000 allocated, $915,000 unspent.\nText DONE to review, or a code to add.',
+      'Your Park Funding ballot:\n1. 101 Fifth Ave crosswalk lighting $85,000.\n$85,000 allocated, $915,000 unspent.\nText DONE to review, or a number to add.',
     ]);
   });
 
@@ -166,7 +166,7 @@ describe('formatSmsBallot', () => {
         review: false,
       }),
     ).toEqual([
-      'Your District 5 ballot:\n1. Uncoded project.\nText DONE to review, or a code to add.',
+      'Your District 5 ballot:\n1. Uncoded project.\nText DONE to review, or a number to add.',
     ]);
   });
 
@@ -180,7 +180,7 @@ describe('formatSmsBallot', () => {
         review: true,
       }),
     ).toEqual([
-      'Your ballot is empty. Text a code from your guide, or PROPOSALS to browse.',
+      'Your ballot is empty. Text a number from your guide, or PROPOSALS to browse.',
     ]);
   });
 });
@@ -190,11 +190,11 @@ describe('pick changes', () => {
     expect(
       formatSmsPickRemoved({ title: 'Tree planting', remaining: '$1,000,000' }),
     ).toBe(
-      'Removed "Tree planting". $1,000,000 left. Text a code to add, or DONE to review.',
+      'Removed "Tree planting". $1,000,000 left. Text a number to add, or DONE to review.',
     );
     expect(
       formatSmsPickRemoved({ title: 'Tree planting', remaining: null }),
-    ).toBe('Removed "Tree planting". Text a code to add, or DONE to review.');
+    ).toBe('Removed "Tree planting". Text a number to add, or DONE to review.');
   });
 
   it('given a moved or repeated pick, then the text names its position and points at LIST', () => {
@@ -228,10 +228,10 @@ describe('submit replies', () => {
 
   it('given an empty SUBMIT, then the hint carries the slug on the shared number and drops it on the line', () => {
     expect(formatSmsBallotEmptySubmit(null)).toBe(
-      'Your ballot is empty. Text PROPOSALS to browse, then a code to pick.',
+      'Your ballot is empty. Text PROPOSALS to browse, then a number to pick.',
     );
     expect(formatSmsBallotEmptySubmit('park-funding')).toBe(
-      'Your ballot is empty. Text PROPOSALS park-funding to browse, then a code to pick.',
+      'Your ballot is empty. Text PROPOSALS park-funding to browse, then a number to pick.',
     );
   });
 
@@ -245,7 +245,7 @@ describe('submit replies', () => {
 describe('formatSmsNotOnYourBallot', () => {
   it('given a code that is not a pick, then the text repeats the code and points at LIST', () => {
     expect(formatSmsNotOnYourBallot(999)).toBe(
-      'No pick with code 999 is on your ballot. Text LIST to see your picks.',
+      'No pick with number 999 is on your ballot. Text LIST to see your picks.',
     );
   });
 });
