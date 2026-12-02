@@ -885,7 +885,6 @@ describe('handleSMSCommand registration over SMS', () => {
     await expect(
       getUserLocale({ authUserId: member.authUserId }),
     ).resolves.toBe('es');
-    // The digit never reached the address resolver.
     await expect(
       findVoterEnrolment({
         processInstanceId: instanceId,

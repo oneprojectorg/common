@@ -184,8 +184,6 @@ describe('handleUnknownSmsSignup against the database', () => {
     const line = await createBoundLine(task.id, onTestFinished);
     const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
 
-    // The digit reply is handled by handleSMSCommand, which the flag gates,
-    // so a menu sent while commands are off would go unanswered.
     const { result } = await t.execute({
       events: [smsInboundEvent({ from: phone, to: line })],
       steps: [

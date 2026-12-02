@@ -6,9 +6,6 @@ interface SmsLanguageOption {
   name: string;
 }
 
-// Product-facing contract: the digits appear on printed material, so the
-// order must not change after launch. Each language is named in itself so
-// the menu is readable before a choice is made.
 export const SMS_LANGUAGE_MENU: ReadonlyArray<SmsLanguageOption> = [
   { digit: 1, locale: 'en', name: 'English' },
   { digit: 2, locale: 'es', name: 'Español' },

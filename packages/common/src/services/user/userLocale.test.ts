@@ -94,8 +94,6 @@ describe.concurrent('userLocale', () => {
     const testData = new TestProfileUserDataManager(task.id, onTestFinished);
     const { authUserId } = await testData.createStandaloneUser();
 
-    // An Inngest step whose result is lost after the UPDATE commits re-runs
-    // with the same input; the retry must reach the first attempt's result.
     await expect(
       applyInitialUserLocale({ authUserId, locale: 'es' }),
     ).resolves.toEqual({ applied: true, locale: 'es' });
