@@ -236,7 +236,9 @@ published source lags its declared dependency versions. Reapply if you re-run
 - `calendar.tsx` — `locale` and `numerals` default to the nearest
   `CalendarLocaleProvider`, so month and weekday names follow the page
   without each caller passing them. Without a provider it needs a `locale`
-  prop, or it throws.
+  prop, or it throws in development.
+- `calendar.tsx` — the month dropdown falls back to `en-US`, not the browser
+  language, when no locale is set, so it matches the English grid.
 - `dialog.tsx`, `alert-dialog.tsx` — the backdrop is rendered with `forceRender`.
   Base UI skips the backdrop of a nested dialog by default, which left the
   parent dialog undimmed behind the child.

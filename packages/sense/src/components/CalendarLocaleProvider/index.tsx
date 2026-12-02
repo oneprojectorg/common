@@ -13,13 +13,9 @@ interface CalendarLocale {
 const CalendarLocaleContext = React.createContext<CalendarLocale | null>(null);
 
 /**
- * Sets the locale and digits for every `Calendar` and date picker below it,
- * the way `DirectionProvider` sets their direction. A `locale` or `numerals`
- * prop on a single picker still wins.
- *
- * Required: a picker with neither this provider nor a `locale` prop throws,
- * so a screen that forgets it fails in development instead of reading typed
- * dates in the wrong order. Mount it with no `locale` for English.
+ * Sets the locale and digits for every `Calendar` and date picker below it; a
+ * prop on one picker still wins. A picker with neither this nor a `locale`
+ * prop throws in development and falls back to English in production.
  */
 function CalendarLocaleProvider({
   locale,
@@ -37,7 +33,7 @@ function CalendarLocaleProvider({
 
 function useCalendarLocaleContext(hasLocaleProp: boolean): CalendarLocale {
   const context = React.useContext(CalendarLocaleContext);
-  if (!context && !hasLocaleProp) {
+  if (!context && !hasLocaleProp && process.env.NODE_ENV !== 'production') {
     throw new Error(
       'A sense calendar or date picker needs a CalendarLocaleProvider above it or a locale prop.',
     );

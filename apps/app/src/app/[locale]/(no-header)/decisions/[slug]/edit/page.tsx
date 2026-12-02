@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { forbidden, notFound } from 'next/navigation';
 
 import { getTranslations } from '@/lib/i18n';
-import { AppCalendarLocaleProvider } from '@/lib/i18n/CalendarLocaleProvider';
+import { AppCalendarLocaleProvider } from '@/lib/i18n/AppCalendarLocaleProvider';
 
 import { ProcessBuilderAutosaveProvider } from '@/components/decisions/ProcessBuilder/ProcessBuilderAutosaveContext';
 import { ProcessBuilderEditArea } from '@/components/decisions/ProcessBuilder/ProcessBuilderEditArea';
