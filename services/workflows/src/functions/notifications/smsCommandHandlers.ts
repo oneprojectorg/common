@@ -518,9 +518,6 @@ export const freeText: SmsCommandHandler = async (context) => {
     return sendSmsHelp(deliver, line !== null);
   }
 
-  // A bare menu digit is the signup language menu's reply. The write is gated
-  // on `locale IS NULL`, so it applies at most once; afterwards the digit
-  // falls through to the usual free-text handling.
   const languagePick = parseSmsLanguageSelection(address);
   if (languagePick !== null) {
     const selection = await step.run('apply-language-selection', () =>

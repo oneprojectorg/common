@@ -30,7 +30,6 @@ describe('parseSmsLanguageSelection', () => {
     expect(parseSmsLanguageSelection('1 2')).toBeNull();
     expect(parseSmsLanguageSelection('one')).toBeNull();
     expect(parseSmsLanguageSelection('')).toBeNull();
-    // Numeric strings of 3+ digits belong to the proposal-code grammar.
     expect(parseSmsLanguageSelection('123')).toBeNull();
   });
 });
