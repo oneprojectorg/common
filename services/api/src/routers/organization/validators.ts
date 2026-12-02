@@ -66,7 +66,15 @@ export const baseOrganizationSchema = z.object({
 });
 
 // Create organization schema - some fields required, others optional
+/** Where the user created the organization, sent as the analytics `source`. */
+export const organizationSetupSourceSchema = z.enum([
+  'onboarding',
+  'create_menu',
+]);
+
 export const createOrganizationInputSchema = baseOrganizationSchema.extend({
+  /** Absent from clients built before the field existed; the event then has no `source`. */
+  source: organizationSetupSourceSchema.optional(),
   name: z
     .string()
     .min(1, {

@@ -51,7 +51,7 @@ describeAccessTierGating('organization.create', {
 });
 
 describe('organization.create', () => {
-  it('reports organisation setup complete for the new organization', async ({
+  it('reports organisation setup complete with where the organization was created', async ({
     onTestFinished,
   }) => {
     const caller = await createGatingCallers(onTestFinished).networkJwt();
@@ -63,6 +63,7 @@ describe('organization.create', () => {
     const organization = await caller.organization.create({
       ...input,
       orgType: 'other',
+      source: 'create_menu',
     });
     onTestFinished(async () => {
       const [createdOrganization] = await db
@@ -80,7 +81,7 @@ describe('organization.create', () => {
     expect(mockCapture).toHaveBeenCalledWith({
       distinctId: account.authUserId,
       event: 'organisation_setup_complete',
-      properties: { organization_id: organization.id },
+      properties: { organization_id: organization.id, source: 'create_menu' },
     });
   });
 });
