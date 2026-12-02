@@ -321,11 +321,22 @@ export const vote: SmsCommandHandler = async (context) => {
         budget: decision.budget,
       };
     }
+    // Start the registration here rather than in a second step: on a retry
+    // after the start committed, the pending read above routes to the
+    // pending kinds, whose replies match the started ones.
+    const started = await startVoterEnrolment({
+      processInstanceId: decision.instanceId,
+      authUserId: account.authUserId,
+    });
     return {
-      kind: 'start' as const,
+      kind: 'started' as const,
       name: decision.name,
-      instanceId: decision.instanceId,
-      rule,
+      attestation: rule.attestation,
+      waitingOn: await pendingEnrolmentStep({
+        processInstanceId: decision.instanceId,
+        taxonomyTermId: started.taxonomyTermId,
+        rule,
+      }),
     };
   });
 
@@ -405,30 +416,20 @@ export const vote: SmsCommandHandler = async (context) => {
         }),
         message: 'already enrolled',
       });
-    case 'start':
+    case 'started':
       break;
   }
 
-  const { rule, instanceId, name } = resolved;
-  const { waitingOn } = await step.run('start-enrolment', async () => {
-    const started = await startVoterEnrolment({
-      processInstanceId: instanceId,
-      authUserId: account.authUserId,
-    });
-    return {
-      waitingOn: await pendingEnrolmentStep({
-        processInstanceId: instanceId,
-        taxonomyTermId: started.taxonomyTermId,
-        rule,
-      }),
-    };
-  });
-
-  if (waitingOn === 'awaiting_agree') {
-    return resendAttestation(name, rule.attestation, null, 'attestation sent');
+  if (resolved.waitingOn === 'awaiting_agree') {
+    return resendAttestation(
+      resolved.name,
+      resolved.attestation,
+      null,
+      'attestation sent',
+    );
   }
 
-  return enrolmentWelcome(name);
+  return enrolmentWelcome(resolved.name);
 };
 
 export const agree: SmsCommandHandler = async (context) => {
@@ -442,7 +443,10 @@ export const agree: SmsCommandHandler = async (context) => {
       message: 'nothing to affirm',
     });
 
-  const resolved = await step.run('resolve-agree-context', async () => {
+  // One step resolves the pending registration and affirms it. On a retry
+  // after the affirmation committed, the gate reads 'nothing' - the same
+  // reply a second AGREE text gets today.
+  const resolved = await step.run('affirm-attestation', async () => {
     const pending = await findPendingVoterEnrolment({
       authUserId: account.authUserId,
     });
@@ -467,8 +471,12 @@ export const agree: SmsCommandHandler = async (context) => {
     if (waitingOn !== 'awaiting_agree') {
       return { kind: 'nothing' as const };
     }
+    await affirmVoterAttestation({
+      processInstanceId: pending.processInstanceId,
+      authUserId: account.authUserId,
+    });
     return {
-      kind: 'affirm' as const,
+      kind: 'affirmed' as const,
       instanceId: pending.processInstanceId,
       termLabel: pending.termLabel,
       name: decision.name,
@@ -480,13 +488,6 @@ export const agree: SmsCommandHandler = async (context) => {
   if (resolved.kind === 'nothing') {
     return nothingToAffirm();
   }
-
-  await step.run('affirm-attestation', () =>
-    affirmVoterAttestation({
-      processInstanceId: resolved.instanceId,
-      authUserId: account.authUserId,
-    }),
-  );
 
   return deliverAll({
     deliver,
