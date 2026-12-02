@@ -507,7 +507,7 @@ export const agree: SmsCommandHandler = async (context) => {
 // belongs to another decision, so one unfinished registration elsewhere never
 // swallows a vote here.
 export const freeText: SmsCommandHandler = async (context) => {
-  const { step, account, line, deliver, geocode } = context;
+  const { step, line, deliver } = context;
   const address = context.body?.trim();
 
   if (!address) {
@@ -516,56 +516,87 @@ export const freeText: SmsCommandHandler = async (context) => {
 
   const codes = parseProposalCodes(address);
 
-  const codesOrHelp = () =>
-    codes ? pickByCodes(context, codes) : sendSmsHelp(deliver, line !== null);
-
-  const resolved = await step.run('resolve-free-text-context', async () => {
-    const pending = await findPendingVoterEnrolment({
-      authUserId: account.authUserId,
-    });
-    const pendingElsewhere =
-      line !== null &&
-      pending !== null &&
-      pending.processInstanceId !== line.instanceId;
-    if (!pending || (codes && pendingElsewhere)) {
-      return { kind: 'codes_or_help' as const };
-    }
-    const decision = await swallowUnreadable(() =>
-      describeEnrolmentDecision({
-        instanceId: pending.processInstanceId,
-        authUserId: account.authUserId,
-      }),
-    );
-    const rule = decision?.enrolment;
-    if (!decision || !rule || !decision.votingOpen) {
-      return { kind: 'help' as const };
-    }
-    const waitingOn = await pendingEnrolmentStep({
-      processInstanceId: pending.processInstanceId,
-      taxonomyTermId: pending.taxonomyTermId,
-      rule,
-    });
-    if (waitingOn !== 'awaiting_address') {
-      return { kind: 'codes_or_help' as const };
-    }
-    return {
-      kind: 'awaiting_address' as const,
-      instanceId: pending.processInstanceId,
-      name: decision.name,
-      attestation: rule.attestation,
-    };
-  });
-
-  if (resolved.kind === 'codes_or_help') {
-    return codesOrHelp();
+  if (codes) {
+    const outcome = await pickByCodes(context, codes);
+    return outcome.kind === 'awaiting_address'
+      ? resolveAddress(context, address, outcome)
+      : outcome.result;
   }
-  if (resolved.kind === 'help') {
+
+  const resolved = await step.run('resolve-free-text-context', () =>
+    resolveFreeTextGate(context, null),
+  );
+
+  if (resolved.kind !== 'awaiting_address') {
     return sendSmsHelp(deliver, line !== null);
   }
 
+  return resolveAddress(context, address, resolved);
+};
+
+type FreeTextGate =
+  | { kind: 'none' }
+  | { kind: 'help' }
+  | {
+      kind: 'awaiting_address';
+      instanceId: string;
+      name: string;
+      attestation: string;
+    };
+
+// 'awaiting_address' when a pending registration waits for an address,
+// 'help' when the pending decision is unusable, 'none' when free text
+// falls through to codes or help. Runs inside a caller's step.
+const resolveFreeTextGate = async (
+  { account, line }: Pick<SmsCommandContext, 'account' | 'line'>,
+  codes: number[] | null,
+): Promise<FreeTextGate> => {
+  const pending = await findPendingVoterEnrolment({
+    authUserId: account.authUserId,
+  });
+  const pendingElsewhere =
+    line !== null &&
+    pending !== null &&
+    pending.processInstanceId !== line.instanceId;
+  if (!pending || (codes && pendingElsewhere)) {
+    return { kind: 'none' };
+  }
+  const decision = await swallowUnreadable(() =>
+    describeEnrolmentDecision({
+      instanceId: pending.processInstanceId,
+      authUserId: account.authUserId,
+    }),
+  );
+  const rule = decision?.enrolment;
+  if (!decision || !rule || !decision.votingOpen) {
+    return { kind: 'help' };
+  }
+  const waitingOn = await pendingEnrolmentStep({
+    processInstanceId: pending.processInstanceId,
+    taxonomyTermId: pending.taxonomyTermId,
+    rule,
+  });
+  if (waitingOn !== 'awaiting_address') {
+    return { kind: 'none' };
+  }
+  return {
+    kind: 'awaiting_address',
+    instanceId: pending.processInstanceId,
+    name: decision.name,
+    attestation: rule.attestation,
+  };
+};
+
+const resolveAddress = async (
+  context: SmsCommandContext,
+  address: string,
+  pending: { instanceId: string; name: string; attestation: string },
+): Promise<SmsCommandResult> => {
+  const { step, account, deliver, geocode } = context;
+
   const resolution = await step.run('resolve-address', () =>
     resolveVoterAddress({
-      processInstanceId: resolved.instanceId,
+      processInstanceId: pending.instanceId,
       authUserId: account.authUserId,
       address,
       geocode,
@@ -594,7 +625,7 @@ export const freeText: SmsCommandHandler = async (context) => {
         deliver,
         stepId: 'send-address-outside',
         label: 'Address outside reply',
-        bodies: formatSmsAddressOutside(resolved.name),
+        bodies: formatSmsAddressOutside(pending.name),
         message: 'address outside',
       });
     case 'resolved':
@@ -604,8 +635,8 @@ export const freeText: SmsCommandHandler = async (context) => {
         label: 'Attestation reply',
         bodies: formatSmsAddressResolved({
           termLabel: resolution.boundary?.name ?? null,
-          decisionName: resolved.name,
-          attestation: resolved.attestation,
+          decisionName: pending.name,
+          attestation: pending.attestation,
         }),
         message: 'address resolved',
       });
@@ -1091,13 +1122,31 @@ const resolveBallotTarget = (
 ): Promise<BallotTarget> =>
   context.step.run('resolve-ballot-target', () => findBallotTarget(context));
 
+type PickOutcome =
+  | { kind: 'done'; result: SmsCommandResult }
+  | {
+      kind: 'awaiting_address';
+      instanceId: string;
+      name: string;
+      attestation: string;
+    };
+
+// One step resolves the registration gate, the ballot guards and the pick
+// mutation together: every extra step is one more Inngest re-invocation
+// between the member's text and the reply. The mutation is transactional,
+// so a retry of this step re-runs the reads and the insert as one unit,
+// exactly as a retry of the former separate mutation step did.
 const pickByCodes = async (
   context: SmsCommandContext,
   codes: number[],
-): Promise<SmsCommandResult> => {
+): Promise<PickOutcome> => {
   const { step, account, deliver, line } = context;
 
-  const resolved = await step.run('resolve-pick-context', async () => {
+  const resolved = await step.run('apply-picks', async () => {
+    const gate = await resolveFreeTextGate(context, codes);
+    if (gate.kind !== 'none') {
+      return gate;
+    }
     const target = await findBallotTarget(context);
     if (target.kind !== 'ready') {
       return target;
@@ -1129,51 +1178,7 @@ const pickByCodes = async (
         };
       }
     }
-    return target;
-  });
-
-  switch (resolved.kind) {
-    case 'needs_decision':
-      return sendBallotNeedsDecision(deliver);
-    case 'cast':
-      return sendBallotCastGuard(context, resolved.instanceId);
-    case 'unavailable':
-      return deliverAll({
-        deliver,
-        stepId: 'send-ballot-unavailable',
-        label: 'Ballot unavailable reply',
-        bodies: [SMS_BALLOT_UNAVAILABLE_MESSAGE],
-        message: 'decision not found',
-      });
-    case 'closed':
-      return deliverAll({
-        deliver,
-        stepId: 'send-voting-closed',
-        label: 'Voting closed reply',
-        bodies: formatSmsVotingClosed(resolved.name),
-        message: 'voting closed',
-      });
-    case 'register_first':
-      return deliverAll({
-        deliver,
-        stepId: 'send-register-first',
-        label: 'Register first reply',
-        bodies: [
-          formatSmsRegisterFirst(
-            resolved.name,
-            line?.instanceId === resolved.instanceId ? null : resolved.slug,
-          ),
-        ],
-        message: 'register first',
-      });
-    case 'ready':
-      break;
-  }
-
-  const { instanceId } = resolved;
-
-  const picked = await step.run('add-ballot-picks', () =>
-    readBallot({
+    const picked = await readBallot({
       authUserId: account.authUserId,
       instanceId,
       fn: () =>
@@ -1183,17 +1188,89 @@ const pickByCodes = async (
           codes,
           phoneNumberId: context.line?.id,
         }),
-    }),
-  );
+    });
+    if (!picked.ok) {
+      return { kind: 'refused' as const, refusal: picked, instanceId };
+    }
+    const unknownSlug = picked.value.results.some((r) => r.status === 'unknown')
+      ? await findBrowseSlugHint(context, instanceId)
+      : null;
+    return {
+      kind: 'picked' as const,
+      instanceId,
+      picked: picked.value,
+      unknownSlug,
+    };
+  });
 
-  if (!picked.ok) {
-    return refuseBallotRead(context, picked, instanceId);
+  const done = async (
+    result: Promise<SmsCommandResult>,
+  ): Promise<PickOutcome> => ({ kind: 'done', result: await result });
+
+  switch (resolved.kind) {
+    case 'awaiting_address':
+      return resolved;
+    case 'help':
+      return done(sendSmsHelp(deliver, line !== null));
+    case 'needs_decision':
+      return done(sendBallotNeedsDecision(deliver));
+    case 'cast':
+      return done(sendBallotCastGuard(context, resolved.instanceId));
+    case 'unavailable':
+      return done(
+        deliverAll({
+          deliver,
+          stepId: 'send-ballot-unavailable',
+          label: 'Ballot unavailable reply',
+          bodies: [SMS_BALLOT_UNAVAILABLE_MESSAGE],
+          message: 'decision not found',
+        }),
+      );
+    case 'closed':
+      return done(
+        deliverAll({
+          deliver,
+          stepId: 'send-voting-closed',
+          label: 'Voting closed reply',
+          bodies: formatSmsVotingClosed(resolved.name),
+          message: 'voting closed',
+        }),
+      );
+    case 'register_first':
+      return done(
+        deliverAll({
+          deliver,
+          stepId: 'send-register-first',
+          label: 'Register first reply',
+          bodies: [
+            formatSmsRegisterFirst(
+              resolved.name,
+              line?.instanceId === resolved.instanceId ? null : resolved.slug,
+            ),
+          ],
+          message: 'register first',
+        }),
+      );
+    case 'refused':
+      return done(
+        refuseBallotRead(context, resolved.refusal, resolved.instanceId),
+      );
+    case 'picked':
+      return done(sendPicksReply(context, resolved));
   }
+};
 
-  const { results, summary, hadPicks } = picked.value;
-  const unknownSlug = results.some((r) => r.status === 'unknown')
-    ? await browseSlugHint(context, instanceId, 'unknown-code')
-    : null;
+const sendPicksReply = async (
+  { deliver }: SmsCommandContext,
+  {
+    picked,
+    unknownSlug,
+  }: {
+    picked: Awaited<ReturnType<typeof addSmsBallotPicks>>;
+    unknownSlug: string | null;
+  },
+): Promise<SmsCommandResult> => {
+  const { results, summary, hadPicks } = picked;
   const added = results.flatMap((r) => (r.status === 'added' ? [r] : []));
   const lines = [
     ...(added.length > 0

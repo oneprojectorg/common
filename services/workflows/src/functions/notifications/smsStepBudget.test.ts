@@ -183,7 +183,7 @@ describe('step budget per SMS command', () => {
     ]);
   });
 
-  it('a texted proposal code runs 5 steps', async ({
+  it('a texted proposal code runs 3 steps', async ({
     task,
     onTestFinished,
   }) => {
@@ -202,12 +202,6 @@ describe('step budget per SMS command', () => {
       }),
     );
 
-    expect(steps).toEqual([
-      'add-ballot-picks',
-      'resolve-context',
-      'resolve-free-text-context',
-      'resolve-pick-context',
-      'send-picks',
-    ]);
+    expect(steps).toEqual(['apply-picks', 'resolve-context', 'send-picks']);
   });
 });
