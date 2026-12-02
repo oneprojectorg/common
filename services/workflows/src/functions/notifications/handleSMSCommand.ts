@@ -1,8 +1,8 @@
-import { isFeatureEnabled } from '@op/analytics';
 import {
   findDecisionPhoneNumber,
   getGeocoder,
   getPhoneSignupState,
+  isServerFeatureEnabled,
   parsePhoneNumber,
 } from '@op/common';
 import { assertNever } from '@op/core';
@@ -64,10 +64,10 @@ export const handleSMSCommand = inngest.createFunction(
     const to = parseInboundNumber(from, 'command');
 
     const resolved = await step.run('resolve-context', async () => {
-      const flagEnabled = await isFeatureEnabled(
-        SMS_COMMANDS_FEATURE_FLAG,
-        'server',
-      );
+      const flagEnabled = await isServerFeatureEnabled({
+        key: SMS_COMMANDS_FEATURE_FLAG,
+        distinctId: 'server',
+      });
       if (!flagEnabled || !to) {
         return { flagEnabled, account: null, line: null };
       }

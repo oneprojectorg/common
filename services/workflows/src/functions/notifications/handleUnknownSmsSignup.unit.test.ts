@@ -1,5 +1,4 @@
 import { InngestTestEngine } from '@inngest/test';
-import { isFeatureEnabled } from '@op/analytics';
 import {
   type SmsProvider,
   confirmPhoneSignupCode,
@@ -8,13 +7,13 @@ import {
   findDecisionPhoneNumber,
   getPhoneSignupState,
   getSmsProvider,
+  isServerFeatureEnabled,
   parsePhoneNumber,
   recordPhoneSignupConsent,
   requestPhoneSignupCode,
 } from '@op/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@op/analytics', () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock('@op/common', () => {
   class ValidationError extends Error {}
   return {
@@ -24,6 +23,7 @@ vi.mock('@op/common', () => {
     findDecisionPhoneNumber: vi.fn(),
     getPhoneSignupState: vi.fn(),
     getSmsProvider: vi.fn(),
+    isServerFeatureEnabled: vi.fn(),
     recordPhoneSignupConsent: vi.fn(),
     requestPhoneSignupCode: vi.fn(),
     PHONE_SIGNUP_REPLY_WINDOW_MINUTES: 10,
@@ -98,7 +98,7 @@ const confirmed = (n: number) =>
   }) as const;
 
 const unknownNumberWithProvider = (sendSms = vi.fn<SendSms>()) => {
-  vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+  vi.mocked(isServerFeatureEnabled).mockResolvedValue(true);
   vi.mocked(getPhoneSignupState).mockResolvedValue(free);
   vi.mocked(findDecisionPhoneNumber).mockResolvedValue(LINE);
   vi.mocked(getSmsProvider).mockReturnValue({ sendSms });
@@ -127,7 +127,7 @@ afterEach(() => {
 
 describe('handleUnknownSmsSignup', () => {
   it('skips the signup flow entirely when the feature flag is disabled', async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
+    vi.mocked(isServerFeatureEnabled).mockResolvedValue(false);
     const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
 
     const { result } = await t.execute({
@@ -140,7 +140,7 @@ describe('handleUnknownSmsSignup', () => {
   });
 
   it('given a legacy event with no account field from a confirmed number, then it skips without forwarding', async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+    vi.mocked(isServerFeatureEnabled).mockResolvedValue(true);
     vi.mocked(getPhoneSignupState).mockResolvedValue(confirmed(1));
     const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
 
@@ -155,7 +155,7 @@ describe('handleUnknownSmsSignup', () => {
   });
 
   it('given the webhook saw no account but the number confirmed before this run, then the text is forwarded with the account', async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+    vi.mocked(isServerFeatureEnabled).mockResolvedValue(true);
     vi.mocked(getPhoneSignupState).mockResolvedValue(confirmed(1));
     const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
 
@@ -188,7 +188,7 @@ describe('handleUnknownSmsSignup', () => {
   });
 
   it('skips a number whose web signup attempt is in its reply window, so the text cannot steal it', async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+    vi.mocked(isServerFeatureEnabled).mockResolvedValue(true);
     vi.mocked(getPhoneSignupState).mockResolvedValue({
       status: 'attempt_in_progress',
       codeSentAt: new Date(),
@@ -232,7 +232,7 @@ describe('handleUnknownSmsSignup', () => {
   });
 
   it('reports sending as unavailable when no Messaging Service is configured', async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+    vi.mocked(isServerFeatureEnabled).mockResolvedValue(true);
     vi.mocked(getPhoneSignupState).mockResolvedValue(free);
     vi.mocked(findDecisionPhoneNumber).mockResolvedValue(LINE);
     vi.mocked(getSmsProvider).mockReturnValue({});
@@ -440,8 +440,8 @@ describe('handleUnknownSmsSignup', () => {
     const sendSms = unknownNumberWithProvider(
       vi.fn<SendSms>().mockResolvedValue(accepted),
     );
-    vi.mocked(isFeatureEnabled).mockImplementation(
-      async (flag) => flag !== SMS_COMMANDS_FEATURE_FLAG,
+    vi.mocked(isServerFeatureEnabled).mockImplementation(
+      async ({ key }) => key !== SMS_COMMANDS_FEATURE_FLAG,
     );
     const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
 
