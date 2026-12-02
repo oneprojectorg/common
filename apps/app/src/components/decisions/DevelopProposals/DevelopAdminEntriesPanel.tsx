@@ -124,17 +124,18 @@ function DevelopAdminEntriesCountSuspense({
   phaseId: string | undefined;
 }) {
   const t = useTranslations('decisions.develop');
-  // Only `.total` is read, hence `limit: 1`. Read before the list so it
-  // starts in the same render as the table's list request.
-  const [{ total: unfilteredTotal }] =
+  // Only the totals are read, hence `limit: 1`. Read before the list so it
+  // starts in the same render as the table's list request. The budget sum
+  // covers every entry, as the total does, whatever the filters.
+  const [{ total: unfilteredTotal, budgetTotal }] =
     trpc.decision.listProposals.useSuspenseQuery({
       processInstanceId,
       phaseId,
       status: ProposalStatus.SUBMITTED,
       limit: 1,
     });
-  const { total: count, budgetTotal } = useDevelopEntries();
-  const budget = getBudgetText({ count, budgetTotal });
+  const { total: count } = useDevelopEntries();
+  const budget = getBudgetText(budgetTotal);
 
   // The totals are cached apart and can refresh out of step; `>=` keeps a
   // "13 of 12" from showing.
@@ -160,15 +161,9 @@ function DevelopAdminEntriesCountSuspense({
   );
 }
 
-/** The listed entries' budget sum as text, or `null` when there is none to show. */
-function getBudgetText({
-  count,
-  budgetTotal,
-}: {
-  count: number;
-  budgetTotal: MoneyAmount | null;
-}): string | null {
-  if (count === 0 || !budgetTotal) {
+/** The entries' budget sum as text, or `null` when there is none to show. */
+function getBudgetText(budgetTotal: MoneyAmount | null): string | null {
+  if (!budgetTotal || budgetTotal.amount === 0) {
     return null;
   }
   return formatCurrency(budgetTotal.amount, undefined, budgetTotal.currency);

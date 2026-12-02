@@ -11,17 +11,12 @@ import { DevelopAdminCategoryPage } from './DevelopAdminCategoryPage';
 
 let lock: 'windowClosed' | null = null;
 let categoryStatus = buildCategoryStatus({});
-let budgetTotal: { amount: number; currency: string } | null = {
-  amount: 780000,
-  currency: 'USD',
-};
 const prepareMutate = vi.fn();
 const confirmMutate = vi.fn();
 const unconfirmMutate = vi.fn();
 const submitMutate = vi.fn();
 const unsubmitMutate = vi.fn();
 const listDevelopSources = vi.fn();
-const listProposals = vi.fn();
 
 function idleMutation(mutate: () => void) {
   return { mutate, isPending: false, variables: undefined };
@@ -31,12 +26,6 @@ vi.mock('@op/api/client', () => ({
   trpc: {
     useSuspenseQueries: () => [[{ items: [categoryStatus] }, { lock }]],
     decision: {
-      listProposals: {
-        useSuspenseQuery: (input: unknown) => {
-          listProposals(input);
-          return [{ budgetTotal }];
-        },
-      },
       listDevelopSources: {
         useSuspenseInfiniteQuery: (input: unknown) => {
           listDevelopSources(input);
@@ -216,7 +205,6 @@ afterEach(() => {
   cleanup();
   lock = null;
   categoryStatus = buildCategoryStatus({});
-  budgetTotal = { amount: 780000, currency: 'USD' };
   vi.clearAllMocks();
 });
 
@@ -271,14 +259,7 @@ describe('DevelopAdminCategoryPage', () => {
     renderPage();
 
     expect(screen.getByRole('contentinfo').textContent).toContain(
-      '1 proposal advancing·$780,000',
-    );
-    expect(listProposals).toHaveBeenCalledWith(
-      expect.objectContaining({
-        phaseId: 'develop',
-        status: 'submitted',
-        categoryId: 'parks',
-      }),
+      '1 proposal advancing',
     );
     getFooterAction('Confirm selections')?.click();
     const dialog = await screen.findByRole('dialog');
@@ -288,15 +269,6 @@ describe('DevelopAdminCategoryPage', () => {
       processInstanceId: instance.id,
       taxonomyTermId: 'parks',
     });
-  });
-
-  it('shows only the count when no advancing entry has a budget', () => {
-    budgetTotal = null;
-    renderPage();
-
-    const count = screen.getByText('1 proposal advancing', { selector: 'p' });
-    // No detail wrapper, so the count keeps its one-line layout on every width.
-    expect(count.querySelector('span')).toBeNull();
   });
 
   it('disables Confirm while nothing in the category advances', () => {
@@ -320,7 +292,6 @@ describe('DevelopAdminCategoryPage', () => {
       screen.getByRole('button', { name: 'Advance Draft source' }),
     ).toBeTruthy();
     expect(getFooterAction('Confirm selections')).toBeNull();
-    expect(screen.getByRole('contentinfo').textContent).not.toContain('$');
     getFooterAction('Unconfirm selections')?.click();
     const dialog = await screen.findByRole('dialog');
     within(dialog)

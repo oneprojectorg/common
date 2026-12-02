@@ -1,9 +1,8 @@
 'use client';
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
-import { formatCurrency } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
-import { type MoneyAmount, nextCursor } from '@op/common/client';
+import { nextCursor } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import {
@@ -164,12 +163,9 @@ export function UnconfirmSelectionsAction({
 /** The fixed footer of a develop screen: the advancing count and the confirm action. */
 export function DevelopConfirmFooter({
   advancingCount,
-  countDetail,
   children,
 }: {
   advancingCount: number;
-  /** Shown after the count, inside its live region. Omit for the count alone. */
-  countDetail?: ReactNode;
   /** The confirm or unconfirm action. */
   children: ReactNode;
 }) {
@@ -186,15 +182,7 @@ export function DevelopConfirmFooter({
               advancingCount > 0 ? 'text-primary' : 'text-muted-foreground',
             )}
           />
-          {countDetail ? (
-            // Below `sm` the detail stacks under the count.
-            <span className="flex flex-col text-sm sm:flex-row sm:items-center sm:gap-2 sm:text-base">
-              {t('advancingCount', { count: advancingCount })}
-              {countDetail}
-            </span>
-          ) : (
-            t('advancingCount', { count: advancingCount })
-          )}
+          {t('advancingCount', { count: advancingCount })}
         </p>
       </FooterBarStart>
       <FooterBarCenter />
@@ -203,24 +191,6 @@ export function DevelopConfirmFooter({
         <div aria-live="polite">{children}</div>
       </FooterBarEnd>
     </FooterBar>
-  );
-}
-
-/** The budget sum after the advancing count: after a separator from `sm` up, muted on its own line below. */
-export function AdvancingBudgetTotal({
-  budgetTotal,
-}: {
-  budgetTotal: MoneyAmount;
-}) {
-  return (
-    <>
-      <span aria-hidden className="hidden sm:inline">
-        ·
-      </span>
-      <span className="max-sm:text-muted-foreground">
-        {formatCurrency(budgetTotal.amount, undefined, budgetTotal.currency)}
-      </span>
-    </>
   );
 }
 

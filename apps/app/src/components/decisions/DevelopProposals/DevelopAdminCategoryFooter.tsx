@@ -1,18 +1,15 @@
 'use client';
 
-import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
-import { ProposalStatus } from '@op/api/encoders';
 import type { CategoryWithReviewerStatusSchema } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { DialogDescription } from '@op/sense/Dialog';
 import { toast } from '@op/sense/Toast';
-import { type ReactNode, Suspense, useState } from 'react';
+import { useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
 import {
-  AdvancingBudgetTotal,
   ConfirmSelectionsDialog,
   DevelopConfirmFooter,
   SourcesAdvanceDescription,
@@ -27,79 +24,28 @@ interface CategoryActionProps {
 }
 
 /**
- * The admin's footer on one category: its advancing count with the budget
- * sum of those entries, and Confirm or Unconfirm for every reviewer row of
- * the category. A category with no reviewer has no row to confirm, so it gets
- * no action.
+ * The admin's footer on one category: its advancing count, and Confirm or
+ * Unconfirm for every reviewer row of the category. A category with no
+ * reviewer has no row to confirm, so it gets no action.
  */
 export function DevelopAdminCategoryFooter({
   processInstanceId,
-  phaseId,
   status,
   sourcesInput,
 }: {
   processInstanceId: string;
-  /** The develop phase, whose entries the budget sum covers. */
-  phaseId?: string;
   status: CategoryWithReviewerStatusSchema;
   /** The category's sources query input. Omit when the phase has no sources. */
   sourcesInput?: DevelopSourcesInput;
 }) {
-  const renderFooter = (countDetail?: ReactNode) => (
-    <DevelopConfirmFooter
-      advancingCount={status.advancingCount}
-      countDetail={countDetail}
-    >
+  return (
+    <DevelopConfirmFooter advancingCount={status.advancingCount}>
       <CategoryAction
         processInstanceId={processInstanceId}
         status={status}
         sourcesInput={sourcesInput}
       />
     </DevelopConfirmFooter>
-  );
-
-  if (status.advancingCount === 0 || getCategoryConfirmedAt(status) !== null) {
-    return renderFooter();
-  }
-
-  // The footer waits for the sum without it, and a failed sum keeps the
-  // footer and its action.
-  return (
-    <APIErrorBoundary fallbacks={{ default: () => renderFooter() }}>
-      <Suspense fallback={renderFooter()}>
-        <CategoryBudgetFooterSuspense
-          processInstanceId={processInstanceId}
-          phaseId={phaseId}
-          categoryId={status.category.id}
-          renderFooter={renderFooter}
-        />
-      </Suspense>
-    </APIErrorBoundary>
-  );
-}
-
-/** The footer with the budget sum of the category's entries that advance. */
-function CategoryBudgetFooterSuspense({
-  processInstanceId,
-  phaseId,
-  categoryId,
-  renderFooter,
-}: {
-  processInstanceId: string;
-  phaseId?: string;
-  categoryId: string;
-  renderFooter: (countDetail?: ReactNode) => ReactNode;
-}) {
-  const [{ budgetTotal }] = trpc.decision.listProposals.useSuspenseQuery({
-    processInstanceId,
-    phaseId,
-    status: ProposalStatus.SUBMITTED,
-    categoryId,
-    limit: 1,
-  });
-
-  return renderFooter(
-    budgetTotal && <AdvancingBudgetTotal budgetTotal={budgetTotal} />,
   );
 }
 

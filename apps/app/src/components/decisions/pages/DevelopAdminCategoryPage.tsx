@@ -99,7 +99,6 @@ function DevelopAdminCategorySourcesSuspense({
       <DevelopSourcesPanel {...panelProps} />
       <DevelopAdminCategoryFooter
         processInstanceId={instance.id}
-        phaseId={instance.currentStateId ?? undefined}
         status={status}
         sourcesInput={
           sourcePhase

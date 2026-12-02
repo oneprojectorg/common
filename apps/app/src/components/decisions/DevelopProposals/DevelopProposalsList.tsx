@@ -7,7 +7,7 @@ import {
   type ProcessInstance,
   ProposalStatus,
 } from '@op/api/encoders';
-import type { DevelopConfirmStateSchema, MoneyAmount } from '@op/common/client';
+import type { DevelopConfirmStateSchema } from '@op/common/client';
 import { BadgeNumber } from '@op/sense/Badge';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
@@ -18,7 +18,6 @@ import { useTranslations } from '@/lib/i18n';
 import { ProposalsLoadError } from '../ProposalsLoadError';
 import { getSchemaName } from '../getSchemaName';
 import {
-  AdvancingBudgetTotal,
   ConfirmSelectionsAction,
   DevelopConfirmFooter,
   UnconfirmSelectionsAction,
@@ -66,7 +65,7 @@ export function DevelopProposalsList({
   const processInstanceId = instance.id;
   const phaseId = instance.currentStateId ?? undefined;
 
-  // Only the totals of the entries are read here, so it is asked for one row;
+  // Only the total of the entries is read here, so it is asked for one row;
   // the develop state decides the variants and the footer action.
   const [[advancing, developState]] = trpc.useSuspenseQueries((q) => [
     q.decision.listProposals({
@@ -82,7 +81,6 @@ export function DevelopProposalsList({
     fallback: t('defaultEntryName'),
   });
   const isReadOnly = developState.lock !== null;
-  const shownBudgetTotal = getShownBudgetTotal({ advancing, developState });
   const sourcesInput = sourcePhase
     ? getDevelopSourcesInput({
         processInstanceId,
@@ -154,14 +152,7 @@ export function DevelopProposalsList({
         </TabsContent>
       </Tabs>
 
-      <DevelopConfirmFooter
-        advancingCount={advancing.total}
-        countDetail={
-          shownBudgetTotal && (
-            <AdvancingBudgetTotal budgetTotal={shownBudgetTotal} />
-          )
-        }
-      >
+      <DevelopConfirmFooter advancingCount={advancing.total}>
         <FooterConfirmAction
           developState={developState}
           processInstanceId={processInstanceId}
@@ -183,20 +174,6 @@ export function DevelopProposalsListSkeleton() {
       <DevelopSourcesTableSkeleton />
     </div>
   );
-}
-
-/** The budget sum the footer shows: while entries advance and the caller has not confirmed. */
-function getShownBudgetTotal({
-  advancing,
-  developState,
-}: {
-  advancing: { total: number; budgetTotal: MoneyAmount | null };
-  developState: DevelopConfirmStateSchema;
-}): MoneyAmount | null {
-  if (advancing.total === 0 || developState.lock === 'confirmed') {
-    return null;
-  }
-  return advancing.budgetTotal;
 }
 
 /**
