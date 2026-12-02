@@ -47,7 +47,6 @@ export function getAdminPhaseKind(phase: DecisionPhase): AdminPhaseKind {
   return 'Results';
 }
 
-// A process collects once and reports once; the other kinds can repeat.
 export function getAddablePhaseKinds(
   phases: DecisionPhase[],
 ): AdminPhaseKind[] {

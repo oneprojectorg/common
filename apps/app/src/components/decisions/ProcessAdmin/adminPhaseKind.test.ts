@@ -95,14 +95,12 @@ describe('getPhaseKindRules', () => {
     },
   );
 
-  it('hands out a copy, so changing one phase leaves the preset alone', () => {
-    const rules = getPhaseKindRules('Collect');
-    rules.proposals = { submit: false };
+  it('hands out a deep copy, so changing one phase leaves the preset alone', () => {
+    const first = getPhaseKindRules('Collect');
+    const second = getPhaseKindRules('Collect');
 
-    expect(getPhaseKindRules('Collect').proposals).toEqual({
-      submit: true,
-      edit: true,
-    });
+    expect(first).not.toBe(second);
+    expect(first.proposals).not.toBe(second.proposals);
   });
 });
 
