@@ -1164,6 +1164,30 @@ describe('ProcessAdminPhasePage', () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    { role: 'collects', rules: { proposals: { submit: true, review: true } } },
+    {
+      role: 'develops',
+      rules: { proposals: { develop: true }, reviews: { submit: true } },
+    },
+  ])(
+    'offers every option to a legacy phase that $role and reviews',
+    ({ rules }) => {
+      query.phases = [{ ...review, rules }];
+      renderPage('a1b2c3d4');
+
+      expect(screen.getAllByRole('switch')).toHaveLength(4);
+      for (const name of [
+        'Private submissions',
+        'Edit after submitting',
+        'Blind review',
+        'Revision requests',
+      ]) {
+        expect(screen.getByRole('switch', { name })).toBeTruthy();
+      }
+    },
+  );
+
   it('reads unset revision requests from the process review settings', () => {
     query.config = { reviewsAllowRevisions: false };
     query.phases = [review];

@@ -4,6 +4,9 @@ import type { PhaseRules } from '@op/api/encoders';
 import {
   canEditProposals,
   hasOpenReviews,
+  isDevelopPhase,
+  isReviewPhase,
+  isSubmitPhase,
   resolveReviewSettings,
 } from '@op/common/client';
 import { Switch } from '@op/sense/Switch';
@@ -13,7 +16,6 @@ import { useTranslations } from '@/lib/i18n';
 import { ToggleRow } from '@/components/layout/split/form/ToggleRow';
 
 import { SettingsCard } from './ProcessAdminPhaseSettings';
-import type { AdminPhaseKind } from './adminPhaseKind';
 
 type ReviewsConfig = Parameters<typeof resolveReviewSettings>[0]['config'];
 
@@ -24,14 +26,12 @@ type PhaseOption =
   | 'revisionRequests';
 
 export function PhaseOptionsCard({
-  kind,
   rules,
   savedRules,
   reviewsConfig,
   disabled,
   onChange,
 }: {
-  kind: AdminPhaseKind;
   rules: PhaseRules;
   savedRules: PhaseRules;
   /** The process-wide review settings older decisions keep; a review rule the phase leaves unset falls back to them. */
@@ -40,7 +40,7 @@ export function PhaseOptionsCard({
   onChange: (patch: PhaseRules) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const options = getPhaseOptions(kind);
+  const options = getPhaseOptions(savedRules);
 
   if (options.length === 0) {
     return null;
@@ -68,17 +68,17 @@ export function PhaseOptionsCard({
   );
 }
 
-function getPhaseOptions(kind: AdminPhaseKind): PhaseOption[] {
-  switch (kind) {
-    case 'Collect':
-    case 'Develop':
-      return ['privateSubmissions', 'editAfterSubmitting'];
-    case 'Review':
-      return ['blindReview', 'revisionRequests'];
-    case 'Vote':
-    case 'Results':
-      return [];
+/** Read from the rules, not the phase kind: a legacy phase can both collect and review. */
+function getPhaseOptions(rules: PhaseRules): PhaseOption[] {
+  const phase = { rules };
+  const options: PhaseOption[] = [];
+  if (isSubmitPhase(phase) || isDevelopPhase(phase)) {
+    options.push('privateSubmissions', 'editAfterSubmitting');
   }
+  if (isReviewPhase(phase)) {
+    options.push('blindReview', 'revisionRequests');
+  }
+  return options;
 }
 
 function isOptionOn(
