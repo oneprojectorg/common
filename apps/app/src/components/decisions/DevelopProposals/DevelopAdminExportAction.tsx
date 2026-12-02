@@ -9,6 +9,10 @@ import { Suspense } from 'react';
 import { ExportProposalsButton } from '../ExportProposalsButton';
 import { FilterBarActions } from '../FilterBar';
 
+// Developed proposals are sorted by this review answer outside the platform.
+// The selection moves to the export dialog once that exists.
+const DEVELOP_EXPORT_REVIEW_FIELDS = [{ key: 'department' }];
+
 export function DevelopAdminExportAction({
   processInstanceId,
   phaseId,
@@ -56,6 +60,7 @@ function DevelopAdminExportButtonSuspense({
     <ExportProposalsButton
       processInstanceId={processInstanceId}
       isListEmpty={total === 0}
+      reviewFields={DEVELOP_EXPORT_REVIEW_FIELDS}
     />
   );
 }

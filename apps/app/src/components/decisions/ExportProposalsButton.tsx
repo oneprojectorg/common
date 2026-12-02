@@ -28,6 +28,8 @@ export interface ExportProposalsButtonProps {
    * own visibility counts it.
    */
   isListEmpty?: boolean;
+  /** Rubric fields the file adds as review answer columns. Omit for every rubric field. */
+  reviewFields?: { key: string; phaseId?: string }[];
 }
 
 /**
@@ -264,6 +266,7 @@ const CompletedExportAction = ({
 const ExportProposalsButtonContent = ({
   processInstanceId,
   isListEmpty = false,
+  reviewFields,
 }: ExportProposalsButtonProps) => {
   const t = useTranslations();
 
@@ -474,6 +477,7 @@ const ExportProposalsButtonContent = ({
           startExport.mutate({
             processInstanceId,
             format: 'csv',
+            reviewFields,
           })
         }
       >
