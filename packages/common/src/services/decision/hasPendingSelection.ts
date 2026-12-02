@@ -5,13 +5,6 @@ import { isLegacyInstanceData } from './isLegacyInstance';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import { getPreviousPhases } from './utils/phaseOrder';
 
-/**
- * An unconfirmed selection into the phase that an admin can still act on
- * (`submitManualSelection` needs a published instance): picks held for
- * approval, or candidates from the previous phase, pipeline or not. An empty
- * selection with nothing left to pick can never be confirmed, so it is not
- * pending.
- */
 export const hasPendingSelection = async ({
   dbClient,
   instanceId,
