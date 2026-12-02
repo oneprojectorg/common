@@ -55,6 +55,17 @@ test.describe('Settings — notification preferences', () => {
       supabaseAdmin: admin,
       users: { admin: 1, member: 0 },
     });
+    // 8M values in the +1-500 personal range; the fixture range +1500555XXXX holds only 9000
+    const seed = Number.parseInt(randomUUID().slice(0, 12), 16);
+    const exchange = String((seed % 800) + 200);
+    const line = String(Math.floor(seed / 800) % 10_000).padStart(4, '0');
+    const { error } = await admin.auth.admin.updateUserById(
+      org.adminUser.authUserId,
+      { phone: `+1500${exchange}${line}`, phone_confirm: true },
+    );
+    if (error) {
+      throw error;
+    }
     await authenticateAsUser(page, {
       email: org.adminUser.email,
       password: TEST_USER_DEFAULT_PASSWORD,

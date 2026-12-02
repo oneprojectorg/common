@@ -1,5 +1,6 @@
 import {
   accessRoleMinimalSchema,
+  fromGoTruePhoneFormat,
   organizationUserSchema,
   profileUserWithProfileSchema,
 } from '@op/common/client';
@@ -79,6 +80,7 @@ export const userEncoder = createSelectSchema(users)
     tosAcceptedOn: z.string().nullish(),
     privacyAcceptedOn: z.string().nullish(),
     isAnonymous: z.boolean(),
+    phone: z.string().nullish(),
     // Closed-network membership; authoritative only via `encodeUser`.
     isNetworkMember: z.boolean().default(false),
     avatarImage: storageItemEncoder.nullish(),
@@ -107,11 +109,17 @@ export const encodeUser = ({
   isNetworkMember,
 }: {
   user: Record<string, unknown>;
-  authUser: { is_anonymous?: boolean | null };
+  authUser: {
+    is_anonymous?: boolean | null;
+    email?: string | null;
+    phone?: string | null;
+  };
   isNetworkMember?: boolean;
 }): CommonUser =>
   userEncoder.parse({
     ...user,
     isAnonymous: Boolean(authUser.is_anonymous),
+    email: authUser.email ? authUser.email : null,
+    phone: authUser.phone ? fromGoTruePhoneFormat(authUser.phone) : null,
     isNetworkMember,
   });
