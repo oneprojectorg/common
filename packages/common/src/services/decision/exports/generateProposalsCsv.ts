@@ -460,16 +460,19 @@ interface ReviewAnswerColumn {
 }
 
 /**
- * One column per requested rubric field, in rubric field order, for each phase
- * that has at least one submitted review among the exported proposals.
+ * One column per requested rubric field, in rubric field order, for each phase.
+ * Unless `includePhasesWithoutReviews`, a phase without a submitted review
+ * among the exported proposals gets no columns.
  */
 function collectReviewAnswerColumns({
   rows,
   reviewPhases,
+  includePhasesWithoutReviews,
   usedHeaders,
 }: {
   rows: ProposalExportRow[];
   reviewPhases: ReviewPhaseForExport[];
+  includePhasesWithoutReviews: boolean;
   usedHeaders: Set<string>;
 }): ReviewAnswerColumn[] {
   const reviewedPhaseIds = new Set(
@@ -477,7 +480,10 @@ function collectReviewAnswerColumns({
   );
 
   return reviewPhases
-    .filter((phase) => reviewedPhaseIds.has(phase.phaseId))
+    .filter(
+      (phase) =>
+        includePhasesWithoutReviews || reviewedPhaseIds.has(phase.phaseId),
+    )
     .flatMap((phase) => {
       const properties = phase.rubricTemplate.properties ?? {};
       return phase.fieldKeys.map((fieldKey) => ({
@@ -570,12 +576,15 @@ const toFixedColumns = (headers: string[]) =>
 export async function generateProposalsCsv({
   rows,
   reviewPhases,
+  includePhasesWithoutReviews,
   getProposalUrl,
   getProposalReviewsUrl,
 }: {
   rows: ProposalExportRow[];
   /** The phases whose rubric has a requested field, in phase order. */
   reviewPhases: ReviewPhaseForExport[];
+  /** Give each phase its columns even when no exported proposal has a submitted review in it. */
+  includePhasesWithoutReviews: boolean;
   /** The app URL of a proposal, from its profile id. */
   getProposalUrl: (proposalProfileId: string) => string;
   /** The app URL of a proposal's reviews page, from its profile id. */
@@ -593,6 +602,7 @@ export async function generateProposalsCsv({
   const reviewAnswerColumns = collectReviewAnswerColumns({
     rows,
     reviewPhases,
+    includePhasesWithoutReviews,
     usedHeaders,
   });
   const csvRows = rows.map((row) =>

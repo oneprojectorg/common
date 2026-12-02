@@ -5,6 +5,7 @@ import {
 import { ProposalReviewState } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
+import { detachProposalForModeration } from '../detachProposalForModeration';
 import type { ProposalExportReviewField } from '../schemas/proposalExportReviewFields';
 import type { RubricTemplateSchema } from '../types';
 import type { ProposalForExport } from './generateProposalsCsv';
@@ -190,6 +191,22 @@ describe.concurrent('listProposalExportRows', () => {
         ],
       },
     ]);
+  });
+
+  it('gives a developed proposal no entry for a taken-down source, so neither its link nor its answers are exported', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { listRows, olderSource, newerSource } =
+      await createDevelopedProposal({ task, onTestFinished });
+    await detachProposalForModeration({ proposalId: olderSource.id });
+
+    const result = await listRows();
+
+    expect(
+      result.rows.flatMap((row) => row.sources.map((source) => source.id)),
+    ).toEqual([newerSource.id]);
+    expect(listReviewPhaseIds(result)).toEqual([['review'], []]);
   });
 
   it('reads no review answers for an empty selection, but still marks which proposals have a submitted review', async ({

@@ -26,6 +26,7 @@ export const listProposalExportRows = async ({
 }): Promise<{
   rows: ProposalExportRow[];
   reviewPhases: ReviewPhaseForExport[];
+  includePhasesWithoutReviews: boolean;
 }> => {
   const sourcesByProposalId = await getSourcesByDevelopedProposal({
     processInstanceId,
@@ -56,6 +57,7 @@ export const listProposalExportRows = async ({
 
   return {
     reviewPhases: reviewAnswers.phases,
+    includePhasesWithoutReviews: reviewAnswers.includePhasesWithoutReviews,
     rows: proposals.map((proposal) => ({
       proposal,
       reviews: getReviews(proposal.id),
