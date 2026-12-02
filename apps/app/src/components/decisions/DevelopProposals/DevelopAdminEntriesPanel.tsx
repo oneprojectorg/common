@@ -23,6 +23,7 @@ import { CategoryFilterSelect } from '../CategoryFilterSelect';
 import { FilterBar, FilterBarEnd, FilterBarStart } from '../FilterBar';
 import { ProposalsLoadError } from '../ProposalsLoadError';
 import { ALL_CATEGORIES } from '../proposalFilterQuery';
+import { DevelopAdminExportAction } from './DevelopAdminExportAction';
 import {
   DevelopEntriesEmpty,
   DevelopEntriesNextPage,
@@ -91,6 +92,7 @@ export function DevelopAdminEntriesPanel({
                 />
               </Suspense>
             </APIErrorBoundary>
+            <DevelopAdminExportAction processInstanceId={processInstanceId} />
           </FilterBarEnd>
         </FilterBar>
 
