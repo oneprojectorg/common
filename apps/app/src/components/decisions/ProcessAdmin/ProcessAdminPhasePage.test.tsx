@@ -34,6 +34,7 @@ const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
     config: { reviewsAllowRevisions?: boolean } | undefined;
     error: Error | null;
     pending: boolean;
+    submittedCounts: number[];
     saveHook: SaveHook;
     saves: Save[];
   } = {
@@ -43,6 +44,7 @@ const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
     config: undefined,
     error: null,
     pending: false,
+    submittedCounts: [],
     saveHook: {},
     saves: [],
   };
@@ -80,7 +82,13 @@ vi.mock('@op/api/client', () => ({
         },
       },
       listPhaseReviewAssignments: {
-        useSuspenseQuery: () => [{ reviewers: [] }],
+        useSuspenseQuery: () => [
+          {
+            reviewers: query.submittedCounts.map((submittedCount) => ({
+              submittedCount,
+            })),
+          },
+        ],
       },
       updatePhase: {
         useMutation: (hook: SaveHook) => {
@@ -150,6 +158,7 @@ afterEach(() => {
   query.config = undefined;
   query.error = null;
   query.pending = false;
+  query.submittedCounts = [];
   query.saves = [];
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -1517,6 +1526,33 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(screen.queryByText('Review allocation')).toBeNull();
   });
+
+  it.each([
+    ['published', true],
+    ['completed', false],
+    ['cancelled', false],
+  ])(
+    'asks before changing the allocation once reviews are in only while the process is live (%s)',
+    (status, asks) => {
+      query.status = status;
+      query.currentStateId = 'review';
+      query.submittedCounts = [1];
+      query.phases = [review];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Change review allocation' }),
+      );
+      fireEvent.click(screen.getByRole('radio', { name: /Divide evenly/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+      expect(
+        screen.queryAllByRole('alertdialog', {
+          name: 'Reviews have already started',
+        }),
+      ).toHaveLength(asks ? 1 : 0);
+    },
+  );
 
   it('locks the review allocation of a phase the live process has left', () => {
     query.status = 'published';
