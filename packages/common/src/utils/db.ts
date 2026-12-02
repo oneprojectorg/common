@@ -1,4 +1,5 @@
 import { GLOBAL_USER_IDS } from '@op/core';
+import { db } from '@op/db/client';
 import { SQL, and, eq, gt, lt, notInArray, or, sql } from 'drizzle-orm';
 import { AnyPgColumn, PgColumn } from 'drizzle-orm/pg-core';
 
@@ -102,17 +103,27 @@ export function getCursorCondition({
   )!;
 }
 
-// `websearch_to_tsquery` yields zero lexemes for stop words and bare
+// The english and simple prefix queries every profile-shaped search ranks
+// against. `websearch_to_tsquery` yields zero lexemes for stop words and bare
 // punctuation ('the', '%%'), and concatenating ':*' onto its empty text is a
-// tsquery syntax error. NULLIF turns that case into NULL, which matches no row.
-export const prefixWebsearchQuery = ({
-  config,
-  query,
-}: {
-  config: 'english' | 'simple';
-  query: string;
-}): SQL =>
-  sql`to_tsquery(${config}::regconfig, (NULLIF(websearch_to_tsquery('english', ${query})::text, '') || ':*'))`;
+// tsquery syntax error — NULLIF turns that case into NULL, which matches no
+// row. The CTE evaluates once per query, not per row.
+export const prefixSearchQueries = (query: string) =>
+  db.$with('search_queries').as(
+    db
+      .select({
+        englishQuery:
+          sql`to_tsquery('english'::regconfig, prefix_base.base)`.as(
+            'english_query',
+          ),
+        simpleQuery: sql`to_tsquery('simple'::regconfig, prefix_base.base)`.as(
+          'simple_query',
+        ),
+      })
+      .from(
+        sql`(SELECT (NULLIF(websearch_to_tsquery('english', ${query})::text, '') || ':*') AS base) AS prefix_base`,
+      ),
+  );
 
 export const constructTextSearch = ({
   column,
