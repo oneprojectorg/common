@@ -264,7 +264,7 @@ export const listProposals = async ({
     getListTotals({
       where: buildWhereClause(proposals),
       processInstanceId,
-      includeBudgetTotal: input.includeBudgetTotal === true && !input.cursor,
+      includeBudgetTotal: input.includeBudgetTotal === true,
     }),
   ]);
 

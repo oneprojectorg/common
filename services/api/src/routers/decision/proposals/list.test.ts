@@ -3040,7 +3040,7 @@ describe.concurrent('listProposals: budgetTotal', () => {
     expect(result.total).toBe(storedBudgets.length);
     expect(result.budgetTotal).toEqual({ amount: 50, currency: 'USD' });
   });
-  it('returns no budget total without the flag or on a next page', async ({
+  it('returns no budget total without the flag, and the same one on every page with it', async ({
     task,
     onTestFinished,
   }) => {
@@ -3090,7 +3090,7 @@ describe.concurrent('listProposals: budgetTotal', () => {
     expect(firstPage.budgetTotal).toEqual({ amount: 200, currency: 'USD' });
     expect(firstPage.next).not.toBeNull();
     expect(nextPage.total).toBe(2);
-    expect(nextPage.budgetTotal).toBeNull();
+    expect(nextPage.budgetTotal).toEqual({ amount: 200, currency: 'USD' });
   });
 
   it('adds lower-case and upper-case codes of one currency and a legacy number into one total', async ({
