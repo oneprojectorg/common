@@ -92,10 +92,7 @@ export function DevelopAdminEntriesPanel({
                 />
               </Suspense>
             </APIErrorBoundary>
-            <DevelopAdminExportAction
-              processInstanceId={processInstanceId}
-              phaseId={phaseId}
-            />
+            <DevelopAdminExportAction processInstanceId={processInstanceId} />
           </FilterBarEnd>
         </FilterBar>
 
