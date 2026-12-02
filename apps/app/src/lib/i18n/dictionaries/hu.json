@@ -1817,7 +1817,6 @@
       "noEntriesTitle": "Még semmi nem jutott tovább",
       "noEntriesDescription": "A bejegyzések itt jelennek meg, ahogy továbbjuttatod a javaslatokat.",
       "noMatchingEntriesDescription": "Próbálj másik keresést.",
-      "resultsCount": "{count, plural, one {# találat} other {# találat}}",
       "entriesCount": "{count, plural, one {# bejegyzés} other {# bejegyzés}}",
       "ofTotalEntries": "{total, plural, one {/ # bejegyzés} other {/ # bejegyzés}}",
       "entriesCountWithBudget": "{count, plural, one {# bejegyzés} other {# bejegyzés}}, {budget}",

@@ -1817,7 +1817,6 @@
       "noEntriesTitle": "Aún no avanza nada",
       "noEntriesDescription": "Las entradas aparecen aquí a medida que avanzas propuestas.",
       "noMatchingEntriesDescription": "Prueba con otra búsqueda.",
-      "resultsCount": "{count, plural, one {# resultado} other {# resultados}}",
       "entriesCount": "{count, plural, one {# entrada} other {# entradas}}",
       "ofTotalEntries": "de {total, plural, one {# entrada} other {# entradas}}",
       "entriesCountWithBudget": "{count, plural, one {# entrada} other {# entradas}}, {budget}",

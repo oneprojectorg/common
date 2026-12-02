@@ -7,9 +7,10 @@ import { type ReactNode, Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { FilterBar, FilterBarEnd } from '../FilterBar';
+import { FilterBar, FilterBarEnd, FilterBarStart } from '../FilterBar';
 import { ProposalsLoadError } from '../ProposalsLoadError';
 import {
+  DevelopEntriesCount,
   DevelopEntriesEmpty,
   DevelopEntriesNextPage,
   DevelopEntriesProvider,
@@ -90,6 +91,9 @@ function EntriesPanel({
     >
       <div className="flex flex-col gap-10">
         <FilterBar>
+          <FilterBarStart>
+            <DevelopEntriesCount />
+          </FilterBarStart>
           <FilterBarEnd>
             <DevelopEntriesSearch />
           </FilterBarEnd>
@@ -124,18 +128,11 @@ function DevelopEntriesTableSuspense({
   renderStatusCell: (entry: Proposal) => ReactNode;
 }) {
   const t = useTranslations();
-  const { entries, total } = useDevelopEntries();
-
-  const resultsCount = (
-    <p aria-live="polite" className="sr-only">
-      {t('decisions.develop.resultsCount', { count: total })}
-    </p>
-  );
+  const { entries } = useDevelopEntries();
 
   if (entries.length === 0) {
     return (
       <div className="flex flex-col">
-        {resultsCount}
         <DevelopEntriesEmpty
           narrowedDescription={t(
             'decisions.develop.noMatchingEntriesDescription',
@@ -147,7 +144,6 @@ function DevelopEntriesTableSuspense({
 
   return (
     <div className="flex flex-col">
-      {resultsCount}
       <DevelopEntriesTable entryName={entryName}>
         <DevelopEntriesTableHeader entryName={entryName} />
         <TableBody>

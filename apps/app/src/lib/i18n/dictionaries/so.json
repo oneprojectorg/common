@@ -1817,7 +1817,6 @@
       "noEntriesTitle": "Weli waxba horay looma gudbin",
       "noEntriesDescription": "Gelisyadu halkan ayay ka muuqdaan marka aad soo jeedinnada horay u gudbiso.",
       "noMatchingEntriesDescription": "Isku day raadin kale.",
-      "resultsCount": "{count, plural, one {# natiijo} other {# natiijooyin}}",
       "entriesCount": "{count, plural, one {# gelis} other {# gelisyo}}",
       "ofTotalEntries": "ka mid ah {total, plural, one {# gelis} other {# gelisyo}}",
       "entriesCountWithBudget": "{count, plural, one {# gelis} other {# gelisyo}}, {budget}",

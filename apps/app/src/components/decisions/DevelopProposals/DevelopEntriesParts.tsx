@@ -1,9 +1,10 @@
 'use client';
 
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { formatCurrency } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
 import { ProposalStatus } from '@op/api/encoders';
-import { type Proposal, nextCursor } from '@op/common/client';
+import { type MoneyAmount, type Proposal, nextCursor } from '@op/common/client';
 import { useDebounce, useInfiniteScroll } from '@op/hooks';
 import {
   Empty,
@@ -12,12 +13,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@op/sense/Empty';
+import { Header2 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Table, TableCell, TableRowHeader } from '@op/sense/Table';
 import { cn } from '@op/sense/lib/utils';
 import {
   type ReactNode,
+  Suspense,
   createContext,
   useCallback,
   useContext,
@@ -124,10 +127,69 @@ export function useDevelopEntries() {
   return {
     entries,
     total: data.pages[0]?.total ?? 0,
+    budgetTotal: data.pages[0]?.budgetTotal ?? null,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
   };
+}
+
+/**
+ * The heading of an entries tab: how many entries the list shows and their
+ * budget sum, out of all the tab's entries when a filter narrows the list.
+ */
+export function DevelopEntriesCount() {
+  return (
+    // Outside Suspense so the live region exists before the count changes.
+    <div role="status" aria-live="polite">
+      <APIErrorBoundary fallbacks={{ default: () => null }}>
+        <Suspense fallback={<Skeleton aria-hidden className="h-7 w-40" />}>
+          <DevelopEntriesCountSuspense />
+        </Suspense>
+      </APIErrorBoundary>
+    </div>
+  );
+}
+
+// Same shape as the proposals list's `ProposalCount`.
+function DevelopEntriesCountSuspense() {
+  const t = useTranslations('decisions.develop');
+  const { processInstanceId, phaseId } = useDevelopEntriesContext().meta.query;
+  // Only `.total` is read, hence `limit: 1`; the develop screen asks the same,
+  // so the request is shared. Read before the list so it starts in the same
+  // render as the table's list request.
+  const [{ total: unfilteredTotal }] =
+    trpc.decision.listProposals.useSuspenseQuery({
+      processInstanceId,
+      phaseId,
+      status: ProposalStatus.SUBMITTED,
+      limit: 1,
+    });
+  const { total: count, budgetTotal } = useDevelopEntries();
+  const budget = getBudgetText(budgetTotal);
+
+  // The totals are cached apart and can refresh out of step; `>=` keeps a
+  // "13 of 12" from showing.
+  if (count >= unfilteredTotal) {
+    return (
+      <Header2 className="text-title font-normal">
+        {budget === null
+          ? t('entriesCount', { count })
+          : t('entriesCountWithBudget', { count, budget })}
+      </Header2>
+    );
+  }
+
+  return (
+    <span className="flex items-baseline gap-1">
+      <Header2 className="text-title font-normal">{count}</Header2>
+      <span className="text-base text-muted-foreground">
+        {budget === null
+          ? t('ofTotalEntries', { total: unfilteredTotal })
+          : t('ofTotalEntriesWithBudget', { total: unfilteredTotal, budget })}
+      </span>
+    </span>
+  );
 }
 
 export function useDevelopEntriesNarrowed() {
@@ -326,4 +388,12 @@ function useDevelopEntriesContext() {
     throw new Error('Develop entries parts need a DevelopEntriesProvider');
   }
   return context;
+}
+
+/** The listed entries' budget sum as text, or `null` when there is none to show. */
+function getBudgetText(budgetTotal: MoneyAmount | null): string | null {
+  if (!budgetTotal || budgetTotal.amount === 0) {
+    return null;
+  }
+  return formatCurrency(budgetTotal.amount, undefined, budgetTotal.currency);
 }
