@@ -22,6 +22,7 @@ export * from './notificationPreferences';
 export * from './phoneSignup';
 export * from './policyAcceptance';
 export * from './recordPhoneSignupConsent';
+export * from './userLocale';
 
 export interface User {
   id: number;
