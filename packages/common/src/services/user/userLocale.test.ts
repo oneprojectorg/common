@@ -5,7 +5,11 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { NotFoundError, ValidationError } from '../../utils/error';
-import { getUserLocale, setUserLocale } from './userLocale';
+import {
+  applyInitialUserLocale,
+  getUserLocale,
+  setUserLocale,
+} from './userLocale';
 
 const readStoredLocale = async (authUserId: string) => {
   const [row] = await db
@@ -73,6 +77,64 @@ describe.concurrent('userLocale', () => {
     await expect(getUserLocale({ authUserId })).resolves.toBe('en');
   });
 
+  it('given a member with no locale, when an initial locale is applied, then it is stored and reported as applied', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { authUserId } = await testData.createStandaloneUser();
+
+    await expect(
+      applyInitialUserLocale({ authUserId, locale: 'es' }),
+    ).resolves.toEqual({ applied: true, locale: 'es' });
+    await expect(readStoredLocale(authUserId)).resolves.toBe('es');
+  });
+
+  it('given a member who already chose a language, when another initial locale arrives, then the stored one wins', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { authUserId } = await testData.createStandaloneUser();
+    await setUserLocale({ authUserId, locale: 'ar' });
+
+    await expect(
+      applyInitialUserLocale({ authUserId, locale: 'es' }),
+    ).resolves.toEqual({ applied: false, locale: 'ar' });
+    await expect(readStoredLocale(authUserId)).resolves.toBe('ar');
+  });
+
+  it('given a retried apply of the same locale, when the first attempt already wrote it, then the retry still reports applied', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { authUserId } = await testData.createStandaloneUser();
+
+    // An Inngest step whose result is lost after the UPDATE commits re-runs
+    // with the same input; the retry must reach the first attempt's result.
+    await expect(
+      applyInitialUserLocale({ authUserId, locale: 'es' }),
+    ).resolves.toEqual({ applied: true, locale: 'es' });
+    await expect(
+      applyInitialUserLocale({ authUserId, locale: 'es' }),
+    ).resolves.toEqual({ applied: true, locale: 'es' });
+    await expect(readStoredLocale(authUserId)).resolves.toBe('es');
+  });
+
+  it('given an unsupported initial locale, when it is applied, then the write is rejected', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { authUserId } = await testData.createStandaloneUser();
+
+    await expect(
+      applyInitialUserLocale({ authUserId, locale: 'xx' }),
+    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(readStoredLocale(authUserId)).resolves.toBeNull();
+  });
+
   it('given an unknown user, when the locale is read or written, then both ops report not found', async () => {
     const unknownAuthUserId = randomUUID();
 
@@ -81,6 +143,9 @@ describe.concurrent('userLocale', () => {
     ).rejects.toBeInstanceOf(NotFoundError);
     await expect(
       setUserLocale({ authUserId: unknownAuthUserId, locale: 'es' }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      applyInitialUserLocale({ authUserId: unknownAuthUserId, locale: 'es' }),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 });

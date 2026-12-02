@@ -4,6 +4,11 @@ export * from './formatSmsDecisionInfo';
 export * from './formatSmsDecisionList';
 export * from './parseProposalCodes';
 export * from './parseSmsCommand';
+export { parseSmsLanguageSelection } from './parseSmsLanguageSelection';
+export {
+  formatSmsLanguageConfirmation,
+  formatSmsLanguageMenu,
+} from './smsLanguageMenu';
 export * from './parseCarrierKeyword';
 export * from './formatSmsProposals';
 export * from './formatSmsEnrolment';

@@ -11,6 +11,7 @@ import {
   createConfirmedPhoneAccount,
   discardUnconfirmedPhoneSignup,
   findDecisionPhoneNumber,
+  formatSmsLanguageMenu,
   getPhoneSignupState,
   isServerFeatureEnabled,
   parsePhoneNumber,
@@ -53,6 +54,10 @@ const welcomeMessage = (replaying: boolean, onDecisionLine: boolean): string =>
     : onDecisionLine
       ? `${WELCOME_BASE}\nText VOTE to register.`
       : `${WELCOME_BASE}\nText SHOW to see your decisions.`;
+// The language menu rides the welcome send: the digit reply is handled by
+// handleSMSCommand, so it goes out only when SMS commands are enabled.
+const withLanguageMenu = (welcome: string, commandsEnabled: boolean): string =>
+  commandsEnabled ? `${welcome}\n${formatSmsLanguageMenu()}` : welcome;
 const { smsInboundReceived } = Events;
 
 type ConfirmationOutcome =
@@ -304,7 +309,10 @@ export const handleUnknownSmsSignup = inngest.createFunction(
     const welcomeResult = await sendText(
       'send-welcome-reply',
       'Welcome message',
-      welcomeMessage(replaying && keyword !== null, line !== null),
+      withLanguageMenu(
+        welcomeMessage(replaying && keyword !== null, line !== null),
+        confirmedAccount.commandsEnabled,
+      ),
     );
 
     if (welcomeResult.status === 'rejected') {
