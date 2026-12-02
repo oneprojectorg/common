@@ -1,5 +1,5 @@
 import { GLOBAL_USER_IDS } from '@op/core';
-import { db } from '@op/db/client';
+import type { DbClient } from '@op/db/client';
 import { SQL, and, eq, gt, lt, notInArray, or, sql } from 'drizzle-orm';
 import { AnyPgColumn, PgColumn } from 'drizzle-orm/pg-core';
 
@@ -105,8 +105,16 @@ export function getCursorCondition({
 
 // ':*' is only valid tsquery after a lexeme: appending it to empty parse text
 // ('the', '%%') or to a negated phrase's closing paren is a syntax error. The
-// guarded append makes those a no-match and a plain match instead.
-export const prefixSearchQueries = (query: string) =>
+// guarded append makes those a no-match and a plain match instead. The client
+// comes in as a parameter so this module stays importable by unit tests,
+// which must not open a database connection.
+export const prefixSearchQueries = ({
+  db,
+  query,
+}: {
+  db: DbClient;
+  query: string;
+}) =>
   db.$with('search_queries').as(
     db
       .select({
