@@ -41,6 +41,7 @@ export function ProcessAdminAddPhaseMenu({
             variant={isEmpty ? 'default' : 'link'}
             className={isEmpty ? 'w-full' : 'w-fit'}
             loading={createPhase.isPending}
+            focusableWhenDisabled
           />
         }
       >

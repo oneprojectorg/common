@@ -625,8 +625,12 @@ describe('ProcessAdminOverview', () => {
 
     const trigger = screen.getByRole('button', { name: /^Add a phase/ });
     expect(trigger.getAttribute('aria-busy')).toBe('true');
-    expect(trigger.hasAttribute('disabled')).toBe(true);
+    expect(trigger.getAttribute('aria-disabled')).toBe('true');
+    expect(trigger.hasAttribute('disabled')).toBe(false);
     await user.click(trigger);
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
     expect(screen.queryByRole('menuitem')).toBeNull();
     expect(createPhase.mutate).toHaveBeenCalledTimes(1);
   });
