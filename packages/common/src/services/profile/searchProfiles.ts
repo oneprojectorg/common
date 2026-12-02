@@ -31,7 +31,7 @@ export const searchProfiles = async ({
     return [];
   }
 
-  const searchQueries = prefixSearchQueries(query);
+  const searchQueries = prefixSearchQueries({ db, query });
 
   const avatarObjectsInStorage = aliasedTable(
     objectsInStorage,
