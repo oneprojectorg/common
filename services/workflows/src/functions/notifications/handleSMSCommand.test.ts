@@ -206,7 +206,7 @@ describe('handleSMSCommand against the database', () => {
 
     expect(result).toEqual({ message: 'decision sent' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      `"Park Funding ${task.id}" (${slug}): Voting phase, voting open, 2 proposals.\nText VOTE ${slug} to register, or PROPOSALS ${slug} to browse.`,
+      `Park Funding ${task.id} (${slug}): Voting phase, voting open, 2 proposals.\nText VOTE ${slug} to register, or PROPOSALS ${slug} to browse.`,
     ]);
   });
 
@@ -256,7 +256,7 @@ describe('handleSMSCommand against the database', () => {
 
     expect(result).toEqual({ message: 'decision sent' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      `"Bike Lanes ${task.id}" (${slug}): Submission phase, voting closed, 1 proposal.`,
+      `Bike Lanes ${task.id} (${slug}): Submission phase, voting closed, 1 proposal.`,
     ]);
   });
 
@@ -482,7 +482,7 @@ describe('handleSMSCommand against the database', () => {
     expect(show.result).toEqual({ message: 'decision sent' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
       'You are not a participant in any decision yet.',
-      `"Open Air ${task.id}" (${slug}): Voting phase, voting open, 1 proposal.\nText VOTE ${slug} to register, or PROPOSALS ${slug} to browse.`,
+      `Open Air ${task.id} (${slug}): Voting phase, voting open, 1 proposal.\nText VOTE ${slug} to register, or PROPOSALS ${slug} to browse.`,
     ]);
   });
 
@@ -633,7 +633,7 @@ describe('handleSMSCommand on a decision line', () => {
       expect.objectContaining({
         to: phone,
         from: line,
-        body: `"Line Funding ${task.id}" (${slug}): Voting phase, voting open, 1 proposal.\nText VOTE ${slug} to register, or PROPOSALS ${slug} to browse.`,
+        body: `Line Funding ${task.id} (${slug}): Voting phase, voting open, 1 proposal.\nText VOTE ${slug} to register, or PROPOSALS ${slug} to browse.`,
       }),
     ]);
   });
@@ -676,7 +676,7 @@ describe('handleSMSCommand on a decision line', () => {
     expect(recordedSms).toEqual([
       expect.objectContaining({
         from: line,
-        body: `"Other ${task.id}" (${other.slug}): Voting phase, voting open, 2 proposals.\nText VOTE ${other.slug} to register, or PROPOSALS ${other.slug} to browse.`,
+        body: `Other ${task.id} (${other.slug}): Voting phase, voting open, 2 proposals.\nText VOTE ${other.slug} to register, or PROPOSALS ${other.slug} to browse.`,
       }),
     ]);
   });
@@ -773,7 +773,7 @@ describe('handleSMSCommand registration over SMS', () => {
 
     expect(result).toEqual({ message: 'enrolment started' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      `Welcome to "${name}".\nTwo quick steps to register: your address, then a short affirmation. No ID needed.\nWhat's your address?`,
+      `Welcome to ${name}.\nTwo quick steps to register: your address, then a short affirmation. No ID needed.\nWhat's your address?`,
     ]);
     await expect(
       findVoterEnrolment({
@@ -818,7 +818,7 @@ describe('handleSMSCommand registration over SMS', () => {
 
     expect(result).toEqual({ message: 'address resolved' });
     expect(recordedSms.at(-1)?.body).toBe(
-      `That's ${boundary.name}.\nReply AGREE to register for "${name}":\n"${ATTESTATION}"`,
+      `That's ${boundary.name}.\nReply AGREE to register for ${name}:\n"${ATTESTATION}"`,
     );
     await expect(
       findVoterEnrolment({
@@ -905,7 +905,7 @@ describe('handleSMSCommand registration over SMS', () => {
 
     expect(result).toEqual({ message: 'address outside' });
     expect(recordedSms.at(-1)?.body).toBe(
-      `That address is outside the districts of "${name}", so you cannot register for it. Text SHOW to see your other decisions.`,
+      `That address is outside the districts of ${name}, so you cannot register for it. Text SHOW to see your other decisions.`,
     );
   });
 
@@ -989,7 +989,7 @@ describe('handleSMSCommand registration over SMS', () => {
     );
 
     expect(result).toEqual({ message: 'address resolved' });
-    expect(recordedSms.at(-1)?.body).toContain(`register for "${nameB}"`);
+    expect(recordedSms.at(-1)?.body).toContain(`register for ${nameB}`);
     await expect(
       findVoterEnrolment({
         processInstanceId: instanceB,
@@ -1043,7 +1043,7 @@ describe('handleSMSCommand registration over SMS', () => {
 
     expect(result).toEqual({ message: 'enrolled' });
     expect(recordedSms.at(-1)?.body).toBe(
-      `You're registered to vote in "${name}". Text PROPOSALS to browse the ballot.`,
+      `You're registered to vote in ${name}. Text PROPOSALS to browse the ballot.`,
     );
     const row = await findVoterEnrolment({
       processInstanceId: instanceId,
@@ -1207,7 +1207,7 @@ describe('handleSMSCommand registration over SMS', () => {
 
     expect(result).toEqual({ message: 'no enrolment needed' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      `No registration is needed for "${name}". Voting is open. Text PROPOSALS ${slug} to browse the ballot.`,
+      `No registration is needed for ${name}. Voting is open. Text PROPOSALS ${slug} to browse the ballot.`,
     ]);
   });
 
@@ -1307,7 +1307,7 @@ describe('handleSMSCommand registration over SMS', () => {
 
     expect(again.result).toEqual({ message: 'already enrolled' });
     expect(recordedSms.at(-1)?.body).toBe(
-      `You're registered to vote in "${name}". Text PROPOSALS to browse the ballot.`,
+      `You're registered to vote in ${name}. Text PROPOSALS to browse the ballot.`,
     );
     const row = await findVoterEnrolment({
       processInstanceId: instanceId,
@@ -1462,7 +1462,7 @@ describe('handleSMSCommand browsing the ballot', () => {
     expect(result).toEqual({ message: 'ballot page sent' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
       [
-        `"${name}" has 6 proposals. First 5:`,
+        `${name} has 6 proposals. First 5:`,
         ...FIRST_PAGE_LINES,
         'Reply MORE for the rest, or INFO plus a code.',
       ].join('\n'),
@@ -1597,7 +1597,7 @@ describe('handleSMSCommand browsing the ballot', () => {
 
     expect(result).toEqual({ message: 'register first' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      `Text VOTE to register for "${name}" before browsing its proposals.`,
+      `Text VOTE to register for ${name} before browsing its proposals.`,
     ]);
   });
 
@@ -1656,7 +1656,7 @@ describe('handleSMSCommand browsing the ballot', () => {
 
     expect(result).toEqual({ message: 'voting closed' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      `Voting is not open for "${name}". Text SHOW to see your decisions.`,
+      `Voting is not open for ${name}. Text SHOW to see your decisions.`,
     ]);
   });
 });
@@ -1872,7 +1872,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
     expect(result).toEqual({ message: 'ballot sent' });
     expect(recordedSms.at(-1)?.body).toBe(
       [
-        `Your "${name}" ballot:`,
+        `Your ${name} ballot:`,
         '1. 101 Crosswalk lighting $85,000.',
         '2. 102 Bike lane $310,000.',
         '$395,000 allocated, $605,000 unspent.',
@@ -1953,7 +1953,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
     expect(result).toEqual({ message: 'ballot reviewed' });
     expect(recordedSms.at(-1)?.body).toBe(
       [
-        `Your "${name}" ballot:`,
+        `Your ${name} ballot:`,
         '1. 101 Crosswalk lighting $85,000.',
         '2. 102 Bike lane $310,000.',
         '3. 106 Tree planting $150,000.',
@@ -2038,7 +2038,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
     await keyword(NUMBERS.pickDeleted, LINES.pickDeleted, 'list');
     expect(recordedSms.at(-1)?.body).toBe(
       [
-        `Your "${name}" ballot:`,
+        `Your ${name} ballot:`,
         '1. 101 Crosswalk lighting $85,000.',
         '$85,000 allocated, $915,000 unspent.',
         'Text DONE to review, or a code to add.',
@@ -2247,7 +2247,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
 
     expect(result).toEqual({ message: 'register first' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      `Text VOTE to register for "${name}" before browsing its proposals.`,
+      `Text VOTE to register for ${name} before browsing its proposals.`,
     ]);
   });
   it("given a member with a draft on decision A's line, when they text a code and SUBMIT to decision B's line, then B's ballot is built and cast and A's draft is untouched", async ({
@@ -2323,7 +2323,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
       Array.from(
         { length: 4 },
         () =>
-          `Voting is not open for "${name}". Text SHOW to see your decisions.`,
+          `Voting is not open for ${name}. Text SHOW to see your decisions.`,
       ),
     );
     await expect(readDraftPicks(instanceId)).resolves.toHaveLength(2);
