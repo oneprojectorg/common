@@ -1,9 +1,10 @@
 'use client';
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { formatCurrency } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
 import { ProposalStatus } from '@op/api/encoders';
-import type { Proposal } from '@op/common/client';
+import type { MoneyAmount, Proposal } from '@op/common/client';
 import { Header2 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
 import {
@@ -132,14 +133,17 @@ function DevelopAdminEntriesCountSuspense({
       status: ProposalStatus.SUBMITTED,
       limit: 1,
     });
-  const { total: count } = useDevelopEntries();
+  const { total: count, budgetTotal } = useDevelopEntries();
+  const budget = getBudgetText({ count, budgetTotal });
 
   // The totals are cached apart and can refresh out of step; `>=` keeps a
   // "13 of 12" from showing.
   if (count >= unfilteredTotal) {
     return (
       <Header2 className="text-title font-normal">
-        {t('entriesCount', { count })}
+        {budget === null
+          ? t('entriesCount', { count })
+          : t('entriesCountWithBudget', { count, budget })}
       </Header2>
     );
   }
@@ -148,10 +152,26 @@ function DevelopAdminEntriesCountSuspense({
     <span className="flex items-baseline gap-1">
       <Header2 className="text-title font-normal">{count}</Header2>
       <span className="text-base text-muted-foreground">
-        {t('ofTotalEntries', { total: unfilteredTotal })}
+        {budget === null
+          ? t('ofTotalEntries', { total: unfilteredTotal })
+          : t('ofTotalEntriesWithBudget', { total: unfilteredTotal, budget })}
       </span>
     </span>
   );
+}
+
+/** The listed entries' budget sum as text, or `null` when there is none to show. */
+function getBudgetText({
+  count,
+  budgetTotal,
+}: {
+  count: number;
+  budgetTotal: MoneyAmount | null;
+}): string | null {
+  if (count === 0 || !budgetTotal) {
+    return null;
+  }
+  return formatCurrency(budgetTotal.amount, undefined, budgetTotal.currency);
 }
 
 function DevelopAdminCategoryFilterSuspense({

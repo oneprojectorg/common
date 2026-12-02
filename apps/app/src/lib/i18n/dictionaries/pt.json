@@ -1820,6 +1820,8 @@
       "resultsCount": "{count, plural, one {# resultado} other {# resultados}}",
       "entriesCount": "{count, plural, one {# entrada} other {# entradas}}",
       "ofTotalEntries": "de {total, plural, one {# entrada} other {# entradas}}",
+      "entriesCountWithBudget": "{count, plural, one {# entrada} other {# entradas}}, {budget}",
+      "ofTotalEntriesWithBudget": "de {total, plural, one {# entrada} other {# entradas}}, {budget}",
       "categoryColumn": "Categoria",
       "noFilteredEntriesDescription": "Tente outra pesquisa ou categoria.",
       "advancingCount": "{count, plural, one {# proposta avançando} other {# propostas avançando}}",

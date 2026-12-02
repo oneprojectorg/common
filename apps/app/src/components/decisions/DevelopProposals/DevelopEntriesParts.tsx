@@ -124,6 +124,7 @@ export function useDevelopEntries() {
   return {
     entries,
     total: data.pages[0]?.total ?? 0,
+    budgetTotal: data.pages[0]?.budgetTotal ?? null,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,

@@ -1820,6 +1820,8 @@
       "resultsCount": "{count, plural, one {# találat} other {# találat}}",
       "entriesCount": "{count, plural, one {# bejegyzés} other {# bejegyzés}}",
       "ofTotalEntries": "{total, plural, one {/ # bejegyzés} other {/ # bejegyzés}}",
+      "entriesCountWithBudget": "{count, plural, one {# bejegyzés} other {# bejegyzés}}, {budget}",
+      "ofTotalEntriesWithBudget": "{total, plural, one {/ # bejegyzés} other {/ # bejegyzés}}, {budget}",
       "categoryColumn": "Kategória",
       "noFilteredEntriesDescription": "Próbálj másik keresést vagy kategóriát.",
       "advancingCount": "{count, plural, one {# javaslat jut tovább} other {# javaslat jut tovább}}",

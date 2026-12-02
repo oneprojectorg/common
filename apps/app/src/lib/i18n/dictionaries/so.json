@@ -1820,6 +1820,8 @@
       "resultsCount": "{count, plural, one {# natiijo} other {# natiijooyin}}",
       "entriesCount": "{count, plural, one {# gelis} other {# gelisyo}}",
       "ofTotalEntries": "ka mid ah {total, plural, one {# gelis} other {# gelisyo}}",
+      "entriesCountWithBudget": "{count, plural, one {# gelis} other {# gelisyo}}, {budget}",
+      "ofTotalEntriesWithBudget": "ka mid ah {total, plural, one {# gelis} other {# gelisyo}}, {budget}",
       "categoryColumn": "Qayb",
       "noFilteredEntriesDescription": "Isku day raadin kale ama qayb kale.",
       "advancingCount": "{count, plural, one {# soo jeedin ayaa horumaraysa} other {# soo jeedinno ayaa horumaraya}}",
