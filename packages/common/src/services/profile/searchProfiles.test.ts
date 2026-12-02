@@ -55,24 +55,20 @@ describe.concurrent('searchProfiles', () => {
     onTestFinished,
   }) => {
     const testData = new TestProfileUserDataManager(task.id, onTestFinished);
-    const { adminUser } = await testData.createProfile({
-      type: EntityType.ORG,
-      profileName: 'Email Search Host',
-      users: { admin: 1 },
-    });
+    const user = await testData.createStandaloneUser();
 
     // The fixture names the individual profile after the email. A name that
     // differs from the address isolates the email predicate under test.
     await db
       .update(profiles)
       .set({ name: `someone ${randomUUID().replace(/[^a-f]/g, '')}` })
-      .where(eq(profiles.id, adminUser.userProfileId));
+      .where(eq(profiles.id, user.userProfileId));
 
     // The fixture email can start with '-', which websearch_to_tsquery reads
     // as negation and a pure negation matches every profile. Stripping the
     // prefix keeps the query a positive term; an email predicate would still
     // substring-match the remainder.
-    const emailQuery = adminUser.email.replace(/^[^a-z0-9]+/i, '');
+    const emailQuery = user.email.replace(/^[^a-z0-9]+/i, '');
     const groups = await searchProfiles({
       query: emailQuery,
       types: [EntityType.INDIVIDUAL],
@@ -81,7 +77,7 @@ describe.concurrent('searchProfiles', () => {
     const ids = groups.flatMap((group) =>
       group.results.map((result) => result.id),
     );
-    expect(ids).not.toContain(adminUser.userProfileId);
+    expect(ids).not.toContain(user.userProfileId);
   });
 
   it('still carries the email of a person found by name', async ({
@@ -89,11 +85,7 @@ describe.concurrent('searchProfiles', () => {
     onTestFinished,
   }) => {
     const testData = new TestProfileUserDataManager(task.id, onTestFinished);
-    const { adminUser } = await testData.createProfile({
-      type: EntityType.ORG,
-      profileName: 'Email Payload Host',
-      users: { admin: 1 },
-    });
+    const user = await testData.createStandaloneUser();
 
     // The invite flows dedupe on the email in the payload, so a rename to a
     // unique token proves the field survives a name match.
@@ -101,7 +93,7 @@ describe.concurrent('searchProfiles', () => {
     await db
       .update(profiles)
       .set({ name: uniqueName })
-      .where(eq(profiles.id, adminUser.userProfileId));
+      .where(eq(profiles.id, user.userProfileId));
 
     const groups = await searchProfiles({
       query: uniqueName,
@@ -110,7 +102,7 @@ describe.concurrent('searchProfiles', () => {
 
     const match = groups
       .flatMap((group) => group.results)
-      .find((result) => result.id === adminUser.userProfileId);
-    expect(match?.user?.email).toBe(adminUser.email);
+      .find((result) => result.id === user.userProfileId);
+    expect(match?.user?.email).toBe(user.email);
   });
 });

@@ -1,7 +1,7 @@
 import { aliasedTable, db, eq, getTableColumns, sql } from '@op/db/client';
 import { objectsInStorage, organizations, profiles } from '@op/db/schema';
 
-import { prefixWebsearchQuery } from '../../utils/db';
+import { prefixSearchQueries } from '../../utils/db';
 import { PAGE_LIMIT } from '../../utils/pagination';
 
 export const searchOrganizations = async ({
@@ -17,18 +17,7 @@ export const searchOrganizations = async ({
     return [];
   }
 
-  const searchQueries = db.$with('search_queries').as(
-    db
-      .select({
-        englishQuery: prefixWebsearchQuery({ config: 'english', query }).as(
-          'english_query',
-        ),
-        simpleQuery: prefixWebsearchQuery({ config: 'simple', query }).as(
-          'simple_query',
-        ),
-      })
-      .from(sql`(SELECT 1) as dummy`),
-  );
+  const searchQueries = prefixSearchQueries(query);
 
   const avatarObjectsInStorage = aliasedTable(
     objectsInStorage,
