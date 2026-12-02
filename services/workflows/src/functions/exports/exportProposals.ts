@@ -22,7 +22,7 @@ export const exportProposals = inngest.createFunction(
   { event: proposalExportRequested.name },
   async ({ event, step }) => {
     // Validate event data
-    const { exportId, processInstanceId, userId, format } =
+    const { exportId, processInstanceId, userId, format, reviewFields } =
       proposalExportRequested.schema.parse(event.data);
 
     return runExportJob({
@@ -55,6 +55,7 @@ export const exportProposals = inngest.createFunction(
               reviewedProposalIdsByProposalId: new Map(
                 proposals.map((proposal) => [proposal.id, [proposal.id]]),
               ),
+              reviewFields,
             });
 
             return {

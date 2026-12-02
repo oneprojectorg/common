@@ -1,6 +1,6 @@
 import { db, eq } from '@op/db/client';
 import { processInstances } from '@op/db/schema';
-import { Events, event } from '@op/events';
+import { Events, type ProposalExportReviewField, event } from '@op/events';
 import { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 import { randomUUID } from 'crypto';
@@ -13,6 +13,8 @@ import { exportStatusCacheKey } from './exports';
 export interface ExportProposalsInput {
   processInstanceId: string;
   format: 'csv';
+  /** Rubric fields the file adds as columns. Absent: every rubric field. */
+  reviewFields?: ProposalExportReviewField[];
 }
 
 export const exportProposals = async ({
@@ -80,6 +82,7 @@ export const exportProposals = async ({
       processInstanceId: input.processInstanceId,
       userId: user.id,
       format: input.format,
+      reviewFields: input.reviewFields,
     },
   });
 

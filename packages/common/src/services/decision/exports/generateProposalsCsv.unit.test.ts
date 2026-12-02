@@ -757,16 +757,16 @@ describe('generateProposalsCsv review answer columns', () => {
   const rubric: RubricTemplateSchema = {
     type: 'object',
     properties: {
-      department: {
+      topic: {
         type: 'array',
-        title: 'Department',
+        title: 'Topic',
         'x-format': 'dropdown',
         items: {
           type: 'string',
           oneOf: [
-            { const: 'dept-parks', title: 'Parks' },
-            { const: 'dept-roads', title: 'Roads' },
-            { const: 'dept-library', title: 'Library' },
+            { const: 'topic-parks', title: 'Parks' },
+            { const: 'topic-roads', title: 'Roads' },
+            { const: 'topic-library', title: 'Library' },
           ],
         },
       },
@@ -781,13 +781,16 @@ describe('generateProposalsCsv review answer columns', () => {
       },
       notes: { type: 'string', title: 'Notes', 'x-format': 'long-text' },
     },
-    'x-field-order': ['feasible', 'department', 'notes'],
+    'x-field-order': ['feasible', 'topic', 'notes'],
   };
+
+  const allFieldKeys = ['feasible', 'topic', 'notes'];
 
   const reviewPhase = {
     phaseId: 'review',
     name: 'Review',
     rubricTemplate: rubric,
+    fieldKeys: allFieldKeys,
   };
 
   const withReviews = (
@@ -809,12 +812,27 @@ describe('generateProposalsCsv review answer columns', () => {
     const [headers = []] = parseCsv(csv);
     expect(headers.slice(-3)).toEqual([
       'Review: Feasible',
-      'Review: Department',
+      'Review: Topic',
       'Review: Notes',
     ]);
     expect(headers.slice(0, -3)).toEqual(
       parseCsv(await generateCsv([makeProposal()]))[0],
     );
+  });
+
+  it('adds columns only for the fields requested of each phase', async () => {
+    const csv = await generateProposalsCsv({
+      proposals: [makeProposal()],
+      reviewAnswers: withReviews(
+        [{ phaseId: 'review', answers: { feasible: 'yes', notes: 'Fine.' } }],
+        [{ ...reviewPhase, fieldKeys: ['topic'] }],
+      ),
+    });
+
+    const [headers = []] = parseCsv(csv);
+    expect(headers.filter((header) => header.startsWith('Review:'))).toEqual([
+      'Review: Topic',
+    ]);
   });
 
   it('writes a multi-select answer as its option titles', async () => {
@@ -823,12 +841,12 @@ describe('generateProposalsCsv review answer columns', () => {
       reviewAnswers: withReviews([
         {
           phaseId: 'review',
-          answers: { department: ['dept-parks', 'dept-roads'] },
+          answers: { topic: ['topic-parks', 'topic-roads'] },
         },
       ]),
     });
 
-    expect(parseSingleRow(csv)['Review: Department']).toBe('Parks, Roads');
+    expect(parseSingleRow(csv)['Review: Topic']).toBe('Parks, Roads');
   });
 
   it('joins the distinct answers of two reviewers into one cell', async () => {
@@ -839,7 +857,7 @@ describe('generateProposalsCsv review answer columns', () => {
           phaseId: 'review',
           answers: {
             feasible: 'yes',
-            department: ['dept-parks', 'dept-roads'],
+            topic: ['topic-parks', 'topic-roads'],
             notes: 'Needs a site visit.',
           },
         },
@@ -847,7 +865,7 @@ describe('generateProposalsCsv review answer columns', () => {
           phaseId: 'review',
           answers: {
             feasible: 'no',
-            department: ['dept-roads', 'dept-library'],
+            topic: ['topic-roads', 'topic-library'],
             notes: 'Cost is too high.',
           },
         },
@@ -856,7 +874,7 @@ describe('generateProposalsCsv review answer columns', () => {
 
     const row = parseSingleRow(csv);
     expect(row['Review: Feasible']).toBe('Yes, No');
-    expect(row['Review: Department']).toBe('Parks, Roads, Library');
+    expect(row['Review: Topic']).toBe('Parks, Roads, Library');
     expect(row['Review: Notes']).toBe('Needs a site visit.\nCost is too high.');
   });
 
@@ -865,6 +883,7 @@ describe('generateProposalsCsv review answer columns', () => {
       phaseId: 'shortlist',
       name: 'Shortlist',
       rubricTemplate: rubric,
+      fieldKeys: allFieldKeys,
     };
 
     const csv = await generateProposalsCsv({
@@ -890,7 +909,12 @@ describe('generateProposalsCsv review answer columns', () => {
         [{ phaseId: 'review', answers: { feasible: 'yes' } }],
         [
           reviewPhase,
-          { phaseId: 'voting', name: 'Voting', rubricTemplate: rubric },
+          {
+            phaseId: 'voting',
+            name: 'Voting',
+            rubricTemplate: rubric,
+            fieldKeys: allFieldKeys,
+          },
         ],
       ),
     });
@@ -909,7 +933,12 @@ describe('generateProposalsCsv review answer columns', () => {
         ],
         [
           reviewPhase,
-          { phaseId: 'review-2', name: 'Review', rubricTemplate: rubric },
+          {
+            phaseId: 'review-2',
+            name: 'Review',
+            rubricTemplate: rubric,
+            fieldKeys: allFieldKeys,
+          },
         ],
       ),
     });
