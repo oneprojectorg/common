@@ -140,6 +140,8 @@ export * from './reconcileReviewAssignments';
 export * from './getEligibleReviewerProfileIds';
 export * from './reviews';
 export * from './listProposalSubmitters';
+export * from './setProcessVisibility';
+export * from './getProcessMembershipIndex';
 export * from './getReviewAssignment';
 export * from './listReviewAssignments';
 export * from './listReviewAssignmentLocations';

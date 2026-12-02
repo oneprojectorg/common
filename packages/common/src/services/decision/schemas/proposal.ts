@@ -127,8 +127,15 @@ export const proposalSchema = z.object({
   createdAt: z.string().nullish(),
   updatedAt: z.string().nullish(),
   profileId: z.string().uuid(),
+  // The transform is the last line of defense: every proposal-shaped
+  // response parses through here, so a reader that loaded the raw author row
+  // still ships no profile link or avatar for an anonymous author. Primary
+  // readers should still fold the flag with encodeProposalAuthor.
   submittedBy: proposalProfileSchema
     .extend({ isAnonymous: z.boolean().optional() })
+    .transform((author) =>
+      author.isAnonymous ? { ...author, slug: '', avatarImage: null } : author,
+    )
     .optional(),
   profile: proposalGroupProfileSchema,
   decisionCount: z.number().optional(),

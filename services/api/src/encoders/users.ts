@@ -103,8 +103,10 @@ export const adminUserEncoder = userEncoder.extend({
 });
 
 /**
- * Encode a DB user row into a `CommonUser`. `isAnonymous` comes from the
- * Supabase auth identity; `isNetworkMember` is resolved by the caller (see
+ * Encode a DB user row into a `CommonUser`. The top-level `isAnonymous` comes
+ * from the Supabase auth identity (unclaimed session); anonymity inside a
+ * process lives on that process's membership row and never rides the account
+ * payload. `isNetworkMember` is resolved by the caller (see
  * `getNetworkMembership`) and defaults to `false`.
  */
 export const encodeUser = ({
@@ -119,11 +121,12 @@ export const encodeUser = ({
     phone?: string | null;
   };
   isNetworkMember?: boolean;
-}): CommonUser =>
-  userEncoder.parse({
+}): CommonUser => {
+  return userEncoder.parse({
     ...user,
     isAnonymous: Boolean(authUser.is_anonymous),
     email: authUser.email ? authUser.email : null,
     phone: authUser.phone ? fromGoTruePhoneFormat(authUser.phone) : null,
     isNetworkMember,
   });
+};

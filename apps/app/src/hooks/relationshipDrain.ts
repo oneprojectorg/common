@@ -25,6 +25,16 @@ export interface RelationshipDrainIo {
   onError: (error: unknown) => void;
 }
 
+/**
+ * What became of one press once the burst it joined settled.
+ *
+ * - `applied`: the burst's final write landed and matches this press.
+ * - `superseded`: the burst landed, but a later press reversed this one —
+ *   the server holds the opposite of what this press asked for.
+ * - `failed`: the burst's final write did not reach the server.
+ */
+export type RelationshipPressOutcome = 'applied' | 'superseded' | 'failed';
+
 interface DrainState {
   /** What the user wants. `undefined` once the burst has been settled. */
   desired?: boolean;
@@ -33,6 +43,18 @@ interface DrainState {
   /** Held for the whole loop, reconciles included. */
   draining: boolean;
   io: RelationshipDrainIo;
+  /**
+   * One waiter per press, flushed when the burst those presses joined
+   * settles. Every caller gets the burst's real outcome against its own
+   * intent — a press that found a drain already running must not resolve
+   * before its intent was written, must not read success off a write that
+   * then failed under callbacks a later render swapped in, and must not
+   * hear `applied` when a later press reversed it.
+   */
+  waiters: Array<{
+    desired: boolean;
+    resolve: (outcome: RelationshipPressOutcome) => void;
+  }>;
 }
 
 const drains = new Map<string, DrainState>();
@@ -40,15 +62,21 @@ const drains = new Map<string, DrainState>();
 /**
  * Record what the user wants for `key` and make sure a drain is running.
  *
- * Returns when the drain this call belongs to has finished — immediately if one
- * was already running, since that loop will pick the new intent up itself.
+ * Resolves when the burst this press joined settles, with this press's
+ * outcome against the burst's final write. A reconcile failure is reported
+ * through `onError` but does not flip the outcome: the write itself still
+ * landed.
  */
 export function requestRelationship(
   key: string,
   next: boolean,
   io: RelationshipDrainIo,
-): Promise<void> {
-  const state = drains.get(key) ?? { draining: false, io };
+): Promise<RelationshipPressOutcome> {
+  const state = drains.get(key) ?? {
+    draining: false,
+    io,
+    waiters: [],
+  };
 
   // Newest callbacks win: a running loop re-reads them each pass, so it sends
   // through the latest render's mutations rather than the ones it started with.
@@ -56,7 +84,13 @@ export function requestRelationship(
   state.desired = next;
   drains.set(key, state);
 
-  return runDrain(key, state);
+  const outcome = new Promise<RelationshipPressOutcome>((resolve) => {
+    state.waiters.push({ desired: next, resolve });
+  });
+
+  void runDrain(key, state);
+
+  return outcome;
 }
 
 async function runDrain(key: string, state: DrainState): Promise<void> {
@@ -66,13 +100,38 @@ async function runDrain(key: string, state: DrainState): Promise<void> {
 
   state.draining = true;
 
-  // Forget this burst and pull the truth back in. Stays inside the loop so a
-  // click that lands during the refetch is picked up here rather than by a
-  // second drain racing the queries this one just kicked off.
-  const settle = async () => {
+  // Forget this burst, pull the truth back in, and answer everyone who pressed
+  // during it. Stays inside the loop so a click that lands during the refetch
+  // is picked up here rather than by a second drain racing the queries this
+  // one just kicked off.
+  const settle = async (succeeded: boolean) => {
+    // What the server holds now: the last value this burst wrote.
+    const final = state.sent;
     state.desired = undefined;
     state.sent = undefined;
-    await state.io.reconcile();
+    const waiters = state.waiters.splice(0);
+
+    try {
+      await state.io.reconcile();
+    } catch (error) {
+      // Reported, not folded into the outcome: the write already landed (or
+      // already failed), and a waiter left unresolved here would hang its
+      // caller forever.
+      state.io.onError(error);
+    } finally {
+      for (const waiter of waiters) {
+        // `sent` only advances on a successful write, so a waiter whose
+        // desired state is what the server now holds gets `applied` even
+        // when a later press's correcting write was the one that failed.
+        waiter.resolve(
+          final === waiter.desired
+            ? 'applied'
+            : succeeded
+              ? 'superseded'
+              : 'failed',
+        );
+      }
+    }
   };
 
   try {
@@ -80,7 +139,7 @@ async function runDrain(key: string, state: DrainState): Promise<void> {
       const target = state.desired;
 
       if (target === state.sent) {
-        await settle();
+        await settle(true);
         continue;
       }
 
@@ -96,12 +155,18 @@ async function runDrain(key: string, state: DrainState): Promise<void> {
         // got wrong; it couldn't start its own drain (the lease is still held)
         // and was dropped silently, leaving the cache flipped against the
         // server for the next press to read.
-        await settle();
+        await settle(false);
         continue;
       }
     }
   } finally {
     state.draining = false;
+
+    // Nothing above throws past settle(), so leftovers here mean an exit no
+    // one anticipated; answering `failed` beats hanging the callers.
+    for (const waiter of state.waiters.splice(0)) {
+      waiter.resolve('failed');
+    }
 
     // Idle and empty — settle() cleared both fields — so drop it rather than
     // keep an entry per proposal the viewer has ever touched.

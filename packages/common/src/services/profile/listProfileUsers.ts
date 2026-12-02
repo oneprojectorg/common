@@ -15,9 +15,10 @@ import {
 } from '../../utils/db';
 import { type Paginated } from '../../utils/pagination';
 import { assertProfile, assertProfileAdmin } from '../assert';
-import type {
-  ProfileUserQueryResult,
-  ProfileUserWithRelations,
+import {
+  type ProfileUserQueryResult,
+  type ProfileUserWithRelations,
+  toProfileUserWithRelations,
 } from './getProfileUserWithRelations';
 
 export type ProfileUserOrderBy = 'name' | 'email' | 'role';
@@ -81,12 +82,14 @@ export const listProfileUsers = async ({
             emailMatch,
             // Check profileUsers.name directly (for users without a linked profile)
             sql`${profileUsers.name} ILIKE ${ilikePattern}`,
-            // Check via users → profiles join for users with a full profile
-            sql`${profileUsers.authUserId} IN (
+            // Check via users → profiles join for users with a full profile.
+            // Never for an anonymous row: matching the account's real name
+            // would link the pseudonym back to the person.
+            sql`(${profileUsers.isAnonymous} IS NOT TRUE AND ${profileUsers.authUserId} IN (
               SELECT u.auth_user_id FROM ${users} u
               INNER JOIN ${profiles} p ON p.id = u.profile_id
               WHERE p.name ILIKE ${ilikePattern} OR ${query} <% p.name
-            )`,
+            ))`,
           );
         })()
       : undefined;
@@ -204,19 +207,9 @@ export const listProfileUsers = async ({
   const resultItems = profileUserResults.slice(0, limit);
 
   // Transform results
-  const items: ProfileUserWithRelations[] = resultItems.map((result) => {
-    const { serviceUser, roles, ...baseProfileUser } =
-      result as ProfileUserQueryResult;
-    const userProfile = serviceUser?.profile;
-
-    return {
-      ...baseProfileUser,
-      name: userProfile?.name || baseProfileUser.name,
-      about: userProfile?.bio || baseProfileUser.about,
-      profile: userProfile ?? null,
-      roles: roles.map((roleJunction) => roleJunction.accessRole),
-    };
-  });
+  const items: ProfileUserWithRelations[] = resultItems.map((result) =>
+    toProfileUserWithRelations(result as ProfileUserQueryResult),
+  );
 
   const lastResult = resultItems[resultItems.length - 1];
   const buildNextCursor = (): string | null => {
