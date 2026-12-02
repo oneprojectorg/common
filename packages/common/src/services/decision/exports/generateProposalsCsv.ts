@@ -417,8 +417,8 @@ interface ReviewAnswerColumn {
 }
 
 /**
- * One column per rubric field, in rubric field order, for each phase that has
- * at least one submitted review among the exported proposals.
+ * One column per requested rubric field, in rubric field order, for each phase
+ * that has at least one submitted review among the exported proposals.
  */
 function collectReviewAnswerColumns({
   reviewAnswers,
@@ -437,18 +437,16 @@ function collectReviewAnswerColumns({
     .filter((phase) => reviewedPhaseIds.has(phase.phaseId))
     .flatMap((phase) => {
       const properties = phase.rubricTemplate.properties ?? {};
-      return getProposalTemplateFieldOrder(phase.rubricTemplate).all.map(
-        (fieldKey) => ({
-          phaseId: phase.phaseId,
-          fieldKey,
-          fieldSchema: properties[fieldKey],
-          header: claimUniqueHeader({
-            header: `${phase.name}: ${getSchemaFieldTitle(properties[fieldKey], fieldKey)}`,
-            suffix: `${phase.phaseId}.${fieldKey}`,
-            usedHeaders,
-          }),
+      return phase.fieldKeys.map((fieldKey) => ({
+        phaseId: phase.phaseId,
+        fieldKey,
+        fieldSchema: properties[fieldKey],
+        header: claimUniqueHeader({
+          header: `${phase.name}: ${getSchemaFieldTitle(properties[fieldKey], fieldKey)}`,
+          suffix: `${phase.phaseId}.${fieldKey}`,
+          usedHeaders,
         }),
-      );
+      }));
     })
     .map((column, index) => ({ ...column, key: `review:${index}` }));
 }

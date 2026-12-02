@@ -1,8 +1,10 @@
 import { db } from '@op/db/client';
 import { ProposalReviewState } from '@op/db/schema';
+import type { ProposalExportReviewField } from '@op/events';
 import { z } from 'zod';
 
 import { NotFoundError } from '../../../utils';
+import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
 import { getPhases } from '../instancePhases';
 import {
   type RubricReviewData,
@@ -17,6 +19,8 @@ export interface ReviewPhaseForExport {
   phaseId: string;
   name: string;
   rubricTemplate: RubricTemplateSchema;
+  /** The requested fields this phase's rubric has, in rubric field order. */
+  fieldKeys: string[];
 }
 
 export interface SubmittedReviewAnswers {
@@ -25,7 +29,7 @@ export interface SubmittedReviewAnswers {
 }
 
 export interface ReviewAnswersForExport {
-  /** Every phase with a rubric in effect, in phase order. */
+  /** Every phase whose rubric has a requested field, in phase order. */
   phases: ReviewPhaseForExport[];
   /** The submitted review answers that count for each exported proposal. */
   reviewsByProposalId: Map<string, SubmittedReviewAnswers[]>;
@@ -36,18 +40,25 @@ const instanceRubricSchema = z.object({
 });
 
 /**
- * The submitted review answers for an export, read in bulk. Each exported
- * proposal gets the reviews of every proposal id listed for it, so a proposal
- * can carry the reviews of other proposals.
+ * The submitted review answers for the requested rubric fields of an export,
+ * read in bulk. Each exported proposal gets the reviews of every proposal id
+ * listed for it, so a proposal can carry the reviews of other proposals.
  */
 export const listReviewAnswersForExport = async ({
   processInstanceId,
   reviewedProposalIdsByProposalId,
+  reviewFields,
 }: {
   processInstanceId: string;
   /** For each exported proposal id, the proposal ids whose reviews count for it. */
   reviewedProposalIdsByProposalId: ReadonlyMap<string, readonly string[]>;
+  /** Rubric fields to export; one that no rubric has is ignored. Absent: every field. Empty: reads nothing. */
+  reviewFields?: readonly ProposalExportReviewField[];
 }): Promise<ReviewAnswersForExport> => {
+  if (reviewFields?.length === 0) {
+    return { phases: [], reviewsByProposalId: new Map() };
+  }
+
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
     columns: { id: true, instanceData: true },
@@ -64,15 +75,31 @@ export const listReviewAnswersForExport = async ({
       { rubricTemplate: rubricTemplate ?? undefined, phases },
       phase.phaseId,
     );
-    return phaseRubricTemplate
-      ? [
-          {
-            phaseId: phase.phaseId,
-            name: phase.name || phase.phaseId,
-            rubricTemplate: phaseRubricTemplate,
-          },
-        ]
-      : [];
+    if (!phaseRubricTemplate) {
+      return [];
+    }
+    const fieldKeys = getProposalTemplateFieldOrder(
+      phaseRubricTemplate,
+    ).all.filter(
+      (fieldKey) =>
+        !reviewFields ||
+        reviewFields.some(
+          (field) =>
+            field.key === fieldKey &&
+            (field.phaseId === undefined || field.phaseId === phase.phaseId),
+        ),
+    );
+    if (fieldKeys.length === 0) {
+      return [];
+    }
+    return [
+      {
+        phaseId: phase.phaseId,
+        name: phase.name || phase.phaseId,
+        rubricTemplate: phaseRubricTemplate,
+        fieldKeys,
+      },
+    ];
   });
 
   if (rubricPhases.length === 0) {
@@ -97,6 +124,7 @@ export const listReviewAnswersForExport = async ({
         state: ProposalReviewState.SUBMITTED,
         assignment: {
           processInstanceId,
+          phaseId: { in: rubricPhases.map((phase) => phase.phaseId) },
           proposalId: {
             in: reviewedProposalIds.slice(
               start,
