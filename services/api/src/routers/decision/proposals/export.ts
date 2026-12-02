@@ -1,6 +1,7 @@
 import { exportProposals } from '@op/common';
 import {
   proposalExportIncludeReviewsSchema,
+  proposalExportFieldKeysSchema,
   proposalExportIncludeSourcesSchema,
   proposalExportReviewFieldsSchema,
 } from '@op/common/client';
@@ -17,6 +18,8 @@ const exportInputSchema = z.object({
   reviewFields: proposalExportReviewFieldsSchema,
   includeReviews: proposalExportIncludeReviewsSchema,
   includeSources: proposalExportIncludeSourcesSchema,
+  proposalFields: proposalExportFieldKeysSchema,
+  sourceFields: proposalExportFieldKeysSchema,
 });
 
 const exportOutputSchema = z.object({
@@ -37,6 +40,8 @@ export const exportProposalsRouter = router({
           reviewFields: input.reviewFields,
           includeReviews: input.includeReviews,
           includeSources: input.includeSources,
+          proposalFields: input.proposalFields,
+          sourceFields: input.sourceFields,
         },
         user,
       });

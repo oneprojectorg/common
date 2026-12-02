@@ -33,6 +33,8 @@ export const exportProposals = inngest.createFunction(
       reviewFields,
       includeReviews,
       includeSources,
+      proposalFields,
+      sourceFields,
     } = proposalExportRequested.schema.parse(event.data);
 
     return runExportJob({
@@ -86,6 +88,8 @@ export const exportProposals = inngest.createFunction(
                 includePhasesWithoutReviews,
                 includeReviews,
                 includeSources,
+                proposalFields,
+                sourceFields,
                 getProposalUrl: (proposalProfileId) =>
                   `${proposalUrlPrefix}/${proposalProfileId}`,
                 getProposalReviewsUrl: (proposalProfileId) =>
