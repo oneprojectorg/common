@@ -39,6 +39,7 @@ import {
   formatSmsAddressNotFound,
   formatSmsAddressOutside,
   formatSmsAddressResolved,
+  formatSmsAffirmOrNewAddress,
   formatSmsBallot,
   formatSmsBallotAlreadySubmitted,
   formatSmsBallotEmptySubmit,
@@ -500,7 +501,8 @@ export const agree: SmsCommandHandler = async (context) => {
   });
 };
 
-// Free text is an address while a registration waits for one, and proposal
+// Free text is an address while a registration waits for one (including a
+// corrected address while the affirmation waits for AGREE), and proposal
 // codes otherwise. On a decision line, codes win over a registration that
 // belongs to another decision, so one unfinished registration elsewhere never
 // swallows a vote here.
@@ -543,11 +545,9 @@ export const freeText: SmsCommandHandler = async (context) => {
       taxonomyTermId: pending.taxonomyTermId,
       rule,
     });
-    if (waitingOn !== 'awaiting_address') {
-      return { kind: 'codes_or_help' as const };
-    }
     return {
       kind: 'awaiting_address' as const,
+      waitingOn,
       instanceId: pending.processInstanceId,
       name: decision.name,
       attestation: rule.attestation,
@@ -559,6 +559,9 @@ export const freeText: SmsCommandHandler = async (context) => {
   }
   if (resolved.kind === 'help') {
     return sendSmsHelp(deliver);
+  }
+  if (resolved.waitingOn !== 'awaiting_address' && codes) {
+    return pickByCodes(context, codes);
   }
 
   const resolution = await step.run('resolve-address', () =>
@@ -576,7 +579,10 @@ export const freeText: SmsCommandHandler = async (context) => {
         deliver,
         stepId: 'send-address-not-found',
         label: 'Address not found reply',
-        bodies: formatSmsAddressNotFound(),
+        bodies:
+          resolved.waitingOn === 'awaiting_agree'
+            ? formatSmsAffirmOrNewAddress()
+            : formatSmsAddressNotFound(),
         message: 'address not found',
       });
     case 'lookup_failed':
