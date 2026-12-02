@@ -2274,7 +2274,7 @@
         "revisionRequestsDescription": "Los revisores pueden devolver una propuesta para que se hagan cambios."
       },
       "reviewAllocationTitle": "Asignación de revisiones",
-      "reviewAllocationChange": "Cambiar la asignación de revisiones",
+      "reviewAllocationChangeLabel": "Cambiar la asignación de revisiones",
       "reviewAllocationQuestion": "¿Cómo se deben asignar las propuestas para su revisión?",
       "reviewAllocationMode": {
         "open": "Abierta a todos",
@@ -2288,8 +2288,8 @@
       },
       "reviewsStartedTitle": "Las revisiones ya comenzaron",
       "reviewsStartedDescription": "Alguien ya terminó una revisión. Los revisores conservan las propuestas que ya tienen; la nueva asignación se aplica a las propuestas que lleguen a esta fase a partir de ahora.",
-      "reviewsStartedKeep": "Dejarla como está",
-      "reviewsStartedChange": "Cambiarla de todos modos"
+      "reviewsStartedKeepAction": "Dejarla como está",
+      "reviewsStartedChangeAction": "Cambiarla de todos modos"
     }
   },
   "loadingProgress": "Cargando...",

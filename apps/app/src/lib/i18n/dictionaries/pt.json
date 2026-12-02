@@ -2274,7 +2274,7 @@
         "revisionRequestsDescription": "Os avaliadores podem devolver uma proposta para alterações."
       },
       "reviewAllocationTitle": "Distribuição das avaliações",
-      "reviewAllocationChange": "Alterar a distribuição das avaliações",
+      "reviewAllocationChangeLabel": "Alterar a distribuição das avaliações",
       "reviewAllocationQuestion": "Como as propostas devem ser distribuídas para avaliação?",
       "reviewAllocationMode": {
         "open": "Aberta a todos",
@@ -2288,8 +2288,8 @@
       },
       "reviewsStartedTitle": "As avaliações já começaram",
       "reviewsStartedDescription": "Alguém já concluiu uma avaliação. Os avaliadores mantêm as propostas que já têm; a nova distribuição vale para as propostas que chegarem a esta fase a partir de agora.",
-      "reviewsStartedKeep": "Manter como está",
-      "reviewsStartedChange": "Alterar mesmo assim"
+      "reviewsStartedKeepAction": "Manter como está",
+      "reviewsStartedChangeAction": "Alterar mesmo assim"
     }
   },
   "loadingProgress": "Carregando...",

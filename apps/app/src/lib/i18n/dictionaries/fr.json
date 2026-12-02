@@ -2274,7 +2274,7 @@
         "revisionRequestsDescription": "Les évaluateurs peuvent renvoyer une proposition pour qu’elle soit modifiée."
       },
       "reviewAllocationTitle": "Répartition des évaluations",
-      "reviewAllocationChange": "Modifier la répartition des évaluations",
+      "reviewAllocationChangeLabel": "Modifier la répartition des évaluations",
       "reviewAllocationQuestion": "Comment les propositions doivent-elles être réparties pour évaluation ?",
       "reviewAllocationMode": {
         "open": "Ouverte à tous",
@@ -2288,8 +2288,8 @@
       },
       "reviewsStartedTitle": "Les évaluations ont déjà commencé",
       "reviewsStartedDescription": "Quelqu’un a déjà terminé une évaluation. Les évaluateurs gardent les propositions qu’ils ont déjà ; la nouvelle répartition s’applique aux propositions qui arrivent dans cette phase à partir de maintenant.",
-      "reviewsStartedKeep": "La garder telle quelle",
-      "reviewsStartedChange": "La modifier quand même"
+      "reviewsStartedKeepAction": "La garder telle quelle",
+      "reviewsStartedChangeAction": "La modifier quand même"
     }
   },
   "loadingProgress": "En train de charger…",

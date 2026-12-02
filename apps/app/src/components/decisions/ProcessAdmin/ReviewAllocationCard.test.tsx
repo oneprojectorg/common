@@ -14,9 +14,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ReviewAllocationCard } from './ReviewAllocationCard';
 
-const { assignments } = vi.hoisted(() => ({
-  assignments: { submittedCounts: [] as number[], requests: [] as unknown[] },
-}));
+const { assignments } = vi.hoisted(() => {
+  const assignments: {
+    submittedCounts: number[];
+    requests: unknown[];
+    state: 'ready' | 'loading' | 'failed';
+  } = { submittedCounts: [], requests: [], state: 'ready' };
+
+  return { assignments };
+});
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -24,6 +30,12 @@ vi.mock('@op/api/client', () => ({
       listPhaseReviewAssignments: {
         useSuspenseQuery: (input: unknown) => {
           assignments.requests.push(input);
+          if (assignments.state === 'loading') {
+            throw new Promise(() => {});
+          }
+          if (assignments.state === 'failed') {
+            throw new Error('lookup failed');
+          }
           return [
             {
               reviewers: assignments.submittedCounts.map((submittedCount) => ({
@@ -74,6 +86,8 @@ afterEach(() => {
   cleanup();
   assignments.submittedCounts = [];
   assignments.requests = [];
+  assignments.state = 'ready';
+  vi.restoreAllMocks();
 });
 
 describe('ReviewAllocationCard', () => {
@@ -86,11 +100,27 @@ describe('ReviewAllocationCard', () => {
     ).toBeTruthy();
   });
 
-  it('reads the policy an older decision keeps in its process settings', () => {
-    renderCard({ reviewsConfig: { reviewsPolicy: 'single_reviewer' } });
+  it.each<[string, PhaseRules['reviews']]>([
+    ['Divide evenly', { submit: true, policy: 'single_reviewer' }],
+    ['By proposal category', { submit: true, scope: 'by_category' }],
+    ['I will manually assign', { submit: true, policy: 'none' }],
+  ])('reads %s back from the phase rules', (label, reviews) => {
+    renderCard({ rules: { reviews }, savedRules: { reviews } });
 
-    expect(screen.getByText('Divide evenly')).toBeTruthy();
+    expect(screen.getByText(label)).toBeTruthy();
   });
+
+  it.each([
+    ['Divide evenly', 'single_reviewer'],
+    ['I will manually assign', 'none'],
+  ] as const)(
+    'reads %s from the process settings an older decision keeps',
+    (label, reviewsPolicy) => {
+      renderCard({ reviewsConfig: { reviewsPolicy } });
+
+      expect(screen.getByText(label)).toBeTruthy();
+    },
+  );
 
   it.each([
     ['Divide evenly', { policy: 'single_reviewer', scope: 'all' }],
@@ -196,6 +226,30 @@ describe('ReviewAllocationCard', () => {
       within(confirm).getByRole('button', { name: 'Keep it as it is' }),
     );
 
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps the mode locked while it checks for finished reviews', () => {
+    assignments.state = 'loading';
+    renderCard({ isCurrentPhase: true });
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Change review allocation' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('asks before changing the mode when it cannot check for finished reviews', () => {
+    assignments.state = 'failed';
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { onChange } = renderCard({ isCurrentPhase: true });
+
+    choose('Divide evenly');
+
+    expect(
+      screen.getByRole('alertdialog', { name: 'Reviews have already started' }),
+    ).toBeTruthy();
     expect(onChange).not.toHaveBeenCalled();
   });
 

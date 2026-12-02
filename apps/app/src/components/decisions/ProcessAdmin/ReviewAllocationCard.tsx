@@ -145,7 +145,7 @@ function ReviewAllocation({
         variant="link"
         className="self-start px-0"
         disabled={disabled}
-        aria-label={t('reviewAllocationChange')}
+        aria-label={t('reviewAllocationChangeLabel')}
         onClick={() => {
           setChoice(mode);
           setIsChoosing(true);
@@ -220,9 +220,11 @@ function ReviewAllocation({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t('reviewsStartedKeep')}</AlertDialogCancel>
+            <AlertDialogCancel>
+              {t('reviewsStartedKeepAction')}
+            </AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={apply}>
-              {t('reviewsStartedChange')}
+              {t('reviewsStartedChangeAction')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

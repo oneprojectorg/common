@@ -2274,7 +2274,7 @@
         "revisionRequestsDescription": "Dib-u-eegayaashu waxay soo celin karaan soo jeedin si wax looga beddelo."
       },
       "reviewAllocationTitle": "Qaybinta dib-u-eegista",
-      "reviewAllocationChange": "Beddel qaybinta dib-u-eegista",
+      "reviewAllocationChangeLabel": "Beddel qaybinta dib-u-eegista",
       "reviewAllocationQuestion": "Sidee loo qaybiyaa soo-jeedinnada si dib loogu eego?",
       "reviewAllocationMode": {
         "open": "U furan dhammaan",
@@ -2288,8 +2288,8 @@
       },
       "reviewsStartedTitle": "Dib-u-eegistu horay ayay u bilaabatay",
       "reviewsStartedDescription": "Qof ayaa horay u dhammeeyay dib-u-eegis. Dib-u-eegayaashu waxay haysanayaan soo-jeedinnada ay hore u haysteen; qaybinta cusub waxay khuseysaa soo-jeedinnada wejigan imanaya hadda wixii ka dambeeya.",
-      "reviewsStartedKeep": "Sidiisa u daa",
-      "reviewsStartedChange": "Si kastaba u beddel"
+      "reviewsStartedKeepAction": "Sidiisa u daa",
+      "reviewsStartedChangeAction": "Si kastaba u beddel"
     }
   },
   "loadingProgress": "Waa la soo rarayaa...",

@@ -2274,7 +2274,7 @@
         "revisionRequestsDescription": "Az értékelők módosításra visszaküldhetnek egy javaslatot."
       },
       "reviewAllocationTitle": "Értékelések elosztása",
-      "reviewAllocationChange": "Az értékelések elosztásának módosítása",
+      "reviewAllocationChangeLabel": "Az értékelések elosztásának módosítása",
       "reviewAllocationQuestion": "Hogyan osszuk el a javaslatokat értékelésre?",
       "reviewAllocationMode": {
         "open": "Mindenki számára nyitott",
@@ -2288,8 +2288,8 @@
       },
       "reviewsStartedTitle": "Az értékelések már elkezdődtek",
       "reviewsStartedDescription": "Valaki már befejezett egy értékelést. Az értékelők megtartják a már kiosztott javaslataikat; az új elosztás az ettől kezdve ebbe a szakaszba érkező javaslatokra vonatkozik.",
-      "reviewsStartedKeep": "Maradjon így",
-      "reviewsStartedChange": "Módosítás mégis"
+      "reviewsStartedKeepAction": "Maradjon így",
+      "reviewsStartedChangeAction": "Módosítás mégis"
     }
   },
   "loadingProgress": "Betöltés...",

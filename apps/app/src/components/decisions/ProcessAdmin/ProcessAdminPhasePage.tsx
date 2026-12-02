@@ -127,7 +127,10 @@ function ProcessAdminPhasePageSuspense({
           processInstanceId={processInstanceId}
           reviewsConfig={instanceData.config}
           isDraft={isDraft}
-          isCurrentPhase={!isDraft && phase.phaseId === currentStateId}
+          isCurrentPhase={
+            getProcessAdminStatus(status) === 'live' &&
+            phase.phaseId === currentStateId
+          }
           isLocked={isPastPhase({ isDraft, currentStateId, phases, index })}
         />
       ) : (

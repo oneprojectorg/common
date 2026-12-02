@@ -2274,7 +2274,7 @@
         "revisionRequestsDescription": "يمكن للمراجعين إعادة مقترح لإجراء تغييرات عليه."
       },
       "reviewAllocationTitle": "توزيع المراجعات",
-      "reviewAllocationChange": "تغيير توزيع المراجعات",
+      "reviewAllocationChangeLabel": "تغيير توزيع المراجعات",
       "reviewAllocationQuestion": "كيف يجب توزيع المقترحات للمراجعة؟",
       "reviewAllocationMode": {
         "open": "مفتوح للجميع",
@@ -2288,8 +2288,8 @@
       },
       "reviewsStartedTitle": "بدأت المراجعات بالفعل",
       "reviewsStartedDescription": "أنهى شخص ما مراجعة بالفعل. يحتفظ المراجعون بالمقترحات التي لديهم؛ ويُطبَّق التوزيع الجديد على المقترحات التي تصل إلى هذه المرحلة من الآن فصاعدًا.",
-      "reviewsStartedKeep": "إبقاؤه كما هو",
-      "reviewsStartedChange": "تغييره على أي حال"
+      "reviewsStartedKeepAction": "إبقاؤه كما هو",
+      "reviewsStartedChangeAction": "تغييره على أي حال"
     }
   },
   "loadingProgress": "جارٍ التحميل...",
