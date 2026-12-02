@@ -3,7 +3,6 @@ import { DirectionProvider } from '@op/sense/Direction';
 import { getMessages } from 'next-intl/server';
 
 import { I18nProvider } from '@/lib/i18n';
-import { AppCalendarLocaleProvider } from '@/lib/i18n/CalendarLocaleProvider';
 import { getLocaleDirection } from '@/lib/i18n/config';
 
 import { LocaleDirSync } from '@/components/LocaleDirSync';
@@ -34,11 +33,9 @@ const AppLayout = async ({
           side, menu/select positioning, arrow-key nav) stays LTR in Arabic.
           Re-provide it here, where params.locale is authoritative. */}
       <DirectionProvider direction={getLocaleDirection(locale)}>
-        <AppCalendarLocaleProvider locale={locale}>
-          <LocaleDirSync />
-          <PersonalDataExportWatcher />
-          {children}
-        </AppCalendarLocaleProvider>
+        <LocaleDirSync />
+        <PersonalDataExportWatcher />
+        {children}
       </DirectionProvider>
     </I18nProvider>
   );

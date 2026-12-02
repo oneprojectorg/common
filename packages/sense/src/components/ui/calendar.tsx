@@ -10,7 +10,7 @@ import {
 import { LuChevronLeft, LuChevronRight, LuChevronDown } from 'react-icons/lu';
 
 import { cn } from '../../lib/utils';
-import { useCalendarLocale } from '../CalendarLocaleProvider';
+import { useCalendarLocaleContext } from '../CalendarLocaleProvider';
 import { Button, buttonVariants } from './button';
 import { useDirection } from './direction';
 
@@ -33,7 +33,7 @@ function Calendar({
 }) {
   const defaultClassNames = getDefaultClassNames();
   const contextDir = useDirection();
-  const calendarLocale = useCalendarLocale();
+  const calendarLocale = useCalendarLocaleContext(localeProp !== undefined);
   const locale = localeProp ?? calendarLocale.locale;
 
   return (

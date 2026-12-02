@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { forbidden, notFound } from 'next/navigation';
 
 import { getTranslations } from '@/lib/i18n';
+import { AppCalendarLocaleProvider } from '@/lib/i18n/CalendarLocaleProvider';
 
 import { ProcessBuilderAutosaveProvider } from '@/components/decisions/ProcessBuilder/ProcessBuilderAutosaveContext';
 import { ProcessBuilderEditArea } from '@/components/decisions/ProcessBuilder/ProcessBuilderEditArea';
@@ -39,10 +40,10 @@ export async function generateMetadata({
 const EditDecisionPage = async ({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ slug: string; locale: string }>;
 }) => {
   const client = await createClient();
-  const { slug } = await params;
+  const { slug, locale } = await params;
 
   // Get the decision profile to find the instance ID
   const decisionProfile = await client.decision.getDecisionBySlug({
@@ -76,31 +77,33 @@ const EditDecisionPage = async ({
   const isDraft = processInstance.status === ProcessStatus.DRAFT;
 
   return (
-    <ProcessBuilderShell>
-      <ProcessBuilderAutosaveProvider
-        decisionProfileId={decisionProfile.id}
-        instanceId={instanceId}
-        isDraft={isDraft}
-      >
-        <div className="relative flex h-dvh w-full flex-1 flex-col overflow-y-hidden bg-background">
-          <ProcessBuilderStoreInitializer
-            decisionProfileId={decisionProfile.id}
-            serverData={serverData}
-          />
-          <ProcessBuilderMobileNav instanceId={instanceId} slug={slug} />
-          <ProcessBuilderEditArea
-            decisionProfileId={decisionProfile.id}
-            instanceId={instanceId}
-            decisionName={decisionProfile.name}
-          />
-          <ProcessBuilderFooter
-            instanceId={instanceId}
-            slug={slug}
-            decisionProfileId={decisionProfile.id}
-          />
-        </div>
-      </ProcessBuilderAutosaveProvider>
-    </ProcessBuilderShell>
+    <AppCalendarLocaleProvider locale={locale}>
+      <ProcessBuilderShell>
+        <ProcessBuilderAutosaveProvider
+          decisionProfileId={decisionProfile.id}
+          instanceId={instanceId}
+          isDraft={isDraft}
+        >
+          <div className="relative flex h-dvh w-full flex-1 flex-col overflow-y-hidden bg-background">
+            <ProcessBuilderStoreInitializer
+              decisionProfileId={decisionProfile.id}
+              serverData={serverData}
+            />
+            <ProcessBuilderMobileNav instanceId={instanceId} slug={slug} />
+            <ProcessBuilderEditArea
+              decisionProfileId={decisionProfile.id}
+              instanceId={instanceId}
+              decisionName={decisionProfile.name}
+            />
+            <ProcessBuilderFooter
+              instanceId={instanceId}
+              slug={slug}
+              decisionProfileId={decisionProfile.id}
+            />
+          </div>
+        </ProcessBuilderAutosaveProvider>
+      </ProcessBuilderShell>
+    </AppCalendarLocaleProvider>
   );
 };
 

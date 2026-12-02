@@ -235,7 +235,8 @@ published source lags its declared dependency versions. Reapply if you re-run
   passing it.
 - `calendar.tsx` — `locale` and `numerals` default to the nearest
   `CalendarLocaleProvider`, so month and weekday names follow the page
-  without each caller passing them.
+  without each caller passing them. Without a provider it needs a `locale`
+  prop, or it throws.
 - `dialog.tsx`, `alert-dialog.tsx` — the backdrop is rendered with `forceRender`.
   Base UI skips the backdrop of a nested dialog by default, which left the
   parent dialog undimmed behind the child.

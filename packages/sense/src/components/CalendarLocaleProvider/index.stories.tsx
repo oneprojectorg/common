@@ -43,8 +43,8 @@ export const French: Story = {
 };
 
 /**
- * Arabic with Arabic-Indic digits, mounted beside `DirectionProvider` the way
- * the app's locale layout mounts both. A plain `Calendar` follows it too.
+ * Arabic with Arabic-Indic digits, inside an RTL `DirectionProvider`. A plain
+ * `Calendar` follows the provider too.
  */
 export const ArabicRTL: Story = {
   render: function ArabicRTL() {
