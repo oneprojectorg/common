@@ -29,13 +29,13 @@ export const ExportIncludeField = ({ children }: { children: ReactNode }) => {
   const t = useTranslations();
 
   return (
-    // `gap-1` under the legend's own margin: a checkbox group sits 4px lower
-    // than a single control.
-    <FieldSet className="gap-1">
+    <FieldSet>
       <FieldLegend variant="label" className="text-sm">
         {t('decisions.proposals.exportIncludeLabel')}
       </FieldLegend>
-      <FieldGroup className="gap-3">{children}</FieldGroup>
+      {/* A margin, not the set's gap: the rendered legend is outside the set's
+          flex layout. A checkbox group sits 4px lower than a single control. */}
+      <FieldGroup className="mt-1 gap-3">{children}</FieldGroup>
     </FieldSet>
   );
 };
