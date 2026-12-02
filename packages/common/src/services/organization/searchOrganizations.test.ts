@@ -26,4 +26,13 @@ describe.concurrent('searchOrganizations', () => {
       await expect(searchOrganizations({ query })).resolves.toEqual([]);
     },
   );
+
+  // A negated phrase parses to text ending in ')', where appending ':*' is
+  // another tsquery syntax error.
+  it.each(['-"foo bar"', 'foo -"bar baz"'])(
+    'does not error for the negated phrase %j',
+    async (query) => {
+      await expect(searchOrganizations({ query })).resolves.toBeDefined();
+    },
+  );
 });

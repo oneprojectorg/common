@@ -103,11 +103,9 @@ export function getCursorCondition({
   )!;
 }
 
-// The english and simple prefix queries every profile-shaped search ranks
-// against. `websearch_to_tsquery` yields zero lexemes for stop words and bare
-// punctuation ('the', '%%'), and concatenating ':*' onto its empty text is a
-// tsquery syntax error — NULLIF turns that case into NULL, which matches no
-// row. The CTE evaluates once per query, not per row.
+// ':*' is only valid tsquery after a lexeme: appending it to empty parse text
+// ('the', '%%') or to a negated phrase's closing paren is a syntax error. The
+// guarded append makes those a no-match and a plain match instead.
 export const prefixSearchQueries = (query: string) =>
   db.$with('search_queries').as(
     db
@@ -121,7 +119,7 @@ export const prefixSearchQueries = (query: string) =>
         ),
       })
       .from(
-        sql`(SELECT (NULLIF(websearch_to_tsquery('english', ${query})::text, '') || ':*') AS base) AS prefix_base`,
+        sql`(SELECT (CASE WHEN parsed.text ~ '''$' THEN parsed.text || ':*' ELSE NULLIF(parsed.text, '') END) AS base FROM (SELECT websearch_to_tsquery('english', ${query})::text AS text) AS parsed) AS prefix_base`,
       ),
   );
 

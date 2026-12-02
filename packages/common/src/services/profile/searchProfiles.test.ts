@@ -50,6 +50,17 @@ describe.concurrent('searchProfiles', () => {
     },
   );
 
+  // A negated phrase parses to text ending in ')', where appending ':*' is
+  // another tsquery syntax error.
+  it.each(['-"foo bar"', 'foo -"bar baz"'])(
+    'does not error for the negated phrase %j',
+    async (query) => {
+      await expect(
+        searchProfiles({ query, types: [EntityType.ORG] }),
+      ).resolves.toBeDefined();
+    },
+  );
+
   it('does not find a person by their email address', async ({
     task,
     onTestFinished,
