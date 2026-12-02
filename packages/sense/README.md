@@ -227,6 +227,9 @@ published source lags its declared dependency versions. Reapply if you re-run
 
 - `calendar.tsx` — removed the `table:` `className` entry. `react-day-picker`
   v10 dropped `table` from its `ClassNames` type; the registry still emits it.
+- `calendar.tsx` — the days inside a range and the connectors behind its
+  start and end use `bg-accent` (a light primary tint) in place of `bg-muted`.
+  Our `--muted` is close to white, so a selected range barely showed.
 - `dialog.tsx`, `alert-dialog.tsx` — the backdrop is rendered with `forceRender`.
   Base UI skips the backdrop of a nested dialog by default, which left the
   parent dialog undimmed behind the child.
