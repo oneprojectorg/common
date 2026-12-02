@@ -1137,6 +1137,16 @@ describe('ProcessAdminOverview', () => {
     expect(launchButton().hasAttribute('aria-disabled')).toBe(false);
   });
 
+  it('leaves focus alone when another admin launches the draft', () => {
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    const { rerender } = renderOverview();
+
+    seed({ status: ProcessStatus.PUBLISHED, phases: [phase] });
+    rerender(overview());
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('opens no launch dialog while the first phase is not ready', async () => {
     const user = userEvent.setup();
     seed({

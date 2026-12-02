@@ -43,18 +43,13 @@ export function ProcessAdminFrame({
     process !== undefined &&
     getProcessAdminStatus(process.instance.status) === 'draft';
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
-  const wasDraft = useRef(isDraft);
+  const isLaunchedHere = useRef(false);
 
   useEffect(() => {
-    // A launch unmounts the draft bar and drops focus to the page; another admin's launch leaves focus alone.
-    if (
-      wasDraft.current &&
-      !isDraft &&
-      document.activeElement === document.body
-    ) {
+    if (!isDraft && isLaunchedHere.current) {
+      isLaunchedHere.current = false;
       settingsTriggerRef.current?.focus();
     }
-    wasDraft.current = isDraft;
   }, [isDraft]);
 
   return (
@@ -64,7 +59,13 @@ export function ProcessAdminFrame({
       className="min-h-dvh flex-col bg-background [--header-height:--spacing(14)]"
     >
       {isDraft ? (
-        <DraftTopBar slug={slug} instance={process.instance} />
+        <DraftTopBar
+          slug={slug}
+          instance={process.instance}
+          onLaunched={() => {
+            isLaunchedHere.current = true;
+          }}
+        />
       ) : (
         <AppTopBar
           slug={slug}
@@ -117,9 +118,11 @@ function AppTopBar({
 function DraftTopBar({
   slug,
   instance,
+  onLaunched,
 }: {
   slug: string;
   instance: ProcessInstanceWithPhases;
+  onLaunched: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
 
@@ -138,7 +141,11 @@ function DraftTopBar({
           {instance.profileId ? (
             <ProcessAdminsDialog profileId={instance.profileId} />
           ) : null}
-          <ProcessAdminLaunchButton slug={slug} instance={instance} />
+          <ProcessAdminLaunchButton
+            slug={slug}
+            instance={instance}
+            onLaunched={onLaunched}
+          />
         </div>
       </div>
     </header>

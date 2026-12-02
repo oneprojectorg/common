@@ -13,9 +13,11 @@ import { ProcessAdminLaunchDialog } from './ProcessAdminLaunchDialog';
 export function ProcessAdminLaunchButton({
   slug,
   instance,
+  onLaunched,
 }: {
   slug: string;
   instance: ProcessInstanceWithPhases;
+  onLaunched: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const hintId = useId();
@@ -57,6 +59,7 @@ export function ProcessAdminLaunchButton({
         isPrivate={Boolean(instance.instanceData.config?.isPrivate)}
         isOpen={isDialogOpen}
         onOpenChange={setIsDialogOpen}
+        onLaunched={onLaunched}
       />
     </>
   );
