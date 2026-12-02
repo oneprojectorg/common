@@ -36,9 +36,12 @@ import {
   findSmsBrowseSlugHint,
   findVoterEnrolment,
   formatUnitAmount,
+  applyInitialUserLocale,
+  formatSmsLanguageConfirmation,
   isProposalCode,
   isVoterEnrolled,
   parseProposalCodes,
+  parseSmsLanguageSelection,
   pendingEnrolmentStep,
   formatSmsAddressLookupFailed,
   formatSmsAddressNotFound,
@@ -465,6 +468,27 @@ export const freeText: SmsCommandHandler = async (context) => {
 
   if (!address) {
     return sendSmsHelp(deliver, line !== null);
+  }
+
+  // A bare menu digit is the signup language menu's reply. The write is gated
+  // on `locale IS NULL`, so it applies at most once; afterwards the digit
+  // falls through to the usual free-text handling.
+  const languagePick = parseSmsLanguageSelection(address);
+  if (languagePick !== null) {
+    const selection = await step.run('apply-language-selection', () =>
+      applyInitialUserLocale({
+        authUserId: account.authUserId,
+        locale: languagePick,
+      }),
+    );
+    if (selection.applied) {
+      const failed = await deliver(
+        'send-language-confirmation',
+        'Language confirmation',
+        formatSmsLanguageConfirmation(selection.locale),
+      );
+      return failed ?? { message: 'language set' };
+    }
   }
 
   const codes = parseProposalCodes(address);
