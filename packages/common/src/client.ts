@@ -243,7 +243,7 @@ export {
 export {
   getPresetRules,
   type PhaseRulesPreset,
-} from './services/decision/phaseKindRules';
+} from './services/decision/getPresetRules';
 export {
   MAX_PHASE_NAME_LENGTH,
   phaseNameInputSchema,

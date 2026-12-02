@@ -1,5 +1,5 @@
 import { ValidationError } from '../../utils';
-import { getPresetRules } from './phaseKindRules';
+import { getPresetRules } from './getPresetRules';
 import type {
   CreateInstanceInput,
   InstancePhaseInput,
