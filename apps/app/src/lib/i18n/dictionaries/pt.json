@@ -2289,7 +2289,9 @@
       "reviewsStartedTitle": "As avaliações já começaram",
       "reviewsStartedDescription": "Alguém já concluiu uma avaliação. Os avaliadores mantêm as propostas que já têm; a nova distribuição vale para as propostas que chegarem a esta fase a partir de agora.",
       "reviewsStartedKeepAction": "Manter como está",
-      "reviewsStartedChangeAction": "Alterar mesmo assim"
+      "reviewsStartedChangeAction": "Alterar mesmo assim",
+      "reviewsUncheckedTitle": "As avaliações podem já ter começado",
+      "reviewsUncheckedDescription": "Não foi possível verificar se alguém já concluiu uma avaliação. Se sim, os avaliadores mantêm as propostas que já têm; a nova distribuição vale para as propostas que chegarem a esta fase a partir de agora."
     }
   },
   "loadingProgress": "Carregando...",

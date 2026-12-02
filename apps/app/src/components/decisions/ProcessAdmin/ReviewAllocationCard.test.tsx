@@ -248,8 +248,14 @@ describe('ReviewAllocationCard', () => {
     choose('Divide evenly');
 
     expect(
-      screen.getByRole('alertdialog', { name: 'Reviews have already started' }),
+      screen.getByRole('alertdialog', { name: 'Reviews may have started' }),
     ).toBeTruthy();
+    expect(
+      screen.getByText(/Couldn’t check whether anyone has finished a review/),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText(/Someone has already finished a review/),
+    ).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
   });
 

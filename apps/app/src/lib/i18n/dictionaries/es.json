@@ -2289,7 +2289,9 @@
       "reviewsStartedTitle": "Las revisiones ya comenzaron",
       "reviewsStartedDescription": "Alguien ya terminó una revisión. Los revisores conservan las propuestas que ya tienen; la nueva asignación se aplica a las propuestas que lleguen a esta fase a partir de ahora.",
       "reviewsStartedKeepAction": "Dejarla como está",
-      "reviewsStartedChangeAction": "Cambiarla de todos modos"
+      "reviewsStartedChangeAction": "Cambiarla de todos modos",
+      "reviewsUncheckedTitle": "Es posible que las revisiones ya hayan comenzado",
+      "reviewsUncheckedDescription": "No se pudo comprobar si alguien ya terminó una revisión. Si es así, los revisores conservan las propuestas que ya tienen; la nueva asignación se aplica a las propuestas que lleguen a esta fase a partir de ahora."
     }
   },
   "loadingProgress": "Cargando...",

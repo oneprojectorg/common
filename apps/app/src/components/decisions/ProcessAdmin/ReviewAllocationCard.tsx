@@ -34,6 +34,8 @@ type ReviewsConfig = Parameters<typeof resolveReviewSettings>[0]['config'];
 
 type ReviewAllocationMode = 'open' | 'evenly' | 'group' | 'manual';
 
+type ReviewProgress = 'none' | 'started' | 'unknown';
+
 type ReviewAllocationProps = {
   rules: PhaseRules;
   savedRules: PhaseRules;
@@ -69,17 +71,19 @@ export function ReviewAllocationCard({
   isCurrentPhase: boolean;
 }) {
   if (!isCurrentPhase) {
-    return <ReviewAllocation {...props} hasFinishedReviews={false} />;
+    return <ReviewAllocation {...props} reviewProgress="none" />;
   }
 
   return (
     <APIErrorBoundary
       fallbacks={{
-        default: () => <ReviewAllocation {...props} hasFinishedReviews />,
+        default: () => <ReviewAllocation {...props} reviewProgress="unknown" />,
       }}
     >
       <Suspense
-        fallback={<ReviewAllocation {...props} disabled hasFinishedReviews />}
+        fallback={
+          <ReviewAllocation {...props} disabled reviewProgress="unknown" />
+        }
       >
         <CurrentPhaseReviewAllocation
           {...props}
@@ -106,7 +110,10 @@ function CurrentPhaseReviewAllocation({
   );
 
   return (
-    <ReviewAllocation {...props} hasFinishedReviews={hasFinishedReviews} />
+    <ReviewAllocation
+      {...props}
+      reviewProgress={hasFinishedReviews ? 'started' : 'none'}
+    />
   );
 }
 
@@ -115,9 +122,9 @@ function ReviewAllocation({
   savedRules,
   reviewsConfig,
   disabled,
-  hasFinishedReviews,
+  reviewProgress,
   onChange,
-}: ReviewAllocationProps & { hasFinishedReviews: boolean }) {
+}: ReviewAllocationProps & { reviewProgress: ReviewProgress }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
   const mode = getReviewAllocationMode(rules, reviewsConfig);
@@ -199,7 +206,7 @@ function ReviewAllocation({
             <Button
               disabled={choice === mode}
               onClick={() => {
-                if (hasFinishedReviews) {
+                if (reviewProgress !== 'none') {
                   setIsConfirming(true);
                 } else {
                   apply();
@@ -214,9 +221,15 @@ function ReviewAllocation({
       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t('reviewsStartedTitle')}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {reviewProgress === 'unknown'
+                ? t('reviewsUncheckedTitle')
+                : t('reviewsStartedTitle')}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {t('reviewsStartedDescription')}
+              {reviewProgress === 'unknown'
+                ? t('reviewsUncheckedDescription')
+                : t('reviewsStartedDescription')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
