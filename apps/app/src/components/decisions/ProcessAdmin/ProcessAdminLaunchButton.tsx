@@ -23,6 +23,10 @@ export function ProcessAdminLaunchButton({
   const blocker = getLaunchBlocker(instance);
   const hint = blocker === null ? null : t(blocker);
 
+  if (hint !== null && isDialogOpen) {
+    setIsDialogOpen(false);
+  }
+
   // Focusable while disabled, so the tooltip stays reachable by hover and keyboard.
   return (
     <>
@@ -51,7 +55,7 @@ export function ProcessAdminLaunchButton({
         slug={slug}
         instanceId={instance.id}
         isPrivate={Boolean(instance.instanceData.config?.isPrivate)}
-        isOpen={isDialogOpen && hint === null}
+        isOpen={isDialogOpen}
         onOpenChange={setIsDialogOpen}
       />
     </>
