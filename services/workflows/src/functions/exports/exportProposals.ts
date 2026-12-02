@@ -4,10 +4,8 @@ import {
   exportFileName,
   exportFilePath,
   exportStatusCacheKey,
-  listDevelopedProposalSourcesForExport,
+  listProposalExportRows,
   listProposalsForExport,
-  listReviewAnswersForExport,
-  listReviewedProposalIdsForExport,
   generateProposalsCsv,
   uploadExportFile,
 } from '@op/common';
@@ -66,47 +64,17 @@ export const exportProposals = inngest.createFunction(
                 userId,
               });
 
-            const sourcesByProposalId =
-              await listDevelopedProposalSourcesForExport({
-                processInstanceId,
-                proposalIds: proposals.map((proposal) => proposal.id),
-              });
-
-            // A developed proposal also carries the reviews of its sources.
-            const reviewedProposalIdsByProposalId = new Map(
-              proposals.map((proposal) => [
-                proposal.id,
-                [
-                  proposal.id,
-                  ...(sourcesByProposalId.get(proposal.id) ?? []).map(
-                    (source) => source.id,
-                  ),
-                ],
-              ]),
-            );
-            const [reviewAnswers, reviewedProposalIds] = await Promise.all([
-              listReviewAnswersForExport({
-                processInstanceId,
-                reviewedProposalIdsByProposalId,
-                reviewFields,
-              }),
-              listReviewedProposalIdsForExport({
-                processInstanceId,
-                proposalIds: [
-                  ...new Set(
-                    [...reviewedProposalIdsByProposalId.values()].flat(),
-                  ),
-                ],
-              }),
-            ]);
+            const { rows, reviewPhases } = await listProposalExportRows({
+              processInstanceId,
+              proposals,
+              reviewFields,
+            });
             const proposalUrlPrefix = `${appUrl}/decisions/${processProfileSlug}/proposal`;
 
             return {
               content: await generateProposalsCsv({
-                proposals,
-                reviewAnswers,
-                sourcesByProposalId,
-                reviewedProposalIds,
+                rows,
+                reviewPhases,
                 getProposalUrl: (proposalProfileId) =>
                   `${proposalUrlPrefix}/${proposalProfileId}`,
                 getProposalReviewsUrl: (proposalProfileId) =>

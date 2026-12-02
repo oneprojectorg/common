@@ -1,18 +1,16 @@
 import { parse } from 'csv-parse/sync';
 import { describe, expect, it } from 'vitest';
 
-import type { listProposals } from '../listProposals';
 import type { ProposalTemplateSchema, RubricTemplateSchema } from '../types';
-import { generateProposalsCsv } from './generateProposalsCsv';
+import {
+  type ProposalForExport,
+  generateProposalsCsv,
+} from './generateProposalsCsv';
 import type { DevelopedProposalSource } from './listDevelopedProposalSourcesForExport';
 import type {
   ReviewAnswersForExport,
   SubmittedReviewAnswers,
 } from './listReviewAnswersForExport';
-
-type ProposalFromList = Awaited<
-  ReturnType<typeof listProposals>
->['items'][number];
 
 /**
  * The Simple Voting template, trimmed to the fields the CSV reads. The long
@@ -44,7 +42,10 @@ const paragraph = (text: string) => ({
   content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
 });
 
-const baseProposal: ProposalFromList = {
+// The list item's author carries an email; the export must not write it.
+const submittedBy = { name: 'Ada Lovelace', email: 'ada@example.com' };
+
+const baseProposal: ProposalForExport = {
   id: 'proposal-1',
   processInstanceId: 'instance-1',
   formSchemaId: null,
@@ -53,26 +54,19 @@ const baseProposal: ProposalFromList = {
   shortCode: null,
   proposalData: { category: [], attachmentIds: [] },
   profile: { name: 'Bike lanes on Main St' },
-  submittedBy: { name: 'Ada Lovelace', email: 'ada@example.com' },
+  submittedBy,
   likesCount: 0,
   commentsCount: 0,
   followersCount: 0,
-  isLikedByUser: false,
-  isFollowedByUser: false,
-  isEditable: false,
-  isSelected: false,
-  isFlagged: false,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   proposalTemplate: template,
-  visibility: 'visible',
-  previewText: undefined,
   documentContent: undefined,
 };
 
 const makeProposal = (
-  overrides: Partial<ProposalFromList> = {},
-): ProposalFromList => ({ ...baseProposal, ...overrides });
+  overrides: Partial<ProposalForExport> = {},
+): ProposalForExport => ({ ...baseProposal, ...overrides });
 
 const noReviewAnswers: ReviewAnswersForExport = {
   phases: [],
@@ -93,8 +87,43 @@ const linksWithoutReviews = {
   getProposalReviewsUrl,
 };
 
-const generateCsv = (proposals: ProposalFromList[]) =>
+/**
+ * Builds the export rows from per-proposal lookups. A proposal's reviews here
+ * already hold its sources' reviews, so each source gets none of its own.
+ */
+const generateCsvFromLookups = ({
+  proposals,
+  reviewAnswers,
+  sourcesByProposalId,
+  reviewedProposalIds,
+  getProposalUrl,
+  getProposalReviewsUrl,
+}: {
+  proposals: ProposalForExport[];
+  reviewAnswers: ReviewAnswersForExport;
+  sourcesByProposalId: ReadonlyMap<string, DevelopedProposalSource[]>;
+  reviewedProposalIds: ReadonlySet<string>;
+  getProposalUrl: (proposalProfileId: string) => string;
+  getProposalReviewsUrl: (proposalProfileId: string) => string;
+}) =>
   generateProposalsCsv({
+    rows: proposals.map((proposal) => ({
+      proposal,
+      reviews: reviewAnswers.reviewsByProposalId.get(proposal.id) ?? [],
+      hasSubmittedReview: reviewedProposalIds.has(proposal.id),
+      sources: (sourcesByProposalId.get(proposal.id) ?? []).map((source) => ({
+        ...source,
+        reviews: [],
+        hasSubmittedReview: reviewedProposalIds.has(source.id),
+      })),
+    })),
+    reviewPhases: reviewAnswers.phases,
+    getProposalUrl,
+    getProposalReviewsUrl,
+  });
+
+const generateCsv = (proposals: ProposalForExport[]) =>
+  generateCsvFromLookups({
     proposals,
     reviewAnswers: noReviewAnswers,
     sourcesByProposalId: noSources,
@@ -771,7 +800,7 @@ describe('generateProposalsCsv source columns', () => {
   });
 
   it('joins the codes and links of the sources in the given order, with the id for a source without a code', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       proposals: [makeProposal({ shortCode: 301 })],
       reviewAnswers: noReviewAnswers,
       ...linksWithoutReviews,
@@ -799,7 +828,7 @@ describe('generateProposalsCsv source columns', () => {
   });
 
   it('exports empty source cells for a proposal without sources', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       proposals: [makeProposal(), makeProposal({ id: 'proposal-2' })],
       reviewAnswers: noReviewAnswers,
       ...linksWithoutReviews,
@@ -835,7 +864,7 @@ describe('generateProposalsCsv review links column', () => {
   ]);
 
   it('links the reviews page of a proposal with a submitted review', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       proposals: [makeProposal({ profileId: 'profile-7' })],
       reviewAnswers: noReviewAnswers,
       sourcesByProposalId: noSources,
@@ -849,7 +878,7 @@ describe('generateProposalsCsv review links column', () => {
   });
 
   it('links the reviews pages of a developed proposal and of each source with a submitted review, leaving out a source without one', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       proposals: [makeProposal({ profileId: 'profile-7' })],
       reviewAnswers: noReviewAnswers,
       sourcesByProposalId: twoSources,
@@ -866,7 +895,7 @@ describe('generateProposalsCsv review links column', () => {
   });
 
   it('leaves the review links empty when neither the proposal nor its sources have a submitted review', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       proposals: [makeProposal()],
       reviewAnswers: noReviewAnswers,
       sourcesByProposalId: twoSources,
@@ -952,7 +981,7 @@ describe('generateProposalsCsv review answer columns', () => {
   });
 
   it('adds one column per rubric field in rubric order after the existing columns', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       sourcesByProposalId: noSources,
       ...linksWithoutReviews,
       proposals: [makeProposal()],
@@ -973,7 +1002,7 @@ describe('generateProposalsCsv review answer columns', () => {
   });
 
   it('adds columns only for the fields requested of each phase', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       proposals: [makeProposal()],
       reviewAnswers: withReviews(
         [{ phaseId: 'review', answers: { feasible: 'yes', notes: 'Fine.' } }],
@@ -990,7 +1019,7 @@ describe('generateProposalsCsv review answer columns', () => {
   });
 
   it('writes a multi-select answer as its option titles', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       sourcesByProposalId: noSources,
       ...linksWithoutReviews,
       proposals: [makeProposal()],
@@ -1006,7 +1035,7 @@ describe('generateProposalsCsv review answer columns', () => {
   });
 
   it('joins the distinct answers of two reviewers into one cell', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       sourcesByProposalId: noSources,
       ...linksWithoutReviews,
       proposals: [makeProposal()],
@@ -1044,7 +1073,7 @@ describe('generateProposalsCsv review answer columns', () => {
       fieldKeys: allFieldKeys,
     };
 
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       sourcesByProposalId: noSources,
       ...linksWithoutReviews,
       proposals: [makeProposal()],
@@ -1063,7 +1092,7 @@ describe('generateProposalsCsv review answer columns', () => {
   });
 
   it('adds no columns for a phase that has a rubric but no submitted review', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       sourcesByProposalId: noSources,
       ...linksWithoutReviews,
       proposals: [makeProposal()],
@@ -1086,7 +1115,7 @@ describe('generateProposalsCsv review answer columns', () => {
   });
 
   it('disambiguates two phases with the same name', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       sourcesByProposalId: noSources,
       ...linksWithoutReviews,
       proposals: [makeProposal()],
@@ -1116,7 +1145,7 @@ describe('generateProposalsCsv review answer columns', () => {
   });
 
   it('writes an answer whose shape the rubric does not expect as raw text, not as an empty cell', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       sourcesByProposalId: noSources,
       ...linksWithoutReviews,
       proposals: [makeProposal()],
@@ -1129,7 +1158,7 @@ describe('generateProposalsCsv review answer columns', () => {
   });
 
   it('gives a proposal without reviews empty review cells', async () => {
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       sourcesByProposalId: noSources,
       ...linksWithoutReviews,
       proposals: [makeProposal(), makeProposal({ id: 'proposal-2' })],
@@ -1142,10 +1171,52 @@ describe('generateProposalsCsv review answer columns', () => {
     expect(secondRow[headers.indexOf('Review: Feasible')]).toBe('');
   });
 
+  it('writes the answers of a developed proposal first, then those of each source in edge order', async () => {
+    const csv = await generateProposalsCsv({
+      rows: [
+        {
+          proposal: makeProposal(),
+          reviews: [
+            { phaseId: 'review', answers: { topic: ['topic-library'] } },
+          ],
+          hasSubmittedReview: true,
+          sources: [
+            {
+              id: 'source-a',
+              profileId: 'profile-a',
+              shortCode: 214,
+              reviews: [
+                { phaseId: 'review', answers: { topic: ['topic-roads'] } },
+              ],
+              hasSubmittedReview: true,
+            },
+            {
+              id: 'source-b',
+              profileId: 'profile-b',
+              shortCode: 215,
+              reviews: [
+                {
+                  phaseId: 'review',
+                  answers: { topic: ['topic-parks', 'topic-library'] },
+                },
+              ],
+              hasSubmittedReview: true,
+            },
+          ],
+        },
+      ],
+      reviewPhases: [reviewPhase],
+      getProposalUrl,
+      getProposalReviewsUrl,
+    });
+
+    expect(parseSingleRow(csv)['Review: Topic']).toBe('Library, Roads, Parks');
+  });
+
   it('writes the same file as before when no proposal has a submitted review', async () => {
     const proposals = [makeProposal()];
 
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       sourcesByProposalId: noSources,
       ...linksWithoutReviews,
       proposals,
@@ -1158,7 +1229,7 @@ describe('generateProposalsCsv review answer columns', () => {
   it('writes the same file as before when the instance has no rubric template', async () => {
     const proposals = [makeProposal()];
 
-    const csv = await generateProposalsCsv({
+    const csv = await generateCsvFromLookups({
       sourcesByProposalId: noSources,
       ...linksWithoutReviews,
       proposals,
