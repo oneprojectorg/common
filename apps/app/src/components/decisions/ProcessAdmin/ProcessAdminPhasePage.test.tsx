@@ -1085,6 +1085,28 @@ describe('ProcessAdminPhasePage', () => {
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
+  it('reports opening reviews only once a save of it succeeds, not when it fails', async () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Blind review' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Turn off', hidden: true }),
+    );
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[0]?.onFailure());
+
+    expect(posthog.capture).not.toHaveBeenCalled();
+
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[1]?.onSuccess());
+
+    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+      'open_reviews_toggled',
+      expect.objectContaining({ phase_id: 'review', enabled: true }),
+    );
+  });
+
   it('reports no open-reviews change when a save leaves reviews as they were', async () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
