@@ -258,8 +258,8 @@ export const listProposals = async ({
         ];
       },
     }),
-    // Totals use the same builder against the schema table, producing
-    // unaliased SQL that matches the FROM clause there.
+    // Count uses the same builder against the schema table, producing
+    // unaliased SQL that matches the FROM clause here.
     getListTotals({
       where: buildWhereClause(proposals),
       processInstanceId,
@@ -426,11 +426,6 @@ export const listProposals = async ({
   };
 };
 
-/**
- * The row count and the budget sum, from one query so both describe the same
- * rows. The sum covers every row in scope, not only the page. It is `null`
- * when the budgets are in more than one currency, because they cannot be added.
- */
 async function getListTotals({
   where,
   processInstanceId,
@@ -442,7 +437,6 @@ async function getListTotals({
   const [row] = await db
     .select({
       count: countFn(),
-      // `numeric` comes back as a string, so the sum keeps its precision.
       amount: sql<string | null>`sum(${amount})`,
       currencyCount: sql<number>`count(distinct ${currency})::int`,
       currencies: sql<string | null>`string_agg(distinct ${currency}, ', ')`,
@@ -468,12 +462,7 @@ async function getListTotals({
   };
 }
 
-/**
- * The stored budget as SQL, read like `budgetValueSchema`: the canonical
- * `{ amount, currency }`, or a legacy plain number or numeric string in USD.
- * Any other value is no budget. Each cast runs only after `jsonb_typeof` or
- * the pattern admits the value, so no stored data makes the query fail.
- */
+// Casts run only after `jsonb_typeof` or the pattern accepts the value, so stored data cannot fail the list.
 function getStoredBudgetColumns(): { amount: SQL; currency: SQL } {
   const budget = sql`${proposals.proposalData}->'budget'`;
   const isCanonical = sql`jsonb_typeof(${budget}->'amount') = 'number' AND jsonb_typeof(${budget}->'currency') = 'string'`;

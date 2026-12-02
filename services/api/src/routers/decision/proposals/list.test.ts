@@ -2876,7 +2876,6 @@ describe.concurrent('listProposals: budgetTotal', () => {
       termUri: `category-${categoryId}`,
       label: `Category ${task.id}`,
     });
-    // proposalCategories cascades on the term delete.
     onTestFinished(async () => {
       await db.delete(taxonomyTerms).where(eq(taxonomyTerms.id, categoryId));
     });
@@ -2906,7 +2905,6 @@ describe.concurrent('listProposals: budgetTotal', () => {
     expect(submitted.budgetTotal).toEqual({ amount: 1300.5, currency: 'USD' });
     expect(inCategory.total).toBe(3);
     expect(inCategory.budgetTotal).toEqual({ amount: 300.5, currency: 'USD' });
-    // Without a status filter the creator's draft is in scope too.
     expect(firstPage.total).toBe(5);
     expect(firstPage.budgetTotal).toEqual({ amount: 6300.5, currency: 'USD' });
   });
@@ -3011,7 +3009,6 @@ describe.concurrent('listProposals: budgetTotal', () => {
         }),
       ),
     ]);
-    // Shapes the write path does not produce, so they go straight into the row.
     await Promise.all(
       created.map((proposal, index) =>
         db

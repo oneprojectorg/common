@@ -134,10 +134,6 @@ export function useDevelopEntries() {
   };
 }
 
-/**
- * The heading of an entries tab: how many entries the list shows and their
- * budget sum, out of all the tab's entries when a filter narrows the list.
- */
 export function DevelopEntriesCount() {
   return (
     // Outside Suspense so the live region exists before the count changes.
@@ -155,9 +151,8 @@ export function DevelopEntriesCount() {
 function DevelopEntriesCountSuspense() {
   const t = useTranslations('decisions.develop');
   const { processInstanceId, phaseId } = useDevelopEntriesContext().meta.query;
-  // Only `.total` is read, hence `limit: 1`; the develop screen asks the same,
-  // so the request is shared. Read before the list so it starts in the same
-  // render as the table's list request.
+  // Only `.total` is read, hence `limit: 1`. Read before the list so it
+  // starts in the same render as the table's list request.
   const [{ total: unfilteredTotal }] =
     trpc.decision.listProposals.useSuspenseQuery({
       processInstanceId,
@@ -191,8 +186,6 @@ function DevelopEntriesCountSuspense() {
     );
   }
 
-  // The sum is the listed rows' cost, so it looks like the count, not like
-  // the muted total. Screen readers get the one translated sentence instead.
   return (
     <span className="flex items-baseline gap-1">
       <Header2 className="text-title font-normal">{count}</Header2>
@@ -410,7 +403,6 @@ function useDevelopEntriesContext() {
   return context;
 }
 
-/** The listed entries' budget sum as text, or `null` when there is none to show. */
 function getBudgetText(budgetTotal: MoneyAmount | null): string | null {
   if (!budgetTotal || budgetTotal.amount === 0) {
     return null;
