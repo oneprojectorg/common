@@ -143,14 +143,14 @@ describe('formatSmsBallot', () => {
   it('given LIST, then the ballot is listed with totals and the next-steps footer', () => {
     expect(
       formatSmsBallot({
-        scope: '"Park Funding"',
+        scope: 'Park Funding',
         picks: picks.slice(0, 1),
         allocated: '$85,000',
         unspent: '$915,000',
         review: false,
       }),
     ).toEqual([
-      'Your "Park Funding" ballot:\n1. 101 Fifth Ave crosswalk lighting $85,000.\n$85,000 allocated, $915,000 unspent.\nText DONE to review, or a code to add.',
+      'Your Park Funding ballot:\n1. 101 Fifth Ave crosswalk lighting $85,000.\n$85,000 allocated, $915,000 unspent.\nText DONE to review, or a code to add.',
     ]);
   });
 

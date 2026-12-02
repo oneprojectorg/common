@@ -37,23 +37,23 @@ describe('formatSmsBallotPageHeading', () => {
   it('given one proposal in total, then the noun is singular', () => {
     expect(
       formatSmsBallotPageHeading({
-        scope: '"Park Funding"',
+        scope: 'Park Funding',
         total: 1,
         count: 1,
         continued: false,
       }),
-    ).toBe('"Park Funding" has 1 proposal. First 1:');
+    ).toBe('Park Funding has 1 proposal. First 1:');
   });
 });
 
 describe('formatSmsBallotScope', () => {
-  it('given a district, then the scope is the district; without one it is the quoted decision name', () => {
+  it('given a district, then the scope is the district; without one it is the decision name', () => {
     expect(
       formatSmsBallotScope({ termLabel: 'District 5', decisionName: 'Park' }),
     ).toBe('District 5');
     expect(
       formatSmsBallotScope({ termLabel: null, decisionName: 'Park' }),
-    ).toBe('"Park"');
+    ).toBe('Park');
   });
 });
 
@@ -77,7 +77,7 @@ describe('a browse page', () => {
 describe('browse refusals', () => {
   it('given a member who must register first, then the text names the decision and VOTE', () => {
     expect(formatSmsRegisterFirst('Park Funding')).toBe(
-      'Text VOTE to register for "Park Funding" before browsing its proposals.',
+      'Text VOTE to register for Park Funding before browsing its proposals.',
     );
   });
 
@@ -114,7 +114,7 @@ describe('browse footers', () => {
 describe('formatSmsRegisterFirst on the shared number', () => {
   it('given the slug the member typed, then the text tells them to text VOTE with it', () => {
     expect(formatSmsRegisterFirst('Park Funding', 'park-funding')).toBe(
-      'Text VOTE park-funding to register for "Park Funding" before browsing its proposals.',
+      'Text VOTE park-funding to register for Park Funding before browsing its proposals.',
     );
   });
 });

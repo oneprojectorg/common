@@ -37,8 +37,7 @@ export const formatSmsBallotScope = ({
 }: {
   termLabel: string | null;
   decisionName: string;
-}): string =>
-  termLabel ?? `"${clipSmsText(decisionName, SMS_DECISION_NAME_LENGTH)}"`;
+}): string => termLabel ?? clipSmsText(decisionName, SMS_DECISION_NAME_LENGTH);
 
 export const SMS_BALLOT_UNAVAILABLE_MESSAGE =
   'That decision is not available to you. Text SHOW to list your decisions.';
@@ -47,7 +46,7 @@ export const formatSmsRegisterFirst = (
   decisionName: string,
   slug?: string | null,
 ): string =>
-  `Text VOTE${slug ? ` ${slug}` : ''} to register for "${clipSmsText(decisionName, SMS_DECISION_NAME_LENGTH)}" before browsing its proposals.`;
+  `Text VOTE${slug ? ` ${slug}` : ''} to register for ${clipSmsText(decisionName, SMS_DECISION_NAME_LENGTH)} before browsing its proposals.`;
 
 export const formatSmsProposalNotOnBallot = (
   code: number,

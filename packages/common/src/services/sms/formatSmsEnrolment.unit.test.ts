@@ -15,7 +15,7 @@ describe('formatSmsEnrolmentWelcome', () => {
   it('given the decision name, then the text names it and asks for the address', () => {
     expect(formatSmsEnrolmentWelcome('Our Voice, Our Choice Budget')).toEqual([
       [
-        'Welcome to "Our Voice, Our Choice Budget".',
+        'Welcome to Our Voice, Our Choice Budget.',
         'Two quick steps to register: your address, then a short affirmation. No ID needed.',
         "What's your address?",
       ].join('\n'),
@@ -34,7 +34,7 @@ describe('formatSmsAddressResolved', () => {
     ).toEqual([
       [
         "That's Council District 5.",
-        'Reply AGREE to register for "City Budget":',
+        'Reply AGREE to register for City Budget:',
         '"I affirm that I meet the eligibility requirements."',
       ].join('\n'),
     ]);
@@ -50,7 +50,7 @@ describe('formatSmsAddressResolved', () => {
     ).toEqual([
       [
         'Address found.',
-        'Reply AGREE to register for "City Budget":',
+        'Reply AGREE to register for City Budget:',
         '"I affirm."',
       ].join('\n'),
     ]);
@@ -66,7 +66,7 @@ describe('address refusals', () => {
 
   it('given the address is outside every district, then the text names the decision and points at SHOW', () => {
     expect(formatSmsAddressOutside('Park Funding')).toEqual([
-      'That address is outside the districts of "Park Funding", so you cannot register for it. Text SHOW to see your other decisions.',
+      'That address is outside the districts of Park Funding, so you cannot register for it. Text SHOW to see your other decisions.',
     ]);
   });
 });
@@ -92,7 +92,7 @@ describe('formatSmsEnrolled', () => {
         budget: null,
       }),
     ).toEqual([
-      'You\'re registered to vote in "Park Funding". Text PROPOSALS to browse the ballot.',
+      "You're registered to vote in Park Funding. Text PROPOSALS to browse the ballot.",
     ]);
   });
 
@@ -104,7 +104,7 @@ describe('formatSmsEnrolled', () => {
         budget: '$500',
       }),
     ).toEqual([
-      'You\'re registered. You have $500 for "Park Funding" proposals. Text PROPOSALS to browse the ballot.',
+      "You're registered. You have $500 for Park Funding proposals. Text PROPOSALS to browse the ballot.",
     ]);
   });
 
@@ -117,7 +117,7 @@ describe('formatSmsEnrolled', () => {
         slug: 'park-funding',
       }),
     ).toEqual([
-      'You\'re registered to vote in "Park Funding". Text PROPOSALS park-funding to browse the ballot.',
+      "You're registered to vote in Park Funding. Text PROPOSALS park-funding to browse the ballot.",
     ]);
   });
 });
@@ -133,19 +133,19 @@ describe('formatSmsNothingToAffirm', () => {
 describe('vote replies without a registration step', () => {
   it('given a decision with no enrolment rule, then the text says no registration is needed and points at PROPOSALS', () => {
     expect(formatSmsNoEnrolmentNeeded('Park Funding')).toEqual([
-      'No registration is needed for "Park Funding". Voting is open. Text PROPOSALS to browse the ballot.',
+      'No registration is needed for Park Funding. Voting is open. Text PROPOSALS to browse the ballot.',
     ]);
   });
 
   it('given a slug for the shared number, then the PROPOSALS hint carries it', () => {
     expect(formatSmsNoEnrolmentNeeded('Park Funding', 'park-funding')).toEqual([
-      'No registration is needed for "Park Funding". Voting is open. Text PROPOSALS park-funding to browse the ballot.',
+      'No registration is needed for Park Funding. Voting is open. Text PROPOSALS park-funding to browse the ballot.',
     ]);
   });
 
   it('given a decision whose voting is closed, then the text says so and points at SHOW', () => {
     expect(formatSmsVotingClosed('Park Funding')).toEqual([
-      'Voting is not open for "Park Funding". Text SHOW to see your decisions.',
+      'Voting is not open for Park Funding. Text SHOW to see your decisions.',
     ]);
   });
 });
