@@ -227,6 +227,29 @@ export function getPreviousReviewPhases<Phase extends ReviewPhase>(
   return getPreviousPhases(source, phaseId).filter(isReviewPhase);
 }
 
+/**
+ * The most recent review phase at or before the current phase: review
+ * assignments stay pinned to their review phase after the instance advances.
+ * Falls back to the current phase when no review phase precedes it.
+ */
+export function resolveReviewPhaseId(instance: {
+  currentStateId: string | null;
+  instanceData?: { phases?: readonly ReviewPhase[] } | null;
+}): string | undefined {
+  const phases = instance.instanceData?.phases ?? [];
+  const currentIndex = phases.findIndex(
+    (phase) => phase.phaseId === instance.currentStateId,
+  );
+  const startIndex = currentIndex === -1 ? phases.length - 1 : currentIndex;
+  for (let i = startIndex; i >= 0; i--) {
+    const phase = phases[i];
+    if (phase && isReviewPhase(phase)) {
+      return phase.phaseId;
+    }
+  }
+  return instance.currentStateId ?? undefined;
+}
+
 function reviewSettingsFromPhase(
   config: ReviewSettingsSource['config'],
   phase: ReviewPhase | undefined,
