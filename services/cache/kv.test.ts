@@ -10,6 +10,8 @@ type FakeRedis = {
   // accepts commands. `tryGetFromRedis` gates on `isReady`.
   isReady: boolean;
   on: Mock;
+  once: Mock;
+  off: Mock;
   connect: Mock;
   get: Mock<(key: string) => Promise<string | null>>;
   setEx: Mock<(key: string, ttl: number, data: string) => Promise<unknown>>;
@@ -35,6 +37,8 @@ const fakeRedis: FakeRedis = {
   isOpen: true,
   isReady: true,
   on: vi.fn(),
+  once: vi.fn(),
+  off: vi.fn(),
   connect: vi.fn(),
   get: vi.fn<(key: string) => Promise<string | null>>(),
   setEx: vi.fn<(key: string, ttl: number, data: string) => Promise<unknown>>(),
@@ -433,9 +437,13 @@ describe('getWithStatus()', () => {
   // cache. That supports no claim about one key, so it answers as a miss and
   // the caller degrades instead of reporting an error for every read.
   it('reports a miss when the client is not ready', async () => {
+    vi.useFakeTimers();
     fakeRedis.isReady = false;
-    await expect(getWithStatus('k')).resolves.toEqual({ status: 'miss' });
+    const result = getWithStatus('k');
+    await vi.advanceTimersByTimeAsync(2_000);
+    await expect(result).resolves.toEqual({ status: 'miss' });
     expect(fakeRedis.get).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 });
 
