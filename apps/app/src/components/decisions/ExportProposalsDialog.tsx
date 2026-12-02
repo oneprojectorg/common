@@ -34,12 +34,8 @@ import { useTranslations } from '@/lib/i18n';
 
 import { DialogCloseButton } from '@/components/DialogCloseButton';
 
+import { ExportTruncationNotice } from './ExportProposalsRunAction';
 import {
-  ExportProposalsRunAction,
-  ExportTruncationNotice,
-} from './ExportProposalsRunAction';
-import {
-  type ExportProposalsRunInput,
   type ExportProposalsRunState,
   isExportRunInProgress,
 } from './useExportProposalsRun';
@@ -47,27 +43,28 @@ import {
 interface ExportProposalsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The current step, such as `ExportProposalsOptionsStep`. */
+  children: ReactNode;
+}
+
+interface ExportProposalsOptionsStepProps {
   run: ExportProposalsRunState;
-  input: ExportProposalsRunInput;
   /** Translated line under the title that says what the file holds. */
   description: string;
   /** Proposals in this phase. Omit while unknown for no count. */
   proposalCount?: number;
+  /** The footer's primary control: the run's action, or a step forward. */
+  primaryAction: ReactNode;
   children: ReactNode;
 }
 
-/** The caller holds `run`, so the run survives a close of the dialog. */
+/** The caller holds the run, so it survives a close of the dialog. */
 export const ExportProposalsDialog = ({
   open,
   onOpenChange,
-  run,
-  input,
-  description,
-  proposalCount,
   children,
 }: ExportProposalsDialogProps) => {
   const t = useTranslations();
-  const isInProgress = isExportRunInProgress(run);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -79,39 +76,77 @@ export const ExportProposalsDialog = ({
         showCloseButton={false}
         className="gap-5 p-6 sm:max-w-140 sm:shadow-lg"
       >
-        <DialogHeader className="gap-1 border-b-0 p-0 pe-9">
-          <DialogTitle>
-            {t('decisions.proposals.exportDialogTitle')}
-          </DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
-        <DialogCloseButton />
-        <ExportScopeField
-          proposalCount={proposalCount}
-          disabled={isInProgress}
-        />
-        <ExportFormatField disabled={isInProgress} />
         {children}
-        {run.status === 'completed' && run.truncation ? (
-          <ExportTruncationNotice
-            rowCount={run.truncation.rowCount}
-            total={run.truncation.total}
-          />
-        ) : null}
-        <DialogFooter className="border-t-0 bg-popover p-0">
-          <DialogClose render={<Button variant="ghost" />}>
-            {t('Cancel')}
-          </DialogClose>
-          <ExportProposalsRunAction
-            run={run}
-            input={input}
-            label={t('Export')}
-          />
-        </DialogFooter>
+        <DialogCloseButton />
       </DialogContent>
     </Dialog>
   );
 };
+
+/** The first step: which proposals, the format, and the caller's controls. */
+export const ExportProposalsOptionsStep = ({
+  run,
+  description,
+  proposalCount,
+  primaryAction,
+  children,
+}: ExportProposalsOptionsStepProps) => {
+  const t = useTranslations();
+  const isInProgress = isExportRunInProgress(run);
+
+  return (
+    <>
+      <DialogHeader className="gap-1 border-b-0 p-0 pe-9">
+        <DialogTitle
+          ref={focusIfFocusWasLost}
+          tabIndex={-1}
+          className="outline-none"
+        >
+          {t('decisions.proposals.exportDialogTitle')}
+        </DialogTitle>
+        <DialogDescription>{description}</DialogDescription>
+      </DialogHeader>
+      <ExportScopeField proposalCount={proposalCount} disabled={isInProgress} />
+      <ExportFormatField disabled={isInProgress} />
+      {children}
+      <ExportRunTruncationNotice run={run} />
+      <DialogFooter className="border-t-0 bg-popover p-0">
+        <DialogClose render={<Button variant="ghost" />}>
+          {t('Cancel')}
+        </DialogClose>
+        {primaryAction}
+      </DialogFooter>
+    </>
+  );
+};
+
+/** The notice of a completed run whose file holds fewer proposals than the phase. */
+export const ExportRunTruncationNotice = ({
+  run,
+}: {
+  run: ExportProposalsRunState;
+}) =>
+  run.status === 'completed' && run.truncation ? (
+    <ExportTruncationNotice
+      rowCount={run.truncation.rowCount}
+      total={run.truncation.total}
+    />
+  ) : null;
+
+/**
+ * Ref callback for a step's title: takes focus when the control that changed
+ * the step left the page with the previous step. The dialog's first focus is
+ * left alone.
+ */
+export function focusIfFocusWasLost(node: HTMLElement | null) {
+  if (
+    node &&
+    (document.activeElement === null ||
+      document.activeElement === document.body)
+  ) {
+    node.focus();
+  }
+}
 
 /** Which proposals the file holds. One option until the export takes a selection. */
 const ExportScopeField = ({

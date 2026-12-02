@@ -2,7 +2,7 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
-import type { Proposal } from '@op/common/client';
+import type { Proposal, ProposalTemplateSchema } from '@op/common/client';
 import { Skeleton } from '@op/sense/Skeleton';
 import {
   TableBody,
@@ -47,11 +47,14 @@ export function DevelopAdminEntriesPanel({
   phaseId,
   decisionSlug,
   entryName,
+  proposalTemplate,
 }: {
   processInstanceId: string;
   phaseId: string | undefined;
   decisionSlug: string;
   entryName: string;
+  /** The template of the contributing proposals, for the export. */
+  proposalTemplate: ProposalTemplateSchema | null | undefined;
 }) {
   const [categoryParam] = useEntryCategoryParam();
   // Used as given so the list does not wait for the categories; the filter
@@ -82,6 +85,7 @@ export function DevelopAdminEntriesPanel({
             <DevelopAdminExportAction
               processInstanceId={processInstanceId}
               phaseId={phaseId}
+              proposalTemplate={proposalTemplate}
             />
           </FilterBarEnd>
         </FilterBar>

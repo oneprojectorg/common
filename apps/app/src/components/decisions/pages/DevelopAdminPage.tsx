@@ -138,6 +138,7 @@ export function DevelopAdminPage({
             phaseId={phaseId}
             decisionSlug={decisionSlug}
             entryName={entryName}
+            proposalTemplate={instance.instanceData.proposalTemplate}
           />
         </TabsContent>
       </Tabs>
