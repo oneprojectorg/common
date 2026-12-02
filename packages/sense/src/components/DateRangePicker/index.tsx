@@ -74,6 +74,7 @@ function DateRangePicker({
 
   const range = validRange(value);
   const rangeText = formatRange(range, locale, numerals);
+  const fallbackName = label ? undefined : calendarLabel;
   const describedBy =
     [description ? descriptionId : null, errorMessage ? errorId : null]
       .filter(Boolean)
@@ -100,7 +101,7 @@ function DateRangePicker({
           required={required}
           aria-invalid={errorMessage ? true : undefined}
           aria-describedby={describedBy}
-          aria-label={label ? undefined : calendarLabel}
+          aria-label={fallbackName}
         />
       ) : (
         <Popover open={open} onOpenChange={setOpen}>
@@ -126,7 +127,7 @@ function DateRangePicker({
           <PopoverContent
             align="start"
             aria-labelledby={label ? labelId : undefined}
-            aria-label={label ? undefined : calendarLabel}
+            aria-label={fallbackName}
             className="w-auto p-0"
           >
             <Calendar
@@ -134,7 +135,7 @@ function DateRangePicker({
               numberOfMonths={2}
               selected={range}
               defaultMonth={range?.from ?? range?.to}
-              onSelect={(range) => onChange?.(range)}
+              onSelect={onChange}
               disabled={getDateBounds(minDate, maxDate)}
               locale={locale}
               numerals={numerals}
@@ -173,6 +174,9 @@ function formatRange(
 ) {
   const from = range?.from;
   const to = range?.to;
+  if (!from && !to) {
+    return '';
+  }
   const formatter = getPickerDateFormatter(locale, numerals, 'medium');
 
   if (from && to) {
@@ -181,7 +185,7 @@ function formatRange(
   if (from) {
     return `${formatter.format(from)} –`;
   }
-  return to ? formatter.format(to) : '';
+  return formatter.format(to);
 }
 
 export { DateRangePicker };

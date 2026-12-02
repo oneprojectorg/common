@@ -33,7 +33,7 @@ export function getPickerDateFormatter(
 }
 
 export function isValidDate(date: Date | undefined): date is Date {
-  return date !== undefined && !isNaN(date.getTime());
+  return date !== undefined && isValid(date);
 }
 
 /** Reads the locale's short date (`P`) or `yyyy-MM-dd`; undefined for anything else. */

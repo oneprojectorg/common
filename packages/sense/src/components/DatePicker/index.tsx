@@ -67,6 +67,7 @@ function DatePicker({
 }: DatePickerProps) {
   const reactId = React.useId();
   const inputId = id ?? reactId;
+  const date = isValidDate(value) ? value : undefined;
 
   const [open, setOpen] = React.useState(false);
   const [inputValue, setInputValue] = React.useState(() =>
@@ -161,8 +162,8 @@ function DatePicker({
         >
           <Calendar
             mode="single"
-            selected={value}
-            defaultMonth={value}
+            selected={date}
+            defaultMonth={date}
             disabled={getDateBounds(minDate, maxDate)}
             locale={locale}
             dir={dir}
@@ -231,8 +232,9 @@ function DatePickerButton({
   const buttonId = id ?? reactId;
 
   const [open, setOpen] = React.useState(false);
-  const valueText = isValidDate(value)
-    ? getPickerDateFormatter(locale, numerals, 'long').format(value)
+  const date = isValidDate(value) ? value : undefined;
+  const valueText = date
+    ? getPickerDateFormatter(locale, numerals, 'long').format(date)
     : '';
 
   return (
@@ -268,7 +270,7 @@ function DatePickerButton({
                 aria-invalid={errorMessage ? true : undefined}
                 className={cn(
                   'justify-start font-normal',
-                  !value && 'text-muted-foreground',
+                  !date && 'text-muted-foreground',
                 )}
               />
             }
@@ -284,8 +286,8 @@ function DatePickerButton({
           >
             <Calendar
               mode="single"
-              selected={value}
-              defaultMonth={value}
+              selected={date}
+              defaultMonth={date}
               disabled={getDateBounds(minDate, maxDate)}
               locale={locale}
               numerals={numerals}
