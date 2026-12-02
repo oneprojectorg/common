@@ -184,8 +184,6 @@ export const updateDecisionInstance = async ({
         })
       : { phaseEndDateChanges: [] };
 
-    // Fail closed: a decision completes only when the completion rule holds,
-    // or any later phase edit would silently reopen it.
     if (status === ProcessStatus.COMPLETED) {
       if (
         locked.status !== ProcessStatus.PUBLISHED &&

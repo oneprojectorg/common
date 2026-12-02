@@ -648,8 +648,6 @@ describe.concurrent('completeEndedDecisions', () => {
       status: ProposalStatus.SUBMITTED,
     });
 
-    // The advance runs the selection pipeline, attaches the pick, and holds
-    // it for an admin's approval.
     const advanced = await testData.advancePhase({
       instanceId,
       fromPhaseId: 'initial',
@@ -782,9 +780,6 @@ describe.concurrent('completeEndedDecisions', () => {
       selectionAwaitingApproval: true,
     });
 
-    // A legacy instance cannot confirm a selection (`submitManualSelection`
-    // rejects it), so its unconfirmed inbound transition must not hold the
-    // decision open.
     await makeLegacyInstance(instanceId, { final: PAST }, 'final');
 
     const swept = await completeEndedDecisions();

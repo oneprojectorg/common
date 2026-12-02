@@ -18,8 +18,6 @@ export const hasPendingSelection = async ({
   currentStateId: string;
   phases: PhaseInstanceData[];
 }): Promise<boolean> => {
-  // `submitManualSelection` rejects a legacy instance, so no admin can ever
-  // confirm its selection — it is never pending.
   if (isLegacyInstanceData(instanceData)) {
     return false;
   }

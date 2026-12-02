@@ -159,8 +159,6 @@ const keepDraftOnFirstPhase = async ({
     .where(eq(processInstances.id, processInstanceId));
 };
 
-// `updateDecisionInstance` reverts a completion its phase edits undo; the
-// phase endpoints share this writer, so the same rule lives here for them.
 const reopenWhenNoLongerComplete = async ({
   tx,
   processInstanceId,

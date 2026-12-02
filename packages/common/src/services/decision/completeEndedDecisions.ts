@@ -58,7 +58,6 @@ export async function completeEndedDecisions({
       continue;
     }
 
-    // The decision completed; a stale cache is not a failed completion.
     try {
       await invalidateDecisionInstance(instance.id);
     } catch (error) {
@@ -72,11 +71,6 @@ export async function completeEndedDecisions({
   return result;
 }
 
-/**
- * The scan above runs on a snapshot, so the write re-reads the status and
- * phases under the lock every phase writer takes. False means the decision
- * no longer qualifies, or its last phase's selection still awaits an admin.
- */
 const completeDecisionWithLock = ({
   instanceId,
   now,
@@ -85,7 +79,6 @@ const completeDecisionWithLock = ({
   now: string;
 }): Promise<boolean> =>
   db.transaction(async (tx) => {
-    // A row deleted since the scan is a skip, not a failure.
     const locked = await lockProcessInstance({ db: tx, instanceId });
     const currentStateId = locked?.currentStateId;
     if (
@@ -116,8 +109,6 @@ const completeDecisionWithLock = ({
       return false;
     }
 
-    // The status predicate restates the lock's re-read, so the write stays
-    // safe if the lock is ever moved.
     const [completed] = await tx
       .update(processInstances)
       .set({
