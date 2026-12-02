@@ -18,7 +18,6 @@ export function useSaveInstance(
     // Saves to one process run in order, so an earlier save cannot land after a later one.
     scope: { id: `process-admin-save:${slug}` },
     onSuccess: async (saved) => {
-      // Before the cache write, which can unmount the caller (a launch swaps the draft bar out).
       onSaved?.(saved);
       // The response carries no access, steward, owner or process.
       utils.decision.getDecisionBySlug.setData(

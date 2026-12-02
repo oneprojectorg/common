@@ -384,6 +384,13 @@ const resultsPhase = {
 };
 const launchButton = () =>
   screen.getByRole('button', { name: 'Launch process' });
+const openLaunchDialog = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(launchButton());
+  return screen.getByRole('dialog', { name: 'Launch process' });
+};
+const isChecked = (dialog: HTMLElement, name: RegExp) =>
+  within(dialog).getByRole('radio', { name }).getAttribute('aria-checked') ===
+  'true';
 const hintOf = (button: HTMLElement) =>
   document.getElementById(button.getAttribute('aria-describedby') ?? '')
     ?.textContent;
@@ -1004,13 +1011,8 @@ describe('ProcessAdminOverview', () => {
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
 
-    await user.click(launchButton());
-    const dialog = screen.getByRole('dialog', { name: 'Launch process' });
-    expect(
-      within(dialog)
-        .getByRole('radio', { name: /Public/ })
-        .getAttribute('aria-checked'),
-    ).toBe('true');
+    const dialog = await openLaunchDialog(user);
+    expect(isChecked(dialog, /Public/)).toBe(true);
 
     await user.click(within(dialog).getByRole('radio', { name: /Unlisted/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
@@ -1042,8 +1044,7 @@ describe('ProcessAdminOverview', () => {
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
 
-    await user.click(launchButton());
-    const dialog = screen.getByRole('dialog', { name: 'Launch process' });
+    const dialog = await openLaunchDialog(user);
     await user.click(within(dialog).getByRole('radio', { name: /Unlisted/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
     await failSave();
@@ -1051,11 +1052,7 @@ describe('ProcessAdminOverview', () => {
     expect(toast.success).not.toHaveBeenCalled();
     expect(posthog.capture).not.toHaveBeenCalled();
     const open = screen.getByRole('dialog', { name: 'Launch process' });
-    expect(
-      within(open)
-        .getByRole('radio', { name: /Unlisted/ })
-        .getAttribute('aria-checked'),
-    ).toBe('true');
+    expect(isChecked(open, /Unlisted/)).toBe(true);
     const confirm = within(open).getByRole('button', { name: 'Launch' });
     expect(confirm.hasAttribute('disabled')).toBe(false);
     expect(confirm.hasAttribute('aria-disabled')).toBe(false);
@@ -1066,12 +1063,8 @@ describe('ProcessAdminOverview', () => {
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
 
-    await user.click(launchButton());
-    await user.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Launch',
-      }),
-    );
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
     await succeedSave({ processInstance: {}, didPublish: false });
 
     expect(toast.success).not.toHaveBeenCalled();
@@ -1083,8 +1076,7 @@ describe('ProcessAdminOverview', () => {
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
 
-    await user.click(launchButton());
-    const dialog = screen.getByRole('dialog', { name: 'Launch process' });
+    const dialog = await openLaunchDialog(user);
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
     await user.keyboard('{Escape}');
 
@@ -1101,13 +1093,8 @@ describe('ProcessAdminOverview', () => {
     seed({ status: ProcessStatus.DRAFT, phases: [phase], isPrivate: true });
     renderOverview();
 
-    await user.click(launchButton());
-    const dialog = screen.getByRole('dialog', { name: 'Launch process' });
-    expect(
-      within(dialog)
-        .getByRole('radio', { name: /Unlisted/ })
-        .getAttribute('aria-checked'),
-    ).toBe('true');
+    const dialog = await openLaunchDialog(user);
+    expect(isChecked(dialog, /Unlisted/)).toBe(true);
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
@@ -1118,8 +1105,7 @@ describe('ProcessAdminOverview', () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     const { rerender } = renderOverview();
-    await user.click(launchButton());
-    expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
+    expect(await openLaunchDialog(user)).toBeTruthy();
 
     seed({
       status: ProcessStatus.DRAFT,
@@ -1133,7 +1119,7 @@ describe('ProcessAdminOverview', () => {
     rerender(overview());
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(launchButton().hasAttribute('aria-disabled')).toBe(false);
+    expect(launchButton().getAttribute('aria-disabled')).toBe('false');
   });
 
   it('opens no launch dialog while the first phase is not ready', async () => {
