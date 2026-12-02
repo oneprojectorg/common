@@ -49,11 +49,7 @@ beforeEach(() => {
 
 const requestExport = () =>
   exportProposals({
-    input: {
-      processInstanceId: INSTANCE_ID,
-      format: 'csv',
-      reviewFields: [{ key: 'feasible', phaseId: 'review' }],
-    },
+    input: { processInstanceId: INSTANCE_ID, format: 'csv' },
     user,
   });
 
@@ -67,7 +63,7 @@ describe('exportProposals request', () => {
   // The payload is asserted whole rather than by naming keys that should be
   // absent: a filter put back by way of a spread adds a key nobody thought to
   // write a test for, and only an exact match notices that.
-  it('tells the job which instance and review fields, and nothing about the caller', async () => {
+  it('tells the job which instance and nothing about the caller', async () => {
     const { exportId } = await requestExport();
 
     const [payload] = sendEvent.mock.calls[0] as [
@@ -80,23 +76,7 @@ describe('exportProposals request', () => {
       processInstanceId: INSTANCE_ID,
       userId: AUTH_USER_ID,
       format: 'csv',
-      reviewFields: [{ key: 'feasible', phaseId: 'review' }],
     });
-  });
-
-  // Absent asks for every review column and an empty list for none, so the
-  // job must not receive an empty list in place of an absent one.
-  it('leaves the review fields absent when the request names none', async () => {
-    await exportProposals({
-      input: { processInstanceId: INSTANCE_ID, format: 'csv' },
-      user,
-    });
-
-    const [payload] = sendEvent.mock.calls[0] as [
-      { data: Record<string, unknown> },
-    ];
-
-    expect(payload.data.reviewFields).toBeUndefined();
   });
 });
 

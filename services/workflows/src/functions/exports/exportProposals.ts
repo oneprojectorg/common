@@ -4,7 +4,6 @@ import {
   exportFilePath,
   exportStatusCacheKey,
   listProposalsForExport,
-  listReviewAnswersForExport,
   generateProposalsCsv,
   uploadExportFile,
 } from '@op/common';
@@ -22,7 +21,7 @@ export const exportProposals = inngest.createFunction(
   { event: proposalExportRequested.name },
   async ({ event, step }) => {
     // Validate event data
-    const { exportId, processInstanceId, userId, format, reviewFields } =
+    const { exportId, processInstanceId, userId, format } =
       proposalExportRequested.schema.parse(event.data);
 
     return runExportJob({
@@ -50,16 +49,10 @@ export const exportProposals = inngest.createFunction(
                 userId,
               });
 
-            const reviewAnswers = await listReviewAnswersForExport({
-              processInstanceId,
-              reviewedProposalIdsByProposalId: new Map(
-                proposals.map((proposal) => [proposal.id, [proposal.id]]),
-              ),
-              reviewFields,
-            });
-
             return {
-              content: await generateProposalsCsv({ proposals, reviewAnswers }),
+              content: await generateProposalsCsv({
+                rows: proposals.map((proposal) => ({ proposal })),
+              }),
               extension: 'csv',
               mimeType: 'text/csv',
               rowCount: proposals.length,

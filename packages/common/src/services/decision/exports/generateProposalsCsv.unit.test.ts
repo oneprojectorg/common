@@ -1,17 +1,11 @@
 import { parse } from 'csv-parse/sync';
 import { describe, expect, it } from 'vitest';
 
-import type { listProposals } from '../listProposals';
-import type { ProposalTemplateSchema, RubricTemplateSchema } from '../types';
-import { generateProposalsCsv } from './generateProposalsCsv';
-import type {
-  ReviewAnswersForExport,
-  SubmittedReviewAnswers,
-} from './listReviewAnswersForExport';
-
-type ProposalFromList = Awaited<
-  ReturnType<typeof listProposals>
->['items'][number];
+import type { ProposalTemplateSchema } from '../types';
+import {
+  type ProposalForExport,
+  generateProposalsCsv,
+} from './generateProposalsCsv';
 
 /**
  * The Simple Voting template, trimmed to the fields the CSV reads. The long
@@ -43,7 +37,10 @@ const paragraph = (text: string) => ({
   content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
 });
 
-const baseProposal: ProposalFromList = {
+// The list item's author carries an email; the export must not write it.
+const submittedBy = { name: 'Ada Lovelace', email: 'ada@example.com' };
+
+const baseProposal: ProposalForExport = {
   id: 'proposal-1',
   processInstanceId: 'instance-1',
   formSchemaId: null,
@@ -52,34 +49,22 @@ const baseProposal: ProposalFromList = {
   shortCode: null,
   proposalData: { category: [], attachmentIds: [] },
   profile: { name: 'Bike lanes on Main St' },
-  submittedBy: { name: 'Ada Lovelace', email: 'ada@example.com' },
+  submittedBy,
   likesCount: 0,
   commentsCount: 0,
   followersCount: 0,
-  isLikedByUser: false,
-  isFollowedByUser: false,
-  isEditable: false,
-  isSelected: false,
-  isFlagged: false,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   proposalTemplate: template,
-  visibility: 'visible',
-  previewText: undefined,
   documentContent: undefined,
 };
 
 const makeProposal = (
-  overrides: Partial<ProposalFromList> = {},
-): ProposalFromList => ({ ...baseProposal, ...overrides });
+  overrides: Partial<ProposalForExport> = {},
+): ProposalForExport => ({ ...baseProposal, ...overrides });
 
-const noReviewAnswers: ReviewAnswersForExport = {
-  phases: [],
-  reviewsByProposalId: new Map(),
-};
-
-const generateCsv = (proposals: ProposalFromList[]) =>
-  generateProposalsCsv({ proposals, reviewAnswers: noReviewAnswers });
+const generateCsv = (proposals: ProposalForExport[]) =>
+  generateProposalsCsv({ rows: proposals.map((proposal) => ({ proposal })) });
 
 /**
  * Reads the fully-quoted CSV `csv-stringify` emits under `{ quoted: true }`.
@@ -750,252 +735,5 @@ describe('generateProposalsCsv custom field named like a fixed column', () => {
 
     expect(row['Code']).toBe('214');
     expect(row['Code (Code)']).toBe('custom answer');
-  });
-});
-
-describe('generateProposalsCsv review answer columns', () => {
-  const rubric: RubricTemplateSchema = {
-    type: 'object',
-    properties: {
-      topic: {
-        type: 'array',
-        title: 'Topic',
-        'x-format': 'dropdown',
-        items: {
-          type: 'string',
-          oneOf: [
-            { const: 'topic-parks', title: 'Parks' },
-            { const: 'topic-roads', title: 'Roads' },
-            { const: 'topic-library', title: 'Library' },
-          ],
-        },
-      },
-      feasible: {
-        type: 'string',
-        title: 'Feasible',
-        'x-format': 'dropdown',
-        oneOf: [
-          { const: 'yes', title: 'Yes' },
-          { const: 'no', title: 'No' },
-        ],
-      },
-      notes: { type: 'string', title: 'Notes', 'x-format': 'long-text' },
-    },
-    'x-field-order': ['feasible', 'topic', 'notes'],
-  };
-
-  const allFieldKeys = ['feasible', 'topic', 'notes'];
-
-  const reviewPhase = {
-    phaseId: 'review',
-    name: 'Review',
-    rubricTemplate: rubric,
-    fieldKeys: allFieldKeys,
-  };
-
-  const withReviews = (
-    reviews: SubmittedReviewAnswers[],
-    phases = [reviewPhase],
-  ): ReviewAnswersForExport => ({
-    phases,
-    reviewsByProposalId: new Map([['proposal-1', reviews]]),
-  });
-
-  it('adds one column per rubric field in rubric order after the existing columns', async () => {
-    const csv = await generateProposalsCsv({
-      proposals: [makeProposal()],
-      reviewAnswers: withReviews([
-        { phaseId: 'review', answers: { feasible: 'yes' } },
-      ]),
-    });
-
-    const [headers = []] = parseCsv(csv);
-    expect(headers.slice(-3)).toEqual([
-      'Review: Feasible',
-      'Review: Topic',
-      'Review: Notes',
-    ]);
-    expect(headers.slice(0, -3)).toEqual(
-      parseCsv(await generateCsv([makeProposal()]))[0],
-    );
-  });
-
-  it('adds columns only for the fields requested of each phase', async () => {
-    const csv = await generateProposalsCsv({
-      proposals: [makeProposal()],
-      reviewAnswers: withReviews(
-        [{ phaseId: 'review', answers: { feasible: 'yes', notes: 'Fine.' } }],
-        [{ ...reviewPhase, fieldKeys: ['topic'] }],
-      ),
-    });
-
-    const [headers = []] = parseCsv(csv);
-    expect(headers.filter((header) => header.startsWith('Review:'))).toEqual([
-      'Review: Topic',
-    ]);
-  });
-
-  it('writes a multi-select answer as its option titles', async () => {
-    const csv = await generateProposalsCsv({
-      proposals: [makeProposal()],
-      reviewAnswers: withReviews([
-        {
-          phaseId: 'review',
-          answers: { topic: ['topic-parks', 'topic-roads'] },
-        },
-      ]),
-    });
-
-    expect(parseSingleRow(csv)['Review: Topic']).toBe('Parks, Roads');
-  });
-
-  it('joins the distinct answers of two reviewers into one cell', async () => {
-    const csv = await generateProposalsCsv({
-      proposals: [makeProposal()],
-      reviewAnswers: withReviews([
-        {
-          phaseId: 'review',
-          answers: {
-            feasible: 'yes',
-            topic: ['topic-parks', 'topic-roads'],
-            notes: 'Needs a site visit.',
-          },
-        },
-        {
-          phaseId: 'review',
-          answers: {
-            feasible: 'no',
-            topic: ['topic-roads', 'topic-library'],
-            notes: 'Cost is too high.',
-          },
-        },
-      ]),
-    });
-
-    const row = parseSingleRow(csv);
-    expect(row['Review: Feasible']).toBe('Yes, No');
-    expect(row['Review: Topic']).toBe('Parks, Roads, Library');
-    expect(row['Review: Notes']).toBe('Needs a site visit.\nCost is too high.');
-  });
-
-  it('keeps the answers of two phases in their own columns', async () => {
-    const shortlistPhase = {
-      phaseId: 'shortlist',
-      name: 'Shortlist',
-      rubricTemplate: rubric,
-      fieldKeys: allFieldKeys,
-    };
-
-    const csv = await generateProposalsCsv({
-      proposals: [makeProposal()],
-      reviewAnswers: withReviews(
-        [
-          { phaseId: 'review', answers: { feasible: 'yes' } },
-          { phaseId: 'shortlist', answers: { feasible: 'no' } },
-        ],
-        [reviewPhase, shortlistPhase],
-      ),
-    });
-
-    const row = parseSingleRow(csv);
-    expect(row['Review: Feasible']).toBe('Yes');
-    expect(row['Shortlist: Feasible']).toBe('No');
-  });
-
-  it('adds no columns for a phase that has a rubric but no submitted review', async () => {
-    const csv = await generateProposalsCsv({
-      proposals: [makeProposal()],
-      reviewAnswers: withReviews(
-        [{ phaseId: 'review', answers: { feasible: 'yes' } }],
-        [
-          reviewPhase,
-          {
-            phaseId: 'voting',
-            name: 'Voting',
-            rubricTemplate: rubric,
-            fieldKeys: allFieldKeys,
-          },
-        ],
-      ),
-    });
-
-    const [headers = []] = parseCsv(csv);
-    expect(headers.some((header) => header.startsWith('Voting:'))).toBe(false);
-  });
-
-  it('disambiguates two phases with the same name', async () => {
-    const csv = await generateProposalsCsv({
-      proposals: [makeProposal()],
-      reviewAnswers: withReviews(
-        [
-          { phaseId: 'review', answers: { feasible: 'yes' } },
-          { phaseId: 'review-2', answers: { feasible: 'no' } },
-        ],
-        [
-          reviewPhase,
-          {
-            phaseId: 'review-2',
-            name: 'Review',
-            rubricTemplate: rubric,
-            fieldKeys: allFieldKeys,
-          },
-        ],
-      ),
-    });
-
-    const [headers = []] = parseCsv(csv);
-    expect(new Set(headers).size).toBe(headers.length);
-
-    const row = parseSingleRow(csv);
-    expect(row['Review: Feasible']).toBe('Yes');
-    expect(row['Review: Feasible (review-2.feasible)']).toBe('No');
-  });
-
-  it('writes an answer whose shape the rubric does not expect as raw text, not as an empty cell', async () => {
-    const csv = await generateProposalsCsv({
-      proposals: [makeProposal()],
-      reviewAnswers: withReviews([
-        { phaseId: 'review', answers: { feasible: { unexpected: true } } },
-      ]),
-    });
-
-    expect(parseSingleRow(csv)['Review: Feasible']).toBe('{"unexpected":true}');
-  });
-
-  it('gives a proposal without reviews empty review cells', async () => {
-    const csv = await generateProposalsCsv({
-      proposals: [makeProposal(), makeProposal({ id: 'proposal-2' })],
-      reviewAnswers: withReviews([
-        { phaseId: 'review', answers: { feasible: 'yes' } },
-      ]),
-    });
-
-    const [headers = [], , secondRow = []] = parseCsv(csv);
-    expect(secondRow[headers.indexOf('Review: Feasible')]).toBe('');
-  });
-
-  it('writes the same file as before when no proposal has a submitted review', async () => {
-    const proposals = [makeProposal()];
-
-    const csv = await generateProposalsCsv({
-      proposals,
-      reviewAnswers: withReviews([]),
-    });
-
-    expect(csv).toBe(await generateCsv(proposals));
-  });
-
-  it('writes the same file as before when the instance has no rubric template', async () => {
-    const proposals = [makeProposal()];
-
-    const csv = await generateProposalsCsv({
-      proposals,
-      reviewAnswers: withReviews(
-        [{ phaseId: 'review', answers: { feasible: 'yes' } }],
-        [],
-      ),
-    });
-
-    expect(csv).toBe(await generateCsv(proposals));
   });
 });
