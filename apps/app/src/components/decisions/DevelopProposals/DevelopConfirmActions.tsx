@@ -186,8 +186,15 @@ export function DevelopConfirmFooter({
               advancingCount > 0 ? 'text-primary' : 'text-muted-foreground',
             )}
           />
-          {t('advancingCount', { count: advancingCount })}
-          {countDetail}
+          {countDetail ? (
+            // Below `sm` the detail stacks under the count.
+            <span className="flex flex-col text-sm sm:flex-row sm:items-center sm:gap-2 sm:text-base">
+              {t('advancingCount', { count: advancingCount })}
+              {countDetail}
+            </span>
+          ) : (
+            t('advancingCount', { count: advancingCount })
+          )}
         </p>
       </FooterBarStart>
       <FooterBarCenter />
@@ -199,7 +206,7 @@ export function DevelopConfirmFooter({
   );
 }
 
-/** The budget sum after the advancing count, set off by a separator. */
+/** The budget sum after the advancing count: after a separator from `sm` up, muted on its own line below. */
 export function AdvancingBudgetTotal({
   budgetTotal,
 }: {
@@ -207,8 +214,10 @@ export function AdvancingBudgetTotal({
 }) {
   return (
     <>
-      <span aria-hidden>·</span>
-      <span className="text-muted-foreground">
+      <span aria-hidden className="hidden sm:inline">
+        ·
+      </span>
+      <span className="max-sm:text-muted-foreground">
         {formatCurrency(budgetTotal.amount, undefined, budgetTotal.currency)}
       </span>
     </>

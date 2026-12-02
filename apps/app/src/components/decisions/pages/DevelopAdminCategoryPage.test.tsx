@@ -11,6 +11,10 @@ import { DevelopAdminCategoryPage } from './DevelopAdminCategoryPage';
 
 let lock: 'windowClosed' | null = null;
 let categoryStatus = buildCategoryStatus({});
+let budgetTotal: { amount: number; currency: string } | null = {
+  amount: 780000,
+  currency: 'USD',
+};
 const prepareMutate = vi.fn();
 const confirmMutate = vi.fn();
 const unconfirmMutate = vi.fn();
@@ -30,7 +34,7 @@ vi.mock('@op/api/client', () => ({
       listProposals: {
         useSuspenseQuery: (input: unknown) => {
           listProposals(input);
-          return [{ budgetTotal: { amount: 780000, currency: 'USD' } }];
+          return [{ budgetTotal }];
         },
       },
       listDevelopSources: {
@@ -212,6 +216,7 @@ afterEach(() => {
   cleanup();
   lock = null;
   categoryStatus = buildCategoryStatus({});
+  budgetTotal = { amount: 780000, currency: 'USD' };
   vi.clearAllMocks();
 });
 
@@ -283,6 +288,15 @@ describe('DevelopAdminCategoryPage', () => {
       processInstanceId: instance.id,
       taxonomyTermId: 'parks',
     });
+  });
+
+  it('shows only the count when no advancing entry has a budget', () => {
+    budgetTotal = null;
+    renderPage();
+
+    const count = screen.getByText('1 proposal advancing', { selector: 'p' });
+    // No detail wrapper, so the count keeps its one-line layout on every width.
+    expect(count.querySelector('span')).toBeNull();
   });
 
   it('disables Confirm while nothing in the category advances', () => {

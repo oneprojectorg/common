@@ -82,6 +82,7 @@ export function DevelopProposalsList({
     fallback: t('defaultEntryName'),
   });
   const isReadOnly = developState.lock !== null;
+  const shownBudgetTotal = getShownBudgetTotal({ advancing, developState });
   const sourcesInput = sourcePhase
     ? getDevelopSourcesInput({
         processInstanceId,
@@ -156,8 +157,8 @@ export function DevelopProposalsList({
       <DevelopConfirmFooter
         advancingCount={advancing.total}
         countDetail={
-          developState.lock !== 'confirmed' && (
-            <EntriesBudgetTotal advancing={advancing} />
+          shownBudgetTotal && (
+            <AdvancingBudgetTotal budgetTotal={shownBudgetTotal} />
           )
         }
       >
@@ -184,16 +185,18 @@ export function DevelopProposalsListSkeleton() {
   );
 }
 
-/** The budget sum of the advancing entries, while any advance. */
-function EntriesBudgetTotal({
+/** The budget sum the footer shows: while entries advance and the caller has not confirmed. */
+function getShownBudgetTotal({
   advancing,
+  developState,
 }: {
   advancing: { total: number; budgetTotal: MoneyAmount | null };
-}) {
-  if (advancing.total === 0 || !advancing.budgetTotal) {
+  developState: DevelopConfirmStateSchema;
+}): MoneyAmount | null {
+  if (advancing.total === 0 || developState.lock === 'confirmed') {
     return null;
   }
-  return <AdvancingBudgetTotal budgetTotal={advancing.budgetTotal} />;
+  return advancing.budgetTotal;
 }
 
 /**
