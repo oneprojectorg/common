@@ -1,10 +1,10 @@
 import type { ProposalExportReviewField } from '@op/events';
 
+import { getSourcesByDevelopedProposal } from '../getSourcesByDevelopedProposal';
 import type {
   ProposalExportRow,
   ProposalForExport,
 } from './generateProposalsCsv';
-import { listDevelopedProposalSourcesForExport } from './listDevelopedProposalSourcesForExport';
 import {
   type ReviewPhaseForExport,
   listReviewAnswersForExport,
@@ -28,9 +28,9 @@ export const listProposalExportRows = async ({
   rows: ProposalExportRow[];
   reviewPhases: ReviewPhaseForExport[];
 }> => {
-  const sourcesByProposalId = await listDevelopedProposalSourcesForExport({
+  const sourcesByProposalId = await getSourcesByDevelopedProposal({
     processInstanceId,
-    proposalIds: proposals.map((proposal) => proposal.id),
+    developedProposalIds: proposals.map((proposal) => proposal.id),
   });
 
   const proposalIds = [
