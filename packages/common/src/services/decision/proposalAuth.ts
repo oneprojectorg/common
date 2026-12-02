@@ -7,11 +7,6 @@ import { resolvePhases } from './instancePhases';
 import { isDevelopWindowOpen } from './isDevelopWindowOpen';
 import { isDevelopedEntry } from './proposalVisibility';
 
-// Content edits require standing on the proposal's OWN profile. The gate bit
-// is READ because it is the one bit a co-author's grant carries in every
-// environment; a plain process member holds no role on the proposal profile.
-// The one exception: the develop window is the admins' editing surface, so an
-// instance admin can edit a developed entry while it is open.
 export const canEditProposalContent = async ({
   user,
   proposal,
