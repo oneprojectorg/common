@@ -1819,7 +1819,7 @@
       "noMatchingEntriesDescription": "جرّب بحثًا آخر.",
       "entriesCount": "{count, plural, zero {لا مُدخلات} one {مُدخل واحد} two {مُدخلان} few {# مُدخلات} many {# مُدخلًا} other {# مُدخل}}",
       "ofTotalEntries": "من {total, plural, zero {مُدخل} one {مُدخل واحد} two {مُدخلين} few {# مُدخلات} many {# مُدخلًا} other {# مُدخل}}",
-      "entriesCountWithBudget": "{count, plural, zero {لا مُدخلات} one {مُدخل واحد} two {مُدخلان} few {# مُدخلات} many {# مُدخلًا} other {# مُدخل}}، {budget}",
+      "entriesCountWithBudget": "{count, plural, zero {لا مُدخلات} one {مُدخل واحد} two {مُدخلان} few {# مُدخلات} many {# مُدخلًا} other {# مُدخل}}، <bdi>{budget}</bdi>",
       "ofTotalEntriesWithBudget": "من {total, plural, zero {مُدخل} one {مُدخل واحد} two {مُدخلين} few {# مُدخلات} many {# مُدخلًا} other {# مُدخل}}، {budget}",
       "categoryColumn": "الفئة",
       "noFilteredEntriesDescription": "جرّب بحثًا آخر أو فئة أخرى.",

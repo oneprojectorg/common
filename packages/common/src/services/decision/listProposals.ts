@@ -86,6 +86,7 @@ export interface ListProposalsInput {
    * are formally published (gate prevents live-tally exposure during voting).
    */
   includeVoteCounts?: boolean;
+  includeBudgetTotal?: boolean;
   /**
    * Internal override: also return the full `documentContent` fragments per
    * row. Not exposed on the tRPC schema — list reads ship the precomputed
@@ -263,6 +264,7 @@ export const listProposals = async ({
     getListTotals({
       where: buildWhereClause(proposals),
       processInstanceId,
+      includeBudgetTotal: input.includeBudgetTotal === true && !input.cursor,
     }),
   ]);
 
@@ -429,36 +431,52 @@ export const listProposals = async ({
 async function getListTotals({
   where,
   processInstanceId,
+  includeBudgetTotal,
 }: {
   where: SQL;
   processInstanceId: string;
+  includeBudgetTotal: boolean;
 }): Promise<{ total: number; budgetTotal: MoneyAmount | null }> {
+  if (!includeBudgetTotal) {
+    const [row] = await db
+      .select({ count: countFn() })
+      .from(proposals)
+      .where(where);
+    return { total: Number(row?.count ?? 0), budgetTotal: null };
+  }
+
   const { amount, currency } = getStoredBudgetColumns();
   const [row] = await db
     .select({
       count: countFn(),
       amount: sql<string | null>`sum(${amount})`,
-      currencyCount: sql<number>`count(distinct ${currency})::int`,
-      currencies: sql<string | null>`string_agg(distinct ${currency}, ', ')`,
-      currency: sql<string | null>`min(${currency})`,
+      minCurrency: sql<string | null>`min(${currency})`,
+      maxCurrency: sql<string | null>`max(${currency})`,
     })
     .from(proposals)
     .where(where);
 
   const total = Number(row?.count ?? 0);
-  if (!row || row.amount == null || row.currency == null) {
+  if (!row || row.amount == null || row.minCurrency == null) {
     return { total, budgetTotal: null };
   }
-  if (Number(row.currencyCount) > 1 || !isValidCurrencyCode(row.currency)) {
+  if (row.minCurrency !== row.maxCurrency) {
     logger.warn('Proposal budgets cannot be summed', {
       processInstanceId,
-      currencies: row.currencies,
+      reason: 'mixed-currencies',
+    });
+    return { total, budgetTotal: null };
+  }
+  if (!isValidCurrencyCode(row.minCurrency)) {
+    logger.warn('Proposal budgets cannot be summed', {
+      processInstanceId,
+      reason: 'invalid-currency',
     });
     return { total, budgetTotal: null };
   }
   return {
     total,
-    budgetTotal: { amount: Number(row.amount), currency: row.currency },
+    budgetTotal: { amount: Number(row.amount), currency: row.minCurrency },
   };
 }
 
@@ -470,7 +488,7 @@ function getStoredBudgetColumns(): { amount: SQL; currency: SQL } {
 
   return {
     amount: sql`CASE WHEN ${isCanonical} THEN (${budget}->>'amount')::numeric WHEN ${isLegacy} THEN btrim(${budget} #>> '{}')::numeric END`,
-    currency: sql`CASE WHEN ${isCanonical} THEN ${budget}->>'currency' WHEN ${isLegacy} THEN ${DEFAULT_MONEY_CURRENCY}::text END`,
+    currency: sql`CASE WHEN ${isCanonical} THEN upper(btrim(${budget}->>'currency')) WHEN ${isLegacy} THEN ${DEFAULT_MONEY_CURRENCY}::text END`,
   };
 }
 

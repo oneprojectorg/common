@@ -195,7 +195,6 @@ export type ReviewedProposalVersion = z.infer<
 /** Paginated proposal list as returned by the API. */
 export const proposalListSchema = paginated(proposalSchema).extend({
   total,
-  /** `null` when no row has a budget or the budgets are in more than one currency. */
   budgetTotal: moneyAmountSchema.nullable(),
   canManageProposals: z.boolean().prefault(false),
 });

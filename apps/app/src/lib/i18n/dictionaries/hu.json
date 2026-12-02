@@ -1819,7 +1819,7 @@
       "noMatchingEntriesDescription": "Próbálj másik keresést.",
       "entriesCount": "{count, plural, one {# bejegyzés} other {# bejegyzés}}",
       "ofTotalEntries": "{total, plural, one {/ # bejegyzés} other {/ # bejegyzés}}",
-      "entriesCountWithBudget": "{count, plural, one {# bejegyzés} other {# bejegyzés}}, {budget}",
+      "entriesCountWithBudget": "{count, plural, one {# bejegyzés} other {# bejegyzés}}, <bdi>{budget}</bdi>",
       "ofTotalEntriesWithBudget": "{total, plural, one {/ # bejegyzés} other {/ # bejegyzés}}, {budget}",
       "categoryColumn": "Kategória",
       "noFilteredEntriesDescription": "Próbálj másik keresést vagy kategóriát.",

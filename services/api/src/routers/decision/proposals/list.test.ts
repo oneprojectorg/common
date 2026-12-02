@@ -2889,16 +2889,22 @@ describe.concurrent('listProposals: budgetTotal', () => {
     const [submitted, inCategory, firstPage] = await Promise.all([
       caller.decision.listProposals({
         processInstanceId,
+        includeBudgetTotal: true,
         status: ProposalStatus.SUBMITTED,
         limit: 1,
       }),
       caller.decision.listProposals({
         processInstanceId,
+        includeBudgetTotal: true,
         status: ProposalStatus.SUBMITTED,
         categoryId,
         limit: 1,
       }),
-      caller.decision.listProposals({ processInstanceId, limit: 1 }),
+      caller.decision.listProposals({
+        processInstanceId,
+        limit: 1,
+        includeBudgetTotal: true,
+      }),
     ]);
 
     expect(submitted.total).toBe(4);
@@ -2931,6 +2937,7 @@ describe.concurrent('listProposals: budgetTotal', () => {
 
     const result = await caller.decision.listProposals({
       processInstanceId,
+      includeBudgetTotal: true,
       status: ProposalStatus.SUBMITTED,
     });
 
@@ -2972,6 +2979,7 @@ describe.concurrent('listProposals: budgetTotal', () => {
 
     const result = await caller.decision.listProposals({
       processInstanceId,
+      includeBudgetTotal: true,
       status: ProposalStatus.SUBMITTED,
     });
 
@@ -3025,10 +3033,99 @@ describe.concurrent('listProposals: budgetTotal', () => {
 
     const result = await caller.decision.listProposals({
       processInstanceId,
+      includeBudgetTotal: true,
       status: ProposalStatus.SUBMITTED,
     });
 
     expect(result.total).toBe(storedBudgets.length);
     expect(result.budgetTotal).toEqual({ amount: 50, currency: 'USD' });
+  });
+  it('returns no budget total without the flag or on a next page', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const [caller] = await Promise.all([
+      createAuthenticatedCaller(setup.userEmail),
+      ...[1, 2].map((index) =>
+        testData.createProposal({
+          userEmail: setup.userEmail,
+          processInstanceId,
+          proposalData: {
+            title: `Budget ${index}`,
+            budget: { amount: 100, currency: 'USD' },
+          },
+          status: ProposalStatus.SUBMITTED,
+        }),
+      ),
+    ]);
+
+    const [withoutFlag, firstPage] = await Promise.all([
+      caller.decision.listProposals({
+        processInstanceId,
+        status: ProposalStatus.SUBMITTED,
+      }),
+      caller.decision.listProposals({
+        processInstanceId,
+        status: ProposalStatus.SUBMITTED,
+        limit: 1,
+        includeBudgetTotal: true,
+      }),
+    ]);
+    const nextPage = await caller.decision.listProposals({
+      processInstanceId,
+      status: ProposalStatus.SUBMITTED,
+      limit: 1,
+      includeBudgetTotal: true,
+      cursor: firstPage.next,
+    });
+
+    expect(withoutFlag.total).toBe(2);
+    expect(withoutFlag.budgetTotal).toBeNull();
+    expect(firstPage.budgetTotal).toEqual({ amount: 200, currency: 'USD' });
+    expect(firstPage.next).not.toBeNull();
+    expect(nextPage.total).toBe(2);
+    expect(nextPage.budgetTotal).toBeNull();
+  });
+
+  it('adds lower-case and upper-case codes of one currency and a legacy number into one total', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const budgets: Array<{ amount: number; currency: string } | number> = [
+      { amount: 100, currency: 'usd' },
+      { amount: 200, currency: 'USD' },
+      300,
+    ];
+    const [caller] = await Promise.all([
+      createAuthenticatedCaller(setup.userEmail),
+      ...budgets.map((budget, index) =>
+        testData.createProposal({
+          userEmail: setup.userEmail,
+          processInstanceId,
+          proposalData: { title: `Budget ${index}`, budget },
+          status: ProposalStatus.SUBMITTED,
+        }),
+      ),
+    ]);
+
+    const result = await caller.decision.listProposals({
+      processInstanceId,
+      status: ProposalStatus.SUBMITTED,
+      includeBudgetTotal: true,
+    });
+
+    expect(result.budgetTotal).toEqual({ amount: 600, currency: 'USD' });
   });
 });

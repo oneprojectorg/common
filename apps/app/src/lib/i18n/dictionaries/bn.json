@@ -1819,7 +1819,7 @@
       "noMatchingEntriesDescription": "অন্যভাবে খুঁজে দেখুন।",
       "entriesCount": "{count, plural, one {#টি এন্ট্রি} other {#টি এন্ট্রি}}",
       "ofTotalEntries": "{total, plural, one {#টি এন্ট্রির} other {#টি এন্ট্রির}} মধ্যে",
-      "entriesCountWithBudget": "{count, plural, one {#টি এন্ট্রি} other {#টি এন্ট্রি}}, {budget}",
+      "entriesCountWithBudget": "{count, plural, one {#টি এন্ট্রি} other {#টি এন্ট্রি}}, <bdi>{budget}</bdi>",
       "ofTotalEntriesWithBudget": "{total, plural, one {#টি এন্ট্রির} other {#টি এন্ট্রির}} মধ্যে, {budget}",
       "categoryColumn": "বিভাগ",
       "noFilteredEntriesDescription": "অন্যভাবে খুঁজুন বা অন্য বিভাগ বেছে নিন।",

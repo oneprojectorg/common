@@ -825,6 +825,7 @@ export const proposalFilterSchema = instanceOptionalPhaseRefSchema.extend({
   notAdvanced: z.boolean().optional(),
   /** When set to 'results', all proposals are returned as non-editable */
   phase: z.enum(['results']).optional(),
+  includeBudgetTotal: z.boolean().optional(),
   /** Keyset pagination cursor from the previous page's `next`. */
   cursor: z.string().nullish(),
   limit: z.number().min(1).max(PAGE_LIMIT.max).prefault(PAGE_LIMIT.md),

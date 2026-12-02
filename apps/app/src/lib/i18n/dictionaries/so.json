@@ -1819,7 +1819,7 @@
       "noMatchingEntriesDescription": "Isku day raadin kale.",
       "entriesCount": "{count, plural, one {# gelis} other {# gelisyo}}",
       "ofTotalEntries": "ka mid ah {total, plural, one {# gelis} other {# gelisyo}}",
-      "entriesCountWithBudget": "{count, plural, one {# gelis} other {# gelisyo}}, {budget}",
+      "entriesCountWithBudget": "{count, plural, one {# gelis} other {# gelisyo}}, <bdi>{budget}</bdi>",
       "ofTotalEntriesWithBudget": "ka mid ah {total, plural, one {# gelis} other {# gelisyo}}, {budget}",
       "categoryColumn": "Qayb",
       "noFilteredEntriesDescription": "Isku day raadin kale ama qayb kale.",

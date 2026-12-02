@@ -1819,7 +1819,7 @@
       "noMatchingEntriesDescription": "Tente outra pesquisa.",
       "entriesCount": "{count, plural, one {# entrada} other {# entradas}}",
       "ofTotalEntries": "de {total, plural, one {# entrada} other {# entradas}}",
-      "entriesCountWithBudget": "{count, plural, one {# entrada} other {# entradas}}, {budget}",
+      "entriesCountWithBudget": "{count, plural, one {# entrada} other {# entradas}}, <bdi>{budget}</bdi>",
       "ofTotalEntriesWithBudget": "de {total, plural, one {# entrada} other {# entradas}}, {budget}",
       "categoryColumn": "Categoria",
       "noFilteredEntriesDescription": "Tente outra pesquisa ou categoria.",

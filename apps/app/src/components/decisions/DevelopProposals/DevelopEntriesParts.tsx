@@ -114,6 +114,7 @@ export function useDevelopEntries() {
         categoryId: query.categoryId,
         status: ProposalStatus.SUBMITTED,
         limit: PROPOSALS_PAGE_LIMIT,
+        includeBudgetTotal: true,
       },
       { getNextPageParam: nextCursor },
     );
@@ -147,12 +148,9 @@ export function DevelopEntriesCount() {
   );
 }
 
-// Same shape as the proposals list's `ProposalCount`.
 function DevelopEntriesCountSuspense() {
   const t = useTranslations('decisions.develop');
   const { processInstanceId, phaseId } = useDevelopEntriesContext().meta.query;
-  // Only `.total` is read, hence `limit: 1`. Read before the list so it
-  // starts in the same render as the table's list request.
   const [{ total: unfilteredTotal }] =
     trpc.decision.listProposals.useSuspenseQuery({
       processInstanceId,
@@ -163,14 +161,18 @@ function DevelopEntriesCountSuspense() {
   const { total: count, budgetTotal } = useDevelopEntries();
   const budget = getBudgetText(budgetTotal);
 
-  // The totals are cached apart and can refresh out of step; `>=` keeps a
-  // "13 of 12" from showing.
-  if (count >= unfilteredTotal) {
+  const isNarrowed = count < unfilteredTotal;
+
+  if (!isNarrowed) {
     return (
       <Header2 className="text-title font-normal">
         {budget === null
           ? t('entriesCount', { count })
-          : t('entriesCountWithBudget', { count, budget })}
+          : t.rich('entriesCountWithBudget', {
+              count,
+              budget,
+              bdi: (chunks) => <bdi>{chunks}</bdi>,
+            })}
       </Header2>
     );
   }
@@ -199,7 +201,7 @@ function DevelopEntriesCountSuspense() {
         ·
       </span>
       <span aria-hidden className="text-base">
-        {budget}
+        <bdi>{budget}</bdi>
       </span>
     </span>
   );
