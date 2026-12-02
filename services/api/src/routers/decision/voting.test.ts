@@ -14,6 +14,7 @@ import {
   ModerationFlagStatus,
   ModerationItemType,
   ModerationSource,
+  ProcessStatus,
   ProposalStatus,
   Visibility,
   decisionTransitionProposals,
@@ -293,6 +294,38 @@ describe.concurrent('submitVote', () => {
         selectedProposalIds: [proposals[0]!.id],
       }),
     ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+  });
+
+  it('rejects a ballot once the decision is completed or cancelled', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance, proposals } = await setupVotingInstance(testData, {
+      proposalCount: 1,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const castBallot = () =>
+      caller.decision.submitVote({
+        processInstanceId: instance.instance.id,
+        selectedProposalIds: [proposals[0]!.id],
+      });
+    const setStatus = (status: ProcessStatus) =>
+      db
+        .update(processInstances)
+        .set({ status })
+        .where(eq(processInstances.id, instance.instance.id));
+
+    await setStatus(ProcessStatus.COMPLETED);
+    await expect(castBallot()).rejects.toMatchObject({
+      cause: { name: 'ValidationError' },
+    });
+
+    await setStatus(ProcessStatus.CANCELLED);
+    await expect(castBallot()).rejects.toMatchObject({
+      cause: { name: 'ValidationError' },
+    });
   });
 });
 
@@ -1191,6 +1224,28 @@ describe.concurrent('submitVote ranked ballots', () => {
 });
 
 describe.concurrent('getVotingStatus', () => {
+  it('reports the ballot read-only once the decision is completed', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance } = await setupVotingInstance(testData, {
+      proposalCount: 0,
+    });
+    await db
+      .update(processInstances)
+      .set({ status: ProcessStatus.COMPLETED })
+      .where(eq(processInstances.id, instance.instance.id));
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const status = await caller.decision.getVotingStatus({
+      processInstanceId: instance.instance.id,
+    });
+
+    expect(status.votingConfiguration.isReadOnly).toBe(true);
+  });
+
   it('echoes the voter budget, its cost field and its unit', async ({
     task,
     onTestFinished,
