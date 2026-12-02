@@ -1,7 +1,7 @@
-import { trackOrganizationSetupComplete } from '@op/analytics';
+import { mockPosthogCapture } from '@op/common/testing/mocks/posthog';
 import { db, eq } from '@op/db/client';
 import { organizations, profiles } from '@op/db/schema';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   accessTierGatingCell,
@@ -10,11 +10,6 @@ import {
   expectPassesAccessTierGate,
 } from '../../test/helpers/gating';
 import { createGatingCallers } from '../../test/helpers/gating/callers';
-
-vi.mock('@op/analytics', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@op/analytics')>()),
-  trackOrganizationSetupComplete: vi.fn().mockResolvedValue(undefined),
-}));
 
 const input = { website: 'https://example.com', orgType: 'x', bio: 'x' };
 
@@ -82,9 +77,10 @@ describe('organization.create', () => {
       }
     });
 
-    expect(trackOrganizationSetupComplete).toHaveBeenCalledWith(
-      account.authUserId,
-      organization.id,
-    );
+    expect(mockPosthogCapture).toHaveBeenCalledWith({
+      distinctId: account.authUserId,
+      event: 'organisation_setup_complete',
+      properties: { organization_id: organization.id },
+    });
   });
 });

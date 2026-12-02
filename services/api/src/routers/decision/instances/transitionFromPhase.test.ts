@@ -1,9 +1,6 @@
-import {
-  trackPhaseTransitionConfirmed,
-  trackResultsPhaseReached,
-} from '@op/analytics';
 import { type DecisionInstanceData } from '@op/common';
 import { TestDecisionsDataManager, syncPhaseRows } from '@op/common/testing';
+import { mockPosthogCapture } from '@op/common/testing/mocks/posthog';
 import { db, eq } from '@op/db/client';
 import {
   ProcessStatus,
@@ -12,7 +9,7 @@ import {
   stateTransitionHistory,
 } from '@op/db/schema';
 import { event } from '@op/events';
-import { type MockInstance, describe, expect, it, vi } from 'vitest';
+import { type MockInstance, describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
 import {
@@ -26,12 +23,6 @@ import {
   createTestContextWithSession,
 } from '../../../test/supabase-utils';
 import { createCallerFactory } from '../../../trpcFactory';
-
-vi.mock('@op/analytics', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@op/analytics')>()),
-  trackPhaseTransitionConfirmed: vi.fn().mockResolvedValue(undefined),
-  trackResultsPhaseReached: vi.fn().mockResolvedValue(undefined),
-}));
 
 const createCaller = createCallerFactory(appRouter);
 
@@ -86,21 +77,22 @@ describe('transitionFromPhase', () => {
     if (!account) {
       throw new Error('Expected the caller to have an account');
     }
-    const expectedPhaseProperties = expect.objectContaining({
+    const expectedProperties = {
+      process_id: instance.instance.id,
       from_phase_id: 'initial',
       to_phase_id: 'final',
       trigger: 'manual',
+    };
+    expect(mockPosthogCapture).toHaveBeenCalledWith({
+      distinctId: account.authUserId,
+      event: 'phase_transition_confirmed',
+      properties: expectedProperties,
     });
-    expect(trackPhaseTransitionConfirmed).toHaveBeenCalledWith(
-      account.authUserId,
-      instance.instance.id,
-      expectedPhaseProperties,
-    );
-    expect(trackResultsPhaseReached).toHaveBeenCalledWith(
-      account.authUserId,
-      instance.instance.id,
-      expectedPhaseProperties,
-    );
+    expect(mockPosthogCapture).toHaveBeenCalledWith({
+      distinctId: account.authUserId,
+      event: 'results_phase_reached',
+      properties: expectedProperties,
+    });
 
     // phaseTransitioned fires unconditionally on every successful advance —
     // the notification function gates on selectionsAreConfirmed at delivery
