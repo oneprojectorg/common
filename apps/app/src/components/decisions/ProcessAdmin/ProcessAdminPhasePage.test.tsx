@@ -1212,16 +1212,43 @@ describe('ProcessAdminPhasePage', () => {
     );
   });
 
-  it('offers a develop phase the collecting options', () => {
+  it('offers a develop phase the collecting options and saves them', () => {
     query.phases = [{ ...review, rules: { proposals: { develop: true } } }];
     renderPage('a1b2c3d4');
 
-    expect(
+    expect(screen.queryByRole('switch', { name: 'Blind review' })).toBeNull();
+    fireEvent.click(
       screen.getByRole('switch', { name: 'Private submissions' }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('switch', { name: 'Edit after submitting' }),
-    ).toBeTruthy();
+    );
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: { proposals: { develop: true, defaults: { hidden: true } } },
+        },
+      },
+    ]);
+  });
+
+  it('turns on editing after submitting when it was never set', () => {
+    query.phases = [{ ...review, rules: { proposals: { submit: true } } }];
+    renderPage('a1b2c3d4');
+
+    const editAfter = screen.getByRole('switch', {
+      name: 'Edit after submitting',
+    });
+    expect(editAfter.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(editAfter);
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rules: { proposals: { submit: true, edit: true } } },
+      },
+    ]);
   });
 
   it.each([
@@ -1248,6 +1275,40 @@ describe('ProcessAdminPhasePage', () => {
     },
   );
 
+  it.each([
+    {
+      when: 'the phase leaves it unset and the process allows them',
+      config: { reviewsAllowRevisions: true },
+      reviews: { submit: true },
+      isOn: true,
+    },
+    {
+      when: 'the phase turns them off though the process allows them',
+      config: { reviewsAllowRevisions: true },
+      reviews: { submit: true, allowRevisions: false },
+      isOn: false,
+    },
+    {
+      when: 'the phase turns them on though the process does not',
+      config: { reviewsAllowRevisions: false },
+      reviews: { submit: true, allowRevisions: true },
+      isOn: true,
+    },
+  ])(
+    'shows revision requests as $isOn when $when',
+    ({ config, reviews, isOn }) => {
+      query.config = config;
+      query.phases = [{ ...review, rules: { reviews } }];
+      renderPage('a1b2c3d4');
+
+      expect(
+        screen
+          .getByRole('switch', { name: 'Revision requests' })
+          .getAttribute('aria-checked'),
+      ).toBe(String(isOn));
+    },
+  );
+
   it('reads unset revision requests from the process review settings', () => {
     query.config = { reviewsAllowRevisions: false };
     query.phases = [review];
@@ -1267,24 +1328,50 @@ describe('ProcessAdminPhasePage', () => {
     ]);
   });
 
-  it('has no options card on a voting phase', () => {
-    query.phases = [vote];
+  it.each([
+    { kind: 'voting', phase: vote },
+    {
+      kind: 'results',
+      phase: { ...vote, phaseId: 'results', name: 'Results', rules: {} },
+    },
+  ])('has no options card on a $kind phase', ({ phase }) => {
+    query.phases = [phase];
     renderPage('e5f6a7b8');
 
+    expect(screen.queryAllByRole('switch')).toHaveLength(0);
     expect(screen.queryByText('Options')).toBeNull();
   });
 
   it('locks the options of a phase the live process has left', () => {
     query.status = 'published';
     query.currentStateId = 'vote';
+    query.phases = [
+      { ...review, rules: { proposals: { submit: true, review: true } } },
+      vote,
+    ];
+    renderPage('a1b2c3d4');
+
+    const options = screen.getAllByRole('switch');
+    expect(options).toHaveLength(4);
+    for (const option of options) {
+      expect(option.hasAttribute('data-disabled')).toBe(true);
+      fireEvent.click(option);
+    }
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('leaves the options of the current phase open on a live process', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
     query.phases = [review, vote];
     renderPage('a1b2c3d4');
 
-    expect(
-      screen
-        .getByRole('switch', { name: 'Blind review' })
-        .hasAttribute('data-disabled'),
-    ).toBe(true);
+    for (const option of screen.getAllByRole('switch')) {
+      expect(option.hasAttribute('data-disabled')).toBe(false);
+    }
   });
 });
 
