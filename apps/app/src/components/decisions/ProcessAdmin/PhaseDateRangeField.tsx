@@ -15,6 +15,7 @@ export function PhaseDateRangeField({
   labelId,
   placeholder,
   value,
+  saved,
   earlierWindows,
   single = false,
   disabled = false,
@@ -23,6 +24,7 @@ export function PhaseDateRangeField({
   labelId: string;
   placeholder: string;
   value: PhaseWindow;
+  saved: PhaseWindow;
   earlierWindows: PhaseWindow[];
   single?: boolean;
   disabled?: boolean;
@@ -42,13 +44,15 @@ export function PhaseDateRangeField({
     : formatDateRange(value.startDate, value.endDate, locale);
 
   const commit = (from: Date, to: Date) => {
-    // The same days picked again keep their stored times, so it is not an edit; any change stores both as whole days.
-    const isUnchanged =
-      start && end && isSameDay(from, start) && isSameDay(to, end);
+    // Picking the saved days again restores their stored times, so the window is no longer an edit.
+    const isSaved = hasDays(saved, from, to, single);
+    const isUnchanged = hasDays(value, from, to, single);
     onChange(
-      isUnchanged
-        ? value
-        : { startDate: toStoredDay(from), endDate: toStoredDay(to) },
+      isSaved
+        ? saved
+        : isUnchanged
+          ? value
+          : { startDate: toStoredStart(from), endDate: toStoredEnd(to) },
     );
     setRangeStart(null);
     setIsOpen(false);
@@ -79,7 +83,11 @@ export function PhaseDateRangeField({
         <LuCalendar aria-hidden />
         {text || placeholder}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-0">
+      <PopoverContent
+        align="start"
+        aria-labelledby={labelId}
+        className="w-auto p-0"
+      >
         {single ? (
           <Calendar
             mode="single"
@@ -139,10 +147,33 @@ function toCalendarDay(stored: string | undefined): Date | undefined {
   );
 }
 
-function toStoredDay(day: Date): string {
+/** A window starts at the first instant of its first day and ends at the last instant of its last day, both UTC. */
+function toStoredStart(day: Date): string {
   return new Date(
     Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()),
   ).toISOString();
+}
+
+function toStoredEnd(day: Date): string {
+  return new Date(
+    Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59, 59, 999),
+  ).toISOString();
+}
+
+/** A results window shows one day, its start or else its end, so only that day is compared. */
+function hasDays(
+  window: PhaseWindow,
+  from: Date,
+  to: Date,
+  single: boolean,
+): boolean {
+  const start = toCalendarDay(window.startDate);
+  const end = toCalendarDay(window.endDate);
+  if (single) {
+    const day = start ?? end;
+    return !!day && isSameDay(from, day);
+  }
+  return !!start && !!end && isSameDay(from, start) && isSameDay(to, end);
 }
 
 function isSameDay(a: Date, b: Date): boolean {

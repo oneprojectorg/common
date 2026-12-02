@@ -16,12 +16,14 @@ import type { PhaseWindow } from './usePhaseDraft';
 export function PhaseWindowCard({
   kind,
   value,
+  saved,
   earlierPhases,
   disabled,
   onChange,
 }: {
   kind: AdminPhaseKind;
   value: PhaseWindow;
+  saved: PhaseWindow;
   earlierPhases: DecisionPhase[];
   disabled: boolean;
   onChange: (value: PhaseWindow) => void;
@@ -38,6 +40,7 @@ export function PhaseWindowCard({
         labelId={titleId}
         placeholder={t('phaseDatesNotSet')}
         value={value}
+        saved={saved}
         earlierWindows={earlierPhases}
         single={kind === 'Results'}
         disabled={disabled}

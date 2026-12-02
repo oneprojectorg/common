@@ -214,6 +214,7 @@ function PhaseEditor({
             <PhaseWindowCard
               kind={kind}
               value={draft.values.window}
+              saved={{ startDate: phase.startDate, endDate: phase.endDate }}
               earlierPhases={earlierPhases}
               disabled={!canEdit}
               onChange={draft.setWindow}

@@ -140,6 +140,7 @@ afterEach(() => {
   query.saves = [];
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
 });
 
 const rename = (from: string, to: string) => {
@@ -673,24 +674,58 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('saves a picked window as two whole days', () => {
+  it.each(['UTC', 'America/Los_Angeles', 'Pacific/Kiritimati'])(
+    'saves a picked window from the start of its first day to the end of its last, in %s',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      query.phases = [review];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(dateButton('Review period'));
+      fireEvent.click(day('2026-03-04'));
+      fireEvent.click(day('2026-03-12'));
+      fireEvent.click(saveButton());
+
+      expect(query.saves.map((call) => call.input)).toEqual([
+        {
+          phaseId: 'row-review',
+          data: {
+            startDate: '2026-03-04T00:00:00.000Z',
+            endDate: '2026-03-12T23:59:59.999Z',
+          },
+        },
+      ]);
+    },
+  );
+
+  it.each(['America/Los_Angeles', 'Pacific/Kiritimati'])(
+    'keeps the previous phase’s last day out of reach, in %s',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      query.phases = [
+        {
+          ...review,
+          startDate: '2026-04-01T00:00:00.000Z',
+          endDate: '2026-04-20T23:59:59.999Z',
+        },
+        { ...vote, startDate: undefined, endDate: undefined },
+      ];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(dateButton('Voting window'));
+
+      expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
+      expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
+    },
+  );
+
+  it('names the date picker after its card', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
     fireEvent.click(dateButton('Review period'));
-    fireEvent.click(day('2026-03-04'));
-    fireEvent.click(day('2026-03-12'));
-    fireEvent.click(saveButton());
 
-    expect(query.saves.map((call) => call.input)).toEqual([
-      {
-        phaseId: 'row-review',
-        data: {
-          startDate: '2026-03-04T00:00:00.000Z',
-          endDate: '2026-03-12T00:00:00.000Z',
-        },
-      },
-    ]);
+    expect(screen.getByRole('dialog', { name: 'Review period' })).toBeTruthy();
   });
 
   it('takes the window in either click order', () => {
@@ -807,6 +842,7 @@ describe('ProcessAdminPhasePage', () => {
 
     fireEvent.click(day('2026-04-25'));
     expect(screen.queryByRole('grid')).toBeNull();
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
   it('leaves every day open on the first phase', () => {
@@ -818,13 +854,13 @@ describe('ProcessAdminPhasePage', () => {
     expect(day('2026-03-01').hasAttribute('disabled')).toBe(false);
   });
 
-  it('stores both ends as whole days when only one of them changes', () => {
+  it('stores both ends as whole days when only the end changes', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
     fireEvent.click(dateButton('Review period'));
     fireEvent.click(day('2026-03-01'));
-    fireEvent.click(day('2026-03-01'));
+    fireEvent.click(day('2026-03-25'));
     fireEvent.click(saveButton());
 
     expect(query.saves.map((call) => call.input)).toEqual([
@@ -832,19 +868,62 @@ describe('ProcessAdminPhasePage', () => {
         phaseId: 'row-review',
         data: {
           startDate: '2026-03-01T00:00:00.000Z',
-          endDate: '2026-03-01T00:00:00.000Z',
+          endDate: '2026-03-25T23:59:59.999Z',
         },
       },
     ]);
   });
 
-  it('keeps the stored times when the same days are picked again', () => {
+  it.each([
+    ['in order', '2026-03-01', '2026-03-20'],
+    ['in reverse order', '2026-03-20', '2026-03-01'],
+  ])(
+    'keeps the stored times when the same days are picked again %s',
+    (_order, first, second) => {
+      query.phases = [review];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(dateButton('Review period'));
+      fireEvent.click(day(first));
+      fireEvent.click(day(second));
+
+      expect(saveButton().hasAttribute('disabled')).toBe(true);
+    },
+  );
+
+  it('restores the stored times when an edited window is set back to the saved days', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
     fireEvent.click(dateButton('Review period'));
     fireEvent.click(day('2026-03-01'));
+    fireEvent.click(day('2026-03-12'));
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-01'));
     fireEvent.click(day('2026-03-20'));
+
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('keeps a results day stored without an end when that day is picked again', () => {
+    query.phases = [
+      {
+        ...review,
+        id: 'row-results',
+        slug: 'f0e1d2c3',
+        phaseId: 'results',
+        name: 'Results',
+        rules: {},
+        startDate: '2026-04-02T12:00:00.000Z',
+        endDate: undefined,
+      },
+    ];
+    renderPage('f0e1d2c3');
+
+    fireEvent.click(dateButton('When results are shared'));
+    fireEvent.click(day('2026-04-02'));
 
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
@@ -872,7 +951,7 @@ describe('ProcessAdminPhasePage', () => {
         phaseId: 'row-results',
         data: {
           startDate: '2026-04-09T00:00:00.000Z',
-          endDate: '2026-04-09T00:00:00.000Z',
+          endDate: '2026-04-09T23:59:59.999Z',
         },
       },
     ]);
