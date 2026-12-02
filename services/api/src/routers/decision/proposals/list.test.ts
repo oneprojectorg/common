@@ -15,11 +15,14 @@ import {
   processInstances,
   profileUserToAccessRoles,
   profileUsers,
+  proposalCategories,
   proposals,
   stateTransitionHistory,
+  taxonomyTerms,
 } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { and, eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -2827,5 +2830,208 @@ describe.concurrent('listProposals: form schema rows', () => {
     expect(listedOnRow?.proposalTemplate).toEqual(entrySchema);
     expect(listedOnInstance?.formSchemaId).toBeNull();
     expect(listedOnInstance?.proposalTemplate).toEqual(instanceTemplate);
+  });
+});
+
+describe.concurrent('listProposals: budgetTotal', () => {
+  it('sums the stored budgets of every row the filters keep, with a legacy number in USD and a missing budget as 0', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const createSubmitted = (
+      title: string,
+      budget?: { amount: number; currency: string } | number,
+    ) =>
+      testData.createProposal({
+        userEmail: setup.userEmail,
+        processInstanceId,
+        proposalData: { title, ...(budget !== undefined && { budget }) },
+        status: ProposalStatus.SUBMITTED,
+      });
+
+    const [canonical, legacy, noBudget, , caller] = await Promise.all([
+      createSubmitted('Canonical', { amount: 100.5, currency: 'USD' }),
+      createSubmitted('Legacy', 200),
+      createSubmitted('No budget'),
+      createSubmitted('Outside category', { amount: 1000, currency: 'USD' }),
+      createAuthenticatedCaller(setup.userEmail),
+      testData.createProposal({
+        userEmail: setup.userEmail,
+        processInstanceId,
+        proposalData: {
+          title: 'Draft',
+          budget: { amount: 5000, currency: 'USD' },
+        },
+      }),
+    ]);
+    const categoryId = randomUUID();
+    await db.insert(taxonomyTerms).values({
+      id: categoryId,
+      termUri: `category-${categoryId}`,
+      label: `Category ${task.id}`,
+    });
+    // proposalCategories cascades on the term delete.
+    onTestFinished(async () => {
+      await db.delete(taxonomyTerms).where(eq(taxonomyTerms.id, categoryId));
+    });
+    await db.insert(proposalCategories).values(
+      [canonical, legacy, noBudget].map((proposal) => ({
+        proposalId: proposal.id,
+        taxonomyTermId: categoryId,
+      })),
+    );
+
+    const [submitted, inCategory, firstPage] = await Promise.all([
+      caller.decision.listProposals({
+        processInstanceId,
+        status: ProposalStatus.SUBMITTED,
+        limit: 1,
+      }),
+      caller.decision.listProposals({
+        processInstanceId,
+        status: ProposalStatus.SUBMITTED,
+        categoryId,
+        limit: 1,
+      }),
+      caller.decision.listProposals({ processInstanceId, limit: 1 }),
+    ]);
+
+    expect(submitted.total).toBe(4);
+    expect(submitted.budgetTotal).toEqual({ amount: 1300.5, currency: 'USD' });
+    expect(inCategory.total).toBe(3);
+    expect(inCategory.budgetTotal).toEqual({ amount: 300.5, currency: 'USD' });
+    // Without a status filter the creator's draft is in scope too.
+    expect(firstPage.total).toBe(5);
+    expect(firstPage.budgetTotal).toEqual({ amount: 6300.5, currency: 'USD' });
+  });
+
+  it('returns no budget total when no row in scope has a budget', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const [, caller] = await Promise.all([
+      testData.createProposal({
+        userEmail: setup.userEmail,
+        processInstanceId,
+        proposalData: { title: 'No budget' },
+        status: ProposalStatus.SUBMITTED,
+      }),
+      createAuthenticatedCaller(setup.userEmail),
+    ]);
+
+    const result = await caller.decision.listProposals({
+      processInstanceId,
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    expect(result.total).toBe(1);
+    expect(result.budgetTotal).toBeNull();
+  });
+
+  it('returns no budget total, and still the rows, when the budgets are in more than one currency', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const [, , caller] = await Promise.all([
+      testData.createProposal({
+        userEmail: setup.userEmail,
+        processInstanceId,
+        proposalData: {
+          title: 'Dollars',
+          budget: { amount: 100, currency: 'USD' },
+        },
+        status: ProposalStatus.SUBMITTED,
+      }),
+      testData.createProposal({
+        userEmail: setup.userEmail,
+        processInstanceId,
+        proposalData: {
+          title: 'Euros',
+          budget: { amount: 100, currency: 'EUR' },
+        },
+        status: ProposalStatus.SUBMITTED,
+      }),
+      createAuthenticatedCaller(setup.userEmail),
+    ]);
+
+    const result = await caller.decision.listProposals({
+      processInstanceId,
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    expect(result.items).toHaveLength(2);
+    expect(result.total).toBe(2);
+    expect(result.budgetTotal).toBeNull();
+  });
+
+  it('adds a legacy numeric string and skips malformed budgets without failing the list', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const storedBudgets: unknown[] = [
+      '50',
+      'not a number',
+      null,
+      { amount: 'abc', currency: 'USD' },
+      { amount: 10, currency: 5 },
+      [1, 2],
+    ];
+    const [caller, ...created] = await Promise.all([
+      createAuthenticatedCaller(setup.userEmail),
+      ...storedBudgets.map((_, index) =>
+        testData.createProposal({
+          userEmail: setup.userEmail,
+          processInstanceId,
+          proposalData: { title: `Stored budget ${index}` },
+          status: ProposalStatus.SUBMITTED,
+        }),
+      ),
+    ]);
+    // Shapes the write path does not produce, so they go straight into the row.
+    await Promise.all(
+      created.map((proposal, index) =>
+        db
+          .update(proposals)
+          .set({
+            proposalData: {
+              title: `Stored budget ${index}`,
+              budget: storedBudgets[index],
+            },
+          })
+          .where(eq(proposals.id, proposal.id)),
+      ),
+    );
+
+    const result = await caller.decision.listProposals({
+      processInstanceId,
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    expect(result.total).toBe(storedBudgets.length);
+    expect(result.budgetTotal).toEqual({ amount: 50, currency: 'USD' });
   });
 });

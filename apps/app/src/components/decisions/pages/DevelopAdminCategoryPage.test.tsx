@@ -17,6 +17,7 @@ const unconfirmMutate = vi.fn();
 const submitMutate = vi.fn();
 const unsubmitMutate = vi.fn();
 const listDevelopSources = vi.fn();
+const listProposals = vi.fn();
 
 function idleMutation(mutate: () => void) {
   return { mutate, isPending: false, variables: undefined };
@@ -26,6 +27,12 @@ vi.mock('@op/api/client', () => ({
   trpc: {
     useSuspenseQueries: () => [[{ items: [categoryStatus] }, { lock }]],
     decision: {
+      listProposals: {
+        useSuspenseQuery: (input: unknown) => {
+          listProposals(input);
+          return [{ budgetTotal: { amount: 780000, currency: 'USD' } }];
+        },
+      },
       listDevelopSources: {
         useSuspenseInfiniteQuery: (input: unknown) => {
           listDevelopSources(input);
@@ -259,7 +266,14 @@ describe('DevelopAdminCategoryPage', () => {
     renderPage();
 
     expect(screen.getByRole('contentinfo').textContent).toContain(
-      '1 proposal advancing',
+      '1 proposal advancing·$780,000',
+    );
+    expect(listProposals).toHaveBeenCalledWith(
+      expect.objectContaining({
+        phaseId: 'develop',
+        status: 'submitted',
+        categoryId: 'parks',
+      }),
     );
     getFooterAction('Confirm selections')?.click();
     const dialog = await screen.findByRole('dialog');
@@ -292,6 +306,7 @@ describe('DevelopAdminCategoryPage', () => {
       screen.getByRole('button', { name: 'Advance Draft source' }),
     ).toBeTruthy();
     expect(getFooterAction('Confirm selections')).toBeNull();
+    expect(screen.getByRole('contentinfo').textContent).not.toContain('$');
     getFooterAction('Unconfirm selections')?.click();
     const dialog = await screen.findByRole('dialog');
     within(dialog)

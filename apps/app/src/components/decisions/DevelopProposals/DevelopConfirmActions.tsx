@@ -1,8 +1,9 @@
 'use client';
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { formatCurrency } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
-import { nextCursor } from '@op/common/client';
+import { type MoneyAmount, nextCursor } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import {
@@ -163,9 +164,12 @@ export function UnconfirmSelectionsAction({
 /** The fixed footer of a develop screen: the advancing count and the confirm action. */
 export function DevelopConfirmFooter({
   advancingCount,
+  countDetail,
   children,
 }: {
   advancingCount: number;
+  /** Shown after the count, inside its live region. Omit for the count alone. */
+  countDetail?: ReactNode;
   /** The confirm or unconfirm action. */
   children: ReactNode;
 }) {
@@ -183,6 +187,7 @@ export function DevelopConfirmFooter({
             )}
           />
           {t('advancingCount', { count: advancingCount })}
+          {countDetail}
         </p>
       </FooterBarStart>
       <FooterBarCenter />
@@ -191,6 +196,22 @@ export function DevelopConfirmFooter({
         <div aria-live="polite">{children}</div>
       </FooterBarEnd>
     </FooterBar>
+  );
+}
+
+/** The budget sum after the advancing count, set off by a separator. */
+export function AdvancingBudgetTotal({
+  budgetTotal,
+}: {
+  budgetTotal: MoneyAmount;
+}) {
+  return (
+    <>
+      <span aria-hidden>·</span>
+      <span className="text-muted-foreground">
+        {formatCurrency(budgetTotal.amount, undefined, budgetTotal.currency)}
+      </span>
+    </>
   );
 }
 

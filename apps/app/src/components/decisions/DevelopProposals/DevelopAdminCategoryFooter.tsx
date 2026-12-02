@@ -1,15 +1,18 @@
 'use client';
 
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
+import { ProposalStatus } from '@op/api/encoders';
 import type { CategoryWithReviewerStatusSchema } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { DialogDescription } from '@op/sense/Dialog';
 import { toast } from '@op/sense/Toast';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
 import {
+  AdvancingBudgetTotal,
   ConfirmSelectionsDialog,
   DevelopConfirmFooter,
   SourcesAdvanceDescription,
@@ -24,22 +27,44 @@ interface CategoryActionProps {
 }
 
 /**
- * The admin's footer on one category: its advancing count, and Confirm or
- * Unconfirm for every reviewer row of the category. A category with no
- * reviewer has no row to confirm, so it gets no action.
+ * The admin's footer on one category: its advancing count with the budget sum
+ * of those entries, and Confirm or Unconfirm for every reviewer row of the category. A
+ * category with no reviewer has no row to confirm, so it gets no action.
  */
 export function DevelopAdminCategoryFooter({
   processInstanceId,
+  phaseId,
   status,
   sourcesInput,
 }: {
   processInstanceId: string;
+  /** The develop phase, whose entries the budget sum covers. */
+  phaseId?: string;
   status: CategoryWithReviewerStatusSchema;
   /** The category's sources query input. Omit when the phase has no sources. */
   sourcesInput?: DevelopSourcesInput;
 }) {
+  const showsBudgetTotal =
+    status.advancingCount > 0 && getCategoryConfirmedAt(status) === null;
+
   return (
-    <DevelopConfirmFooter advancingCount={status.advancingCount}>
+    <DevelopConfirmFooter
+      advancingCount={status.advancingCount}
+      countDetail={
+        showsBudgetTotal && (
+          // A failed sum leaves the count and the action in place.
+          <APIErrorBoundary fallbacks={{ default: () => null }}>
+            <Suspense fallback={null}>
+              <CategoryBudgetTotalSuspense
+                processInstanceId={processInstanceId}
+                phaseId={phaseId}
+                categoryId={status.category.id}
+              />
+            </Suspense>
+          </APIErrorBoundary>
+        )
+      }
+    >
       <CategoryAction
         processInstanceId={processInstanceId}
         status={status}
@@ -47,6 +72,27 @@ export function DevelopAdminCategoryFooter({
       />
     </DevelopConfirmFooter>
   );
+}
+
+/** The budget sum of the category's entries that advance. */
+function CategoryBudgetTotalSuspense({
+  processInstanceId,
+  phaseId,
+  categoryId,
+}: {
+  processInstanceId: string;
+  phaseId?: string;
+  categoryId: string;
+}) {
+  const [{ budgetTotal }] = trpc.decision.listProposals.useSuspenseQuery({
+    processInstanceId,
+    phaseId,
+    status: ProposalStatus.SUBMITTED,
+    categoryId,
+    limit: 1,
+  });
+
+  return budgetTotal && <AdvancingBudgetTotal budgetTotal={budgetTotal} />;
 }
 
 function CategoryAction({
