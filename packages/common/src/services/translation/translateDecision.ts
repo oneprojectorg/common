@@ -71,8 +71,6 @@ export async function translateDecision({
     throw new NotFoundError('Decision profile', decisionProfileId);
   }
 
-  // Authorize before any translation work: a rejected caller must not reach
-  // the provider or write cache rows.
   await assertInstanceProfileAccess({
     user,
     instance: {

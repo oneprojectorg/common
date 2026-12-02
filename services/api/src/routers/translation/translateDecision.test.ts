@@ -511,8 +511,6 @@ describe('translation.translateDecision', () => {
       throw new Error('No instance created');
     }
 
-    // A headline other fixtures never use, so the provider-call check below
-    // stays safe under concurrent tests.
     const uniqueHeadline = `Reject ${task.id}`;
     const instanceRecord = await db.query.processInstances.findFirst({
       where: { id: instance.instance.id },
@@ -529,8 +527,6 @@ describe('translation.translateDecision', () => {
       .where(eq(processInstances.id, instance.instance.id));
     await syncPhaseRows(instance.instance.id);
 
-    // Defensive: a regression that translates before rejecting must not leave
-    // rows behind for the suite's teardown check.
     onTestFinished(async () => {
       await db
         .delete(contentTranslations)
@@ -557,9 +553,6 @@ describe('translation.translateDecision', () => {
       cause: { name: 'UnauthorizedError' },
     });
 
-    // The rejection must come before any translation work, so nothing reaches
-    // the provider or the cache even after in-flight promises settle. The
-    // settle wait is the only way to observe the absence of an async write.
     await new Promise((resolve) => setTimeout(resolve, 1000));
     expect(
       mockTranslateText.mock.calls.some((call) =>
