@@ -65,10 +65,7 @@ describe.concurrent('listReviewAnswersForExport', () => {
       instanceId,
       inReview,
       inVoting,
-      reviewedProposalIdsByProposalId: new Map([
-        [inReview.id, [inReview.id]],
-        [inVoting.id, [inVoting.id]],
-      ]),
+      proposalIds: [inReview.id, inVoting.id],
     };
   };
 
@@ -103,29 +100,28 @@ describe.concurrent('listReviewAnswersForExport', () => {
 
     const result = await listReviewAnswersForExport({
       processInstanceId: instanceId,
-      reviewedProposalIdsByProposalId: new Map([
-        [submitted.proposal.id, [submitted.proposal.id]],
-        [draft.proposal.id, [draft.proposal.id]],
-      ]),
+      proposalIds: [submitted.proposal.id, draft.proposal.id],
       reviewFields: [{ key: 'feasible' }],
     });
 
     expect(result.reviewsByProposalId.get(submitted.proposal.id)).toEqual([
       { phaseId: 'review', answers: { feasible: 'yes' } },
     ]);
-    expect(result.reviewsByProposalId.get(draft.proposal.id)).toEqual([]);
+    expect(result.reviewsByProposalId.has(draft.proposal.id)).toBe(false);
   });
 
   it('gives every rubric field of every phase when no selection is given', async ({
     task,
     onTestFinished,
   }) => {
-    const { instanceId, inReview, reviewedProposalIdsByProposalId } =
-      await createTwoPhaseReviews({ task, onTestFinished });
+    const { instanceId, inReview, proposalIds } = await createTwoPhaseReviews({
+      task,
+      onTestFinished,
+    });
 
     const result = await listReviewAnswersForExport({
       processInstanceId: instanceId,
-      reviewedProposalIdsByProposalId,
+      proposalIds,
     });
 
     const summary = summarizePhases(result.phases);
@@ -146,12 +142,12 @@ describe.concurrent('listReviewAnswersForExport', () => {
     task,
     onTestFinished,
   }) => {
-    const { instanceId, inReview, inVoting, reviewedProposalIdsByProposalId } =
+    const { instanceId, inReview, inVoting, proposalIds } =
       await createTwoPhaseReviews({ task, onTestFinished });
 
     const result = await listReviewAnswersForExport({
       processInstanceId: instanceId,
-      reviewedProposalIdsByProposalId,
+      proposalIds,
       reviewFields: [{ key: 'topic' }],
     });
 
@@ -167,19 +163,19 @@ describe.concurrent('listReviewAnswersForExport', () => {
     task,
     onTestFinished,
   }) => {
-    const { instanceId, inReview, inVoting, reviewedProposalIdsByProposalId } =
+    const { instanceId, inReview, inVoting, proposalIds } =
       await createTwoPhaseReviews({ task, onTestFinished });
 
     const result = await listReviewAnswersForExport({
       processInstanceId: instanceId,
-      reviewedProposalIdsByProposalId,
+      proposalIds,
       reviewFields: [{ key: 'topic', phaseId: 'voting' }],
     });
 
     expect(summarizePhases(result.phases)).toEqual([
       { phaseId: 'voting', fieldKeys: ['topic'] },
     ]);
-    expect(result.reviewsByProposalId.get(inReview.id)).toEqual([]);
+    expect(result.reviewsByProposalId.has(inReview.id)).toBe(false);
     expect(result.reviewsByProposalId.get(inVoting.id)).toHaveLength(1);
   });
 
@@ -187,8 +183,10 @@ describe.concurrent('listReviewAnswersForExport', () => {
     task,
     onTestFinished,
   }) => {
-    const { instanceId, reviewedProposalIdsByProposalId } =
-      await createTwoPhaseReviews({ task, onTestFinished });
+    const { instanceId, proposalIds } = await createTwoPhaseReviews({
+      task,
+      onTestFinished,
+    });
 
     for (const reviewFields of [
       [{ key: 'not-in-any-rubric' }],
@@ -197,7 +195,7 @@ describe.concurrent('listReviewAnswersForExport', () => {
     ]) {
       const result = await listReviewAnswersForExport({
         processInstanceId: instanceId,
-        reviewedProposalIdsByProposalId,
+        proposalIds,
         reviewFields,
       });
 
@@ -211,9 +209,7 @@ describe.concurrent('listReviewAnswersForExport', () => {
     // first read, so an empty result proves no read ran.
     const result = await listReviewAnswersForExport({
       processInstanceId: randomUUID(),
-      reviewedProposalIdsByProposalId: new Map([
-        [randomUUID(), [randomUUID()]],
-      ]),
+      proposalIds: [randomUUID()],
       reviewFields: [],
     });
 

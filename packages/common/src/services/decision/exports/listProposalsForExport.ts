@@ -2,11 +2,11 @@ import { logger } from '@op/logging';
 
 import { listProposals } from '../listProposals';
 import { EXPORT_MAX_ROWS, EXPORT_PAGE_SIZE } from './constants';
-import type { ProposalFromList } from './generateProposalsCsv';
+import type { ProposalForExport } from './generateProposalsCsv';
 
 export interface ProposalsForExport {
   /** Rows to write, in the query's own `createdAt desc` order. */
-  proposals: ProposalFromList[];
+  proposals: ProposalForExport[];
   /**
    * Rows the instance held when the read started, independent of how many were
    * fetched. Taken from the first page: `listProposals` runs its count query
@@ -52,7 +52,7 @@ export const listProposalsForExport = async ({
   /** Auth-user id of the admin who requested the export. */
   userId: string;
 }): Promise<ProposalsForExport> => {
-  const proposals: ProposalFromList[] = [];
+  const proposals: ProposalForExport[] = [];
   let cursor: string | null = null;
   let total = 0;
   let truncated = false;

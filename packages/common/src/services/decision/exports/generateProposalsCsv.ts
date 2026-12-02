@@ -1,7 +1,7 @@
 import { stringify } from 'csv-stringify/sync';
 
+import type { ProposalDocumentContent } from '../getProposalDocumentsContent';
 import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
-import type { listProposals } from '../listProposals';
 import {
   findSchemaOption,
   formatProposalCategories,
@@ -19,21 +19,60 @@ import {
   resolveBudgetOverride,
   resolveDocumentFieldValues,
 } from '../proposalListPreview';
+import type { Proposal } from '../schemas/proposal';
 import { tiptapDocToPlainText } from '../tiptapDocToPlainText';
 import type { ProposalTemplateSchema, XFormatPropertySchema } from '../types';
-import type { DevelopedProposalSource } from './listDevelopedProposalSourcesForExport';
 import type {
-  ReviewAnswersForExport,
+  ReviewPhaseForExport,
   SubmittedReviewAnswers,
 } from './listReviewAnswersForExport';
 
-// Infer the proposal type from the listProposals return value. Exported as the
-// row contract for this CSV: `listProposalsForExport` returns it and the export
-// workflow passes it straight through, so all three agree on one definition
-// instead of each re-deriving its own.
-export type ProposalFromList = Awaited<
-  ReturnType<typeof listProposals>
->['items'][number];
+/**
+ * The fields of a listed proposal that the export reads. `submittedBy` and
+ * `documentContent` are narrowed by hand: the `listProposals` author carries a
+ * storage row that `proposalSchema` does not accept unparsed, and the shared
+ * fragment helpers need a `type` on every fragment, which the schema leaves optional.
+ */
+export type ProposalForExport = Pick<
+  Proposal,
+  | 'id'
+  | 'processInstanceId'
+  | 'formSchemaId'
+  | 'proposalData'
+  | 'status'
+  | 'shortCode'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'profileId'
+  | 'profile'
+  | 'likesCount'
+  | 'commentsCount'
+  | 'followersCount'
+  | 'proposalTemplate'
+> & {
+  submittedBy?: Pick<NonNullable<Proposal['submittedBy']>, 'name'>;
+  documentContent?: ProposalDocumentContent;
+};
+
+// A subset of the proposal on purpose: widening a source to the full proposal
+// later must not break the writer.
+export type ProposalExportSource = Pick<
+  Proposal,
+  'id' | 'shortCode' | 'profileId'
+> & {
+  reviews: SubmittedReviewAnswers[];
+  hasSubmittedReview: boolean;
+};
+
+/** One exported proposal with the reviews and sources that belong to it. */
+export interface ProposalExportRow {
+  proposal: ProposalForExport;
+  /** The proposal's own submitted reviews, in the requested phases. */
+  reviews: SubmittedReviewAnswers[];
+  hasSubmittedReview: boolean;
+  /** The sources of a developed proposal, oldest edge first. */
+  sources: ProposalExportSource[];
+}
 
 /**
  * Plain text of a proposal's body, for the Description column.
@@ -46,7 +85,7 @@ export type ProposalFromList = Awaited<
  * for the current templates).
  */
 function getDocumentDescription(
-  proposal: ProposalFromList,
+  proposal: ProposalForExport,
   snapshot: ProposalData,
 ): string {
   const documentContent = proposal.documentContent;
@@ -258,24 +297,19 @@ function resolveCustomFieldValues(
 // it further would only obscure the column list.
 // fallow-ignore-next-line complexity
 function buildProposalRow({
-  p,
+  row,
   customFieldColumns,
   reviewAnswerColumns,
-  reviews,
-  sources,
-  reviewedProposalIds,
   getProposalUrl,
   getProposalReviewsUrl,
 }: {
-  p: ProposalFromList;
+  row: ProposalExportRow;
   customFieldColumns: CustomFieldColumn[];
   reviewAnswerColumns: ReviewAnswerColumn[];
-  reviews: SubmittedReviewAnswers[];
-  sources: DevelopedProposalSource[];
-  reviewedProposalIds: ReadonlySet<string>;
   getProposalUrl: (proposalProfileId: string) => string;
   getProposalReviewsUrl: (proposalProfileId: string) => string;
 }) {
+  const { proposal: p, sources } = row;
   const snapshot = parseProposalData(p.proposalData);
   const documentContent = p.documentContent;
   const proposalTemplate = p.proposalTemplate ?? null;
@@ -314,8 +348,11 @@ function buildProposalRow({
     'Source Links': sources
       .map((source) => getProposalUrl(source.profileId))
       .join(', '),
-    'Review Links': [p, ...sources]
-      .filter((proposal) => reviewedProposalIds.has(proposal.id))
+    'Review Links': [
+      { profileId: p.profileId, hasSubmittedReview: row.hasSubmittedReview },
+      ...sources,
+    ]
+      .filter((proposal) => proposal.hasSubmittedReview)
       .map((proposal) => getProposalReviewsUrl(proposal.profileId))
       .join(', '),
     Title: p.profile?.name || '',
@@ -340,7 +377,10 @@ function buildProposalRow({
       overrides,
       customFieldColumns,
     ),
-    ...resolveReviewAnswerValues({ columns: reviewAnswerColumns, reviews }),
+    ...resolveReviewAnswerValues({
+      columns: reviewAnswerColumns,
+      reviews: getRowReviews(row),
+    }),
   };
 }
 
@@ -358,7 +398,7 @@ function collectCustomFieldColumns({
   proposals,
   usedHeaders,
 }: {
-  proposals: ProposalFromList[];
+  proposals: ProposalForExport[];
   usedHeaders: Set<string>;
 }): CustomFieldColumn[] {
   const columns = new Map<string, CustomFieldColumn>();
@@ -429,19 +469,19 @@ interface ReviewAnswerColumn {
  * that has at least one submitted review among the exported proposals.
  */
 function collectReviewAnswerColumns({
-  reviewAnswers,
+  rows,
+  reviewPhases,
   usedHeaders,
 }: {
-  reviewAnswers: ReviewAnswersForExport;
+  rows: ProposalExportRow[];
+  reviewPhases: ReviewPhaseForExport[];
   usedHeaders: Set<string>;
 }): ReviewAnswerColumn[] {
   const reviewedPhaseIds = new Set(
-    [...reviewAnswers.reviewsByProposalId.values()]
-      .flat()
-      .map((review) => review.phaseId),
+    rows.flatMap(getRowReviews).map((review) => review.phaseId),
   );
 
-  return reviewAnswers.phases
+  return reviewPhases
     .filter((phase) => reviewedPhaseIds.has(phase.phaseId))
     .flatMap((phase) => {
       const properties = phase.rubricTemplate.properties ?? {};
@@ -457,6 +497,11 @@ function collectReviewAnswerColumns({
       }));
     })
     .map((column, index) => ({ ...column, key: `review:${index}` }));
+}
+
+/** A developed proposal's own reviews, then the reviews of each source in edge order. */
+function getRowReviews(row: ProposalExportRow): SubmittedReviewAnswers[] {
+  return [...row.reviews, ...row.sources.flatMap((source) => source.reviews)];
 }
 
 /**
@@ -529,47 +574,40 @@ const FIXED_COLUMNS = [
 ];
 
 export async function generateProposalsCsv({
-  proposals,
-  reviewAnswers,
-  sourcesByProposalId,
-  reviewedProposalIds,
+  rows,
+  reviewPhases,
   getProposalUrl,
   getProposalReviewsUrl,
 }: {
-  proposals: ProposalFromList[];
-  reviewAnswers: ReviewAnswersForExport;
-  /** The sources of each developed proposal, oldest edge first. */
-  sourcesByProposalId: ReadonlyMap<string, DevelopedProposalSource[]>;
+  rows: ProposalExportRow[];
+  /** The phases whose rubric has a requested field, in phase order. */
+  reviewPhases: ReviewPhaseForExport[];
   /** The app URL of a proposal, from its profile id. */
   getProposalUrl: (proposalProfileId: string) => string;
-  /** The ids of the proposals with at least one submitted review. */
-  reviewedProposalIds: ReadonlySet<string>;
   /** The app URL of a proposal's reviews page, from its profile id. */
   getProposalReviewsUrl: (proposalProfileId: string) => string;
 }): Promise<string> {
   const usedHeaders = new Set<string>(FIXED_COLUMNS);
   const customFieldColumns = collectCustomFieldColumns({
-    proposals,
+    proposals: rows.map((row) => row.proposal),
     usedHeaders,
   });
   const reviewAnswerColumns = collectReviewAnswerColumns({
-    reviewAnswers,
+    rows,
+    reviewPhases,
     usedHeaders,
   });
-  const rows = proposals.map((p) =>
+  const csvRows = rows.map((row) =>
     buildProposalRow({
-      p,
+      row,
       customFieldColumns,
       reviewAnswerColumns,
-      reviews: reviewAnswers.reviewsByProposalId.get(p.id) ?? [],
-      sources: sourcesByProposalId.get(p.id) ?? [],
-      reviewedProposalIds,
       getProposalUrl,
       getProposalReviewsUrl,
     }),
   );
 
-  return stringify(rows, {
+  return stringify(csvRows, {
     header: true,
     quoted: true,
     columns: [

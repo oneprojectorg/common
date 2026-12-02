@@ -31,7 +31,7 @@ export interface SubmittedReviewAnswers {
 export interface ReviewAnswersForExport {
   /** Every phase whose rubric has a requested field, in phase order. */
   phases: ReviewPhaseForExport[];
-  /** The submitted review answers that count for each exported proposal. */
+  /** The submitted review answers of each listed proposal. A proposal without one has no key. */
   reviewsByProposalId: Map<string, SubmittedReviewAnswers[]>;
 }
 
@@ -40,18 +40,16 @@ const instanceRubricSchema = z.object({
 });
 
 /**
- * The submitted review answers for the requested rubric fields of an export,
- * read in bulk. Each exported proposal gets the reviews of every proposal id
- * listed for it, so a proposal can carry the reviews of other proposals.
+ * The submitted review answers for the requested rubric fields of the listed
+ * proposals, read in bulk.
  */
 export const listReviewAnswersForExport = async ({
   processInstanceId,
-  reviewedProposalIdsByProposalId,
+  proposalIds,
   reviewFields,
 }: {
   processInstanceId: string;
-  /** For each exported proposal id, the proposal ids whose reviews count for it. */
-  reviewedProposalIdsByProposalId: ReadonlyMap<string, readonly string[]>;
+  proposalIds: readonly string[];
   /** Rubric fields to export; one that no rubric has is ignored. Absent: every field. Empty: reads nothing. */
   reviewFields?: readonly ProposalExportReviewField[];
 }): Promise<ReviewAnswersForExport> => {
@@ -106,17 +104,11 @@ export const listReviewAnswersForExport = async ({
     return { phases: [], reviewsByProposalId: new Map() };
   }
 
-  const reviewedProposalIds = [
-    ...new Set([...reviewedProposalIdsByProposalId.values()].flat()),
-  ];
-  const reviewsByReviewedProposalId = new Map<
-    string,
-    SubmittedReviewAnswers[]
-  >();
+  const reviewsByProposalId = new Map<string, SubmittedReviewAnswers[]>();
 
   for (
     let start = 0;
-    start < reviewedProposalIds.length;
+    start < proposalIds.length;
     start += EXPORT_REVIEW_QUERY_CHUNK_SIZE
   ) {
     const rows = await db.query.proposalReviews.findMany({
@@ -126,7 +118,7 @@ export const listReviewAnswersForExport = async ({
           processInstanceId,
           phaseId: { in: rubricPhases.map((phase) => phase.phaseId) },
           proposalId: {
-            in: reviewedProposalIds.slice(
+            in: proposalIds.slice(
               start,
               start + EXPORT_REVIEW_QUERY_CHUNK_SIZE,
             ),
@@ -138,23 +130,14 @@ export const listReviewAnswersForExport = async ({
     });
 
     for (const row of rows) {
-      const reviews =
-        reviewsByReviewedProposalId.get(row.assignment.proposalId) ?? [];
+      const reviews = reviewsByProposalId.get(row.assignment.proposalId) ?? [];
       reviews.push({
         phaseId: row.assignment.phaseId,
         answers: rubricReviewDataSchema.parse(row.reviewData).answers,
       });
-      reviewsByReviewedProposalId.set(row.assignment.proposalId, reviews);
+      reviewsByProposalId.set(row.assignment.proposalId, reviews);
     }
   }
 
-  return {
-    phases: rubricPhases,
-    reviewsByProposalId: new Map(
-      [...reviewedProposalIdsByProposalId].map(([proposalId, ids]) => [
-        proposalId,
-        ids.flatMap((id) => reviewsByReviewedProposalId.get(id) ?? []),
-      ]),
-    ),
-  };
+  return { phases: rubricPhases, reviewsByProposalId };
 };
