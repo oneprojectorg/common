@@ -1,4 +1,9 @@
 // @vitest-environment jsdom
+import type {
+  AdminAssignableProposal,
+  AdminDecisionReviewer,
+  AdminEligibleReviewer,
+} from '@op/common/client';
 import {
   cleanup,
   fireEvent,
@@ -12,13 +17,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { PhaseReviewersCard } from './PhaseReviewersCard';
 
-const { data } = vi.hoisted(() => ({
-  data: {
-    reviewers: [] as unknown[],
-    eligibleReviewers: [] as unknown[],
-    proposals: [] as unknown[],
-  },
-}));
+const { data } = vi.hoisted(() => {
+  const data: {
+    reviewers: AdminDecisionReviewer[];
+    eligibleReviewers: AdminEligibleReviewer[];
+    proposals: AdminAssignableProposal[];
+  } = { reviewers: [], eligibleReviewers: [], proposals: [] };
+
+  return { data };
+});
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -40,7 +47,11 @@ vi.mock('../ReviewAssignments/ManageAssignmentsDialog', () => ({
   ),
 }));
 
-const reviewer = (id: string, name: string, assignedCount: number) => ({
+const reviewer = (
+  id: string,
+  name: string,
+  assignedCount: number,
+): AdminDecisionReviewer => ({
   profile: { id, name, slug: id },
   assignedCount,
   submittedCount: 0,
@@ -49,7 +60,7 @@ const reviewer = (id: string, name: string, assignedCount: number) => ({
   assignments: [],
 });
 
-const eligible = (id: string, name: string) => ({
+const eligible = (id: string, name: string): AdminEligibleReviewer => ({
   id,
   name,
   slug: id,
@@ -71,6 +82,7 @@ afterEach(() => {
   cleanup();
   data.reviewers = [];
   data.eligibleReviewers = [];
+  data.proposals = [];
 });
 
 describe('PhaseReviewersCard', () => {
@@ -109,6 +121,19 @@ describe('PhaseReviewersCard', () => {
 
     renderCard(true);
 
+    expect(screen.getByText('Ada')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'More actions for Ada' }),
+    ).toBeNull();
+  });
+
+  it('keeps a reviewer who lost the reviewer role listed, with no actions', () => {
+    data.reviewers = [reviewer('ada', 'Ada', 2)];
+
+    renderCard();
+
+    expect(screen.getByText('Ada')).toBeTruthy();
+    expect(screen.getByText('0 of 2 submitted')).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'More actions for Ada' }),
     ).toBeNull();

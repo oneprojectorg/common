@@ -7,6 +7,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -31,7 +32,12 @@ const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
     phases: DecisionPhase[];
     status: string;
     currentStateId: string | null;
-    config: { reviewsAllowRevisions?: boolean } | undefined;
+    config:
+      | {
+          reviewsAllowRevisions?: boolean;
+          reviewsPolicy?: 'full_coverage' | 'single_reviewer' | 'none';
+        }
+      | undefined;
     error: Error | null;
     pending: boolean;
     submittedCounts: number[];
@@ -1622,9 +1628,44 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.getByText('No reviewers yet')).toBeTruthy();
   });
 
+  it('lists the reviewers when an older decision is set to manual in its process settings', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.config = { reviewsPolicy: 'none' };
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
+
+    expect(screen.getByText('No reviewers yet')).toBeTruthy();
+  });
+
+  it('keeps the reviewers tab a placeholder until a switch to manual is saved', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change review allocation' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Review allocation' });
+    fireEvent.click(
+      within(dialog).getByRole('radio', { name: /I will manually assign/ }),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
+
+    expect(screen.queryByText('No reviewers yet')).toBeNull();
+    expect(screen.getByText('Coming soon')).toBeTruthy();
+  });
+
   it.each<[string, string, string | null, 'none' | undefined]>([
     ['a draft', 'draft', null, 'none'],
     ['a phase not set to manual', 'published', 'review', undefined],
+    ['a phase the process has left', 'published', 'vote', 'none'],
+    ['a completed process', 'completed', 'review', 'none'],
+    ['a cancelled process', 'cancelled', 'review', 'none'],
   ])(
     'keeps the reviewers tab a placeholder on %s',
     (_, status, currentStateId, policy) => {

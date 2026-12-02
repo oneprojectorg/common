@@ -24,6 +24,7 @@ import {
   type ReviewerRow,
   buildReviewerRows,
 } from '../ReviewAssignments/buildReviewerRows';
+import { useLastOpenId } from '../useLastOpenId';
 
 type PhaseReviewersCardProps = {
   processInstanceId: string;
@@ -81,6 +82,7 @@ function ReviewerList({
     [data.reviewers, data.eligibleReviewers, data.proposals],
   );
   const [editReviewerId, setEditReviewerId] = useState<string | null>(null);
+  const shownEditReviewerId = useLastOpenId(editReviewerId);
 
   if (rows.length === 0) {
     return (
@@ -111,11 +113,11 @@ function ReviewerList({
           }
         }}
       >
-        {editReviewerId ? (
+        {shownEditReviewerId ? (
           <ManageAssignmentsDialogContent
             processInstanceId={processInstanceId}
             phaseId={phaseId}
-            reviewerProfileId={editReviewerId}
+            reviewerProfileId={shownEditReviewerId}
             onSaved={() => setEditReviewerId(null)}
           />
         ) : null}
