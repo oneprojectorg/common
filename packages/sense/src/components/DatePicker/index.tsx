@@ -13,6 +13,7 @@ import {
   type PickerNumeralsProps,
 } from '../../lib/dates';
 import { cn } from '../../lib/utils';
+import { useCalendarLocale } from '../CalendarLocaleProvider';
 import { RequiredAsterisk } from '../RequiredAsterisk';
 import { Button } from '../ui/button';
 import { Calendar } from '../ui/calendar';
@@ -62,11 +63,12 @@ function DatePicker({
   required,
   id,
   className,
-  locale,
+  locale: localeProp,
   dir,
 }: DatePickerProps) {
   const reactId = React.useId();
   const inputId = id ?? reactId;
+  const { locale } = useCalendarLocale({ locale: localeProp });
   const date = isValidDate(value) ? value : undefined;
 
   const [open, setOpen] = React.useState(false);
@@ -224,14 +226,18 @@ function DatePickerButton({
   required,
   id,
   className,
-  locale,
-  numerals,
+  locale: localeProp,
+  numerals: numeralsProp,
   dir,
 }: DatePickerButtonProps) {
   const reactId = React.useId();
   const buttonId = id ?? reactId;
   const labelId = `${buttonId}-label`;
   const valueId = `${buttonId}-value`;
+  const { locale, numerals } = useCalendarLocale({
+    locale: localeProp,
+    numerals: numeralsProp,
+  });
 
   const [open, setOpen] = React.useState(false);
   const date = isValidDate(value) ? value : undefined;

@@ -10,6 +10,7 @@ import {
 import { LuChevronLeft, LuChevronRight, LuChevronDown } from 'react-icons/lu';
 
 import { cn } from '../../lib/utils';
+import { useCalendarLocale } from '../CalendarLocaleProvider';
 import { Button, buttonVariants } from './button';
 import { useDirection } from './direction';
 
@@ -21,7 +22,8 @@ function Calendar({
   showOutsideDays,
   captionLayout = 'label',
   buttonVariant = 'ghost',
-  locale,
+  locale: localeProp,
+  numerals: numeralsProp,
   dir,
   formatters,
   components,
@@ -31,6 +33,8 @@ function Calendar({
 }) {
   const defaultClassNames = getDefaultClassNames();
   const contextDir = useDirection();
+  const calendarLocale = useCalendarLocale();
+  const locale = localeProp ?? calendarLocale.locale;
 
   return (
     <DayPicker
@@ -43,6 +47,7 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       locale={locale}
+      numerals={numeralsProp ?? calendarLocale.numerals}
       dir={dir ?? contextDir}
       formatters={{
         formatMonthDropdown: (date) =>
