@@ -84,12 +84,21 @@ const noSources = new Map<string, DevelopedProposalSource[]>();
 const getProposalUrl = (proposalProfileId: string) =>
   `https://app.example.test/decisions/sample-process/proposal/${proposalProfileId}`;
 
+const getProposalReviewsUrl = (proposalProfileId: string) =>
+  `${getProposalUrl(proposalProfileId)}/reviews`;
+
+const linksWithoutReviews = {
+  reviewedProposalIds: new Set<string>(),
+  getProposalUrl,
+  getProposalReviewsUrl,
+};
+
 const generateCsv = (proposals: ProposalFromList[]) =>
   generateProposalsCsv({
     proposals,
     reviewAnswers: noReviewAnswers,
     sourcesByProposalId: noSources,
-    getProposalUrl,
+    ...linksWithoutReviews,
   });
 
 /**
@@ -742,12 +751,13 @@ describe('generateProposalsCsv source columns', () => {
   it('places the link and source columns next to the code column', async () => {
     const [headers = []] = parseCsv(await generateCsv([makeProposal()]));
 
-    expect(headers.slice(0, 6)).toEqual([
+    expect(headers.slice(0, 7)).toEqual([
       'Proposal ID',
       'Code',
       'Link',
       'Source Codes',
       'Source Links',
+      'Review Links',
       'Title',
     ]);
   });
@@ -764,7 +774,7 @@ describe('generateProposalsCsv source columns', () => {
     const csv = await generateProposalsCsv({
       proposals: [makeProposal({ shortCode: 301 })],
       reviewAnswers: noReviewAnswers,
-      getProposalUrl,
+      ...linksWithoutReviews,
       sourcesByProposalId: new Map([
         [
           'proposal-1',
@@ -792,7 +802,7 @@ describe('generateProposalsCsv source columns', () => {
     const csv = await generateProposalsCsv({
       proposals: [makeProposal(), makeProposal({ id: 'proposal-2' })],
       reviewAnswers: noReviewAnswers,
-      getProposalUrl,
+      ...linksWithoutReviews,
       sourcesByProposalId: new Map([
         [
           'proposal-1',
@@ -810,6 +820,60 @@ describe('generateProposalsCsv source columns', () => {
     );
     expect(secondRow[codes]).toBe('');
     expect(secondRow[links]).toBe('');
+  });
+});
+
+describe('generateProposalsCsv review links column', () => {
+  const twoSources = new Map([
+    [
+      'proposal-1',
+      [
+        { id: 'source-a', profileId: 'profile-a', shortCode: 214 },
+        { id: 'source-b', profileId: 'profile-b', shortCode: 215 },
+      ],
+    ],
+  ]);
+
+  it('links the reviews page of a proposal with a submitted review', async () => {
+    const csv = await generateProposalsCsv({
+      proposals: [makeProposal({ profileId: 'profile-7' })],
+      reviewAnswers: noReviewAnswers,
+      sourcesByProposalId: noSources,
+      ...linksWithoutReviews,
+      reviewedProposalIds: new Set(['proposal-1']),
+    });
+
+    expect(parseSingleRow(csv)['Review Links']).toBe(
+      'https://app.example.test/decisions/sample-process/proposal/profile-7/reviews',
+    );
+  });
+
+  it('links the reviews pages of a developed proposal and of each source with a submitted review, leaving out a source without one', async () => {
+    const csv = await generateProposalsCsv({
+      proposals: [makeProposal({ profileId: 'profile-7' })],
+      reviewAnswers: noReviewAnswers,
+      sourcesByProposalId: twoSources,
+      ...linksWithoutReviews,
+      reviewedProposalIds: new Set(['proposal-1', 'source-b']),
+    });
+
+    expect(parseSingleRow(csv)['Review Links']).toBe(
+      [
+        'https://app.example.test/decisions/sample-process/proposal/profile-7/reviews',
+        'https://app.example.test/decisions/sample-process/proposal/profile-b/reviews',
+      ].join(', '),
+    );
+  });
+
+  it('leaves the review links empty when neither the proposal nor its sources have a submitted review', async () => {
+    const csv = await generateProposalsCsv({
+      proposals: [makeProposal()],
+      reviewAnswers: noReviewAnswers,
+      sourcesByProposalId: twoSources,
+      ...linksWithoutReviews,
+    });
+
+    expect(parseSingleRow(csv)['Review Links']).toBe('');
   });
 });
 
@@ -890,7 +954,7 @@ describe('generateProposalsCsv review answer columns', () => {
   it('adds one column per rubric field in rubric order after the existing columns', async () => {
     const csv = await generateProposalsCsv({
       sourcesByProposalId: noSources,
-      getProposalUrl,
+      ...linksWithoutReviews,
       proposals: [makeProposal()],
       reviewAnswers: withReviews([
         { phaseId: 'review', answers: { feasible: 'yes' } },
@@ -915,6 +979,8 @@ describe('generateProposalsCsv review answer columns', () => {
         [{ phaseId: 'review', answers: { feasible: 'yes', notes: 'Fine.' } }],
         [{ ...reviewPhase, fieldKeys: ['topic'] }],
       ),
+      sourcesByProposalId: noSources,
+      ...linksWithoutReviews,
     });
 
     const [headers = []] = parseCsv(csv);
@@ -926,7 +992,7 @@ describe('generateProposalsCsv review answer columns', () => {
   it('writes a multi-select answer as its option titles', async () => {
     const csv = await generateProposalsCsv({
       sourcesByProposalId: noSources,
-      getProposalUrl,
+      ...linksWithoutReviews,
       proposals: [makeProposal()],
       reviewAnswers: withReviews([
         {
@@ -942,7 +1008,7 @@ describe('generateProposalsCsv review answer columns', () => {
   it('joins the distinct answers of two reviewers into one cell', async () => {
     const csv = await generateProposalsCsv({
       sourcesByProposalId: noSources,
-      getProposalUrl,
+      ...linksWithoutReviews,
       proposals: [makeProposal()],
       reviewAnswers: withReviews([
         {
@@ -980,7 +1046,7 @@ describe('generateProposalsCsv review answer columns', () => {
 
     const csv = await generateProposalsCsv({
       sourcesByProposalId: noSources,
-      getProposalUrl,
+      ...linksWithoutReviews,
       proposals: [makeProposal()],
       reviewAnswers: withReviews(
         [
@@ -999,7 +1065,7 @@ describe('generateProposalsCsv review answer columns', () => {
   it('adds no columns for a phase that has a rubric but no submitted review', async () => {
     const csv = await generateProposalsCsv({
       sourcesByProposalId: noSources,
-      getProposalUrl,
+      ...linksWithoutReviews,
       proposals: [makeProposal()],
       reviewAnswers: withReviews(
         [{ phaseId: 'review', answers: { feasible: 'yes' } }],
@@ -1022,7 +1088,7 @@ describe('generateProposalsCsv review answer columns', () => {
   it('disambiguates two phases with the same name', async () => {
     const csv = await generateProposalsCsv({
       sourcesByProposalId: noSources,
-      getProposalUrl,
+      ...linksWithoutReviews,
       proposals: [makeProposal()],
       reviewAnswers: withReviews(
         [
@@ -1052,7 +1118,7 @@ describe('generateProposalsCsv review answer columns', () => {
   it('writes an answer whose shape the rubric does not expect as raw text, not as an empty cell', async () => {
     const csv = await generateProposalsCsv({
       sourcesByProposalId: noSources,
-      getProposalUrl,
+      ...linksWithoutReviews,
       proposals: [makeProposal()],
       reviewAnswers: withReviews([
         { phaseId: 'review', answers: { feasible: { unexpected: true } } },
@@ -1065,7 +1131,7 @@ describe('generateProposalsCsv review answer columns', () => {
   it('gives a proposal without reviews empty review cells', async () => {
     const csv = await generateProposalsCsv({
       sourcesByProposalId: noSources,
-      getProposalUrl,
+      ...linksWithoutReviews,
       proposals: [makeProposal(), makeProposal({ id: 'proposal-2' })],
       reviewAnswers: withReviews([
         { phaseId: 'review', answers: { feasible: 'yes' } },
@@ -1081,7 +1147,7 @@ describe('generateProposalsCsv review answer columns', () => {
 
     const csv = await generateProposalsCsv({
       sourcesByProposalId: noSources,
-      getProposalUrl,
+      ...linksWithoutReviews,
       proposals,
       reviewAnswers: withReviews([]),
     });
@@ -1094,7 +1160,7 @@ describe('generateProposalsCsv review answer columns', () => {
 
     const csv = await generateProposalsCsv({
       sourcesByProposalId: noSources,
-      getProposalUrl,
+      ...linksWithoutReviews,
       proposals,
       reviewAnswers: withReviews(
         [{ phaseId: 'review', answers: { feasible: 'yes' } }],

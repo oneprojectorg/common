@@ -7,6 +7,7 @@ import {
   listDevelopedProposalSourcesForExport,
   listProposalsForExport,
   listReviewAnswersForExport,
+  listReviewedProposalIdsForExport,
   generateProposalsCsv,
   uploadExportFile,
 } from '@op/common';
@@ -72,29 +73,44 @@ export const exportProposals = inngest.createFunction(
               });
 
             // A developed proposal also carries the reviews of its sources.
-            const reviewAnswers = await listReviewAnswersForExport({
-              processInstanceId,
-              reviewedProposalIdsByProposalId: new Map(
-                proposals.map((proposal) => [
+            const reviewedProposalIdsByProposalId = new Map(
+              proposals.map((proposal) => [
+                proposal.id,
+                [
                   proposal.id,
-                  [
-                    proposal.id,
-                    ...(sourcesByProposalId.get(proposal.id) ?? []).map(
-                      (source) => source.id,
-                    ),
-                  ],
-                ]),
-              ),
-              reviewFields,
-            });
+                  ...(sourcesByProposalId.get(proposal.id) ?? []).map(
+                    (source) => source.id,
+                  ),
+                ],
+              ]),
+            );
+            const [reviewAnswers, reviewedProposalIds] = await Promise.all([
+              listReviewAnswersForExport({
+                processInstanceId,
+                reviewedProposalIdsByProposalId,
+                reviewFields,
+              }),
+              listReviewedProposalIdsForExport({
+                processInstanceId,
+                proposalIds: [
+                  ...new Set(
+                    [...reviewedProposalIdsByProposalId.values()].flat(),
+                  ),
+                ],
+              }),
+            ]);
+            const proposalUrlPrefix = `${appUrl}/decisions/${processProfileSlug}/proposal`;
 
             return {
               content: await generateProposalsCsv({
                 proposals,
                 reviewAnswers,
                 sourcesByProposalId,
+                reviewedProposalIds,
                 getProposalUrl: (proposalProfileId) =>
-                  `${appUrl}/decisions/${processProfileSlug}/proposal/${proposalProfileId}`,
+                  `${proposalUrlPrefix}/${proposalProfileId}`,
+                getProposalReviewsUrl: (proposalProfileId) =>
+                  `${proposalUrlPrefix}/${proposalProfileId}/reviews`,
               }),
               extension: 'csv',
               mimeType: 'text/csv',

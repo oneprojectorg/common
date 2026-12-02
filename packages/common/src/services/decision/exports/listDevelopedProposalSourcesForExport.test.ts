@@ -12,16 +12,16 @@ import { listReviewAnswersForExport } from './listReviewAnswersForExport';
 const rubric: RubricTemplateSchema = {
   type: 'object',
   properties: {
-    department: {
+    topic: {
       type: 'array',
-      title: 'Department',
+      title: 'Topic',
       'x-format': 'dropdown',
       items: {
         type: 'string',
         oneOf: [
-          { const: 'dept-parks', title: 'Parks' },
-          { const: 'dept-roads', title: 'Roads' },
-          { const: 'dept-library', title: 'Library' },
+          { const: 'topic-parks', title: 'Parks' },
+          { const: 'topic-roads', title: 'Roads' },
+          { const: 'topic-library', title: 'Library' },
         ],
       },
     },
@@ -38,7 +38,7 @@ describe.concurrent('listDevelopedProposalSourcesForExport', () => {
     const instanceId = context.instance.instance.id;
     await testData.setPhaseRubricTemplate(instanceId, 'review', rubric);
 
-    const createReviewedSource = async (department: string) => {
+    const createReviewedSource = async (topic: string) => {
       const source = await testData.createReviewAssignment({
         context,
         phaseId: 'review',
@@ -46,14 +46,14 @@ describe.concurrent('listDevelopedProposalSourcesForExport', () => {
       await createProposalReview({
         assignmentId: source.assignment.id,
         state: ProposalReviewState.SUBMITTED,
-        reviewData: { answers: { department: [department] }, rationales: {} },
+        reviewData: { answers: { topic: [topic] }, rationales: {} },
       });
       return source.proposal;
     };
 
-    const firstSource = await createReviewedSource('dept-parks');
-    const secondSource = await createReviewedSource('dept-roads');
-    const unlinkedSource = await createReviewedSource('dept-library');
+    const firstSource = await createReviewedSource('topic-parks');
+    const secondSource = await createReviewedSource('topic-roads');
+    const unlinkedSource = await createReviewedSource('topic-library');
     const { proposal: developed } = await testData.createReviewAssignment({
       context,
       phaseId: 'review',
@@ -114,8 +114,8 @@ describe.concurrent('listDevelopedProposalSourcesForExport', () => {
     });
 
     expect(reviewAnswers.reviewsByProposalId.get(developed.id)).toEqual([
-      { phaseId: 'review', answers: { department: ['dept-parks'] } },
-      { phaseId: 'review', answers: { department: ['dept-roads'] } },
+      { phaseId: 'review', answers: { topic: ['topic-parks'] } },
+      { phaseId: 'review', answers: { topic: ['topic-roads'] } },
     ]);
     expect(reviewAnswers.reviewsByProposalId.get(withoutSources.id)).toEqual(
       [],

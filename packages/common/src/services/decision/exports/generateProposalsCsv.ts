@@ -263,14 +263,18 @@ function buildProposalRow({
   reviewAnswerColumns,
   reviews,
   sources,
+  reviewedProposalIds,
   getProposalUrl,
+  getProposalReviewsUrl,
 }: {
   p: ProposalFromList;
   customFieldColumns: CustomFieldColumn[];
   reviewAnswerColumns: ReviewAnswerColumn[];
   reviews: SubmittedReviewAnswers[];
   sources: DevelopedProposalSource[];
+  reviewedProposalIds: ReadonlySet<string>;
   getProposalUrl: (proposalProfileId: string) => string;
+  getProposalReviewsUrl: (proposalProfileId: string) => string;
 }) {
   const snapshot = parseProposalData(p.proposalData);
   const documentContent = p.documentContent;
@@ -309,6 +313,10 @@ function buildProposalRow({
       .join(', '),
     'Source Links': sources
       .map((source) => getProposalUrl(source.profileId))
+      .join(', '),
+    'Review Links': [p, ...sources]
+      .filter((proposal) => reviewedProposalIds.has(proposal.id))
+      .map((proposal) => getProposalReviewsUrl(proposal.profileId))
       .join(', '),
     Title: p.profile?.name || '',
     Description: getDocumentDescription(p, snapshot),
@@ -501,6 +509,7 @@ const FIXED_COLUMNS = [
   'Link',
   'Source Codes',
   'Source Links',
+  'Review Links',
   'Title',
   'Description',
   'Budget',
@@ -523,7 +532,9 @@ export async function generateProposalsCsv({
   proposals,
   reviewAnswers,
   sourcesByProposalId,
+  reviewedProposalIds,
   getProposalUrl,
+  getProposalReviewsUrl,
 }: {
   proposals: ProposalFromList[];
   reviewAnswers: ReviewAnswersForExport;
@@ -531,6 +542,10 @@ export async function generateProposalsCsv({
   sourcesByProposalId: ReadonlyMap<string, DevelopedProposalSource[]>;
   /** The app URL of a proposal, from its profile id. */
   getProposalUrl: (proposalProfileId: string) => string;
+  /** The ids of the proposals with at least one submitted review. */
+  reviewedProposalIds: ReadonlySet<string>;
+  /** The app URL of a proposal's reviews page, from its profile id. */
+  getProposalReviewsUrl: (proposalProfileId: string) => string;
 }): Promise<string> {
   const usedHeaders = new Set<string>(FIXED_COLUMNS);
   const customFieldColumns = collectCustomFieldColumns({
@@ -548,7 +563,9 @@ export async function generateProposalsCsv({
       reviewAnswerColumns,
       reviews: reviewAnswers.reviewsByProposalId.get(p.id) ?? [],
       sources: sourcesByProposalId.get(p.id) ?? [],
+      reviewedProposalIds,
       getProposalUrl,
+      getProposalReviewsUrl,
     }),
   );
 
