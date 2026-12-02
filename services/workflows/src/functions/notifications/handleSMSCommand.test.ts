@@ -1990,7 +1990,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
       }),
     );
     expect(recordedSms.at(-1)?.body).toBe(
-      "Your ballot is in. One ballot per person. However, your vote is never public. Text SHOW for this decision's status.",
+      "Congratulations - your ballot is in! One ballot per person, and your vote is never public. Text SHOW for this decision's status.",
     );
     const proposals = await db.query.proposals.findMany({
       where: { processInstanceId: instanceId },
