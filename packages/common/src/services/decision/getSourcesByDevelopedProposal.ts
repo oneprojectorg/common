@@ -8,7 +8,8 @@ interface DevelopedProposalSource {
 
 /**
  * The sources of each developed proposal, keyed by developed proposal id,
- * oldest edge first. A proposal without sources has no key.
+ * oldest edge first. A deleted or taken-down source is left out. A proposal
+ * without sources has no key.
  *
  * A trusted bulk read with no access check, for an admin-only caller such as
  * the export job; `getDevelopedProposalsBySource` filters by readability.
@@ -26,6 +27,10 @@ export async function getSourcesByDevelopedProposal({
       targetProposalId: { in: developedProposalIds },
       relationshipType: ProposalRelationshipType.DEVELOPED,
       deletedAt: { isNull: true },
+      sourceProposal: {
+        deletedAt: { isNull: true },
+        moderationDetachedAt: { isNull: true },
+      },
     },
     columns: { targetProposalId: true },
     with: {

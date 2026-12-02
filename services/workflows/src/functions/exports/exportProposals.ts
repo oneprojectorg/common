@@ -64,17 +64,19 @@ export const exportProposals = inngest.createFunction(
                 userId,
               });
 
-            const { rows, reviewPhases } = await listProposalExportRows({
-              processInstanceId,
-              proposals,
-              reviewFields,
-            });
+            const { rows, reviewPhases, includePhasesWithoutReviews } =
+              await listProposalExportRows({
+                processInstanceId,
+                proposals,
+                reviewFields,
+              });
             const proposalUrlPrefix = `${appUrl}/decisions/${processProfileSlug}/proposal`;
 
             return {
               content: await generateProposalsCsv({
                 rows,
                 reviewPhases,
+                includePhasesWithoutReviews,
                 getProposalUrl: (proposalProfileId) =>
                   `${proposalUrlPrefix}/${proposalProfileId}`,
                 getProposalReviewsUrl: (proposalProfileId) =>

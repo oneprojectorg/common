@@ -124,13 +124,16 @@ const getProposalReviewsUrl = (proposalProfileId: string) =>
 const generateCsvFromRows = ({
   rows,
   reviewPhases = [],
+  includePhasesWithoutReviews = false,
 }: {
   rows: ProposalExportRow[];
   reviewPhases?: ReviewPhaseForExport[];
+  includePhasesWithoutReviews?: boolean;
 }) =>
   generateProposalsCsv({
     rows,
     reviewPhases,
+    includePhasesWithoutReviews,
     getProposalUrl,
     getProposalReviewsUrl,
   });
@@ -1051,7 +1054,7 @@ describe('generateProposalsCsv review answer columns', () => {
     expect(row['Review: Feasible (review-2.feasible)']).toBe('No');
   });
 
-  it('adds no columns for a phase without a submitted review, so the file is the same as before when no phase has one', async () => {
+  it('adds no columns for a phase without a submitted review when the fields are not named, so the file is the same as before when no phase has one', async () => {
     const reviewPhases = [
       makeReviewPhase(),
       makeReviewPhase({ phaseId: 'voting', name: 'Voting' }),
@@ -1073,6 +1076,29 @@ describe('generateProposalsCsv review answer columns', () => {
     expect(await generateCsvFromRows({ rows: [makeRow()], reviewPhases })).toBe(
       await generateCsv([makeProposal()]),
     );
+  });
+
+  it('adds empty columns for a phase without a submitted review when the fields are named', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [{ phaseId: 'review', answers: { feasible: 'yes' } }],
+        }),
+      ],
+      reviewPhases: [
+        makeReviewPhase(),
+        makeReviewPhase({
+          phaseId: 'voting',
+          name: 'Voting',
+          fieldKeys: ['feasible'],
+        }),
+      ],
+      includePhasesWithoutReviews: true,
+    });
+
+    const row = parseSingleRow(csv);
+    expect(row['Review: Feasible']).toBe('Yes');
+    expect(row['Voting: Feasible']).toBe('');
   });
 
   it('writes an answer whose shape the rubric does not expect as raw text, not as an empty cell', async () => {

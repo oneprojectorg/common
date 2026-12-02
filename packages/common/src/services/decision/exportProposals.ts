@@ -17,7 +17,8 @@ type EventReviewField = NonNullable<
 >[number];
 
 // `never` unless the input and the event carry the same review field keys and
-// value types, so the `event.send` below stops compiling when the two drift.
+// value types (optionality is not compared), so the `event.send` below stops
+// compiling when the two drift.
 type ReviewFieldOfInputAndEvent = [
   Required<ProposalExportReviewField>,
   Required<EventReviewField>,
