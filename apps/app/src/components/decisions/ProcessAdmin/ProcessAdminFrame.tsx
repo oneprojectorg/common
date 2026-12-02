@@ -3,7 +3,7 @@
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { SidebarProvider } from '@op/sense/Sidebar';
 import { StatusBadge } from '@op/sense/StatusBadge';
-import type { ReactNode } from 'react';
+import { type ReactNode, type Ref, useEffect, useRef } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -42,6 +42,16 @@ export function ProcessAdminFrame({
   const isDraft =
     process !== undefined &&
     getProcessAdminStatus(process.instance.status) === 'draft';
+  const settingsTriggerRef = useRef<HTMLButtonElement>(null);
+  const wasDraft = useRef(isDraft);
+
+  useEffect(() => {
+    // A launch unmounts the draft bar and drops focus to the page; another admin's launch leaves focus alone.
+    if (wasDraft.current && !isDraft && document.activeElement === document.body) {
+      settingsTriggerRef.current?.focus();
+    }
+    wasDraft.current = isDraft;
+  }, [isDraft]);
 
   return (
     <SidebarProvider
@@ -52,7 +62,11 @@ export function ProcessAdminFrame({
       {isDraft ? (
         <DraftTopBar slug={slug} instance={process.instance} />
       ) : (
-        <AppTopBar slug={slug} process={process} />
+        <AppTopBar
+          slug={slug}
+          process={process}
+          settingsTriggerRef={settingsTriggerRef}
+        />
       )}
       <div className="flex flex-1">
         {isDraft ? null : <SidebarNav />}
@@ -65,9 +79,11 @@ export function ProcessAdminFrame({
 function AppTopBar({
   slug,
   process,
+  settingsTriggerRef,
 }: {
   slug: string;
   process?: AdminProcess;
+  settingsTriggerRef: Ref<HTMLButtonElement>;
 }) {
   const isLive =
     process !== undefined &&
@@ -83,6 +99,7 @@ function AppTopBar({
               slug={slug}
               name={process.name}
               instance={process.instance}
+              triggerRef={settingsTriggerRef}
             />
           ) : null}
           <LocaleChooser />
