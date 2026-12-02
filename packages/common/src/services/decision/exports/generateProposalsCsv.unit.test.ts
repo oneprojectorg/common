@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { listProposals } from '../listProposals';
 import type { ProposalTemplateSchema, RubricTemplateSchema } from '../types';
 import { generateProposalsCsv } from './generateProposalsCsv';
+import type { DevelopedProposalSource } from './listDevelopedProposalSourcesForExport';
 import type {
   ReviewAnswersForExport,
   SubmittedReviewAnswers,
@@ -78,8 +79,14 @@ const noReviewAnswers: ReviewAnswersForExport = {
   reviewsByProposalId: new Map(),
 };
 
+const noSources = new Map<string, DevelopedProposalSource[]>();
+
 const generateCsv = (proposals: ProposalFromList[]) =>
-  generateProposalsCsv({ proposals, reviewAnswers: noReviewAnswers });
+  generateProposalsCsv({
+    proposals,
+    reviewAnswers: noReviewAnswers,
+    sourcesByProposalId: noSources,
+  });
 
 /**
  * Reads the fully-quoted CSV `csv-stringify` emits under `{ quoted: true }`.
@@ -727,6 +734,52 @@ describe('generateProposalsCsv code column', () => {
   });
 });
 
+describe('generateProposalsCsv source codes column', () => {
+  it('places the source codes column next to the code column', async () => {
+    const [headers = []] = parseCsv(await generateCsv([makeProposal()]));
+
+    expect(headers.slice(0, 3)).toEqual([
+      'Proposal ID',
+      'Code',
+      'Source Codes',
+    ]);
+  });
+
+  it('joins the codes of the sources in the given order, with the id for a source without a code', async () => {
+    const csv = await generateProposalsCsv({
+      proposals: [makeProposal({ shortCode: 301 })],
+      reviewAnswers: noReviewAnswers,
+      sourcesByProposalId: new Map([
+        [
+          'proposal-1',
+          [
+            { id: 'source-b', shortCode: 214 },
+            { id: 'source-a', shortCode: null },
+            { id: 'source-c', shortCode: 12 },
+          ],
+        ],
+      ]),
+    });
+
+    expect(parseSingleRow(csv)['Source Codes']).toBe('214, source-a, 12');
+  });
+
+  it('exports an empty cell for a proposal without sources', async () => {
+    const csv = await generateProposalsCsv({
+      proposals: [makeProposal(), makeProposal({ id: 'proposal-2' })],
+      reviewAnswers: noReviewAnswers,
+      sourcesByProposalId: new Map([
+        ['proposal-1', [{ id: 'source-a', shortCode: 214 }]],
+      ]),
+    });
+
+    const [headers = [], firstRow = [], secondRow = []] = parseCsv(csv);
+    const column = headers.indexOf('Source Codes');
+    expect(firstRow[column]).toBe('214');
+    expect(secondRow[column]).toBe('');
+  });
+});
+
 describe('generateProposalsCsv custom field named like a fixed column', () => {
   it('given a template field keyed Code, then the fixed Code column keeps the short code and the field gets its own disambiguated column', async () => {
     const templateWithCodeField: ProposalTemplateSchema = {
@@ -800,6 +853,7 @@ describe('generateProposalsCsv review answer columns', () => {
 
   it('adds one column per rubric field in rubric order after the existing columns', async () => {
     const csv = await generateProposalsCsv({
+      sourcesByProposalId: noSources,
       proposals: [makeProposal()],
       reviewAnswers: withReviews([
         { phaseId: 'review', answers: { feasible: 'yes' } },
@@ -819,6 +873,7 @@ describe('generateProposalsCsv review answer columns', () => {
 
   it('writes a multi-select answer as its option titles', async () => {
     const csv = await generateProposalsCsv({
+      sourcesByProposalId: noSources,
       proposals: [makeProposal()],
       reviewAnswers: withReviews([
         {
@@ -833,6 +888,7 @@ describe('generateProposalsCsv review answer columns', () => {
 
   it('joins the distinct answers of two reviewers into one cell', async () => {
     const csv = await generateProposalsCsv({
+      sourcesByProposalId: noSources,
       proposals: [makeProposal()],
       reviewAnswers: withReviews([
         {
@@ -868,6 +924,7 @@ describe('generateProposalsCsv review answer columns', () => {
     };
 
     const csv = await generateProposalsCsv({
+      sourcesByProposalId: noSources,
       proposals: [makeProposal()],
       reviewAnswers: withReviews(
         [
@@ -885,6 +942,7 @@ describe('generateProposalsCsv review answer columns', () => {
 
   it('adds no columns for a phase that has a rubric but no submitted review', async () => {
     const csv = await generateProposalsCsv({
+      sourcesByProposalId: noSources,
       proposals: [makeProposal()],
       reviewAnswers: withReviews(
         [{ phaseId: 'review', answers: { feasible: 'yes' } }],
@@ -901,6 +959,7 @@ describe('generateProposalsCsv review answer columns', () => {
 
   it('disambiguates two phases with the same name', async () => {
     const csv = await generateProposalsCsv({
+      sourcesByProposalId: noSources,
       proposals: [makeProposal()],
       reviewAnswers: withReviews(
         [
@@ -924,6 +983,7 @@ describe('generateProposalsCsv review answer columns', () => {
 
   it('writes an answer whose shape the rubric does not expect as raw text, not as an empty cell', async () => {
     const csv = await generateProposalsCsv({
+      sourcesByProposalId: noSources,
       proposals: [makeProposal()],
       reviewAnswers: withReviews([
         { phaseId: 'review', answers: { feasible: { unexpected: true } } },
@@ -935,6 +995,7 @@ describe('generateProposalsCsv review answer columns', () => {
 
   it('gives a proposal without reviews empty review cells', async () => {
     const csv = await generateProposalsCsv({
+      sourcesByProposalId: noSources,
       proposals: [makeProposal(), makeProposal({ id: 'proposal-2' })],
       reviewAnswers: withReviews([
         { phaseId: 'review', answers: { feasible: 'yes' } },
@@ -949,6 +1010,7 @@ describe('generateProposalsCsv review answer columns', () => {
     const proposals = [makeProposal()];
 
     const csv = await generateProposalsCsv({
+      sourcesByProposalId: noSources,
       proposals,
       reviewAnswers: withReviews([]),
     });
@@ -960,6 +1022,7 @@ describe('generateProposalsCsv review answer columns', () => {
     const proposals = [makeProposal()];
 
     const csv = await generateProposalsCsv({
+      sourcesByProposalId: noSources,
       proposals,
       reviewAnswers: withReviews(
         [{ phaseId: 'review', answers: { feasible: 'yes' } }],

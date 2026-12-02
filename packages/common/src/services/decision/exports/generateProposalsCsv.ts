@@ -21,6 +21,7 @@ import {
 } from '../proposalListPreview';
 import { tiptapDocToPlainText } from '../tiptapDocToPlainText';
 import type { ProposalTemplateSchema, XFormatPropertySchema } from '../types';
+import type { DevelopedProposalSource } from './listDevelopedProposalSourcesForExport';
 import type {
   ReviewAnswersForExport,
   SubmittedReviewAnswers,
@@ -261,11 +262,13 @@ function buildProposalRow({
   customFieldColumns,
   reviewAnswerColumns,
   reviews,
+  sources,
 }: {
   p: ProposalFromList;
   customFieldColumns: CustomFieldColumn[];
   reviewAnswerColumns: ReviewAnswerColumn[];
   reviews: SubmittedReviewAnswers[];
+  sources: DevelopedProposalSource[];
 }) {
   const snapshot = parseProposalData(p.proposalData);
   const documentContent = p.documentContent;
@@ -298,6 +301,9 @@ function buildProposalRow({
   return {
     'Proposal ID': p.id,
     Code: p.shortCode ?? '',
+    'Source Codes': sources
+      .map((source) => source.shortCode ?? source.id)
+      .join(', '),
     Title: p.profile?.name || '',
     Description: getDocumentDescription(p, snapshot),
     Budget: proposalData.budget?.amount ?? '',
@@ -488,6 +494,7 @@ function isFreeTextField(schema: XFormatPropertySchema | undefined): boolean {
 const FIXED_COLUMNS = [
   'Proposal ID',
   'Code',
+  'Source Codes',
   'Title',
   'Description',
   'Budget',
@@ -509,9 +516,12 @@ const FIXED_COLUMNS = [
 export async function generateProposalsCsv({
   proposals,
   reviewAnswers,
+  sourcesByProposalId,
 }: {
   proposals: ProposalFromList[];
   reviewAnswers: ReviewAnswersForExport;
+  /** The sources of each developed proposal, oldest edge first. */
+  sourcesByProposalId: ReadonlyMap<string, DevelopedProposalSource[]>;
 }): Promise<string> {
   const usedHeaders = new Set<string>(FIXED_COLUMNS);
   const customFieldColumns = collectCustomFieldColumns({
@@ -528,6 +538,7 @@ export async function generateProposalsCsv({
       customFieldColumns,
       reviewAnswerColumns,
       reviews: reviewAnswers.reviewsByProposalId.get(p.id) ?? [],
+      sources: sourcesByProposalId.get(p.id) ?? [],
     }),
   );
 

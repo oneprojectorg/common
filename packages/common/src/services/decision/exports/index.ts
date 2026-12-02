@@ -9,3 +9,4 @@ export {
 } from './listProposalsForExport';
 export { generateProposalsCsv } from './generateProposalsCsv';
 export { listReviewAnswersForExport } from './listReviewAnswersForExport';
+export { listDevelopedProposalSourcesForExport } from './listDevelopedProposalSourcesForExport';

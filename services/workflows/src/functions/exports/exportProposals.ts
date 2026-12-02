@@ -3,6 +3,7 @@ import {
   exportFileName,
   exportFilePath,
   exportStatusCacheKey,
+  listDevelopedProposalSourcesForExport,
   listProposalsForExport,
   listReviewAnswersForExport,
   generateProposalsCsv,
@@ -50,15 +51,34 @@ export const exportProposals = inngest.createFunction(
                 userId,
               });
 
+            const sourcesByProposalId =
+              await listDevelopedProposalSourcesForExport({
+                processInstanceId,
+                proposalIds: proposals.map((proposal) => proposal.id),
+              });
+
+            // A developed proposal also carries the reviews of its sources.
             const reviewAnswers = await listReviewAnswersForExport({
               processInstanceId,
               reviewedProposalIdsByProposalId: new Map(
-                proposals.map((proposal) => [proposal.id, [proposal.id]]),
+                proposals.map((proposal) => [
+                  proposal.id,
+                  [
+                    proposal.id,
+                    ...(sourcesByProposalId.get(proposal.id) ?? []).map(
+                      (source) => source.id,
+                    ),
+                  ],
+                ]),
               ),
             });
 
             return {
-              content: await generateProposalsCsv({ proposals, reviewAnswers }),
+              content: await generateProposalsCsv({
+                proposals,
+                reviewAnswers,
+                sourcesByProposalId,
+              }),
               extension: 'csv',
               mimeType: 'text/csv',
               rowCount: proposals.length,
