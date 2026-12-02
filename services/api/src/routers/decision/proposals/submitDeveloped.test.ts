@@ -3,7 +3,12 @@ import {
   createDevelopPhaseSetup,
   createDevelopProposalsMember,
 } from '@op/common/testing';
-import { ProposalStatus, proposals } from '@op/db/schema';
+import {
+  ProcessStatus,
+  ProposalStatus,
+  processInstances,
+  proposals,
+} from '@op/db/schema';
 import { db, eq } from '@op/db/test';
 import { describe, expect, it } from 'vitest';
 
@@ -54,6 +59,36 @@ describe.concurrent('submitDevelopedProposal', () => {
     expect(submitted.id).toBe(draft.id);
     expect(submitted.status).toBe(ProposalStatus.SUBMITTED);
     expect(submitted.shortCode).not.toBeNull();
+  });
+
+  it('refuses the submit once the decision is completed', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, source } = await createDevelopPhaseSetup({
+      testData,
+    });
+    const developer = await createDevelopProposalsMember({
+      testData,
+      setup,
+    });
+    const caller = await createAuthenticatedCaller(developer.email);
+    const draft = await caller.decision.createDevelopedProposal({
+      processInstanceId: instanceId,
+      sourceProposalIds: [source.id],
+      proposalData: { title: 'Developed' },
+    });
+    testData.trackProfileForCleanup(draft.profileId);
+
+    await db
+      .update(processInstances)
+      .set({ status: ProcessStatus.COMPLETED })
+      .where(eq(processInstances.id, instanceId));
+
+    await expect(
+      caller.decision.submitDevelopedProposal({ proposalId: draft.id }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
   });
 
   it('refuses a draft whose required field is empty in the document', async ({

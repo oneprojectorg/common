@@ -3,6 +3,7 @@ import { ProposalStatus } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import { NotFoundError, ValidationError } from '../../utils';
+import { assertDecisionOpen } from './assertDecisionOpen';
 import { assertDevelopedProposalAuthor } from './assertDevelopedProposalAuthor';
 import { finalizeProposalSubmission } from './finalizeProposalSubmission';
 import { activeProposalPredicate } from './phaseEligibility';
@@ -49,6 +50,8 @@ export const submitDevelopedProposal = async ({
     instance: proposal.processInstance,
     user,
   });
+
+  assertDecisionOpen({ status: instance.status });
 
   return finalizeProposalSubmission({
     proposal,
