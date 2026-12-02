@@ -869,7 +869,7 @@ describe('ProcessAdminOverview', () => {
     renderOverview();
 
     expect(screen.getByRole('button', { name: 'Manage admins' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Launch process' })).toBeTruthy();
+    expect(launchButton()).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
   });
 
@@ -904,7 +904,7 @@ describe('ProcessAdminOverview', () => {
     renderOverview();
 
     const launch = launchButton();
-    expect(launch.hasAttribute('aria-disabled')).toBe(false);
+    expect(launch.getAttribute('aria-disabled')).toBe('false');
     expect(launch.hasAttribute('aria-describedby')).toBe(false);
   });
 
@@ -920,7 +920,7 @@ describe('ProcessAdminOverview', () => {
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     rerender(overview());
 
-    expect(launchButton().hasAttribute('aria-disabled')).toBe(false);
+    expect(launchButton().getAttribute('aria-disabled')).toBe('false');
     expect(document.activeElement).toBe(launchButton());
   });
 
@@ -940,7 +940,7 @@ describe('ProcessAdminOverview', () => {
     renderOverview();
 
     expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Launch process' })).toBeTruthy();
+    expect(launchButton()).toBeTruthy();
   });
 
   it('gives a live process Settings, not a launch', () => {

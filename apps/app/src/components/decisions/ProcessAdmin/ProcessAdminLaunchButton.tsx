@@ -18,21 +18,17 @@ export function ProcessAdminLaunchButton({
   const blocker = getLaunchBlocker(instance);
   const hint = blocker === null ? null : t(blocker);
 
-  // aria-disabled, not disabled, so the tooltip stays reachable by hover and focus.
+  // Focusable while disabled, so the tooltip stays reachable by hover and keyboard.
   return (
     <>
       <Tooltip disabled={hint === null}>
         <TooltipTrigger
           render={
             <Button
-              aria-disabled={hint !== null || undefined}
+              disabled={hint !== null}
+              focusableWhenDisabled
               aria-describedby={hint === null ? undefined : hintId}
               className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-              onClick={(event) => {
-                if (hint !== null) {
-                  event.preventDefault();
-                }
-              }}
             />
           }
         >
