@@ -2263,7 +2263,7 @@
         "editAfterSubmitting": "Szerkesztés beküldés után",
         "editAfterSubmittingDescription": "A szerzők a szakasz lezárásáig módosíthatnak.",
         "blindReview": "Vak értékelés",
-        "blindReviewDescription": "Az értékelők nem látják egymás pontszámait.",
+        "blindReviewDescription": "Az értékelők nem látják egymás értékeléseit egy javaslatnál.",
         "revisionRequests": "Átdolgozási kérések",
         "revisionRequestsDescription": "Az értékelők módosításra visszaküldhetnek egy javaslatot."
       }

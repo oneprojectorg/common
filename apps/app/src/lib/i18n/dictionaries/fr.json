@@ -2263,7 +2263,7 @@
         "editAfterSubmitting": "Modifier après l’envoi",
         "editAfterSubmittingDescription": "Les auteurs peuvent faire des modifications jusqu’à la clôture de la phase.",
         "blindReview": "Évaluation à l’aveugle",
-        "blindReviewDescription": "Les évaluateurs ne voient pas les notes des autres.",
+        "blindReviewDescription": "Les évaluateurs ne peuvent pas voir les évaluations des autres sur une proposition.",
         "revisionRequests": "Demandes de révision",
         "revisionRequestsDescription": "Les évaluateurs peuvent renvoyer une proposition pour qu’elle soit modifiée."
       }

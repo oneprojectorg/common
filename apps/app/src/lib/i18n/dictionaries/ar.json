@@ -2263,7 +2263,7 @@
         "editAfterSubmitting": "التعديل بعد الإرسال",
         "editAfterSubmittingDescription": "يمكن للمؤلفين إجراء تعديلات حتى تنتهي المرحلة.",
         "blindReview": "مراجعة عمياء",
-        "blindReviewDescription": "لا يرى المراجعون تقييمات بعضهم.",
+        "blindReviewDescription": "لا يمكن للمراجعين رؤية مراجعات بعضهم البعض على المقترح.",
         "revisionRequests": "طلبات التعديل",
         "revisionRequestsDescription": "يمكن للمراجعين إعادة مقترح لإجراء تغييرات عليه."
       }

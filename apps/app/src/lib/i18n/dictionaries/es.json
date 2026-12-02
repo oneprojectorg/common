@@ -2263,7 +2263,7 @@
         "editAfterSubmitting": "Editar después de enviar",
         "editAfterSubmittingDescription": "Los autores pueden hacer cambios hasta que cierre la fase.",
         "blindReview": "Revisión ciega",
-        "blindReviewDescription": "Los revisores no ven las puntuaciones de los demás.",
+        "blindReviewDescription": "Las personas revisoras no pueden ver las revisiones de las demás en una propuesta.",
         "revisionRequests": "Solicitudes de revisión",
         "revisionRequestsDescription": "Los revisores pueden devolver una propuesta para que se hagan cambios."
       }
