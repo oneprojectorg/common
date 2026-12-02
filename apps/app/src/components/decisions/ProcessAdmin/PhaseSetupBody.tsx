@@ -32,32 +32,63 @@ export function PhaseSetupBody({
   onRulesChange: (patch: PhaseRules) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
+  const titleId = useId();
 
   return (
     <Card className="shadow-none">
       <CardHeader>
-        <CardTitle>{t(`phaseBodyTitle${kind}`)}</CardTitle>
+        <CardTitle id={titleId}>{t(`phaseBodyTitle${kind}`)}</CardTitle>
         <CardDescription>{t(`phaseBodyDescription${kind}`)}</CardDescription>
       </CardHeader>
       <CardContent>
-        {kind === 'Results' ? (
-          <ResultsDisplayField
-            rules={rules}
-            savedRules={savedRules}
-            disabled={disabled}
-            onRulesChange={onRulesChange}
-          />
-        ) : kind === 'Vote' ? (
-          <PhaseVotingSetup />
-        ) : (
-          <SetupComingLater />
-        )}
+        <PhaseSetupContent
+          kind={kind}
+          titleId={titleId}
+          rules={rules}
+          savedRules={savedRules}
+          disabled={disabled}
+          onRulesChange={onRulesChange}
+        />
       </CardContent>
     </Card>
   );
 }
 
-/** Where the Voting project mounts the ballot setup; this work builds only the slot. */
+function PhaseSetupContent({
+  kind,
+  titleId,
+  rules,
+  savedRules,
+  disabled,
+  onRulesChange,
+}: {
+  kind: AdminPhaseKind;
+  titleId: string;
+  rules: PhaseRules;
+  savedRules: PhaseRules;
+  disabled: boolean;
+  onRulesChange: (patch: PhaseRules) => void;
+}) {
+  switch (kind) {
+    case 'Results':
+      return (
+        <ResultsDisplayField
+          labelledBy={titleId}
+          rules={rules}
+          savedRules={savedRules}
+          disabled={disabled}
+          onRulesChange={onRulesChange}
+        />
+      );
+    case 'Vote':
+      return <PhaseVotingSetup />;
+    case 'Collect':
+    case 'Develop':
+    case 'Review':
+      return <SetupComingLater />;
+  }
+}
+
 function PhaseVotingSetup() {
   return <SetupComingLater />;
 }
@@ -87,11 +118,13 @@ const RESULTS_DISPLAY_OPTIONS = [
 ] as const;
 
 function ResultsDisplayField({
+  labelledBy,
   rules,
   savedRules,
   disabled,
   onRulesChange,
 }: {
+  labelledBy: string;
   rules: PhaseRules;
   savedRules: PhaseRules;
   disabled: boolean;
@@ -101,8 +134,7 @@ function ResultsDisplayField({
   const id = useId();
 
   const choose = (display: ResultsDisplay) => {
-    // Choosing the saved display again restores the rule as stored, so it is not an edit.
-    const isRestore = display === getResultsDisplay(savedRules);
+    const isRestore = display === getResultsDisplay({ rules: savedRules });
     onRulesChange({
       results: {
         display: isRestore ? savedRules.results?.display : display,
@@ -112,7 +144,7 @@ function ResultsDisplayField({
 
   return (
     <RadioGroup
-      value={getResultsDisplay(rules)}
+      value={getResultsDisplay({ rules })}
       onValueChange={(value) => {
         const option = RESULTS_DISPLAY_OPTIONS.find(
           (candidate) => candidate.value === value,
@@ -122,7 +154,7 @@ function ResultsDisplayField({
         }
       }}
       disabled={disabled}
-      aria-label={t('phaseBodyTitleResults')}
+      aria-labelledby={labelledBy}
       className="gap-3"
     >
       {RESULTS_DISPLAY_OPTIONS.map((option) => (
