@@ -16,9 +16,8 @@ import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
 
 const EMPTY_TWIML = '<Response></Response>';
-// Every command reply crosses several Inngest invocations and arrives seconds
-// later; the quick help is the exception, and a stranger's text starts the
-// signup flow, which answers on its own.
+// The quick help answers within the webhook turn; every other command reply
+// crosses several Inngest invocations and arrives seconds later.
 const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set(['info-help']);
 const COMMAND_ACK_TWIML = `<Response><Message>${SMS_COMMAND_ACK_MESSAGE}</Message></Response>`;
 

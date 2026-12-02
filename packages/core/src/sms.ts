@@ -23,8 +23,6 @@ export const SMS_KEYWORDS = [
 
 export type SmsKeyword = (typeof SMS_KEYWORDS)[number];
 
-// Gates the whole SMS command pipeline; the Twilio webhook and the Inngest
-// functions read the same switch.
 export const SMS_COMMANDS_FEATURE_FLAG = 'sms-commands';
 
 export const SMS_CARRIER_KEYWORD_TYPES = ['STOP', 'START', 'HELP'] as const;

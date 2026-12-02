@@ -1,9 +1,8 @@
 import { parsePhoneNumber } from '@op/common';
 import { TestPhoneAuthDataManager } from '@op/common/testing/helpers';
-// The ack gate reads the sms-commands flag through isServerFeatureEnabled; the
-// shared setup's PostHog stub answers through this spy. The ack-sending cases
-// instead force flags on through NEXT_PUBLIC_E2E, which never reaches the
-// flag cache, so no test can serve another test a cached answer.
+// The ack-sending cases force flags on through NEXT_PUBLIC_E2E rather than
+// this spy; that path never reaches the flag cache, so no test can serve
+// another test a cached answer.
 import { mockGetAllFlags } from '@op/common/testing/mocks/posthog';
 import { Events, inngest } from '@op/events';
 import { createHmac } from 'node:crypto';
