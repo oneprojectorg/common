@@ -4,14 +4,17 @@ import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import type { DecisionAccess, InstancePhaseData } from '@op/api/encoders';
-import { type ProcessCategory, nextCursor } from '@op/common/client';
+import {
+  type ProcessCategory,
+  type ProposalTemplateSchema,
+  nextCursor,
+} from '@op/common/client';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Suspense, useMemo } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { CategoryFilterSelect } from './CategoryFilterSelect';
-import { ExportProposalsButton } from './ExportProposalsButton';
 import {
   FilterBarActions,
   FilterBarEnd,
@@ -35,6 +38,7 @@ import {
   useProposalsLoaderRenderProps,
 } from './ProposalsList';
 import { ProposalsLoadError } from './ProposalsLoadError';
+import { ReviewProposalsExportAction } from './ReviewProposalsExportAction';
 import { StickyFilterBar } from './StickyFilterBar';
 import {
   ProposalReviewDecorationProvider,
@@ -57,6 +61,8 @@ interface ReviewAllProposalsListProps {
   canSeeReviewProgress: boolean;
   /** Px offset where the filter bar pins (clears the floating phase toggle). */
   pinOffset?: number;
+  /** The instance's proposal template, which lists the export's fields. */
+  proposalTemplate: ProposalTemplateSchema | null | undefined;
 }
 
 /** Owns its loading and error states, because it is the whole review surface for an admin who is not a reviewer. */
@@ -68,6 +74,7 @@ export function ReviewAllProposalsList({
   currentPhase,
   canSeeReviewProgress,
   pinOffset,
+  proposalTemplate,
 }: ReviewAllProposalsListProps) {
   if (!canSeeReviewProgress) {
     return (
@@ -105,6 +112,7 @@ export function ReviewAllProposalsList({
             canExport={Boolean(access?.admin)}
             opensInSheet={Boolean(access?.admin)}
             pinOffset={pinOffset}
+            proposalTemplate={proposalTemplate}
           />
         </Suspense>
       </ProposalReviewDecorationProvider>
@@ -127,6 +135,7 @@ interface ReviewAllProposalsLoaderProps {
   canExport: boolean;
   opensInSheet: boolean;
   pinOffset?: number;
+  proposalTemplate: ProposalTemplateSchema | null | undefined;
 }
 
 function ReviewAllProposalsLoader(props: ReviewAllProposalsLoaderProps) {
@@ -180,6 +189,7 @@ function ReviewAllProposalsContent({
   canExport,
   opensInSheet,
   pinOffset,
+  proposalTemplate,
   filters,
   categories,
   allProposals,
@@ -268,9 +278,10 @@ function ReviewAllProposalsContent({
           />
           {canExport && exportEnabled && (
             <FilterBarActions>
-              <ExportProposalsButton
+              <ReviewProposalsExportAction
                 processInstanceId={processInstanceId}
-                isListEmpty={totalProposalCount === 0}
+                proposalTemplate={proposalTemplate}
+                proposalCount={totalProposalCount}
               />
             </FilterBarActions>
           )}

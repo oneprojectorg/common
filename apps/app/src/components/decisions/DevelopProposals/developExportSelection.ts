@@ -1,6 +1,7 @@
 import type { ProposalTemplateSchema } from '@op/common/client';
 
 import {
+  DEFAULT_CHOSEN_PROPOSAL_EXPORT_FIELD_KEYS,
   type ProposalExportFieldsChoice,
   getExportedProposalFieldKeys,
 } from '../proposalExportFields';
@@ -19,7 +20,7 @@ export const DEFAULT_DEVELOP_EXPORT_SELECTION: DevelopExportSelection = {
   includeSources: true,
   includeReviews: true,
   proposalFieldsChoice: 'all',
-  chosenProposalFieldKeys: new Set(['title', 'description']),
+  chosenProposalFieldKeys: DEFAULT_CHOSEN_PROPOSAL_EXPORT_FIELD_KEYS,
 };
 
 /** A contributing proposal always carries all its fields. */

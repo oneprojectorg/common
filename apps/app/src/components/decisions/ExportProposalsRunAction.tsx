@@ -1,7 +1,6 @@
 'use client';
 
 import { Button } from '@op/sense/Button';
-import type { ComponentProps } from 'react';
 import { LuArrowDownToLine, LuDownload, LuTriangleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -13,14 +12,10 @@ import type {
   ExportProposalsRunState,
 } from './useExportProposalsRun';
 
-type ButtonVariant = ComponentProps<typeof Button>['variant'];
-
 interface ExportProposalsRunActionProps {
   run: ExportProposalsRunState;
   input: ExportProposalsRunInput;
   label: string;
-  isStartDisabled?: boolean;
-  variant?: ButtonVariant;
 }
 
 // A link, not an automatic download: the file arrives in the background, and a
@@ -29,19 +24,14 @@ export const ExportProposalsRunAction = ({
   run,
   input,
   label,
-  isStartDisabled = false,
-  variant = 'default',
 }: ExportProposalsRunActionProps) => {
   if (run.status === 'unreadable') {
-    return (
-      <ExportStatusUnreadableButton variant={variant} onRetry={run.retry} />
-    );
+    return <ExportStatusUnreadableButton onRetry={run.retry} />;
   }
 
   if (run.status === 'completed') {
     return (
       <CompletedExportAction
-        variant={variant}
         signedUrl={run.signedUrl}
         fileName={run.fileName}
         isRetrying={run.isRetrying}
@@ -51,15 +41,7 @@ export const ExportProposalsRunAction = ({
     );
   }
 
-  return (
-    <StartExportButton
-      run={run}
-      input={input}
-      label={label}
-      isDisabled={isStartDisabled}
-      variant={variant}
-    />
-  );
+  return <StartExportButton run={run} input={input} label={label} />;
 };
 
 // Not a toast: the toast is gone when the admin opens the file.
@@ -90,14 +72,10 @@ const StartExportButton = ({
   run,
   input,
   label,
-  isDisabled,
-  variant,
 }: {
   run: Extract<ExportProposalsRunState, { status: 'idle' | 'running' }>;
   input: ExportProposalsRunInput;
   label: string;
-  isDisabled: boolean;
-  variant: ButtonVariant;
 }) => {
   const t = useTranslations();
 
@@ -116,9 +94,8 @@ const StartExportButton = ({
         {isRunning ? runningLabel : ''}
       </span>
       <Button
-        variant={variant}
         // Not `loading` while running: the spinner would hide the progress label.
-        disabled={isDisabled || isRunning}
+        disabled={isRunning}
         loading={run.isStarting}
         aria-busy={isRunning}
         onClick={() => start?.(input)}
@@ -131,14 +108,12 @@ const StartExportButton = ({
 };
 
 const CompletedExportAction = ({
-  variant,
   signedUrl,
   fileName,
   isRetrying,
   onRetry,
   onTaken,
 }: {
-  variant: ButtonVariant;
   signedUrl?: string;
   fileName?: string;
   isRetrying: boolean;
@@ -162,7 +137,6 @@ const CompletedExportAction = ({
       <>
         {announcement}
         <Button
-          variant={variant}
           onClick={() => {
             void onRetry();
           }}
@@ -182,7 +156,6 @@ const CompletedExportAction = ({
     <>
       {announcement}
       <ButtonLink
-        variant={variant}
         // Cross-origin, so `download` only names the file.
         // `exportDownloadOptions` is what forces the save.
         href={signedUrl}
@@ -198,17 +171,11 @@ const CompletedExportAction = ({
   );
 };
 
-const ExportStatusUnreadableButton = ({
-  variant,
-  onRetry,
-}: {
-  variant: ButtonVariant;
-  onRetry: () => void;
-}) => {
+const ExportStatusUnreadableButton = ({ onRetry }: { onRetry: () => void }) => {
   const t = useTranslations();
 
   return (
-    <Button variant={variant} onClick={onRetry}>
+    <Button onClick={onRetry}>
       <LuTriangleAlert aria-hidden />
       {t('Try again')}
     </Button>

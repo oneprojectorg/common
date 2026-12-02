@@ -226,6 +226,11 @@ test.describe('Proposals CSV export', () => {
     });
     await expect(exportButton).toBeEnabled();
     await exportButton.click();
+    // The trigger opens the options dialog; its footer action starts the run.
+    await authenticatedPage
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Export', exact: true })
+      .click();
 
     // The transient Preparing.../Generating... labels are deliberately not
     // asserted: a run that settles quickly can pass through both before
@@ -288,10 +293,10 @@ test.describe('Proposals CSV export', () => {
     // query's own order, which is not the order they were seeded in.
     const exported = rows.find((row) => row['Proposal ID'] === inFilter.id);
 
+    // "All fields" sends the listed fields, and Currency is not one of them.
     expect(exported).toMatchObject({
       Title: 'Community Garden Project',
       Budget: '8000',
-      Currency: 'USD',
       Categories: 'Environment',
     });
 

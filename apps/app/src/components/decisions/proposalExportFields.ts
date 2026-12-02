@@ -19,6 +19,10 @@ export interface ListedProposalExportField {
 
 export type ProposalExportFieldsChoice = 'all' | 'chosen';
 
+/** The fields checked the first time an admin chooses fields. */
+export const DEFAULT_CHOSEN_PROPOSAL_EXPORT_FIELD_KEYS: ReadonlySet<string> =
+  new Set(['title', 'description']);
+
 /** Checked and disabled in the field list. */
 const LOCKED_FIELD_KEYS: ReadonlySet<string> =
   new Set<ProposalExportFixedFieldKey>(['title']);

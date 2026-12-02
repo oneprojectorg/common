@@ -12,14 +12,18 @@ import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import type { ProposalExportFieldsChoice } from './proposalExportFields';
+import {
+  type ListedProposalExportField,
+  type ProposalExportFieldsChoice,
+  getChosenProposalExportFieldKeys,
+} from './proposalExportFields';
 
 interface ExportProposalDetailsFieldProps {
   value: ProposalExportFieldsChoice;
   onValueChange: (value: ProposalExportFieldsChoice) => void;
-  fieldCount: number;
-  /** Shown while the value is `chosen`. */
-  chosenCount: number;
+  fields: ListedProposalExportField[];
+  /** Counted while the value is `chosen`. */
+  chosenKeys: ReadonlySet<string>;
   /** Translated line under the select that says whose fields these are. */
   hint: string;
   disabled: boolean;
@@ -28,8 +32,8 @@ interface ExportProposalDetailsFieldProps {
 export const ExportProposalDetailsField = ({
   value,
   onValueChange,
-  fieldCount,
-  chosenCount,
+  fields,
+  chosenKeys,
   hint,
   disabled,
 }: ExportProposalDetailsFieldProps) => {
@@ -41,7 +45,7 @@ export const ExportProposalDetailsField = ({
     {
       value: 'all',
       label: t('decisions.proposals.exportAllFieldsOption', {
-        count: fieldCount,
+        count: fields.length,
       }),
     },
     {
@@ -49,7 +53,10 @@ export const ExportProposalDetailsField = ({
       label:
         value === 'chosen'
           ? t('decisions.proposals.exportChosenFieldsOption', {
-              count: chosenCount,
+              count: getChosenProposalExportFieldKeys({
+                fields,
+                chosenKeys,
+              }).length,
             })
           : t('decisions.proposals.exportChooseFieldsOption'),
     },
