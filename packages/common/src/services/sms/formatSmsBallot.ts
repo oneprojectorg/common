@@ -8,7 +8,7 @@ const showHint = (onLine: boolean): string =>
     : 'Text SHOW to see your other decisions.';
 
 export const formatSmsBallotSubmitted = (onLine: boolean): string =>
-  `Your ballot is in. One ballot per person. However, your vote is never public. ${showHint(onLine)}`;
+  `Congratulations - your ballot is in! One ballot per person, and your vote is never public. ${showHint(onLine)}`;
 export const formatSmsBallotAlreadySubmitted = (onLine: boolean): string =>
   `Your ballot is already in. One ballot per person. ${showHint(onLine)}`;
 export const formatSmsBallotEmptySubmit = (slug?: string | null): string =>

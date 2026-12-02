@@ -212,7 +212,7 @@ describe('pick changes', () => {
 describe('submit replies', () => {
   it('given the shared number, then each submit reply points at SHOW for the other decisions', () => {
     expect(formatSmsBallotSubmitted(false)).toBe(
-      'Your ballot is in. One ballot per person. However, your vote is never public. Text SHOW to see your other decisions.',
+      'Congratulations - your ballot is in! One ballot per person, and your vote is never public. Text SHOW to see your other decisions.',
     );
     expect(formatSmsBallotAlreadySubmitted(false)).toBe(
       'Your ballot is already in. One ballot per person. Text SHOW to see your other decisions.',
@@ -221,7 +221,7 @@ describe('submit replies', () => {
 
   it("given the decision's own line where SHOW describes this decision, then the hint promises its status instead", () => {
     expect(formatSmsBallotSubmitted(true)).toBe(
-      "Your ballot is in. One ballot per person. However, your vote is never public. Text SHOW for this decision's status.",
+      "Congratulations - your ballot is in! One ballot per person, and your vote is never public. Text SHOW for this decision's status.",
     );
     expect(formatSmsBallotAlreadySubmitted(true)).toBe(
       "Your ballot is already in. One ballot per person. Text SHOW for this decision's status.",
