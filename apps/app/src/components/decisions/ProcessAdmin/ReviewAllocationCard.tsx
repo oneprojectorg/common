@@ -244,7 +244,7 @@ function ReviewAllocation({
   );
 }
 
-function getReviewAllocationMode(
+export function getReviewAllocationMode(
   rules: PhaseRules,
   reviewsConfig: ReviewsConfig,
 ): ReviewAllocationMode {

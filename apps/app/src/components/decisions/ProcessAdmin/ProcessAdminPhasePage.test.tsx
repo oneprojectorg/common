@@ -58,6 +58,12 @@ const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
   };
 });
 
+type AssignmentsData = {
+  reviewers: { submittedCount: number }[];
+  eligibleReviewers: never[];
+  proposals: never[];
+};
+
 vi.mock('@op/api/client', () => ({
   trpc: {
     useUtils: () => ({}),
@@ -84,18 +90,17 @@ vi.mock('@op/api/client', () => ({
       listPhaseReviewAssignments: {
         useSuspenseQuery: (
           _input: unknown,
-          options: {
-            select: (data: {
-              reviewers: { submittedCount: number }[];
-            }) => unknown;
-          },
-        ) => [
-          options.select({
+          options?: { select: (data: AssignmentsData) => unknown },
+        ) => {
+          const data: AssignmentsData = {
             reviewers: query.submittedCounts.map((submittedCount) => ({
               submittedCount,
             })),
-          }),
-        ],
+            eligibleReviewers: [],
+            proposals: [],
+          };
+          return [options ? options.select(data) : data];
+        },
       },
       updatePhase: {
         useMutation: (hook: SaveHook) => {
@@ -1602,6 +1607,41 @@ describe('ProcessAdminPhasePage', () => {
         .hasAttribute('disabled'),
     ).toBe(true);
   });
+
+  it('lists the reviewers to assign by hand on the current phase set to manual', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phases = [
+      { ...review, rules: { reviews: { submit: true, policy: 'none' } } },
+      vote,
+    ];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
+
+    expect(screen.getByText('No reviewers yet')).toBeTruthy();
+  });
+
+  it.each<[string, string, string | null, 'none' | undefined]>([
+    ['a draft', 'draft', null, 'none'],
+    ['a phase not set to manual', 'published', 'review', undefined],
+  ])(
+    'keeps the reviewers tab a placeholder on %s',
+    (_, status, currentStateId, policy) => {
+      query.status = status;
+      query.currentStateId = currentStateId;
+      query.phases = [
+        { ...review, rules: { reviews: { submit: true, policy } } },
+        vote,
+      ];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
+
+      expect(screen.queryByText('No reviewers yet')).toBeNull();
+      expect(screen.getByText('Coming soon')).toBeTruthy();
+    },
+  );
 });
 
 const dateButton = (title: string) =>
