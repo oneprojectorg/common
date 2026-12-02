@@ -14,6 +14,13 @@ const categoryAssignmentSchema = z.object({
   reviewerProfileId: z.string().uuid(),
 });
 
+// Mirrors an entry of `proposalExportReviewFieldsSchema` in `@op/common`, which
+// this package cannot import. `exportProposals` stops compiling if they drift.
+const proposalExportReviewFieldSchema = z.object({
+  key: z.string().min(1).max(200),
+  phaseId: z.string().min(1).max(200).optional(),
+});
+
 export const Events = {
   // Carries only the item ref: the workflow resolves the item's current text
   // and attachments itself at review time. Snapshotting content into the
@@ -53,6 +60,7 @@ export const Events = {
       processInstanceId: z.string().uuid(),
       userId: z.string().uuid(),
       format: z.enum(['csv']),
+      reviewFields: z.array(proposalExportReviewFieldSchema).max(50).optional(),
     }),
   },
   personalDataExportRequested: {

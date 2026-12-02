@@ -1,13 +1,17 @@
 import {
+  NotFoundError,
   assertUserByAuthId,
   exportFileName,
   exportFilePath,
   exportStatusCacheKey,
+  listProposalExportRows,
   listProposalsForExport,
   generateProposalsCsv,
   uploadExportFile,
 } from '@op/common';
 import { Channels } from '@op/common/realtime';
+import { OPURLConfig } from '@op/core';
+import { db } from '@op/db/client';
 import { Events, inngest } from '@op/events';
 
 import { runExportJob } from './runExportJob';
@@ -21,7 +25,7 @@ export const exportProposals = inngest.createFunction(
   { event: proposalExportRequested.name },
   async ({ event, step }) => {
     // Validate event data
-    const { exportId, processInstanceId, userId, format } =
+    const { exportId, processInstanceId, userId, format, reviewFields } =
       proposalExportRequested.schema.parse(event.data);
 
     return runExportJob({
@@ -41,6 +45,17 @@ export const exportProposals = inngest.createFunction(
 
             await assertUserByAuthId(userId);
 
+            const processInstance = await db.query.processInstances.findFirst({
+              where: { id: processInstanceId },
+              columns: {},
+              with: { profile: { columns: { slug: true } } },
+            });
+            const processProfileSlug = processInstance?.profile?.slug;
+            if (!processProfileSlug) {
+              throw new NotFoundError('Process profile', processInstanceId);
+            }
+            const appUrl = OPURLConfig('APP').ENV_URL;
+
             // Unfiltered on purpose: every non-draft proposal in the current
             // phase, so every admin gets the same file.
             const { proposals, total, truncated } =
@@ -49,9 +64,23 @@ export const exportProposals = inngest.createFunction(
                 userId,
               });
 
+            const { rows, reviewPhases, includePhasesWithoutReviews } =
+              await listProposalExportRows({
+                processInstanceId,
+                proposals,
+                reviewFields,
+              });
+            const proposalUrlPrefix = `${appUrl}/decisions/${processProfileSlug}/proposal`;
+
             return {
               content: await generateProposalsCsv({
-                rows: proposals.map((proposal) => ({ proposal })),
+                rows,
+                reviewPhases,
+                includePhasesWithoutReviews,
+                getProposalUrl: (proposalProfileId) =>
+                  `${proposalUrlPrefix}/${proposalProfileId}`,
+                getProposalReviewsUrl: (proposalProfileId) =>
+                  `${proposalUrlPrefix}/${proposalProfileId}/reviews`,
               }),
               extension: 'csv',
               mimeType: 'text/csv',

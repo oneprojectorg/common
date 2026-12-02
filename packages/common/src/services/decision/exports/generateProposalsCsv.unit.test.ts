@@ -1,11 +1,13 @@
 import { parse } from 'csv-parse/sync';
 import { describe, expect, it } from 'vitest';
 
-import type { ProposalTemplateSchema } from '../types';
+import type { ProposalTemplateSchema, RubricTemplateSchema } from '../types';
 import {
+  type ProposalExportRow,
   type ProposalForExport,
   generateProposalsCsv,
 } from './generateProposalsCsv';
+import type { ReviewPhaseForExport } from './listReviewAnswersForExport';
 
 /**
  * The Simple Voting template, trimmed to the fields the CSV reads. The long
@@ -63,8 +65,83 @@ const makeProposal = (
   overrides: Partial<ProposalForExport> = {},
 ): ProposalForExport => ({ ...baseProposal, ...overrides });
 
+const rubric: RubricTemplateSchema = {
+  type: 'object',
+  properties: {
+    topic: {
+      type: 'array',
+      title: 'Topic',
+      'x-format': 'dropdown',
+      items: {
+        type: 'string',
+        oneOf: [
+          { const: 'topic-parks', title: 'Parks' },
+          { const: 'topic-roads', title: 'Roads' },
+          { const: 'topic-library', title: 'Library' },
+        ],
+      },
+    },
+    feasible: {
+      type: 'string',
+      title: 'Feasible',
+      'x-format': 'dropdown',
+      oneOf: [
+        { const: 'yes', title: 'Yes' },
+        { const: 'no', title: 'No' },
+      ],
+    },
+    notes: { type: 'string', title: 'Notes' },
+  },
+  'x-field-order': ['feasible', 'topic', 'notes'],
+};
+
+const makeReviewPhase = (
+  overrides: Partial<ReviewPhaseForExport> = {},
+): ReviewPhaseForExport => ({
+  phaseId: 'review',
+  name: 'Review',
+  rubricTemplate: rubric,
+  fieldKeys: ['feasible', 'topic', 'notes'],
+  ...overrides,
+});
+
+const makeRow = (
+  overrides: Partial<ProposalExportRow> = {},
+): ProposalExportRow => ({
+  proposal: makeProposal(),
+  reviews: [],
+  hasSubmittedReview: false,
+  sources: [],
+  ...overrides,
+});
+
+const getProposalUrl = (proposalProfileId: string) =>
+  `https://app.example.test/decisions/sample-process/proposal/${proposalProfileId}`;
+
+const getProposalReviewsUrl = (proposalProfileId: string) =>
+  `${getProposalUrl(proposalProfileId)}/reviews`;
+
+const generateCsvFromRows = ({
+  rows,
+  reviewPhases = [],
+  includePhasesWithoutReviews = false,
+}: {
+  rows: ProposalExportRow[];
+  reviewPhases?: ReviewPhaseForExport[];
+  includePhasesWithoutReviews?: boolean;
+}) =>
+  generateProposalsCsv({
+    rows,
+    reviewPhases,
+    includePhasesWithoutReviews,
+    getProposalUrl,
+    getProposalReviewsUrl,
+  });
+
 const generateCsv = (proposals: ProposalForExport[]) =>
-  generateProposalsCsv({ rows: proposals.map((proposal) => ({ proposal })) });
+  generateCsvFromRows({
+    rows: proposals.map((proposal) => makeRow({ proposal })),
+  });
 
 /**
  * Reads the fully-quoted CSV `csv-stringify` emits under `{ quoted: true }`.
@@ -735,5 +812,343 @@ describe('generateProposalsCsv custom field named like a fixed column', () => {
 
     expect(row['Code']).toBe('214');
     expect(row['Code (Code)']).toBe('custom answer');
+  });
+});
+
+describe('generateProposalsCsv header row', () => {
+  const proposalColumns = [
+    'Proposal ID',
+    'Code',
+    'Title',
+    'Description',
+    'Budget',
+    'Currency',
+    'Categories',
+    'Address',
+    'Latitude',
+    'Longitude',
+    'Status',
+    'Submitted By',
+    'Profile ID',
+    'Likes',
+    'Comments',
+    'Followers',
+    'Created At',
+    'Updated At',
+  ];
+
+  it('writes the proposal columns and custom fields, then the proposal links, then one column per requested rubric field, then the review links', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [{ phaseId: 'review', answers: { feasible: 'yes' } }],
+        }),
+      ],
+      reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible', 'notes'] })],
+    });
+
+    const [headers = []] = parseCsv(csv);
+    expect(headers).toEqual([
+      ...proposalColumns,
+      'Proposal summary',
+      'Proposal Link',
+      'Contributing Proposal Links',
+      'Review: Feasible',
+      'Review: Notes',
+      'Review Links',
+    ]);
+  });
+
+  it('keeps the proposal columns and custom fields in place, and appends only the three link columns, when nothing is reviewed or developed', async () => {
+    const csv = await generateCsv([
+      makeProposal({
+        shortCode: 214,
+        proposalData: { category: [], attachmentIds: [] },
+        documentContent: {
+          type: 'json',
+          fragments: {
+            summary: paragraph('Protected lanes from 1st to 9th.'),
+          },
+        },
+      }),
+    ]);
+
+    const [headers = [], values = []] = parseCsv(csv);
+    expect(headers).toEqual([
+      ...proposalColumns,
+      'Proposal summary',
+      'Proposal Link',
+      'Contributing Proposal Links',
+      'Review Links',
+    ]);
+    expect(values.slice(0, proposalColumns.length + 1)).toEqual([
+      'proposal-1',
+      '214',
+      'Bike lanes on Main St',
+      'Protected lanes from 1st to 9th.',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      'submitted',
+      'Ada Lovelace',
+      'profile-1',
+      '0',
+      '0',
+      '0',
+      '2026-01-01T00:00:00.000Z',
+      '2026-01-01T00:00:00.000Z',
+      'Protected lanes from 1st to 9th.',
+    ]);
+  });
+});
+
+describe('generateProposalsCsv link columns', () => {
+  it('links the row, each contributing proposal in the given order, and the reviews pages of those with a submitted review', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          proposal: makeProposal({ profileId: 'profile-7' }),
+          hasSubmittedReview: true,
+          sources: [
+            {
+              id: 'source-b',
+              profileId: 'profile-b',
+              reviews: [],
+              hasSubmittedReview: true,
+            },
+            {
+              id: 'source-a',
+              profileId: 'profile-a',
+              reviews: [],
+              hasSubmittedReview: false,
+            },
+          ],
+        }),
+      ],
+    });
+
+    const row = parseSingleRow(csv);
+    expect(row['Proposal Link']).toBe(
+      'https://app.example.test/decisions/sample-process/proposal/profile-7',
+    );
+    expect(row['Contributing Proposal Links']).toBe(
+      [
+        'https://app.example.test/decisions/sample-process/proposal/profile-b',
+        'https://app.example.test/decisions/sample-process/proposal/profile-a',
+      ].join(', '),
+    );
+    expect(row['Review Links']).toBe(
+      [
+        'https://app.example.test/decisions/sample-process/proposal/profile-7/reviews',
+        'https://app.example.test/decisions/sample-process/proposal/profile-b/reviews',
+      ].join(', '),
+    );
+  });
+
+  it('leaves the link and review answer cells empty for a proposal without sources or submitted reviews', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [{ phaseId: 'review', answers: { feasible: 'yes' } }],
+          hasSubmittedReview: true,
+          sources: [
+            {
+              id: 'source-a',
+              profileId: 'profile-a',
+              reviews: [],
+              hasSubmittedReview: true,
+            },
+          ],
+        }),
+        makeRow({
+          proposal: makeProposal({ id: 'proposal-2', profileId: 'profile-2' }),
+        }),
+      ],
+      reviewPhases: [makeReviewPhase()],
+    });
+
+    const [headers = [], , secondRow = []] = parseCsv(csv);
+    const getCell = (header: string) => secondRow[headers.indexOf(header)];
+    expect(getCell('Contributing Proposal Links')).toBe('');
+    expect(getCell('Review: Feasible')).toBe('');
+    expect(getCell('Review Links')).toBe('');
+  });
+});
+
+describe('generateProposalsCsv review answer columns', () => {
+  it('writes a multi-select answer as its option titles', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [
+            {
+              phaseId: 'review',
+              answers: { topic: ['topic-parks', 'topic-roads'] },
+            },
+          ],
+        }),
+      ],
+      reviewPhases: [makeReviewPhase()],
+    });
+
+    expect(parseSingleRow(csv)['Review: Topic']).toBe('Parks, Roads');
+  });
+
+  it('joins the distinct answers of two reviewers into one cell', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [
+            {
+              phaseId: 'review',
+              answers: {
+                feasible: 'yes',
+                topic: ['topic-parks', 'topic-roads'],
+                notes: 'Needs a site visit.',
+              },
+            },
+            {
+              phaseId: 'review',
+              answers: {
+                feasible: 'no',
+                topic: ['topic-roads', 'topic-library'],
+                notes: 'Cost is too high.',
+              },
+            },
+          ],
+        }),
+      ],
+      reviewPhases: [makeReviewPhase()],
+    });
+
+    const row = parseSingleRow(csv);
+    expect(row['Review: Feasible']).toBe('Yes, No');
+    expect(row['Review: Topic']).toBe('Parks, Roads, Library');
+    expect(row['Review: Notes']).toBe('Needs a site visit.\nCost is too high.');
+  });
+
+  it('keeps the answers of two phases in their own columns, also when the phases share a name', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [
+            { phaseId: 'review', answers: { feasible: 'yes' } },
+            { phaseId: 'review-2', answers: { feasible: 'no' } },
+          ],
+        }),
+      ],
+      reviewPhases: [
+        makeReviewPhase(),
+        makeReviewPhase({ phaseId: 'review-2' }),
+      ],
+    });
+
+    const [headers = []] = parseCsv(csv);
+    expect(new Set(headers).size).toBe(headers.length);
+
+    const row = parseSingleRow(csv);
+    expect(row['Review: Feasible']).toBe('Yes');
+    expect(row['Review: Feasible (review-2.feasible)']).toBe('No');
+  });
+
+  it('adds no columns for a phase without a submitted review when the fields are not named, so the file is the same as before when no phase has one', async () => {
+    const reviewPhases = [
+      makeReviewPhase(),
+      makeReviewPhase({ phaseId: 'voting', name: 'Voting' }),
+    ];
+
+    const [headers = []] = parseCsv(
+      await generateCsvFromRows({
+        rows: [
+          makeRow({
+            reviews: [{ phaseId: 'review', answers: { feasible: 'yes' } }],
+          }),
+        ],
+        reviewPhases,
+      }),
+    );
+    expect(headers).toContain('Review: Feasible');
+    expect(headers.some((header) => header.startsWith('Voting:'))).toBe(false);
+
+    expect(await generateCsvFromRows({ rows: [makeRow()], reviewPhases })).toBe(
+      await generateCsv([makeProposal()]),
+    );
+  });
+
+  it('adds empty columns for a phase without a submitted review when the fields are named', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [{ phaseId: 'review', answers: { feasible: 'yes' } }],
+        }),
+      ],
+      reviewPhases: [
+        makeReviewPhase(),
+        makeReviewPhase({
+          phaseId: 'voting',
+          name: 'Voting',
+          fieldKeys: ['feasible'],
+        }),
+      ],
+      includePhasesWithoutReviews: true,
+    });
+
+    const row = parseSingleRow(csv);
+    expect(row['Review: Feasible']).toBe('Yes');
+    expect(row['Voting: Feasible']).toBe('');
+  });
+
+  it('writes an answer whose shape the rubric does not expect as raw text, not as an empty cell', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [
+            { phaseId: 'review', answers: { feasible: { unexpected: true } } },
+          ],
+        }),
+      ],
+      reviewPhases: [makeReviewPhase()],
+    });
+
+    expect(parseSingleRow(csv)['Review: Feasible']).toBe('{"unexpected":true}');
+  });
+
+  it('writes the answers of a developed proposal first, then those of each source in edge order', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [
+            { phaseId: 'review', answers: { topic: ['topic-library'] } },
+          ],
+          sources: [
+            {
+              id: 'source-a',
+              profileId: 'profile-a',
+              reviews: [
+                { phaseId: 'review', answers: { topic: ['topic-roads'] } },
+              ],
+              hasSubmittedReview: true,
+            },
+            {
+              id: 'source-b',
+              profileId: 'profile-b',
+              reviews: [
+                {
+                  phaseId: 'review',
+                  answers: { topic: ['topic-parks', 'topic-library'] },
+                },
+              ],
+              hasSubmittedReview: true,
+            },
+          ],
+        }),
+      ],
+      reviewPhases: [makeReviewPhase()],
+    });
+
+    expect(parseSingleRow(csv)['Review: Topic']).toBe('Library, Roads, Parks');
   });
 });

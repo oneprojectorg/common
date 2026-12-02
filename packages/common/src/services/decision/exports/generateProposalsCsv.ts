@@ -13,6 +13,7 @@ import {
   normalizeProposalCategories,
   type ProposalData,
   parseProposalData,
+  schemaHasOptions,
 } from '../proposalDataSchema';
 import {
   collectProposalBodyDoc,
@@ -22,6 +23,10 @@ import {
 import type { Proposal } from '../schemas/proposal';
 import { tiptapDocToPlainText } from '../tiptapDocToPlainText';
 import type { ProposalTemplateSchema, XFormatPropertySchema } from '../types';
+import type {
+  ReviewPhaseForExport,
+  SubmittedReviewAnswers,
+} from './listReviewAnswersForExport';
 
 /**
  * The fields of a listed proposal that the export reads. `submittedBy` and
@@ -50,9 +55,21 @@ export type ProposalForExport = Pick<
   documentContent?: ProposalDocumentContent;
 };
 
-/** One exported proposal. */
+// A subset of the proposal on purpose: widening a source to the full proposal
+// later must not break the writer.
+type ProposalExportSource = Pick<Proposal, 'id' | 'profileId'> & {
+  reviews: SubmittedReviewAnswers[];
+  hasSubmittedReview: boolean;
+};
+
+/** One exported proposal with the reviews and sources that belong to it. */
 export interface ProposalExportRow {
   proposal: ProposalForExport;
+  /** The proposal's own submitted reviews, in the requested phases. */
+  reviews: SubmittedReviewAnswers[];
+  hasSubmittedReview: boolean;
+  /** The sources of a developed proposal, oldest edge first. */
+  sources: ProposalExportSource[];
 }
 
 /**
@@ -280,11 +297,17 @@ function resolveCustomFieldValues(
 function buildProposalRow({
   row,
   customFieldColumns,
+  reviewAnswerColumns,
+  getProposalUrl,
+  getProposalReviewsUrl,
 }: {
   row: ProposalExportRow;
   customFieldColumns: CustomFieldColumn[];
+  reviewAnswerColumns: ReviewAnswerColumn[];
+  getProposalUrl: (proposalProfileId: string) => string;
+  getProposalReviewsUrl: (proposalProfileId: string) => string;
 }) {
-  const { proposal: p } = row;
+  const { proposal: p, sources } = row;
   const snapshot = parseProposalData(p.proposalData);
   const documentContent = p.documentContent;
   const proposalTemplate = p.proposalTemplate ?? null;
@@ -338,6 +361,21 @@ function buildProposalRow({
       overrides,
       customFieldColumns,
     ),
+    'Proposal Link': getProposalUrl(p.profileId),
+    'Contributing Proposal Links': sources
+      .map((source) => getProposalUrl(source.profileId))
+      .join(', '),
+    ...resolveReviewAnswerValues({
+      columns: reviewAnswerColumns,
+      reviews: getRowReviews(row),
+    }),
+    'Review Links': [
+      { profileId: p.profileId, hasSubmittedReview: row.hasSubmittedReview },
+      ...sources,
+    ]
+      .filter((proposal) => proposal.hasSubmittedReview)
+      .map((proposal) => getProposalReviewsUrl(proposal.profileId))
+      .join(', '),
   };
 }
 
@@ -412,6 +450,101 @@ function claimUniqueHeader({
   return uniqueHeader;
 }
 
+/** One CSV column for a rubric field of one phase. */
+interface ReviewAnswerColumn {
+  key: string;
+  header: string;
+  phaseId: string;
+  fieldKey: string;
+  fieldSchema: XFormatPropertySchema | undefined;
+}
+
+/**
+ * One column per requested rubric field, in rubric field order, for each phase.
+ * Unless `includePhasesWithoutReviews`, a phase without a submitted review
+ * among the exported proposals gets no columns.
+ */
+function collectReviewAnswerColumns({
+  rows,
+  reviewPhases,
+  includePhasesWithoutReviews,
+  usedHeaders,
+}: {
+  rows: ProposalExportRow[];
+  reviewPhases: ReviewPhaseForExport[];
+  includePhasesWithoutReviews: boolean;
+  usedHeaders: Set<string>;
+}): ReviewAnswerColumn[] {
+  const reviewedPhaseIds = new Set(
+    rows.flatMap(getRowReviews).map((review) => review.phaseId),
+  );
+
+  return reviewPhases
+    .filter(
+      (phase) =>
+        includePhasesWithoutReviews || reviewedPhaseIds.has(phase.phaseId),
+    )
+    .flatMap((phase) => {
+      const properties = phase.rubricTemplate.properties ?? {};
+      return phase.fieldKeys.map((fieldKey) => ({
+        phaseId: phase.phaseId,
+        fieldKey,
+        fieldSchema: properties[fieldKey],
+        header: claimUniqueHeader({
+          header: `${phase.name}: ${getSchemaFieldTitle(properties[fieldKey], fieldKey)}`,
+          suffix: `${phase.phaseId}.${fieldKey}`,
+          usedHeaders,
+        }),
+      }));
+    })
+    .map((column, index) => ({ ...column, key: `review:${index}` }));
+}
+
+/** A developed proposal's own reviews, then the reviews of each source in edge order. */
+function getRowReviews(row: ProposalExportRow): SubmittedReviewAnswers[] {
+  return [...row.reviews, ...row.sources.flatMap((source) => source.reviews)];
+}
+
+/**
+ * Every review column's value for one proposal: the distinct answers of its
+ * reviews in that phase, with multi-select answers flattened and option
+ * values shown as their titles. A value whose shape the rubric does not
+ * expect is written as raw text, like a malformed custom field.
+ */
+function resolveReviewAnswerValues({
+  columns,
+  reviews,
+}: {
+  columns: ReviewAnswerColumn[];
+  reviews: SubmittedReviewAnswers[];
+}): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const column of columns) {
+    const texts = new Set<string>();
+    for (const review of reviews) {
+      if (
+        review.phaseId !== column.phaseId ||
+        !Object.hasOwn(review.answers, column.fieldKey)
+      ) {
+        continue;
+      }
+      const answer = review.answers[column.fieldKey];
+      const entries: unknown[] = Array.isArray(answer) ? answer : [answer];
+      for (const entry of entries) {
+        const text = formatCustomFieldValue(entry, column.fieldSchema);
+        if (text) {
+          texts.add(text);
+        }
+      }
+    }
+    // Answers picked from options are short; free answers can hold commas.
+    values[column.key] = [...texts].join(
+      schemaHasOptions(column.fieldSchema) ? ', ' : '\n',
+    );
+  }
+  return values;
+}
+
 const PROPOSAL_COLUMNS = [
   'Proposal ID',
   'Code',
@@ -433,23 +566,52 @@ const PROPOSAL_COLUMNS = [
   'Updated At',
 ];
 
+const PROPOSAL_LINK_COLUMNS = ['Proposal Link', 'Contributing Proposal Links'];
+
+const REVIEW_LINK_COLUMNS = ['Review Links'];
+
 const toFixedColumns = (headers: string[]) =>
   headers.map((header) => ({ key: header, header }));
 
 export async function generateProposalsCsv({
   rows,
+  reviewPhases,
+  includePhasesWithoutReviews,
+  getProposalUrl,
+  getProposalReviewsUrl,
 }: {
   rows: ProposalExportRow[];
+  /** The phases whose rubric has a requested field, in phase order. */
+  reviewPhases: ReviewPhaseForExport[];
+  /** Give each phase its columns even when no exported proposal has a submitted review in it. */
+  includePhasesWithoutReviews: boolean;
+  /** The app URL of a proposal, from its profile id. */
+  getProposalUrl: (proposalProfileId: string) => string;
+  /** The app URL of a proposal's reviews page, from its profile id. */
+  getProposalReviewsUrl: (proposalProfileId: string) => string;
 }): Promise<string> {
-  const usedHeaders = new Set<string>(PROPOSAL_COLUMNS);
+  const usedHeaders = new Set<string>([
+    ...PROPOSAL_COLUMNS,
+    ...PROPOSAL_LINK_COLUMNS,
+    ...REVIEW_LINK_COLUMNS,
+  ]);
   const customFieldColumns = collectCustomFieldColumns({
     proposals: rows.map((row) => row.proposal),
+    usedHeaders,
+  });
+  const reviewAnswerColumns = collectReviewAnswerColumns({
+    rows,
+    reviewPhases,
+    includePhasesWithoutReviews,
     usedHeaders,
   });
   const csvRows = rows.map((row) =>
     buildProposalRow({
       row,
       customFieldColumns,
+      reviewAnswerColumns,
+      getProposalUrl,
+      getProposalReviewsUrl,
     }),
   );
 
@@ -462,6 +624,9 @@ export async function generateProposalsCsv({
         key: customRowKey(key),
         header,
       })),
+      ...toFixedColumns(PROPOSAL_LINK_COLUMNS),
+      ...reviewAnswerColumns.map(({ key, header }) => ({ key, header })),
+      ...toFixedColumns(REVIEW_LINK_COLUMNS),
     ],
   });
 }
