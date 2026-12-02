@@ -14,11 +14,6 @@ import * as hasPendingSelectionModule from './hasPendingSelection';
 import * as lockProcessInstanceModule from './lockProcessInstance';
 import { listPhases, phaseIdOf } from './phaseHelpers';
 
-// The integration project runs with `isolate: false`, so a module-level
-// `vi.mock` would leak into every other file in the worker; these tests patch
-// with `vi.spyOn` and restore on finish. Each fixture carries a real selection
-// hold that the spy releases only for its own instance, so concurrent sweeps
-// on the shared database never complete another test's decision.
 const HELD_SCHEMA = (id: string, name: string) => ({
   id,
   version: '1.0.0',
