@@ -1,4 +1,5 @@
 import {
+  NotFoundError,
   assertUserByAuthId,
   exportFileName,
   exportFilePath,
@@ -10,6 +11,8 @@ import {
   uploadExportFile,
 } from '@op/common';
 import { Channels } from '@op/common/realtime';
+import { OPURLConfig } from '@op/core';
+import { db } from '@op/db/client';
 import { Events, inngest } from '@op/events';
 
 import { runExportJob } from './runExportJob';
@@ -42,6 +45,17 @@ export const exportProposals = inngest.createFunction(
             }
 
             await assertUserByAuthId(userId);
+
+            const processInstance = await db.query.processInstances.findFirst({
+              where: { id: processInstanceId },
+              columns: {},
+              with: { profile: { columns: { slug: true } } },
+            });
+            const processProfileSlug = processInstance?.profile?.slug;
+            if (!processProfileSlug) {
+              throw new NotFoundError('Process profile', processInstanceId);
+            }
+            const appUrl = OPURLConfig('APP').ENV_URL;
 
             // Unfiltered on purpose: every non-draft proposal in the current
             // phase, so every admin gets the same file.
@@ -78,6 +92,8 @@ export const exportProposals = inngest.createFunction(
                 proposals,
                 reviewAnswers,
                 sourcesByProposalId,
+                getProposalUrl: (proposalProfileId) =>
+                  `${appUrl}/decisions/${processProfileSlug}/proposal/${proposalProfileId}`,
               }),
               extension: 'csv',
               mimeType: 'text/csv',

@@ -263,12 +263,14 @@ function buildProposalRow({
   reviewAnswerColumns,
   reviews,
   sources,
+  getProposalUrl,
 }: {
   p: ProposalFromList;
   customFieldColumns: CustomFieldColumn[];
   reviewAnswerColumns: ReviewAnswerColumn[];
   reviews: SubmittedReviewAnswers[];
   sources: DevelopedProposalSource[];
+  getProposalUrl: (proposalProfileId: string) => string;
 }) {
   const snapshot = parseProposalData(p.proposalData);
   const documentContent = p.documentContent;
@@ -301,8 +303,12 @@ function buildProposalRow({
   return {
     'Proposal ID': p.id,
     Code: p.shortCode ?? '',
+    Link: getProposalUrl(p.profileId),
     'Source Codes': sources
       .map((source) => source.shortCode ?? source.id)
+      .join(', '),
+    'Source Links': sources
+      .map((source) => getProposalUrl(source.profileId))
       .join(', '),
     Title: p.profile?.name || '',
     Description: getDocumentDescription(p, snapshot),
@@ -494,7 +500,9 @@ function isFreeTextField(schema: XFormatPropertySchema | undefined): boolean {
 const FIXED_COLUMNS = [
   'Proposal ID',
   'Code',
+  'Link',
   'Source Codes',
+  'Source Links',
   'Title',
   'Description',
   'Budget',
@@ -517,11 +525,14 @@ export async function generateProposalsCsv({
   proposals,
   reviewAnswers,
   sourcesByProposalId,
+  getProposalUrl,
 }: {
   proposals: ProposalFromList[];
   reviewAnswers: ReviewAnswersForExport;
   /** The sources of each developed proposal, oldest edge first. */
   sourcesByProposalId: ReadonlyMap<string, DevelopedProposalSource[]>;
+  /** The app URL of a proposal, from its profile id. */
+  getProposalUrl: (proposalProfileId: string) => string;
 }): Promise<string> {
   const usedHeaders = new Set<string>(FIXED_COLUMNS);
   const customFieldColumns = collectCustomFieldColumns({
@@ -539,6 +550,7 @@ export async function generateProposalsCsv({
       reviewAnswerColumns,
       reviews: reviewAnswers.reviewsByProposalId.get(p.id) ?? [],
       sources: sourcesByProposalId.get(p.id) ?? [],
+      getProposalUrl,
     }),
   );
 

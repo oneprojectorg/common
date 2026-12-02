@@ -91,8 +91,13 @@ describe.concurrent('listDevelopedProposalSourcesForExport', () => {
     });
 
     expect(
-      sourcesByProposalId.get(developed.id)?.map((source) => source.id),
-    ).toEqual([firstSource.id, secondSource.id]);
+      sourcesByProposalId
+        .get(developed.id)
+        ?.map(({ id, profileId }) => ({ id, profileId })),
+    ).toEqual([
+      { id: firstSource.id, profileId: firstSource.profileId },
+      { id: secondSource.id, profileId: secondSource.profileId },
+    ]);
     expect(sourcesByProposalId.has(withoutSources.id)).toBe(false);
 
     const reviewAnswers = await listReviewAnswersForExport({

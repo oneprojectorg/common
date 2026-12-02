@@ -5,6 +5,7 @@ import { EXPORT_RELATIONSHIP_QUERY_CHUNK_SIZE } from './constants';
 
 export interface DevelopedProposalSource {
   id: string;
+  profileId: string;
   shortCode: number | null;
 }
 
@@ -40,7 +41,11 @@ export const listDevelopedProposalSourcesForExport = async ({
         },
       },
       columns: { targetProposalId: true },
-      with: { sourceProposal: { columns: { id: true, shortCode: true } } },
+      with: {
+        sourceProposal: {
+          columns: { id: true, profileId: true, shortCode: true },
+        },
+      },
       orderBy: { targetProposalId: 'asc', createdAt: 'asc', id: 'asc' },
     });
 
