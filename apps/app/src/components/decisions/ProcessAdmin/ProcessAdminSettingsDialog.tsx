@@ -19,7 +19,7 @@ import { Input } from '@op/sense/Input';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { toast } from '@op/sense/Toast';
-import { type Ref, Suspense, useId, useState } from 'react';
+import { Suspense, useId, useState } from 'react';
 import { LuCopy, LuGlobe, LuSettings } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -45,14 +45,12 @@ interface ProcessAdminSettingsDialogProps {
   slug: string;
   name: string;
   instance: ProcessInstance;
-  triggerRef?: Ref<HTMLButtonElement>;
 }
 
 export function ProcessAdminSettingsDialog({
   slug,
   name,
   instance,
-  triggerRef,
 }: ProcessAdminSettingsDialogProps) {
   const t = useTranslations('decisions');
   const [section, setSection] = useState<SettingsSection>('details');
@@ -72,7 +70,7 @@ export function ProcessAdminSettingsDialog({
         }
       }}
     >
-      <DialogTrigger ref={triggerRef} render={<Button variant="outline" />}>
+      <DialogTrigger render={<Button variant="outline" />}>
         <LuSettings className="size-4" aria-hidden />
         {t('settingsAction')}
       </DialogTrigger>

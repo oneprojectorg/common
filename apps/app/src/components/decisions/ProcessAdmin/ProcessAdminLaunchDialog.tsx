@@ -27,7 +27,6 @@ interface ProcessAdminLaunchDialogProps {
   isPrivate: boolean;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  onLaunched: () => void;
 }
 
 export function ProcessAdminLaunchDialog({
@@ -36,7 +35,6 @@ export function ProcessAdminLaunchDialog({
   isPrivate,
   isOpen,
   onOpenChange,
-  onLaunched,
 }: ProcessAdminLaunchDialogProps) {
   const t = useTranslations('decisions.processAdmin');
   const posthog = usePostHog();
@@ -50,7 +48,6 @@ export function ProcessAdminLaunchDialog({
         getDecisionCommonProperties({ decisionInstanceId: instanceId }),
       );
       toast.success(t('launchSucceeded'));
-      onLaunched();
     },
   });
 

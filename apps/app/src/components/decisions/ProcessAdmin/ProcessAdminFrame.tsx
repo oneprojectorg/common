@@ -3,7 +3,7 @@
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { SidebarProvider } from '@op/sense/Sidebar';
 import { StatusBadge } from '@op/sense/StatusBadge';
-import { type ReactNode, type Ref, useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -42,15 +42,6 @@ export function ProcessAdminFrame({
   const isDraft =
     process !== undefined &&
     getProcessAdminStatus(process.instance.status) === 'draft';
-  const settingsTriggerRef = useRef<HTMLButtonElement>(null);
-  const isLaunchedHere = useRef(false);
-
-  useEffect(() => {
-    if (!isDraft && isLaunchedHere.current) {
-      isLaunchedHere.current = false;
-      settingsTriggerRef.current?.focus();
-    }
-  }, [isDraft]);
 
   return (
     <SidebarProvider
@@ -59,19 +50,9 @@ export function ProcessAdminFrame({
       className="min-h-dvh flex-col bg-background [--header-height:--spacing(14)]"
     >
       {isDraft ? (
-        <DraftTopBar
-          slug={slug}
-          instance={process.instance}
-          onLaunched={() => {
-            isLaunchedHere.current = true;
-          }}
-        />
+        <DraftTopBar slug={slug} instance={process.instance} />
       ) : (
-        <AppTopBar
-          slug={slug}
-          process={process}
-          settingsTriggerRef={settingsTriggerRef}
-        />
+        <AppTopBar slug={slug} process={process} />
       )}
       <div className="flex flex-1">
         {isDraft ? null : <SidebarNav />}
@@ -84,11 +65,9 @@ export function ProcessAdminFrame({
 function AppTopBar({
   slug,
   process,
-  settingsTriggerRef,
 }: {
   slug: string;
   process?: AdminProcess;
-  settingsTriggerRef: Ref<HTMLButtonElement>;
 }) {
   const isLive =
     process !== undefined &&
@@ -104,7 +83,6 @@ function AppTopBar({
               slug={slug}
               name={process.name}
               instance={process.instance}
-              triggerRef={settingsTriggerRef}
             />
           ) : null}
           <LocaleChooser />
@@ -118,11 +96,9 @@ function AppTopBar({
 function DraftTopBar({
   slug,
   instance,
-  onLaunched,
 }: {
   slug: string;
   instance: ProcessInstanceWithPhases;
-  onLaunched: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
 
@@ -141,11 +117,7 @@ function DraftTopBar({
           {instance.profileId ? (
             <ProcessAdminsDialog profileId={instance.profileId} />
           ) : null}
-          <ProcessAdminLaunchButton
-            slug={slug}
-            instance={instance}
-            onLaunched={onLaunched}
-          />
+          <ProcessAdminLaunchButton slug={slug} instance={instance} />
         </div>
       </div>
     </header>

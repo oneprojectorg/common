@@ -392,6 +392,8 @@ const editorHref = (phaseSlug: string) =>
 
 afterEach(() => {
   cleanup();
+  query.decisionProfile = null;
+  listeners.clear();
   query.resources = [];
   query.userProfiles = [];
   query.error = null;
@@ -1033,9 +1035,6 @@ describe('ProcessAdminOverview', () => {
     );
     expect(screen.queryByRole('button', { name: 'Launch process' })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Settings' }),
-    );
   });
 
   it('keeps the dialog and the chosen visibility when the launch fails', async () => {
@@ -1090,10 +1089,10 @@ describe('ProcessAdminOverview', () => {
     await user.keyboard('{Escape}');
 
     expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
-    const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
     expect(
-      cancel.hasAttribute('disabled') ||
-        cancel.getAttribute('aria-disabled') === 'true',
+      within(dialog)
+        .getByRole('button', { name: 'Cancel' })
+        .hasAttribute('disabled'),
     ).toBe(true);
   });
 
@@ -1135,16 +1134,6 @@ describe('ProcessAdminOverview', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(launchButton().hasAttribute('aria-disabled')).toBe(false);
-  });
-
-  it('leaves focus alone when another admin launches the draft', () => {
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
-    const { rerender } = renderOverview();
-
-    seed({ status: ProcessStatus.PUBLISHED, phases: [phase] });
-    rerender(overview());
-
-    expect(document.activeElement).toBe(document.body);
   });
 
   it('opens no launch dialog while the first phase is not ready', async () => {
