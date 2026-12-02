@@ -38,7 +38,7 @@ export const ResultsList = ({
   instanceId,
   decisionSlug,
   processCurrency,
-  display = 'full',
+  display,
 }: {
   slug: string;
   instanceId: string;
@@ -46,7 +46,7 @@ export const ResultsList = ({
   processCurrency: string;
   /** Decision profile slug for building proposal links in the new route structure */
   decisionSlug?: string;
-  display?: ResultsDisplay;
+  display: ResultsDisplay;
 }) => {
   const t = useTranslations();
   const openInSheet = useOpenProposalInSheet();

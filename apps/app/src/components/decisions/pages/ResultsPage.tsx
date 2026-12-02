@@ -70,9 +70,11 @@ interface ResultsPageInstance {
 function ResultsPageLegacy({
   instanceId,
   profileSlug,
+  display,
 }: {
   instanceId: string;
   profileSlug: string;
+  display: ResultsDisplay;
 }) {
   const [instance] = trpc.decision.getLegacyInstance.useSuspenseQuery({
     instanceId,
@@ -81,6 +83,7 @@ function ResultsPageLegacy({
     <ResultsPageContent
       instanceId={instanceId}
       profileSlug={profileSlug}
+      display={display}
       instance={instance}
       isLegacy
     />
@@ -91,7 +94,7 @@ export function ResultsPage({
   instanceId,
   profileSlug,
   decisionSlug,
-  display = 'full',
+  display,
   useLegacy = false,
   pinOffset,
 }: {
@@ -100,7 +103,7 @@ export function ResultsPage({
   profileSlug: string;
   /** Decision profile slug (e.g. "pp-decides-season-5") — used for building proposal links in the new route structure */
   decisionSlug?: string;
-  display?: ResultsDisplay;
+  display: ResultsDisplay;
   /** Use legacy getInstance endpoint (for /profile/[slug]/decisions/[id] route) */
   useLegacy?: boolean;
   /** Sticky filter-bar pin offset, forwarded to ProposalsList. */
@@ -108,7 +111,11 @@ export function ResultsPage({
 }) {
   if (useLegacy) {
     return (
-      <ResultsPageLegacy instanceId={instanceId} profileSlug={profileSlug} />
+      <ResultsPageLegacy
+        instanceId={instanceId}
+        profileSlug={profileSlug}
+        display={display}
+      />
     );
   }
   const [instance] = trpc.decision.getInstance.useSuspenseQuery({ instanceId });
@@ -128,7 +135,7 @@ function ResultsPageContent({
   instanceId,
   profileSlug,
   decisionSlug,
-  display = 'full',
+  display,
   instance,
   isLegacy = false,
   pinOffset,
@@ -136,7 +143,7 @@ function ResultsPageContent({
   instanceId: string;
   profileSlug: string;
   decisionSlug?: string;
-  display?: ResultsDisplay;
+  display: ResultsDisplay;
   instance: ResultsPageInstance;
   isLegacy?: boolean;
   pinOffset?: number;

@@ -67,7 +67,7 @@ export function canEditProposals(phase: {
   return phase.rules?.proposals?.edit ?? false;
 }
 
-/** Unset shows the full entries, as results always did. */
+/** Unset shows the full entries. */
 export function getResultsDisplay(phase: {
   rules?: Pick<PhaseRules, 'results'>;
 }): ResultsDisplay {

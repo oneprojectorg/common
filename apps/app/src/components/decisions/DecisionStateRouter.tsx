@@ -45,7 +45,14 @@ function DecisionStateRouterLegacy({
   slug: string;
 }) {
   // Legacy instances are always in results phase
-  return <ResultsPage instanceId={instanceId} profileSlug={slug} useLegacy />;
+  return (
+    <ResultsPage
+      instanceId={instanceId}
+      profileSlug={slug}
+      display="full"
+      useLegacy
+    />
+  );
 }
 
 type Instance = RouterOutput['decision']['getInstance'];
