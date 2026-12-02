@@ -5,6 +5,7 @@ import {
 import type {
   PhaseReviewSettings,
   PhaseRules,
+  ResultsDisplay,
   ReviewsPolicy,
   VoterEnrolmentRule,
 } from '../schemas/types';
@@ -64,6 +65,13 @@ export function canEditProposals(phase: {
   rules?: { proposals?: { edit?: boolean } };
 }): boolean {
   return phase.rules?.proposals?.edit ?? false;
+}
+
+/** Unset shows the full entries, as results always did. */
+export function getResultsDisplay(phase: {
+  rules?: Pick<PhaseRules, 'results'>;
+}): ResultsDisplay {
+  return phase.rules?.results?.display ?? 'full';
 }
 
 /** Voting happens in this phase. */

@@ -235,7 +235,7 @@ function DecisionPage({
         instanceId={instanceId}
         profileSlug={slug}
         decisionSlug={decisionSlug}
-        display={getResultsDisplay(currentPhase?.rules)}
+        display={getResultsDisplay(currentPhase ?? {})}
         pinOffset={DECISION_VIEW_PIN_OFFSET}
       />
     );

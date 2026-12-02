@@ -69,13 +69,6 @@ export const RESULTS_DISPLAYS = ['titles', 'full'] as const;
 
 export type ResultsDisplay = (typeof RESULTS_DISPLAYS)[number];
 
-/** Unset shows the full entries, as results always did. */
-export function getResultsDisplay(
-  rules: PhaseRules | undefined,
-): ResultsDisplay {
-  return rules?.results?.display ?? 'full';
-}
-
 /**
  * A phase definition within a decision schema.
  * Each phase is a self-contained unit with its own config and optional selection pipeline.
