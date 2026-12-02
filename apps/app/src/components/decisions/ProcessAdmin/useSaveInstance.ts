@@ -1,17 +1,15 @@
 'use client';
 
-import { type RouterOutput, trpc } from '@op/api/client';
+import { trpc } from '@op/api/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 
 import { useTranslations } from '@/lib/i18n';
 
-type SavedInstance = RouterOutput['decision']['updateDecisionInstance'];
-
 /** Saves a change to the process instance, showing the saved process at once and toasting on failure. */
 export function useSaveInstance(
   slug: string,
-  { onSaved }: { onSaved?: (saved: SavedInstance) => void } = {},
+  { onSaved }: { onSaved?: (saved: { didPublish: boolean }) => void } = {},
 ) {
   const t = useTranslations('decisions.processAdmin');
   const utils = trpc.useUtils();
