@@ -14,7 +14,8 @@ export const createOrganizationRouter = router({
     .mutation(async ({ ctx, input }) => {
       const { user, logger } = ctx;
 
-      const org = await createOrganization({ data: input, user });
+      const { source, ...data } = input;
+      const org = await createOrganization({ data, user });
 
       logger.info('Organization created', {
         userId: user.id,
@@ -22,7 +23,13 @@ export const createOrganizationRouter = router({
         organizationName: org.profile.name,
       });
 
-      waitUntil(trackOrganizationSetupComplete(user.id, org.id));
+      waitUntil(
+        trackOrganizationSetupComplete({
+          userId: user.id,
+          organizationId: org.id,
+          source,
+        }),
+      );
 
       // Invalidate user cache since organization membership has changed. This should be awaited since we want to kill cache BEFORE returning
       await invalidate({

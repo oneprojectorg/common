@@ -719,11 +719,18 @@ export async function trackResultsPhaseReached(
 /**
  * Track when a user finishes setting up a new organization
  */
-export async function trackOrganizationSetupComplete(
-  userId: string,
-  organizationId: string,
-): Promise<void> {
+export async function trackOrganizationSetupComplete({
+  userId,
+  organizationId,
+  source,
+}: {
+  userId: string;
+  organizationId: string;
+  /** Where the organization was created. Omit when the client did not say. */
+  source?: string;
+}): Promise<void> {
   await trackEventWithContext(userId, 'organisation_setup_complete', {
     organization_id: organizationId,
+    source,
   });
 }

@@ -83,6 +83,7 @@ export const CreateOrganizationForm = forwardRef<
       })),
       orgAvatarImageId: profileImage?.id,
       orgBannerImageId: bannerImage?.id,
+      source: 'create_menu' as const,
     };
 
     try {
