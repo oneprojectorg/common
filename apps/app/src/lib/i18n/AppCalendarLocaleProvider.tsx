@@ -8,14 +8,13 @@ import type { ComponentProps, ReactNode } from 'react';
 
 type CalendarLocale = ComponentProps<typeof CalendarLocaleProvider>['locale'];
 
-// English and Somali (no date-fns locale) leave it unset.
 const CALENDAR_LOCALES: Record<SupportedLocale, CalendarLocale> = {
   en: undefined,
   es,
   fr,
   pt: ptBR,
   bn,
-  so: undefined,
+  so: undefined, // no date-fns locale
   ar,
   hu,
 };
