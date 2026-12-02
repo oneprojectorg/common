@@ -86,6 +86,16 @@ describe('getPhaseKindRules', () => {
       expect(getAdminPhaseKind({ ...phase, rules })).toBe(kind);
     },
   );
+
+  it('hands out a copy, so changing one phase leaves the preset alone', () => {
+    const rules = getPhaseKindRules('Collect');
+    rules.proposals = { submit: false };
+
+    expect(getPhaseKindRules('Collect').proposals).toEqual({
+      submit: true,
+      edit: true,
+    });
+  });
 });
 
 describe('getAddablePhaseKinds', () => {
@@ -115,6 +125,12 @@ describe('getAddablePhaseKinds', () => {
       'Develop',
       'Vote',
     ]);
+  });
+
+  it('still offers results when only a phase before the last has no capabilities', () => {
+    expect(getAddablePhaseKinds(phasesOf('Results', 'Vote'))).toContain(
+      'Results',
+    );
   });
 
   it('counts a reviewing phase that also takes proposals as collecting', () => {

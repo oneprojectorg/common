@@ -3,8 +3,7 @@ import type { PhaseRules } from './schemas/types';
 
 export type PhaseRulesPreset = PhaseKind | 'develop';
 
-/** The rules each kind of phase starts with, wherever it is created. The kind itself is never stored. */
-export const PHASE_KIND_RULES: Record<PhaseRulesPreset, PhaseRules> = {
+const PRESET_RULES: Record<PhaseRulesPreset, PhaseRules> = {
   submissions: {
     proposals: { submit: true, edit: true },
     voting: { submit: false },
@@ -32,3 +31,8 @@ export const PHASE_KIND_RULES: Record<PhaseRulesPreset, PhaseRules> = {
     advancement: { method: 'manual' },
   },
 };
+
+/** The rules each kind of phase starts with, wherever it is created. The kind itself is never stored. */
+export function getPresetRules(preset: PhaseRulesPreset): PhaseRules {
+  return structuredClone(PRESET_RULES[preset]);
+}

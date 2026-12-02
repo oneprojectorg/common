@@ -557,6 +557,36 @@ describe('ProcessAdminOverview', () => {
     });
   });
 
+  it('adds a develop phase once the process collects', async () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, rules: { proposals: { submit: true } } }],
+    });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Develop input' }),
+    );
+
+    expect(createPhase.mutate).toHaveBeenCalledWith(
+      {
+        instanceId: 'instance-1',
+        name: 'Develop input',
+        sortOrder: 1,
+        data: {
+          rules: {
+            proposals: { submit: false, develop: true, edit: true },
+            voting: { submit: false },
+            advancement: { method: 'manual' },
+          },
+        },
+      },
+      {},
+    );
+  });
+
   it('hides the kinds a process can have only once, and holds Develop until something collects', async () => {
     seed({
       status: ProcessStatus.DRAFT,

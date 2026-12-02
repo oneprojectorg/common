@@ -1,5 +1,5 @@
 import { ValidationError } from '../../utils';
-import { PHASE_KIND_RULES } from './phaseKindRules';
+import { getPresetRules } from './phaseKindRules';
 import type {
   CreateInstanceInput,
   InstancePhaseInput,
@@ -92,7 +92,7 @@ function composePhase({
   return {
     id,
     name,
-    rules: PHASE_KIND_RULES[kind],
+    rules: getPresetRules(kind),
     // Nothing advances out of the last phase.
     ...(!isLast && selectionPipeline && { selectionPipeline }),
   };

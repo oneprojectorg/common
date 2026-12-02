@@ -1,8 +1,8 @@
 import type { DecisionPhase } from '@op/api/encoders';
 import {
-  PHASE_KIND_RULES,
   type PhaseRulesPreset,
   getPhaseIndex,
+  getPresetRules,
   isDevelopPhase,
   isReviewPhase,
   isSubmitPhase,
@@ -52,9 +52,7 @@ export function getAddablePhaseKinds(
   phases: DecisionPhase[],
 ): AdminPhaseKind[] {
   const collects = phases.some(isSubmitPhase);
-  const reports = phases.some(
-    (phase) => getAdminPhaseKind(phase) === 'Results',
-  );
+  const reports = endsWithResults(phases);
 
   return ADD_PHASE_KINDS.filter(
     (kind) =>
@@ -84,11 +82,7 @@ export function canAddPhase({
 
 /** Where a new phase goes: at the end, but before a results phase, which stays last. */
 export function getNewPhaseIndex(phases: DecisionPhase[]): number {
-  const last = phases.at(-1);
-
-  return last && getAdminPhaseKind(last) === 'Results'
-    ? phases.length - 1
-    : phases.length;
+  return endsWithResults(phases) ? phases.length - 1 : phases.length;
 }
 
 export function isPhaseKindBlocked(
@@ -99,5 +93,11 @@ export function isPhaseKindBlocked(
 }
 
 export function getPhaseKindRules(kind: AdminPhaseKind): PhaseRules {
-  return PHASE_KIND_RULES[PRESET_BY_KIND[kind]];
+  return getPresetRules(PRESET_BY_KIND[kind]);
+}
+
+function endsWithResults(phases: DecisionPhase[]): boolean {
+  const last = phases.at(-1);
+
+  return last !== undefined && getAdminPhaseKind(last) === 'Results';
 }

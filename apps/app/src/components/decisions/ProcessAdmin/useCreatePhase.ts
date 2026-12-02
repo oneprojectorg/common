@@ -6,7 +6,6 @@ import { toast } from '@op/sense/Toast';
 
 import { useTranslations } from '@/lib/i18n';
 
-/** Lives in the rail, which stays mounted, so closing and reopening Edit cannot pick again before the add lands. */
 export function useCreatePhase(slug: string) {
   const t = useTranslations('decisions.processAdmin');
   const utils = trpc.useUtils();

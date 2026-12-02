@@ -241,7 +241,7 @@ export {
   createInstanceSchema,
 } from './services/decision/schemas/createInstance';
 export {
-  PHASE_KIND_RULES,
+  getPresetRules,
   type PhaseRulesPreset,
 } from './services/decision/phaseKindRules';
 export {
