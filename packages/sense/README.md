@@ -230,6 +230,9 @@ published source lags its declared dependency versions. Reapply if you re-run
 - `calendar.tsx` — the days inside a range and the connectors behind its
   start and end use `bg-accent` (a light primary tint) in place of `bg-muted`.
   Our `--muted` is close to white, so a selected range barely showed.
+- `calendar.tsx` — `dir` defaults to the nearest `DirectionProvider`, so the
+  arrow keys and the month chevrons flip on RTL pages without each caller
+  passing it.
 - `dialog.tsx`, `alert-dialog.tsx` — the backdrop is rendered with `forceRender`.
   Base UI skips the backdrop of a nested dialog by default, which left the
   parent dialog undimmed behind the child.

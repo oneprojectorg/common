@@ -11,6 +11,7 @@ import { LuChevronLeft, LuChevronRight, LuChevronDown } from 'react-icons/lu';
 
 import { cn } from '../../lib/utils';
 import { Button, buttonVariants } from './button';
+import { useDirection } from './direction';
 
 function Calendar({
   className,
@@ -21,6 +22,7 @@ function Calendar({
   captionLayout = 'label',
   buttonVariant = 'ghost',
   locale,
+  dir,
   formatters,
   components,
   ...props
@@ -28,6 +30,7 @@ function Calendar({
   buttonVariant?: React.ComponentProps<typeof Button>['variant'];
 }) {
   const defaultClassNames = getDefaultClassNames();
+  const contextDir = useDirection();
 
   return (
     <DayPicker
@@ -40,6 +43,7 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       locale={locale}
+      dir={dir ?? contextDir}
       formatters={{
         formatMonthDropdown: (date) =>
           date.toLocaleString(locale?.code, { month: 'short' }),

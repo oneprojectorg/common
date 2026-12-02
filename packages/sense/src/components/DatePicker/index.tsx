@@ -2,19 +2,19 @@
 
 import { format } from 'date-fns';
 import * as React from 'react';
-import type { Locale } from 'react-day-picker';
 import { LuCalendar } from 'react-icons/lu';
 
 import {
   getDateBounds,
   getPickerDateFormatter,
   parseTypedDate,
+  type PickerLocaleProps,
+  type PickerNumeralsProps,
 } from '../../lib/dates';
 import { cn } from '../../lib/utils';
 import { RequiredAsterisk } from '../RequiredAsterisk';
 import { Button } from '../ui/button';
 import { Calendar } from '../ui/calendar';
-import { useDirection } from '../ui/direction';
 import { FieldDescription, FieldError, FieldLabel } from '../ui/field';
 import { Input } from '../ui/input';
 import {
@@ -25,20 +25,7 @@ import {
 } from '../ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 
-type Numerals = React.ComponentProps<typeof Calendar>['numerals'];
-
-interface LocaleProps {
-  /**
-   * date-fns locale from `@op/sense/CalendarLocales`. Sets the month and
-   * weekday names, the first day of the week and the date format. Somali has
-   * no date-fns locale, so pass `enUS` for it.
-   */
-  locale?: Locale;
-  /** Text and keyboard direction. Defaults to the nearest `DirectionProvider`. */
-  dir?: 'ltr' | 'rtl';
-}
-
-interface DatePickerProps extends LocaleProps {
+interface DatePickerProps extends PickerLocaleProps {
   value?: Date;
   onChange?: (date: Date | undefined) => void;
   /** Earliest selectable day (inclusive). */
@@ -77,7 +64,6 @@ function DatePicker({
   const reactId = React.useId();
   const inputId = id ?? reactId;
 
-  const contextDir = useDirection();
   const [open, setOpen] = React.useState(false);
   const [inputValue, setInputValue] = React.useState(() =>
     formatTypedDate(value, locale),
@@ -175,7 +161,7 @@ function DatePicker({
             defaultMonth={value}
             disabled={getDateBounds(minDate, maxDate)}
             locale={locale}
-            dir={dir ?? contextDir}
+            dir={dir}
             onSelect={(date) => {
               if (readOnly) {
                 return;
@@ -192,9 +178,7 @@ function DatePicker({
   );
 }
 
-interface DatePickerButtonProps extends LocaleProps {
-  /** Digit set for the calendar and the button text, e.g. `arab` for Arabic-Indic digits. Latin when unset. */
-  numerals?: Numerals;
+interface DatePickerButtonProps extends PickerLocaleProps, PickerNumeralsProps {
   value?: Date;
   onChange?: (date: Date | undefined) => void;
   /** Earliest selectable day (inclusive). */
@@ -239,7 +223,6 @@ function DatePickerButton({
   const reactId = React.useId();
   const buttonId = id ?? reactId;
 
-  const contextDir = useDirection();
   const [open, setOpen] = React.useState(false);
   const valueText = value
     ? getPickerDateFormatter(locale, numerals, 'long').format(value)
@@ -294,7 +277,7 @@ function DatePickerButton({
               disabled={getDateBounds(minDate, maxDate)}
               locale={locale}
               numerals={numerals}
-              dir={dir ?? contextDir}
+              dir={dir}
               onSelect={(date) => {
                 onChange?.(date);
                 setOpen(false);
@@ -309,7 +292,10 @@ function DatePickerButton({
   );
 }
 
-function formatTypedDate(date: Date | undefined, locale: Locale | undefined) {
+function formatTypedDate(
+  date: Date | undefined,
+  locale: PickerLocaleProps['locale'],
+) {
   if (!date || isNaN(date.getTime())) {
     return '';
   }

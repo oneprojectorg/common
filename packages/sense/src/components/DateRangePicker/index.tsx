@@ -1,38 +1,29 @@
 'use client';
 
 import * as React from 'react';
-import type { Locale } from 'react-day-picker';
 import { LuCalendar } from 'react-icons/lu';
 
-import { getDateBounds, getPickerDateFormatter } from '../../lib/dates';
+import {
+  getDateBounds,
+  getPickerDateFormatter,
+  type PickerLocaleProps,
+  type PickerNumeralsProps,
+} from '../../lib/dates';
 import { cn } from '../../lib/utils';
 import { RequiredAsterisk } from '../RequiredAsterisk';
 import { Button } from '../ui/button';
 import { Calendar, type DateRange } from '../ui/calendar';
-import { useDirection } from '../ui/direction';
 import { FieldDescription, FieldError, FieldLabel } from '../ui/field';
 import { Input } from '../ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 
-type Numerals = React.ComponentProps<typeof Calendar>['numerals'];
-
-interface DateRangePickerProps {
+interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   value?: DateRange;
   onChange?: (range: DateRange | undefined) => void;
   /** Earliest selectable day (inclusive). */
   minDate?: Date;
   /** Latest selectable day (inclusive). */
   maxDate?: Date;
-  /**
-   * date-fns locale from `@op/sense/CalendarLocales`. Sets the month and
-   * weekday names, the first day of the week and the trigger's date format.
-   * Somali has no date-fns locale, so pass `enUS` for it.
-   */
-  locale?: Locale;
-  /** Digit set for the calendar and the trigger, e.g. `arab` for Arabic-Indic digits. Latin when unset. */
-  numerals?: Numerals;
-  /** Text and keyboard direction. Defaults to the nearest `DirectionProvider`. */
-  dir?: 'ltr' | 'rtl';
   label?: React.ReactNode;
   description?: React.ReactNode;
   errorMessage?: React.ReactNode;
@@ -82,7 +73,6 @@ function DateRangePicker({
   const descriptionId = `${controlId}-description`;
   const errorId = `${controlId}-error`;
 
-  const contextDir = useDirection();
   const [open, setOpen] = React.useState(false);
 
   const rangeText = formatRange(value, locale, numerals);
@@ -149,7 +139,7 @@ function DateRangePicker({
               disabled={getDateBounds(minDate, maxDate)}
               locale={locale}
               numerals={numerals}
-              dir={dir ?? contextDir}
+              dir={dir}
             />
             <p className="sr-only" aria-live="polite">
               {rangeText}
@@ -169,13 +159,16 @@ function DateRangePicker({
 
 function formatRange(
   range: DateRange | undefined,
-  locale: Locale | undefined,
-  numerals: Numerals,
+  locale: PickerLocaleProps['locale'],
+  numerals: PickerNumeralsProps['numerals'],
 ) {
-  const formatter = getPickerDateFormatter(locale, numerals, 'medium');
   const from = range?.from;
   const to = range?.to;
+  if (!from && !to) {
+    return '';
+  }
 
+  const formatter = getPickerDateFormatter(locale, numerals, 'medium');
   if (from && to) {
     return formatter.formatRange(from, to);
   }

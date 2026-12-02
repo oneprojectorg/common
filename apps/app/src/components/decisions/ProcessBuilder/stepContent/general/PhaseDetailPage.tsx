@@ -328,7 +328,7 @@ function PhaseDetailForm({
         <div className="flex flex-wrap gap-4">
           <div className="flex-1">
             <DatePicker
-              {...calendarLocale}
+              locale={calendarLocale}
               label={t('decisions.processBuilder.startDateLabel')}
               value={safeParseLocal(phase.startDate)}
               maxDate={safeParseLocal(phase.endDate)}
@@ -356,7 +356,7 @@ function PhaseDetailForm({
             }}
           >
             <DatePicker
-              {...calendarLocale}
+              locale={calendarLocale}
               label={t('decisions.processBuilder.endDateLabel')}
               required
               value={safeParseLocal(phase.endDate)}

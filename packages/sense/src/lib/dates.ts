@@ -1,5 +1,23 @@
 import { isValid, parse } from 'date-fns';
-import type { Locale } from 'react-day-picker';
+import type { DayPickerProps, Locale } from 'react-day-picker';
+
+import { toLatinDigits } from './digits';
+
+export interface PickerLocaleProps {
+  /**
+   * date-fns locale from `@op/sense/CalendarLocales`. Sets the month and
+   * weekday names, the first day of the week and the date format. Somali has
+   * no date-fns locale, so pass `enUS` for it.
+   */
+  locale?: Locale;
+  /** Text and keyboard direction. Defaults to the nearest `DirectionProvider`. */
+  dir?: 'ltr' | 'rtl';
+}
+
+export interface PickerNumeralsProps {
+  /** Digit set for the calendar and the shown date, e.g. `arab` for Arabic-Indic digits. Latin when unset. */
+  numerals?: DayPickerProps['numerals'];
+}
 
 /**
  * A date formatter for the pickers' trigger text. Digits default to Latin so
@@ -55,16 +73,4 @@ export function getDateBounds(
     return { after: maxDate };
   }
   return undefined;
-}
-
-const DIGIT_BLOCKS = [0x0660, 0x06f0, 0x09e6];
-
-function toLatinDigits(text: string) {
-  return text.replace(/[٠-٩۰-۹০-৯]/g, (digit) => {
-    const code = digit.charCodeAt(0);
-    const zero = DIGIT_BLOCKS.find(
-      (start) => code >= start && code <= start + 9,
-    );
-    return String(code - (zero ?? code));
-  });
 }
