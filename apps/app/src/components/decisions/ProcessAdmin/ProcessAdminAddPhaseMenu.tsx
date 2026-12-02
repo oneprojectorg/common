@@ -48,6 +48,7 @@ export function ProcessAdminAddPhaseMenu({
             )}
             loading={createPhase.isPending}
             focusableWhenDisabled
+            aria-label={t('addPhaseAction')}
           />
         }
       >

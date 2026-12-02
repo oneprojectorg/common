@@ -620,7 +620,7 @@ describe('ProcessAdminOverview', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: 'Collect input' }),
     );
-    const trigger = screen.getByRole('button', { name: /^Add a phase/ });
+    const trigger = screen.getByRole('button', { name: 'Add a phase' });
     trigger.focus();
 
     await act(() => createPhase.succeed({ id: 'row-new' }));
@@ -645,7 +645,7 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await user.click(screen.getByRole('button', { name: 'Edit phases' }));
 
-    const trigger = screen.getByRole('button', { name: /^Add a phase/ });
+    const trigger = screen.getByRole('button', { name: 'Add a phase' });
     expect(trigger.getAttribute('aria-busy')).toBe('true');
     expect(trigger.getAttribute('aria-disabled')).toBe('true');
     expect(trigger.hasAttribute('disabled')).toBe(false);
