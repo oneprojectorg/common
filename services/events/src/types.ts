@@ -61,6 +61,7 @@ export const Events = {
       userId: z.string().uuid(),
       format: z.enum(['csv']),
       reviewFields: z.array(proposalExportReviewFieldSchema).max(50).optional(),
+      includeReviews: z.boolean().optional(),
     }),
   },
   personalDataExportRequested: {

@@ -15,6 +15,9 @@ export const proposalExportReviewFieldsSchema = z
   .max(50)
   .optional();
 
+// Absent or false: one row per proposal. True: one row per submitted review.
+export const proposalExportIncludeReviewsSchema = z.boolean().optional();
+
 export type ProposalExportReviewField = z.infer<
   typeof proposalExportReviewFieldSchema
 >;

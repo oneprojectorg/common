@@ -1,5 +1,6 @@
 import { stringify } from 'csv-stringify/sync';
 
+import { ValidationError } from '../../../utils';
 import type { ProposalDocumentContent } from '../getProposalDocumentsContent';
 import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
 import {
@@ -297,13 +298,11 @@ function resolveCustomFieldValues(
 function buildProposalRow({
   row,
   customFieldColumns,
-  reviewAnswerColumns,
   getProposalUrl,
   getProposalReviewsUrl,
 }: {
   row: ProposalExportRow;
   customFieldColumns: CustomFieldColumn[];
-  reviewAnswerColumns: ReviewAnswerColumn[];
   getProposalUrl: (proposalProfileId: string) => string;
   getProposalReviewsUrl: (proposalProfileId: string) => string;
 }) {
@@ -365,10 +364,6 @@ function buildProposalRow({
     'Contributing Proposal Links': sources
       .map((source) => getProposalUrl(source.profileId))
       .join(', '),
-    ...resolveReviewAnswerValues({
-      columns: reviewAnswerColumns,
-      reviews: getRowReviews(row),
-    }),
     'Review Links': [
       { profileId: p.profileId, hasSubmittedReview: row.hasSubmittedReview },
       ...sources,
@@ -520,29 +515,36 @@ function resolveReviewAnswerValues({
 }): Record<string, string> {
   const values: Record<string, string> = {};
   for (const column of columns) {
-    const texts = new Set<string>();
-    for (const review of reviews) {
-      if (
-        review.phaseId !== column.phaseId ||
-        !Object.hasOwn(review.answers, column.fieldKey)
-      ) {
-        continue;
-      }
-      const answer = review.answers[column.fieldKey];
-      const entries: unknown[] = Array.isArray(answer) ? answer : [answer];
-      for (const entry of entries) {
-        const text = formatCustomFieldValue(entry, column.fieldSchema);
-        if (text) {
-          texts.add(text);
-        }
-      }
-    }
+    const texts = new Set(
+      reviews.flatMap((review) => formatReviewAnswer({ column, review })),
+    );
     // Answers picked from options are short; free answers can hold commas.
     values[column.key] = [...texts].join(
       schemaHasOptions(column.fieldSchema) ? ', ' : '\n',
     );
   }
   return values;
+}
+
+/** The non-empty texts of one review's answer to a column, multi-select answers flattened. */
+function formatReviewAnswer({
+  column,
+  review,
+}: {
+  column: ReviewAnswerColumn;
+  review: SubmittedReviewAnswers;
+}): string[] {
+  if (
+    review.phaseId !== column.phaseId ||
+    !Object.hasOwn(review.answers, column.fieldKey)
+  ) {
+    return [];
+  }
+  const answer = review.answers[column.fieldKey];
+  const entries: unknown[] = Array.isArray(answer) ? answer : [answer];
+  return entries
+    .map((entry) => formatCustomFieldValue(entry, column.fieldSchema))
+    .filter((text) => text !== '');
 }
 
 const PROPOSAL_COLUMNS = [
@@ -570,13 +572,69 @@ const PROPOSAL_LINK_COLUMNS = ['Proposal Link', 'Contributing Proposal Links'];
 
 const REVIEW_LINK_COLUMNS = ['Review Links'];
 
+const REVIEW_RECORD_COLUMNS = [
+  'Record',
+  'Review Phase',
+  'Reviewer',
+  'Reviewed At',
+];
+
 const toFixedColumns = (headers: string[]) =>
   headers.map((header) => ({ key: header, header }));
+
+/**
+ * One row per submitted review of the proposal, each with only that review's
+ * answers, or one `Proposal` row without review cells when it has none.
+ */
+function buildReviewRows({
+  proposalRow,
+  reviews,
+  reviewPhases,
+  reviewAnswerColumns,
+}: {
+  proposalRow: ReturnType<typeof buildProposalRow>;
+  reviews: SubmittedReviewAnswers[];
+  reviewPhases: ReviewPhaseForExport[];
+  reviewAnswerColumns: ReviewAnswerColumn[];
+}) {
+  if (reviews.length === 0) {
+    return [{ ...proposalRow, Record: 'Proposal' }];
+  }
+
+  return reviews.map((review) => ({
+    ...proposalRow,
+    Record: 'Review',
+    'Review Phase': getReviewPhaseName({ reviewPhases, review }),
+    Reviewer: review.reviewerName,
+    'Reviewed At': review.submittedAt,
+    ...resolveReviewAnswerValues({
+      columns: reviewAnswerColumns,
+      reviews: [review],
+    }),
+  }));
+}
+
+function getReviewPhaseName({
+  reviewPhases,
+  review,
+}: {
+  reviewPhases: ReviewPhaseForExport[];
+  review: SubmittedReviewAnswers;
+}): string {
+  const phase = reviewPhases.find(({ phaseId }) => phaseId === review.phaseId);
+  if (!phase) {
+    throw new ValidationError(
+      `Review phase ${review.phaseId} is not an exported review phase`,
+    );
+  }
+  return phase.name;
+}
 
 export async function generateProposalsCsv({
   rows,
   reviewPhases,
   includePhasesWithoutReviews,
+  includeReviews,
   getProposalUrl,
   getProposalReviewsUrl,
 }: {
@@ -585,15 +643,19 @@ export async function generateProposalsCsv({
   reviewPhases: ReviewPhaseForExport[];
   /** Give each phase its columns even when no exported proposal has a submitted review in it. */
   includePhasesWithoutReviews: boolean;
+  /** Write one row per submitted review of each proposal. Absent: one row per proposal. */
+  includeReviews?: boolean;
   /** The app URL of a proposal, from its profile id. */
   getProposalUrl: (proposalProfileId: string) => string;
   /** The app URL of a proposal's reviews page, from its profile id. */
   getProposalReviewsUrl: (proposalProfileId: string) => string;
 }): Promise<string> {
+  const reviewRecordColumns = includeReviews ? REVIEW_RECORD_COLUMNS : [];
   const usedHeaders = new Set<string>([
     ...PROPOSAL_COLUMNS,
     ...PROPOSAL_LINK_COLUMNS,
     ...REVIEW_LINK_COLUMNS,
+    ...reviewRecordColumns,
   ]);
   const customFieldColumns = collectCustomFieldColumns({
     proposals: rows.map((row) => row.proposal),
@@ -605,15 +667,31 @@ export async function generateProposalsCsv({
     includePhasesWithoutReviews,
     usedHeaders,
   });
-  const csvRows = rows.map((row) =>
-    buildProposalRow({
+  const csvRows = rows.flatMap((row) => {
+    const proposalRow = buildProposalRow({
       row,
       customFieldColumns,
-      reviewAnswerColumns,
       getProposalUrl,
       getProposalReviewsUrl,
-    }),
-  );
+    });
+    if (includeReviews) {
+      return buildReviewRows({
+        proposalRow,
+        reviews: row.reviews,
+        reviewPhases,
+        reviewAnswerColumns,
+      });
+    }
+    return [
+      {
+        ...proposalRow,
+        ...resolveReviewAnswerValues({
+          columns: reviewAnswerColumns,
+          reviews: getRowReviews(row),
+        }),
+      },
+    ];
+  });
 
   return stringify(csvRows, {
     header: true,
@@ -625,6 +703,7 @@ export async function generateProposalsCsv({
         header,
       })),
       ...toFixedColumns(PROPOSAL_LINK_COLUMNS),
+      ...toFixedColumns(reviewRecordColumns),
       ...reviewAnswerColumns.map(({ key, header }) => ({ key, header })),
       ...toFixedColumns(REVIEW_LINK_COLUMNS),
     ],
