@@ -2215,6 +2215,8 @@
       "phaseWindowResultsHint": "Natiijooyinka waxaa la wadaagaa maalinta koowaad. Habka wuxuu xirmaa dhammaadka maalinta ugu dambeysa.",
       "phaseDatesNotSet": "Weli taariikho ma jiraan",
       "phaseComingSoon": "Dhowaan",
+      "pastPhaseNoticeTitle": "Wejigan waa la eegi karaa oo keliya",
+      "pastPhaseNoticeDescription": "Habku wuu dhaafay wejigan, sidaas darteed dejintiisa lama beddeli karo.",
       "previousPhaseEnds": "Dhammaadka “<name>{phaseName}</name>”: {date}.",
       "previousPhaseNoEndDate": "“<name>{phaseName}</name>” weli ma laha taariikh dhammaad.",
       "manageAdminsAction": "Maamul maamulayaasha",

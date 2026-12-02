@@ -2215,6 +2215,8 @@
       "phaseWindowResultsHint": "Os resultados são compartilhados no primeiro dia. O processo é encerrado no fim do último dia.",
       "phaseDatesNotSet": "Ainda sem datas",
       "phaseComingSoon": "Em breve",
+      "pastPhaseNoticeTitle": "Esta fase é somente leitura",
+      "pastPhaseNoticeDescription": "O processo já passou desta fase, então suas configurações não podem ser alteradas.",
       "previousPhaseEnds": "Fim de “<name>{phaseName}</name>”: {date}.",
       "previousPhaseNoEndDate": "“<name>{phaseName}</name>” ainda não tem data de término.",
       "manageAdminsAction": "Gerenciar administradores",

@@ -6,6 +6,7 @@ import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import type { DecisionPhase } from '@op/api/encoders';
 import { MAX_PHASE_NAME_LENGTH, hasOpenReviews } from '@op/common/client';
 import { APP_NAME } from '@op/core';
+import { Alert, AlertDescription, AlertTitle } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@op/sense/Card';
 import { EditableText } from '@op/sense/EditableText';
@@ -15,7 +16,7 @@ import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { usePostHog } from 'posthog-js/react';
 import { Suspense, type ReactNode, useEffect, useState } from 'react';
-import { LuArrowLeft } from 'react-icons/lu';
+import { LuArrowLeft, LuLock } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -238,6 +239,15 @@ function PhaseEditor({
           className="font-serif text-display font-light"
           onCommit={draft.setName}
         />
+        {isLocked ? (
+          <Alert variant="info" role="note" className="mt-2">
+            <LuLock aria-hidden />
+            <AlertTitle>{t('pastPhaseNoticeTitle')}</AlertTitle>
+            <AlertDescription>
+              {t('pastPhaseNoticeDescription')}
+            </AlertDescription>
+          </Alert>
+        ) : null}
       </PhaseTitle>
       <Tabs defaultValue="setup" className="flex flex-col gap-6">
         <TabsList variant="line">
