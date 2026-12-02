@@ -538,7 +538,14 @@ describe('ProcessAdminOverview', () => {
         instanceId: 'instance-1',
         name: 'Review input',
         sortOrder: 2,
-        data: { rules: { reviews: { submit: true } } },
+        data: {
+          rules: {
+            proposals: { submit: false },
+            reviews: { submit: true },
+            voting: { submit: false },
+            advancement: { method: 'manual' },
+          },
+        },
       },
       {},
     );

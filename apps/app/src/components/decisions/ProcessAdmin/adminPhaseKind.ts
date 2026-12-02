@@ -1,5 +1,7 @@
 import type { DecisionPhase } from '@op/api/encoders';
 import {
+  PHASE_KIND_RULES,
+  type PhaseRulesPreset,
   getPhaseIndex,
   isDevelopPhase,
   isReviewPhase,
@@ -21,12 +23,12 @@ export type AdminPhaseKind = (typeof ADD_PHASE_KINDS)[number];
 
 type PhaseRules = NonNullable<DecisionPhase['rules']>;
 
-const PRESET_RULES: Record<AdminPhaseKind, PhaseRules> = {
-  Collect: { proposals: { submit: true } },
-  Review: { reviews: { submit: true } },
-  Develop: { proposals: { develop: true } },
-  Vote: { voting: { submit: true } },
-  Results: {},
+const PRESET_BY_KIND: Record<AdminPhaseKind, PhaseRulesPreset> = {
+  Collect: 'submissions',
+  Review: 'review',
+  Develop: 'develop',
+  Vote: 'voting',
+  Results: 'results',
 };
 
 export function getAdminPhaseKind(phase: DecisionPhase): AdminPhaseKind {
@@ -96,7 +98,6 @@ export function isPhaseKindBlocked(
   return kind === 'Develop' && !phases.some(isSubmitPhase);
 }
 
-/** The capabilities a kind's preset writes; the kind itself is never stored. */
 export function getPhaseKindRules(kind: AdminPhaseKind): PhaseRules {
-  return PRESET_RULES[kind];
+  return PHASE_KIND_RULES[PRESET_BY_KIND[kind]];
 }

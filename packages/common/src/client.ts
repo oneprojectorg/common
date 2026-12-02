@@ -241,6 +241,10 @@ export {
   createInstanceSchema,
 } from './services/decision/schemas/createInstance';
 export {
+  PHASE_KIND_RULES,
+  type PhaseRulesPreset,
+} from './services/decision/phaseKindRules';
+export {
   MAX_PHASE_NAME_LENGTH,
   phaseNameInputSchema,
 } from './services/decision/schemas/phaseName';

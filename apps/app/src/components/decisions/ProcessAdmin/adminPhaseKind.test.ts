@@ -35,14 +35,52 @@ describe('getAdminPhaseKind', () => {
 });
 
 describe('getPhaseKindRules', () => {
+  const manual = { method: 'manual' };
+
   it.each<[AdminPhaseKind, object]>([
-    ['Collect', { proposals: { submit: true } }],
-    ['Review', { reviews: { submit: true } }],
-    ['Develop', { proposals: { develop: true } }],
-    ['Vote', { voting: { submit: true } }],
-    ['Results', {}],
+    [
+      'Collect',
+      {
+        proposals: { submit: true, edit: true },
+        voting: { submit: false },
+        advancement: manual,
+      },
+    ],
+    [
+      'Review',
+      {
+        proposals: { submit: false },
+        reviews: { submit: true },
+        voting: { submit: false },
+        advancement: manual,
+      },
+    ],
+    [
+      'Develop',
+      {
+        proposals: { submit: false, develop: true, edit: true },
+        voting: { submit: false },
+        advancement: manual,
+      },
+    ],
+    [
+      'Vote',
+      {
+        proposals: { submit: false },
+        voting: { submit: true },
+        advancement: manual,
+      },
+    ],
+    [
+      'Results',
+      {
+        proposals: { submit: false },
+        voting: { submit: false },
+        advancement: manual,
+      },
+    ],
   ])(
-    'writes exactly the capabilities of %s, which read back as it',
+    'writes the shared preset for %s, which reads back as it',
     (kind, rules) => {
       expect(getPhaseKindRules(kind)).toEqual(rules);
       expect(getAdminPhaseKind({ ...phase, rules })).toBe(kind);
