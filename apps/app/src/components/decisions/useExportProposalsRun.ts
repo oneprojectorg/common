@@ -184,3 +184,8 @@ export function useExportProposalsRun({
       startExport.mutate({ processInstanceId, format: 'csv', ...input }),
   };
 }
+
+/** A run has started or is starting, so what it exports can no longer change. */
+export function isExportRunInProgress(run: ExportProposalsRunState): boolean {
+  return run.status === 'running' || (run.status === 'idle' && run.isStarting);
+}

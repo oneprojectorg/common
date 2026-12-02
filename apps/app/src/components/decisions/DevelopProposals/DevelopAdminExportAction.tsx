@@ -1,6 +1,7 @@
 'use client';
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { trpc } from '@op/api/client';
 import { Checkbox } from '@op/sense/Checkbox';
 import {
   Field,
@@ -17,12 +18,16 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ExportProposalsDialog } from '../ExportProposalsDialog';
 import { FilterBarActions } from '../FilterBar';
-import { useExportProposalsRun } from '../useExportProposalsRun';
+import {
+  isExportRunInProgress,
+  useExportProposalsRun,
+} from '../useExportProposalsRun';
 import {
   DEFAULT_DEVELOP_EXPORT_SELECTION,
   type DevelopExportSelection,
   getDevelopExportInput,
 } from './developExportSelection';
+import { getDevelopProposalsCountInput } from './developProposalsCountInput';
 
 /**
  * The develop screen's export: a dialog where the admin adds the contributing
@@ -30,13 +35,20 @@ import {
  */
 export function DevelopAdminExportAction({
   processInstanceId,
+  phaseId,
 }: {
   processInstanceId: string;
+  phaseId: string | undefined;
 }) {
   const t = useTranslations('decisions.develop');
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
   const [isOpen, setIsOpen] = useState(false);
   const [selection, setSelection] = useState(DEFAULT_DEVELOP_EXPORT_SELECTION);
+  // The header count's cached read: no request of its own.
+  const { data: proposalsCount } = trpc.decision.listProposals.useQuery(
+    getDevelopProposalsCountInput({ processInstanceId, phaseId }),
+    { enabled: exportEnabled },
+  );
   // Above the flag check for the rules of hooks; it reads nothing until a run starts.
   const run = useExportProposalsRun({ processInstanceId });
 
@@ -52,14 +64,12 @@ export function DevelopAdminExportAction({
         run={run}
         input={getDevelopExportInput(selection)}
         description={t('exportDescription')}
+        proposalCount={proposalsCount?.total}
       >
         <DevelopExportIncludeFields
           selection={selection}
           onSelectionChange={setSelection}
-          disabled={
-            run.status === 'running' ||
-            (run.status === 'idle' && run.isStarting)
-          }
+          disabled={isExportRunInProgress(run)}
         />
       </ExportProposalsDialog>
     </FilterBarActions>
@@ -81,8 +91,12 @@ function DevelopExportIncludeFields({
   const reviewsId = `${id}-reviews`;
 
   return (
-    <FieldSet>
-      <FieldLegend variant="label">{t('exportIncludeLabel')}</FieldLegend>
+    // `gap-1` under the legend's own margin: a checkbox group sits 4px lower
+    // than a single control.
+    <FieldSet className="gap-1">
+      <FieldLegend variant="label" className="text-sm">
+        {t('exportIncludeLabel')}
+      </FieldLegend>
       <FieldGroup className="gap-3">
         <Field orientation="horizontal" data-disabled={disabled}>
           <Checkbox
@@ -98,8 +112,12 @@ function DevelopExportIncludeFields({
               })
             }
           />
-          <FieldContent>
-            <FieldLabel id={`${sourcesId}-label`} htmlFor={sourcesId}>
+          <FieldContent className="gap-0">
+            <FieldLabel
+              id={`${sourcesId}-label`}
+              htmlFor={sourcesId}
+              className="font-normal"
+            >
               {t('exportSourcesLabel')}
             </FieldLabel>
             <FieldDescription id={`${sourcesId}-description`}>
@@ -123,8 +141,8 @@ function DevelopExportIncludeFields({
                   onSelectionChange({ ...selection, includeReviews: checked })
                 }
               />
-              <FieldContent>
-                <FieldLabel htmlFor={reviewsId}>
+              <FieldContent className="gap-0">
+                <FieldLabel htmlFor={reviewsId} className="font-normal">
                   {t('exportReviewsLabel')}
                 </FieldLabel>
                 <FieldDescription id={`${reviewsId}-description`}>
