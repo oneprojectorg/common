@@ -180,13 +180,33 @@ function DevelopEntriesCountSuspense() {
     );
   }
 
+  if (budget === null) {
+    return (
+      <span className="flex items-baseline gap-1">
+        <Header2 className="text-title font-normal">{count}</Header2>
+        <span className="text-base text-muted-foreground">
+          {t('ofTotalEntries', { total: unfilteredTotal })}
+        </span>
+      </span>
+    );
+  }
+
+  // The sum is the listed rows' cost, so it looks like the count, not like
+  // the muted total. Screen readers get the one translated sentence instead.
   return (
     <span className="flex items-baseline gap-1">
       <Header2 className="text-title font-normal">{count}</Header2>
-      <span className="text-base text-muted-foreground">
-        {budget === null
-          ? t('ofTotalEntries', { total: unfilteredTotal })
-          : t('ofTotalEntriesWithBudget', { total: unfilteredTotal, budget })}
+      <span className="sr-only">
+        {t('ofTotalEntriesWithBudget', { total: unfilteredTotal, budget })}
+      </span>
+      <span aria-hidden className="text-base text-muted-foreground">
+        {t('ofTotalEntries', { total: unfilteredTotal })}
+      </span>
+      <span aria-hidden className="text-base text-muted-foreground">
+        ·
+      </span>
+      <span aria-hidden className="text-base">
+        {budget}
       </span>
     </span>
   );
