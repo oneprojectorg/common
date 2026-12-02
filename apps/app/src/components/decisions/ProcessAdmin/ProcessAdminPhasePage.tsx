@@ -240,7 +240,7 @@ function PhaseEditor({
           onCommit={draft.setName}
         />
         {isLocked ? (
-          <Alert variant="info" role="note" className="mt-2">
+          <Alert role="note" className="mt-2">
             <LuLock aria-hidden />
             <AlertTitle>{t('pastPhaseNoticeTitle')}</AlertTitle>
             <AlertDescription>
