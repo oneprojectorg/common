@@ -16,8 +16,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminOverview } from './ProcessAdminOverview';
 
-const { query, updateInstance, utils, toast, logger } = await vi.hoisted(
-  async () => {
+const { query, updateInstance, createPhase, utils, toast, logger } =
+  await vi.hoisted(async () => {
     const { useState } = await import('react');
     const query: {
       decisionProfile: unknown;
@@ -95,9 +95,15 @@ const { query, updateInstance, utils, toast, logger } = await vi.hoisted(
       };
     };
 
-    return { query, updateInstance: pendingMutation(), utils, toast, logger };
-  },
-);
+    return {
+      query,
+      updateInstance: pendingMutation(),
+      createPhase: pendingMutation(),
+      utils,
+      toast,
+      logger,
+    };
+  });
 
 const refresh = vi.hoisted(() => vi.fn());
 
@@ -119,6 +125,7 @@ vi.mock('@op/api/client', () => ({
         },
       },
       updateDecisionInstance: { useMutation: updateInstance.useMutation },
+      createPhase: { useMutation: createPhase.useMutation },
     },
     resources: {
       list: {
@@ -331,6 +338,15 @@ const developPhase = {
   endDate: '2026-02-28T00:00:00.000Z',
   rules: { proposals: { develop: true } },
 };
+const ballotPhase = { ...votePhase, rules: { voting: { submit: true } } };
+const resultsPhase = {
+  ...votePhase,
+  id: 'row-results',
+  slug: 'f3a4b5c6',
+  phaseId: 'results',
+  name: 'Results',
+  rules: {},
+};
 const editorHref = (phaseSlug: string) =>
   `/en/decisions/${SLUG}/manage/phase/${phaseSlug}`;
 
@@ -343,11 +359,12 @@ afterEach(() => {
 });
 
 describe('ProcessAdminOverview', () => {
-  it('shows the three empty states for an empty process', () => {
+  it('offers Add a phase in place of a phases empty state, beside the other empty states', () => {
     seed({});
     renderOverview();
 
-    expect(screen.getByText('No phases yet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add a phase' })).toBeTruthy();
+    expect(screen.queryByText('No phases yet')).toBeNull();
     expect(screen.getByText('No pinned resources')).toBeTruthy();
     expect(screen.getByText('No description yet')).toBeTruthy();
   });
@@ -409,7 +426,6 @@ describe('ProcessAdminOverview', () => {
     expect(
       screen.getByRole('link', { name: /Vote/ }).getAttribute('href'),
     ).toBe(`/decisions/${SLUG}/current`);
-    expect(screen.queryByText('No phases yet')).toBeNull();
   });
 
   it('updates the rail when a refetch renames a phase or advances the current one', () => {
@@ -490,6 +506,222 @@ describe('ProcessAdminOverview', () => {
     renderOverview(true);
 
     expect(screen.queryByRole('button', { name: 'Edit phases' })).toBeNull();
+  });
+
+  it('offers Add a phase under a draft rail, and behind Edit on a live one', async () => {
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    const { unmount } = renderOverview();
+    expect(screen.getByRole('button', { name: 'Add a phase' })).toBeTruthy();
+    unmount();
+
+    seed({ phases: [phase, ballotPhase], currentStateId: 'submit' });
+    renderOverview(true);
+    const user = userEvent.setup();
+    expect(screen.queryByRole('button', { name: 'Add a phase' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+    expect(screen.getByRole('button', { name: 'Add a phase' })).toBeTruthy();
+  });
+
+  it('appends the picked kind at the end with its capabilities', async () => {
+    seed({ status: ProcessStatus.DRAFT, phases: [phase, ballotPhase] });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Review input' }),
+    );
+
+    expect(createPhase.mutate).toHaveBeenCalledWith(
+      {
+        instanceId: 'instance-1',
+        name: 'Review input',
+        sortOrder: 2,
+        data: {
+          rules: {
+            proposals: { submit: false },
+            reviews: { submit: true },
+            voting: { submit: false },
+            advancement: { method: 'manual' },
+          },
+        },
+      },
+      {},
+    );
+
+    await act(() => createPhase.succeed({ id: 'row-new' }));
+    expect(toast.success).toHaveBeenCalledWith('Phase added.');
+    expect(utils.invalidate).toHaveBeenCalledWith({ slug: SLUG }, undefined, {
+      cancelRefetch: false,
+    });
+  });
+
+  it('adds a develop phase once the process collects', async () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, rules: { proposals: { submit: true } } }],
+    });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Develop input' }),
+    );
+
+    expect(createPhase.mutate).toHaveBeenCalledWith(
+      {
+        instanceId: 'instance-1',
+        name: 'Develop input',
+        sortOrder: 1,
+        data: {
+          rules: {
+            proposals: { submit: false, develop: true, edit: true },
+            voting: { submit: false },
+            advancement: { method: 'manual' },
+          },
+        },
+      },
+      {},
+    );
+  });
+
+  it('hides the kinds a process can have only once, and holds Develop until something collects', async () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [resultsPhase],
+    });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+
+    const develop = await screen.findByRole('menuitem', {
+      name: /Develop input/,
+    });
+    expect(
+      screen.queryByRole('menuitem', { name: /Share results/ }),
+    ).toBeNull();
+    expect(develop.getAttribute('aria-disabled')).toBe('true');
+    expect(develop.textContent).toContain('Add a Collect input phase first');
+
+    await user.click(develop);
+    expect(createPhase.mutate).not.toHaveBeenCalled();
+  });
+
+  it('keeps Add a phase and its focus after the first add on a live process', async () => {
+    seed({});
+    const { rerender } = renderOverview();
+    const user = userEvent.setup();
+
+    screen.getByRole('button', { name: 'Add a phase' }).focus();
+    await user.keyboard('{Enter}');
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Collect input' }),
+    );
+    const trigger = screen.getByRole('button', { name: 'Add a phase' });
+    trigger.focus();
+
+    await act(() => createPhase.succeed({ id: 'row-new' }));
+    seed({ phases: [{ ...phase, rules: { proposals: { submit: true } } }] });
+    rerender(overview());
+
+    expect(screen.getByRole('button', { name: 'Add a phase' })).toBe(trigger);
+    expect(document.activeElement).toBe(trigger);
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+  });
+
+  it('keeps Add a phase busy across Done and Edit while an add is in flight', async () => {
+    seed({ phases: [ballotPhase], currentStateId: 'vote' });
+    renderOverview(true);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Collect input' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+
+    const trigger = screen.getByRole('button', { name: 'Add a phase' });
+    expect(trigger.getAttribute('aria-busy')).toBe('true');
+    expect(trigger.getAttribute('aria-disabled')).toBe('true');
+    expect(trigger.hasAttribute('disabled')).toBe(false);
+    await user.click(trigger);
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    expect(createPhase.mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds a phase before the results phase, which stays last', async () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [
+        { ...phase, rules: { proposals: { submit: true } } },
+        resultsPhase,
+      ],
+    });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Vote' }));
+
+    expect(createPhase.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ sortOrder: 1 }),
+      {},
+    );
+  });
+
+  it.each([ProcessStatus.COMPLETED, ProcessStatus.CANCELLED])(
+    'offers no add on a %s process',
+    async (status) => {
+      seed({ status, phases: [phase, ballotPhase], currentStateId: 'submit' });
+      const { unmount } = renderOverview(true);
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+      expect(screen.queryByRole('button', { name: 'Add a phase' })).toBeNull();
+      unmount();
+
+      seed({ status });
+      renderOverview();
+      expect(screen.queryByRole('button', { name: 'Add a phase' })).toBeNull();
+    },
+  );
+
+  it('offers no add on a live process whose results phase is running', async () => {
+    seed({
+      phases: [phase, resultsPhase],
+      currentStateId: 'results',
+    });
+    renderOverview(true);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+
+    expect(screen.queryByRole('button', { name: 'Add a phase' })).toBeNull();
+  });
+
+  it('toasts and logs when adding a phase fails', async () => {
+    seed({ status: ProcessStatus.DRAFT });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Collect input' }),
+    );
+    await act(() => createPhase.fail());
+
+    expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
+    expect(logger.error).toHaveBeenCalledWith('Phase create failed', {
+      error: expect.any(Error),
+    });
   });
 
   it('gives a draft no Edit button, as its rail is always editing', () => {

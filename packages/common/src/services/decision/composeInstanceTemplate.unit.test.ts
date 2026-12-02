@@ -110,6 +110,15 @@ describe('composeInstanceTemplate', () => {
     expect(results?.selectionPipeline).toBeUndefined();
   });
 
+  it('gives each phase its own rules, so a repeated kind shares nothing', () => {
+    const [ideas, , proposals] = composeInstanceTemplate(pbIdeas).phases;
+    const [again] = composeInstanceTemplate(pbIdeas).phases;
+
+    expect(ideas?.rules?.proposals).toEqual(proposals?.rules?.proposals);
+    expect(ideas?.rules?.proposals).not.toBe(proposals?.rules?.proposals);
+    expect(ideas?.rules?.proposals).not.toBe(again?.rules?.proposals);
+  });
+
   it('adds no settings forms of its own', () => {
     for (const phase of composeInstanceTemplate(pbIdeas).phases) {
       expect(phase.settings).toBeUndefined();

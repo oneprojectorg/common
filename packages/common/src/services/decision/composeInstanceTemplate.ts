@@ -1,4 +1,5 @@
 import { ValidationError } from '../../utils';
+import { getPresetRules } from './getPresetRules';
 import type {
   CreateInstanceInput,
   InstancePhaseInput,
@@ -9,7 +10,6 @@ import type { DecisionInstanceData } from './schemas/instanceData';
 import type {
   DecisionSchemaDefinition,
   PhaseDefinition,
-  PhaseRules,
   ProcessConfig,
 } from './schemas/types';
 import type { SelectionPipeline } from './selectionPipeline/types';
@@ -21,30 +21,6 @@ const TYPE_LABEL: Record<ProcessType, string> = {
   grant: 'Grant',
   pb: 'Participatory budgeting',
   other: 'Custom',
-};
-
-const RULES_BY_KIND: Record<PhaseKind, PhaseRules> = {
-  submissions: {
-    proposals: { submit: true, edit: true },
-    voting: { submit: false },
-    advancement: { method: 'manual' },
-  },
-  review: {
-    proposals: { submit: false },
-    reviews: { submit: true },
-    voting: { submit: false },
-    advancement: { method: 'manual' },
-  },
-  voting: {
-    proposals: { submit: false },
-    voting: { submit: true },
-    advancement: { method: 'manual' },
-  },
-  results: {
-    proposals: { submit: false },
-    voting: { submit: false },
-    advancement: { method: 'manual' },
-  },
 };
 
 // Without a pipeline nothing carries over, and an admin picks what does.
@@ -116,7 +92,7 @@ function composePhase({
   return {
     id,
     name,
-    rules: RULES_BY_KIND[kind],
+    rules: getPresetRules(kind),
     // Nothing advances out of the last phase.
     ...(!isLast && selectionPipeline && { selectionPipeline }),
   };
