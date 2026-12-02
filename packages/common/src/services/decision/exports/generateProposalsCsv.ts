@@ -1,7 +1,7 @@
 import { stringify } from 'csv-stringify/sync';
 
+import type { ProposalDocumentContent } from '../getProposalDocumentsContent';
 import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
-import type { listProposals } from '../listProposals';
 import {
   findSchemaOption,
   formatProposalCategories,
@@ -19,16 +19,41 @@ import {
   resolveBudgetOverride,
   resolveDocumentFieldValues,
 } from '../proposalListPreview';
+import type { Proposal } from '../schemas/proposal';
 import { tiptapDocToPlainText } from '../tiptapDocToPlainText';
 import type { ProposalTemplateSchema, XFormatPropertySchema } from '../types';
 
-// Infer the proposal type from the listProposals return value. Exported as the
-// row contract for this CSV: `listProposalsForExport` returns it and the export
-// workflow passes it straight through, so all three agree on one definition
-// instead of each re-deriving its own.
-export type ProposalFromList = Awaited<
-  ReturnType<typeof listProposals>
->['items'][number];
+/**
+ * The fields of a listed proposal that the export reads. `submittedBy` and
+ * `documentContent` are narrowed by hand: the `listProposals` author carries a
+ * storage row that `proposalSchema` does not accept unparsed, and the shared
+ * fragment helpers need a `type` on every fragment, which the schema leaves optional.
+ */
+export type ProposalForExport = Pick<
+  Proposal,
+  | 'id'
+  | 'processInstanceId'
+  | 'formSchemaId'
+  | 'proposalData'
+  | 'status'
+  | 'shortCode'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'profileId'
+  | 'profile'
+  | 'likesCount'
+  | 'commentsCount'
+  | 'followersCount'
+  | 'proposalTemplate'
+> & {
+  submittedBy?: Pick<NonNullable<Proposal['submittedBy']>, 'name'>;
+  documentContent?: ProposalDocumentContent;
+};
+
+/** One exported proposal. */
+export interface ProposalExportRow {
+  proposal: ProposalForExport;
+}
 
 /**
  * Plain text of a proposal's body, for the Description column.
@@ -41,7 +66,7 @@ export type ProposalFromList = Awaited<
  * for the current templates).
  */
 function getDocumentDescription(
-  proposal: ProposalFromList,
+  proposal: ProposalForExport,
   snapshot: ProposalData,
 ): string {
   const documentContent = proposal.documentContent;
@@ -252,10 +277,14 @@ function resolveCustomFieldValues(
 // optional-chaining/fallback expressions, not branching logic, and splitting
 // it further would only obscure the column list.
 // fallow-ignore-next-line complexity
-function buildProposalRow(
-  p: ProposalFromList,
-  customFieldColumns: CustomFieldColumn[],
-) {
+function buildProposalRow({
+  row,
+  customFieldColumns,
+}: {
+  row: ProposalExportRow;
+  customFieldColumns: CustomFieldColumn[];
+}) {
+  const { proposal: p } = row;
   const snapshot = parseProposalData(p.proposalData);
   const documentContent = p.documentContent;
   const proposalTemplate = p.proposalTemplate ?? null;
@@ -322,10 +351,13 @@ function buildProposalRow(
  * cross a checkpoint boundary that hands back a freshly-deserialized
  * template per row even when they all describe the same instance.
  */
-function collectCustomFieldColumns(
-  proposals: ProposalFromList[],
-): CustomFieldColumn[] {
-  const usedHeaders = new Set<string>(FIXED_COLUMNS);
+function collectCustomFieldColumns({
+  proposals,
+  usedHeaders,
+}: {
+  proposals: ProposalForExport[];
+  usedHeaders: Set<string>;
+}): CustomFieldColumn[] {
   const columns = new Map<string, CustomFieldColumn>();
   const columnsByTemplate = new Map<string, CustomFieldColumn[]>();
 
@@ -346,21 +378,41 @@ function collectCustomFieldColumns(
         continue;
       }
 
-      // Loop, not a single check-and-append — the fallback itself can
-      // already be taken by another field's literal title.
-      let header = column.header;
-      while (usedHeaders.has(header)) {
-        header = `${header} (${column.key})`;
-      }
-      usedHeaders.add(header);
-      columns.set(column.key, { key: column.key, header });
+      columns.set(column.key, {
+        key: column.key,
+        header: claimUniqueHeader({
+          header: column.header,
+          suffix: column.key,
+          usedHeaders,
+        }),
+      });
     }
   }
 
   return [...columns.values()];
 }
 
-const FIXED_COLUMNS = [
+/** Adds `header` to `usedHeaders`, suffixed until it collides with no header already there. */
+function claimUniqueHeader({
+  header,
+  suffix,
+  usedHeaders,
+}: {
+  header: string;
+  suffix: string;
+  usedHeaders: Set<string>;
+}): string {
+  // Loop, not a single check-and-append — the fallback itself can already be
+  // taken by another field's literal title.
+  let uniqueHeader = header;
+  while (usedHeaders.has(uniqueHeader)) {
+    uniqueHeader = `${uniqueHeader} (${suffix})`;
+  }
+  usedHeaders.add(uniqueHeader);
+  return uniqueHeader;
+}
+
+const PROPOSAL_COLUMNS = [
   'Proposal ID',
   'Code',
   'Title',
@@ -381,17 +433,31 @@ const FIXED_COLUMNS = [
   'Updated At',
 ];
 
-export async function generateProposalsCsv(
-  proposals: ProposalFromList[],
-): Promise<string> {
-  const customFieldColumns = collectCustomFieldColumns(proposals);
-  const rows = proposals.map((p) => buildProposalRow(p, customFieldColumns));
+const toFixedColumns = (headers: string[]) =>
+  headers.map((header) => ({ key: header, header }));
 
-  return stringify(rows, {
+export async function generateProposalsCsv({
+  rows,
+}: {
+  rows: ProposalExportRow[];
+}): Promise<string> {
+  const usedHeaders = new Set<string>(PROPOSAL_COLUMNS);
+  const customFieldColumns = collectCustomFieldColumns({
+    proposals: rows.map((row) => row.proposal),
+    usedHeaders,
+  });
+  const csvRows = rows.map((row) =>
+    buildProposalRow({
+      row,
+      customFieldColumns,
+    }),
+  );
+
+  return stringify(csvRows, {
     header: true,
     quoted: true,
     columns: [
-      ...FIXED_COLUMNS.map((header) => ({ key: header, header })),
+      ...toFixedColumns(PROPOSAL_COLUMNS),
       ...customFieldColumns.map(({ key, header }) => ({
         key: customRowKey(key),
         header,

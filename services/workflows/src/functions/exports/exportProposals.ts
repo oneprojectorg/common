@@ -50,7 +50,9 @@ export const exportProposals = inngest.createFunction(
               });
 
             return {
-              content: await generateProposalsCsv(proposals),
+              content: await generateProposalsCsv({
+                rows: proposals.map((proposal) => ({ proposal })),
+              }),
               extension: 'csv',
               mimeType: 'text/csv',
               rowCount: proposals.length,

@@ -1,13 +1,11 @@
 import { parse } from 'csv-parse/sync';
 import { describe, expect, it } from 'vitest';
 
-import type { listProposals } from '../listProposals';
 import type { ProposalTemplateSchema } from '../types';
-import { generateProposalsCsv } from './generateProposalsCsv';
-
-type ProposalFromList = Awaited<
-  ReturnType<typeof listProposals>
->['items'][number];
+import {
+  type ProposalForExport,
+  generateProposalsCsv,
+} from './generateProposalsCsv';
 
 /**
  * The Simple Voting template, trimmed to the fields the CSV reads. The long
@@ -39,7 +37,10 @@ const paragraph = (text: string) => ({
   content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
 });
 
-const baseProposal: ProposalFromList = {
+// The list item's author carries an email; the export must not write it.
+const submittedBy = { name: 'Ada Lovelace', email: 'ada@example.com' };
+
+const baseProposal: ProposalForExport = {
   id: 'proposal-1',
   processInstanceId: 'instance-1',
   formSchemaId: null,
@@ -48,26 +49,22 @@ const baseProposal: ProposalFromList = {
   shortCode: null,
   proposalData: { category: [], attachmentIds: [] },
   profile: { name: 'Bike lanes on Main St' },
-  submittedBy: { name: 'Ada Lovelace', email: 'ada@example.com' },
+  submittedBy,
   likesCount: 0,
   commentsCount: 0,
   followersCount: 0,
-  isLikedByUser: false,
-  isFollowedByUser: false,
-  isEditable: false,
-  isSelected: false,
-  isFlagged: false,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   proposalTemplate: template,
-  visibility: 'visible',
-  previewText: undefined,
   documentContent: undefined,
 };
 
 const makeProposal = (
-  overrides: Partial<ProposalFromList> = {},
-): ProposalFromList => ({ ...baseProposal, ...overrides });
+  overrides: Partial<ProposalForExport> = {},
+): ProposalForExport => ({ ...baseProposal, ...overrides });
+
+const generateCsv = (proposals: ProposalForExport[]) =>
+  generateProposalsCsv({ rows: proposals.map((proposal) => ({ proposal })) });
 
 /**
  * Reads the fully-quoted CSV `csv-stringify` emits under `{ quoted: true }`.
@@ -90,7 +87,7 @@ const parseSingleRow = (csv: string): Record<string, string> => {
 
 describe('generateProposalsCsv description column', () => {
   it('exports the summary a templated proposal was submitted with', async () => {
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         documentContent: {
           type: 'json',
@@ -108,7 +105,7 @@ describe('generateProposalsCsv description column', () => {
   });
 
   it('still reads the legacy single `default` fragment', async () => {
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: null,
         documentContent: {
@@ -124,7 +121,7 @@ describe('generateProposalsCsv description column', () => {
   });
 
   it('exports an empty description when the document has no text', async () => {
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         documentContent: { type: 'json', fragments: {} },
       }),
@@ -136,7 +133,7 @@ describe('generateProposalsCsv description column', () => {
 
 describe('generateProposalsCsv submitter columns', () => {
   it('does not include the submitter email, which is PII', async () => {
-    const csv = await generateProposalsCsv([makeProposal()]);
+    const csv = await generateCsv([makeProposal()]);
 
     const [headers = []] = parseCsv(csv.trim());
     expect(headers).not.toContain('Submitter Email');
@@ -174,7 +171,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   };
 
   it('resolves budget/category/location from the live document over a stale snapshot', async () => {
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithResolvableFields,
         proposalData: {
@@ -206,7 +203,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   });
 
   it('keeps the snapshot values when the template has no matching fields', async () => {
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalData: {
           category: ['Housing'],
@@ -228,7 +225,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   });
 
   it('keeps the snapshot budget when the document fragment is unparseable', async () => {
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithResolvableFields,
         proposalData: {
@@ -261,7 +258,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
       },
     };
 
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithUntypedCategory,
         proposalData: {
@@ -295,7 +292,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
       },
     };
 
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithMultiCategory,
         proposalData: { category: ['Housing'], attachmentIds: [] },
@@ -315,7 +312,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   });
 
   it('keeps the snapshot budget when a legacy numeric field resolves to the ambiguous zero sentinel', async () => {
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithLegacyBudget,
         proposalData: {
@@ -337,7 +334,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   });
 
   it('keeps the snapshot currency when a legacy numeric field resolves a new amount', async () => {
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithLegacyBudget,
         proposalData: {
@@ -361,7 +358,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   });
 
   it('adopts a moved pin while keeping the old address until it re-geocodes', async () => {
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithResolvableFields,
         proposalData: {
@@ -397,7 +394,7 @@ describe('generateProposalsCsv budget/category/location columns', () => {
   });
 
   it('keeps the old address when the document resolves a place id but no address', async () => {
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithResolvableFields,
         proposalData: {
@@ -476,7 +473,7 @@ describe('generateProposalsCsv custom template fields', () => {
   };
 
   it('gives a second long-text field its own column instead of only merging it into Description', async () => {
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithTwoTextFields,
         proposalData: { category: [], attachmentIds: [] },
@@ -499,7 +496,7 @@ describe('generateProposalsCsv custom template fields', () => {
   });
 
   it('exports a custom dropdown field resolved from the live document', async () => {
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithCustomFields,
         proposalData: { category: [], attachmentIds: [] },
@@ -525,7 +522,7 @@ describe('generateProposalsCsv custom template fields', () => {
       { stipend: { amount: 250, currency: 'USD' } },
     );
 
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithCustomFields,
         proposalData: proposalDataWithStipend,
@@ -556,7 +553,7 @@ describe('generateProposalsCsv custom template fields', () => {
       'x-field-order': ['title', 'budget', 'summary', 'status'],
     };
 
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithStatusField,
         proposalData: { category: [], attachmentIds: [] },
@@ -599,7 +596,7 @@ describe('generateProposalsCsv custom template fields', () => {
       'x-field-order': ['title', 'budget', 'summary', 'notesA', 'notesB'],
     };
 
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithDuplicateTitles,
         proposalData: { category: [], attachmentIds: [] },
@@ -637,7 +634,7 @@ describe('generateProposalsCsv custom template fields', () => {
       'x-field-order': ['title', 'budget', 'summary', 'c', 'a', 'b'],
     };
 
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithChainedCollision,
         proposalData: { category: [], attachmentIds: [] },
@@ -677,7 +674,7 @@ describe('generateProposalsCsv custom template fields', () => {
       'x-field-order': ['title', 'budget', 'summary', 'likelihood'],
     };
 
-    const csv = await generateProposalsCsv([
+    const csv = await generateCsv([
       makeProposal({
         proposalTemplate: templateWithRadioField,
         proposalData: { category: [], attachmentIds: [] },
@@ -700,7 +697,7 @@ describe('generateProposalsCsv custom template fields', () => {
 describe('generateProposalsCsv code column', () => {
   it('exports the proposal code next to the id, as printed in the ballot guide', async () => {
     const row = parseSingleRow(
-      await generateProposalsCsv([makeProposal({ shortCode: 214 })]),
+      await generateCsv([makeProposal({ shortCode: 214 })]),
     );
 
     expect(row['Code']).toBe('214');
@@ -708,9 +705,7 @@ describe('generateProposalsCsv code column', () => {
 
   it('exports an empty code for a draft, which has none', async () => {
     const row = parseSingleRow(
-      await generateProposalsCsv([
-        makeProposal({ status: 'draft', shortCode: null }),
-      ]),
+      await generateCsv([makeProposal({ status: 'draft', shortCode: null })]),
     );
 
     expect(row['Code']).toBe('');
@@ -729,7 +724,7 @@ describe('generateProposalsCsv custom field named like a fixed column', () => {
     };
 
     const row = parseSingleRow(
-      await generateProposalsCsv([
+      await generateCsv([
         makeProposal({
           shortCode: 214,
           proposalTemplate: templateWithCodeField,
