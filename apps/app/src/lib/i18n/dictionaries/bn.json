@@ -1517,6 +1517,7 @@
       "exportPreparing": "প্রস্তুত হচ্ছে...",
       "exportRetryAction": "ডাউনলোড পুনরায় চেষ্টা করুন",
       "exportPartialNotice": "এই ফাইলে {total, number}টি প্রস্তাবের মধ্যে কেবল {rowCount, number}টি রয়েছে।",
+      "exportDialogTitle": "প্রস্তাবগুলি রপ্তানি করুন",
       "reportError": "এই প্রস্তাবটি রিপোর্ট করা যায়নি। আবার চেষ্টা করুন।",
       "reportSuccess": "প্রস্তাবটি মডারেশন পর্যালোচনার জন্য রিপোর্ট করা হয়েছে",
       "reportProposalTitle": "এই প্রস্তাবটি রিপোর্ট করুন",
@@ -1877,7 +1878,13 @@
       "decisionColumn": "সিদ্ধান্ত",
       "sourceAdvancingStatus": "এগিয়ে যাচ্ছে",
       "sourceUnderConsiderationStatus": "বিবেচনাধীন",
-      "noFilteredSourcesDescription": "অন্য বিভাগ বেছে নিন।"
+      "noFilteredSourcesDescription": "অন্য বিভাগ বেছে নিন।",
+      "exportDescription": "এই পর্বের প্রস্তাবগুলি ডাউনলোড করুন, যে প্রস্তাবগুলি থেকে সেগুলি তৈরি হয়েছে সেগুলিসহ।",
+      "exportIncludeLabel": "অন্তর্ভুক্ত করুন",
+      "exportSourcesLabel": "অবদানকারী প্রস্তাব",
+      "exportSourcesDescription": "যে প্রস্তাবগুলি থেকে প্রতিটি তৈরি হয়েছে।",
+      "exportReviewsLabel": "পর্যালোচনা",
+      "exportReviewsDescription": "ওই প্রস্তাবগুলির প্রতিটি সম্পূর্ণ রুব্রিক, স্কোর ও পর্যালোচকদের নোটসহ।"
     },
     "suggestedWinnersHint": "ভোটিং নিয়ম এবং মোট বাজেটের ভিত্তিতে আমরা প্রস্তাবিত বিজয়ী প্রস্তাবগুলি নির্বাচন করেছি।",
     "votingOpenHeading": "ভোট দেওয়ার সময় হয়েছে।",

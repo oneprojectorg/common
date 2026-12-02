@@ -1517,6 +1517,7 @@
       "exportPreparing": "Preparando...",
       "exportRetryAction": "Tentar baixar novamente",
       "exportPartialNotice": "Este arquivo contém apenas {rowCount, number} de {total, number} propostas.",
+      "exportDialogTitle": "Exportar propostas",
       "reportError": "Não foi possível denunciar esta proposta. Tente novamente.",
       "reportSuccess": "Proposta denunciada para revisão de moderação",
       "reportProposalTitle": "Denunciar esta proposta",
@@ -1877,7 +1878,13 @@
       "decisionColumn": "Decisão",
       "sourceAdvancingStatus": "Avançando",
       "sourceUnderConsiderationStatus": "Em consideração",
-      "noFilteredSourcesDescription": "Tente outra categoria."
+      "noFilteredSourcesDescription": "Tente outra categoria.",
+      "exportDescription": "Baixe as propostas desta fase, com as propostas que deram origem a elas.",
+      "exportIncludeLabel": "Incluir",
+      "exportSourcesLabel": "Propostas de origem",
+      "exportSourcesDescription": "As propostas a partir das quais cada uma foi criada.",
+      "exportReviewsLabel": "Avaliações",
+      "exportReviewsDescription": "Cada rubrica concluída dessas propostas, com pontuações e notas dos avaliadores."
     },
     "suggestedWinnersHint": "Selecionamos as propostas vencedoras sugeridas com base nas regras de votação e no orçamento total.",
     "votingOpenHeading": "HORA DE VOTAR.",

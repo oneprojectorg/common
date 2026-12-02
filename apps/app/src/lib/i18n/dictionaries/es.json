@@ -1517,6 +1517,7 @@
       "exportPreparing": "Preparando...",
       "exportRetryAction": "Reintentar descarga",
       "exportPartialNotice": "Este archivo solo contiene {rowCount, number} de {total, number} propuestas.",
+      "exportDialogTitle": "Exportar propuestas",
       "reportError": "No se pudo reportar esta propuesta. Inténtalo de nuevo.",
       "reportSuccess": "Propuesta reportada para revisión de moderación",
       "reportProposalTitle": "Reportar esta propuesta",
@@ -1877,7 +1878,13 @@
       "decisionColumn": "Decisión",
       "sourceAdvancingStatus": "Avanza",
       "sourceUnderConsiderationStatus": "En consideración",
-      "noFilteredSourcesDescription": "Prueba con otra categoría."
+      "noFilteredSourcesDescription": "Prueba con otra categoría.",
+      "exportDescription": "Descarga las propuestas de esta fase, con las propuestas en las que se basan.",
+      "exportIncludeLabel": "Incluir",
+      "exportSourcesLabel": "Propuestas de origen",
+      "exportSourcesDescription": "Las propuestas a partir de las que se creó cada una.",
+      "exportReviewsLabel": "Revisiones",
+      "exportReviewsDescription": "Cada rúbrica completada de esas propuestas, con puntuaciones y notas de los revisores."
     },
     "suggestedWinnersHint": "Hemos seleccionado las propuestas ganadoras sugeridas según las reglas de votación y el presupuesto total.",
     "votingOpenHeading": "HORA DE VOTAR.",

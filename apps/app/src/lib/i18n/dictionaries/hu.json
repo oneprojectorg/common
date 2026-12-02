@@ -1517,6 +1517,7 @@
       "exportPreparing": "Előkészítés...",
       "exportRetryAction": "Letöltés újrapróbálása",
       "exportPartialNotice": "Ebben a fájlban csak {total, number} javaslatból {rowCount, number} szerepel.",
+      "exportDialogTitle": "Javaslatok exportálása",
       "reportError": "Nem sikerült jelenteni ezt a javaslatot. Kérjük, próbálja újra.",
       "reportSuccess": "A javaslatot moderálási vizsgálatra jelentettük",
       "reportProposalTitle": "Javaslat jelentése",
@@ -1877,7 +1878,13 @@
       "decisionColumn": "Döntés",
       "sourceAdvancingStatus": "Továbbjut",
       "sourceUnderConsiderationStatus": "Mérlegelés alatt",
-      "noFilteredSourcesDescription": "Próbálj másik kategóriát."
+      "noFilteredSourcesDescription": "Próbálj másik kategóriát.",
+      "exportDescription": "Töltse le a szakasz javaslatait a mögöttük álló javaslatokkal együtt.",
+      "exportIncludeLabel": "Tartalmazza",
+      "exportSourcesLabel": "Forrásjavaslatok",
+      "exportSourcesDescription": "A javaslatok, amelyekből az egyes javaslatok készültek.",
+      "exportReviewsLabel": "Értékelések",
+      "exportReviewsDescription": "Az összes kitöltött értékelési szempontrendszer ezekhez a javaslatokhoz, pontszámokkal és az értékelők megjegyzéseivel."
     },
     "suggestedWinnersHint": "A javasolt nyertes javaslatokat a szavazási szabályok és a teljes költségvetés alapján választottuk ki.",
     "votingOpenHeading": "ITT AZ IDEJE SZAVAZNI.",

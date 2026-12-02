@@ -10,7 +10,7 @@ import { useTranslations } from '@/lib/i18n';
 import { resolveExportRetryOutcome } from './exportRetry';
 import { EXPORT_WAIT_TIMEOUT_MS } from './exportWait';
 
-type ExportProposalsRunInput = Omit<
+export type ExportProposalsRunInput = Omit<
   RouterInput['decision']['export'],
   'processInstanceId' | 'format'
 >;
