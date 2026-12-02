@@ -14,15 +14,11 @@ import * as hasPendingSelectionModule from './hasPendingSelection';
 import * as lockProcessInstanceModule from './lockProcessInstance';
 import { listPhases, phaseIdOf } from './phaseHelpers';
 
-// These tests exercise the sweep's fault paths. The integration project runs
-// with `isolate: false`, so a module-level `vi.mock` would leak into every
-// other file in the worker — each test installs `vi.spyOn` patches instead
-// and restores them when it finishes. Two rules keep the global sweep
-// deterministic on the shared database:
-// - each fixture carries a real selection hold (no pipeline, one submitted
-//   candidate), so sweeps in other workers defer it;
-// - the pending-selection spy reads everything except this test's instance
-//   as held, so the sweep here never steals another test's completion.
+// The integration project runs with `isolate: false`, so a module-level
+// `vi.mock` would leak into every other file in the worker; these tests patch
+// with `vi.spyOn` and restore on finish. Each fixture carries a real selection
+// hold that the spy releases only for its own instance, so concurrent sweeps
+// on the shared database never complete another test's decision.
 const HELD_SCHEMA = (id: string, name: string) => ({
   id,
   version: '1.0.0',
