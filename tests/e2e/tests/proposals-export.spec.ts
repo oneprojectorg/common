@@ -293,10 +293,10 @@ test.describe('Proposals CSV export', () => {
     // query's own order, which is not the order they were seeded in.
     const exported = rows.find((row) => row['Proposal ID'] === inFilter.id);
 
-    // "All fields" sends the listed fields, and Currency is not one of them.
     expect(exported).toMatchObject({
       Title: 'Community Garden Project',
       Budget: '8000',
+      Currency: 'USD',
       Categories: 'Environment',
     });
 

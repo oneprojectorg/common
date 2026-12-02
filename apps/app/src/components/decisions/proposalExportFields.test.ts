@@ -120,4 +120,28 @@ describe('getExportedProposalFieldKeys', () => {
       }),
     ).toEqual(['proposalId', 'title', 'custom:theme']);
   });
+
+  it('sends the currency with the budget and the coordinates with the address, and none without their field', () => {
+    expect(
+      getExportedProposalFieldKeys({
+        proposalTemplate: template,
+        choice: 'chosen',
+        chosenKeys: new Set(['address', 'budget']),
+      }),
+    ).toEqual([
+      'title',
+      'budget',
+      'currency',
+      'address',
+      'latitude',
+      'longitude',
+    ]);
+    expect(
+      getExportedProposalFieldKeys({
+        proposalTemplate: template,
+        choice: 'chosen',
+        chosenKeys: new Set(['description']),
+      }),
+    ).toEqual(['title', 'description']);
+  });
 });

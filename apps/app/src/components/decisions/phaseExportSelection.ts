@@ -2,7 +2,7 @@ import {
   DEFAULT_CHOSEN_PROPOSAL_EXPORT_FIELD_KEYS,
   type ListedProposalExportField,
   type ProposalExportFieldsChoice,
-  getChosenProposalExportFieldKeys,
+  getExportedProposalFieldKeys,
 } from './proposalExportFields';
 import type { ExportProposalsRunInput } from './useExportProposalsRun';
 
@@ -34,7 +34,7 @@ export function getPhaseExportInput({
   proposalFields: ListedProposalExportField[];
 }): ExportProposalsRunInput {
   return {
-    proposalFields: getChosenProposalExportFieldKeys({
+    proposalFields: getExportedProposalFieldKeys({
       fields: proposalFields,
       choice: selection.proposalFieldsChoice,
       chosenKeys: selection.chosenProposalFieldKeys,

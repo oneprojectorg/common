@@ -58,7 +58,10 @@ export function getChosenProposalExportFieldKeys({
     .map(({ key }) => key);
 }
 
-/** `all` also sends the fields the list does not show. */
+/**
+ * `all` also sends the fields the list does not show. `chosen` sends each
+ * chosen field with the fields that complete its answer.
+ */
 export function getExportedProposalFieldKeys({
   proposalTemplate,
   choice,
@@ -71,10 +74,16 @@ export function getExportedProposalFieldKeys({
   if (choice === 'all') {
     return getProposalExportFields(proposalTemplate).map(({ key }) => key);
   }
+  const companionsByKey = new Map(
+    getProposalExportFields(null).map(({ key, companions }) => [
+      key,
+      companions ?? [],
+    ]),
+  );
   const chosen = getChosenProposalExportFieldKeys({
     fields: getListedProposalExportFields(proposalTemplate),
     chosenKeys,
-  });
+  }).flatMap((key) => [key, ...(companionsByKey.get(key) ?? [])]);
   return [...new Set<string>([...ALWAYS_SENT_FIELD_KEYS, ...chosen])];
 }
 

@@ -23,7 +23,13 @@ describe('getPhaseExportInput', () => {
         proposalFields,
       }),
     ).toEqual({
-      proposalFields: ['title', 'description', 'budget', 'custom:impact'],
+      proposalFields: [
+        'title',
+        'description',
+        'budget',
+        'currency',
+        'custom:impact',
+      ],
     });
   });
 
@@ -36,7 +42,9 @@ describe('getPhaseExportInput', () => {
         },
         proposalFields,
       }),
-    ).toEqual({ proposalFields: ['title', 'budget', 'custom:impact'] });
+    ).toEqual({
+      proposalFields: ['title', 'budget', 'currency', 'custom:impact'],
+    });
   });
 });
 
@@ -48,7 +56,13 @@ describe('getReviewPhaseExportInput', () => {
         proposalFields,
       }),
     ).toEqual({
-      proposalFields: ['title', 'description', 'budget', 'custom:impact'],
+      proposalFields: [
+        'title',
+        'description',
+        'budget',
+        'currency',
+        'custom:impact',
+      ],
       includeReviews: true,
     });
   });
