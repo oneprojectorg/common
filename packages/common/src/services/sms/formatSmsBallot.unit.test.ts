@@ -33,7 +33,7 @@ describe('formatSmsPicksAdded', () => {
       [
         'Pick 1: "Fifth Ave crosswalk lighting" ($85,000).',
         '$915,000 left.',
-        'Text another number, LIST to see your ballot, or DONE to review.',
+        'To add another pick, text its number. Text PROPOSALS to browse, LIST to see your ballot, or DONE to review.',
       ].join('\n'),
     ]);
   });
@@ -63,7 +63,7 @@ describe('formatSmsPicksAdded', () => {
         'Pick 2: "Linden rec center evening hours" ($240,000).',
         'Pick 3: "Neighborhood tree planting" ($150,000).',
         '$525,000 left.',
-        'Text DONE to review.',
+        'Text another number, PROPOSALS to browse, or DONE to review.',
       ].join('\n'),
     ]);
   });
@@ -75,7 +75,9 @@ describe('formatSmsPicksAdded', () => {
         remaining: null,
         firstPick: false,
       }),
-    ).toEqual(['Pick 1: "Tree planting".\nText DONE to review.']);
+    ).toEqual([
+      'Pick 1: "Tree planting".\nText another number, PROPOSALS to browse, or DONE to review.',
+    ]);
   });
 });
 

@@ -24,8 +24,9 @@ export const SMS_REMOVE_USAGE_MESSAGE =
 export const SMS_MOVE_USAGE_MESSAGE =
   'Text MOVE, a number and a position, for example MOVE 214 1.';
 export const SMS_FIRST_PICK_FOOTER =
-  'Text another number, LIST to see your ballot, or DONE to review.';
-export const SMS_LATER_PICK_FOOTER = 'Text DONE to review.';
+  'To add another pick, text its number. Text PROPOSALS to browse, LIST to see your ballot, or DONE to review.';
+export const SMS_LATER_PICK_FOOTER =
+  'Text another number, PROPOSALS to browse, or DONE to review.';
 export const SMS_RANKING_NOTE =
   "Your order is your ranking: if a pick can't be funded, your support moves to your next choice.";
 export const SMS_SUBMIT_PROMPT = 'Reply SUBMIT to cast your ballot.';
