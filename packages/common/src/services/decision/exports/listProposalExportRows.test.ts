@@ -130,14 +130,12 @@ describe.concurrent('listProposalExportRows', () => {
     expect(rows[0]?.sources).toEqual([
       {
         id: reviewedSource.id,
-        shortCode: expect.any(Number),
         profileId: reviewedSource.profileId,
         reviews: [{ phaseId: 'review', answers: { topic: ['topic-parks'] } }],
         hasSubmittedReview: true,
       },
       {
         id: unreviewedSource.id,
-        shortCode: expect.any(Number),
         profileId: unreviewedSource.profileId,
         reviews: [],
         hasSubmittedReview: false,
