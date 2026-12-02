@@ -1,11 +1,11 @@
 import { db } from '@op/db/client';
 import { ProposalReviewState } from '@op/db/schema';
-import type { ProposalExportReviewField } from '@op/events';
 import { z } from 'zod';
 
 import { NotFoundError } from '../../../utils';
 import { getProposalTemplateFieldOrder } from '../getProposalTemplateFieldOrder';
 import { getPhases } from '../instancePhases';
+import type { ProposalExportReviewField } from '../schemas/proposalExportReviewFields';
 import {
   type RubricReviewData,
   rubricReviewDataSchema,

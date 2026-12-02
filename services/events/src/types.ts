@@ -14,22 +14,12 @@ const categoryAssignmentSchema = z.object({
   reviewerProfileId: z.string().uuid(),
 });
 
-// A rubric field a proposal export adds as a column. Without `phaseId` the key
-// matches the rubric of every phase that has it.
+// Mirrors an entry of `proposalExportReviewFieldsSchema` in `@op/common`, which
+// this package cannot import. `exportProposals` stops compiling if they drift.
 const proposalExportReviewFieldSchema = z.object({
   key: z.string().min(1).max(200),
   phaseId: z.string().min(1).max(200).optional(),
 });
-
-// Absent: every rubric field. Empty: no review columns.
-export const proposalExportReviewFieldsSchema = z
-  .array(proposalExportReviewFieldSchema)
-  .max(50)
-  .optional();
-
-export type ProposalExportReviewField = z.infer<
-  typeof proposalExportReviewFieldSchema
->;
 
 export const Events = {
   // Carries only the item ref: the workflow resolves the item's current text
@@ -70,7 +60,7 @@ export const Events = {
       processInstanceId: z.string().uuid(),
       userId: z.string().uuid(),
       format: z.enum(['csv']),
-      reviewFields: proposalExportReviewFieldsSchema,
+      reviewFields: z.array(proposalExportReviewFieldSchema).max(50).optional(),
     }),
   },
   personalDataExportRequested: {

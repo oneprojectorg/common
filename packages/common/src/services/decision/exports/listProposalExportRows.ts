@@ -1,6 +1,5 @@
-import type { ProposalExportReviewField } from '@op/events';
-
 import { getSourcesByDevelopedProposal } from '../getSourcesByDevelopedProposal';
+import type { ProposalExportReviewField } from '../schemas/proposalExportReviewFields';
 import type {
   ProposalExportRow,
   ProposalForExport,

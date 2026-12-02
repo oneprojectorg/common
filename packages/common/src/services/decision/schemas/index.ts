@@ -16,5 +16,6 @@ export * from './reviewAssignments';
 export * from './transitionData';
 export * from './categoryReviewerData';
 export * from './exportStatus';
+export * from './proposalExportReviewFields';
 export * from './votingProgress';
 export * from './search';
