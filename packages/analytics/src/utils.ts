@@ -727,7 +727,7 @@ export async function trackOrganizationSetupComplete({
   userId: string;
   organizationId: string;
   /** Where the organization was created. Omit when the client did not say. */
-  source?: string;
+  source?: 'onboarding' | 'create_menu';
 }): Promise<void> {
   await trackEventWithContext(userId, 'organisation_setup_complete', {
     organization_id: organizationId,
