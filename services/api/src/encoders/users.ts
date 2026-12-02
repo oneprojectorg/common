@@ -3,6 +3,7 @@ import {
   organizationUserSchema,
   profileUserWithProfileSchema,
 } from '@op/common/client';
+import { SUPPORTED_LOCALES } from '@op/common/locales';
 import { authUsers, users } from '@op/db/schema';
 import type { ZonePermissions } from 'access-zones';
 import { createSelectSchema } from 'drizzle-zod';
@@ -75,6 +76,9 @@ export const userEncoder = createSelectSchema(users)
     createdAt: true,
   })
   .extend({
+    // Null until the user picks a language, and for a stored value the
+    // platform no longer supports.
+    locale: z.enum(SUPPORTED_LOCALES).nullable().catch(null),
     onboardedAt: z.string().nullish(),
     tosAcceptedOn: z.string().nullish(),
     privacyAcceptedOn: z.string().nullish(),

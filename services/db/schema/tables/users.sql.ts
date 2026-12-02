@@ -19,6 +19,11 @@ import { profileUsers } from './profileUsers.sql';
 import { profiles } from './profiles.sql';
 import { objectsInStorage } from './storage.sql';
 
+// Must stay mutually assignable with SupportedLocale (@op/common/locales),
+// which services/db cannot import; packages/common asserts the match at
+// compile time in services/user/userLocale.ts.
+export type UserLocale = 'en' | 'es' | 'fr' | 'pt' | 'bn' | 'so' | 'ar' | 'hu';
+
 export type NotificationChannel = 'email' | 'sms';
 
 export type NotificationCategory =
@@ -68,6 +73,8 @@ export const users = pgTable(
     // Used for measuring when a user completed onboarding
     onboardedAt: timestamp({ withTimezone: true, mode: 'string' }),
     notificationPreferences: jsonb().$type<StoredNotificationPreferences>(),
+    // Null until the user picks a language; readers resolve null to 'en'.
+    locale: varchar({ length: 35 }).$type<UserLocale>(),
     ...timestamps,
   },
   (table) => [
