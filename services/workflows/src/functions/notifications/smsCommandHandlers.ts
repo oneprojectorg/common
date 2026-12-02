@@ -82,7 +82,7 @@ import {
 import { Events, inngest } from '@op/events';
 import type { GetStepTools } from 'inngest';
 
-import { SMS_COMMAND_HELP_MESSAGE, SMS_COMMAND_LIST_MESSAGE } from './smsReply';
+import { SMS_COMMAND_LIST_MESSAGE, formatSmsHelp } from './smsReply';
 
 const SMS_SLUG_LENGTH = 100;
 
@@ -511,13 +511,13 @@ export const freeText: SmsCommandHandler = async (context) => {
   const address = context.body?.trim();
 
   if (!address) {
-    return sendSmsHelp(deliver);
+    return sendSmsHelp(deliver, line !== null);
   }
 
   const codes = parseProposalCodes(address);
 
   const codesOrHelp = () =>
-    codes ? pickByCodes(context, codes) : sendSmsHelp(deliver);
+    codes ? pickByCodes(context, codes) : sendSmsHelp(deliver, line !== null);
 
   const resolved = await step.run('resolve-free-text-context', async () => {
     const pending = await findPendingVoterEnrolment({
@@ -560,7 +560,7 @@ export const freeText: SmsCommandHandler = async (context) => {
     return codesOrHelp();
   }
   if (resolved.kind === 'help') {
-    return sendSmsHelp(deliver);
+    return sendSmsHelp(deliver, line !== null);
   }
 
   const resolution = await step.run('resolve-address', () =>
@@ -614,11 +614,12 @@ export const freeText: SmsCommandHandler = async (context) => {
 
 export const sendSmsHelp = async (
   deliver: SmsDeliver,
+  onLine: boolean,
 ): Promise<SmsCommandResult> => {
   const failed = await deliver(
     'send-help-reply',
     'Help reply',
-    SMS_COMMAND_HELP_MESSAGE,
+    formatSmsHelp(onLine),
   );
   return failed ?? { message: 'help sent' };
 };
