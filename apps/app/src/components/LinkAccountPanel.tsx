@@ -8,6 +8,7 @@ import {
   useClaimAccount,
 } from '@/hooks/useClaimAccount';
 import { getLoginHref } from '@/utils/getLoginHref';
+import { getSafeRedirectPath } from '@op/common/client';
 import { useMount } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import { Spinner } from '@op/sense/Spinner';
@@ -80,10 +81,10 @@ export const LinkAccountPanel = () => {
     goToOnboarding(redirectParam);
   }, [redirectParam]);
 
+  // Navigate to the validator's canonical (decoded) return value, never the
+  // raw param — an encoded `%2Fen%2F…` passes validation but won't route.
   const goAfterLogin = useCallback(() => {
-    window.location.href = isSafeRedirectPath(redirectParam)
-      ? redirectParam
-      : '/';
+    window.location.href = getSafeRedirectPath(redirectParam) ?? '/';
   }, [redirectParam]);
 
   // Attach the email to the anon user (see useClaimAccount). OTP sent → code
