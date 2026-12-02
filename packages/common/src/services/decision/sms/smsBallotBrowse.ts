@@ -23,7 +23,8 @@ import { getInstanceCurrentPhase } from '../utils/instance';
 import { getVoterEnrolment, isVotingPhase } from '../utils/phaseSettings';
 import { findVoterEnrolment, isVoterEnrolled } from '../voterEnrolment';
 
-export const SMS_BALLOT_PAGE_SIZE = 5;
+export { SMS_BALLOT_PAGE_SIZE } from '../../sms/formatSmsBallotBrowse';
+import { SMS_BALLOT_PAGE_SIZE } from '../../sms/formatSmsBallotBrowse';
 
 export interface SmsBallotPage {
   decisionName: string;

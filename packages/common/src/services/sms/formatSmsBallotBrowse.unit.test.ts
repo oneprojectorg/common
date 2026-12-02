@@ -66,10 +66,11 @@ describe('a browse page', () => {
         ],
         hasMore: true,
         heading: 'District 5 has 35 proposals. First 1:',
-        footer: 'Reply MORE for the rest, or INFO plus a number.',
+        footer:
+          "Text a proposal's number to add it to your ballot. Reply MORE for the next 5, or INFO and a number for details.",
       }),
     ).toEqual([
-      'District 5 has 35 proposals. First 1:\n214 Fifth Ave crosswalk lighting ($85,000)\nReply MORE for the rest, or INFO plus a number.',
+      "District 5 has 35 proposals. First 1:\n214 Fifth Ave crosswalk lighting ($85,000)\nText a proposal's number to add it to your ballot. Reply MORE for the next 5, or INFO and a number for details.",
     ]);
   });
 });
@@ -103,10 +104,10 @@ describe('browse refusals', () => {
 describe('browse footers', () => {
   it('then the last page and the end of the browse both name picking as the next step', () => {
     expect(SMS_BROWSE_LAST_FOOTER).toBe(
-      'Text a number to pick it, or INFO plus a number for details.',
+      "Text a proposal's number to add it to your ballot, or INFO and a number for details.",
     );
     expect(SMS_BROWSE_END_MESSAGE).toBe(
-      'That was the last page. Text a number to pick, or PROPOSALS to start again.',
+      "That was the last page. Text a proposal's number to add it, or PROPOSALS to start again.",
     );
   });
 });
