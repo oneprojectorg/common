@@ -901,6 +901,8 @@
       "phaseAdditionalInfoHint": "ستظهر أي معلومات إضافية في نافذة منبثقة بعنوان \"عن العملية\"",
       "startDateLabel": "تاريخ البدء",
       "endDateLabel": "تاريخ الانتهاء",
+      "phaseDatePlaceholder": "اختر تاريخًا",
+      "phaseDateCalendarLabel": "افتح التقويم",
       "proposalSubmissionLabel": "تقديم المقترحات",
       "proposalSubmissionHint": "يمكن للمشاركين تقديم مقترحات جديدة خلال هذه المرحلة.",
       "hideProposalsLabel": "إخفاء المقترحات افتراضيًا",

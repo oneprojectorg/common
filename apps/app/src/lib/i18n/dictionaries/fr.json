@@ -901,6 +901,8 @@
       "phaseAdditionalInfoHint": "Toute information supplémentaire apparaîtra dans une fenêtre intitulée « À propos du processus »",
       "startDateLabel": "Date de début",
       "endDateLabel": "Date de fin",
+      "phaseDatePlaceholder": "Choisir une date",
+      "phaseDateCalendarLabel": "Ouvrir le calendrier",
       "proposalSubmissionLabel": "Soumission de propositions",
       "proposalSubmissionHint": "Les participants peuvent soumettre de nouvelles propositions pendant cette phase.",
       "hideProposalsLabel": "Masquer les propositions par défaut",

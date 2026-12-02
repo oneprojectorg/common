@@ -7,6 +7,7 @@ import { LuCalendar } from 'react-icons/lu';
 import {
   getDateBounds,
   getPickerDateFormatter,
+  isValidDate,
   parseTypedDate,
   type PickerLocaleProps,
   type PickerNumeralsProps,
@@ -36,6 +37,8 @@ interface DatePickerProps extends PickerLocaleProps {
   description?: React.ReactNode;
   errorMessage?: React.ReactNode;
   placeholder?: string;
+  /** Accessible name of the button that opens the calendar. */
+  calendarLabel?: string;
   disabled?: boolean;
   /** Shows the value as a fixed record: focusable and announced, but it can't change and the calendar won't open. */
   readOnly?: boolean;
@@ -53,6 +56,7 @@ function DatePicker({
   description,
   errorMessage,
   placeholder = 'Select date',
+  calendarLabel = 'Open calendar',
   disabled,
   readOnly,
   required,
@@ -137,7 +141,7 @@ function DatePicker({
                 render={
                   <InputGroupButton
                     size="icon-sm"
-                    aria-label="Open calendar"
+                    aria-label={calendarLabel}
                     disabled={disabled}
                   />
                 }
@@ -190,6 +194,8 @@ interface DatePickerButtonProps extends PickerLocaleProps, PickerNumeralsProps {
   errorMessage?: React.ReactNode;
   /** Button text while no date is selected. */
   placeholder?: string;
+  /** Accessible name of the calendar popup, and of the read-only field when there is no `label`. */
+  calendarLabel?: string;
   disabled?: boolean;
   /** Shows the value as a fixed record: renders a read-only text field in place of the button, so it stays focusable and is announced as read-only. */
   readOnly?: boolean;
@@ -211,6 +217,7 @@ function DatePickerButton({
   description,
   errorMessage,
   placeholder = 'Pick a date',
+  calendarLabel = 'Choose a date',
   disabled,
   readOnly,
   required,
@@ -224,7 +231,7 @@ function DatePickerButton({
   const buttonId = id ?? reactId;
 
   const [open, setOpen] = React.useState(false);
-  const valueText = value
+  const valueText = isValidDate(value)
     ? getPickerDateFormatter(locale, numerals, 'long').format(value)
     : '';
 
@@ -248,6 +255,7 @@ function DatePickerButton({
           disabled={disabled}
           required={required}
           aria-invalid={errorMessage ? true : undefined}
+          aria-label={label ? undefined : calendarLabel}
         />
       ) : (
         <Popover open={open} onOpenChange={setOpen}>
@@ -269,7 +277,11 @@ function DatePickerButton({
             {valueText || <span>{placeholder}</span>}
           </PopoverTrigger>
           {/* Portaled outside the .sense scope — re-scope so sense tokens apply. */}
-          <PopoverContent align="start" className="sense w-auto p-0">
+          <PopoverContent
+            align="start"
+            aria-label={calendarLabel}
+            className="sense w-auto p-0"
+          >
             <Calendar
               mode="single"
               selected={value}
@@ -296,11 +308,7 @@ function formatTypedDate(
   date: Date | undefined,
   locale: PickerLocaleProps['locale'],
 ) {
-  if (!date || isNaN(date.getTime())) {
-    return '';
-  }
-
-  return format(date, 'P', { locale });
+  return isValidDate(date) ? format(date, 'P', { locale }) : '';
 }
 
 export { DatePicker, DatePickerButton };

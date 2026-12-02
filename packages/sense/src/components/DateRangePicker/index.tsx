@@ -6,6 +6,7 @@ import { LuCalendar } from 'react-icons/lu';
 import {
   getDateBounds,
   getPickerDateFormatter,
+  isValidDate,
   type PickerLocaleProps,
   type PickerNumeralsProps,
 } from '../../lib/dates';
@@ -29,7 +30,7 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   errorMessage?: React.ReactNode;
   /** Button text while no day is selected. */
   placeholder?: string;
-  /** Accessible name of the calendar popup when there is no `label`. */
+  /** Accessible name of the field and the calendar popup when there is no `label`. */
   calendarLabel?: string;
   disabled?: boolean;
   /** Shows the range as a fixed record: renders a read-only text field in place of the button, so it stays focusable and is announced as read-only. */
@@ -40,12 +41,8 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
 }
 
 /**
- * Picks a start and an end day from a two-month calendar in a popover. The
- * upstream shadcn "Range Picker" date-picker example, with the locale and
- * direction wired through to the calendar and the trigger text.
- *
- * Each click on the calendar calls `onChange` with the range so far; the
- * popover stays open until the user dismisses it.
+ * Picks a start and an end day from a two-month calendar in a popover. Each
+ * click calls `onChange` with the range so far; the popover stays open.
  */
 function DateRangePicker({
   value,
@@ -75,7 +72,8 @@ function DateRangePicker({
 
   const [open, setOpen] = React.useState(false);
 
-  const rangeText = formatRange(value, locale, numerals);
+  const range = validRange(value);
+  const rangeText = formatRange(range, locale, numerals);
   const describedBy =
     [description ? descriptionId : null, errorMessage ? errorId : null]
       .filter(Boolean)
@@ -102,6 +100,7 @@ function DateRangePicker({
           required={required}
           aria-invalid={errorMessage ? true : undefined}
           aria-describedby={describedBy}
+          aria-label={label ? undefined : calendarLabel}
         />
       ) : (
         <Popover open={open} onOpenChange={setOpen}>
@@ -133,8 +132,8 @@ function DateRangePicker({
             <Calendar
               mode="range"
               numberOfMonths={2}
-              selected={value}
-              defaultMonth={value?.from ?? value?.to}
+              selected={range}
+              defaultMonth={range?.from ?? range?.to}
               onSelect={(range) => onChange?.(range)}
               disabled={getDateBounds(minDate, maxDate)}
               locale={locale}
@@ -157,6 +156,16 @@ function DateRangePicker({
   );
 }
 
+function validRange(range: DateRange | undefined): DateRange | undefined {
+  if (!range) {
+    return undefined;
+  }
+  return {
+    from: isValidDate(range.from) ? range.from : undefined,
+    to: isValidDate(range.to) ? range.to : undefined,
+  };
+}
+
 function formatRange(
   range: DateRange | undefined,
   locale: PickerLocaleProps['locale'],
@@ -164,21 +173,15 @@ function formatRange(
 ) {
   const from = range?.from;
   const to = range?.to;
-  if (!from && !to) {
-    return '';
-  }
-
   const formatter = getPickerDateFormatter(locale, numerals, 'medium');
+
   if (from && to) {
     return formatter.formatRange(from, to);
   }
   if (from) {
     return `${formatter.format(from)} –`;
   }
-  if (to) {
-    return formatter.format(to);
-  }
-  return '';
+  return to ? formatter.format(to) : '';
 }
 
 export { DateRangePicker };

@@ -901,6 +901,8 @@
       "phaseAdditionalInfoHint": "A további információk „A folyamatról” című ablakban jelennek meg",
       "startDateLabel": "Kezdő dátum",
       "endDateLabel": "Záró dátum",
+      "phaseDatePlaceholder": "Válasszon dátumot",
+      "phaseDateCalendarLabel": "Naptár megnyitása",
       "proposalSubmissionLabel": "Javaslatok benyújtása",
       "proposalSubmissionHint": "A résztvevők ebben a szakaszban új javaslatokat nyújthatnak be.",
       "hideProposalsLabel": "Javaslatok elrejtése alapértelmezés szerint",

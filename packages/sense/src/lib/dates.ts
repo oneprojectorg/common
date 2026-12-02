@@ -19,11 +19,7 @@ export interface PickerNumeralsProps {
   numerals?: DayPickerProps['numerals'];
 }
 
-/**
- * A date formatter for the pickers' trigger text. Digits default to Latin so
- * the text matches the calendar grid, which uses Latin digits unless it gets
- * `numerals` too.
- */
+/** Digits default to Latin and the calendar to Gregorian, matching the grid. */
 export function getPickerDateFormatter(
   locale: Locale | undefined,
   numerals: string | undefined,
@@ -32,21 +28,20 @@ export function getPickerDateFormatter(
   return new Intl.DateTimeFormat(locale?.code ?? 'en-US', {
     dateStyle,
     numberingSystem: numerals ?? 'latn',
+    calendar: 'gregory',
   });
 }
 
-/**
- * Parses typed text in the locale's short date format (`P`: 07/04/2026 in
- * English, 04/07/2026 in French, 2026. 07. 04. in Hungarian) or as ISO
- * `yyyy-MM-dd`. Arabic-Indic and Bengali digits are read as Latin ones.
- * Returns undefined for anything else, a year under four digits, or an
- * impossible day such as 02/31.
- */
+export function isValidDate(date: Date | undefined): date is Date {
+  return date !== undefined && !isNaN(date.getTime());
+}
+
+/** Reads the locale's short date (`P`) or `yyyy-MM-dd`; undefined for anything else. */
 export function parseTypedDate(
   input: string,
   locale: Locale | undefined,
 ): Date | undefined {
-  const text = toLatinDigits(input.trim());
+  const text = toLatinDigits(input.replace(BIDI_MARKS, '').trim());
   const referenceDate = new Date();
 
   for (const pattern of ['P', 'yyyy-MM-dd']) {
@@ -58,6 +53,9 @@ export function parseTypedDate(
 
   return undefined;
 }
+
+// Intl output in RTL locales carries these around separators, so pasted dates have them.
+const BIDI_MARKS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 export function getDateBounds(
   minDate: Date | undefined,
