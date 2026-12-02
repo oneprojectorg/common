@@ -220,9 +220,15 @@ describe('DecisionStateRouter', () => {
     expect(screen.queryByText('develop page')).toBeNull();
   });
 
-  it('shows the full entries on a results phase with no display rule', () => {
+  it('shows the full entries on a results phase with no display rule of its own', () => {
     renderRouter({
-      phases: [votePhase, resultsPhase],
+      phases: [
+        {
+          ...votePhase,
+          rules: { ...votePhase.rules, results: { display: 'titles' } },
+        },
+        resultsPhase,
+      ],
       currentStateId: 'results',
       access: {},
       selectionsAreConfirmed: true,

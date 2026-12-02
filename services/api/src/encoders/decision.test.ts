@@ -46,4 +46,11 @@ describe('phaseDataInputEncoder', () => {
     expect(withDisplay('full')).toBe(true);
     expect(withDisplay('cards')).toBe(false);
   });
+
+  it('keeps the results display it parses', () => {
+    expect(
+      phaseDataInputEncoder.parse({ rules: { results: { display: 'titles' } } })
+        .rules,
+    ).toEqual({ results: { display: 'titles' } });
+  });
 });
