@@ -40,10 +40,16 @@ vi.mock('@op/api/client', () => ({
 vi.mock('../ReviewAssignments/ManageAssignmentsDialog', () => ({
   ManageAssignmentsDialogContent: ({
     reviewerProfileId,
+    onSaved,
   }: {
     reviewerProfileId: string;
+    onSaved: () => void;
   }) => (
-    <div role="dialog" aria-label={`Assignments for ${reviewerProfileId}`} />
+    <div role="dialog" aria-label={`Assignments for ${reviewerProfileId}`}>
+      <button type="button" onClick={onSaved}>
+        Save assignments
+      </button>
+    </div>
   ),
 }));
 
@@ -113,6 +119,28 @@ describe('PhaseReviewersCard', () => {
 
     expect(
       screen.getByRole('dialog', { name: 'Assignments for bo' }),
+    ).toBeTruthy();
+  });
+
+  it('keeps the reviewer’s assignments in the picker while it closes after a save', () => {
+    data.eligibleReviewers = [eligible('ada', 'Ada'), eligible('bo', 'Bo')];
+
+    renderCard();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More actions for Bo' }),
+    );
+    fireEvent.click(
+      within(screen.getByRole('menu')).getByRole('menuitem', {
+        name: 'Edit assignments',
+      }),
+    );
+    const picker = screen.getByRole('dialog', { name: 'Assignments for bo' });
+    fireEvent.click(
+      within(picker).getByRole('button', { name: 'Save assignments' }),
+    );
+
+    expect(
+      screen.getByRole('dialog', { name: 'Assignments for bo', hidden: true }),
     ).toBeTruthy();
   });
 
