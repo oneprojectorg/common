@@ -1,6 +1,7 @@
 import { InngestTestEngine } from '@inngest/test';
 import { parsePhoneNumber } from '@op/common';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { inngest } from '@op/events';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { memoryGeocoder } from '../../../testing/mocks/geocoder';
 import { resetRecordedSms } from '../../../testing/mocks/sms';
@@ -22,6 +23,8 @@ const NUMBERS = {
   voteNoRule: '+15005550303',
   list: '+15005550304',
   pick: '+15005550305',
+  remove: '+15005550306',
+  submit: '+15005550307',
 } as const;
 
 const LINES = {
@@ -29,6 +32,8 @@ const LINES = {
   voteNoRule: '+16145550303',
   list: '+16145550304',
   pick: '+16145550305',
+  remove: '+16145550306',
+  submit: '+16145550307',
 } as const;
 
 const PROPOSALS = [
@@ -78,6 +83,7 @@ const seed = async (
 beforeEach(() => {
   resetRecordedSms();
   memoryGeocoder.reset();
+  vi.spyOn(inngest, 'send').mockResolvedValue({ ids: [] });
 });
 
 describe('step budget per SMS command', () => {
@@ -203,5 +209,66 @@ describe('step budget per SMS command', () => {
     );
 
     expect(steps).toEqual(['apply-picks', 'resolve-context', 'send-picks']);
+  });
+
+  it('REMOVE of a picked code runs 3 steps', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    await seed(fixture, {
+      phone: NUMBERS.remove,
+      line: LINES.remove,
+      name: `Budget ${task.id}`,
+    });
+    await executedSteps(
+      smsInboundEvent({ from: NUMBERS.remove, to: LINES.remove, body: '101' }),
+    );
+
+    const steps = await executedSteps(
+      smsInboundEvent({
+        from: NUMBERS.remove,
+        to: LINES.remove,
+        keyword: 'remove',
+        argument: '101',
+        messageSid: `SM-${NUMBERS.remove}-remove`,
+      }),
+    );
+
+    expect(steps).toEqual([
+      'remove-ballot-pick',
+      'resolve-context',
+      'send-pick-removed',
+    ]);
+  });
+
+  it('SUBMIT of a drafted ballot runs 3 steps', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    await seed(fixture, {
+      phone: NUMBERS.submit,
+      line: LINES.submit,
+      name: `Budget ${task.id}`,
+    });
+    await executedSteps(
+      smsInboundEvent({ from: NUMBERS.submit, to: LINES.submit, body: '101' }),
+    );
+
+    const steps = await executedSteps(
+      smsInboundEvent({
+        from: NUMBERS.submit,
+        to: LINES.submit,
+        keyword: 'submit',
+        messageSid: `SM-${NUMBERS.submit}-submit`,
+      }),
+    );
+
+    expect(steps).toEqual([
+      'resolve-context',
+      'send-ballot-submitted',
+      'submit-ballot',
+    ]);
   });
 });

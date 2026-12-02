@@ -1045,17 +1045,6 @@ const findBrowseSlugHint = async (
   return decision?.slug ?? null;
 };
 
-const browseSlugHint = (
-  context: SmsCommandContext,
-  instanceId: string,
-  stepTag: string,
-): Promise<string | null> =>
-  context.line?.instanceId === instanceId
-    ? Promise.resolve(null)
-    : context.step.run(`describe-${stepTag}-hint-decision`, () =>
-        findBrowseSlugHint(context, instanceId),
-      );
-
 const formatMoney = (
   summary: SmsBallotSummary,
   amount: number | null,
@@ -1116,11 +1105,6 @@ const sendBallotNeedsDecision = (deliver: SmsDeliver) =>
     bodies: [SMS_BALLOT_NEEDS_DECISION_MESSAGE],
     message: 'ballot needs a decision',
   });
-
-const resolveBallotTarget = (
-  context: SmsCommandContext,
-): Promise<BallotTarget> =>
-  context.step.run('resolve-ballot-target', () => findBallotTarget(context));
 
 type PickOutcome =
   | { kind: 'done'; result: SmsCommandResult }
@@ -1406,17 +1390,13 @@ export const remove: SmsCommandHandler = async (context) => {
     });
   }
 
-  const target = await resolveBallotTarget(context);
-  if (target.kind === 'needs_decision') {
-    return sendBallotNeedsDecision(deliver);
-  }
-  if (target.kind === 'cast') {
-    return sendBallotCastGuard(context, target.instanceId);
-  }
-  const { instanceId } = target;
-
-  const removed = await step.run('remove-ballot-pick', () =>
-    readBallot({
+  const resolved = await step.run('remove-ballot-pick', async () => {
+    const target = await findBallotTarget(context);
+    if (target.kind !== 'ready') {
+      return target;
+    }
+    const { instanceId } = target;
+    const removed = await readBallot({
       authUserId: account.authUserId,
       instanceId,
       fn: () =>
@@ -1425,14 +1405,24 @@ export const remove: SmsCommandHandler = async (context) => {
           instanceId,
           code,
         }),
-    }),
-  );
+    });
+    return removed.ok
+      ? { kind: 'removed' as const, value: removed.value }
+      : { kind: 'refused' as const, refusal: removed, instanceId };
+  });
 
-  if (!removed.ok) {
-    return refuseBallotRead(context, removed, instanceId);
+  switch (resolved.kind) {
+    case 'needs_decision':
+      return sendBallotNeedsDecision(deliver);
+    case 'cast':
+      return sendBallotCastGuard(context, resolved.instanceId);
+    case 'refused':
+      return refuseBallotRead(context, resolved.refusal, resolved.instanceId);
+    case 'removed':
+      break;
   }
 
-  const { change, summary } = removed.value;
+  const { change, summary } = resolved.value;
 
   return change.status === 'not_on_ballot'
     ? deliverAll({
@@ -1477,17 +1467,13 @@ export const move: SmsCommandHandler = async (context) => {
     });
   }
 
-  const target = await resolveBallotTarget(context);
-  if (target.kind === 'needs_decision') {
-    return sendBallotNeedsDecision(deliver);
-  }
-  if (target.kind === 'cast') {
-    return sendBallotCastGuard(context, target.instanceId);
-  }
-  const { instanceId } = target;
-
-  const moved = await step.run('move-ballot-pick', () =>
-    readBallot({
+  const resolved = await step.run('move-ballot-pick', async () => {
+    const target = await findBallotTarget(context);
+    if (target.kind !== 'ready') {
+      return target;
+    }
+    const { instanceId } = target;
+    const moved = await readBallot({
       authUserId: account.authUserId,
       instanceId,
       fn: () =>
@@ -1497,14 +1483,24 @@ export const move: SmsCommandHandler = async (context) => {
           code,
           position,
         }),
-    }),
-  );
+    });
+    return moved.ok
+      ? { kind: 'moved' as const, value: moved.value }
+      : { kind: 'refused' as const, refusal: moved, instanceId };
+  });
 
-  if (!moved.ok) {
-    return refuseBallotRead(context, moved, instanceId);
+  switch (resolved.kind) {
+    case 'needs_decision':
+      return sendBallotNeedsDecision(deliver);
+    case 'cast':
+      return sendBallotCastGuard(context, resolved.instanceId);
+    case 'refused':
+      return refuseBallotRead(context, resolved.refusal, resolved.instanceId);
+    case 'moved':
+      break;
   }
 
-  const { change } = moved.value;
+  const { change } = resolved.value;
 
   return change.status === 'not_on_ballot'
     ? deliverAll({
@@ -1530,74 +1526,104 @@ export const move: SmsCommandHandler = async (context) => {
 
 export const submit: SmsCommandHandler = async (context) => {
   const { step, account, deliver, line } = context;
-  const instanceId = await step.run('resolve-ballot-instance', () =>
-    findBallotInstance(context),
-  );
 
-  if (!instanceId) {
-    return sendBallotNeedsDecision(deliver);
-  }
-
-  const submission = await step.run('submit-ballot', () =>
-    submitSmsBallot({ authUserId: account.authUserId, instanceId }),
-  );
-
-  // The follow-ups run on a retry too: a run that stopped after submitVote
-  // committed comes back as already_submitted with the same submission id, and
-  // the event id keeps Inngest from firing twice for one ballot.
-  const finishSubmission = async (voteSubmissionId: string) => {
-    await step.run('send-vote-submitted', () =>
-      inngest.send({
+  // One step finds the ballot, submits it and runs the follow-ups. The
+  // follow-ups run on a retry too: a run that stopped after submitVote
+  // committed comes back as already_submitted with the same submission id,
+  // the event id keeps Inngest from firing twice for one ballot, and the
+  // draft delete repeats without effect.
+  const resolved = await step.run('submit-ballot', async () => {
+    const instanceId = await findBallotInstance(context);
+    if (!instanceId) {
+      return { kind: 'needs_decision' as const };
+    }
+    const submission = await submitSmsBallot({
+      authUserId: account.authUserId,
+      instanceId,
+    });
+    const finishSubmission = async (voteSubmissionId: string) => {
+      await inngest.send({
         id: `vote-submitted-${voteSubmissionId}`,
         name: Events.voteSubmitted.name,
         data: { voteSubmissionId, processInstanceId: instanceId },
-      }),
-    );
-    await step.run('clear-ballot-draft', () =>
-      deleteBallotDraft({ authUserId: account.authUserId, instanceId }),
-    );
-  };
+      });
+      await deleteBallotDraft({ authUserId: account.authUserId, instanceId });
+    };
+    switch (submission.status) {
+      case 'submitted':
+        await finishSubmission(submission.voteSubmissionId);
+        return { kind: 'submitted' as const, instanceId };
+      case 'already_submitted': {
+        const draft = await findBallotDraft({
+          processInstanceId: instanceId,
+          authUserId: account.authUserId,
+        });
+        if (draft) {
+          await finishSubmission(submission.voteSubmissionId);
+        }
+        return { kind: 'already_submitted' as const, instanceId };
+      }
+      case 'empty':
+        return {
+          kind: 'empty' as const,
+          slug: await findBrowseSlugHint(context, instanceId),
+        };
+      case 'unavailable':
+        return { kind: 'unavailable' as const };
+      case 'not_enrolled': {
+        const decision = await swallowUnreadable(() =>
+          describeEnrolmentDecision({
+            instanceId,
+            authUserId: account.authUserId,
+          }),
+        );
+        return decision
+          ? {
+              kind: 'register_first' as const,
+              instanceId,
+              name: decision.name,
+              slug: decision.slug,
+            }
+          : { kind: 'unavailable' as const };
+      }
+      case 'outside_scope':
+        return { kind: 'outside_scope' as const };
+      case 'refused':
+        return { kind: 'refused' as const, reason: submission.reason };
+    }
+  });
 
-  switch (submission.status) {
+  switch (resolved.kind) {
+    case 'needs_decision':
+      return sendBallotNeedsDecision(deliver);
     case 'submitted':
-      await finishSubmission(submission.voteSubmissionId);
       return deliverAll({
         deliver,
         stepId: 'send-ballot-submitted',
         label: 'Ballot submitted reply',
-        bodies: [formatSmsBallotSubmitted(line?.instanceId === instanceId)],
+        bodies: [
+          formatSmsBallotSubmitted(line?.instanceId === resolved.instanceId),
+        ],
         message: 'ballot submitted',
       });
-    case 'already_submitted': {
-      const draft = await step.run('find-stale-draft', () =>
-        findBallotDraft({
-          processInstanceId: instanceId,
-          authUserId: account.authUserId,
-        }),
-      );
-      if (draft) {
-        await finishSubmission(submission.voteSubmissionId);
-      }
+    case 'already_submitted':
       return deliverAll({
         deliver,
         stepId: 'send-ballot-already-in',
         label: 'Ballot already in reply',
         bodies: [
-          formatSmsBallotAlreadySubmitted(line?.instanceId === instanceId),
+          formatSmsBallotAlreadySubmitted(
+            line?.instanceId === resolved.instanceId,
+          ),
         ],
         message: 'ballot already submitted',
       });
-    }
     case 'empty':
       return deliverAll({
         deliver,
         stepId: 'send-ballot-empty',
         label: 'Ballot empty reply',
-        bodies: [
-          formatSmsBallotEmptySubmit(
-            await browseSlugHint(context, instanceId, 'empty-ballot'),
-          ),
-        ],
+        bodies: [formatSmsBallotEmptySubmit(resolved.slug)],
         message: 'ballot empty',
       });
     case 'unavailable':
@@ -1608,37 +1634,19 @@ export const submit: SmsCommandHandler = async (context) => {
         bodies: [SMS_BALLOT_UNAVAILABLE_MESSAGE],
         message: 'decision not found',
       });
-    case 'not_enrolled': {
-      const decision = await step.run('describe-register-decision', () =>
-        swallowUnreadable(() =>
-          describeEnrolmentDecision({
-            instanceId,
-            authUserId: account.authUserId,
-          }),
-        ),
-      );
-      if (!decision) {
-        return deliverAll({
-          deliver,
-          stepId: 'send-ballot-unavailable',
-          label: 'Ballot unavailable reply',
-          bodies: [SMS_BALLOT_UNAVAILABLE_MESSAGE],
-          message: 'decision not found',
-        });
-      }
+    case 'register_first':
       return deliverAll({
         deliver,
         stepId: 'send-register-first',
         label: 'Register first reply',
         bodies: [
           formatSmsRegisterFirst(
-            decision.name,
-            line?.instanceId === instanceId ? null : decision.slug,
+            resolved.name,
+            line?.instanceId === resolved.instanceId ? null : resolved.slug,
           ),
         ],
         message: 'register first',
       });
-    }
     case 'outside_scope':
       return deliverAll({
         deliver,
@@ -1652,7 +1660,7 @@ export const submit: SmsCommandHandler = async (context) => {
         deliver,
         stepId: 'send-ballot-refused',
         label: 'Ballot refused reply',
-        bodies: [formatSmsBallotRefused(submission.reason)],
+        bodies: [formatSmsBallotRefused(resolved.reason)],
         message: 'ballot refused',
       });
   }
