@@ -28,7 +28,7 @@ import {
 import { SmsCommandFixture } from '../../../testing/smsCommandFixture';
 import { smsInboundEvent } from '../../../testing/smsInboundEvent';
 import { handleSMSCommand } from './handleSMSCommand';
-import { SMS_COMMAND_HELP_MESSAGE } from './smsReply';
+import { formatSmsHelp } from './smsReply';
 
 const NUMBERS = {
   member: '+15005550090',
@@ -67,6 +67,7 @@ const NUMBERS = {
   agreeClosed: '+15005550035',
   voteNoRule: '+15005550076',
   freeNothing: '+15005550077',
+  freeLine: '+15005550036',
   voteNoSlug: '+15005550078',
   browseFirst: '+15005550060',
   browseMore: '+15005550061',
@@ -128,6 +129,7 @@ const LINES = {
   enrolTwoA: '+16145550186',
   enrolTwoB: '+16145550187',
   enrolAgree: '+16145550137',
+  freeLine: '+16145550189',
   browseFirst: '+16145550138',
   browseMore: '+16145550139',
   infoFound: '+16145550140',
@@ -358,9 +360,7 @@ describe('handleSMSCommand against the database', () => {
     });
 
     expect(result).toEqual({ message: 'help sent' });
-    expect(recordedSms.map((sms) => sms.body)).toEqual([
-      SMS_COMMAND_HELP_MESSAGE,
-    ]);
+    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
   });
 
   it('given a member of no decision texts SHOW alone, then they are told they are in no decision yet', async ({
@@ -1231,9 +1231,31 @@ describe('handleSMSCommand registration over SMS', () => {
     );
 
     expect(result).toEqual({ message: 'help sent' });
-    expect(recordedSms.map((sms) => sms.body)).toEqual([
-      SMS_COMMAND_HELP_MESSAGE,
-    ]);
+    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
+  });
+
+  it("given a member texts free text to a decision's line, then the help reply names the ballot commands", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    await seed(fixture, {
+      phone: NUMBERS.freeLine,
+      line: LINES.freeLine,
+      name: `Free Line ${task.id}`,
+    });
+
+    const { result } = await run(
+      smsInboundEvent({
+        from: NUMBERS.freeLine,
+        to: LINES.freeLine,
+        body: 'hello there',
+        messageSid: `SM-${task.id}-free-line`,
+      }),
+    );
+
+    expect(result).toEqual({ message: 'help sent' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(true)]);
   });
 
   it('given a member texts VOTE alone to the shared number, then they are asked for a decision name', async ({

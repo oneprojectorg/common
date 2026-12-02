@@ -16,8 +16,10 @@ export const SMS_UNAVAILABLE_RESULT = {
   message: 'sms sending unavailable',
 } as const;
 
-export const SMS_COMMAND_HELP_MESSAGE =
-  'Text SHOW to see your decisions, or SHOW and a decision name, for example SHOW columbus.\nReply STOP to unsubscribe.';
+export const formatSmsHelp = (onLine: boolean): string =>
+  onLine
+    ? "Sorry, we didn't understand that. Text PROPOSALS to browse the ballot, LIST to see your picks, or INFO-HELP for every command.\nReply STOP to unsubscribe."
+    : "Sorry, we didn't understand that. Text SHOW to see your decisions, or SHOW and a decision name, for example SHOW columbus.\nReply STOP to unsubscribe.";
 
 export const SMS_COMMAND_LIST_MESSAGE = [
   'Commands:',
