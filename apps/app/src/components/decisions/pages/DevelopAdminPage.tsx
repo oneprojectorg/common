@@ -127,6 +127,7 @@ export function DevelopAdminPage({
         <TabsContent value="proposals">
           <DevelopAdminSourcesPanel
             processInstanceId={instance.id}
+            phaseId={phaseId}
             sourcePhase={sourcePhase}
             decisionSlug={decisionSlug}
           />
