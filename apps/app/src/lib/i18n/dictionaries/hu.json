@@ -2300,6 +2300,7 @@
     "emailRemoved": "E-mail-cím eltávolítva.",
     "phoneAdded": "Telefonszám hozzáadva.",
     "phoneUpdated": "Telefonszám frissítve.",
+    "savedReloadHint": "Mentve. Töltse újra az oldalt az új érték megtekintéséhez.",
     "phoneRemoved": "Telefonszám eltávolítva.",
     "twoStepTitle": "Kétlépcsős azonosítás",
     "twoStepHint": "Bejelentkezéskor egy kódot küldünk az e-mail-címére, egy másikat pedig a telefonjára.",

@@ -2300,6 +2300,7 @@
     "emailRemoved": "Email address removed.",
     "phoneAdded": "Phone number added.",
     "phoneUpdated": "Phone number updated.",
+    "savedReloadHint": "Saved. Reload the page to see the new value.",
     "phoneRemoved": "Phone number removed.",
     "twoStepTitle": "Two-step verification",
     "twoStepHint": "When you sign in, we send one code to your email and another to your phone.",

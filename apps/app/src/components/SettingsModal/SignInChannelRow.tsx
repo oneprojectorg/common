@@ -139,7 +139,13 @@ export const SignInChannelRow = ({
     });
   };
 
-  const handleSaved = (mode: EditMode) => {
+  const handleSaved = (mode: EditMode, refreshed: boolean) => {
+    // the change is applied; a failed session refresh leaves the page showing the old value
+    if (!refreshed) {
+      confirm(t('savedReloadHint'), 'success');
+      close();
+      return;
+    }
     if (mode === 'add') {
       confirm(copy.added, 'success');
     } else if (channel === 'email') {
@@ -169,12 +175,15 @@ export const SignInChannelRow = ({
 
   const sendCode = async (
     draft: string,
-  ): Promise<'sent' | 'failed' | 'inUse' | 'applied'> => {
+  ): Promise<'sent' | 'failed' | 'inUse' | 'applied' | 'appliedStale'> => {
     const result = await onRequestCode({ channel, value: draft });
     if (!result.ok) {
       return result.reason === 'inUse' ? 'inUse' : 'failed';
     }
-    return result.needsOtp ? 'sent' : 'applied';
+    if (result.needsOtp) {
+      return 'sent';
+    }
+    return result.refreshed ? 'applied' : 'appliedStale';
   };
 
   const submitValue = async (event: FormEvent<HTMLFormElement>) => {
@@ -198,8 +207,8 @@ export const SignInChannelRow = ({
     if (editorGeneration.current !== generation) {
       return;
     }
-    if (outcome === 'applied') {
-      handleSaved(mode);
+    if (outcome === 'applied' || outcome === 'appliedStale') {
+      handleSaved(mode, outcome === 'applied');
       return;
     }
     if (outcome === 'failed' || outcome === 'inUse') {
@@ -269,7 +278,7 @@ export const SignInChannelRow = ({
       });
       return;
     }
-    handleSaved(mode);
+    handleSaved(mode, result.refreshed);
   };
 
   const resendCode = async () => {
@@ -289,8 +298,8 @@ export const SignInChannelRow = ({
     if (editorGeneration.current !== generation) {
       return;
     }
-    if (outcome === 'applied') {
-      handleSaved(mode);
+    if (outcome === 'applied' || outcome === 'appliedStale') {
+      handleSaved(mode, outcome === 'applied');
       return;
     }
     if (outcome === 'failed' || outcome === 'inUse') {

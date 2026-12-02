@@ -11,10 +11,15 @@ import type {
   VerifyChannelCodeResult,
 } from './useSignInChannels';
 
-const needsOtp: RequestChannelCodeResult = { ok: true, needsOtp: true };
+const needsOtp: RequestChannelCodeResult = {
+  ok: true,
+  needsOtp: true,
+  refreshed: true,
+};
 const verified: VerifyChannelCodeResult = {
   ok: true,
   pendingOtherEmailCode: false,
+  refreshed: true,
 };
 
 const renderRow = ({
@@ -115,6 +120,7 @@ describe('SignInChannelRow', () => {
       async (): Promise<RequestChannelCodeResult> => ({
         ok: true,
         needsOtp: false,
+        refreshed: true,
       }),
     );
     const { onVerifyCode, user } = renderRow({ onRequestCode });
@@ -123,6 +129,37 @@ describe('SignInChannelRow', () => {
 
     expect(await screen.findByText('Email address added.')).toBeTruthy();
     expect(onVerifyCode).not.toHaveBeenCalled();
+  });
+
+  it('asks for a reload when the change applied but the session refresh failed', async () => {
+    const onRequestCode = vi.fn(
+      async (): Promise<RequestChannelCodeResult> => ({
+        ok: true,
+        needsOtp: false,
+        refreshed: false,
+      }),
+    );
+    const { user } = renderRow({ onRequestCode });
+
+    await startAdd(user);
+
+    expect(await screen.findByText(/reload the page/i)).toBeTruthy();
+    expect(screen.queryByText('Email address added.')).toBeNull();
+  });
+
+  it('asks for a reload when the code checked out but the session refresh failed', async () => {
+    const onVerifyCode = vi.fn(async (): Promise<VerifyChannelCodeResult> => ({
+      ok: true,
+      pendingOtherEmailCode: false,
+      refreshed: false,
+    }));
+    const { user } = renderRow({ onVerifyCode });
+
+    await startAdd(user);
+    await user.type(screen.getByLabelText(/code we sent to/i), '1234567890');
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    expect(await screen.findByText(/reload the page/i)).toBeTruthy();
   });
 
   it('trims the draft before requesting a code', async () => {
@@ -188,7 +225,7 @@ describe('SignInChannelRow', () => {
     const onVerifyCode = vi.fn(
       async ({ token }: { value: string; token: string }) =>
         token === '1111111111'
-          ? { ok: true as const, pendingOtherEmailCode: true }
+          ? { ok: true as const, pendingOtherEmailCode: true, refreshed: true }
           : verified,
     );
     const { user } = renderRow({
@@ -221,6 +258,7 @@ describe('SignInChannelRow', () => {
     const onVerifyCode = vi.fn(async (): Promise<VerifyChannelCodeResult> => ({
       ok: true,
       pendingOtherEmailCode: true,
+      refreshed: true,
     }));
     const { user } = renderRow({ value: 'old@example.test', onVerifyCode });
 
@@ -242,6 +280,7 @@ describe('SignInChannelRow', () => {
     const onVerifyCode = vi.fn(async (): Promise<VerifyChannelCodeResult> => ({
       ok: true,
       pendingOtherEmailCode: true,
+      refreshed: true,
     }));
     const { user } = renderRow({ value: null, onVerifyCode });
 
@@ -257,7 +296,11 @@ describe('SignInChannelRow', () => {
     const onVerifyCode = vi.fn(
       async ({ token }: { value: string; token: string }) => {
         if (token === '1111111111') {
-          return { ok: true as const, pendingOtherEmailCode: true };
+          return {
+            ok: true as const,
+            pendingOtherEmailCode: true,
+            refreshed: true,
+          };
         }
         return { ok: false as const, reason: 'wrong_code' as const };
       },

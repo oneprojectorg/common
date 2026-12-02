@@ -17,20 +17,30 @@ import { useCallback } from 'react';
 import type { SignInChannel } from './signInChannels';
 
 export type RequestChannelCodeResult =
-  | { ok: true; needsOtp: boolean }
+  | { ok: true; needsOtp: boolean; refreshed: boolean }
   | { ok: false; reason: 'inUse' | 'unknown' };
 
 export type VerifyChannelCodeResult =
-  | { ok: true; pendingOtherEmailCode: boolean }
+  | { ok: true; pendingOtherEmailCode: boolean; refreshed: boolean }
   | { ok: false; reason: PhoneVerifyFailure };
 
 export function useSignInChannels() {
   const supabase = createSBBrowserClient();
   const utils = trpc.useUtils();
 
-  const refreshAccount = useCallback(async () => {
-    await supabase.auth.refreshSession();
+  const refreshAccount = useCallback(async (): Promise<boolean> => {
+    let { error } = await supabase.auth.refreshSession();
+    if (error) {
+      ({ error } = await supabase.auth.refreshSession());
+    }
+    if (error) {
+      // the change is applied in GoTrue; only the session still carries the old value
+      logger.error('settings: refreshSession failed after a channel change', {
+        error,
+      });
+    }
     await utils.account.getMyAccount.invalidate();
+    return !error;
   }, [supabase, utils]);
 
   const requestChannelCode = useCallback(
@@ -69,10 +79,10 @@ export function useSignInChannels() {
         return { ok: false, reason: 'unknown' };
       }
       if (data.user && isApplied(data.user)) {
-        await refreshAccount();
-        return { ok: true, needsOtp: false };
+        const refreshed = await refreshAccount();
+        return { ok: true, needsOtp: false, refreshed };
       }
-      return { ok: true, needsOtp: true };
+      return { ok: true, needsOtp: true, refreshed: true };
     },
     [supabase, refreshAccount],
   );
@@ -112,7 +122,7 @@ export function useSignInChannels() {
       const { session } = answer.data;
       if (!session) {
         if (channel === 'email') {
-          return { ok: true, pendingOtherEmailCode: true };
+          return { ok: true, pendingOtherEmailCode: true, refreshed: true };
         }
         logger.error('settings: phone verify returned no session', {
           channel,
@@ -120,8 +130,8 @@ export function useSignInChannels() {
         return { ok: false, reason: 'unknown' };
       }
 
-      await refreshAccount();
-      return { ok: true, pendingOtherEmailCode: false };
+      const refreshed = await refreshAccount();
+      return { ok: true, pendingOtherEmailCode: false, refreshed };
     },
     [supabase, refreshAccount],
   );
