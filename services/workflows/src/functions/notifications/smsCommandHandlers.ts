@@ -79,6 +79,7 @@ import {
   submitSmsBallot,
   summarizeSmsBallot,
 } from '@op/common';
+import type { SmsKeyword } from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import type { GetStepTools } from 'inngest';
 
@@ -117,7 +118,26 @@ export interface SmsCommandContext {
   line: ChatLine | null;
   deliver: SmsDeliver;
   geocode: Geocode;
+  // The command's reads, already run inside resolve-context. null for the
+  // mutation commands and for an in-flight run whose memoized
+  // resolve-context predates the field; the handlers then fall back to
+  // their own read step.
+  prepared: SmsPrepared | null;
 }
+
+export type SmsPrepared =
+  | { command: 'show'; data: Awaited<ReturnType<typeof resolveShow>> }
+  | {
+      command: 'ballot-summary';
+      data: Awaited<ReturnType<typeof resolveBallotSummary>>;
+    }
+  | {
+      command: 'proposals';
+      data: Awaited<ReturnType<typeof resolveBallotPage>>;
+    }
+  | { command: 'more'; data: Awaited<ReturnType<typeof resolveNextBallotPage>> }
+  | { command: 'info'; data: Awaited<ReturnType<typeof resolveProposalInfo>> }
+  | { command: 'free-text'; data: FreeTextGate };
 
 export type SmsCommandHandler = (
   context: SmsCommandContext,
@@ -187,34 +207,48 @@ export const infoHelp: SmsCommandHandler = async ({ deliver }) => {
   return failed ?? { message: 'command list sent' };
 };
 
-const listDecisions: SmsCommandHandler = async ({ step, account, deliver }) => {
-  const decisions = await step.run('list-decisions', () =>
-    listSmsDecisions({ authUserId: account.authUserId }),
-  );
-  const result = await deliverAll({
-    deliver,
-    stepId: 'send-decision-list',
-    label: 'Decision list',
-    bodies: formatSmsDecisionList(decisions),
-    message: 'decisions sent',
-  });
-  return result.message === 'decisions sent'
-    ? { ...result, count: decisions.length }
-    : result;
-};
+// The scope a command's reads run under: no step tools, so a read can run
+// inside resolve-context (prepared) or inside a handler's fallback step.
+type CommandScope = Pick<SmsCommandContext, 'account' | 'line'>;
 
-const readDecision = (
-  { step, account }: SmsCommandContext,
-  decisionSlug: string,
-) =>
-  step.run('describe-decision', () =>
+type ShowResolution =
+  | { mode: 'not_found'; echoedSlug: string }
+  | {
+      mode: 'decision';
+      decision: NonNullable<
+        Awaited<ReturnType<typeof getSmsDecisionDescription>>
+      >;
+    }
+  | { mode: 'list'; decisions: Awaited<ReturnType<typeof listSmsDecisions>> };
+
+const resolveShow = async (
+  { account, line }: CommandScope,
+  argument: string | null,
+): Promise<ShowResolution> => {
+  const describe = (decisionSlug: string) =>
     swallowUnreadable(() =>
       getSmsDecisionDescription({
         authUserId: account.authUserId,
         decisionSlug,
       }),
-    ),
-  );
+    );
+  if (argument) {
+    const decision = await describe(argument);
+    return decision
+      ? { mode: 'decision', decision }
+      : { mode: 'not_found', echoedSlug: argument };
+  }
+  if (line?.slug) {
+    const decision = await describe(line.slug);
+    if (decision) {
+      return { mode: 'decision', decision };
+    }
+  }
+  return {
+    mode: 'list',
+    decisions: await listSmsDecisions({ authUserId: account.authUserId }),
+  };
+};
 
 const sendDecisionInfo = async (
   deliver: SmsDeliver,
@@ -228,31 +262,33 @@ const sendDecisionInfo = async (
   return failed ?? { message: 'decision sent' };
 };
 
-const describeDecision = async (
-  context: SmsCommandContext,
-  decisionSlug: string,
-  echoSlug: boolean,
-): Promise<SmsCommandResult> => {
-  const decision = await readDecision(context, decisionSlug);
-
-  if (!decision) {
-    return notFoundReply(context.deliver, echoSlug ? decisionSlug : null);
-  }
-
-  return sendDecisionInfo(context.deliver, decision);
-};
-
 export const show: SmsCommandHandler = async (context) => {
-  if (context.argument) {
-    return describeDecision(context, context.argument, true);
+  const { step, deliver } = context;
+  const resolved =
+    context.prepared?.command === 'show'
+      ? context.prepared.data
+      : await step.run('resolve-show', () =>
+          resolveShow(context, context.argument),
+        );
+
+  switch (resolved.mode) {
+    case 'not_found':
+      return notFoundReply(deliver, resolved.echoedSlug);
+    case 'decision':
+      return sendDecisionInfo(deliver, resolved.decision);
+    case 'list': {
+      const result = await deliverAll({
+        deliver,
+        stepId: 'send-decision-list',
+        label: 'Decision list',
+        bodies: formatSmsDecisionList(resolved.decisions),
+        message: 'decisions sent',
+      });
+      return result.message === 'decisions sent'
+        ? { ...result, count: resolved.decisions.length }
+        : result;
+    }
   }
-  if (context.line?.slug) {
-    const decision = await readDecision(context, context.line.slug);
-    return decision
-      ? sendDecisionInfo(context.deliver, decision)
-      : listDecisions(context);
-  }
-  return listDecisions(context);
 };
 
 export const vote: SmsCommandHandler = async (context) => {
@@ -524,9 +560,12 @@ export const freeText: SmsCommandHandler = async (context) => {
       : outcome.result;
   }
 
-  const resolved = await step.run('resolve-free-text-context', () =>
-    resolveFreeTextGate(context, null),
-  );
+  const resolved =
+    context.prepared?.command === 'free-text'
+      ? context.prepared.data
+      : await step.run('resolve-free-text-context', () =>
+          resolveFreeTextGate(context, null),
+        );
 
   if (resolved.kind !== 'awaiting_address') {
     return sendSmsHelp(deliver, line !== null);
@@ -700,8 +739,47 @@ const sendBallotPage = (
   });
 };
 
+const resolveBallotPage = async (
+  { account, line }: CommandScope,
+  slug: string,
+) => {
+  const decision = await swallowUnreadable(() =>
+    getSmsVotingDecision({
+      authUserId: account.authUserId,
+      decisionSlug: slug,
+    }),
+  );
+  if (!decision) {
+    return { kind: 'not_found' as const };
+  }
+  if (!decision.votingOpen) {
+    return { kind: 'closed' as const, name: decision.name };
+  }
+  if (decision.enrolment) {
+    const enrolment = await findVoterEnrolment({
+      processInstanceId: decision.instanceId,
+      authUserId: account.authUserId,
+    });
+    if (!isVoterEnrolled(enrolment)) {
+      return { kind: 'register_first' as const, name: decision.name };
+    }
+  }
+  const page = await readBallot({
+    authUserId: account.authUserId,
+    instanceId: decision.instanceId,
+    decision: { name: decision.name, slug: decision.slug },
+    fn: () =>
+      listSmsBallotPage({
+        authUserId: account.authUserId,
+        instanceId: decision.instanceId,
+        phoneNumberId: line?.id,
+      }),
+  });
+  return { kind: 'page' as const, instanceId: decision.instanceId, page };
+};
+
 export const proposals: SmsCommandHandler = async (context) => {
-  const { step, account, deliver } = context;
+  const { step, deliver } = context;
   const slug = context.argument ?? context.line?.slug;
 
   if (!slug) {
@@ -714,41 +792,12 @@ export const proposals: SmsCommandHandler = async (context) => {
     });
   }
 
-  const resolved = await step.run('resolve-ballot-page', async () => {
-    const decision = await swallowUnreadable(() =>
-      getSmsVotingDecision({
-        authUserId: account.authUserId,
-        decisionSlug: slug,
-      }),
-    );
-    if (!decision) {
-      return { kind: 'not_found' as const };
-    }
-    if (!decision.votingOpen) {
-      return { kind: 'closed' as const, name: decision.name };
-    }
-    if (decision.enrolment) {
-      const enrolment = await findVoterEnrolment({
-        processInstanceId: decision.instanceId,
-        authUserId: account.authUserId,
-      });
-      if (!isVoterEnrolled(enrolment)) {
-        return { kind: 'register_first' as const, name: decision.name };
-      }
-    }
-    const page = await readBallot({
-      authUserId: account.authUserId,
-      instanceId: decision.instanceId,
-      decision: { name: decision.name, slug: decision.slug },
-      fn: () =>
-        listSmsBallotPage({
-          authUserId: account.authUserId,
-          instanceId: decision.instanceId,
-          phoneNumberId: context.line?.id,
-        }),
-    });
-    return { kind: 'page' as const, instanceId: decision.instanceId, page };
-  });
+  const resolved =
+    context.prepared?.command === 'proposals'
+      ? context.prepared.data
+      : await step.run('resolve-ballot-page', () =>
+          resolveBallotPage(context, slug),
+        );
 
   switch (resolved.kind) {
     case 'not_found':
@@ -909,37 +958,45 @@ const findBrowseInstance = async ({
   return session?.processInstanceId ?? line?.instanceId ?? null;
 };
 
-export const more: SmsCommandHandler = async (context) => {
-  const { step, account, deliver } = context;
-
-  const resolved = await step.run('resolve-next-ballot-page', async () => {
-    const instanceId = await findBrowseInstance(context);
-    const session = instanceId
-      ? await findChatSession({
-          processInstanceId: instanceId,
-          authUserId: account.authUserId,
-        })
-      : null;
-    if (!session || session.pageCursor === null) {
-      return { kind: 'not_started' as const };
-    }
-    const after = session.pageCursor;
-    const page = await readBallot({
-      authUserId: account.authUserId,
-      instanceId: session.processInstanceId,
-      fn: () =>
-        listSmsBallotPage({
-          authUserId: account.authUserId,
-          instanceId: session.processInstanceId,
-          after,
-        }),
-    });
-    return {
-      kind: 'page' as const,
-      instanceId: session.processInstanceId,
-      page,
-    };
+const resolveNextBallotPage = async (scope: CommandScope) => {
+  const { account } = scope;
+  const instanceId = await findBrowseInstance(scope);
+  const session = instanceId
+    ? await findChatSession({
+        processInstanceId: instanceId,
+        authUserId: account.authUserId,
+      })
+    : null;
+  if (!session || session.pageCursor === null) {
+    return { kind: 'not_started' as const };
+  }
+  const after = session.pageCursor;
+  const page = await readBallot({
+    authUserId: account.authUserId,
+    instanceId: session.processInstanceId,
+    fn: () =>
+      listSmsBallotPage({
+        authUserId: account.authUserId,
+        instanceId: session.processInstanceId,
+        after,
+      }),
   });
+  return {
+    kind: 'page' as const,
+    instanceId: session.processInstanceId,
+    page,
+  };
+};
+
+export const more: SmsCommandHandler = async (context) => {
+  const { step, deliver } = context;
+
+  const resolved =
+    context.prepared?.command === 'more'
+      ? context.prepared.data
+      : await step.run('resolve-next-ballot-page', () =>
+          resolveNextBallotPage(context),
+        );
 
   if (resolved.kind === 'not_started') {
     return deliverAll({
@@ -961,8 +1018,34 @@ export const more: SmsCommandHandler = async (context) => {
     : refuseBallotRead(context, resolved.page, resolved.instanceId);
 };
 
+const resolveProposalInfo = async (scope: CommandScope, code: number) => {
+  const { account } = scope;
+  const instanceId = await findBrowseInstance(scope);
+  if (!instanceId) {
+    return { kind: 'needs_decision' as const };
+  }
+  const read = await readBallot({
+    authUserId: account.authUserId,
+    instanceId,
+    fn: () =>
+      getSmsBallotProposal({
+        authUserId: account.authUserId,
+        instanceId,
+        code,
+      }),
+  });
+  if (!read.ok) {
+    return { kind: 'refused' as const, instanceId, read };
+  }
+  if (!read.value) {
+    const slug = await findBrowseSlugHint(scope, instanceId);
+    return { kind: 'miss' as const, slug };
+  }
+  return { kind: 'proposal' as const, proposal: read.value };
+};
+
 export const info: SmsCommandHandler = async (context) => {
-  const { step, account, deliver } = context;
+  const { step, deliver } = context;
   const code =
     context.argument && isProposalCode(context.argument)
       ? Number(context.argument)
@@ -978,30 +1061,12 @@ export const info: SmsCommandHandler = async (context) => {
     });
   }
 
-  const resolved = await step.run('resolve-proposal-info', async () => {
-    const instanceId = await findBrowseInstance(context);
-    if (!instanceId) {
-      return { kind: 'needs_decision' as const };
-    }
-    const read = await readBallot({
-      authUserId: account.authUserId,
-      instanceId,
-      fn: () =>
-        getSmsBallotProposal({
-          authUserId: account.authUserId,
-          instanceId,
-          code,
-        }),
-    });
-    if (!read.ok) {
-      return { kind: 'refused' as const, instanceId, read };
-    }
-    if (!read.value) {
-      const slug = await findBrowseSlugHint(context, instanceId);
-      return { kind: 'miss' as const, slug };
-    }
-    return { kind: 'proposal' as const, proposal: read.value };
-  });
+  const resolved =
+    context.prepared?.command === 'info'
+      ? context.prepared.data
+      : await step.run('resolve-proposal-info', () =>
+          resolveProposalInfo(context, code),
+        );
 
   switch (resolved.kind) {
     case 'needs_decision':
@@ -1315,26 +1380,34 @@ const sendPicksReply = async (
   });
 };
 
+const resolveBallotSummary = async (scope: CommandScope) => {
+  const { account } = scope;
+  const target = await findBallotTarget(scope);
+  if (target.kind !== 'ready') {
+    return target;
+  }
+  const { instanceId } = target;
+  const read = await readBallot({
+    authUserId: account.authUserId,
+    instanceId,
+    fn: () =>
+      summarizeSmsBallot({ authUserId: account.authUserId, instanceId }),
+  });
+  return { kind: 'summary' as const, instanceId, read };
+};
+
 const sendBallot = async (
   context: SmsCommandContext,
   review: boolean,
 ): Promise<SmsCommandResult> => {
-  const { step, account, deliver } = context;
+  const { step, deliver } = context;
 
-  const resolved = await step.run('resolve-ballot-summary', async () => {
-    const target = await findBallotTarget(context);
-    if (target.kind !== 'ready') {
-      return target;
-    }
-    const { instanceId } = target;
-    const read = await readBallot({
-      authUserId: account.authUserId,
-      instanceId,
-      fn: () =>
-        summarizeSmsBallot({ authUserId: account.authUserId, instanceId }),
-    });
-    return { kind: 'summary' as const, instanceId, read };
-  });
+  const resolved =
+    context.prepared?.command === 'ballot-summary'
+      ? context.prepared.data
+      : await step.run('resolve-ballot-summary', () =>
+          resolveBallotSummary(context),
+        );
 
   if (resolved.kind === 'needs_decision') {
     return sendBallotNeedsDecision(deliver);
@@ -1664,5 +1737,61 @@ export const submit: SmsCommandHandler = async (context) => {
         bodies: [formatSmsBallotRefused(resolved.reason)],
         message: 'ballot refused',
       });
+  }
+};
+
+// Runs the command's reads inside resolve-context, so a read-only command
+// costs no step of its own. The mutation commands return null: their reads
+// run next to their write, inside the command's own step.
+export const prepareSmsCommand = async ({
+  keyword,
+  argument,
+  body,
+  account,
+  line,
+}: {
+  keyword: SmsKeyword | null;
+  argument: string | null;
+  body: string | null;
+  account: { authUserId: string };
+  line: ChatLine | null;
+}): Promise<SmsPrepared | null> => {
+  const scope: CommandScope = { account, line };
+  switch (keyword) {
+    case 'show':
+      return { command: 'show', data: await resolveShow(scope, argument) };
+    case 'list':
+    case 'done':
+      return {
+        command: 'ballot-summary',
+        data: await resolveBallotSummary(scope),
+      };
+    case 'proposals': {
+      const slug = argument ?? line?.slug;
+      return slug
+        ? { command: 'proposals', data: await resolveBallotPage(scope, slug) }
+        : null;
+    }
+    case 'more':
+      return { command: 'more', data: await resolveNextBallotPage(scope) };
+    case 'info': {
+      const code =
+        argument && isProposalCode(argument) ? Number(argument) : null;
+      return code === null
+        ? null
+        : { command: 'info', data: await resolveProposalInfo(scope, code) };
+    }
+    case null: {
+      const text = body?.trim();
+      if (!text || parseProposalCodes(text)) {
+        return null;
+      }
+      return {
+        command: 'free-text',
+        data: await resolveFreeTextGate(scope, null),
+      };
+    }
+    default:
+      return null;
   }
 };

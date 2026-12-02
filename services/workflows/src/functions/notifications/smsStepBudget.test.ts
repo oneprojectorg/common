@@ -98,7 +98,7 @@ describe('step budget per SMS command', () => {
     expect(steps).toEqual(['resolve-context', 'send-command-list']);
   });
 
-  it('SHOW with a slug runs 3 steps', async ({ task, onTestFinished }) => {
+  it('SHOW with a slug runs 2 steps', async ({ task, onTestFinished }) => {
     const fixture = new SmsCommandFixture(task.id, onTestFinished);
     const { slug } = await seed(fixture, {
       phone: NUMBERS.showSlug,
@@ -115,14 +115,10 @@ describe('step budget per SMS command', () => {
       }),
     );
 
-    expect(steps).toEqual([
-      'describe-decision',
-      'resolve-context',
-      'send-decision-reply',
-    ]);
+    expect(steps).toEqual(['resolve-context', 'send-decision-reply']);
   });
 
-  it('bare SHOW runs 3 steps', async ({ task, onTestFinished }) => {
+  it('bare SHOW runs 2 steps', async ({ task, onTestFinished }) => {
     const fixture = new SmsCommandFixture(task.id, onTestFinished);
     await seed(fixture, {
       phone: NUMBERS.showBare,
@@ -133,14 +129,10 @@ describe('step budget per SMS command', () => {
       smsInboundEvent({ from: NUMBERS.showBare, keyword: 'show' }),
     );
 
-    expect(steps).toEqual([
-      'list-decisions',
-      'resolve-context',
-      'send-decision-list',
-    ]);
+    expect(steps).toEqual(['resolve-context', 'send-decision-list']);
   });
 
-  it('LIST on a line runs 3 steps', async ({ task, onTestFinished }) => {
+  it('LIST on a line runs 2 steps', async ({ task, onTestFinished }) => {
     const fixture = new SmsCommandFixture(task.id, onTestFinished);
     await seed(fixture, {
       phone: NUMBERS.list,
@@ -156,11 +148,7 @@ describe('step budget per SMS command', () => {
       }),
     );
 
-    expect(steps).toEqual([
-      'resolve-ballot-summary',
-      'resolve-context',
-      'send-ballot',
-    ]);
+    expect(steps).toEqual(['resolve-context', 'send-ballot']);
   });
 
   it('VOTE without an enrolment rule runs 3 steps', async ({
