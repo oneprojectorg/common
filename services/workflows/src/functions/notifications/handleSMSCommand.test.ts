@@ -445,7 +445,7 @@ describe('handleSMSCommand against the database', () => {
 
     expect(result).toEqual({ message: 'ballot needs a decision' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      'Text PROPOSALS and a decision name first, then pick by code.',
+      'Text PROPOSALS and a decision name first, then pick by number.',
     ]);
   });
 
@@ -1464,7 +1464,7 @@ describe('handleSMSCommand browsing the ballot', () => {
       [
         `${name} has 6 proposals. First 5:`,
         ...FIRST_PAGE_LINES,
-        'Reply MORE for the rest, or INFO plus a code.',
+        'Reply MORE for the rest, or INFO plus a number.',
       ].join('\n'),
     ]);
   });
@@ -1497,7 +1497,7 @@ describe('handleSMSCommand browsing the ballot', () => {
 
     expect(result).toEqual({ message: 'next ballot page sent' });
     expect(recordedSms.at(-1)?.body).toBe(
-      'Next 1:\n106 Tree planting ($150,000)\nText a code to pick it, or INFO plus a code for details.',
+      'Next 1:\n106 Tree planting ($150,000)\nText a number to pick it, or INFO plus a number for details.',
     );
   });
 
@@ -1570,7 +1570,7 @@ describe('handleSMSCommand browsing the ballot', () => {
 
     expect(result).toEqual({ message: 'proposal not on ballot' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      'No proposal with code 999 is on your ballot. Text PROPOSALS to browse the ballot.',
+      'No proposal with number 999 is on your ballot. Text PROPOSALS to browse the ballot.',
     ]);
   });
 
@@ -1800,7 +1800,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
 
     expect(result).toEqual({ message: 'picks added' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      'Pick 1: "Crosswalk lighting" ($85,000).\n$915,000 left.\nText another code, LIST to see your ballot, or DONE to review.',
+      'Pick 1: "Crosswalk lighting" ($85,000).\n$915,000 left.\nText another number, LIST to see your ballot, or DONE to review.',
     ]);
   });
 
@@ -1840,7 +1840,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
 
     expect(result).toEqual({ message: 'pick over budget' });
     expect(recordedSms.at(-1)?.body).toBe(
-      '"Main St resurfacing" costs $950,000. You have $915,000 left.\nReply REMOVE plus a code to make room, or pick a smaller project.',
+      '"Main St resurfacing" costs $950,000. You have $915,000 left.\nReply REMOVE plus a number to make room, or pick a smaller project.',
     );
     const { result: listed } = await keyword(
       NUMBERS.pickOver,
@@ -1876,7 +1876,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
         '1. 101 Crosswalk lighting $85,000.',
         '2. 102 Bike lane $310,000.',
         '$395,000 allocated, $605,000 unspent.',
-        'Text DONE to review, or a code to add.',
+        'Text DONE to review, or a number to add.',
       ].join('\n'),
     );
   });
@@ -1902,7 +1902,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
 
     expect(result).toEqual({ message: 'pick removed' });
     expect(recordedSms.at(-1)?.body).toBe(
-      'Removed "Crosswalk lighting". $1,000,000 left. Text a code to add, or DONE to review.',
+      'Removed "Crosswalk lighting". $1,000,000 left. Text a number to add, or DONE to review.',
     );
   });
 
@@ -2041,7 +2041,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
         `Your ${name} ballot:`,
         '1. 101 Crosswalk lighting $85,000.',
         '$85,000 allocated, $915,000 unspent.',
-        'Text DONE to review, or a code to add.',
+        'Text DONE to review, or a number to add.',
       ].join('\n'),
     );
 
@@ -2157,7 +2157,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
 
     expect(result).toEqual({ message: 'proposal not on ballot' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      'No proposal with code 999 is on your ballot. Text PROPOSALS to browse the ballot.',
+      'No proposal with number 999 is on your ballot. Text PROPOSALS to browse the ballot.',
     ]);
   });
 
@@ -2198,8 +2198,8 @@ describe('handleSMSCommand building and casting the ballot', () => {
     expect(picked.result).toEqual({ message: 'proposal not on ballot' });
     expect(submitted.result).toEqual({ message: 'ballot empty' });
     expect(recordedSms.slice(-2).map((sms) => sms.body)).toEqual([
-      `No proposal with code 999 is on your ballot. Text PROPOSALS ${slug} to browse the ballot.`,
-      `Your ballot is empty. Text PROPOSALS ${slug} to browse, then a code to pick.`,
+      `No proposal with number 999 is on your ballot. Text PROPOSALS ${slug} to browse the ballot.`,
+      `Your ballot is empty. Text PROPOSALS ${slug} to browse, then a number to pick.`,
     ]);
   });
 
@@ -2222,7 +2222,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
 
     expect(result).toEqual({ message: 'ballot empty' });
     expect(recordedSms.at(-1)?.body).toBe(
-      'Your ballot is empty. Text PROPOSALS to browse, then a code to pick.',
+      'Your ballot is empty. Text PROPOSALS to browse, then a number to pick.',
     );
   });
 
@@ -2792,7 +2792,7 @@ describe('handleSMSCommand browsing: access and decision choice', () => {
 
     expect(result).toEqual({ message: 'next ballot page sent' });
     expect(recordedSms.at(-1)?.body).toBe(
-      'Next 1:\n106 Library wifi ($30,000)\nText a code to pick it, or INFO plus a code for details.',
+      'Next 1:\n106 Library wifi ($30,000)\nText a number to pick it, or INFO plus a number for details.',
     );
   });
 
@@ -2870,7 +2870,7 @@ describe('handleSMSCommand browsing: access and decision choice', () => {
     expect(recordedSms.map((sms) => sms.body).slice(1)).toEqual([
       '101 "Speed humps" ($45,000)\nNo summary.\nText 101 to add it to your ballot.',
       expect.stringContaining('101 Speed humps ($45,000)'),
-      'Next 1:\n106 Library wifi ($30,000)\nText a code to pick it, or INFO plus a code for details.',
+      'Next 1:\n106 Library wifi ($30,000)\nText a number to pick it, or INFO plus a number for details.',
     ]);
   });
 

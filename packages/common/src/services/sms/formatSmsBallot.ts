@@ -12,24 +12,24 @@ export const formatSmsBallotSubmitted = (onLine: boolean): string =>
 export const formatSmsBallotAlreadySubmitted = (onLine: boolean): string =>
   `Your ballot is already in. One ballot per person. ${showHint(onLine)}`;
 export const formatSmsBallotEmptySubmit = (slug?: string | null): string =>
-  `Your ballot is empty. Text PROPOSALS${slug ? ` ${slug}` : ''} to browse, then a code to pick.`;
+  `Your ballot is empty. Text PROPOSALS${slug ? ` ${slug}` : ''} to browse, then a number to pick.`;
 export const SMS_BALLOT_OUTSIDE_SCOPE_MESSAGE =
-  'A pick is outside your district. Text LIST, then REMOVE its code.';
+  'A pick is outside your district. Text LIST, then REMOVE its number.';
 export const SMS_BALLOT_EMPTY_MESSAGE =
-  'Your ballot is empty. Text a code from your guide, or PROPOSALS to browse.';
+  'Your ballot is empty. Text a number from your guide, or PROPOSALS to browse.';
 export const SMS_BALLOT_NEEDS_DECISION_MESSAGE =
-  'Text PROPOSALS and a decision name first, then pick by code.';
+  'Text PROPOSALS and a decision name first, then pick by number.';
 export const SMS_REMOVE_USAGE_MESSAGE =
-  'Text REMOVE and a code, for example REMOVE 214.';
+  'Text REMOVE and a number, for example REMOVE 214.';
 export const SMS_MOVE_USAGE_MESSAGE =
-  'Text MOVE, a code and a position, for example MOVE 214 1.';
+  'Text MOVE, a number and a position, for example MOVE 214 1.';
 export const SMS_FIRST_PICK_FOOTER =
-  'Text another code, LIST to see your ballot, or DONE to review.';
+  'Text another number, LIST to see your ballot, or DONE to review.';
 export const SMS_LATER_PICK_FOOTER = 'Text DONE to review.';
 export const SMS_RANKING_NOTE =
   "Your order is your ranking: if a pick can't be funded, your support moves to your next choice.";
 export const SMS_SUBMIT_PROMPT = 'Reply SUBMIT to cast your ballot.';
-export const SMS_LIST_FOOTER = 'Text DONE to review, or a code to add.';
+export const SMS_LIST_FOOTER = 'Text DONE to review, or a number to add.';
 
 const quoted = (title: string): string =>
   `"${clipSmsText(title, SMS_TITLE_LENGTH)}"`;
@@ -78,7 +78,7 @@ export const formatSmsPickOverBudget = ({
   splitSmsBody({
     lines: [
       `${quoted(title)} costs ${cost}. You have ${remaining} left.`,
-      'Reply REMOVE plus a code to make room, or pick a smaller project.',
+      'Reply REMOVE plus a number to make room, or pick a smaller project.',
     ],
   });
 
@@ -136,7 +136,7 @@ export const formatSmsPickRemoved = ({
     remaining
       ? `Removed ${quoted(title)}. ${remaining} left.`
       : `Removed ${quoted(title)}.`
-  } Text a code to add, or DONE to review.`;
+  } Text a number to add, or DONE to review.`;
 
 export const formatSmsPickMoved = ({
   title,
@@ -148,7 +148,7 @@ export const formatSmsPickMoved = ({
   `${quoted(title)} is now pick ${position}. Text LIST to see the new order.`;
 
 export const formatSmsNotOnYourBallot = (code: number): string =>
-  `No pick with code ${code} is on your ballot. Text LIST to see your picks.`;
+  `No pick with number ${code} is on your ballot. Text LIST to see your picks.`;
 
 export const formatSmsBallotRefused = (reason: string): string =>
   `Your ballot was not cast: ${reason}\nText DONE to review your ballot.`;
