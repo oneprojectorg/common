@@ -314,18 +314,22 @@ describe('cache() — in-process LRU (L1)', () => {
     fakeRedis.get.mockResolvedValue(JSON.stringify('redis-value'));
 
     const fetcher = vi.fn().mockResolvedValue('fresh-value');
-    const read = () =>
+    // A dynamic caller skips the L1 only while Redis is ready, as
+    // `isServerFeatureEnabled` does through `isRedisAvailable()`.
+    const read = (skipMemCache: boolean) =>
       cache({
         type: 'platform',
         params: ['skip-l1-hit-then-drop-1'],
-        options: { skipMemCache: true },
+        options: { skipMemCache },
         fetch: fetcher,
       });
 
-    await expect(read()).resolves.toBe('redis-value');
+    await expect(read(true)).resolves.toBe('redis-value');
 
+    // Redis drops; the caller falls back to the L1. The Redis hit must not
+    // have left an L1 copy, or its restarted clock would stretch the bound.
     fakeRedis.isReady = false;
-    await expect(read()).resolves.toBe('fresh-value');
+    await expect(read(false)).resolves.toBe('fresh-value');
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
