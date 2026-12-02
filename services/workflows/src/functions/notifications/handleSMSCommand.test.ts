@@ -1464,7 +1464,7 @@ describe('handleSMSCommand browsing the ballot', () => {
       [
         `${name} has 6 proposals. First 5:`,
         ...FIRST_PAGE_LINES,
-        'Reply MORE for the rest, or INFO plus a number.',
+        "Text a proposal's number to add it to your ballot. Reply MORE for the next 5, or INFO and a number for details.",
       ].join('\n'),
     ]);
   });
@@ -1497,7 +1497,7 @@ describe('handleSMSCommand browsing the ballot', () => {
 
     expect(result).toEqual({ message: 'next ballot page sent' });
     expect(recordedSms.at(-1)?.body).toBe(
-      'Next 1:\n106 Tree planting ($150,000)\nText a number to pick it, or INFO plus a number for details.',
+      "Next 1:\n106 Tree planting ($150,000)\nText a proposal's number to add it to your ballot, or INFO and a number for details.",
     );
   });
 
@@ -2792,7 +2792,7 @@ describe('handleSMSCommand browsing: access and decision choice', () => {
 
     expect(result).toEqual({ message: 'next ballot page sent' });
     expect(recordedSms.at(-1)?.body).toBe(
-      'Next 1:\n106 Library wifi ($30,000)\nText a number to pick it, or INFO plus a number for details.',
+      "Next 1:\n106 Library wifi ($30,000)\nText a proposal's number to add it to your ballot, or INFO and a number for details.",
     );
   });
 
@@ -2870,7 +2870,7 @@ describe('handleSMSCommand browsing: access and decision choice', () => {
     expect(recordedSms.map((sms) => sms.body).slice(1)).toEqual([
       '101 "Speed humps" ($45,000)\nNo summary.\nText 101 to add it to your ballot.',
       expect.stringContaining('101 Speed humps ($45,000)'),
-      'Next 1:\n106 Library wifi ($30,000)\nText a number to pick it, or INFO plus a number for details.',
+      "Next 1:\n106 Library wifi ($30,000)\nText a proposal's number to add it to your ballot, or INFO and a number for details.",
     ]);
   });
 

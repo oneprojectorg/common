@@ -2,13 +2,14 @@ import { clipSmsText } from './text';
 
 const SMS_DECISION_NAME_LENGTH = 80;
 
-export const SMS_BROWSE_MORE_FOOTER =
-  'Reply MORE for the rest, or INFO plus a number.';
+export const SMS_BALLOT_PAGE_SIZE = 5;
+
+export const SMS_BROWSE_MORE_FOOTER = `Text a proposal's number to add it to your ballot. Reply MORE for the next ${SMS_BALLOT_PAGE_SIZE}, or INFO and a number for details.`;
 export const SMS_BROWSE_LAST_FOOTER =
-  'Text a number to pick it, or INFO plus a number for details.';
+  "Text a proposal's number to add it to your ballot, or INFO and a number for details.";
 export const SMS_BROWSE_START_MESSAGE = 'Text PROPOSALS to start browsing.';
 export const SMS_BROWSE_END_MESSAGE =
-  'That was the last page. Text a number to pick, or PROPOSALS to start again.';
+  "That was the last page. Text a proposal's number to add it, or PROPOSALS to start again.";
 export const SMS_PROPOSALS_NEEDS_DECISION_MESSAGE =
   'Text PROPOSALS and a decision name, for example PROPOSALS columbus.';
 export const SMS_INFO_NEEDS_CODE_MESSAGE =
