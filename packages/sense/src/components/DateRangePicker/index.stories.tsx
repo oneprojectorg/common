@@ -19,64 +19,70 @@ export default meta;
 
 type Story = StoryObj<typeof DateRangePicker>;
 
-const pinnedRange: DateRange = {
-  from: new Date(2026, 0, 12),
-  to: new Date(2026, 1, 8),
-};
-
-const RangeDemo = () => {
-  const [range, setRange] = useState<DateRange | undefined>(pinnedRange);
-
-  return (
-    <DateRangePicker
-      label="Phase dates"
-      description="Pick the first and the last day of the phase."
-      value={range}
-      onChange={setRange}
-      minDate={new Date(2026, 0, 5)}
-    />
-  );
-};
-
+/** Days before `minDate` can't be picked. */
 export const Range: Story = {
-  render: () => <RangeDemo />,
+  render: function Range() {
+    const [range, setRange] = useState<DateRange | undefined>({
+      from: new Date(2026, 0, 12),
+      to: new Date(2026, 1, 8),
+    });
+
+    return (
+      <DateRangePicker
+        label="Phase dates"
+        description="Pick the first and the last day of the phase."
+        value={range}
+        onChange={setRange}
+        minDate={new Date(2026, 0, 5)}
+      />
+    );
+  },
 };
 
-// The DirectionProvider stands in for the one the app layout mounts: the
-// picker reads `dir` from it, so arrow keys and the month chevrons flip.
-const ArabicDemo = () => {
-  const [range, setRange] = useState<DateRange | undefined>(pinnedRange);
-
-  return (
-    <DirectionProvider direction="rtl">
-      <div dir="rtl">
-        <DateRangePicker
-          label="تواريخ المرحلة"
-          placeholder="اختر الفترة"
-          locale={ar}
-          numerals="arab"
-          value={range}
-          onChange={setRange}
-        />
-      </div>
-    </DirectionProvider>
-  );
-};
-
+/**
+ * Arabic, right to left, with Arabic-Indic digits. The `DirectionProvider`
+ * stands in for the one the app layout mounts: the picker reads `dir` from it,
+ * so the arrow keys and the month chevrons flip.
+ */
 export const ArabicRTL: Story = {
-  render: () => <ArabicDemo />,
+  render: function ArabicRTL() {
+    const [range, setRange] = useState<DateRange | undefined>({
+      from: new Date(2026, 0, 12),
+      to: new Date(2026, 1, 8),
+    });
+
+    return (
+      <DirectionProvider direction="rtl">
+        <div dir="rtl">
+          <DateRangePicker
+            label="تواريخ المرحلة"
+            placeholder="اختر الفترة"
+            locale={ar}
+            numerals="arab"
+            value={range}
+            onChange={setRange}
+          />
+        </div>
+      </DirectionProvider>
+    );
+  },
 };
 
 export const Disabled: Story = {
-  args: { label: 'Phase dates', disabled: true, value: pinnedRange },
+  args: {
+    label: 'Phase dates',
+    disabled: true,
+    value: { from: new Date(2026, 0, 12), to: new Date(2026, 1, 8) },
+  },
 };
 
+/** A read-only text field: focusable and announced, with no calendar. */
 export const ReadOnly: Story = {
   args: {
     label: 'Phase dates',
     description: 'A past phase keeps its dates.',
     readOnly: true,
-    value: pinnedRange,
+    value: { from: new Date(2026, 0, 12), to: new Date(2026, 1, 8) },
   },
 };
 
@@ -85,57 +91,66 @@ export const WithError: Story = {
     label: 'Phase dates',
     required: true,
     errorMessage: 'The phase must end after it starts.',
-    value: pinnedRange,
+    value: { from: new Date(2026, 0, 12), to: new Date(2026, 1, 8) },
   },
 };
 
-// No older range composite exists, so this sets the composite beside the raw
-// shadcn Popover + Calendar composition it replaces. The raw one has no
-// label, no locale and English-only trigger text.
-const ComparisonDemo = () => {
-  const [raw, setRaw] = useState<DateRange | undefined>(pinnedRange);
-  const [composite, setComposite] = useState<DateRange | undefined>(
-    pinnedRange,
-  );
-
-  return (
-    <div className="flex flex-col gap-8">
-      <section className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">Raw Popover + Calendar</p>
-        <Popover>
-          <PopoverTrigger
-            render={
-              <Button variant="outline" className="justify-start font-normal" />
-            }
-          >
-            <LuCalendar />
-            {raw?.from && raw.to
-              ? `${raw.from.toLocaleDateString()} – ${raw.to.toLocaleDateString()}`
-              : 'Pick a date range'}
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-auto p-0">
-            <Calendar
-              mode="range"
-              numberOfMonths={2}
-              selected={raw}
-              defaultMonth={raw?.from}
-              onSelect={setRaw}
-            />
-          </PopoverContent>
-        </Popover>
-      </section>
-      <section className="flex flex-col gap-2">
-        <p className="text-sm text-muted-foreground">DateRangePicker</p>
-        <DateRangePicker
-          label="Phase dates"
-          value={composite}
-          onChange={setComposite}
-        />
-      </section>
-    </div>
-  );
-};
-
+/**
+ * No older range composite exists, so this sets the raw shadcn Popover +
+ * Calendar composition beside the composite. The raw one has no label, no
+ * locale, and trigger text in the browser's format.
+ */
 export const ComparedWithRawComposition: Story = {
-  render: () => <ComparisonDemo />,
+  render: function ComparedWithRawComposition() {
+    const [raw, setRaw] = useState<DateRange | undefined>({
+      from: new Date(2026, 0, 12),
+      to: new Date(2026, 1, 8),
+    });
+    const [range, setRange] = useState<DateRange | undefined>({
+      from: new Date(2026, 0, 12),
+      to: new Date(2026, 1, 8),
+    });
+
+    return (
+      <div className="flex flex-col gap-8">
+        <section className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">
+            Raw Popover + Calendar
+          </p>
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button
+                  variant="outline"
+                  className="justify-start font-normal"
+                />
+              }
+            >
+              <LuCalendar />
+              {raw?.from && raw.to
+                ? `${raw.from.toLocaleDateString()} – ${raw.to.toLocaleDateString()}`
+                : 'Pick a date range'}
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-auto p-0">
+              <Calendar
+                mode="range"
+                numberOfMonths={2}
+                selected={raw}
+                defaultMonth={raw?.from}
+                onSelect={setRaw}
+              />
+            </PopoverContent>
+          </Popover>
+        </section>
+        <section className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">DateRangePicker</p>
+          <DateRangePicker
+            label="Phase dates"
+            value={range}
+            onChange={setRange}
+          />
+        </section>
+      </div>
+    );
+  },
 };
