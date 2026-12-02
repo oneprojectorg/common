@@ -3,6 +3,7 @@ import {
   createProposalReview,
 } from '@op/common/testing';
 import { ProposalReviewState } from '@op/db/schema';
+import type { ProposalExportReviewField } from '@op/events';
 import { describe, expect, it } from 'vitest';
 
 import type { RubricTemplateSchema } from '../types';
@@ -12,19 +13,18 @@ import { listProposalExportRows } from './listProposalExportRows';
 const rubric: RubricTemplateSchema = {
   type: 'object',
   properties: {
-    topic: {
-      type: 'array',
-      title: 'Topic',
+    feasible: {
+      type: 'string',
+      title: 'Feasible',
       'x-format': 'dropdown',
-      items: {
-        type: 'string',
-        oneOf: [
-          { const: 'topic-parks', title: 'Parks' },
-          { const: 'topic-roads', title: 'Roads' },
-        ],
-      },
+      oneOf: [
+        { const: 'yes', title: 'Yes' },
+        { const: 'no', title: 'No' },
+      ],
     },
+    topic: { type: 'string', title: 'Topic', 'x-format': 'short-text' },
   },
+  'x-field-order': ['feasible', 'topic'],
 };
 
 /** The op reads only the id of a listed proposal; the rest is filler. */
@@ -44,7 +44,25 @@ const toProposalForExport = ({
   profile: { name: 'Proposal' },
 });
 
+type ProposalExportRows = Awaited<ReturnType<typeof listProposalExportRows>>;
+
+const summarizePhases = ({ reviewPhases }: ProposalExportRows) =>
+  reviewPhases.map(({ phaseId, fieldKeys }) => ({ phaseId, fieldKeys }));
+
+/** The phase ids of each row's own reviews, then of each source's reviews. */
+const listReviewPhaseIds = ({ rows }: ProposalExportRows) =>
+  rows.flatMap((row) =>
+    [row.reviews, ...row.sources.map((source) => source.reviews)].map(
+      (reviews) => reviews.map((review) => review.phaseId),
+    ),
+  );
+
 describe.concurrent('listProposalExportRows', () => {
+  /**
+   * A developed proposal with its own review in `review`, an older source with
+   * a review in `voting`, a newer source with only a draft review, and a
+   * source with a submitted review behind a deleted edge.
+   */
   const createDevelopedProposal = async ({
     task,
     onTestFinished,
@@ -56,89 +74,120 @@ describe.concurrent('listProposalExportRows', () => {
     const context = await testData.createContext();
     const instanceId = context.instance.instance.id;
     await testData.setPhaseRubricTemplate(instanceId, 'review', rubric);
+    await testData.setPhaseRubricTemplate(instanceId, 'voting', rubric);
 
     const createWithReview = async ({
-      topic,
+      phaseId,
       state,
+      topic,
     }: {
-      topic: string;
+      phaseId: string;
       state: ProposalReviewState;
+      topic: string;
     }) => {
       const { assignment, proposal } = await testData.createReviewAssignment({
         context,
-        phaseId: 'review',
+        phaseId,
       });
       await createProposalReview({
         assignmentId: assignment.id,
         state,
-        reviewData: { answers: { topic: [topic] }, rationales: {} },
+        reviewData: { answers: { feasible: 'yes', topic }, rationales: {} },
       });
       return proposal;
     };
 
-    const reviewedSource = await createWithReview({
-      topic: 'topic-parks',
-      state: ProposalReviewState.SUBMITTED,
-    });
-    const unreviewedSource = await createWithReview({
-      topic: 'topic-parks',
-      state: ProposalReviewState.DRAFT,
-    });
     const developed = await createWithReview({
-      topic: 'topic-roads',
+      phaseId: 'review',
       state: ProposalReviewState.SUBMITTED,
+      topic: 'Roads',
+    });
+    const olderSource = await createWithReview({
+      phaseId: 'voting',
+      state: ProposalReviewState.SUBMITTED,
+      topic: 'Parks',
+    });
+    const newerSource = await createWithReview({
+      phaseId: 'review',
+      state: ProposalReviewState.DRAFT,
+      topic: 'Library',
+    });
+    const unlinkedSource = await createWithReview({
+      phaseId: 'review',
+      state: ProposalReviewState.SUBMITTED,
+      topic: 'Schools',
     });
 
     // Inserted out of edge order, so the test fails if nothing sorts.
     await testData.createDevelopedEdge({
       context,
-      sourceProposalId: unreviewedSource.id,
+      sourceProposalId: newerSource.id,
       targetProposalId: developed.id,
       createdAt: '2026-01-02T00:00:00.000Z',
     });
     await testData.createDevelopedEdge({
       context,
-      sourceProposalId: reviewedSource.id,
+      sourceProposalId: olderSource.id,
       targetProposalId: developed.id,
       createdAt: '2026-01-01T00:00:00.000Z',
     });
+    await testData.createDevelopedEdge({
+      context,
+      sourceProposalId: unlinkedSource.id,
+      targetProposalId: developed.id,
+      createdAt: '2025-12-31T00:00:00.000Z',
+      deletedAt: '2026-01-03T00:00:00.000Z',
+    });
 
-    return { instanceId, developed, reviewedSource, unreviewedSource };
+    const listRows = (reviewFields?: ProposalExportReviewField[]) =>
+      listProposalExportRows({
+        processInstanceId: instanceId,
+        proposals: [toProposalForExport(developed)],
+        reviewFields,
+      });
+
+    return { listRows, developed, olderSource, newerSource };
   };
 
-  it('keeps the own reviews of a developed proposal apart from the reviews of each source', async ({
+  it('gives a developed proposal its own submitted reviews and its live sources oldest edge first, each with its own submitted reviews', async ({
     task,
     onTestFinished,
   }) => {
-    const { instanceId, developed, reviewedSource, unreviewedSource } =
+    const { listRows, developed, olderSource, newerSource } =
       await createDevelopedProposal({ task, onTestFinished });
 
-    const { rows, reviewPhases } = await listProposalExportRows({
-      processInstanceId: instanceId,
-      proposals: [toProposalForExport(developed)],
-    });
+    const result = await listRows();
 
-    expect(
-      reviewPhases.map(({ phaseId, fieldKeys }) => ({ phaseId, fieldKeys })),
-    ).toEqual([{ phaseId: 'review', fieldKeys: ['topic'] }]);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]?.proposal.id).toBe(developed.id);
-    expect(rows[0]?.reviews).toEqual([
-      { phaseId: 'review', answers: { topic: ['topic-roads'] } },
+    expect(summarizePhases(result)).toEqual([
+      { phaseId: 'review', fieldKeys: ['feasible', 'topic'] },
+      { phaseId: 'voting', fieldKeys: ['feasible', 'topic'] },
     ]);
-    expect(rows[0]?.hasSubmittedReview).toBe(true);
-    expect(rows[0]?.sources).toEqual([
+    expect(result.rows).toEqual([
       {
-        id: reviewedSource.id,
-        profileId: reviewedSource.profileId,
-        reviews: [{ phaseId: 'review', answers: { topic: ['topic-parks'] } }],
+        proposal: toProposalForExport(developed),
+        reviews: [
+          { phaseId: 'review', answers: { feasible: 'yes', topic: 'Roads' } },
+        ],
         hasSubmittedReview: true,
-      },
-      {
-        id: unreviewedSource.id,
-        profileId: unreviewedSource.profileId,
-        reviews: [],
-        hasSubmittedReview: false,
+        sources: [
+          {
+            id: olderSource.id,
+            profileId: olderSource.profileId,
+            reviews: [
+              {
+                phaseId: 'voting',
+                answers: { feasible: 'yes', topic: 'Parks' },
+              },
+            ],
+            hasSubmittedReview: true,
+          },
+          {
+            id: newerSource.id,
+            profileId: newerSource.profileId,
+            reviews: [],
+            hasSubmittedReview: false,
+          },
+        ],
       },
     ]);
   });
@@ -147,27 +196,72 @@ describe.concurrent('listProposalExportRows', () => {
     task,
     onTestFinished,
   }) => {
-    const { instanceId, developed, reviewedSource, unreviewedSource } =
-      await createDevelopedProposal({ task, onTestFinished });
-
-    const { rows, reviewPhases } = await listProposalExportRows({
-      processInstanceId: instanceId,
-      proposals: [toProposalForExport(developed)],
-      reviewFields: [],
+    const { listRows } = await createDevelopedProposal({
+      task,
+      onTestFinished,
     });
 
-    expect(reviewPhases).toEqual([]);
-    expect(rows[0]?.reviews).toEqual([]);
-    expect(rows[0]?.hasSubmittedReview).toBe(true);
+    const result = await listRows([]);
+
+    expect(result.reviewPhases).toEqual([]);
+    expect(listReviewPhaseIds(result)).toEqual([[], [], []]);
     expect(
-      rows[0]?.sources.map(({ id, reviews, hasSubmittedReview }) => ({
-        id,
-        reviews,
-        hasSubmittedReview,
-      })),
-    ).toEqual([
-      { id: reviewedSource.id, reviews: [], hasSubmittedReview: true },
-      { id: unreviewedSource.id, reviews: [], hasSubmittedReview: false },
-    ]);
+      result.rows.flatMap((row) => [
+        row.hasSubmittedReview,
+        ...row.sources.map((source) => source.hasSubmittedReview),
+      ]),
+    ).toEqual([true, true, false]);
+  });
+
+  it('keeps a selected field in every phase whose rubric has it, or only in its phase when it names one, and keeps nothing for a field that matches no phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { listRows } = await createDevelopedProposal({
+      task,
+      onTestFinished,
+    });
+
+    const matchesNothing = {
+      phases: [],
+      reviewPhaseIds: [[], [], []],
+    };
+    const cases: {
+      reviewFields: ProposalExportReviewField[];
+      phases: { phaseId: string; fieldKeys: string[] }[];
+      reviewPhaseIds: string[][];
+    }[] = [
+      {
+        reviewFields: [{ key: 'topic' }],
+        phases: [
+          { phaseId: 'review', fieldKeys: ['topic'] },
+          { phaseId: 'voting', fieldKeys: ['topic'] },
+        ],
+        reviewPhaseIds: [['review'], ['voting'], []],
+      },
+      {
+        reviewFields: [{ key: 'topic', phaseId: 'voting' }],
+        phases: [{ phaseId: 'voting', fieldKeys: ['topic'] }],
+        reviewPhaseIds: [[], ['voting'], []],
+      },
+      { reviewFields: [{ key: 'not-in-any-rubric' }], ...matchesNothing },
+      {
+        reviewFields: [{ key: 'topic', phaseId: 'not-a-phase' }],
+        ...matchesNothing,
+      },
+      // A phase without a rubric.
+      {
+        reviewFields: [{ key: 'topic', phaseId: 'submission' }],
+        ...matchesNothing,
+      },
+    ];
+
+    for (const { reviewFields, phases, reviewPhaseIds } of cases) {
+      const result = await listRows(reviewFields);
+      const label = JSON.stringify(reviewFields);
+
+      expect(summarizePhases(result), label).toEqual(phases);
+      expect(listReviewPhaseIds(result), label).toEqual(reviewPhaseIds);
+    }
   });
 });
