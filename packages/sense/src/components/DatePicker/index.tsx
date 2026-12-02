@@ -2,12 +2,19 @@
 
 import { format } from 'date-fns';
 import * as React from 'react';
+import type { Locale } from 'react-day-picker';
 import { LuCalendar } from 'react-icons/lu';
 
+import {
+  getDateBounds,
+  getPickerDateFormatter,
+  parseTypedDate,
+} from '../../lib/dates';
 import { cn } from '../../lib/utils';
 import { RequiredAsterisk } from '../RequiredAsterisk';
 import { Button } from '../ui/button';
 import { Calendar } from '../ui/calendar';
+import { useDirection } from '../ui/direction';
 import { FieldDescription, FieldError, FieldLabel } from '../ui/field';
 import { Input } from '../ui/input';
 import {
@@ -18,7 +25,20 @@ import {
 } from '../ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 
-interface DatePickerProps {
+type Numerals = React.ComponentProps<typeof Calendar>['numerals'];
+
+interface LocaleProps {
+  /**
+   * date-fns locale from `@op/sense/CalendarLocales`. Sets the month and
+   * weekday names, the first day of the week and the date format. Somali has
+   * no date-fns locale, so pass `enUS` for it.
+   */
+  locale?: Locale;
+  /** Text and keyboard direction. Defaults to the nearest `DirectionProvider`. */
+  dir?: 'ltr' | 'rtl';
+}
+
+interface DatePickerProps extends LocaleProps {
   value?: Date;
   onChange?: (date: Date | undefined) => void;
   /** Earliest selectable day (inclusive). */
@@ -51,12 +71,17 @@ function DatePicker({
   required,
   id,
   className,
+  locale,
+  dir,
 }: DatePickerProps) {
   const reactId = React.useId();
   const inputId = id ?? reactId;
 
+  const contextDir = useDirection();
   const [open, setOpen] = React.useState(false);
-  const [inputValue, setInputValue] = React.useState(() => formatDate(value));
+  const [inputValue, setInputValue] = React.useState(() =>
+    formatTypedDate(value, locale),
+  );
 
   // Follow external value changes (calendar picks route through here too) —
   // but leave the text alone when it already parses to the incoming value:
@@ -64,16 +89,16 @@ function DatePicker({
   // typed text ("7/4/2026") mid-keystroke would yank the cursor.
   React.useEffect(() => {
     setInputValue((current) =>
-      parseDate(current)?.getTime() === value?.getTime()
+      parseTypedDate(current, locale)?.getTime() === value?.getTime()
         ? current
-        : formatDate(value),
+        : formatTypedDate(value, locale),
     );
-  }, [value]);
+  }, [value, locale]);
 
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const next = event.target.value;
     setInputValue(next);
-    const parsed = parseDate(next);
+    const parsed = parseTypedDate(next, locale);
     if (parsed) {
       onChange?.(parsed);
     }
@@ -82,7 +107,9 @@ function DatePicker({
   // Reconcile on blur: canonicalize parseable text, reset garbage back to
   // the committed value so display and value can't diverge.
   const handleBlur = () => {
-    setInputValue(formatDate(parseDate(inputValue) ?? value));
+    setInputValue(
+      formatTypedDate(parseTypedDate(inputValue, locale) ?? value, locale),
+    );
   };
 
   return (
@@ -146,7 +173,9 @@ function DatePicker({
             mode="single"
             selected={value}
             defaultMonth={value}
-            disabled={dateBounds(minDate, maxDate)}
+            disabled={getDateBounds(minDate, maxDate)}
+            locale={locale}
+            dir={dir ?? contextDir}
             onSelect={(date) => {
               if (readOnly) {
                 return;
@@ -163,7 +192,9 @@ function DatePicker({
   );
 }
 
-interface DatePickerButtonProps {
+interface DatePickerButtonProps extends LocaleProps {
+  /** Digit set for the calendar and the button text, e.g. `arab` for Arabic-Indic digits. Latin when unset. */
+  numerals?: Numerals;
   value?: Date;
   onChange?: (date: Date | undefined) => void;
   /** Earliest selectable day (inclusive). */
@@ -201,11 +232,18 @@ function DatePickerButton({
   required,
   id,
   className,
+  locale,
+  numerals,
+  dir,
 }: DatePickerButtonProps) {
   const reactId = React.useId();
   const buttonId = id ?? reactId;
 
+  const contextDir = useDirection();
   const [open, setOpen] = React.useState(false);
+  const valueText = value
+    ? getPickerDateFormatter(locale, numerals, 'long').format(value)
+    : '';
 
   return (
     <div
@@ -221,7 +259,7 @@ function DatePickerButton({
       {readOnly ? (
         <Input
           id={buttonId}
-          value={value ? format(value, 'PPP') : ''}
+          value={valueText}
           placeholder={placeholder}
           readOnly
           disabled={disabled}
@@ -245,7 +283,7 @@ function DatePickerButton({
             }
           >
             <LuCalendar />
-            {value ? format(value, 'PPP') : <span>{placeholder}</span>}
+            {valueText || <span>{placeholder}</span>}
           </PopoverTrigger>
           {/* Portaled outside the .sense scope — re-scope so sense tokens apply. */}
           <PopoverContent align="start" className="sense w-auto p-0">
@@ -253,7 +291,10 @@ function DatePickerButton({
               mode="single"
               selected={value}
               defaultMonth={value}
-              disabled={dateBounds(minDate, maxDate)}
+              disabled={getDateBounds(minDate, maxDate)}
+              locale={locale}
+              numerals={numerals}
+              dir={dir ?? contextDir}
               onSelect={(date) => {
                 onChange?.(date);
                 setOpen(false);
@@ -268,62 +309,12 @@ function DatePickerButton({
   );
 }
 
-function formatDate(date: Date | undefined) {
+function formatTypedDate(date: Date | undefined, locale: Locale | undefined) {
   if (!date || isNaN(date.getTime())) {
     return '';
   }
 
-  return date.toLocaleDateString('en-US', {
-    month: '2-digit',
-    day: '2-digit',
-    year: 'numeric',
-  });
-}
-
-// Accepts MM/DD/YYYY or YYYY-MM-DD; returns undefined for anything else or
-// impossible dates (e.g. 02/31).
-function parseDate(input: string): Date | undefined {
-  const trimmed = input.trim();
-  const mmddyyyy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
-  const yyyymmdd = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed);
-
-  let year: number, month: number, day: number;
-  if (mmddyyyy) {
-    [month, day, year] = [
-      Number(mmddyyyy[1]),
-      Number(mmddyyyy[2]),
-      Number(mmddyyyy[3]),
-    ];
-  } else if (yyyymmdd) {
-    [year, month, day] = [
-      Number(yyyymmdd[1]),
-      Number(yyyymmdd[2]),
-      Number(yyyymmdd[3]),
-    ];
-  } else {
-    return undefined;
-  }
-
-  const date = new Date(year, month - 1, day);
-  const roundTrips =
-    date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day;
-
-  return roundTrips ? date : undefined;
-}
-
-function dateBounds(minDate: Date | undefined, maxDate: Date | undefined) {
-  if (minDate && maxDate) {
-    return { before: minDate, after: maxDate };
-  }
-  if (minDate) {
-    return { before: minDate };
-  }
-  if (maxDate) {
-    return { after: maxDate };
-  }
-  return undefined;
+  return format(date, 'P', { locale });
 }
 
 export { DatePicker, DatePickerButton };

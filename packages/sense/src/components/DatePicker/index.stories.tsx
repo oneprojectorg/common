@@ -1,4 +1,6 @@
+import { ar, fr } from '@op/sense/CalendarLocales';
 import { DatePicker, DatePickerButton } from '@op/sense/DatePicker';
+import { DirectionProvider } from '@op/sense/Direction';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 
@@ -13,7 +15,7 @@ export default meta;
 type Story = StoryObj<typeof DatePicker>;
 
 // Initial dates pinned for stable snapshots; selection is stateful so both
-// typing (MM/DD/YYYY or YYYY-MM-DD) and calendar picks work.
+// typing (the locale's short date, or YYYY-MM-DD) and calendar picks work.
 const DefaultDemo = () => {
   const [date, setDate] = useState<Date | undefined>(new Date(2026, 5, 15));
 
@@ -99,4 +101,53 @@ export const ButtonReadOnly: Story = {
       className="w-44"
     />
   ),
+};
+
+// French: the field reads and parses DD/MM/YYYY and the week starts Monday.
+const FrenchDemo = () => {
+  const [date, setDate] = useState<Date | undefined>(new Date(2026, 5, 15));
+
+  return (
+    <DatePicker
+      label="Date de début"
+      locale={fr}
+      value={date}
+      onChange={setDate}
+      className="w-72"
+    />
+  );
+};
+
+export const French: Story = {
+  render: () => <FrenchDemo />,
+};
+
+// The DirectionProvider stands in for the one the app layout mounts: arrow
+// keys and the month chevrons flip. Typed digits may be Arabic-Indic or Latin.
+const ArabicDemo = () => {
+  const [date, setDate] = useState<Date | undefined>(new Date(2026, 5, 15));
+
+  return (
+    <DirectionProvider direction="rtl">
+      <div dir="rtl" className="flex w-72 flex-col gap-6">
+        <DatePicker
+          label="تاريخ البدء"
+          locale={ar}
+          value={date}
+          onChange={setDate}
+        />
+        <DatePickerButton
+          label="تاريخ الانتهاء"
+          locale={ar}
+          numerals="arab"
+          value={date}
+          onChange={setDate}
+        />
+      </div>
+    </DirectionProvider>
+  );
+};
+
+export const ArabicRTL: Story = {
+  render: () => <ArabicDemo />,
 };
