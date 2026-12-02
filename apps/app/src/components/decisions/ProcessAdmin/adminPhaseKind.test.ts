@@ -12,12 +12,20 @@ import {
 
 const phase = { id: 'row-1', slug: 'a1b2c3d4', phaseId: 'phase-1' };
 
+const CAPABILITY_OF = {
+  Collect: { proposals: { submit: true } },
+  Review: { reviews: { submit: true } },
+  Develop: { proposals: { develop: true } },
+  Vote: { voting: { submit: true } },
+  Results: {},
+} satisfies Record<AdminPhaseKind, object>;
+
 const phasesOf = (...kinds: AdminPhaseKind[]) =>
   kinds.map((kind, index) => ({
     ...phase,
     id: `row-${index}`,
     phaseId: `phase-${index}`,
-    rules: getPhaseKindRules(kind),
+    rules: CAPABILITY_OF[kind],
   }));
 
 describe('getAdminPhaseKind', () => {
