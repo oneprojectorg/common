@@ -1800,7 +1800,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
 
     expect(result).toEqual({ message: 'picks added' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      'Pick 1: "Crosswalk lighting" ($85,000).\n$915,000 left.\nText another number, LIST to see your ballot, or DONE to review.',
+      'Pick 1: "Crosswalk lighting" ($85,000).\n$915,000 left.\nTo add another pick, text its number. Text PROPOSALS to browse, LIST to see your ballot, or DONE to review.',
     ]);
   });
 
@@ -1820,7 +1820,7 @@ describe('handleSMSCommand building and casting the ballot', () => {
 
     expect(result).toEqual({ message: 'picks added' });
     expect(recordedSms.at(-1)?.body).toBe(
-      'Pick 2: "Bike lane" ($310,000).\nPick 3: "Speed humps" ($45,000).\n$560,000 left.\nText DONE to review.',
+      'Pick 2: "Bike lane" ($310,000).\nPick 3: "Speed humps" ($45,000).\n$560,000 left.\nText another number, PROPOSALS to browse, or DONE to review.',
     );
   });
 
