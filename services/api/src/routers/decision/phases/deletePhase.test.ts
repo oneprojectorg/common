@@ -1,4 +1,8 @@
-import { Channels, STARTED_PHASES_LOCKED } from '@op/common';
+import {
+  CURRENT_PHASE_UNDELETABLE,
+  Channels,
+  STARTED_PHASES_LOCKED,
+} from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import { ProcessStatus, decisionProcessTransitions } from '@op/db/schema';
@@ -118,7 +122,7 @@ describe.concurrent('deletePhase', () => {
     ).rejects.toMatchObject({
       cause: {
         name: 'ValidationError',
-        message: 'The current phase cannot be deleted',
+        message: CURRENT_PHASE_UNDELETABLE,
       },
     });
 

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
+  DAY_MS,
   PHASE_NAME,
   createUnauthenticatedCaller,
   loadPhaseRows,
@@ -720,9 +721,7 @@ describe.concurrent('updatePhase', () => {
       task,
       onTestFinished,
     );
-    const endDate = new Date(
-      Date.now() + 5 * 24 * 60 * 60 * 1000,
-    ).toISOString();
+    const endDate = new Date(Date.now() + 5 * DAY_MS).toISOString();
 
     await adminCaller.decision.updatePhase({
       phaseId: rows.review.id,

@@ -247,13 +247,21 @@ describe.concurrent('reorderPhases', () => {
         scheduledDate: endDate,
       },
     ]);
+  });
 
+  it('refuses moving the current phase of a published decision', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, initial, final } =
+      await setupPublishedDateDecision(task, onTestFinished);
     const linksBefore = await loadTransitionLinks(instanceId);
     const blobBefore = await loadBlobPhases(instanceId);
+
     await expect(
       adminCaller.decision.reorderPhases({
         instanceId,
-        phases: [extra, final, initial].map(({ id }) => ({ phaseId: id })),
+        phases: [final, initial].map(({ id }) => ({ phaseId: id })),
       }),
     ).rejects.toMatchObject({
       cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },

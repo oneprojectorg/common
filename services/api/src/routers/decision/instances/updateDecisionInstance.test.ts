@@ -1,4 +1,5 @@
 import {
+  CURRENT_PHASE_UNDELETABLE,
   type DecisionInstanceData,
   MAX_PHASES_PER_DECISION,
   type RubricTemplateSchema,
@@ -1086,7 +1087,7 @@ describe.concurrent('updateDecisionInstance', () => {
         user: setup.user,
       }),
     ).rejects.toMatchObject({
-      message: 'The current phase cannot be deleted',
+      message: CURRENT_PHASE_UNDELETABLE,
     });
 
     expect(await loadPhaseState(instanceId)).toEqual(before);
@@ -2247,6 +2248,56 @@ describe.concurrent('updateDecisionInstance started phases', () => {
     });
 
     expect(await loadPhaseRows(instanceId)).toEqual(rowsBefore);
+  });
+
+  it('saves a phase added after the current phase, then its removal', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, instanceId, adminCaller } =
+      await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+    const phases = toBuilderPhases(await loadPhaseRows(instanceId));
+    const resultsEndDate = new Date(Date.now() + 10 * DAY_MS).toISOString();
+    const withDebrief = [
+      ...phases.map((phase) =>
+        phase.phaseId === 'results'
+          ? { ...phase, endDate: resultsEndDate }
+          : phase,
+      ),
+      { phaseId: 'debrief', name: 'Debrief', rules: {} },
+    ];
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      phases: withDebrief,
+    });
+
+    const added = await loadPhaseRows(instanceId);
+    expect(added).toMatchObject([
+      { data: { phaseId: 'submission' } },
+      { data: { phaseId: 'review' } },
+      { data: { phaseId: 'voting' } },
+      { data: { phaseId: 'results' } },
+      { data: { phaseId: 'debrief' } },
+    ]);
+    const debrief = added.at(-1);
+    if (debrief) {
+      testData.trackProfileForCleanup(debrief.profileId);
+    }
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      phases: toBuilderPhases(added).filter(
+        ({ phaseId }) => phaseId !== 'debrief',
+      ),
+    });
+
+    expect(await loadPhaseRows(instanceId)).toMatchObject([
+      { data: { phaseId: 'submission' } },
+      { data: { phaseId: 'review' } },
+      { data: { phaseId: 'voting' } },
+      { data: { phaseId: 'results' } },
+    ]);
   });
 
   it('saves a phase list without a phase the decision has left while it is a draft', async ({
