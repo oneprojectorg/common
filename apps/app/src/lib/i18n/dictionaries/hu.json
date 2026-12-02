@@ -930,6 +930,7 @@
       "deletePhaseConfirm": "Biztosan törli ezt a szakaszt? A művelet nem vonható vissza.",
       "startedPhasesLockedError": "Ez a folyamat már elindult, ezért a jelenlegi szakaszig tartó szakaszokat nem lehet hozzáadni, törölni vagy áthelyezni. Az utána következő szakaszokat továbbra is módosíthatja.",
       "currentPhaseMissingError": "A folyamat jelenlegi szakasza nem található, ezért szakaszokat nem lehet hozzáadni, törölni vagy áthelyezni.",
+      "currentPhaseUndeletableError": "Ez a folyamat jelenlegi szakasza, ezért nem törölhető.",
       "processNamePlaceholder": "Adja meg a folyamat nevét",
       "processDescriptionPlaceholder": "Adjon meg egy leírást",
       "processSettingsHint": "Adja meg a döntési folyamat legfontosabb részleteit.",

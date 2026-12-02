@@ -930,6 +930,7 @@
       "deletePhaseConfirm": "Tem certeza de que deseja excluir esta fase? Esta ação não pode ser desfeita.",
       "startedPhasesLockedError": "Este processo está em andamento, então as fases até a atual não podem ser adicionadas, excluídas ou movidas. Você ainda pode alterar as fases seguintes.",
       "currentPhaseMissingError": "A fase atual deste processo não foi encontrada, então as fases não podem ser adicionadas, excluídas ou movidas.",
+      "currentPhaseUndeletableError": "Esta é a fase atual do processo, então não pode ser excluída.",
       "processNamePlaceholder": "Digite um nome para o processo",
       "processDescriptionPlaceholder": "Digite uma descrição",
       "processSettingsHint": "Defina os detalhes principais do seu processo de decisão.",

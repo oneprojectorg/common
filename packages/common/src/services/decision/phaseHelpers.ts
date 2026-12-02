@@ -33,6 +33,7 @@ import {
 } from './schemas/phaseName';
 import {
   CURRENT_PHASE_MISSING,
+  CURRENT_PHASE_UNDELETABLE,
   MAX_PHASES_PER_DECISION,
   STARTED_PHASES_LOCKED,
 } from './utils/phaseOrder';
@@ -115,7 +116,7 @@ export const assertPhaseRowInvariants = ({
     previousPhaseIds.includes(currentStateId) &&
     !rows.some((row) => phaseIdOf(row) === currentStateId)
   ) {
-    throw new ValidationError('The current phase cannot be deleted', {
+    throw new ValidationError(CURRENT_PHASE_UNDELETABLE, {
       phases: 'Move the decision to another phase first',
     });
   }

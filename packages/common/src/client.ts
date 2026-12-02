@@ -43,6 +43,7 @@ export {
 } from './services/decision/utils/instance';
 export {
   CURRENT_PHASE_MISSING,
+  CURRENT_PHASE_UNDELETABLE,
   STARTED_PHASES_LOCKED,
   getPhaseIndex,
   getPreviousPhases,

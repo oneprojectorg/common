@@ -10,6 +10,7 @@ export const MAX_PHASES_PER_DECISION = 30;
 
 export const STARTED_PHASES_LOCKED =
   'Phases up to the current phase cannot be added, removed or reordered';
+export const CURRENT_PHASE_UNDELETABLE = 'The current phase cannot be deleted';
 export const CURRENT_PHASE_MISSING =
   'The current phase is missing, so phases cannot be added, removed or reordered';
 
