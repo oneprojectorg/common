@@ -15,6 +15,7 @@ export const searchProfilesRouter = router({
         // Bounds the tsquery and the cache key; well above the 100 the search
         // input allows, so only a hand-written `?q=` can trip it.
         q: z.string().max(200),
+        limit: z.number().int().min(1).max(PAGE_LIMIT.max).optional(),
         types: z.array(z.enum(EntityType)).optional(),
       }),
     )
@@ -24,7 +25,7 @@ export const searchProfilesRouter = router({
 
       const result = await cache<ReturnType<typeof searchProfiles>>({
         type: 'search',
-        params: [q, ctx.user.id, types],
+        params: [q, ctx.user.id, types, limit],
         options: {
           ttl: 30 * 1000,
         },
