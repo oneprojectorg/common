@@ -7,6 +7,7 @@ import {
   users,
 } from '@op/db/schema';
 
+import { prefixWebsearchQuery } from '../../utils/db';
 import { PAGE_LIMIT } from '../../utils/pagination';
 
 export const searchProfiles = async ({
@@ -21,7 +22,7 @@ export const searchProfiles = async ({
   if (!types) {
     return [];
   }
-  // TODO: assert authorization
+  // The router's network tier gate is the authorization boundary for search.
 
   // Search has no access check, so phase names would leak across decisions.
   const searchableTypes = types.filter((type) => type !== EntityType.PHASE);
@@ -33,16 +34,12 @@ export const searchProfiles = async ({
   const searchQueries = db.$with('search_queries').as(
     db
       .select({
-        englishQuery:
-          // concatenating to support prefix matches
-          sql`to_tsquery('english', (websearch_to_tsquery('english', ${query})::text || ':*'))`.as(
-            'english_query',
-          ),
-        simpleQuery:
-          // concatenating to support prefix matches
-          sql`to_tsquery('simple', (websearch_to_tsquery('english', ${query})::text || ':*'))`.as(
-            'simple_query',
-          ),
+        englishQuery: prefixWebsearchQuery({ config: 'english', query }).as(
+          'english_query',
+        ),
+        simpleQuery: prefixWebsearchQuery({ config: 'simple', query }).as(
+          'simple_query',
+        ),
       })
       .from(sql`(SELECT 1) as dummy`),
   );
@@ -77,8 +74,11 @@ export const searchProfiles = async ({
       )
       .leftJoin(organizations, eq(organizations.profileId, profiles.id))
       .leftJoin(users, eq(users.profileId, profiles.id))
+      // Email is carried in the results for the invite flows, but it is not a
+      // search predicate: matching on it would let any network member
+      // enumerate the directory by substring.
       .where(
-        sql`(${profiles.search} @@ ${searchQueries.englishQuery} OR ${profiles.search} @@ ${searchQueries.simpleQuery} OR ${users.email} ILIKE ${'%' + query + '%'}) AND ${eq(profiles.type, type)}${type === EntityType.INDIVIDUAL ? sql` AND ${users.email} IS NOT NULL` : sql``}`,
+        sql`(${profiles.search} @@ ${searchQueries.englishQuery} OR ${profiles.search} @@ ${searchQueries.simpleQuery}) AND ${eq(profiles.type, type)}${type === EntityType.INDIVIDUAL ? sql` AND ${users.email} IS NOT NULL` : sql``}`,
       )
       .limit(limit)
       .orderBy(sql`rank DESC`);

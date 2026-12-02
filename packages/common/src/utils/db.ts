@@ -102,6 +102,18 @@ export function getCursorCondition({
   )!;
 }
 
+// `websearch_to_tsquery` yields zero lexemes for stop words and bare
+// punctuation ('the', '%%'), and concatenating ':*' onto its empty text is a
+// tsquery syntax error. NULLIF turns that case into NULL, which matches no row.
+export const prefixWebsearchQuery = ({
+  config,
+  query,
+}: {
+  config: 'english' | 'simple';
+  query: string;
+}): SQL =>
+  sql`to_tsquery(${config}::regconfig, (NULLIF(websearch_to_tsquery('english', ${query})::text, '') || ':*'))`;
+
 export const constructTextSearch = ({
   column,
   query,
