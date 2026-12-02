@@ -2283,6 +2283,8 @@
     "codeCheckFailedError": "Waanu hubin kari waynay koodhka. Isku day mar kale.",
     "emailCodeNotSentError": "Waanu u diri kari waynay koodh cinwaankan. Hubi oo isku day mar kale.",
     "phoneCodeNotSentError": "Waanu u diri kari waynay koodh lambarkan. Hubi oo isku day mar kale.",
+    "emailInUseError": "Cinwaankan iimaylku horey ayuu ugu jiraa akoon kale.",
+    "phoneInUseError": "Lambarkan telefoonku horey ayuu ugu jiraa akoon kale.",
     "emailRequiredError": "Geli cinwaan iimayl.",
     "emailInvalidError": "Geli cinwaan iimayl sax ah.",
     "emailUnchangedError": "Kani horeba waa iimaylka aad ku soo gasho.",

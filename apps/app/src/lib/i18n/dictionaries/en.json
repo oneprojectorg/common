@@ -2283,6 +2283,8 @@
     "codeCheckFailedError": "We couldn't check the code. Try again.",
     "emailCodeNotSentError": "We couldn't send a code to this address. Check it and try again.",
     "phoneCodeNotSentError": "We couldn't text a code to this number. Check it and try again.",
+    "emailInUseError": "This email address already belongs to another account.",
+    "phoneInUseError": "This phone number already belongs to another account.",
     "emailRequiredError": "Enter an email address.",
     "emailInvalidError": "Enter a valid email address.",
     "emailUnchangedError": "This is already your sign-in email.",

@@ -63,10 +63,7 @@ const startAdd = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getByRole('button', { name: 'Send code' }));
 };
 
-afterEach(async () => {
-  cleanup();
-  await new Promise((resolve) => setTimeout(resolve, 60));
-});
+afterEach(cleanup);
 
 describe('SignInChannelRow', () => {
   it('asks for a code and moves to the code step when the request succeeds', async () => {
@@ -83,13 +80,33 @@ describe('SignInChannelRow', () => {
 
   it('stays on the entry step and shows the send failure when the request fails', async () => {
     const onRequestCode = vi.fn(
-      async (): Promise<RequestChannelCodeResult> => ({ ok: false }),
+      async (): Promise<RequestChannelCodeResult> => ({
+        ok: false,
+        reason: 'unknown',
+      }),
     );
     const { user } = renderRow({ onRequestCode });
 
     await startAdd(user);
 
     expect(await screen.findByText(/couldn't send a code/i)).toBeTruthy();
+    expect(screen.getByLabelText('Email address')).toBeTruthy();
+  });
+
+  it('shows the in-use copy when the address belongs to another account', async () => {
+    const onRequestCode = vi.fn(
+      async (): Promise<RequestChannelCodeResult> => ({
+        ok: false,
+        reason: 'inUse',
+      }),
+    );
+    const { user } = renderRow({ onRequestCode });
+
+    await startAdd(user);
+
+    expect(
+      await screen.findByText(/already belongs to another account/i),
+    ).toBeTruthy();
     expect(screen.getByLabelText('Email address')).toBeTruthy();
   });
 
@@ -106,6 +123,22 @@ describe('SignInChannelRow', () => {
 
     expect(await screen.findByText('Email address added.')).toBeTruthy();
     expect(onVerifyCode).not.toHaveBeenCalled();
+  });
+
+  it('trims the draft before requesting a code', async () => {
+    const { onRequestCode, user } = renderRow();
+
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.type(
+      screen.getByLabelText('Email address'),
+      ' member@example.test ',
+    );
+    await user.click(screen.getByRole('button', { name: 'Send code' }));
+
+    expect(onRequestCode).toHaveBeenCalledWith({
+      channel: 'email',
+      value: 'member@example.test',
+    });
   });
 
   it('shows the wrong-code copy when the check fails', async () => {
@@ -184,6 +217,42 @@ describe('SignInChannelRow', () => {
     });
   });
 
+  it('hides the resend link while waiting for the current-address code', async () => {
+    const onVerifyCode = vi.fn(async (): Promise<VerifyChannelCodeResult> => ({
+      ok: true,
+      pendingOtherEmailCode: true,
+    }));
+    const { user } = renderRow({ value: 'old@example.test', onVerifyCode });
+
+    await user.click(screen.getByRole('button', { name: 'Change' }));
+    await user.clear(screen.getByLabelText('New email'));
+    await user.type(screen.getByLabelText('New email'), 'new@example.test');
+    await user.click(screen.getByRole('button', { name: 'Send code' }));
+    expect(
+      await screen.findByRole('button', { name: 'Resend code' }),
+    ).toBeTruthy();
+    await user.type(screen.getByLabelText(/code we sent to/i), '1111111111');
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await screen.findByLabelText(/current address/i);
+    expect(screen.queryByRole('button', { name: 'Resend code' })).toBeNull();
+  });
+
+  it('shows the check-failed copy when a half confirmation arrives without a current address', async () => {
+    const onVerifyCode = vi.fn(async (): Promise<VerifyChannelCodeResult> => ({
+      ok: true,
+      pendingOtherEmailCode: true,
+    }));
+    const { user } = renderRow({ value: null, onVerifyCode });
+
+    await startAdd(user);
+    await user.type(screen.getByLabelText(/code we sent to/i), '1234567890');
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    expect(await screen.findByText(/couldn't check the code/i)).toBeTruthy();
+    expect(screen.queryByLabelText(/current address/i)).toBeNull();
+  });
+
   it('shows the error on the current-address code without losing the second step', async () => {
     const onVerifyCode = vi.fn(
       async ({ token }: { value: string; token: string }) => {
@@ -237,7 +306,7 @@ describe('SignInChannelRow', () => {
     expect(await screen.findByText('Phone number added.')).toBeTruthy();
     expect(onRequestCode).toHaveBeenCalledWith({
       channel: 'phone',
-      value: '+1 500 555 0123',
+      value: '+1-500-555-0123',
     });
     expect(onVerifyCode).toHaveBeenCalledWith({
       channel: 'phone',

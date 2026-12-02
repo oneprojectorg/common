@@ -18,7 +18,7 @@ import type { SignInChannel } from './signInChannels';
 
 export type RequestChannelCodeResult =
   | { ok: true; needsOtp: boolean }
-  | { ok: false };
+  | { ok: false; reason: 'inUse' | 'unknown' };
 
 export type VerifyChannelCodeResult =
   | { ok: true; pendingOtherEmailCode: boolean }
@@ -47,7 +47,7 @@ export function useSignInChannels() {
       if (channel === 'phone') {
         const parsed = safeParsePhoneNumber(normalizePhoneNumber(value));
         if (!parsed.success) {
-          return { ok: false };
+          return { ok: false, reason: 'unknown' };
         }
         attributes = { phone: parsed.data };
         isApplied = (user) =>
@@ -59,13 +59,14 @@ export function useSignInChannels() {
 
       const { data, error } = await supabase.auth.updateUser(attributes);
       if (error) {
-        if (error.code !== `${channel}_exists`) {
-          logger.error('settings: requestChannelCode failed', {
-            channel,
-            code: error.code,
-          });
+        if (error.code === `${channel}_exists`) {
+          return { ok: false, reason: 'inUse' };
         }
-        return { ok: false };
+        logger.error('settings: requestChannelCode failed', {
+          error,
+          channel,
+        });
+        return { ok: false, reason: 'unknown' };
       }
       if (data.user && isApplied(data.user)) {
         await refreshAccount();

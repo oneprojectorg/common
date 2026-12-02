@@ -56,9 +56,9 @@ interface SignInChannelRowProps {
 
 type EditMode = 'add' | 'change';
 
-type EnterError = ChannelValueError | 'sendFailed';
+type EnterError = ChannelValueError | 'sendFailed' | 'inUse';
 
-type CodeError = 'incomplete' | 'sendFailed' | PhoneVerifyFailure;
+type CodeError = 'incomplete' | 'sendFailed' | 'inUse' | PhoneVerifyFailure;
 
 type Editor =
   | {
@@ -169,10 +169,10 @@ export const SignInChannelRow = ({
 
   const sendCode = async (
     draft: string,
-  ): Promise<'sent' | 'failed' | 'applied'> => {
+  ): Promise<'sent' | 'failed' | 'inUse' | 'applied'> => {
     const result = await onRequestCode({ channel, value: draft });
     if (!result.ok) {
-      return 'failed';
+      return result.reason === 'inUse' ? 'inUse' : 'failed';
     }
     return result.needsOtp ? 'sent' : 'applied';
   };
@@ -189,10 +189,11 @@ export const SignInChannelRow = ({
       return;
     }
 
-    const { draft, mode } = activeEditor;
+    const { mode } = activeEditor;
+    const sentValue = formatChannelValue(channel, activeEditor.draft);
     const generation = editorGeneration.current;
     setEditor({ ...activeEditor, pending: true, error: null });
-    const outcome = await sendCode(draft);
+    const outcome = await sendCode(sentValue);
 
     if (editorGeneration.current !== generation) {
       return;
@@ -201,8 +202,11 @@ export const SignInChannelRow = ({
       handleSaved(mode);
       return;
     }
-    if (outcome === 'failed') {
-      patchEnterStep({ pending: false, error: 'sendFailed' });
+    if (outcome === 'failed' || outcome === 'inUse') {
+      patchEnterStep({
+        pending: false,
+        error: outcome === 'inUse' ? 'inUse' : 'sendFailed',
+      });
       return;
     }
     if (outcome === 'sent') {
@@ -211,7 +215,7 @@ export const SignInChannelRow = ({
           ? {
               step: 'code',
               mode: previous.mode,
-              value: formatChannelValue(channel, draft),
+              value: sentValue,
               code: '',
               error: null,
               resent: false,
@@ -251,6 +255,11 @@ export const SignInChannelRow = ({
       return;
     }
     if (result.pendingOtherEmailCode) {
+      // an account with no current address cannot receive the second code
+      if (!value) {
+        patchCodeStep({ pending: false, error: 'unknown' });
+        return;
+      }
       patchCodeStep({
         pending: false,
         code: '',
@@ -267,6 +276,10 @@ export const SignInChannelRow = ({
     if (activeEditor?.step !== 'code' || activeEditor.pending) {
       return;
     }
+    // requesting again would restart the change and void the verified first code
+    if (activeEditor.forCurrentEmail) {
+      return;
+    }
 
     const { mode } = activeEditor;
     const generation = editorGeneration.current;
@@ -280,8 +293,12 @@ export const SignInChannelRow = ({
       handleSaved(mode);
       return;
     }
-    if (outcome === 'failed') {
-      patchCodeStep({ pending: false, resent: false, error: 'sendFailed' });
+    if (outcome === 'failed' || outcome === 'inUse') {
+      patchCodeStep({
+        pending: false,
+        resent: false,
+        error: outcome === 'inUse' ? 'inUse' : 'sendFailed',
+      });
       return;
     }
     if (outcome === 'sent') {
@@ -418,6 +435,7 @@ const useChannelCopy = (channel: SignInChannel) => {
           invalid: t('emailInvalidError'),
           unchanged: t('emailUnchangedError'),
           sendFailed: t('emailCodeNotSentError'),
+          inUse: t('emailInUseError'),
         },
       }
     : {
@@ -436,6 +454,7 @@ const useChannelCopy = (channel: SignInChannel) => {
           invalid: t('phoneInvalidError'),
           unchanged: t('phoneUnchangedError'),
           sendFailed: t('phoneCodeNotSentError'),
+          inUse: t('phoneInUseError'),
         },
       };
 };
@@ -554,6 +573,7 @@ const EnterCodeStep = ({
     expired: t('codeExpiredError'),
     unknown: t('codeCheckFailedError'),
     sendFailed: copy.errors.sendFailed,
+    inUse: copy.errors.inUse,
   };
 
   const codeLength = getAuthOtpLength(channel);
@@ -601,20 +621,25 @@ const EnterCodeStep = ({
         {editor.error ? (
           <FieldError id={errorId}>{errorCopyByCode[editor.error]}</FieldError>
         ) : null}
-        <FieldDescription>
-          {t('resendPrompt')}{' '}
-          <Button
-            type="button"
-            variant="link"
-            size="inline"
-            className="text-sm"
-            disabled={editor.pending}
-            onClick={onResend}
-          >
-            {t('resendCodeAction')}
-          </Button>{' '}
-          <span aria-live="polite">{editor.resent ? t('codeResent') : ''}</span>
-        </FieldDescription>
+        {/* resending would restart the change and void the verified first code */}
+        {editor.forCurrentEmail ? null : (
+          <FieldDescription>
+            {t('resendPrompt')}{' '}
+            <Button
+              type="button"
+              variant="link"
+              size="inline"
+              className="text-sm"
+              disabled={editor.pending}
+              onClick={onResend}
+            >
+              {t('resendCodeAction')}
+            </Button>{' '}
+            <span aria-live="polite">
+              {editor.resent ? t('codeResent') : ''}
+            </span>
+          </FieldDescription>
+        )}
       </Field>
       <StepActions
         onCancel={onCancel}

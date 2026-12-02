@@ -2283,6 +2283,8 @@
     "codeCheckFailedError": "Nem tudtuk ellenőrizni a kódot. Próbálja újra.",
     "emailCodeNotSentError": "Nem tudtunk kódot küldeni erre a címre. Ellenőrizze, és próbálja újra.",
     "phoneCodeNotSentError": "Nem tudtunk kódot küldeni SMS-ben erre a számra. Ellenőrizze, és próbálja újra.",
+    "emailInUseError": "Ez az e-mail-cím már egy másik fiókhoz tartozik.",
+    "phoneInUseError": "Ez a telefonszám már egy másik fiókhoz tartozik.",
     "emailRequiredError": "Adjon meg egy e-mail-címet.",
     "emailInvalidError": "Adjon meg egy érvényes e-mail-címet.",
     "emailUnchangedError": "Ez a jelenlegi bejelentkezési e-mail-címe.",
