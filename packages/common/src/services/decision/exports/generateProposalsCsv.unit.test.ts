@@ -776,30 +776,26 @@ describe('generateProposalsCsv code column', () => {
   });
 });
 
-describe('generateProposalsCsv source columns', () => {
-  it('places the link and source columns next to the code column', async () => {
+describe('generateProposalsCsv link columns', () => {
+  it('appends the link columns after the proposal columns', async () => {
     const [headers = []] = parseCsv(await generateCsv([makeProposal()]));
 
-    expect(headers.slice(0, 7)).toEqual([
-      'Proposal ID',
-      'Code',
-      'Link',
-      'Source Codes',
-      'Source Links',
+    expect(headers.slice(-3)).toEqual([
+      'Proposal Link',
+      'Contributing Proposal Links',
       'Review Links',
-      'Title',
     ]);
   });
 
   it('links the row to its proposal by profile id', async () => {
     const csv = await generateCsv([makeProposal({ profileId: 'profile-7' })]);
 
-    expect(parseSingleRow(csv).Link).toBe(
+    expect(parseSingleRow(csv)['Proposal Link']).toBe(
       'https://app.example.test/decisions/sample-process/proposal/profile-7',
     );
   });
 
-  it('joins the codes and links of the sources in the given order, with the id for a source without a code', async () => {
+  it('joins the links of the contributing proposals in the given order', async () => {
     const csv = await generateCsvFromLookups({
       proposals: [makeProposal({ shortCode: 301 })],
       reviewAnswers: noReviewAnswers,
@@ -808,17 +804,15 @@ describe('generateProposalsCsv source columns', () => {
         [
           'proposal-1',
           [
-            { id: 'source-b', profileId: 'profile-b', shortCode: 214 },
-            { id: 'source-a', profileId: 'profile-a', shortCode: null },
-            { id: 'source-c', profileId: 'profile-c', shortCode: 12 },
+            { id: 'source-b', profileId: 'profile-b' },
+            { id: 'source-a', profileId: 'profile-a' },
+            { id: 'source-c', profileId: 'profile-c' },
           ],
         ],
       ]),
     });
 
-    const row = parseSingleRow(csv);
-    expect(row['Source Codes']).toBe('214, source-a, 12');
-    expect(row['Source Links']).toBe(
+    expect(parseSingleRow(csv)['Contributing Proposal Links']).toBe(
       [
         'https://app.example.test/decisions/sample-process/proposal/profile-b',
         'https://app.example.test/decisions/sample-process/proposal/profile-a',
@@ -827,27 +821,21 @@ describe('generateProposalsCsv source columns', () => {
     );
   });
 
-  it('exports empty source cells for a proposal without sources', async () => {
+  it('exports an empty contributing proposal links cell for a proposal without sources', async () => {
     const csv = await generateCsvFromLookups({
       proposals: [makeProposal(), makeProposal({ id: 'proposal-2' })],
       reviewAnswers: noReviewAnswers,
       ...linksWithoutReviews,
       sourcesByProposalId: new Map([
-        [
-          'proposal-1',
-          [{ id: 'source-a', profileId: 'profile-a', shortCode: 214 }],
-        ],
+        ['proposal-1', [{ id: 'source-a', profileId: 'profile-a' }]],
       ]),
     });
 
     const [headers = [], firstRow = [], secondRow = []] = parseCsv(csv);
-    const codes = headers.indexOf('Source Codes');
-    const links = headers.indexOf('Source Links');
-    expect(firstRow[codes]).toBe('214');
+    const links = headers.indexOf('Contributing Proposal Links');
     expect(firstRow[links]).toBe(
       'https://app.example.test/decisions/sample-process/proposal/profile-a',
     );
-    expect(secondRow[codes]).toBe('');
     expect(secondRow[links]).toBe('');
   });
 });
@@ -857,8 +845,8 @@ describe('generateProposalsCsv review links column', () => {
     [
       'proposal-1',
       [
-        { id: 'source-a', profileId: 'profile-a', shortCode: 214 },
-        { id: 'source-b', profileId: 'profile-b', shortCode: 215 },
+        { id: 'source-a', profileId: 'profile-a' },
+        { id: 'source-b', profileId: 'profile-b' },
       ],
     ],
   ]);
@@ -980,7 +968,7 @@ describe('generateProposalsCsv review answer columns', () => {
     reviewsByProposalId: new Map([['proposal-1', reviews]]),
   });
 
-  it('adds one column per rubric field in rubric order after the existing columns', async () => {
+  it('adds one column per rubric field in rubric order before the review links column', async () => {
     const csv = await generateCsvFromLookups({
       sourcesByProposalId: noSources,
       ...linksWithoutReviews,
@@ -991,12 +979,13 @@ describe('generateProposalsCsv review answer columns', () => {
     });
 
     const [headers = []] = parseCsv(csv);
-    expect(headers.slice(-3)).toEqual([
+    expect(headers.slice(-4)).toEqual([
       'Review: Feasible',
       'Review: Topic',
       'Review: Notes',
+      'Review Links',
     ]);
-    expect(headers.slice(0, -3)).toEqual(
+    expect(headers.filter((header) => !header.startsWith('Review:'))).toEqual(
       parseCsv(await generateCsv([makeProposal()]))[0],
     );
   });
@@ -1184,7 +1173,6 @@ describe('generateProposalsCsv review answer columns', () => {
             {
               id: 'source-a',
               profileId: 'profile-a',
-              shortCode: 214,
               reviews: [
                 { phaseId: 'review', answers: { topic: ['topic-roads'] } },
               ],
@@ -1193,7 +1181,6 @@ describe('generateProposalsCsv review answer columns', () => {
             {
               id: 'source-b',
               profileId: 'profile-b',
-              shortCode: 215,
               reviews: [
                 {
                   phaseId: 'review',
@@ -1240,5 +1227,113 @@ describe('generateProposalsCsv review answer columns', () => {
     });
 
     expect(csv).toBe(await generateCsv(proposals));
+  });
+});
+
+describe('generateProposalsCsv header row', () => {
+  const proposalColumns = [
+    'Proposal ID',
+    'Code',
+    'Title',
+    'Description',
+    'Budget',
+    'Currency',
+    'Categories',
+    'Address',
+    'Latitude',
+    'Longitude',
+    'Status',
+    'Submitted By',
+    'Profile ID',
+    'Likes',
+    'Comments',
+    'Followers',
+    'Created At',
+    'Updated At',
+  ];
+
+  const rubric: RubricTemplateSchema = {
+    type: 'object',
+    properties: {
+      feasible: { type: 'string', title: 'Feasible', 'x-format': 'dropdown' },
+      notes: { type: 'string', title: 'Notes', 'x-format': 'long-text' },
+    },
+    'x-field-order': ['feasible', 'notes'],
+  };
+
+  it('writes the proposal columns and custom fields first, then the proposal links, then the review answers and review links', async () => {
+    const csv = await generateCsvFromLookups({
+      proposals: [makeProposal()],
+      reviewAnswers: {
+        phases: [
+          {
+            phaseId: 'review',
+            name: 'Review',
+            rubricTemplate: rubric,
+            fieldKeys: ['feasible'],
+          },
+        ],
+        reviewsByProposalId: new Map([
+          ['proposal-1', [{ phaseId: 'review', answers: { feasible: 'yes' } }]],
+        ]),
+      },
+      sourcesByProposalId: noSources,
+      ...linksWithoutReviews,
+    });
+
+    const [headers = []] = parseCsv(csv);
+    expect(headers).toEqual([
+      ...proposalColumns,
+      'Proposal summary',
+      'Proposal Link',
+      'Contributing Proposal Links',
+      'Review: Feasible',
+      'Review Links',
+    ]);
+  });
+
+  it('keeps the proposal columns and custom fields in place, and appends only the three link columns, when nothing is reviewed or developed', async () => {
+    const csv = await generateCsv([
+      makeProposal({
+        shortCode: 214,
+        proposalData: { category: [], attachmentIds: [] },
+        documentContent: {
+          type: 'json',
+          fragments: {
+            summary: paragraph('Protected lanes from 1st to 9th.'),
+          },
+        },
+      }),
+    ]);
+
+    const [headers = [], values = []] = parseCsv(csv);
+    expect(headers).toEqual([
+      ...proposalColumns,
+      'Proposal summary',
+      'Proposal Link',
+      'Contributing Proposal Links',
+      'Review Links',
+    ]);
+    expect(values.slice(0, proposalColumns.length + 1)).toEqual([
+      'proposal-1',
+      '214',
+      'Bike lanes on Main St',
+      'Protected lanes from 1st to 9th.',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      'submitted',
+      'Ada Lovelace',
+      'profile-1',
+      '0',
+      '0',
+      '0',
+      '2026-01-01T00:00:00.000Z',
+      '2026-01-01T00:00:00.000Z',
+      'Protected lanes from 1st to 9th.',
+    ]);
   });
 });

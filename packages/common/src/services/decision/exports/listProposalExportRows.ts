@@ -63,7 +63,6 @@ export const listProposalExportRows = async ({
       hasSubmittedReview: reviewedProposalIds.has(proposal.id),
       sources: (sourcesByProposalId.get(proposal.id) ?? []).map((source) => ({
         id: source.id,
-        shortCode: source.shortCode,
         profileId: source.profileId,
         reviews: getReviews(source.id),
         hasSubmittedReview: reviewedProposalIds.has(source.id),

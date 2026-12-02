@@ -56,10 +56,7 @@ export type ProposalForExport = Pick<
 
 // A subset of the proposal on purpose: widening a source to the full proposal
 // later must not break the writer.
-export type ProposalExportSource = Pick<
-  Proposal,
-  'id' | 'shortCode' | 'profileId'
-> & {
+export type ProposalExportSource = Pick<Proposal, 'id' | 'profileId'> & {
   reviews: SubmittedReviewAnswers[];
   hasSubmittedReview: boolean;
 };
@@ -341,20 +338,6 @@ function buildProposalRow({
   return {
     'Proposal ID': p.id,
     Code: p.shortCode ?? '',
-    Link: getProposalUrl(p.profileId),
-    'Source Codes': sources
-      .map((source) => source.shortCode ?? source.id)
-      .join(', '),
-    'Source Links': sources
-      .map((source) => getProposalUrl(source.profileId))
-      .join(', '),
-    'Review Links': [
-      { profileId: p.profileId, hasSubmittedReview: row.hasSubmittedReview },
-      ...sources,
-    ]
-      .filter((proposal) => proposal.hasSubmittedReview)
-      .map((proposal) => getProposalReviewsUrl(proposal.profileId))
-      .join(', '),
     Title: p.profile?.name || '',
     Description: getDocumentDescription(p, snapshot),
     Budget: proposalData.budget?.amount ?? '',
@@ -377,10 +360,21 @@ function buildProposalRow({
       overrides,
       customFieldColumns,
     ),
+    'Proposal Link': getProposalUrl(p.profileId),
+    'Contributing Proposal Links': sources
+      .map((source) => getProposalUrl(source.profileId))
+      .join(', '),
     ...resolveReviewAnswerValues({
       columns: reviewAnswerColumns,
       reviews: getRowReviews(row),
     }),
+    'Review Links': [
+      { profileId: p.profileId, hasSubmittedReview: row.hasSubmittedReview },
+      ...sources,
+    ]
+      .filter((proposal) => proposal.hasSubmittedReview)
+      .map((proposal) => getProposalReviewsUrl(proposal.profileId))
+      .join(', '),
   };
 }
 
@@ -548,13 +542,9 @@ function isFreeTextField(schema: XFormatPropertySchema | undefined): boolean {
   return format === 'long-text' || format === 'short-text';
 }
 
-const FIXED_COLUMNS = [
+const PROPOSAL_COLUMNS = [
   'Proposal ID',
   'Code',
-  'Link',
-  'Source Codes',
-  'Source Links',
-  'Review Links',
   'Title',
   'Description',
   'Budget',
@@ -573,6 +563,13 @@ const FIXED_COLUMNS = [
   'Updated At',
 ];
 
+const PROPOSAL_LINK_COLUMNS = ['Proposal Link', 'Contributing Proposal Links'];
+
+const REVIEW_LINK_COLUMNS = ['Review Links'];
+
+const toFixedColumns = (headers: string[]) =>
+  headers.map((header) => ({ key: header, header }));
+
 export async function generateProposalsCsv({
   rows,
   reviewPhases,
@@ -587,7 +584,11 @@ export async function generateProposalsCsv({
   /** The app URL of a proposal's reviews page, from its profile id. */
   getProposalReviewsUrl: (proposalProfileId: string) => string;
 }): Promise<string> {
-  const usedHeaders = new Set<string>(FIXED_COLUMNS);
+  const usedHeaders = new Set<string>([
+    ...PROPOSAL_COLUMNS,
+    ...PROPOSAL_LINK_COLUMNS,
+    ...REVIEW_LINK_COLUMNS,
+  ]);
   const customFieldColumns = collectCustomFieldColumns({
     proposals: rows.map((row) => row.proposal),
     usedHeaders,
@@ -611,12 +612,14 @@ export async function generateProposalsCsv({
     header: true,
     quoted: true,
     columns: [
-      ...FIXED_COLUMNS.map((header) => ({ key: header, header })),
+      ...toFixedColumns(PROPOSAL_COLUMNS),
       ...customFieldColumns.map(({ key, header }) => ({
         key: customRowKey(key),
         header,
       })),
+      ...toFixedColumns(PROPOSAL_LINK_COLUMNS),
       ...reviewAnswerColumns.map(({ key, header }) => ({ key, header })),
+      ...toFixedColumns(REVIEW_LINK_COLUMNS),
     ],
   });
 }
