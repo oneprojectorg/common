@@ -18,6 +18,10 @@ export const proposalExportReviewFieldsSchema = z
 // Absent or false: one row per proposal. True: one row per submitted review.
 export const proposalExportIncludeReviewsSchema = z.boolean().optional();
 
+// Absent or false: no source columns. True: the sources of a developed proposal
+// as rows, with their own columns.
+export const proposalExportIncludeSourcesSchema = z.boolean().optional();
+
 export type ProposalExportReviewField = z.infer<
   typeof proposalExportReviewFieldSchema
 >;

@@ -62,6 +62,7 @@ export const Events = {
       format: z.enum(['csv']),
       reviewFields: z.array(proposalExportReviewFieldSchema).max(50).optional(),
       includeReviews: z.boolean().optional(),
+      includeSources: z.boolean().optional(),
     }),
   },
   personalDataExportRequested: {

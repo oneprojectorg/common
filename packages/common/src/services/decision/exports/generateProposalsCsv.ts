@@ -59,6 +59,8 @@ export type ProposalForExport = Pick<
 // A subset of the proposal on purpose: widening a source to the full proposal
 // later must not break the writer.
 type ProposalExportSource = Pick<Proposal, 'id' | 'profileId'> & {
+  /** The source as a full proposal. Read only when the export includes sources. */
+  proposal?: ProposalForExport;
   reviews: SubmittedReviewAnswers[];
   hasSubmittedReview: boolean;
 };
@@ -295,18 +297,13 @@ function resolveCustomFieldValues(
 // optional-chaining/fallback expressions, not branching logic, and splitting
 // it further would only obscure the column list.
 // fallow-ignore-next-line complexity
-function buildProposalRow({
-  row,
+function buildProposalValues({
+  proposal: p,
   customFieldColumns,
-  getProposalUrl,
-  getProposalReviewsUrl,
 }: {
-  row: ProposalExportRow;
+  proposal: ProposalForExport;
   customFieldColumns: CustomFieldColumn[];
-  getProposalUrl: (proposalProfileId: string) => string;
-  getProposalReviewsUrl: (proposalProfileId: string) => string;
 }) {
-  const { proposal: p, sources } = row;
   const snapshot = parseProposalData(p.proposalData);
   const documentContent = p.documentContent;
   const proposalTemplate = p.proposalTemplate ?? null;
@@ -360,6 +357,23 @@ function buildProposalRow({
       overrides,
       customFieldColumns,
     ),
+  };
+}
+
+function buildProposalRow({
+  row,
+  customFieldColumns,
+  getProposalUrl,
+  getProposalReviewsUrl,
+}: {
+  row: ProposalExportRow;
+  customFieldColumns: CustomFieldColumn[];
+  getProposalUrl: (proposalProfileId: string) => string;
+  getProposalReviewsUrl: (proposalProfileId: string) => string;
+}) {
+  const { proposal: p, sources } = row;
+  return {
+    ...buildProposalValues({ proposal: p, customFieldColumns }),
     'Proposal Link': getProposalUrl(p.profileId),
     'Contributing Proposal Links': sources
       .map((source) => getProposalUrl(source.profileId))
@@ -581,13 +595,13 @@ const REVIEW_RECORD_COLUMNS = [
 const toFixedColumns = (headers: string[]) =>
   headers.map((header) => ({ key: header, header }));
 
-function buildReviewRows({
+function buildReviewRows<TRow extends object>({
   proposalRow,
   reviews,
   reviewPhases,
   reviewAnswerColumns,
 }: {
-  proposalRow: ReturnType<typeof buildProposalRow>;
+  proposalRow: TRow;
   reviews: SubmittedReviewAnswers[];
   reviewPhases: ReviewPhaseForExport[];
   reviewAnswerColumns: ReviewAnswerColumn[];
@@ -625,11 +639,121 @@ function getReviewPhaseName({
   return phase.name;
 }
 
+const SOURCE_HEADER_PREFIX = 'Contributing Proposal: ';
+
+const sourceRowKey = (key: string): string => `source:${key}`;
+
+function getSourceProposal(source: ProposalExportSource): ProposalForExport {
+  if (!source.proposal) {
+    throw new ValidationError(
+      `Source ${source.id} was read without its proposal`,
+    );
+  }
+  return source.proposal;
+}
+
+/** The source's proposal columns, keyed apart from the proposal's own. */
+function buildSourceValues({
+  source,
+  customFieldColumns,
+}: {
+  source: ProposalExportSource;
+  customFieldColumns: CustomFieldColumn[];
+}) {
+  const values = buildProposalValues({
+    proposal: getSourceProposal(source),
+    customFieldColumns,
+  });
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [sourceRowKey(key), value]),
+  );
+}
+
+/** One row per source, or one row without source cells when it has none. */
+function buildSourceRows<TRow extends object>({
+  proposalRow,
+  sources,
+  sourceCustomFieldColumns,
+}: {
+  proposalRow: TRow;
+  sources: ProposalExportSource[];
+  sourceCustomFieldColumns: CustomFieldColumn[];
+}) {
+  if (sources.length === 0) {
+    return [proposalRow];
+  }
+  return sources.map((source) => ({
+    ...proposalRow,
+    ...buildSourceValues({
+      source,
+      customFieldColumns: sourceCustomFieldColumns,
+    }),
+  }));
+}
+
+/**
+ * The proposal's own review rows, then the review rows of each source. A
+ * proposal with sources but no own review has only its source rows.
+ */
+function buildProposalAndSourceReviewRows({
+  proposalRow,
+  row,
+  sourceCustomFieldColumns,
+  reviewPhases,
+  reviewAnswerColumns,
+}: {
+  proposalRow: ReturnType<typeof buildProposalRow>;
+  row: ProposalExportRow;
+  sourceCustomFieldColumns: CustomFieldColumn[];
+  reviewPhases: ReviewPhaseForExport[];
+  reviewAnswerColumns: ReviewAnswerColumn[];
+}) {
+  const ownRows =
+    row.reviews.length > 0 || row.sources.length === 0
+      ? buildReviewRows({
+          proposalRow,
+          reviews: row.reviews,
+          reviewPhases,
+          reviewAnswerColumns,
+        })
+      : [];
+  const sourceRows = row.sources.flatMap((source) =>
+    buildReviewRows({
+      proposalRow: {
+        ...proposalRow,
+        ...buildSourceValues({
+          source,
+          customFieldColumns: sourceCustomFieldColumns,
+        }),
+      },
+      reviews: source.reviews,
+      reviewPhases,
+      reviewAnswerColumns,
+    }),
+  );
+  return [...ownRows, ...sourceRows];
+}
+
+/** The source columns: every proposal column, header prefixed. */
+function getSourceColumns(sourceCustomFieldColumns: CustomFieldColumn[]) {
+  return [
+    ...PROPOSAL_COLUMNS.map((header) => ({ key: header, header })),
+    ...sourceCustomFieldColumns.map(({ key, header }) => ({
+      key: customRowKey(key),
+      header,
+    })),
+  ].map(({ key, header }) => ({
+    key: sourceRowKey(key),
+    header: `${SOURCE_HEADER_PREFIX}${header}`,
+  }));
+}
+
 export async function generateProposalsCsv({
   rows,
   reviewPhases,
   includePhasesWithoutReviews,
   includeReviews,
+  includeSources,
   getProposalUrl,
   getProposalReviewsUrl,
 }: {
@@ -640,6 +764,8 @@ export async function generateProposalsCsv({
   includePhasesWithoutReviews: boolean;
   /** One row per submitted review, the sources' reviews included. Absent: one per proposal. */
   includeReviews?: boolean;
+  /** Write one row per source of each proposal, with the source's columns. Absent: no source columns. */
+  includeSources?: boolean;
   /** The app URL of a proposal, from its profile id. */
   getProposalUrl: (proposalProfileId: string) => string;
   /** The app URL of a proposal's reviews page, from its profile id. */
@@ -662,6 +788,17 @@ export async function generateProposalsCsv({
     includePhasesWithoutReviews,
     usedHeaders,
   });
+  // Prefixed later, so source headers only need to be unique among themselves.
+  const sourceCustomFieldColumns = includeSources
+    ? collectCustomFieldColumns({
+        proposals: rows.flatMap((row) => row.sources.map(getSourceProposal)),
+        usedHeaders: new Set(PROPOSAL_COLUMNS),
+      })
+    : [];
+  const sourceColumns = includeSources
+    ? getSourceColumns(sourceCustomFieldColumns)
+    : [];
+
   const csvRows = rows.flatMap((row) => {
     const proposalRow = buildProposalRow({
       row,
@@ -669,6 +806,15 @@ export async function generateProposalsCsv({
       getProposalUrl,
       getProposalReviewsUrl,
     });
+    if (includeReviews && includeSources) {
+      return buildProposalAndSourceReviewRows({
+        proposalRow,
+        row,
+        sourceCustomFieldColumns,
+        reviewPhases,
+        reviewAnswerColumns,
+      });
+    }
     if (includeReviews) {
       return buildReviewRows({
         proposalRow,
@@ -677,15 +823,21 @@ export async function generateProposalsCsv({
         reviewAnswerColumns,
       });
     }
-    return [
-      {
-        ...proposalRow,
-        ...resolveReviewAnswerValues({
-          columns: reviewAnswerColumns,
-          reviews: getRowReviews(row),
-        }),
-      },
-    ];
+    const proposalRowWithAnswers = {
+      ...proposalRow,
+      ...resolveReviewAnswerValues({
+        columns: reviewAnswerColumns,
+        reviews: getRowReviews(row),
+      }),
+    };
+    if (includeSources) {
+      return buildSourceRows({
+        proposalRow: proposalRowWithAnswers,
+        sources: row.sources,
+        sourceCustomFieldColumns,
+      });
+    }
+    return [proposalRowWithAnswers];
   });
 
   return stringify(csvRows, {
@@ -698,6 +850,7 @@ export async function generateProposalsCsv({
         header,
       })),
       ...toFixedColumns(PROPOSAL_LINK_COLUMNS),
+      ...sourceColumns,
       ...toFixedColumns(reviewRecordColumns),
       ...reviewAnswerColumns.map(({ key, header }) => ({ key, header })),
       ...toFixedColumns(REVIEW_LINK_COLUMNS),

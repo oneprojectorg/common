@@ -139,17 +139,20 @@ const generateCsvFromRows = ({
   reviewPhases = [],
   includePhasesWithoutReviews = false,
   includeReviews,
+  includeSources,
 }: {
   rows: ProposalExportRow[];
   reviewPhases?: ReviewPhaseForExport[];
   includePhasesWithoutReviews?: boolean;
   includeReviews?: boolean;
+  includeSources?: boolean;
 }) =>
   generateProposalsCsv({
     rows,
     reviewPhases,
     includePhasesWithoutReviews,
     includeReviews,
+    includeSources,
     getProposalUrl,
     getProposalReviewsUrl,
   });
@@ -171,6 +174,13 @@ const generateCsv = (proposals: ProposalForExport[]) =>
  * column after it and be asserted against as though it were correct.
  */
 const parseCsv = (csv: string): string[][] => parse(csv);
+
+const parseRows = (csv: string): Record<string, string>[] => {
+  const [headers = [], ...rows] = parseCsv(csv);
+  return rows.map((values) =>
+    Object.fromEntries(headers.map((header, i) => [header, values[i] ?? ''])),
+  );
+};
 
 /** Parse the single data row out of a generated CSV into a header→value map. */
 const parseSingleRow = (csv: string): Record<string, string> => {
@@ -1241,13 +1251,6 @@ describe('generateProposalsCsv answer formatting', () => {
 });
 
 describe('generateProposalsCsv review rows', () => {
-  const parseRows = (csv: string): Record<string, string>[] => {
-    const [headers = [], ...rows] = parseCsv(csv);
-    return rows.map((values) =>
-      Object.fromEntries(headers.map((header, i) => [header, values[i] ?? ''])),
-    );
-  };
-
   it("writes one row per review after the proposal and link columns, repeating the proposal cells and holding only that review's answers", async () => {
     const csv = await generateCsvFromRows({
       rows: [
@@ -1443,5 +1446,232 @@ describe('generateProposalsCsv review rows', () => {
       ['Review', 'Yes', ''],
       ['Voting', '', '4'],
     ]);
+  });
+});
+
+describe('generateProposalsCsv source rows', () => {
+  const sourceTemplate: ProposalTemplateSchema = {
+    type: 'object',
+    properties: {
+      title: { type: 'string', title: 'Idea title', 'x-format': 'short-text' },
+      impact: {
+        type: 'string',
+        title: 'Expected impact',
+        'x-format': 'long-text',
+      },
+    },
+    'x-field-order': ['title', 'impact'],
+  };
+
+  const makeSource = ({
+    id,
+    title,
+    reviews = [],
+  }: {
+    id: string;
+    title: string;
+    reviews?: SubmittedReviewAnswers[];
+  }): ProposalExportRow['sources'][number] => ({
+    id,
+    profileId: `profile-${id}`,
+    proposal: makeProposal({
+      id,
+      profileId: `profile-${id}`,
+      formSchemaId: 'source-template',
+      profile: { name: title },
+      proposalData: {
+        category: [],
+        attachmentIds: [],
+        impact: `Impact of ${title}`,
+      },
+      proposalTemplate: sourceTemplate,
+    }),
+    reviews,
+    hasSubmittedReview: reviews.length > 0,
+  });
+
+  it('writes the source columns after the proposal links, every proposal column and the source template fields with a prefixed header', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({ sources: [makeSource({ id: 'source-a', title: 'A' })] }),
+      ],
+      reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible'] })],
+      includePhasesWithoutReviews: true,
+      includeSources: true,
+    });
+
+    const [headers = []] = parseCsv(csv);
+    expect(headers.slice(headers.indexOf('Proposal Link'))).toEqual([
+      'Proposal Link',
+      'Contributing Proposal Links',
+      'Contributing Proposal: Proposal ID',
+      'Contributing Proposal: Code',
+      'Contributing Proposal: Title',
+      'Contributing Proposal: Description',
+      'Contributing Proposal: Budget',
+      'Contributing Proposal: Currency',
+      'Contributing Proposal: Categories',
+      'Contributing Proposal: Address',
+      'Contributing Proposal: Latitude',
+      'Contributing Proposal: Longitude',
+      'Contributing Proposal: Status',
+      'Contributing Proposal: Submitted By',
+      'Contributing Proposal: Profile ID',
+      'Contributing Proposal: Likes',
+      'Contributing Proposal: Comments',
+      'Contributing Proposal: Followers',
+      'Contributing Proposal: Created At',
+      'Contributing Proposal: Updated At',
+      'Contributing Proposal: Expected impact',
+      'Review: Feasible',
+      'Review Links',
+    ]);
+  });
+
+  it('writes one row per source, repeating the proposal cells and the combined review answers', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [makeReview({ answers: { feasible: 'yes' } })],
+          sources: [
+            makeSource({
+              id: 'source-b',
+              title: 'B',
+              reviews: [makeReview({ answers: { feasible: 'no' } })],
+            }),
+            makeSource({ id: 'source-a', title: 'A' }),
+          ],
+        }),
+      ],
+      reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible'] })],
+      includeSources: true,
+    });
+
+    expect(
+      parseRows(csv).map((row) => [
+        row['Proposal ID'],
+        row['Contributing Proposal: Proposal ID'],
+        row['Contributing Proposal: Title'],
+        row['Contributing Proposal: Expected impact'],
+        row['Review: Feasible'],
+      ]),
+    ).toEqual([
+      ['proposal-1', 'source-b', 'B', 'Impact of B', 'Yes, No'],
+      ['proposal-1', 'source-a', 'A', 'Impact of A', 'Yes, No'],
+    ]);
+  });
+
+  it('keeps one row with empty source cells for a proposal without sources', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({ sources: [makeSource({ id: 'source-a', title: 'A' })] }),
+        makeRow({
+          proposal: makeProposal({ id: 'proposal-2', profileId: 'profile-2' }),
+        }),
+      ],
+      includeSources: true,
+    });
+
+    const rows = parseRows(csv);
+    expect(rows.map((row) => row['Proposal ID'])).toEqual([
+      'proposal-1',
+      'proposal-2',
+    ]);
+    expect(rows[1]).toMatchObject({
+      'Contributing Proposal: Proposal ID': '',
+      'Contributing Proposal: Title': '',
+      'Contributing Proposal: Expected impact': '',
+    });
+  });
+
+  it('writes the own review rows first, then one row per review of each source, and one Proposal row for a source without a review', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [
+            makeReview({ answers: { feasible: 'yes' }, reviewerName: 'Own' }),
+          ],
+          sources: [
+            makeSource({
+              id: 'source-b',
+              title: 'B',
+              reviews: [
+                makeReview({
+                  answers: { feasible: 'no' },
+                  reviewerName: 'First',
+                }),
+                makeReview({
+                  answers: { feasible: 'yes' },
+                  reviewerName: 'Second',
+                }),
+              ],
+            }),
+            makeSource({ id: 'source-a', title: 'A' }),
+          ],
+        }),
+      ],
+      reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible'] })],
+      includeReviews: true,
+      includeSources: true,
+    });
+
+    expect(
+      parseRows(csv).map((row) => [
+        row['Proposal ID'],
+        row['Contributing Proposal: Proposal ID'],
+        row.Record,
+        row.Reviewer,
+        row['Review: Feasible'],
+      ]),
+    ).toEqual([
+      ['proposal-1', '', 'Review', 'Own', 'Yes'],
+      ['proposal-1', 'source-b', 'Review', 'First', 'No'],
+      ['proposal-1', 'source-b', 'Review', 'Second', 'Yes'],
+      ['proposal-1', 'source-a', 'Proposal', '', ''],
+    ]);
+  });
+
+  it('writes only source rows for a proposal without own reviews, and one Proposal row for a proposal without reviews or sources', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({ sources: [makeSource({ id: 'source-a', title: 'A' })] }),
+        makeRow({
+          proposal: makeProposal({ id: 'proposal-2', profileId: 'profile-2' }),
+        }),
+      ],
+      includeReviews: true,
+      includeSources: true,
+    });
+
+    expect(
+      parseRows(csv).map((row) => [
+        row['Proposal ID'],
+        row['Contributing Proposal: Proposal ID'],
+        row.Record,
+      ]),
+    ).toEqual([
+      ['proposal-1', 'source-a', 'Proposal'],
+      ['proposal-2', '', 'Proposal'],
+    ]);
+  });
+
+  it('fails when a source was read without its proposal', async () => {
+    await expect(
+      generateCsvFromRows({
+        rows: [
+          makeRow({
+            sources: [
+              {
+                id: 'source-a',
+                profileId: 'profile-a',
+                reviews: [],
+                hasSubmittedReview: false,
+              },
+            ],
+          }),
+        ],
+        includeSources: true,
+      }),
+    ).rejects.toThrow('Source source-a was read without its proposal');
   });
 });
