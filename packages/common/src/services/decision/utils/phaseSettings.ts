@@ -8,7 +8,7 @@ import type {
   ReviewsPolicy,
   VoterEnrolmentRule,
 } from '../schemas/types';
-import { assertInstancePhase } from './instance';
+import { assertInstancePhase, getPhasesOf } from './instance';
 import { type PhaseSource, getPreviousPhases } from './phaseOrder';
 
 /**
@@ -234,9 +234,10 @@ export function getPreviousReviewPhases<Phase extends ReviewPhase>(
  */
 export function resolveReviewPhaseId(instance: {
   currentStateId: string | null;
+  phases?: readonly ReviewPhase[];
   instanceData?: { phases?: readonly ReviewPhase[] } | null;
 }): string | undefined {
-  const phases = instance.instanceData?.phases ?? [];
+  const phases = getPhasesOf(instance);
   const currentIndex = phases.findIndex(
     (phase) => phase.phaseId === instance.currentStateId,
   );

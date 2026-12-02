@@ -675,6 +675,40 @@ describe('resolveReviewPhaseId', () => {
     ).toBe('reviewB');
   });
 
+  it('reads resolved phases when the instance carries no instanceData', () => {
+    expect(
+      resolveReviewPhaseId({
+        currentStateId: 'voting',
+        phases,
+      }),
+    ).toBe('reviewB');
+  });
+
+  it('prefers resolved phases over instanceData phases when both exist', () => {
+    const staleWire: typeof phases = [
+      { phaseId: 'submission', rules: {} },
+      { phaseId: 'reviewA', rules: { reviews: { submit: true } } },
+      { phaseId: 'voting', rules: { voting: { submit: true } } },
+    ];
+    expect(
+      resolveReviewPhaseId({
+        currentStateId: 'voting',
+        phases,
+        instanceData: { phases: staleWire },
+      }),
+    ).toBe('reviewB');
+  });
+
+  it('honors an empty resolved list instead of reading instanceData', () => {
+    expect(
+      resolveReviewPhaseId({
+        currentStateId: 'voting',
+        phases: [],
+        instanceData: { phases },
+      }),
+    ).toBe('voting');
+  });
+
   it('falls back to the current phase when no review phase precedes it', () => {
     expect(
       resolveReviewPhaseId({
