@@ -3,7 +3,7 @@ import { ProposalRelationshipType } from '@op/db/schema';
 
 import { EXPORT_RELATIONSHIP_QUERY_CHUNK_SIZE } from './constants';
 
-export interface DevelopedProposalSource {
+interface DevelopedProposalSource {
   id: string;
   profileId: string;
 }

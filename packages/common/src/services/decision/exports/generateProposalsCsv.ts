@@ -56,7 +56,7 @@ export type ProposalForExport = Pick<
 
 // A subset of the proposal on purpose: widening a source to the full proposal
 // later must not break the writer.
-export type ProposalExportSource = Pick<Proposal, 'id' | 'profileId'> & {
+type ProposalExportSource = Pick<Proposal, 'id' | 'profileId'> & {
   reviews: SubmittedReviewAnswers[];
   hasSubmittedReview: boolean;
 };

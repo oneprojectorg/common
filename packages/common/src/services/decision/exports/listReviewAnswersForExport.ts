@@ -28,7 +28,7 @@ export interface SubmittedReviewAnswers {
   answers: RubricReviewData['answers'];
 }
 
-export interface ReviewAnswersForExport {
+interface ReviewAnswersForExport {
   /** Every phase whose rubric has a requested field, in phase order. */
   phases: ReviewPhaseForExport[];
   /** The submitted review answers of each listed proposal. A proposal without one has no key. */
