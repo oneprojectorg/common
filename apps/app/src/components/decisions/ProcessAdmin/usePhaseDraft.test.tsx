@@ -224,6 +224,49 @@ describe('usePhaseDraft', () => {
     ]);
   });
 
+  it('sends a results display edited beside another rule', () => {
+    const { result } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    act(() => result.current.editRules({ results: { display: 'titles' } }));
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            reviews: { submit: true, allowRevisions: true },
+            proposals: { submit: false },
+            results: { display: 'titles' },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('forgets a results display set back while another rule stays edited', () => {
+    const { result } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    act(() => result.current.editRules({ results: { display: 'titles' } }));
+    act(() => result.current.editRules({ results: { display: undefined } }));
+    expect(result.current.isDirty).toBe(true);
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            reviews: { submit: true, allowRevisions: true },
+            proposals: { submit: false },
+          },
+        },
+      },
+    ]);
+  });
+
   it('keeps each phase’s unsaved draft apart from other phases and decisions', () => {
     const first = renderDraft();
     act(() => first.result.current.setName('Shortlist'));

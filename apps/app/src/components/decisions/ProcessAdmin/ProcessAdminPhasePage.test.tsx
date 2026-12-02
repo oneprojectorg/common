@@ -318,11 +318,29 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [review, results, { ...vote, phaseId: 'later' }];
     renderPage('f0e1d2c3');
 
-    fireEvent.click(resultsOption(/^Just the titles/));
+    const titles = resultsOption(/^Just the titles/);
+    expect(titles.getAttribute('aria-disabled')).toBe('true');
+
+    fireEvent.click(titles);
+
+    expect(titles.getAttribute('aria-checked')).toBe('false');
+    expect(
+      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+    ).toBe(true);
+    expect(query.saves).toEqual([]);
+  });
+
+  it('shows a saved results display as picked', () => {
+    query.phases = [
+      review,
+      { ...results, rules: { results: { display: 'titles' } } },
+    ];
+    renderPage('f0e1d2c3');
 
     expect(resultsOption(/^Just the titles/).getAttribute('aria-checked')).toBe(
-      'false',
+      'true',
     );
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
   it('shows the setup of other phases as still to come', () => {
