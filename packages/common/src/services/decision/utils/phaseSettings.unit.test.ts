@@ -17,6 +17,7 @@ import {
   isRankedVoting,
   isReviewPhase,
   isVotingPhase,
+  resolveReviewPhaseId,
   resolveReviewSettings,
 } from './phaseSettings';
 
@@ -635,6 +636,75 @@ describe('getPreviousReviewPhases', () => {
   it('is empty for the first phase and for an unknown phase', () => {
     expect(getPreviousReviewPhases(instanceData, 'submission')).toEqual([]);
     expect(getPreviousReviewPhases(instanceData, 'missing')).toEqual([]);
+  });
+});
+
+describe('resolveReviewPhaseId', () => {
+  const phases: { phaseId: string; rules: PhaseRules }[] = [
+    { phaseId: 'submission', rules: {} },
+    { phaseId: 'reviewA', rules: { reviews: { submit: true } } },
+    {
+      phaseId: 'reviewB',
+      rules: { reviews: { submit: true, openReviews: true } },
+    },
+    { phaseId: 'voting', rules: { voting: { submit: true } } },
+    { phaseId: 'results', rules: {} },
+  ];
+
+  it('returns the current phase when it is a review phase', () => {
+    expect(
+      resolveReviewPhaseId({
+        currentStateId: 'reviewA',
+        instanceData: { phases },
+      }),
+    ).toBe('reviewA');
+  });
+
+  it('walks back to the most recent review phase after a later phase starts', () => {
+    expect(
+      resolveReviewPhaseId({
+        currentStateId: 'voting',
+        instanceData: { phases },
+      }),
+    ).toBe('reviewB');
+    expect(
+      resolveReviewPhaseId({
+        currentStateId: 'results',
+        instanceData: { phases },
+      }),
+    ).toBe('reviewB');
+  });
+
+  it('falls back to the current phase when no review phase precedes it', () => {
+    expect(
+      resolveReviewPhaseId({
+        currentStateId: 'submission',
+        instanceData: { phases },
+      }),
+    ).toBe('submission');
+  });
+
+  it('opens a non-review phase to readers only when the resolved review phase has open reviews', () => {
+    const closedLatest: typeof phases = [
+      { phaseId: 'submission', rules: {} },
+      {
+        phaseId: 'reviewA',
+        rules: { reviews: { submit: true, openReviews: true } },
+      },
+      {
+        phaseId: 'reviewB',
+        rules: { reviews: { submit: true, openReviews: false } },
+      },
+      { phaseId: 'voting', rules: { voting: { submit: true } } },
+    ];
+    const canRead = (instanceData: { phases: typeof phases }) =>
+      resolveReviewSettings(
+        instanceData,
+        resolveReviewPhaseId({ currentStateId: 'voting', instanceData }),
+      ).openReviews;
+
+    expect(canRead({ phases })).toBe(true);
+    expect(canRead({ phases: closedLatest })).toBe(false);
   });
 });
 

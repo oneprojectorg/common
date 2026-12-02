@@ -34,6 +34,7 @@ export {
   isReviewPhase,
   isSubmitPhase,
   isVotingPhase,
+  resolveReviewPhaseId,
   resolveReviewSettings,
   type ReviewSettings,
 } from './services/decision/utils/phaseSettings';

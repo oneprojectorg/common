@@ -10,6 +10,7 @@ import {
   getPreviousReviewPhases,
   hasOpenReviews,
   isReviewPhase,
+  resolveReviewPhaseId,
   resolveReviewSettings,
 } from '@op/common/client';
 import { forbidden, notFound } from 'next/navigation';
@@ -151,30 +152,4 @@ export async function ReviewSummaryLayout({
       />
     </HydrationBoundary>
   );
-}
-
-// Walk back from the current phase to find the most recent review phase —
-// after a review phase ends, currentStateId no longer points at it but the
-// review assignments are still pinned to the original review phase id.
-function resolveReviewPhaseId(instance: {
-  currentStateId: string | null;
-  instanceData?: {
-    phases?: Array<{
-      phaseId: string;
-      rules?: { proposals?: { review?: boolean } };
-    }>;
-  } | null;
-}): string | undefined {
-  const phases = instance.instanceData?.phases ?? [];
-  const currentIdx = phases.findIndex(
-    (p) => p.phaseId === instance.currentStateId,
-  );
-  const startIdx = currentIdx === -1 ? phases.length - 1 : currentIdx;
-  for (let i = startIdx; i >= 0; i--) {
-    const phase = phases[i];
-    if (phase && isReviewPhase(phase)) {
-      return phase.phaseId;
-    }
-  }
-  return instance.currentStateId ?? undefined;
 }
