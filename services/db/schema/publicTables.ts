@@ -128,6 +128,7 @@ export type {
   NotificationCategory,
   NotificationChannel,
   StoredNotificationPreferences,
+  UserLocale,
 } from './tables/users.sql';
 export { usersUsedStorage } from './tables/usersUsedStorage.sql';
 
