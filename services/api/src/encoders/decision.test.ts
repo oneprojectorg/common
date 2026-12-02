@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createInstanceInputSchema } from './decision';
+import { createInstanceInputSchema, phaseDataInputEncoder } from './decision';
 
 describe('createInstanceInputSchema', () => {
   it('renames legacy phase fields and leaves the current ones alone', () => {
@@ -33,5 +33,17 @@ describe('createInstanceInputSchema', () => {
         instanceData: { phases: ['submission'] },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('phaseDataInputEncoder', () => {
+  it('takes a results display from the known set only', () => {
+    const withDisplay = (display: string) =>
+      phaseDataInputEncoder.safeParse({ rules: { results: { display } } })
+        .success;
+
+    expect(withDisplay('titles')).toBe(true);
+    expect(withDisplay('full')).toBe(true);
+    expect(withDisplay('cards')).toBe(false);
   });
 });
