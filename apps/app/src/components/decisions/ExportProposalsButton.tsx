@@ -486,9 +486,9 @@ const ExportProposalsButtonContent = ({
         }
       >
         <LuArrowDownToLine aria-hidden />
-        {/* Named for what it covers, not for where it sits. The control lives in
-          the filter bar and no longer follows it, so a bare "Export" beside an
-          active filter would read as exporting that selection. */}
+        {/* The default names what the export covers: a bare "Export" beside an
+          active filter would read as exporting that selection. A caller that
+          passes its own label owns that meaning. */}
         {isRunning
           ? runningLabel
           : (label ?? t('decisions.proposals.exportAllAction'))}
