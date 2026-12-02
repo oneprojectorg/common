@@ -32,6 +32,8 @@ export function PhaseWindowCard({
   const t = useTranslations('decisions.processAdmin');
   const title = t(`phaseWindow${kind}`);
   const titleId = useId();
+  const hintId = useId();
+  const hint = kind === 'Results' ? t('phaseWindowResultsHint') : null;
   const previousPhase = earlierPhases.at(-1);
 
   return (
@@ -42,10 +44,15 @@ export function PhaseWindowCard({
         value={value}
         saved={saved}
         earlierWindows={earlierPhases}
-        single={kind === 'Results'}
+        describedBy={hint ? hintId : undefined}
         disabled={disabled}
         onChange={onChange}
       />
+      {hint ? (
+        <p id={hintId} className="text-sm text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
       {previousPhase ? (
         <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
           <LuCalendarClock className="mt-0.5 size-3.5 shrink-0" aria-hidden />

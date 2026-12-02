@@ -17,7 +17,7 @@ export function PhaseDateRangeField({
   value,
   saved,
   earlierWindows,
-  single = false,
+  describedBy,
   disabled = false,
   onChange,
 }: {
@@ -26,7 +26,7 @@ export function PhaseDateRangeField({
   value: PhaseWindow;
   saved: PhaseWindow;
   earlierWindows: PhaseWindow[];
-  single?: boolean;
+  describedBy?: string;
   disabled?: boolean;
   onChange: (value: PhaseWindow) => void;
 }) {
@@ -39,14 +39,12 @@ export function PhaseDateRangeField({
   const end = toCalendarDay(value.endDate);
   const firstFree = getFirstFreeDay(earlierWindows);
   const beforeFirstFree = firstFree && { before: firstFree };
-  const text = single
-    ? formatDateRange(value.startDate ?? value.endDate, undefined, locale)
-    : formatDateRange(value.startDate, value.endDate, locale);
+  const text = formatDateRange(value.startDate, value.endDate, locale);
 
   const commit = (from: Date, to: Date) => {
     // Picking the saved days again restores their stored times, so the window is no longer an edit.
-    const isSaved = hasDays(saved, from, to, single);
-    const isUnchanged = hasDays(value, from, to, single);
+    const isSaved = hasDays(saved, from, to);
+    const isUnchanged = hasDays(value, from, to);
     onChange(
       isSaved
         ? saved
@@ -72,6 +70,7 @@ export function PhaseDateRangeField({
             variant="outline"
             id={buttonId}
             aria-labelledby={`${labelId} ${buttonId}`}
+            aria-describedby={describedBy}
             disabled={disabled}
             className={cn(
               'w-full justify-start font-normal',
@@ -88,43 +87,28 @@ export function PhaseDateRangeField({
         aria-labelledby={labelId}
         className="w-auto p-0"
       >
-        {single ? (
-          <Calendar
-            mode="single"
-            required
-            selected={start ?? end}
-            defaultMonth={start ?? end ?? firstFree}
-            disabled={beforeFirstFree}
-            onSelect={(date) => {
-              if (date) {
-                commit(date, date);
-              }
-            }}
-          />
-        ) : (
-          <Calendar
-            mode="range"
-            numberOfMonths={2}
-            selected={
-              rangeStart
-                ? { from: rangeStart, to: undefined }
-                : { from: start, to: end }
+        <Calendar
+          mode="range"
+          numberOfMonths={2}
+          selected={
+            rangeStart
+              ? { from: rangeStart, to: undefined }
+              : { from: start, to: end }
+          }
+          defaultMonth={start ?? end ?? firstFree}
+          disabled={beforeFirstFree}
+          onSelect={(_range, day) => {
+            if (!rangeStart) {
+              setRangeStart(day);
+              return;
             }
-            defaultMonth={start ?? firstFree}
-            disabled={beforeFirstFree}
-            onSelect={(_range, day) => {
-              if (!rangeStart) {
-                setRangeStart(day);
-                return;
-              }
-              if (day < rangeStart) {
-                commit(day, rangeStart);
-              } else {
-                commit(rangeStart, day);
-              }
-            }}
-          />
-        )}
+            if (day < rangeStart) {
+              commit(day, rangeStart);
+            } else {
+              commit(rangeStart, day);
+            }
+          }}
+        />
       </PopoverContent>
     </Popover>
   );
@@ -160,19 +144,9 @@ function toStoredEnd(day: Date): string {
   ).toISOString();
 }
 
-/** A results window shows one day, its start or else its end, so only that day is compared. */
-function hasDays(
-  window: PhaseWindow,
-  from: Date,
-  to: Date,
-  single: boolean,
-): boolean {
+function hasDays(window: PhaseWindow, from: Date, to: Date): boolean {
   const start = toCalendarDay(window.startDate);
   const end = toCalendarDay(window.endDate);
-  if (single) {
-    const day = start ?? end;
-    return !!day && isSameDay(from, day);
-  }
   return !!start && !!end && isSameDay(from, start) && isSameDay(to, end);
 }
 

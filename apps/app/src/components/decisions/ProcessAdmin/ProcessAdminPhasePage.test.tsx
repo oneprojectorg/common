@@ -226,7 +226,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.queryByText(/Mar/)).toBeNull();
   });
 
-  it('gives a results phase its own labels and a one-day date', () => {
+  it('gives a results phase its own labels, its window and how the two days are used', () => {
     const results = {
       ...review,
       id: 'row-results',
@@ -241,8 +241,15 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('f0e1d2c3');
 
     expect(screen.getByText('Results phase')).toBeTruthy();
-    expect(screen.getByText('When results are shared')).toBeTruthy();
+    expect(screen.getByText('Results and close')).toBeTruthy();
     expect(screen.getByText(/^Apr \d+$/)).toBeTruthy();
+    expect(
+      dateButton('Results and close').getAttribute('aria-describedby'),
+    ).toBe(
+      screen.getByText(
+        'Results are shared on the first day. The process closes at the end of the last day.',
+      ).id,
+    );
     expect(
       screen.getByText(
         (_, element) =>
@@ -816,7 +823,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(day('2026-04-13').hasAttribute('disabled')).toBe(false);
   });
 
-  it('bounds a results day at the previous phase’s end, and takes the picked day again', () => {
+  it('bounds a results window at the previous phase’s end, and takes the picked days again', () => {
     query.phases = [
       {
         ...review,
@@ -831,16 +838,17 @@ describe('ProcessAdminPhasePage', () => {
         name: 'Results',
         rules: {},
         startDate: '2026-04-25T00:00:00.000Z',
-        endDate: '2026-04-25T00:00:00.000Z',
+        endDate: '2026-04-30T23:59:59.999Z',
       },
     ];
     renderPage('f0e1d2c3');
 
-    fireEvent.click(dateButton('When results are shared'));
+    fireEvent.click(dateButton('Results and close'));
     expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
     expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
 
     fireEvent.click(day('2026-04-25'));
+    fireEvent.click(day('2026-04-30'));
     expect(screen.queryByRole('grid')).toBeNull();
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
@@ -907,7 +915,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
-  it('keeps a results day stored without an end when that day is picked again', () => {
+  it('gives a results phase saved with only its sharing day a closing day', () => {
     query.phases = [
       {
         ...review,
@@ -922,13 +930,26 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('f0e1d2c3');
 
-    fireEvent.click(dateButton('When results are shared'));
+    fireEvent.click(dateButton('Results and close'));
+    expect(day('2026-04-02').closest('td')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
     fireEvent.click(day('2026-04-02'));
+    fireEvent.click(day('2026-04-30'));
+    fireEvent.click(saveButton());
 
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-results',
+        data: {
+          startDate: '2026-04-02T00:00:00.000Z',
+          endDate: '2026-04-30T23:59:59.999Z',
+        },
+      },
+    ]);
   });
 
-  it('sets a results phase to one day', () => {
+  it('sets a results phase’s sharing day and closing day', () => {
     const results = {
       ...review,
       id: 'row-results',
@@ -942,8 +963,9 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [results];
     renderPage('f0e1d2c3');
 
-    fireEvent.click(dateButton('When results are shared'));
+    fireEvent.click(dateButton('Results and close'));
     fireEvent.click(day('2026-04-09'));
+    fireEvent.click(day('2026-05-08'));
     fireEvent.click(saveButton());
 
     expect(query.saves.map((call) => call.input)).toEqual([
@@ -951,7 +973,7 @@ describe('ProcessAdminPhasePage', () => {
         phaseId: 'row-results',
         data: {
           startDate: '2026-04-09T00:00:00.000Z',
-          endDate: '2026-04-09T23:59:59.999Z',
+          endDate: '2026-05-08T23:59:59.999Z',
         },
       },
     ]);
