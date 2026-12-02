@@ -47,7 +47,11 @@ export function ProcessAdminFrame({
 
   useEffect(() => {
     // A launch unmounts the draft bar and drops focus to the page; another admin's launch leaves focus alone.
-    if (wasDraft.current && !isDraft && document.activeElement === document.body) {
+    if (
+      wasDraft.current &&
+      !isDraft &&
+      document.activeElement === document.body
+    ) {
       settingsTriggerRef.current?.focus();
     }
     wasDraft.current = isDraft;
