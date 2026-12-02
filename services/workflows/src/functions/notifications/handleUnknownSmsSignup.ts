@@ -9,16 +9,17 @@ import {
   getPhoneSignupState,
   isServerFeatureEnabled,
   parsePhoneNumber,
+  parseProposalCodes,
   PHONE_SIGNUP_REPLY_WINDOW_MINUTES,
   recordPhoneSignupConsent,
   requestPhoneSignupCode,
 } from '@op/common';
+import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
 import type { GetStepTools } from 'inngest';
 
 import { remainingReplyWindow } from './replyWindow';
-import { parseProposalCodes } from './smsCommandHandlers';
 import {
   SMS_THROTTLE_LIMIT,
   SMS_THROTTLE_PERIOD,
@@ -26,7 +27,6 @@ import {
 } from './smsInboundLimits';
 import {
   INVALID_PHONE_RESULT,
-  SMS_COMMANDS_FEATURE_FLAG,
   SMS_UNAVAILABLE_RESULT,
   createTextSender,
   parseInboundNumber,

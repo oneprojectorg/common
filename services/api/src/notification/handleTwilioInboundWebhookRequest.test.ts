@@ -1,8 +1,12 @@
 import { parsePhoneNumber } from '@op/common';
 import { TestPhoneAuthDataManager } from '@op/common/testing/helpers';
+// The ack-sending cases force flags on through NEXT_PUBLIC_E2E rather than
+// this spy; that path never reaches the flag cache, so no test can serve
+// another test a cached answer.
+import { mockGetAllFlags } from '@op/common/testing/mocks/posthog';
 import { Events, inngest } from '@op/events';
 import { createHmac } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { handleTwilioInboundWebhookRequest } from './handleTwilioInboundWebhookRequest';
 
@@ -33,6 +37,7 @@ const rawBodyOf = (params: Record<string, string>): string =>
 
 afterEach(() => {
   delete process.env.TWILIO_AUTH_TOKEN;
+  vi.unstubAllEnvs();
 });
 
 describe('handleTwilioInboundWebhookRequest', () => {
@@ -122,6 +127,164 @@ describe('handleTwilioInboundWebhookRequest', () => {
         data: expect.objectContaining({ from: phone, authUserId }),
       }),
     );
+  });
+
+  it('given a slow command from a confirmed number, when handled, then the reply acknowledges while the answer is prepared', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550771');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'VOTE' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({
+      status: 200,
+      body: '<Response><Message>Just a moment...</Message></Response>',
+    });
+    expect(inngest.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ keyword: 'vote' }),
+      }),
+    );
+  });
+
+  it('given proposal codes from a confirmed number, when handled, then the reply acknowledges', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550772');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: '101 102' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response.body).toBe(
+      '<Response><Message>Just a moment...</Message></Response>',
+    );
+  });
+
+  it('given free text from a confirmed number, when handled, then the reply stays empty', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550773');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'hello there' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+  });
+
+  it.sequential('given the sms-commands flag is off, when a confirmed number texts a command, then the reply stays empty', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'false');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550774');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'VOTE' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+    expect(mockGetAllFlags).toHaveBeenCalled();
+  });
+
+  it.sequential('given the flag lookup fails, when a confirmed number texts a command, then no ack promises a reply', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'false');
+    mockGetAllFlags.mockRejectedValueOnce(new Error('posthog down'));
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550775');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'VOTE' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+    expect(mockGetAllFlags).toHaveBeenCalledTimes(1);
+  });
+
+  it('given the quick help keyword from a confirmed number, when handled, then the reply stays empty', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550776');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'info-help' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+  });
+
+  it('given a slow command from an unknown number, when handled, then the reply stays empty because signup answers it', async () => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    const params = { ...MESSAGE_PARAMS, Body: 'VOTE' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
   });
 
   it('given a text that was the retired JOIN keyword, when forwarded, then the event carries no keyword and keeps the text', async () => {

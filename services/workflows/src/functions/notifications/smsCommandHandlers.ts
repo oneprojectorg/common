@@ -33,7 +33,9 @@ import {
   findBallotDraft,
   findVoterEnrolment,
   formatUnitAmount,
+  isProposalCode,
   isVoterEnrolled,
+  parseProposalCodes,
   pendingEnrolmentStep,
   formatSmsAddressLookupFailed,
   formatSmsAddressNotFound,
@@ -621,8 +623,6 @@ export const sendSmsHelp = async (
   return failed ?? { message: 'help sent' };
 };
 
-const PROPOSAL_CODE_PATTERN = /^\d{3,10}$/;
-
 const sendBallotPage = (
   deliver: SmsDeliver,
   page: SmsBallotPage,
@@ -931,7 +931,7 @@ export const more: SmsCommandHandler = async (context) => {
 export const info: SmsCommandHandler = async (context) => {
   const { step, account, deliver } = context;
   const code =
-    context.argument && PROPOSAL_CODE_PATTERN.test(context.argument)
+    context.argument && isProposalCode(context.argument)
       ? Number(context.argument)
       : null;
 
@@ -1023,17 +1023,6 @@ const browseSlugHint = (
     : context.step.run(`describe-${stepTag}-hint-decision`, () =>
         findBrowseSlugHint(context, instanceId),
       );
-
-export const parseProposalCodes = (body: string): number[] | null => {
-  const tokens = body.split(/[\s,]+/).filter(Boolean);
-  if (
-    tokens.length === 0 ||
-    !tokens.every((t) => PROPOSAL_CODE_PATTERN.test(t))
-  ) {
-    return null;
-  }
-  return [...new Set(tokens.map(Number))];
-};
 
 const formatMoney = (
   summary: SmsBallotSummary,
@@ -1325,7 +1314,7 @@ export const done: SmsCommandHandler = (context) => sendBallot(context, true);
 export const remove: SmsCommandHandler = async (context) => {
   const { step, account, deliver } = context;
   const code =
-    context.argument && PROPOSAL_CODE_PATTERN.test(context.argument)
+    context.argument && isProposalCode(context.argument)
       ? Number(context.argument)
       : null;
 
@@ -1394,8 +1383,7 @@ export const move: SmsCommandHandler = async (context) => {
   const [codeText, positionText, ...rest] = (context.argument ?? '')
     .split(/\s+/)
     .filter(Boolean);
-  const code =
-    codeText && PROPOSAL_CODE_PATTERN.test(codeText) ? Number(codeText) : null;
+  const code = codeText && isProposalCode(codeText) ? Number(codeText) : null;
   const position =
     positionText && /^\d{1,3}$/.test(positionText)
       ? Number(positionText)
