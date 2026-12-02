@@ -1,3 +1,4 @@
+import { trackSmsEvent } from '@op/analytics/sms';
 import {
   type Geocode,
   BallotCostError,
@@ -1483,6 +1484,19 @@ export const submit: SmsCommandHandler = async (context) => {
 
   switch (submission.status) {
     case 'submitted':
+      // Only the run that cast the ballot lands here; a duplicate SUBMIT
+      // comes back as already_submitted, so the event counts each vote once.
+      await step.run('track-vote-recorded', () =>
+        trackSmsEvent({
+          distinctId: account.authUserId,
+          event: 'sms_vote_recorded',
+          properties: {
+            keyword: 'submit',
+            decision: line?.slug ?? null,
+            decision_instance_id: instanceId,
+          },
+        }),
+      );
       await finishSubmission(submission.voteSubmissionId);
       return deliverAll({
         deliver,

@@ -1,3 +1,4 @@
+import { smsAnalyticsDistinctId, trackSmsEvent } from '@op/analytics/sms';
 import {
   parseTwilioStatusCallback,
   verifyTwilioWebhookSignature,
@@ -10,11 +11,11 @@ export interface TwilioStatusWebhookRequest {
   url: string;
 }
 
-export const handleTwilioStatusWebhookRequest = ({
+export const handleTwilioStatusWebhookRequest = async ({
   rawBody,
   signature,
   url,
-}: TwilioStatusWebhookRequest): { status: number; body?: string } => {
+}: TwilioStatusWebhookRequest): Promise<{ status: number; body?: string }> => {
   const authToken = process.env.TWILIO_AUTH_TOKEN;
 
   if (!authToken) {
@@ -42,6 +43,16 @@ export const handleTwilioStatusWebhookRequest = ({
     messageSid: callback.messageSid,
     status: callback.status,
     errorCode: callback.errorCode,
+  });
+
+  await trackSmsEvent({
+    distinctId: smsAnalyticsDistinctId(callback.to),
+    event: 'sms_delivery_status',
+    properties: {
+      status: callback.status,
+      provider_message_id: callback.messageSid,
+      error_code: callback.errorCode ?? null,
+    },
   });
 
   return { status: 200, body: '<Response></Response>' };

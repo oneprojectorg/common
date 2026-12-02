@@ -1,3 +1,4 @@
+import { smsAnalyticsDistinctId, trackSmsEvent } from '@op/analytics/sms';
 import {
   type PhoneNumber,
   RateLimitError,
@@ -77,6 +78,18 @@ export const createTextSender = ({
   return (stepId: string, label: string, body: string) =>
     step.run(stepId, async () => {
       const result = await sendSms({ to, body, ...(from ? { from } : {}) });
+      await trackSmsEvent({
+        distinctId: smsAnalyticsDistinctId(to),
+        event: 'sms_reply_sent',
+        properties: {
+          purpose,
+          status: result.status,
+          retryable: result.status === 'rejected' ? result.retryable : null,
+          reason: result.status === 'rejected' ? result.reason : null,
+          provider_message_id:
+            result.status === 'accepted' ? result.providerMessageId : null,
+        },
+      });
       if (result.status === 'rejected' && result.retryable) {
         throw new RateLimitError(`${label} send rejected: ${result.reason}`);
       }

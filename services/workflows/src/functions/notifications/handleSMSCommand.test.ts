@@ -1,4 +1,5 @@
 import { InngestTestEngine } from '@inngest/test';
+import { smsAnalyticsDistinctId } from '@op/analytics/sms';
 import {
   SMS_MAX_BODY_LENGTH,
   affirmVoterAttestation,
@@ -8,6 +9,7 @@ import {
   resolveVoterAddress,
   submitVote,
 } from '@op/common';
+import { mockCapture } from '@op/common/testing/mocks/posthog';
 import { SMS_KEYWORDS } from '@op/core/sms';
 import { and, asc, db, eq } from '@op/db/client';
 import {
@@ -1991,12 +1993,13 @@ describe('handleSMSCommand building and casting the ballot', () => {
     onTestFinished,
   }) => {
     const fixture = new SmsCommandFixture(task.id, onTestFinished);
-    const { instanceId } = await seed(fixture, {
+    const { member, instanceId } = await seed(fixture, {
       phone: NUMBERS.pickSubmit,
       line: LINES.pickSubmit,
       name: `Pick Submit ${task.id}`,
     });
     await text(NUMBERS.pickSubmit, LINES.pickSubmit, '102 101');
+    mockCapture.mockClear();
 
     const { result } = await keyword(
       NUMBERS.pickSubmit,
@@ -2005,6 +2008,16 @@ describe('handleSMSCommand building and casting the ballot', () => {
     );
 
     expect(result).toEqual({ message: 'ballot submitted' });
+    expect(mockCapture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        distinctId: member.authUserId,
+        event: 'sms_vote_recorded',
+        properties: expect.objectContaining({
+          keyword: 'submit',
+          decision_instance_id: instanceId,
+        }),
+      }),
+    );
     expect(inngest.send).toHaveBeenCalledWith(
       expect.objectContaining({
         name: Events.voteSubmitted.name,
@@ -2041,6 +2054,11 @@ describe('handleSMSCommand building and casting the ballot', () => {
     expect(recordedSms.at(-1)?.body).toBe(
       'Your ballot is already in. One ballot per person. Text SHOW to see your other decisions.',
     );
+    expect(
+      mockCapture.mock.calls.filter(
+        ([call]) => call.event === 'sms_vote_recorded',
+      ),
+    ).toHaveLength(1);
   });
 
   it('given two picks, when the owner deletes one of the proposals, then LIST shows the other alone and SUBMIT casts it', async ({
@@ -3001,5 +3019,102 @@ describe('handleSMSCommand with a pick limit', () => {
     expect(recordedSms.at(-1)?.body).toBe(
       '"Bike lane" was not added: your ballot already holds the most picks allowed (1). REMOVE one to add another.',
     );
+  });
+});
+
+describe('handleSMSCommand analytics', () => {
+  const run = (event: ReturnType<typeof smsInboundEvent>) =>
+    new InngestTestEngine({ function: handleSMSCommand }).execute({
+      events: [event],
+    });
+
+  beforeEach(() => {
+    mockCapture.mockClear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('given a member texts SHOW with a slug, then the parse and the reply are captured without the phone number', async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', 'test-sms-analytics-secret');
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550301');
+    const member = await fixture.createPhoneOnlyAccount(phone);
+    const { instanceProfileId, slug } = await fixture.createVotingInstance({
+      owner: member,
+      name: `Analytics Show ${task.id}`,
+      proposalTitles: [{ title: 'Crosswalk lighting', budget: 85_000 }],
+    });
+    await fixture.addMember(instanceProfileId, member);
+
+    const { result } = await run(
+      smsInboundEvent({ from: phone, keyword: 'show', argument: slug }),
+    );
+
+    expect(result).toEqual({ message: 'decision sent' });
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: member.authUserId,
+      event: 'sms_command_parsed',
+      properties: { keyword: 'show', has_argument: true, decision: null },
+    });
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: smsAnalyticsDistinctId(phone),
+      event: 'sms_reply_sent',
+      properties: {
+        purpose: 'answer an SMS command',
+        status: 'accepted',
+        retryable: null,
+        reason: null,
+        provider_message_id: 'recorded-1',
+      },
+    });
+    expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('5005550301');
+  });
+
+  it('given no HMAC secret, when a member texts, then the parse is captured under the account and the reply event is dropped', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550302');
+    const member = await fixture.createPhoneOnlyAccount(phone);
+
+    const { result } = await run(
+      smsInboundEvent({ from: phone, keyword: 'info-help' }),
+    );
+
+    expect(result).toEqual({ message: 'command list sent' });
+    expect(mockCapture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        distinctId: member.authUserId,
+        event: 'sms_command_parsed',
+      }),
+    );
+    expect(mockCapture).not.toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'sms_reply_sent' }),
+    );
+    expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('5005550302');
+  });
+
+  it('given free text, then the parse is captured as free_text', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550303');
+    const member = await fixture.createPhoneOnlyAccount(phone);
+
+    await run(smsInboundEvent({ from: phone, body: 'hello there' }));
+
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: member.authUserId,
+      event: 'sms_command_parsed',
+      properties: { keyword: 'free_text', has_argument: false, decision: null },
+    });
+    expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('hello there');
   });
 });
