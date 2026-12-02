@@ -9,12 +9,14 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
+  DAY_MS,
   PHASE_NAME,
   createUnauthenticatedCaller,
   loadPhaseRows,
   loadTransitionLinks,
   setupPhase,
   setupPublishedDateDecision,
+  setupPublishedDecisionAtThirdPhase,
 } from '../../../test/helpers/phaseTestUtils';
 import {
   createAuthenticatedCaller,
@@ -709,6 +711,28 @@ describe.concurrent('updatePhase', () => {
       data: initial.data,
     });
     expect(await loadTransitionLinks(instanceId)).toEqual(before);
+  });
+
+  it('edits the dates and text of a phase a published decision has left', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { adminCaller, rows } = await setupPublishedDecisionAtThirdPhase(
+      task,
+      onTestFinished,
+    );
+    const endDate = new Date(Date.now() + 5 * DAY_MS).toISOString();
+
+    await adminCaller.decision.updatePhase({
+      phaseId: rows.review.id,
+      name: 'Shortlist',
+      data: { description: 'Narrow the field', endDate },
+    });
+
+    await expectPhase(rows.review, {
+      name: 'Shortlist',
+      data: { ...rows.review.data, description: 'Narrow the field', endDate },
+    });
   });
 
   it('refuses an update that leaves a published date-advanced phase with no end date', async ({

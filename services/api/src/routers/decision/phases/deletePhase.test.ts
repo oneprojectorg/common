@@ -1,4 +1,8 @@
-import { Channels } from '@op/common';
+import {
+  CURRENT_PHASE_UNDELETABLE,
+  Channels,
+  STARTED_PHASES_LOCKED,
+} from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import { ProcessStatus, decisionProcessTransitions } from '@op/db/schema';
@@ -10,6 +14,7 @@ import {
   createUnauthenticatedCaller,
   loadPhaseRows,
   loadTransitionLinks,
+  setupDraftDecisionWithPastPhases,
   setupPhase,
   setupPublishedDateDecision,
   setupPublishedDecisionAtThirdPhase,
@@ -117,7 +122,7 @@ describe.concurrent('deletePhase', () => {
     ).rejects.toMatchObject({
       cause: {
         name: 'ValidationError',
-        message: 'The current phase cannot be deleted',
+        message: CURRENT_PHASE_UNDELETABLE,
       },
     });
 
@@ -153,24 +158,38 @@ describe.concurrent('deletePhase', () => {
     ]);
   });
 
-  it('schedules no transition out of a phase the decision has left when an earlier phase is deleted', async ({
+  it('refuses to delete a phase the decision has left and keeps its transitions', async ({
     task,
     onTestFinished,
   }) => {
     const { instanceId, adminCaller, rows } =
       await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+    const rowsBefore = await loadPhaseRows(instanceId);
+    const linksBefore = await loadTransitionLinks(instanceId);
+
+    await expect(
+      adminCaller.decision.deletePhase({ phaseId: rows.review.id }),
+    ).rejects.toMatchObject({
+      cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },
+    });
+
+    expect(await loadPhaseRows(instanceId)).toEqual(rowsBefore);
+    expect(await loadTransitionLinks(instanceId)).toEqual(linksBefore);
+  });
+
+  it('deletes a phase the decision has left while it is a draft', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, rows } =
+      await setupDraftDecisionWithPastPhases(task, onTestFinished);
 
     await adminCaller.decision.deletePhase({ phaseId: rows.review.id });
 
-    expect(
-      await loadTransitionLinks(instanceId, { pendingOnly: true }),
-    ).toMatchObject([
-      {
-        fromStateId: 'voting',
-        toStateId: 'results',
-        fromPhaseId: rows.voting.id,
-        toPhaseId: rows.results.id,
-      },
+    expect((await loadPhaseRows(instanceId)).map(({ id }) => id)).toEqual([
+      rows.submission.id,
+      rows.voting.id,
+      rows.results.id,
     ]);
   });
 

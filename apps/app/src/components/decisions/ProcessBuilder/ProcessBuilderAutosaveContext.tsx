@@ -22,6 +22,7 @@ import {
   type SaveStatus,
   useProcessBuilderStore,
 } from './stores/useProcessBuilderStore';
+import { useSaveErrorDescription } from './useSaveErrorDescription';
 
 const AUTOSAVE_DEBOUNCE_MS = 1000;
 
@@ -67,6 +68,7 @@ export function ProcessBuilderAutosaveProvider({
   children: React.ReactNode;
 }) {
   const t = useTranslations('decisions.processBuilder');
+  const getSaveErrorDescription = useSaveErrorDescription();
   const utils = trpc.useUtils();
 
   // Already cached by section queries — no extra request.
@@ -135,7 +137,7 @@ export function ProcessBuilderAutosaveProvider({
     onError: (error) => {
       setSaveStatus(decisionProfileId, 'error');
       toast.error(t('saveChangesError'), {
-        description: error.message,
+        description: getSaveErrorDescription(error),
       });
     },
     onSettled: () => {

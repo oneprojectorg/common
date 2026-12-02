@@ -31,7 +31,12 @@ import {
   PHASE_NAME_TOO_LONG,
   phaseNameLengthSchema,
 } from './schemas/phaseName';
-import { MAX_PHASES_PER_DECISION } from './utils/phaseOrder';
+import {
+  CURRENT_PHASE_MISSING,
+  CURRENT_PHASE_UNDELETABLE,
+  MAX_PHASES_PER_DECISION,
+  STARTED_PHASES_LOCKED,
+} from './utils/phaseOrder';
 
 // phaseId and name live on the phase's profile.
 export type PhaseData = Omit<PhaseInstanceData, 'phaseId' | 'name'>;
@@ -111,8 +116,46 @@ export const assertPhaseRowInvariants = ({
     previousPhaseIds.includes(currentStateId) &&
     !rows.some((row) => phaseIdOf(row) === currentStateId)
   ) {
-    throw new ValidationError('The current phase cannot be deleted', {
+    throw new ValidationError(CURRENT_PHASE_UNDELETABLE, {
       phases: 'Move the decision to another phase first',
+    });
+  }
+};
+
+/**
+ * On a decision past draft, refuses a write that adds, removes or reorders a
+ * phase at or before the current one. Transitions unlink a deleted phase
+ * without an error, so a changed history would go unnoticed.
+ */
+export const assertStartedPhasesKept = ({
+  before,
+  after,
+  currentStateId,
+}: {
+  before: readonly string[];
+  after: readonly string[];
+  currentStateId: string | null;
+}): void => {
+  const isOrderKept =
+    before.length === after.length &&
+    before.every((phaseId, index) => after[index] === phaseId);
+  if (currentStateId === null || isOrderKept) {
+    return;
+  }
+
+  const currentIndex = before.indexOf(currentStateId);
+  if (currentIndex === -1) {
+    throw new ValidationError(CURRENT_PHASE_MISSING, {
+      phases: 'Move the decision to an existing phase first',
+    });
+  }
+
+  const isStartedKept = before
+    .slice(0, currentIndex + 1)
+    .every((phaseId, index) => after[index] === phaseId);
+  if (!isStartedKept) {
+    throw new ValidationError(STARTED_PHASES_LOCKED, {
+      phases: 'Change only the phases after the current phase',
     });
   }
 };

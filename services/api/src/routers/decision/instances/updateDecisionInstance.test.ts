@@ -1,4 +1,5 @@
 import {
+  CURRENT_PHASE_UNDELETABLE,
   type DecisionInstanceData,
   MAX_PHASES_PER_DECISION,
   type RubricTemplateSchema,
@@ -6,7 +7,10 @@ import {
   getPhases,
   updateDecisionInstance,
 } from '@op/common';
-import { MAX_PHASE_NAME_LENGTH } from '@op/common/client';
+import {
+  MAX_PHASE_NAME_LENGTH,
+  STARTED_PHASES_LOCKED,
+} from '@op/common/client';
 import {
   TestDecisionsDataManager,
   dateAdvancementSchema,
@@ -24,10 +28,14 @@ import {
   expectPassesAccessTierGate,
 } from '../../../test/helpers/gating/decision';
 import {
+  DAY_MS,
   loadBlobPhases,
+  loadInstanceData,
   loadInstancePhases,
   loadPhaseRows,
   loadTransitionLinks,
+  setupDraftDecisionWithPastPhases,
+  setupPublishedDecisionAtThirdPhase,
 } from '../../../test/helpers/phaseTestUtils';
 import {
   createIsolatedSession,
@@ -1079,7 +1087,7 @@ describe.concurrent('updateDecisionInstance', () => {
         user: setup.user,
       }),
     ).rejects.toMatchObject({
-      message: 'The current phase cannot be deleted',
+      message: CURRENT_PHASE_UNDELETABLE,
     });
 
     expect(await loadPhaseState(instanceId)).toEqual(before);
@@ -2178,5 +2186,162 @@ describe.concurrent('voting enrolment rule', () => {
 
     const after = await caller.decision.getInstance({ instanceId });
     expect(after.instanceData?.phases).toEqual(before.instanceData?.phases);
+  });
+});
+
+describe.concurrent('updateDecisionInstance started phases', () => {
+  // The phase list as the process builder sends it on save.
+  const toBuilderPhases = (rows: Awaited<ReturnType<typeof loadPhaseRows>>) =>
+    rows.map((row) => ({
+      phaseId: row.data.phaseId ?? row.slug,
+      name: row.name,
+      description: row.data.description,
+      startDate: row.data.startDate,
+      endDate: row.data.endDate,
+      rules: row.data.rules ?? {},
+    }));
+  const withoutReview = (rows: Awaited<ReturnType<typeof loadPhaseRows>>) =>
+    toBuilderPhases(rows).filter(({ phaseId }) => phaseId !== 'review');
+
+  it('saves new fields on a past phase and a new start date on the current one', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller } =
+      await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+    const endDate = new Date(Date.now() + 2 * DAY_MS).toISOString();
+    const startDate = new Date(Date.now() - DAY_MS).toISOString();
+    const phases = toBuilderPhases(await loadPhaseRows(instanceId)).map(
+      (phase) =>
+        phase.phaseId === 'review'
+          ? { ...phase, description: 'Narrow the field', endDate }
+          : phase.phaseId === 'voting'
+            ? { ...phase, startDate }
+            : phase,
+    );
+
+    await adminCaller.decision.updateDecisionInstance({ instanceId, phases });
+
+    expect(await loadPhaseRows(instanceId)).toMatchObject([
+      { data: { phaseId: 'submission' } },
+      { data: { phaseId: 'review', description: 'Narrow the field', endDate } },
+      { data: { phaseId: 'voting', startDate } },
+      { data: { phaseId: 'results' } },
+    ]);
+  });
+
+  it('refuses a phase list without a phase the decision has left', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller } =
+      await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+    const rowsBefore = await loadPhaseRows(instanceId);
+
+    await expect(
+      adminCaller.decision.updateDecisionInstance({
+        instanceId,
+        phases: withoutReview(rowsBefore),
+      }),
+    ).rejects.toMatchObject({
+      cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },
+    });
+
+    expect(await loadPhaseRows(instanceId)).toEqual(rowsBefore);
+  });
+
+  it('saves a phase added after the current phase, then its removal', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, instanceId, adminCaller } =
+      await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+    const phases = toBuilderPhases(await loadPhaseRows(instanceId));
+    const resultsEndDate = new Date(Date.now() + 10 * DAY_MS).toISOString();
+    const withDebrief = [
+      ...phases.map((phase) =>
+        phase.phaseId === 'results'
+          ? { ...phase, endDate: resultsEndDate }
+          : phase,
+      ),
+      { phaseId: 'debrief', name: 'Debrief', rules: {} },
+    ];
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      phases: withDebrief,
+    });
+
+    const added = await loadPhaseRows(instanceId);
+    expect(added).toMatchObject([
+      { data: { phaseId: 'submission' } },
+      { data: { phaseId: 'review' } },
+      { data: { phaseId: 'voting' } },
+      { data: { phaseId: 'results' } },
+      { data: { phaseId: 'debrief' } },
+    ]);
+    const debrief = added.at(-1);
+    if (debrief) {
+      testData.trackProfileForCleanup(debrief.profileId);
+    }
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      phases: toBuilderPhases(added).filter(
+        ({ phaseId }) => phaseId !== 'debrief',
+      ),
+    });
+
+    expect(await loadPhaseRows(instanceId)).toMatchObject([
+      { data: { phaseId: 'submission' } },
+      { data: { phaseId: 'review' } },
+      { data: { phaseId: 'voting' } },
+      { data: { phaseId: 'results' } },
+    ]);
+  });
+
+  it('saves a phase list without a phase the decision has left while it is a draft', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller } = await setupDraftDecisionWithPastPhases(
+      task,
+      onTestFinished,
+    );
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      phases: withoutReview(await loadPhaseRows(instanceId)),
+    });
+
+    expect(await loadPhaseRows(instanceId)).toMatchObject([
+      { data: { phaseId: 'submission' } },
+      { data: { phaseId: 'voting' } },
+      { data: { phaseId: 'results' } },
+    ]);
+  });
+
+  it('refuses moving a published decision to draft and removing a phase it has left in the same save', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller } =
+      await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+    const rowsBefore = await loadPhaseRows(instanceId);
+
+    await expect(
+      adminCaller.decision.updateDecisionInstance({
+        instanceId,
+        status: ProcessStatus.DRAFT,
+        phases: withoutReview(rowsBefore),
+      }),
+    ).rejects.toMatchObject({
+      cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },
+    });
+
+    expect((await loadInstanceData(instanceId)).instance.status).toBe(
+      ProcessStatus.PUBLISHED,
+    );
+    expect(await loadPhaseRows(instanceId)).toEqual(rowsBefore);
   });
 });

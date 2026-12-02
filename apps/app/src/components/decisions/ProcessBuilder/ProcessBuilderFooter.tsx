@@ -21,6 +21,7 @@ import { useProcessBuilderStore } from './stores/useProcessBuilderStore';
 import { useNavigationConfig } from './useNavigationConfig';
 import { useProcessNavigation } from './useProcessNavigation';
 import { useProcessPhases } from './useProcessPhases';
+import { useSaveErrorDescription } from './useSaveErrorDescription';
 import { useProcessBuilderValidation } from './validation/useProcessBuilderValidation';
 
 export const ProcessBuilderFooter = ({
@@ -33,6 +34,7 @@ export const ProcessBuilderFooter = ({
   decisionProfileId: string;
 }) => {
   const t = useTranslations();
+  const getSaveErrorDescription = useSaveErrorDescription();
   const router = useRouter();
   const [isLaunchModalOpen, setIsLaunchModalOpen] = useState(false);
 
@@ -90,7 +92,7 @@ export const ProcessBuilderFooter = ({
     },
     onError: (error) => {
       toast.error(t('decisions.processBuilder.saveChangesError'), {
-        description: error.message,
+        description: getSaveErrorDescription(error),
       });
     },
   });
