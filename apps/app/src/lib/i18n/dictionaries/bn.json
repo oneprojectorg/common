@@ -2264,6 +2264,8 @@
         "editAfterSubmittingDescription": "পর্যায় শেষ না হওয়া পর্যন্ত লেখকরা পরিবর্তন করতে পারেন।",
         "blindReview": "অন্ধ পর্যালোচনা",
         "blindReviewDescription": "পর্যালোচকরা একটি প্রস্তাবে একে অপরের পর্যালোচনা দেখতে পারেন না।",
+        "blindReviewConfirmTitle": "অন্ধ পর্যালোচনা বন্ধ করবেন?",
+        "blindReviewConfirmAction": "বন্ধ করুন",
         "revisionRequests": "সংশোধনের অনুরোধ",
         "revisionRequestsDescription": "পর্যালোচকরা পরিবর্তনের জন্য একটি প্রস্তাব ফেরত পাঠাতে পারেন।"
       }

@@ -2264,6 +2264,8 @@
         "editAfterSubmittingDescription": "يمكن للمؤلفين إجراء تعديلات حتى تنتهي المرحلة.",
         "blindReview": "مراجعة عمياء",
         "blindReviewDescription": "لا يمكن للمراجعين رؤية مراجعات بعضهم البعض على المقترح.",
+        "blindReviewConfirmTitle": "إيقاف المراجعة العمياء؟",
+        "blindReviewConfirmAction": "إيقاف",
         "revisionRequests": "طلبات التعديل",
         "revisionRequestsDescription": "يمكن للمراجعين إعادة مقترح لإجراء تغييرات عليه."
       }

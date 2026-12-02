@@ -2264,6 +2264,8 @@
         "editAfterSubmittingDescription": "Authors can revise until the phase closes.",
         "blindReview": "Blind review",
         "blindReviewDescription": "Reviewers can’t see each other’s reviews on a proposal.",
+        "blindReviewConfirmTitle": "Turn off blind review?",
+        "blindReviewConfirmAction": "Turn off",
         "revisionRequests": "Revision requests",
         "revisionRequestsDescription": "Reviewers can send a proposal back for changes."
       }

@@ -9,7 +9,18 @@ import {
   isSubmitPhase,
   resolveReviewSettings,
 } from '@op/common/client';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@op/sense/AlertDialog';
 import { Switch } from '@op/sense/Switch';
+import { useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -40,11 +51,17 @@ export function PhaseOptionsCard({
   onChange: (patch: PhaseRules) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
+  const tBuilder = useTranslations('decisions.processBuilder');
+  const tShared = useTranslations();
+  const [isConfirmingOpenReviews, setIsConfirmingOpenReviews] = useState(false);
   const options = getPhaseOptions(savedRules);
 
   if (options.length === 0) {
     return null;
   }
+
+  const change = (option: PhaseOption, on: boolean) =>
+    onChange(getOptionPatch(option, on, savedRules, reviewsConfig));
 
   return (
     <SettingsCard title={t('phaseOptionsTitle')} contentClassName="gap-4">
@@ -58,12 +75,42 @@ export function PhaseOptionsCard({
           <Switch
             checked={isOptionOn(rules, option, reviewsConfig)}
             disabled={disabled}
-            onCheckedChange={(on) =>
-              onChange(getOptionPatch(option, on, savedRules, reviewsConfig))
-            }
+            onCheckedChange={(on) => {
+              if (option === 'blindReview' && !on) {
+                setIsConfirmingOpenReviews(true);
+              } else {
+                change(option, on);
+              }
+            }}
           />
         </ToggleRow>
       ))}
+      <AlertDialog
+        open={isConfirmingOpenReviews}
+        onOpenChange={setIsConfirmingOpenReviews}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('phaseOption.blindReviewConfirmTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {tBuilder('openReviewsConfirmWarning')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tShared('Cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                change('blindReview', false);
+                setIsConfirmingOpenReviews(false);
+              }}
+            >
+              {t('phaseOption.blindReviewConfirmAction')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SettingsCard>
   );
 }

@@ -2264,6 +2264,8 @@
         "editAfterSubmittingDescription": "Qorayaashu wax way ka beddeli karaan ilaa wejigu xirmo.",
         "blindReview": "Dib-u-eegis indha-la'aan ah",
         "blindReviewDescription": "Dib-u-eegayaashu ma arki karaan dib-u-eegisyada midba midka kale ee soo jeedin.",
+        "blindReviewConfirmTitle": "Dami dib-u-eegista indha-la'aanta ah?",
+        "blindReviewConfirmAction": "Dami",
         "revisionRequests": "Codsiyada dib-u-habeynta",
         "revisionRequestsDescription": "Dib-u-eegayaashu waxay soo celin karaan soo jeedin si wax looga beddelo."
       }

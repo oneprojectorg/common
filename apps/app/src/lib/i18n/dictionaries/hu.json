@@ -2264,6 +2264,8 @@
         "editAfterSubmittingDescription": "A szerzők a szakasz lezárásáig módosíthatnak.",
         "blindReview": "Vak értékelés",
         "blindReviewDescription": "Az értékelők nem látják egymás értékeléseit egy javaslatnál.",
+        "blindReviewConfirmTitle": "Kikapcsolja a vak értékelést?",
+        "blindReviewConfirmAction": "Kikapcsolás",
         "revisionRequests": "Átdolgozási kérések",
         "revisionRequestsDescription": "Az értékelők módosításra visszaküldhetnek egy javaslatot."
       }

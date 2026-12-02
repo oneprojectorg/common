@@ -26,7 +26,7 @@ interface Save {
   onFailure: () => void;
 }
 
-const { query, toast, logger, navigation } = vi.hoisted(() => {
+const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
   const query: {
     phases: DecisionPhase[];
     status: string;
@@ -52,6 +52,7 @@ const { query, toast, logger, navigation } = vi.hoisted(() => {
     toast: { success: vi.fn(), error: vi.fn() },
     logger: { error: vi.fn() },
     navigation: { push: vi.fn() },
+    posthog: { capture: vi.fn() },
   };
 });
 
@@ -68,6 +69,7 @@ vi.mock('@op/api/client', () => ({
             {
               name: 'Community Fund',
               processInstance: {
+                id: 'instance-1',
                 phases: query.phases,
                 status: query.status,
                 currentStateId: query.currentStateId,
@@ -98,6 +100,7 @@ vi.mock('@op/api/client', () => ({
 }));
 vi.mock('@op/sense/Toast', () => ({ toast }));
 vi.mock('@op/logging/client', () => ({ logger }));
+vi.mock('posthog-js/react', () => ({ usePostHog: () => posthog }));
 
 // The i18n Link prefetches through the app router, which a unit test has none of.
 vi.mock('next/navigation', async (importOriginal) => ({
@@ -1026,7 +1029,7 @@ describe('ProcessAdminPhasePage', () => {
     ]);
   });
 
-  it('starts a review phase blind, and opens its reviews when switched off', () => {
+  it('starts a review phase blind, and opens its reviews once switching it off is confirmed', async () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
@@ -1039,6 +1042,10 @@ describe('ProcessAdminPhasePage', () => {
     ).toBe('true');
 
     fireEvent.click(blind);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Turn off', hidden: true }),
+    );
+    expect(blind.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(saveButton());
 
     expect(query.saves.map((call) => call.input)).toEqual([
@@ -1047,6 +1054,46 @@ describe('ProcessAdminPhasePage', () => {
         data: { rules: { reviews: { submit: true, openReviews: true } } },
       },
     ]);
+    expect(posthog.capture).not.toHaveBeenCalled();
+
+    await act(async () => query.saves[0]?.onSuccess());
+
+    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+      'open_reviews_toggled',
+      expect.objectContaining({
+        process_id: 'instance-1',
+        phase_id: 'review',
+        enabled: true,
+      }),
+    );
+  });
+
+  it('keeps a review phase blind when switching it off is cancelled', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const blind = screen.getByRole('switch', { name: 'Blind review' });
+    fireEvent.click(blind);
+    expect(
+      screen.getByRole('alertdialog', { name: 'Turn off blind review?' }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cancel', hidden: true }),
+    );
+
+    expect(blind.getAttribute('aria-checked')).toBe('true');
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('reports no open-reviews change when a save leaves reviews as they were', async () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Revision requests' }));
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[0]?.onSuccess());
+
+    expect(posthog.capture).not.toHaveBeenCalled();
   });
 
   it('is clean again once a switch is set back', () => {
@@ -1079,19 +1126,26 @@ describe('ProcessAdminPhasePage', () => {
     {
       name: 'Private submissions',
       rules: { proposals: { submit: true, defaults: { hidden: false } } },
+      confirms: false,
     },
     {
       name: 'Blind review',
       rules: { reviews: { submit: true, openReviews: false } },
+      confirms: true,
     },
   ])(
     'is clean again once $name, saved as an explicit off rule, is set back',
-    ({ name, rules }) => {
+    ({ name, rules, confirms }) => {
       query.phases = [{ ...review, rules }];
       renderPage('a1b2c3d4');
 
       const option = screen.getByRole('switch', { name });
       fireEvent.click(option);
+      if (confirms) {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Turn off', hidden: true }),
+        );
+      }
       fireEvent.click(option);
       expect(saveButton().hasAttribute('disabled')).toBe(true);
     },
@@ -1135,7 +1189,7 @@ describe('ProcessAdminPhasePage', () => {
     ]);
   });
 
-  it('removes the open-reviews rule when blind review is switched back on', () => {
+  it('removes the open-reviews rule when blind review is switched back on', async () => {
     query.phases = [
       { ...review, rules: { reviews: { submit: true, openReviews: true } } },
     ];
@@ -1145,11 +1199,17 @@ describe('ProcessAdminPhasePage', () => {
     expect(blind.getAttribute('aria-checked')).toBe('false');
 
     fireEvent.click(blind);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     fireEvent.click(saveButton());
+    await act(async () => query.saves[0]?.onSuccess());
 
     expect(query.saves.map((call) => call.input)).toEqual([
       { phaseId: 'row-review', data: { rules: { reviews: { submit: true } } } },
     ]);
+    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+      'open_reviews_toggled',
+      expect.objectContaining({ phase_id: 'review', enabled: false }),
+    );
   });
 
   it('offers a develop phase the collecting options', () => {

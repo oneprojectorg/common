@@ -106,7 +106,7 @@ export function usePhaseDraft({
       : dirtyFields.includes(field),
   );
 
-  const save = () => {
+  const save = ({ onSaved }: { onSaved?: () => void } = {}) => {
     const rowId = phase.id;
     if (!rowId || !isDirty || isSaving) {
       return;
@@ -142,7 +142,10 @@ export function usePhaseDraft({
       })
       .then(
         // Unlike mutate's callbacks, this runs after the page has closed too.
-        () => updateDraft(spend),
+        () => {
+          updateDraft(spend);
+          onSaved?.();
+        },
         // useSavePhase reports the failure; the draft stays for a retry.
         () => undefined,
       )

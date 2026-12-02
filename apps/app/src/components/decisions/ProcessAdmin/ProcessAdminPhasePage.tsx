@@ -2,8 +2,9 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { isolateBidi } from '@/utils/isolateBidi';
+import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import type { DecisionPhase } from '@op/api/encoders';
-import { MAX_PHASE_NAME_LENGTH } from '@op/common/client';
+import { MAX_PHASE_NAME_LENGTH, hasOpenReviews } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import { Button } from '@op/sense/Button';
 import {
@@ -18,6 +19,7 @@ import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
+import { usePostHog } from 'posthog-js/react';
 import {
   type ComponentProps,
   Suspense,
@@ -93,8 +95,13 @@ function ProcessAdminPhasePageSuspense({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const [decisionProfile] = useProcessAdminDecision(slug);
-  const { phases, status, currentStateId, instanceData } =
-    decisionProfile.processInstance;
+  const {
+    id: instanceId,
+    phases,
+    status,
+    currentStateId,
+    instanceData,
+  } = decisionProfile.processInstance;
   const index = phases.findIndex((candidate) => candidate.slug === phaseSlug);
   const phase = phases[index];
   const isDraft = getProcessAdminStatus(status) === 'draft';
@@ -119,6 +126,7 @@ function ProcessAdminPhasePageSuspense({
         <PhaseEditor
           key={phase.id ?? phase.phaseId}
           slug={slug}
+          instanceId={instanceId}
           phase={phase}
           earlierPhases={phases.slice(0, index)}
           reviewsConfig={instanceData.config}
@@ -140,6 +148,7 @@ function ProcessAdminPhasePageSuspense({
 
 function PhaseEditor({
   slug,
+  instanceId,
   phase,
   earlierPhases,
   reviewsConfig,
@@ -147,6 +156,7 @@ function PhaseEditor({
   isLocked,
 }: {
   slug: string;
+  instanceId: string;
   phase: DecisionPhase;
   earlierPhases: DecisionPhase[];
   reviewsConfig: ComponentProps<typeof PhaseOptionsCard>['reviewsConfig'];
@@ -158,6 +168,27 @@ function PhaseEditor({
   const kind = getAdminPhaseKind(phase);
   const canEdit = !isLocked && phase.id !== null;
   const draft = usePhaseDraft({ slug, phase, canEdit });
+  const posthog = usePostHog();
+  const save = () => {
+    const openReviews = hasOpenReviews({ rules: draft.values.rules });
+    const isOpenReviewsChange =
+      openReviews !== hasOpenReviews({ rules: draft.savedRules });
+    draft.save({
+      onSaved: isOpenReviewsChange
+        ? () =>
+            posthog.capture(
+              'open_reviews_toggled',
+              getDecisionCommonProperties({
+                decisionInstanceId: instanceId,
+                additionalProps: {
+                  phase_id: phase.phaseId,
+                  enabled: openReviews,
+                },
+              }),
+            )
+        : undefined,
+    });
+  };
   let saveState: string | null = null;
   if (draft.isSaving) {
     saveState = t('phaseSaving');
@@ -181,7 +212,7 @@ function PhaseEditor({
           <Button
             disabled={!draft.isDirty}
             loading={draft.isSaving}
-            onClick={draft.save}
+            onClick={save}
           >
             {isDraft ? tShared('Save') : tShared('Update')}
           </Button>
