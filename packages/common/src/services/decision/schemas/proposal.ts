@@ -1,6 +1,7 @@
 import { ProposalStatus } from '@op/db/schema';
 import { z } from 'zod';
 
+import { moneyAmountSchema } from '../../../money';
 import { PAGE_LIMIT, list, paginated, total } from '../../../utils/pagination';
 import { proposalDataSchema } from '../proposalDataSchema';
 import type { ProposalTemplateSchema } from '../types';
@@ -194,6 +195,7 @@ export type ReviewedProposalVersion = z.infer<
 /** Paginated proposal list as returned by the API. */
 export const proposalListSchema = paginated(proposalSchema).extend({
   total,
+  budgetTotal: moneyAmountSchema.nullable(),
   canManageProposals: z.boolean().prefault(false),
 });
 
