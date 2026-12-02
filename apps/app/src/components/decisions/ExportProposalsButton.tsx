@@ -1,8 +1,9 @@
 'use client';
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
-import { type RouterInput, trpc } from '@op/api/client';
+import { trpc } from '@op/api/client';
 import { ProposalStatus } from '@op/api/encoders';
+import type { ProposalExportReviewField } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import { toast } from '@op/sense/Toast';
@@ -29,7 +30,7 @@ export interface ExportProposalsButtonProps {
    */
   isListEmpty?: boolean;
   /** Rubric fields the file adds as review answer columns. Omit for every rubric field. */
-  reviewFields?: RouterInput['decision']['export']['reviewFields'];
+  reviewFields?: ProposalExportReviewField[];
   /** Translated label of the idle button. Omit for "Export all". */
   label?: string;
 }
