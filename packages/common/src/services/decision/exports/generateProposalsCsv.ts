@@ -21,6 +21,10 @@ import {
 } from '../proposalListPreview';
 import { tiptapDocToPlainText } from '../tiptapDocToPlainText';
 import type { ProposalTemplateSchema, XFormatPropertySchema } from '../types';
+import type {
+  ReviewAnswersForExport,
+  SubmittedReviewAnswers,
+} from './listReviewAnswersForExport';
 
 // Infer the proposal type from the listProposals return value. Exported as the
 // row contract for this CSV: `listProposalsForExport` returns it and the export
@@ -252,10 +256,17 @@ function resolveCustomFieldValues(
 // optional-chaining/fallback expressions, not branching logic, and splitting
 // it further would only obscure the column list.
 // fallow-ignore-next-line complexity
-function buildProposalRow(
-  p: ProposalFromList,
-  customFieldColumns: CustomFieldColumn[],
-) {
+function buildProposalRow({
+  p,
+  customFieldColumns,
+  reviewAnswerColumns,
+  reviews,
+}: {
+  p: ProposalFromList;
+  customFieldColumns: CustomFieldColumn[];
+  reviewAnswerColumns: ReviewAnswerColumn[];
+  reviews: SubmittedReviewAnswers[];
+}) {
   const snapshot = parseProposalData(p.proposalData);
   const documentContent = p.documentContent;
   const proposalTemplate = p.proposalTemplate ?? null;
@@ -309,6 +320,7 @@ function buildProposalRow(
       overrides,
       customFieldColumns,
     ),
+    ...resolveReviewAnswerValues({ columns: reviewAnswerColumns, reviews }),
   };
 }
 
@@ -322,10 +334,13 @@ function buildProposalRow(
  * cross a checkpoint boundary that hands back a freshly-deserialized
  * template per row even when they all describe the same instance.
  */
-function collectCustomFieldColumns(
-  proposals: ProposalFromList[],
-): CustomFieldColumn[] {
-  const usedHeaders = new Set<string>(FIXED_COLUMNS);
+function collectCustomFieldColumns({
+  proposals,
+  usedHeaders,
+}: {
+  proposals: ProposalFromList[];
+  usedHeaders: Set<string>;
+}): CustomFieldColumn[] {
   const columns = new Map<string, CustomFieldColumn>();
   const columnsByTemplate = new Map<string, CustomFieldColumn[]>();
 
@@ -346,18 +361,128 @@ function collectCustomFieldColumns(
         continue;
       }
 
-      // Loop, not a single check-and-append — the fallback itself can
-      // already be taken by another field's literal title.
-      let header = column.header;
-      while (usedHeaders.has(header)) {
-        header = `${header} (${column.key})`;
-      }
-      usedHeaders.add(header);
-      columns.set(column.key, { key: column.key, header });
+      columns.set(column.key, {
+        key: column.key,
+        header: claimUniqueHeader({
+          header: column.header,
+          suffix: column.key,
+          usedHeaders,
+        }),
+      });
     }
   }
 
   return [...columns.values()];
+}
+
+/** Adds `header` to `usedHeaders`, suffixed until it collides with no header already there. */
+function claimUniqueHeader({
+  header,
+  suffix,
+  usedHeaders,
+}: {
+  header: string;
+  suffix: string;
+  usedHeaders: Set<string>;
+}): string {
+  // Loop, not a single check-and-append — the fallback itself can already be
+  // taken by another field's literal title.
+  let uniqueHeader = header;
+  while (usedHeaders.has(uniqueHeader)) {
+    uniqueHeader = `${uniqueHeader} (${suffix})`;
+  }
+  usedHeaders.add(uniqueHeader);
+  return uniqueHeader;
+}
+
+/** One CSV column for a rubric field of one phase. */
+interface ReviewAnswerColumn {
+  key: string;
+  header: string;
+  phaseId: string;
+  fieldKey: string;
+  fieldSchema: XFormatPropertySchema | undefined;
+}
+
+/**
+ * One column per rubric field, in rubric field order, for each phase that has
+ * at least one submitted review among the exported proposals.
+ */
+function collectReviewAnswerColumns({
+  reviewAnswers,
+  usedHeaders,
+}: {
+  reviewAnswers: ReviewAnswersForExport;
+  usedHeaders: Set<string>;
+}): ReviewAnswerColumn[] {
+  const reviewedPhaseIds = new Set(
+    [...reviewAnswers.reviewsByProposalId.values()]
+      .flat()
+      .map((review) => review.phaseId),
+  );
+
+  return reviewAnswers.phases
+    .filter((phase) => reviewedPhaseIds.has(phase.phaseId))
+    .flatMap((phase) => {
+      const properties = phase.rubricTemplate.properties ?? {};
+      return getProposalTemplateFieldOrder(phase.rubricTemplate).all.map(
+        (fieldKey) => ({
+          phaseId: phase.phaseId,
+          fieldKey,
+          fieldSchema: properties[fieldKey],
+          header: claimUniqueHeader({
+            header: `${phase.name}: ${getSchemaFieldTitle(properties[fieldKey], fieldKey)}`,
+            suffix: `${phase.phaseId}.${fieldKey}`,
+            usedHeaders,
+          }),
+        }),
+      );
+    })
+    .map((column, index) => ({ ...column, key: `review:${index}` }));
+}
+
+/**
+ * Every review column's value for one proposal: the distinct answers of its
+ * reviews in that phase, with multi-select answers flattened and option
+ * values shown as their titles. A value whose shape the rubric does not
+ * expect is written as raw text, like a malformed custom field.
+ */
+function resolveReviewAnswerValues({
+  columns,
+  reviews,
+}: {
+  columns: ReviewAnswerColumn[];
+  reviews: SubmittedReviewAnswers[];
+}): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const column of columns) {
+    const texts = new Set<string>();
+    for (const review of reviews) {
+      if (
+        review.phaseId !== column.phaseId ||
+        !Object.hasOwn(review.answers, column.fieldKey)
+      ) {
+        continue;
+      }
+      const answer = review.answers[column.fieldKey];
+      const entries: unknown[] = Array.isArray(answer) ? answer : [answer];
+      for (const entry of entries) {
+        const text = formatCustomFieldValue(entry, column.fieldSchema);
+        if (text) {
+          texts.add(text);
+        }
+      }
+    }
+    values[column.key] = [...texts].join(
+      isFreeTextField(column.fieldSchema) ? '\n' : ', ',
+    );
+  }
+  return values;
+}
+
+function isFreeTextField(schema: XFormatPropertySchema | undefined): boolean {
+  const format = schema?.['x-format'];
+  return format === 'long-text' || format === 'short-text';
 }
 
 const FIXED_COLUMNS = [
@@ -381,11 +506,30 @@ const FIXED_COLUMNS = [
   'Updated At',
 ];
 
-export async function generateProposalsCsv(
-  proposals: ProposalFromList[],
-): Promise<string> {
-  const customFieldColumns = collectCustomFieldColumns(proposals);
-  const rows = proposals.map((p) => buildProposalRow(p, customFieldColumns));
+export async function generateProposalsCsv({
+  proposals,
+  reviewAnswers,
+}: {
+  proposals: ProposalFromList[];
+  reviewAnswers: ReviewAnswersForExport;
+}): Promise<string> {
+  const usedHeaders = new Set<string>(FIXED_COLUMNS);
+  const customFieldColumns = collectCustomFieldColumns({
+    proposals,
+    usedHeaders,
+  });
+  const reviewAnswerColumns = collectReviewAnswerColumns({
+    reviewAnswers,
+    usedHeaders,
+  });
+  const rows = proposals.map((p) =>
+    buildProposalRow({
+      p,
+      customFieldColumns,
+      reviewAnswerColumns,
+      reviews: reviewAnswers.reviewsByProposalId.get(p.id) ?? [],
+    }),
+  );
 
   return stringify(rows, {
     header: true,
@@ -396,6 +540,7 @@ export async function generateProposalsCsv(
         key: customRowKey(key),
         header,
       })),
+      ...reviewAnswerColumns.map(({ key, header }) => ({ key, header })),
     ],
   });
 }

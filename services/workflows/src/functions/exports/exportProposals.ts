@@ -4,6 +4,7 @@ import {
   exportFilePath,
   exportStatusCacheKey,
   listProposalsForExport,
+  listReviewAnswersForExport,
   generateProposalsCsv,
   uploadExportFile,
 } from '@op/common';
@@ -49,8 +50,15 @@ export const exportProposals = inngest.createFunction(
                 userId,
               });
 
+            const reviewAnswers = await listReviewAnswersForExport({
+              processInstanceId,
+              reviewedProposalIdsByProposalId: new Map(
+                proposals.map((proposal) => [proposal.id, [proposal.id]]),
+              ),
+            });
+
             return {
-              content: await generateProposalsCsv(proposals),
+              content: await generateProposalsCsv({ proposals, reviewAnswers }),
               extension: 'csv',
               mimeType: 'text/csv',
               rowCount: proposals.length,

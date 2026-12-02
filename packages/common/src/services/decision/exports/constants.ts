@@ -28,6 +28,9 @@ export const EXPORT_PAGE_SIZE = 500;
  */
 export const EXPORT_MAX_ROWS = 5_000;
 
+/** Proposal ids per review query while assembling an export, to bound the `IN` list. */
+export const EXPORT_REVIEW_QUERY_CHUNK_SIZE = 500;
+
 /**
  * The storage key for a proposal export's generated file, relative to the
  * exports bucket.
