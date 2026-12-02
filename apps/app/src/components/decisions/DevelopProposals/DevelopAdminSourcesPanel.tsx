@@ -21,6 +21,7 @@ import {
   CategoryFilterSkeleton,
   DevelopEntryCategoryCell,
 } from './DevelopAdminEntriesPanel';
+import { DevelopAdminExportAction } from './DevelopAdminExportAction';
 import { DevelopEntryTextCellSkeleton } from './DevelopEntriesParts';
 import { NoSourcesEmpty } from './DevelopSourcesPanel';
 import {
@@ -48,10 +49,12 @@ const SOURCE_CATEGORY_PARAM = 'sourceCategory';
  */
 export function DevelopAdminSourcesPanel({
   processInstanceId,
+  phaseId,
   sourcePhase,
   decisionSlug,
 }: {
   processInstanceId: string;
+  phaseId: string | undefined;
   sourcePhase: InstancePhaseData | null;
   decisionSlug: string;
 }) {
@@ -117,6 +120,10 @@ export function DevelopAdminSourcesPanel({
                   />
                 </Suspense>
               </APIErrorBoundary>
+              <DevelopAdminExportAction
+                processInstanceId={processInstanceId}
+                phaseId={phaseId}
+              />
             </FilterBarEnd>
           </FilterBar>
 
