@@ -43,7 +43,7 @@ export function getStartedPhasesChange({
     : 'changed';
 }
 
-export function isOrderKept({
+function isOrderKept({
   before,
   after,
 }: {
