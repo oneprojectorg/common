@@ -39,7 +39,6 @@ export async function createDevelopPhaseSetup({
     status: ProcessStatus.PUBLISHED,
   });
   const instanceId = setup.instance.instance.id;
-  // A shared title makes parallel setups race for the same profile slug.
   const titleSuffix = randomUUID().slice(0, 8);
   const source = await testData.createProposal({
     userEmail: setup.userEmail,

@@ -25,7 +25,7 @@ const createEvent = (data: {
   data: { ...data, phaseId: 'final' },
 });
 
-describe('sendCategoryAssignmentUnconfirmedNotification', () => {
+describe.concurrent('sendCategoryAssignmentUnconfirmedNotification', () => {
   it('reads the receipt for the address of the assigned person when the assignment is unconfirmed', async ({
     task,
     onTestFinished,

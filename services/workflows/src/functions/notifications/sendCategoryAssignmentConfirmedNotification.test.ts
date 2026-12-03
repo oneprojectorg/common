@@ -22,7 +22,7 @@ const createEvent = (data: {
   data: { ...data, phaseId: 'final' },
 });
 
-describe('sendCategoryAssignmentConfirmedNotification', () => {
+describe.concurrent('sendCategoryAssignmentConfirmedNotification', () => {
   it('reads the receipt for the address of the assigned person when the assignment is confirmed', async ({
     task,
     onTestFinished,
