@@ -3,6 +3,11 @@ import type { DecisionPhase } from '@op/api/encoders';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  addCriterion,
+  createEmptyRubricTemplate,
+  updateCriterionLabel,
+} from '../rubricTemplate';
 import { usePhaseDraft, usePhaseDraftStore } from './usePhaseDraft';
 
 const { mutation } = vi.hoisted(() => {
@@ -482,5 +487,68 @@ describe('usePhaseDraft', () => {
     expect(result.current.values.name).toBe('Review');
     expect(result.current.isDirty).toBe(false);
     expect(mutation.calls).toEqual([]);
+  });
+
+  it('sends an edited rubric under data, laid over the process rubric', () => {
+    const processRubric = addCriterion(
+      createEmptyRubricTemplate(),
+      'clarity',
+      'scored',
+      'Clarity',
+    );
+    const { result } = renderHook(() =>
+      usePhaseDraft({
+        slug: 'community-fund',
+        phase: review,
+        processRubric,
+        canEdit: true,
+      }),
+    );
+
+    expect(result.current.values.rubric).toEqual(processRubric);
+
+    act(() =>
+      result.current.editRubric((rubric) =>
+        updateCriterionLabel(rubric, 'clarity', 'Is it clear?'),
+      ),
+    );
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rubricTemplate: updateCriterionLabel(
+            processRubric,
+            'clarity',
+            'Is it clear?',
+          ),
+        },
+      },
+    ]);
+  });
+
+  it('is not dirty once a rubric edit is set back', () => {
+    const rubric = addCriterion(
+      createEmptyRubricTemplate(),
+      'clarity',
+      'scored',
+      'Clarity',
+    );
+    const { result } = renderDraft({ ...review, rubricTemplate: rubric });
+
+    act(() =>
+      result.current.editRubric((current) =>
+        updateCriterionLabel(current, 'clarity', 'Is it clear?'),
+      ),
+    );
+    expect(result.current.isDirty).toBe(true);
+
+    act(() =>
+      result.current.editRubric((current) =>
+        updateCriterionLabel(current, 'clarity', 'Clarity'),
+      ),
+    );
+    expect(result.current.isDirty).toBe(false);
   });
 });

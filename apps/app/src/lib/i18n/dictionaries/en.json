@@ -2274,6 +2274,8 @@
       "phaseBodyDescriptionResults": "What people see when the process is done.",
       "phaseSetupLaterTitle": "Not ready to set up yet",
       "phaseSetupLaterDescription": "You'll set up this part of the phase here soon.",
+      "rubricEmptyTitle": "No criteria yet",
+      "rubricEmptyDescription": "Reviewers have nothing to answer until you add one.",
       "resultsDisplayTitles": "Just the titles of what won",
       "resultsDisplayTitlesDescription": "A short list of the outcome.",
       "resultsDisplayFull": "The full entries as submitted",

@@ -2274,6 +2274,8 @@
       "phaseBodyDescriptionResults": "Amit az emberek a folyamat végén látnak.",
       "phaseSetupLaterTitle": "Még nem állítható be",
       "phaseSetupLaterDescription": "Hamarosan itt állíthatod be a szakasz ezen részét.",
+      "rubricEmptyTitle": "Még nincsenek szempontok",
+      "rubricEmptyDescription": "Amíg nem ad hozzá egyet, a bírálóknak nincs mire válaszolniuk.",
       "resultsDisplayTitles": "Csak a nyertesek címei",
       "resultsDisplayTitlesDescription": "Rövid lista az eredményről.",
       "resultsDisplayFull": "A teljes beadványok, ahogy beküldték őket",

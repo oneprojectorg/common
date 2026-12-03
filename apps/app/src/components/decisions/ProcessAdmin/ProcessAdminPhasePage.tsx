@@ -22,6 +22,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
+import type { RubricTemplateSchema } from '../rubricTemplate';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhasePeopleCard } from './PhasePeopleCard';
@@ -125,6 +126,7 @@ function ProcessAdminPhasePageSuspense({
           earlierPhases={phases.slice(0, index)}
           otherPhases={phases.filter((_, position) => position !== index)}
           processInstanceId={processInstanceId}
+          processRubric={instanceData.rubricTemplate}
           reviewsConfig={instanceData.config}
           isDraft={isDraft}
           isCurrentPhase={
@@ -152,6 +154,7 @@ function PhaseEditor({
   earlierPhases,
   otherPhases,
   processInstanceId,
+  processRubric,
   reviewsConfig,
   isDraft,
   isCurrentPhase,
@@ -162,6 +165,7 @@ function PhaseEditor({
   earlierPhases: DecisionPhase[];
   otherPhases: DecisionPhase[];
   processInstanceId: string;
+  processRubric?: RubricTemplateSchema;
   reviewsConfig: ReviewsConfig;
   isDraft: boolean;
   isCurrentPhase: boolean;
@@ -171,7 +175,7 @@ function PhaseEditor({
   const tShared = useTranslations();
   const kind = getAdminPhaseKind(phase);
   const canEdit = !isLocked && phase.id !== null;
-  const draft = usePhaseDraft({ slug, phase, canEdit });
+  const draft = usePhaseDraft({ slug, phase, processRubric, canEdit });
   const people = usePhaseInvitees({
     processInstanceId,
     phaseId: phase.phaseId,
@@ -289,8 +293,10 @@ function PhaseEditor({
               kind={kind}
               rules={draft.values.rules}
               savedRules={draft.savedRules}
+              rubric={draft.values.rubric}
               disabled={!canEdit}
               onRulesChange={draft.editRules}
+              onRubricChange={draft.editRubric}
             />
           </TabsContent>
           <TabsContent value="people" className="min-w-0 flex-1">

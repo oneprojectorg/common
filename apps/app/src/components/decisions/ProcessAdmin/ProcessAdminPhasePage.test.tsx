@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { DecisionPhase } from '@op/api/encoders';
+import { rubricTemplateSchema } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import {
   act,
@@ -13,9 +14,18 @@ import {
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import { AppCalendarLocaleProvider } from '../../../lib/i18n/AppCalendarLocaleProvider';
 import en from '../../../lib/i18n/dictionaries/en.json';
+import {
+  OVERALL_RECOMMENDATION_KEY,
+  type RubricTemplateSchema,
+  addCriterion,
+  createEmptyRubricTemplate,
+  enableOverallRecommendation,
+  getCriteria,
+} from '../rubricTemplate';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
 import { usePhaseDraftStore } from './usePhaseDraft';
 import { usePhaseInviteesStore } from './usePhaseInvitees';
@@ -41,6 +51,7 @@ const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
           reviewsPolicy?: 'full_coverage' | 'single_reviewer' | 'none';
         }
       | undefined;
+    rubricTemplate: RubricTemplateSchema | undefined;
     error: Error | null;
     pending: boolean;
     submittedCounts: number[];
@@ -54,6 +65,7 @@ const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
     status: 'draft',
     currentStateId: null,
     config: undefined,
+    rubricTemplate: undefined,
     error: null,
     pending: false,
     submittedCounts: [],
@@ -103,7 +115,10 @@ vi.mock('@op/api/client', () => ({
                 phases: query.phases,
                 status: query.status,
                 currentStateId: query.currentStateId,
-                instanceData: { config: query.config },
+                instanceData: {
+                  config: query.config,
+                  rubricTemplate: query.rubricTemplate,
+                },
               },
             },
           ];
@@ -191,6 +206,7 @@ afterEach(() => {
   query.status = 'draft';
   query.currentStateId = null;
   query.config = undefined;
+  query.rubricTemplate = undefined;
   query.error = null;
   query.pending = false;
   query.submittedCounts = [];
@@ -256,6 +272,23 @@ const results = {
 };
 
 const resultsOption = (name: RegExp) => screen.getByRole('radio', { name });
+
+const clarityRubric = addCriterion(
+  addCriterion(createEmptyRubricTemplate(), 'clarity', 'scored', 'Clarity'),
+  'impact',
+  'yes_no',
+  'Impact',
+);
+
+const savedRubric = () =>
+  rubricTemplateSchema.parse(
+    z
+      .object({ data: z.object({ rubricTemplate: z.unknown() }) })
+      .parse(query.saves.at(-1)?.input).data.rubricTemplate,
+  );
+
+const expandCriterion = (label: string) =>
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
 
 describe('ProcessAdminPhasePage', () => {
   it('shows the phase named in the URL with its kind and dates', () => {
@@ -2224,3 +2257,94 @@ const day = (date: string) => {
   }
   return button;
 };
+
+describe('ProcessAdminPhasePage rubric', () => {
+  it('adds a criterion to a review phase and saves it with the phase', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    expect(screen.getByText('No criteria yet')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add criterion' }));
+    fireEvent.change(screen.getByRole('textbox', { name: /^Label/ }), {
+      target: { value: 'Feasibility' },
+    });
+    fireEvent.click(saveButton());
+
+    expect(
+      getCriteria(savedRubric()).map(({ label, criterionType, required }) => ({
+        label,
+        criterionType,
+        required,
+      })),
+    ).toEqual([
+      { label: 'Feasibility', criterionType: 'scored', required: true },
+    ]);
+  });
+
+  it('starts from the process rubric when the phase has none of its own', () => {
+    query.rubricTemplate = clarityRubric;
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    expect(
+      within(screen.getByRole('list', { name: 'Rubric criteria' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      expect.stringContaining('Clarity'),
+      expect.stringContaining('Impact'),
+    ]);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('removes a criterion once the admin confirms', () => {
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    expandCriterion('Clarity');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Delete',
+      }),
+    );
+    fireEvent.click(saveButton());
+
+    expect(getCriteria(savedRubric()).map(({ id }) => id)).toEqual(['impact']);
+  });
+
+  it('keeps the overall recommendation last when a criterion is added', () => {
+    query.phases = [
+      { ...review, rubricTemplate: enableOverallRecommendation(clarityRubric) },
+    ];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add criterion' }));
+    fireEvent.click(saveButton());
+
+    expect(savedRubric()['x-field-order']?.at(-1)).toBe(
+      OVERALL_RECOMMENDATION_KEY,
+    );
+    expect(getCriteria(savedRubric())).toHaveLength(3);
+  });
+
+  it('shows a past phase rubric without letting it change', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }, vote];
+    renderPage('a1b2c3d4');
+
+    expect(screen.queryByRole('button', { name: 'Add criterion' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Drag to reorder criterion' }),
+    ).toBeNull();
+
+    expandCriterion('Clarity');
+
+    expect(
+      screen.getByRole('textbox', { name: /^Label/ }).matches(':disabled'),
+    ).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+  });
+});

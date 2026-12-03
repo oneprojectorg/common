@@ -2274,6 +2274,8 @@
       "phaseBodyDescriptionResults": "Lo que ven las personas cuando termina el proceso.",
       "phaseSetupLaterTitle": "Todavía no se puede configurar",
       "phaseSetupLaterDescription": "Pronto podrás configurar aquí esta parte de la fase.",
+      "rubricEmptyTitle": "Aún no hay criterios",
+      "rubricEmptyDescription": "Los revisores no tienen nada que responder hasta que agregues uno.",
       "resultsDisplayTitles": "Solo los títulos de lo que ganó",
       "resultsDisplayTitlesDescription": "Una lista breve del resultado.",
       "resultsDisplayFull": "Las participaciones completas, tal como se enviaron",
