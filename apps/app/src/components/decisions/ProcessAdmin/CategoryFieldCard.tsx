@@ -36,7 +36,7 @@ export function CategoryFieldCard({
   onRemove: () => void;
 }) {
   const t = useTranslations();
-  const label = field.label || t('decisions.categoryLabel');
+  const label = field.label.trim() || t('decisions.categoryLabel');
   const cardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
