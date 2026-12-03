@@ -620,11 +620,11 @@ describe.concurrent('createPhase', () => {
     });
   });
 
-  it('refuses a phase after a date-advanced phase with no end date and writes nothing', async ({
+  it('adds a phase after a later date-advanced phase with no end date, scheduling nothing out of it', async ({
     task,
     onTestFinished,
   }) => {
-    const { instanceId, adminCaller } = await setupDecision(
+    const { testData, instanceId, adminCaller } = await setupDecision(
       task,
       onTestFinished,
     );
@@ -642,20 +642,19 @@ describe.concurrent('createPhase', () => {
       .set({ data: { ...data, rules: { advancement: { method: 'date' } } } })
       .where(eq(processPhases.id, stored.id));
 
-    const before = await listPhaseIds(instanceId);
-    expect(before.length).toBeGreaterThan(0);
+    const added = await adminCaller.decision.createPhase({
+      instanceId,
+      name: `After Date ${randomUUID()}`,
+      sortOrder: (await listPhaseIds(instanceId)).length,
+    });
+    testData.trackProfileForCleanup(added.profileId);
 
-    const name = `After Date ${randomUUID()}`;
-    await expect(
-      adminCaller.decision.createPhase({
-        instanceId,
-        name,
-        sortOrder: before.length,
-      }),
-    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
-
-    expect(await listPhaseIds(instanceId)).toEqual(before);
-    await expectNoProfileNamed(name);
+    expect((await loadPhaseRows(instanceId)).at(-1)?.id).toBe(added.id);
+    expect(
+      (await loadTransitionLinks(instanceId)).filter(
+        ({ fromPhaseId }) => fromPhaseId === stored.id,
+      ),
+    ).toEqual([]);
   });
 
   it('places a phase added at a taken sortOrder before the phase already there', async ({

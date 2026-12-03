@@ -14,12 +14,11 @@ import {
 import {
   TestDecisionsDataManager,
   dateAdvancementSchema,
-  fourPhaseDateSchema,
   syncPhaseRows,
 } from '@op/common/testing';
 import { db, eq, sql } from '@op/db/client';
-import { ProcessStatus, processInstances, processPhases } from '@op/db/schema';
-import { type TestContext, describe, expect, it, vi } from 'vitest';
+import { ProcessStatus, processInstances } from '@op/db/schema';
+import { describe, expect, it, vi } from 'vitest';
 
 import { appRouter } from '../..';
 import {
@@ -36,7 +35,9 @@ import {
   loadInstancePhases,
   loadPhaseRows,
   loadTransitionLinks,
+  removePhaseEndDate,
   setupDraftDecisionWithPastPhases,
+  setupFourPhaseDateDraft,
   setupPublishedDecisionAtThirdPhase,
 } from '../../../test/helpers/phaseTestUtils';
 import {
@@ -1253,11 +1254,7 @@ describe.concurrent('updateDecisionInstance', () => {
     if (!initial) {
       throw new Error('Expected the template phase rows');
     }
-    const { endDate: _endDate, ...data } = initial.data;
-    await db
-      .update(processPhases)
-      .set({ data })
-      .where(eq(processPhases.id, initial.id));
+    await removePhaseEndDate(initial);
     const before = await loadPhaseState(instanceId);
 
     await expect(
@@ -2387,55 +2384,20 @@ describe.concurrent('updateDecisionInstance started phases', () => {
 });
 
 describe.concurrent('updateDecisionInstance later phases with no end date', () => {
-  type PhaseRow = Awaited<ReturnType<typeof loadPhaseRows>>[number];
-
-  const removeEndDate = async (row: PhaseRow) => {
-    const { endDate: _endDate, ...data } = row.data;
-    await db
-      .update(processPhases)
-      .set({ data })
-      .where(eq(processPhases.id, row.id));
-  };
-
-  // A draft whose four phases advance by date; only those named get an end date.
-  const setupDraftDatedUpTo = async (
-    { task, onTestFinished }: Pick<TestContext, 'task' | 'onTestFinished'>,
-    datedPhaseCount: number,
-  ) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      processSchema: fourPhaseDateSchema,
-      instanceCount: 1,
-      grantAccess: true,
-    });
-    const instanceId = setup.instance.instance.id;
-    const adminCaller = await createAuthenticatedCaller(setup.userEmail);
-    const rows = await loadPhaseRows(instanceId);
-    const endDates = rows
-      .slice(0, datedPhaseCount)
-      .map((_, index) =>
-        new Date(Date.now() + (index + 1) * DAY_MS).toISOString(),
-      );
-    for (const [index, endDate] of endDates.entries()) {
-      const row = rows[index];
-      if (row) {
-        await adminCaller.decision.updatePhase({
-          phaseId: row.id,
-          data: { endDate },
-        });
-      }
-    }
-
-    return { testData, instanceId, adminCaller, endDates };
-  };
-
   const loadScheduledSteps = async (instanceId: string) =>
     (await loadTransitionLinks(instanceId)).map(
       ({ fromStateId, toStateId }) => `${fromStateId}->${toStateId}`,
     );
 
-  it('launches with only the first phase dated, then schedules a later phase once it is dated', async (context) => {
-    const { instanceId, adminCaller } = await setupDraftDatedUpTo(context, 1);
+  it('launches with only the first phase dated, then schedules a later phase once it is dated', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, rows } = await setupFourPhaseDateDraft(
+      task,
+      onTestFinished,
+      1,
+    );
 
     const launched = await adminCaller.decision.updateDecisionInstance({
       instanceId,
@@ -2447,7 +2409,7 @@ describe.concurrent('updateDecisionInstance later phases with no end date', () =
       'submission->review',
     ]);
 
-    const [, review] = await loadPhaseRows(instanceId);
+    const [, review] = rows;
     if (!review) {
       throw new Error('Expected the review phase row');
     }
@@ -2467,8 +2429,15 @@ describe.concurrent('updateDecisionInstance later phases with no end date', () =
     ]);
   });
 
-  it('drops the transition out of a later phase on the save after its end date goes', async (context) => {
-    const { instanceId, adminCaller } = await setupDraftDatedUpTo(context, 2);
+  it('drops the transition out of a later phase on the save after its end date goes', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller } = await setupFourPhaseDateDraft(
+      task,
+      onTestFinished,
+      2,
+    );
     await adminCaller.decision.updateDecisionInstance({
       instanceId,
       status: ProcessStatus.PUBLISHED,
@@ -2479,11 +2448,11 @@ describe.concurrent('updateDecisionInstance later phases with no end date', () =
     ]);
 
     const rows = await loadPhaseRows(instanceId);
-    const review = rows[1];
+    const [, review] = rows;
     if (!review) {
       throw new Error('Expected the review phase row');
     }
-    await removeEndDate(review);
+    await removePhaseEndDate(review);
     await adminCaller.decision.updateDecisionInstance({
       instanceId,
       phases: rows.map((row) => ({ phaseId: row.data.phaseId ?? row.slug })),
@@ -2494,9 +2463,13 @@ describe.concurrent('updateDecisionInstance later phases with no end date', () =
     ]);
   });
 
-  it('advances into a later date phase that has no end date and on out of it by hand', async (context) => {
-    const { testData, instanceId, adminCaller } = await setupDraftDatedUpTo(
-      context,
+  it('advances into a later date phase that has no end date and on out of it by hand', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, instanceId, adminCaller } = await setupFourPhaseDateDraft(
+      task,
+      onTestFinished,
       1,
     );
     await adminCaller.decision.updateDecisionInstance({
@@ -2521,7 +2494,7 @@ describe.concurrent('updateDecisionInstance later phases with no end date', () =
   }) => {
     const { instanceId, adminCaller, rows } =
       await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
-    await removeEndDate(rows.voting);
+    await removePhaseEndDate(rows.voting);
     const before = await loadTransitionLinks(instanceId);
 
     await expect(
