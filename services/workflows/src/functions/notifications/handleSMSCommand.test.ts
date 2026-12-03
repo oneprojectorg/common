@@ -433,7 +433,7 @@ describe('handleSMSCommand against the database', () => {
     ).resolves.toBe('es');
   });
 
-  it('given a member texts LANGUAGE, then the numbered menu with 1 for English arrives and their stored choice stays', async ({
+  it('given a member with a stored language, when they text LANGUAGE, then the numbered menu with 1 for English arrives and their choice stays', async ({
     task,
     onTestFinished,
   }) => {
