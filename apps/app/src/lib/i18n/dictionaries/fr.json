@@ -1007,6 +1007,8 @@
       "criterionGuidancePlaceholder": "Fournissez des conseils supplémentaires aux participants...",
       "criterionRequiredQuestion": "Obligatoire ?",
       "requiredLabel": "Obligatoire",
+      "confidentialLabel": "Confidentiel",
+      "confidentialDescription": "Seuls les administrateurs du processus et les évaluateurs voient les réponses",
       "criterionScoringQuestion": "Comment les évaluateurs doivent-ils noter ceci ?",
       "maxPointsLabel": "Points maximum",
       "minimumIsTwoError": "Le minimum est 2",

@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   type ProposalTemplateSchema,
   LOCATION_FIELD_KEY,
+  addField,
   ensureTitleField,
+  getField,
   getEditableFields,
   getFieldIdForType,
   hasFieldErrors,
@@ -135,5 +137,25 @@ describe('getFieldIdForType', () => {
 
   it('keeps any other field’s key', () => {
     expect(getFieldIdForType('abc', 'dropdown')).toBe('abc');
+  });
+});
+
+describe('money fields', () => {
+  it('reads an added amount as a currency field with its maximum', () => {
+    const form = addField(template({ title }), 'funding', 'money', 'Funding');
+    const withMax: ProposalTemplateSchema = {
+      ...form,
+      properties: {
+        ...form.properties,
+        funding: { ...form.properties?.funding, maximum: 500 },
+      },
+    };
+
+    expect(getField(withMax, 'funding')).toMatchObject({
+      fieldType: 'money',
+      label: 'Funding',
+      isCurrency: true,
+      max: 500,
+    });
   });
 });
