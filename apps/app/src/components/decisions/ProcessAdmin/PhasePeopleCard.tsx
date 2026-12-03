@@ -17,7 +17,8 @@ import {
 } from '@op/sense/Card';
 import { ProfileItem } from '@op/sense/ProfileItem';
 import { StatusBadge } from '@op/sense/StatusBadge';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { LuLink } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -27,12 +28,6 @@ import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { AdminEmptyState } from './AdminEmptyState';
 import type { AdminPhaseKind } from './adminPhaseKind';
 import type { InviteeStatus, PhaseInvitee } from './usePhaseInvitees';
-
-const STATUS_BADGE_VARIANT = {
-  invited: 'inactive',
-  joined: 'in-progress',
-  done: 'success',
-} as const satisfies Record<InviteeStatus, string>;
 
 export function PhasePeopleCard({
   kind,
@@ -51,6 +46,11 @@ export function PhasePeopleCard({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const draftSuffix = isDraft ? 'Draft' : '';
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const makeInviteOnly = () => {
+    flushSync(onMakeInviteOnly);
+    bodyRef.current?.focus();
+  };
 
   let body: ReactNode;
   if (!isInviteOnly) {
@@ -66,7 +66,7 @@ export function PhasePeopleCard({
               {t('phaseOpenToAnyoneDescription')}
             </AlertDescription>
             <AlertAction>
-              <Button variant="link" size="sm" onClick={onMakeInviteOnly}>
+              <Button variant="link" size="sm" onClick={makeInviteOnly}>
                 {t('phaseMakeInviteOnlyAction')}
               </Button>
             </AlertAction>
@@ -102,10 +102,20 @@ export function PhasePeopleCard({
         <CardTitle>{t(`phasePeopleTab${kind}`)}</CardTitle>
         <CardDescription>{t(`phasePeopleDescription${kind}`)}</CardDescription>
       </CardHeader>
-      <CardContent>{body}</CardContent>
+      <CardContent>
+        <div ref={bodyRef} tabIndex={-1} className="outline-none">
+          {body}
+        </div>
+      </CardContent>
     </Card>
   );
 }
+
+const STATUS_BADGE_VARIANT = {
+  invited: 'inactive',
+  joined: 'in-progress',
+  done: 'success',
+} as const satisfies Record<InviteeStatus, string>;
 
 function InviteeRow({
   kind,

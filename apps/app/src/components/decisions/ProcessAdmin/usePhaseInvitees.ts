@@ -8,7 +8,6 @@ import type { ProfileAvatar } from '@/components/ProfileAvatar';
 export type InviteeStatus = 'invited' | 'joined' | 'done';
 
 export interface PhaseInvitee {
-  /** Lowercased; one row per address. */
   email: string;
   name?: string;
   profile?: ComponentProps<typeof ProfileAvatar>['profile'];

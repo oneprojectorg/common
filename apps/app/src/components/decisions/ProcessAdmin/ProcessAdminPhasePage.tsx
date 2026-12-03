@@ -260,11 +260,13 @@ function PhaseEditor({
           <TabsTrigger value="setup">{t(`phaseSetupTab${kind}`)}</TabsTrigger>
           <TabsTrigger value="people">
             {t(`phasePeopleTab${kind}`)}
-            {people.isInviteOnly ? (
+            {people.isInviteOnly && !isManualReview ? (
               <>
                 <BadgeNumber
                   variant={
-                    people.invitees.length === 0 ? 'destructive' : 'secondary'
+                    people.invitees.length === 0 && canEdit
+                      ? 'destructive'
+                      : 'secondary'
                   }
                   className="ms-1"
                   aria-hidden
