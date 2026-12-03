@@ -1,5 +1,6 @@
 'use client';
 
+import { isolateBidi } from '@/utils/isolateBidi';
 import type { XFormatPropertySchema } from '@op/common/client';
 import { Accordion } from '@op/sense/Accordion';
 import { Button } from '@op/sense/Button';
@@ -97,14 +98,13 @@ export function PhaseFormEditor({
       ),
   );
   const [budgetAnnouncement, setBudgetAnnouncement] = useState('');
-  // Promoting re-keys cards, which remounts them: the open popover and the focus follow the switch to its new card.
-  const [settingsOpenId, setSettingsOpenId] = useState<string | null>(null);
+  // Promoting re-keys cards, which remounts them; focus follows the switch to its new card.
   const [focusSwitchOf, setFocusSwitchOf] = useState<string | null>(null);
   const clearFocusSwitch = useCallback(() => setFocusSwitchOf(null), []);
   const addFieldRef = useRef<HTMLButtonElement>(null);
   const fields = getFormFields(form);
   const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
-  const hasBudget = getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined;
+  const budgetField = fields.find((field) => field.id === BUDGET_FIELD_KEY);
   const hasCategory = getFieldSchema(form, CATEGORY_FIELD_KEY) !== undefined;
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
   const untitledLabel = t('decisions.processBuilder.untitledField');
@@ -115,7 +115,7 @@ export function PhaseFormEditor({
 
   const add = (type: FieldType) => {
     const id =
-      type === 'money' && !hasBudget
+      type === 'money' && !budgetField
         ? BUDGET_FIELD_KEY
         : getFieldIdForType(createFieldId(), type);
     edit((current) =>
@@ -158,12 +158,6 @@ export function PhaseFormEditor({
       );
     setExpandedIds(apply);
     setCheckedIds(apply);
-    setSettingsOpenId((current) =>
-      renames.reduce<string | null>(
-        (next, [from, to]) => (next === from ? to : next),
-        current,
-      ),
-    );
   };
 
   const setBudget = (field: FieldView, isBudget: boolean) => {
@@ -293,17 +287,6 @@ export function PhaseFormEditor({
                     isNew={field.id === newFieldId}
                     onNewComplete={clearNewField}
                     onBlur={markChecked}
-                    isSettingsOpen={settingsOpenId === field.id}
-                    onSettingsOpenChange={(isOpen) => {
-                      if (isOpen) {
-                        setSettingsOpenId(field.id);
-                      } else {
-                        setSettingsOpenId((current) =>
-                          current === field.id ? null : current,
-                        );
-                      }
-                    }}
-                    isSettingsFocusHeld={field.id === focusSwitchOf}
                     settings={
                       <AdminFieldSettings
                         isRequired={field.required}
@@ -313,16 +296,7 @@ export function PhaseFormEditor({
                             setFieldRequired(current, field.id, isRequired),
                           )
                         }
-                      >
-                        {field.fieldType === 'money' ? (
-                          <BudgetSetting
-                            isBudget={field.id === BUDGET_FIELD_KEY}
-                            shouldFocus={field.id === focusSwitchOf}
-                            onFocused={clearFocusSwitch}
-                            onChange={(isBudget) => setBudget(field, isBudget)}
-                          />
-                        ) : null}
-                      </AdminFieldSettings>
+                      />
                     }
                     onDelete={() => remove(field.id)}
                   >
@@ -370,6 +344,19 @@ export function PhaseFormEditor({
                         field={field}
                         fieldSchema={getFieldSchema(form, field.id) ?? {}}
                         onUpdateJsonSchema={updateSchema}
+                      />
+                    ) : null}
+                    {field.fieldType === 'money' ? (
+                      <BudgetSetting
+                        isBudget={field.id === BUDGET_FIELD_KEY}
+                        budgetFieldName={
+                          budgetField && field.id !== BUDGET_FIELD_KEY
+                            ? budgetField.label || untitledLabel
+                            : undefined
+                        }
+                        shouldFocus={field.id === focusSwitchOf}
+                        onFocused={clearFocusSwitch}
+                        onChange={(isBudget) => setBudget(field, isBudget)}
                       />
                     ) : null}
                   </AdminFieldItem>
@@ -422,11 +409,14 @@ export function PhaseFormEditor({
 
 function BudgetSetting({
   isBudget,
+  budgetFieldName,
   shouldFocus,
   onFocused,
   onChange,
 }: {
   isBudget: boolean;
+  /** Another field that is the budget now, which turning this on replaces. */
+  budgetFieldName?: string;
   shouldFocus: boolean;
   onFocused: () => void;
   onChange: (isBudget: boolean) => void;
@@ -444,7 +434,19 @@ function BudgetSetting({
   return (
     <AdminSettingSwitch
       label={t('useAsBudgetLabel')}
-      description={t('useAsBudgetDescription')}
+      description={
+        <>
+          <span className="block">{t('useAsBudgetDescription')}</span>
+          {budgetFieldName ? (
+            <span className="block">
+              {' '}
+              {t('useAsBudgetMovesHere', {
+                name: isolateBidi(budgetFieldName),
+              })}
+            </span>
+          ) : null}
+        </>
+      }
       checked={isBudget}
       switchRef={switchRef}
       onCheckedChange={onChange}

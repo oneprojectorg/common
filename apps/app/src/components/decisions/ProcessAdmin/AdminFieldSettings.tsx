@@ -11,18 +11,16 @@ import { type ReactNode, type Ref, useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-/** What the Settings popover holds for every field; a type's own settings follow as children. */
+/** What the Settings popover holds for every field. */
 export function AdminFieldSettings({
   isRequired,
   isRequiredFixed,
   onRequiredChange,
-  children,
 }: {
   isRequired: boolean;
   /** A location is always required. */
   isRequiredFixed: boolean;
   onRequiredChange: (isRequired: boolean) => void;
-  children?: ReactNode;
 }) {
   const t = useTranslations('decisions.processBuilder');
   const id = useId();
@@ -45,7 +43,6 @@ export function AdminFieldSettings({
         checked={false}
         disabled
       />
-      {children}
     </>
   );
 }
@@ -60,7 +57,7 @@ export function AdminSettingSwitch({
   onCheckedChange,
 }: {
   label: string;
-  description: string;
+  description: ReactNode;
   checked: boolean;
   disabled?: boolean;
   switchRef?: Ref<HTMLElement>;

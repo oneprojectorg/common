@@ -27,9 +27,6 @@ export function AdminFieldItem({
   onNewComplete,
   onBlur,
   settings,
-  isSettingsOpen,
-  onSettingsOpenChange,
-  isSettingsFocusHeld = false,
   onDelete,
   children,
 }: {
@@ -45,11 +42,6 @@ export function AdminFieldItem({
   onBlur: () => void;
   /** What the Settings popover holds; no Settings button without it. */
   settings?: ReactNode;
-  /** Held by the list, so the popover stays open when a re-keyed card remounts. */
-  isSettingsOpen?: boolean;
-  onSettingsOpenChange?: (isOpen: boolean) => void;
-  /** The popover opens without moving focus, because a control inside takes it. */
-  isSettingsFocusHeld?: boolean;
   onDelete: () => void;
   children: ReactNode;
 }) {
@@ -99,7 +91,7 @@ export function AdminFieldItem({
         <Separator className="mt-4" />
         <div className="mt-1 flex items-center justify-between gap-3">
           {settings ? (
-            <Popover open={isSettingsOpen} onOpenChange={onSettingsOpenChange}>
+            <Popover>
               <PopoverTrigger
                 render={
                   <Button
@@ -116,12 +108,12 @@ export function AdminFieldItem({
                 {t('decisions.processAdmin.fieldSettings')}
               </PopoverTrigger>
               <PopoverContent
+                side="bottom"
                 align="start"
                 aria-label={t('decisions.processAdmin.fieldSettingsFor', {
                   field: label,
                 })}
                 className="w-80"
-                initialFocus={isSettingsFocusHeld ? false : undefined}
               >
                 <div className="flex flex-col gap-4">{settings}</div>
               </PopoverContent>

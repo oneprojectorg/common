@@ -84,13 +84,21 @@ const renderEditor = (props: Parameters<typeof Harness>[0] = {}) =>
 
 const lastForm = () => forms.at(-1);
 
-/** Required, Confidential and Use as budget live in each card's Settings popover. */
+/** Required and Confidential live in each card's Settings popover. */
 const openSettings = (field: string, index = 0) =>
   fireEvent.click(
     screen
       .getAllByRole('button', { name: `Settings for ${field}` })
       .at(index) ?? document.body,
   );
+
+const budgetSwitches = () =>
+  screen.getAllByRole('switch', { name: 'Use as the proposal budget' });
+const budgetSwitch = () =>
+  screen.getByRole('switch', { name: 'Use as the proposal budget' });
+const description = (element: HTMLElement) =>
+  document.getElementById(element.getAttribute('aria-describedby') ?? '')
+    ?.textContent;
 
 const addField = (type: string) => {
   fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
@@ -297,25 +305,19 @@ describe('PhaseFormEditor', () => {
     const order = lastForm()?.['x-field-order'] ?? [];
     expect(order[1]).toBe('budget');
     expect(order[2]).not.toBe('budget');
-    const isBudget = (index: number) => {
-      openSettings('Untitled field', index);
-      const checked = screen
-        .getByRole('switch', { name: /^Use as budget/ })
-        .getAttribute('aria-checked');
-      fireEvent.keyDown(document.activeElement ?? document.body, {
-        key: 'Escape',
-      });
-      return checked;
-    };
-    expect([isBudget(0), isBudget(1)]).toEqual(['true', 'false']);
+    expect(
+      budgetSwitches().map((element) => element.getAttribute('aria-checked')),
+    ).toEqual(['true', 'false']);
   });
 
   it('moves the budget to another amount and says so', () => {
     renderEditor({ initial: twoAmounts });
 
     fireEvent.click(screen.getByRole('button', { name: /^Matching funds/ }));
-    openSettings('Matching funds');
-    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
+    expect(description(budgetSwitch())).toBe(
+      'Totals, sorting and voting costs use this amount. A form has one budget field. \u2068Budget\u2069 is the budget field now. Turning this on moves the budget to this field.',
+    );
+    fireEvent.click(budgetSwitch());
 
     const form = lastForm();
     expect(form?.properties?.budget?.title).toBe('Matching funds');
@@ -330,38 +332,33 @@ describe('PhaseFormEditor', () => {
     expect(
       screen.getByText('Matching funds is now the budget, replacing Budget'),
     ).toBeTruthy();
-    expect(document.activeElement).toBe(
-      screen.getByRole('switch', { name: /^Use as budget/ }),
-    );
+    expect(document.activeElement).toBe(budgetSwitch());
   });
 
   it('leaves the form without a budget when the budget is turned off', () => {
     renderEditor({ initial: twoAmounts });
 
     fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
-    openSettings('Budget');
-    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
+    expect(description(budgetSwitch())).toBe(
+      'Totals, sorting and voting costs use this amount. A form has one budget field.',
+    );
+    fireEvent.click(budgetSwitch());
 
     expect(lastForm()?.properties).not.toHaveProperty('budget');
     expect(lastForm()?.properties).toHaveProperty('match');
     expect(screen.getByText('Budget is no longer the budget')).toBeTruthy();
-    expect(document.activeElement).toBe(
-      screen.getByRole('switch', { name: /^Use as budget/ }),
-    );
+    expect(document.activeElement).toBe(budgetSwitch());
   });
 
   it('keeps focus on the switch when a just-added budget is turned off and on', () => {
     renderEditor();
 
     addField('Amount');
-    openSettings('Untitled field');
-    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
-    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
+    fireEvent.click(budgetSwitch());
+    fireEvent.click(budgetSwitch());
 
     expect(lastForm()?.['x-field-order']).toEqual(['title', 'budget']);
-    expect(document.activeElement).toBe(
-      screen.getByRole('switch', { name: /^Use as budget/ }),
-    );
+    expect(document.activeElement).toBe(budgetSwitch());
   });
 
   it('makes an amount the budget once the budget is gone, and says so', () => {
@@ -370,8 +367,7 @@ describe('PhaseFormEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Matching funds/ }));
-    openSettings('Matching funds');
-    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
+    fireEvent.click(budgetSwitch());
 
     expect(lastForm()?.properties?.budget?.title).toBe('Matching funds');
     expect(screen.getByText('Matching funds is now the budget')).toBeTruthy();
