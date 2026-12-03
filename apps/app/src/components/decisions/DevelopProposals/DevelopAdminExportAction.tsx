@@ -2,6 +2,7 @@
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { trpc } from '@op/api/client';
+import { ProposalStatus } from '@op/api/encoders';
 import { Checkbox } from '@op/sense/Checkbox';
 import {
   Field,
@@ -27,7 +28,6 @@ import {
   type DevelopExportSelection,
   getDevelopExportInput,
 } from './developExportSelection';
-import { getDevelopProposalsCountInput } from './developProposalsCountInput';
 
 /**
  * The develop screen's export: a dialog where the admin adds the contributing
@@ -44,9 +44,14 @@ export function DevelopAdminExportAction({
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
   const [isOpen, setIsOpen] = useState(false);
   const [selection, setSelection] = useState(DEFAULT_DEVELOP_EXPORT_SELECTION);
-  // The header count's cached read: no request of its own.
+  // The same input as the header's unfiltered count, so both share one request.
   const { data: proposalsCount } = trpc.decision.listProposals.useQuery(
-    getDevelopProposalsCountInput({ processInstanceId, phaseId }),
+    {
+      processInstanceId,
+      phaseId,
+      status: ProposalStatus.SUBMITTED,
+      limit: 1,
+    },
     { enabled: exportEnabled },
   );
   // Above the flag check for the rules of hooks; it reads nothing until a run starts.
