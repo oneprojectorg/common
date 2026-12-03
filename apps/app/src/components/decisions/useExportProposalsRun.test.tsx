@@ -6,17 +6,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../lib/i18n/dictionaries/en.json';
 import {
+  type ExportProposalsRunInput,
   type ExportProposalsRunState,
   useExportProposalsRun,
 } from './useExportProposalsRun';
 
 const EXPORT_ID = '55555555-5555-4555-8555-555555555555';
 
-const { mutate, statusReadError, toastError } = vi.hoisted(() => ({
-  mutate: vi.fn(),
-  statusReadError: new Error('Status read failed'),
-  toastError: vi.fn(),
-}));
+const { mutate, statusRead, toastError } = vi.hoisted(() => {
+  const read: { error: Error | null } = { error: null };
+  return { mutate: vi.fn(), statusRead: read, toastError: vi.fn() };
+});
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -38,12 +38,28 @@ vi.mock('@op/api/client', () => ({
         useQuery: (
           _input: { exportId: string },
           { enabled }: { enabled: boolean },
-        ) => ({
-          data: undefined,
-          error: enabled ? statusReadError : null,
-          refetch: vi.fn(),
-          isFetching: false,
-        }),
+        ) => {
+          if (enabled && statusRead.error) {
+            return {
+              data: undefined,
+              error: statusRead.error,
+              refetch: vi.fn(),
+              isFetching: false,
+            };
+          }
+          return {
+            data: enabled
+              ? {
+                  status: 'completed',
+                  signedUrl: 'https://files.example.test/export.csv',
+                  fileName: 'export.csv',
+                }
+              : undefined,
+            error: null,
+            refetch: vi.fn(),
+            isFetching: false,
+          };
+        },
       },
     },
   },
@@ -51,10 +67,17 @@ vi.mock('@op/api/client', () => ({
 vi.mock('@op/sense/Toast', () => ({ toast: { error: toastError } }));
 vi.mock('@op/logging/client', () => ({ logger: { error: vi.fn() } }));
 
+const reviewsInput: ExportProposalsRunInput = {
+  proposalFields: ['title'],
+  includeReviews: true,
+};
+
 const renderRun = () => {
-  const { result } = renderHook(
-    () => useExportProposalsRun({ processInstanceId: 'instance-1' }),
+  const { result, rerender } = renderHook(
+    ({ input }: { input: ExportProposalsRunInput }) =>
+      useExportProposalsRun({ processInstanceId: 'instance-1', input }),
     {
+      initialProps: { input: reviewsInput },
       wrapper: ({ children }: { children: ReactNode }) => (
         <NextIntlClientProvider locale="en" messages={en}>
           {children}
@@ -63,23 +86,53 @@ const renderRun = () => {
     },
   );
 
-  return { getRun: () => result.current };
+  return {
+    getRun: () => result.current,
+    rerenderWith: (input: ExportProposalsRunInput) => rerender({ input }),
+  };
 };
 
 const startRun = (run: ExportProposalsRunState) => {
   if (run.status !== 'idle') {
     throw new Error(`Expected an idle run, got ${run.status}`);
   }
-  act(() => run.start({ includeReviews: true }));
+  act(() => run.start());
 };
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  statusRead.error = null;
 });
 
 describe('useExportProposalsRun', () => {
+  it('starts the run with its input and keeps the completed run while the input stays the same', () => {
+    const { getRun, rerenderWith } = renderRun();
+
+    startRun(getRun());
+    rerenderWith({ proposalFields: ['title'], includeReviews: true });
+
+    expect(mutate).toHaveBeenCalledWith({
+      processInstanceId: 'instance-1',
+      format: 'csv',
+      ...reviewsInput,
+    });
+    expect(getRun().status).toBe('completed');
+  });
+
+  it('goes back to idle when the input changes after the run completed', () => {
+    const { getRun, rerenderWith } = renderRun();
+
+    startRun(getRun());
+    expect(getRun().status).toBe('completed');
+
+    rerenderWith({ proposalFields: ['title'], reviewFields: [] });
+
+    expect(getRun().status).toBe('idle');
+  });
+
   it('reports an unreadable run once when the status read fails and returns to idle on retry', () => {
+    statusRead.error = new Error('Status read failed');
     const { getRun } = renderRun();
 
     startRun(getRun());

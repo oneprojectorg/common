@@ -21,7 +21,7 @@ interface ExportProposalsDialogFlowProps {
   triggerLabel: string;
   /** Keeps the trigger disabled. Omit to allow opening. */
   isTriggerDisabled?: boolean;
-  /** What the run starts with. */
+  /** What the run starts with. A change drops a settled run. */
   input: ExportProposalsRunInput;
   /** The fields the "Choose fields" step lists. */
   fields: ListedProposalExportField[];
@@ -52,7 +52,7 @@ export const ExportProposalsDialogFlow = ({
   const t = useTranslations();
   const [isOpen, setIsOpen] = useState(false);
   const [step, setStep] = useState<ExportDialogStep>('options');
-  const run = useExportProposalsRun({ processInstanceId });
+  const run = useExportProposalsRun({ processInstanceId, input });
 
   const handleDialogOpenChange = (open: boolean) => {
     // Reset on open, not on close, so the closing dialog does not change step.
@@ -62,9 +62,7 @@ export const ExportProposalsDialogFlow = ({
     setIsOpen(open);
   };
 
-  const runAction = (
-    <ExportProposalsRunAction run={run} input={input} label={t('Export')} />
-  );
+  const runAction = <ExportProposalsRunAction run={run} label={t('Export')} />;
   // A run under way or finished keeps its action, so its progress and its file
   // stay in sight.
   const isRunIdle = run.status === 'idle' && !run.isStarting;

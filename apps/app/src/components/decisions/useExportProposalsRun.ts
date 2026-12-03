@@ -19,7 +19,7 @@ export type ExportProposalsRunState =
   | {
       status: 'idle';
       isStarting: boolean;
-      start: (input: ExportProposalsRunInput) => void;
+      start: () => void;
     }
   | {
       status: 'running';
@@ -43,13 +43,25 @@ export type ExportProposalsRunState =
 
 export function useExportProposalsRun({
   processInstanceId,
+  input,
 }: {
   processInstanceId: string;
+  input: ExportProposalsRunInput;
 }): ExportProposalsRunState {
   const t = useTranslations();
 
   const [exportId, setExportId] = useState<string | null>(null);
   const [hasTimedOut, setHasTimedOut] = useState(false);
+
+  // Reset while rendering, not in an effect, so a settled run never renders
+  // against the new selection. A run in progress keeps its controls disabled,
+  // so only a settled run sees the input change.
+  const inputKey = JSON.stringify(input);
+  const [runInputKey, setRunInputKey] = useState(inputKey);
+  if (inputKey !== runInputKey) {
+    setRunInputKey(inputKey);
+    setExportId(null);
+  }
 
   const startExport = trpc.decision.export.useMutation({
     onSuccess: ({ exportId: id }) => {
@@ -180,7 +192,7 @@ export function useExportProposalsRun({
   return {
     status: 'idle',
     isStarting: startExport.isPending,
-    start: (input) =>
+    start: () =>
       startExport.mutate({ processInstanceId, format: 'csv', ...input }),
   };
 }

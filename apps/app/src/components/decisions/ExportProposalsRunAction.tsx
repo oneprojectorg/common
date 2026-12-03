@@ -7,14 +7,10 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
-import type {
-  ExportProposalsRunInput,
-  ExportProposalsRunState,
-} from './useExportProposalsRun';
+import type { ExportProposalsRunState } from './useExportProposalsRun';
 
 interface ExportProposalsRunActionProps {
   run: ExportProposalsRunState;
-  input: ExportProposalsRunInput;
   label: string;
 }
 
@@ -22,7 +18,6 @@ interface ExportProposalsRunActionProps {
 // save dialog at an arbitrary moment is easy to miss.
 export const ExportProposalsRunAction = ({
   run,
-  input,
   label,
 }: ExportProposalsRunActionProps) => {
   if (run.status === 'unreadable') {
@@ -41,7 +36,7 @@ export const ExportProposalsRunAction = ({
     );
   }
 
-  return <StartExportButton run={run} input={input} label={label} />;
+  return <StartExportButton run={run} label={label} />;
 };
 
 // Not a toast: the toast is gone when the admin opens the file.
@@ -70,11 +65,9 @@ export const ExportTruncationNotice = ({
 
 const StartExportButton = ({
   run,
-  input,
   label,
 }: {
   run: Extract<ExportProposalsRunState, { status: 'idle' | 'running' }>;
-  input: ExportProposalsRunInput;
   label: string;
 }) => {
   const t = useTranslations();
@@ -98,7 +91,7 @@ const StartExportButton = ({
         disabled={isRunning}
         loading={run.isStarting}
         aria-busy={isRunning}
-        onClick={() => start?.(input)}
+        onClick={() => start?.()}
       >
         <LuArrowDownToLine aria-hidden />
         {isRunning ? runningLabel : label}
