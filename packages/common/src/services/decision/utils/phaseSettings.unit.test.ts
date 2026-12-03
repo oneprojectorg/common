@@ -7,6 +7,7 @@ import {
   canEditProposals,
   getPhaseReviewSettings,
   getPreviousReviewPhases,
+  getResultsDisplay,
   getVoterBudget,
   getVoterCostField,
   getVoterEnrolment,
@@ -71,6 +72,19 @@ describe('canEditProposals', () => {
     );
     expect(canEditProposals({ rules: { proposals: {} } })).toBe(false);
     expect(canEditProposals({})).toBe(false);
+  });
+});
+
+describe('getResultsDisplay', () => {
+  it('reads results.display, defaulting to the full entries', () => {
+    expect(
+      getResultsDisplay({ rules: { results: { display: 'titles' } } }),
+    ).toBe('titles');
+    expect(getResultsDisplay({ rules: { results: { display: 'full' } } })).toBe(
+      'full',
+    );
+    expect(getResultsDisplay({ rules: { results: {} } })).toBe('full');
+    expect(getResultsDisplay({})).toBe('full');
   });
 });
 

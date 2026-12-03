@@ -24,6 +24,7 @@ export {
   canEditProposals,
   getPhaseReviewSettings,
   getPreviousReviewPhases,
+  getResultsDisplay,
   getVoterCostField,
   getVoterEnrolment,
   getVoterBudget,
@@ -333,8 +334,10 @@ export {
 export {
   REVIEWS_POLICIES,
   REVIEWS_SCOPES,
+  RESULTS_DISPLAYS,
   phaseReviewSettingsSchema,
   type PhaseReviewSettings,
+  type ResultsDisplay,
   type ReviewsScope,
   type UiSchema,
   type VoterEnrolmentRule,

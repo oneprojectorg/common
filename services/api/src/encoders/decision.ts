@@ -4,6 +4,7 @@ import {
   PROCESS_NAME_MIN_LENGTH,
   proposalSearchSchema,
   PROPOSAL_TITLE_MAX_LENGTH,
+  RESULTS_DISPLAYS,
   REVIEWS_POLICIES,
   checkpointVersionSchema,
   instanceOptionalPhaseRefSchema,
@@ -108,6 +109,9 @@ const phaseRulesEncoder = z.object({
     })
     .optional(),
   reviews: phaseReviewSettingsSchema.optional(),
+  results: z
+    .object({ display: z.enum(RESULTS_DISPLAYS).optional() })
+    .optional(),
 }) satisfies z.ZodType<CommonPhaseRules>;
 
 /** Selection pipeline block encoder */
