@@ -1,3 +1,4 @@
+import type { BallotBatchSnapshot } from '@op/types/ballotBatch';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -16,30 +17,16 @@ import { processInstances } from './processInstances.sql';
 import { profiles } from './profiles.sql';
 import { taxonomyTerms } from './taxonomies.sql';
 
-export type BallotBatchSnapshot = {
-  /** The decision's name as printed. */
-  decisionName: string;
-  /** The category's name as printed; null when the ballot is not per category. */
-  categoryName: string | null;
-  /** How many rank columns the sheet has. */
-  rankCount: number;
-  /** Points for each rank, first rank first; null when the phase defines none. */
-  rankPoints: number[] | null;
-  /** The budget the sheet states, formatted; null when it states none. */
-  budget: string | null;
-  /** The rows of the sheet, in printed order. */
-  proposals: {
-    id: string;
-    shortCode: number;
-    title: string;
-    cost: string | null;
-  }[];
-};
+export type { BallotBatchSnapshot };
 
 export const decisionBallotBatches = pgTable(
   'decision_ballot_batches',
   {
     id: autoId().primaryKey(),
+    // DEFERRABLE INITIALLY DEFERRED in the migration; Drizzle cannot express
+    // it. One statement can delete the instance and null both profile keys of
+    // its batch, and the second SET NULL checks this key again. At commit the
+    // cascade has removed the batch.
     processInstanceId: uuid('process_instance_id')
       .notNull()
       .references(() => processInstances.id, {
@@ -65,7 +52,7 @@ export const decisionBallotBatches = pgTable(
         onDelete: 'set null',
       },
     ),
-    voidedAt: timestamp('voided_at', { withTimezone: true }),
+    voidedAt: timestamp('voided_at', { withTimezone: true, mode: 'string' }),
     voidedByProfileId: uuid('voided_by_profile_id').references(
       () => profiles.id,
       {
