@@ -11,9 +11,9 @@ import { useTranslations } from '@/lib/i18n';
 import { ButtonLink } from '@/components/ButtonLink';
 
 import {
-  ExportProposalsRun,
   type ExportProposalsRunState,
-} from './ExportProposalsRun';
+  useExportProposalsRun,
+} from './useExportProposalsRun';
 
 export interface ExportProposalsButtonProps {
   processInstanceId: string;
@@ -34,38 +34,31 @@ export interface ExportProposalsButtonProps {
 
 /**
  * React component for the admin-only CSV export of every non-draft proposal in
- * the current phase, as one button that follows the run.
- *
- * It does not follow the list's filters, so two admins get the same file from
- * the same button. The file covers the current phase, not the instance's whole
- * history.
- *
- * The file is offered as an explicit link, not an automatic download, because
- * it arrives in the background and a save dialog at an arbitrary moment is easy
- * to miss.
+ * the current phase. It ignores the list's filters, so two admins get the same
+ * file from the same button.
  */
 export const ExportProposalsButton = ({
   processInstanceId,
   isListEmpty,
   reviewFields,
   label,
-}: ExportProposalsButtonProps) => (
-  <ExportProposalsRun processInstanceId={processInstanceId}>
-    {(run) =>
-      run.status === 'unreadable' ? (
-        <ExportStatusUnreadableButton onRetry={run.retry} />
-      ) : (
-        <ExportProposalsButtonContent
-          run={run}
-          processInstanceId={processInstanceId}
-          isListEmpty={isListEmpty}
-          reviewFields={reviewFields}
-          label={label}
-        />
-      )
-    }
-  </ExportProposalsRun>
-);
+}: ExportProposalsButtonProps) => {
+  const run = useExportProposalsRun({ processInstanceId });
+
+  if (run.status === 'unreadable') {
+    return <ExportStatusUnreadableButton onRetry={run.retry} />;
+  }
+
+  return (
+    <ExportProposalsButtonContent
+      run={run}
+      processInstanceId={processInstanceId}
+      isListEmpty={isListEmpty}
+      reviewFields={reviewFields}
+      label={label}
+    />
+  );
+};
 
 /**
  * React component for the settled state of an export: the download link, or a
@@ -173,14 +166,6 @@ const CompletedExportAction = ({
   );
 };
 
-/**
- * React component for every state of the run except `unreadable`: the idle and
- * running button, or the settled download control.
- *
- * @param isListEmpty - The phase holds no proposals, so the button stays
- *   disabled. See {@link ExportProposalsButtonProps} for why this is not the
- *   filtered count.
- */
 const ExportProposalsButtonContent = ({
   run,
   processInstanceId,
@@ -270,10 +255,6 @@ const ExportProposalsButtonContent = ({
   );
 };
 
-/**
- * React component for the control shown when the run's status cannot be read.
- * Retrying remounts the run at idle.
- */
 const ExportStatusUnreadableButton = ({ onRetry }: { onRetry: () => void }) => {
   const t = useTranslations();
 
