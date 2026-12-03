@@ -101,6 +101,7 @@ export function PhaseFormEditor({
   const [settingsOpenId, setSettingsOpenId] = useState<string | null>(null);
   const [focusSwitchOf, setFocusSwitchOf] = useState<string | null>(null);
   const clearFocusSwitch = useCallback(() => setFocusSwitchOf(null), []);
+  const addFieldRef = useRef<HTMLButtonElement>(null);
   const fields = getFormFields(form);
   const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
   const hasBudget = getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined;
@@ -135,6 +136,7 @@ export function PhaseFormEditor({
   const remove = (id: string) => {
     edit((current) => removeField(current, id));
     setCheckedIds((current) => withMember(current, id, false));
+    addFieldRef.current?.focus();
   };
 
   const retype = (id: string, type: FieldType) => {
@@ -292,15 +294,15 @@ export function PhaseFormEditor({
                     onNewComplete={clearNewField}
                     onBlur={markChecked}
                     isSettingsOpen={settingsOpenId === field.id}
-                    onSettingsOpenChange={(isOpen) =>
-                      setSettingsOpenId((current) =>
-                        isOpen
-                          ? field.id
-                          : current === field.id
-                            ? null
-                            : current,
-                      )
-                    }
+                    onSettingsOpenChange={(isOpen) => {
+                      if (isOpen) {
+                        setSettingsOpenId(field.id);
+                      } else {
+                        setSettingsOpenId((current) =>
+                          current === field.id ? null : current,
+                        );
+                      }
+                    }}
                     isSettingsFocusHeld={field.id === focusSwitchOf}
                     settings={
                       <AdminFieldSettings
@@ -378,7 +380,7 @@ export function PhaseFormEditor({
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button variant="outline" className="w-full">
+                <Button ref={addFieldRef} variant="outline" className="w-full">
                   <LuPlus aria-hidden />
                   {t('decisions.processBuilder.addFieldAction')}
                 </Button>

@@ -96,13 +96,6 @@ export function AdminFieldItem({
       </div>
       <AccordionContent className="flex flex-col gap-3 ps-13 pe-4 pt-3 sm:pe-10">
         {children}
-        <div aria-live="polite" className="flex flex-col gap-1 empty:hidden">
-          {errors.map((error) => (
-            <p key={error} className="text-destructive">
-              {t(error)}
-            </p>
-          ))}
-        </div>
         <Separator className="mt-4" />
         <div className="mt-1 flex items-center justify-between gap-3">
           {settings ? (
@@ -124,6 +117,9 @@ export function AdminFieldItem({
               </PopoverTrigger>
               <PopoverContent
                 align="start"
+                aria-label={t('decisions.processAdmin.fieldSettingsFor', {
+                  field: label,
+                })}
                 className="w-80"
                 initialFocus={isSettingsFocusHeld ? false : undefined}
               >
@@ -146,6 +142,16 @@ export function AdminFieldItem({
           </Button>
         </div>
       </AccordionContent>
+      <div
+        aria-live="polite"
+        className="flex flex-col gap-1 ps-13 pe-4 pb-3 empty:hidden"
+      >
+        {errors.map((error) => (
+          <p key={error} className="text-destructive">
+            {t(error)}
+          </p>
+        ))}
+      </div>
     </AccordionItem>
   );
 }
