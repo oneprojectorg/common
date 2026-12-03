@@ -81,7 +81,11 @@ const {
         };
       }, []);
 
-      const run = (input: unknown, call: Callbacks, promise: Callbacks = {}) => {
+      const run = (
+        input: unknown,
+        call: Callbacks,
+        promise: Callbacks = {},
+      ) => {
         mutate(input, call);
         setVariables(input);
         setIsPending(true);
