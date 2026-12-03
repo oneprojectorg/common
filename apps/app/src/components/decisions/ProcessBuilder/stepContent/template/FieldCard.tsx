@@ -121,7 +121,9 @@ export function FieldCard({
   // value → label map so base-ui `SelectValue` shows the type label, not the
   // raw stored type key.
   const typeOptions = fieldTypes
-    ? FIELD_TYPE_OPTIONS.filter((opt) => fieldTypes.includes(opt.type))
+    ? FIELD_TYPE_OPTIONS.filter(
+        (opt) => fieldTypes.includes(opt.type) || opt.type === field.fieldType,
+      )
     : FIELD_TYPE_OPTIONS;
   const typeItems = Object.fromEntries(
     typeOptions.map((opt) => [opt.type, t(opt.labelKey)]),

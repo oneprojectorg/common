@@ -1791,6 +1791,25 @@ describe('ProcessAdminPhasePage', () => {
     expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
+  it('saves other changes without the form, even when the inherited form has a broken field', () => {
+    query.decisionForm = {
+      ...form,
+      properties: {
+        ...form.properties,
+        goal: { type: 'string', title: '', 'x-format': 'short-text' },
+      },
+    };
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    rename('Submissions', 'Applications');
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      { phaseId: 'row-review', name: 'Applications' },
+    ]);
+  });
+
   it('only lists the form of a phase the live process has left', () => {
     query.status = 'published';
     query.currentStateId = 'vote';
