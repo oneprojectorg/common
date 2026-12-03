@@ -1,5 +1,7 @@
+export * from './answerVotingQuestion';
 export * from './constants';
 export * from './text';
+export * from './votingAssistantTools';
 export * from './formatSmsDecisionInfo';
 export * from './formatSmsDecisionList';
 export * from './parseProposalCodes';
