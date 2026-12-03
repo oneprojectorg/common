@@ -165,8 +165,8 @@ const assertSingleValidFormSchema = (
 ): PhaseFormSchemaInput => {
   const [formSchema, ...others] = formSchemaUpdates;
   if (!formSchema || others.length > 0) {
-    throw new ValidationError('A phase has exactly one form', {
-      formSchemas: 'Send one form',
+    throw new ValidationError('A phase supports only one form for now', {
+      formSchemas: 'Send exactly one form',
     });
   }
 
