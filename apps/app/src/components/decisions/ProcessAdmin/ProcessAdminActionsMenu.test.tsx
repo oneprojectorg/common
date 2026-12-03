@@ -208,7 +208,7 @@ describe('ProcessAdminActionsMenu', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it('says the process has launched and closes when the server refuses the delete', async () => {
+  it('says the process is no longer a draft and closes when the server refuses the delete', async () => {
     const user = renderMenu({ status: ProcessStatus.DRAFT });
 
     await openDelete(user);
@@ -216,9 +216,10 @@ describe('ProcessAdminActionsMenu', () => {
     act(() => deletion.hook.onError({ data: { httpStatus: 409 } }));
 
     expect(toast.error).toHaveBeenCalledWith(
-      'This process has launched, so it can no longer be deleted.',
+      'This process is no longer a draft, so it can’t be deleted.',
     );
-    expect(invalidateDecision).toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(invalidateDecision).toHaveBeenCalledWith({ slug: 'spring-grants' });
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 
@@ -299,7 +300,11 @@ function menu({
 
   return (
     <NextIntlClientProvider locale="en" messages={en}>
-      <ProcessAdminActionsMenu name="Spring grants" instance={instance} />
+      <ProcessAdminActionsMenu
+        slug="spring-grants"
+        name="Spring grants"
+        instance={instance}
+      />
     </NextIntlClientProvider>
   );
 }

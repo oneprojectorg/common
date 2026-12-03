@@ -248,7 +248,9 @@ describe.concurrent('deleteDecision', () => {
         caller.decision.deleteDecision({
           instanceId: setup.instance.instance.id,
         }),
-      ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+      ).rejects.toMatchObject({
+        cause: { name: 'ConflictError', statusCode: 409 },
+      });
 
       const kept = await db.query.processInstances.findFirst({
         where: { id: setup.instance.instance.id },
