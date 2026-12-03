@@ -1,0 +1,448 @@
+import { mockCollab } from '@op/collab/testing';
+import { parseProposalData } from '@op/common';
+import { TestDecisionsDataManager } from '@op/common/testing';
+import { db } from '@op/db/client';
+import { profiles } from '@op/db/schema';
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+
+import {
+  INSIDE_DISTRICT_FIVE,
+  INSIDE_DISTRICT_SEVEN,
+  ballotBatchGatingCells,
+  createBallotDistricts,
+  createBallotMemberCaller,
+  setupBallotDecision,
+} from '../../../test/helpers/ballotBatchTestUtils';
+import { describeDecisionAccessTierGating } from '../../../test/helpers/gating/decision';
+
+const THREE_PROPOSALS = [
+  { title: 'Crosswalk lighting', budget: 85_000 },
+  { title: 'Rec center hours', budget: 240_000 },
+  { title: 'Tree planting', budget: 150_000 },
+];
+
+const readBatches = (instanceId: string) =>
+  db.query.decisionBallotBatches.findMany({
+    where: { processInstanceId: instanceId },
+    orderBy: { firstSheetNumber: 'asc' },
+  });
+
+const readNextSheetNumber = async (instanceId: string) => {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: instanceId },
+    columns: { nextBallotSheetNumber: true },
+  });
+  return instance?.nextBallotSheetNumber;
+};
+
+describeDecisionAccessTierGating(
+  'createBallotBatch',
+  ballotBatchGatingCells((caller, { instanceId }) =>
+    caller.decision.createBallotBatch({
+      processInstanceId: instanceId,
+      locale: 'en',
+      count: 1,
+    }),
+  ),
+);
+
+describe.concurrent('createBallotBatch', () => {
+  it('refuses a member who does not administer the decision and takes no sheet number', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const decision = await setupBallotDecision(testData, {
+      proposals: THREE_PROPOSALS,
+    });
+    const memberCaller = await createBallotMemberCaller(testData, decision);
+
+    await expect(
+      memberCaller.decision.createBallotBatch({
+        processInstanceId: decision.instanceId,
+        locale: 'en',
+        count: 10,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+
+    expect(await readBatches(decision.instanceId)).toEqual([]);
+    expect(await readNextSheetNumber(decision.instanceId)).toBe(1);
+  });
+
+  it('numbers the sheets of each batch after the last batch and stores what they show', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, proposals, adminCaller } =
+      await setupBallotDecision(testData, {
+        proposals: THREE_PROPOSALS,
+        budget: 1_000_000,
+      });
+
+    const first = await adminCaller.decision.createBallotBatch({
+      processInstanceId: instanceId,
+      locale: 'es',
+      count: 50,
+    });
+    const second = await adminCaller.decision.createBallotBatch({
+      processInstanceId: instanceId,
+      locale: 'en',
+      count: 1,
+    });
+
+    expect(first.batch).toMatchObject({
+      processInstanceId: instanceId,
+      firstSheetNumber: 1,
+      lastSheetNumber: 50,
+      categoryName: null,
+      locale: 'es',
+      voidedAt: null,
+    });
+    expect(second.batch).toMatchObject({
+      firstSheetNumber: 51,
+      lastSheetNumber: 51,
+      locale: 'en',
+    });
+    expect(await readNextSheetNumber(instanceId)).toBe(52);
+
+    const decisionProfile = await db.query.profiles.findFirst({
+      where: { id: setup.instance.profileId },
+      columns: { name: true, slug: true },
+    });
+    expect(first.snapshot).toEqual({
+      decisionName: decisionProfile?.name,
+      categoryName: null,
+      // Five ranks are allowed, but the ballot has three proposals to rank.
+      rankCount: 3,
+      rankPoints: [5, 4, 3],
+      budget: '$1,000,000',
+      proposals: [
+        {
+          id: proposals[0]?.id,
+          shortCode: 101,
+          title: 'Crosswalk lighting',
+          cost: '$85,000',
+        },
+        {
+          id: proposals[1]?.id,
+          shortCode: 102,
+          title: 'Rec center hours',
+          cost: '$240,000',
+        },
+        {
+          id: proposals[2]?.id,
+          shortCode: 103,
+          title: 'Tree planting',
+          cost: '$150,000',
+        },
+      ],
+    });
+    // The test setup mocks the app's base URL away, so only the path is fixed.
+    expect(first.decisionUrl).toMatch(
+      new RegExp(`/decisions/${decisionProfile?.slug}$`),
+    );
+    expect(first.logoUrl).toBeNull();
+
+    const admin = await db.query.users.findFirst({
+      where: { authUserId: setup.user.id },
+      columns: { profileId: true },
+    });
+    const [storedFirst, storedSecond] = await readBatches(instanceId);
+    expect(storedFirst).toMatchObject({
+      id: first.batch.id,
+      phaseId: 'voting',
+      taxonomyTermId: null,
+      locale: 'es',
+      firstSheetNumber: 1,
+      lastSheetNumber: 50,
+      snapshot: first.snapshot,
+      printedByProfileId: admin?.profileId,
+      voidedAt: null,
+      voidedByProfileId: null,
+    });
+    expect(first.batch.printedByProfileId).toBe(admin?.profileId);
+    expect(storedSecond?.id).toBe(second.batch.id);
+  });
+
+  it('gives batches created at the same time ranges that do not overlap', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
+      proposals: THREE_PROPOSALS,
+    });
+    const counts = [7, 3, 20, 1, 12];
+
+    const created = await Promise.all(
+      counts.map((count) =>
+        adminCaller.decision.createBallotBatch({
+          processInstanceId: instanceId,
+          locale: 'en',
+          count,
+        }),
+      ),
+    );
+
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    const numbers = created.flatMap(({ batch }) =>
+      Array.from(
+        { length: batch.lastSheetNumber - batch.firstSheetNumber + 1 },
+        (_, index) => batch.firstSheetNumber + index,
+      ),
+    );
+    expect(
+      created.map(
+        ({ batch }) => batch.lastSheetNumber - batch.firstSheetNumber + 1,
+      ),
+    ).toEqual(counts);
+    expect(new Set(numbers).size).toBe(total);
+    expect(Math.min(...numbers)).toBe(1);
+    expect(Math.max(...numbers)).toBe(total);
+    expect(await readNextSheetNumber(instanceId)).toBe(total + 1);
+  });
+
+  it('keeps the printed list when a proposal is edited after the print', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, proposals, adminCaller } = await setupBallotDecision(
+      testData,
+      { proposals: THREE_PROPOSALS },
+    );
+    const created = await adminCaller.decision.createBallotBatch({
+      processInstanceId: instanceId,
+      locale: 'en',
+      count: 2,
+    });
+
+    const edited = proposals[0];
+    if (!edited) {
+      throw new Error('The decision has no proposal to edit');
+    }
+    const { collaborationDocId } = parseProposalData(edited.proposalData);
+    if (!collaborationDocId) {
+      throw new Error('The proposal has no collaboration document');
+    }
+    await db
+      .update(profiles)
+      .set({ name: 'Crosswalk lighting, phase two' })
+      .where(eq(profiles.id, edited.profileId));
+    mockCollab.setDocFragments(collaborationDocId, {
+      title: 'Crosswalk lighting, phase two',
+      budget: JSON.stringify({ amount: 99_000, currency: 'USD' }),
+    });
+
+    const [stored] = await readBatches(instanceId);
+    expect(stored?.snapshot).toEqual(created.snapshot);
+    expect(stored?.snapshot.proposals[0]).toMatchObject({
+      title: 'Crosswalk lighting',
+      cost: '$85,000',
+    });
+    // The live ballot did change, so the stored list is a copy and not a view.
+    const preview = await adminCaller.decision.getBallotSheetPreview({
+      processInstanceId: instanceId,
+    });
+    expect(preview.proposals[0]).toMatchObject({
+      title: 'Crosswalk lighting, phase two',
+      cost: '$99,000',
+    });
+  });
+
+  it('refuses while the selection into the voting phase awaits approval', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
+      proposals: THREE_PROPOSALS,
+      needsApproval: true,
+    });
+
+    await expect(
+      adminCaller.decision.createBallotBatch({
+        processInstanceId: instanceId,
+        locale: 'en',
+        count: 5,
+      }),
+    ).rejects.toMatchObject({
+      cause: {
+        name: 'BallotPrintUnavailableError',
+        blocker: 'selection_unconfirmed',
+        statusCode: 409,
+      },
+    });
+
+    expect(await readBatches(instanceId)).toEqual([]);
+    expect(await readNextSheetNumber(instanceId)).toBe(1);
+  });
+
+  it('refuses a ballot that has no proposals', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
+      proposals: [],
+    });
+
+    await expect(
+      adminCaller.decision.createBallotBatch({
+        processInstanceId: instanceId,
+        locale: 'en',
+        count: 5,
+      }),
+    ).rejects.toMatchObject({
+      cause: { name: 'BallotPrintUnavailableError', blocker: 'no_proposals' },
+    });
+    expect(await readBatches(instanceId)).toEqual([]);
+  });
+
+  it('prints the ballot of one category when the phase has a ballot for each', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    let districts:
+      | Awaited<ReturnType<typeof createBallotDistricts>>
+      | undefined;
+    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
+      enrolment: { attestation: 'I live in the district.', boundary: true },
+      budget: 1_000_000,
+      beforeProposals: async ({ profileId }) => {
+        districts = await createBallotDistricts({
+          profileId,
+          label: task.id,
+          onTestFinished,
+        });
+      },
+      proposals: [
+        {
+          title: 'Crosswalk lighting',
+          budget: 85_000,
+          location: INSIDE_DISTRICT_FIVE,
+        },
+        {
+          title: 'Rec center hours',
+          budget: 240_000,
+          location: INSIDE_DISTRICT_SEVEN,
+        },
+        {
+          title: 'Tree planting',
+          budget: 150_000,
+          location: INSIDE_DISTRICT_FIVE,
+        },
+      ],
+    });
+    if (!districts) {
+      throw new Error('The districts were not created');
+    }
+
+    const created = await adminCaller.decision.createBallotBatch({
+      processInstanceId: instanceId,
+      taxonomyTermId: districts.five.id,
+      locale: 'en',
+      count: 4,
+    });
+
+    expect(created.batch.categoryName).toBe(districts.five.name);
+    expect(created.snapshot).toMatchObject({
+      categoryName: districts.five.name,
+      rankCount: 2,
+      rankPoints: [5, 4],
+      // The pipeline spends one budget over every category.
+      budget: null,
+    });
+    expect(
+      created.snapshot.proposals.map(({ shortCode, title }) => [
+        shortCode,
+        title,
+      ]),
+    ).toEqual([
+      [101, 'Crosswalk lighting'],
+      [103, 'Tree planting'],
+    ]);
+    const [stored] = await readBatches(instanceId);
+    expect(stored?.taxonomyTermId).toBe(districts.five.id);
+
+    await expect(
+      adminCaller.decision.createBallotBatch({
+        processInstanceId: instanceId,
+        locale: 'en',
+        count: 4,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+    expect(await readBatches(instanceId)).toHaveLength(1);
+  });
+
+  it('refuses a category when the phase has one ballot for the whole decision', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    let districts:
+      | Awaited<ReturnType<typeof createBallotDistricts>>
+      | undefined;
+    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
+      beforeProposals: async ({ profileId }) => {
+        districts = await createBallotDistricts({
+          profileId,
+          label: task.id,
+          onTestFinished,
+        });
+      },
+      proposals: [
+        { title: 'Crosswalk lighting', location: INSIDE_DISTRICT_FIVE },
+      ],
+    });
+    if (!districts) {
+      throw new Error('The districts were not created');
+    }
+
+    await expect(
+      adminCaller.decision.createBallotBatch({
+        processInstanceId: instanceId,
+        taxonomyTermId: districts.five.id,
+        locale: 'en',
+        count: 1,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+    expect(await readBatches(instanceId)).toEqual([]);
+  });
+
+  it('accepts 500 sheets in one batch and refuses a count outside 1 to 500', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
+      proposals: THREE_PROPOSALS,
+    });
+
+    for (const count of [0, 501, 2.5]) {
+      await expect(
+        adminCaller.decision.createBallotBatch({
+          processInstanceId: instanceId,
+          locale: 'en',
+          count,
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    }
+    expect(await readNextSheetNumber(instanceId)).toBe(1);
+
+    const created = await adminCaller.decision.createBallotBatch({
+      processInstanceId: instanceId,
+      locale: 'en',
+      count: 500,
+    });
+
+    expect(created.batch).toMatchObject({
+      firstSheetNumber: 1,
+      lastSheetNumber: 500,
+    });
+    expect(await readNextSheetNumber(instanceId)).toBe(501);
+  });
+});
