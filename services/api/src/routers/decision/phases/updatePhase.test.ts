@@ -278,6 +278,33 @@ describe.concurrent('updatePhase', () => {
     expect(await countTerms(label)).toBe(1);
   });
 
+  it('creates a taxonomy term for each category a saved form row offers', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { adminCaller, initial } = await setupDecision(task, onTestFinished);
+    const label = await createCategoryLabel(onTestFinished);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: initial.id,
+      data: {
+        formSchemas: [
+          {
+            schema: {
+              ...entrySchema,
+              properties: {
+                ...entrySchema.properties,
+                category: buildCategorySchema([label]),
+              },
+            },
+          },
+        ],
+      },
+    });
+
+    expect(await countTerms(label)).toBe(1);
+  });
+
   it('creates no term for choices outside a category field', async ({
     task,
     onTestFinished,
