@@ -12,9 +12,7 @@ import { NotFoundError } from '../../../utils';
 import { confirmCategoryDevelopment } from './confirmCategoryDevelopment';
 import { getCategoryAssignmentReceipt } from './getCategoryAssignmentReceipt';
 
-// Not concurrent: two parallel `createDevelopPhaseSetup` calls collide on a
-// proposal slug.
-describe('getCategoryAssignmentReceipt', () => {
+describe.concurrent('getCategoryAssignmentReceipt', () => {
   it('counts the confirmed assignments of the category for the phase and ignores rows with no phase', async ({
     task,
     onTestFinished,
