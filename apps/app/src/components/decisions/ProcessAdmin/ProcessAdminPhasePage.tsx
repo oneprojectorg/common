@@ -228,8 +228,13 @@ function PhaseEditor({
     });
   };
   const [isConfirmingForm, setIsConfirmingForm] = useState(false);
-  const needsFormConfirm =
-    isFormInUse && draft.canEditForm && draft.dirtyFields.includes('form');
+  const requestSave = () => {
+    if (isFormInUse && draft.dirtyFields.includes('form')) {
+      setIsConfirmingForm(true);
+    } else {
+      save();
+    }
+  };
   const isManualReview =
     kind === 'Review' &&
     isCurrentPhase &&
@@ -259,7 +264,7 @@ function PhaseEditor({
           <Button
             disabled={!draft.isDirty || isFormIncomplete}
             loading={draft.isSaving}
-            onClick={needsFormConfirm ? () => setIsConfirmingForm(true) : save}
+            onClick={requestSave}
           >
             {isDraft ? tShared('Save') : tShared('Update')}
           </Button>
