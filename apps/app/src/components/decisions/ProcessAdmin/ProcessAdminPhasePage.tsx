@@ -16,7 +16,7 @@ import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { useLinkStatus } from 'next/link';
 import { usePostHog } from 'posthog-js/react';
-import { Suspense, type ReactNode, useEffect, useState } from 'react';
+import { Suspense, type ReactNode, useEffect, useRef, useState } from 'react';
 import { LuArrowLeft, LuLock } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -230,9 +230,15 @@ function PhaseEditor({
         : undefined,
     });
   };
+  const updateButtonRef = useRef<HTMLButtonElement>(null);
   const [isConfirmingForm, setIsConfirmingForm] = useState(false);
+  const needsFormConfirm = isFormInUse && draft.dirtyFields.includes('form');
+  // A refresh can lock the phase or land the change while the dialog is open.
+  if (isConfirmingForm && !needsFormConfirm) {
+    setIsConfirmingForm(false);
+  }
   const requestSave = () => {
-    if (isFormInUse && draft.dirtyFields.includes('form')) {
+    if (needsFormConfirm) {
       setIsConfirmingForm(true);
     } else {
       save();
@@ -266,6 +272,7 @@ function PhaseEditor({
             {saveState}
           </p>
           <Button
+            ref={updateButtonRef}
             disabled={!draft.isDirty || isFormIncomplete}
             loading={draft.isSaving}
             onClick={requestSave}
@@ -276,6 +283,7 @@ function PhaseEditor({
             open={isConfirmingForm}
             onOpenChange={setIsConfirmingForm}
             onConfirm={save}
+            returnFocusRef={updateButtonRef}
           />
         </div>
       }
