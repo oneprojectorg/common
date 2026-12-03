@@ -71,6 +71,9 @@ export function PhasePeopleCard({
   const inviteButtonRef = useRef<HTMLButtonElement>(null);
   const [dialog, setDialog] = useState<'invite' | 'copy' | null>(null);
   const [status, setStatus] = useState<ReactNode>(null);
+  if (disabled && dialog !== null) {
+    setDialog(null);
+  }
   const { isInviteOnly, invitees } = people;
   const sources = otherPhases.flatMap((phase) => {
     const source = people.getPeople(phase.phaseId);
@@ -191,23 +194,30 @@ export function PhasePeopleCard({
         </p>
       </CardContent>
       <PhaseInviteDialog
-        open={dialog === 'invite' && !disabled}
+        open={dialog === 'invite'}
         onOpenChange={(open) => setDialog(open ? 'invite' : null)}
         title={actionLabel}
         takenEmails={takenEmails}
-        onInvite={people.invite}
+        onInvite={(person) => {
+          if (!disabled) {
+            people.invite(person);
+          }
+        }}
       />
       <PhaseCopyInviteesDialog
-        open={dialog === 'copy' && !disabled}
+        open={dialog === 'copy'}
         onOpenChange={(open) => setDialog(open ? 'copy' : null)}
         sources={sources}
         onCopy={(source) => {
+          if (disabled) {
+            return;
+          }
           const count = people.copyFrom(source.phaseId);
           setDialog(null);
           setStatus(
             t.rich('inviteesCopiedStatus', {
               count,
-              phaseName: source.name ?? source.phaseId,
+              phaseName: source.name || source.phaseId,
               bdi,
             }),
           );

@@ -1976,6 +1976,7 @@ describe('ProcessAdminPhasePage people tab', () => {
       }),
       'NEW@example.org',
     );
+    expect(await screen.findByText('No results')).toBeTruthy();
     expect(
       screen.queryByRole('option', { name: 'Invite NEW@example.org' }),
     ).toBeNull();

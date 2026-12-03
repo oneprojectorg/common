@@ -59,20 +59,21 @@ export function usePhaseInvitees({
     newcomers: Pick<PhaseInvitee, 'email' | 'name' | 'profile'>[],
   ): number => {
     const at = new Date().toISOString();
-    const known = new Set(people.invitees.map((invitee) => invitee.email));
-    const added = newcomers
-      .map((person) => ({
-        ...person,
-        email: person.email.toLowerCase(),
-        status: 'invited' as const,
-        at,
-      }))
-      .filter((person) => !known.has(person.email));
-    update(key, (current) => ({
-      ...current,
-      invitees: [...current.invitees, ...added],
-    }));
-    return added.length;
+    let addedCount = 0;
+    update(key, (current) => {
+      const known = new Set(current.invitees.map((invitee) => invitee.email));
+      const added = newcomers.flatMap((person) => {
+        const email = person.email.toLowerCase();
+        if (known.has(email)) {
+          return [];
+        }
+        known.add(email);
+        return [{ ...person, email, status: 'invited' as const, at }];
+      });
+      addedCount = added.length;
+      return { ...current, invitees: [...current.invitees, ...added] };
+    });
+    return addedCount;
   };
 
   return {

@@ -128,7 +128,7 @@ export function PhaseCopyInviteesDialog({
                     dir="auto"
                     className="truncate font-strong ltr:text-left rtl:text-right"
                   >
-                    {source.name ?? source.phaseId}
+                    {source.name || source.phaseId}
                   </span>
                   <span className="font-normal text-muted-foreground">
                     {t('phaseInviteeCount', { count: source.count })}
