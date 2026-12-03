@@ -63,6 +63,8 @@ const mockPlatformAdminEmails = {
   },
 };
 
+vi.mock('@op/cache', async () => (await import('./mocks/cache')).cacheMock());
+
 // Mock the event system to avoid Inngest API calls in tests
 vi.mock('@op/events', async () =>
   (await import('./mocks/events')).eventsMock(),
