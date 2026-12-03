@@ -17,7 +17,7 @@ const content: BallotSheetContent = {
   ],
 };
 
-const loadFont = vi.fn(async () => []);
+const loadFont = vi.fn(async (_font: string, _text: string) => []);
 
 // The sheets suspend on their dictionary, and a synchronous `act` never retries.
 const renderSuspended = (element: ReactElement) =>
@@ -62,11 +62,15 @@ describe('BallotSheets', () => {
     expect(container?.getAttribute('dir')).toBe('ltr');
     expect(
       [...(container?.querySelectorAll('.ballot-sheet') ?? [])].map(
-        (sheet) => sheet.querySelector('footer p:last-child')?.textContent,
+        (sheet) =>
+          sheet.querySelector('.ballot-sheet-sheet-number')?.textContent,
       ),
     ).toEqual(['N° 000127', 'N° 000128', 'N° 000129']);
     expect(container?.querySelector('h2')?.textContent).toBe('Comment voter');
-    expect(loadFont).toHaveBeenCalled();
+    // The digits are set in the E-13B face, so its load is part of the wait.
+    expect(
+      loadFont.mock.calls.some(([, text]) => text.includes('000127')),
+    ).toBe(true);
   });
 
   it('lays the sheets out right to left in Arabic', async () => {
