@@ -92,7 +92,6 @@ function AppTopBar({
           ) : null}
           {process ? (
             <ProcessAdminActionsMenu
-              slug={slug}
               name={process.name}
               instance={process.instance}
             />
@@ -132,11 +131,7 @@ function DraftTopBar({
             <ProcessAdminsDialog profileId={instance.profileId} />
           ) : null}
           <ProcessAdminLaunchButton slug={slug} instance={instance} />
-          <ProcessAdminActionsMenu
-            slug={slug}
-            name={name}
-            instance={instance}
-          />
+          <ProcessAdminActionsMenu name={name} instance={instance} />
         </div>
       </div>
     </header>
