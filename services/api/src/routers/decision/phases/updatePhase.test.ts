@@ -3,6 +3,7 @@ import {
   type PhaseData,
   type ProposalTemplateSchema,
   buildCategorySchema,
+  categoryTermUri,
 } from '@op/common';
 import {
   TestDecisionsDataManager,
@@ -264,13 +265,12 @@ describe.concurrent('updatePhase', () => {
     const { phase, adminCaller } = await setupPhase(task, onTestFinished);
     const label = createCategoryLabel(onTestFinished);
 
-    const save = () =>
-      adminCaller.decision.updatePhase({
+    for (const variant of [label, ` ${label.toUpperCase()} `]) {
+      await adminCaller.decision.updatePhase({
         phaseId: phase.id,
-        data: { proposalTemplate: categoryForm(label) },
+        data: { proposalTemplate: categoryForm(variant) },
       });
-    await save();
-    await save();
+    }
 
     expect(await countTerms(label)).toBe(1);
   });
@@ -1474,14 +1474,21 @@ const createCategoryLabel = (
 ) => {
   const label = `Parks ${randomUUID()}`;
   onTestFinished(async () => {
-    await db.delete(taxonomyTerms).where(eq(taxonomyTerms.label, label));
+    await db
+      .delete(taxonomyTerms)
+      .where(eq(taxonomyTerms.termUri, categoryTermUri(label)));
   });
   return label;
 };
 
+// Terms are unique by slug, so a duplicate would share the slug, not the label.
 const countTerms = async (label: string) =>
-  (await db.select().from(taxonomyTerms).where(eq(taxonomyTerms.label, label)))
-    .length;
+  (
+    await db
+      .select()
+      .from(taxonomyTerms)
+      .where(eq(taxonomyTerms.termUri, categoryTermUri(label)))
+  ).length;
 
 // Ajv's meta-schema rejects a negative minLength. A fresh object per call:
 // Ajv caches a schema object before checking it, so a reused one passes.
