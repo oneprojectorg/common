@@ -1,5 +1,5 @@
 import { invalidate } from '@op/cache';
-import { and, db, eq, isNull } from '@op/db/client';
+import { db, eq } from '@op/db/client';
 import { type UserLocale, users } from '@op/db/schema';
 
 import { NotFoundError, ValidationError } from '../../utils/error';
@@ -38,45 +38,6 @@ export const getUserLocale = async ({
   }
 
   return row.locale ?? DEFAULT_LOCALE;
-};
-
-export const applyInitialUserLocale = async ({
-  authUserId,
-  locale,
-}: {
-  authUserId: string;
-  locale: string;
-}): Promise<{ applied: boolean; locale: SupportedLocale }> => {
-  if (!isSupportedLocale(locale)) {
-    throw new ValidationError(`Unsupported locale: ${locale}`);
-  }
-
-  const [updated] = await db
-    .update(users)
-    .set({ locale })
-    .where(and(eq(users.authUserId, authUserId), isNull(users.locale)))
-    .returning({ locale: users.locale });
-
-  if (updated) {
-    await invalidate({ type: 'user', params: [authUserId] });
-    return { applied: true, locale };
-  }
-
-  const row = await db.query.users.findFirst({
-    where: { authUserId },
-    columns: { locale: true },
-  });
-
-  if (!row) {
-    throw new NotFoundError('User not found');
-  }
-
-  if (row.locale === locale) {
-    await invalidate({ type: 'user', params: [authUserId] });
-    return { applied: true, locale };
-  }
-
-  return { applied: false, locale: row.locale ?? DEFAULT_LOCALE };
 };
 
 export const setUserLocale = async ({
