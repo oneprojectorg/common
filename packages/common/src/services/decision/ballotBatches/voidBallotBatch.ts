@@ -32,7 +32,7 @@ export const voidBallotBatch = async ({
   const [voided] = await db
     .update(decisionBallotBatches)
     .set({
-      voidedAt: new Date(),
+      voidedAt: new Date().toISOString(),
       voidedByProfileId: await getIndividualProfileId(authUserId),
     })
     .where(

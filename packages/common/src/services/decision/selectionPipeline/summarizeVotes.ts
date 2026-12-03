@@ -26,12 +26,13 @@ export function summarizeVotes(
       rankedVoteCount++;
     }
 
-    const voteData = vote.voteData as Record<string, unknown> | null;
-    if (voteData?.approved === true || voteData?.vote === 'approve') {
+    const approved = readKey(vote.voteData, 'approved');
+    const choice = readKey(vote.voteData, 'vote');
+    if (approved === true || choice === 'approve') {
       approvalCount++;
-    } else if (voteData?.approved === false || voteData?.vote === 'reject') {
+    } else if (approved === false || choice === 'reject') {
       rejectionCount++;
-    } else if (voteData?.vote === 'abstain') {
+    } else if (choice === 'abstain') {
       abstainCount++;
     }
   }
@@ -47,4 +48,10 @@ export function summarizeVotes(
     rankCounts,
     rankedVoteCount,
   };
+}
+
+function readKey(voteData: unknown, key: 'approved' | 'vote'): unknown {
+  return voteData !== null && typeof voteData === 'object' && key in voteData
+    ? Object.getOwnPropertyDescriptor(voteData, key)?.value
+    : undefined;
 }

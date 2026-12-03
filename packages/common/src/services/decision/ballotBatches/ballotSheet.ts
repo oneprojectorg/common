@@ -1,4 +1,11 @@
-import { and, asc, db, eq, isNotNull } from '@op/db/client';
+import {
+  type DbClient,
+  and,
+  asc,
+  db as defaultDb,
+  eq,
+  isNotNull,
+} from '@op/db/client';
 import {
   type BallotBatchSnapshot,
   decisionBoundaries,
@@ -52,8 +59,10 @@ export interface BallotCategoryScope {
 /** What the phase needs before a sheet can be drawn; proposals are counted apart. */
 export async function getBallotPrintRules({
   instance,
+  db = defaultDb,
 }: {
-  instance: BallotInstance;
+  instance: Pick<BallotInstance, 'id' | 'currentStateId' | 'phases'>;
+  db?: DbClient;
 }): Promise<BallotPrintRules> {
   const phase = getInstanceCurrentPhase(instance);
 
@@ -65,6 +74,7 @@ export async function getBallotPrintRules({
   const inbound = await getInboundSelection({
     processInstanceId: instance.id,
     phaseId: phase.phaseId,
+    db,
   });
 
   if (inbound && !inbound.isConfirmed) {
@@ -103,7 +113,7 @@ export async function getBallotCategoryScope({
   }
 
   // db.select: DISTINCT over a join, which db.query cannot express.
-  const categories = await db
+  const categories = await defaultDb
     .selectDistinct({ id: taxonomyTerms.id, name: taxonomyTerms.label })
     .from(decisionBoundaries)
     .innerJoin(
@@ -140,7 +150,12 @@ export async function getBallotSheet({
   profileId: string;
   decisionName: string;
   taxonomyTermId?: string;
-}): Promise<{ phaseId: string; snapshot: BallotBatchSnapshot }> {
+}): Promise<{
+  phaseId: string;
+  snapshot: BallotBatchSnapshot;
+  /** {@link getBallotSelectionMark} as it was before the proposals were read. */
+  selectionMark: string;
+}> {
   const rules = await getBallotPrintRules({ instance });
 
   if (rules.blocker !== null) {
@@ -148,6 +163,10 @@ export async function getBallotSheet({
   }
 
   const { phase, rankLimit } = rules;
+  const selectionMark = await getBallotSelectionMark({
+    instanceId: instance.id,
+    phaseId: phase.phaseId,
+  });
   const category = await assertBallotCategory({
     profileId,
     phase,
@@ -161,14 +180,16 @@ export async function getBallotSheet({
 
   const settings = phase.settings ?? {};
   const rankCount = Math.min(rankLimit, proposals.length);
-  // The pipeline spends one budget over the whole decision, so a sheet for
-  // one category has no budget of its own to state.
-  const budgetAmount = category
-    ? null
-    : getSelectionBudget({ pipeline: phase.selectionPipeline, settings });
+  // The pipeline spends one budget over the whole decision; a sheet for one
+  // category states that same total.
+  const budgetAmount = getSelectionBudget({
+    pipeline: phase.selectionPipeline,
+    settings,
+  });
 
   return {
     phaseId: phase.phaseId,
+    selectionMark,
     snapshot: {
       decisionName,
       categoryName: category?.name ?? null,
@@ -190,6 +211,36 @@ export async function getBallotSheet({
       })),
     },
   };
+}
+
+/**
+ * Names the selection a phase's ballot is drawn from: the latest transition
+ * into the phase, when it was confirmed, and how many proposals it attached.
+ * Two equal marks mean that no writer changed the selection in between.
+ */
+export async function getBallotSelectionMark({
+  instanceId,
+  phaseId,
+  db = defaultDb,
+}: {
+  instanceId: string;
+  phaseId: string;
+  db?: DbClient;
+}): Promise<string> {
+  const inbound = await db.query.stateTransitionHistory.findFirst({
+    where: { processInstanceId: instanceId, toStateId: phaseId },
+    orderBy: { transitionedAt: 'desc' },
+    columns: { id: true, selectionConfirmedAt: true },
+    with: { transitionProposals: { columns: { proposalId: true } } },
+  });
+
+  return inbound
+    ? [
+        inbound.id,
+        inbound.selectionConfirmedAt?.toISOString() ?? 'unconfirmed',
+        inbound.transitionProposals.length,
+      ].join(':')
+    : 'no-transition';
 }
 
 async function assertBallotCategory({

@@ -2,7 +2,6 @@ import { mockCollab } from '@op/collab/testing';
 import { db } from '@op/db/client';
 import type { ProcessStatus } from '@op/db/schema';
 import {
-  decisionBallotBatches,
   ProposalStatus,
   decisionProcesses,
   formSchemas,
@@ -904,20 +903,6 @@ export class TestDecisionsDataManager {
           validProfileIds.map((id) => `proposal-location:${id}`),
         ),
       );
-      // One statement that deletes an instance with the profiles that printed
-      // and voided its ballot batch fails: the second SET NULL on the batch
-      // checks the instance key again, after the instance is gone.
-      await db
-        .delete(decisionBallotBatches)
-        .where(
-          inArray(
-            decisionBallotBatches.processInstanceId,
-            db
-              .select({ id: processInstances.id })
-              .from(processInstances)
-              .where(inArray(processInstances.profileId, validProfileIds)),
-          ),
-        );
       // An instance's phase profiles outlive it unless deleted with it.
       await db
         .delete(profiles)
