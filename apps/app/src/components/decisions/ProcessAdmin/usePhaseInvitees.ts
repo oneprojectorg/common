@@ -8,6 +8,7 @@ import type { ProfileAvatar } from '@/components/ProfileAvatar';
 export type InviteeStatus = 'invited' | 'joined' | 'done';
 
 export interface PhaseInvitee {
+  /** Lowercased; one row per address. */
   email: string;
   name?: string;
   profile?: ComponentProps<typeof ProfileAvatar>['profile'];
@@ -38,6 +39,8 @@ export const usePhaseInviteesStore = create<{
     })),
 }));
 
+export type PhaseInviteesState = ReturnType<typeof usePhaseInvitees>;
+
 export function usePhaseInvitees({
   processInstanceId,
   phaseId,
@@ -45,15 +48,60 @@ export function usePhaseInvitees({
   processInstanceId: string;
   phaseId: string;
 }) {
-  const key = `${processInstanceId}:${phaseId}`;
-  const people = usePhaseInviteesStore(
-    (state) => state.phases[key] ?? NO_PEOPLE,
-  );
+  const keyOf = (id: string) => `${processInstanceId}:${id}`;
+  const key = keyOf(phaseId);
+  const phases = usePhaseInviteesStore((state) => state.phases);
   const update = usePhaseInviteesStore((state) => state.update);
+  const people = phases[key] ?? NO_PEOPLE;
+  const getPeople = (id: string) => phases[keyOf(id)] ?? NO_PEOPLE;
+
+  const add = (
+    newcomers: Pick<PhaseInvitee, 'email' | 'name' | 'profile'>[],
+  ): number => {
+    const at = new Date().toISOString();
+    let addedCount = 0;
+    update(key, (current) => {
+      const known = new Set(current.invitees.map((invitee) => invitee.email));
+      const added = newcomers.flatMap((person) => {
+        const email = person.email.toLowerCase();
+        if (known.has(email)) {
+          return [];
+        }
+        known.add(email);
+        return [{ ...person, email, status: 'invited' as const, at }];
+      });
+      addedCount = added.length;
+      return { ...current, invitees: [...current.invitees, ...added] };
+    });
+    return addedCount;
+  };
 
   return {
     ...people,
+    getPeople,
     setInviteOnly: (isInviteOnly: boolean) =>
       update(key, (current) => ({ ...current, isInviteOnly })),
+    invite: (person: Pick<PhaseInvitee, 'email' | 'name' | 'profile'>) => {
+      add([person]);
+    },
+    copyFrom: (sourcePhaseId: string) =>
+      add(
+        usePhaseInviteesStore.getState().phases[keyOf(sourcePhaseId)]
+          ?.invitees ?? [],
+      ),
+    resend: (email: string) =>
+      update(key, (current) => ({
+        ...current,
+        invitees: current.invitees.map((invitee) =>
+          invitee.email === email
+            ? { ...invitee, at: new Date().toISOString() }
+            : invitee,
+        ),
+      })),
+    remove: (email: string) =>
+      update(key, (current) => ({
+        ...current,
+        invitees: current.invitees.filter((invitee) => invitee.email !== email),
+      })),
   };
 }
