@@ -8,6 +8,15 @@ export * from './services/decision/schemas/developSources';
 export * from './services/decision/schemas/processCategory';
 export * from './services/decision/schemas/proposalExportReviewFields';
 export {
+  getProposalExportFields,
+  getTemplateFieldKey,
+  toCustomFieldKey,
+  type ProposalExportField,
+  type ProposalExportFixedFieldKey,
+  type ProposalExportFixedFieldType,
+  type ProposalExportLinkFieldKey,
+} from './services/decision/exports/getProposalExportFields';
+export {
   phaseIdSchema,
   instanceRefSchema,
   instancePhaseRefSchema,
@@ -16,6 +25,10 @@ export {
   type InstancePhaseRef,
   type InstanceOptionalPhaseRef,
 } from './services/decision/schemas/instance';
+export {
+  getPhaseFormSchemasInputSchema,
+  type GetPhaseFormSchemasInput,
+} from './services/decision/schemas/phaseFormSchemas';
 // Re-exported from the decision utils so client components can resolve
 // phase-level settings without pulling in the server-only utils barrel.
 export {

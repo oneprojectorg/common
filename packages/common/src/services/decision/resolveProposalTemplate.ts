@@ -2,7 +2,12 @@ import { db } from '@op/db/client';
 import type { ProcessInstance } from '@op/db/schema';
 
 import { NotFoundError, ValidationError } from '../../utils';
+import type { PhaseInstanceData } from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
+import {
+  getPhaseProposalTemplate,
+  resolvePhaseTemplate,
+} from './utils/phaseTemplates';
 
 /**
  * Resolves a proposal's template: the `formSchemaId` row when set, otherwise
@@ -15,19 +20,48 @@ export async function resolveProposalTemplate(
   formSchemaId?: string | null,
 ): Promise<ProposalTemplateSchema | null> {
   if (formSchemaId) {
-    const row = await db.query.formSchemas.findFirst({
-      where: { id: formSchemaId },
-      columns: { schema: true },
-    });
-
-    if (!row) {
-      throw new NotFoundError('Form schema', formSchemaId);
-    }
-
-    return asProposalTemplate(row.schema);
+    return getFormSchemaTemplate(formSchemaId);
   }
 
   return resolveInstanceTemplate({ instanceData, processId });
+}
+
+/**
+ * The template a proposal written in `phaseId` is read under: the phase's
+ * `formSchemaId` row, else the phase's own template, else the instance's.
+ * `formSchemaId` is null when no row is the source.
+ */
+export async function resolvePhaseProposalTemplate({
+  instance,
+  phaseId,
+}: {
+  instance: Pick<ProcessInstance, 'instanceData' | 'processId'> & {
+    phases: readonly PhaseInstanceData[];
+  };
+  phaseId: string;
+}): Promise<{
+  formSchemaId: string | null;
+  template: ProposalTemplateSchema;
+} | null> {
+  const formSchemaId = resolvePhaseTemplate(
+    instance,
+    phaseId,
+    (phase) => phase.formSchemaId,
+    undefined,
+  );
+
+  if (formSchemaId) {
+    return {
+      formSchemaId,
+      template: await getFormSchemaTemplate(formSchemaId),
+    };
+  }
+
+  const template =
+    getPhaseProposalTemplate({ phases: instance.phases }, phaseId) ??
+    (await resolveInstanceTemplate(instance));
+
+  return template ? { formSchemaId: null, template } : null;
 }
 
 /** List form of `resolveProposalTemplate`. Returns a lookup by proposal id. */
@@ -109,6 +143,21 @@ export const readProposalTemplate = (
   isRecord(data) && isProposalTemplate(data.proposalTemplate)
     ? data.proposalTemplate
     : null;
+
+async function getFormSchemaTemplate(
+  formSchemaId: string,
+): Promise<ProposalTemplateSchema> {
+  const row = await db.query.formSchemas.findFirst({
+    where: { id: formSchemaId },
+    columns: { schema: true },
+  });
+
+  if (!row) {
+    throw new NotFoundError('Form schema', formSchemaId);
+  }
+
+  return asProposalTemplate(row.schema);
+}
 
 const asProposalTemplate = (schema: unknown): ProposalTemplateSchema => {
   if (!isProposalTemplate(schema)) {

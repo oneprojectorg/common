@@ -7,6 +7,7 @@ import {
   type ProposalForExport,
   generateProposalsCsv,
 } from './generateProposalsCsv';
+import { getProposalExportFields } from './getProposalExportFields';
 import type {
   ReviewPhaseForExport,
   SubmittedReviewAnswers,
@@ -154,12 +155,14 @@ const generateCsvFromRows = ({
   includePhasesWithoutReviews = false,
   includeReviews,
   includeSources,
+  proposalFields,
 }: {
   rows: ProposalExportRow[];
   reviewPhases?: ReviewPhaseForExport[];
   includePhasesWithoutReviews?: boolean;
   includeReviews?: boolean;
   includeSources?: boolean;
+  proposalFields?: string[];
 }) =>
   generateProposalsCsv({
     rows,
@@ -167,6 +170,7 @@ const generateCsvFromRows = ({
     includePhasesWithoutReviews,
     includeReviews,
     includeSources,
+    proposalFields,
     getProposalUrl,
     getProposalReviewsUrl,
   });
@@ -1643,5 +1647,121 @@ describe('generateProposalsCsv source rows', () => {
       ['proposal-1', 'source-a', 'Proposal'],
       ['proposal-2', '', 'Proposal'],
     ]);
+  });
+});
+
+describe('generateProposalsCsv field selection', () => {
+  const sourceTemplate: ProposalTemplateSchema = {
+    type: 'object',
+    properties: {
+      title: { type: 'string', title: 'Idea title', 'x-format': 'short-text' },
+      impact: {
+        type: 'string',
+        title: 'Expected impact',
+        'x-format': 'long-text',
+      },
+    },
+    'x-field-order': ['title', 'impact'],
+  };
+
+  const rowWithSource = makeRow({
+    proposal: makeProposal({
+      proposalData: { category: [], attachmentIds: [], summary: 'Paint' },
+    }),
+    sources: [
+      {
+        proposal: makeProposal({
+          id: 'source-a',
+          profileId: 'profile-source-a',
+          formSchemaId: 'source-template',
+          profile: { name: 'A' },
+          proposalData: { category: [], attachmentIds: [], impact: 'Shade' },
+          proposalTemplate: sourceTemplate,
+        }),
+        reviews: [],
+        hasSubmittedReview: false,
+      },
+    ],
+  });
+
+  const getHeaders = (csv: string): string[] => parseCsv(csv)[0] ?? [];
+
+  it('writes only the selected proposal columns, in file order', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [rowWithSource],
+      proposalFields: ['proposalLink', 'custom:summary', 'budget'],
+    });
+
+    expect(getHeaders(csv)).toEqual([
+      'Budget',
+      'Proposal summary',
+      'Proposal Link',
+      'Review Links',
+    ]);
+    expect(parseSingleRow(csv)).toMatchObject({
+      'Proposal summary': 'Paint',
+      'Proposal Link': getProposalUrl('profile-1'),
+    });
+  });
+
+  it('writes no proposal column when the selection is empty', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [makeRow()],
+      proposalFields: [],
+    });
+
+    expect(getHeaders(csv)).toEqual(['Review Links']);
+  });
+
+  it('ignores a key that matches no column of the exported proposals', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [makeRow()],
+      proposalFields: ['custom:missing', 'code', 'Code'],
+    });
+
+    expect(getHeaders(csv)).toEqual(['Code', 'Review Links']);
+  });
+
+  it('writes every source column when only some proposal columns are selected', async () => {
+    const getSourceHeaders = (csv: string) =>
+      getHeaders(csv).filter((header) =>
+        header.startsWith('Contributing Proposal: '),
+      );
+    const all = await generateCsvFromRows({
+      rows: [rowWithSource],
+      includeSources: true,
+    });
+    const selected = await generateCsvFromRows({
+      rows: [rowWithSource],
+      includeSources: true,
+      proposalFields: ['custom:summary'],
+    });
+
+    expect(getSourceHeaders(selected)).toEqual(getSourceHeaders(all));
+    expect(getSourceHeaders(selected)).toContain(
+      'Contributing Proposal: Expected impact',
+    );
+    expect(getHeaders(selected)).not.toContain('Budget');
+  });
+
+  it('writes the same file when every field of the template is selected as when the selection is absent', async () => {
+    const proposalFields = getProposalExportFields(template).map(
+      ({ key }) => key,
+    );
+    const generate = (selection: { proposalFields?: string[] }) =>
+      generateCsvFromRows({
+        rows: [rowWithSource],
+        reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible'] })],
+        includePhasesWithoutReviews: true,
+        includeReviews: true,
+        includeSources: true,
+        ...selection,
+      });
+
+    const unselected = await generate({});
+    expect(await generate({ proposalFields })).toBe(unselected);
+    expect(getHeaders(unselected).slice(0, proposalFields.length)).toEqual(
+      getProposalExportFields(template).map(({ label }) => label),
+    );
   });
 });

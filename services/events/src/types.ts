@@ -21,6 +21,12 @@ const proposalExportReviewFieldSchema = z.object({
   phaseId: z.string().min(1).max(200).optional(),
 });
 
+// Mirrors `proposalExportFieldKeysSchema` in `@op/common`.
+const proposalExportFieldKeysSchema = z
+  .array(z.string().min(1).max(200))
+  .max(200)
+  .optional();
+
 export const Events = {
   // Carries only the item ref: the workflow resolves the item's current text
   // and attachments itself at review time. Snapshotting content into the
@@ -63,6 +69,7 @@ export const Events = {
       reviewFields: z.array(proposalExportReviewFieldSchema).max(50).optional(),
       includeReviews: z.boolean().optional(),
       includeSources: z.boolean().optional(),
+      proposalFields: proposalExportFieldKeysSchema,
     }),
   },
   personalDataExportRequested: {
