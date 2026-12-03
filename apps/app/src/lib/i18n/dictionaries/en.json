@@ -2282,7 +2282,9 @@
         "evenly": "Divide evenly",
         "evenlyDescription": "Assign proposals evenly across reviewers.",
         "group": "By proposal category",
-        "groupDescription": "Assign proposals to reviewers by category.",
+        "groupDescription": "Every reviewer in a proposal’s category reviews it.",
+        "groupEvenly": "Divide evenly within categories",
+        "groupEvenlyDescription": "Each proposal goes to one reviewer from its category, spread evenly.",
         "manual": "I will manually assign",
         "manualDescription": "You pick the reviewers for each proposal yourself."
       },

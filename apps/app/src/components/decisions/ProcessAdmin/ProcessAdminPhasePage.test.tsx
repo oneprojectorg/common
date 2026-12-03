@@ -1507,7 +1507,9 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Change review allocation' }),
     );
-    fireEvent.click(screen.getByRole('radio', { name: /Divide evenly/ }));
+    fireEvent.click(
+      screen.getByRole('radio', { name: /^Divide evenly(?! within)/ }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(saveButton());
 
@@ -1551,7 +1553,9 @@ describe('ProcessAdminPhasePage', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Change review allocation' }),
       );
-      fireEvent.click(screen.getByRole('radio', { name: /Divide evenly/ }));
+      fireEvent.click(
+        screen.getByRole('radio', { name: /^Divide evenly(?! within)/ }),
+      );
       fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
       expect(
@@ -1576,7 +1580,9 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Change review allocation' }),
     );
-    fireEvent.click(screen.getByRole('radio', { name: /Divide evenly/ }));
+    fireEvent.click(
+      screen.getByRole('radio', { name: /^Divide evenly(?! within)/ }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(screen.queryAllByRole('alertdialog')).toHaveLength(0);

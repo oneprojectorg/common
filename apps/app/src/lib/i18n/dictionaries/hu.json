@@ -2282,7 +2282,9 @@
         "evenly": "Egyenlő elosztás",
         "evenlyDescription": "A javaslatokat egyenlően osztja el az értékelők között.",
         "group": "Javaslatkategória szerint",
-        "groupDescription": "A javaslatokat kategória szerint rendeli az értékelőkhöz.",
+        "groupDescription": "A javaslat kategóriájának minden értékelője értékeli.",
+        "groupEvenly": "Egyenlő elosztás kategórián belül",
+        "groupEvenlyDescription": "Minden javaslat egy értékelőhöz kerül a saját kategóriájából, egyenlően elosztva.",
         "manual": "Kézzel osztom ki",
         "manualDescription": "Ön választja ki az értékelőket minden javaslathoz."
       },

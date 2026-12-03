@@ -82,7 +82,9 @@ const choose = (mode: string) => {
   );
   const dialog = screen.getByRole('dialog', { name: 'Review allocation' });
   fireEvent.click(
-    within(dialog).getByRole('radio', { name: new RegExp(mode) }),
+    within(dialog).getByRole('radio', {
+      name: new RegExp(`^${mode}(?! within)`),
+    }),
   );
   fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
 };
@@ -179,7 +181,7 @@ describe('ReviewAllocationCard', () => {
         .hasAttribute('disabled'),
     ).toBe(true);
     fireEvent.click(
-      within(dialog).getByRole('radio', { name: /Divide evenly/ }),
+      within(dialog).getByRole('radio', { name: /^Divide evenly(?! within)/ }),
     );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
@@ -248,6 +250,24 @@ describe('ReviewAllocationCard', () => {
     expect(screen.queryAllByRole('alertdialog')).toHaveLength(0);
     expect(onChange).toHaveBeenCalledWith({
       reviews: { policy: undefined, scope: undefined },
+    });
+  });
+
+  it('shows one reviewer per category as its own mode, and switches it to everyone in the category', () => {
+    const rules = {
+      reviews: {
+        submit: true,
+        policy: 'single_reviewer',
+        scope: 'by_category',
+      },
+    } satisfies PhaseRules;
+    const { onChange } = renderCard({ rules, savedRules: rules });
+
+    expect(screen.getByText('Divide evenly within categories')).toBeTruthy();
+    choose('By proposal category');
+
+    expect(onChange).toHaveBeenCalledWith({
+      reviews: { policy: 'full_coverage', scope: 'by_category' },
     });
   });
 

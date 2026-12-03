@@ -2282,7 +2282,9 @@
         "evenly": "U qaybi si siman",
         "evenlyDescription": "Soo-jeedinnada si siman ugu qaybi dib-u-eegayaasha.",
         "group": "Qaybta soo-jeedinta",
-        "groupDescription": "Soo-jeedinnada u qoondee dib-u-eegayaasha iyadoo loo eegayo qaybta.",
+        "groupDescription": "Dib-u-eege kasta oo ku jira qaybta soo-jeedinta ayaa dib u eegaya.",
+        "groupEvenly": "U qaybi si siman qayb kasta gudaheeda",
+        "groupEvenlyDescription": "Soo-jeedin kasta waxay u socotaa hal dib-u-eege oo ka tirsan qaybteeda, si siman loo qaybiyay.",
         "manual": "Anigu gacanta ayaan ku qoondeyn doonaa",
         "manualDescription": "Adiga ayaa dooranaya dib-u-eegayaasha soo-jeedin kasta."
       },

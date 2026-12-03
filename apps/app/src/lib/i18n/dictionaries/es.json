@@ -2282,7 +2282,9 @@
         "evenly": "Repartir por igual",
         "evenlyDescription": "Reparte las propuestas por igual entre los revisores.",
         "group": "Por categoría de propuesta",
-        "groupDescription": "Asigna las propuestas a los revisores por categoría.",
+        "groupDescription": "Todos los revisores de la categoría de una propuesta la revisan.",
+        "groupEvenly": "Repartir por igual dentro de cada categoría",
+        "groupEvenlyDescription": "Cada propuesta va a un revisor de su categoría, repartidas por igual.",
         "manual": "Asignaré manualmente",
         "manualDescription": "Tú eliges a los revisores de cada propuesta."
       },

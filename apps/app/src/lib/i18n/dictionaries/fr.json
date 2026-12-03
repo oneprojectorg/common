@@ -2282,7 +2282,9 @@
         "evenly": "Répartir équitablement",
         "evenlyDescription": "Répartit les propositions équitablement entre les évaluateurs.",
         "group": "Par catégorie de proposition",
-        "groupDescription": "Attribue les propositions aux évaluateurs selon leur catégorie.",
+        "groupDescription": "Tous les évaluateurs de la catégorie d’une proposition l’évaluent.",
+        "groupEvenly": "Répartir équitablement par catégorie",
+        "groupEvenlyDescription": "Chaque proposition va à un évaluateur de sa catégorie, réparties équitablement.",
         "manual": "J’attribuerai manuellement",
         "manualDescription": "Vous choisissez vous-même les évaluateurs de chaque proposition."
       },

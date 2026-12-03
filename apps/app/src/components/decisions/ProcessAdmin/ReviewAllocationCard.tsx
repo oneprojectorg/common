@@ -42,7 +42,13 @@ type ReviewAllocationProps = {
   onChange: (patch: PhaseRules) => void;
 };
 
-const REVIEW_ALLOCATION_MODES = ['open', 'evenly', 'group', 'manual'] as const;
+const REVIEW_ALLOCATION_MODES = [
+  'open',
+  'evenly',
+  'group',
+  'groupEvenly',
+  'manual',
+] as const;
 
 type ReviewAllocationMode = (typeof REVIEW_ALLOCATION_MODES)[number];
 
@@ -50,6 +56,7 @@ const MODE_RULES = {
   open: { policy: 'full_coverage', scope: 'all' },
   evenly: { policy: 'single_reviewer', scope: 'all' },
   group: { policy: 'full_coverage', scope: 'by_category' },
+  groupEvenly: { policy: 'single_reviewer', scope: 'by_category' },
   manual: { policy: 'none', scope: 'all' },
 } satisfies Record<ReviewAllocationMode, PhaseRules['reviews']>;
 
@@ -249,7 +256,7 @@ function getReviewAllocationMode(
     return 'manual';
   }
   if (scope === 'by_category') {
-    return 'group';
+    return policy === 'single_reviewer' ? 'groupEvenly' : 'group';
   }
   return policy === 'single_reviewer' ? 'evenly' : 'open';
 }

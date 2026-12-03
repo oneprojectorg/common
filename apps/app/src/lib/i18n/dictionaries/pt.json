@@ -2282,7 +2282,9 @@
         "evenly": "Dividir igualmente",
         "evenlyDescription": "Distribui as propostas igualmente entre os avaliadores.",
         "group": "Por categoria da proposta",
-        "groupDescription": "Atribui as propostas aos avaliadores por categoria.",
+        "groupDescription": "Todos os avaliadores da categoria de uma proposta a avaliam.",
+        "groupEvenly": "Dividir igualmente em cada categoria",
+        "groupEvenlyDescription": "Cada proposta vai para um avaliador da sua categoria, distribuídas igualmente.",
         "manual": "Vou atribuir manualmente",
         "manualDescription": "Você escolhe os avaliadores de cada proposta."
       },
