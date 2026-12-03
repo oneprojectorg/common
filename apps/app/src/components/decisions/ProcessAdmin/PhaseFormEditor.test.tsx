@@ -210,23 +210,24 @@ describe('PhaseFormEditor', () => {
 
     expect(lastForm()?.['x-field-order']).toEqual([
       'title',
-      'category',
       'impact',
       'goal',
       'budget',
+      'category',
     ]);
   });
 
-  it('lists the budget but leaves the category out', () => {
+  it('lists the budget and the category', () => {
     renderEditor({
       initial: {
         ...savedForm,
         properties: { ...savedForm.properties, category: categoryField },
+        'x-field-order': ['title', 'budget', 'goal', 'impact', 'category'],
       },
     });
 
     expect(screen.getByRole('button', { name: /^Budget/ })).toBeTruthy();
-    expect(screen.queryByText('Category')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Category/ })).toBeTruthy();
   });
 
   it('makes the first amount added the budget, and later ones plain amounts', () => {
