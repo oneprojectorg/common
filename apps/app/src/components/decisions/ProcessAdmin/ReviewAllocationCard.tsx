@@ -31,8 +31,6 @@ import { useTranslations } from '@/lib/i18n';
 import type { ReviewsConfig } from './PhaseOptionsCard';
 import { SettingsCard } from './ProcessAdminPhaseSettings';
 
-type ReviewAllocationMode = 'open' | 'evenly' | 'group' | 'manual';
-
 type ReviewProgress = 'none' | 'started' | 'unknown';
 
 type ReviewAllocationProps = {
@@ -44,12 +42,9 @@ type ReviewAllocationProps = {
   onChange: (patch: PhaseRules) => void;
 };
 
-const REVIEW_ALLOCATION_MODES: ReviewAllocationMode[] = [
-  'open',
-  'evenly',
-  'group',
-  'manual',
-];
+const REVIEW_ALLOCATION_MODES = ['open', 'evenly', 'group', 'manual'] as const;
+
+type ReviewAllocationMode = (typeof REVIEW_ALLOCATION_MODES)[number];
 
 const MODE_RULES = {
   open: { policy: 'full_coverage', scope: 'all' },
@@ -84,7 +79,7 @@ export function ReviewAllocationCard({
           <ReviewAllocation {...props} disabled reviewProgress="unknown" />
         }
       >
-        <CurrentPhaseReviewAllocation
+        <CurrentPhaseReviewAllocationSuspense
           {...props}
           processInstanceId={processInstanceId}
           phaseId={phaseId}
@@ -94,7 +89,7 @@ export function ReviewAllocationCard({
   );
 }
 
-function CurrentPhaseReviewAllocation({
+function CurrentPhaseReviewAllocationSuspense({
   processInstanceId,
   phaseId,
   ...props
@@ -127,6 +122,7 @@ function ReviewAllocation({
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
   const mode = getReviewAllocationMode(rules, reviewsConfig);
+  const savedMode = getReviewAllocationMode(savedRules, reviewsConfig);
   const [isChoosing, setIsChoosing] = useState(false);
   const [choice, setChoice] = useState(mode);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -207,7 +203,7 @@ function ReviewAllocation({
             <Button
               disabled={choice === mode}
               onClick={() => {
-                if (reviewProgress !== 'none') {
+                if (reviewProgress !== 'none' && choice !== savedMode) {
                   setIsConfirming(true);
                 } else {
                   apply();

@@ -1559,6 +1559,10 @@ describe('ProcessAdminPhasePage', () => {
           name: 'Reviews have already started',
         }),
       ).toHaveLength(asks ? 1 : 0);
+      if (!asks) {
+        expect(screen.queryAllByRole('dialog')).toHaveLength(0);
+        expect(screen.getByText('Divide evenly')).toBeTruthy();
+      }
     },
   );
 

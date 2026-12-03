@@ -14,13 +14,7 @@ import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { usePostHog } from 'posthog-js/react';
-import {
-  type ComponentProps,
-  Suspense,
-  type ReactNode,
-  useEffect,
-  useState,
-} from 'react';
+import { Suspense, type ReactNode, useEffect, useState } from 'react';
 import { LuArrowLeft } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -28,7 +22,7 @@ import { useTranslations } from '@/lib/i18n';
 import { ButtonLink } from '@/components/ButtonLink';
 
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
-import { PhaseOptionsCard } from './PhaseOptionsCard';
+import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhaseSetupBody } from './PhaseSetupBody';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
@@ -160,7 +154,7 @@ function PhaseEditor({
   phase: DecisionPhase;
   earlierPhases: DecisionPhase[];
   processInstanceId: string;
-  reviewsConfig: ComponentProps<typeof PhaseOptionsCard>['reviewsConfig'];
+  reviewsConfig: ReviewsConfig;
   isDraft: boolean;
   isCurrentPhase: boolean;
   isLocked: boolean;

@@ -211,10 +211,9 @@ describe('ReviewAllocationCard', () => {
 
     choose('Divide evenly');
 
-    expect(assignments.requests).toContainEqual({
-      processInstanceId: 'instance-1',
-      phaseId: 'review',
-    });
+    expect(assignments.requests).toEqual([
+      { processInstanceId: 'instance-1', phaseId: 'review' },
+    ]);
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(onChange).toHaveBeenCalled();
   });
@@ -235,6 +234,21 @@ describe('ReviewAllocationCard', () => {
     );
 
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the saved mode without asking once a review is finished', () => {
+    assignments.submittedCounts = [1];
+    const { onChange } = renderCard({
+      isCurrentPhase: true,
+      rules: { reviews: { submit: true, policy: 'single_reviewer' } },
+    });
+
+    choose('Open to all');
+
+    expect(screen.queryAllByRole('alertdialog')).toHaveLength(0);
+    expect(onChange).toHaveBeenCalledWith({
+      reviews: { policy: undefined, scope: undefined },
+    });
   });
 
   it('keeps the mode locked while it checks for finished reviews', () => {
