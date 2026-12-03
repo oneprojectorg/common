@@ -18,6 +18,17 @@ const { mutation } = vi.hoisted(() => {
   return { mutation };
 });
 
+vi.mock('@op/api/client', () => ({
+  trpc: {
+    useUtils: () => ({}),
+    decision: {
+      getPhaseFormSchemas: {
+        useSuspenseQuery: () => [{ formSchemas: [] }],
+      },
+    },
+  },
+}));
+
 vi.mock('./useSavePhase', () => ({
   useSavePhase: () => ({
     isPending: mutation.isPending,
@@ -45,7 +56,11 @@ const review: DecisionPhase = {
 const renderDraft = (phase: DecisionPhase = review, canEdit = true) =>
   renderHook(
     (props: { phase: DecisionPhase; canEdit: boolean }) =>
-      usePhaseDraft({ slug: 'community-fund', ...props }),
+      usePhaseDraft({
+        slug: 'community-fund',
+        processInstanceId: 'instance-1',
+        ...props,
+      }),
     { initialProps: { phase, canEdit } },
   );
 
@@ -275,12 +290,18 @@ describe('usePhaseDraft', () => {
     const otherPhase = renderHook(() =>
       usePhaseDraft({
         slug: 'community-fund',
+        processInstanceId: 'instance-1',
         phase: { ...review, id: 'row-vote', phaseId: 'vote', name: 'Vote' },
         canEdit: true,
       }),
     );
     const otherDecision = renderHook(() =>
-      usePhaseDraft({ slug: 'city-budget', phase: review, canEdit: true }),
+      usePhaseDraft({
+        slug: 'city-budget',
+        processInstanceId: 'instance-2',
+        phase: review,
+        canEdit: true,
+      }),
     );
     const samePhase = renderDraft();
 
