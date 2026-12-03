@@ -8,7 +8,7 @@ export const POST = async (req: NextRequest): Promise<Response> => {
   const signature = req.headers.get('x-twilio-signature') ?? undefined;
 
   try {
-    const { status, body } = handleTwilioStatusWebhookRequest({
+    const { status, body } = await handleTwilioStatusWebhookRequest({
       rawBody,
       signature,
       url: resolveWebhookUrl({

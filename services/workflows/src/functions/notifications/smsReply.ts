@@ -1,3 +1,4 @@
+import { smsAnalyticsDistinctId, trackSmsEvent } from '@op/analytics/sms';
 import {
   type PhoneNumber,
   RateLimitError,
@@ -58,12 +59,17 @@ export const createTextSender = ({
   from,
   purpose,
   context,
+  distinctId,
 }: {
   step: GetStepTools<typeof inngest>;
   to: PhoneNumber;
   from?: PhoneNumber;
   purpose: string;
   context?: Record<string, unknown>;
+  // The recipient's auth user id when the caller knows the account. Without
+  // it the capture falls back to the phone pseudonym, which splits a known
+  // member into two PostHog persons.
+  distinctId?: string | null;
 }) => {
   const provider = getSmsProvider();
   if (!provider?.sendSms) {
@@ -77,6 +83,18 @@ export const createTextSender = ({
   return (stepId: string, label: string, body: string) =>
     step.run(stepId, async () => {
       const result = await sendSms({ to, body, ...(from ? { from } : {}) });
+      await trackSmsEvent({
+        distinctId: distinctId ?? smsAnalyticsDistinctId(to),
+        event: 'sms_reply_sent',
+        properties: {
+          purpose,
+          status: result.status,
+          retryable: result.status === 'rejected' ? result.retryable : null,
+          reason: result.status === 'rejected' ? result.reason : null,
+          provider_message_id:
+            result.status === 'accepted' ? result.providerMessageId : null,
+        },
+      });
       if (result.status === 'rejected' && result.retryable) {
         throw new RateLimitError(`${label} send rejected: ${result.reason}`);
       }
