@@ -77,7 +77,7 @@ export function usePhaseDraft({
       key,
       update(usePhaseDraftStore.getState().drafts[key] ?? NO_DRAFT),
     );
-  const saved = getPhaseFields(phase, processRubric);
+  const saved = getPhaseFields({ phase, processRubric });
   const storedValues = applyDraft(saved, stored);
 
   // A field or rule the server already holds, or one hidden by a lock, would later mask an edit made elsewhere.
@@ -198,15 +198,18 @@ function withEntry<Value>(
   return next;
 }
 
-function getPhaseFields(
-  phase: DecisionPhase,
-  processRubric: RubricTemplateSchema | undefined,
-): PhaseFields {
+function getPhaseFields({
+  phase,
+  processRubric,
+}: {
+  phase: DecisionPhase;
+  processRubric: RubricTemplateSchema | undefined;
+}): PhaseFields {
   return {
     name: phase.name ?? '',
     window: { startDate: phase.startDate, endDate: phase.endDate },
     rules: phase.rules ?? {},
-    rubric: getPhaseRubric(phase, processRubric),
+    rubric: getPhaseRubric({ phase, processRubric }),
   };
 }
 

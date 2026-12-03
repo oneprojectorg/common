@@ -509,6 +509,12 @@ export function getCriterionErrors(criterion: CriterionView): TranslationKey[] {
   return errors;
 }
 
+export function isRubricValid(template: RubricTemplateSchema): boolean {
+  return getCriteria(template).every(
+    (criterion) => getCriterionErrors(criterion).length === 0,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Immutable mutators — each returns a new template
 // ---------------------------------------------------------------------------
@@ -534,11 +540,15 @@ export function removeCriterion(
   return removeProperty(template, criterionId);
 }
 
+/** Ids left out of `newOrder`, such as the overall recommendation, keep their place after it. */
 export function reorderCriteria(
   template: RubricTemplateSchema,
   newOrder: string[],
 ): RubricTemplateSchema {
-  return reorderProperties(template, newOrder);
+  return reorderProperties(template, [
+    ...newOrder,
+    ...getCriterionOrder(template).filter((id) => !newOrder.includes(id)),
+  ]);
 }
 
 export function updateCriterionLabel(

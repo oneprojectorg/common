@@ -22,7 +22,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
-import type { RubricTemplateSchema } from '../rubricTemplate';
+import { type RubricTemplateSchema, isRubricValid } from '../rubricTemplate';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhasePeopleCard } from './PhasePeopleCard';
@@ -205,9 +205,13 @@ function PhaseEditor({
     kind === 'Review' &&
     isCurrentPhase &&
     getReviewAllocationMode(draft.savedRules, reviewsConfig) === 'manual';
+  const isRubricInvalid =
+    kind === 'Review' && !isRubricValid(draft.values.rubric);
   let saveState: string | null = null;
   if (draft.isSaving) {
     saveState = t('phaseSaving');
+  } else if (draft.isDirty && isRubricInvalid) {
+    saveState = t('phaseRubricInvalid');
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
   }
@@ -226,7 +230,7 @@ function PhaseEditor({
             {saveState}
           </p>
           <Button
-            disabled={!draft.isDirty}
+            disabled={!draft.isDirty || isRubricInvalid}
             loading={draft.isSaving}
             onClick={save}
           >

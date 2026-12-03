@@ -6,10 +6,13 @@ import {
 } from '../rubricTemplate';
 
 /** A phase without its own rubric is reviewed against the process-wide one. */
-export function getPhaseRubric(
-  phase: DecisionPhase,
-  processRubric: RubricTemplateSchema | undefined,
-): RubricTemplateSchema {
+export function getPhaseRubric({
+  phase,
+  processRubric,
+}: {
+  phase: DecisionPhase;
+  processRubric: RubricTemplateSchema | undefined;
+}): RubricTemplateSchema {
   return phase.rubricTemplate ?? processRubric ?? createEmptyRubricTemplate();
 }
 

@@ -99,7 +99,7 @@ function PhaseSetupContent({
         <RubricCriteriaEditor
           rubric={rubric}
           disabled={disabled}
-          emptyState={<RubricEmptyState />}
+          emptyState={<RubricEmptyState disabled={disabled} />}
           onChange={onRubricChange}
         />
       );
@@ -109,13 +109,15 @@ function PhaseSetupContent({
   }
 }
 
-function RubricEmptyState() {
+function RubricEmptyState({ disabled }: { disabled: boolean }) {
   const t = useTranslations('decisions.processAdmin');
 
   return (
     <AdminEmptyState
       title={t('rubricEmptyTitle')}
-      description={t('rubricEmptyDescription')}
+      description={t(
+        disabled ? 'rubricEmptyLockedDescription' : 'rubricEmptyDescription',
+      )}
     />
   );
 }

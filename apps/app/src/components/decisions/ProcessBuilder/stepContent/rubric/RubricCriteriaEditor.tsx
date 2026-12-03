@@ -185,11 +185,9 @@ export function RubricCriteriaEditor({
           items={criteria}
           onChange={(items) =>
             onChange((current) =>
-              ensureOverallRecommendationLast(
-                reorderCriteria(
-                  current,
-                  items.map((item) => item.id),
-                ),
+              reorderCriteria(
+                current,
+                items.map((item) => item.id),
               ),
             )
           }

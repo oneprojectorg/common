@@ -421,6 +421,10 @@ function ScoredCriterionConfig({
                   {scoreValue}
                 </span>
                 <Textarea
+                  aria-label={t(
+                    'decisions.processBuilder.scoreDescriptionLabel',
+                    { number: scoreValue },
+                  )}
                   value={label}
                   onChange={(e) =>
                     onUpdateScoreLabel(scoreValue, e.target.value)
@@ -607,6 +611,9 @@ function SingleSelectCriterionConfig({
                   className="text-muted-foreground hover:text-muted-foreground"
                 />
                 <Input
+                  aria-label={t('decisions.processBuilder.optionNumber', {
+                    number: index + 1,
+                  })}
                   value={option.value}
                   onChange={(e) =>
                     handleUpdateOption(option.id, e.target.value)
