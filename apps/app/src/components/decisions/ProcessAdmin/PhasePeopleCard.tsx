@@ -103,7 +103,12 @@ export function PhasePeopleCard({
         <CardDescription>{t(`phasePeopleDescription${kind}`)}</CardDescription>
       </CardHeader>
       <CardContent>
-        <div ref={bodyRef} tabIndex={-1} className="outline-none">
+        <div
+          ref={bodyRef}
+          tabIndex={-1}
+          aria-live="polite"
+          className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           {body}
         </div>
       </CardContent>

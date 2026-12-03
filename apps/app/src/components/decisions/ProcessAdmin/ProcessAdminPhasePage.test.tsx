@@ -1762,6 +1762,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Make invite only' }));
 
+    expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement?.textContent).toContain('No one added yet');
     expect(
       screen
