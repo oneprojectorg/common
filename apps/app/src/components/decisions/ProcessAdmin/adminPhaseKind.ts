@@ -100,3 +100,43 @@ export function endsWithResults(phases: DecisionPhase[]): boolean {
 
   return last !== undefined && getAdminPhaseKind(last) === 'Results';
 }
+
+export interface NewPhase {
+  kind: AdminPhaseKind;
+  name: string;
+}
+
+/** Shows unsaved phases where a new phase goes, as phases with no row yet. */
+export function withUnsavedPhases(
+  phases: DecisionPhase[],
+  unsaved: NewPhase[],
+): DecisionPhase[] {
+  if (unsaved.length === 0) {
+    return phases;
+  }
+  const index = getNewPhaseIndex(phases);
+
+  return [
+    ...phases.slice(0, index),
+    ...unsaved.map(({ kind, name }, offset) => ({
+      id: null,
+      slug: null,
+      phaseId: `unsaved-${offset}`,
+      name,
+      rules: getPhaseKindRules(kind),
+    })),
+    ...phases.slice(index),
+  ];
+}
+
+/** Adds an unsaved phase before an unsaved results phase, which stays last. */
+export function addUnsavedPhase(
+  unsaved: NewPhase[],
+  phase: NewPhase,
+): NewPhase[] {
+  const last = unsaved.at(-1);
+
+  return last?.kind === 'Results'
+    ? [...unsaved.slice(0, -1), phase, last]
+    : [...unsaved, phase];
+}
