@@ -33,8 +33,8 @@ import { logger } from '@op/logging';
 import { waitUntil } from '@vercel/functions';
 
 const EMPTY_TWIML = '<Response></Response>';
-// Command replies cross several Inngest invocations and arrive seconds later;
-// these two get a static reply instead, so exempting them from the ack is deliberate.
+// Command replies arrive seconds later through Inngest; these two are fixed
+// text, so they skip the ack.
 const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
   'info-help',
   'language',
