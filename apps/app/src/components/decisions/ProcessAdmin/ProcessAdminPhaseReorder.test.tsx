@@ -228,13 +228,14 @@ describe('ProcessAdminPhaseReorder', () => {
     ).toEqual(['Move Review', 'Move Vote']);
   });
 
-  it('shows plain cards when fewer than two phases can move', () => {
-    renderRail({ currentStateId: 'review' });
+  it.each([
+    ['one phase', 'review'],
+    ['no phase', 'vote'],
+  ])('shows plain cards when %s can move', (_label, currentStateId) => {
+    renderRail({ currentStateId });
 
+    expect(captured.sortable).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
-    expect(
-      screen.queryByRole('list', { name: 'Phases you can move' }),
-    ).toBeNull();
     expect(rowNames()).toEqual(['Collect', 'Review', 'Vote', 'Results']);
   });
 
