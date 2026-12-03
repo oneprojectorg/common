@@ -1,4 +1,4 @@
-import { SUPPORTED_LOCALES } from '@op/core/locales.mjs';
+import { SUPPORTED_LOCALES } from '@op/core/locales';
 import { sql } from 'drizzle-orm';
 import { relations } from 'drizzle-orm/_relations';
 import {

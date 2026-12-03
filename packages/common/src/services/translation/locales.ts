@@ -1,15 +1,12 @@
-// The canonical list lives in @op/core (the dependency-free leaf @op/db can
-// also reach). Deliberately the plain .mjs, not a TS entrypoint: it imports
-// nothing, so it cannot put the og-image bundle's chunks in a cycle.
-import { SUPPORTED_LOCALES } from '@op/core/locales.mjs';
+import type { SupportedLocale } from '@op/core/locales';
 
-export { SUPPORTED_LOCALES };
-
-export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
-
-/** Narrows an app locale (e.g. next-intl's `useLocale()`) to one we translate into. */
-export const isSupportedLocale = (locale: string): locale is SupportedLocale =>
-  SUPPORTED_LOCALES.some((supported) => supported === locale);
+// The canonical list lives in @op/core (the dependency leaf @op/db can also
+// reach); re-exported here so `@op/common/locales` keeps serving it.
+export {
+  SUPPORTED_LOCALES,
+  isSupportedLocale,
+  type SupportedLocale,
+} from '@op/core/locales';
 
 /**
  * Maps platform locale codes to DeepL target language codes.
