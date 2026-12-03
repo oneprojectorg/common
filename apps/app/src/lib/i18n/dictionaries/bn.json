@@ -2254,6 +2254,7 @@
       "deletePhaseBlockedResults": "একটি প্রক্রিয়া সবসময় ফলাফল পর্যায় দিয়ে শেষ হয়, তাই এটি মোছা যাবে না।",
       "deletePhaseBlockedOnlyPhase": "একটি প্রক্রিয়ার অন্তত একটি পর্যায় প্রয়োজন, তাই এটি মোছা যাবে না।",
       "deletePhaseBlockedStarted": "প্রক্রিয়াটি ইতিমধ্যে এই পর্যায়ে পৌঁছেছে, তাই এটি মোছা যাবে না।",
+      "deletePhaseBlockedFinished": "প্রক্রিয়াটি শেষ হয়ে গেছে, তাই এর পর্যায়গুলো মোছা যাবে না।",
       "phaseDeleted": "পর্যায় মুছে ফেলা হয়েছে।",
       "deletePhaseError": "পর্যায়টি মোছা হয়নি।",
       "previousPhaseEnds": "“<name>{phaseName}</name>”-এর শেষ: {date}।",

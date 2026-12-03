@@ -2254,6 +2254,7 @@
       "deletePhaseBlockedResults": "Um processo sempre termina com a fase de resultados, então ela não pode ser excluída.",
       "deletePhaseBlockedOnlyPhase": "Um processo precisa de pelo menos uma fase, então esta não pode ser excluída.",
       "deletePhaseBlockedStarted": "O processo já chegou a esta fase, então ela não pode ser excluída.",
+      "deletePhaseBlockedFinished": "O processo já terminou, então suas fases não podem ser excluídas.",
       "phaseDeleted": "Fase excluída.",
       "deletePhaseError": "A fase não foi excluída.",
       "previousPhaseEnds": "Fim de “<name>{phaseName}</name>”: {date}.",

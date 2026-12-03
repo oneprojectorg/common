@@ -273,6 +273,52 @@ describe('getPhaseDeleteBlock', () => {
     ).toBe('started');
   });
 
+  it('protects only a results phase that ends the process', () => {
+    const middle = phasesOf('Collect', 'Results', 'Results');
+
+    expect(
+      getPhaseDeleteBlock({
+        status: 'draft',
+        phases: middle,
+        index: 1,
+        currentStateId: null,
+      }),
+    ).toBeNull();
+    expect(
+      getPhaseDeleteBlock({
+        status: 'draft',
+        phases: phasesOf('Results'),
+        index: 0,
+        currentStateId: null,
+      }),
+    ).toBe('results');
+  });
+
+  it.each(['completed', 'cancelled'] as const)(
+    'keeps every phase of a %s process',
+    (status) => {
+      expect(
+        getPhaseDeleteBlock({
+          status,
+          phases,
+          index: 2,
+          currentStateId: 'phase-0',
+        }),
+      ).toBe('finished');
+    },
+  );
+
+  it('lets a live process with no current phase delete any phase but its results phase', () => {
+    expect(
+      getPhaseDeleteBlock({
+        status: 'live',
+        phases,
+        index: 0,
+        currentStateId: null,
+      }),
+    ).toBeNull();
+  });
+
   it('keeps the only phase', () => {
     expect(
       getPhaseDeleteBlock({

@@ -2254,6 +2254,7 @@
       "deletePhaseBlockedResults": "A folyamat mindig az eredmények fázisával zárul, ezért ez nem törölhető.",
       "deletePhaseBlockedOnlyPhase": "A folyamatnak legalább egy fázisra szüksége van, ezért ez nem törölhető.",
       "deletePhaseBlockedStarted": "A folyamat már elérte ezt a fázist, ezért nem törölhető.",
+      "deletePhaseBlockedFinished": "A folyamat véget ért, ezért a fázisai nem törölhetők.",
       "phaseDeleted": "Fázis törölve.",
       "deletePhaseError": "A fázis nem lett törölve.",
       "previousPhaseEnds": "„<name>{phaseName}</name>” vége: {date}.",
