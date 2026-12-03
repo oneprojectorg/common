@@ -48,6 +48,11 @@ export const loadBallotScope = async ({
     processInstanceId: instanceId,
     authUserId,
   });
+  // The read can reject while the instance query below is still pending, or
+  // after that query itself threw, and a rejection nobody has observed by
+  // the end of its tick kills the worker. This marks it observed at once;
+  // the Promise.all below still receives the real result or error.
+  enrolmentRead.catch(() => undefined);
   const instance = await db.query.processInstances.findFirst({
     where: { id: instanceId },
     columns: {
@@ -66,9 +71,6 @@ export const loadBallotScope = async ({
     !instance.profileId ||
     instance.status !== ProcessStatus.PUBLISHED
   ) {
-    // Settle the parallel read before throwing, so a rejection of its own
-    // cannot surface as an unhandled rejection after the NotFoundError.
-    await Promise.allSettled([enrolmentRead]);
     throw new NotFoundError('Process instance', instanceId);
   }
 
