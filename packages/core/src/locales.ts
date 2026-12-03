@@ -1,7 +1,4 @@
-// Relative on purpose: importing it as '@op/core/locales.mjs' makes the
-// package depend on itself, which Next's og-image bundling turns into a
-// circular chunk (TDZ crash while collecting page data).
-import { SUPPORTED_LOCALES } from '../locales.mjs';
+import { SUPPORTED_LOCALES } from '@op/core/locales.mjs';
 
 export { SUPPORTED_LOCALES };
 
