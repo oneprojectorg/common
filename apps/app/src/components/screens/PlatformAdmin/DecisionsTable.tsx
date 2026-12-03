@@ -140,7 +140,7 @@ const DecisionsTableSkeleton = () => {
   const t = useTranslations();
 
   return (
-    <Table aria-label="Loading decisions">
+    <Table aria-label={t('admin.allDecisionsTitle')} aria-busy="true">
       <TableHeader>
         <TableRow>
           <TableHead>{t('Name')}</TableHead>
