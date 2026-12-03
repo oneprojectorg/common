@@ -55,17 +55,19 @@ export function PhasePeopleCard({
   let body: ReactNode;
   if (!isInviteOnly) {
     body = (
-      <Alert variant="info" role="note">
+      <Alert
+        variant="info"
+        role="note"
+        className="has-data-[slot=alert-action]:pe-4"
+      >
         <LuLink aria-hidden />
-        <AlertTitle className="md:pe-16">
-          {t('phaseOpenToAnyoneTitle')}
-        </AlertTitle>
+        <AlertTitle>{t('phaseOpenToAnyoneTitle')}</AlertTitle>
         {disabled ? null : (
           <>
-            <AlertDescription className="md:pe-16">
+            <AlertDescription>
               {t('phaseOpenToAnyoneDescription')}
             </AlertDescription>
-            <AlertAction>
+            <AlertAction className="static col-start-2 -ms-3 mt-1 translate-y-0 justify-self-start md:col-start-3 md:row-span-2 md:row-start-1 md:ms-2 md:mt-0 md:self-center">
               <Button variant="link" size="sm" onClick={makeInviteOnly}>
                 {t('phaseMakeInviteOnlyAction')}
               </Button>

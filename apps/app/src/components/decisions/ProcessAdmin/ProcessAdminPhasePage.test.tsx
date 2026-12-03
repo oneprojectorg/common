@@ -1772,6 +1772,28 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(within(peopleTab('Voters')).getByText('0 people')).toBeTruthy();
   });
 
+  it('keeps the make invite only action in the flow after the message', () => {
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    openPeople('Voters');
+    const note = screen.getByRole('note');
+    const message = within(note).getByText(
+      'Prefer a closed group? Switch to invite only.',
+    );
+    const action = within(note).getByRole('button', {
+      name: 'Make invite only',
+    });
+    const slot = action.closest('[data-slot="alert-action"]');
+
+    expect(
+      message.compareDocumentPosition(action) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(slot?.classList.contains('absolute')).toBe(false);
+    expect(note.className).not.toContain('pe-20');
+  });
+
   it('turns invite only on from the options without unsaved changes', () => {
     query.status = 'published';
     query.currentStateId = 'vote';
