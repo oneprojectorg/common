@@ -652,6 +652,9 @@ describe('PhaseFormEditor', () => {
 
     addField('Category');
     fireEvent.click(screen.getByRole('button', { name: /^Remove option/ }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add option' }),
+    );
     fireEvent.blur(screen.getByRole('button', { name: 'Add option' }));
 
     expect(screen.getByText('Add at least one category')).toBeTruthy();
