@@ -2292,6 +2292,7 @@
       "keepChangesDescription": "Has editado la sección Acerca de sin guardar. Si conservas los cambios, aparecerán en la página que leen los participantes.",
       "keepPhaseChangesDescription": "Cambiaste las fases sin guardar. Si conservas los cambios, aparecerán en la página que leen los participantes.",
       "unsavedPhases": "{count, plural, one {# fase sin guardar} other {# fases sin guardar}}",
+      "savingPhases": "Guardando fases…",
       "discardAction": "Descartar",
       "keepEditingAction": "Seguir editando",
       "savingStatus": "Guardando…",

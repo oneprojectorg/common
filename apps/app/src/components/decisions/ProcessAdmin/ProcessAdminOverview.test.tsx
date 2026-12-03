@@ -746,6 +746,9 @@ describe('ProcessAdminOverview', () => {
     const done = screen.getByRole('button', { name: 'Done' });
     expect(done.getAttribute('aria-disabled')).toBe('true');
     expect(
+      screen.getByText('Saving phases…', { selector: '[aria-live]' }),
+    ).toBeTruthy();
+    expect(
       screen
         .getByRole('button', { name: 'Add a phase' })
         .getAttribute('aria-busy'),
