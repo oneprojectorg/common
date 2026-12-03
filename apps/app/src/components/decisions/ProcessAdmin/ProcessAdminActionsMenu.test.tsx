@@ -16,31 +16,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminActionsMenu } from './ProcessAdminActionsMenu';
 
-const { deletion, router, toast, invalidateList, invalidateDecision } =
-  vi.hoisted(() => {
-    const deletion: {
-      mutate: ReturnType<typeof vi.fn>;
-      hook: {
-        onSuccess: () => void;
-        onError: (error: unknown) => void;
-      };
-      isPending: boolean;
-      isSuccess: boolean;
-    } = {
-      mutate: vi.fn(),
-      hook: { onSuccess: () => {}, onError: () => {} },
-      isPending: false,
-      isSuccess: false,
+const { deletion, router, toast, invalidateList } = vi.hoisted(() => {
+  const deletion: {
+    mutate: ReturnType<typeof vi.fn>;
+    hook: {
+      onSuccess: () => void;
+      onError: (error: unknown) => void;
     };
+    isPending: boolean;
+    isSuccess: boolean;
+  } = {
+    mutate: vi.fn(),
+    hook: { onSuccess: () => {}, onError: () => {} },
+    isPending: false,
+    isSuccess: false,
+  };
 
-    return {
-      deletion,
-      router: { replace: vi.fn() },
-      toast: { success: vi.fn(), error: vi.fn() },
-      invalidateList: vi.fn(),
-      invalidateDecision: vi.fn(),
-    };
-  });
+  return {
+    deletion,
+    router: { replace: vi.fn() },
+    toast: { success: vi.fn(), error: vi.fn() },
+    invalidateList: vi.fn(),
+  };
+});
 
 vi.mock('@op/api/client', () => ({
   isTRPCClientError: () => true,
@@ -48,7 +46,6 @@ vi.mock('@op/api/client', () => ({
     useUtils: () => ({
       decision: {
         listDecisionProfiles: { invalidate: invalidateList },
-        getDecisionBySlug: { invalidate: invalidateDecision },
       },
     }),
     decision: {
@@ -104,7 +101,6 @@ beforeEach(() => {
   toast.success.mockReset();
   toast.error.mockReset();
   invalidateList.mockReset();
-  invalidateDecision.mockReset();
 });
 
 afterEach(cleanup);
@@ -208,7 +204,7 @@ describe('ProcessAdminActionsMenu', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it('says the process is no longer a draft and closes when the server refuses the delete', async () => {
+  it('says the process is no longer a draft and leaves when the server refuses the delete', async () => {
     const user = renderMenu({ status: ProcessStatus.DRAFT });
 
     await openDelete(user);
@@ -219,7 +215,8 @@ describe('ProcessAdminActionsMenu', () => {
       'This process is no longer a draft, so it can’t be deleted.',
     );
     expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(invalidateDecision).toHaveBeenCalledWith({ slug: 'spring-grants' });
+    expect(invalidateList).toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith('/decisions');
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 
@@ -300,11 +297,7 @@ function menu({
 
   return (
     <NextIntlClientProvider locale="en" messages={en}>
-      <ProcessAdminActionsMenu
-        slug="spring-grants"
-        name="Spring grants"
-        instance={instance}
-      />
+      <ProcessAdminActionsMenu name="Spring grants" instance={instance} />
     </NextIntlClientProvider>
   );
 }
