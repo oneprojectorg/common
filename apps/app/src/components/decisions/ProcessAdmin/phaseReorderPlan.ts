@@ -1,9 +1,8 @@
 import type { DecisionPhase } from '@op/api/encoders';
 import {
-  type PhaseReorderBlock,
+  getStartedPhasesChange,
   isPhaseDated,
   reflowPhaseDates,
-  reorderBlockFor,
 } from '@op/common/client';
 
 import { endsWithResults } from './adminPhaseKind';
@@ -17,7 +16,7 @@ interface PhaseDateShift {
 }
 
 type PhaseReorderPlan =
-  | { kind: 'blocked'; block: PhaseReorderBlock }
+  | { kind: 'currentPhaseMissing' }
   | {
       kind: 'reorder';
       reflowed: StoredPhase[];
@@ -49,51 +48,24 @@ export function isEveryPhaseStored(
   return phases.every((phase) => phase.id !== null);
 }
 
-export function getLockedPhaseIds({
-  phases,
-  currentStateId,
-}: {
-  phases: StoredPhase[];
-  currentStateId: string | null;
-}): Set<string> {
-  const currentIndex = phases.findIndex(
-    (phase) => phase.phaseId === currentStateId,
-  );
-  const resultsId = getResultsPhaseId(phases);
-
-  return new Set(
-    phases
-      .filter((phase, index) => index <= currentIndex || phase.id === resultsId)
-      .map((phase) => phase.id),
-  );
-}
-
 export function planPhaseReorder({
   before,
   after,
-  moved,
   currentStateId,
 }: {
   before: StoredPhase[];
   after: StoredPhase[];
-  moved: StoredPhase;
   currentStateId: string | null;
 }): PhaseReorderPlan {
-  const beforeIds = before.map((phase) => phase.id);
-  const afterIds = after.map((phase) => phase.id);
-  const block = reorderBlockFor({
+  const beforeIds = before.map((phase) => phase.phaseId);
+  const afterIds = after.map((phase) => phase.phaseId);
+  const change = getStartedPhasesChange({
     before: beforeIds,
     after: afterIds,
-    movedId: moved.id,
-    currentPhaseId:
-      currentStateId === null
-        ? null
-        : (before.find((phase) => phase.phaseId === currentStateId)?.id ??
-          currentStateId),
-    resultsPhaseId: getResultsPhaseId(before),
+    currentPhaseId: currentStateId,
   });
-  if (block) {
-    return { kind: 'blocked', block };
+  if (change === 'currentPhaseMissing') {
+    return { kind: change };
   }
 
   const keepLeading = afterIds.findIndex(
@@ -140,6 +112,6 @@ function getDateShifts({
   return { shifts, unchanged };
 }
 
-function getResultsPhaseId(phases: StoredPhase[]): string | null {
-  return endsWithResults(phases) ? (phases.at(-1)?.id ?? null) : null;
+export function getResultsPhaseId(phases: StoredPhase[]): string | null {
+  return endsWithResults(phases) ? (phases.at(-1)?.phaseId ?? null) : null;
 }
