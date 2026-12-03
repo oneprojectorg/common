@@ -2,7 +2,7 @@ import { useLocale } from 'next-intl';
 import { QRCodeSVG } from 'qrcode.react';
 import type { CSSProperties, ReactNode } from 'react';
 
-import { useTranslations } from '@/lib/i18n';
+import { getLocaleDirection, useTranslations } from '@/lib/i18n';
 
 import {
   BALLOT_SHEET_CONTENT,
@@ -10,6 +10,7 @@ import {
   BALLOT_SHEET_HEADING,
   BALLOT_SHEET_INSTRUCTIONS,
   BALLOT_SHEET_LOGO,
+  BALLOT_SHEET_NUMBER,
   BALLOT_SHEET_PAGE,
   BALLOT_SHEET_QR_CODE,
   BALLOT_SHEET_REGISTRATION_MARK,
@@ -43,8 +44,6 @@ export interface BallotSheetProps {
   decisionUrl: string;
 }
 
-const SHEET_NUMBER_DIGITS = 6;
-
 export const BallotSheet = ({
   content,
   sheetNumber,
@@ -52,12 +51,17 @@ export const BallotSheet = ({
   decisionUrl,
 }: BallotSheetProps) => {
   const t = useTranslations('paperBallot');
+  const locale = useLocale();
   const { decisionName, categoryName, rankCount, proposals } = content;
   const ranks = Array.from({ length: rankCount }, (_, index) => index + 1);
   const rowStyle = getRowStyle(rankCount);
 
   return (
-    <article className="ballot-sheet" style={PAGE_STYLE}>
+    <article
+      className="ballot-sheet"
+      style={PAGE_STYLE}
+      dir={getLocaleDirection(locale)}
+    >
       {REGISTRATION_MARK_CORNERS.map(({ id, style }) => (
         <span
           key={id}
@@ -77,19 +81,11 @@ export const BallotSheet = ({
       ) : null}
 
       {categoryName === null ? null : (
-        <p
-          className="ballot-sheet-overline ltr:text-left rtl:text-right"
-          style={OVERLINE_STYLE}
-          dir="auto"
-        >
+        <p className="ballot-sheet-overline" style={OVERLINE_STYLE} dir="auto">
           {decisionName}
         </p>
       )}
-      <h1
-        className="ballot-sheet-title ltr:text-left rtl:text-right"
-        style={TITLE_STYLE}
-        dir="auto"
-      >
+      <h1 className="ballot-sheet-title" style={TITLE_STYLE} dir="auto">
         {categoryName ?? decisionName}
       </h1>
 
@@ -145,10 +141,7 @@ export const BallotSheet = ({
               style={rowStyle.row}
             >
               <td className="ballot-sheet-number">{index + 1}</td>
-              <td
-                className="ballot-sheet-proposal ltr:text-left rtl:text-right"
-                dir="auto"
-              >
+              <td className="ballot-sheet-proposal" dir="auto">
                 {proposal.title}
               </td>
               <td className="ballot-sheet-cost" style={COST_STYLE}>
@@ -174,12 +167,24 @@ export const BallotSheet = ({
                 bdi: isolate,
               })}
         </p>
-        <p>
-          {t('sheetNumber', {
-            number: String(sheetNumber).padStart(SHEET_NUMBER_DIGITS, '0'),
-          })}
-        </p>
       </footer>
+
+      <p className="ballot-sheet-sheet-number" style={SHEET_NUMBER_STYLE}>
+        {t.rich('sheetNumber', {
+          number: String(sheetNumber).padStart(
+            BALLOT_SHEET_NUMBER.digitCount,
+            '0',
+          ),
+          label: (chunks) => (
+            <span className="ballot-sheet-sheet-number-label">{chunks}</span>
+          ),
+          digits: (chunks) => (
+            <span className="ballot-sheet-sheet-number-digits" dir="ltr">
+              {chunks}
+            </span>
+          ),
+        })}
+      </p>
     </article>
   );
 };
@@ -351,6 +356,16 @@ const FOOTER_STYLE: CSSProperties = {
   width: BALLOT_SHEET_CONTENT.width,
   borderTopWidth: BALLOT_SHEET_FOOTER.ruleWidth,
   paddingTop: BALLOT_SHEET_FOOTER.paddingTop,
+  // Room for the sheet number and its label, which sit on the same line.
+  paddingInlineEnd: BALLOT_SHEET_NUMBER.width * 2.5,
+};
+
+const SHEET_NUMBER_STYLE: CSSProperties = {
+  top: BALLOT_SHEET_NUMBER.top,
+  insetInlineEnd: BALLOT_SHEET_PAGE.width - BALLOT_SHEET_CONTENT.inlineEnd,
+  height: BALLOT_SHEET_NUMBER.height,
+  fontSize: BALLOT_SHEET_NUMBER.fontSize,
+  lineHeight: `${BALLOT_SHEET_NUMBER.height}px`,
 };
 
 const getRowStyle = (

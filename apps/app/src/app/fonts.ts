@@ -1,4 +1,5 @@
 import { Roboto, Roboto_Serif, Rubik } from 'next/font/google';
+import localFont from 'next/font/local';
 
 // Declares the @font-face rules only; the stack is composed by face name in @op/styles.
 // Exported because next/font needs a const binding and noUnusedLocals rejects an unread one.
@@ -32,4 +33,15 @@ export const rubik = Rubik({
   // Not preloaded so Latin-only pages never download it; Arabic pages swap in.
   preload: false,
   display: 'swap',
+});
+
+// E-13B digits for the paper ballot sheet number; see ./fonts/gnumicr/README.md.
+export const gnuMicr = localFont({
+  src: './fonts/gnumicr/GnuMICR.ttf',
+  variable: '--font-ballot-sheet-micr',
+  weight: '400',
+  style: 'normal',
+  // Not preloaded so only a printed ballot sheet downloads it.
+  preload: false,
+  display: 'block',
 });

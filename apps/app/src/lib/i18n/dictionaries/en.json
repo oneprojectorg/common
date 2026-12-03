@@ -2538,7 +2538,7 @@
     "costColumnHeading": "Cost",
     "footerWithCategory": "<bdi>{decision}</bdi> Budget, <bdi>{category}</bdi> Ballot",
     "footer": "<bdi>{decision}</bdi> Ballot",
-    "sheetNumber": "No. {number}"
+    "sheetNumber": "<label>No.</label> <digits>{number}</digits>"
   },
   "Alpha": "Alpha",
   "Exit": "Exit",

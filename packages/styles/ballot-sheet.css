@@ -33,8 +33,20 @@
   .ballot-sheet-qr-code,
   .ballot-sheet-instructions,
   .ballot-sheet-table,
-  .ballot-sheet-footer {
+  .ballot-sheet-footer,
+  .ballot-sheet-sheet-number {
     position: absolute;
+  }
+
+  /* A title is `dir="auto"`, so its ellipsis follows its own script. Its
+   * alignment follows the sheet, not the title and not the page around it. */
+  .ballot-sheet[dir='ltr']
+    :is(.ballot-sheet-overline, .ballot-sheet-title, .ballot-sheet-proposal) {
+    text-align: left;
+  }
+  .ballot-sheet[dir='rtl']
+    :is(.ballot-sheet-overline, .ballot-sheet-title, .ballot-sheet-proposal) {
+    text-align: right;
   }
 
   .ballot-sheet-mark {
@@ -171,12 +183,29 @@
   }
 
   .ballot-sheet-footer {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
     border-top: 1px solid var(--color-gray-100);
     color: var(--color-gray-600);
     font-size: 12px;
+  }
+  .ballot-sheet-footer p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The line is set in the E-13B face so that its box is the digit box: the
+   * face has no descent and the line is as high as a digit. The label has no
+   * line height of its own, so its font cannot move the baseline. */
+  .ballot-sheet-sheet-number {
+    color: var(--color-black);
+    font-family: var(--font-ballot-sheet-micr), monospace;
+    white-space: nowrap;
+  }
+  .ballot-sheet-sheet-number-label {
+    color: var(--color-gray-600);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 0;
   }
 }
 

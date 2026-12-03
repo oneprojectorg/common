@@ -2538,7 +2538,7 @@
     "costColumnHeading": "Costo",
     "footerWithCategory": "Boleta del presupuesto <bdi>{decision}</bdi>, <bdi>{category}</bdi>",
     "footer": "Boleta de <bdi>{decision}</bdi>",
-    "sheetNumber": "N.º {number}"
+    "sheetNumber": "<label>N.º</label> <digits>{number}</digits>"
   },
   "Alpha": "Alfa",
   "Exit": "Salir",

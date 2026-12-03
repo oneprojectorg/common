@@ -2538,7 +2538,7 @@
     "costColumnHeading": "Custo",
     "footerWithCategory": "Cédula do orçamento <bdi>{decision}</bdi>, <bdi>{category}</bdi>",
     "footer": "Cédula de <bdi>{decision}</bdi>",
-    "sheetNumber": "N.º {number}"
+    "sheetNumber": "<label>N.º</label> <digits>{number}</digits>"
   },
   "Alpha": "Alfa",
   "Exit": "Sair",
