@@ -24,6 +24,7 @@ import { ButtonLink } from '@/components/ButtonLink';
 
 import { hasFieldErrors } from '../proposalTemplate';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
+import type { CategorySettings } from './PhaseFormEditor';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhasePeopleCard } from './PhasePeopleCard';
 import { PhaseReviewersCard } from './PhaseReviewersCard';
@@ -127,6 +128,15 @@ function ProcessAdminPhasePageSuspense({
           otherPhases={phases.filter((_, position) => position !== index)}
           processInstanceId={processInstanceId}
           reviewsConfig={instanceData.config}
+          categorySettings={{
+            labels: (instanceData.config?.categories ?? []).map(
+              (category) => category.label,
+            ),
+            allowMultiple:
+              instanceData.config?.allowMultipleCategories ?? false,
+            requireSelection:
+              instanceData.config?.requireCategorySelection ?? false,
+          }}
           isDraft={isDraft}
           isCurrentPhase={
             getProcessAdminStatus(status) === 'live' &&
@@ -154,6 +164,7 @@ function PhaseEditor({
   otherPhases,
   processInstanceId,
   reviewsConfig,
+  categorySettings,
   isDraft,
   isCurrentPhase,
   isLocked,
@@ -164,6 +175,7 @@ function PhaseEditor({
   otherPhases: DecisionPhase[];
   processInstanceId: string;
   reviewsConfig: ReviewsConfig;
+  categorySettings: CategorySettings;
   isDraft: boolean;
   isCurrentPhase: boolean;
   isLocked: boolean;
@@ -302,6 +314,7 @@ function PhaseEditor({
               rules={draft.values.rules}
               savedRules={draft.savedRules}
               form={draft.values.form}
+              categorySettings={categorySettings}
               disabled={!canEdit}
               onRulesChange={draft.editRules}
               onFormChange={draft.setForm}

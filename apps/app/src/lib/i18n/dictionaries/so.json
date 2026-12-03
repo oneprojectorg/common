@@ -1011,6 +1011,7 @@
       "confidentialDescription": "Dhowaan: jawaabaha waxaa arki doona oo keliya maamulayaasha habka iyo dib-u-eegayaasha",
       "budgetFieldDescription": "Wadarta, kala-soocidda iyo kharashka codbixintu waxay isticmaalaan qaddarkan. Foomku wuxuu leeyahay hal goob miisaaniyadeed.",
       "fieldAlreadyAddedHint": "Horey ayuu foomka ugu jiraa",
+      "categoryOptionsRequiredError": "Ku dar ugu yaraan hal qayb",
       "criterionScoringQuestion": "Sidee bay dib-u-eegayaashu dhibco ugu siin lahaayeen?",
       "maxPointsLabel": "Dhibcaha ugu badan",
       "minimumIsTwoError": "Ugu yaraan waa 2",
