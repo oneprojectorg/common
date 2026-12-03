@@ -62,7 +62,7 @@ export const applyInitialUserLocale = async ({
   });
 
   if (!row) {
-    throw new NotFoundError('User not found');
+    throw new NotFoundError('User');
   }
 
   if (row.locale === locale) {
