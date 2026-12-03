@@ -35,7 +35,12 @@ export function FieldConfigAmount({
             onUpdateJsonSchema({
               properties: {
                 ...properties,
-                currency: { type: 'string', default: next },
+                currency: {
+                  ...(typeof properties.currency === 'object' &&
+                    properties.currency),
+                  type: 'string',
+                  default: next,
+                },
               },
             })
           }

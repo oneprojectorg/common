@@ -1008,7 +1008,7 @@
       "criterionRequiredQuestion": "আবশ্যক?",
       "requiredLabel": "আবশ্যক",
       "confidentialLabel": "গোপনীয়",
-      "confidentialDescription": "শুধু প্রক্রিয়ার অ্যাডমিন ও পর্যালোচকরা উত্তরগুলো দেখতে পান",
+      "confidentialDescription": "শিগগিরই আসছে: শুধু প্রক্রিয়ার অ্যাডমিন ও পর্যালোচকরা উত্তরগুলো দেখতে পাবেন",
       "criterionScoringQuestion": "পর্যালোচকরা কীভাবে এটি স্কোর করবেন?",
       "maxPointsLabel": "সর্বোচ্চ পয়েন্ট",
       "minimumIsTwoError": "সর্বনিম্ন 2",
