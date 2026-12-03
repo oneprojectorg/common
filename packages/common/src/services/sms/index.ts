@@ -9,3 +9,4 @@ export * from './formatSmsProposals';
 export * from './formatSmsEnrolment';
 export * from './formatSmsBallotBrowse';
 export * from './formatSmsBallot';
+export * from './formatSmsHelp';

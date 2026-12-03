@@ -2,6 +2,7 @@ import { InngestTestEngine } from '@inngest/test';
 import {
   SMS_MAX_BODY_LENGTH,
   affirmVoterAttestation,
+  formatSmsHelp,
   findVoterEnrolment,
   parsePhoneNumber,
   removeDecisionPublicAccess,
@@ -29,7 +30,6 @@ import {
 import { SmsCommandFixture } from '../../../testing/smsCommandFixture';
 import { smsInboundEvent } from '../../../testing/smsInboundEvent';
 import { handleSMSCommand } from './handleSMSCommand';
-import { formatSmsHelp } from './smsReply';
 
 const NUMBERS = {
   member: '+15005550090',
