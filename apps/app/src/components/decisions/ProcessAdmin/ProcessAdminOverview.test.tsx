@@ -1047,8 +1047,15 @@ describe('ProcessAdminOverview', () => {
         language: expect.any(String),
       }),
     );
-    expect(screen.queryByRole('button', { name: 'Launch process' })).toBeNull();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(utils.setData).not.toHaveBeenCalled();
+    const leaving = screen.getByRole('dialog', { name: 'Launch process' });
+    expect(
+      within(leaving)
+        .getByRole('button', { name: 'Cancel' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
   });
 
   it('keeps the dialog and the chosen visibility when the launch fails', async () => {

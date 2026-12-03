@@ -21,6 +21,10 @@ export function useSaveInstance(
     scope: { id: `process-admin-save:${slug}` },
     onSuccess: async (saved) => {
       onSaved?.(saved);
+      // Publishing retires this slug and the caller leaves the page: writing or refetching it would flash the page in between.
+      if (saved.didPublish) {
+        return;
+      }
       // The response carries no access, steward, owner or process.
       utils.decision.getDecisionBySlug.setData(
         { slug },
@@ -35,10 +39,6 @@ export function useSaveInstance(
             },
           },
       );
-      // Publishing replaces the slug: a refetch of the old one would bring the draft back.
-      if (saved.didPublish) {
-        return;
-      }
       // Restarts a fetch already in flight: it read before this save and would restore the old values.
       await utils.decision.getDecisionBySlug.invalidate({ slug });
     },

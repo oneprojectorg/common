@@ -39,6 +39,8 @@ export function ProcessAdminLaunchDialog({
   const t = useTranslations('decisions.processAdmin');
   const posthog = usePostHog();
   const router = useRouter();
+  // Set once and never cleared: the dialog stays locked until the new page replaces this one.
+  const [isLeaving, setIsLeaving] = useState(false);
   const saveInstance = useSaveInstance(slug, {
     onSaved: (saved) => {
       if (!saved.didPublish) {
@@ -50,23 +52,25 @@ export function ProcessAdminLaunchDialog({
       );
       toast.success(t('launchSucceeded'));
       // Publishing replaces the draft's slug, so the page at the old one is gone.
+      setIsLeaving(true);
       router.replace(`/decisions/${saved.slug}/manage`);
     },
   });
+  const isBusy = saveInstance.isPending || isLeaving;
 
   return (
     <Dialog
       open={isOpen}
       onOpenChange={(open) => {
-        if (!saveInstance.isPending) {
+        if (!isBusy) {
           onOpenChange(open);
         }
       }}
     >
-      <DialogContent showCloseButton={!saveInstance.isPending}>
+      <DialogContent showCloseButton={!isBusy}>
         <LaunchForm
           isPrivate={isPrivate}
-          isPending={saveInstance.isPending}
+          isPending={isBusy}
           onLaunch={(chosenPrivate) =>
             saveInstance.mutate({
               instanceId,
