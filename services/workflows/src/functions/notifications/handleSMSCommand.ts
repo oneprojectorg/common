@@ -17,6 +17,7 @@ import {
   freeText,
   info,
   infoHelp,
+  language,
   list,
   more,
   move,
@@ -170,6 +171,8 @@ export const handleSMSCommand = inngest.createFunction(
         return info(context);
       case 'info-help':
         return infoHelp(context);
+      case 'language':
+        return language(context);
       case 'list':
         return list(context);
       case 'done':

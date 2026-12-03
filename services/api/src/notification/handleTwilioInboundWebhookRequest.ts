@@ -16,9 +16,12 @@ import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
 
 const EMPTY_TWIML = '<Response></Response>';
-// Every command reply, the quick help's included, crosses several Inngest
-// invocations and arrives seconds later; the help exemption is deliberate.
-const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set(['info-help']);
+// Command replies arrive seconds later through Inngest; these two are fixed
+// text, so they skip the ack.
+const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
+  'info-help',
+  'language',
+]);
 const COMMAND_ACK_TWIML = `<Response><Message>${SMS_COMMAND_ACK_MESSAGE}</Message></Response>`;
 
 export interface TwilioInboundWebhookRequest {

@@ -17,11 +17,23 @@ export const SMS_LANGUAGE_MENU: ReadonlyArray<SmsLanguageOption> = [
   { digit: 8, locale: 'hu', name: 'Magyar' },
 ];
 
+const formatOption = (option: SmsLanguageOption): string =>
+  `${option.digit} ${option.name}`;
+
 export const formatSmsLanguageMenu = (): string =>
   [
     'Choose your language. Reply with a number:',
-    ...SMS_LANGUAGE_MENU.map((option) => `${option.digit} ${option.name}`),
+    ...SMS_LANGUAGE_MENU.map(formatOption),
   ].join('\n');
+
+export const formatSmsWelcomeLanguageLine = (): string => {
+  const nonEnglishOptions = SMS_LANGUAGE_MENU.filter(
+    (option) => option.locale !== 'en',
+  )
+    .map(formatOption)
+    .join(', ');
+  return `Other languages, reply with the number: ${nonEnglishOptions}`;
+};
 
 const CONFIRMATIONS: Record<SupportedLocale, string> = {
   en: 'Language set: English',
