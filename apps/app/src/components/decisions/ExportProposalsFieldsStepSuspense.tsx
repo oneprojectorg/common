@@ -15,6 +15,7 @@ import {
   FieldGroup,
   FieldLabel,
 } from '@op/sense/Field';
+import { ScrollArea } from '@op/sense/ScrollArea';
 import { cn } from '@op/sense/lib/utils';
 import { type ReactNode, useId } from 'react';
 
@@ -33,10 +34,12 @@ import {
   type ExportProposalsRunState,
   isExportRunInProgress,
 } from './useExportProposalsRun';
+import { useListedProposalExportFields } from './useListedProposalExportFields';
 
-interface ExportProposalsFieldsStepProps {
+interface ExportProposalsFieldsStepSuspenseProps {
+  processInstanceId: string;
+  phaseId: string;
   run: ExportProposalsRunState;
-  fields: ListedProposalExportField[];
   chosenKeys: ReadonlySet<string>;
   onChosenKeysChange: (chosenKeys: ReadonlySet<string>) => void;
   onBack: () => void;
@@ -55,15 +58,17 @@ const FIELD_TYPE_LABEL_KEYS: Record<ProposalExportFieldType, TranslationKey> = {
   dateSetByCommon: 'decisions.proposals.exportFieldTypeDateSetByCommon',
 };
 
-export const ExportProposalsFieldsStep = ({
+export const ExportProposalsFieldsStepSuspense = ({
+  processInstanceId,
+  phaseId,
   run,
-  fields,
   chosenKeys,
   onChosenKeysChange,
   onBack,
   primaryAction,
-}: ExportProposalsFieldsStepProps) => {
+}: ExportProposalsFieldsStepSuspenseProps) => {
   const t = useTranslations();
+  const fields = useListedProposalExportFields({ processInstanceId, phaseId });
   const id = useId();
   const titleId = `${id}-title`;
   const disabled = isExportRunInProgress(run);
@@ -103,9 +108,14 @@ export const ExportProposalsFieldsStep = ({
           {t('decisions.proposals.exportChooseFieldsDescription')}
         </DialogDescription>
       </DialogHeader>
-      {/* Shrinks below its cap when the dialog reaches the viewport's height. */}
-      <div className="-mx-6 max-h-96 min-h-0 shrink overflow-y-auto px-6">
-        <FieldGroup role="group" aria-labelledby={titleId} className="gap-3">
+      {/* Shrinks below its cap when the dialog reaches the viewport's height.
+          The one-row grid gives the viewport a definite height under a max height. */}
+      <ScrollArea className="-mx-6 grid max-h-96 min-h-0 shrink grid-rows-1">
+        <FieldGroup
+          role="group"
+          aria-labelledby={titleId}
+          className="gap-3 px-6"
+        >
           {fields.map((field) => (
             <ExportFieldCheckbox
               key={field.key}
@@ -121,13 +131,13 @@ export const ExportProposalsFieldsStep = ({
             />
           ))}
         </FieldGroup>
-      </div>
+      </ScrollArea>
       <ExportRunTruncationNotice run={run} />
       <DialogFooter className="bg-popover px-0 pt-4 pb-0">
         <div className="flex items-center gap-2 sm:me-auto">
           <p
             aria-live="polite"
-            className="text-sm text-muted-foreground tabular-nums"
+            className="text-base text-muted-foreground tabular-nums"
           >
             {t('decisions.proposals.exportChosenFieldsCount', {
               chosen: checkedCount,
@@ -137,7 +147,6 @@ export const ExportProposalsFieldsStep = ({
           <Button
             variant="link"
             size="inline"
-            className="text-sm"
             disabled={disabled}
             onClick={handleSelectAllOrClear}
           >

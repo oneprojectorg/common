@@ -12,28 +12,36 @@ import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import type { ProposalExportFieldsChoice } from './proposalExportFields';
+import {
+  type ProposalExportFieldsChoice,
+  getChosenProposalExportFieldKeys,
+} from './proposalExportFields';
+import { useListedProposalExportFields } from './useListedProposalExportFields';
 
-interface ExportProposalDetailsFieldProps {
+interface ExportProposalDetailsFieldSuspenseProps {
+  processInstanceId: string;
+  /** The phase whose template lists the fields. */
+  phaseId: string;
   value: ProposalExportFieldsChoice;
   onValueChange: (value: ProposalExportFieldsChoice) => void;
-  fieldCount: number;
-  /** Shown while the value is `chosen`. */
-  chosenCount: number;
+  /** Counted while the value is `chosen`. */
+  chosenKeys: ReadonlySet<string>;
   /** Translated line under the select that says whose fields these are. */
   hint: string;
   disabled: boolean;
 }
 
-export const ExportProposalDetailsField = ({
+export const ExportProposalDetailsFieldSuspense = ({
+  processInstanceId,
+  phaseId,
   value,
   onValueChange,
-  fieldCount,
-  chosenCount,
+  chosenKeys,
   hint,
   disabled,
-}: ExportProposalDetailsFieldProps) => {
+}: ExportProposalDetailsFieldSuspenseProps) => {
   const t = useTranslations();
+  const fields = useListedProposalExportFields({ processInstanceId, phaseId });
   const id = useId();
   const triggerId = `${id}-details`;
   const hintId = `${id}-details-hint`;
@@ -41,7 +49,7 @@ export const ExportProposalDetailsField = ({
     {
       value: 'all',
       label: t('decisions.proposals.exportAllFieldsOption', {
-        count: fieldCount,
+        count: fields.length,
       }),
     },
     {
@@ -49,7 +57,10 @@ export const ExportProposalDetailsField = ({
       label:
         value === 'chosen'
           ? t('decisions.proposals.exportChosenFieldsOption', {
-              count: chosenCount,
+              count: getChosenProposalExportFieldKeys({
+                fields,
+                chosenKeys,
+              }).length,
             })
           : t('decisions.proposals.exportChooseFieldsOption'),
     },

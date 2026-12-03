@@ -1,40 +1,18 @@
 'use client';
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
-import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import { ProposalStatus } from '@op/api/encoders';
-import { Button } from '@op/sense/Button';
-import { Checkbox } from '@op/sense/Checkbox';
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from '@op/sense/Field';
-import { Suspense, useId, useState } from 'react';
+import { FieldGroup } from '@op/sense/Field';
+import { useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ExportProposalDetailsField } from '../ExportProposalDetailsField';
-import {
-  ExportProposalsDialog,
-  ExportProposalsOptionsStep,
-  ExportProposalsStepError,
-  ExportProposalsStepSkeleton,
-} from '../ExportProposalsDialog';
-import { ExportProposalsFieldsStep } from '../ExportProposalsFieldsStep';
-import { ExportProposalsRunAction } from '../ExportProposalsRunAction';
+import { ExportIncludeField, ExportIncludeOption } from '../ExportIncludeField';
+import { ExportProposalDetailsFieldSuspense } from '../ExportProposalDetailsFieldSuspense';
+import { ExportProposalsDialogFlow } from '../ExportProposalsDialogFlow';
 import { FilterBarActions } from '../FilterBar';
 import {
-  getChosenProposalExportFieldKeys,
-  getListedProposalExportFields,
-} from '../proposalExportFields';
-import {
-  type ExportProposalsRunState,
   isExportRunInProgress,
   useExportProposalsRun,
 } from '../useExportProposalsRun';
@@ -44,8 +22,6 @@ import {
   getDevelopExportInput,
 } from './developExportSelection';
 
-type DevelopExportStep = 'options' | 'fields';
-
 export function DevelopAdminExportAction({
   processInstanceId,
   phaseId,
@@ -53,9 +29,8 @@ export function DevelopAdminExportAction({
   processInstanceId: string;
   phaseId: string;
 }) {
+  const t = useTranslations();
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
-  const [isOpen, setIsOpen] = useState(false);
-  const [step, setStep] = useState<DevelopExportStep>('options');
   const [selection, setSelection] = useState(DEFAULT_DEVELOP_EXPORT_SELECTION);
   // The same input as the header's unfiltered count, so both share one request.
   const { data: proposalsCount } = trpc.decision.listProposals.useQuery(
@@ -68,134 +43,49 @@ export function DevelopAdminExportAction({
     { enabled: exportEnabled },
   );
   // Above the flag check for the rules of hooks; it reads nothing until a run starts.
-  const run = useExportProposalsRun({ processInstanceId });
+  const run = useExportProposalsRun({
+    processInstanceId,
+    input: getDevelopExportInput({ selection }),
+  });
+  const isRunInProgress = isExportRunInProgress(run);
 
   if (!exportEnabled) {
     return null;
   }
 
-  const handleDialogOpenChange = (open: boolean) => {
-    // Reset on open, not on close, so the closing dialog does not change step.
-    if (open) {
-      setStep('options');
-    }
-    setIsOpen(open);
-  };
-
   return (
     <FilterBarActions>
-      <ExportProposalsDialog
-        open={isOpen}
-        onOpenChange={handleDialogOpenChange}
-      >
-        <APIErrorBoundary
-          fallbacks={{ default: () => <ExportProposalsStepError /> }}
-        >
-          <Suspense fallback={<ExportProposalsStepSkeleton />}>
-            <DevelopExportStepSuspense
-              processInstanceId={processInstanceId}
-              phaseId={phaseId}
-              run={run}
-              step={step}
-              onStepChange={setStep}
-              selection={selection}
-              onSelectionChange={setSelection}
-              proposalCount={proposalsCount?.total}
-            />
-          </Suspense>
-        </APIErrorBoundary>
-      </ExportProposalsDialog>
-    </FilterBarActions>
-  );
-}
-
-function DevelopExportStepSuspense({
-  processInstanceId,
-  phaseId,
-  run,
-  step,
-  onStepChange,
-  selection,
-  onSelectionChange,
-  proposalCount,
-}: {
-  processInstanceId: string;
-  phaseId: string;
-  run: ExportProposalsRunState;
-  step: DevelopExportStep;
-  onStepChange: (step: DevelopExportStep) => void;
-  selection: DevelopExportSelection;
-  onSelectionChange: (selection: DevelopExportSelection) => void;
-  proposalCount?: number;
-}) {
-  const t = useTranslations();
-  const [{ formSchemas }] = trpc.decision.getPhaseFormSchemas.useSuspenseQuery({
-    processInstanceId,
-    phaseId,
-    type: 'proposal',
-  });
-  const proposalTemplate = formSchemas[0]?.schema ?? null;
-
-  const proposalFields = getListedProposalExportFields(proposalTemplate);
-  const input = getDevelopExportInput({ selection, proposalTemplate });
-
-  const runAction = (
-    <ExportProposalsRunAction run={run} input={input} label={t('Export')} />
-  );
-  const isChoosingFields = selection.proposalFieldsChoice === 'chosen';
-  // A run under way or finished keeps its action, so its progress and its file
-  // stay in sight.
-  const isRunIdle = run.status === 'idle' && !run.isStarting;
-
-  if (step === 'fields') {
-    return (
-      <ExportProposalsFieldsStep
+      <ExportProposalsDialogFlow
+        processInstanceId={processInstanceId}
+        phaseId={phaseId}
+        triggerLabel={t('Export')}
         run={run}
-        fields={proposalFields}
-        chosenKeys={selection.chosenProposalFieldKeys}
-        onChosenKeysChange={(chosenProposalFieldKeys) =>
-          onSelectionChange({ ...selection, chosenProposalFieldKeys })
+        description={t('decisions.develop.exportDescription')}
+        proposalCount={proposalsCount?.total}
+        chosenFieldKeys={selection.chosenProposalFieldKeys}
+        onChosenFieldKeysChange={(chosenProposalFieldKeys) =>
+          setSelection({ ...selection, chosenProposalFieldKeys })
         }
-        onBack={() => onStepChange('options')}
-        primaryAction={runAction}
-      />
-    );
-  }
-
-  return (
-    <ExportProposalsOptionsStep
-      run={run}
-      description={t('decisions.develop.exportDescription')}
-      proposalCount={proposalCount}
-      primaryAction={
-        isChoosingFields && isRunIdle ? (
-          <Button onClick={() => onStepChange('fields')}>{t('Next')}</Button>
-        ) : (
-          runAction
-        )
-      }
-    >
-      <DevelopExportIncludeFields
-        selection={selection}
-        onSelectionChange={onSelectionChange}
-        disabled={isExportRunInProgress(run)}
-      />
-      <ExportProposalDetailsField
-        value={selection.proposalFieldsChoice}
-        onValueChange={(proposalFieldsChoice) =>
-          onSelectionChange({ ...selection, proposalFieldsChoice })
-        }
-        fieldCount={proposalFields.length}
-        chosenCount={
-          getChosenProposalExportFieldKeys({
-            fields: proposalFields,
-            chosenKeys: selection.chosenProposalFieldKeys,
-          }).length
-        }
-        hint={t('decisions.proposals.exportProposalFieldsHint')}
-        disabled={isExportRunInProgress(run)}
-      />
-    </ExportProposalsOptionsStep>
+        isChoosingFields={selection.proposalFieldsChoice === 'chosen'}
+      >
+        <DevelopExportIncludeFields
+          selection={selection}
+          onSelectionChange={setSelection}
+          disabled={isRunInProgress}
+        />
+        <ExportProposalDetailsFieldSuspense
+          processInstanceId={processInstanceId}
+          phaseId={phaseId}
+          value={selection.proposalFieldsChoice}
+          onValueChange={(proposalFieldsChoice) =>
+            setSelection({ ...selection, proposalFieldsChoice })
+          }
+          chosenKeys={selection.chosenProposalFieldKeys}
+          hint={t('decisions.proposals.exportProposalFieldsHint')}
+          disabled={isRunInProgress}
+        />
+      </ExportProposalsDialogFlow>
+    </FilterBarActions>
   );
 }
 
@@ -208,75 +98,45 @@ function DevelopExportIncludeFields({
   onSelectionChange: (selection: DevelopExportSelection) => void;
   disabled: boolean;
 }) {
-  const t = useTranslations('decisions.develop');
+  const t = useTranslations('decisions');
   const id = useId();
   const sourcesId = `${id}-sources`;
-  const reviewsId = `${id}-reviews`;
 
   return (
-    // `gap-1` under the legend's own margin: a checkbox group sits 4px lower
-    // than a single control.
-    <FieldSet className="gap-1">
-      <FieldLegend variant="label" className="text-sm">
-        {t('exportIncludeLabel')}
-      </FieldLegend>
-      <FieldGroup className="gap-3">
-        <Field orientation="horizontal" data-disabled={disabled}>
-          <Checkbox
-            id={sourcesId}
-            checked={selection.includeSources}
+    <ExportIncludeField>
+      <ExportIncludeOption
+        id={sourcesId}
+        label={t('develop.exportSourcesLabel')}
+        description={t('develop.exportSourcesDescription')}
+        checked={selection.includeSources}
+        disabled={disabled}
+        // Reviews start unchecked each time the sources come back.
+        onCheckedChange={(checked) =>
+          onSelectionChange({
+            ...selection,
+            includeSources: checked,
+            includeReviews: false,
+          })
+        }
+      />
+      {selection.includeSources ? (
+        <FieldGroup
+          role="group"
+          aria-labelledby={`${sourcesId}-label`}
+          className="ps-6"
+        >
+          <ExportIncludeOption
+            id={`${id}-reviews`}
+            label={t('proposals.exportReviewsLabel')}
+            description={t('develop.exportReviewsDescription')}
+            checked={selection.includeReviews}
             disabled={disabled}
-            aria-describedby={`${sourcesId}-description`}
-            // Reviews start unchecked each time the sources come back.
             onCheckedChange={(checked) =>
-              onSelectionChange({
-                ...selection,
-                includeSources: checked,
-                includeReviews: false,
-              })
+              onSelectionChange({ ...selection, includeReviews: checked })
             }
           />
-          <FieldContent className="gap-0">
-            <FieldLabel
-              id={`${sourcesId}-label`}
-              htmlFor={sourcesId}
-              className="font-normal"
-            >
-              {t('exportSourcesLabel')}
-            </FieldLabel>
-            <FieldDescription id={`${sourcesId}-description`}>
-              {t('exportSourcesDescription')}
-            </FieldDescription>
-          </FieldContent>
-        </Field>
-        {selection.includeSources ? (
-          <FieldGroup
-            role="group"
-            aria-labelledby={`${sourcesId}-label`}
-            className="ps-6"
-          >
-            <Field orientation="horizontal" data-disabled={disabled}>
-              <Checkbox
-                id={reviewsId}
-                checked={selection.includeReviews}
-                disabled={disabled}
-                aria-describedby={`${reviewsId}-description`}
-                onCheckedChange={(checked) =>
-                  onSelectionChange({ ...selection, includeReviews: checked })
-                }
-              />
-              <FieldContent className="gap-0">
-                <FieldLabel htmlFor={reviewsId} className="font-normal">
-                  {t('exportReviewsLabel')}
-                </FieldLabel>
-                <FieldDescription id={`${reviewsId}-description`}>
-                  {t('exportReviewsDescription')}
-                </FieldDescription>
-              </FieldContent>
-            </Field>
-          </FieldGroup>
-        ) : null}
-      </FieldGroup>
-    </FieldSet>
+        </FieldGroup>
+      ) : null}
+    </ExportIncludeField>
   );
 }

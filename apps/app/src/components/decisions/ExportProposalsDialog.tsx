@@ -44,6 +44,8 @@ import {
 interface ExportProposalsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  triggerLabel: string;
+  isTriggerDisabled?: boolean;
   children: ReactNode;
 }
 
@@ -58,30 +60,30 @@ interface ExportProposalsOptionsStepProps {
   children: ReactNode;
 }
 
-/** The caller holds the run, so it survives a close of the dialog. */
 export const ExportProposalsDialog = ({
   open,
   onOpenChange,
+  triggerLabel,
+  isTriggerDisabled = false,
   children,
-}: ExportProposalsDialogProps) => {
-  const t = useTranslations();
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger render={<Button variant="outline" />}>
-        <LuArrowDownToLine aria-hidden />
-        {t('Export')}
-      </DialogTrigger>
-      <DialogContent
-        showCloseButton={false}
-        className="gap-5 p-6 sm:max-w-140 sm:shadow-lg"
-      >
-        {children}
-        <DialogCloseButton />
-      </DialogContent>
-    </Dialog>
-  );
-};
+}: ExportProposalsDialogProps) => (
+  <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogTrigger
+      render={<Button variant="outline" />}
+      disabled={isTriggerDisabled}
+    >
+      <LuArrowDownToLine aria-hidden />
+      {triggerLabel}
+    </DialogTrigger>
+    <DialogContent
+      showCloseButton={false}
+      className="gap-5 p-6 sm:max-w-140 sm:shadow-lg"
+    >
+      {children}
+      <DialogCloseButton />
+    </DialogContent>
+  </Dialog>
+);
 
 export const ExportProposalsOptionsStep = ({
   run,

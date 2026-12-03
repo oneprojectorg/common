@@ -77,47 +77,44 @@ describe('getChosenProposalExportFieldKeys', () => {
 });
 
 describe('getExportedProposalFieldKeys', () => {
-  it('sends every field the file can hold for all fields, the unlisted ones included', () => {
+  it('sends no field keys for all fields, so the file holds every column', () => {
     expect(
       getExportedProposalFieldKeys({
-        proposalTemplate: template,
         choice: 'all',
-        chosenKeys: new Set(['title']),
+        chosenKeys: new Set(['custom:summary']),
       }),
-    ).toEqual([
-      'proposalId',
-      'code',
-      'title',
-      'description',
-      'budget',
-      'currency',
-      'categories',
-      'address',
-      'latitude',
-      'longitude',
-      'status',
-      'submittedBy',
-      'profileId',
-      'likes',
-      'comments',
-      'followers',
-      'createdAt',
-      'updatedAt',
-      'custom:summary',
-      'custom:theme',
-      'custom:score',
-      'proposalLink',
-      'contributingProposalLinks',
-    ]);
+    ).toBeUndefined();
   });
 
   it('sends Proposal ID, Title and the chosen listed fields for chosen fields', () => {
     expect(
       getExportedProposalFieldKeys({
-        proposalTemplate: template,
         choice: 'chosen',
         chosenKeys: new Set(['custom:theme', 'likes']),
       }),
     ).toEqual(['proposalId', 'title', 'custom:theme']);
+  });
+
+  it('sends the currency with the budget and the coordinates with the address, and none without their field', () => {
+    expect(
+      getExportedProposalFieldKeys({
+        choice: 'chosen',
+        chosenKeys: new Set(['budget', 'address']),
+      }),
+    ).toEqual([
+      'proposalId',
+      'title',
+      'budget',
+      'currency',
+      'address',
+      'latitude',
+      'longitude',
+    ]);
+    expect(
+      getExportedProposalFieldKeys({
+        choice: 'chosen',
+        chosenKeys: new Set(['description']),
+      }),
+    ).toEqual(['proposalId', 'title', 'description']);
   });
 });

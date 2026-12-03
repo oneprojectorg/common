@@ -755,10 +755,15 @@ export async function generateProposalsCsv({
   getProposalReviewsUrl: (proposalProfileId: string) => string;
 }): Promise<string> {
   const reviewRecordColumns = includeReviews ? REVIEW_RECORD_COLUMNS : [];
+  // `includePhasesWithoutReviews` is false only when the caller did not name the
+  // review fields, which means every review; an empty list gives no phases.
+  const isReviewRequested =
+    includeReviews || !includePhasesWithoutReviews || reviewPhases.length > 0;
+  const reviewLinkColumns = isReviewRequested ? REVIEW_LINK_COLUMNS : [];
   const usedHeaders = new Set<string>([
     ...FIXED_FIELD_LABELS,
     ...LINK_FIELD_LABELS,
-    ...REVIEW_LINK_COLUMNS,
+    ...reviewLinkColumns,
     ...reviewRecordColumns,
   ]);
   const customFieldColumns = collectCustomFieldColumns({
@@ -833,7 +838,7 @@ export async function generateProposalsCsv({
       ...sourceColumns,
       ...toFixedColumns(reviewRecordColumns),
       ...reviewAnswerColumns.map(({ key, header }) => ({ key, header })),
-      ...toFixedColumns(REVIEW_LINK_COLUMNS),
+      ...toFixedColumns(reviewLinkColumns),
     ],
   });
 }

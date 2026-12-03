@@ -1011,6 +1011,79 @@ describe('generateProposalsCsv link columns', () => {
   });
 });
 
+describe('generateProposalsCsv review links column', () => {
+  const reviewedRow = makeRow({
+    hasSubmittedReview: true,
+    reviews: [makeReview({ answers: { feasible: 'yes' } })],
+    sources: [makeSourceEntry({ id: 'source-a', hasSubmittedReview: true })],
+  });
+  const getHeaders = (csv: string): string[] => parseCsv(csv)[0] ?? [];
+
+  it('writes no review links column when the export names an empty list of review fields, also with the sources', async () => {
+    // What `listProposalExportRows` returns for `reviewFields: []`.
+    const withoutReviews = {
+      rows: [reviewedRow],
+      reviewPhases: [],
+      includePhasesWithoutReviews: true,
+      proposalFields: ['title'],
+    };
+
+    expect(getHeaders(await generateCsvFromRows(withoutReviews))).toEqual([
+      'Title',
+    ]);
+    expect(
+      getHeaders(
+        await generateCsvFromRows({ ...withoutReviews, includeSources: true }),
+      ),
+    ).not.toContain('Review Links');
+  });
+
+  it('writes the review links column last when the export has a row per review', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [makeRow({ hasSubmittedReview: true })],
+      reviewPhases: [],
+      includePhasesWithoutReviews: true,
+      includeReviews: true,
+      proposalFields: ['title'],
+    });
+
+    expect(getHeaders(csv)).toEqual([
+      'Title',
+      'Record',
+      'Review Phase',
+      'Reviewer',
+      'Reviewed At',
+      'Review Links',
+    ]);
+  });
+
+  it('writes the review links column last when the export names review fields that a rubric has', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [reviewedRow],
+      reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible'] })],
+      includePhasesWithoutReviews: true,
+      proposalFields: ['title'],
+    });
+
+    expect(getHeaders(csv)).toEqual([
+      'Title',
+      'Review: Feasible',
+      'Review Links',
+    ]);
+  });
+
+  it('writes the review links column when the export does not name the review fields, also when no phase has a rubric', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [reviewedRow],
+      reviewPhases: [],
+      includePhasesWithoutReviews: false,
+      proposalFields: ['title'],
+    });
+
+    expect(getHeaders(csv)).toEqual(['Title', 'Review Links']);
+  });
+});
+
 describe('generateProposalsCsv review answer columns', () => {
   it('writes a multi-select answer as its option titles', async () => {
     const csv = await generateCsvFromRows({
