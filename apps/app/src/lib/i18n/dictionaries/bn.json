@@ -2241,6 +2241,7 @@
       "inviteeAddedStatus": "<bdi>{name}</bdi> তালিকায় আছেন।",
       "phaseCopyInviteesAction": "অন্য পর্যায় থেকে কপি করুন",
       "phaseCopyInviteesDescription": "আপনার বেছে নেওয়া পর্যায়ের সবাইকে এখানে যোগ করা হবে। যাঁরা আগে থেকেই এই তালিকায় আছেন, তাঁদের বাদ দেওয়া হবে।",
+      "inviteesCopiedStatus": "{count, plural, =0 {<bdi>{phaseName}</bdi>-এর সবাই আগে থেকেই তালিকায় ছিলেন।} one {<bdi>{phaseName}</bdi> থেকে # জনকে যোগ করা হয়েছে।} other {<bdi>{phaseName}</bdi> থেকে # জনকে যোগ করা হয়েছে।}}",
       "inviteeActionsLabel": "{name}-এর জন্য কাজ",
       "resendInviteAction": "আমন্ত্রণ আবার পাঠান",
       "inviteeResentStatus": "<bdi>{name}</bdi>-কে আবার আমন্ত্রিত হিসেবে চিহ্নিত করা হয়েছে।",

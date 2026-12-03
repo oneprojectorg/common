@@ -24,7 +24,7 @@ import {
 } from '@op/sense/DropdownMenu';
 import { ProfileItem } from '@op/sense/ProfileItem';
 import { StatusBadge } from '@op/sense/StatusBadge';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   LuEllipsisVertical,
@@ -38,7 +38,10 @@ import { useTranslations } from '@/lib/i18n';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 
 import { AdminEmptyState } from './AdminEmptyState';
-import { CopyInviteesDialog, InviteDialog } from './PhaseInviteDialogs';
+import {
+  PhaseCopyInviteesDialog,
+  PhaseInviteDialog,
+} from './PhaseInviteDialogs';
 import type { AdminPhaseKind } from './adminPhaseKind';
 import type {
   InviteeStatus,
@@ -56,7 +59,6 @@ export function PhasePeopleCard({
   kind: AdminPhaseKind;
   isDraft: boolean;
   people: PhaseInviteesState;
-  /** The process's other phases, whose invitees can be copied here. */
   otherPhases: DecisionPhase[];
   disabled: boolean;
 }) {
@@ -71,11 +73,21 @@ export function PhasePeopleCard({
   const [status, setStatus] = useState<ReactNode>(null);
   const { isInviteOnly, invitees } = people;
   const sources = otherPhases.flatMap((phase) => {
-    const count = people.getInvitees(phase.phaseId).length;
-    return count > 0
-      ? [{ phaseId: phase.phaseId, name: phase.name, count }]
+    const source = people.getPeople(phase.phaseId);
+    return source.isInviteOnly && source.invitees.length > 0
+      ? [
+          {
+            phaseId: phase.phaseId,
+            name: phase.name,
+            count: source.invitees.length,
+          },
+        ]
       : [];
   });
+  const takenEmails = useMemo(
+    () => new Set(invitees.map((invitee) => invitee.email)),
+    [invitees],
+  );
   const makeInviteOnly = () => {
     flushSync(() => people.setInviteOnly(true));
     bodyRef.current?.focus();
@@ -178,20 +190,27 @@ export function PhasePeopleCard({
           {status}
         </p>
       </CardContent>
-      <InviteDialog
-        open={dialog === 'invite'}
+      <PhaseInviteDialog
+        open={dialog === 'invite' && !disabled}
         onOpenChange={(open) => setDialog(open ? 'invite' : null)}
         title={actionLabel}
-        takenEmails={new Set(invitees.map((invitee) => invitee.email))}
+        takenEmails={takenEmails}
         onInvite={people.invite}
       />
-      <CopyInviteesDialog
-        open={dialog === 'copy'}
+      <PhaseCopyInviteesDialog
+        open={dialog === 'copy' && !disabled}
         onOpenChange={(open) => setDialog(open ? 'copy' : null)}
         sources={sources}
-        onCopy={(phaseId) => {
-          people.copyFrom(phaseId);
+        onCopy={(source) => {
+          const count = people.copyFrom(source.phaseId);
           setDialog(null);
+          setStatus(
+            t.rich('inviteesCopiedStatus', {
+              count,
+              phaseName: source.name ?? source.phaseId,
+              bdi,
+            }),
+          );
         }}
       />
     </Card>

@@ -2241,6 +2241,7 @@
       "inviteeAddedStatus": "<bdi>{name}</bdi> está na lista.",
       "phaseCopyInviteesAction": "Copiar de outra fase",
       "phaseCopyInviteesDescription": "Todas as pessoas da fase escolhida são adicionadas aqui. Quem já está nesta lista é ignorado.",
+      "inviteesCopiedStatus": "{count, plural, =0 {Todas as pessoas de <bdi>{phaseName}</bdi> já estavam na lista.} one {# pessoa adicionada de <bdi>{phaseName}</bdi>.} other {# pessoas adicionadas de <bdi>{phaseName}</bdi>.}}",
       "inviteeActionsLabel": "Ações para {name}",
       "resendInviteAction": "Reenviar convite",
       "inviteeResentStatus": "<bdi>{name}</bdi> foi marcado como convidado novamente.",

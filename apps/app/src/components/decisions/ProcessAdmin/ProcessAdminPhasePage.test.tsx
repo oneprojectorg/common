@@ -1968,6 +1968,17 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(row(0).getByText('new@example.org')).toBeTruthy();
     expect(row(0).getByText('Added')).toBeTruthy();
     expect(toast.success).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    await userEvent.type(
+      screen.getByRole('combobox', {
+        name: 'Search people on Common, or type an email address',
+      }),
+      'NEW@example.org',
+    );
+    expect(
+      screen.queryByRole('option', { name: 'Invite NEW@example.org' }),
+    ).toBeNull();
   });
 
   it('invites a person found by name on a live phase', async () => {
@@ -2005,8 +2016,15 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(row(0).getByText('Invited')).toBeTruthy();
   });
 
-  it('offers to resend only to someone invited who has not joined', () => {
+  it('offers to resend only to someone invited who has not joined', async () => {
     seedInvitees('vote');
+    usePhaseInviteesStore.getState().update('instance-1:vote', (people) => ({
+      ...people,
+      invitees: people.invitees.map((invitee) => ({
+        ...invitee,
+        at: '2026-01-01T12:00:00.000Z',
+      })),
+    }));
     query.status = 'published';
     query.currentStateId = 'vote';
     query.phases = [vote];
@@ -2019,15 +2037,15 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(
       screen.queryByRole('menuitem', { name: 'Resend invite' }),
     ).toBeNull();
-    fireEvent.keyDown(document.activeElement ?? document.body, {
-      key: 'Escape',
-    });
+    await userEvent.keyboard('{Escape}');
 
+    const before = row(2).getByText(/^Invited /).textContent;
     fireEvent.click(
       screen.getByRole('button', { name: 'Actions for alan@example.org' }),
     );
     fireEvent.click(screen.getByRole('menuitem', { name: 'Resend invite' }));
 
+    expect(row(2).getByText(/^Invited /).textContent).not.toBe(before);
     expect(
       screen.getByText('is marked as invited again.', { exact: false }),
     ).toBeTruthy();
@@ -2073,6 +2091,36 @@ describe('ProcessAdminPhasePage people tab', () => {
     ).toBeTruthy();
   });
 
+  it('keeps focus on the invite button once the last invitee is removed', async () => {
+    usePhaseInviteesStore.getState().update('instance-1:vote', () => ({
+      isInviteOnly: true,
+      invitees: [
+        {
+          email: 'alan@example.org',
+          status: 'invited',
+          at: new Date().toISOString(),
+        },
+      ],
+    }));
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions for alan@example.org' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+
+    expect(screen.getByText('No one invited yet')).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Invite people' }),
+      ),
+    );
+  });
+
   it('copies another phase’s invitees, skipping anyone already here', () => {
     seedInvitees('review');
     usePhaseInviteesStore.getState().update('instance-1:vote', () => ({
@@ -2098,9 +2146,28 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(within(dialog).getByText('3 people')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: /Review/ }));
 
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(row(0).getByText('ada@example.org')).toBeTruthy();
     expect(row(0).getByText('Joined')).toBeTruthy();
+    expect(row(1).getByText('grace@example.org')).toBeTruthy();
     expect(row(1).getByText('Added')).toBeTruthy();
+    expect(row(2).getByText('alan@example.org')).toBeTruthy();
+    expect(
+      screen.getByText('2 people added from', { exact: false }),
+    ).toBeTruthy();
+  });
+
+  it('offers no copy from a phase that is no longer invite only', () => {
+    seedInvitees('review', false);
+    query.phases = [review, vote];
+    renderPage('e5f6a7b8');
+    fireEvent.click(screen.getByRole('switch', { name: 'Invite only' }));
+    openPeople('Voters');
+
+    expect(
+      screen.queryByRole('button', { name: 'Copy from another phase' }),
+    ).toBeNull();
   });
 
   it('offers no copy when no other phase has invitees', () => {
@@ -2125,6 +2192,9 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Copy from another phase' }),
+    ).toBeNull();
   });
 
   it('keeps invite only to the phase it was set on', () => {

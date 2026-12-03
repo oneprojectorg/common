@@ -53,34 +53,37 @@ export function usePhaseInvitees({
   const phases = usePhaseInviteesStore((state) => state.phases);
   const update = usePhaseInviteesStore((state) => state.update);
   const people = phases[key] ?? NO_PEOPLE;
-  const getInvitees = (id: string) => phases[keyOf(id)]?.invitees ?? [];
+  const getPeople = (id: string) => phases[keyOf(id)] ?? NO_PEOPLE;
 
   const add = (
     newcomers: Pick<PhaseInvitee, 'email' | 'name' | 'profile'>[],
-  ) => {
+  ): number => {
     const at = new Date().toISOString();
-    update(key, (current) => {
-      const known = new Set(current.invitees.map((invitee) => invitee.email));
-      const added = newcomers
-        .map((person) => ({
-          ...person,
-          email: person.email.toLowerCase(),
-          status: 'invited' as const,
-          at,
-        }))
-        .filter((person) => !known.has(person.email));
-      return { ...current, invitees: [...current.invitees, ...added] };
-    });
+    const known = new Set(people.invitees.map((invitee) => invitee.email));
+    const added = newcomers
+      .map((person) => ({
+        ...person,
+        email: person.email.toLowerCase(),
+        status: 'invited' as const,
+        at,
+      }))
+      .filter((person) => !known.has(person.email));
+    update(key, (current) => ({
+      ...current,
+      invitees: [...current.invitees, ...added],
+    }));
+    return added.length;
   };
 
   return {
     ...people,
-    getInvitees,
+    getPeople,
     setInviteOnly: (isInviteOnly: boolean) =>
       update(key, (current) => ({ ...current, isInviteOnly })),
-    invite: (person: Pick<PhaseInvitee, 'email' | 'name' | 'profile'>) =>
-      add([person]),
-    copyFrom: (sourcePhaseId: string) => add(getInvitees(sourcePhaseId)),
+    invite: (person: Pick<PhaseInvitee, 'email' | 'name' | 'profile'>) => {
+      add([person]);
+    },
+    copyFrom: (sourcePhaseId: string) => add(getPeople(sourcePhaseId).invitees),
     resend: (email: string) =>
       update(key, (current) => ({
         ...current,

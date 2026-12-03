@@ -15,7 +15,7 @@ import { LuUsers } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { AdminPicker } from './ProcessAdminsPanel';
+import { PersonOrEmailPicker } from './ProcessAdminsPanel';
 import type { PhaseInviteesState } from './usePhaseInvitees';
 
 interface CopySource {
@@ -24,7 +24,7 @@ interface CopySource {
   count: number;
 }
 
-export function InviteDialog({
+export function PhaseInviteDialog({
   open,
   onOpenChange,
   title,
@@ -60,7 +60,7 @@ export function InviteDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2 px-6 py-4">
-          <AdminPicker
+          <PersonOrEmailPicker
             inputRef={inputRef}
             takenEmails={takenEmails}
             onPick={(option) => {
@@ -92,7 +92,7 @@ export function InviteDialog({
   );
 }
 
-export function CopyInviteesDialog({
+export function PhaseCopyInviteesDialog({
   open,
   onOpenChange,
   sources,
@@ -101,7 +101,7 @@ export function CopyInviteesDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   sources: CopySource[];
-  onCopy: (phaseId: string) => void;
+  onCopy: (source: CopySource) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
 
@@ -120,7 +120,7 @@ export function CopyInviteesDialog({
               <Button
                 variant="outline"
                 className="h-auto w-full justify-start gap-3 p-3 text-start"
-                onClick={() => onCopy(source.phaseId)}
+                onClick={() => onCopy(source)}
               >
                 <LuUsers className="size-4 shrink-0" aria-hidden />
                 <span className="flex min-w-0 flex-col">
@@ -128,7 +128,7 @@ export function CopyInviteesDialog({
                     dir="auto"
                     className="truncate font-strong ltr:text-left rtl:text-right"
                   >
-                    {source.name}
+                    {source.name ?? source.phaseId}
                   </span>
                   <span className="font-normal text-muted-foreground">
                     {t('phaseInviteeCount', { count: source.count })}
