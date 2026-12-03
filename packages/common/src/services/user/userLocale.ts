@@ -37,7 +37,12 @@ export const getUserLocale = async ({
     throw new NotFoundError('User not found');
   }
 
-  return row.locale ?? DEFAULT_LOCALE;
+  // The column is varchar, so a value stored before a locale was dropped from
+  // SUPPORTED_LOCALES can be out of the union; degrade it to the default the
+  // same way userEncoder does.
+  return row.locale && isSupportedLocale(row.locale)
+    ? row.locale
+    : DEFAULT_LOCALE;
 };
 
 export const setUserLocale = async ({
