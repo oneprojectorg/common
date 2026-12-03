@@ -7,7 +7,10 @@ import {
   type ProposalForExport,
   generateProposalsCsv,
 } from './generateProposalsCsv';
-import type { ReviewPhaseForExport } from './listReviewAnswersForExport';
+import type {
+  ReviewPhaseForExport,
+  SubmittedReviewAnswers,
+} from './listReviewAnswersForExport';
 
 /**
  * The Simple Voting template, trimmed to the fields the CSV reads. The long
@@ -105,6 +108,16 @@ const makeReviewPhase = (
   ...overrides,
 });
 
+const makeReview = (
+  overrides: Partial<SubmittedReviewAnswers> = {},
+): SubmittedReviewAnswers => ({
+  phaseId: 'review',
+  answers: {},
+  reviewerName: 'Grace Hopper',
+  submittedAt: '2026-02-01T00:00:00.000Z',
+  ...overrides,
+});
+
 const makeRow = (
   overrides: Partial<ProposalExportRow> = {},
 ): ProposalExportRow => ({
@@ -125,15 +138,18 @@ const generateCsvFromRows = ({
   rows,
   reviewPhases = [],
   includePhasesWithoutReviews = false,
+  includeReviews,
 }: {
   rows: ProposalExportRow[];
   reviewPhases?: ReviewPhaseForExport[];
   includePhasesWithoutReviews?: boolean;
+  includeReviews?: boolean;
 }) =>
   generateProposalsCsv({
     rows,
     reviewPhases,
     includePhasesWithoutReviews,
+    includeReviews,
     getProposalUrl,
     getProposalReviewsUrl,
   });
@@ -841,7 +857,9 @@ describe('generateProposalsCsv header row', () => {
     const csv = await generateCsvFromRows({
       rows: [
         makeRow({
-          reviews: [{ phaseId: 'review', answers: { feasible: 'yes' } }],
+          reviews: [
+            makeReview({ phaseId: 'review', answers: { feasible: 'yes' } }),
+          ],
         }),
       ],
       reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible', 'notes'] })],
@@ -952,7 +970,9 @@ describe('generateProposalsCsv link columns', () => {
     const csv = await generateCsvFromRows({
       rows: [
         makeRow({
-          reviews: [{ phaseId: 'review', answers: { feasible: 'yes' } }],
+          reviews: [
+            makeReview({ phaseId: 'review', answers: { feasible: 'yes' } }),
+          ],
           hasSubmittedReview: true,
           sources: [
             {
@@ -984,10 +1004,10 @@ describe('generateProposalsCsv review answer columns', () => {
       rows: [
         makeRow({
           reviews: [
-            {
+            makeReview({
               phaseId: 'review',
               answers: { topic: ['topic-parks', 'topic-roads'] },
-            },
+            }),
           ],
         }),
       ],
@@ -1002,22 +1022,22 @@ describe('generateProposalsCsv review answer columns', () => {
       rows: [
         makeRow({
           reviews: [
-            {
+            makeReview({
               phaseId: 'review',
               answers: {
                 feasible: 'yes',
                 topic: ['topic-parks', 'topic-roads'],
                 notes: 'Needs a site visit.',
               },
-            },
-            {
+            }),
+            makeReview({
               phaseId: 'review',
               answers: {
                 feasible: 'no',
                 topic: ['topic-roads', 'topic-library'],
                 notes: 'Cost is too high.',
               },
-            },
+            }),
           ],
         }),
       ],
@@ -1035,8 +1055,8 @@ describe('generateProposalsCsv review answer columns', () => {
       rows: [
         makeRow({
           reviews: [
-            { phaseId: 'review', answers: { feasible: 'yes' } },
-            { phaseId: 'review-2', answers: { feasible: 'no' } },
+            makeReview({ phaseId: 'review', answers: { feasible: 'yes' } }),
+            makeReview({ phaseId: 'review-2', answers: { feasible: 'no' } }),
           ],
         }),
       ],
@@ -1064,7 +1084,9 @@ describe('generateProposalsCsv review answer columns', () => {
       await generateCsvFromRows({
         rows: [
           makeRow({
-            reviews: [{ phaseId: 'review', answers: { feasible: 'yes' } }],
+            reviews: [
+              makeReview({ phaseId: 'review', answers: { feasible: 'yes' } }),
+            ],
           }),
         ],
         reviewPhases,
@@ -1082,7 +1104,9 @@ describe('generateProposalsCsv review answer columns', () => {
     const csv = await generateCsvFromRows({
       rows: [
         makeRow({
-          reviews: [{ phaseId: 'review', answers: { feasible: 'yes' } }],
+          reviews: [
+            makeReview({ phaseId: 'review', answers: { feasible: 'yes' } }),
+          ],
         }),
       ],
       reviewPhases: [
@@ -1106,7 +1130,10 @@ describe('generateProposalsCsv review answer columns', () => {
       rows: [
         makeRow({
           reviews: [
-            { phaseId: 'review', answers: { feasible: { unexpected: true } } },
+            makeReview({
+              phaseId: 'review',
+              answers: { feasible: { unexpected: true } },
+            }),
           ],
         }),
       ],
@@ -1121,14 +1148,20 @@ describe('generateProposalsCsv review answer columns', () => {
       rows: [
         makeRow({
           reviews: [
-            { phaseId: 'review', answers: { topic: ['topic-library'] } },
+            makeReview({
+              phaseId: 'review',
+              answers: { topic: ['topic-library'] },
+            }),
           ],
           sources: [
             {
               id: 'source-a',
               profileId: 'profile-a',
               reviews: [
-                { phaseId: 'review', answers: { topic: ['topic-roads'] } },
+                makeReview({
+                  phaseId: 'review',
+                  answers: { topic: ['topic-roads'] },
+                }),
               ],
               hasSubmittedReview: true,
             },
@@ -1136,10 +1169,10 @@ describe('generateProposalsCsv review answer columns', () => {
               id: 'source-b',
               profileId: 'profile-b',
               reviews: [
-                {
+                makeReview({
                   phaseId: 'review',
                   answers: { topic: ['topic-parks', 'topic-library'] },
-                },
+                }),
               ],
               hasSubmittedReview: true,
             },
@@ -1150,5 +1183,265 @@ describe('generateProposalsCsv review answer columns', () => {
     });
 
     expect(parseSingleRow(csv)['Review: Topic']).toBe('Library, Roads, Parks');
+  });
+});
+
+describe('generateProposalsCsv answer formatting', () => {
+  it('writes money as amount and currency, a location without an address as its point, and any other value as text', async () => {
+    const answerRubric: RubricTemplateSchema = {
+      type: 'object',
+      properties: {
+        cost: { type: 'object', title: 'Cost', 'x-format': 'money' },
+        badCost: { type: 'object', title: 'Bad Cost', 'x-format': 'money' },
+        site: { type: 'object', title: 'Site', 'x-format': 'location' },
+        flag: { type: 'boolean', title: 'Flag' },
+        extra: { type: 'object', title: 'Extra' },
+      },
+      'x-field-order': ['cost', 'badCost', 'site', 'flag', 'extra'],
+    };
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [
+            makeReview({
+              answers: {
+                cost: { amount: 1200, currency: 'USD' },
+                badCost: { amount: 'many' },
+                site: { lat: 39.96, lng: -83 },
+                flag: true,
+                extra: { note: 'x' },
+              },
+            }),
+          ],
+        }),
+      ],
+      reviewPhases: [
+        makeReviewPhase({
+          rubricTemplate: answerRubric,
+          fieldKeys: ['cost', 'badCost', 'site', 'flag', 'extra'],
+        }),
+      ],
+    });
+
+    const row = parseSingleRow(csv);
+    expect([
+      row['Review: Cost'],
+      row['Review: Bad Cost'],
+      row['Review: Site'],
+      row['Review: Flag'],
+      row['Review: Extra'],
+    ]).toEqual([
+      '1200 USD',
+      '{"amount":"many"}',
+      '39.96, -83',
+      'true',
+      '{"note":"x"}',
+    ]);
+  });
+});
+
+describe('generateProposalsCsv review rows', () => {
+  const parseRows = (csv: string): Record<string, string>[] => {
+    const [headers = [], ...rows] = parseCsv(csv);
+    return rows.map((values) =>
+      Object.fromEntries(headers.map((header, i) => [header, values[i] ?? ''])),
+    );
+  };
+
+  it("writes one row per review after the proposal and link columns, repeating the proposal cells and holding only that review's answers", async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          hasSubmittedReview: true,
+          reviews: [
+            makeReview({
+              answers: { feasible: 'yes', topic: ['topic-parks'] },
+              reviewerName: 'Grace Hopper',
+              submittedAt: '2026-02-01T00:00:00.000Z',
+            }),
+            makeReview({
+              answers: { feasible: 'no', topic: ['topic-roads'] },
+              reviewerName: 'Alan Turing',
+              submittedAt: '2026-02-02T00:00:00.000Z',
+            }),
+          ],
+        }),
+      ],
+      reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible', 'topic'] })],
+      includeReviews: true,
+    });
+
+    const [headers = []] = parseCsv(csv);
+    expect(headers.slice(headers.indexOf('Proposal Link'))).toEqual([
+      'Proposal Link',
+      'Contributing Proposal Links',
+      'Record',
+      'Review Phase',
+      'Reviewer',
+      'Reviewed At',
+      'Review: Feasible',
+      'Review: Topic',
+      'Review Links',
+    ]);
+
+    const rows = parseRows(csv);
+    expect(
+      rows.map((row) => [
+        row['Proposal ID'],
+        row.Title,
+        row.Record,
+        row['Review Phase'],
+        row.Reviewer,
+        row['Reviewed At'],
+        row['Review: Feasible'],
+        row['Review: Topic'],
+      ]),
+    ).toEqual([
+      [
+        'proposal-1',
+        'Bike lanes on Main St',
+        'Review',
+        'Review',
+        'Grace Hopper',
+        '2026-02-01T00:00:00.000Z',
+        'Yes',
+        'Parks',
+      ],
+      [
+        'proposal-1',
+        'Bike lanes on Main St',
+        'Review',
+        'Review',
+        'Alan Turing',
+        '2026-02-02T00:00:00.000Z',
+        'No',
+        'Roads',
+      ],
+    ]);
+  });
+
+  it('keeps one Proposal row with empty review cells for a proposal without a submitted review', async () => {
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [makeReview({ answers: { feasible: 'yes' } })],
+        }),
+        makeRow({
+          proposal: makeProposal({ id: 'proposal-2', profileId: 'profile-2' }),
+        }),
+      ],
+      reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible'] })],
+      includeReviews: true,
+    });
+
+    const rows = parseRows(csv);
+    expect(rows.map((row) => row['Proposal ID'])).toEqual([
+      'proposal-1',
+      'proposal-2',
+    ]);
+    expect(rows[1]).toMatchObject({
+      Record: 'Proposal',
+      'Review Phase': '',
+      Reviewer: '',
+      'Reviewed At': '',
+      'Review: Feasible': '',
+    });
+  });
+
+  it('writes the own review rows first, then one row per review of each source in edge order, without source columns', async () => {
+    const makeSourceWithoutProposal = (
+      id: string,
+      reviews: SubmittedReviewAnswers[],
+    ) => ({
+      id,
+      profileId: `profile-${id}`,
+      reviews,
+      hasSubmittedReview: reviews.length > 0,
+    });
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [
+            makeReview({ answers: { feasible: 'yes' }, reviewerName: 'Own' }),
+          ],
+          sources: [
+            makeSourceWithoutProposal('source-b', [
+              makeReview({
+                answers: { feasible: 'no' },
+                reviewerName: 'First',
+              }),
+            ]),
+            makeSourceWithoutProposal('source-c', []),
+            makeSourceWithoutProposal('source-a', [
+              makeReview({
+                answers: { feasible: 'yes' },
+                reviewerName: 'Second',
+              }),
+            ]),
+          ],
+        }),
+        makeRow({
+          proposal: makeProposal({ id: 'proposal-2', profileId: 'profile-2' }),
+          sources: [makeSourceWithoutProposal('source-d', [])],
+        }),
+      ],
+      reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible'] })],
+      includeReviews: true,
+    });
+
+    const [headers = []] = parseCsv(csv);
+    expect(headers).not.toContain('Contributing Proposal: Proposal ID');
+    expect(
+      parseRows(csv).map((row) => [
+        row['Proposal ID'],
+        row.Record,
+        row.Reviewer,
+        row['Review: Feasible'],
+      ]),
+    ).toEqual([
+      ['proposal-1', 'Review', 'Own', 'Yes'],
+      ['proposal-1', 'Review', 'First', 'No'],
+      ['proposal-1', 'Review', 'Second', 'Yes'],
+      ['proposal-2', 'Proposal', '', ''],
+    ]);
+  });
+
+  it("fills only the answer columns of the review's own phase when two phases have different rubrics", async () => {
+    const votingRubric: RubricTemplateSchema = {
+      type: 'object',
+      properties: { score: { type: 'string', title: 'Score' } },
+      'x-field-order': ['score'],
+    };
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [
+            makeReview({ phaseId: 'review', answers: { feasible: 'yes' } }),
+            makeReview({ phaseId: 'voting', answers: { score: '4' } }),
+          ],
+        }),
+      ],
+      reviewPhases: [
+        makeReviewPhase({ fieldKeys: ['feasible'] }),
+        makeReviewPhase({
+          phaseId: 'voting',
+          name: 'Voting',
+          rubricTemplate: votingRubric,
+          fieldKeys: ['score'],
+        }),
+      ],
+      includeReviews: true,
+    });
+
+    expect(
+      parseRows(csv).map((row) => [
+        row['Review Phase'],
+        row['Review: Feasible'],
+        row['Voting: Score'],
+      ]),
+    ).toEqual([
+      ['Review', 'Yes', ''],
+      ['Voting', '', '4'],
+    ]);
   });
 });

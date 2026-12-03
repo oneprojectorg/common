@@ -31,6 +31,8 @@ export interface ExportProposalsInput {
   format: 'csv';
   /** Rubric fields the file adds as columns. Absent: every rubric field. */
   reviewFields?: ProposalExportReviewField[];
+  /** One row per submitted review. Absent: one row per proposal. */
+  includeReviews?: boolean;
 }
 
 export const exportProposals = async ({
@@ -101,6 +103,7 @@ export const exportProposals = async ({
       reviewFields: input.reviewFields satisfies
         | ReviewFieldOfInputAndEvent[]
         | undefined,
+      includeReviews: input.includeReviews,
     },
   });
 
