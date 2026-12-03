@@ -572,7 +572,7 @@
     "publicAccessTitle": "الوصول العام",
     "publicAccessOnHint": "يمكن لأي شخص لديه الرابط قراءة هذه العملية دون حساب.",
     "publicAccessOffHint": "لا يمكن رؤيتها إلا لأعضاء هذه العملية.",
-    "makePublicAction": "جعله عامًا",
+    "makePublicAction": "جعلها عامة",
     "makePublicConfirmTitle": "هل تريد جعل هذه العملية عامة؟",
     "publishingProgress": "جارٍ النشر…",
     "makePublicSuccess": "هذه العملية عامة الآن.",

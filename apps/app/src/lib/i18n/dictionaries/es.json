@@ -572,7 +572,7 @@
     "publicAccessTitle": "Acceso público",
     "publicAccessOnHint": "Cualquier persona con el enlace puede leer este proceso sin tener cuenta.",
     "publicAccessOffHint": "Solo los miembros de este proceso pueden verlo.",
-    "makePublicAction": "Hacer pública",
+    "makePublicAction": "Hacer público",
     "makePublicConfirmTitle": "¿Hacer público este proceso?",
     "publishingProgress": "Publicando…",
     "makePublicSuccess": "Este proceso ya es público.",
