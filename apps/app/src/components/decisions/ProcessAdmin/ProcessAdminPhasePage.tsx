@@ -24,6 +24,7 @@ import { useTranslations } from '@/lib/i18n';
 import { ButtonLink } from '@/components/ButtonLink';
 
 import { type CategorySettings, hasFieldErrors } from '../proposalTemplate';
+import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhasePeopleCard } from './PhasePeopleCard';
@@ -33,6 +34,7 @@ import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
 import { ReviewAllocationCard } from './ReviewAllocationCard';
 import { getAdminPhaseKind } from './adminPhaseKind';
+import { formMayHaveProposals } from './formMayHaveProposals';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
@@ -144,6 +146,10 @@ function ProcessAdminPhasePageSuspense({
             phase.phaseId === currentStateId
           }
           isLocked={isPastPhase({ isDraft, currentStateId, phases, index })}
+          isFormInUse={formMayHaveProposals({
+            isDraft,
+            isCurrentPhase: phase.phaseId === currentStateId,
+          })}
         />
       ) : (
         <PhasePageFrame slug={slug} processName={decisionName}>
@@ -170,6 +176,7 @@ function PhaseEditor({
   isDraft,
   isCurrentPhase,
   isLocked,
+  isFormInUse,
 }: {
   slug: string;
   processName: string;
@@ -182,6 +189,7 @@ function PhaseEditor({
   isDraft: boolean;
   isCurrentPhase: boolean;
   isLocked: boolean;
+  isFormInUse: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
@@ -222,6 +230,9 @@ function PhaseEditor({
         : undefined,
     });
   };
+  const [isConfirmingForm, setIsConfirmingForm] = useState(false);
+  const needsFormConfirm =
+    isFormInUse && draft.canEditForm && draft.dirtyFields.includes('form');
   const isManualReview =
     kind === 'Review' &&
     isCurrentPhase &&
@@ -252,10 +263,15 @@ function PhaseEditor({
           <Button
             disabled={!draft.isDirty || isFormIncomplete}
             loading={draft.isSaving}
-            onClick={save}
+            onClick={needsFormConfirm ? () => setIsConfirmingForm(true) : save}
           >
             {isDraft ? tShared('Save') : tShared('Update')}
           </Button>
+          <ConfirmPhaseFormChangeDialog
+            open={isConfirmingForm}
+            onOpenChange={setIsConfirmingForm}
+            onConfirm={save}
+          />
         </div>
       }
     >
