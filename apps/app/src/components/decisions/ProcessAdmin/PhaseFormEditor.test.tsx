@@ -84,6 +84,14 @@ const renderEditor = (props: Parameters<typeof Harness>[0] = {}) =>
 
 const lastForm = () => forms.at(-1);
 
+/** Required, Confidential and Use as budget live in each card's Settings popover. */
+const openSettings = (field: string, index = 0) =>
+  fireEvent.click(
+    screen
+      .getAllByRole('button', { name: `Settings for ${field}` })
+      .at(index) ?? document.body,
+  );
+
 const addField = (type: string) => {
   fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
   fireEvent.click(screen.getByRole('menuitem', { name: type }));
@@ -133,7 +141,9 @@ describe('PhaseFormEditor', () => {
     renderEditor();
 
     expect(screen.getByText('Proposal title')).toBeTruthy();
-    expect(screen.getByText('Required')).toBeTruthy();
+    expect(
+      screen.getByText('Proposal title').closest('div')?.textContent,
+    ).toContain('Required');
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
@@ -170,10 +180,25 @@ describe('PhaseFormEditor', () => {
     ]);
   });
 
+  it('reveals a description input in focus, and shows one a field already has', () => {
+    renderEditor({ initial: savedForm });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add description' }));
+    const description = screen.getByRole('textbox', { name: 'Description' });
+    expect(document.activeElement).toBe(description);
+
+    fireEvent.change(description, { target: { value: 'What changes' } });
+    expect(lastForm()?.properties?.goal?.description).toBe('What changes');
+    expect(screen.getByText('12/250')).toBeTruthy();
+  });
+
   it('makes a field required and optional again', () => {
     renderEditor({ initial: savedForm });
 
     fireEvent.click(screen.getByRole('button', { name: /^Impact/ }));
+    openSettings('Impact');
     const required = screen.getByRole('switch', { name: /^Required/ });
     fireEvent.click(required);
     expect(lastForm()?.required).toContain('impact');
@@ -186,7 +211,7 @@ describe('PhaseFormEditor', () => {
     renderEditor({ initial: savedForm });
 
     fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
 
     expect(lastForm()?.properties).not.toHaveProperty('goal');
     expect(lastForm()?.['x-field-order']).toEqual([
@@ -239,17 +264,24 @@ describe('PhaseFormEditor', () => {
     const order = lastForm()?.['x-field-order'] ?? [];
     expect(order[1]).toBe('budget');
     expect(order[2]).not.toBe('budget');
-    const switches = screen.getAllByRole('switch', { name: /^Use as budget/ });
-    expect(switches.map((item) => item.getAttribute('aria-checked'))).toEqual([
-      'true',
-      'false',
-    ]);
+    const isBudget = (index: number) => {
+      openSettings('Untitled field', index);
+      const checked = screen
+        .getByRole('switch', { name: /^Use as budget/ })
+        .getAttribute('aria-checked');
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        key: 'Escape',
+      });
+      return checked;
+    };
+    expect([isBudget(0), isBudget(1)]).toEqual(['true', 'false']);
   });
 
   it('moves the budget to another amount and says so', () => {
     renderEditor({ initial: twoAmounts });
 
     fireEvent.click(screen.getByRole('button', { name: /^Matching funds/ }));
+    openSettings('Matching funds');
     fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
 
     const form = lastForm();
@@ -274,6 +306,7 @@ describe('PhaseFormEditor', () => {
     renderEditor({ initial: twoAmounts });
 
     fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+    openSettings('Budget');
     fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
 
     expect(lastForm()?.properties).not.toHaveProperty('budget');
@@ -288,6 +321,7 @@ describe('PhaseFormEditor', () => {
     renderEditor();
 
     addField('Amount');
+    openSettings('Untitled field');
     fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
     fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
 
@@ -301,8 +335,9 @@ describe('PhaseFormEditor', () => {
     renderEditor({ initial: twoAmounts });
 
     fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Matching funds/ }));
+    openSettings('Matching funds');
     fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
 
     expect(lastForm()?.properties?.budget?.title).toBe('Matching funds');
@@ -313,7 +348,7 @@ describe('PhaseFormEditor', () => {
     renderEditor({ initial: twoAmounts });
 
     fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
     addField('Amount');
 
     expect(lastForm()?.['x-field-order']).toEqual(['title', 'match', 'budget']);
@@ -323,7 +358,7 @@ describe('PhaseFormEditor', () => {
     renderEditor({ initial: twoAmounts });
 
     fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
 
     expect(lastForm()?.properties).not.toHaveProperty('budget');
     expect(lastForm()?.properties).toHaveProperty('match');
@@ -381,6 +416,7 @@ describe('PhaseFormEditor', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    openSettings('Goal');
     fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
 
     expect(lastForm()?.['x-field-order']).toEqual(['title', 'goal']);
@@ -447,7 +483,8 @@ describe('PhaseFormEditor', () => {
     renderEditor({ initial: savedForm });
 
     fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
-    const confidential = screen.getByRole('switch', { name: 'Confidential' });
+    openSettings('Goal');
+    const confidential = screen.getByRole('switch', { name: /^Confidential/ });
 
     expect(confidential.hasAttribute('data-disabled')).toBe(true);
     expect(
@@ -514,7 +551,7 @@ describe('PhaseFormEditor', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /^Where/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
 
     expect(locationItem().getAttribute('aria-disabled')).toBeNull();
   });
@@ -690,7 +727,7 @@ describe('PhaseFormEditor', () => {
     renderEditor();
 
     addField('Category');
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
 
     expect(lastForm()?.properties).not.toHaveProperty('category');
     fireEvent.click(screen.getByRole('button', { name: 'Add field' }));

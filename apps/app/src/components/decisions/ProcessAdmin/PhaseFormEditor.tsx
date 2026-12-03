@@ -1,32 +1,23 @@
 'use client';
 
+import type { XFormatPropertySchema } from '@op/common/client';
+import { Accordion } from '@op/sense/Accordion';
 import { Button } from '@op/sense/Button';
-import { CollapsibleConfigCard } from '@op/sense/CollapsibleConfigCard';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLabel,
-} from '@op/sense/Field';
 import { Sortable } from '@op/sense/Sortable';
-import { Switch } from '@op/sense/Switch';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LuPlus, LuTags } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { FieldCardDropIndicator } from '../ProcessBuilder/stepContent/template/FieldCard';
 import {
-  FieldCard,
-  FieldCardDragPreview,
-  FieldCardDropIndicator,
-} from '../ProcessBuilder/stepContent/template/FieldCard';
-import {
+  getFieldConfigComponent,
   getFieldIcon,
   getFieldLabelKey,
 } from '../ProcessBuilder/stepContent/template/fieldRegistry';
@@ -58,6 +49,14 @@ import {
   updateFieldLabel,
 } from '../proposalTemplate';
 import { updateProperty } from '../templateUtils';
+import { AdminChoicesEditor } from './AdminChoicesEditor';
+import { AdminFieldBasics } from './AdminFieldBasics';
+import {
+  AdminFieldDragPreview,
+  AdminFieldItem,
+  AdminLockedField,
+} from './AdminFieldCard';
+import { AdminFieldSettings, AdminSettingSwitch } from './AdminFieldSettings';
 import { CategoryFieldCard } from './CategoryFieldCard';
 
 const FORM_FIELD_TYPES: FieldType[] = [
@@ -98,7 +97,8 @@ export function PhaseFormEditor({
       ),
   );
   const [budgetAnnouncement, setBudgetAnnouncement] = useState('');
-  // Promoting re-keys cards, which remounts them; focus follows the switch to its new card.
+  // Promoting re-keys cards, which remounts them: the open popover and the focus follow the switch to its new card.
+  const [settingsOpenId, setSettingsOpenId] = useState<string | null>(null);
   const [focusSwitchOf, setFocusSwitchOf] = useState<string | null>(null);
   const clearFocusSwitch = useCallback(() => setFocusSwitchOf(null), []);
   const fields = getFormFields(form);
@@ -106,8 +106,6 @@ export function PhaseFormEditor({
   const hasBudget = getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined;
   const hasCategory = getFieldSchema(form, CATEGORY_FIELD_KEY) !== undefined;
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
-  const requiredLabel = t('decisions.processBuilder.requiredLabel');
-  const optionalLabel = t('decisions.processBuilder.optionalLabel');
   const untitledLabel = t('decisions.processBuilder.untitledField');
 
   const edit = (
@@ -158,6 +156,12 @@ export function PhaseFormEditor({
       );
     setExpandedIds(apply);
     setCheckedIds(apply);
+    setSettingsOpenId((current) =>
+      renames.reduce<string | null>(
+        (next, [from, to]) => (next === from ? to : next),
+        current,
+      ),
+    );
   };
 
   const setBudget = (field: FieldView, isBudget: boolean) => {
@@ -209,128 +213,168 @@ export function PhaseFormEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      <CollapsibleConfigCard
-        label={titleLabel}
-        badgeLabel={requiredLabel}
-        locked
-      />
+      <AdminLockedField label={titleLabel} isRequired />
       {disabled ? (
         fields.map((field) => (
-          <CollapsibleConfigCard
+          <AdminLockedField
             key={field.id}
             label={field.label || untitledLabel}
-            badgeLabel={field.required ? requiredLabel : optionalLabel}
-            locked
+            isRequired={field.required}
           />
         ))
       ) : (
         <>
-          <Sortable
-            items={fields}
-            onChange={reorder}
-            dragTrigger="handle"
-            getItemLabel={(field) => field.label || untitledLabel}
+          <Accordion
+            multiple
+            value={[...expandedIds]}
+            onValueChange={(open) => setExpandedIds(new Set(open.map(String)))}
             className="gap-3"
-            renderDragPreview={([field]) =>
-              field ? <FieldCardDragPreview field={field} /> : null
-            }
-            renderDropIndicator={FieldCardDropIndicator}
-            aria-label={t('decisions.processBuilder.formFieldsHeading')}
           >
-            {(field, controls) =>
-              field.id === CATEGORY_FIELD_KEY ? (
-                <CategoryFieldCard
-                  field={field}
-                  errors={
-                    checkedIds.has(field.id) ? getFieldErrors(field) : undefined
-                  }
-                  controls={controls}
-                  isNew={field.id === newFieldId}
-                  onNewComplete={clearNewField}
-                  isExpanded={expandedIds.has(field.id)}
-                  onExpandedChange={(isExpanded) =>
-                    setExpandedIds((current) =>
-                      withMember(current, field.id, isExpanded),
-                    )
-                  }
-                  onBlur={() =>
-                    setCheckedIds((current) =>
-                      withMember(current, field.id, true),
-                    )
-                  }
-                  onOptionsChange={(labels) =>
-                    edit((current) => setCategoryOptions(current, labels))
-                  }
-                  onRemove={() => remove(field.id)}
-                />
-              ) : (
-                <FieldCard
-                  field={field}
-                  fieldSchema={getFieldSchema(form, field.id) ?? {}}
-                  errors={
-                    checkedIds.has(field.id) ? getFieldErrors(field) : undefined
-                  }
-                  controls={controls}
-                  fieldTypes={FORM_FIELD_TYPES}
-                  disabledTypes={
-                    hasLocation && field.id !== LOCATION_FIELD_KEY
-                      ? ['location']
-                      : undefined
-                  }
-                  // Unhooked: the schema has no confidential flag yet.
-                  offersConfidential
-                  settings={
-                    field.fieldType === 'money' && (
-                      <BudgetSwitch
-                        fieldId={field.id}
-                        shouldFocus={field.id === focusSwitchOf}
-                        onFocused={clearFocusSwitch}
-                        onCheckedChange={(isBudget) =>
-                          setBudget(field, isBudget)
+            <Sortable
+              items={fields}
+              onChange={reorder}
+              dragTrigger="handle"
+              getItemLabel={(field) => field.label || untitledLabel}
+              className="gap-3"
+              renderDragPreview={([field]) =>
+                field ? (
+                  <AdminFieldDragPreview label={field.label || untitledLabel} />
+                ) : null
+              }
+              renderDropIndicator={FieldCardDropIndicator}
+              aria-label={t('decisions.processBuilder.formFieldsHeading')}
+            >
+              {(field, controls) => {
+                const errors = checkedIds.has(field.id)
+                  ? getFieldErrors(field)
+                  : [];
+                const markChecked = () =>
+                  setCheckedIds((current) =>
+                    withMember(current, field.id, true),
+                  );
+                if (field.id === CATEGORY_FIELD_KEY) {
+                  return (
+                    <CategoryFieldCard
+                      field={field}
+                      errors={errors}
+                      controls={controls}
+                      isNew={field.id === newFieldId}
+                      onNewComplete={clearNewField}
+                      onBlur={markChecked}
+                      onOptionsChange={(labels) =>
+                        edit((current) => setCategoryOptions(current, labels))
+                      }
+                      onRemove={() => remove(field.id)}
+                    />
+                  );
+                }
+                const label = field.label || untitledLabel;
+                const ConfigComponent = getFieldConfigComponent(
+                  field.fieldType,
+                );
+                const updateSchema = (
+                  updates: Partial<XFormatPropertySchema>,
+                ) =>
+                  edit((current) =>
+                    updateProperty(current, field.id, (schema) => ({
+                      ...schema,
+                      ...updates,
+                    })),
+                  );
+                return (
+                  <AdminFieldItem
+                    id={field.id}
+                    label={label}
+                    isRequired={field.required}
+                    controls={controls}
+                    errors={errors}
+                    isNew={field.id === newFieldId}
+                    onNewComplete={clearNewField}
+                    onBlur={markChecked}
+                    isSettingsOpen={settingsOpenId === field.id}
+                    onSettingsOpenChange={(isOpen) =>
+                      setSettingsOpenId((current) =>
+                        isOpen
+                          ? field.id
+                          : current === field.id
+                            ? null
+                            : current,
+                      )
+                    }
+                    isSettingsFocusHeld={field.id === focusSwitchOf}
+                    settings={
+                      <AdminFieldSettings
+                        isRequired={field.required}
+                        isRequiredFixed={field.fieldType === 'location'}
+                        onRequiredChange={(isRequired) =>
+                          edit((current) =>
+                            setFieldRequired(current, field.id, isRequired),
+                          )
+                        }
+                      >
+                        {field.fieldType === 'money' ? (
+                          <BudgetSetting
+                            isBudget={field.id === BUDGET_FIELD_KEY}
+                            shouldFocus={field.id === focusSwitchOf}
+                            onFocused={clearFocusSwitch}
+                            onChange={(isBudget) => setBudget(field, isBudget)}
+                          />
+                        ) : null}
+                      </AdminFieldSettings>
+                    }
+                    onDelete={() => remove(field.id)}
+                  >
+                    <AdminFieldBasics
+                      field={field}
+                      types={FORM_FIELD_TYPES}
+                      disabledTypes={
+                        hasLocation && field.id !== LOCATION_FIELD_KEY
+                          ? ['location']
+                          : []
+                      }
+                      onLabelChange={(next) =>
+                        edit((current) =>
+                          updateFieldLabel(current, field.id, next),
+                        )
+                      }
+                      onTypeChange={(type) => retype(field.id, type)}
+                      onDescriptionChange={(description) =>
+                        edit((current) =>
+                          updateFieldDescription(
+                            current,
+                            field.id,
+                            description || undefined,
+                          ),
+                        )
+                      }
+                    />
+                    {field.fieldType === 'dropdown' ? (
+                      <AdminChoicesEditor
+                        initialChoices={field.options.map(
+                          (option) => option.value,
+                        )}
+                        minChoices={2}
+                        onChange={(choices) =>
+                          updateSchema({
+                            oneOf: choices.map((choice) => ({
+                              const: choice,
+                              title: choice,
+                            })),
+                          })
                         }
                       />
-                    )
-                  }
-                  isExpanded={expandedIds.has(field.id)}
-                  onExpandedChange={(isExpanded) =>
-                    setExpandedIds((current) =>
-                      withMember(current, field.id, isExpanded),
-                    )
-                  }
-                  isNew={field.id === newFieldId}
-                  onNewComplete={() => setNewFieldId(null)}
-                  onBlur={(id) =>
-                    setCheckedIds((current) => withMember(current, id, true))
-                  }
-                  onRemove={remove}
-                  onUpdateLabel={(id, label) =>
-                    edit((current) => updateFieldLabel(current, id, label))
-                  }
-                  onUpdateDescription={(id, description) =>
-                    edit((current) =>
-                      updateFieldDescription(
-                        current,
-                        id,
-                        description || undefined,
-                      ),
-                    )
-                  }
-                  onUpdateRequired={(id, isRequired) =>
-                    edit((current) => setFieldRequired(current, id, isRequired))
-                  }
-                  onUpdateJsonSchema={(id, updates) =>
-                    edit((current) =>
-                      updateProperty(current, id, (schema) => ({
-                        ...schema,
-                        ...updates,
-                      })),
-                    )
-                  }
-                  onChangeFieldType={retype}
-                />
-              )
-            }
-          </Sortable>
+                    ) : ConfigComponent ? (
+                      <ConfigComponent
+                        field={field}
+                        fieldSchema={getFieldSchema(form, field.id) ?? {}}
+                        onUpdateJsonSchema={updateSchema}
+                      />
+                    ) : null}
+                  </AdminFieldItem>
+                );
+              }}
+            </Sortable>
+          </Accordion>
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -374,21 +418,19 @@ export function PhaseFormEditor({
   );
 }
 
-function BudgetSwitch({
-  fieldId,
+function BudgetSetting({
+  isBudget,
   shouldFocus,
   onFocused,
-  onCheckedChange,
+  onChange,
 }: {
-  fieldId: string;
+  isBudget: boolean;
   shouldFocus: boolean;
   onFocused: () => void;
-  onCheckedChange: (isBudget: boolean) => void;
+  onChange: (isBudget: boolean) => void;
 }) {
   const t = useTranslations('decisions.processBuilder');
   const switchRef = useRef<HTMLElement>(null);
-  const switchId = useId();
-  const hintId = useId();
 
   useEffect(() => {
     if (shouldFocus) {
@@ -398,21 +440,13 @@ function BudgetSwitch({
   }, [shouldFocus, onFocused]);
 
   return (
-    <Field orientation="horizontal" className="w-auto">
-      <Switch
-        ref={switchRef}
-        id={switchId}
-        checked={fieldId === BUDGET_FIELD_KEY}
-        onCheckedChange={onCheckedChange}
-        aria-describedby={hintId}
-      />
-      <FieldContent>
-        <FieldLabel htmlFor={switchId}>{t('useAsBudgetLabel')}</FieldLabel>
-        <FieldDescription id={hintId}>
-          {t('useAsBudgetDescription')}
-        </FieldDescription>
-      </FieldContent>
-    </Field>
+    <AdminSettingSwitch
+      label={t('useAsBudgetLabel')}
+      description={t('useAsBudgetDescription')}
+      checked={isBudget}
+      switchRef={switchRef}
+      onCheckedChange={onChange}
+    />
   );
 }
 
