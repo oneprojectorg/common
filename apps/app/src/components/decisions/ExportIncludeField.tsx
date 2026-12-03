@@ -24,7 +24,6 @@ interface ExportIncludeOptionProps {
   disabled: boolean;
 }
 
-/** The "Include" field of an export: one `ExportIncludeOption` per extra the file can carry. */
 export const ExportIncludeField = ({ children }: { children: ReactNode }) => {
   const t = useTranslations();
 
@@ -33,8 +32,7 @@ export const ExportIncludeField = ({ children }: { children: ReactNode }) => {
       <FieldLegend variant="label" className="text-sm">
         {t('decisions.proposals.exportIncludeLabel')}
       </FieldLegend>
-      {/* A margin, not the set's gap: the rendered legend is outside the set's
-          flex layout. A checkbox group sits 4px lower than a single control. */}
+      {/* A margin, not the set's gap: the rendered legend is outside the set's flex layout. */}
       <FieldGroup className="mt-1 gap-3">{children}</FieldGroup>
     </FieldSet>
   );

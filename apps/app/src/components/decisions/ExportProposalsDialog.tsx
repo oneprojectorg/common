@@ -44,9 +44,7 @@ import {
 interface ExportProposalsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Translated label of the control that opens the dialog. */
   triggerLabel: string;
-  /** Keeps the trigger disabled. Omit to allow opening. */
   isTriggerDisabled?: boolean;
   children: ReactNode;
 }
@@ -62,7 +60,6 @@ interface ExportProposalsOptionsStepProps {
   children: ReactNode;
 }
 
-/** The caller holds the run, so it survives a close of the dialog. */
 export const ExportProposalsDialog = ({
   open,
   onOpenChange,

@@ -21,11 +21,9 @@ interface ExportProposalsDialogFlowProps {
   /** The phase whose template lists the fields. Omit for the current phase. */
   phaseId?: string;
   triggerLabel: string;
-  /** Keeps the trigger disabled. Omit to allow opening. */
   isTriggerDisabled?: boolean;
   /** Held by the caller, so the run survives a close of the dialog. */
   run: ExportProposalsRunState;
-  /** Translated line under the title that says what the file holds. */
   description: string;
   /** Proposals in this phase. Omit while unknown for no count. */
   proposalCount?: number;
@@ -33,7 +31,7 @@ interface ExportProposalsDialogFlowProps {
   onChosenFieldKeysChange: (chosenFieldKeys: ReadonlySet<string>) => void;
   /** The options step leads to the "Choose fields" step instead of starting the run. */
   isChoosingFields: boolean;
-  /** The options step's own controls. They render inside the dialog's suspense boundary. */
+  /** The options step's controls. They may suspend. */
   children: ReactNode;
 }
 

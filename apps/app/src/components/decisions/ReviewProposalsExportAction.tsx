@@ -23,10 +23,6 @@ interface ReviewProposalsExportActionProps {
   proposalCount: number;
 }
 
-/**
- * The review list's export: a dialog where the admin chooses the proposal
- * fields and whether the file carries one row per completed review.
- */
 export const ReviewProposalsExportAction = ({
   processInstanceId,
   proposalCount,

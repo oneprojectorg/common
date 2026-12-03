@@ -23,7 +23,6 @@ export const DEFAULT_PHASE_EXPORT_SELECTION: PhaseExportSelection = {
 export const DEFAULT_REVIEW_PHASE_EXPORT_SELECTION: ReviewPhaseExportSelection =
   { ...DEFAULT_PHASE_EXPORT_SELECTION, includeReviews: true };
 
-/** The export input for a selection of the phase's proposal fields. */
 export function getPhaseExportInput({
   selection,
 }: {
@@ -37,10 +36,7 @@ export function getPhaseExportInput({
   };
 }
 
-/**
- * The phase export input, with the reviews only when they are checked. Without
- * them the file carries no review answers either.
- */
+/** Without the reviews the file carries no review answers either. */
 export function getReviewPhaseExportInput({
   selection,
 }: {

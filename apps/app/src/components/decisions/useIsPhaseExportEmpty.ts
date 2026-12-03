@@ -4,10 +4,8 @@ import { trpc } from '@op/api/client';
 import { ProposalStatus } from '@op/api/encoders';
 
 /**
- * Whether the phase export has nothing to write. `isListEmpty` is the list's
- * unfiltered count, because the export ignores the list's filters. The list
- * leaves out rejected proposals and the export does not, so an empty list asks
- * for them before it counts as empty.
+ * `isListEmpty` comes from the list's unfiltered count. The list leaves out
+ * rejected proposals and the export does not, so an empty list asks for them.
  */
 export function useIsPhaseExportEmpty({
   processInstanceId,

@@ -22,10 +22,6 @@ interface PhaseProposalsExportActionProps {
   proposalCount: number;
 }
 
-/**
- * The proposals list's export: a dialog where the admin chooses the proposal
- * fields the file carries for every proposal in the phase.
- */
 export const PhaseProposalsExportAction = ({
   processInstanceId,
   proposalCount,
