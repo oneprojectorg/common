@@ -63,7 +63,7 @@ export function CurrencySelect({
       }}
       items={items}
     >
-      <SelectTrigger id={id} className="w-full bg-white">
+      <SelectTrigger id={id} className="w-full bg-background">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

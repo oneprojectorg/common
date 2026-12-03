@@ -1008,7 +1008,7 @@
       "criterionRequiredQuestion": "¿Requerido?",
       "requiredLabel": "Requerido",
       "confidentialLabel": "Confidencial",
-      "confidentialDescription": "Solo quienes administran el proceso y quienes revisan ven las respuestas",
+      "confidentialDescription": "Próximamente: solo quienes administran el proceso y quienes revisan verán las respuestas",
       "criterionScoringQuestion": "¿Cómo deben puntuar esto los revisores?",
       "maxPointsLabel": "Puntos máximos",
       "minimumIsTwoError": "El mínimo es 2",
