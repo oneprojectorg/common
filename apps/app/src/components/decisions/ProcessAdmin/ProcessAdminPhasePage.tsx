@@ -14,13 +14,7 @@ import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { usePostHog } from 'posthog-js/react';
-import {
-  type ComponentProps,
-  Suspense,
-  type ReactNode,
-  useEffect,
-  useState,
-} from 'react';
+import { Suspense, type ReactNode, useEffect, useState } from 'react';
 import { LuArrowLeft } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -28,10 +22,11 @@ import { useTranslations } from '@/lib/i18n';
 import { ButtonLink } from '@/components/ButtonLink';
 
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
-import { PhaseOptionsCard } from './PhaseOptionsCard';
+import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhaseSetupBody } from './PhaseSetupBody';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
+import { ReviewAllocationCard } from './ReviewAllocationCard';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { usePhaseDraft } from './usePhaseDraft';
@@ -91,7 +86,7 @@ function ProcessAdminPhasePageSuspense({
   const t = useTranslations('decisions.processAdmin');
   const [decisionProfile] = useProcessAdminDecision(slug);
   const {
-    id: instanceId,
+    id: processInstanceId,
     phases,
     status,
     currentStateId,
@@ -121,11 +116,15 @@ function ProcessAdminPhasePageSuspense({
         <PhaseEditor
           key={phase.id ?? phase.phaseId}
           slug={slug}
-          instanceId={instanceId}
           phase={phase}
           earlierPhases={phases.slice(0, index)}
+          processInstanceId={processInstanceId}
           reviewsConfig={instanceData.config}
           isDraft={isDraft}
+          isCurrentPhase={
+            getProcessAdminStatus(status) === 'live' &&
+            phase.phaseId === currentStateId
+          }
           isLocked={isPastPhase({ isDraft, currentStateId, phases, index })}
         />
       ) : (
@@ -143,19 +142,21 @@ function ProcessAdminPhasePageSuspense({
 
 function PhaseEditor({
   slug,
-  instanceId,
   phase,
   earlierPhases,
+  processInstanceId,
   reviewsConfig,
   isDraft,
+  isCurrentPhase,
   isLocked,
 }: {
   slug: string;
-  instanceId: string;
   phase: DecisionPhase;
   earlierPhases: DecisionPhase[];
-  reviewsConfig: ComponentProps<typeof PhaseOptionsCard>['reviewsConfig'];
+  processInstanceId: string;
+  reviewsConfig: ReviewsConfig;
   isDraft: boolean;
+  isCurrentPhase: boolean;
   isLocked: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
@@ -174,7 +175,7 @@ function PhaseEditor({
             posthog.capture(
               'open_reviews_toggled',
               getDecisionCommonProperties({
-                decisionInstanceId: instanceId,
+                decisionInstanceId: processInstanceId,
                 additionalProps: {
                   phase_id: phase.phaseId,
                   enabled: openReviews,
@@ -259,6 +260,18 @@ function PhaseEditor({
               disabled={!canEdit}
               onChange={draft.setWindow}
             />
+            {kind === 'Review' ? (
+              <ReviewAllocationCard
+                processInstanceId={processInstanceId}
+                phaseId={phase.phaseId}
+                isCurrentPhase={isCurrentPhase}
+                rules={draft.values.rules}
+                savedRules={draft.savedRules}
+                reviewsConfig={reviewsConfig}
+                disabled={!canEdit}
+                onChange={draft.editRules}
+              />
+            ) : null}
             <PhaseOptionsCard
               rules={draft.values.rules}
               savedRules={draft.savedRules}

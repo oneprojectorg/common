@@ -34,6 +34,7 @@ const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
     config: { reviewsAllowRevisions?: boolean } | undefined;
     error: Error | null;
     pending: boolean;
+    submittedCounts: number[];
     saveHook: SaveHook;
     saves: Save[];
   } = {
@@ -43,6 +44,7 @@ const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
     config: undefined,
     error: null,
     pending: false,
+    submittedCounts: [],
     saveHook: {},
     saves: [],
   };
@@ -78,6 +80,22 @@ vi.mock('@op/api/client', () => ({
             },
           ];
         },
+      },
+      listPhaseReviewAssignments: {
+        useSuspenseQuery: (
+          _input: unknown,
+          options: {
+            select: (data: {
+              reviewers: { submittedCount: number }[];
+            }) => unknown;
+          },
+        ) => [
+          options.select({
+            reviewers: query.submittedCounts.map((submittedCount) => ({
+              submittedCount,
+            })),
+          }),
+        ],
       },
       updatePhase: {
         useMutation: (hook: SaveHook) => {
@@ -147,6 +165,7 @@ afterEach(() => {
   query.config = undefined;
   query.error = null;
   query.pending = false;
+  query.submittedCounts = [];
   query.saves = [];
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -1479,6 +1498,109 @@ describe('ProcessAdminPhasePage', () => {
     for (const option of screen.getAllByRole('switch')) {
       expect(option.hasAttribute('data-disabled')).toBe(false);
     }
+  });
+
+  it('saves a review allocation chosen on a review phase with the phase', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change review allocation' }),
+    );
+    fireEvent.click(
+      screen.getByRole('radio', { name: /^Divide evenly(?! within)/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            reviews: {
+              submit: true,
+              policy: 'single_reviewer',
+              scope: 'all',
+            },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('has no review allocation card on a voting phase', () => {
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    expect(screen.queryByText('Review allocation')).toBeNull();
+  });
+
+  it.each([
+    ['published', true],
+    ['draft', false],
+    ['completed', false],
+    ['cancelled', false],
+  ])(
+    'asks before changing the allocation once reviews are in only while the process is live (%s)',
+    (status, asks) => {
+      query.status = status;
+      query.currentStateId = 'review';
+      query.submittedCounts = [1];
+      query.phases = [review];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Change review allocation' }),
+      );
+      fireEvent.click(
+        screen.getByRole('radio', { name: /^Divide evenly(?! within)/ }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+      expect(
+        screen.queryAllByRole('alertdialog', {
+          name: 'Reviews have already started',
+        }),
+      ).toHaveLength(asks ? 1 : 0);
+      if (!asks) {
+        expect(screen.queryAllByRole('dialog')).toHaveLength(0);
+        expect(screen.getByText('Divide evenly')).toBeTruthy();
+      }
+    },
+  );
+
+  it('changes the allocation of a live process’s later review phase without asking', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.submittedCounts = [1];
+    query.phases = [vote, review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change review allocation' }),
+    );
+    fireEvent.click(
+      screen.getByRole('radio', { name: /^Divide evenly(?! within)/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryAllByRole('alertdialog')).toHaveLength(0);
+    expect(screen.queryAllByRole('dialog')).toHaveLength(0);
+    expect(screen.getByText('Divide evenly')).toBeTruthy();
+  });
+
+  it('locks the review allocation of a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Change review allocation' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
   });
 });
 

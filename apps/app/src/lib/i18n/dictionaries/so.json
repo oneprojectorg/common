@@ -2272,7 +2272,28 @@
         "blindReviewConfirmAction": "Dami",
         "revisionRequests": "Codsiyada dib-u-habeynta",
         "revisionRequestsDescription": "Dib-u-eegayaashu waxay soo celin karaan soo jeedin si wax looga beddelo."
-      }
+      },
+      "reviewAllocationTitle": "Qaybinta dib-u-eegista",
+      "reviewAllocationChangeLabel": "Beddel qaybinta dib-u-eegista",
+      "reviewAllocationQuestion": "Sidee loo qaybiyaa soo-jeedinnada si dib loogu eego?",
+      "reviewAllocationMode": {
+        "open": "U furan dhammaan",
+        "openDescription": "Dib-u-eege kasta wuxuu dib u eegi karaa soo-jeedin kasta.",
+        "evenly": "U qaybi si siman",
+        "evenlyDescription": "Soo-jeedinnada si siman ugu qaybi dib-u-eegayaasha.",
+        "group": "Qaybta soo-jeedinta",
+        "groupDescription": "Dib-u-eege kasta oo ku jira qaybta soo-jeedinta ayaa dib u eegaya.",
+        "groupEvenly": "U qaybi si siman qayb kasta gudaheeda",
+        "groupEvenlyDescription": "Soo-jeedin kasta waxay u socotaa hal dib-u-eege oo ka tirsan qaybteeda, si siman loo qaybiyay.",
+        "manual": "Anigu gacanta ayaan ku qoondeyn doonaa",
+        "manualDescription": "Adiga ayaa dooranaya dib-u-eegayaasha soo-jeedin kasta."
+      },
+      "reviewsStartedTitle": "Dib-u-eegistu horay ayay u bilaabatay",
+      "reviewsStartedDescription": "Qof ayaa horay u dhammeeyay dib-u-eegis. Dib-u-eegayaashu waxay haysanayaan soo-jeedinnada ay hore u haysteen; qaybinta cusub waxay khuseysaa soo-jeedinnada wejigan imanaya hadda wixii ka dambeeya.",
+      "reviewsStartedKeepAction": "Sidiisa u daa",
+      "reviewsStartedChangeAction": "Si kastaba u beddel",
+      "reviewsUncheckedTitle": "Dib-u-eegistu waxaa laga yaabaa inay bilaabatay",
+      "reviewsUncheckedDescription": "Lama hubin karin in qof horay u dhammeeyay dib-u-eegis. Haddii uu dhammeeyay, dib-u-eegayaashu waxay haysanayaan soo-jeedinnada ay hore u haysteen; qaybinta cusub waxay khuseysaa soo-jeedinnada wejigan imanaya hadda wixii ka dambeeya."
     }
   },
   "loadingProgress": "Waa la soo rarayaa...",
@@ -2385,5 +2406,6 @@
     "smsComingSoon": "Ogeysiisyada SMS dhawaan ayay imanayaan."
   },
   "Alpha": "Alpha",
-  "Exit": "Ka bax"
+  "Exit": "Ka bax",
+  "Change": "Beddel"
 }

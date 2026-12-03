@@ -2272,7 +2272,28 @@
         "blindReviewConfirmAction": "Turn off",
         "revisionRequests": "Revision requests",
         "revisionRequestsDescription": "Reviewers can send a proposal back for changes."
-      }
+      },
+      "reviewAllocationTitle": "Review allocation",
+      "reviewAllocationChangeLabel": "Change review allocation",
+      "reviewAllocationQuestion": "How should proposals be assigned to review?",
+      "reviewAllocationMode": {
+        "open": "Open to all",
+        "openDescription": "Any reviewer can review any proposal.",
+        "evenly": "Divide evenly",
+        "evenlyDescription": "Assign proposals evenly across reviewers.",
+        "group": "By proposal category",
+        "groupDescription": "Every reviewer in a proposal’s category reviews it.",
+        "groupEvenly": "Divide evenly within categories",
+        "groupEvenlyDescription": "Each proposal goes to one reviewer from its category, spread evenly.",
+        "manual": "I will manually assign",
+        "manualDescription": "You pick the reviewers for each proposal yourself."
+      },
+      "reviewsStartedTitle": "Reviews have already started",
+      "reviewsStartedDescription": "Someone has already finished a review. Reviewers keep the proposals they already have; the new allocation applies to proposals that reach this phase from now on.",
+      "reviewsStartedKeepAction": "Keep it as it is",
+      "reviewsStartedChangeAction": "Change it anyway",
+      "reviewsUncheckedTitle": "Reviews may have started",
+      "reviewsUncheckedDescription": "Couldn’t check whether anyone has finished a review. If they have, reviewers keep the proposals they already have; the new allocation applies to proposals that reach this phase from now on."
     }
   },
   "loadingProgress": "Loading...",
@@ -2385,5 +2406,6 @@
     "smsComingSoon": "SMS notifications are coming soon."
   },
   "Alpha": "Alpha",
-  "Exit": "Exit"
+  "Exit": "Exit",
+  "Change": "Change"
 }

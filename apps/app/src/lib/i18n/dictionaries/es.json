@@ -2272,7 +2272,28 @@
         "blindReviewConfirmAction": "Desactivar",
         "revisionRequests": "Solicitudes de revisión",
         "revisionRequestsDescription": "Los revisores pueden devolver una propuesta para que se hagan cambios."
-      }
+      },
+      "reviewAllocationTitle": "Asignación de revisiones",
+      "reviewAllocationChangeLabel": "Cambiar la asignación de revisiones",
+      "reviewAllocationQuestion": "¿Cómo se deben asignar las propuestas para su revisión?",
+      "reviewAllocationMode": {
+        "open": "Abierta a todos",
+        "openDescription": "Cualquier revisor puede revisar cualquier propuesta.",
+        "evenly": "Repartir por igual",
+        "evenlyDescription": "Reparte las propuestas por igual entre los revisores.",
+        "group": "Por categoría de propuesta",
+        "groupDescription": "Todos los revisores de la categoría de una propuesta la revisan.",
+        "groupEvenly": "Repartir por igual dentro de cada categoría",
+        "groupEvenlyDescription": "Cada propuesta va a un revisor de su categoría, repartidas por igual.",
+        "manual": "Asignaré manualmente",
+        "manualDescription": "Tú eliges a los revisores de cada propuesta."
+      },
+      "reviewsStartedTitle": "Las revisiones ya comenzaron",
+      "reviewsStartedDescription": "Alguien ya terminó una revisión. Los revisores conservan las propuestas que ya tienen; la nueva asignación se aplica a las propuestas que lleguen a esta fase a partir de ahora.",
+      "reviewsStartedKeepAction": "Dejarla como está",
+      "reviewsStartedChangeAction": "Cambiarla de todos modos",
+      "reviewsUncheckedTitle": "Es posible que las revisiones ya hayan comenzado",
+      "reviewsUncheckedDescription": "No se pudo comprobar si alguien ya terminó una revisión. Si es así, los revisores conservan las propuestas que ya tienen; la nueva asignación se aplica a las propuestas que lleguen a esta fase a partir de ahora."
     }
   },
   "loadingProgress": "Cargando...",
@@ -2385,5 +2406,6 @@
     "smsComingSoon": "Las notificaciones por SMS llegarán pronto."
   },
   "Alpha": "Alfa",
-  "Exit": "Salir"
+  "Exit": "Salir",
+  "Change": "Cambiar"
 }

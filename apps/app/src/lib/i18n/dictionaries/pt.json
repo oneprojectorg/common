@@ -2272,7 +2272,28 @@
         "blindReviewConfirmAction": "Desativar",
         "revisionRequests": "Pedidos de revisão",
         "revisionRequestsDescription": "Os avaliadores podem devolver uma proposta para alterações."
-      }
+      },
+      "reviewAllocationTitle": "Distribuição das avaliações",
+      "reviewAllocationChangeLabel": "Alterar a distribuição das avaliações",
+      "reviewAllocationQuestion": "Como as propostas devem ser distribuídas para avaliação?",
+      "reviewAllocationMode": {
+        "open": "Aberta a todos",
+        "openDescription": "Qualquer avaliador pode avaliar qualquer proposta.",
+        "evenly": "Dividir igualmente",
+        "evenlyDescription": "Distribui as propostas igualmente entre os avaliadores.",
+        "group": "Por categoria da proposta",
+        "groupDescription": "Todos os avaliadores da categoria de uma proposta a avaliam.",
+        "groupEvenly": "Dividir igualmente em cada categoria",
+        "groupEvenlyDescription": "Cada proposta vai para um avaliador da sua categoria, distribuídas igualmente.",
+        "manual": "Vou atribuir manualmente",
+        "manualDescription": "Você escolhe os avaliadores de cada proposta."
+      },
+      "reviewsStartedTitle": "As avaliações já começaram",
+      "reviewsStartedDescription": "Alguém já concluiu uma avaliação. Os avaliadores mantêm as propostas que já têm; a nova distribuição vale para as propostas que chegarem a esta fase a partir de agora.",
+      "reviewsStartedKeepAction": "Manter como está",
+      "reviewsStartedChangeAction": "Alterar mesmo assim",
+      "reviewsUncheckedTitle": "As avaliações podem já ter começado",
+      "reviewsUncheckedDescription": "Não foi possível verificar se alguém já concluiu uma avaliação. Se sim, os avaliadores mantêm as propostas que já têm; a nova distribuição vale para as propostas que chegarem a esta fase a partir de agora."
     }
   },
   "loadingProgress": "Carregando...",
@@ -2385,5 +2406,6 @@
     "smsComingSoon": "As notificações por SMS chegarão em breve."
   },
   "Alpha": "Alfa",
-  "Exit": "Sair"
+  "Exit": "Sair",
+  "Change": "Alterar"
 }

@@ -2272,7 +2272,28 @@
         "blindReviewConfirmAction": "Kikapcsolás",
         "revisionRequests": "Átdolgozási kérések",
         "revisionRequestsDescription": "Az értékelők módosításra visszaküldhetnek egy javaslatot."
-      }
+      },
+      "reviewAllocationTitle": "Értékelések elosztása",
+      "reviewAllocationChangeLabel": "Az értékelések elosztásának módosítása",
+      "reviewAllocationQuestion": "Hogyan osszuk el a javaslatokat értékelésre?",
+      "reviewAllocationMode": {
+        "open": "Mindenki számára nyitott",
+        "openDescription": "Bármelyik értékelő bármelyik javaslatot értékelheti.",
+        "evenly": "Egyenlő elosztás",
+        "evenlyDescription": "A javaslatokat egyenlően osztja el az értékelők között.",
+        "group": "Javaslatkategória szerint",
+        "groupDescription": "A javaslat kategóriájának minden értékelője értékeli.",
+        "groupEvenly": "Egyenlő elosztás kategórián belül",
+        "groupEvenlyDescription": "Minden javaslat egy értékelőhöz kerül a saját kategóriájából, egyenlően elosztva.",
+        "manual": "Kézzel osztom ki",
+        "manualDescription": "Ön választja ki az értékelőket minden javaslathoz."
+      },
+      "reviewsStartedTitle": "Az értékelések már elkezdődtek",
+      "reviewsStartedDescription": "Valaki már befejezett egy értékelést. Az értékelők megtartják a már kiosztott javaslataikat; az új elosztás az ettől kezdve ebbe a szakaszba érkező javaslatokra vonatkozik.",
+      "reviewsStartedKeepAction": "Maradjon így",
+      "reviewsStartedChangeAction": "Módosítás mégis",
+      "reviewsUncheckedTitle": "Lehet, hogy az értékelések már elkezdődtek",
+      "reviewsUncheckedDescription": "Nem sikerült ellenőrizni, hogy valaki befejezett-e már egy értékelést. Ha igen, az értékelők megtartják a már kiosztott javaslataikat; az új elosztás az ettől kezdve ebbe a szakaszba érkező javaslatokra vonatkozik."
     }
   },
   "loadingProgress": "Betöltés...",
@@ -2385,5 +2406,6 @@
     "smsComingSoon": "Az SMS-értesítések hamarosan érkeznek."
   },
   "Alpha": "Alfa",
-  "Exit": "Kilépés"
+  "Exit": "Kilépés",
+  "Change": "Módosítás"
 }
