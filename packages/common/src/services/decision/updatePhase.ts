@@ -20,6 +20,8 @@ import {
   readPhaseSettings,
 } from './phaseHelpers';
 import { writePhasesWithLock } from './phaseWrites';
+import { parseSchemaOptions } from './proposalDataSchema';
+import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
 import type { PhaseOverride } from './schemas/instanceData';
 import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
@@ -121,6 +123,15 @@ export const updatePhase = async ({
       return { phase, profile };
     },
   });
+
+  // A proposal links to its categories through taxonomy terms matched by label.
+  if (data?.proposalTemplate) {
+    await ensureProposalTaxonomyTerms(
+      parseSchemaOptions(data.proposalTemplate.properties?.category).map(
+        (option) => String(option.value),
+      ),
+    );
+  }
 
   return result;
 };
