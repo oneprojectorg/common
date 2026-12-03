@@ -55,9 +55,6 @@ const FORM_FIELD_TYPES: FieldType[] = [
   'location',
 ];
 
-const LOCATION_TAKEN: FieldType[] = ['location'];
-const NONE_TAKEN: FieldType[] = [];
-
 const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
 export function PhaseFormEditor({
@@ -177,8 +174,8 @@ export function PhaseFormEditor({
                 fieldTypes={FORM_FIELD_TYPES}
                 disabledTypes={
                   hasLocation && field.id !== LOCATION_FIELD_KEY
-                    ? LOCATION_TAKEN
-                    : NONE_TAKEN
+                    ? ['location']
+                    : undefined
                 }
                 isConfidential={confidentialIds.has(field.id)}
                 onUpdateConfidential={(id, isConfidential) =>
