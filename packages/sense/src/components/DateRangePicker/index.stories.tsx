@@ -34,6 +34,7 @@ export const Range: Story = {
         value={range}
         onChange={setRange}
         minDate={new Date(2026, 0, 5)}
+        className="w-72"
       />
     );
   },
@@ -61,6 +62,7 @@ export const ArabicRTL: Story = {
             numerals="arab"
             value={range}
             onChange={setRange}
+            className="w-72"
           />
         </div>
       </DirectionProvider>
@@ -73,6 +75,7 @@ export const Disabled: Story = {
     label: 'Phase dates',
     disabled: true,
     value: { from: new Date(2026, 0, 12), to: new Date(2026, 1, 8) },
+    className: 'w-72',
   },
 };
 
@@ -83,6 +86,7 @@ export const ReadOnly: Story = {
     description: 'A past phase keeps its dates.',
     readOnly: true,
     value: { from: new Date(2026, 0, 12), to: new Date(2026, 1, 8) },
+    className: 'w-72',
   },
 };
 
@@ -92,6 +96,7 @@ export const WithError: Story = {
     required: true,
     errorMessage: 'The phase must end after it starts.',
     value: { from: new Date(2026, 0, 12), to: new Date(2026, 1, 8) },
+    className: 'w-72',
   },
 };
 
@@ -112,7 +117,7 @@ export const ComparedWithRawComposition: Story = {
     });
 
     return (
-      <div className="flex flex-col gap-8">
+      <div className="flex w-72 flex-col gap-8">
         <section className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">
             Raw Popover + Calendar
