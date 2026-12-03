@@ -61,7 +61,7 @@ interface ReviewAllProposalsListProps {
   canSeeReviewProgress: boolean;
   /** Px offset where the filter bar pins (clears the floating phase toggle). */
   pinOffset?: number;
-  /** The instance's proposal template, which lists the export's fields. */
+  /** The current phase's proposal template, which lists the export's fields. */
   proposalTemplate: ProposalTemplateSchema | null | undefined;
 }
 
