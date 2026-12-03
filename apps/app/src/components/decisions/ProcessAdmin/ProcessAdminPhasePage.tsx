@@ -25,12 +25,13 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
+import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { getProcessAdminStatus } from './processAdminStatus';
+import { usePhaseDraft } from './usePhaseDraft';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
-import { useSavePhase } from './useSavePhase';
 
 export function ProcessAdminPhasePage({
   slug,
@@ -144,48 +145,36 @@ function PhaseEditor({
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
   const kind = getAdminPhaseKind(phase);
-  const savePhase = useSavePhase(slug);
-  const [draftName, setDraftName] = useState<string | null>(null);
-  const savedName = phase.name ?? '';
-  const rowId = phase.id;
-  const canEdit = !isLocked && rowId !== null;
-  const name = canEdit ? (draftName ?? savedName) : savedName;
-  const isDirty = canEdit && name !== savedName;
-
-  // A draft the server already holds, or one hidden by a lock, would later mask a rename made elsewhere.
-  if (
-    draftName !== null &&
-    (!canEdit || (draftName === savedName && !savePhase.isPending))
-  ) {
-    setDraftName(null);
+  const canEdit = !isLocked && phase.id !== null;
+  const draft = usePhaseDraft({ slug, phase, canEdit });
+  let saveState: string | null = null;
+  if (draft.isSaving) {
+    saveState = t('phaseSaving');
+  } else if (draft.isDirty) {
+    saveState = t('phaseUnsavedChanges');
   }
-
-  const save = () => {
-    if (!rowId || !isDirty) {
-      return;
-    }
-    const sentName = name;
-    savePhase.mutate(
-      { phaseId: rowId, name: sentName },
-      {
-        // The server took this name, so the draft is spent even if a rename elsewhere has since replaced it.
-        onSuccess: () =>
-          setDraftName((current) => (current === sentName ? null : current)),
-      },
-    );
-  };
 
   return (
     <PhasePageFrame
       slug={slug}
+      hasUnsavedChanges={draft.hasUnsentChanges}
+      onDiscard={draft.discard}
       action={
-        <Button
-          disabled={!isDirty}
-          loading={savePhase.isPending}
-          onClick={save}
-        >
-          {isDraft ? tShared('Save') : tShared('Update')}
-        </Button>
+        <div className="flex items-center gap-3">
+          <p
+            aria-live="polite"
+            className="sr-only text-sm text-muted-foreground sm:not-sr-only"
+          >
+            {saveState}
+          </p>
+          <Button
+            disabled={!draft.isDirty}
+            loading={draft.isSaving}
+            onClick={draft.save}
+          >
+            {isDraft ? tShared('Save') : tShared('Update')}
+          </Button>
+        </div>
       }
     >
       <PhaseTitle>
@@ -195,7 +184,7 @@ function PhaseEditor({
         <EditableText
           as="h1"
           wrap
-          value={name}
+          value={draft.values.name}
           label={t('phaseNameLabel')}
           editHint={t('editTitleHint')}
           doneLabel={tShared('Done')}
@@ -203,7 +192,7 @@ function PhaseEditor({
           disabled={!canEdit}
           iconClassName="size-5"
           className="font-serif text-display font-light"
-          onCommit={setDraftName}
+          onCommit={draft.setName}
         />
       </PhaseTitle>
       <Tabs defaultValue="setup" className="flex flex-col gap-6">
@@ -259,21 +248,51 @@ function PhaseSectionCard({
 function PhasePageFrame({
   slug,
   action,
+  hasUnsavedChanges = false,
+  onDiscard,
   children,
 }: {
   /** Omitted while loading, when the route's params are not available yet. */
   slug?: string;
   action?: ReactNode;
+  hasUnsavedChanges?: boolean;
+  onDiscard?: () => void;
   children: ReactNode;
 }) {
   const tShared = useTranslations();
+  const [isConfirmingLeave, setIsConfirmingLeave] = useState(false);
+  const backHref = slug ? `/decisions/${slug}/manage` : undefined;
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) {
+      return;
+    }
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsavedChanges]);
 
   return (
     <div className="flex min-h-dvh flex-col bg-muted">
       <header className="sticky top-0 z-30 shrink-0 border-b bg-background">
         <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
-          {slug ? (
-            <ButtonLink href={`/decisions/${slug}/manage`} variant="link">
+          {backHref ? (
+            <ButtonLink
+              href={backHref}
+              variant="link"
+              onClick={(event) => {
+                const opensElsewhere =
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey;
+                if (hasUnsavedChanges && !opensElsewhere) {
+                  event.preventDefault();
+                  setIsConfirmingLeave(true);
+                }
+              }}
+            >
               <LuArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden />
               {tShared('Back')}
             </ButtonLink>
@@ -286,6 +305,14 @@ function PhasePageFrame({
       <main className="mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 md:px-6">
         {children}
       </main>
+      {backHref ? (
+        <DiscardPhaseChangesDialog
+          open={isConfirmingLeave}
+          onOpenChange={setIsConfirmingLeave}
+          leaveHref={backHref}
+          onDiscard={onDiscard}
+        />
+      ) : null}
     </div>
   );
 }
