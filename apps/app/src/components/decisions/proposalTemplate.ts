@@ -488,7 +488,10 @@ export function ensureTitleField(
       title: createLockedFieldSchema('short-text', titleLabel),
       ...template.properties,
     },
-    'x-field-order': ['title', ...getFieldOrder(template)],
+    'x-field-order': [
+      'title',
+      ...getFieldOrder(template).filter((id) => id !== 'title'),
+    ],
     required: [
       'title',
       ...(template.required ?? []).filter((id) => id !== 'title'),
