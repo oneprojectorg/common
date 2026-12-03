@@ -15,7 +15,8 @@ import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
-import { type CategorySettings, PhaseFormEditor } from './PhaseFormEditor';
+import type { CategorySettings } from '../proposalTemplate';
+import { PhaseFormEditor } from './PhaseFormEditor';
 
 // dnd-kit measures layout, which jsdom has none of; a button stands in for a finished drag.
 vi.mock('@op/sense/Sortable', () => ({
@@ -546,10 +547,13 @@ describe('PhaseFormEditor', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Option 1' }), {
       target: { value: 'Parks and trails' },
     });
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Remove option' })[1] ??
-        document.body,
-    );
+    const [, removeHousing] = screen.getAllByRole('button', {
+      name: 'Remove option',
+    });
+    expect(removeHousing).toBeDefined();
+    if (removeHousing) {
+      fireEvent.click(removeHousing);
+    }
 
     expect(lastForm()?.properties?.category?.oneOf).toEqual([
       { const: 'Parks and trails', title: 'Parks and trails' },
@@ -579,6 +583,34 @@ describe('PhaseFormEditor', () => {
     });
   });
 
+  it('keeps a saved category taking several answers when its options change', () => {
+    renderEditor({
+      initial: {
+        type: 'object',
+        properties: {
+          category: {
+            type: 'array',
+            title: '',
+            'x-format': 'dropdown',
+            items: {
+              type: 'string',
+              oneOf: [{ const: 'Parks', title: 'Parks' }],
+            },
+          },
+        },
+        'x-field-order': ['category'],
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Category/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Option 1' }), {
+      target: { value: 'Trails' },
+    });
+
+    expect(lastForm()?.properties?.category?.type).toBe('array');
+    expect(screen.queryByText('Field label is required')).toBeNull();
+  });
+
   it('starts a category with one empty option when the process has none, and says so', () => {
     renderEditor({
       categorySettings: { ...processCategories, labels: [] },
@@ -590,6 +622,64 @@ describe('PhaseFormEditor', () => {
     expect(
       screen.getByText('Options cannot be empty').closest('[aria-live]'),
     ).toBeTruthy();
+  });
+
+  it('adds an optional category when the process does not require one', () => {
+    renderEditor({
+      categorySettings: { ...processCategories, requireSelection: false },
+    });
+
+    addField('Category');
+
+    expect(lastForm()?.required).not.toContain('category');
+  });
+
+  it('focuses the first option of a category it adds', () => {
+    renderEditor();
+
+    addField('Category');
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: 'Option 1' }),
+    );
+  });
+
+  it('says a category needs a choice once every option is removed', () => {
+    renderEditor({
+      categorySettings: { ...processCategories, labels: ['Parks'] },
+    });
+
+    addField('Category');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove option' }));
+    fireEvent.blur(screen.getByRole('button', { name: 'Add option' }));
+
+    expect(screen.getByText('Add at least one category')).toBeTruthy();
+  });
+
+  it('offers no second category on a form that has one', () => {
+    renderEditor({
+      initial: {
+        ...savedForm,
+        properties: {
+          ...savedForm.properties,
+          category: {
+            type: ['string', 'null'],
+            title: 'Category',
+            'x-format': 'dropdown',
+            oneOf: [{ const: 'Parks', title: 'Parks' }],
+          },
+        },
+        'x-field-order': [...(savedForm['x-field-order'] ?? []), 'category'],
+      },
+    });
+
+    expect(screen.getByRole('button', { name: /^Category/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    expect(
+      screen
+        .getByRole('menuitem', { name: /^Category/ })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
   });
 
   it('removes the category and offers it again', () => {

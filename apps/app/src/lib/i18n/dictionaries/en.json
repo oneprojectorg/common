@@ -1016,6 +1016,7 @@
       "budgetDemotedAnnouncement": "{field} is no longer the budget",
       "categoryAlreadyAddedHint": "Already in the form",
       "categoryOptionsRequiredError": "Add at least one category",
+      "categoryOptionsDuplicateError": "Give each category a different name",
       "criterionScoringQuestion": "How should reviewers score this?",
       "maxPointsLabel": "Max points",
       "minimumIsTwoError": "Minimum is 2",

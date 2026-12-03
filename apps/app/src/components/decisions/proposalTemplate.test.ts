@@ -91,6 +91,45 @@ describe('hasFieldErrors', () => {
     expect(
       hasFieldErrors(template({ title, category: category(['Parks']) })),
     ).toBe(false);
+    expect(hasFieldErrors(template({ title, area: choice(['Parks']) }))).toBe(
+      true,
+    );
+  });
+
+  it.each([[''], ['  ']])(
+    'fails a category with an empty option %j',
+    (value) => {
+      expect(
+        hasFieldErrors(
+          template({
+            title,
+            category: { ...choice([value]), title: 'Category' },
+          }),
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it('fails a category with two choices of the same name in any casing', () => {
+    expect(
+      hasFieldErrors(
+        template({
+          title,
+          category: { ...choice(['Parks', ' parks']), title: 'Category' },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it('reads the options of a category that takes several answers', () => {
+    const several: XFormatPropertySchema = {
+      type: 'array',
+      title: 'Category',
+      'x-format': 'dropdown',
+      items: { type: 'string', oneOf: [] },
+    };
+
+    expect(hasFieldErrors(template({ title, category: several }))).toBe(true);
   });
 
   it('ignores the fixed fields', () => {

@@ -33,6 +33,7 @@ import {
 import {
   type FieldType,
   type FieldView,
+  type CategorySettings,
   type ProposalTemplateSchema,
   BUDGET_FIELD_KEY,
   CATEGORY_FIELD_KEY,
@@ -69,13 +70,6 @@ const FORM_FIELD_TYPES: FieldType[] = [
 
 const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
-/** The process's categories, which a phase form's category field starts from. */
-export interface CategorySettings {
-  labels: string[];
-  allowMultiple: boolean;
-  requireSelection: boolean;
-}
-
 /** The title is always present and locked. */
 export function PhaseFormEditor({
   form = EMPTY_FORM,
@@ -93,6 +87,7 @@ export function PhaseFormEditor({
     () => new Set(),
   );
   const [newFieldId, setNewFieldId] = useState<string | null>(null);
+  const clearNewField = useCallback(() => setNewFieldId(null), []);
   // A field shows its errors once focus has left it, or from the start when it arrived broken.
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(
     () =>
@@ -136,6 +131,7 @@ export function PhaseFormEditor({
       addCategoryField(current, categorySettings, t('decisions.categoryLabel')),
     );
     setExpandedIds((current) => withMember(current, CATEGORY_FIELD_KEY, true));
+    setNewFieldId(CATEGORY_FIELD_KEY);
   };
 
   const remove = (id: string) => {
@@ -249,6 +245,8 @@ export function PhaseFormEditor({
                     checkedIds.has(field.id) ? getFieldErrors(field) : undefined
                   }
                   controls={controls}
+                  isNew={field.id === newFieldId}
+                  onNewComplete={clearNewField}
                   isExpanded={expandedIds.has(field.id)}
                   onExpandedChange={(isExpanded) =>
                     setExpandedIds((current) =>
@@ -261,13 +259,7 @@ export function PhaseFormEditor({
                     )
                   }
                   onOptionsChange={(labels) =>
-                    edit((current) =>
-                      setCategoryOptions(
-                        current,
-                        labels,
-                        categorySettings.allowMultiple,
-                      ),
-                    )
+                    edit((current) => setCategoryOptions(current, labels))
                   }
                   onRemove={() => remove(field.id)}
                 />

@@ -19,8 +19,9 @@ import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import type { CategorySettings } from '../proposalTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
-import { type CategorySettings, PhaseFormEditor } from './PhaseFormEditor';
+import { PhaseFormEditor } from './PhaseFormEditor';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({

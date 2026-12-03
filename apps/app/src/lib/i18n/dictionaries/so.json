@@ -1016,6 +1016,7 @@
       "budgetDemotedAnnouncement": "{field} mar dambe ma aha miisaaniyadda",
       "categoryAlreadyAddedHint": "Horey ayuu foomka ugu jiraa",
       "categoryOptionsRequiredError": "Ku dar ugu yaraan hal qayb",
+      "categoryOptionsDuplicateError": "Qayb kasta sii magac ka duwan",
       "criterionScoringQuestion": "Sidee bay dib-u-eegayaashu dhibco ugu siin lahaayeen?",
       "maxPointsLabel": "Dhibcaha ugu badan",
       "minimumIsTwoError": "Ugu yaraan waa 2",

@@ -1016,6 +1016,7 @@
       "budgetDemotedAnnouncement": "{field} não é mais o orçamento",
       "categoryAlreadyAddedHint": "Já está no formulário",
       "categoryOptionsRequiredError": "Adicione pelo menos uma categoria",
+      "categoryOptionsDuplicateError": "Dê um nome diferente a cada categoria",
       "criterionScoringQuestion": "Como os avaliadores devem pontuar isto?",
       "maxPointsLabel": "Pontos máximos",
       "minimumIsTwoError": "O mínimo é 2",

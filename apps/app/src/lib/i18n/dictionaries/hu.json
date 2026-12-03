@@ -1016,6 +1016,7 @@
       "budgetDemotedAnnouncement": "{field} már nem a költségvetés",
       "categoryAlreadyAddedHint": "Már szerepel az űrlapon",
       "categoryOptionsRequiredError": "Adjon meg legalább egy kategóriát",
+      "categoryOptionsDuplicateError": "Adjon minden kategóriának eltérő nevet",
       "criterionScoringQuestion": "Hogyan pontozzák ezt az értékelők?",
       "maxPointsLabel": "Maximális pontszám",
       "minimumIsTwoError": "A minimum 2",
