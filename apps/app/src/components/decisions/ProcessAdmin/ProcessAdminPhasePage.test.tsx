@@ -1846,6 +1846,7 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Start a form' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
 
@@ -1896,6 +1897,89 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.getByText('Goal')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Goal/ })).toBeNull();
+  });
+
+  it('lists a launched decision’s fallback form read-only and says why', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phaseForm = form;
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    const reason = "This form can't be changed after the process launches.";
+    const group = screen.getByRole('group', { name: 'Proposal form' });
+    expect(group.getAttribute('aria-describedby')).toBe(
+      screen.getByText(reason).id,
+    );
+    expect(within(group).getByText('Goal')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Goal/ })).toBeNull();
+
+    rename('Submissions', 'Applications');
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      { phaseId: 'row-review', name: 'Applications' },
+    ]);
+  });
+
+  it('keeps a launched decision’s saved form editable', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phaseForm = form;
+    query.phaseFormId = 'form-1';
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    expect(screen.getByRole('button', { name: 'Add field' })).toBeTruthy();
+    expect(
+      screen.queryByText(
+        "This form can't be changed after the process launches.",
+      ),
+    ).toBeNull();
+  });
+
+  it('says no form was found, with no way to start one once launched', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    expect(screen.getByText('No form found')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start a form' })).toBeNull();
+  });
+
+  it('starts a draft’s missing form and creates it on save', () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    expect(screen.getByText('No form found')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start a form' }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          formSchemas: [
+            {
+              schema: {
+                type: 'object',
+                properties: {
+                  title: {
+                    type: 'string',
+                    title: 'Proposal title',
+                    'x-format': 'short-text',
+                  },
+                },
+                'x-field-order': ['title'],
+                required: ['title'],
+              },
+            },
+          ],
+        },
+      },
+    ]);
   });
 
   it('says a phase the live process has left is view-only', () => {

@@ -59,11 +59,14 @@ export function usePhaseDraft({
   processInstanceId,
   phase,
   canEdit,
+  canCreateForm,
 }: {
   slug: string;
   processInstanceId: string;
   phase: DecisionPhase;
   canEdit: boolean;
+  /** The server creates a phase's form only while the decision is a draft. */
+  canCreateForm: boolean;
 }) {
   const savePhase = useSavePhase(slug);
   const utils = trpc.useUtils();
@@ -75,6 +78,8 @@ export function usePhaseDraft({
   const [{ formSchemas }] =
     trpc.decision.getPhaseFormSchemas.useSuspenseQuery(formInput);
   const savedForm = formSchemas[0];
+  const hasFormRow = Boolean(savedForm?.id);
+  const canEditForm = canEdit && (hasFormRow || canCreateForm);
   const key = `${slug}:${phase.id ?? phase.phaseId}`;
   const stored = usePhaseDraftStore((state) => state.drafts[key]) ?? NO_DRAFT;
   const sent = usePhaseDraftStore((state) => state.sent[key]) ?? null;
@@ -93,7 +98,9 @@ export function usePhaseDraft({
   let draft = canEdit
     ? pruneDraft(
         stored,
-        (field) => !isSaving && isSameValue(storedValues[field], saved[field]),
+        (field) =>
+          (field === 'form' && !canEditForm) ||
+          (!isSaving && isSameValue(storedValues[field], saved[field])),
       )
     : NO_DRAFT;
   if (draft.rules && !isSaving) {
@@ -195,6 +202,8 @@ export function usePhaseDraft({
         rules: current.rules ? mergeRules(current.rules, patch) : patch,
       })),
     discard: () => storeDraft(key, {}),
+    canEditForm,
+    hasFormRow,
     dirtyFields,
     isDirty,
     hasUnsentChanges,
