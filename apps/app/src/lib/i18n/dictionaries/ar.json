@@ -2165,6 +2165,7 @@
       "workThemUpDescription": "ما يتقدّم يُبنى ليصبح أكثر اكتمالاً."
     },
     "processAdmin": {
+      "deleteDraftLaunched": "تم إطلاق هذه العملية، لذا لم يعد بالإمكان حذفها.",
       "deleteDraftTitle": "حذف <bdi>{name}</bdi>؟",
       "pageTitle": "إدارة {decisionName}",
       "stewardedBy": "بإشراف <steward>{name}</steward>",

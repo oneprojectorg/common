@@ -25,6 +25,7 @@ import { LuEllipsis } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
+import { getHttpStatus } from '../DevelopProposals/getHttpStatus';
 import { DuplicateProcessModal } from '../DuplicateProcessModal';
 
 interface ProcessAdminActionsMenuProps {
@@ -80,7 +81,7 @@ export function ProcessAdminActionsMenu({
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Mounted on demand: a menu item cannot be a DialogTrigger, and each dialog owns its mutation. */}
+      {/* A menu item cannot be a DialogTrigger, so the dialogs mount from state. */}
       {openDialog === 'duplicate' ? (
         <DuplicateProcessModal
           item={{ name, processInstance: instance }}
@@ -88,7 +89,7 @@ export function ProcessAdminActionsMenu({
           getDestination={(slug) => `/decisions/${slug}/manage`}
         />
       ) : null}
-      {openDialog === 'delete' ? (
+      {openDialog === 'delete' && isDraft ? (
         <DeleteDraftDialog
           name={name}
           instanceId={instance.id}
@@ -117,7 +118,13 @@ function DeleteDraftDialog({
       utils.decision.listDecisionProfiles.invalidate();
       startTransition(() => router.replace('/decisions?tab=drafts'));
     },
-    onError: () => {
+    onError: (error) => {
+      if (getHttpStatus(error) === 409) {
+        toast.error(t('decisions.processAdmin.deleteDraftLaunched'));
+        utils.decision.getDecisionBySlug.invalidate();
+        onClose();
+        return;
+      }
       toast.error(t('decisions.deleteDecisionError'));
     },
   });

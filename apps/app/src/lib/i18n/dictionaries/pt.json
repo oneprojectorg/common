@@ -2165,6 +2165,7 @@
       "workThemUpDescription": "O que avança é transformado em algo mais completo."
     },
     "processAdmin": {
+      "deleteDraftLaunched": "Este processo já foi lançado, por isso não pode mais ser excluído.",
       "deleteDraftTitle": "Excluir <bdi>{name}</bdi>?",
       "pageTitle": "Gerenciar {decisionName}",
       "stewardedBy": "Gerenciado por <steward>{name}</steward>",

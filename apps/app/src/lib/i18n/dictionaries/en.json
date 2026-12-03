@@ -2165,6 +2165,7 @@
       "workThemUpDescription": "What advances gets built into something fuller."
     },
     "processAdmin": {
+      "deleteDraftLaunched": "This process has launched, so it can no longer be deleted.",
       "deleteDraftTitle": "Delete <bdi>{name}</bdi>?",
       "pageTitle": "Manage {decisionName}",
       "stewardedBy": "Stewarded by <steward>{name}</steward>",

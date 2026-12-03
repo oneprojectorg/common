@@ -13,7 +13,7 @@ export const deleteDecision = async ({
 }: {
   instanceId: string;
   user: User;
-}) => {
+}): Promise<void> => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: instanceId },
   });

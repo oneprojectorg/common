@@ -2165,6 +2165,7 @@
       "workThemUpDescription": "Ce qui avance devient quelque chose de plus complet."
     },
     "processAdmin": {
+      "deleteDraftLaunched": "Ce processus a été lancé, il ne peut donc plus être supprimé.",
       "deleteDraftTitle": "Supprimer <bdi>{name}</bdi> ?",
       "pageTitle": "Gérer {decisionName}",
       "stewardedBy": "Géré par <steward>{name}</steward>",
