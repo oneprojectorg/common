@@ -25,8 +25,6 @@ import {
   isProposalCode,
 } from '../../sms';
 import { formatUnitAmount } from '../fieldUnit';
-import type { SmsBallotSummary } from './smsBallot';
-import type { SmsBallotPage } from './smsBallotBrowse';
 import type {
   SmsBallotRefusal,
   SmsChatLine,
@@ -37,6 +35,8 @@ import type {
   resolveSmsProposalInfo,
   resolveSmsShow,
 } from './prepareSmsCommand';
+import type { SmsBallotSummary } from './smsBallot';
+import type { SmsBallotPage } from './smsBallotBrowse';
 
 const SMS_SLUG_LENGTH = 100;
 

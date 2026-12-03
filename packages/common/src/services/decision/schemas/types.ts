@@ -58,7 +58,16 @@ export interface PhaseRules {
   };
   /** Review enablement + settings; read via `isReviewPhase` / `getPhaseReviewSettings`. */
   reviews?: PhaseReviewSettings;
+  results?: {
+    /** Read through `getResultsDisplay`. */
+    display?: ResultsDisplay;
+  };
 }
+
+/** How a results phase shows what was selected: the titles alone, or the full entries. */
+export const RESULTS_DISPLAYS = ['titles', 'full'] as const;
+
+export type ResultsDisplay = (typeof RESULTS_DISPLAYS)[number];
 
 /**
  * A phase definition within a decision schema.

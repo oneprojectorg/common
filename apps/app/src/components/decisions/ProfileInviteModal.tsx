@@ -465,12 +465,6 @@ function ProfileInviteModalContent({
             .map((failure) => `${failure.email}: ${failure.reason}`)
             .join('; ');
           toast.error(`${t('org.inviteSendError')}: ${failureDetail}`);
-
-          if (result.details.successful.length > 0) {
-            utils.profile.listUsers.invalidate({ profileId });
-            utils.profile.listProfileInvites.invalidate({ profileId });
-            utils.profile.listRoles.invalidate({ profileId });
-          }
           return;
         }
 
@@ -478,11 +472,6 @@ function ProfileInviteModalContent({
         setSelectedItemsByRole({});
         setSearchQuery('');
         onOpenChange(false);
-
-        // Invalidate the lists and the per-role member counts (tab badges)
-        utils.profile.listUsers.invalidate({ profileId });
-        utils.profile.listProfileInvites.invalidate({ profileId });
-        utils.profile.listRoles.invalidate({ profileId });
       } catch (error) {
         const message =
           error instanceof Error ? error.message : t('org.inviteSendError');

@@ -1,5 +1,10 @@
 import { incrementWithStatus } from '@op/cache';
 import {
+  aliasSmsSignup,
+  smsAnalyticsDistinctId,
+  trackSmsEvent,
+} from '@op/analytics/sms';
+import {
   SMS_COMMAND_ACK_MESSAGE,
   composeSmsCommandListReply,
   composeSmsCommandReply,
@@ -82,16 +87,57 @@ export const handleTwilioInboundWebhookRequest = async ({
     ? message.optOutType
     : parseCarrierKeyword(message.body);
 
+  const decision = await resolveDecisionSlug(message.to);
+
   if (carrierKeyword) {
     logger.info('Twilio inbound message is a carrier keyword, left to Twilio', {
       messageSid: message.messageSid,
       carrierKeyword,
     });
+    // The account is not resolved on this branch, so the sender stays a
+    // pseudonym and known_sender stays null.
+    const distinctId = smsAnalyticsDistinctId(message.from);
+    await trackSmsEvent({
+      distinctId,
+      event: 'sms_inbound_received',
+      properties: {
+        decision,
+        known_sender: null,
+        carrier_keyword: carrierKeyword,
+      },
+      dedupeKey: `${message.messageSid}:sms_inbound_received`,
+    });
+    if (carrierKeyword === 'STOP') {
+      await trackSmsEvent({
+        distinctId,
+        event: 'sms_opt_out',
+        properties: { decision },
+        dedupeKey: `${message.messageSid}:sms_opt_out`,
+      });
+    }
     return { status: 200, body: EMPTY_TWIML };
   }
 
   const { keyword, argument } = parseSmsCommand(message.body);
   const authUserId = await resolveInboundAccount(message.from);
+
+  const phoneDistinctId = smsAnalyticsDistinctId(message.from);
+  if (typeof authUserId === 'string') {
+    // An existing confirmed account never runs SMS signup, so the merge that
+    // signup performs happens here: replies, receipts and opt-outs captured
+    // under the phone pseudonym join the account's person.
+    await aliasSmsSignup({ authUserId, phoneDistinctId });
+  }
+  await trackSmsEvent({
+    distinctId: typeof authUserId === 'string' ? authUserId : phoneDistinctId,
+    event: 'sms_inbound_received',
+    properties: {
+      decision,
+      known_sender: authUserId === undefined ? null : authUserId !== null,
+      carrier_keyword: null,
+    },
+    dedupeKey: `${message.messageSid}:sms_inbound_received`,
+  });
 
   // Every TwiML the webhook sends is an outbound message Twilio bills, so
   // one budget covers the synchronous replies and the acknowledgments. Over
@@ -276,6 +322,21 @@ const answerReadCommand = async ({
     return toTwiml(composed.bodies);
   } catch (error) {
     logger.error('Webhook SMS reply failed, falling back to the pipeline', {
+      error,
+    });
+    return null;
+  }
+};
+
+const resolveDecisionSlug = async (to: string): Promise<string | null> => {
+  if (!to) {
+    return null;
+  }
+  try {
+    const found = await findDecisionPhoneNumber({ phone: to });
+    return found?.slug ?? null;
+  } catch (error) {
+    logger.error('Could not resolve the decision line for an inbound SMS', {
       error,
     });
     return null;

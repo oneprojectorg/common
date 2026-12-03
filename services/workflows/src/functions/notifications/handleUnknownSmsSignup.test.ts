@@ -1,4 +1,5 @@
 import { InngestTestEngine } from '@inngest/test';
+import { smsAnalyticsDistinctId } from '@op/analytics/sms';
 import {
   type PhoneNumber,
   parsePhoneNumber,
@@ -9,9 +10,10 @@ import {
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { createDecisionPhoneNumber } from '@op/common/testing/data';
 import { TestPhoneAuthDataManager } from '@op/common/testing/helpers';
+import { mockAlias, mockCapture } from '@op/common/testing/mocks/posthog';
 import { db, eq } from '@op/db/client';
 import { authUsers, users } from '@op/db/schema';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { recordedSms, resetRecordedSms } from '../../../testing/mocks/sms';
 import { smsInboundEvent } from '../../../testing/smsInboundEvent';
@@ -357,5 +359,47 @@ describe('handleUnknownSmsSignup against the database', () => {
 
     expect(result).toEqual({ message: 'invalid phone number' });
     expect(recordedSms).toEqual([]);
+  });
+
+  it('given a stranger signs up over a decision line, then the funnel is captured under a pseudonym and stitched to the new account', async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', 'test-sms-analytics-secret');
+    mockCapture.mockClear();
+    mockAlias.mockClear();
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const { phone } = claimNumber('+15005550007', testData);
+    const line = await createBoundLine(task.id, onTestFinished);
+    const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+    const { result } = await t.execute({
+      events: [smsInboundEvent({ from: phone, to: line })],
+    });
+
+    expect(result).toMatchObject({ message: 'account created' });
+    const authUser = await readAuthUser(phone);
+    const pseudonym = smsAnalyticsDistinctId(phone);
+    expect(pseudonym).toMatch(/^sms:/);
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: pseudonym,
+      event: 'sms_signup_started',
+      properties: { decision: expect.any(String) },
+    });
+    expect(mockAlias).toHaveBeenCalledWith({
+      distinctId: authUser?.id,
+      alias: pseudonym,
+    });
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: authUser?.id,
+      event: 'sms_signup_completed',
+      properties: { decision: expect.any(String) },
+    });
+    const captured = JSON.stringify([
+      mockCapture.mock.calls,
+      mockAlias.mock.calls,
+    ]);
+    expect(captured).not.toContain('5005550007');
+    vi.unstubAllEnvs();
   });
 });

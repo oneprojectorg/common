@@ -1,17 +1,26 @@
+import { smsAnalyticsDistinctId } from '@op/analytics/sms';
 import {
   SMS_BALLOT_NEEDS_DECISION_MESSAGE,
   parsePhoneNumber,
 } from '@op/common';
+import { TestDecisionsDataManager } from '@op/common/testing';
+import { createDecisionPhoneNumber } from '@op/common/testing/data';
 import { TestPhoneAuthDataManager } from '@op/common/testing/helpers';
 // The ack-sending cases force flags on through NEXT_PUBLIC_E2E rather than
 // this spy; that path never reaches the flag cache, so no test can serve
 // another test a cached answer.
 import { mockIncrementWithStatus } from '@op/common/testing/mocks/cache';
-import { mockGetAllFlags } from '@op/common/testing/mocks/posthog';
+import {
+  mockAlias,
+  mockCapture,
+  mockFlush,
+  mockGetAllFlags,
+} from '@op/common/testing/mocks/posthog';
 import {
   SMS_RATE_LIMIT_PER_NUMBER,
   SMS_RATE_LIMIT_WINDOW_SECONDS,
 } from '@op/core/sms';
+import { db } from '@op/db/client';
 import { Events, inngest } from '@op/events';
 import { createHmac } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -647,5 +656,157 @@ describe('handleTwilioInboundWebhookRequest', () => {
 
     expect(result).toEqual({ status: 503 });
     expect(inngest.send).not.toHaveBeenCalled();
+  });
+});
+
+describe('handleTwilioInboundWebhookRequest analytics', () => {
+  const HMAC_SECRET = 'test-sms-analytics-secret';
+
+  const handle = async (params: Record<string, string>) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    return handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature: signTwilioRequest(AUTH_TOKEN, URL, params),
+      url: URL,
+    });
+  };
+
+  it('given an unknown sender, when a message arrives, then sms_inbound_received is captured under a phone pseudonym', async () => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', HMAC_SECRET);
+
+    await handle(MESSAGE_PARAMS);
+
+    const pseudonym = smsAnalyticsDistinctId(MESSAGE_PARAMS.From!);
+    expect(pseudonym).toMatch(/^sms:/);
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: pseudonym,
+      event: 'sms_inbound_received',
+      properties: {
+        decision: null,
+        known_sender: false,
+        carrier_keyword: null,
+      },
+      uuid: expect.any(String),
+    });
+    expect(mockFlush).toHaveBeenCalled();
+  });
+
+  it('given Twilio retries the same message, when captured twice, then both captures share one uuid', async () => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', HMAC_SECRET);
+
+    await handle(MESSAGE_PARAMS);
+    await handle(MESSAGE_PARAMS);
+
+    const uuids = mockCapture.mock.calls
+      .map(([message]) => (message as { uuid?: string }).uuid)
+      .filter((uuid): uuid is string => typeof uuid === 'string');
+    expect(uuids).toHaveLength(2);
+    expect(uuids[1]).toBe(uuids[0]);
+  });
+
+  it('given a confirmed sender, when a message arrives, then the capture uses the account id', async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', HMAC_SECRET);
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550778');
+    testData.cleanupByPhoneOnFinish(phone);
+    const authUserId = await testData.createUser({ phone, confirmed: true });
+
+    await handle({ ...MESSAGE_PARAMS, From: phone });
+
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: authUserId,
+      event: 'sms_inbound_received',
+      properties: {
+        decision: null,
+        known_sender: true,
+        carrier_keyword: null,
+      },
+      uuid: expect.any(String),
+    });
+    // The confirmed account never ran SMS signup, so this inbound text is
+    // what links its phone pseudonym to the account person.
+    expect(mockAlias).toHaveBeenCalledWith({
+      distinctId: authUserId,
+      alias: smsAnalyticsDistinctId(phone),
+    });
+  });
+
+  it('given a STOP text, when handled, then sms_opt_out is captured and nothing is forwarded', async () => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', HMAC_SECRET);
+
+    await handle({ ...MESSAGE_PARAMS, Body: 'STOP', OptOutType: 'STOP' });
+
+    const pseudonym = smsAnalyticsDistinctId(MESSAGE_PARAMS.From!);
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: pseudonym,
+      event: 'sms_inbound_received',
+      properties: {
+        decision: null,
+        known_sender: null,
+        carrier_keyword: 'STOP',
+      },
+      uuid: expect.any(String),
+    });
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: pseudonym,
+      event: 'sms_opt_out',
+      properties: { decision: null },
+      uuid: expect.any(String),
+    });
+    expect(inngest.send).not.toHaveBeenCalled();
+  });
+
+  it('given a HELP text, when handled, then no opt-out is captured', async () => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', HMAC_SECRET);
+
+    await handle({ ...MESSAGE_PARAMS, Body: 'HELP' });
+
+    expect(mockCapture).not.toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'sms_opt_out' }),
+    );
+    expect(mockCapture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'sms_inbound_received',
+        properties: expect.objectContaining({ carrier_keyword: 'HELP' }),
+      }),
+    );
+  });
+
+  it('given no HMAC secret, when an unknown sender texts, then no event is captured and the message still forwards', async () => {
+    const response = await handle(MESSAGE_PARAMS);
+
+    expect(response.status).toBe(200);
+    expect(inngest.send).toHaveBeenCalled();
+    expect(mockCapture).not.toHaveBeenCalled();
+  });
+
+  it('given the To number is bound to a decision, when a message arrives, then the capture names the decision', async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', HMAC_SECRET);
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 1 });
+    const instanceId = setup.instance.instance.id;
+    const profile = await db.query.profiles.findFirst({
+      where: { id: setup.instance.profileId },
+      columns: { slug: true },
+    });
+    await createDecisionPhoneNumber({
+      processInstanceId: instanceId,
+      phoneNumber: '+16145550610',
+    });
+
+    await handle({ ...MESSAGE_PARAMS, To: '+16145550610' });
+
+    expect(mockCapture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'sms_inbound_received',
+        properties: expect.objectContaining({ decision: profile?.slug }),
+      }),
+    );
   });
 });

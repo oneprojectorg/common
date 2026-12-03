@@ -79,7 +79,12 @@ export function DevelopAdminEntriesPanel({
                 />
               </Suspense>
             </APIErrorBoundary>
-            <DevelopAdminExportAction processInstanceId={processInstanceId} />
+            {phaseId ? (
+              <DevelopAdminExportAction
+                processInstanceId={processInstanceId}
+                phaseId={phaseId}
+              />
+            ) : null}
           </FilterBarEnd>
         </FilterBar>
 

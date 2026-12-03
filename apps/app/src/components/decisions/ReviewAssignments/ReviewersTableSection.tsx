@@ -17,7 +17,6 @@ import {
 } from '@op/common/client';
 import { useInfiniteScroll } from '@op/hooks';
 import { Button } from '@op/sense/Button';
-import { Dialog } from '@op/sense/Dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -76,9 +75,8 @@ import {
 import { ReviewStatusBadge } from '../ReviewStatusBadge';
 import { StickyFilterBar } from '../StickyFilterBar';
 import { reviewerPageHref } from '../proposalHrefs';
-import { useLastOpenId } from '../useLastOpenId';
 import { useSearchParam } from '../useSearchParam';
-import { ManageAssignmentsDialogContent } from './ManageAssignmentsDialog';
+import { EditAssignmentsDialog } from './EditAssignmentsDialog';
 import { ReviewersTableSkeleton } from './ReviewAssignmentsSkeletons';
 import { AssignmentsLoadError } from './ReviewerAssignmentsParts';
 import { ReviewerSheet } from './ReviewerSheet';
@@ -213,7 +211,6 @@ function ReviewersTableContent({
   };
 
   const [editReviewerId, setEditReviewerId] = useState<string | null>(null);
-  const shownEditReviewerId = useLastOpenId(editReviewerId);
 
   // A completed or idle reviewer has nothing open to be reminded of.
   const showSendReminder =
@@ -399,23 +396,12 @@ function ReviewersTableContent({
         open={isReminderOpen}
         onOpenChange={setIsReminderOpen}
       />
-      <Dialog
-        open={editReviewerId !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setEditReviewerId(null);
-          }
-        }}
-      >
-        {shownEditReviewerId ? (
-          <ManageAssignmentsDialogContent
-            processInstanceId={processInstanceId}
-            phaseId={phaseId}
-            reviewerProfileId={shownEditReviewerId}
-            onSaved={() => setEditReviewerId(null)}
-          />
-        ) : null}
-      </Dialog>
+      <EditAssignmentsDialog
+        processInstanceId={processInstanceId}
+        phaseId={phaseId}
+        reviewerProfileId={editReviewerId}
+        onClose={() => setEditReviewerId(null)}
+      />
     </div>
   );
 }

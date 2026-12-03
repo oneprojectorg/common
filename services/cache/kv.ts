@@ -18,6 +18,10 @@ const REDIS_RACE_TIMEOUT_MS = 300;
 // confirm it isn't clipping successful commands.
 const REDIS_COMMAND_TIMEOUT_MS = 100;
 
+// A cold instance is still connecting when the first command arrives, and
+// `disableOfflineQueue` rejects that command at once.
+const REDIS_READY_TIMEOUT_MS = 2_000;
+
 // Sentinel for `Promise.race` — distinguishes the race timeout from a
 // legitimate `null` returned by Redis (cache miss).
 const RACE_TIMEOUT: unique symbol = Symbol('cache.race-timeout');
@@ -384,8 +388,10 @@ export const get = async (key: string) => {
  *   Redis answered and held nothing, or this deployment has no working cache.
  *   `timeout` and `error` mean Redis did not answer, so absence is not known.
  */
-export const getWithStatus = async (key: string): Promise<RedisGetResult> =>
-  tryGetFromRedis(key);
+export const getWithStatus = async (key: string): Promise<RedisGetResult> => {
+  await waitForRedisReady();
+  return tryGetFromRedis(key);
+};
 
 // const DEFAULT_TTL = 3600 * 24 * 30; // 3600 * 24 = 1 day
 const DEFAULT_TTL = 3600; // short TTL for testing
@@ -399,6 +405,15 @@ export type RedisSetResult =
 // For a caller whose only copy of the data is this write. `set` discards the
 // result for callers that treat the cache as optional.
 export const setWithStatus = async (
+  key: string,
+  data: unknown,
+  ttl?: number,
+): Promise<RedisSetResult> => {
+  await waitForRedisReady();
+  return trySetToRedis(key, data, ttl);
+};
+
+const trySetToRedis = async (
   key: string,
   data: unknown,
   ttl?: number,
@@ -447,6 +462,7 @@ export const setIfAbsentWithStatus = async ({
   data: unknown;
   ttlSeconds: number;
 }): Promise<RedisSetIfAbsentResult> => {
+  await waitForRedisReady();
   if (!redis) {
     return { status: 'disabled' };
   }
@@ -488,6 +504,7 @@ export const deleteIfEqualsWithStatus = async ({
   key: string;
   data: unknown;
 }): Promise<RedisSetResult> => {
+  await waitForRedisReady();
   if (!redis) {
     return { status: 'disabled' };
   }
@@ -579,6 +596,7 @@ export const expireIfEqualsWithStatus = async ({
   data: unknown;
   ttlSeconds: number;
 }): Promise<RedisSetResult> => {
+  await waitForRedisReady();
   if (!redis) {
     return { status: 'disabled' };
   }
@@ -609,5 +627,23 @@ export const set = async (
   data: unknown,
   ttl?: number,
 ): Promise<void> => {
-  await setWithStatus(key, data, ttl);
+  await trySetToRedis(key, data, ttl);
+};
+
+const waitForRedisReady = async (): Promise<void> => {
+  const client = redis;
+  // A closed client gave up reconnecting, so no `ready` event will come.
+  if (!client || !client.isOpen || client.isReady) {
+    return;
+  }
+
+  await new Promise<void>((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      client.off('ready', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, REDIS_READY_TIMEOUT_MS);
+    client.once('ready', finish);
+  });
 };

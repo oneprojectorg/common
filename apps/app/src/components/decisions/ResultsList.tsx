@@ -2,6 +2,7 @@
 
 import { formatAwardedAmount } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
+import type { ResultsDisplay } from '@op/common/client';
 import { Badge } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import {
@@ -37,6 +38,7 @@ export const ResultsList = ({
   instanceId,
   decisionSlug,
   processCurrency,
+  display,
 }: {
   slug: string;
   instanceId: string;
@@ -44,6 +46,7 @@ export const ResultsList = ({
   processCurrency: string;
   /** Decision profile slug for building proposal links in the new route structure */
   decisionSlug?: string;
+  display: ResultsDisplay;
 }) => {
   const t = useTranslations();
   const openInSheet = useOpenProposalInSheet();
@@ -102,6 +105,7 @@ export const ResultsList = ({
               // "Selected" would only repeat the heading above.
               headerBadge={null}
               showMetrics
+              showDescription={display === 'full'}
               totalVotes={showVotes ? (proposal.voteCount ?? 0) : undefined}
               status={
                 proposal.rankPoints != null &&

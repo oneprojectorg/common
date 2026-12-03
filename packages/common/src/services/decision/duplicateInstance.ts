@@ -279,9 +279,12 @@ function copyPhaseDetails(
 
   if (include.reviewSettings) {
     copied.rules = phase.rules;
-  } else if (phase.rules?.advancement) {
-    // How the phase advances is not a review setting.
-    copied.rules = { advancement: phase.rules.advancement };
+  } else if (phase.rules?.advancement || phase.rules?.results) {
+    // How the phase advances and shows its results are not review settings.
+    copied.rules = {
+      advancement: phase.rules.advancement,
+      results: phase.rules.results,
+    };
   }
 
   if (include.reviewRubric && phase.rubricTemplate) {

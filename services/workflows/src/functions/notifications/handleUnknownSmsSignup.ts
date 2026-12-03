@@ -1,4 +1,9 @@
 import {
+  aliasSmsSignup,
+  smsAnalyticsDistinctId,
+  trackSmsEvent,
+} from '@op/analytics/sms';
+import {
   type PhoneNumber,
   type PhoneSignupConfirmation,
   type PhoneSignupState,
@@ -222,6 +227,14 @@ export const handleUnknownSmsSignup = inngest.createFunction(
       return { message: 'help sent' };
     }
 
+    await step.run('track-signup-started', () =>
+      trackSmsEvent({
+        distinctId: smsAnalyticsDistinctId(to),
+        event: 'sms_signup_started',
+        properties: { decision: line?.slug ?? null },
+      }),
+    );
+
     let authUserId: string;
 
     if (context.requireLine === true) {
@@ -246,6 +259,20 @@ export const handleUnknownSmsSignup = inngest.createFunction(
 
       authUserId = flow.authUserId;
     }
+
+    // The alias merges the pre-signup pseudonym into the account's person,
+    // so the funnel stitches across account creation.
+    await step.run('track-signup-completed', async () => {
+      await aliasSmsSignup({
+        authUserId,
+        phoneDistinctId: smsAnalyticsDistinctId(to),
+      });
+      await trackSmsEvent({
+        distinctId: authUserId,
+        event: 'sms_signup_completed',
+        properties: { decision: line?.slug ?? null },
+      });
+    });
 
     const sawConsentTerms = context.sawConsentTerms === true;
 
