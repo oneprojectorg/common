@@ -2227,6 +2227,8 @@
       "fieldSettings": "Beállítások",
       "fieldSettingsFor": "{field} beállításai",
       "fieldDeleteFor": "{field} törlése",
+      "fieldChoices": "Választási lehetőségek",
+      "fieldRemoveChoice": "{number}. lehetőség eltávolítása",
       "fieldLocked": "Nem módosítható",
       "titleField": "Cím",
       "discardPhaseChangesTitle": "Elveti a módosításait?",

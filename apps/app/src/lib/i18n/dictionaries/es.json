@@ -2227,6 +2227,8 @@
       "fieldSettings": "Configuración",
       "fieldSettingsFor": "Configuración de {field}",
       "fieldDeleteFor": "Eliminar {field}",
+      "fieldChoices": "Opciones",
+      "fieldRemoveChoice": "Quitar la opción {number}",
       "fieldLocked": "No se puede cambiar",
       "titleField": "Título",
       "discardPhaseChangesTitle": "¿Descartar tus cambios?",
