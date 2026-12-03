@@ -21,12 +21,14 @@ export const getUserLocale = async ({
   });
 
   if (!row) {
-    throw new NotFoundError('User not found');
+    throw new NotFoundError('User');
   }
 
   // The column is varchar, so a value stored before a locale was dropped from
-  // SUPPORTED_LOCALES can be out of the union; degrade it to the default the
-  // same way userEncoder does.
+  // SUPPORTED_LOCALES can be out of the union; degrade it to the default.
+  // Note the asymmetry: userEncoder serves null ("not chosen") so account
+  // reads let the client negotiate, while server-side callers of this op
+  // (emails, SMS) need a concrete locale and get 'en'.
   return row.locale && isSupportedLocale(row.locale)
     ? row.locale
     : DEFAULT_LOCALE;
@@ -50,7 +52,7 @@ export const setUserLocale = async ({
     .returning({ locale: users.locale });
 
   if (!updated) {
-    throw new NotFoundError('User not found');
+    throw new NotFoundError('User');
   }
 
   // getMyAccount serves the users row from the user cache.
