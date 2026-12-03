@@ -17,7 +17,7 @@ import {
   encodeCursor,
   getCursorCondition,
 } from '../../utils';
-import { getNormalizedRoles } from '../access';
+import { getNormalizedDirectPermissions, getNormalizedRoles } from '../access';
 import { resolveProfilePhasesForAll } from './instancePhases';
 import {
   type DecisionRolePermissions,
@@ -150,6 +150,7 @@ export const listDecisionProfiles = async ({
               },
             },
           },
+          zonePermissions: { with: { accessZone: true } },
         },
       },
     },
@@ -195,7 +196,10 @@ export const listDecisionProfiles = async ({
       // Compute decision access from the joined profileUser roles
       const profileUser = profile.profileUsers?.[0];
       const roles = profileUser
-        ? getNormalizedRoles(profileUser.roles, { profileId: profile.id })
+        ? [
+            ...getNormalizedRoles(profileUser.roles, { profileId: profile.id }),
+            ...getNormalizedDirectPermissions(profileUser.zonePermissions),
+          ]
         : [];
       const collapsed = collapseRoles(roles);
       const access = fromDecisionBitField(collapsed.decisions ?? 0);
