@@ -696,7 +696,7 @@ export const ask: SmsCommandHandler = async (context) => {
       deliver,
       stepId: 'send-ask-fallback',
       label: 'Ask fallback reply',
-      bodies: [SMS_COMMAND_HELP_MESSAGE],
+      bodies: [formatSmsHelp(context.line !== null)],
       message: 'ask failed, help sent',
     });
   }

@@ -356,9 +356,7 @@ describe('handleSMSCommand against the database', () => {
     });
 
     expect(result).toEqual({ message: 'ask failed, help sent' });
-    expect(recordedSms.map((sms) => sms.body)).toEqual([
-      SMS_COMMAND_HELP_MESSAGE,
-    ]);
+    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
   });
 
   it('given a member texts SHOW and the slug of a decision still taking submissions, then they are told voting is closed', async ({
