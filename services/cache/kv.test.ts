@@ -94,6 +94,7 @@ const {
   expireIfEqualsWithStatus,
   get,
   getWithStatus,
+  incrementWithStatus,
   set,
   setIfAbsentWithStatus,
   setWithStatus,
@@ -611,6 +612,75 @@ describe('deleteIfEqualsWithStatus()', () => {
     fakeRedis.eval.mockRejectedValue(new Error('connection refused'));
 
     await expect(release()).resolves.toEqual({ status: 'error' });
+  });
+});
+
+describe('incrementWithStatus()', () => {
+  beforeEach(() => {
+    fakeRedis.isOpen = true;
+    fakeRedis.isReady = true;
+    fakeRedis.eval.mockReset();
+    fakeRedis.once.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    fakeRedis.isOpen = true;
+    fakeRedis.isReady = true;
+  });
+
+  const count = () => incrementWithStatus({ key: 'k', ttlSeconds: 3600 });
+
+  it('increments and sets the window ttl in one script, reporting the count', async () => {
+    fakeRedis.eval.mockResolvedValue(3);
+
+    await expect(count()).resolves.toEqual({ status: 'ok', count: 3 });
+    // The script text is the counter's contract: one INCR, the expiry set
+    // only on the window's first increment, the running count returned. A
+    // script that stopped incrementing, never set the expiry, or restarted
+    // it on every message would fail here.
+    expect(fakeRedis.eval).toHaveBeenCalledWith(
+      "local count = redis.call('INCR', KEYS[1]) if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return count",
+      {
+        keys: ['k'],
+        arguments: ['3600'],
+      },
+    );
+  });
+
+  // A configured client in an outage must read as a failed count, never as
+  // "no limit": allowWebhookReply fails closed on `error` and open on
+  // `disabled`, which is reserved for a deployment with no Redis at all.
+  it('reports an error when a connecting client is not ready within the wait', async () => {
+    vi.useFakeTimers();
+    fakeRedis.isReady = false;
+
+    const result = count();
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    await expect(result).resolves.toEqual({ status: 'error' });
+    expect(fakeRedis.eval).not.toHaveBeenCalled();
+  });
+
+  it('reports an error at once, without waiting, when the client has closed', async () => {
+    fakeRedis.isOpen = false;
+    fakeRedis.isReady = false;
+
+    await expect(count()).resolves.toEqual({ status: 'error' });
+    expect(fakeRedis.once).not.toHaveBeenCalled();
+    expect(fakeRedis.eval).not.toHaveBeenCalled();
+  });
+
+  it('reports a timeout when the script is too slow', async () => {
+    fakeRedis.eval.mockImplementation(() => new Promise(() => {}));
+
+    await expect(count()).resolves.toEqual({ status: 'timeout' });
+  });
+
+  it('reports an error when the script rejects with a non-abort error', async () => {
+    fakeRedis.eval.mockRejectedValue(new Error('connection refused'));
+
+    await expect(count()).resolves.toEqual({ status: 'error' });
   });
 });
 

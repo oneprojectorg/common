@@ -530,6 +530,62 @@ export const deleteIfEqualsWithStatus = async ({
   }
 };
 
+const INCREMENT_WITH_WINDOW_SCRIPT =
+  "local count = redis.call('INCR', KEYS[1]) if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return count";
+
+// `disabled` means no Redis is configured, so no counter can exist anywhere.
+// A configured client that cannot serve reports `error`, never `disabled`:
+// a rate-limit caller that treats an absent Redis as "no limit" must not
+// extend that to an outage, or the limit disappears whenever Redis does.
+export type RedisIncrementResult =
+  | { status: 'ok'; count: number }
+  | { status: 'disabled' }
+  | { status: 'timeout' }
+  | { status: 'error' };
+
+/**
+ * Adds one to a fixed-window counter, in one atomic command. The first
+ * increment of a window starts its TTL; the key expires with the window.
+ */
+export const incrementWithStatus = async ({
+  key,
+  ttlSeconds,
+}: {
+  key: string;
+  ttlSeconds: number;
+}): Promise<RedisIncrementResult> => {
+  if (!redis) {
+    return { status: 'disabled' };
+  }
+  await waitForRedisReady();
+  if (!redis.isReady) {
+    cacheMetrics.recordError('set');
+    return { status: 'error' };
+  }
+
+  const signal = AbortSignal.timeout(REDIS_COMMAND_TIMEOUT_MS);
+
+  try {
+    const reply = await redis
+      .withAbortSignal(signal)
+      .eval(INCREMENT_WITH_WINDOW_SCRIPT, {
+        keys: [key],
+        arguments: [String(ttlSeconds)],
+      });
+
+    return { status: 'ok', count: Number(reply) };
+  } catch (e) {
+    if (signal.aborted) {
+      cacheMetrics.recordTimeout({ layer: 'command' });
+      return { status: 'timeout' };
+    }
+
+    logger.error('CACHE: error incrementing in Redis', { error: e });
+    cacheMetrics.recordError('set');
+    return { status: 'error' };
+  }
+};
+
 const EXPIRE_IF_EQUALS_SCRIPT =
   "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('EXPIRE', KEYS[1], ARGV[2]) end return 0";
 

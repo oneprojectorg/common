@@ -3,6 +3,7 @@ import {
   smsAnalyticsDistinctId,
   trackSmsEvent,
 } from '@op/analytics/sms';
+import { incrementWithStatus } from '@op/cache';
 import {
   SMS_COMMAND_ACK_MESSAGE,
   composeSmsCommandListReply,
@@ -20,7 +21,12 @@ import {
   safeParsePhoneNumber,
   verifyTwilioWebhookSignature,
 } from '@op/common';
-import { SMS_COMMANDS_FEATURE_FLAG, type SmsKeyword } from '@op/core/sms';
+import {
+  SMS_COMMANDS_FEATURE_FLAG,
+  SMS_RATE_LIMIT_PER_NUMBER,
+  SMS_RATE_LIMIT_WINDOW_SECONDS,
+  type SmsKeyword,
+} from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
 
@@ -132,12 +138,19 @@ export const handleTwilioInboundWebhookRequest = async ({
     dedupeKey: `${message.messageSid}:sms_inbound_received`,
   });
 
+  // Every TwiML the webhook sends is an outbound message Twilio bills, so
+  // one budget covers the synchronous replies and the acknowledgments. Over
+  // budget the webhook goes quiet; the event still goes to the pipeline,
+  // whose own limiter drops the excess.
+  const withinBudget =
+    typeof authUserId === 'string' && (await allowWebhookReply(message.from));
+
   // A read-only command is answered here, from the webhook, as TwiML:
   // the reply reaches the member in one HTTP exchange instead of a
   // chain of Inngest invocations. The pipeline still answers every
   // mutation, and every message this path returns null for.
   const syncReply =
-    typeof authUserId === 'string'
+    typeof authUserId === 'string' && withinBudget
       ? await answerReadCommand({
           keyword,
           argument,
@@ -207,6 +220,7 @@ export const handleTwilioInboundWebhookRequest = async ({
   // no ack goes out. The cached read can lag a switch-off by its 60s TTL.
   const acknowledge =
     typeof authUserId === 'string' &&
+    withinBudget &&
     slowCommand &&
     (await isServerFeatureEnabled({
       key: SMS_COMMANDS_FEATURE_FLAG,
@@ -250,9 +264,29 @@ const toTwiml = (bodies: string[]): string =>
     .map((body) => `<Message>${escapeXml(body)}</Message>`)
     .join('')}</Response>`;
 
-// null sends the message through the Inngest pipeline instead. This path
-// skips the pipeline's per-sender rate limit; the webhook-level limit is
-// tracked separately.
+// true while the sender's fixed window holds budget. `disabled` means this
+// deployment runs no Redis (local, tests), where an unmetered sync reply
+// costs nothing; a Redis that answers strangely fails closed, back to the
+// pipeline and its own limiter, so no reply is lost.
+const allowWebhookReply = async (from: string): Promise<boolean> => {
+  const counted = await incrementWithStatus({
+    key: `sms-webhook-rate/${from}`,
+    ttlSeconds: SMS_RATE_LIMIT_WINDOW_SECONDS,
+  });
+  if (counted.status === 'disabled') {
+    return true;
+  }
+  if (counted.status !== 'ok') {
+    return false;
+  }
+  if (counted.count === SMS_RATE_LIMIT_PER_NUMBER + 1) {
+    // Logged once per window; the number itself is personal data.
+    logger.warn('Webhook SMS replies rate limited for a number');
+  }
+  return counted.count <= SMS_RATE_LIMIT_PER_NUMBER;
+};
+
+// null sends the message through the Inngest pipeline instead.
 const answerReadCommand = async ({
   keyword,
   argument,
