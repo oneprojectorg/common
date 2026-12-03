@@ -11,6 +11,7 @@ import {
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AppCalendarLocaleProvider } from '../../../lib/i18n/AppCalendarLocaleProvider';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
 import { usePhaseDraftStore } from './usePhaseDraft';
@@ -123,7 +124,9 @@ const review = {
 
 const page = (phaseSlug: string) => (
   <NextIntlClientProvider locale="en" messages={en}>
-    <ProcessAdminPhasePage slug={SLUG} phaseSlug={phaseSlug} />
+    <AppCalendarLocaleProvider locale="en">
+      <ProcessAdminPhasePage slug={SLUG} phaseSlug={phaseSlug} />
+    </AppCalendarLocaleProvider>
   </NextIntlClientProvider>
 );
 
@@ -140,6 +143,7 @@ afterEach(() => {
   query.saves = [];
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
 });
 
 const rename = (from: string, to: string) => {
@@ -204,7 +208,7 @@ describe('ProcessAdminPhasePage', () => {
     );
     expect(screen.getByText('Review phase')).toBeTruthy();
     expect(screen.getByText('Review period')).toBeTruthy();
-    expect(screen.getByText(/^Mar \d+ - Mar \d+$/)).toBeTruthy();
+    expect(screen.getByText(/^Mar \d+\s–\s\d+, 2026$/)).toBeTruthy();
     expect(
       screen.getByText(
         (_, element) =>
@@ -225,7 +229,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.queryByText(/Mar/)).toBeNull();
   });
 
-  it('gives a results phase its own labels and a one-day date', () => {
+  it('gives a results phase its own labels, its window and how the two days are used', () => {
     const results = {
       ...review,
       id: 'row-results',
@@ -240,8 +244,15 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('f0e1d2c3');
 
     expect(screen.getByText('Results phase')).toBeTruthy();
-    expect(screen.getByText('When results are shared')).toBeTruthy();
-    expect(screen.getByText(/^Apr \d+$/)).toBeTruthy();
+    expect(screen.getByText('Results and close')).toBeTruthy();
+    expect(screen.getByText(/^Apr \d+, 2026 –$/)).toBeTruthy();
+    expect(
+      dateButton('Results and close').getAttribute('aria-describedby'),
+    ).toBe(
+      screen.getByText(
+        'Results are shared on the first day. The process closes at the end of the last day.',
+      ).id,
+    );
     expect(
       screen.getByText(
         (_, element) =>
@@ -672,4 +683,324 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
+
+  it.each(['UTC', 'America/Los_Angeles', 'Pacific/Kiritimati'])(
+    'saves a picked window from the start of its first day to the end of its last, in %s',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      query.phases = [review];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(dateButton('Review period'));
+      fireEvent.click(day('2026-03-04'));
+      fireEvent.click(day('2026-03-12'));
+      fireEvent.click(saveButton());
+
+      expect(query.saves.map((call) => call.input)).toEqual([
+        {
+          phaseId: 'row-review',
+          data: {
+            startDate: '2026-03-04T00:00:00.000Z',
+            endDate: '2026-03-12T23:59:59.999Z',
+          },
+        },
+      ]);
+    },
+  );
+
+  it.each(['America/Los_Angeles', 'Pacific/Kiritimati'])(
+    'keeps the previous phase’s last day out of reach, in %s',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      query.phases = [
+        {
+          ...review,
+          startDate: '2026-04-01T00:00:00.000Z',
+          endDate: '2026-04-20T23:59:59.999Z',
+        },
+        { ...vote, startDate: undefined, endDate: undefined },
+      ];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(dateButton('Voting window'));
+
+      expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
+      expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
+    },
+  );
+
+  it('names the date picker after its card', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+
+    expect(screen.getByRole('dialog', { name: 'Review period' })).toBeTruthy();
+  });
+
+  it('takes the window in either click order', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-12'));
+    fireEvent.click(day('2026-03-04'));
+
+    expect(dateButton('Review period').textContent).toMatch(
+      /^Mar 4\s–\s12, 2026$/,
+    );
+  });
+
+  it('keeps earlier windows out of reach and opens on the day after them', () => {
+    query.phases = [
+      {
+        ...review,
+        startDate: '2026-04-01T00:00:00.000Z',
+        endDate: '2026-04-20T00:00:00.000Z',
+      },
+      { ...vote, startDate: undefined, endDate: undefined },
+    ];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(dateButton('Voting window'));
+
+    expect(day('2026-04-10').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
+    expect(screen.getAllByRole('grid')[0]?.getAttribute('aria-label')).toBe(
+      'April 2026',
+    );
+  });
+
+  it('keeps every day up to the previous phase’s end out of reach', () => {
+    query.phases = [
+      {
+        ...review,
+        startDate: '2026-04-10T00:00:00.000Z',
+        endDate: '2026-04-15T00:00:00.000Z',
+      },
+      { ...vote, startDate: undefined, endDate: undefined },
+    ];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(dateButton('Voting window'));
+
+    expect(day('2026-04-05').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-15').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-16').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('bounds the window at the latest end among all earlier phases', () => {
+    query.phases = [
+      {
+        ...review,
+        id: 'row-collect',
+        slug: '0a1b2c3d',
+        phaseId: 'collect',
+        name: 'Collect',
+        startDate: '2026-04-01T00:00:00.000Z',
+        endDate: '2026-04-20T00:00:00.000Z',
+      },
+      {
+        ...review,
+        startDate: '2026-04-05T00:00:00.000Z',
+        endDate: '2026-04-10T00:00:00.000Z',
+      },
+      { ...vote, startDate: undefined, endDate: undefined },
+    ];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(dateButton('Voting window'));
+
+    expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('bounds the window at the start of an earlier phase that has no end', () => {
+    query.phases = [
+      { ...review, startDate: '2026-04-12T00:00:00.000Z', endDate: undefined },
+      { ...vote, startDate: undefined, endDate: undefined },
+    ];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(dateButton('Voting window'));
+
+    expect(day('2026-04-12').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-13').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('bounds a results window at the previous phase’s end, and takes the picked days again', () => {
+    query.phases = [
+      {
+        ...review,
+        startDate: '2026-04-01T00:00:00.000Z',
+        endDate: '2026-04-20T00:00:00.000Z',
+      },
+      {
+        ...review,
+        id: 'row-results',
+        slug: 'f0e1d2c3',
+        phaseId: 'results',
+        name: 'Results',
+        rules: {},
+        startDate: '2026-04-25T00:00:00.000Z',
+        endDate: '2026-04-30T23:59:59.999Z',
+      },
+    ];
+    renderPage('f0e1d2c3');
+
+    fireEvent.click(dateButton('Results and close'));
+    expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(day('2026-04-25'));
+    fireEvent.click(day('2026-04-30'));
+    expect(screen.queryByRole('grid')).toBeNull();
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('leaves every day open on the first phase', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+
+    expect(day('2026-03-01').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('stores both ends as whole days when only the end changes', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-01'));
+    fireEvent.click(day('2026-03-25'));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          startDate: '2026-03-01T00:00:00.000Z',
+          endDate: '2026-03-25T23:59:59.999Z',
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    ['in order', '2026-03-01', '2026-03-20'],
+    ['in reverse order', '2026-03-20', '2026-03-01'],
+  ])(
+    'keeps the stored times when the same days are picked again %s',
+    (_order, first, second) => {
+      query.phases = [review];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(dateButton('Review period'));
+      fireEvent.click(day(first));
+      fireEvent.click(day(second));
+
+      expect(saveButton().hasAttribute('disabled')).toBe(true);
+    },
+  );
+
+  it('restores the stored times when an edited window is set back to the saved days', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-01'));
+    fireEvent.click(day('2026-03-12'));
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-01'));
+    fireEvent.click(day('2026-03-20'));
+
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('gives a results phase saved with only its sharing day a closing day', () => {
+    query.phases = [
+      {
+        ...review,
+        id: 'row-results',
+        slug: 'f0e1d2c3',
+        phaseId: 'results',
+        name: 'Results',
+        rules: {},
+        startDate: '2026-04-02T12:00:00.000Z',
+        endDate: undefined,
+      },
+    ];
+    renderPage('f0e1d2c3');
+
+    fireEvent.click(dateButton('Results and close'));
+    expect(day('2026-04-02').closest('td')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    fireEvent.click(day('2026-04-02'));
+    fireEvent.click(day('2026-04-30'));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-results',
+        data: {
+          startDate: '2026-04-02T00:00:00.000Z',
+          endDate: '2026-04-30T23:59:59.999Z',
+        },
+      },
+    ]);
+  });
+
+  it('sets a results phase’s sharing day and closing day', () => {
+    const results = {
+      ...review,
+      id: 'row-results',
+      slug: 'f0e1d2c3',
+      phaseId: 'results',
+      name: 'Results',
+      rules: {},
+      startDate: '2026-04-02T12:00:00.000Z',
+      endDate: undefined,
+    };
+    query.phases = [results];
+    renderPage('f0e1d2c3');
+
+    fireEvent.click(dateButton('Results and close'));
+    fireEvent.click(day('2026-04-09'));
+    fireEvent.click(day('2026-05-08'));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-results',
+        data: {
+          startDate: '2026-04-09T00:00:00.000Z',
+          endDate: '2026-05-08T23:59:59.999Z',
+        },
+      },
+    ]);
+  });
+
+  it('locks the window of a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    expect(dateButton('Review period').hasAttribute('disabled')).toBe(true);
+  });
 });
+
+const dateButton = (title: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${title}`) });
+
+const day = (date: string) => {
+  const button = document.querySelector(`[data-day="${date}"] button`);
+  if (!(button instanceof HTMLElement)) {
+    throw new Error(`No calendar day ${date}`);
+  }
+  return button;
+};
