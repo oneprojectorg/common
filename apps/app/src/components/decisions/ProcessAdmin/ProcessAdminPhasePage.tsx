@@ -210,7 +210,7 @@ function PhaseEditor({
   let saveState: string | null = null;
   if (draft.isSaving) {
     saveState = t('phaseSaving');
-  } else if (draft.isDirty && isRubricInvalid) {
+  } else if (isRubricInvalid) {
     saveState = t('phaseRubricInvalid');
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
