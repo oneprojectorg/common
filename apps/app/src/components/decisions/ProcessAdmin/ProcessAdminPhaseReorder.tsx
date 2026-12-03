@@ -48,7 +48,7 @@ export function ProcessAdminPhaseReorder({
   const { leading, movable, trailing } = splitLocked({ phases: shown, locked });
   const cards = renderCards(shown);
   const cardOf = (phase: StoredPhase) => cards[shown.indexOf(phase)];
-  const renderLockedItem = (phase: StoredPhase) => (
+  const renderPlainItem = (phase: StoredPhase) => (
     <li key={phase.id}>{cardOf(phase)}</li>
   );
   const nameOf = (id: string | number) =>
@@ -120,8 +120,8 @@ export function ProcessAdminPhaseReorder({
         aria-label={t('listLabel')}
         className="flex flex-col gap-4 ps-6 md:ps-0"
       >
-        {leading.map(renderLockedItem)}
-        {movable.length > 0 ? (
+        {leading.map(renderPlainItem)}
+        {movable.length > 1 ? (
           <li>
             <Sortable
               items={movable}
@@ -147,8 +147,10 @@ export function ProcessAdminPhaseReorder({
               )}
             </Sortable>
           </li>
-        ) : null}
-        {trailing.map(renderLockedItem)}
+        ) : (
+          movable.map(renderPlainItem)
+        )}
+        {trailing.map(renderPlainItem)}
       </ol>
 
       <ReorderDatesDialog
