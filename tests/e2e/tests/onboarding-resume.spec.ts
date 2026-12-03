@@ -79,8 +79,9 @@ test.describe('Onboarding resume', () => {
     expect(response?.status()).not.toBe(403);
     await expect(page).toHaveURL(/\/en\/start\?redirect=/, { timeout: 15000 });
     expect(new URL(page.url()).searchParams.get('redirect')).toBe(target);
+    // A non-member returning to a decision gets the visibility step first.
     await expect(
-      page.getByRole('heading', { name: 'Add your personal details' }),
+      page.getByRole('heading', { name: "How you'll appear in this process" }),
     ).toBeVisible({ timeout: 15000 });
     await expect(
       page.getByText('You do not have permission to view this page'),
