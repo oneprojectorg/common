@@ -107,7 +107,7 @@ export function PhasePeopleCard({
           ref={bodyRef}
           tabIndex={-1}
           aria-live="polite"
-          className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {body}
         </div>
