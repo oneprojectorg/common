@@ -582,7 +582,8 @@ export const set = async (
 
 const waitForRedisReady = async (): Promise<void> => {
   const client = redis;
-  if (!client || client.isReady) {
+  // A closed client gave up reconnecting, so no `ready` event will come.
+  if (!client || !client.isOpen || client.isReady) {
     return;
   }
 
