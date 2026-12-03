@@ -94,33 +94,36 @@ export function formatDeadline(
 }
 
 /**
- * Format date range for phases and events
+ * A date range with its year: once when both ends share it, else on each end.
  */
 export function formatDateRange(
   startDate?: string,
   endDate?: string,
   locale: string = 'en-US',
-  { withYear = false }: { withYear?: boolean } = {},
 ): string {
-  const short: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
-  if (startDate && endDate && withYear) {
+  const options: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  };
+  const start = startDate ? new Date(startDate) : null;
+  const end = endDate ? new Date(endDate) : null;
+  if (startDate && start && end && isValidDate(start) && isValidDate(end)) {
     return new Intl.DateTimeFormat(locale, {
-      ...short,
-      year: 'numeric',
+      ...options,
       timeZone: DATE_ONLY.test(startDate) ? 'UTC' : APP_TIME_ZONE,
-    }).formatRange(new Date(startDate), new Date(endDate));
-  }
-  if (startDate && endDate) {
-    return `${formatDate(startDate, locale, short)} - ${formatDate(endDate, locale, short)}`;
+    }).formatRange(start, end);
   }
   if (startDate) {
-    return formatDate(startDate, locale, short);
+    return formatDate(startDate, locale, options);
   }
   if (endDate) {
-    return formatDate(endDate, locale, short);
+    return formatDate(endDate, locale, options);
   }
   return '';
 }
+
+const isValidDate = (date: Date) => !Number.isNaN(date.getTime());
 
 /**
  * Calculate days remaining from end date
