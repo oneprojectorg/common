@@ -1,14 +1,20 @@
 import { mockCollab, textFragment } from '@op/collab/testing';
 import { TestDecisionsDataManager } from '@op/common/testing';
+import { ensureProposalCategoryTerms } from '@op/common/testing/data';
 import { db, eq } from '@op/db/client';
 import { ProcessStatus } from '@op/db/schema';
-import { proposals } from '@op/db/schema';
+import {
+  decisionVoterEnrolments,
+  proposals,
+  taxonomyTerms,
+} from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { findBallotDraft } from '../ballotDraft';
 import { parseProposalData } from '../proposalDataSchema';
 import type { DecisionSchemaDefinition } from '../schemas/types';
 import { submitProposal } from '../submitProposal';
+import { affirmVoterAttestation, startVoterEnrolment } from '../voterEnrolment';
 import {
   addSmsBallotPicks,
   moveSmsBallotPick,
@@ -20,9 +26,13 @@ interface VotingRules {
   voterBudget?: number;
   maxVotesPerMember?: number;
   ranked?: boolean;
+  enrolment?: boolean;
 }
 
-const votingSchema = (voting: VotingRules): DecisionSchemaDefinition => ({
+const votingSchema = ({
+  enrolment,
+  ...voting
+}: VotingRules): DecisionSchemaDefinition => ({
   id: 'sms-ballot-writes',
   version: '1.0.0',
   name: 'SMS ballot writes',
@@ -46,7 +56,11 @@ const votingSchema = (voting: VotingRules): DecisionSchemaDefinition => ({
       name: 'Voting',
       rules: {
         proposals: { submit: false },
-        voting: { submit: true, ...voting },
+        voting: {
+          submit: true,
+          ...(enrolment ? { enrolment: { attestation: 'I live here' } } : {}),
+          ...voting,
+        },
       },
     },
   ],
@@ -124,6 +138,46 @@ const seedVotingDecision = async (
 };
 
 describe.concurrent('smsBallot', () => {
+  it('reads the enrolled voter’s district label into the summary', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { key } = await seedVotingDecision(
+      testData,
+      { voterBudget: 1000, enrolment: true },
+      [100],
+    );
+    const label = `District 5 ${task.id}`;
+    const [term] = await ensureProposalCategoryTerms([label]);
+    if (!term) {
+      throw new Error('Seeding produced no term');
+    }
+    onTestFinished(async () => {
+      await db
+        .delete(taxonomyTerms)
+        .where(eq(taxonomyTerms.id, term.taxonomyTermId));
+    });
+    await startVoterEnrolment({
+      processInstanceId: key.instanceId,
+      authUserId: key.authUserId,
+    });
+    // Stands in for resolveVoterAddress, which needs boundary and geocode
+    // fixtures this label read does not.
+    await db
+      .update(decisionVoterEnrolments)
+      .set({ taxonomyTermId: term.taxonomyTermId })
+      .where(eq(decisionVoterEnrolments.processInstanceId, key.instanceId));
+    await affirmVoterAttestation({
+      processInstanceId: key.instanceId,
+      authUserId: key.authUserId,
+    });
+
+    const summary = await summarizeSmsBallot(key);
+
+    expect(summary.termLabel).toBe(label);
+  });
+
   it('adds picks in order, prices them, and reports the remaining budget', async ({
     task,
     onTestFinished,
