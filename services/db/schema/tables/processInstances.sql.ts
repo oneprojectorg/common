@@ -85,6 +85,11 @@ export const processInstances = pgTable(
     // On the instance so submission can SELECT ... FOR UPDATE this row and
     // assign proposal short codes race-free.
     nextShortCode: integer('next_short_code').notNull().default(101),
+    // On the instance so a print can SELECT ... FOR UPDATE this row and
+    // assign paper ballot sheet numbers race-free.
+    nextBallotSheetNumber: integer('next_ballot_sheet_number')
+      .notNull()
+      .default(1),
     search: tsvector('search').generatedAlwaysAs(
       (): SQL =>
         sql`setweight(to_tsvector('simple', ${processInstances.name}), 'A') || ' ' || setweight(to_tsvector('english', COALESCE(${processInstances.description}, '')), 'B')::tsvector`,
