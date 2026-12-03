@@ -1,5 +1,6 @@
 'use client';
 
+import { trpc } from '@op/api/client';
 import type { DecisionPhase, PhaseRules } from '@op/api/encoders';
 import type { ProposalTemplateSchema } from '@op/common/client';
 import { useEffect } from 'react';
@@ -16,7 +17,7 @@ interface PhaseFields {
   name: string;
   window: PhaseWindow;
   rules: PhaseRules;
-  /** The form participants fill in. A phase without its own shows the decision's. */
+  /** The form participants fill in: the phase's form row, else the template the server falls back to. */
   form: ProposalTemplateSchema | undefined;
 }
 
@@ -55,16 +56,25 @@ export const usePhaseDraftStore = create<{
 
 export function usePhaseDraft({
   slug,
+  processInstanceId,
   phase,
-  decisionForm,
   canEdit,
 }: {
   slug: string;
+  processInstanceId: string;
   phase: DecisionPhase;
-  decisionForm?: ProposalTemplateSchema;
   canEdit: boolean;
 }) {
   const savePhase = useSavePhase(slug);
+  const utils = trpc.useUtils();
+  const formInput = {
+    processInstanceId,
+    phaseId: phase.phaseId,
+    type: 'proposal' as const,
+  };
+  const [{ formSchemas }] =
+    trpc.decision.getPhaseFormSchemas.useSuspenseQuery(formInput);
+  const savedForm = formSchemas[0];
   const key = `${slug}:${phase.id ?? phase.phaseId}`;
   const stored = usePhaseDraftStore((state) => state.drafts[key]) ?? NO_DRAFT;
   const sent = usePhaseDraftStore((state) => state.sent[key]) ?? null;
@@ -75,7 +85,7 @@ export function usePhaseDraft({
       key,
       update(usePhaseDraftStore.getState().drafts[key] ?? NO_DRAFT),
     );
-  const saved = getPhaseFields(phase, decisionForm);
+  const saved = getPhaseFields(phase, savedForm?.schema);
   const storedValues = applyDraft(saved, stored);
 
   // A field or rule the server already holds, or one hidden by a lock, would later mask an edit made elsewhere.
@@ -133,10 +143,16 @@ export function usePhaseDraft({
       // Rules edited during the save keep the field; the sent ones among them are spent too.
       return { ...spent, rules: dropSavedRules(spent.rules, sentRules) };
     };
+    const sentForm = 'form' in sentDraft ? edited.form : undefined;
     const data = {
       ...('window' in sentDraft && edited.window),
       ...('rules' in sentDraft && { rules: edited.rules }),
-      ...('form' in sentDraft && { proposalTemplate: edited.form ?? null }),
+      // Without an id the server creates the phase's form row; with one it edits that row.
+      ...(sentForm && {
+        formSchemas: [
+          { ...(savedForm?.id && { id: savedForm.id }), schema: sentForm },
+        ],
+      }),
     };
     storeSent(key, sentDraft);
     savePhase
@@ -147,7 +163,12 @@ export function usePhaseDraft({
       })
       .then(
         // Unlike mutate's callbacks, this runs after the page has closed too.
-        () => {
+        async () => {
+          // The save does not return a new form row's id: the save stays pending until it is loaded,
+          // so the next save edits that row instead of creating a second one.
+          if (sentForm) {
+            await utils.decision.getPhaseFormSchemas.invalidate(formInput);
+          }
           updateDraft(spend);
           onSaved?.();
         },
@@ -195,13 +216,13 @@ function withEntry<Value>(
 
 function getPhaseFields(
   phase: DecisionPhase,
-  decisionForm: ProposalTemplateSchema | undefined,
+  form: ProposalTemplateSchema | undefined,
 ): PhaseFields {
   return {
     name: phase.name ?? '',
     window: { startDate: phase.startDate, endDate: phase.endDate },
     rules: phase.rules ?? {},
-    form: phase.proposalTemplate ?? decisionForm,
+    form,
   };
 }
 
