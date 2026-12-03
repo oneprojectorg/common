@@ -14,6 +14,7 @@ export const getPhaseFormSchemas = async ({
 }: GetPhaseFormSchemasInput & { user?: User }): Promise<
   Array<{
     id: string | null;
+    name: string | null;
     type: GetPhaseFormSchemasInput['type'];
     schema: ProposalTemplateSchema;
   }>
@@ -27,5 +28,12 @@ export const getPhaseFormSchemas = async ({
     return [];
   }
 
-  return [{ id: resolved.formSchemaId, type, schema: resolved.template }];
+  return [
+    {
+      id: resolved.formSchemaId,
+      name: resolved.formSchemaName,
+      type,
+      schema: resolved.template,
+    },
+  ];
 };

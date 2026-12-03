@@ -611,6 +611,7 @@ export const phaseFormSchemasEncoder = z.object({
     z.object({
       // Null when the schema comes from the instance or process, not a row.
       id: createSelectSchema(formSchemas).shape.id.nullable(),
+      name: createSelectSchema(formSchemas).shape.name.nullable(),
       type: getPhaseFormSchemasInputSchema.shape.type,
       schema: z.custom<ProposalTemplateSchema>(isJsonObject),
     }),
@@ -665,6 +666,13 @@ export const updatePhaseDataInputEncoder = phaseDataInputEncoder.extend({
     .array(
       phaseFormSchemaEncoder.pick({ schema: true }).extend({
         id: phaseFormSchemaEncoder.shape.id.unwrap().optional(),
+        // Omitted: a create stores the default name, an update keeps the stored one.
+        name: z
+          .string()
+          .trim()
+          .min(1)
+          .pipe(phaseFormSchemaEncoder.shape.name.unwrap())
+          .optional(),
       }),
     )
     .optional(),

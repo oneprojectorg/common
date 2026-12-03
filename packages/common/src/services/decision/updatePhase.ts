@@ -32,7 +32,11 @@ type ClearablePhaseField = 'headline' | 'rubricTemplate' | 'proposalTemplate';
 
 const PHASE_FORM_SCHEMA_NAME = 'Proposal';
 
-type PhaseFormSchemaUpdate = { id?: string; schema: ProposalTemplateSchema };
+type PhaseFormSchemaUpdate = {
+  id?: string;
+  name?: string;
+  schema: ProposalTemplateSchema;
+};
 
 // `null` on a clearable field deletes the stored key.
 export type PhaseDataUpdate = Omit<PhaseOverride, 'phaseId' | 'name'> &
@@ -219,7 +223,7 @@ const writePhaseFormSchema = async ({
       .insert(formSchemas)
       .values({
         processInstanceId,
-        name: PHASE_FORM_SCHEMA_NAME,
+        name: formSchema.name ?? PHASE_FORM_SCHEMA_NAME,
         schema: formSchema.schema,
       })
       .returning({ id: formSchemas.id });
@@ -237,7 +241,10 @@ const writePhaseFormSchema = async ({
 
   const [updated] = await tx
     .update(formSchemas)
-    .set({ schema: formSchema.schema })
+    .set({
+      schema: formSchema.schema,
+      ...(formSchema.name !== undefined && { name: formSchema.name }),
+    })
     .where(
       and(
         eq(formSchemas.id, formSchema.id),

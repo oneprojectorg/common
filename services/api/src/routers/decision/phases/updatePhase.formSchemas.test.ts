@@ -67,7 +67,14 @@ describe.concurrent('updatePhase: formSchemas', () => {
         type: 'proposal',
       }),
     ).toEqual({
-      formSchemas: [{ id: row?.id, type: 'proposal', schema: entrySchema }],
+      formSchemas: [
+        {
+          id: row?.id,
+          name: 'Proposal',
+          type: 'proposal',
+          schema: entrySchema,
+        },
+      ],
     });
   });
 
@@ -155,6 +162,85 @@ describe.concurrent('updatePhase: formSchemas', () => {
       formSchemaId: created.id,
     });
   });
+
+  it('stores the trimmed name a create sends', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { adminCaller, instanceId, initial } = await setupDecision(
+      task,
+      onTestFinished,
+    );
+
+    await adminCaller.decision.updatePhase({
+      phaseId: initial.id,
+      data: { formSchemas: [{ name: '  Idea form  ', schema: entrySchema }] },
+    });
+
+    expect(await loadFormRows(instanceId)).toMatchObject([
+      { name: 'Idea form' },
+    ]);
+  });
+
+  it('changes the name when an update sends one and keeps it when an update sends none', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { adminCaller, instanceId, initial } = await setupDecision(
+      task,
+      onTestFinished,
+    );
+    await adminCaller.decision.updatePhase({
+      phaseId: initial.id,
+      data: { formSchemas: [{ name: 'Idea form', schema: entrySchema }] },
+    });
+    const [created] = await loadFormRows(instanceId);
+    if (!created) {
+      throw new Error('Expected the phase form row');
+    }
+
+    await adminCaller.decision.updatePhase({
+      phaseId: initial.id,
+      data: {
+        formSchemas: [
+          { id: created.id, name: 'Application form', schema: entrySchema },
+        ],
+      },
+    });
+    expect(await loadFormRows(instanceId)).toMatchObject([
+      { id: created.id, name: 'Application form' },
+    ]);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: initial.id,
+      data: { formSchemas: [{ id: created.id, schema: instanceTemplate }] },
+    });
+    expect(await loadFormRows(instanceId)).toMatchObject([
+      { id: created.id, name: 'Application form', schema: instanceTemplate },
+    ]);
+  });
+
+  it.for([
+    { name: '', reason: 'is empty' },
+    { name: '   ', reason: 'is only whitespace' },
+    { name: 'a'.repeat(257), reason: 'is longer than 256 characters' },
+  ])(
+    'refuses a form name that $reason',
+    async ({ name }, { task, onTestFinished }) => {
+      const { adminCaller, instanceId, initial } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+
+      await expect(
+        adminCaller.decision.updatePhase({
+          phaseId: initial.id,
+          data: { formSchemas: [{ name, schema: entrySchema }] },
+        }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      expect(await loadFormRows(instanceId)).toEqual([]);
+    },
+  );
 
   it('refuses a form with no id on a decision that is not a draft', async ({
     task,

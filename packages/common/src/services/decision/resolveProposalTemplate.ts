@@ -41,6 +41,7 @@ export async function resolvePhaseProposalTemplate({
   phaseId: string;
 }): Promise<{
   formSchemaId: string | null;
+  formSchemaName: string | null;
   template: ProposalTemplateSchema;
 } | null> {
   const formSchemaId = resolvePhaseTemplate(
@@ -51,17 +52,17 @@ export async function resolvePhaseProposalTemplate({
   );
 
   if (formSchemaId) {
-    return {
-      formSchemaId,
-      template: await getFormSchemaTemplate(formSchemaId),
-    };
+    const { name, template } = await getFormSchemaRow(formSchemaId);
+    return { formSchemaId, formSchemaName: name, template };
   }
 
   const template =
     getPhaseProposalTemplate({ phases: instance.phases }, phaseId) ??
     (await resolveInstanceTemplate(instance));
 
-  return template ? { formSchemaId: null, template } : null;
+  return template
+    ? { formSchemaId: null, formSchemaName: null, template }
+    : null;
 }
 
 /** List form of `resolveProposalTemplate`. Returns a lookup by proposal id. */
@@ -147,16 +148,22 @@ export const readProposalTemplate = (
 async function getFormSchemaTemplate(
   formSchemaId: string,
 ): Promise<ProposalTemplateSchema> {
+  return (await getFormSchemaRow(formSchemaId)).template;
+}
+
+async function getFormSchemaRow(
+  formSchemaId: string,
+): Promise<{ name: string; template: ProposalTemplateSchema }> {
   const row = await db.query.formSchemas.findFirst({
     where: { id: formSchemaId },
-    columns: { schema: true },
+    columns: { name: true, schema: true },
   });
 
   if (!row) {
     throw new NotFoundError('Form schema', formSchemaId);
   }
 
-  return asProposalTemplate(row.schema);
+  return { name: row.name, template: asProposalTemplate(row.schema) };
 }
 
 const asProposalTemplate = (schema: unknown): ProposalTemplateSchema => {
