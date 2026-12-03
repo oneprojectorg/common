@@ -1536,6 +1536,7 @@
       "exportFieldTypeSetByCommon": "Défini par Common",
       "exportFieldTypeDateSetByCommon": "Date, définie par Common",
       "exportFieldLockedDescription": "{type}. Toujours inclus.",
+      "exportProposalFieldsHint": "Ce que chaque proposition contient dans le fichier, selon le modèle de ce processus.",
       "reportError": "Impossible de signaler cette proposition. Veuillez réessayer.",
       "reportSuccess": "Proposition signalée pour examen de modération",
       "reportProposalTitle": "Signaler cette proposition",
@@ -1902,8 +1903,7 @@
       "exportSourcesLabel": "Propositions sources",
       "exportSourcesDescription": "Les propositions à partir desquelles chacune a été construite.",
       "exportReviewsLabel": "Évaluations",
-      "exportReviewsDescription": "Chaque grille d’évaluation remplie pour ces propositions, avec les notes et les commentaires des évaluateurs.",
-      "exportSourceFieldsHint": "Ce que chaque proposition source contient dans le fichier, selon le modèle de ce processus."
+      "exportReviewsDescription": "Chaque grille d’évaluation remplie pour ces propositions, avec les notes et les commentaires des évaluateurs."
     },
     "suggestedWinnersHint": "Nous avons sélectionné les propositions gagnantes suggérées en fonction des règles de vote et du budget total.",
     "votingOpenHeading": "C'EST L'HEURE DE VOTER.",

@@ -1536,6 +1536,7 @@
       "exportFieldTypeSetByCommon": "يحدده Common",
       "exportFieldTypeDateSetByCommon": "تاريخ، يحدده Common",
       "exportFieldLockedDescription": "{type}. مُضمَّن دائمًا.",
+      "exportProposalFieldsHint": "ما يتضمنه كل مقترح في الملف، وفق قالب هذه العملية.",
       "reportError": "تعذّر الإبلاغ عن هذا المقترح. يرجى المحاولة مرة أخرى.",
       "reportSuccess": "تم الإبلاغ عن المقترح لمراجعة الإشراف",
       "reportProposalTitle": "الإبلاغ عن هذا المقترح",
@@ -1902,8 +1903,7 @@
       "exportSourcesLabel": "المقترحات المساهمة",
       "exportSourcesDescription": "المقترحات التي بُني منها كل مقترح.",
       "exportReviewsLabel": "المراجعات",
-      "exportReviewsDescription": "كل نموذج تقييم مكتمل لتلك المقترحات، مع الدرجات وملاحظات المراجعين.",
-      "exportSourceFieldsHint": "ما يتضمنه كل مقترح مساهم في الملف، وفق قالب هذه العملية."
+      "exportReviewsDescription": "كل نموذج تقييم مكتمل لتلك المقترحات، مع الدرجات وملاحظات المراجعين."
     },
     "suggestedWinnersHint": "اخترنا المقترحات الفائزة المقترحة بناءً على قواعد التصويت والميزانية الإجمالية.",
     "votingOpenHeading": "حان وقت التصويت.",

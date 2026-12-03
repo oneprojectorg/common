@@ -65,19 +65,38 @@ export function getListedProposalExportFields(
   );
 }
 
-/** The keys to export for a choice, in list order. A locked field is always chosen. */
+/** The chosen keys in list order. A locked field is always chosen. */
 export function getChosenProposalExportFieldKeys({
   fields,
-  choice,
   chosenKeys,
 }: {
   fields: ListedProposalExportField[];
-  choice: ProposalExportFieldsChoice;
   chosenKeys: ReadonlySet<string>;
 }): string[] {
   return fields
-    .filter(
-      ({ key, locked }) => choice === 'all' || locked || chosenKeys.has(key),
-    )
+    .filter(({ key, locked }) => locked || chosenKeys.has(key))
     .map(({ key }) => key);
+}
+
+/**
+ * The keys an export sends for a choice. `all` sends every field the file can
+ * hold, the fields the list does not show included; `chosen` sends the chosen
+ * listed fields.
+ */
+export function getExportedProposalFieldKeys({
+  proposalTemplate,
+  choice,
+  chosenKeys,
+}: {
+  proposalTemplate: ProposalTemplateSchema | null | undefined;
+  choice: ProposalExportFieldsChoice;
+  chosenKeys: ReadonlySet<string>;
+}): string[] {
+  if (choice === 'all') {
+    return getProposalExportFields(proposalTemplate).map(({ key }) => key);
+  }
+  return getChosenProposalExportFieldKeys({
+    fields: getListedProposalExportFields(proposalTemplate),
+    chosenKeys,
+  });
 }

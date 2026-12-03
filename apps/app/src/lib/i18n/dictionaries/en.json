@@ -1536,6 +1536,7 @@
       "exportFieldTypeSetByCommon": "Set by Common",
       "exportFieldTypeDateSetByCommon": "Date, set by Common",
       "exportFieldLockedDescription": "{type}. Always included.",
+      "exportProposalFieldsHint": "What each proposal carries in the file, from this process’s template.",
       "reportError": "Could not report this proposal. Please try again.",
       "reportSuccess": "Proposal reported for moderation review",
       "reportProposalTitle": "Report this proposal",
@@ -1902,8 +1903,7 @@
       "exportSourcesLabel": "Contributing proposals",
       "exportSourcesDescription": "The proposals each one was built from.",
       "exportReviewsLabel": "Reviews",
-      "exportReviewsDescription": "Every completed rubric for those proposals, with scores and reviewer notes.",
-      "exportSourceFieldsHint": "What each contributing proposal carries in the file, from this process’s template."
+      "exportReviewsDescription": "Every completed rubric for those proposals, with scores and reviewer notes."
     },
     "suggestedWinnersHint": "We've selected the suggested winning proposals based on voting rules and total budget.",
     "votingOpenHeading": "TIME TO VOTE.",

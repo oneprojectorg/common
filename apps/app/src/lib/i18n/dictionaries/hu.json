@@ -1536,6 +1536,7 @@
       "exportFieldTypeSetByCommon": "A Common állítja be",
       "exportFieldTypeDateSetByCommon": "Dátum, a Common állítja be",
       "exportFieldLockedDescription": "{type}. Mindig benne van.",
+      "exportProposalFieldsHint": "Amit az egyes javaslatok tartalmaznak a fájlban, a folyamat sablonja szerint.",
       "reportError": "Nem sikerült jelenteni ezt a javaslatot. Kérjük, próbálja újra.",
       "reportSuccess": "A javaslatot moderálási vizsgálatra jelentettük",
       "reportProposalTitle": "Javaslat jelentése",
@@ -1902,8 +1903,7 @@
       "exportSourcesLabel": "Forrásjavaslatok",
       "exportSourcesDescription": "A javaslatok, amelyekből az egyes javaslatok készültek.",
       "exportReviewsLabel": "Értékelések",
-      "exportReviewsDescription": "Az összes kitöltött értékelési szempontrendszer ezekhez a javaslatokhoz, pontszámokkal és az értékelők megjegyzéseivel.",
-      "exportSourceFieldsHint": "Amit az egyes forrásjavaslatok tartalmaznak a fájlban, a folyamat sablonja szerint."
+      "exportReviewsDescription": "Az összes kitöltött értékelési szempontrendszer ezekhez a javaslatokhoz, pontszámokkal és az értékelők megjegyzéseivel."
     },
     "suggestedWinnersHint": "A javasolt nyertes javaslatokat a szavazási szabályok és a teljes költségvetés alapján választottuk ki.",
     "votingOpenHeading": "ITT AZ IDEJE SZAVAZNI.",

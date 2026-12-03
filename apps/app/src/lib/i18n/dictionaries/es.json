@@ -1536,6 +1536,7 @@
       "exportFieldTypeSetByCommon": "Definido por Common",
       "exportFieldTypeDateSetByCommon": "Fecha, definida por Common",
       "exportFieldLockedDescription": "{type}. Siempre se incluye.",
+      "exportProposalFieldsHint": "Lo que cada propuesta incluye en el archivo, según la plantilla de este proceso.",
       "reportError": "No se pudo reportar esta propuesta. Inténtalo de nuevo.",
       "reportSuccess": "Propuesta reportada para revisión de moderación",
       "reportProposalTitle": "Reportar esta propuesta",
@@ -1902,8 +1903,7 @@
       "exportSourcesLabel": "Propuestas de origen",
       "exportSourcesDescription": "Las propuestas a partir de las que se creó cada una.",
       "exportReviewsLabel": "Revisiones",
-      "exportReviewsDescription": "Cada rúbrica completada de esas propuestas, con puntuaciones y notas de los revisores.",
-      "exportSourceFieldsHint": "Lo que cada propuesta de origen incluye en el archivo, según la plantilla de este proceso."
+      "exportReviewsDescription": "Cada rúbrica completada de esas propuestas, con puntuaciones y notas de los revisores."
     },
     "suggestedWinnersHint": "Hemos seleccionado las propuestas ganadoras sugeridas según las reglas de votación y el presupuesto total.",
     "votingOpenHeading": "HORA DE VOTAR.",

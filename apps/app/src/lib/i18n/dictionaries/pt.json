@@ -1536,6 +1536,7 @@
       "exportFieldTypeSetByCommon": "Definido pelo Common",
       "exportFieldTypeDateSetByCommon": "Data, definida pelo Common",
       "exportFieldLockedDescription": "{type}. Sempre incluído.",
+      "exportProposalFieldsHint": "O que cada proposta inclui no arquivo, de acordo com o modelo deste processo.",
       "reportError": "Não foi possível denunciar esta proposta. Tente novamente.",
       "reportSuccess": "Proposta denunciada para revisão de moderação",
       "reportProposalTitle": "Denunciar esta proposta",
@@ -1902,8 +1903,7 @@
       "exportSourcesLabel": "Propostas de origem",
       "exportSourcesDescription": "As propostas a partir das quais cada uma foi criada.",
       "exportReviewsLabel": "Avaliações",
-      "exportReviewsDescription": "Cada rubrica concluída dessas propostas, com pontuações e notas dos avaliadores.",
-      "exportSourceFieldsHint": "O que cada proposta de origem inclui no arquivo, de acordo com o modelo deste processo."
+      "exportReviewsDescription": "Cada rubrica concluída dessas propostas, com pontuações e notas dos avaliadores."
     },
     "suggestedWinnersHint": "Selecionamos as propostas vencedoras sugeridas com base nas regras de votação e no orçamento total.",
     "votingOpenHeading": "HORA DE VOTAR.",

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   getChosenProposalExportFieldKeys,
+  getExportedProposalFieldKeys,
   getListedProposalExportFields,
 } from './proposalExportFields';
 
@@ -65,25 +66,58 @@ describe('getListedProposalExportFields', () => {
 });
 
 describe('getChosenProposalExportFieldKeys', () => {
-  const fields = getListedProposalExportFields(template);
-
-  it('returns every listed key for all fields', () => {
-    expect(
-      getChosenProposalExportFieldKeys({
-        fields,
-        choice: 'all',
-        chosenKeys: new Set(),
-      }),
-    ).toEqual(fields.map(({ key }) => key));
-  });
-
   it('returns the locked and chosen keys in list order', () => {
     expect(
       getChosenProposalExportFieldKeys({
-        fields,
-        choice: 'chosen',
-        chosenKeys: new Set(['custom:theme', 'budget']),
+        fields: getListedProposalExportFields(template),
+        chosenKeys: new Set(['custom:theme', 'budget', 'custom:removed']),
       }),
     ).toEqual(['title', 'budget', 'custom:theme']);
+  });
+});
+
+describe('getExportedProposalFieldKeys', () => {
+  it('sends every field the file can hold for all fields, the unlisted ones included', () => {
+    expect(
+      getExportedProposalFieldKeys({
+        proposalTemplate: template,
+        choice: 'all',
+        chosenKeys: new Set(['title']),
+      }),
+    ).toEqual([
+      'proposalId',
+      'code',
+      'title',
+      'description',
+      'budget',
+      'currency',
+      'categories',
+      'address',
+      'latitude',
+      'longitude',
+      'status',
+      'submittedBy',
+      'profileId',
+      'likes',
+      'comments',
+      'followers',
+      'createdAt',
+      'updatedAt',
+      'custom:summary',
+      'custom:theme',
+      'custom:score',
+      'proposalLink',
+      'contributingProposalLinks',
+    ]);
+  });
+
+  it('sends only the locked and chosen listed fields for chosen fields', () => {
+    expect(
+      getExportedProposalFieldKeys({
+        proposalTemplate: template,
+        choice: 'chosen',
+        chosenKeys: new Set(['custom:theme', 'likes']),
+      }),
+    ).toEqual(['title', 'custom:theme']);
   });
 });

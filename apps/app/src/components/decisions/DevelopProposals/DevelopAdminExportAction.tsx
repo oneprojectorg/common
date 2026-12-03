@@ -44,8 +44,9 @@ import {
 type DevelopExportStep = 'options' | 'fields';
 
 /**
- * The develop screen's export: a dialog where the admin adds the contributing
- * proposals, their fields and their reviews to the file.
+ * The develop screen's export: a dialog where the admin chooses the fields of
+ * the developed proposals and adds the contributing proposals and their reviews
+ * to the file.
  */
 export function DevelopAdminExportAction({
   processInstanceId,
@@ -54,7 +55,7 @@ export function DevelopAdminExportAction({
 }: {
   processInstanceId: string;
   phaseId: string | undefined;
-  /** The template of the contributing proposals. */
+  /** The template of the developed proposals. */
   proposalTemplate: ProposalTemplateSchema | null | undefined;
 }) {
   const t = useTranslations();
@@ -79,14 +80,13 @@ export function DevelopAdminExportAction({
     return null;
   }
 
-  const sourceFields = getListedProposalExportFields(proposalTemplate);
-  const input = getDevelopExportInput({ selection, sourceFields });
+  const proposalFields = getListedProposalExportFields(proposalTemplate);
+  const input = getDevelopExportInput({ selection, proposalTemplate });
 
   const runAction = (
     <ExportProposalsRunAction run={run} input={input} label={t('Export')} />
   );
-  const isChoosingFields =
-    selection.includeSources && selection.sourceFieldsChoice === 'chosen';
+  const isChoosingFields = selection.proposalFieldsChoice === 'chosen';
   // A run under way or finished keeps its action, so its progress and its file
   // stay in sight.
   const isRunIdle = run.status === 'idle' && !run.isStarting;
@@ -108,10 +108,10 @@ export function DevelopAdminExportAction({
         {step === 'fields' ? (
           <ExportProposalsFieldsStep
             run={run}
-            fields={sourceFields}
-            chosenKeys={selection.chosenSourceFieldKeys}
-            onChosenKeysChange={(chosenSourceFieldKeys) =>
-              setSelection({ ...selection, chosenSourceFieldKeys })
+            fields={proposalFields}
+            chosenKeys={selection.chosenProposalFieldKeys}
+            onChosenKeysChange={(chosenProposalFieldKeys) =>
+              setSelection({ ...selection, chosenProposalFieldKeys })
             }
             onBack={() => setStep('options')}
             primaryAction={runAction}
@@ -134,24 +134,21 @@ export function DevelopAdminExportAction({
               onSelectionChange={setSelection}
               disabled={isExportRunInProgress(run)}
             />
-            {selection.includeSources ? (
-              <ExportProposalDetailsField
-                value={selection.sourceFieldsChoice}
-                onValueChange={(sourceFieldsChoice) =>
-                  setSelection({ ...selection, sourceFieldsChoice })
-                }
-                fieldCount={sourceFields.length}
-                chosenCount={
-                  getChosenProposalExportFieldKeys({
-                    fields: sourceFields,
-                    choice: 'chosen',
-                    chosenKeys: selection.chosenSourceFieldKeys,
-                  }).length
-                }
-                hint={t('decisions.develop.exportSourceFieldsHint')}
-                disabled={isExportRunInProgress(run)}
-              />
-            ) : null}
+            <ExportProposalDetailsField
+              value={selection.proposalFieldsChoice}
+              onValueChange={(proposalFieldsChoice) =>
+                setSelection({ ...selection, proposalFieldsChoice })
+              }
+              fieldCount={proposalFields.length}
+              chosenCount={
+                getChosenProposalExportFieldKeys({
+                  fields: proposalFields,
+                  chosenKeys: selection.chosenProposalFieldKeys,
+                }).length
+              }
+              hint={t('decisions.proposals.exportProposalFieldsHint')}
+              disabled={isExportRunInProgress(run)}
+            />
           </ExportProposalsOptionsStep>
         )}
       </ExportProposalsDialog>

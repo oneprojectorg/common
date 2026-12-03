@@ -1536,6 +1536,7 @@
       "exportFieldTypeSetByCommon": "Waxaa dejiya Common",
       "exportFieldTypeDateSetByCommon": "Taariikh, waxaa dejiya Common",
       "exportFieldLockedDescription": "{type}. Had iyo jeer waa lagu daraa.",
+      "exportProposalFieldsHint": "Waxa soo-jeedin kastaa ku leedahay faylka, sida ku cad qaab-dhismeedka hawshan.",
       "reportError": "Lama soo sheegi karin soo-jeedintan. Fadlan isku day mar kale.",
       "reportSuccess": "Soo-jeedinta waxaa loo gudbiyay dib-u-eegis hufnaaneed",
       "reportProposalTitle": "Soo sheeg soo-jeedintan",
@@ -1902,8 +1903,7 @@
       "exportSourcesLabel": "Soo-jeedinnada ka qayb qaatay",
       "exportSourcesDescription": "Soo-jeedinnada mid kasta laga dhisay.",
       "exportReviewsLabel": "Dib-u-eegisyada",
-      "exportReviewsDescription": "Qiimeyn kasta oo la dhammeeyay ee soo-jeedinnadaas, oo leh dhibcaha iyo qoraallada dib-u-eegayaasha.",
-      "exportSourceFieldsHint": "Waxa soo-jeedin kasta oo ka qayb qaadatay ku leedahay faylka, sida ku cad qaab-dhismeedka hawshan."
+      "exportReviewsDescription": "Qiimeyn kasta oo la dhammeeyay ee soo-jeedinnadaas, oo leh dhibcaha iyo qoraallada dib-u-eegayaasha."
     },
     "suggestedWinnersHint": "Waxaan dooranay soo jeedimaha guusha helay ee la soo jeediyay iyadoo lagu salaynayo xeerarka codeynta iyo wadarta miisaaniyada.",
     "votingOpenHeading": "WAA WAKHTIGII CODAYNTA.",
