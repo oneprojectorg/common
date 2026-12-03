@@ -23,12 +23,14 @@ import { ButtonLink } from '@/components/ButtonLink';
 
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
+import { PhaseReviewersCard } from './PhaseReviewersCard';
 import { PhaseSetupBody } from './PhaseSetupBody';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
 import { ReviewAllocationCard } from './ReviewAllocationCard';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { getProcessAdminStatus } from './processAdminStatus';
+import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 
@@ -185,6 +187,10 @@ function PhaseEditor({
         : undefined,
     });
   };
+  const isManualReview =
+    kind === 'Review' &&
+    isCurrentPhase &&
+    getReviewAllocationMode(draft.savedRules, reviewsConfig) === 'manual';
   let saveState: string | null = null;
   if (draft.isSaving) {
     saveState = t('phaseSaving');
@@ -249,7 +255,15 @@ function PhaseEditor({
             />
           </TabsContent>
           <TabsContent value="people" className="min-w-0 flex-1">
-            <PhaseSectionCard title={t(`phasePeopleTab${kind}`)} />
+            {isManualReview ? (
+              <PhaseReviewersCard
+                processInstanceId={processInstanceId}
+                phaseId={phase.phaseId}
+                disabled={!canEdit}
+              />
+            ) : (
+              <PhaseSectionCard title={t(`phasePeopleTab${kind}`)} />
+            )}
           </TabsContent>
           <PhaseSettingsColumn>
             <PhaseWindowCard
