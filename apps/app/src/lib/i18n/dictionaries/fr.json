@@ -2255,7 +2255,18 @@
       "adminAdded": "<bdi>{name}</bdi> est maintenant administrateur.",
       "adminRemoved": "<bdi>{name}</bdi> n’est plus administrateur.",
       "adminInviteWithdrawn": "L’invitation adressée à <bdi>{name}</bdi> a été retirée.",
-      "adminSearchError": "Impossible de rechercher des personnes. Réessayez."
+      "adminSearchError": "Impossible de rechercher des personnes. Réessayez.",
+      "phaseOptionsTitle": "Options",
+      "phaseOption": {
+        "editAfterSubmitting": "Modifier après l’envoi",
+        "editAfterSubmittingDescription": "Les auteurs peuvent faire des modifications jusqu’à la clôture de la phase.",
+        "blindReview": "Évaluation à l’aveugle",
+        "blindReviewDescription": "Les évaluateurs ne peuvent pas voir les évaluations des autres sur une proposition.",
+        "blindReviewConfirmTitle": "Désactiver l’évaluation à l’aveugle ?",
+        "blindReviewConfirmAction": "Désactiver",
+        "revisionRequests": "Demandes de révision",
+        "revisionRequestsDescription": "Les évaluateurs peuvent renvoyer une proposition pour qu’elle soit modifiée."
+      }
     }
   },
   "loadingProgress": "En train de charger…",

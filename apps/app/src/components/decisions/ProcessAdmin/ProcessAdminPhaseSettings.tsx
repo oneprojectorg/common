@@ -3,6 +3,7 @@
 import { formatDate } from '@/utils/formatting';
 import type { DecisionPhase } from '@op/api/encoders';
 import { Card, CardContent, CardHeader, CardTitle } from '@op/sense/Card';
+import { cn } from '@op/sense/lib/utils';
 import { useLocale } from 'next-intl';
 import { type ReactNode, useId } from 'react';
 import { LuCalendarClock } from 'react-icons/lu';
@@ -77,13 +78,15 @@ export function PhaseWindowCard({
   );
 }
 
-function SettingsCard({
+export function SettingsCard({
   title,
   titleId,
+  contentClassName,
   children,
 }: {
   title: string;
   titleId?: string;
+  contentClassName?: string;
   children: ReactNode;
 }) {
   return (
@@ -93,7 +96,9 @@ function SettingsCard({
           {title}
         </CardTitle>
       </CardHeader>
-      <CardContent className="flex flex-col gap-2">{children}</CardContent>
+      <CardContent className={cn('flex flex-col gap-2', contentClassName)}>
+        {children}
+      </CardContent>
     </Card>
   );
 }

@@ -2255,7 +2255,18 @@
       "adminAdded": "<bdi>{name}</bdi> ahora es administrador.",
       "adminRemoved": "<bdi>{name}</bdi> ya no es administrador.",
       "adminInviteWithdrawn": "Se retiró la invitación a <bdi>{name}</bdi>.",
-      "adminSearchError": "No se pudo realizar la búsqueda. Inténtalo de nuevo."
+      "adminSearchError": "No se pudo realizar la búsqueda. Inténtalo de nuevo.",
+      "phaseOptionsTitle": "Opciones",
+      "phaseOption": {
+        "editAfterSubmitting": "Editar después de enviar",
+        "editAfterSubmittingDescription": "Los autores pueden hacer cambios hasta que cierre la fase.",
+        "blindReview": "Revisión ciega",
+        "blindReviewDescription": "Las personas revisoras no pueden ver las revisiones de las demás en una propuesta.",
+        "blindReviewConfirmTitle": "¿Desactivar la revisión ciega?",
+        "blindReviewConfirmAction": "Desactivar",
+        "revisionRequests": "Solicitudes de revisión",
+        "revisionRequestsDescription": "Los revisores pueden devolver una propuesta para que se hagan cambios."
+      }
     }
   },
   "loadingProgress": "Cargando...",

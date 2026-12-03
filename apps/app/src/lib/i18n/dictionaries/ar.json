@@ -2255,7 +2255,18 @@
       "adminAdded": "أصبح <bdi>{name}</bdi> مسؤولًا الآن.",
       "adminRemoved": "لم يعد <bdi>{name}</bdi> مسؤولًا.",
       "adminInviteWithdrawn": "تم سحب الدعوة الموجّهة إلى <bdi>{name}</bdi>.",
-      "adminSearchError": "تعذّر البحث عن الأشخاص. حاول مرة أخرى."
+      "adminSearchError": "تعذّر البحث عن الأشخاص. حاول مرة أخرى.",
+      "phaseOptionsTitle": "الخيارات",
+      "phaseOption": {
+        "editAfterSubmitting": "التعديل بعد الإرسال",
+        "editAfterSubmittingDescription": "يمكن للمؤلفين إجراء تعديلات حتى تنتهي المرحلة.",
+        "blindReview": "مراجعة عمياء",
+        "blindReviewDescription": "لا يمكن للمراجعين رؤية مراجعات بعضهم البعض على المقترح.",
+        "blindReviewConfirmTitle": "إيقاف المراجعة العمياء؟",
+        "blindReviewConfirmAction": "إيقاف",
+        "revisionRequests": "طلبات التعديل",
+        "revisionRequestsDescription": "يمكن للمراجعين إعادة مقترح لإجراء تغييرات عليه."
+      }
     }
   },
   "loadingProgress": "جارٍ التحميل...",

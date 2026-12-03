@@ -26,11 +26,12 @@ interface Save {
   onFailure: () => void;
 }
 
-const { query, toast, logger, navigation } = vi.hoisted(() => {
+const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
   const query: {
     phases: DecisionPhase[];
     status: string;
     currentStateId: string | null;
+    config: { reviewsAllowRevisions?: boolean } | undefined;
     error: Error | null;
     pending: boolean;
     saveHook: SaveHook;
@@ -39,6 +40,7 @@ const { query, toast, logger, navigation } = vi.hoisted(() => {
     phases: [],
     status: 'draft',
     currentStateId: null,
+    config: undefined,
     error: null,
     pending: false,
     saveHook: {},
@@ -50,6 +52,7 @@ const { query, toast, logger, navigation } = vi.hoisted(() => {
     toast: { success: vi.fn(), error: vi.fn() },
     logger: { error: vi.fn() },
     navigation: { push: vi.fn() },
+    posthog: { capture: vi.fn() },
   };
 });
 
@@ -66,9 +69,11 @@ vi.mock('@op/api/client', () => ({
             {
               name: 'Community Fund',
               processInstance: {
+                id: 'instance-1',
                 phases: query.phases,
                 status: query.status,
                 currentStateId: query.currentStateId,
+                instanceData: { config: query.config },
               },
             },
           ];
@@ -95,6 +100,7 @@ vi.mock('@op/api/client', () => ({
 }));
 vi.mock('@op/sense/Toast', () => ({ toast }));
 vi.mock('@op/logging/client', () => ({ logger }));
+vi.mock('posthog-js/react', () => ({ usePostHog: () => posthog }));
 
 // The i18n Link prefetches through the app router, which a unit test has none of.
 vi.mock('next/navigation', async (importOriginal) => ({
@@ -138,6 +144,7 @@ afterEach(() => {
   query.phases = [];
   query.status = 'draft';
   query.currentStateId = null;
+  query.config = undefined;
   query.error = null;
   query.pending = false;
   query.saves = [];
@@ -991,6 +998,404 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     expect(dateButton('Review period').hasAttribute('disabled')).toBe(true);
+  });
+
+  it('offers a collecting phase its options and saves the whole rule set', () => {
+    query.phases = [
+      { ...review, rules: { proposals: { submit: true, edit: true } } },
+    ];
+    renderPage('a1b2c3d4');
+
+    const editAfter = screen.getByRole('switch', {
+      name: 'Edit after submitting',
+    });
+    expect(editAfter.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('switch', { name: 'Blind review' })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Hide proposals by default' }),
+    );
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            proposals: { submit: true, edit: true, defaults: { hidden: true } },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('starts a review phase blind, and opens its reviews once switching it off is confirmed', async () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const blind = screen.getByRole('switch', { name: 'Blind review' });
+    expect(blind.getAttribute('aria-checked')).toBe('true');
+    expect(
+      screen
+        .getByRole('switch', { name: 'Revision requests' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+
+    fireEvent.click(blind);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Turn off', hidden: true }),
+    );
+    expect(blind.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rules: { reviews: { submit: true, openReviews: true } } },
+      },
+    ]);
+    expect(posthog.capture).not.toHaveBeenCalled();
+
+    await act(async () => query.saves[0]?.onSuccess());
+
+    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+      'open_reviews_toggled',
+      expect.objectContaining({
+        process_id: 'instance-1',
+        phase_id: 'review',
+        enabled: true,
+      }),
+    );
+  });
+
+  it('keeps a review phase blind when switching it off is cancelled', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const blind = screen.getByRole('switch', { name: 'Blind review' });
+    fireEvent.click(blind);
+    expect(
+      screen.getByRole('alertdialog', { name: 'Turn off blind review?' }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cancel', hidden: true }),
+    );
+
+    expect(blind.getAttribute('aria-checked')).toBe('true');
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('reports opening reviews only once a save of it succeeds, not when it fails', async () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Blind review' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Turn off', hidden: true }),
+    );
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[0]?.onFailure());
+
+    expect(posthog.capture).not.toHaveBeenCalled();
+
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[1]?.onSuccess());
+
+    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+      'open_reviews_toggled',
+      expect.objectContaining({ phase_id: 'review', enabled: true }),
+    );
+  });
+
+  it('reports no open-reviews change when a save leaves reviews as they were', async () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Revision requests' }));
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[0]?.onSuccess());
+
+    expect(posthog.capture).not.toHaveBeenCalled();
+  });
+
+  it('is clean again once a switch is set back', () => {
+    query.phases = [{ ...review, rules: { proposals: { submit: true } } }];
+    renderPage('a1b2c3d4');
+
+    const hidden = screen.getByRole('switch', {
+      name: 'Hide proposals by default',
+    });
+    fireEvent.click(hidden);
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(hidden);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('is clean again once a switch saved as off by the old builder is set back', () => {
+    query.phases = [
+      { ...review, rules: { proposals: { submit: true, edit: false } } },
+    ];
+    renderPage('a1b2c3d4');
+
+    const editAfter = screen.getByRole('switch', {
+      name: 'Edit after submitting',
+    });
+    fireEvent.click(editAfter);
+    fireEvent.click(editAfter);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it.each([
+    {
+      name: 'Hide proposals by default',
+      rules: { proposals: { submit: true, defaults: { hidden: false } } },
+      confirms: false,
+    },
+    {
+      name: 'Blind review',
+      rules: { reviews: { submit: true, openReviews: false } },
+      confirms: true,
+    },
+  ])(
+    'is clean again once $name, saved as an explicit off rule, is set back',
+    ({ name, rules, confirms }) => {
+      query.phases = [{ ...review, rules }];
+      renderPage('a1b2c3d4');
+
+      const option = screen.getByRole('switch', { name });
+      fireEvent.click(option);
+      if (confirms) {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Turn off', hidden: true }),
+        );
+      }
+      fireEvent.click(option);
+      expect(saveButton().hasAttribute('disabled')).toBe(true);
+    },
+  );
+
+  it('is clean again once inherited revision requests are set back', () => {
+    query.config = { reviewsAllowRevisions: false };
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const revisions = screen.getByRole('switch', { name: 'Revision requests' });
+    fireEvent.click(revisions);
+    fireEvent.click(revisions);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('removes a collecting option’s rule when it is switched off', () => {
+    query.phases = [
+      {
+        ...review,
+        rules: {
+          proposals: { submit: true, edit: true, defaults: { hidden: true } },
+        },
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Hide proposals by default' }),
+    );
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Edit after submitting' }),
+    );
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rules: { proposals: { submit: true, defaults: {} } } },
+      },
+    ]);
+  });
+
+  it('removes the open-reviews rule when blind review is switched back on', async () => {
+    query.phases = [
+      { ...review, rules: { reviews: { submit: true, openReviews: true } } },
+    ];
+    renderPage('a1b2c3d4');
+
+    const blind = screen.getByRole('switch', { name: 'Blind review' });
+    expect(blind.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(blind);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[0]?.onSuccess());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      { phaseId: 'row-review', data: { rules: { reviews: { submit: true } } } },
+    ]);
+    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+      'open_reviews_toggled',
+      expect.objectContaining({ phase_id: 'review', enabled: false }),
+    );
+  });
+
+  it('offers a develop phase the collecting options and saves them', () => {
+    query.phases = [{ ...review, rules: { proposals: { develop: true } } }];
+    renderPage('a1b2c3d4');
+
+    expect(screen.queryByRole('switch', { name: 'Blind review' })).toBeNull();
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Hide proposals by default' }),
+    );
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: { proposals: { develop: true, defaults: { hidden: true } } },
+        },
+      },
+    ]);
+  });
+
+  it('turns on editing after submitting when it was never set', () => {
+    query.phases = [{ ...review, rules: { proposals: { submit: true } } }];
+    renderPage('a1b2c3d4');
+
+    const editAfter = screen.getByRole('switch', {
+      name: 'Edit after submitting',
+    });
+    expect(editAfter.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(editAfter);
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rules: { proposals: { submit: true, edit: true } } },
+      },
+    ]);
+  });
+
+  it.each([
+    { role: 'collects', rules: { proposals: { submit: true, review: true } } },
+    {
+      role: 'develops',
+      rules: { proposals: { develop: true }, reviews: { submit: true } },
+    },
+  ])(
+    'offers every option to a legacy phase that $role and reviews',
+    ({ rules }) => {
+      query.phases = [{ ...review, rules }];
+      renderPage('a1b2c3d4');
+
+      expect(screen.getAllByRole('switch')).toHaveLength(4);
+      for (const name of [
+        'Hide proposals by default',
+        'Edit after submitting',
+        'Blind review',
+        'Revision requests',
+      ]) {
+        expect(screen.getByRole('switch', { name })).toBeTruthy();
+      }
+    },
+  );
+
+  it.each([
+    {
+      when: 'the phase leaves it unset and the process allows them',
+      config: { reviewsAllowRevisions: true },
+      reviews: { submit: true },
+      isOn: true,
+    },
+    {
+      when: 'the phase turns them off though the process allows them',
+      config: { reviewsAllowRevisions: true },
+      reviews: { submit: true, allowRevisions: false },
+      isOn: false,
+    },
+    {
+      when: 'the phase turns them on though the process does not',
+      config: { reviewsAllowRevisions: false },
+      reviews: { submit: true, allowRevisions: true },
+      isOn: true,
+    },
+  ])(
+    'shows revision requests as $isOn when $when',
+    ({ config, reviews, isOn }) => {
+      query.config = config;
+      query.phases = [{ ...review, rules: { reviews } }];
+      renderPage('a1b2c3d4');
+
+      expect(
+        screen
+          .getByRole('switch', { name: 'Revision requests' })
+          .getAttribute('aria-checked'),
+      ).toBe(String(isOn));
+    },
+  );
+
+  it('reads unset revision requests from the process review settings', () => {
+    query.config = { reviewsAllowRevisions: false };
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const revisions = screen.getByRole('switch', { name: 'Revision requests' });
+    expect(revisions.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(revisions);
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rules: { reviews: { submit: true, allowRevisions: true } } },
+      },
+    ]);
+  });
+
+  it.each([
+    { kind: 'voting', phase: vote },
+    {
+      kind: 'results',
+      phase: { ...vote, phaseId: 'results', name: 'Results', rules: {} },
+    },
+  ])('has no options card on a $kind phase', ({ phase }) => {
+    query.phases = [phase];
+    renderPage('e5f6a7b8');
+
+    expect(screen.queryAllByRole('switch')).toHaveLength(0);
+    expect(screen.queryByText('Options')).toBeNull();
+  });
+
+  it('locks the options of a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [
+      { ...review, rules: { proposals: { submit: true, review: true } } },
+      vote,
+    ];
+    renderPage('a1b2c3d4');
+
+    const options = screen.getAllByRole('switch');
+    expect(options).toHaveLength(4);
+    for (const option of options) {
+      expect(option.hasAttribute('data-disabled')).toBe(true);
+      fireEvent.click(option);
+    }
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('leaves the options of the current phase open on a live process', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    for (const option of screen.getAllByRole('switch')) {
+      expect(option.hasAttribute('data-disabled')).toBe(false);
+    }
   });
 });
 
