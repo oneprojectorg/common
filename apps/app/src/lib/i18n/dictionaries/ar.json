@@ -2200,6 +2200,7 @@
       "phaseSaved": "تم حفظ المرحلة.",
       "phaseSaving": "جارٍ الحفظ…",
       "phaseUnsavedChanges": "تغييرات غير محفوظة",
+      "phaseFormIncomplete": "سمِّ كل حقل وأعطِ كل قائمة اختيارات خيارين مكتملين",
       "discardPhaseChangesTitle": "هل تريد تجاهل تغييراتك؟",
       "discardPhaseChangesDescription": "في هذه المرحلة تعديلات لم تحفظها. إذا غادرت الآن فستفقدها.",
       "phaseNameLabel": "اسم المرحلة",

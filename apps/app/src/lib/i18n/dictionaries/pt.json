@@ -2200,6 +2200,7 @@
       "phaseSaved": "Fase salva.",
       "phaseSaving": "Salvando…",
       "phaseUnsavedChanges": "Alterações não salvas",
+      "phaseFormIncomplete": "Dê um nome a cada campo e duas opções preenchidas a cada lista de opções",
       "discardPhaseChangesTitle": "Descartar suas alterações?",
       "discardPhaseChangesDescription": "Esta fase tem alterações que você não salvou. Se sair agora, elas serão perdidas.",
       "phaseNameLabel": "Nome da fase",

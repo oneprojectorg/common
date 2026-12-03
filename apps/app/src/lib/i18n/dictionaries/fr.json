@@ -2200,6 +2200,7 @@
       "phaseSaved": "Phase enregistrée.",
       "phaseSaving": "Enregistrement…",
       "phaseUnsavedChanges": "Modifications non enregistrées",
+      "phaseFormIncomplete": "Nommez chaque champ et donnez à chaque liste de choix deux choix remplis",
       "discardPhaseChangesTitle": "Abandonner vos modifications ?",
       "discardPhaseChangesDescription": "Cette phase contient des modifications non enregistrées. Si vous partez maintenant, elles seront perdues.",
       "phaseNameLabel": "Nom de la phase",
