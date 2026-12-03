@@ -20,16 +20,7 @@ export async function resolveProposalTemplate(
   formSchemaId?: string | null,
 ): Promise<ProposalTemplateSchema | null> {
   if (formSchemaId) {
-    const row = await db.query.formSchemas.findFirst({
-      where: { id: formSchemaId },
-      columns: { schema: true },
-    });
-
-    if (!row) {
-      throw new NotFoundError('Form schema', formSchemaId);
-    }
-
-    return asProposalTemplate(row.schema);
+    return getFormSchemaTemplate(formSchemaId);
   }
 
   return resolveInstanceTemplate({ instanceData, processId });
@@ -38,6 +29,7 @@ export async function resolveProposalTemplate(
 /**
  * The template a proposal written in `phaseId` is read under: the phase's
  * `formSchemaId` row, else the phase's own template, else the instance's.
+ * `formSchemaId` is null when no row is the source.
  */
 export async function resolvePhaseProposalTemplate({
   instance,
@@ -46,8 +38,11 @@ export async function resolvePhaseProposalTemplate({
   instance: Pick<ProcessInstance, 'instanceData' | 'processId'> & {
     phases: readonly PhaseInstanceData[];
   };
-  phaseId: string | undefined;
-}): Promise<ProposalTemplateSchema | null> {
+  phaseId: string;
+}): Promise<{
+  formSchemaId: string | null;
+  template: ProposalTemplateSchema;
+} | null> {
   const formSchemaId = resolvePhaseTemplate(
     instance,
     phaseId,
@@ -56,17 +51,17 @@ export async function resolvePhaseProposalTemplate({
   );
 
   if (formSchemaId) {
-    return resolveProposalTemplate(
-      instance.instanceData,
-      instance.processId,
+    return {
       formSchemaId,
-    );
+      template: await getFormSchemaTemplate(formSchemaId),
+    };
   }
 
-  return (
+  const template =
     getPhaseProposalTemplate({ phases: instance.phases }, phaseId) ??
-    resolveInstanceTemplate(instance)
-  );
+    (await resolveInstanceTemplate(instance));
+
+  return template ? { formSchemaId: null, template } : null;
 }
 
 /** List form of `resolveProposalTemplate`. Returns a lookup by proposal id. */
@@ -148,6 +143,21 @@ export const readProposalTemplate = (
   isRecord(data) && isProposalTemplate(data.proposalTemplate)
     ? data.proposalTemplate
     : null;
+
+async function getFormSchemaTemplate(
+  formSchemaId: string,
+): Promise<ProposalTemplateSchema> {
+  const row = await db.query.formSchemas.findFirst({
+    where: { id: formSchemaId },
+    columns: { schema: true },
+  });
+
+  if (!row) {
+    throw new NotFoundError('Form schema', formSchemaId);
+  }
+
+  return asProposalTemplate(row.schema);
+}
 
 const asProposalTemplate = (schema: unknown): ProposalTemplateSchema => {
   if (!isProposalTemplate(schema)) {

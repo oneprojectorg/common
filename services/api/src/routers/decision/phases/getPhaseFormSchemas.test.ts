@@ -46,8 +46,8 @@ async function removeInstanceTemplate(instanceId: string) {
     .where(eq(processInstances.id, instanceId));
 }
 
-describe.concurrent('getPhaseProposalTemplate', () => {
-  it('returns the form schema row of the current phase when the phase names one, and the instance template for another phase', async ({
+describe.concurrent('getPhaseFormSchemas', () => {
+  it('returns the form schema row of a phase that names one, and the instance template for another phase', async ({
     task,
     onTestFinished,
   }) => {
@@ -68,17 +68,26 @@ describe.concurrent('getPhaseProposalTemplate', () => {
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
     expect(
-      await caller.decision.getPhaseProposalTemplate({ processInstanceId }),
-    ).toEqual({ proposalTemplate: entrySchema });
+      await caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+        type: 'proposal',
+      }),
+    ).toEqual({
+      formSchemas: [{ id: row.id, type: 'proposal', schema: entrySchema }],
+    });
     expect(
-      await caller.decision.getPhaseProposalTemplate({
+      await caller.decision.getPhaseFormSchemas({
         processInstanceId,
         phaseId: 'final',
+        type: 'proposal',
       }),
-    ).toEqual({ proposalTemplate: instanceTemplate });
+    ).toEqual({
+      formSchemas: [{ id: null, type: 'proposal', schema: instanceTemplate }],
+    });
   });
 
-  it('returns the instance template when the current phase names no form schema row', async ({
+  it('returns the instance template without a row id when the phase names no form schema row', async ({
     task,
     onTestFinished,
   }) => {
@@ -90,14 +99,18 @@ describe.concurrent('getPhaseProposalTemplate', () => {
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
-    const result = await caller.decision.getPhaseProposalTemplate({
+    const result = await caller.decision.getPhaseFormSchemas({
       processInstanceId: setup.instance.instance.id,
+      phaseId: 'initial',
+      type: 'proposal',
     });
 
-    expect(result).toEqual({ proposalTemplate: instanceTemplate });
+    expect(result).toEqual({
+      formSchemas: [{ id: null, type: 'proposal', schema: instanceTemplate }],
+    });
   });
 
-  it('returns the process template when the instance has none of its own', async ({
+  it('returns the process template without a row id when the instance has none of its own', async ({
     task,
     onTestFinished,
   }) => {
@@ -111,11 +124,15 @@ describe.concurrent('getPhaseProposalTemplate', () => {
     await removeInstanceTemplate(processInstanceId);
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
-    const result = await caller.decision.getPhaseProposalTemplate({
+    const result = await caller.decision.getPhaseFormSchemas({
       processInstanceId,
+      phaseId: 'initial',
+      type: 'proposal',
     });
 
-    expect(result).toEqual({ proposalTemplate: instanceTemplate });
+    expect(result).toEqual({
+      formSchemas: [{ id: null, type: 'proposal', schema: instanceTemplate }],
+    });
   });
 
   it('throws NOT_FOUND when the phase names a form schema row that does not exist', async ({
@@ -134,8 +151,57 @@ describe.concurrent('getPhaseProposalTemplate', () => {
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
     await expect(
-      caller.decision.getPhaseProposalTemplate({ processInstanceId }),
+      caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+        type: 'proposal',
+      }),
     ).rejects.toMatchObject({ cause: { statusCode: 404 } });
+  });
+
+  it('throws NOT_FOUND for a phase the instance does not have', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.getPhaseFormSchemas({
+        processInstanceId: setup.instance.instance.id,
+        phaseId: 'unknown-phase',
+        type: 'proposal',
+      }),
+    ).rejects.toMatchObject({ cause: { statusCode: 404 } });
+  });
+
+  it('rejects a form schema type other than proposal', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.getPhaseFormSchemas({
+        processInstanceId: setup.instance.instance.id,
+        phaseId: 'initial',
+        // @ts-expect-error review form schemas are not served yet
+        type: 'review',
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
   it('returns FORBIDDEN for a user with no access to the instance', async ({
@@ -160,14 +226,16 @@ describe.concurrent('getPhaseProposalTemplate', () => {
     const outsiderCaller = await createAuthenticatedCaller(outsider.email);
 
     await expect(
-      outsiderCaller.decision.getPhaseProposalTemplate({
+      outsiderCaller.decision.getPhaseFormSchemas({
         processInstanceId: setup.instance.instance.id,
+        phaseId: 'initial',
+        type: 'proposal',
       }),
     ).rejects.toMatchObject({ cause: { statusCode: 403 } });
   });
 });
 
-describeDecisionAccessTierGating('getPhaseProposalTemplate', {
+describeDecisionAccessTierGating('getPhaseFormSchemas', {
   noJwtNonPublic: accessTierGatingCell(
     'admits no-JWT caller past the tier gate',
     async ({ task, onTestFinished, callers }) => {
@@ -179,8 +247,10 @@ describeDecisionAccessTierGating('getPhaseProposalTemplate', {
       const caller = await callers.noJwt();
 
       await expectPassesAccessTierGate(
-        caller.decision.getPhaseProposalTemplate({
+        caller.decision.getPhaseFormSchemas({
           processInstanceId: setup.instance.instance.id,
+          phaseId: 'initial',
+          type: 'proposal',
         }),
       );
     },
@@ -197,8 +267,10 @@ describeDecisionAccessTierGating('getPhaseProposalTemplate', {
       const caller = await callers.anonJwt();
 
       await expectPassesAccessTierGate(
-        caller.decision.getPhaseProposalTemplate({
+        caller.decision.getPhaseFormSchemas({
           processInstanceId: setup.instance.instance.id,
+          phaseId: 'initial',
+          type: 'proposal',
         }),
       );
     },
@@ -215,8 +287,10 @@ describeDecisionAccessTierGating('getPhaseProposalTemplate', {
       const caller = await callers.userJwt();
 
       await expectPassesAccessTierGate(
-        caller.decision.getPhaseProposalTemplate({
+        caller.decision.getPhaseFormSchemas({
           processInstanceId: setup.instance.instance.id,
+          phaseId: 'initial',
+          type: 'proposal',
         }),
       );
     },
@@ -233,8 +307,10 @@ describeDecisionAccessTierGating('getPhaseProposalTemplate', {
       const caller = await callers.networkJwt(setup.userEmail);
 
       await expectPassesAccessTierGate(
-        caller.decision.getPhaseProposalTemplate({
+        caller.decision.getPhaseFormSchemas({
           processInstanceId: setup.instance.instance.id,
+          phaseId: 'initial',
+          type: 'proposal',
         }),
       );
     },

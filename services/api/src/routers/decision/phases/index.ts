@@ -1,7 +1,7 @@
 import { mergeRouters } from '../../../trpcFactory';
 import { createPhaseRouter } from './createPhase';
 import { deletePhaseRouter } from './deletePhase';
-import { getPhaseProposalTemplateRouter } from './getPhaseProposalTemplate';
+import { getPhaseFormSchemasRouter } from './getPhaseFormSchemas';
 import { reorderPhasesRouter } from './reorderPhases';
 import { updatePhaseRouter } from './updatePhase';
 
@@ -10,5 +10,5 @@ export const phasesRouter = mergeRouters(
   updatePhaseRouter,
   reorderPhasesRouter,
   deletePhaseRouter,
-  getPhaseProposalTemplateRouter,
+  getPhaseFormSchemasRouter,
 );
