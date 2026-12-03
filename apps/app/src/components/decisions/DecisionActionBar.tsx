@@ -13,6 +13,7 @@ import { viewerProseStyles } from '@op/sense/RichTextEditor/viewerStyles';
 import { Spinner } from '@op/sense/Spinner';
 import he from 'he';
 import { useParams } from 'next/navigation';
+import type { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -25,12 +26,15 @@ export const DecisionActionBar = ({
   label,
   markup = false,
   showSubmitButton = false,
+  children,
 }: {
   instanceId: string;
   description?: string;
   label?: string;
   markup?: boolean;
   showSubmitButton?: boolean;
+  /** More actions, after the ones this bar renders. */
+  children?: ReactNode;
 }) => {
   const t = useTranslations('decisions');
   const { slug } = useParams<{ slug: string }>();
@@ -93,6 +97,8 @@ export const DecisionActionBar = ({
             {t('startProposalAction')}
           </Button>
         )}
+
+        {children}
       </div>
     </div>
   );
