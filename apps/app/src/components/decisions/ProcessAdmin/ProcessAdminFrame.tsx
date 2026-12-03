@@ -13,6 +13,7 @@ import { SidebarNav } from '@/components/SidebarNav';
 import { SIDEBAR_NAV_STYLE } from '@/components/SidebarNav/sidebarNavStyle';
 import { HeaderAccountMenu, HeaderStart } from '@/components/SiteHeader';
 
+import { ProcessAdminActionsMenu } from './ProcessAdminActionsMenu';
 import { ProcessAdminLaunchButton } from './ProcessAdminLaunchButton';
 import { ProcessAdminSettingsDialog } from './ProcessAdminSettingsDialog';
 import { ProcessAdminsDialog } from './ProcessAdminsDialog';
@@ -50,7 +51,11 @@ export function ProcessAdminFrame({
       className="min-h-dvh flex-col bg-background [--header-height:--spacing(14)]"
     >
       {isDraft ? (
-        <DraftTopBar slug={slug} instance={process.instance} />
+        <DraftTopBar
+          slug={slug}
+          name={process.name}
+          instance={process.instance}
+        />
       ) : (
         <AppTopBar slug={slug} process={process} />
       )}
@@ -85,6 +90,12 @@ function AppTopBar({
               instance={process.instance}
             />
           ) : null}
+          {process ? (
+            <ProcessAdminActionsMenu
+              name={process.name}
+              instance={process.instance}
+            />
+          ) : null}
           <LocaleChooser />
           <HeaderAccountMenu />
         </div>
@@ -95,9 +106,11 @@ function AppTopBar({
 
 function DraftTopBar({
   slug,
+  name,
   instance,
 }: {
   slug: string;
+  name: string;
   instance: ProcessInstanceWithPhases;
 }) {
   const t = useTranslations('decisions.processAdmin');
@@ -118,6 +131,7 @@ function DraftTopBar({
             <ProcessAdminsDialog profileId={instance.profileId} />
           ) : null}
           <ProcessAdminLaunchButton slug={slug} instance={instance} />
+          <ProcessAdminActionsMenu name={name} instance={instance} />
         </div>
       </div>
     </header>

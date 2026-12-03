@@ -1,7 +1,7 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type { DecisionProfile } from '@op/api/encoders';
+import type { ProcessInstance } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
 import { Checkbox } from '@op/sense/Checkbox';
 import {
@@ -23,12 +23,20 @@ import { useRouter, useTranslations } from '@/lib/i18n';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { StewardSelect } from '@/components/decisions/StewardSelect';
 
+interface DuplicateSource {
+  name: string;
+  processInstance: Pick<ProcessInstance, 'id' | 'name' | 'steward'>;
+}
+
 export const DuplicateProcessModal = ({
   item,
   onClose,
+  getDestination = () => '/decisions?tab=drafts',
 }: {
-  item: DecisionProfile;
+  item: DuplicateSource;
   onClose: () => void;
+  /** Where to go once the copy exists; the decisions list's drafts by default. */
+  getDestination?: (duplicateSlug: string) => string;
 }) => {
   const t = useTranslations();
   const isPendingRef = useRef(false);
@@ -49,6 +57,7 @@ export const DuplicateProcessModal = ({
             <DuplicateFormContent
               item={item}
               onClose={onClose}
+              getDestination={getDestination}
               isPendingRef={isPendingRef}
             />
           </Suspense>
@@ -61,10 +70,12 @@ export const DuplicateProcessModal = ({
 const DuplicateFormContent = ({
   item,
   onClose,
+  getDestination,
   isPendingRef,
 }: {
-  item: DecisionProfile;
+  item: DuplicateSource;
   onClose: () => void;
+  getDestination: (duplicateSlug: string) => string;
   isPendingRef: React.RefObject<boolean>;
 }) => {
   const t = useTranslations();
@@ -108,11 +119,11 @@ const DuplicateFormContent = ({
   );
 
   const duplicateMutation = trpc.decision.duplicateInstance.useMutation({
-    onSuccess: () => {
+    onSuccess: (duplicate) => {
       toast.success(t('decisions.processBuilder.duplicateProcessSuccess'));
       utils.decision.listDecisionProfiles.invalidate();
       onClose();
-      router.push('/decisions?tab=drafts');
+      router.push(getDestination(duplicate.slug));
     },
     onError: () => {
       toast.error(t('decisions.processBuilder.duplicateProcessError'));
