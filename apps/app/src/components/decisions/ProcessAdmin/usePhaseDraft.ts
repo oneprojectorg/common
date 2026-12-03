@@ -220,6 +220,7 @@ function mergeRules(base: PhaseRules, patch: PhaseRules): PhaseRules {
     comments: mergeSection(base.comments, patch.comments),
     advancement: mergeSection(base.advancement, patch.advancement),
     reviews: mergeSection(base.reviews, patch.reviews),
+    results: mergeSection(base.results, patch.results),
   };
 }
 
@@ -247,13 +248,15 @@ function dropSavedRules(patch: PhaseRules, saved: PhaseRules): PhaseRules {
     comments: dropSavedKeys(patch.comments, saved.comments),
     advancement: dropSavedKeys(patch.advancement, saved.advancement),
     reviews: dropSavedKeys(patch.reviews, saved.reviews),
+    results: dropSavedKeys(patch.results, saved.results),
   };
   const isUnchanged =
     next.proposals === patch.proposals &&
     next.voting === patch.voting &&
     next.comments === patch.comments &&
     next.advancement === patch.advancement &&
-    next.reviews === patch.reviews;
+    next.reviews === patch.reviews &&
+    next.results === patch.results;
   return isUnchanged ? patch : next;
 }
 

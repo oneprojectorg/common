@@ -7,13 +7,7 @@ import type { DecisionPhase } from '@op/api/encoders';
 import { MAX_PHASE_NAME_LENGTH, hasOpenReviews } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import { Button } from '@op/sense/Button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@op/sense/Card';
+import { Card, CardContent, CardHeader, CardTitle } from '@op/sense/Card';
 import { EditableText } from '@op/sense/EditableText';
 import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
@@ -35,6 +29,7 @@ import { ButtonLink } from '@/components/ButtonLink';
 
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
 import { PhaseOptionsCard } from './PhaseOptionsCard';
+import { PhaseSetupBody } from './PhaseSetupBody';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
 import { getAdminPhaseKind } from './adminPhaseKind';
@@ -244,9 +239,12 @@ function PhaseEditor({
         </TabsList>
         <PhaseColumns>
           <TabsContent value="setup" className="min-w-0 flex-1">
-            <PhaseSectionCard
-              title={t(`phaseBodyTitle${kind}`)}
-              description={t(`phaseBodyDescription${kind}`)}
+            <PhaseSetupBody
+              kind={kind}
+              rules={draft.values.rules}
+              savedRules={draft.savedRules}
+              disabled={!canEdit}
+              onRulesChange={draft.editRules}
             />
           </TabsContent>
           <TabsContent value="people" className="min-w-0 flex-1">
@@ -275,20 +273,13 @@ function PhaseEditor({
   );
 }
 
-function PhaseSectionCard({
-  title,
-  description,
-}: {
-  title: string;
-  description?: string;
-}) {
+function PhaseSectionCard({ title }: { title: string }) {
   const t = useTranslations('decisions.processAdmin');
 
   return (
     <Card className="shadow-none">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>
       <CardContent>
         <p className="text-muted-foreground">{t('phaseComingSoon')}</p>
