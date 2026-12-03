@@ -2,7 +2,7 @@ import {
   Channels,
   type PhaseData,
   type ProposalTemplateSchema,
-  type XFormatPropertySchema,
+  buildCategorySchema,
 } from '@op/common';
 import {
   TestDecisionsDataManager,
@@ -289,7 +289,7 @@ describe.concurrent('updatePhase', () => {
       data: {
         proposalTemplate: {
           type: 'object',
-          properties: { area: categoryField(label) },
+          properties: { area: buildCategorySchema([label]) },
         },
       },
     });
@@ -1510,18 +1510,9 @@ const PROPOSAL_TEMPLATE = {
   properties: { budget: { type: 'number' as const, minimum: 0 } },
 };
 
-const categoryField = (label: string): XFormatPropertySchema => ({
-  type: ['string', 'null'],
-  'x-format': 'dropdown',
-  oneOf: [
-    { const: label, title: label },
-    { const: null, title: '' },
-  ],
-});
-
 const categoryForm = (label: string): ProposalTemplateSchema => ({
   type: 'object',
-  properties: { category: categoryField(label) },
+  properties: { category: buildCategorySchema([label]) },
 });
 
 // Terms are global, so each test cleans up the ones its unique label created.
