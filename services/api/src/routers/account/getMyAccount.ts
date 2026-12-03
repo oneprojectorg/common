@@ -43,7 +43,7 @@ export const getMyAccount = router({
       }
 
       const { currentOrganization } = user;
-      const embeddedProfileIds = new Set(
+      ctx.registerQueryChannels(
         [
           user.profileId,
           user.currentProfileId,
@@ -53,11 +53,9 @@ export const getMyAccount = router({
           ...user.organizationUsers.map(
             (orgUser) => orgUser.organization?.profile?.id,
           ),
-          ...user.profileUsers.map((profileUser) => profileUser.profile?.id),
-        ].filter((profileId) => typeof profileId === 'string'),
-      );
-      ctx.registerQueryChannels(
-        [...embeddedProfileIds].map((profileId) => Channels.profile(profileId)),
+        ]
+          .filter((profileId) => typeof profileId === 'string')
+          .map((profileId) => Channels.profile(profileId)),
       );
 
       return encodeUser({ user, authUser: ctx.user, isNetworkMember });
