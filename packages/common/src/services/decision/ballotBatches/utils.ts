@@ -23,7 +23,7 @@ export function toBallotBatchSummary(
     categoryName: batch.categoryName,
     locale: batch.locale,
     createdAt: batch.createdAt,
-    voidedAt: batch.voidedAt?.toISOString() ?? null,
+    voidedAt: batch.voidedAt,
     printedByProfileId: batch.printedByProfileId,
   };
 }

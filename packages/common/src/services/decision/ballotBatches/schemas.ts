@@ -1,4 +1,4 @@
-import type { BallotBatchSnapshot } from '@op/db/schema';
+import { ballotBatchSnapshotSchema } from '@op/types/ballotBatch';
 import { z } from 'zod';
 
 import { paginationInput } from '../../../utils/pagination';
@@ -50,43 +50,52 @@ export type CreateBallotBatchInput = z.infer<
   typeof createBallotBatchInputSchema
 >;
 
-export interface BallotCategory {
-  /** The taxonomy term to pass as `taxonomyTermId`. */
-  id: string;
-  name: string;
-  /** Proposals on this category's ballot now; a category with none cannot print. */
-  proposalCount: number;
-}
-
-export interface BallotPrintOptions {
+export const ballotPrintOptionsSchema = z.object({
   /** Null when a ballot can print now. */
-  blocker: BallotPrintBlocker | null;
+  blocker: z.enum(BALLOT_PRINT_BLOCKERS).nullable(),
   /** Empty when the phase has one ballot for the whole decision. */
-  categories: BallotCategory[];
+  categories: z.array(
+    z.object({
+      /** The taxonomy term to pass as `taxonomyTermId`. */
+      id: z.uuid(),
+      name: z.string(),
+      /** Proposals on this category's ballot now; a category with none cannot print. */
+      proposalCount: z.int().nonnegative(),
+    }),
+  ),
   /** True when a print must name one of `categories`. */
-  isCategoryRequired: boolean;
+  isCategoryRequired: z.boolean(),
   /** The number the first sheet of the next batch gets. */
-  nextSheetNumber: number;
-  maxSheetCount: number;
-  logoUrl: string | null;
-  decisionUrl: string;
-}
+  nextSheetNumber: z.int().positive(),
+  maxSheetCount: z.int().positive(),
+  logoUrl: z.string().nullable(),
+  decisionUrl: z.string(),
+});
 
-export interface BallotBatchSummary {
-  id: string;
-  processInstanceId: string;
-  firstSheetNumber: number;
-  lastSheetNumber: number;
-  categoryName: string | null;
-  locale: string;
-  createdAt: string | null;
-  voidedAt: string | null;
-  printedByProfileId: string | null;
-}
+export type BallotPrintOptions = z.infer<typeof ballotPrintOptionsSchema>;
 
-export interface CreatedBallotBatch {
-  batch: BallotBatchSummary;
-  snapshot: BallotBatchSnapshot;
-  logoUrl: string | null;
-  decisionUrl: string;
-}
+/** A batch without the proposals it printed. */
+export const ballotBatchSummarySchema = z.object({
+  id: z.uuid(),
+  processInstanceId: z.uuid(),
+  firstSheetNumber: z.int(),
+  lastSheetNumber: z.int(),
+  categoryName: z.string().nullable(),
+  locale: z.string(),
+  createdAt: z.string().nullable(),
+  voidedAt: z.string().nullable(),
+  printedByProfileId: z.uuid().nullable(),
+});
+
+export type BallotBatchSummary = z.infer<typeof ballotBatchSummarySchema>;
+
+export const createdBallotBatchSchema = z.object({
+  batch: ballotBatchSummarySchema,
+  snapshot: ballotBatchSnapshotSchema,
+  logoUrl: z.string().nullable(),
+  decisionUrl: z.string(),
+});
+
+export type CreatedBallotBatch = z.infer<typeof createdBallotBatchSchema>;
+
+export type BallotCategory = BallotPrintOptions['categories'][number];
