@@ -1,4 +1,8 @@
-import { type DbClient, db as defaultDb } from '@op/db/client';
+import {
+  type DbClient,
+  type TransactionType,
+  db as defaultDb,
+} from '@op/db/client';
 import { profiles } from '@op/db/schema';
 import { randomUUID } from 'crypto';
 import { inArray } from 'drizzle-orm';
@@ -102,4 +106,62 @@ export const generateUniqueProfileSlug = async ({
   }
 
   return finalSlug;
+};
+
+// How many slugs a writer tries before giving up. Every retry regenerates
+// against the rows the race's winner has committed by then, so one retry
+// normally suffices; the bound only guards against a pathological storm.
+const SLUG_WRITE_ATTEMPTS = 3;
+
+const isProfileSlugCollision = (value: unknown): boolean =>
+  typeof value === 'object' &&
+  value !== null &&
+  'code' in value &&
+  value.code === '23505' &&
+  'constraint_name' in value &&
+  value.constraint_name === 'profiles_slug_unique';
+
+// The driver's error usually arrives wrapped (DrizzleQueryError.cause), so
+// check the error itself and one level of cause.
+const isProfileSlugCollisionError = (error: unknown): boolean =>
+  isProfileSlugCollision(error) ||
+  (error instanceof Error && isProfileSlugCollision(error.cause));
+
+/**
+ * Generates a unique profile slug for `name` and runs `write` with it,
+ * retrying with a freshly generated slug when the write loses the race on
+ * `profiles_slug_unique`.
+ *
+ * `generateUniqueProfileSlug` checks existing rows before returning, but two
+ * concurrent writers deriving a slug from the same name pass that check
+ * together and one insert fails with Postgres error 23505. Every profile
+ * write that stores a generated slug goes through this wrapper so the loser
+ * retries instead of failing.
+ *
+ * Each attempt runs `write` in its own transaction on `db`. When `db` is
+ * already a transaction that nests as a savepoint, so a lost race rolls back
+ * only the attempt and the caller's transaction stays usable.
+ */
+export const withUniqueProfileSlug = async <T>({
+  name,
+  db = defaultDb,
+  write,
+}: {
+  name: string;
+  db?: DbClient;
+  write: (args: { slug: string; tx: TransactionType }) => Promise<T>;
+}): Promise<T> => {
+  for (let attempt = 1; ; attempt++) {
+    const slug = await generateUniqueProfileSlug({ name, db });
+    try {
+      return await db.transaction(async (tx) => write({ slug, tx }));
+    } catch (error) {
+      if (
+        attempt >= SLUG_WRITE_ATTEMPTS ||
+        !isProfileSlugCollisionError(error)
+      ) {
+        throw error;
+      }
+    }
+  }
 };

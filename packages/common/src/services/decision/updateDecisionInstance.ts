@@ -15,7 +15,7 @@ import { permission } from 'access-zones';
 
 import { CommonError, NotFoundError, UnauthorizedError } from '../../utils';
 import { assertProfileAccess, assertProfileAdmin } from '../assert';
-import { generateUniqueProfileSlug } from '../profile/utils';
+import { withUniqueProfileSlug } from '../profile/utils';
 import { assertVoterCostField } from './assertVoterCostField';
 import { createTransitionsForProcess } from './createTransitionsForProcess';
 import {
@@ -282,10 +282,17 @@ async function updateDecisionProfile({
 
   // Drafts keep their UUID slug; publishing locks in a name-based one.
   if (isBeingPublished) {
-    profileUpdate.slug = await generateUniqueProfileSlug({
+    await withUniqueProfileSlug({
       name: `decision-${instanceName}`,
       db: tx,
+      write: async ({ slug, tx: attemptTx }) => {
+        await attemptTx
+          .update(profiles)
+          .set({ ...profileUpdate, slug })
+          .where(eq(profiles.id, profileId));
+      },
     });
+    return;
   }
 
   if (Object.keys(profileUpdate).length > 0) {

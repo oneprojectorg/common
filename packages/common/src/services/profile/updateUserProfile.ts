@@ -8,7 +8,7 @@ import {
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
-import { generateUniqueProfileSlug } from './utils';
+import { withUniqueProfileSlug } from './utils';
 
 const textOrNull = (value: string | null | undefined): string | null =>
   value?.trim() || null;
@@ -74,25 +74,28 @@ export const updateUserProfile = async ({
   } else {
     // Create new profile for user
     if (Object.keys(profileData).length > 0) {
-      const slug = await generateUniqueProfileSlug({
+      const newProfile = await withUniqueProfileSlug({
         name: name || currentUser.name || 'Unnamed User',
+        db: dbClient,
+        write: async ({ slug, tx }) => {
+          const [profile] = await tx
+            .insert(profiles)
+            .values({
+              type: EntityType.INDIVIDUAL,
+              name: name || currentUser.name || 'Unnamed User',
+              slug,
+              bio: textOrNull(bio),
+              email,
+              website,
+            })
+            .returning();
+
+          if (!profile) {
+            throw new Error('Failed to create profile');
+          }
+          return profile;
+        },
       });
-
-      const [newProfile] = await dbClient
-        .insert(profiles)
-        .values({
-          type: EntityType.INDIVIDUAL,
-          name: name || currentUser.name || 'Unnamed User',
-          slug,
-          bio: textOrNull(bio),
-          email,
-          website,
-        })
-        .returning();
-
-      if (!newProfile) {
-        throw new Error('Failed to create profile');
-      }
 
       // Update user's profileId and currentProfileId to point to the new profile
       await dbClient
