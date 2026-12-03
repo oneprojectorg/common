@@ -1,8 +1,5 @@
 import { smsAnalyticsDistinctId } from '@op/analytics/sms';
-import {
-  SMS_BALLOT_NEEDS_DECISION_MESSAGE,
-  parsePhoneNumber,
-} from '@op/common';
+import { parsePhoneNumber } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { createDecisionPhoneNumber } from '@op/common/testing/data';
 import { TestPhoneAuthDataManager } from '@op/common/testing/helpers';
@@ -288,7 +285,7 @@ describe('handleTwilioInboundWebhookRequest', () => {
     expect(inngest.send).not.toHaveBeenCalled();
   });
 
-  it('given LIST from a confirmed number with no ballot, when handled, then the webhook returns the needs-decision reply itself', async ({
+  it('given LIST from a confirmed number, when handled, then it acknowledges and forwards because the summary cleanup may write the draft', async ({
     task,
     onTestFinished,
   }) => {
@@ -307,11 +304,15 @@ describe('handleTwilioInboundWebhookRequest', () => {
       url: URL,
     });
 
-    expect(response.status).toBe(200);
-    expect(response.body).toBe(
-      `<Response><Message>${SMS_BALLOT_NEEDS_DECISION_MESSAGE}</Message></Response>`,
+    expect(response).toEqual({
+      status: 200,
+      body: '<Response><Message>Just a moment...</Message></Response>',
+    });
+    expect(inngest.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ keyword: 'list' }),
+      }),
     );
-    expect(inngest.send).not.toHaveBeenCalled();
   });
 
   it('given free text from a confirmed number with the flag on, when handled, then the webhook returns the help reply itself', async ({

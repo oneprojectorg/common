@@ -152,6 +152,31 @@ export const handleTwilioInboundWebhookRequest = async ({
       messageSid: message.messageSid,
       keyword,
     });
+    // The pipeline never runs for this message, so its parse and reply
+    // captures happen here. The reply status says TwiML was returned, not
+    // that Twilio delivered it; the dedupe uuid absorbs Twilio retries.
+    await trackSmsEvent({
+      distinctId: typeof authUserId === 'string' ? authUserId : null,
+      event: 'sms_command_parsed',
+      properties: {
+        keyword: keyword ?? 'free_text',
+        has_argument: argument !== null,
+        decision,
+      },
+      dedupeKey: `${message.messageSid}:sms_command_parsed`,
+    });
+    await trackSmsEvent({
+      distinctId: typeof authUserId === 'string' ? authUserId : null,
+      event: 'sms_reply_sent',
+      properties: {
+        purpose: 'answer an SMS command',
+        status: 'twiml_returned',
+        retryable: null,
+        reason: null,
+        provider_message_id: null,
+      },
+      dedupeKey: `${message.messageSid}:sms_reply_sent`,
+    });
     return { status: 200, body: syncReply };
   }
 
@@ -197,16 +222,17 @@ export const handleTwilioInboundWebhookRequest = async ({
 // The keywords whose replies write nothing, so the webhook can answer
 // them without the pipeline. Texted proposal codes are picks; free text
 // without codes is an address or help, and only help is read-only.
-// PROPOSALS and MORE are deliberately absent: they retarget the chat
-// session and advance its page cursor, and those writes must stay behind
-// the pipeline's per-sender queue (a synchronous browse could land ahead
-// of queued picks and steer them to the wrong decision) and behind its
-// per-MessageSid event id (a Twilio retry must not advance the cursor
-// twice and skip a page).
+// Deliberately absent, because their writes must stay behind the
+// pipeline's per-sender queue and per-MessageSid event id:
+// - PROPOSALS and MORE retarget the chat session and advance its page
+//   cursor (a synchronous browse could land ahead of queued picks and
+//   steer them to the wrong decision; a Twilio retry could advance the
+//   cursor twice and skip a page).
+// - LIST and DONE summarize the draft through getDraftPicks, whose
+//   cleanup rewrites the draft when a picked proposal was deleted, and
+//   that rewrite can erase a concurrently queued pick.
 const READ_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
   'show',
-  'list',
-  'done',
   'info',
   'info-help',
 ]);
