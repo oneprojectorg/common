@@ -195,7 +195,7 @@ interface DatePickerButtonProps extends PickerLocaleProps, PickerNumeralsProps {
   errorMessage?: React.ReactNode;
   /** Button text while no date is selected. */
   placeholder?: string;
-  /** Accessible name of the calendar popup, and of the read-only field when there is no `label`. */
+  /** Accessible name of the calendar popup, and of the field when there is no `label`. */
   calendarLabel?: string;
   disabled?: boolean;
   /** Shows the value as a fixed record: renders a read-only text field in place of the button, so it stays focusable and is announced as read-only. */
@@ -230,6 +230,8 @@ function DatePickerButton({
 }: DatePickerButtonProps) {
   const reactId = React.useId();
   const buttonId = id ?? reactId;
+  const labelId = `${buttonId}-label`;
+  const valueId = `${buttonId}-value`;
 
   const [open, setOpen] = React.useState(false);
   const date = isValidDate(value) ? value : undefined;
@@ -243,7 +245,7 @@ function DatePickerButton({
       className={cn('flex flex-col gap-1', className)}
     >
       {label ? (
-        <FieldLabel htmlFor={buttonId}>
+        <FieldLabel id={labelId} htmlFor={buttonId}>
           {label}
           {required ? <RequiredAsterisk /> : null}
         </FieldLabel>
@@ -261,12 +263,18 @@ function DatePickerButton({
         />
       ) : (
         <Popover open={open} onOpenChange={setOpen}>
+          {label ? null : (
+            <span id={labelId} hidden>
+              {calendarLabel}
+            </span>
+          )}
           <PopoverTrigger
             render={
               <Button
                 id={buttonId}
                 variant="outline"
                 disabled={disabled}
+                aria-labelledby={`${labelId} ${valueId}`}
                 aria-invalid={errorMessage ? true : undefined}
                 className={cn(
                   'justify-start font-normal',
@@ -276,7 +284,7 @@ function DatePickerButton({
             }
           >
             <LuCalendar />
-            {valueText || <span>{placeholder}</span>}
+            <span id={valueId}>{valueText || placeholder}</span>
           </PopoverTrigger>
           {/* Portaled outside the .sense scope — re-scope so sense tokens apply. */}
           <PopoverContent

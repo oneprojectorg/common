@@ -83,4 +83,39 @@ describe('DateRangePicker trigger text', () => {
       'Phase dates',
     );
   });
+
+  it('names the trigger and its dates when there is no label', () => {
+    render(
+      <DateRangePicker
+        locale={enUS}
+        calendarLabel="Phase dates"
+        value={{ from: jan12, to: feb8 }}
+      />,
+    );
+
+    expect(getAccessibleName(container.querySelector('button'))).toMatch(
+      /^Phase dates Jan 12\s–\sFeb 8, 2026$/,
+    );
+  });
+
+  it('names the trigger with the label and its dates', () => {
+    render(
+      <DateRangePicker
+        locale={enUS}
+        label="Voting"
+        value={{ from: jan12, to: feb8 }}
+      />,
+    );
+
+    expect(getAccessibleName(container.querySelector('button'))).toMatch(
+      /^Voting Jan 12\s–\sFeb 8, 2026$/,
+    );
+  });
 });
+
+function getAccessibleName(element: Element | null) {
+  return (element?.getAttribute('aria-labelledby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent)
+    .join(' ');
+}

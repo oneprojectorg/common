@@ -74,7 +74,6 @@ function DateRangePicker({
 
   const range = validRange(value);
   const rangeText = formatRange(range, locale, numerals);
-  const fallbackName = label ? undefined : calendarLabel;
   const describedBy =
     [description ? descriptionId : null, errorMessage ? errorId : null]
       .filter(Boolean)
@@ -101,17 +100,22 @@ function DateRangePicker({
           required={required}
           aria-invalid={errorMessage ? true : undefined}
           aria-describedby={describedBy}
-          aria-label={fallbackName}
+          aria-label={label ? undefined : calendarLabel}
         />
       ) : (
         <Popover open={open} onOpenChange={setOpen}>
+          {label ? null : (
+            <span id={labelId} hidden>
+              {calendarLabel}
+            </span>
+          )}
           <PopoverTrigger
             render={
               <Button
                 id={controlId}
                 variant="outline"
                 disabled={disabled}
-                aria-labelledby={label ? `${labelId} ${valueId}` : undefined}
+                aria-labelledby={`${labelId} ${valueId}`}
                 aria-describedby={describedBy}
                 aria-invalid={errorMessage ? true : undefined}
                 className={cn(
@@ -126,8 +130,7 @@ function DateRangePicker({
           </PopoverTrigger>
           <PopoverContent
             align="start"
-            aria-labelledby={label ? labelId : undefined}
-            aria-label={fallbackName}
+            aria-labelledby={labelId}
             className="w-auto p-0"
           >
             <Calendar
