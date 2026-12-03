@@ -133,22 +133,17 @@ export function usePhaseDraft({
       // Rules edited during the save keep the field; the sent ones among them are spent too.
       return { ...spent, rules: dropSavedRules(spent.rules, sentRules) };
     };
+    const data = {
+      ...('window' in sentDraft && edited.window),
+      ...('rules' in sentDraft && { rules: edited.rules }),
+      ...('form' in sentDraft && { proposalTemplate: edited.form ?? null }),
+    };
     storeSent(key, sentDraft);
     savePhase
       .mutateAsync({
         phaseId: rowId,
         ...('name' in sentDraft && { name: edited.name }),
-        ...(('window' in sentDraft ||
-          'rules' in sentDraft ||
-          'form' in sentDraft) && {
-          data: {
-            ...('window' in sentDraft && edited.window),
-            ...('rules' in sentDraft && { rules: edited.rules }),
-            ...('form' in sentDraft && {
-              proposalTemplate: edited.form ?? null,
-            }),
-          },
-        }),
+        ...(Object.keys(data).length > 0 && { data }),
       })
       .then(
         // Unlike mutate's callbacks, this runs after the page has closed too.
