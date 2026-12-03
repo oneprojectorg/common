@@ -40,11 +40,7 @@ export const Range: Story = {
   },
 };
 
-/**
- * `selection="complete"`: each opening starts a fresh range, and `onChange`
- * runs once both days are picked, then the popover closes. Pick one day twice
- * for a one-day range. With no range yet, it opens on `defaultMonth`.
- */
+/** Commits only a whole range, and opens on `defaultMonth` while empty. */
 export const CompleteSelection: Story = {
   render: function CompleteSelection() {
     const [range, setRange] = useState<DateRange | undefined>();

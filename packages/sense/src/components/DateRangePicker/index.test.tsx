@@ -4,7 +4,7 @@ import { ar, enUS } from 'react-day-picker/locale';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { DateRangePicker } from './index';
+import { DateRangePicker, type DateRangePickerProps } from './index';
 
 const jan12 = new Date(2026, 0, 12);
 const feb8 = new Date(2026, 1, 8);
@@ -122,15 +122,10 @@ function getAccessibleName(element: Element | null) {
 
 describe('DateRangePicker complete selection', () => {
   it('waits for both days, orders them and closes', () => {
-    const onChange = vi.fn();
-    render(
-      <DateRangePicker
-        locale={enUS}
-        selection="complete"
-        value={{ from: jan12, to: feb8 }}
-        onChange={onChange}
-      />,
-    );
+    const onChange = renderPicker({
+      selection: 'complete',
+      value: { from: jan12, to: feb8 },
+    });
 
     openPicker();
     clickDay('1/25/2026');
@@ -147,15 +142,10 @@ describe('DateRangePicker complete selection', () => {
   });
 
   it('starts a fresh range each time it opens', () => {
-    const onChange = vi.fn();
-    render(
-      <DateRangePicker
-        locale={enUS}
-        selection="complete"
-        value={{ from: jan12, to: feb8 }}
-        onChange={onChange}
-      />,
-    );
+    const onChange = renderPicker({
+      selection: 'complete',
+      value: { from: jan12, to: feb8 },
+    });
 
     openPicker();
     clickDay('1/20/2026');
@@ -167,15 +157,10 @@ describe('DateRangePicker complete selection', () => {
   });
 
   it('commits a one-day range when the same day is picked twice', () => {
-    const onChange = vi.fn();
-    render(
-      <DateRangePicker
-        locale={enUS}
-        selection="complete"
-        onChange={onChange}
-        defaultMonth={jan12}
-      />,
-    );
+    const onChange = renderPicker({
+      selection: 'complete',
+      defaultMonth: jan12,
+    });
 
     openPicker();
     clickDay('1/20/2026');
@@ -188,14 +173,7 @@ describe('DateRangePicker complete selection', () => {
   });
 
   it('reports every click in live selection', () => {
-    const onChange = vi.fn();
-    render(
-      <DateRangePicker
-        locale={enUS}
-        onChange={onChange}
-        defaultMonth={jan12}
-      />,
-    );
+    const onChange = renderPicker({ defaultMonth: jan12 });
 
     openPicker();
     clickDay('1/20/2026');
@@ -227,6 +205,12 @@ describe('DateRangePicker outside labelling', () => {
     expect(trigger?.getAttribute('aria-describedby')).toBe('outside-hint');
   });
 });
+
+function renderPicker(props: Partial<DateRangePickerProps>) {
+  const onChange = vi.fn();
+  render(<DateRangePicker locale={enUS} onChange={onChange} {...props} />);
+  return onChange;
+}
 
 function openPicker() {
   const trigger = container.querySelector('button');

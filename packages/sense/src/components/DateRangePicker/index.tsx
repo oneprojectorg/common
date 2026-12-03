@@ -48,7 +48,7 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   defaultMonth?: Date;
   /** Ids of a label outside the picker. It names the trigger and the popup in place of `label`. */
   'aria-labelledby'?: string;
-  /** Ids of hints outside the picker, announced with the trigger alongside `description` and `errorMessage`. */
+  /** Ids of hints outside the picker, announced with the trigger. */
   'aria-describedby'?: string;
   id?: string;
   className?: string;
@@ -96,6 +96,7 @@ function DateRangePicker({
   const rangeText = formatRange(range, locale, numerals);
   const shownRange = pendingStart ? { from: pendingStart } : range;
   const nameId = labelledBy ?? labelId;
+  const hasName = Boolean(label || labelledBy);
   const describedBy =
     [
       outsideDescribedBy,
@@ -119,9 +120,7 @@ function DateRangePicker({
       setPendingStart(day);
       return;
     }
-    const [from, to] =
-      day < pendingStart ? [day, pendingStart] : [pendingStart, day];
-    onChange?.({ from, to });
+    onChange?.(next);
     handleOpenChange(false);
   };
 
@@ -147,11 +146,11 @@ function DateRangePicker({
           aria-invalid={errorMessage ? true : undefined}
           aria-describedby={describedBy}
           aria-labelledby={labelledBy}
-          aria-label={label || labelledBy ? undefined : calendarLabel}
+          aria-label={hasName ? undefined : calendarLabel}
         />
       ) : (
         <Popover open={open} onOpenChange={handleOpenChange}>
-          {label || labelledBy ? null : (
+          {hasName ? null : (
             <span id={labelId} hidden>
               {calendarLabel}
             </span>
@@ -192,7 +191,9 @@ function DateRangePicker({
               dir={dir}
             />
             <p className="sr-only" aria-live="polite">
-              {formatRange(shownRange, locale, numerals)}
+              {pendingStart
+                ? formatRange(shownRange, locale, numerals)
+                : rangeText}
             </p>
           </PopoverContent>
         </Popover>
