@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  getLockedPhaseIds,
   isPhaseDated,
   reflowPhaseDates,
-  reorderBlockFor,
 } from './phaseReorder';
 
 const at = (date: string) => `${date}T12:00:00.000Z`;
@@ -210,102 +210,39 @@ describe('isPhaseDated', () => {
   });
 });
 
-describe('reorderBlockFor', () => {
-  const before = ['collect', 'review', 'vote', 'develop', 'results'];
+describe('getLockedPhaseIds', () => {
+  const phases = ['collect', 'review', 'vote', 'results'].map((phaseId) => ({
+    phaseId,
+  }));
 
   it.each([
     {
-      case: 'allows an unchanged order',
-      after: before,
-      movedId: 'collect',
-      currentPhaseId: 'vote',
-      expected: null,
-    },
-    {
-      case: 'allows any move on a draft except past the results phase',
-      after: ['vote', 'collect', 'review', 'develop', 'results'],
-      movedId: 'vote',
+      case: 'locks only the results phase on a draft',
       currentPhaseId: null,
-      expected: null,
+      resultsPhaseId: 'results',
+      expected: ['results'],
     },
     {
-      case: 'refuses moving the results phase',
-      after: ['collect', 'review', 'vote', 'results', 'develop'],
-      movedId: 'results',
-      currentPhaseId: null,
-      expected: { reason: 'resultsPhase', phaseId: 'results' },
-    },
-    {
-      case: 'refuses dropping a phase after the results phase',
-      after: ['collect', 'review', 'vote', 'results', 'develop'],
-      movedId: 'develop',
-      currentPhaseId: null,
-      expected: {
-        reason: 'afterResultsPhase',
-        phaseId: 'develop',
-        resultsPhaseId: 'results',
-      },
-    },
-    {
-      case: 'allows a move after the current phase on a live process',
-      after: ['collect', 'review', 'develop', 'vote', 'results'],
-      movedId: 'develop',
+      case: 'locks every phase up to the current one, and results',
       currentPhaseId: 'review',
-      expected: null,
+      resultsPhaseId: 'results',
+      expected: ['collect', 'review', 'results'],
     },
     {
-      case: 'refuses moving the current phase',
-      after: ['collect', 'vote', 'review', 'develop', 'results'],
-      movedId: 'review',
-      currentPhaseId: 'review',
-      expected: { reason: 'currentPhase', phaseId: 'review' },
-    },
-    {
-      case: 'refuses moving a past phase',
-      after: ['review', 'vote', 'collect', 'develop', 'results'],
-      movedId: 'collect',
-      currentPhaseId: 'vote',
-      expected: { reason: 'pastPhase', phaseId: 'collect' },
-    },
-    {
-      case: 'refuses dropping a phase at or before the current phase',
-      after: ['collect', 'develop', 'review', 'vote', 'results'],
-      movedId: 'develop',
-      currentPhaseId: 'review',
-      expected: {
-        reason: 'beforeCurrentPhase',
-        phaseId: 'develop',
-        currentPhaseId: 'review',
-      },
-    },
-    {
-      case: 'fails closed when the current phase is not in the order',
-      after: ['collect', 'review', 'develop', 'vote', 'results'],
-      movedId: 'develop',
+      case: 'locks only results when the current phase is missing',
       currentPhaseId: 'gone',
-      expected: { reason: 'currentPhaseMissing', phaseId: 'develop' },
+      resultsPhaseId: 'results',
+      expected: ['results'],
     },
-  ])('$case', ({ after, movedId, currentPhaseId, expected }) => {
-    expect(
-      reorderBlockFor({
-        before,
-        after,
-        movedId,
-        currentPhaseId,
-        resultsPhaseId: 'results',
-      }),
-    ).toEqual(expected);
-  });
-
-  it('works without a results phase', () => {
-    expect(
-      reorderBlockFor({
-        before: ['a', 'b', 'c'],
-        after: ['a', 'c', 'b'],
-        movedId: 'c',
-        currentPhaseId: 'a',
-        resultsPhaseId: null,
-      }),
-    ).toBeNull();
+    {
+      case: 'locks only started phases without a results phase',
+      currentPhaseId: 'review',
+      resultsPhaseId: null,
+      expected: ['collect', 'review'],
+    },
+  ])('$case', ({ currentPhaseId, resultsPhaseId, expected }) => {
+    expect([
+      ...getLockedPhaseIds({ phases, currentPhaseId, resultsPhaseId }),
+    ]).toEqual(expected);
   });
 });

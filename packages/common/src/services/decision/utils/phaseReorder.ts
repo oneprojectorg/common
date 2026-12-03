@@ -1,4 +1,4 @@
-import { getStartedPhasesChange, isOrderKept } from './phaseOrder';
+import { getPhaseIndex } from './phaseOrder';
 
 /**
  * Whether a phase's end day belongs to the phase. Inclusive: the next phase
@@ -14,14 +14,6 @@ export interface PhaseDates {
   startDate?: string;
   endDate?: string;
 }
-
-export type PhaseReorderBlock =
-  | { reason: 'currentPhase'; phaseId: string }
-  | { reason: 'pastPhase'; phaseId: string }
-  | { reason: 'beforeCurrentPhase'; phaseId: string; currentPhaseId: string }
-  | { reason: 'currentPhaseMissing'; phaseId: string }
-  | { reason: 'resultsPhase'; phaseId: string }
-  | { reason: 'afterResultsPhase'; phaseId: string; resultsPhaseId: string };
 
 /**
  * The dates `phases` would have in the order given. The first `keepLeading`
@@ -78,53 +70,30 @@ export function reflowPhaseDates<Phase extends PhaseDates>({
 }
 
 /**
- * Why moving `movedId` from the order `before` to `after` is refused, or null
- * when it is allowed. Phases up to the current one have started and keep their
- * places; a results phase stays last. A draft passes `currentPhaseId: null`.
+ * The phases a reorder leaves in place: every phase up to the current one has
+ * started, and a results phase stays last. A draft passes `currentPhaseId:
+ * null`. A current phase missing from `phases` locks none before it.
  */
-export function reorderBlockFor({
-  before,
-  after,
-  movedId,
+export function getLockedPhaseIds({
+  phases,
   currentPhaseId,
   resultsPhaseId,
 }: {
-  before: readonly string[];
-  after: readonly string[];
-  movedId: string;
+  phases: readonly { phaseId: string }[];
   currentPhaseId: string | null;
   resultsPhaseId: string | null;
-}): PhaseReorderBlock | null {
-  if (isOrderKept({ before, after })) {
-    return null;
-  }
+}): Set<string> {
+  const currentIndex =
+    currentPhaseId === null ? -1 : getPhaseIndex({ phases }, currentPhaseId);
 
-  if (resultsPhaseId !== null) {
-    if (movedId === resultsPhaseId) {
-      return { reason: 'resultsPhase', phaseId: movedId };
-    }
-    if (after.at(-1) !== resultsPhaseId) {
-      return { reason: 'afterResultsPhase', phaseId: movedId, resultsPhaseId };
-    }
-  }
-
-  const change = getStartedPhasesChange({ before, after, currentPhaseId });
-  if (change === 'kept' || currentPhaseId === null) {
-    return null;
-  }
-  if (change === 'currentPhaseMissing') {
-    return { reason: 'currentPhaseMissing', phaseId: movedId };
-  }
-
-  const currentIndex = before.indexOf(currentPhaseId);
-  const movedFrom = before.indexOf(movedId);
-  if (movedFrom === currentIndex) {
-    return { reason: 'currentPhase', phaseId: movedId };
-  }
-  if (movedFrom !== -1 && movedFrom < currentIndex) {
-    return { reason: 'pastPhase', phaseId: movedId };
-  }
-  return { reason: 'beforeCurrentPhase', phaseId: movedId, currentPhaseId };
+  return new Set(
+    phases
+      .filter(
+        ({ phaseId }, index) =>
+          index <= currentIndex || phaseId === resultsPhaseId,
+      )
+      .map(({ phaseId }) => phaseId),
+  );
 }
 
 export function isPhaseDated<Phase extends PhaseDates>(

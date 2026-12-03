@@ -64,13 +64,13 @@ export {
   STARTED_PHASES_LOCKED,
   getPhaseIndex,
   getPreviousPhases,
+  getStartedPhasesChange,
   isPhaseAtOrBefore,
 } from './services/decision/utils/phaseOrder';
 export {
+  getLockedPhaseIds,
   isPhaseDated,
   reflowPhaseDates,
-  reorderBlockFor,
-  type PhaseReorderBlock,
 } from './services/decision/utils/phaseReorder';
 export {
   getPhaseProposalTemplate,
