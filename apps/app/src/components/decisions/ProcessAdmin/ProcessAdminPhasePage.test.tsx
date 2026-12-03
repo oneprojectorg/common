@@ -1013,7 +1013,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.queryByRole('switch', { name: 'Blind review' })).toBeNull();
 
     fireEvent.click(
-      screen.getByRole('switch', { name: 'Private submissions' }),
+      screen.getByRole('switch', { name: 'Hide proposals by default' }),
     );
     fireEvent.click(saveButton());
 
@@ -1122,7 +1122,9 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [{ ...review, rules: { proposals: { submit: true } } }];
     renderPage('a1b2c3d4');
 
-    const hidden = screen.getByRole('switch', { name: 'Private submissions' });
+    const hidden = screen.getByRole('switch', {
+      name: 'Hide proposals by default',
+    });
     fireEvent.click(hidden);
     expect(saveButton().hasAttribute('disabled')).toBe(false);
 
@@ -1146,7 +1148,7 @@ describe('ProcessAdminPhasePage', () => {
 
   it.each([
     {
-      name: 'Private submissions',
+      name: 'Hide proposals by default',
       rules: { proposals: { submit: true, defaults: { hidden: false } } },
       confirms: false,
     },
@@ -1196,7 +1198,7 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     fireEvent.click(
-      screen.getByRole('switch', { name: 'Private submissions' }),
+      screen.getByRole('switch', { name: 'Hide proposals by default' }),
     );
     fireEvent.click(
       screen.getByRole('switch', { name: 'Edit after submitting' }),
@@ -1240,7 +1242,7 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(screen.queryByRole('switch', { name: 'Blind review' })).toBeNull();
     fireEvent.click(
-      screen.getByRole('switch', { name: 'Private submissions' }),
+      screen.getByRole('switch', { name: 'Hide proposals by default' }),
     );
     fireEvent.click(saveButton());
 
@@ -1287,7 +1289,7 @@ describe('ProcessAdminPhasePage', () => {
 
       expect(screen.getAllByRole('switch')).toHaveLength(4);
       for (const name of [
-        'Private submissions',
+        'Hide proposals by default',
         'Edit after submitting',
         'Blind review',
         'Revision requests',

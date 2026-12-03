@@ -2258,8 +2258,6 @@
       "adminSearchError": "Impossible de rechercher des personnes. Réessayez.",
       "phaseOptionsTitle": "Options",
       "phaseOption": {
-        "privateSubmissions": "Soumissions privées",
-        "privateSubmissionsDescription": "Seuls les organisateurs voient ce que les gens envoient.",
         "editAfterSubmitting": "Modifier après l’envoi",
         "editAfterSubmittingDescription": "Les auteurs peuvent faire des modifications jusqu’à la clôture de la phase.",
         "blindReview": "Évaluation à l’aveugle",

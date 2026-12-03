@@ -2258,8 +2258,6 @@
       "adminSearchError": "No se pudo realizar la búsqueda. Inténtalo de nuevo.",
       "phaseOptionsTitle": "Opciones",
       "phaseOption": {
-        "privateSubmissions": "Envíos privados",
-        "privateSubmissionsDescription": "Solo los organizadores ven lo que la gente envía.",
         "editAfterSubmitting": "Editar después de enviar",
         "editAfterSubmittingDescription": "Los autores pueden hacer cambios hasta que cierre la fase.",
         "blindReview": "Revisión ciega",

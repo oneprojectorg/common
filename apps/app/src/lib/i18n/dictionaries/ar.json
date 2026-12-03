@@ -2258,8 +2258,6 @@
       "adminSearchError": "تعذّر البحث عن الأشخاص. حاول مرة أخرى.",
       "phaseOptionsTitle": "الخيارات",
       "phaseOption": {
-        "privateSubmissions": "مشاركات خاصة",
-        "privateSubmissionsDescription": "لا يرى ما يرسله الناس إلا المنظمون.",
         "editAfterSubmitting": "التعديل بعد الإرسال",
         "editAfterSubmittingDescription": "يمكن للمؤلفين إجراء تعديلات حتى تنتهي المرحلة.",
         "blindReview": "مراجعة عمياء",

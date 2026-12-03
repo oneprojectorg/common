@@ -2258,8 +2258,6 @@
       "adminSearchError": "Nem sikerült személyeket keresni. Próbálja újra.",
       "phaseOptionsTitle": "Beállítások",
       "phaseOption": {
-        "privateSubmissions": "Privát beküldések",
-        "privateSubmissionsDescription": "A beküldött anyagokat csak a szervezők látják.",
         "editAfterSubmitting": "Szerkesztés beküldés után",
         "editAfterSubmittingDescription": "A szerzők a szakasz lezárásáig módosíthatnak.",
         "blindReview": "Vak értékelés",

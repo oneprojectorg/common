@@ -2258,8 +2258,6 @@
       "adminSearchError": "Could not search for people. Try again.",
       "phaseOptionsTitle": "Options",
       "phaseOption": {
-        "privateSubmissions": "Private submissions",
-        "privateSubmissionsDescription": "Only organizers see what people send in.",
         "editAfterSubmitting": "Edit after submitting",
         "editAfterSubmittingDescription": "Authors can revise until the phase closes.",
         "blindReview": "Blind review",

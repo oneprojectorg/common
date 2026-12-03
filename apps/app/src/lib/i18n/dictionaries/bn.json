@@ -2258,8 +2258,6 @@
       "adminSearchError": "লোকজন খোঁজা যায়নি। আবার চেষ্টা করুন।",
       "phaseOptionsTitle": "বিকল্প",
       "phaseOption": {
-        "privateSubmissions": "ব্যক্তিগত জমা",
-        "privateSubmissionsDescription": "মানুষ যা পাঠায় তা কেবল আয়োজকরাই দেখতে পান।",
         "editAfterSubmitting": "জমা দেওয়ার পরে সম্পাদনা",
         "editAfterSubmittingDescription": "পর্যায় শেষ না হওয়া পর্যন্ত লেখকরা পরিবর্তন করতে পারেন।",
         "blindReview": "অন্ধ পর্যালোচনা",
