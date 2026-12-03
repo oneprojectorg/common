@@ -66,9 +66,8 @@ interface FieldCardProps {
   disabledTypes?: FieldType[];
   /** The types the type select offers; every type when left out. */
   fieldTypes?: FieldType[];
-  /** Shows a Confidential switch when given. */
-  isConfidential?: boolean;
-  onUpdateConfidential?: (fieldId: string, isConfidential: boolean) => void;
+  /** Shows the Confidential setting, not yet available. */
+  offersConfidential?: boolean;
   isNew?: boolean;
   onNewComplete?: (fieldId: string) => void;
 }
@@ -102,8 +101,7 @@ export function FieldCard({
   onChangeFieldType,
   disabledTypes,
   fieldTypes,
-  isConfidential = false,
-  onUpdateConfidential,
+  offersConfidential = false,
   isNew,
   onNewComplete,
 }: FieldCardProps) {
@@ -112,6 +110,7 @@ export function FieldCard({
   const fieldNameRef = useRef<HTMLInputElement>(null);
   const requiredToggleId = useId();
   const confidentialToggleId = useId();
+  const confidentialHintId = useId();
 
   // Scroll newly added fields into view and auto-focus the name input
   useEffect(() => {
@@ -132,9 +131,10 @@ export function FieldCard({
   // value → label map so base-ui `SelectValue` shows the type label, not the
   // raw stored type key.
   const typeOptions = fieldTypes
-    ? FIELD_TYPE_OPTIONS.filter(
-        (opt) => fieldTypes.includes(opt.type) || opt.type === field.fieldType,
-      )
+    ? [...new Set([...fieldTypes, field.fieldType])].map((type) => ({
+        type,
+        labelKey: FIELD_TYPE_REGISTRY[type].labelKey,
+      }))
     : FIELD_TYPE_OPTIONS;
   const typeItems = Object.fromEntries(
     typeOptions.map((opt) => [opt.type, t(opt.labelKey)]),
@@ -292,20 +292,19 @@ export function FieldCard({
               aria-label={t('decisions.processBuilder.requiredLabel')}
             />
           </Field>
-          {onUpdateConfidential && (
+          {offersConfidential && (
             <Field orientation="horizontal" className="w-auto">
               <Switch
                 id={confidentialToggleId}
-                checked={isConfidential}
-                onCheckedChange={(isSelected) =>
-                  onUpdateConfidential(field.id, isSelected)
-                }
+                checked={false}
+                disabled
+                aria-describedby={confidentialHintId}
               />
               <FieldContent>
                 <FieldLabel htmlFor={confidentialToggleId}>
                   {t('decisions.processBuilder.confidentialLabel')}
                 </FieldLabel>
-                <FieldDescription>
+                <FieldDescription id={confidentialHintId}>
                   {t('decisions.processBuilder.confidentialDescription')}
                 </FieldDescription>
               </FieldContent>
