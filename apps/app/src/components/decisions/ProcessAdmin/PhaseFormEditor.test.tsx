@@ -271,6 +271,19 @@ describe('PhaseFormEditor', () => {
     );
   });
 
+  it('keeps focus on the switch when a just-added budget is turned off and on', () => {
+    renderEditor();
+
+    addField('Amount');
+    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
+
+    expect(lastForm()?.['x-field-order']).toEqual(['title', 'budget']);
+    expect(document.activeElement).toBe(
+      screen.getByRole('switch', { name: /^Use as budget/ }),
+    );
+  });
+
   it('makes an amount the budget once the budget is gone, and says so', () => {
     renderEditor({ initial: twoAmounts });
 
