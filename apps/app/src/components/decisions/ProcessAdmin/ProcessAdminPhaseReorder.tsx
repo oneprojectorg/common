@@ -48,6 +48,9 @@ export function ProcessAdminPhaseReorder({
   const { leading, movable, trailing } = splitLocked({ phases: shown, locked });
   const cards = renderCards(shown);
   const cardOf = (phase: StoredPhase) => cards[shown.indexOf(phase)];
+  const renderLockedItem = (phase: StoredPhase) => (
+    <li key={phase.id}>{cardOf(phase)}</li>
+  );
   const nameOf = (id: string | number) =>
     shown.find((phase) => phase.id === String(id))?.name || t('unnamedPhase');
   const positionOf = (id: string | number) =>
@@ -117,9 +120,7 @@ export function ProcessAdminPhaseReorder({
         aria-label={t('listLabel')}
         className="flex flex-col gap-4 ps-6 md:ps-0"
       >
-        {leading.map((phase) => (
-          <li key={phase.id}>{cardOf(phase)}</li>
-        ))}
+        {leading.map(renderLockedItem)}
         {movable.length > 0 ? (
           <li>
             <Sortable
@@ -147,9 +148,7 @@ export function ProcessAdminPhaseReorder({
             </Sortable>
           </li>
         ) : null}
-        {trailing.map((phase) => (
-          <li key={phase.id}>{cardOf(phase)}</li>
-        ))}
+        {trailing.map(renderLockedItem)}
       </ol>
 
       <ReorderDatesDialog
@@ -180,18 +179,13 @@ function splitLocked({
   phases: StoredPhase[];
   locked: Set<string>;
 }) {
-  const isLocked = (phase: StoredPhase) => locked.has(phase.id);
-  const leadingEnd = phases.findIndex((phase) => !isLocked(phase));
-  if (leadingEnd === -1) {
-    return { leading: phases, movable: [], trailing: [] };
-  }
-  const trailingStart =
-    phases.length -
-    [...phases].reverse().findIndex((phase) => !isLocked(phase));
+  const movable = phases.filter((phase) => !locked.has(phase.id));
+  const first = movable[0];
+  const leadingEnd = first ? phases.indexOf(first) : phases.length;
 
   return {
     leading: phases.slice(0, leadingEnd),
-    movable: phases.slice(leadingEnd, trailingStart),
-    trailing: phases.slice(trailingStart),
+    movable,
+    trailing: phases.slice(leadingEnd + movable.length),
   };
 }
