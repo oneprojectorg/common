@@ -4,7 +4,7 @@ import type { DecisionPhase, PhaseRules } from '@op/api/encoders';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
-import type { RubricTemplateSchema } from '../rubricTemplate';
+import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
 import { getPhaseRubric, toPhaseRubricInput } from './phaseRubric';
 import { useSavePhase } from './useSavePhase';
 
@@ -26,6 +26,8 @@ type PhaseField = keyof PhaseFields;
 type PhaseDraft = Partial<PhaseFields>;
 
 const PHASE_FIELDS: PhaseField[] = ['name', 'window', 'rules', 'rubric'];
+
+const DATA_FIELDS: PhaseField[] = ['window', 'rules', 'rubric'];
 
 const NO_DRAFT: PhaseDraft = {};
 
@@ -138,9 +140,7 @@ export function usePhaseDraft({
       .mutateAsync({
         phaseId: rowId,
         ...('name' in sentDraft && { name: edited.name }),
-        ...(('window' in sentDraft ||
-          'rules' in sentDraft ||
-          'rubric' in sentDraft) && {
+        ...(DATA_FIELDS.some((field) => field in sentDraft) && {
           data: {
             ...('window' in sentDraft && edited.window),
             ...('rules' in sentDraft && { rules: edited.rules }),
@@ -171,9 +171,7 @@ export function usePhaseDraft({
         ...current,
         rules: current.rules ? mergeRules(current.rules, patch) : patch,
       })),
-    editRubric: (
-      update: (rubric: RubricTemplateSchema) => RubricTemplateSchema,
-    ) =>
+    editRubric: (update: RubricUpdate) =>
       updateDraft((current) => ({
         ...current,
         rubric: update(current.rubric ?? saved.rubric),

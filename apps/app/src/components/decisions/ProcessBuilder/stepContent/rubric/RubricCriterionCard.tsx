@@ -52,7 +52,7 @@ const MAX_DESCRIPTION_LENGTH = 250;
 interface RubricCriterionCardProps {
   criterion: CriterionView;
   errors?: TranslationKey[];
-  /** Omitted, or with `disabled`, the card is locked in place. */
+  /** Omitted, the card is locked in place. */
   controls?: SortableItemControls;
   disabled?: boolean;
   isExpanded?: boolean;
@@ -110,7 +110,7 @@ export function RubricCriterionCard({
 
   const displayLabel = criterion.label || t('decisions.untitledLabel');
   const sortable: { locked: true } | { controls: SortableItemControls } =
-    controls && !disabled ? { controls } : { locked: true };
+    controls ? { controls } : { locked: true };
 
   const badgeLabel =
     criterion.criterionType === 'scored' && criterion.maxPoints

@@ -41,6 +41,10 @@ import {
 
 export type { RubricTemplateSchema };
 
+export type RubricUpdate = (
+  rubric: RubricTemplateSchema,
+) => RubricTemplateSchema;
+
 // ---------------------------------------------------------------------------
 // Criterion types
 // ---------------------------------------------------------------------------
