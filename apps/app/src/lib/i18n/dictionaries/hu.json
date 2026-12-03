@@ -2222,6 +2222,7 @@
       "phaseSaved": "Fázis mentve.",
       "phaseSaving": "Mentés…",
       "phaseUnsavedChanges": "Nem mentett módosítások",
+      "phaseFormIncomplete": "Nevezz el minden mezőt, és adj minden választéklistának két kitöltött lehetőséget",
       "fieldAddDescription": "Leírás hozzáadása",
       "fieldSettings": "Beállítások",
       "fieldSettingsFor": "{field} beállításai",
