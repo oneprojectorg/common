@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  BALLOT_SHEET_CONTENT,
+  BALLOT_SHEET_FOOTER,
+  BALLOT_SHEET_INSTRUCTIONS,
+  BALLOT_SHEET_PAGE,
+  BALLOT_SHEET_QR_CODE,
+  BALLOT_SHEET_REGISTRATION_MARK,
+  BALLOT_SHEET_TABLE,
+  BALLOT_SHEET_UNITS_PER_INCH,
+  getBallotSheetCircleCenter,
+  getBallotSheetCostInlineEnd,
+  getBallotSheetRankColumnCenters,
+  getBallotSheetRowTop,
+} from './ballotSheetGeometry';
+
+const RANK_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8];
+
+describe('ballotSheetGeometry', () => {
+  it('is a US Letter page', () => {
+    expect(BALLOT_SHEET_PAGE.width / BALLOT_SHEET_UNITS_PER_INCH).toBe(8.5);
+    expect(BALLOT_SHEET_PAGE.height / BALLOT_SHEET_UNITS_PER_INCH).toBe(11);
+  });
+
+  it('keeps the content area clear of the registration marks', () => {
+    const markEnd =
+      BALLOT_SHEET_REGISTRATION_MARK.inset +
+      BALLOT_SHEET_REGISTRATION_MARK.size;
+
+    expect(BALLOT_SHEET_CONTENT.inlineStart).toBeGreaterThan(markEnd);
+    expect(BALLOT_SHEET_CONTENT.inlineEnd).toBeLessThan(
+      BALLOT_SHEET_PAGE.width - markEnd,
+    );
+    expect(BALLOT_SHEET_CONTENT.top).toBeGreaterThan(markEnd);
+    expect(
+      BALLOT_SHEET_CONTENT.inlineEnd - BALLOT_SHEET_CONTENT.inlineStart,
+    ).toBe(BALLOT_SHEET_CONTENT.width);
+  });
+
+  it('ends the code at the end of the content area and above the instructions', () => {
+    expect(BALLOT_SHEET_QR_CODE.inlineStart + BALLOT_SHEET_QR_CODE.size).toBe(
+      BALLOT_SHEET_CONTENT.inlineEnd,
+    );
+    expect(BALLOT_SHEET_QR_CODE.top + BALLOT_SHEET_QR_CODE.size).toBeLessThan(
+      BALLOT_SHEET_INSTRUCTIONS.top,
+    );
+  });
+
+  it('puts the five reference columns at the reference positions', () => {
+    expect(getBallotSheetRankColumnCenters(5)).toEqual([
+      536, 584, 632, 680, 728,
+    ]);
+    expect(getBallotSheetCostInlineEnd(5)).toBe(496);
+    expect(
+      getBallotSheetCircleCenter({ rowIndex: 0, rankIndex: 0, rankCount: 5 }),
+    ).toEqual({ inline: 536, top: 399.5 });
+    expect(
+      getBallotSheetCircleCenter({ rowIndex: 11, rankIndex: 4, rankCount: 5 }),
+    ).toEqual({ inline: 728, top: 894.5 });
+  });
+
+  it.each(RANK_COUNTS)(
+    'keeps every circle of %i rank columns inside the content area, after the cost',
+    (rankCount) => {
+      const centers = getBallotSheetRankColumnCenters(rankCount);
+      const radius = BALLOT_SHEET_TABLE.circleDiameter / 2;
+
+      expect(centers).toHaveLength(rankCount);
+      expect(centers.at(-1)).toBe(BALLOT_SHEET_TABLE.lastRankColumnCenter);
+      expect(BALLOT_SHEET_TABLE.lastRankColumnCenter + radius).toBeLessThan(
+        BALLOT_SHEET_CONTENT.inlineEnd,
+      );
+
+      const costInlineEnd = getBallotSheetCostInlineEnd(rankCount);
+
+      expect(centers[0]).toBe(
+        costInlineEnd + BALLOT_SHEET_TABLE.costToFirstCircle,
+      );
+      expect(costInlineEnd - BALLOT_SHEET_TABLE.costWidth).toBeGreaterThan(
+        BALLOT_SHEET_TABLE.titleInlineStart,
+      );
+    },
+  );
+
+  it('separates neighbouring circles in both directions', () => {
+    expect(BALLOT_SHEET_TABLE.rankColumnPitch).toBeGreaterThan(
+      BALLOT_SHEET_TABLE.circleDiameter,
+    );
+    expect(BALLOT_SHEET_TABLE.rowHeight).toBeGreaterThan(
+      BALLOT_SHEET_TABLE.circleDiameter,
+    );
+  });
+
+  it('fits the maximum number of rows between the headings and the footer', () => {
+    expect(getBallotSheetRowTop(0)).toBe(BALLOT_SHEET_TABLE.rowsTop);
+    expect(BALLOT_SHEET_TABLE.headerTop).toBeLessThan(
+      BALLOT_SHEET_TABLE.rowsTop,
+    );
+    expect(getBallotSheetRowTop(BALLOT_SHEET_TABLE.maxRows)).toBeLessThan(
+      BALLOT_SHEET_FOOTER.ruleTop,
+    );
+    expect(BALLOT_SHEET_FOOTER.ruleTop).toBeLessThan(
+      BALLOT_SHEET_PAGE.height -
+        BALLOT_SHEET_REGISTRATION_MARK.inset -
+        BALLOT_SHEET_REGISTRATION_MARK.size,
+    );
+  });
+});
