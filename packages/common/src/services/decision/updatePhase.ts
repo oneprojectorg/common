@@ -1,15 +1,23 @@
-import { eq, sql } from '@op/db/client';
+import { type TransactionType, and, eq, sql } from '@op/db/client';
 import {
   type ProcessPhase,
+  ProcessStatus,
   type Profile,
+  formSchemas,
   processPhases,
   profiles,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
-import { NotFoundError, ValidationError } from '../../utils';
+import {
+  CommonError,
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from '../../utils';
 import {
   type PhaseData,
+  type ProcessPhaseWithProfile,
   assertPhaseSchemasCompile,
   assertPhaseSettings,
   getPhaseAsDecisionAdmin,
@@ -18,13 +26,19 @@ import {
 import { writePhasesWithLock } from './phaseWrites';
 import type { PhaseOverride } from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
+import { PROPOSAL_TITLE_FIELD } from './utils/phaseReadiness';
 
 type ClearablePhaseField = 'headline' | 'rubricTemplate' | 'proposalTemplate';
+
+const PHASE_FORM_SCHEMA_NAME = 'Proposal';
+
+type PhaseFormSchemaUpdate = { id?: string; schema: ProposalTemplateSchema };
 
 // `null` on a clearable field deletes the stored key.
 export type PhaseDataUpdate = Omit<PhaseOverride, 'phaseId' | 'name'> &
   Pick<PhaseData, 'settingsSchema' | 'selectionPipeline'> & {
     proposalTemplate?: ProposalTemplateSchema | null;
+    formSchemas?: PhaseFormSchemaUpdate[];
   };
 
 export const updatePhase = async ({
@@ -47,7 +61,12 @@ export const updatePhase = async ({
     phaseId,
   });
 
-  const patch = data === undefined ? undefined : toPhaseDataPatch(data);
+  const { formSchemas: formSchemaUpdates, ...phaseData } = data ?? {};
+  const formSchema =
+    formSchemaUpdates === undefined
+      ? undefined
+      : assertSingleValidFormSchema(formSchemaUpdates);
+  const patch = data === undefined ? undefined : toPhaseDataPatch(phaseData);
   // Only when touched: converted legacy phases can hold settings with no schema.
   const touchesSettings =
     patch !== undefined &&
@@ -56,7 +75,7 @@ export const updatePhase = async ({
 
   const { result } = await writePhasesWithLock({
     processInstanceId,
-    write: async (tx) => {
+    write: async (tx, stored) => {
       const [profile] =
         name === undefined
           ? await tx.select().from(profiles).where(eq(profiles.id, profileId))
@@ -65,6 +84,16 @@ export const updatePhase = async ({
               .set({ name })
               .where(eq(profiles.id, profileId))
               .returning();
+
+      const formSchemaId =
+        formSchema &&
+        (await writePhaseFormSchema({
+          tx,
+          phaseId,
+          processInstanceId,
+          stored,
+          formSchema,
+        }));
 
       const [phase] =
         patch === undefined
@@ -77,7 +106,10 @@ export const updatePhase = async ({
               .set({
                 data: patch.clear.reduce(
                   (merged, key) => sql`${merged} - ${key}::text`,
-                  sql`(${processPhases.data} || ${JSON.stringify(patch.set)}::jsonb)`,
+                  sql`(${processPhases.data} || ${JSON.stringify({
+                    ...patch.set,
+                    ...(formSchemaId && { formSchemaId }),
+                  })}::jsonb)`,
                 ),
               })
               .where(eq(processPhases.id, phaseId))
@@ -103,7 +135,7 @@ export const updatePhase = async ({
 };
 
 const toPhaseDataPatch = (
-  input: PhaseDataUpdate,
+  input: Omit<PhaseDataUpdate, 'formSchemas'>,
 ): { set: PhaseData; clear: ClearablePhaseField[] } => {
   const { headline, rubricTemplate, proposalTemplate, ...rest } = input;
 
@@ -127,4 +159,94 @@ const toPhaseDataPatch = (
   assertPhaseSchemasCompile(set);
 
   return { set, clear };
+};
+
+const assertSingleValidFormSchema = (
+  formSchemaUpdates: PhaseFormSchemaUpdate[],
+): PhaseFormSchemaUpdate => {
+  const [formSchema, ...others] = formSchemaUpdates;
+  if (!formSchema || others.length > 0) {
+    throw new ValidationError('A phase has exactly one form', {
+      formSchemas: 'Send one form',
+    });
+  }
+
+  assertPhaseSchemasCompile({ proposalTemplate: formSchema.schema });
+
+  const { properties, required } = formSchema.schema;
+  if (
+    !properties?.[PROPOSAL_TITLE_FIELD] ||
+    !required?.includes(PROPOSAL_TITLE_FIELD)
+  ) {
+    throw new ValidationError('The form needs a required title field', {
+      formSchemas: 'Keep the title field and make it required',
+    });
+  }
+
+  return formSchema;
+};
+
+const writePhaseFormSchema = async ({
+  tx,
+  phaseId,
+  processInstanceId,
+  stored,
+  formSchema,
+}: {
+  tx: TransactionType;
+  phaseId: string;
+  processInstanceId: string;
+  stored: { phases: ProcessPhaseWithProfile[]; status: string | null };
+  formSchema: PhaseFormSchemaUpdate;
+}): Promise<string> => {
+  const currentFormSchemaId = stored.phases.find(({ id }) => id === phaseId)
+    ?.data.formSchemaId;
+
+  if (formSchema.id === undefined) {
+    // A decision that left draft before form rows existed has proposals with no row; a new row would not reach them.
+    if (stored.status !== ProcessStatus.DRAFT) {
+      throw new ConflictError(
+        'A form can be added only while the decision is a draft',
+      );
+    }
+    if (currentFormSchemaId !== undefined) {
+      throw new ConflictError(
+        'This phase already has a form. Send its id to change it.',
+      );
+    }
+
+    const [created] = await tx
+      .insert(formSchemas)
+      .values({
+        processInstanceId,
+        name: PHASE_FORM_SCHEMA_NAME,
+        schema: formSchema.schema,
+      })
+      .returning({ id: formSchemas.id });
+    if (!created) {
+      throw new CommonError('Failed to create the phase form');
+    }
+    return created.id;
+  }
+
+  if (formSchema.id !== currentFormSchemaId) {
+    throw new ValidationError('The form does not belong to this phase', {
+      formSchemas: "Send the id of this phase's form",
+    });
+  }
+
+  const [updated] = await tx
+    .update(formSchemas)
+    .set({ schema: formSchema.schema })
+    .where(
+      and(
+        eq(formSchemas.id, formSchema.id),
+        eq(formSchemas.processInstanceId, processInstanceId),
+      ),
+    )
+    .returning({ id: formSchemas.id });
+  if (!updated) {
+    throw new NotFoundError('Form schema', formSchema.id);
+  }
+  return updated.id;
 };

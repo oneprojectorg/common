@@ -1,7 +1,7 @@
 import type { PhaseRules } from '../schemas/types';
 import { isDevelopPhase, isReviewPhase, isSubmitPhase } from './phaseSettings';
 
-const PROPOSAL_TITLE_FIELD = 'title';
+export const PROPOSAL_TITLE_FIELD = 'title';
 
 type FieldsTemplate = { properties?: Record<string, unknown> } | undefined;
 

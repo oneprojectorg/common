@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import {
   phaseDataEncoder,
-  phaseDataInputEncoder,
+  updatePhaseDataInputEncoder,
 } from '../../../encoders/decision';
 import { authenticatedConfirmedProcedure, router } from '../../../trpcFactory';
 
@@ -23,7 +23,7 @@ export const updatePhaseRouter = router({
         .object({
           phaseId: z.uuid(),
           name: phaseNameInputSchema.optional(),
-          data: phaseDataInputEncoder.optional(),
+          data: updatePhaseDataInputEncoder.optional(),
         })
         .refine(
           (input) => input.name !== undefined || input.data !== undefined,

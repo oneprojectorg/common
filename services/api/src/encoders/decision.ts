@@ -656,6 +656,20 @@ export const phaseDataInputEncoder = instancePhaseDataInputEncoder
       .optional(),
   });
 
+const phaseFormSchemaEncoder =
+  phaseFormSchemasEncoder.shape.formSchemas.element;
+
+export const updatePhaseDataInputEncoder = phaseDataInputEncoder.extend({
+  // Omitted leaves the phase's form unchanged. No `id` creates the form row; an `id` changes it.
+  formSchemas: z
+    .array(
+      phaseFormSchemaEncoder.pick({ schema: true }).extend({
+        id: phaseFormSchemaEncoder.shape.id.unwrap().optional(),
+      }),
+    )
+    .optional(),
+});
+
 // A new phase has nothing to clear, so `null` is dropped here.
 export const createPhaseDataInputEncoder = phaseDataInputEncoder.extend({
   headline: phaseHeadlineInputEncoder.transform((value) => value ?? undefined),
