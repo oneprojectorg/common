@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type StoredPhase,
-  getLockedPhaseIds,
+  getResultsPhaseId,
   getScheduleKey,
   planPhaseReorder,
 } from './phaseReorderPlan';
@@ -52,17 +52,10 @@ const withoutDates = (phase: StoredPhase): StoredPhase => ({
   endDate: undefined,
 });
 
-describe('getLockedPhaseIds', () => {
-  it('locks only the results phase on a draft', () => {
-    expect([...getLockedPhaseIds({ phases, currentStateId: null })]).toEqual([
-      'row-results',
-    ]);
-  });
-
-  it('locks every phase up to the current one on a live process', () => {
-    expect([
-      ...getLockedPhaseIds({ phases, currentStateId: 'review' }),
-    ]).toEqual(['row-collect', 'row-review', 'row-results']);
+describe('getResultsPhaseId', () => {
+  it('names a last results phase by its phase id', () => {
+    expect(getResultsPhaseId(phases)).toBe('results');
+    expect(getResultsPhaseId([collect, review])).toBeNull();
   });
 });
 
@@ -101,36 +94,14 @@ describe('getScheduleKey', () => {
 });
 
 describe('planPhaseReorder', () => {
-  it('blocks a move before the current phase', () => {
+  it('refuses a move while the current phase is missing', () => {
     expect(
       planPhaseReorder({
         before: phases,
         after: [collect, vote, review, results],
-        moved: vote,
-        currentStateId: 'review',
+        currentStateId: 'gone',
       }),
-    ).toEqual({
-      kind: 'blocked',
-      block: {
-        reason: 'beforeCurrentPhase',
-        phaseId: 'row-vote',
-        currentPhaseId: 'row-review',
-      },
-    });
-  });
-
-  it('blocks a move after the results phase', () => {
-    expect(
-      planPhaseReorder({
-        before: phases,
-        after: [collect, review, results, vote],
-        moved: vote,
-        currentStateId: null,
-      }),
-    ).toMatchObject({
-      kind: 'blocked',
-      block: { reason: 'afterResultsPhase' },
-    });
+    ).toEqual({ kind: 'currentPhaseMissing' });
   });
 
   it('reorders undated phases with no date shifts', () => {
@@ -143,7 +114,6 @@ describe('planPhaseReorder', () => {
       planPhaseReorder({
         before: [first, second, third],
         after,
-        moved: second,
         currentStateId: null,
       }),
     ).toEqual({ kind: 'reorder', reflowed: after, shifts: [], unchanged: 0 });
@@ -153,7 +123,6 @@ describe('planPhaseReorder', () => {
     const plan = planPhaseReorder({
       before: phases,
       after: [collect, vote, review, results],
-      moved: vote,
       currentStateId: null,
     });
 

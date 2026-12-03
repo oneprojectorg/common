@@ -2347,14 +2347,8 @@
         "updateDates": "Update dates",
         "saved": "Phase order saved",
         "acknowledge": "Got it",
-        "blockedStartedTitle": "<phase>{name}</phase> has already started",
-        "blockedStartedBody": "Phases up to the current phase can't be moved.",
-        "blockedBeforeCurrentTitle": "<phase>{name}</phase> can't move before <currentPhase>{current}</currentPhase>",
-        "blockedBeforeCurrentBody": "<currentPhase>{current}</currentPhase> is running now. Only the phases after it can be reordered.",
         "blockedMissingTitle": "Phases can't be reordered",
         "blockedMissingBody": "The current phase is missing. Move the decision to an existing phase first.",
-        "blockedResultsTitle": "<phase>{results}</phase> stays last",
-        "blockedResultsBody": "The results phase always comes last, so no phase can move after it.",
         "planStale": "The phases changed while you were deciding, so that move wasn't applied. Try it again."
       }
     }

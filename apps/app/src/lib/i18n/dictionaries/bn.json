@@ -2347,14 +2347,8 @@
         "updateDates": "তারিখ আপডেট করুন",
         "saved": "পর্যায়ের ক্রম সংরক্ষিত হয়েছে",
         "acknowledge": "বুঝেছি",
-        "blockedStartedTitle": "<phase>{name}</phase> ইতিমধ্যে শুরু হয়েছে",
-        "blockedStartedBody": "বর্তমান পর্যায় পর্যন্ত পর্যায়গুলো সরানো যায় না।",
-        "blockedBeforeCurrentTitle": "<phase>{name}</phase> <currentPhase>{current}</currentPhase>-এর আগে যেতে পারে না",
-        "blockedBeforeCurrentBody": "<currentPhase>{current}</currentPhase> এখন চলছে। শুধু এর পরের পর্যায়গুলোর ক্রম বদলানো যায়।",
         "blockedMissingTitle": "পর্যায়গুলোর ক্রম বদলানো যাচ্ছে না",
         "blockedMissingBody": "বর্তমান পর্যায়টি পাওয়া যাচ্ছে না। আগে সিদ্ধান্তটিকে একটি বিদ্যমান পর্যায়ে নিন।",
-        "blockedResultsTitle": "<phase>{results}</phase> শেষেই থাকে",
-        "blockedResultsBody": "ফলাফলের পর্যায় সবসময় শেষে থাকে, তাই এর পরে কোনো পর্যায় যেতে পারে না।",
         "planStale": "আপনি সিদ্ধান্ত নেওয়ার সময় পর্যায়গুলো বদলে গেছে, তাই সরানোটি প্রয়োগ হয়নি। আবার চেষ্টা করুন।"
       }
     }

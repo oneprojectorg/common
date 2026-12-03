@@ -2347,14 +2347,8 @@
         "updateDates": "تحديث التواريخ",
         "saved": "تم حفظ ترتيب المراحل",
         "acknowledge": "حسنًا",
-        "blockedStartedTitle": "بدأت <phase>{name}</phase> بالفعل",
-        "blockedStartedBody": "لا يمكن نقل المراحل حتى المرحلة الحالية.",
-        "blockedBeforeCurrentTitle": "لا يمكن نقل <phase>{name}</phase> قبل <currentPhase>{current}</currentPhase>",
-        "blockedBeforeCurrentBody": "<currentPhase>{current}</currentPhase> جارية الآن. يمكن إعادة ترتيب المراحل التي تليها فقط.",
         "blockedMissingTitle": "لا يمكن إعادة ترتيب المراحل",
         "blockedMissingBody": "المرحلة الحالية مفقودة. انقل القرار إلى مرحلة موجودة أولًا.",
-        "blockedResultsTitle": "تبقى <phase>{results}</phase> في النهاية",
-        "blockedResultsBody": "تأتي مرحلة النتائج دائمًا في النهاية، فلا يمكن نقل أي مرحلة بعدها.",
         "planStale": "تغيّرت المراحل أثناء اتخاذك القرار، لذا لم يُطبَّق هذا النقل. حاول مرة أخرى."
       }
     }

@@ -2347,14 +2347,8 @@
         "updateDates": "Dátumok frissítése",
         "saved": "Szakaszsorrend mentve",
         "acknowledge": "Értem",
-        "blockedStartedTitle": "<phase>{name}</phase> már elkezdődött",
-        "blockedStartedBody": "A jelenlegi szakaszig tartó szakaszok nem helyezhetők át.",
-        "blockedBeforeCurrentTitle": "<phase>{name}</phase> nem kerülhet <currentPhase>{current}</currentPhase> elé",
-        "blockedBeforeCurrentBody": "<currentPhase>{current}</currentPhase> most zajlik. Csak az utána következő szakaszok rendezhetők át.",
         "blockedMissingTitle": "A szakaszok nem rendezhetők át",
         "blockedMissingBody": "A jelenlegi szakasz hiányzik. Előbb helyezze a döntést egy létező szakaszba.",
-        "blockedResultsTitle": "<phase>{results}</phase> marad az utolsó",
-        "blockedResultsBody": "Az eredmények szakasza mindig az utolsó, így egyik szakasz sem kerülhet utána.",
         "planStale": "A szakaszok megváltoztak, amíg döntött, ezért az áthelyezés nem történt meg. Próbálja újra."
       }
     }
