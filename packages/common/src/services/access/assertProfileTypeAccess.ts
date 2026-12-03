@@ -89,7 +89,7 @@ export const assertProfileTypeAccess = async ({
           },
         },
       },
-      zonePermissions: { with: { accessZone: true } },
+      zonePermissions: { with: { accessZone: { columns: { name: true } } } },
     },
   });
 

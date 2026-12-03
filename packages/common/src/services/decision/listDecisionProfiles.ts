@@ -150,7 +150,9 @@ export const listDecisionProfiles = async ({
               },
             },
           },
-          zonePermissions: { with: { accessZone: true } },
+          zonePermissions: {
+            with: { accessZone: { columns: { name: true } } },
+          },
         },
       },
     },

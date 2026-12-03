@@ -1,7 +1,8 @@
+import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { db } from '@op/db/client';
 import { EntityType } from '@op/db/schema';
 
-import { NotFoundError } from '../../utils/error';
+import { NotFoundError, ValidationError } from '../../utils/error';
 import { assertProfileAdmin } from '../assert';
 import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionMemberRolesChanged';
 import { type AccessUser, invalidateProfileUserAccessCache } from './index';
@@ -13,6 +14,8 @@ import { setProfileUserPermissions } from './setProfileUserPermissions';
  * in between. `permissions` (zone name → bitfield) is the full desired set: a
  * zone that is absent or 0 loses its grant. The bits are unioned with the bits
  * of the member's roles. Returns the resulting direct permissions.
+ *
+ * @throws ValidationError when the member is the public sentinel.
  */
 export const updateProfileUserPermissions = async ({
   user,
@@ -36,6 +39,14 @@ export const updateProfileUserPermissions = async ({
   const { profileId, authUserId } = targetProfileUser;
 
   await assertProfileAdmin({ user, profileId });
+
+  // A grant to the public sentinel reaches every caller. Only the public
+  // access services write it, and they cap the bits.
+  if (authUserId === GLOBAL_USER_PUBLIC) {
+    throw new ValidationError(
+      'Cannot grant permissions to the public directly',
+    );
+  }
 
   const directPermissions = await db.transaction((tx) =>
     setProfileUserPermissions({ tx, profileUserId, permissions }),
