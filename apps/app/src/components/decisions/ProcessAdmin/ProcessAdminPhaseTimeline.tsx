@@ -34,7 +34,8 @@ export function ProcessAdminPhaseTimeline({
   const locale = useLocale();
   const t = useTranslations('decisions');
 
-  const renderCards = (ordered: DecisionPhase[]): ReactNode[] => {
+  // A card's state depends on its position, and the rail shows unsaved orders.
+  const getCards = (ordered: DecisionPhase[]): Map<string, ReactNode> => {
     const currentIndex = ordered.findIndex(
       (phase) => phase.phaseId === currentStateId,
     );
@@ -49,37 +50,42 @@ export function ProcessAdminPhaseTimeline({
     });
     const leadIndex = rows.findIndex((row) => row.needsSetup);
 
-    return rows.map(({ phase, state, needsSetup }, index) => {
-      const name = phase.name ?? '';
-      const hasEditLink = phase.slug !== null && (isEditing || needsSetup);
+    return new Map(
+      rows.map(({ phase, state, needsSetup }, index) => {
+        const name = phase.name ?? '';
+        const hasEditLink = phase.slug !== null && (isEditing || needsSetup);
 
-      return (
-        <PhaseCard
-          state={state}
-          name={name}
-          startDate={phase.startDate}
-          endDate={phase.endDate}
-          locale={locale}
-          isNowOpen={
-            state === 'current' && phase.rules?.proposals?.submit === true
-          }
-          nowOpenLabel={t('phaseNowOpen')}
-          href={state === 'current' ? `/decisions/${slug}/current` : undefined}
-          editLink={
-            hasEditLink ? (
-              <Link href={`/decisions/${slug}/manage/phase/${phase.slug}`} />
-            ) : undefined
-          }
-          needsSetup={needsSetup}
-          isLead={index === leadIndex}
-          setupLabel={t('processAdmin.setupAction')}
-          setupAriaLabel={t('processAdmin.setupPhaseLabel', {
-            phaseName: name,
-          })}
-          blurb={t(`processAdmin.setupBlurb${getAdminPhaseKind(phase)}`)}
-        />
-      );
-    });
+        return [
+          phase.phaseId,
+          <PhaseCard
+            state={state}
+            name={name}
+            startDate={phase.startDate}
+            endDate={phase.endDate}
+            locale={locale}
+            isNowOpen={
+              state === 'current' && phase.rules?.proposals?.submit === true
+            }
+            nowOpenLabel={t('phaseNowOpen')}
+            href={
+              state === 'current' ? `/decisions/${slug}/current` : undefined
+            }
+            editLink={
+              hasEditLink ? (
+                <Link href={`/decisions/${slug}/manage/phase/${phase.slug}`} />
+              ) : undefined
+            }
+            needsSetup={needsSetup}
+            isLead={index === leadIndex}
+            setupLabel={t('processAdmin.setupAction')}
+            setupAriaLabel={t('processAdmin.setupPhaseLabel', {
+              phaseName: name,
+            })}
+            blurb={t(`processAdmin.setupBlurb${getAdminPhaseKind(phase)}`)}
+          />,
+        ];
+      }),
+    );
   };
 
   if (isEditing && reorder && phases.length > 1 && isEveryPhaseStored(phases)) {
@@ -89,17 +95,19 @@ export function ProcessAdminPhaseTimeline({
         instanceId={reorder.instanceId}
         phases={phases}
         currentStateId={reorder.isDraft ? null : (currentStateId ?? null)}
-        renderCards={renderCards}
+        getCards={getCards}
       />
     );
   }
 
-  const cards = renderCards(phases);
+  const cards = getCards(phases);
 
   return (
     <ol className="flex flex-col gap-4">
       {phases.map((phase, index) => (
-        <li key={phase.id ?? `unstored-${index}`}>{cards[index]}</li>
+        <li key={phase.id ?? `unstored-${index}`}>
+          {cards.get(phase.phaseId)}
+        </li>
       ))}
     </ol>
   );

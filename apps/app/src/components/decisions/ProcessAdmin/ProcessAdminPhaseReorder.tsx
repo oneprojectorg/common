@@ -23,14 +23,14 @@ export function ProcessAdminPhaseReorder({
   instanceId,
   phases,
   currentStateId,
-  renderCards,
+  getCards,
 }: {
   slug: string;
   instanceId: string;
   phases: StoredPhase[];
   /** Null on a draft, where no phase has started. */
   currentStateId: string | null;
-  renderCards: (ordered: StoredPhase[]) => ReactNode[];
+  getCards: (ordered: StoredPhase[]) => Map<string, ReactNode>;
 }) {
   const t = useTranslations('decisions.processAdmin.phaseReorder');
   const { optimistic, reorder } = useReorderPhases({ slug, instanceId });
@@ -46,11 +46,7 @@ export function ProcessAdminPhaseReorder({
   const shown = isConfirmOpen && pending ? pending.ordered : stored;
   const locked = getLockedPhaseIds({ phases: stored, currentStateId });
   const { leading, movable, trailing } = splitLocked({ phases: shown, locked });
-  const cards = renderCards(shown);
-  const cardOf = (phase: StoredPhase) => cards[shown.indexOf(phase)];
-  const renderPlainItem = (phase: StoredPhase) => (
-    <li key={phase.id}>{cardOf(phase)}</li>
-  );
+  const cards = getCards(shown);
   const nameOf = (id: string | number) =>
     shown.find((phase) => phase.id === String(id))?.name || t('unnamedPhase');
   const positionOf = (id: string | number) =>
@@ -120,7 +116,9 @@ export function ProcessAdminPhaseReorder({
         aria-label={t('listLabel')}
         className="flex flex-col gap-4 ps-6 md:ps-0"
       >
-        {leading.map(renderPlainItem)}
+        {leading.map((phase) => (
+          <li key={phase.id}>{cards.get(phase.phaseId)}</li>
+        ))}
         {movable.length > 1 ? (
           <li>
             <Sortable
@@ -142,15 +140,19 @@ export function ProcessAdminPhaseReorder({
                     })}
                     className="absolute -start-6 top-4"
                   />
-                  {cardOf(phase)}
+                  {cards.get(phase.phaseId)}
                 </div>
               )}
             </Sortable>
           </li>
         ) : (
-          movable.map(renderPlainItem)
+          movable.map((phase) => (
+            <li key={phase.id}>{cards.get(phase.phaseId)}</li>
+          ))
         )}
-        {trailing.map(renderPlainItem)}
+        {trailing.map((phase) => (
+          <li key={phase.id}>{cards.get(phase.phaseId)}</li>
+        ))}
       </ol>
 
       <ReorderDatesDialog

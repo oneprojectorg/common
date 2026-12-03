@@ -158,12 +158,15 @@ const rail = ({
       instanceId="instance-1"
       phases={phases}
       currentStateId={currentStateId}
-      renderCards={(ordered) =>
-        ordered.map((phase) => (
-          <span key={phase.id}>
-            {phase.name} {phase.startDate?.slice(0, 10)}
-          </span>
-        ))
+      getCards={(ordered) =>
+        new Map(
+          ordered.map((phase) => [
+            phase.phaseId,
+            <span>
+              {phase.name} {phase.startDate?.slice(0, 10)}
+            </span>,
+          ]),
+        )
       }
     />
   </NextIntlClientProvider>
