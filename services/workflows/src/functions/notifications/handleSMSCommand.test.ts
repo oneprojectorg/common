@@ -3112,6 +3112,9 @@ describe('handleSMSCommand analytics', () => {
       distinctId: member.authUserId,
       event: 'sms_command_parsed',
       properties: { keyword: 'show', has_argument: true, decision: null },
+      // The capture runs inside the resolve-context step; the dedupe uuid
+      // keeps the count at one per inbound text when the step retries.
+      uuid: expect.any(String),
     });
     // The reply goes to a known account, so it joins the member's person
     // rather than the phone pseudonym.
@@ -3173,6 +3176,7 @@ describe('handleSMSCommand analytics', () => {
       distinctId: member.authUserId,
       event: 'sms_command_parsed',
       properties: { keyword: 'free_text', has_argument: false, decision: null },
+      uuid: expect.any(String),
     });
     expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('hello there');
   });
