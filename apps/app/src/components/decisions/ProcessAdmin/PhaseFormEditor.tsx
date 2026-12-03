@@ -32,6 +32,7 @@ import {
   changeFieldType,
   createFieldId,
   ensureTitleField,
+  LOCATION_FIELD_KEY,
   getEditableFields,
   getFieldIdForType,
   getFieldErrors,
@@ -46,7 +47,16 @@ import {
 } from '../proposalTemplate';
 import { updateProperty } from '../templateUtils';
 
-const FORM_FIELD_TYPES: FieldType[] = ['short_text', 'long_text', 'dropdown'];
+const FORM_FIELD_TYPES: FieldType[] = [
+  'short_text',
+  'long_text',
+  'dropdown',
+  'money',
+  'location',
+];
+
+const LOCATION_TAKEN: FieldType[] = ['location'];
+const NONE_TAKEN: FieldType[] = [];
 
 const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
@@ -74,7 +84,12 @@ export function PhaseFormEditor({
           .map((field) => field.id),
       ),
   );
+  // Unhooked: the schema has no confidential flag yet, so the switch is not saved.
+  const [confidentialIds, setConfidentialIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const fields = getEditableFields(form);
+  const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
   const requiredLabel = t('decisions.processBuilder.requiredLabel');
   const optionalLabel = t('decisions.processBuilder.optionalLabel');
@@ -85,8 +100,10 @@ export function PhaseFormEditor({
   ) => onFormChange(ensureTitleField(update(form), titleLabel));
 
   const add = (type: FieldType) => {
-    const id = createFieldId();
-    edit((current) => addField(current, id, type, ''));
+    const id = getFieldIdForType(createFieldId(), type);
+    edit((current) =>
+      withLocationRequired(addField(current, id, type, ''), id),
+    );
     setExpandedIds((current) => withMember(current, id, true));
     setNewFieldId(id);
   };
@@ -94,16 +111,21 @@ export function PhaseFormEditor({
   const remove = (id: string) => {
     edit((current) => removeField(current, id));
     setCheckedIds((current) => withMember(current, id, false));
+    setConfidentialIds((current) => withMember(current, id, false));
   };
 
   const retype = (id: string, type: FieldType) => {
     const nextId = getFieldIdForType(id, type);
     edit((current) =>
-      changeFieldType(renameField(current, id, nextId), nextId, type),
+      withLocationRequired(
+        changeFieldType(renameField(current, id, nextId), nextId, type),
+        nextId,
+      ),
     );
     if (nextId !== id) {
       setExpandedIds((current) => withRenamed(current, id, nextId));
       setCheckedIds((current) => withRenamed(current, id, nextId));
+      setConfidentialIds((current) => withRenamed(current, id, nextId));
     }
   };
 
@@ -154,6 +176,17 @@ export function PhaseFormEditor({
                 }
                 controls={controls}
                 fieldTypes={FORM_FIELD_TYPES}
+                disabledTypes={
+                  hasLocation && field.id !== LOCATION_FIELD_KEY
+                    ? LOCATION_TAKEN
+                    : NONE_TAKEN
+                }
+                isConfidential={confidentialIds.has(field.id)}
+                onUpdateConfidential={(id, isConfidential) =>
+                  setConfidentialIds((current) =>
+                    withMember(current, id, isConfidential),
+                  )
+                }
                 isExpanded={expandedIds.has(field.id)}
                 onExpandedChange={(isExpanded) =>
                   setExpandedIds((current) =>
@@ -206,7 +239,11 @@ export function PhaseFormEditor({
               {FORM_FIELD_TYPES.map((type) => {
                 const Icon = getFieldIcon(type);
                 return (
-                  <DropdownMenuItem key={type} onClick={() => add(type)}>
+                  <DropdownMenuItem
+                    key={type}
+                    disabled={type === 'location' && hasLocation}
+                    onClick={() => add(type)}
+                  >
                     <Icon aria-hidden />
                     {t(getFieldLabelKey(type))}
                   </DropdownMenuItem>
@@ -218,6 +255,13 @@ export function PhaseFormEditor({
       )}
     </div>
   );
+}
+
+function withLocationRequired(
+  form: ProposalTemplateSchema,
+  id: string,
+): ProposalTemplateSchema {
+  return id === LOCATION_FIELD_KEY ? setFieldRequired(form, id, true) : form;
 }
 
 function withRenamed(

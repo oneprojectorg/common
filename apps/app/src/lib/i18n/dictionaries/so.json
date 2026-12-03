@@ -1007,6 +1007,8 @@
       "criterionGuidancePlaceholder": "Sii ka qaybgalayaasha tilmaamo dheeraad ah...",
       "criterionRequiredQuestion": "Loo baahan yahay?",
       "requiredLabel": "Loo baahan yahay",
+      "confidentialLabel": "Qarsoodi",
+      "confidentialDescription": "Jawaabaha waxaa arka oo keliya maamulayaasha habka iyo dib-u-eegayaasha",
       "criterionScoringQuestion": "Sidee bay dib-u-eegayaashu dhibco ugu siin lahaayeen?",
       "maxPointsLabel": "Dhibcaha ugu badan",
       "minimumIsTwoError": "Ugu yaraan waa 2",

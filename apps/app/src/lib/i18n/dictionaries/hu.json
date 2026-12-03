@@ -1007,6 +1007,8 @@
       "criterionGuidancePlaceholder": "Adjon további útmutatást a résztvevőknek...",
       "criterionRequiredQuestion": "Kötelező?",
       "requiredLabel": "Kötelező",
+      "confidentialLabel": "Bizalmas",
+      "confidentialDescription": "A válaszokat csak a folyamat adminisztrátorai és a bírálók látják",
       "criterionScoringQuestion": "Hogyan pontozzák ezt az értékelők?",
       "maxPointsLabel": "Maximális pontszám",
       "minimumIsTwoError": "A minimum 2",
