@@ -1241,7 +1241,6 @@ describe('generateProposalsCsv answer formatting', () => {
 });
 
 describe('generateProposalsCsv review rows', () => {
-  /** Each data row as a header-to-cell map. */
   const parseRows = (csv: string): Record<string, string>[] => {
     const [headers = [], ...rows] = parseCsv(csv);
     return rows.map((values) =>

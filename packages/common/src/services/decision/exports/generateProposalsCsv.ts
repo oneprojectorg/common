@@ -526,7 +526,6 @@ function resolveReviewAnswerValues({
   return values;
 }
 
-/** The non-empty texts of one review's answer to a column, multi-select answers flattened. */
 function formatReviewAnswer({
   column,
   review,
@@ -582,10 +581,6 @@ const REVIEW_RECORD_COLUMNS = [
 const toFixedColumns = (headers: string[]) =>
   headers.map((header) => ({ key: header, header }));
 
-/**
- * One row per submitted review of the proposal, each with only that review's
- * answers, or one `Proposal` row without review cells when it has none.
- */
 function buildReviewRows({
   proposalRow,
   reviews,
@@ -643,7 +638,7 @@ export async function generateProposalsCsv({
   reviewPhases: ReviewPhaseForExport[];
   /** Give each phase its columns even when no exported proposal has a submitted review in it. */
   includePhasesWithoutReviews: boolean;
-  /** Write one row per submitted review of each proposal and of its sources. Absent: one row per proposal. */
+  /** One row per submitted review, the sources' reviews included. Absent: one per proposal. */
   includeReviews?: boolean;
   /** The app URL of a proposal, from its profile id. */
   getProposalUrl: (proposalProfileId: string) => string;
