@@ -28,7 +28,9 @@ import { ToggleRow } from '@/components/layout/split/form/ToggleRow';
 
 import { SettingsCard } from './ProcessAdminPhaseSettings';
 
-type ReviewsConfig = Parameters<typeof resolveReviewSettings>[0]['config'];
+export type ReviewsConfig = Parameters<
+  typeof resolveReviewSettings
+>[0]['config'];
 
 type PhaseOption =
   | 'privateSubmissions'

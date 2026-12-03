@@ -24,11 +24,16 @@ const { assignments } = vi.hoisted(() => {
   return { assignments };
 });
 
+type AssignmentsData = { reviewers: { submittedCount: number }[] };
+
 vi.mock('@op/api/client', () => ({
   trpc: {
     decision: {
       listPhaseReviewAssignments: {
-        useSuspenseQuery: (input: unknown) => {
+        useSuspenseQuery: (
+          input: unknown,
+          options: { select: (data: AssignmentsData) => unknown },
+        ) => {
           assignments.requests.push(input);
           if (assignments.state === 'loading') {
             throw new Promise(() => {});
@@ -37,11 +42,11 @@ vi.mock('@op/api/client', () => ({
             throw new Error('lookup failed');
           }
           return [
-            {
+            options.select({
               reviewers: assignments.submittedCounts.map((submittedCount) => ({
                 submittedCount,
               })),
-            },
+            }),
           ];
         },
       },

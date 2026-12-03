@@ -28,9 +28,8 @@ import { Suspense, useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import type { ReviewsConfig } from './PhaseOptionsCard';
 import { SettingsCard } from './ProcessAdminPhaseSettings';
-
-type ReviewsConfig = Parameters<typeof resolveReviewSettings>[0]['config'];
 
 type ReviewAllocationMode = 'open' | 'evenly' | 'group' | 'manual';
 
@@ -100,14 +99,14 @@ function CurrentPhaseReviewAllocation({
   phaseId,
   ...props
 }: ReviewAllocationProps & { processInstanceId: string; phaseId: string }) {
-  const [assignments] =
-    trpc.decision.listPhaseReviewAssignments.useSuspenseQuery({
-      processInstanceId,
-      phaseId,
-    });
-  const hasFinishedReviews = assignments.reviewers.some(
-    (reviewer) => reviewer.submittedCount > 0,
-  );
+  const [hasFinishedReviews] =
+    trpc.decision.listPhaseReviewAssignments.useSuspenseQuery(
+      { processInstanceId, phaseId },
+      {
+        select: (assignments) =>
+          assignments.reviewers.some((reviewer) => reviewer.submittedCount > 0),
+      },
+    );
 
   return (
     <ReviewAllocation
@@ -133,6 +132,8 @@ function ReviewAllocation({
   const [isConfirming, setIsConfirming] = useState(false);
   const optionIdPrefix = useId();
   const questionId = useId();
+  const confirmKey =
+    reviewProgress === 'unknown' ? 'reviewsUnchecked' : 'reviewsStarted';
 
   const apply = () => {
     onChange(getModePatch(choice, savedRules, reviewsConfig));
@@ -221,15 +222,9 @@ function ReviewAllocation({
       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>
-              {reviewProgress === 'unknown'
-                ? t('reviewsUncheckedTitle')
-                : t('reviewsStartedTitle')}
-            </AlertDialogTitle>
+            <AlertDialogTitle>{t(`${confirmKey}Title`)}</AlertDialogTitle>
             <AlertDialogDescription>
-              {reviewProgress === 'unknown'
-                ? t('reviewsUncheckedDescription')
-                : t('reviewsStartedDescription')}
+              {t(`${confirmKey}Description`)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -82,12 +82,19 @@ vi.mock('@op/api/client', () => ({
         },
       },
       listPhaseReviewAssignments: {
-        useSuspenseQuery: () => [
-          {
+        useSuspenseQuery: (
+          _input: unknown,
+          options: {
+            select: (data: {
+              reviewers: { submittedCount: number }[];
+            }) => unknown;
+          },
+        ) => [
+          options.select({
             reviewers: query.submittedCounts.map((submittedCount) => ({
               submittedCount,
             })),
-          },
+          }),
         ],
       },
       updatePhase: {
