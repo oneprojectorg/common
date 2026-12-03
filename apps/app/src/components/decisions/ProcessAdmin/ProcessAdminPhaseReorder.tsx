@@ -45,7 +45,9 @@ export function ProcessAdminPhaseReorder({
   const isConfirmOpen = isConfirming && !isPlanStale;
   const shown = isConfirmOpen && pending ? pending.ordered : stored;
   const locked = getLockedPhaseIds({ phases: stored, currentStateId });
+  const { leading, movable, trailing } = splitLocked({ phases: shown, locked });
   const cards = renderCards(shown);
+  const cardOf = (phase: StoredPhase) => cards[shown.indexOf(phase)];
   const nameOf = (id: string | number) =>
     shown.find((phase) => phase.id === String(id))?.name || t('unnamedPhase');
   const positionOf = (id: string | number) =>
@@ -58,7 +60,8 @@ export function ProcessAdminPhaseReorder({
     }
   }, [isPlanStale, t]);
 
-  const handleChange = (after: StoredPhase[], moved: StoredPhase) => {
+  const handleChange = (reordered: StoredPhase[], moved: StoredPhase) => {
+    const after = [...leading, ...reordered, ...trailing];
     const plan = planPhaseReorder({
       before: stored,
       after,
@@ -110,31 +113,44 @@ export function ProcessAdminPhaseReorder({
 
   return (
     <>
-      <Sortable
-        items={shown}
-        onChange={handleChange}
+      <ol
         aria-label={t('listLabel')}
-        accessibility={{
-          announcements,
-          screenReaderInstructions: { draggable: t('instructions') },
-        }}
-        className="gap-4 ps-6 md:ps-0"
+        className="flex flex-col gap-4 ps-6 md:ps-0"
       >
-        {(phase, { dragHandleProps, index }) => (
-          <div className="relative rounded-lg bg-background">
-            {locked.has(phase.id) ? null : (
-              <DragHandle
-                {...dragHandleProps}
-                aria-label={t('handleLabel', {
-                  name: phase.name || t('unnamedPhase'),
-                })}
-                className="absolute -start-6 top-4"
-              />
-            )}
-            {cards[index]}
-          </div>
-        )}
-      </Sortable>
+        {leading.map((phase) => (
+          <li key={phase.id}>{cardOf(phase)}</li>
+        ))}
+        {movable.length > 0 ? (
+          <li>
+            <Sortable
+              items={movable}
+              onChange={handleChange}
+              aria-label={t('movableLabel')}
+              accessibility={{
+                announcements,
+                screenReaderInstructions: { draggable: t('instructions') },
+              }}
+              className="gap-4"
+            >
+              {(phase, { dragHandleProps }) => (
+                <div className="relative rounded-lg bg-background">
+                  <DragHandle
+                    {...dragHandleProps}
+                    aria-label={t('handleLabel', {
+                      name: phase.name || t('unnamedPhase'),
+                    })}
+                    className="absolute -start-6 top-4"
+                  />
+                  {cardOf(phase)}
+                </div>
+              )}
+            </Sortable>
+          </li>
+        ) : null}
+        {trailing.map((phase) => (
+          <li key={phase.id}>{cardOf(phase)}</li>
+        ))}
+      </ol>
 
       <ReorderDatesDialog
         isOpen={isConfirmOpen}
@@ -155,4 +171,27 @@ export function ProcessAdminPhaseReorder({
       />
     </>
   );
+}
+
+function splitLocked({
+  phases,
+  locked,
+}: {
+  phases: StoredPhase[];
+  locked: Set<string>;
+}) {
+  const isLocked = (phase: StoredPhase) => locked.has(phase.id);
+  const leadingEnd = phases.findIndex((phase) => !isLocked(phase));
+  if (leadingEnd === -1) {
+    return { leading: phases, movable: [], trailing: [] };
+  }
+  const trailingStart =
+    phases.length -
+    [...phases].reverse().findIndex((phase) => !isLocked(phase));
+
+  return {
+    leading: phases.slice(0, leadingEnd),
+    movable: phases.slice(leadingEnd, trailingStart),
+    trailing: phases.slice(trailingStart),
+  };
 }

@@ -2332,6 +2332,7 @@
       "reviewsUncheckedDescription": "No se pudo comprobar si alguien ya terminó una revisión. Si es así, los revisores conservan las propuestas que ya tienen; la nueva asignación se aplica a las propuestas que lleguen a esta fase a partir de ahora.",
       "phaseReorder": {
         "listLabel": "Fases, en orden",
+        "movableLabel": "Fases que puedes mover",
         "unnamedPhase": "Fase sin título",
         "handleLabel": "Mover {name}",
         "instructions": "Para tomar una fase, pulsa Espacio o Intro. Muévela con las flechas y pulsa Espacio o Intro para soltarla, o Escape para cancelar.",

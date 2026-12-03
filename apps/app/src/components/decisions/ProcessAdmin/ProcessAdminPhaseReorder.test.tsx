@@ -185,6 +185,7 @@ const move = (after: StoredPhase[], moved: StoredPhase) =>
 const rowNames = () =>
   within(screen.getByRole('list', { name: 'Phases, in order', hidden: true }))
     .getAllByRole('listitem', { hidden: true })
+    .filter((item) => !item.querySelector('li, [role="listitem"]'))
     .map((item) => item.textContent?.split(' ')[0]);
 
 beforeEach(() => {
@@ -224,7 +225,7 @@ describe('ProcessAdminPhaseReorder', () => {
   it('previews the order and lists the phases whose dates move before writing', async () => {
     renderRail();
 
-    move([collect, vote, review, results], vote);
+    move([collect, vote, review], vote);
 
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain('Moving Vote shifts phase dates');
@@ -251,7 +252,7 @@ describe('ProcessAdminPhaseReorder', () => {
     const user = userEvent.setup();
     renderRail();
 
-    move([collect, vote, review, results], vote);
+    move([collect, vote, review], vote);
     await user.click(
       await screen.findByRole('button', { name: 'Update dates' }),
     );
@@ -288,7 +289,7 @@ describe('ProcessAdminPhaseReorder', () => {
     const user = userEvent.setup();
     renderRail();
 
-    move([collect, vote, review, results], vote);
+    move([collect, vote, review], vote);
     await user.click(
       await screen.findByRole('button', { name: 'Keep current order' }),
     );
@@ -315,32 +316,52 @@ describe('ProcessAdminPhaseReorder', () => {
     });
   });
 
-  it('explains a drop before the current phase and writes nothing', async () => {
-    renderRail({ currentStateId: 'review' });
+  it('keeps phases up to the current one and results out of the sortable list', () => {
+    renderRail({ currentStateId: 'collect' });
 
-    move([collect, vote, review, results], vote);
+    expect(captured.sortable?.items.map((phase) => phase.id)).toEqual([
+      'row-review',
+      'row-vote',
+    ]);
+    const rail = screen.getByRole('list', { name: 'Phases, in order' });
+    expect(
+      within(rail).getByRole('list', { name: 'Phases you can move' }),
+    ).toBeTruthy();
+    expect(rowNames()).toEqual(['Collect', 'Review', 'Vote', 'Results']);
+  });
+
+  it('writes the locked phases first when a movable phase moves to the top', async () => {
+    const user = userEvent.setup();
+    renderRail({ currentStateId: 'collect' });
+
+    move([vote, review], vote);
+    await user.click(
+      await screen.findByRole('button', { name: 'Update dates' }),
+    );
+
+    expect(
+      mutate.mock.calls[0]?.[0].phases.map(
+        ({ phaseId }: { phaseId: string }) => phaseId,
+      ),
+    ).toEqual(['row-collect', 'row-vote', 'row-review', 'row-results']);
+  });
+
+  it('explains a move when the current phase is missing and writes nothing', async () => {
+    renderRail({ currentStateId: 'gone' });
+
+    move([collect, vote, review], vote);
 
     const alert = await screen.findByRole('alertdialog');
-    expect(alert.textContent).toContain("Vote can't move before Review");
+    expect(alert.textContent).toContain("Phases can't be reordered");
     expect(mutate).not.toHaveBeenCalled();
     expect(rowNames()).toEqual(['Collect', 'Review', 'Vote', 'Results']);
   });
 
-  it('explains a drop after the results phase', async () => {
-    renderRail();
-
-    move([collect, review, results, vote], vote);
-
-    const alert = await screen.findByRole('alertdialog');
-    expect(alert.textContent).toContain('Results stays last');
-    expect(mutate).not.toHaveBeenCalled();
-  });
-
   it("closes a refused move's explanation on Got it", async () => {
     const user = userEvent.setup();
-    renderRail();
+    renderRail({ currentStateId: 'gone' });
 
-    move([collect, review, results, vote], vote);
+    move([collect, vote, review], vote);
     await user.click(await screen.findByRole('button', { name: 'Got it' }));
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -349,7 +370,7 @@ describe('ProcessAdminPhaseReorder', () => {
   it('closes the dialog without writing when the phases change under it', async () => {
     const { rerenderWith } = renderRail();
 
-    move([collect, vote, review, results], vote);
+    move([collect, vote, review], vote);
     await screen.findByRole('dialog');
     rerenderWith([
       { ...collect, endDate: at('2026-03-09') },
@@ -368,7 +389,7 @@ describe('ProcessAdminPhaseReorder', () => {
   it('closes the dialog when the current phase moves under it', async () => {
     const { rerenderWith } = renderRail({ currentStateId: 'collect' });
 
-    move([collect, vote, review, results], vote);
+    move([vote, review], vote);
     await screen.findByRole('dialog');
     rerenderWith([collect, review, vote, results], 'review');
 
@@ -379,7 +400,7 @@ describe('ProcessAdminPhaseReorder', () => {
   it('keeps the dialog open when a refetch brings the same phases back', async () => {
     const { rerenderWith } = renderRail();
 
-    move([collect, vote, review, results], vote);
+    move([collect, vote, review], vote);
     await screen.findByRole('dialog');
     rerenderWith([{ ...collect }, { ...review }, { ...vote }, { ...results }]);
 

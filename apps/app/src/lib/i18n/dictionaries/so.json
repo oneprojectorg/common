@@ -2332,6 +2332,7 @@
       "reviewsUncheckedDescription": "Lama hubin karin in qof horay u dhammeeyay dib-u-eegis. Haddii uu dhammeeyay, dib-u-eegayaashu waxay haysanayaan soo-jeedinnada ay hore u haysteen; qaybinta cusub waxay khuseysaa soo-jeedinnada wejigan imanaya hadda wixii ka dambeeya.",
       "phaseReorder": {
         "listLabel": "Wejiyada, si kala horreeya",
+        "movableLabel": "Wejiyada aad dhaqaajin karto",
         "unnamedPhase": "Weji aan magac lahayn",
         "handleLabel": "Dhaqaaji {name}",
         "instructions": "Si aad weji u qaaddo, riix Space ama Enter. Ku dhaqaaji furayaasha fallaarta, kadib riix Space ama Enter si aad u dhigto, ama Escape si aad u joojiso.",
