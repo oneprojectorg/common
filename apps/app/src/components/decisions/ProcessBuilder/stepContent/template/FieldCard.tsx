@@ -274,7 +274,7 @@ export function FieldCard({
         )}
 
         {/* Footer: Required toggle + Delete button */}
-        <div className="flex items-center justify-between gap-4 border-t pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4">
           <Field orientation="horizontal" className="w-auto">
             <FieldLabel htmlFor={requiredToggleId}>
               {t('decisions.processBuilder.criterionRequiredQuestion')}

@@ -158,6 +158,7 @@ export function PhaseFormEditor({
       [field.id, nextId],
     ]);
     setFocusSwitchOf(nextId);
+    setNewFieldId(null);
     if (!isBudget) {
       setBudgetAnnouncement(
         t('decisions.processBuilder.budgetDemotedAnnouncement', {
