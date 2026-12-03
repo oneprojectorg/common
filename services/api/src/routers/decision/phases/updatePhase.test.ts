@@ -18,6 +18,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
+import { seedProposalTaxonomy } from '../../../test/helpers/categoryTestUtils';
 import {
   entrySchema,
   insertFormSchema,
@@ -250,7 +251,7 @@ describe.concurrent('updatePhase', () => {
     onTestFinished,
   }) => {
     const { phase, adminCaller } = await setupPhase(task, onTestFinished);
-    const label = createCategoryLabel(onTestFinished);
+    const label = await createCategoryLabel(onTestFinished);
 
     await adminCaller.decision.updatePhase({
       phaseId: phase.id,
@@ -265,7 +266,7 @@ describe.concurrent('updatePhase', () => {
     onTestFinished,
   }) => {
     const { phase, adminCaller } = await setupPhase(task, onTestFinished);
-    const label = createCategoryLabel(onTestFinished);
+    const label = await createCategoryLabel(onTestFinished);
 
     for (const variant of [label, ` ${label.toUpperCase()} `]) {
       await adminCaller.decision.updatePhase({
@@ -282,7 +283,7 @@ describe.concurrent('updatePhase', () => {
     onTestFinished,
   }) => {
     const { phase, adminCaller } = await setupPhase(task, onTestFinished);
-    const label = createCategoryLabel(onTestFinished);
+    const label = await createCategoryLabel(onTestFinished);
     await adminCaller.decision.updatePhase({
       phaseId: phase.id,
       data: {
@@ -1515,9 +1516,11 @@ const categoryForm = (label: string): ProposalTemplateSchema => ({
 });
 
 // Terms are global, so each test cleans up the ones its unique label created.
-const createCategoryLabel = (
-  onTestFinished: (fn: () => Promise<void>) => void,
+// The shared taxonomy comes first: concurrent saves would each try to create it.
+const createCategoryLabel = async (
+  onTestFinished: (fn: () => void | Promise<void>) => void,
 ) => {
+  await seedProposalTaxonomy([], onTestFinished);
   const label = `Parks ${randomUUID()}`;
   onTestFinished(async () => {
     await db.delete(taxonomyTerms).where(ilike(taxonomyTerms.label, label));
