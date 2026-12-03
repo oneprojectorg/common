@@ -1,6 +1,10 @@
 'use client';
 
-import { DEFAULT_MONEY_CURRENCY, getCurrencySymbol } from '@op/common/client';
+import {
+  DEFAULT_MONEY_CURRENCY,
+  getCurrencySymbol,
+  getMoneyFieldCurrency,
+} from '@op/common/client';
 import { Field, FieldLabel } from '@op/sense/Field';
 import { NumberField } from '@op/sense/NumberField';
 
@@ -17,12 +21,7 @@ export function FieldConfigAmount({
 }: FieldConfigProps) {
   const t = useTranslations('decisions.processBuilder');
   const properties = fieldSchema.properties ?? {};
-  const currencySchema = properties.currency;
-  const currency =
-    typeof currencySchema === 'object' &&
-    typeof currencySchema.default === 'string'
-      ? currencySchema.default
-      : DEFAULT_MONEY_CURRENCY;
+  const currency = getMoneyFieldCurrency(fieldSchema) ?? DEFAULT_MONEY_CURRENCY;
   const currencyId = `amount-currency-${field.id}`;
 
   return (
