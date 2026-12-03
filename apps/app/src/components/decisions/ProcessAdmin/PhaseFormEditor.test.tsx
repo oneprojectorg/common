@@ -246,7 +246,9 @@ describe('PhaseFormEditor', () => {
     const former = Object.entries(form?.properties ?? {}).find(
       ([, schema]) => typeof schema === 'object' && schema.title === 'Budget',
     );
+    expect(former).toBeDefined();
     expect(former?.[0]).not.toBe('budget');
+    expect(form?.['x-field-order']).toEqual(['title', former?.[0], 'budget']);
     expect(form?.required).toEqual(['title']);
     expect(form?.properties).not.toHaveProperty('match');
     expect(
