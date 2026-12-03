@@ -1,27 +1,61 @@
 'use client';
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { trpc } from '@op/api/client';
+import { ProposalStatus } from '@op/api/encoders';
+import { Checkbox } from '@op/sense/Checkbox';
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from '@op/sense/Field';
+import { useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import {
-  ExportProposalsButton,
-  type ExportProposalsButtonProps,
-} from '../ExportProposalsButton';
+import { ExportProposalsDialog } from '../ExportProposalsDialog';
 import { FilterBarActions } from '../FilterBar';
+import {
+  isExportRunInProgress,
+  useExportProposalsRun,
+} from '../useExportProposalsRun';
+import {
+  DEFAULT_DEVELOP_EXPORT_SELECTION,
+  type DevelopExportSelection,
+  getDevelopExportInput,
+} from './developExportSelection';
 
-// Developed proposals are sorted by this review answer outside the platform.
-// The selection moves to the export dialog once that exists.
-const DEVELOP_EXPORT_REVIEW_FIELDS: ExportProposalsButtonProps['reviewFields'] =
-  [{ key: 'department' }];
-
+/**
+ * The develop screen's export: a dialog where the admin adds the contributing
+ * proposals and their reviews to the file.
+ */
 export function DevelopAdminExportAction({
   processInstanceId,
+  phaseId,
 }: {
   processInstanceId: string;
+  phaseId: string | undefined;
 }) {
-  const t = useTranslations();
+  const t = useTranslations('decisions.develop');
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
+  const [isOpen, setIsOpen] = useState(false);
+  const [selection, setSelection] = useState(DEFAULT_DEVELOP_EXPORT_SELECTION);
+  // The same input as the header's unfiltered count, so both share one request.
+  const { data: proposalsCount } = trpc.decision.listProposals.useQuery(
+    {
+      processInstanceId,
+      phaseId,
+      status: ProposalStatus.SUBMITTED,
+      limit: 1,
+    },
+    { enabled: exportEnabled },
+  );
+  // Above the flag check for the rules of hooks; it reads nothing until a run starts.
+  const run = useExportProposalsRun({ processInstanceId });
 
   if (!exportEnabled) {
     return null;
@@ -29,11 +63,101 @@ export function DevelopAdminExportAction({
 
   return (
     <FilterBarActions>
-      <ExportProposalsButton
-        processInstanceId={processInstanceId}
-        reviewFields={DEVELOP_EXPORT_REVIEW_FIELDS}
-        label={t('Export')}
-      />
+      <ExportProposalsDialog
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        run={run}
+        input={getDevelopExportInput(selection)}
+        description={t('exportDescription')}
+        proposalCount={proposalsCount?.total}
+      >
+        <DevelopExportIncludeFields
+          selection={selection}
+          onSelectionChange={setSelection}
+          disabled={isExportRunInProgress(run)}
+        />
+      </ExportProposalsDialog>
     </FilterBarActions>
+  );
+}
+
+function DevelopExportIncludeFields({
+  selection,
+  onSelectionChange,
+  disabled,
+}: {
+  selection: DevelopExportSelection;
+  onSelectionChange: (selection: DevelopExportSelection) => void;
+  disabled: boolean;
+}) {
+  const t = useTranslations('decisions.develop');
+  const id = useId();
+  const sourcesId = `${id}-sources`;
+  const reviewsId = `${id}-reviews`;
+
+  return (
+    // `gap-1` under the legend's own margin: a checkbox group sits 4px lower
+    // than a single control.
+    <FieldSet className="gap-1">
+      <FieldLegend variant="label" className="text-sm">
+        {t('exportIncludeLabel')}
+      </FieldLegend>
+      <FieldGroup className="gap-3">
+        <Field orientation="horizontal" data-disabled={disabled}>
+          <Checkbox
+            id={sourcesId}
+            checked={selection.includeSources}
+            disabled={disabled}
+            aria-describedby={`${sourcesId}-description`}
+            // Reviews start unchecked each time the sources come back.
+            onCheckedChange={(checked) =>
+              onSelectionChange({
+                includeSources: checked,
+                includeReviews: false,
+              })
+            }
+          />
+          <FieldContent className="gap-0">
+            <FieldLabel
+              id={`${sourcesId}-label`}
+              htmlFor={sourcesId}
+              className="font-normal"
+            >
+              {t('exportSourcesLabel')}
+            </FieldLabel>
+            <FieldDescription id={`${sourcesId}-description`}>
+              {t('exportSourcesDescription')}
+            </FieldDescription>
+          </FieldContent>
+        </Field>
+        {selection.includeSources ? (
+          <FieldGroup
+            role="group"
+            aria-labelledby={`${sourcesId}-label`}
+            className="ps-6"
+          >
+            <Field orientation="horizontal" data-disabled={disabled}>
+              <Checkbox
+                id={reviewsId}
+                checked={selection.includeReviews}
+                disabled={disabled}
+                aria-describedby={`${reviewsId}-description`}
+                onCheckedChange={(checked) =>
+                  onSelectionChange({ ...selection, includeReviews: checked })
+                }
+              />
+              <FieldContent className="gap-0">
+                <FieldLabel htmlFor={reviewsId} className="font-normal">
+                  {t('exportReviewsLabel')}
+                </FieldLabel>
+                <FieldDescription id={`${reviewsId}-description`}>
+                  {t('exportReviewsDescription')}
+                </FieldDescription>
+              </FieldContent>
+            </Field>
+          </FieldGroup>
+        ) : null}
+      </FieldGroup>
+    </FieldSet>
   );
 }

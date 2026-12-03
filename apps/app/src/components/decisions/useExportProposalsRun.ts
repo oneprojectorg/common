@@ -10,7 +10,7 @@ import { useTranslations } from '@/lib/i18n';
 import { resolveExportRetryOutcome } from './exportRetry';
 import { EXPORT_WAIT_TIMEOUT_MS } from './exportWait';
 
-type ExportProposalsRunInput = Omit<
+export type ExportProposalsRunInput = Omit<
   RouterInput['decision']['export'],
   'processInstanceId' | 'format'
 >;
@@ -183,4 +183,9 @@ export function useExportProposalsRun({
     start: (input) =>
       startExport.mutate({ processInstanceId, format: 'csv', ...input }),
   };
+}
+
+/** A run has started or is starting, so what it exports can no longer change. */
+export function isExportRunInProgress(run: ExportProposalsRunState): boolean {
+  return run.status === 'running' || (run.status === 'idle' && run.isStarting);
 }
