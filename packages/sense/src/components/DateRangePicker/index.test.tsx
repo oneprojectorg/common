@@ -174,6 +174,24 @@ describe('DateRangePicker selection', () => {
   });
 });
 
+describe('DateRangePicker focus', () => {
+  it('focuses the start day on open and the trigger after the pick', async () => {
+    renderPicker({ value: { from: jan12, to: feb8 } });
+    const trigger = container.querySelector('button');
+    trigger?.focus();
+    openPicker();
+    await vi.waitFor(() =>
+      expect(document.activeElement?.parentElement?.dataset.day).toBe(
+        '2026-01-12',
+      ),
+    );
+
+    clickDay('1/20/2026');
+    clickDay('1/25/2026');
+    await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+});
+
 describe('DateRangePicker outside labelling', () => {
   it('names the trigger with the outside label and its dates', () => {
     render(

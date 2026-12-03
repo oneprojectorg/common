@@ -182,6 +182,7 @@ function DateRangePicker({
           >
             <Calendar
               mode="range"
+              autoFocus
               numberOfMonths={2}
               selected={shownRange}
               defaultMonth={range?.from ?? range?.to ?? defaultMonth}
