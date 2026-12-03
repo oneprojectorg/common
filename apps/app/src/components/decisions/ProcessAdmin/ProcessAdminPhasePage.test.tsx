@@ -72,7 +72,11 @@ const { query, utils, toast, logger, navigation, posthog, linkStatus } =
       query,
       utils: {
         decision: {
-          getPhaseFormSchemas: { invalidate: vi.fn(() => Promise.resolve()) },
+          getPhaseFormSchemas: {
+            invalidate: vi.fn((_input: unknown, _options?: unknown) =>
+              Promise.resolve(),
+            ),
+          },
         },
       },
       toast: { success: vi.fn(), error: vi.fn() },
@@ -1846,11 +1850,10 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(screen.getByRole('status', { name: 'Loading' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    expect(utils.decision.getPhaseFormSchemas.invalidate).toHaveBeenCalledWith({
-      processInstanceId: 'instance-1',
-      phaseId: 'review',
-      type: 'proposal',
-    });
+    expect(utils.decision.getPhaseFormSchemas.invalidate).toHaveBeenCalledWith(
+      { processInstanceId: 'instance-1', phaseId: 'review', type: 'proposal' },
+      { refetchType: 'all' },
+    );
 
     query.phaseForm = savedForm;
     query.phaseFormId = 'form-1';
