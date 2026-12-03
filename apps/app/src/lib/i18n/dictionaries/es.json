@@ -2366,7 +2366,8 @@
       "reviewsStartedChangeAction": "Cambiarla de todos modos",
       "reviewsUncheckedTitle": "Es posible que las revisiones ya hayan comenzado",
       "reviewsUncheckedDescription": "No se pudo comprobar si alguien ya terminó una revisión. Si es así, los revisores conservan las propuestas que ya tienen; la nueva asignación se aplica a las propuestas que lleguen a esta fase a partir de ahora."
-    }
+    },
+    "newDecisionAction": "Nueva decisión"
   },
   "loadingProgress": "Cargando...",
   "validEmailError": "Ingresa una dirección de correo electrónico válida",

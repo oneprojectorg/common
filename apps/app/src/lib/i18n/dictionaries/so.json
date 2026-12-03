@@ -2366,7 +2366,8 @@
       "reviewsStartedChangeAction": "Si kastaba u beddel",
       "reviewsUncheckedTitle": "Dib-u-eegistu waxaa laga yaabaa inay bilaabatay",
       "reviewsUncheckedDescription": "Lama hubin karin in qof horay u dhammeeyay dib-u-eegis. Haddii uu dhammeeyay, dib-u-eegayaashu waxay haysanayaan soo-jeedinnada ay hore u haysteen; qaybinta cusub waxay khuseysaa soo-jeedinnada wejigan imanaya hadda wixii ka dambeeya."
-    }
+    },
+    "newDecisionAction": "Go'aan cusub"
   },
   "loadingProgress": "Waa la soo rarayaa...",
   "validEmailError": "Geli cinwaan sax ah oo email ah",

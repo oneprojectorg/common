@@ -2366,7 +2366,8 @@
       "reviewsStartedChangeAction": "Change it anyway",
       "reviewsUncheckedTitle": "Reviews may have started",
       "reviewsUncheckedDescription": "Couldn’t check whether anyone has finished a review. If they have, reviewers keep the proposals they already have; the new allocation applies to proposals that reach this phase from now on."
-    }
+    },
+    "newDecisionAction": "New decision"
   },
   "loadingProgress": "Loading...",
   "validEmailError": "Enter a valid email address",

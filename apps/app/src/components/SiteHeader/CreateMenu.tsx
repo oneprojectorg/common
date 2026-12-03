@@ -1,8 +1,8 @@
 'use client';
 
+import { useCreateDecision } from '@/hooks/useCreateDecision';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useRequiredUser } from '@/utils/UserProvider';
-import { trpc } from '@op/api/client';
 import { EntityType } from '@op/api/encoders';
 import { useMediaQuery } from '@op/hooks';
 import { Badge } from '@op/sense/Badge';
@@ -15,9 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
 import { Spinner } from '@op/sense/Spinner';
-import { toast } from '@op/sense/Toast';
 import { screens } from '@op/styles/constants';
-import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   LuMessageCircle,
@@ -49,31 +47,9 @@ export const CreateMenu = () => {
   const isMobile = useMediaQuery(`(max-width: ${SM_BREAKPOINT})`);
   const createDecisionEnabled = useFeatureFlag('create_decision_process');
   const newProcessAdminEnabled = useFeatureFlag('new_process_admin_enabled');
-  const utils = trpc.useUtils();
+  const { createDecision, isCreating: isCreatingDecision } =
+    useCreateDecision();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-
-  const createDecisionMutation = useMutation({
-    mutationFn: async () => {
-      const { processes: templates } =
-        await utils.decision.listProcesses.ensureData({});
-      const firstTemplate = templates[0];
-      if (!firstTemplate) {
-        throw new Error('No decision process templates available');
-      }
-      return utils.client.decision.createInstanceFromTemplate.mutate({
-        templateId: firstTemplate.id,
-        name: `New ${firstTemplate.name}`,
-      });
-    },
-    onSuccess: (decisionProfile) => {
-      router.push(`/decisions/${decisionProfile.slug}/edit`);
-    },
-    onError: () => {
-      toast.error(t('shell.createDecisionError'));
-    },
-  });
-  const isCreatingDecision =
-    createDecisionMutation.isPending || createDecisionMutation.isSuccess;
 
   return (
     <>
@@ -99,7 +75,7 @@ export const CreateMenu = () => {
             <DropdownMenuItem
               data-testid="create-decision-process"
               disabled={isCreatingDecision}
-              onClick={() => createDecisionMutation.mutate()}
+              onClick={createDecision}
             >
               {isCreatingDecision ? (
                 <Spinner className="size-4" />
