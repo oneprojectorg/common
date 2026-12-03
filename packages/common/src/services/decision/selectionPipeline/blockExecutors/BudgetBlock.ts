@@ -16,17 +16,32 @@ import type {
   ExecutionContext,
 } from '../types';
 
+/** The amount the block spends; null when it is not a non-negative number. */
+export function getBudgetAmount({
+  block,
+  context,
+}: {
+  block: BudgetBlockType;
+  context: Pick<ExecutionContext, 'variables' | 'outputs'>;
+}): number | null {
+  const budget =
+    typeof block.budget === 'number'
+      ? block.budget
+      : evaluateExpression(block.budget, { ...context, record: context });
+
+  return typeof budget === 'number' && Number.isFinite(budget) && budget >= 0
+    ? budget
+    : null;
+}
+
 export class BudgetBlock implements BlockExecutor<BudgetBlockType> {
   execute(
     block: BudgetBlockType,
     context: ExecutionContext,
   ): BlockExecutionResult {
-    const budget =
-      typeof block.budget === 'number'
-        ? block.budget
-        : evaluateExpression(block.budget, { ...context, record: context });
+    const budget = getBudgetAmount({ block, context });
 
-    if (typeof budget !== 'number' || !Number.isFinite(budget) || budget < 0) {
+    if (budget === null) {
       throw new ValidationError(
         'The selection needs a non-negative budget. Set the budget in the phase settings.',
       );
