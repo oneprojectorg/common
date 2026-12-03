@@ -1,8 +1,7 @@
-import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { db } from '@op/db/client';
 import { EntityType } from '@op/db/schema';
 
-import { NotFoundError, ValidationError } from '../../utils/error';
+import { NotFoundError } from '../../utils/error';
 import { assertProfileAdmin } from '../assert';
 import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionMemberRolesChanged';
 import { type AccessUser, invalidateProfileUserAccessCache } from './index';
@@ -39,14 +38,6 @@ export const updateProfileUserPermissions = async ({
   const { profileId, authUserId } = targetProfileUser;
 
   await assertProfileAdmin({ user, profileId });
-
-  // A grant to the public sentinel reaches every caller. Only the public
-  // access services write it, and they cap the bits.
-  if (authUserId === GLOBAL_USER_PUBLIC) {
-    throw new ValidationError(
-      'Cannot grant permissions to the public directly',
-    );
-  }
 
   const directPermissions = await db.transaction((tx) =>
     setProfileUserPermissions({ tx, profileUserId, permissions }),

@@ -1,3 +1,4 @@
+import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { type TransactionType, and, eq, notInArray, sql } from '@op/db/client';
 import {
   profileUserPermissionsOnAccessZones,
@@ -19,8 +20,8 @@ import {
  * authorizes first. After the transaction commits, the caller must also call
  * `invalidateProfileUserAccessCache` for the member.
  *
- * @throws ValidationError for a bitfield that is not a non-negative integer or
- *   a zone name that does not exist.
+ * @throws ValidationError for a bitfield that is not a non-negative integer, a
+ *   zone name that does not exist, or the public sentinel as the member.
  * @throws NotFoundError when the profile user no longer exists.
  */
 export const setProfileUserPermissions = async ({
@@ -59,12 +60,19 @@ export const setProfileUserPermissions = async ({
   // Serializes concurrent replacements for one member, which would otherwise
   // interleave into a mix of both sets.
   const [lockedProfileUser] = await tx
-    .select({ id: profileUsers.id })
+    .select({ authUserId: profileUsers.authUserId })
     .from(profileUsers)
     .where(eq(profileUsers.id, profileUserId))
     .for('update');
   if (!lockedProfileUser) {
     throw new NotFoundError('Profile user', profileUserId);
+  }
+  // A grant to the public sentinel reaches every caller. The public grant is
+  // a role, written by the public access services, which cap its bits.
+  if (lockedProfileUser.authUserId === GLOBAL_USER_PUBLIC) {
+    throw new ValidationError(
+      'Cannot grant permissions to the public directly',
+    );
   }
 
   const rows = Object.entries(parsed.data).flatMap(([zoneName, permission]) => {
