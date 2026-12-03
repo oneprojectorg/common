@@ -14,7 +14,6 @@ import { useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
-import type { TranslationKey } from '@/lib/i18n';
 
 import {
   FieldCard,
@@ -34,11 +33,12 @@ import {
   createFieldId,
   ensureTitleField,
   getEditableFields,
-  getField,
+  getFieldIdForType,
   getFieldErrors,
   getFieldOrder,
   getFieldSchema,
   removeField,
+  renameField,
   reorderFields,
   setFieldRequired,
   updateFieldDescription,
@@ -50,7 +50,7 @@ const FORM_FIELD_TYPES: FieldType[] = ['short_text', 'long_text', 'dropdown'];
 
 const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
-/** The fields an admin builds on a collecting phase; the title is always there and cannot be edited. */
+/** The title is always present and locked. */
 export function PhaseFormEditor({
   form = EMPTY_FORM,
   disabled,
@@ -65,8 +65,14 @@ export function PhaseFormEditor({
     () => new Set(),
   );
   const [newFieldId, setNewFieldId] = useState<string | null>(null);
-  const [errors, setErrors] = useState<ReadonlyMap<string, TranslationKey[]>>(
-    () => new Map(),
+  // A field shows its errors once focus has left it, or from the start when it arrived broken.
+  const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        getEditableFields(form)
+          .filter((field) => getFieldErrors(field).length > 0)
+          .map((field) => field.id),
+      ),
   );
   const fields = getEditableFields(form);
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
@@ -87,7 +93,19 @@ export function PhaseFormEditor({
 
   const remove = (id: string) => {
     edit((current) => removeField(current, id));
-    setErrors((current) => withoutKey(current, id));
+    setCheckedIds((current) => withMember(current, id, false));
+  };
+
+  const retype = (id: string, type: FieldType) => {
+    const nextId = getFieldIdForType(id, type);
+    edit((current) =>
+      changeFieldType(renameField(current, id, nextId), nextId, type),
+    );
+    if (nextId !== id) {
+      setExpandedIds((current) =>
+        withMember(withMember(current, id, false), nextId, true),
+      );
+    }
   };
 
   const reorder = (items: FieldView[]) =>
@@ -97,14 +115,6 @@ export function PhaseFormEditor({
         ...items.map((item) => item.id),
       ]),
     );
-
-  const check = (id: string) =>
-    setErrors((current) => {
-      const field = getField(form, id);
-      return field
-        ? new Map(current).set(id, getFieldErrors(field))
-        : withoutKey(current, id);
-    });
 
   return (
     <div className="flex flex-col gap-3">
@@ -140,7 +150,9 @@ export function PhaseFormEditor({
               <FieldCard
                 field={field}
                 fieldSchema={getFieldSchema(form, field.id) ?? {}}
-                errors={errors.get(field.id)}
+                errors={
+                  checkedIds.has(field.id) ? getFieldErrors(field) : undefined
+                }
                 controls={controls}
                 fieldTypes={FORM_FIELD_TYPES}
                 isExpanded={expandedIds.has(field.id)}
@@ -151,7 +163,9 @@ export function PhaseFormEditor({
                 }
                 isNew={field.id === newFieldId}
                 onNewComplete={() => setNewFieldId(null)}
-                onBlur={check}
+                onBlur={(id) =>
+                  setCheckedIds((current) => withMember(current, id, true))
+                }
                 onRemove={remove}
                 onUpdateLabel={(id, label) =>
                   edit((current) => updateFieldLabel(current, id, label))
@@ -176,9 +190,7 @@ export function PhaseFormEditor({
                     })),
                   )
                 }
-                onChangeFieldType={(id, type) =>
-                  edit((current) => changeFieldType(current, id, type))
-                }
+                onChangeFieldType={retype}
               />
             )}
           </Sortable>
@@ -220,17 +232,5 @@ function withMember(
   } else {
     next.delete(member);
   }
-  return next;
-}
-
-function withoutKey<Value>(
-  entries: ReadonlyMap<string, Value>,
-  key: string,
-): ReadonlyMap<string, Value> {
-  if (!entries.has(key)) {
-    return entries;
-  }
-  const next = new Map(entries);
-  next.delete(key);
   return next;
 }

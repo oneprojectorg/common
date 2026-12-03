@@ -146,6 +146,7 @@ function FieldConfigDropdownOptions({
                 onChange={(e) => handleUpdateOption(option.id, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(e, option)}
                 placeholder={t('optionNumber', { number: index + 1 })}
+                aria-label={t('optionNumber', { number: index + 1 })}
                 className="w-full"
               />
               <Tooltip disabled={options.length > 2}>

@@ -185,7 +185,7 @@ function PhaseEditor({
   const canEdit = !isLocked && phase.id !== null;
   const draft = usePhaseDraft({ slug, phase, decisionForm, canEdit });
   const isFormIncomplete =
-    kind === 'Collect' &&
+    draft.dirtyFields.includes('form') &&
     draft.values.form !== undefined &&
     hasFieldErrors(draft.values.form);
   const people = usePhaseInvitees({

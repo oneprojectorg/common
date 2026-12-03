@@ -171,6 +171,7 @@ export function usePhaseDraft({
         rules: current.rules ? mergeRules(current.rules, patch) : patch,
       })),
     discard: () => storeDraft(key, {}),
+    dirtyFields,
     isDirty,
     hasUnsentChanges,
     isSaving,
