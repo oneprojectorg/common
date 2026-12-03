@@ -132,6 +132,7 @@ const {
 });
 
 const refresh = vi.hoisted(() => vi.fn());
+const replace = vi.hoisted(() => vi.fn());
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -172,7 +173,7 @@ vi.mock('@op/api/client', () => ({
 // neither of which a unit test has.
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useRouter: () => ({ prefetch: () => {}, push: () => {}, refresh }),
+  useRouter: () => ({ prefetch: () => {}, push: () => {}, refresh, replace }),
   usePathname: () => '/',
 }));
 vi.mock('@/hooks/useForesight', () => ({
@@ -1024,10 +1025,16 @@ describe('ProcessAdminOverview', () => {
       config: { isPrivate: true },
     });
     await succeedSave({
+      slug: 'decision-community-fund',
       processInstance: { status: ProcessStatus.PUBLISHED },
       didPublish: true,
     });
 
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace.mock.calls[0]?.[0]).toBe(
+      '/en/decisions/decision-community-fund/manage',
+    );
+    expect(utils.invalidate).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalledWith('Your process is live.');
     expect(posthog.capture).toHaveBeenCalledTimes(1);

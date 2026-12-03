@@ -9,7 +9,9 @@ import { useTranslations } from '@/lib/i18n';
 /** Saves a change to the process instance, showing the saved process at once and toasting on failure. */
 export function useSaveInstance(
   slug: string,
-  { onSaved }: { onSaved?: (saved: { didPublish: boolean }) => void } = {},
+  {
+    onSaved,
+  }: { onSaved?: (saved: { didPublish: boolean; slug: string }) => void } = {},
 ) {
   const t = useTranslations('decisions.processAdmin');
   const utils = trpc.useUtils();
@@ -33,6 +35,10 @@ export function useSaveInstance(
             },
           },
       );
+      // Publishing replaces the slug: a refetch of the old one would bring the draft back.
+      if (saved.didPublish) {
+        return;
+      }
       // Restarts a fetch already in flight: it read before this save and would restore the old values.
       await utils.decision.getDecisionBySlug.invalidate({ slug });
     },

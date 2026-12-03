@@ -16,7 +16,7 @@ import { toast } from '@op/sense/Toast';
 import { usePostHog } from 'posthog-js/react';
 import { useState } from 'react';
 
-import { useTranslations } from '@/lib/i18n';
+import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
 import { useSaveInstance } from './useSaveInstance';
@@ -38,6 +38,7 @@ export function ProcessAdminLaunchDialog({
 }: ProcessAdminLaunchDialogProps) {
   const t = useTranslations('decisions.processAdmin');
   const posthog = usePostHog();
+  const router = useRouter();
   const saveInstance = useSaveInstance(slug, {
     onSaved: (saved) => {
       if (!saved.didPublish) {
@@ -48,6 +49,8 @@ export function ProcessAdminLaunchDialog({
         getDecisionCommonProperties({ decisionInstanceId: instanceId }),
       );
       toast.success(t('launchSucceeded'));
+      // Publishing replaces the draft's slug, so the page at the old one is gone.
+      router.replace(`/decisions/${saved.slug}/manage`);
     },
   });
 
