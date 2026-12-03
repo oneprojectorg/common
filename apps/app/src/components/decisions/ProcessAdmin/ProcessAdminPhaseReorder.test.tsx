@@ -255,10 +255,10 @@ describe('ProcessAdminPhaseReorder', () => {
         .map((item) => item.textContent),
     ).toEqual([
       expect.stringMatching(
-        /^Vote.*Mar 16 - Mar 30.*changes to.*Mar 11 - Mar 25$/,
+        /^Vote.*Mar 16\s–\s30, 2026.*changes to.*Mar 11\s–\s25, 2026$/,
       ),
       expect.stringMatching(
-        /^Review.*Mar 11 - Mar 15.*changes to.*Mar 26 - Mar 30$/,
+        /^Review.*Mar 11\s–\s15, 2026.*changes to.*Mar 26\s–\s30, 2026$/,
       ),
     ]);
     expect(
