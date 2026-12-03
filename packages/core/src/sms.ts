@@ -4,6 +4,7 @@ export const SMS_BARE_KEYWORDS = [
   'list',
   'done',
   'submit',
+  'language',
   'info-help',
 ] as const;
 

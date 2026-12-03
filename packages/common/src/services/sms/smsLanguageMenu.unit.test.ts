@@ -5,6 +5,7 @@ import {
   SMS_LANGUAGE_MENU,
   formatSmsLanguageConfirmation,
   formatSmsLanguageMenu,
+  formatSmsWelcomeLanguageLine,
 } from './smsLanguageMenu';
 import { SMS_MAX_BODY_LENGTH, countSmsSegments } from './text';
 
@@ -37,6 +38,24 @@ describe('formatSmsLanguageMenu', () => {
 
   it('costs at most two billed segments, in the UCS-2 encoding its scripts force', () => {
     expect(countSmsSegments(formatSmsLanguageMenu())).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('formatSmsWelcomeLanguageLine', () => {
+  it('lists every language but English on one line, each with its digit and its own name', () => {
+    const line = formatSmsWelcomeLanguageLine();
+
+    expect(line.startsWith('Other languages, reply with the number:')).toBe(
+      true,
+    );
+    expect(line).not.toContain('\n');
+    expect(line).not.toContain('English');
+    for (const option of SMS_LANGUAGE_MENU.filter(
+      (candidate) => candidate.locale !== 'en',
+    )) {
+      expect(line).toContain(`${option.digit} ${option.name}`);
+    }
+    expect(line.length).toBeLessThanOrEqual(SMS_MAX_BODY_LENGTH);
   });
 });
 

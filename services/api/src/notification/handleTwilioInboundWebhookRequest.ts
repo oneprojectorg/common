@@ -35,7 +35,11 @@ import { waitUntil } from '@vercel/functions';
 const EMPTY_TWIML = '<Response></Response>';
 // Every command reply, the quick help's included, crosses several Inngest
 // invocations and arrives seconds later; the help exemption is deliberate.
-const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set(['info-help']);
+// The language menu is a static reply, so it skips the ack the same way.
+const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
+  'info-help',
+  'language',
+]);
 const COMMAND_ACK_TWIML = `<Response><Message>${SMS_COMMAND_ACK_MESSAGE}</Message></Response>`;
 
 export interface TwilioInboundWebhookRequest {
