@@ -31,7 +31,6 @@ export function getDevelopExportInput({
   proposalTemplate,
 }: {
   selection: DevelopExportSelection;
-  /** The template of the developed proposals. */
   proposalTemplate: ProposalTemplateSchema | null | undefined;
 }): ExportProposalsRunInput {
   const input: ExportProposalsRunInput = {

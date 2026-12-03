@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@op/sense/Select';
+import { Skeleton } from '@op/sense/Skeleton';
 import { type ReactNode, useId } from 'react';
 import { LuArrowDownToLine } from 'react-icons/lu';
 
@@ -119,6 +120,55 @@ export const ExportProposalsOptionsStep = ({
     </>
   );
 };
+
+/** Stands in for a step while the data it lists loads. */
+export const ExportProposalsStepSkeleton = () => {
+  const t = useTranslations();
+
+  return (
+    <>
+      <ExportProposalsDialogHeader
+        title={t('decisions.proposals.exportDialogTitle')}
+      />
+      <div aria-hidden className="flex flex-col gap-5">
+        <Skeleton className="h-16 w-full" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+    </>
+  );
+};
+
+export const ExportProposalsStepError = () => {
+  const t = useTranslations();
+
+  return (
+    <>
+      <ExportProposalsDialogHeader
+        title={t('decisions.proposals.exportDialogTitle')}
+        description={t('Something went wrong')}
+      />
+      <DialogFooter className="border-t-0 bg-popover p-0">
+        <DialogClose render={<Button variant="ghost" />}>
+          {t('Cancel')}
+        </DialogClose>
+      </DialogFooter>
+    </>
+  );
+};
+
+const ExportProposalsDialogHeader = ({
+  title,
+  description,
+}: {
+  title: string;
+  description?: string;
+}) => (
+  <DialogHeader className="gap-1 border-b-0 p-0 pe-9">
+    <DialogTitle>{title}</DialogTitle>
+    {description ? <DialogDescription>{description}</DialogDescription> : null}
+  </DialogHeader>
+);
 
 /** The notice of a completed run whose file holds fewer proposals than the phase. */
 export const ExportRunTruncationNotice = ({

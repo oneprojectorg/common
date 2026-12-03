@@ -1,9 +1,9 @@
 'use client';
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import { ProposalStatus } from '@op/api/encoders';
-import type { ProposalTemplateSchema } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Checkbox } from '@op/sense/Checkbox';
 import {
@@ -15,7 +15,7 @@ import {
   FieldLegend,
   FieldSet,
 } from '@op/sense/Field';
-import { useId, useState } from 'react';
+import { Suspense, useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -23,6 +23,8 @@ import { ExportProposalDetailsField } from '../ExportProposalDetailsField';
 import {
   ExportProposalsDialog,
   ExportProposalsOptionsStep,
+  ExportProposalsStepError,
+  ExportProposalsStepSkeleton,
 } from '../ExportProposalsDialog';
 import { ExportProposalsFieldsStep } from '../ExportProposalsFieldsStep';
 import { ExportProposalsRunAction } from '../ExportProposalsRunAction';
@@ -32,6 +34,7 @@ import {
   getListedProposalExportFields,
 } from '../proposalExportFields';
 import {
+  type ExportProposalsRunState,
   isExportRunInProgress,
   useExportProposalsRun,
 } from '../useExportProposalsRun';
@@ -51,14 +54,10 @@ type DevelopExportStep = 'options' | 'fields';
 export function DevelopAdminExportAction({
   processInstanceId,
   phaseId,
-  proposalTemplate,
 }: {
   processInstanceId: string;
   phaseId: string | undefined;
-  /** The template of the developed proposals. */
-  proposalTemplate: ProposalTemplateSchema | null | undefined;
 }) {
-  const t = useTranslations();
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
   const [isOpen, setIsOpen] = useState(false);
   const [step, setStep] = useState<DevelopExportStep>('options');
@@ -80,17 +79,6 @@ export function DevelopAdminExportAction({
     return null;
   }
 
-  const proposalFields = getListedProposalExportFields(proposalTemplate);
-  const input = getDevelopExportInput({ selection, proposalTemplate });
-
-  const runAction = (
-    <ExportProposalsRunAction run={run} input={input} label={t('Export')} />
-  );
-  const isChoosingFields = selection.proposalFieldsChoice === 'chosen';
-  // A run under way or finished keeps its action, so its progress and its file
-  // stay in sight.
-  const isRunIdle = run.status === 'idle' && !run.isStarting;
-
   const handleDialogOpenChange = (open: boolean) => {
     // Reset on open, not on close, so the closing dialog does not change step.
     if (open) {
@@ -105,54 +93,113 @@ export function DevelopAdminExportAction({
         open={isOpen}
         onOpenChange={handleDialogOpenChange}
       >
-        {step === 'fields' ? (
-          <ExportProposalsFieldsStep
-            run={run}
-            fields={proposalFields}
-            chosenKeys={selection.chosenProposalFieldKeys}
-            onChosenKeysChange={(chosenProposalFieldKeys) =>
-              setSelection({ ...selection, chosenProposalFieldKeys })
-            }
-            onBack={() => setStep('options')}
-            primaryAction={runAction}
-          />
-        ) : (
-          <ExportProposalsOptionsStep
-            run={run}
-            description={t('decisions.develop.exportDescription')}
-            proposalCount={proposalsCount?.total}
-            primaryAction={
-              isChoosingFields && isRunIdle ? (
-                <Button onClick={() => setStep('fields')}>{t('Next')}</Button>
-              ) : (
-                runAction
-              )
-            }
-          >
-            <DevelopExportIncludeFields
+        <APIErrorBoundary
+          fallbacks={{ default: () => <ExportProposalsStepError /> }}
+        >
+          <Suspense fallback={<ExportProposalsStepSkeleton />}>
+            <DevelopExportStepSuspense
+              processInstanceId={processInstanceId}
+              phaseId={phaseId}
+              run={run}
+              step={step}
+              onStepChange={setStep}
               selection={selection}
               onSelectionChange={setSelection}
-              disabled={isExportRunInProgress(run)}
+              proposalCount={proposalsCount?.total}
             />
-            <ExportProposalDetailsField
-              value={selection.proposalFieldsChoice}
-              onValueChange={(proposalFieldsChoice) =>
-                setSelection({ ...selection, proposalFieldsChoice })
-              }
-              fieldCount={proposalFields.length}
-              chosenCount={
-                getChosenProposalExportFieldKeys({
-                  fields: proposalFields,
-                  chosenKeys: selection.chosenProposalFieldKeys,
-                }).length
-              }
-              hint={t('decisions.proposals.exportProposalFieldsHint')}
-              disabled={isExportRunInProgress(run)}
-            />
-          </ExportProposalsOptionsStep>
-        )}
+          </Suspense>
+        </APIErrorBoundary>
       </ExportProposalsDialog>
     </FilterBarActions>
+  );
+}
+
+function DevelopExportStepSuspense({
+  processInstanceId,
+  phaseId,
+  run,
+  step,
+  onStepChange,
+  selection,
+  onSelectionChange,
+  proposalCount,
+}: {
+  processInstanceId: string;
+  phaseId: string | undefined;
+  run: ExportProposalsRunState;
+  step: DevelopExportStep;
+  onStepChange: (step: DevelopExportStep) => void;
+  selection: DevelopExportSelection;
+  onSelectionChange: (selection: DevelopExportSelection) => void;
+  proposalCount?: number;
+}) {
+  const t = useTranslations();
+  const [{ proposalTemplate }] =
+    trpc.decision.getPhaseProposalTemplate.useSuspenseQuery({
+      processInstanceId,
+      phaseId,
+    });
+
+  const proposalFields = getListedProposalExportFields(proposalTemplate);
+  const input = getDevelopExportInput({ selection, proposalTemplate });
+
+  const runAction = (
+    <ExportProposalsRunAction run={run} input={input} label={t('Export')} />
+  );
+  const isChoosingFields = selection.proposalFieldsChoice === 'chosen';
+  // A run under way or finished keeps its action, so its progress and its file
+  // stay in sight.
+  const isRunIdle = run.status === 'idle' && !run.isStarting;
+
+  if (step === 'fields') {
+    return (
+      <ExportProposalsFieldsStep
+        run={run}
+        fields={proposalFields}
+        chosenKeys={selection.chosenProposalFieldKeys}
+        onChosenKeysChange={(chosenProposalFieldKeys) =>
+          onSelectionChange({ ...selection, chosenProposalFieldKeys })
+        }
+        onBack={() => onStepChange('options')}
+        primaryAction={runAction}
+      />
+    );
+  }
+
+  return (
+    <ExportProposalsOptionsStep
+      run={run}
+      description={t('decisions.develop.exportDescription')}
+      proposalCount={proposalCount}
+      primaryAction={
+        isChoosingFields && isRunIdle ? (
+          <Button onClick={() => onStepChange('fields')}>{t('Next')}</Button>
+        ) : (
+          runAction
+        )
+      }
+    >
+      <DevelopExportIncludeFields
+        selection={selection}
+        onSelectionChange={onSelectionChange}
+        disabled={isExportRunInProgress(run)}
+      />
+      <ExportProposalDetailsField
+        value={selection.proposalFieldsChoice}
+        onValueChange={(proposalFieldsChoice) =>
+          onSelectionChange({ ...selection, proposalFieldsChoice })
+        }
+        fieldCount={proposalFields.length}
+        chosenCount={
+          getChosenProposalExportFieldKeys({
+            fields: proposalFields,
+            chosenKeys: selection.chosenProposalFieldKeys,
+          }).length
+        }
+        hint={t('decisions.proposals.exportProposalFieldsHint')}
+        disabled={isExportRunInProgress(run)}
+      />
+    </ExportProposalsOptionsStep>
   );
 }
 
