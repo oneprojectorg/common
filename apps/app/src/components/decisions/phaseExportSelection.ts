@@ -23,32 +23,34 @@ export const DEFAULT_PHASE_EXPORT_SELECTION: PhaseExportSelection = {
 export const DEFAULT_REVIEW_PHASE_EXPORT_SELECTION: ReviewPhaseExportSelection =
   { ...DEFAULT_PHASE_EXPORT_SELECTION, includeReviews: true };
 
+// Leaving `reviewFields` out exports every review, and this dialog offers none.
 export function getPhaseExportInput({
   selection,
 }: {
   selection: PhaseExportSelection;
 }): ExportProposalsRunInput {
   return {
-    proposalFields: getExportedProposalFieldKeys({
-      choice: selection.proposalFieldsChoice,
-      chosenKeys: selection.chosenProposalFieldKeys,
-    }),
+    proposalFields: getChosenProposalFields(selection),
+    reviewFields: [],
   };
 }
 
-/** Without the reviews the file carries no review answers either. */
 export function getReviewPhaseExportInput({
   selection,
 }: {
   selection: ReviewPhaseExportSelection;
 }): ExportProposalsRunInput {
-  const input = getPhaseExportInput({ selection });
+  const proposalFields = getChosenProposalFields(selection);
 
   if (selection.includeReviews) {
-    input.includeReviews = true;
-  } else {
-    input.reviewFields = [];
+    return { proposalFields, includeReviews: true };
   }
+  return { proposalFields, reviewFields: [] };
+}
 
-  return input;
+function getChosenProposalFields(selection: PhaseExportSelection) {
+  return getExportedProposalFieldKeys({
+    choice: selection.proposalFieldsChoice,
+    chosenKeys: selection.chosenProposalFieldKeys,
+  });
 }
