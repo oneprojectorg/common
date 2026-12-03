@@ -1014,6 +1014,8 @@
       "budgetPromotedAnnouncement": "{field} est maintenant le budget",
       "budgetMovedAnnouncement": "{field} est maintenant le budget, à la place de {former}",
       "budgetDemotedAnnouncement": "{field} n'est plus le budget",
+      "categoryAlreadyAddedHint": "Déjà dans le formulaire",
+      "categoryOptionsRequiredError": "Ajoutez au moins une catégorie",
       "criterionScoringQuestion": "Comment les évaluateurs doivent-ils noter ceci ?",
       "maxPointsLabel": "Points maximum",
       "minimumIsTwoError": "Le minimum est 2",

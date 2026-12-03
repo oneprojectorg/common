@@ -57,6 +57,9 @@ export const LOCATION_FIELD_KEY = 'location';
 /** Budget totals, sorting, exports and voting costs all read the amount stored at this key. */
 export const BUDGET_FIELD_KEY = 'budget';
 
+/** Category filters, category review and proposal links all read the field at this key. */
+export const CATEGORY_FIELD_KEY = 'category';
+
 export const DEFAULT_TEXT_FIELD_MAX_LENGTH: Record<
   Extract<FieldType, 'short_text' | 'long_text'>,
   number
@@ -305,11 +308,13 @@ export function getEditableFields(
   );
 }
 
-/** The fields the phase form editor lists: the editable ones and the budget. */
+/** The fields the phase form editor lists: the editable ones, the budget and the category. */
 export function getFormFields(template: ProposalTemplateSchema): FieldView[] {
   return getFields(template).filter(
     (field) =>
-      !SYSTEM_FIELD_KEYS.has(field.id) || field.id === BUDGET_FIELD_KEY,
+      !SYSTEM_FIELD_KEYS.has(field.id) ||
+      field.id === BUDGET_FIELD_KEY ||
+      field.id === CATEGORY_FIELD_KEY,
   );
 }
 
@@ -342,10 +347,15 @@ export function getFieldErrors(field: FieldView): TranslationKey[] {
     errors.push('decisions.processBuilder.fieldLabelRequiredError');
   }
 
-  if (field.fieldType === 'dropdown') {
-    if (field.options.length < 2) {
-      errors.push('decisions.processBuilder.optionsMinimumError');
+  if (field.id === CATEGORY_FIELD_KEY) {
+    if (field.options.length === 0) {
+      errors.push('decisions.processBuilder.categoryOptionsRequiredError');
     }
+  } else if (field.fieldType === 'dropdown' && field.options.length < 2) {
+    errors.push('decisions.processBuilder.optionsMinimumError');
+  }
+
+  if (field.fieldType === 'dropdown') {
     if (field.options.some((o) => !o.value.trim())) {
       errors.push('decisions.processBuilder.optionsEmptyError');
     }

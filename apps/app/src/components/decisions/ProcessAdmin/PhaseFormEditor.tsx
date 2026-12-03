@@ -1,5 +1,6 @@
 'use client';
 
+import { buildCategorySchema } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { CollapsibleConfigCard } from '@op/sense/CollapsibleConfigCard';
 import {
@@ -17,7 +18,7 @@ import {
 import { Sortable } from '@op/sense/Sortable';
 import { Switch } from '@op/sense/Switch';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { LuPlus } from 'react-icons/lu';
+import { LuPlus, LuTags } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -35,6 +36,7 @@ import {
   type FieldView,
   type ProposalTemplateSchema,
   BUDGET_FIELD_KEY,
+  CATEGORY_FIELD_KEY,
   addField,
   changeFieldType,
   createFieldId,
@@ -53,7 +55,8 @@ import {
   updateFieldDescription,
   updateFieldLabel,
 } from '../proposalTemplate';
-import { updateProperty } from '../templateUtils';
+import { addProperty, updateProperty } from '../templateUtils';
+import { CategoryFieldCard } from './CategoryFieldCard';
 
 const FORM_FIELD_TYPES: FieldType[] = [
   'short_text',
@@ -65,13 +68,22 @@ const FORM_FIELD_TYPES: FieldType[] = [
 
 const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
+/** The process's categories, which a phase form's category field starts from. */
+export interface CategorySettings {
+  labels: string[];
+  allowMultiple: boolean;
+  requireSelection: boolean;
+}
+
 /** The title is always present and locked. */
 export function PhaseFormEditor({
   form = EMPTY_FORM,
+  categorySettings,
   disabled,
   onFormChange,
 }: {
   form?: ProposalTemplateSchema;
+  categorySettings: CategorySettings;
   disabled: boolean;
   onFormChange: (form: ProposalTemplateSchema) => void;
 }) {
@@ -96,6 +108,7 @@ export function PhaseFormEditor({
   const fields = getFormFields(form);
   const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
   const hasBudget = getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined;
+  const hasCategory = getFieldSchema(form, CATEGORY_FIELD_KEY) !== undefined;
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
   const requiredLabel = t('decisions.processBuilder.requiredLabel');
   const optionalLabel = t('decisions.processBuilder.optionalLabel');
@@ -116,6 +129,37 @@ export function PhaseFormEditor({
     setExpandedIds((current) => withMember(current, id, true));
     setNewFieldId(id);
   };
+
+  const addCategory = () => {
+    const { labels, allowMultiple, requireSelection } = categorySettings;
+    const schema = buildCategorySchema(labels.length > 0 ? labels : [''], {
+      allowMultipleCategories: allowMultiple,
+      requireCategorySelection: requireSelection,
+    });
+    edit((current) => {
+      const added = addProperty(current, CATEGORY_FIELD_KEY, {
+        ...schema,
+        title: t('decisions.categoryLabel'),
+      });
+      return requireSelection
+        ? setFieldRequired(added, CATEGORY_FIELD_KEY, true)
+        : added;
+    });
+    setExpandedIds((current) => withMember(current, CATEGORY_FIELD_KEY, true));
+  };
+
+  const setCategoryOptions = (labels: string[]) =>
+    edit((current) =>
+      updateProperty(current, CATEGORY_FIELD_KEY, (schema) =>
+        buildCategorySchema(labels, {
+          allowMultipleCategories: categorySettings.allowMultiple,
+          requireCategorySelection: (current.required ?? []).includes(
+            CATEGORY_FIELD_KEY,
+          ),
+          existing: { ...schema },
+        }),
+      ),
+    );
 
   const remove = (id: string) => {
     edit((current) => removeField(current, id));
@@ -220,70 +264,95 @@ export function PhaseFormEditor({
             renderDropIndicator={FieldCardDropIndicator}
             aria-label={t('decisions.processBuilder.formFieldsHeading')}
           >
-            {(field, controls) => (
-              <FieldCard
-                field={field}
-                fieldSchema={getFieldSchema(form, field.id) ?? {}}
-                errors={
-                  checkedIds.has(field.id) ? getFieldErrors(field) : undefined
-                }
-                controls={controls}
-                fieldTypes={FORM_FIELD_TYPES}
-                disabledTypes={
-                  hasLocation && field.id !== LOCATION_FIELD_KEY
-                    ? ['location']
-                    : undefined
-                }
-                // Unhooked: the schema has no confidential flag yet.
-                offersConfidential
-                settings={
-                  field.fieldType === 'money' && (
-                    <BudgetSwitch
-                      fieldId={field.id}
-                      shouldFocus={field.id === focusSwitchOf}
-                      onFocused={clearFocusSwitch}
-                      onCheckedChange={(isBudget) => setBudget(field, isBudget)}
-                    />
-                  )
-                }
-                isExpanded={expandedIds.has(field.id)}
-                onExpandedChange={(isExpanded) =>
-                  setExpandedIds((current) =>
-                    withMember(current, field.id, isExpanded),
-                  )
-                }
-                isNew={field.id === newFieldId}
-                onNewComplete={() => setNewFieldId(null)}
-                onBlur={(id) =>
-                  setCheckedIds((current) => withMember(current, id, true))
-                }
-                onRemove={remove}
-                onUpdateLabel={(id, label) =>
-                  edit((current) => updateFieldLabel(current, id, label))
-                }
-                onUpdateDescription={(id, description) =>
-                  edit((current) =>
-                    updateFieldDescription(
-                      current,
-                      id,
-                      description || undefined,
-                    ),
-                  )
-                }
-                onUpdateRequired={(id, isRequired) =>
-                  edit((current) => setFieldRequired(current, id, isRequired))
-                }
-                onUpdateJsonSchema={(id, updates) =>
-                  edit((current) =>
-                    updateProperty(current, id, (schema) => ({
-                      ...schema,
-                      ...updates,
-                    })),
-                  )
-                }
-                onChangeFieldType={retype}
-              />
-            )}
+            {(field, controls) =>
+              field.id === CATEGORY_FIELD_KEY ? (
+                <CategoryFieldCard
+                  field={field}
+                  errors={
+                    checkedIds.has(field.id) ? getFieldErrors(field) : undefined
+                  }
+                  controls={controls}
+                  isExpanded={expandedIds.has(field.id)}
+                  onExpandedChange={(isExpanded) =>
+                    setExpandedIds((current) =>
+                      withMember(current, field.id, isExpanded),
+                    )
+                  }
+                  onBlur={() =>
+                    setCheckedIds((current) =>
+                      withMember(current, field.id, true),
+                    )
+                  }
+                  onOptionsChange={setCategoryOptions}
+                  onRemove={() => remove(field.id)}
+                />
+              ) : (
+                <FieldCard
+                  field={field}
+                  fieldSchema={getFieldSchema(form, field.id) ?? {}}
+                  errors={
+                    checkedIds.has(field.id) ? getFieldErrors(field) : undefined
+                  }
+                  controls={controls}
+                  fieldTypes={FORM_FIELD_TYPES}
+                  disabledTypes={
+                    hasLocation && field.id !== LOCATION_FIELD_KEY
+                      ? ['location']
+                      : undefined
+                  }
+                  // Unhooked: the schema has no confidential flag yet.
+                  offersConfidential
+                  settings={
+                    field.fieldType === 'money' && (
+                      <BudgetSwitch
+                        fieldId={field.id}
+                        shouldFocus={field.id === focusSwitchOf}
+                        onFocused={clearFocusSwitch}
+                        onCheckedChange={(isBudget) =>
+                          setBudget(field, isBudget)
+                        }
+                      />
+                    )
+                  }
+                  isExpanded={expandedIds.has(field.id)}
+                  onExpandedChange={(isExpanded) =>
+                    setExpandedIds((current) =>
+                      withMember(current, field.id, isExpanded),
+                    )
+                  }
+                  isNew={field.id === newFieldId}
+                  onNewComplete={() => setNewFieldId(null)}
+                  onBlur={(id) =>
+                    setCheckedIds((current) => withMember(current, id, true))
+                  }
+                  onRemove={remove}
+                  onUpdateLabel={(id, label) =>
+                    edit((current) => updateFieldLabel(current, id, label))
+                  }
+                  onUpdateDescription={(id, description) =>
+                    edit((current) =>
+                      updateFieldDescription(
+                        current,
+                        id,
+                        description || undefined,
+                      ),
+                    )
+                  }
+                  onUpdateRequired={(id, isRequired) =>
+                    edit((current) => setFieldRequired(current, id, isRequired))
+                  }
+                  onUpdateJsonSchema={(id, updates) =>
+                    edit((current) =>
+                      updateProperty(current, id, (schema) => ({
+                        ...schema,
+                        ...updates,
+                      })),
+                    )
+                  }
+                  onChangeFieldType={retype}
+                />
+              )
+            }
           </Sortable>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -295,6 +364,15 @@ export function PhaseFormEditor({
               }
             />
             <DropdownMenuContent>
+              <DropdownMenuItem disabled={hasCategory} onClick={addCategory}>
+                <LuTags aria-hidden />
+                {t('decisions.categoryLabel')}
+                {hasCategory && (
+                  <span className="ms-auto text-muted-foreground">
+                    {t('decisions.processBuilder.categoryAlreadyAddedHint')}
+                  </span>
+                )}
+              </DropdownMenuItem>
               {FORM_FIELD_TYPES.map((type) => {
                 const Icon = getFieldIcon(type);
                 return (

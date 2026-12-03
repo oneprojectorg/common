@@ -15,7 +15,7 @@ import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
-import { PhaseFormEditor } from './PhaseFormEditor';
+import { type CategorySettings, PhaseFormEditor } from './PhaseFormEditor';
 
 // dnd-kit measures layout, which jsdom has none of; a button stands in for a finished drag.
 vi.mock('@op/sense/Sortable', () => ({
@@ -45,17 +45,26 @@ const forms: ProposalTemplateSchema[] = [];
 // A new field scrolls itself into view, which jsdom has no layout for.
 Element.prototype.scrollIntoView = () => {};
 
+const processCategories: CategorySettings = {
+  labels: ['Parks', 'Housing'],
+  allowMultiple: false,
+  requireSelection: true,
+};
+
 function Harness({
   initial,
   disabled = false,
+  categorySettings = processCategories,
 }: {
   initial?: ProposalTemplateSchema;
   disabled?: boolean;
+  categorySettings?: CategorySettings;
 }) {
   const [form, setForm] = useState(initial);
   return (
     <PhaseFormEditor
       form={form}
+      categorySettings={categorySettings}
       disabled={disabled}
       onFormChange={(next) => {
         forms.push(next);
@@ -506,6 +515,96 @@ describe('PhaseFormEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
     expect(locationItem().getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('adds a required category with the process categories, once', () => {
+    renderEditor();
+
+    addField('Category');
+
+    const form = lastForm();
+    expect(form?.properties?.category).toMatchObject({
+      title: 'Category',
+      'x-format': 'dropdown',
+      oneOf: [
+        { const: 'Parks', title: 'Parks' },
+        { const: 'Housing', title: 'Housing' },
+        { const: null, title: '' },
+      ],
+    });
+    expect(form?.required).toContain('category');
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    const item = screen.getByRole('menuitem', { name: /^Category/ });
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    expect(item.textContent).toContain('Already in the form');
+  });
+
+  it('renames, adds and removes category options', () => {
+    renderEditor();
+
+    addField('Category');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Option 1' }), {
+      target: { value: 'Parks and trails' },
+    });
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Remove option' })[1] ??
+        document.body,
+    );
+
+    expect(lastForm()?.properties?.category?.oneOf).toEqual([
+      { const: 'Parks and trails', title: 'Parks and trails' },
+      { const: null, title: '' },
+    ]);
+  });
+
+  it('keeps several categories selectable when the process allows it', () => {
+    renderEditor({
+      categorySettings: { ...processCategories, allowMultiple: true },
+    });
+
+    addField('Category');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Option 2' }), {
+      target: { value: 'Homes' },
+    });
+
+    expect(lastForm()?.properties?.category).toMatchObject({
+      type: 'array',
+      minItems: 1,
+      items: {
+        oneOf: [
+          { const: 'Parks', title: 'Parks' },
+          { const: 'Homes', title: 'Homes' },
+        ],
+      },
+    });
+  });
+
+  it('starts a category with one empty option when the process has none, and says so', () => {
+    renderEditor({
+      categorySettings: { ...processCategories, labels: [] },
+    });
+
+    addField('Category');
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Option 1' }));
+
+    expect(
+      screen.getByText('Options cannot be empty').closest('[aria-live]'),
+    ).toBeTruthy();
+  });
+
+  it('removes the category and offers it again', () => {
+    renderEditor();
+
+    addField('Category');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(lastForm()?.properties).not.toHaveProperty('category');
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    expect(
+      screen
+        .getByRole('menuitem', { name: /^Category/ })
+        .getAttribute('aria-disabled'),
+    ).not.toBe('true');
   });
 
   it('only lists the fields when it cannot be edited', () => {
