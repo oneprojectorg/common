@@ -884,7 +884,6 @@ describe.concurrent('updatePhase', () => {
         }),
       ]);
 
-      // No summary, which only the instance template requires: still submits.
       const submitted = await adminCaller.decision.submitProposal({
         proposalId: complete.id,
       });
@@ -1302,7 +1301,7 @@ describe.concurrent('updatePhase', () => {
         task,
         onTestFinished,
       );
-      // Settings with no settings schema fail inside the transaction, after the form row is written.
+      // Settings with no schema fail after the form row is written.
       await expect(
         adminCaller.decision.updatePhase({
           phaseId: initial.id,

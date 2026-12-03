@@ -202,7 +202,7 @@ const writePhaseFormSchema = async ({
     ?.data.formSchemaId;
 
   if (formSchema.id === undefined) {
-    // A decision that left draft before form rows existed has proposals with no row; a new row would not reach them.
+    // Proposals of a decision past draft have no form row; a new row would not reach them.
     if (stored.status !== ProcessStatus.DRAFT) {
       throw new ConflictError(
         'A form can be added only while the decision is a draft',

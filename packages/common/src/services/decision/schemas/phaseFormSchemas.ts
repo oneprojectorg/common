@@ -16,10 +16,8 @@ export type GetPhaseFormSchemasInput = z.infer<
 
 const formSchemaRowSchema = createSelectSchema(formSchemas);
 
-/** One form of a phase in `updatePhase`. No `id` creates the form row; an `id` changes it. */
 export const phaseFormSchemaInputSchema = z.object({
   id: formSchemaRowSchema.shape.id.optional(),
-  // Omitted: a create stores the default name, an update keeps the stored one.
   name: z
     .string()
     .trim()
