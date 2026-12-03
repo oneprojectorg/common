@@ -29,6 +29,7 @@ import { getHttpStatus } from '../DevelopProposals/getHttpStatus';
 import { DuplicateProcessModal } from '../DuplicateProcessModal';
 
 interface ProcessAdminActionsMenuProps {
+  slug: string;
   name: string;
   instance: Pick<
     ProcessInstance,
@@ -39,6 +40,7 @@ interface ProcessAdminActionsMenuProps {
 type OpenDialog = 'duplicate' | 'delete' | null;
 
 export function ProcessAdminActionsMenu({
+  slug,
   name,
   instance,
 }: ProcessAdminActionsMenuProps) {
@@ -91,6 +93,7 @@ export function ProcessAdminActionsMenu({
       ) : null}
       {openDialog === 'delete' && isDraft ? (
         <DeleteDraftDialog
+          slug={slug}
           name={name}
           instanceId={instance.id}
           onClose={close}
@@ -101,10 +104,12 @@ export function ProcessAdminActionsMenu({
 }
 
 function DeleteDraftDialog({
+  slug,
   name,
   instanceId,
   onClose,
 }: {
+  slug: string;
   name: string;
   instanceId: string;
   onClose: () => void;
@@ -120,8 +125,8 @@ function DeleteDraftDialog({
     },
     onError: (error) => {
       if (getHttpStatus(error) === 409) {
-        toast.error(t('decisions.processAdmin.deleteDraftLaunched'));
-        utils.decision.getDecisionBySlug.invalidate();
+        toast.error(t('decisions.processAdmin.deleteDraftRefused'));
+        utils.decision.getDecisionBySlug.invalidate({ slug });
         onClose();
         return;
       }

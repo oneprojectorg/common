@@ -2165,7 +2165,7 @@
       "workThemUpDescription": "যা এগিয়ে যায় তা আরও পূর্ণ কিছুতে পরিণত হয়।"
     },
     "processAdmin": {
-      "deleteDraftLaunched": "এই প্রক্রিয়াটি চালু হয়ে গেছে, তাই এটি আর মোছা যাবে না।",
+      "deleteDraftRefused": "এই প্রক্রিয়াটি আর খসড়া নেই, তাই এটি মোছা যাবে না।",
       "deleteDraftTitle": "<bdi>{name}</bdi> মুছুন?",
       "pageTitle": "{decisionName} পরিচালনা করুন",
       "stewardedBy": "<steward>{name}</steward>-এর পরিচালনায়",
