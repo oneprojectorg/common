@@ -2,27 +2,31 @@ import {
   type Geocode,
   NotFoundError,
   SMS_BALLOT_OUTSIDE_SCOPE_MESSAGE,
-  SMS_BALLOT_NEEDS_DECISION_MESSAGE,
-  SMS_BROWSE_END_MESSAGE,
-  SMS_BROWSE_LAST_FOOTER,
-  SMS_BROWSE_MORE_FOOTER,
   SMS_BALLOT_UNAVAILABLE_MESSAGE,
-  SMS_BROWSE_START_MESSAGE,
   SMS_INFO_NEEDS_CODE_MESSAGE,
-  SMS_INFO_NEEDS_DECISION_MESSAGE,
   SMS_MOVE_USAGE_MESSAGE,
   SMS_PROPOSALS_NEEDS_DECISION_MESSAGE,
   SMS_REMOVE_USAGE_MESSAGE,
   SMS_VOTE_NEEDS_DECISION_MESSAGE,
-  type SmsBallotPage,
   type SmsBallotRefusal,
   type SmsBallotSummary,
+  type SmsComposedReply,
   type SmsPrepared,
   UnauthorizedError,
   addSmsBallotPicks,
   affirmVoterAttestation,
+  composeSmsBallotCastGuardReply,
+  composeSmsBallotNeedsDecisionReply,
+  composeSmsBallotPageReply,
+  composeSmsBallotRefusalReply,
+  composeSmsBallotSummaryReply,
+  composeSmsCommandListReply,
+  composeSmsHelpReply,
+  composeSmsNextPageReply,
+  composeSmsNotFoundReply,
+  composeSmsProposalInfoReply,
+  composeSmsShowReply,
   deleteBallotDraft,
-  clipSmsText,
   describeEnrolmentDecision,
   findPendingVoterEnrolment,
   findBallotDraft,
@@ -39,15 +43,10 @@ import {
   formatSmsAddressNotFound,
   formatSmsAddressOutside,
   formatSmsAddressResolved,
-  formatSmsBallot,
   formatSmsBallotAlreadySubmitted,
   formatSmsBallotEmptySubmit,
   formatSmsBallotSubmitted,
-  formatSmsBallotPageHeading,
   formatSmsBallotRefused,
-  formatSmsBallotScope,
-  formatSmsDecisionInfo,
-  formatSmsDecisionList,
   formatSmsEnrolled,
   formatSmsEnrolmentWelcome,
   formatSmsNoEnrolmentNeeded,
@@ -59,9 +58,7 @@ import {
   formatSmsPickOverBudget,
   formatSmsPickRemoved,
   formatSmsPicksAdded,
-  formatSmsProposalInfo,
   formatSmsProposalNotOnBallot,
-  formatSmsProposalPage,
   formatSmsRegisterFirst,
   formatSmsVotingClosed,
   getSmsVotingDecision,
@@ -81,10 +78,6 @@ import {
 } from '@op/common';
 import { Events, inngest } from '@op/events';
 import type { GetStepTools } from 'inngest';
-
-import { SMS_COMMAND_LIST_MESSAGE, formatSmsHelp } from './smsReply';
-
-const SMS_SLUG_LENGTH = 100;
 
 export interface SmsReplyRejected {
   message: 'reply rejected';
@@ -158,17 +151,28 @@ const notFoundReply = (
   deliver: SmsDeliver,
   echoedSlug: string | null,
 ): Promise<SmsCommandResult> =>
-  deliverAll({
-    deliver,
-    stepId: 'send-not-found-reply',
-    label: 'Not-found reply',
-    bodies: [
-      echoedSlug === null
-        ? 'No decision was found. Text SHOW to list your decisions.'
-        : `No decision named "${clipSmsText(echoedSlug, SMS_SLUG_LENGTH)}" was found. Text SHOW to list your decisions.`,
-    ],
-    message: 'decision not found',
-  });
+  deliverAll({ deliver, ...composeSmsNotFoundReply(echoedSlug) });
+
+// Sends a composed reply, then saves the browse cursor it carries. The
+// cursor write runs in its own step: a retry after the send must not
+// resend, and the write is idempotent.
+const deliverComposed = async (
+  { step, account, deliver }: SmsCommandContext,
+  composed: SmsComposedReply,
+): Promise<SmsCommandResult> => {
+  const sent = await deliverAll({ deliver, ...composed });
+  if (composed.cursor && sent.message !== 'reply rejected') {
+    const { stepId, instanceId, pageCursor } = composed.cursor;
+    await step.run(stepId, () =>
+      setSessionPageCursor({
+        processInstanceId: instanceId,
+        authUserId: account.authUserId,
+        pageCursor,
+      }),
+    );
+  }
+  return sent;
+};
 
 const swallowUnreadable = async <T>(
   lookup: () => Promise<T>,
@@ -183,26 +187,8 @@ const swallowUnreadable = async <T>(
   }
 };
 
-export const infoHelp: SmsCommandHandler = async ({ deliver }) => {
-  const failed = await deliver(
-    'send-command-list',
-    'Command list reply',
-    SMS_COMMAND_LIST_MESSAGE,
-  );
-  return failed ?? { message: 'command list sent' };
-};
-
-const sendDecisionInfo = async (
-  deliver: SmsDeliver,
-  decision: Parameters<typeof formatSmsDecisionInfo>[0],
-): Promise<SmsCommandResult> => {
-  const failed = await deliver(
-    'send-decision-reply',
-    'Decision reply',
-    formatSmsDecisionInfo(decision),
-  );
-  return failed ?? { message: 'decision sent' };
-};
+export const infoHelp: SmsCommandHandler = ({ deliver }) =>
+  deliverAll({ deliver, ...composeSmsCommandListReply() });
 
 export const show: SmsCommandHandler = async (context) => {
   const { step, deliver } = context;
@@ -213,24 +199,11 @@ export const show: SmsCommandHandler = async (context) => {
           resolveSmsShow(context, context.argument),
         );
 
-  switch (resolved.mode) {
-    case 'not_found':
-      return notFoundReply(deliver, resolved.echoedSlug);
-    case 'decision':
-      return sendDecisionInfo(deliver, resolved.decision);
-    case 'list': {
-      const result = await deliverAll({
-        deliver,
-        stepId: 'send-decision-list',
-        label: 'Decision list',
-        bodies: formatSmsDecisionList(resolved.decisions),
-        message: 'decisions sent',
-      });
-      return result.message === 'decisions sent'
-        ? { ...result, count: resolved.decisions.length }
-        : result;
-    }
-  }
+  const composed = composeSmsShowReply(resolved);
+  const result = await deliverAll({ deliver, ...composed });
+  return composed.count !== undefined && result.message === composed.message
+    ? { ...result, count: composed.count }
+    : result;
 };
 
 export const vote: SmsCommandHandler = async (context) => {
@@ -572,61 +545,11 @@ const resolveAddress = async (
   }
 };
 
-export const sendSmsHelp = async (
+export const sendSmsHelp = (
   deliver: SmsDeliver,
   onLine: boolean,
-): Promise<SmsCommandResult> => {
-  const failed = await deliver(
-    'send-help-reply',
-    'Help reply',
-    formatSmsHelp(onLine),
-  );
-  return failed ?? { message: 'help sent' };
-};
-
-const sendBallotPage = (
-  deliver: SmsDeliver,
-  page: SmsBallotPage,
-  kind: 'first' | 'next',
-): Promise<SmsCommandResult> => {
-  if (page.items.length === 0) {
-    return kind === 'first'
-      ? deliverAll({
-          deliver,
-          stepId: 'send-ballot-page',
-          label: 'Ballot page',
-          bodies: formatSmsProposalPage({ items: [], hasMore: false }),
-          message: 'ballot empty',
-        })
-      : deliverAll({
-          deliver,
-          stepId: 'send-browse-ended',
-          label: 'Browse ended reply',
-          bodies: [SMS_BROWSE_END_MESSAGE],
-          message: 'browse ended',
-        });
-  }
-
-  const hasMore = page.nextCursor !== null;
-
-  return deliverAll({
-    deliver,
-    stepId: 'send-ballot-page',
-    label: 'Ballot page',
-    bodies: formatSmsProposalPage({
-      items: page.items,
-      hasMore,
-      heading: formatSmsBallotPageHeading({
-        scope: formatSmsBallotScope(page),
-        total: page.total,
-        count: page.items.length,
-        continued: kind === 'next',
-      }),
-      footer: hasMore ? SMS_BROWSE_MORE_FOOTER : SMS_BROWSE_LAST_FOOTER,
-    }),
-    message: kind === 'first' ? 'ballot page sent' : 'next ballot page sent',
-  });
-};
+): Promise<SmsCommandResult> =>
+  deliverAll({ deliver, ...composeSmsHelpReply(onLine) });
 
 export const proposals: SmsCommandHandler = async (context) => {
   const { step, deliver } = context;
@@ -649,104 +572,28 @@ export const proposals: SmsCommandHandler = async (context) => {
           resolveSmsBallotPage(context, slug),
         );
 
-  switch (resolved.kind) {
-    case 'not_found':
-      return notFoundReply(deliver, slug);
-    case 'closed':
-      return deliverAll({
-        deliver,
-        stepId: 'send-voting-closed',
-        label: 'Voting closed reply',
-        bodies: formatSmsVotingClosed(resolved.name),
-        message: 'voting closed',
-      });
-    case 'register_first':
-      return deliverAll({
-        deliver,
-        stepId: 'send-register-first',
-        label: 'Register first reply',
-        bodies: [formatSmsRegisterFirst(resolved.name, context.argument)],
-        message: 'register first',
-      });
-    case 'page':
-      return resolved.page.ok
-        ? deliverBallotPage(
-            context,
-            resolved.page.value,
-            'first',
-            resolved.instanceId,
-          )
-        : refuseBallotRead(context, resolved.page, resolved.instanceId);
-  }
+  return deliverComposed(
+    context,
+    composeSmsBallotPageReply(
+      resolved,
+      { argument: context.argument, slug },
+      context.line,
+    ),
+  );
 };
 
 const refuseBallotRead = (
-  { deliver, line }: SmsCommandContext,
+  context: SmsCommandContext,
   refusal: SmsBallotRefusal,
   instanceId: string,
-): Promise<SmsCommandResult> => {
-  if (refusal.reason === 'unpriced') {
-    return deliverAll({
-      deliver,
-      stepId: 'send-ballot-unpriced',
-      label: 'Ballot unpriced reply',
-      bodies: [refusal.message],
-      message: 'ballot unpriced',
-    });
-  }
-  if (refusal.reason === 'unavailable' || !refusal.decision) {
-    return deliverAll({
-      deliver,
-      stepId: 'send-ballot-unavailable',
-      label: 'Ballot unavailable reply',
-      bodies: [SMS_BALLOT_UNAVAILABLE_MESSAGE],
-      message: 'decision not found',
-    });
-  }
-  const { decision } = refusal;
-  return refusal.reason === 'closed'
-    ? deliverAll({
-        deliver,
-        stepId: 'send-voting-closed',
-        label: 'Voting closed reply',
-        bodies: formatSmsVotingClosed(decision.name),
-        message: 'voting closed',
-      })
-    : deliverAll({
-        deliver,
-        stepId: 'send-register-first',
-        label: 'Register first reply',
-        bodies: [
-          formatSmsRegisterFirst(
-            decision.name,
-            line?.instanceId === instanceId ? null : decision.slug,
-          ),
-        ],
-        message: 'register first',
-      });
-};
-
-const deliverBallotPage = async (
-  { step, account, deliver }: SmsCommandContext,
-  page: SmsBallotPage,
-  kind: 'first' | 'next',
-  instanceId: string,
-): Promise<SmsCommandResult> => {
-  const sent = await sendBallotPage(deliver, page, kind);
-  if (sent.message !== 'reply rejected') {
-    await step.run(`save-page-cursor-${kind}`, () =>
-      setSessionPageCursor({
-        processInstanceId: instanceId,
-        authUserId: account.authUserId,
-        pageCursor: page.nextCursor,
-      }),
-    );
-  }
-  return sent;
-};
+): Promise<SmsCommandResult> =>
+  deliverAll({
+    deliver: context.deliver,
+    ...composeSmsBallotRefusalReply(refusal, instanceId, context.line),
+  });
 
 export const more: SmsCommandHandler = async (context) => {
-  const { step, deliver } = context;
+  const { step } = context;
 
   const resolved =
     context.prepared?.command === 'more'
@@ -755,24 +602,10 @@ export const more: SmsCommandHandler = async (context) => {
           resolveSmsNextBallotPage(context),
         );
 
-  if (resolved.kind === 'not_started') {
-    return deliverAll({
-      deliver,
-      stepId: 'send-browse-start',
-      label: 'Browse start reply',
-      bodies: [SMS_BROWSE_START_MESSAGE],
-      message: 'browse not started',
-    });
-  }
-
-  return resolved.page.ok
-    ? deliverBallotPage(
-        context,
-        resolved.page.value,
-        'next',
-        resolved.instanceId,
-      )
-    : refuseBallotRead(context, resolved.page, resolved.instanceId);
+  return deliverComposed(
+    context,
+    composeSmsNextPageReply(resolved, context.line),
+  );
 };
 
 export const info: SmsCommandHandler = async (context) => {
@@ -799,34 +632,10 @@ export const info: SmsCommandHandler = async (context) => {
           resolveSmsProposalInfo(context, code),
         );
 
-  switch (resolved.kind) {
-    case 'needs_decision':
-      return deliverAll({
-        deliver,
-        stepId: 'send-info-needs-decision',
-        label: 'Info needs a decision',
-        bodies: [SMS_INFO_NEEDS_DECISION_MESSAGE],
-        message: 'info needs a decision',
-      });
-    case 'refused':
-      return refuseBallotRead(context, resolved.read, resolved.instanceId);
-    case 'miss':
-      return deliverAll({
-        deliver,
-        stepId: 'send-proposal-not-on-ballot',
-        label: 'Proposal not on ballot reply',
-        bodies: [formatSmsProposalNotOnBallot(code, resolved.slug)],
-        message: 'proposal not on ballot',
-      });
-    case 'proposal':
-      return deliverAll({
-        deliver,
-        stepId: 'send-proposal-info',
-        label: 'Proposal info',
-        bodies: formatSmsProposalInfo(resolved.proposal),
-        message: 'proposal info sent',
-      });
-  }
+  return deliverAll({
+    deliver,
+    ...composeSmsProposalInfoReply(resolved, code, context.line),
+  });
 };
 
 const formatMoney = (
@@ -841,22 +650,10 @@ const sendBallotCastGuard = (
   { deliver, line }: SmsCommandContext,
   instanceId: string,
 ): Promise<SmsCommandResult> =>
-  deliverAll({
-    deliver,
-    stepId: 'send-ballot-cast-guard',
-    label: 'Ballot already in reply',
-    bodies: [formatSmsBallotAlreadySubmitted(line?.instanceId === instanceId)],
-    message: 'ballot already submitted',
-  });
+  deliverAll({ deliver, ...composeSmsBallotCastGuardReply(instanceId, line) });
 
 const sendBallotNeedsDecision = (deliver: SmsDeliver) =>
-  deliverAll({
-    deliver,
-    stepId: 'send-ballot-needs-decision',
-    label: 'Ballot needs a decision',
-    bodies: [SMS_BALLOT_NEEDS_DECISION_MESSAGE],
-    message: 'ballot needs a decision',
-  });
+  deliverAll({ deliver, ...composeSmsBallotNeedsDecisionReply() });
 
 type PickOutcome =
   | { kind: 'done'; result: SmsCommandResult }
@@ -1079,37 +876,9 @@ const sendBallot = async (
           resolveSmsBallotSummary(context),
         );
 
-  if (resolved.kind === 'needs_decision') {
-    return sendBallotNeedsDecision(deliver);
-  }
-  if (resolved.kind === 'cast') {
-    return sendBallotCastGuard(context, resolved.instanceId);
-  }
-
-  if (!resolved.read.ok) {
-    return refuseBallotRead(context, resolved.read, resolved.instanceId);
-  }
-
-  const summary = resolved.read.value;
-
   return deliverAll({
     deliver,
-    stepId: 'send-ballot',
-    label: review ? 'Ballot review' : 'Ballot list',
-    bodies: formatSmsBallot({
-      scope: formatSmsBallotScope(summary),
-      picks: summary.picks.map((pick, index) => ({
-        position: index + 1,
-        code: pick.code,
-        title: pick.title,
-        cost: formatMoney(summary, pick.cost),
-      })),
-      allocated: formatMoney(summary, summary.allocated),
-      unspent: formatMoney(summary, summary.remaining),
-      review,
-      ranked: summary.ranked,
-    }),
-    message: review ? 'ballot reviewed' : 'ballot sent',
+    ...composeSmsBallotSummaryReply(resolved, review, context.line),
   });
 };
 
