@@ -6,6 +6,7 @@ import {
   processInstances,
   stateTransitionHistory,
 } from '@op/db/schema';
+import { randomUUID } from 'node:crypto';
 
 import { getInstancePhases } from '../../src';
 import {
@@ -38,10 +39,12 @@ export async function createDevelopPhaseSetup({
     status: ProcessStatus.PUBLISHED,
   });
   const instanceId = setup.instance.instance.id;
+  // A shared title makes parallel setups race for the same profile slug.
+  const titleSuffix = randomUUID().slice(0, 8);
   const source = await testData.createProposal({
     userEmail: setup.userEmail,
     processInstanceId: instanceId,
-    proposalData: { title: 'Source' },
+    proposalData: { title: `Source ${titleSuffix}` },
     status: ProposalStatus.SUBMITTED,
   });
   const otherSources: Array<typeof source> = [];
@@ -50,7 +53,7 @@ export async function createDevelopPhaseSetup({
       await testData.createProposal({
         userEmail: setup.userEmail,
         processInstanceId: instanceId,
-        proposalData: { title: `Source ${index + 1}` },
+        proposalData: { title: `Source ${index + 1} ${titleSuffix}` },
         status: ProposalStatus.SUBMITTED,
       }),
     );

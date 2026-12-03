@@ -22,8 +22,6 @@ const createEvent = (data: {
   data: { ...data, phaseId: 'final' },
 });
 
-// Not concurrent: two parallel `createDevelopPhaseSetup` calls collide on a
-// proposal slug.
 describe('sendCategoryAssignmentConfirmedNotification', () => {
   it('reads the receipt for the address of the assigned person when the assignment is confirmed', async ({
     task,
