@@ -31,21 +31,22 @@ export function AdminChoicesEditor({
   const headingId = useId();
   const minimumHintId = useId();
   const listRef = useRef<HTMLDivElement>(null);
-  const [focusLast, setFocusLast] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
+  // The row to focus once the list has re-rendered; with no such row, Add option.
+  const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const [choices, setChoices] = useState<Choice[]>(() =>
     initialChoices.map((value) => ({ id: crypto.randomUUID(), value })),
   );
   const isAtMinimum = choices.length <= minChoices;
 
   useEffect(() => {
-    if (focusLast) {
-      const inputs = listRef.current?.querySelectorAll<HTMLInputElement>(
-        '[role="listitem"] input',
-      );
-      inputs?.[inputs.length - 1]?.focus();
-      setFocusLast(false);
+    if (focusIndex !== null) {
+      const inputs =
+        listRef.current?.querySelectorAll<HTMLInputElement>('input');
+      (inputs?.[focusIndex] ?? addRef.current)?.focus();
+      setFocusIndex(null);
     }
-  }, [focusLast]);
+  }, [focusIndex]);
 
   const update = (next: Choice[]) => {
     setChoices(next);
@@ -54,14 +55,13 @@ export function AdminChoicesEditor({
 
   const add = () => {
     update([...choices, { id: crypto.randomUUID(), value: '' }]);
-    setFocusLast(true);
+    setFocusIndex(choices.length);
   };
 
   const remove = (index: number) => {
     update(choices.filter((_, position) => position !== index));
-    // Focus stays in the list: on the row that took the removed one's place.
-    const inputs = listRef.current?.querySelectorAll<HTMLInputElement>('input');
-    inputs?.[index === choices.length - 1 ? index - 1 : index + 1]?.focus();
+    // The row that took the removed one's place, else the one before it.
+    setFocusIndex(index < choices.length - 1 ? index : index - 1);
   };
 
   return (
@@ -153,7 +153,13 @@ export function AdminChoicesEditor({
           }}
         </Sortable>
       </div>
-      <Button variant="link" size="inline" className="h-11 w-fit" onClick={add}>
+      <Button
+        ref={addRef}
+        variant="link"
+        size="inline"
+        className="h-11 w-fit"
+        onClick={add}
+      >
         <LuPlus className="size-4" aria-hidden />
         {t('decisions.processBuilder.addOptionAction')}
       </Button>
@@ -168,7 +174,7 @@ function ChoiceDragPreview({ value }: { value: string }) {
     <div className="flex items-center gap-2">
       <LuGripVertical className="size-4 text-muted-foreground" aria-hidden />
       <span className="grow rounded-lg border bg-background px-4 py-3 shadow-lg">
-        {value || t('decisions.processBuilder.optionLabel')}
+        <bdi>{value || t('decisions.processBuilder.optionLabel')}</bdi>
       </span>
     </div>
   );
