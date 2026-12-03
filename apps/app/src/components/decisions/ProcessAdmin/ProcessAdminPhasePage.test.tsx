@@ -31,8 +31,8 @@ interface Save {
   onFailure: () => void;
 }
 
-const { query, toast, logger, navigation, posthog, linkStatus } = vi.hoisted(
-  () => {
+const { query, utils, toast, logger, navigation, posthog, linkStatus } =
+  vi.hoisted(() => {
     const query: {
       phases: DecisionPhase[];
       status: string;
@@ -43,7 +43,8 @@ const { query, toast, logger, navigation, posthog, linkStatus } = vi.hoisted(
             reviewsPolicy?: 'full_coverage' | 'single_reviewer' | 'none';
           }
         | undefined;
-      decisionForm: ProposalTemplateSchema | undefined;
+      phaseForm: ProposalTemplateSchema | undefined;
+      phaseFormId: string | null;
       error: Error | null;
       pending: boolean;
       submittedCounts: number[];
@@ -57,7 +58,8 @@ const { query, toast, logger, navigation, posthog, linkStatus } = vi.hoisted(
       status: 'draft',
       currentStateId: null,
       config: undefined,
-      decisionForm: undefined,
+      phaseForm: undefined,
+      phaseFormId: null,
       error: null,
       pending: false,
       submittedCounts: [],
@@ -68,14 +70,18 @@ const { query, toast, logger, navigation, posthog, linkStatus } = vi.hoisted(
 
     return {
       query,
+      utils: {
+        decision: {
+          getPhaseFormSchemas: { invalidate: vi.fn(() => Promise.resolve()) },
+        },
+      },
       toast: { success: vi.fn(), error: vi.fn() },
       logger: { error: vi.fn() },
       navigation: { push: vi.fn() },
       posthog: { capture: vi.fn() },
       linkStatus: { pending: false },
     };
-  },
-);
+  });
 
 type AssignmentsData = {
   reviewers: { submittedCount: number }[];
@@ -85,7 +91,7 @@ type AssignmentsData = {
 
 vi.mock('@op/api/client', () => ({
   trpc: {
-    useUtils: () => ({}),
+    useUtils: () => utils,
     profile: {
       search: {
         useQuery: () => ({
@@ -109,14 +115,27 @@ vi.mock('@op/api/client', () => ({
                 phases: query.phases,
                 status: query.status,
                 currentStateId: query.currentStateId,
-                instanceData: {
-                  config: query.config,
-                  proposalTemplate: query.decisionForm,
-                },
+                instanceData: { config: query.config },
               },
             },
           ];
         },
+      },
+      getPhaseFormSchemas: {
+        useSuspenseQuery: () => [
+          {
+            formSchemas: query.phaseForm
+              ? [
+                  {
+                    id: query.phaseFormId,
+                    name: null,
+                    type: 'proposal',
+                    schema: query.phaseForm,
+                  },
+                ]
+              : [],
+          },
+        ],
       },
       listPhaseReviewAssignments: {
         useSuspenseQuery: (
@@ -207,7 +226,8 @@ afterEach(() => {
   query.status = 'draft';
   query.currentStateId = null;
   query.config = undefined;
-  query.decisionForm = undefined;
+  query.phaseForm = undefined;
+  query.phaseFormId = null;
   query.error = null;
   query.pending = false;
   query.submittedCounts = [];
@@ -1765,8 +1785,8 @@ describe('ProcessAdminPhasePage', () => {
     },
   );
 
-  it('shows a collecting phase the decision’s form and saves the edited one as its own', () => {
-    query.decisionForm = form;
+  it('creates the phase’s form row from the form it falls back to', () => {
+    query.phaseForm = form;
     query.phases = [collect];
     renderPage('a1b2c3d4');
 
@@ -1777,29 +1797,73 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-review',
-        data: { proposalTemplate: { ...form, required: ['title', 'goal'] } },
+        data: {
+          formSchemas: [{ schema: { ...form, required: ['title', 'goal'] } }],
+        },
       },
     ]);
   });
 
-  it('prefers the phase’s own form over the decision’s', () => {
-    query.decisionForm = form;
-    query.phases = [
-      {
-        ...collect,
-        proposalTemplate: {
-          ...form,
-          properties: {
-            ...form.properties,
-            goal: { type: 'string', title: 'Aim', 'x-format': 'short-text' },
-          },
-        },
-      },
-    ];
+  it('edits the phase’s form row in place', () => {
+    query.phaseForm = form;
+    query.phaseFormId = 'form-1';
+    query.phases = [collect];
     renderPage('a1b2c3d4');
 
-    expect(screen.getByText('Aim')).toBeTruthy();
-    expect(screen.queryByText('Goal')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          formSchemas: [
+            { id: 'form-1', schema: { ...form, required: ['title', 'goal'] } },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('holds the next save until the new form row’s id is loaded', async () => {
+    let loadForm = () => {};
+    utils.decision.getPhaseFormSchemas.invalidate.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        loadForm = resolve;
+      }),
+    );
+    query.phaseForm = form;
+    query.phases = [collect];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+    fireEvent.click(saveButton());
+    const savedForm = { ...form, required: ['title', 'goal'] };
+    await act(async () => query.saves[0]?.onSuccess());
+    rename('Submissions', 'Applications');
+
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(utils.decision.getPhaseFormSchemas.invalidate).toHaveBeenCalledWith({
+      processInstanceId: 'instance-1',
+      phaseId: 'review',
+      type: 'proposal',
+    });
+
+    query.phaseForm = savedForm;
+    query.phaseFormId = 'form-1';
+    rerender(page('a1b2c3d4'));
+    await act(async () => loadForm());
+    fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.at(-1)?.input).toEqual({
+      phaseId: 'row-review',
+      name: 'Applications',
+      data: { formSchemas: [{ id: 'form-1', schema: form }] },
+    });
   });
 
   it('holds the save until every new field has a name', () => {
@@ -1824,7 +1888,7 @@ describe('ProcessAdminPhasePage', () => {
   });
 
   it('saves other changes without the form, even when the inherited form has a broken field', () => {
-    query.decisionForm = {
+    query.phaseForm = {
       ...form,
       properties: {
         ...form.properties,
@@ -1845,7 +1909,7 @@ describe('ProcessAdminPhasePage', () => {
   it('only lists the form of a phase the live process has left', () => {
     query.status = 'published';
     query.currentStateId = 'vote';
-    query.decisionForm = form;
+    query.phaseForm = form;
     query.phases = [collect, vote];
     renderPage('a1b2c3d4');
 
