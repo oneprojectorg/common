@@ -2215,6 +2215,8 @@
       "phaseWindowResultsHint": "Results are shared on the first day. The process closes at the end of the last day.",
       "phaseDatesNotSet": "No dates yet",
       "phaseComingSoon": "Coming soon",
+      "pastPhaseNoticeTitle": "This phase is view-only",
+      "pastPhaseNoticeDescription": "The process has moved past this phase, so its settings can't be changed.",
       "previousPhaseEnds": "End of “<name>{phaseName}</name>”: {date}.",
       "previousPhaseNoEndDate": "“<name>{phaseName}</name>” has no end date yet.",
       "manageAdminsAction": "Manage admins",

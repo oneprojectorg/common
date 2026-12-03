@@ -2215,6 +2215,8 @@
       "phaseWindowResultsHint": "تُشارَك النتائج في اليوم الأول. وتُغلق العملية في نهاية اليوم الأخير.",
       "phaseDatesNotSet": "لا توجد تواريخ بعد",
       "phaseComingSoon": "قريبًا",
+      "pastPhaseNoticeTitle": "هذه المرحلة للعرض فقط",
+      "pastPhaseNoticeDescription": "تجاوزت العملية هذه المرحلة، لذلك لا يمكن تغيير إعداداتها.",
       "previousPhaseEnds": "نهاية «<name>{phaseName}</name>»: {date}.",
       "previousPhaseNoEndDate": "لا يوجد تاريخ انتهاء لـ«<name>{phaseName}</name>» بعد.",
       "manageAdminsAction": "إدارة المسؤولين",

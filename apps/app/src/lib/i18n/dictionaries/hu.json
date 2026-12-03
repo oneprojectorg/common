@@ -2215,6 +2215,8 @@
       "phaseWindowResultsHint": "Az eredményeket az első napon tesszük közzé. A folyamat az utolsó nap végén zárul le.",
       "phaseDatesNotSet": "Még nincsenek dátumok",
       "phaseComingSoon": "Hamarosan",
+      "pastPhaseNoticeTitle": "Ez a szakasz csak megtekinthető",
+      "pastPhaseNoticeDescription": "A folyamat már túljutott ezen a szakaszon, ezért a beállításai nem módosíthatók.",
       "previousPhaseEnds": "„<name>{phaseName}</name>” vége: {date}.",
       "previousPhaseNoEndDate": "„<name>{phaseName}</name>”: még nincs záródátum.",
       "manageAdminsAction": "Adminisztrátorok kezelése",

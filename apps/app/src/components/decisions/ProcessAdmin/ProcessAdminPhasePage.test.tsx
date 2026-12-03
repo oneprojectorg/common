@@ -1683,6 +1683,28 @@ describe('ProcessAdminPhasePage', () => {
       expect(screen.getByText('Coming soon')).toBeTruthy();
     },
   );
+
+  it('says a phase the live process has left is view-only', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    const notice = screen.getByRole('note');
+    expect(within(notice).getByText('This phase is view-only')).toBeTruthy();
+  });
+
+  it.each<[string, string, string | null]>([
+    ['a draft', 'draft', null],
+    ['the current phase', 'published', 'review'],
+  ])('says nothing about view-only on %s', (_, status, currentStateId) => {
+    query.status = status;
+    query.currentStateId = currentStateId;
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    expect(screen.queryByRole('note')).toBeNull();
+  });
 });
 
 const dateButton = (title: string) =>
