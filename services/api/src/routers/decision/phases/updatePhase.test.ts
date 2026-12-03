@@ -2,13 +2,19 @@ import {
   Channels,
   type PhaseData,
   type ProposalTemplateSchema,
+  type XFormatPropertySchema,
 } from '@op/common';
 import {
   TestDecisionsDataManager,
   dateAdvancementSchema,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { ProcessStatus, ProposalStatus, processPhases } from '@op/db/schema';
+import {
+  ProcessStatus,
+  ProposalStatus,
+  processPhases,
+  taxonomyTerms,
+} from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
@@ -237,6 +243,58 @@ describe.concurrent('updatePhase', () => {
       name: PHASE_NAME,
       data: { description: 'Pitch an idea' },
     });
+  });
+
+  it('creates a taxonomy term for each category the phase form offers', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+    const label = createCategoryLabel(onTestFinished);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { proposalTemplate: categoryForm(label) },
+    });
+
+    expect(await countTerms(label)).toBe(1);
+  });
+
+  it('creates no second term for a category label that already has one', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+    const label = createCategoryLabel(onTestFinished);
+
+    const save = () =>
+      adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { proposalTemplate: categoryForm(label) },
+      });
+    await save();
+    await save();
+
+    expect(await countTerms(label)).toBe(1);
+  });
+
+  it('creates no term for choices outside a category field', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+    const label = createCategoryLabel(onTestFinished);
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: {
+        proposalTemplate: {
+          type: 'object',
+          properties: { area: categoryField(label) },
+        },
+      },
+    });
+
+    expect(await countTerms(label)).toBe(0);
   });
 
   it('rejects a proposal template that is not a valid JSON Schema', async ({
@@ -1451,6 +1509,35 @@ const PROPOSAL_TEMPLATE = {
   type: 'object' as const,
   properties: { budget: { type: 'number' as const, minimum: 0 } },
 };
+
+const categoryField = (label: string): XFormatPropertySchema => ({
+  type: ['string', 'null'],
+  'x-format': 'dropdown',
+  oneOf: [
+    { const: label, title: label },
+    { const: null, title: '' },
+  ],
+});
+
+const categoryForm = (label: string): ProposalTemplateSchema => ({
+  type: 'object',
+  properties: { category: categoryField(label) },
+});
+
+// Terms are global, so each test cleans up the ones its unique label created.
+const createCategoryLabel = (
+  onTestFinished: (fn: () => Promise<void>) => void,
+) => {
+  const label = `Parks ${randomUUID()}`;
+  onTestFinished(async () => {
+    await db.delete(taxonomyTerms).where(eq(taxonomyTerms.label, label));
+  });
+  return label;
+};
+
+const countTerms = async (label: string) =>
+  (await db.select().from(taxonomyTerms).where(eq(taxonomyTerms.label, label)))
+    .length;
 
 // Ajv's meta-schema rejects a negative minLength. A fresh object per call:
 // Ajv caches a schema object before checking it, so a reused one passes.
