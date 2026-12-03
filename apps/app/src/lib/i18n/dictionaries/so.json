@@ -2227,6 +2227,8 @@
       "fieldSettings": "Dejinta",
       "fieldSettingsFor": "Dejinta {field}",
       "fieldDeleteFor": "Tirtir {field}",
+      "fieldChoices": "Doorashooyinka",
+      "fieldRemoveChoice": "Ka saar doorashada {number}",
       "fieldLocked": "Lama beddeli karo",
       "titleField": "Cinwaan",
       "discardPhaseChangesTitle": "Ma iska tuuraysaa isbeddelladaada?",
