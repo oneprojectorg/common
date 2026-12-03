@@ -48,20 +48,15 @@ interface ExportProposalsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   run: ExportProposalsRunState;
-  /** What the primary action starts while the run is idle. */
   input: ExportProposalsRunInput;
   /** Translated line under the title that says what the file holds. */
   description: string;
-  /** Proposals in this phase, shown on the "All proposals" option. Omit while unknown; the option then shows no count. */
+  /** Proposals in this phase. Omit while unknown for no count. */
   proposalCount?: number;
-  /** The controls that choose what the file includes. */
   children: ReactNode;
 }
 
-/**
- * The export trigger and the dialog where an admin chooses what a proposals
- * export includes. The caller holds `run`, so the run survives a close.
- */
+/** The caller holds `run`, so the run survives a close of the dialog. */
 export const ExportProposalsDialog = ({
   open,
   onOpenChange,

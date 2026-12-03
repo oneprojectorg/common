@@ -28,12 +28,9 @@ interface ExportProposalsRunActionProps {
 }
 
 /**
- * React component for the one control that follows an export run: start it,
- * show its progress, offer its file, or retry a run whose status is lost.
- *
- * The file is offered as an explicit link, not an automatic download, because
- * it arrives in the background and a save dialog at an arbitrary moment is easy
- * to miss.
+ * The one control that follows an export run. The file is a link, not an
+ * automatic download: it arrives in the background, and a save dialog at an
+ * arbitrary moment is easy to miss.
  */
 export const ExportProposalsRunAction = ({
   run,
@@ -73,19 +70,8 @@ export const ExportProposalsRunAction = ({
 };
 
 /**
- * Warning line under a completed export's download control, naming how many of
- * the instance's proposals the file actually holds.
- *
- * A truncated export is the one case where the file cannot speak for itself: it
- * is well-formed, it reports success, and nothing in it marks where the rows
- * stop. Rendered beside the download rather than raised as a toast, because a
- * toast is gone by the time the admin opens the CSV and it is the person
- * holding the file who needs to know it is incomplete.
- *
- * @param rowCount - Proposals the file holds. The export's `EXPORT_MAX_ROWS`
- *   ceiling caps the read, so this stops there whenever the instance holds more.
- * @param total - Proposals the instance held when the read started. A complete
- *   file would carry this many.
+ * The file is well-formed and reports success, so only this line says it is
+ * incomplete. Not a toast: the toast is gone when the admin opens the file.
  */
 export const ExportTruncationNotice = ({
   rowCount,
@@ -113,7 +99,6 @@ export const ExportTruncationNotice = ({
   );
 };
 
-/** React component for the idle and running states of the run. */
 const StartExportButton = ({
   run,
   input,
@@ -165,33 +150,8 @@ const StartExportButton = ({
 };
 
 /**
- * React component for the settled state of an export: the download link, or a
- * retry control when the server could not sign a URL.
- *
- * Both render behind one polite live region, because an export settles without
- * a navigation and settling swaps the control for a different element.
- *
- * The download is a `ButtonLink` rather than a button with a click handler, so
- * the browser owns the transfer and a screen reader announces a link. Taking it
- * calls `onTaken`, which retires the export id: one file per run.
- *
- * A completed export with no URL is a real state, not a defect. The run
- * succeeded and the object remains in the bucket, and only the signature is
- * missing, so the server reports a completed export without a URL instead of a
- * failure. Re-reading the record is the whole recovery, which is what `onRetry`
- * does. A fall through to the idle button would leave the admin with no download
- * and no stated reason.
- *
- * @param signedUrl - Signed download URL from the record. Absent when signing
- *   failed, which is what selects the retry control.
- * @param fileName - Name the browser saves the CSV under. These links are
- *   cross-origin, so this only names the file; `exportDownloadOptions` on the
- *   signed URL is what forces the save.
- * @param isRetrying - A re-read is in flight. Disables the retry control and
- *   swaps its label for "Preparing...".
- * @param onRetry - Re-reads the export record. Runs on a retry click.
- * @param onTaken - Retires the export id. Runs once the admin takes the
- *   download.
+ * A completed run without a URL means only the signing failed: the file is in
+ * the bucket, so re-reading the record is the whole recovery.
  */
 const CompletedExportAction = ({
   variant,
@@ -210,10 +170,7 @@ const CompletedExportAction = ({
 }) => {
   const t = useTranslations();
 
-  // The export settles without a navigation. Settling also swaps this control
-  // for a different element, so a screen reader that follows the button gets no
-  // reason to look again. This region announces both settled states, so the two
-  // branches below do not each need one.
+  // Settling swaps the control for another element without a navigation.
   const settledAnnouncement = signedUrl
     ? t('decisions.proposals.exportReady')
     : t('decisions.proposals.exportPrepareError');
@@ -234,9 +191,7 @@ const CompletedExportAction = ({
             void onRetry();
           }}
           disabled={isRetrying}
-          // The start button sets this for the same reason. A screen reader
-          // reports `disabled` on its own as "unavailable", and a retry in
-          // flight is not unavailable.
+          // Disabled alone reads as "unavailable", which a retry in flight is not.
           aria-busy={isRetrying}
         >
           <LuDownload aria-hidden />
@@ -251,8 +206,6 @@ const CompletedExportAction = ({
   return (
     <>
       {announcement}
-      {/* A link, not a button: the browser owns the download. `ButtonLink`
-          carries the base-ui flags that keep it announced as a link. */}
       <ButtonLink
         variant={variant}
         // Cross-origin, so `download` only names the file.
@@ -270,10 +223,6 @@ const CompletedExportAction = ({
   );
 };
 
-/**
- * React component for the control shown when the run's status cannot be read.
- * Retrying remounts the run at idle.
- */
 const ExportStatusUnreadableButton = ({
   variant,
   onRetry,

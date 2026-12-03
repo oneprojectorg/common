@@ -25,12 +25,8 @@ interface ExportProposalsButtonProps {
 }
 
 /**
- * React component for the admin-only CSV export of every non-draft proposal in
- * the current phase, as one button that follows the run.
- *
- * It does not follow the list's filters, so two admins get the same file from
- * the same button. The file covers the current phase, not the instance's whole
- * history.
+ * The admin CSV export of every non-draft proposal in the current phase. It
+ * ignores the list's filters, so two admins get the same file from one button.
  */
 export const ExportProposalsButton = ({
   processInstanceId,
