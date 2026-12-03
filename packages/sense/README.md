@@ -236,6 +236,10 @@ published source lags its declared dependency versions. Reapply if you re-run
 - `dialog.tsx`, `alert-dialog.tsx` — the backdrop is rendered with `forceRender`.
   Base UI skips the backdrop of a nested dialog by default, which left the
   parent dialog undimmed behind the child.
+- `popover.tsx` — the positioner takes `dir` from the nearest
+  `DirectionProvider`. Floating UI decides which side `align="start"` means
+  from the popup's CSS direction, and the portal moves the popup under
+  `<body>`, so without it a popover in an RTL region aligned to the left.
 - `tabs.tsx` — `Tabs` forwards `orientation` to `TabsPrimitive.Root` as well
   as setting `data-orientation`. The registry only sets the attribute, so the
   styling went vertical while Base UI stayed horizontal: arrow keys stayed
