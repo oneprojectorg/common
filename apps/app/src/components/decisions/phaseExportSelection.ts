@@ -1,6 +1,7 @@
+import type { ProposalTemplateSchema } from '@op/common/client';
+
 import {
   DEFAULT_CHOSEN_PROPOSAL_EXPORT_FIELD_KEYS,
-  type ListedProposalExportField,
   type ProposalExportFieldsChoice,
   getExportedProposalFieldKeys,
 } from './proposalExportFields';
@@ -27,15 +28,15 @@ export const DEFAULT_REVIEW_PHASE_EXPORT_SELECTION: ReviewPhaseExportSelection =
 /** The export input for a selection of the phase's proposal fields. */
 export function getPhaseExportInput({
   selection,
-  proposalFields,
+  proposalTemplate,
 }: {
   selection: PhaseExportSelection;
-  /** The listed fields of the phase's proposals. */
-  proposalFields: ListedProposalExportField[];
+  /** The template of the phase's proposals. */
+  proposalTemplate: ProposalTemplateSchema | null | undefined;
 }): ExportProposalsRunInput {
   return {
     proposalFields: getExportedProposalFieldKeys({
-      fields: proposalFields,
+      proposalTemplate,
       choice: selection.proposalFieldsChoice,
       chosenKeys: selection.chosenProposalFieldKeys,
     }),
@@ -45,12 +46,12 @@ export function getPhaseExportInput({
 /** The phase export input, with the reviews only when they are checked. */
 export function getReviewPhaseExportInput({
   selection,
-  proposalFields,
+  proposalTemplate,
 }: {
   selection: ReviewPhaseExportSelection;
-  proposalFields: ListedProposalExportField[];
+  proposalTemplate: ProposalTemplateSchema | null | undefined;
 }): ExportProposalsRunInput {
-  const input = getPhaseExportInput({ selection, proposalFields });
+  const input = getPhaseExportInput({ selection, proposalTemplate });
 
   if (selection.includeReviews) {
     input.includeReviews = true;

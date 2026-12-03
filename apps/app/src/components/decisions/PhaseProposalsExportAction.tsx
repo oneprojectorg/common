@@ -47,7 +47,7 @@ export const PhaseProposalsExportAction = ({
       // would read as exporting that selection.
       triggerLabel={t('decisions.proposals.exportAllAction')}
       isTriggerDisabled={isEmpty}
-      input={getPhaseExportInput({ selection, proposalFields })}
+      input={getPhaseExportInput({ selection, proposalTemplate })}
       fields={proposalFields}
       chosenFieldKeys={selection.chosenProposalFieldKeys}
       onChosenFieldKeysChange={(chosenProposalFieldKeys) =>

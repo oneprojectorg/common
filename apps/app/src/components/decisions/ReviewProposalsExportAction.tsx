@@ -51,7 +51,7 @@ export const ReviewProposalsExportAction = ({
       // would read as exporting that selection.
       triggerLabel={t('exportAllAction')}
       isTriggerDisabled={isEmpty}
-      input={getReviewPhaseExportInput({ selection, proposalFields })}
+      input={getReviewPhaseExportInput({ selection, proposalTemplate })}
       fields={proposalFields}
       chosenFieldKeys={selection.chosenProposalFieldKeys}
       onChosenFieldKeysChange={(chosenProposalFieldKeys) =>

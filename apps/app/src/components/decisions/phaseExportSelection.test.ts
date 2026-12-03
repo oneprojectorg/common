@@ -1,3 +1,7 @@
+import {
+  type ProposalTemplateSchema,
+  getProposalExportFields,
+} from '@op/common/client';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,31 +10,36 @@ import {
   getPhaseExportInput,
   getReviewPhaseExportInput,
 } from './phaseExportSelection';
-import type { ListedProposalExportField } from './proposalExportFields';
 
-const proposalFields: ListedProposalExportField[] = [
-  { key: 'title', label: 'Title', locked: true, type: 'short_text' },
-  { key: 'description', label: 'Description', locked: false },
-  { key: 'budget', label: 'Budget', locked: false },
-  { key: 'custom:impact', label: 'Impact', locked: false },
-];
+const proposalTemplate: ProposalTemplateSchema = {
+  type: 'object',
+  'x-field-order': ['title', 'impact'],
+  properties: {
+    title: { type: 'string', title: 'Title', 'x-format': 'short-text' },
+    impact: { type: 'string', title: 'Impact', 'x-format': 'long-text' },
+  },
+};
+
+const allFieldKeys = getProposalExportFields(proposalTemplate).map(
+  ({ key }) => key,
+);
 
 describe('getPhaseExportInput', () => {
-  it('sends every listed field by default', () => {
+  it('sends every field the file can hold by default', () => {
     expect(
       getPhaseExportInput({
         selection: DEFAULT_PHASE_EXPORT_SELECTION,
-        proposalFields,
+        proposalTemplate,
       }),
-    ).toEqual({
-      proposalFields: [
-        'title',
-        'description',
-        'budget',
-        'currency',
+    ).toEqual({ proposalFields: allFieldKeys });
+    expect(allFieldKeys).toEqual(
+      expect.arrayContaining([
+        'code',
+        'likes',
+        'proposalLink',
         'custom:impact',
-      ],
-    });
+      ]),
+    );
   });
 
   it('sends the chosen fields in list order, with the locked title', () => {
@@ -40,7 +49,7 @@ describe('getPhaseExportInput', () => {
           proposalFieldsChoice: 'chosen',
           chosenProposalFieldKeys: new Set(['custom:impact', 'budget', 'gone']),
         },
-        proposalFields,
+        proposalTemplate,
       }),
     ).toEqual({
       proposalFields: ['title', 'budget', 'currency', 'custom:impact'],
@@ -53,18 +62,9 @@ describe('getReviewPhaseExportInput', () => {
     expect(
       getReviewPhaseExportInput({
         selection: DEFAULT_REVIEW_PHASE_EXPORT_SELECTION,
-        proposalFields,
+        proposalTemplate,
       }),
-    ).toEqual({
-      proposalFields: [
-        'title',
-        'description',
-        'budget',
-        'currency',
-        'custom:impact',
-      ],
-      includeReviews: true,
-    });
+    ).toEqual({ proposalFields: allFieldKeys, includeReviews: true });
   });
 
   it('leaves the reviews out when they are unchecked', () => {
@@ -74,7 +74,7 @@ describe('getReviewPhaseExportInput', () => {
         includeReviews: false,
         proposalFieldsChoice: 'chosen',
       },
-      proposalFields,
+      proposalTemplate,
     });
 
     expect(input).toEqual({ proposalFields: ['title', 'description'] });
