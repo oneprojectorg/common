@@ -2,15 +2,17 @@
 
 import { trpc } from '@op/api/client';
 import type { ProcessInstance } from '@op/api/encoders';
-import { Button } from '@op/sense/Button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@op/sense/Dialog';
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@op/sense/AlertDialog';
+import { Button } from '@op/sense/Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -91,7 +93,7 @@ export function ProcessAdminActionsMenu({
           getDestination={(slug) => `/decisions/${slug}/manage`}
         />
       ) : null}
-      {openDialog === 'delete' && isDraft ? (
+      {openDialog === 'delete' ? (
         <DeleteDraftDialog
           name={name}
           instanceId={instance.id}
@@ -128,24 +130,24 @@ function DeleteDraftDialog({
   const isLocked = deleteMutation.isPending || deleteMutation.isSuccess;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !isLocked && onClose()}>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>
+    <AlertDialog open onOpenChange={(open) => !open && !isLocked && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             {t.rich('decisions.processAdmin.deleteDraftTitle', {
               name,
               bdi: (chunks) => <bdi>{chunks}</bdi>,
             })}
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             {t('decisions.deleteDraftWarning')}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isLocked}>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={isLocked}>
             {t('decisions.keepDraftAction')}
-          </Button>
-          <Button
+          </AlertDialogCancel>
+          <AlertDialogAction
             variant="destructive"
             onClick={() => deleteMutation.mutate({ instanceId })}
             disabled={isLocked}
@@ -153,9 +155,9 @@ function DeleteDraftDialog({
             {isLocked
               ? t('decisions.deletingProgress')
               : t('decisions.deleteDraftAction')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
