@@ -38,12 +38,13 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   readOnly?: boolean;
   required?: boolean;
   /**
+   * `complete`: each opening starts a fresh range, `onChange` runs once with
+   * both days in order and the popover closes; closing early drops the
+   * half-picked start, and picking one day twice gives a one-day range.
    * `live`: each click calls `onChange` with the range so far, and the popover
-   * stays open. `complete`: each opening starts a fresh range, `onChange` runs
-   * once with both days in order and the popover closes; closing early drops
-   * the half-picked start, and picking one day twice gives a one-day range.
+   * stays open.
    */
-  selection?: 'live' | 'complete';
+  selection?: 'complete' | 'live';
   /** The month the calendar opens on while no day is picked. */
   defaultMonth?: Date;
   /** Ids of a label outside the picker. It names the trigger and the popup in place of `label`. */
@@ -71,7 +72,7 @@ function DateRangePicker({
   disabled,
   readOnly,
   required,
-  selection = 'live',
+  selection = 'complete',
   defaultMonth,
   'aria-labelledby': labelledBy,
   'aria-describedby': outsideDescribedBy,

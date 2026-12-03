@@ -120,12 +120,9 @@ function getAccessibleName(element: Element | null) {
     .join(' ');
 }
 
-describe('DateRangePicker complete selection', () => {
+describe('DateRangePicker selection', () => {
   it('waits for both days, orders them and closes', () => {
-    const onChange = renderPicker({
-      selection: 'complete',
-      value: { from: jan12, to: feb8 },
-    });
+    const onChange = renderPicker({ value: { from: jan12, to: feb8 } });
 
     openPicker();
     clickDay('1/25/2026');
@@ -142,10 +139,7 @@ describe('DateRangePicker complete selection', () => {
   });
 
   it('starts a fresh range each time it opens', () => {
-    const onChange = renderPicker({
-      selection: 'complete',
-      value: { from: jan12, to: feb8 },
-    });
+    const onChange = renderPicker({ value: { from: jan12, to: feb8 } });
 
     openPicker();
     clickDay('1/20/2026');
@@ -157,10 +151,7 @@ describe('DateRangePicker complete selection', () => {
   });
 
   it('commits a one-day range when the same day is picked twice', () => {
-    const onChange = renderPicker({
-      selection: 'complete',
-      defaultMonth: jan12,
-    });
+    const onChange = renderPicker({ defaultMonth: jan12 });
 
     openPicker();
     clickDay('1/20/2026');
@@ -173,7 +164,7 @@ describe('DateRangePicker complete selection', () => {
   });
 
   it('reports every click in live selection', () => {
-    const onChange = renderPicker({ defaultMonth: jan12 });
+    const onChange = renderPicker({ selection: 'live', defaultMonth: jan12 });
 
     openPicker();
     clickDay('1/20/2026');
