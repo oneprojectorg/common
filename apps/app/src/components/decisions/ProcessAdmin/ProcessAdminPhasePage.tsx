@@ -27,12 +27,10 @@ import { PhaseReviewersCard } from './PhaseReviewersCard';
 import { PhaseSetupBody } from './PhaseSetupBody';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
-import {
-  ReviewAllocationCard,
-  getReviewAllocationMode,
-} from './ReviewAllocationCard';
+import { ReviewAllocationCard } from './ReviewAllocationCard';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { getProcessAdminStatus } from './processAdminStatus';
+import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 

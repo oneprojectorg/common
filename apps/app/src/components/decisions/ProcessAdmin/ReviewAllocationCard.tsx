@@ -3,7 +3,6 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import type { PhaseRules } from '@op/api/encoders';
-import { resolveReviewSettings } from '@op/common/client';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +29,11 @@ import { useTranslations } from '@/lib/i18n';
 
 import type { ReviewsConfig } from './PhaseOptionsCard';
 import { SettingsCard } from './ProcessAdminPhaseSettings';
+import {
+  REVIEW_ALLOCATION_MODES,
+  getModePatch,
+  getReviewAllocationMode,
+} from './reviewAllocationMode';
 
 type ReviewProgress = 'none' | 'started' | 'unknown';
 
@@ -41,24 +45,6 @@ type ReviewAllocationProps = {
   disabled: boolean;
   onChange: (patch: PhaseRules) => void;
 };
-
-const REVIEW_ALLOCATION_MODES = [
-  'open',
-  'evenly',
-  'group',
-  'groupEvenly',
-  'manual',
-] as const;
-
-type ReviewAllocationMode = (typeof REVIEW_ALLOCATION_MODES)[number];
-
-const MODE_RULES = {
-  open: { policy: 'full_coverage', scope: 'all' },
-  evenly: { policy: 'single_reviewer', scope: 'all' },
-  group: { policy: 'full_coverage', scope: 'by_category' },
-  groupEvenly: { policy: 'single_reviewer', scope: 'by_category' },
-  manual: { policy: 'none', scope: 'all' },
-} satisfies Record<ReviewAllocationMode, PhaseRules['reviews']>;
 
 export function ReviewAllocationCard({
   processInstanceId,
@@ -242,38 +228,4 @@ function ReviewAllocation({
       </AlertDialog>
     </SettingsCard>
   );
-}
-
-export function getReviewAllocationMode(
-  rules: PhaseRules,
-  reviewsConfig: ReviewsConfig,
-): ReviewAllocationMode {
-  const { policy, scope } = resolveReviewSettings(
-    { config: reviewsConfig, phases: [{ phaseId: 'phase', rules }] },
-    'phase',
-  );
-  if (policy === 'none') {
-    return 'manual';
-  }
-  if (scope === 'by_category') {
-    return policy === 'single_reviewer' ? 'groupEvenly' : 'group';
-  }
-  return policy === 'single_reviewer' ? 'evenly' : 'open';
-}
-
-/** Choosing the saved mode restores the saved rules as they were stored, so it is not an edit. */
-function getModePatch(
-  mode: ReviewAllocationMode,
-  savedRules: PhaseRules,
-  reviewsConfig: ReviewsConfig,
-): PhaseRules {
-  if (mode === getReviewAllocationMode(savedRules, reviewsConfig)) {
-    return {
-      reviews: {
-        policy: savedRules.reviews?.policy,
-        scope: savedRules.reviews?.scope,
-      },
-    };
-  }
-  return { reviews: MODE_RULES[mode] };
 }
