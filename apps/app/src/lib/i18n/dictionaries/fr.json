@@ -2368,6 +2368,7 @@
       "reviewsUncheckedDescription": "Impossible de vérifier si quelqu’un a déjà terminé une évaluation. Si c’est le cas, les évaluateurs gardent les propositions qu’ils ont déjà ; la nouvelle répartition s’applique aux propositions qui arrivent dans cette phase à partir de maintenant.",
       "phaseReorder": {
         "listLabel": "Phases, dans l’ordre",
+        "movableLabel": "Phases que vous pouvez déplacer",
         "unnamedPhase": "Phase sans titre",
         "handleLabel": "Déplacer {name}",
         "instructions": "Pour saisir une phase, appuyez sur Espace ou Entrée. Déplacez-la avec les flèches, puis appuyez sur Espace ou Entrée pour la déposer, ou sur Échap pour annuler.",

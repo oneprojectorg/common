@@ -2368,6 +2368,7 @@
       "reviewsUncheckedDescription": "Nem sikerült ellenőrizni, hogy valaki befejezett-e már egy értékelést. Ha igen, az értékelők megtartják a már kiosztott javaslataikat; az új elosztás az ettől kezdve ebbe a szakaszba érkező javaslatokra vonatkozik.",
       "phaseReorder": {
         "listLabel": "Szakaszok sorrendben",
+        "movableLabel": "Áthelyezhető szakaszok",
         "unnamedPhase": "Névtelen szakasz",
         "handleLabel": "{name} áthelyezése",
         "instructions": "Szakasz felvételéhez nyomja meg a Szóköz vagy az Enter billentyűt. A nyilakkal mozgassa, majd a Szóközzel vagy az Enterrel tegye le, vagy az Escape billentyűvel vonja vissza.",

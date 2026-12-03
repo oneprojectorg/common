@@ -2368,6 +2368,7 @@
       "reviewsUncheckedDescription": "Couldn’t check whether anyone has finished a review. If they have, reviewers keep the proposals they already have; the new allocation applies to proposals that reach this phase from now on.",
       "phaseReorder": {
         "listLabel": "Phases, in order",
+        "movableLabel": "Phases you can move",
         "unnamedPhase": "Untitled phase",
         "handleLabel": "Move {name}",
         "instructions": "To pick up a phase, press Space or Enter. Use the arrow keys to move it, then press Space or Enter to drop it, or Escape to cancel.",

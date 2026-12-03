@@ -2368,6 +2368,7 @@
       "reviewsUncheckedDescription": "Não foi possível verificar se alguém já concluiu uma avaliação. Se sim, os avaliadores mantêm as propostas que já têm; a nova distribuição vale para as propostas que chegarem a esta fase a partir de agora.",
       "phaseReorder": {
         "listLabel": "Fases, em ordem",
+        "movableLabel": "Fases que você pode mover",
         "unnamedPhase": "Fase sem título",
         "handleLabel": "Mover {name}",
         "instructions": "Para pegar uma fase, pressione Espaço ou Enter. Use as setas para movê-la e pressione Espaço ou Enter para soltá-la, ou Esc para cancelar.",
