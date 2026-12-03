@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "018f220d-1e45-4f05-be11-1134e862c2b7",
+  "id": "277b4334-7fe7-4529-9313-c8458ddd45ec",
   "prevIds": [
-    "147d002c-4aec-4154-ae1c-4ef509578617"
+    "3a37194d-b88c-4030-881b-7e92698ecd91"
   ],
   "ddl": [
     {
@@ -2835,6 +2835,19 @@
       "generated": null,
       "identity": null,
       "name": "proposal_history_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "decision_transition_proposals"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "metadata",
       "entityType": "columns",
       "schema": "public",
       "table": "decision_transition_proposals"
@@ -8161,6 +8174,19 @@
       "generated": null,
       "identity": null,
       "name": "transition_data",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "decision_transition_history"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "selection_confirmed_at",
       "entityType": "columns",
       "schema": "public",
       "table": "decision_transition_history"
