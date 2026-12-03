@@ -1,5 +1,5 @@
 import { TestProfileUserDataManager } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
+import { db, eq, sql } from '@op/db/client';
 import { users } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -54,6 +54,23 @@ describe.concurrent('userLocale', () => {
       setUserLocale({ authUserId, locale: 'xx' }),
     ).rejects.toBeInstanceOf(ValidationError);
     await expect(readStoredLocale(authUserId)).resolves.toBeNull();
+  });
+
+  it('given a stored locale the platform no longer supports, when read, then the locale resolves to en', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { authUserId } = await testData.createStandaloneUser();
+
+    // setUserLocale refuses unsupported values, so write raw SQL to simulate
+    // a value stored before a locale was dropped from SUPPORTED_LOCALES.
+    await db
+      .update(users)
+      .set({ locale: sql`'xx'` })
+      .where(eq(users.authUserId, authUserId));
+
+    await expect(getUserLocale({ authUserId })).resolves.toBe('en');
   });
 
   it('given an unknown user, when the locale is read or written, then both ops report not found', async () => {
