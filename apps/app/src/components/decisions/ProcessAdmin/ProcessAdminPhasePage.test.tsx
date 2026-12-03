@@ -25,6 +25,7 @@ import {
   createEmptyRubricTemplate,
   enableOverallRecommendation,
   getCriteria,
+  updateScoredMaxPoints,
 } from '../rubricTemplate';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
 import { usePhaseDraftStore } from './usePhaseDraft';
@@ -2329,6 +2330,83 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(getCriteria(savedRubric())).toHaveLength(3);
   });
 
+  it('prefers the phase rubric over the process rubric', () => {
+    query.rubricTemplate = addCriterion(
+      createEmptyRubricTemplate(),
+      'budget',
+      'long_text',
+      'Budget',
+    );
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    const list = screen.getByRole('list', { name: 'Rubric criteria' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).queryByText('Budget')).toBeNull();
+  });
+
+  it('saves an edited criterion and leaves the others as they were', () => {
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    expandCriterion('Clarity');
+    fireEvent.change(screen.getByRole('textbox', { name: /^Label/ }), {
+      target: { value: 'Is it clear?' },
+    });
+    fireEvent.click(saveButton());
+
+    expect(
+      getCriteria(savedRubric()).map(({ id, label }) => ({ id, label })),
+    ).toEqual([
+      { id: 'clarity', label: 'Is it clear?' },
+      { id: 'impact', label: 'Impact' },
+    ]);
+  });
+
+  it('brings back a rating scale when a criterion switches away and back', () => {
+    query.phases = [
+      {
+        ...review,
+        rubricTemplate: updateScoredMaxPoints(clarityRubric, 'clarity', 7),
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    expandCriterion('Clarity');
+    fireEvent.click(screen.getByRole('radio', { name: /^Yes\/No/ }));
+    expect(saveButton().matches(':disabled')).toBe(false);
+
+    fireEvent.click(screen.getByRole('radio', { name: /^Rating Scale/ }));
+    expect(saveButton().matches(':disabled')).toBe(true);
+    expect(
+      screen.getAllByRole('textbox', { name: /^What earns \d+ points/ }),
+    ).toHaveLength(7);
+  });
+
+  it('holds the save while a criterion has no label', () => {
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    expandCriterion('Clarity');
+    fireEvent.change(screen.getByRole('textbox', { name: /^Label/ }), {
+      target: { value: ' ' },
+    });
+
+    expect(saveButton().matches(':disabled')).toBe(true);
+    expect(screen.getByText('Fix the review form to save')).toBeTruthy();
+  });
+
+  it('says a past phase had no criteria without asking for one', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    expect(
+      screen.getByText('Reviewers in this phase had no criteria to answer.'),
+    ).toBeTruthy();
+  });
+
   it('shows a past phase rubric without letting it change', () => {
     query.status = 'published';
     query.currentStateId = 'vote';
@@ -2346,5 +2424,8 @@ describe('ProcessAdminPhasePage rubric', () => {
       screen.getByRole('textbox', { name: /^Label/ }).matches(':disabled'),
     ).toBe(true);
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Update' }).matches(':disabled'),
+    ).toBe(true);
   });
 });

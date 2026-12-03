@@ -528,6 +528,36 @@ describe('usePhaseDraft', () => {
     ]);
   });
 
+  it('sends a rubric edit and a rules edit in one data object', () => {
+    const { result } = renderDraft();
+
+    act(() =>
+      result.current.editRubric((rubric) =>
+        addCriterion(rubric, 'clarity', 'yes_no', 'Clarity'),
+      ),
+    );
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            reviews: { submit: true, allowRevisions: true },
+            proposals: { submit: false },
+          },
+          rubricTemplate: addCriterion(
+            createEmptyRubricTemplate(),
+            'clarity',
+            'yes_no',
+            'Clarity',
+          ),
+        },
+      },
+    ]);
+  });
+
   it('is not dirty once a rubric edit is set back', () => {
     const rubric = addCriterion(
       createEmptyRubricTemplate(),
