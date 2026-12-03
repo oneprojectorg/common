@@ -8,7 +8,6 @@
     ".": "./src/index.ts",
     "./decisions": "./src/decisions.ts",
     "./fulog": "./src/fulog.ts",
-    "./locales": "./src/locales.ts",
     "./locales.mjs": "./locales.mjs",
     "./previews": "./previews.mjs",
     "./sms": "./src/sms.ts",
