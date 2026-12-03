@@ -1012,6 +1012,7 @@
       "budgetFieldDescription": "Les totaux, le tri et le coût des votes utilisent ce montant. Un formulaire a un seul champ de budget.",
       "fieldAlreadyAddedHint": "Déjà dans le formulaire",
       "categoryOptionsRequiredError": "Ajoutez au moins une catégorie",
+      "categoryOptionsDuplicateError": "Donnez un nom différent à chaque catégorie",
       "criterionScoringQuestion": "Comment les évaluateurs doivent-ils noter ceci ?",
       "maxPointsLabel": "Points maximum",
       "minimumIsTwoError": "Le minimum est 2",
