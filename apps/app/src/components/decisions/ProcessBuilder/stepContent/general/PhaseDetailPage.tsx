@@ -44,6 +44,7 @@ import { usePostHog } from 'posthog-js/react';
 import { useRef, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
+import { useCalendarLocale } from '@/lib/i18n/calendarLocale';
 
 import { RichTextEditorWithToolbar } from '@/components/RichTextEditor/RichTextEditorWithToolbar';
 import { ToggleRow } from '@/components/layout/split/form/ToggleRow';
@@ -102,6 +103,7 @@ function PhaseDetailForm({
   phaseId: string;
 }) {
   const t = useTranslations();
+  const calendarLocale = useCalendarLocale();
   const [instance] = trpc.decision.getInstance.useSuspenseQuery({ instanceId });
   const instancePhases = instance.instanceData?.phases;
   const templatePhases = instance.process?.processSchema?.phases;
@@ -326,7 +328,12 @@ function PhaseDetailForm({
         <div className="flex flex-wrap gap-4">
           <div className="flex-1">
             <DatePicker
+              locale={calendarLocale}
               label={t('decisions.processBuilder.startDateLabel')}
+              placeholder={t('decisions.processBuilder.phaseDatePlaceholder')}
+              calendarLabel={t(
+                'decisions.processBuilder.phaseDateCalendarLabel',
+              )}
               value={safeParseLocal(phase.startDate)}
               maxDate={safeParseLocal(phase.endDate)}
               onChange={(date) => {
@@ -353,7 +360,12 @@ function PhaseDetailForm({
             }}
           >
             <DatePicker
+              locale={calendarLocale}
               label={t('decisions.processBuilder.endDateLabel')}
+              placeholder={t('decisions.processBuilder.phaseDatePlaceholder')}
+              calendarLabel={t(
+                'decisions.processBuilder.phaseDateCalendarLabel',
+              )}
               required
               value={safeParseLocal(phase.endDate)}
               minDate={safeParseLocal(phase.startDate)}

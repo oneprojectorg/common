@@ -901,6 +901,8 @@
       "phaseAdditionalInfoHint": "Cualquier información adicional aparecerá en un modal titulado \"Acerca del proceso\"",
       "startDateLabel": "Fecha de inicio",
       "endDateLabel": "Fecha de fin",
+      "phaseDatePlaceholder": "Selecciona una fecha",
+      "phaseDateCalendarLabel": "Abrir calendario",
       "proposalSubmissionLabel": "Envío de propuestas",
       "proposalSubmissionHint": "Los participantes pueden enviar nuevas propuestas durante esta fase.",
       "hideProposalsLabel": "Ocultar propuestas por defecto",

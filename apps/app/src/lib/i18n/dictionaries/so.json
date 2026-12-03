@@ -901,6 +901,8 @@
       "phaseAdditionalInfoHint": "Xog dheeraad ah waxay ka muuqan doontaa daaqad leh cinwaanka \"Ku saabsan habka\"",
       "startDateLabel": "Taariikhda bilowga",
       "endDateLabel": "Taariikhda dhammaadka",
+      "phaseDatePlaceholder": "Dooro taariikh",
+      "phaseDateCalendarLabel": "Fur kalandarka",
       "proposalSubmissionLabel": "Gudbinta soo jeedinta",
       "proposalSubmissionHint": "Ka qaybgalayaashu waxay gudbin karaan soo jeedimo cusub marxaladdaan.",
       "hideProposalsLabel": "Qari soo jeedimaha si caadi ah",

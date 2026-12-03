@@ -901,6 +901,8 @@
       "phaseAdditionalInfoHint": "যেকোনো অতিরিক্ত তথ্য \"প্রক্রিয়া সম্পর্কে\" শিরোনামের একটি মোডালে প্রদর্শিত হবে",
       "startDateLabel": "শুরুর তারিখ",
       "endDateLabel": "শেষ তারিখ",
+      "phaseDatePlaceholder": "তারিখ বেছে নিন",
+      "phaseDateCalendarLabel": "ক্যালেন্ডার খুলুন",
       "proposalSubmissionLabel": "প্রস্তাব জমা",
       "proposalSubmissionHint": "অংশগ্রহণকারীরা এই পর্যায়ে নতুন প্রস্তাব জমা দিতে পারেন।",
       "hideProposalsLabel": "ডিফল্টরূপে প্রস্তাবগুলি লুকান",

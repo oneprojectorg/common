@@ -4,6 +4,14 @@ import { format } from 'date-fns';
 import * as React from 'react';
 import { LuCalendar } from 'react-icons/lu';
 
+import {
+  getDateBounds,
+  getPickerDateFormatter,
+  isValidDate,
+  parseTypedDate,
+  type PickerLocaleProps,
+  type PickerNumeralsProps,
+} from '../../lib/dates';
 import { cn } from '../../lib/utils';
 import { RequiredAsterisk } from '../RequiredAsterisk';
 import { Button } from '../ui/button';
@@ -18,7 +26,7 @@ import {
 } from '../ui/input-group';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 
-interface DatePickerProps {
+interface DatePickerProps extends PickerLocaleProps {
   value?: Date;
   onChange?: (date: Date | undefined) => void;
   /** Earliest selectable day (inclusive). */
@@ -29,6 +37,8 @@ interface DatePickerProps {
   description?: React.ReactNode;
   errorMessage?: React.ReactNode;
   placeholder?: string;
+  /** Accessible name of the button that opens the calendar. */
+  calendarLabel?: string;
   disabled?: boolean;
   /** Shows the value as a fixed record: focusable and announced, but it can't change and the calendar won't open. */
   readOnly?: boolean;
@@ -46,17 +56,23 @@ function DatePicker({
   description,
   errorMessage,
   placeholder = 'Select date',
+  calendarLabel = 'Open calendar',
   disabled,
   readOnly,
   required,
   id,
   className,
+  locale,
+  dir,
 }: DatePickerProps) {
   const reactId = React.useId();
   const inputId = id ?? reactId;
+  const date = isValidDate(value) ? value : undefined;
 
   const [open, setOpen] = React.useState(false);
-  const [inputValue, setInputValue] = React.useState(() => formatDate(value));
+  const [inputValue, setInputValue] = React.useState(() =>
+    formatTypedDate(value, locale),
+  );
 
   // Follow external value changes (calendar picks route through here too) —
   // but leave the text alone when it already parses to the incoming value:
@@ -64,16 +80,16 @@ function DatePicker({
   // typed text ("7/4/2026") mid-keystroke would yank the cursor.
   React.useEffect(() => {
     setInputValue((current) =>
-      parseDate(current)?.getTime() === value?.getTime()
+      parseTypedDate(current, locale)?.getTime() === value?.getTime()
         ? current
-        : formatDate(value),
+        : formatTypedDate(value, locale),
     );
-  }, [value]);
+  }, [value, locale]);
 
   const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const next = event.target.value;
     setInputValue(next);
-    const parsed = parseDate(next);
+    const parsed = parseTypedDate(next, locale);
     if (parsed) {
       onChange?.(parsed);
     }
@@ -82,7 +98,9 @@ function DatePicker({
   // Reconcile on blur: canonicalize parseable text, reset garbage back to
   // the committed value so display and value can't diverge.
   const handleBlur = () => {
-    setInputValue(formatDate(parseDate(inputValue) ?? value));
+    setInputValue(
+      formatTypedDate(parseTypedDate(inputValue, locale) ?? value, locale),
+    );
   };
 
   return (
@@ -124,7 +142,7 @@ function DatePicker({
                 render={
                   <InputGroupButton
                     size="icon-sm"
-                    aria-label="Open calendar"
+                    aria-label={calendarLabel}
                     disabled={disabled}
                   />
                 }
@@ -144,9 +162,11 @@ function DatePicker({
         >
           <Calendar
             mode="single"
-            selected={value}
-            defaultMonth={value}
-            disabled={dateBounds(minDate, maxDate)}
+            selected={date}
+            defaultMonth={date}
+            disabled={getDateBounds(minDate, maxDate)}
+            locale={locale}
+            dir={dir}
             onSelect={(date) => {
               if (readOnly) {
                 return;
@@ -163,7 +183,7 @@ function DatePicker({
   );
 }
 
-interface DatePickerButtonProps {
+interface DatePickerButtonProps extends PickerLocaleProps, PickerNumeralsProps {
   value?: Date;
   onChange?: (date: Date | undefined) => void;
   /** Earliest selectable day (inclusive). */
@@ -175,6 +195,8 @@ interface DatePickerButtonProps {
   errorMessage?: React.ReactNode;
   /** Button text while no date is selected. */
   placeholder?: string;
+  /** Accessible name of the calendar popup, and of the field when there is no `label`. */
+  calendarLabel?: string;
   disabled?: boolean;
   /** Shows the value as a fixed record: renders a read-only text field in place of the button, so it stays focusable and is announced as read-only. */
   readOnly?: boolean;
@@ -196,16 +218,26 @@ function DatePickerButton({
   description,
   errorMessage,
   placeholder = 'Pick a date',
+  calendarLabel = 'Choose a date',
   disabled,
   readOnly,
   required,
   id,
   className,
+  locale,
+  numerals,
+  dir,
 }: DatePickerButtonProps) {
   const reactId = React.useId();
   const buttonId = id ?? reactId;
+  const labelId = `${buttonId}-label`;
+  const valueId = `${buttonId}-value`;
 
   const [open, setOpen] = React.useState(false);
+  const date = isValidDate(value) ? value : undefined;
+  const valueText = date
+    ? getPickerDateFormatter(locale, numerals, 'long').format(date)
+    : '';
 
   return (
     <div
@@ -213,7 +245,7 @@ function DatePickerButton({
       className={cn('flex flex-col gap-1', className)}
     >
       {label ? (
-        <FieldLabel htmlFor={buttonId}>
+        <FieldLabel id={labelId} htmlFor={buttonId}>
           {label}
           {required ? <RequiredAsterisk /> : null}
         </FieldLabel>
@@ -221,39 +253,53 @@ function DatePickerButton({
       {readOnly ? (
         <Input
           id={buttonId}
-          value={value ? format(value, 'PPP') : ''}
+          value={valueText}
           placeholder={placeholder}
           readOnly
           disabled={disabled}
           required={required}
           aria-invalid={errorMessage ? true : undefined}
+          aria-label={label ? undefined : calendarLabel}
         />
       ) : (
         <Popover open={open} onOpenChange={setOpen}>
+          {label ? null : (
+            <span id={labelId} hidden>
+              {calendarLabel}
+            </span>
+          )}
           <PopoverTrigger
             render={
               <Button
                 id={buttonId}
                 variant="outline"
                 disabled={disabled}
+                aria-labelledby={`${labelId} ${valueId}`}
                 aria-invalid={errorMessage ? true : undefined}
                 className={cn(
                   'justify-start font-normal',
-                  !value && 'text-muted-foreground',
+                  !date && 'text-muted-foreground',
                 )}
               />
             }
           >
             <LuCalendar />
-            {value ? format(value, 'PPP') : <span>{placeholder}</span>}
+            <span id={valueId}>{valueText || placeholder}</span>
           </PopoverTrigger>
           {/* Portaled outside the .sense scope — re-scope so sense tokens apply. */}
-          <PopoverContent align="start" className="sense w-auto p-0">
+          <PopoverContent
+            align="start"
+            aria-label={calendarLabel}
+            className="sense w-auto p-0"
+          >
             <Calendar
               mode="single"
-              selected={value}
-              defaultMonth={value}
-              disabled={dateBounds(minDate, maxDate)}
+              selected={date}
+              defaultMonth={date}
+              disabled={getDateBounds(minDate, maxDate)}
+              locale={locale}
+              numerals={numerals}
+              dir={dir}
               onSelect={(date) => {
                 onChange?.(date);
                 setOpen(false);
@@ -268,62 +314,11 @@ function DatePickerButton({
   );
 }
 
-function formatDate(date: Date | undefined) {
-  if (!date || isNaN(date.getTime())) {
-    return '';
-  }
-
-  return date.toLocaleDateString('en-US', {
-    month: '2-digit',
-    day: '2-digit',
-    year: 'numeric',
-  });
-}
-
-// Accepts MM/DD/YYYY or YYYY-MM-DD; returns undefined for anything else or
-// impossible dates (e.g. 02/31).
-function parseDate(input: string): Date | undefined {
-  const trimmed = input.trim();
-  const mmddyyyy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(trimmed);
-  const yyyymmdd = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed);
-
-  let year: number, month: number, day: number;
-  if (mmddyyyy) {
-    [month, day, year] = [
-      Number(mmddyyyy[1]),
-      Number(mmddyyyy[2]),
-      Number(mmddyyyy[3]),
-    ];
-  } else if (yyyymmdd) {
-    [year, month, day] = [
-      Number(yyyymmdd[1]),
-      Number(yyyymmdd[2]),
-      Number(yyyymmdd[3]),
-    ];
-  } else {
-    return undefined;
-  }
-
-  const date = new Date(year, month - 1, day);
-  const roundTrips =
-    date.getFullYear() === year &&
-    date.getMonth() === month - 1 &&
-    date.getDate() === day;
-
-  return roundTrips ? date : undefined;
-}
-
-function dateBounds(minDate: Date | undefined, maxDate: Date | undefined) {
-  if (minDate && maxDate) {
-    return { before: minDate, after: maxDate };
-  }
-  if (minDate) {
-    return { before: minDate };
-  }
-  if (maxDate) {
-    return { after: maxDate };
-  }
-  return undefined;
+function formatTypedDate(
+  date: Date | undefined,
+  locale: PickerLocaleProps['locale'],
+) {
+  return isValidDate(date) ? format(date, 'P', { locale }) : '';
 }
 
 export { DatePicker, DatePickerButton };

@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 
+import { toLatinDigits } from '../../lib/digits';
 import { cn } from '../../lib/utils';
 import { RequiredAsterisk } from '../RequiredAsterisk';
 import { FieldDescription, FieldError, FieldLabel } from '../ui/field';
@@ -148,13 +149,9 @@ function NumberField({
   );
 }
 
-// Normalize non-ASCII numerals to ASCII so the field accepts Arabic input.
-// Arabic-Indic (U+0660–0669) and Extended Arabic-Indic/Persian (U+06F0–06F9)
-// digits map to ASCII; Arabic decimal/thousands separators map to `.`/``.
+// Arabic decimal/thousands separators map to `.`/``.
 function normalizeDigits(value: string) {
-  return value
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+  return toLatinDigits(value)
     .replace(/٫/g, '.') // Arabic decimal separator
     .replace(/٬/g, ''); // Arabic thousands separator
 }
