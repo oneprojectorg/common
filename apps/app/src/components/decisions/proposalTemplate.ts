@@ -54,6 +54,8 @@ export type FieldType =
  * builder can enforce a single instance per template.
  */
 export const LOCATION_FIELD_KEY = 'location';
+/** Budget totals, sorting, exports and voting costs all read the amount stored at this key. */
+export const BUDGET_FIELD_KEY = 'budget';
 
 export const DEFAULT_TEXT_FIELD_MAX_LENGTH: Record<
   Extract<FieldType, 'short_text' | 'long_text'>,
@@ -303,6 +305,13 @@ export function getEditableFields(
   );
 }
 
+/** The fields the phase form editor lists: every field but the fixed title and category. */
+export function getFormFields(template: ProposalTemplateSchema): FieldView[] {
+  return getFields(template).filter(
+    (field) => field.id !== 'title' && field.id !== 'category',
+  );
+}
+
 export function getFields(template: ProposalTemplateSchema): FieldView[] {
   const order = getFieldOrder(template);
   const fields: FieldView[] = [];
@@ -344,9 +353,9 @@ export function getFieldErrors(field: FieldView): TranslationKey[] {
   return errors;
 }
 
-/** True when an editable field lacks a name or usable choices. */
+/** True when a phase form field lacks a name or usable choices. */
 export function hasFieldErrors(template: ProposalTemplateSchema): boolean {
-  return getEditableFields(template).some(
+  return getFormFields(template).some(
     (field) => getFieldErrors(field).length > 0,
   );
 }
@@ -366,15 +375,32 @@ export function createFieldId(): string {
  * type hands it back and gets a fresh id. The CSV export addresses the
  * location field by that literal key rather than by its x-format — see
  * `renameField` for what breaks in each direction if the key doesn't follow.
+ * The budget leaving the amount type gets a fresh id too, so the budget key
+ * never holds anything but an amount.
  */
 export function getFieldIdForType(fieldId: string, type: FieldType): string {
   if (type === 'location') {
     return LOCATION_FIELD_KEY;
   }
-  if (fieldId === LOCATION_FIELD_KEY) {
+  if (
+    fieldId === LOCATION_FIELD_KEY ||
+    (fieldId === BUDGET_FIELD_KEY && type !== 'money')
+  ) {
     return createFieldId();
   }
   return fieldId;
+}
+
+/** Moves the budget role to an amount field; the former budget, if any, becomes `formerBudgetId`. */
+export function promoteToBudget(
+  template: ProposalTemplateSchema,
+  fieldId: string,
+  formerBudgetId: string,
+): ProposalTemplateSchema {
+  const withoutBudget = getFieldSchema(template, BUDGET_FIELD_KEY)
+    ? renameField(template, BUDGET_FIELD_KEY, formerBudgetId)
+    : template;
+  return renameField(withoutBudget, fieldId, BUDGET_FIELD_KEY);
 }
 
 export function addField(
