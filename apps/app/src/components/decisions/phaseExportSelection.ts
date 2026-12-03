@@ -43,7 +43,10 @@ export function getPhaseExportInput({
   };
 }
 
-/** The phase export input, with the reviews only when they are checked. */
+/**
+ * The phase export input, with the reviews only when they are checked. Without
+ * them the file carries no review answers either.
+ */
 export function getReviewPhaseExportInput({
   selection,
   proposalTemplate,
@@ -55,6 +58,8 @@ export function getReviewPhaseExportInput({
 
   if (selection.includeReviews) {
     input.includeReviews = true;
+  } else {
+    input.reviewFields = [];
   }
 
   return input;

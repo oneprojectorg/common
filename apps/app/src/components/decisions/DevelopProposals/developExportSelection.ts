@@ -23,7 +23,10 @@ export const DEFAULT_DEVELOP_EXPORT_SELECTION: DevelopExportSelection = {
   chosenProposalFieldKeys: DEFAULT_CHOSEN_PROPOSAL_EXPORT_FIELD_KEYS,
 };
 
-/** A contributing proposal always carries all its fields. */
+/**
+ * A contributing proposal always carries all its fields. Without the reviews
+ * the file carries no review answers either.
+ */
 export function getDevelopExportInput({
   selection,
   proposalTemplate,
@@ -44,6 +47,8 @@ export function getDevelopExportInput({
   }
   if (selection.includeReviews) {
     input.includeReviews = true;
+  } else {
+    input.reviewFields = [];
   }
 
   return input;

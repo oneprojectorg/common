@@ -67,7 +67,7 @@ describe('getReviewPhaseExportInput', () => {
     ).toEqual({ proposalFields: allFieldKeys, includeReviews: true });
   });
 
-  it('leaves the reviews out when they are unchecked', () => {
+  it('asks for no review rows and no review answers when the reviews are unchecked', () => {
     const input = getReviewPhaseExportInput({
       selection: {
         ...DEFAULT_REVIEW_PHASE_EXPORT_SELECTION,
@@ -77,7 +77,10 @@ describe('getReviewPhaseExportInput', () => {
       proposalTemplate,
     });
 
-    expect(input).toEqual({ proposalFields: ['title', 'description'] });
+    expect(input).toEqual({
+      proposalFields: ['title', 'description'],
+      reviewFields: [],
+    });
     expect(input).not.toHaveProperty('includeReviews');
   });
 });
