@@ -4,6 +4,7 @@ import {
   getPhoneSignupState,
   isServerFeatureEnabled,
   parsePhoneNumber,
+  prepareSmsCommand,
 } from '@op/common';
 import { assertNever } from '@op/core';
 import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
@@ -20,7 +21,6 @@ import {
   list,
   more,
   move,
-  prepareSmsCommand,
   proposals,
   remove,
   show,
