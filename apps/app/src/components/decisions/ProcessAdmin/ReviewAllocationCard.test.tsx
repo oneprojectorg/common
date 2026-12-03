@@ -222,6 +222,9 @@ describe('ReviewAllocationCard', () => {
     const confirm = screen.getByRole('alertdialog', {
       name: 'Reviews have already started',
     });
+    expect(
+      within(confirm).getByText(/Someone has already finished a review/),
+    ).toBeTruthy();
     fireEvent.click(
       within(confirm).getByRole('button', { name: 'Keep it as it is' }),
     );

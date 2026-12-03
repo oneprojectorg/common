@@ -1529,6 +1529,7 @@ describe('ProcessAdminPhasePage', () => {
 
   it.each([
     ['published', true],
+    ['draft', false],
     ['completed', false],
     ['cancelled', false],
   ])(
@@ -1553,6 +1554,24 @@ describe('ProcessAdminPhasePage', () => {
       ).toHaveLength(asks ? 1 : 0);
     },
   );
+
+  it('changes the allocation of a live process’s later review phase without asking', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.submittedCounts = [1];
+    query.phases = [vote, review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change review allocation' }),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: /Divide evenly/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryAllByRole('alertdialog')).toHaveLength(0);
+    expect(screen.queryAllByRole('dialog')).toHaveLength(0);
+    expect(screen.getByText('Divide evenly')).toBeTruthy();
+  });
 
   it('locks the review allocation of a phase the live process has left', () => {
     query.status = 'published';
