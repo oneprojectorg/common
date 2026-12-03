@@ -341,6 +341,24 @@ export function createFieldId(): string {
   return crypto.randomUUID().slice(0, 8);
 }
 
+/**
+ * The property key a field must use once it is a given type.
+ *
+ * A field becoming a location takes `LOCATION_FIELD_KEY`, and one leaving the
+ * type hands it back and gets a fresh id. The CSV export addresses the
+ * location field by that literal key rather than by its x-format — see
+ * `renameField` for what breaks in each direction if the key doesn't follow.
+ */
+export function getFieldIdForType(fieldId: string, type: FieldType): string {
+  if (type === 'location') {
+    return LOCATION_FIELD_KEY;
+  }
+  if (fieldId === LOCATION_FIELD_KEY) {
+    return createFieldId();
+  }
+  return fieldId;
+}
+
 export function addField(
   template: ProposalTemplateSchema,
   fieldId: string,
@@ -454,13 +472,15 @@ function createLockedFieldSchema(
   return withXFormat({ type: 'string', title }, xFormat);
 }
 
-/** Adds the locked, required title field first when the template has none. */
+/** Adds the locked title field first when the template has none, and keeps it required. */
 export function ensureTitleField(
   template: ProposalTemplateSchema,
   titleLabel: string,
 ): ProposalTemplateSchema {
   if (getFieldSchema(template, 'title')) {
-    return template;
+    return isFieldRequired(template, 'title')
+      ? template
+      : setFieldRequired(template, 'title', true);
   }
   return {
     ...template,
