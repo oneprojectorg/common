@@ -35,7 +35,6 @@ export const DuplicateProcessModal = ({
 }: {
   item: DuplicateSource;
   onClose: () => void;
-  /** Where to go once the copy exists; the decisions list's drafts by default. */
   getDestination?: (duplicateSlug: string) => string;
 }) => {
   const t = useTranslations();

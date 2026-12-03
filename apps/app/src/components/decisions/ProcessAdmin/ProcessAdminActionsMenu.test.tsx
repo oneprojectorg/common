@@ -19,7 +19,7 @@ const { deletion, router, toast, invalidateList } = vi.hoisted(() => {
 
   return {
     deletion,
-    router: { replace: vi.fn(), push: vi.fn() },
+    router: { replace: vi.fn() },
     toast: { success: vi.fn(), error: vi.fn() },
     invalidateList: vi.fn(),
   };
@@ -142,11 +142,11 @@ describe('ProcessAdminActionsMenu', () => {
     await openDelete(user);
 
     expect(
-      screen.getByRole('dialog', { name: 'Delete Spring grants?' }),
+      screen.getByRole('alertdialog', { name: 'Delete Spring grants?' }),
     ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Keep draft' }));
 
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(deletion.mutate).not.toHaveBeenCalled();
   });
 
@@ -233,5 +233,5 @@ async function openDelete(user: ReturnType<typeof userEvent.setup>) {
   await user.click(
     await screen.findByRole('menuitem', { name: 'Delete draft' }),
   );
-  await screen.findByRole('dialog');
+  await screen.findByRole('alertdialog');
 }

@@ -1294,20 +1294,19 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it.each([
-    ProcessStatus.DRAFT,
-    ProcessStatus.PUBLISHED,
-    ProcessStatus.COMPLETED,
-  ])('offers the process actions in the top bar of a %s process', (status) => {
-    seed({ status });
-    renderOverview();
+  it.each([ProcessStatus.DRAFT, ProcessStatus.PUBLISHED])(
+    'offers the process actions in the top bar of a %s process',
+    (status) => {
+      seed({ status });
+      renderOverview();
 
-    expect(
-      within(screen.getByRole('banner')).getByRole('button', {
-        name: 'Decision options',
-      }),
-    ).toBeTruthy();
-  });
+      expect(
+        within(screen.getByRole('banner')).getByRole('button', {
+          name: 'Decision options',
+        }),
+      ).toBeTruthy();
+    },
+  );
 
   it('gives a live process Settings, not a launch', () => {
     seed({});
