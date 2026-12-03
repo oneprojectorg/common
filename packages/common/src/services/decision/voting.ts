@@ -23,14 +23,19 @@ import { assertInstanceProfileAccess, getIndividualProfileId } from '../access';
 import { assertProfileAccess } from '../assert';
 import { getFieldUnit } from './fieldUnit';
 import { getBallotProposalFilter } from './getBallotProposalFilter';
-import { type ProposalCosts, getProposalCosts } from './getProposalCosts';
+import {
+  type ProposalCosts,
+  getProposalCostsPerForm,
+} from './getProposalCosts';
 import { resolvePhases } from './instancePhases';
 import { decisionPermission } from './permissions';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import {
+  resolveProposalTemplate,
+  resolveProposalTemplates,
+} from './resolveProposalTemplate';
 import { processDecisionProcessSchema } from './schemaRegistry';
 import { validateVoteBudget, validateVoteSelection } from './schemaValidators';
 import type { PhaseInstanceData } from './schemas/instanceData';
-import type { ProposalTemplateSchema } from './types';
 import {
   getVoterBudget,
   getVoterCostField,
@@ -90,7 +95,6 @@ interface VoteCap {
   voterCostField: string;
   /** Undefined when the rules name a field the template no longer prices. */
   unit: AmountUnit | undefined;
-  proposalTemplate: ProposalTemplateSchema | null;
 }
 
 // Undefined when the phase sets no cap.
@@ -105,6 +109,7 @@ async function getVoteCap({
     return undefined;
   }
 
+  // The budget unit is the decision's, not one proposal's form's.
   const proposalTemplate = await resolveProposalTemplate(
     processInstance.instanceData as Record<string, unknown> | null,
     processInstance.processId,
@@ -117,11 +122,10 @@ async function getVoteCap({
     unit: getFieldUnit(
       proposalTemplate?.properties?.[phaseConfig.voterCostField],
     ),
-    proposalTemplate,
   };
 }
 
-type PricedBallot = Omit<VoteCap, 'unit' | 'proposalTemplate'> & {
+type PricedBallot = Omit<VoteCap, 'unit'> & {
   unit: AmountUnit;
   costs: ProposalCosts;
 };
@@ -139,7 +143,11 @@ async function getBallotPricing({
     instanceData: unknown;
     processId: string | null;
   };
-  eligibleProposals: Array<{ id: string; proposalData: unknown }>;
+  eligibleProposals: Array<{
+    id: string;
+    proposalData: unknown;
+    formSchemaId: string | null;
+  }>;
   selectedProposalIds: string[];
 }): Promise<PricedBallot | undefined> {
   const cap = await getVoteCap({ phaseConfig, processInstance });
@@ -148,7 +156,7 @@ async function getBallotPricing({
     return undefined;
   }
 
-  const { unit, proposalTemplate, ...rest } = cap;
+  const { unit, ...rest } = cap;
 
   // Fail closed: an uncapped ballot on a capped phase is the worse outcome.
   if (!unit) {
@@ -165,13 +173,18 @@ async function getBallotPricing({
   }
 
   const selected = new Set(selectedProposalIds);
+  const selectedProposals = eligibleProposals.filter((p) => selected.has(p.id));
+  const templateFor = await resolveProposalTemplates({
+    proposals: selectedProposals,
+    instance: processInstance,
+  });
 
   return {
     ...rest,
     unit,
-    costs: await getProposalCosts({
-      proposals: eligibleProposals.filter((p) => selected.has(p.id)),
-      proposalTemplate,
+    costs: await getProposalCostsPerForm({
+      proposals: selectedProposals,
+      templateFor,
       voterCostField: cap.voterCostField,
       unit,
     }),
@@ -212,7 +225,11 @@ async function getValidatedBallot({
     instanceData: unknown;
     processId: string | null;
   };
-  eligibleProposals: Array<{ id: string; proposalData: unknown }>;
+  eligibleProposals: Array<{
+    id: string;
+    proposalData: unknown;
+    formSchemaId: string | null;
+  }>;
 }): Promise<{
   pricing: PricedBallot | undefined;
   selections: BallotSelections;

@@ -26,6 +26,10 @@ import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '..';
 import {
+  attachFormSchema,
+  insertFormSchema,
+} from '../../test/helpers/formSchemaTestUtils';
+import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
   expectFailsAccessTierGate,
@@ -687,6 +691,65 @@ describe.concurrent('submitVote knapsack budget', () => {
         selectedProposalIds: [proposals[0]!.id],
       }),
     ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+  });
+
+  it('charges each proposal from its own form, and rejects a ballot with a proposal whose form does not price the cost field', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance, proposals } = await setupVotingInstance(testData, {
+      voterBudget: 1000,
+      pricedFields: ['budget'],
+      proposalCount: 3,
+      proposalPrices: [
+        { budget: { amount: 300, currency: 'USD' } },
+        { budget: { amount: 450, currency: 'USD' } },
+        { budget: { amount: 200, currency: 'USD' } },
+      ],
+    });
+    const [onInstance, onPricedForm, onUnpricedForm] = proposals;
+    if (!onInstance || !onPricedForm || !onUnpricedForm) {
+      throw new Error('Expected three proposals');
+    }
+    const [pricedForm, unpricedForm] = await Promise.all([
+      insertFormSchema({
+        processInstanceId: instance.instance.id,
+        name: 'Priced entry',
+        schema: buildProposalTemplate(['budget']),
+      }),
+      insertFormSchema({
+        processInstanceId: instance.instance.id,
+        name: 'Unpriced entry',
+        schema: buildProposalTemplate([]),
+      }),
+    ]);
+    await Promise.all([
+      attachFormSchema(onPricedForm.id, pricedForm.id),
+      attachFormSchema(onUnpricedForm.id, unpricedForm.id),
+    ]);
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.submitVote({
+        processInstanceId: instance.instance.id,
+        selectedProposalIds: [onInstance.id, onUnpricedForm.id],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnpricedFormError' } });
+
+    const result = await caller.decision.submitVote({
+      processInstanceId: instance.instance.id,
+      selectedProposalIds: [onInstance.id, onPricedForm.id],
+    });
+
+    expect(await getVoteData(result.id)).toMatchObject({
+      totalCost: 750,
+      selections: [
+        { proposalId: onInstance.id, cost: 300 },
+        { proposalId: onPricedForm.id, cost: 450 },
+      ],
+    });
   });
 
   it('applies the count cap and the budget cap independently', async ({

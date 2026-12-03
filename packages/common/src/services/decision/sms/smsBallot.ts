@@ -21,9 +21,12 @@ import { ensureBallotDraft, findBallotDraft } from '../ballotDraft';
 import { ensureChatSession } from '../chatSession';
 import { getFieldUnit, isAtMost, sumAmounts } from '../fieldUnit';
 import { getBallotProposalFilter } from '../getBallotProposalFilter';
-import { getProposalCosts } from '../getProposalCosts';
+import { getProposalCostsPerForm } from '../getProposalCosts';
 import type { InstanceWithPhases } from '../instancePhases';
-import { resolveProposalTemplate } from '../resolveProposalTemplate';
+import {
+  resolveProposalTemplate,
+  resolveProposalTemplates,
+} from '../resolveProposalTemplate';
 import { getInstanceCurrentPhase } from '../utils/instance';
 import {
   getVoterBudget,
@@ -57,16 +60,17 @@ interface BallotKey {
   instanceId: string;
 }
 
-const getPricing = async (
-  instance: InstanceWithPhases<{
-    instanceData: unknown;
-    currentStateId: string | null;
-    processId: string | null;
-  }>,
-) => {
+type PricingInstance = InstanceWithPhases<{
+  instanceData: unknown;
+  currentStateId: string | null;
+  processId: string | null;
+}>;
+
+const getPricing = async (instance: PricingInstance) => {
   const phase = getInstanceCurrentPhase(instance);
   const budget = phase ? getVoterBudget(phase) : undefined;
   const voterCostField = phase ? getVoterCostField(phase) : 'budget';
+  // The budget unit is the decision's, not one proposal's form's.
   const proposalTemplate = await resolveProposalTemplate(
     instance.instanceData,
     instance.processId,
@@ -82,7 +86,6 @@ const getPricing = async (
   return {
     budget: budget ?? null,
     voterCostField,
-    proposalTemplate,
     unit,
     ranked: phase ? isRankedVoting(phase) : false,
     maxPicks: phase?.rules?.voting?.maxVotesPerMember ?? null,
@@ -94,6 +97,7 @@ interface PickRow {
   code: number | null;
   title: string;
   proposalData: unknown;
+  formSchemaId: string | null;
 }
 
 const orderRows = <Row extends { id: string }>({
@@ -118,6 +122,7 @@ const getPickRows = async (ids: string[]): Promise<PickRow[]> => {
       code: proposals.shortCode,
       title: profiles.name,
       proposalData: proposals.proposalData,
+      formSchemaId: proposals.formSchemaId,
     })
     .from(proposals)
     .innerJoin(profiles, eq(profiles.id, proposals.profileId))
@@ -193,19 +198,27 @@ const getDraftPicks = async ({
   return { picks, rows };
 };
 
-const priceRows = async (
-  rows: ReadonlyArray<{ id: string; proposalData: unknown }>,
-  pricing: Awaited<ReturnType<typeof getPricing>>,
-): Promise<ReadonlyMap<string, number | null>> =>
-  pricing.unit && rows.length > 0
-    ? getProposalCosts({
-        proposals: [...rows],
-        proposalTemplate: pricing.proposalTemplate,
-        voterCostField: pricing.voterCostField,
-        unit: pricing.unit,
-        unreadable: pricing.budget === null ? 'null' : 'throw',
-      })
-    : new Map(rows.map(({ id }) => [id, null]));
+const priceRows = async ({
+  rows,
+  pricing,
+  instance,
+}: {
+  rows: ReadonlyArray<PickRow>;
+  pricing: Awaited<ReturnType<typeof getPricing>>;
+  instance: PricingInstance;
+}): Promise<ReadonlyMap<string, number | null>> => {
+  if (!pricing.unit || rows.length === 0) {
+    return new Map(rows.map(({ id }) => [id, null]));
+  }
+
+  return getProposalCostsPerForm({
+    proposals: [...rows],
+    templateFor: await resolveProposalTemplates({ proposals: rows, instance }),
+    voterCostField: pricing.voterCostField,
+    unit: pricing.unit,
+    unreadable: pricing.budget === null ? 'null' : 'throw',
+  });
+};
 
 const summarize = (
   scope: { decisionName: string; termLabel: string | null },
@@ -304,6 +317,7 @@ export async function addSmsBallotPicks({
             code: proposals.shortCode,
             title: profiles.name,
             proposalData: proposals.proposalData,
+            formSchemaId: proposals.formSchemaId,
           })
           .from(proposals)
           .innerJoin(profiles, eq(profiles.id, proposals.profileId))
@@ -322,7 +336,7 @@ export async function addSmsBallotPicks({
     draft,
     extraRows: candidateRows,
   });
-  const costs = await priceRows(rows, pricing);
+  const costs = await priceRows({ rows, pricing, instance: scope.instance });
   const rowById = new Map(rows.map((row) => [row.id, row]));
 
   const picks = [...kept];
@@ -406,7 +420,11 @@ const getPickContext = async (key: BallotKey) => {
     pickIds: string[],
   ): Promise<SmsBallotSummary> => {
     const pickRows = orderRows({ ids: pickIds, rowById });
-    const costs = await priceRows(pickRows, pricing);
+    const costs = await priceRows({
+      rows: pickRows,
+      pricing,
+      instance: scope.instance,
+    });
     return summarize(scope, pricing, pickRows, costs);
   };
 

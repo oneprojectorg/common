@@ -1,7 +1,10 @@
 import { formatUnitAmount, getFieldUnit } from './fieldUnit';
-import { getProposalCosts } from './getProposalCosts';
+import { getProposalCostsPerForm } from './getProposalCosts';
 import type { InstanceWithPhases } from './instancePhases';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import {
+  resolveProposalTemplate,
+  resolveProposalTemplates,
+} from './resolveProposalTemplate';
 import { getInstanceCurrentPhase } from './utils/instance';
 import { getVoterCostField } from './utils/phaseSettings';
 
@@ -17,7 +20,11 @@ export async function priceBallotProposals({
   proposals,
 }: {
   instance: BallotInstance;
-  proposals: ReadonlyArray<{ id: string; proposalData: unknown }>;
+  proposals: ReadonlyArray<{
+    id: string;
+    proposalData: unknown;
+    formSchemaId: string | null;
+  }>;
 }): Promise<ReadonlyMap<string, string | null>> {
   const unpriced = new Map(proposals.map(({ id }) => [id, null]));
   const phase = getInstanceCurrentPhase(instance);
@@ -27,6 +34,7 @@ export async function priceBallotProposals({
   }
 
   const voterCostField = getVoterCostField(phase);
+  // The budget unit is the decision's, not one proposal's form's.
   const proposalTemplate = await resolveProposalTemplate(
     instance.instanceData,
     instance.processId,
@@ -38,9 +46,10 @@ export async function priceBallotProposals({
     return unpriced;
   }
 
-  const costs = await getProposalCosts({
+  const templateFor = await resolveProposalTemplates({ proposals, instance });
+  const costs = await getProposalCostsPerForm({
     proposals: [...proposals],
-    proposalTemplate,
+    templateFor,
     voterCostField,
     unit,
     unreadable: 'null',
