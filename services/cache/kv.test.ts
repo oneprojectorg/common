@@ -90,6 +90,7 @@ const {
   expireIfEqualsWithStatus,
   get,
   getWithStatus,
+  incrementWithStatus,
   set,
   setIfAbsentWithStatus,
   setWithStatus,
@@ -565,6 +566,44 @@ describe('deleteIfEqualsWithStatus()', () => {
     fakeRedis.eval.mockRejectedValue(new Error('connection refused'));
 
     await expect(release()).resolves.toEqual({ status: 'error' });
+  });
+});
+
+describe('incrementWithStatus()', () => {
+  beforeEach(() => {
+    fakeRedis.isReady = true;
+    fakeRedis.eval.mockReset();
+  });
+
+  const count = () => incrementWithStatus({ key: 'k', ttlSeconds: 3600 });
+
+  it('increments and sets the window ttl in one script, reporting the count', async () => {
+    fakeRedis.eval.mockResolvedValue(3);
+
+    await expect(count()).resolves.toEqual({ status: 'ok', count: 3 });
+    expect(fakeRedis.eval).toHaveBeenCalledWith(expect.any(String), {
+      keys: ['k'],
+      arguments: ['3600'],
+    });
+  });
+
+  it('reports disabled when the client never became ready', async () => {
+    fakeRedis.isReady = false;
+
+    await expect(count()).resolves.toEqual({ status: 'disabled' });
+    expect(fakeRedis.eval).not.toHaveBeenCalled();
+  });
+
+  it('reports a timeout when the script is too slow', async () => {
+    fakeRedis.eval.mockImplementation(() => new Promise(() => {}));
+
+    await expect(count()).resolves.toEqual({ status: 'timeout' });
+  });
+
+  it('reports an error when the script rejects with a non-abort error', async () => {
+    fakeRedis.eval.mockRejectedValue(new Error('connection refused'));
+
+    await expect(count()).resolves.toEqual({ status: 'error' });
   });
 });
 

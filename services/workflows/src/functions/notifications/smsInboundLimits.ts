@@ -1,4 +1,6 @@
-const SMS_RATE_LIMIT_PER_NUMBER = 100;
+import { SMS_RATE_LIMIT_PER_NUMBER } from '@op/core/sms';
+
+// The Inngest spelling of SMS_RATE_LIMIT_WINDOW_SECONDS.
 const SMS_RATE_LIMIT_PERIOD = '1h';
 export const SMS_THROTTLE_LIMIT = 200;
 export const SMS_THROTTLE_PERIOD = '1h';

@@ -19,6 +19,7 @@
     "./testing/data": "./testing/data/index.ts",
     "./testing/helpers": "./testing/helpers/index.ts",
     "./testing/vitest": "./testing/vitest.ts",
+    "./testing/mocks/cache": "./testing/mocks/cache.ts",
     "./testing/mocks/deepl": "./testing/mocks/deepl.ts",
     "./testing/mocks/posthog": "./testing/mocks/posthog.ts",
     "./testing/mocks/collab": "./testing/mocks/collab.ts",

@@ -6,7 +6,12 @@ import { TestPhoneAuthDataManager } from '@op/common/testing/helpers';
 // The ack-sending cases force flags on through NEXT_PUBLIC_E2E rather than
 // this spy; that path never reaches the flag cache, so no test can serve
 // another test a cached answer.
+import { mockIncrementWithStatus } from '@op/common/testing/mocks/cache';
 import { mockGetAllFlags } from '@op/common/testing/mocks/posthog';
+import {
+  SMS_RATE_LIMIT_PER_NUMBER,
+  SMS_RATE_LIMIT_WINDOW_SECONDS,
+} from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { createHmac } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -351,6 +356,115 @@ describe('handleTwilioInboundWebhookRequest', () => {
     expect(response.status).toBe(200);
     expect(response.body).toContain('a&amp;b&lt;c');
     expect(response.body).not.toContain('a&b<c');
+    expect(inngest.send).not.toHaveBeenCalled();
+  });
+
+  it('given a read command over the per-number budget, when handled, then the webhook sends no reply and the pipeline gets the event', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550782');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    mockIncrementWithStatus.mockResolvedValueOnce({
+      status: 'ok',
+      count: SMS_RATE_LIMIT_PER_NUMBER + 1,
+    });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'LIST' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+    expect(inngest.send).toHaveBeenCalledOnce();
+    expect(mockIncrementWithStatus).toHaveBeenCalledWith({
+      key: `sms-webhook-rate/${phone}`,
+      ttlSeconds: SMS_RATE_LIMIT_WINDOW_SECONDS,
+    });
+  });
+
+  it('given a mutation over the per-number budget, when handled, then no acknowledgment goes out and the pipeline gets the event', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550783');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    mockIncrementWithStatus.mockResolvedValueOnce({
+      status: 'ok',
+      count: SMS_RATE_LIMIT_PER_NUMBER + 1,
+    });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'SUBMIT' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+    expect(inngest.send).toHaveBeenCalledOnce();
+  });
+
+  it('given the counter errors, when handled, then the webhook stays quiet and the pipeline answers', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550784');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    mockIncrementWithStatus.mockResolvedValueOnce({ status: 'error' });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'LIST' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+    expect(inngest.send).toHaveBeenCalledOnce();
+  });
+
+  it('given a read command under the per-number budget, when handled, then the webhook still answers it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550785');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    mockIncrementWithStatus.mockResolvedValueOnce({ status: 'ok', count: 1 });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'LIST' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toBe(
+      `<Response><Message>${SMS_BALLOT_NEEDS_DECISION_MESSAGE}</Message></Response>`,
+    );
     expect(inngest.send).not.toHaveBeenCalled();
   });
 
