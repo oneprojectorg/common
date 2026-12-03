@@ -896,6 +896,25 @@ describe('ProcessAdminOverview', () => {
     );
   });
 
+  it('ignores a click, Enter and Space on a held launch', async () => {
+    const user = userEvent.setup();
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, endDate: null }],
+    });
+    renderOverview();
+
+    const launch = launchButton();
+    await user.click(launch);
+    act(() => launch.focus());
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+
+    expect(document.activeElement).toBe(launch);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+  });
+
   it('enables the launch once the first phase is set up, even with a later phase unready', () => {
     seed({
       status: ProcessStatus.DRAFT,
