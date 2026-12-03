@@ -1,16 +1,15 @@
 import { CommonError, ValidationError } from '../../utils';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type { ScheduledTransition } from './types';
-import { hasPhaseEnded } from './utils/phaseOrder';
+import { getPhaseIndex } from './utils/phaseOrder';
 
 /**
  * Builds expected transition records from a process instance's phase data.
  * Only creates transitions for phases with date-based advancement
  * (rules.advancement.method === 'date').
  *
- * The current phase (the first one before the decision starts) must have an
- * end date; a later phase without one gets its transition on the save that
- * dates it.
+ * The current phase (the first, on a draft) must have an end date; a later
+ * phase without one gets its transition on the save that dates it.
  *
  * Shared by both `createTransitionsForProcess` and `updateTransitionsForProcess`.
  */
@@ -27,33 +26,31 @@ export function buildExpectedTransitions(processInstance: {
     );
   }
 
-  const currentPhaseId =
-    phases.find(({ phaseId }) => phaseId === currentStateId)?.phaseId ??
-    phases[0]?.phaseId;
+  const currentIndex = Math.max(
+    getPhaseIndex(processInstance, currentStateId ?? ''),
+    0,
+  );
   const transitions: ScheduledTransition[] = [];
 
   phases.forEach((phase, index) => {
     const nextPhase = phases[index + 1];
-    // Skip last phase (no next phase to transition to)
     if (!nextPhase) {
       return;
     }
 
     // A phase the decision has already left can never be advanced from.
-    if (hasPhaseEnded(processInstance, phase.phaseId, currentStateId)) {
+    if (index < currentIndex) {
       return;
     }
 
-    // Only create transition if current phase uses date-based advancement
     if (phase.rules?.advancement?.method !== 'date') {
       return;
     }
 
-    // Schedule transition when the current phase ends
     const scheduledDate = phase.endDate;
 
     if (!scheduledDate) {
-      if (phase.phaseId !== currentPhaseId) {
+      if (index > currentIndex) {
         return;
       }
       const phaseName = phase.name?.trim() || phase.phaseId;
