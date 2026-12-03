@@ -6,7 +6,6 @@ import {
   fireEvent,
   render,
   screen,
-  within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { type ReactNode, useState } from 'react';
@@ -128,8 +127,7 @@ describe('PhaseFormEditor', () => {
     renderEditor();
 
     addField('Dropdown');
-    const choices = screen.getAllByRole('textbox', { name: '' });
-    fireEvent.change(choices[0] as HTMLElement, {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Option 1' }), {
       target: { value: 'Riverside' },
     });
 
@@ -199,12 +197,57 @@ describe('PhaseFormEditor', () => {
     expect(screen.getByText('Field label is required')).toBeTruthy();
   });
 
+  it('clears a field’s error as soon as it is named', () => {
+    renderEditor();
+
+    addField('Long text');
+    const name = screen.getByRole('textbox', { name: /Field name/ });
+    act(() => {
+      name.blur();
+    });
+    fireEvent.change(name, { target: { value: 'Impact' } });
+
+    expect(screen.queryByText('Field label is required')).toBeNull();
+  });
+
+  it('shows the error of a field that arrived without a name', () => {
+    renderEditor({
+      initial: {
+        ...savedForm,
+        properties: {
+          ...savedForm.properties,
+          goal: { type: 'string', title: '', 'x-format': 'short-text' },
+        },
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Untitled field/ }));
+
+    expect(screen.getByText('Field label is required')).toBeTruthy();
+  });
+
+  it('puts a required title first when it edits a form that had none', () => {
+    renderEditor({
+      initial: {
+        type: 'object',
+        properties: { goal: savedForm.properties?.goal ?? {} },
+        'x-field-order': ['goal'],
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+
+    expect(lastForm()?.['x-field-order']).toEqual(['title', 'goal']);
+    expect(lastForm()?.required).toEqual(['title', 'goal']);
+  });
+
   it('only lists the fields when it cannot be edited', () => {
     renderEditor({ initial: savedForm, disabled: true });
 
-    const goal = screen.getByText('Goal');
-    expect(within(goal.parentElement ?? goal).queryByRole('button')).toBeNull();
+    expect(screen.getByText('Goal')).toBeTruthy();
     expect(screen.getByText('Impact')).toBeTruthy();
+    expect(screen.queryAllByRole('button')).toEqual([]);
     expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reverse fields' })).toBeNull();
   });

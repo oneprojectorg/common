@@ -31,6 +31,7 @@ import {
   createFieldId,
   ensureLockedFields,
   getEditableFields,
+  getFieldIdForType,
   getField,
   getFieldErrors,
   getFieldSchema,
@@ -492,24 +493,6 @@ export function TemplateEditorContent({
 
 /** Stable identity so a card without disabled types doesn't re-render. */
 const EMPTY_FIELD_TYPES: FieldType[] = [];
-
-/**
- * The property key a field must use once it is a given type.
- *
- * A field becoming a location takes `LOCATION_FIELD_KEY`, and one leaving the
- * type hands it back and gets a fresh id. The CSV export addresses the
- * location field by that literal key rather than by its x-format — see
- * `renameField` for what breaks in each direction if the key doesn't follow.
- */
-function getFieldIdForType(fieldId: string, type: FieldType): string {
-  if (type === 'location') {
-    return LOCATION_FIELD_KEY;
-  }
-  if (fieldId === LOCATION_FIELD_KEY) {
-    return createFieldId();
-  }
-  return fieldId;
-}
 
 function renameInSet(
   ids: Set<string>,
