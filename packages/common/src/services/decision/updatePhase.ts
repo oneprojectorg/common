@@ -62,6 +62,17 @@ export const updatePhase = async ({
       ? undefined
       : assertSingleValidFormSchema(formSchemaUpdates);
   const patch = data === undefined ? undefined : toPhaseDataPatch(phaseData);
+
+  // A proposal links to its categories through taxonomy terms matched by
+  // label, so they exist before any participant can see the form.
+  if (data?.proposalTemplate) {
+    await ensureProposalTaxonomyTerms(
+      parseSchemaOptions(data.proposalTemplate.properties?.category).map(
+        (option) => String(option.value),
+      ),
+    );
+  }
+
   // Only when touched: converted legacy phases can hold settings with no schema.
   const touchesSettings =
     patch !== undefined &&
@@ -125,15 +136,6 @@ export const updatePhase = async ({
       return { phase, profile };
     },
   });
-
-  // A proposal links to its categories through taxonomy terms matched by label.
-  if (data?.proposalTemplate) {
-    await ensureProposalTaxonomyTerms(
-      parseSchemaOptions(data.proposalTemplate.properties?.category).map(
-        (option) => String(option.value),
-      ),
-    );
-  }
 
   return result;
 };
