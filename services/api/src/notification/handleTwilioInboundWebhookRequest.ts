@@ -33,9 +33,8 @@ import { logger } from '@op/logging';
 import { waitUntil } from '@vercel/functions';
 
 const EMPTY_TWIML = '<Response></Response>';
-// Every command reply, the quick help's included, crosses several Inngest
-// invocations and arrives seconds later; the help exemption is deliberate.
-// The language menu is a static reply, so it skips the ack the same way.
+// Command replies cross several Inngest invocations and arrive seconds later;
+// these two get a static reply instead, so exempting them from the ack is deliberate.
 const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
   'info-help',
   'language',

@@ -480,8 +480,6 @@ export const freeText: SmsCommandHandler = async (context) => {
     return sendSmsHelp(deliver, line !== null);
   }
 
-  // A single digit is a language choice every time, so a voter can switch
-  // again mid-flow (design memo); nothing else claims one digit.
   const languagePick = parseSmsLanguageSelection(address);
   if (languagePick !== null) {
     const locale = await step.run('apply-language-selection', () =>
