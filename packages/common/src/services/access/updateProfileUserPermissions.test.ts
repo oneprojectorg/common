@@ -1,11 +1,14 @@
 import { TestProfileUserDataManager } from '@op/common/testing';
+import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { db } from '@op/db/client';
+import { profileUsers } from '@op/db/schema';
 import { permission } from 'access-zones';
 import { describe, expect, it } from 'vitest';
 
 import { UnauthorizedError, ValidationError } from '../../utils/error';
 import { assertProfileAccess } from '../assert';
 import { decisionPermission } from '../decision/permissions';
+import { runWithRequestCache } from './requestCache';
 import { updateProfileUserPermissions } from './updateProfileUserPermissions';
 
 const getStoredDirectPermissions = async (
@@ -32,28 +35,32 @@ describe.concurrent('updateProfileUserPermissions', () => {
     });
     const memberUser = { id: member.authUserId };
 
-    // Also fills the access cache, which the write below must invalidate.
-    await expect(
-      assertProfileAccess({
-        user: memberUser,
-        profileId: profile.id,
-        permissions: { decisions: decisionPermission.REVIEW },
-      }),
-    ).rejects.toThrow(UnauthorizedError);
+    // One request scope: the denied lookup is memoized, so the grant shows
+    // only if the write invalidates it.
+    await runWithRequestCache(async () => {
+      await expect(
+        assertProfileAccess({
+          user: memberUser,
+          profileId: profile.id,
+          permissions: { decisions: decisionPermission.REVIEW },
+        }),
+      ).rejects.toThrow(UnauthorizedError);
 
-    await updateProfileUserPermissions({
-      user: { id: adminUser.authUserId },
-      profileUserId: member.profileUserId,
-      permissions: { decisions: decisionPermission.REVIEW },
+      await updateProfileUserPermissions({
+        user: { id: adminUser.authUserId },
+        profileUserId: member.profileUserId,
+        permissions: { decisions: decisionPermission.REVIEW },
+      });
+
+      await expect(
+        assertProfileAccess({
+          user: memberUser,
+          profileId: profile.id,
+          permissions: { decisions: decisionPermission.REVIEW },
+        }),
+      ).resolves.toHaveLength(1);
     });
 
-    await expect(
-      assertProfileAccess({
-        user: memberUser,
-        profileId: profile.id,
-        permissions: { decisions: decisionPermission.REVIEW },
-      }),
-    ).resolves.toHaveLength(1);
     await expect(
       assertProfileAccess({
         user: memberUser,
@@ -242,5 +249,30 @@ describe.concurrent('updateProfileUserPermissions', () => {
     expect(await getStoredDirectPermissions(member.profileUserId)).toEqual({
       decisions: decisionPermission.REVIEW,
     });
+  });
+
+  it('refuses to grant permissions to the public sentinel', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser } = await testData.createProfile();
+    const [sentinel] = await db
+      .insert(profileUsers)
+      .values({ authUserId: GLOBAL_USER_PUBLIC, profileId: profile.id })
+      .returning({ id: profileUsers.id });
+    if (!sentinel) {
+      throw new Error('Expected the sentinel row');
+    }
+
+    await expect(
+      updateProfileUserPermissions({
+        user: { id: adminUser.authUserId },
+        profileUserId: sentinel.id,
+        permissions: { decisions: decisionPermission.VOTE },
+      }),
+    ).rejects.toThrow(ValidationError);
+
+    expect(await getStoredDirectPermissions(sentinel.id)).toEqual({});
   });
 });

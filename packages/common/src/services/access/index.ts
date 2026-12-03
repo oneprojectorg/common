@@ -171,7 +171,9 @@ export const getProfileAccessUser = memoize(
               },
             },
           },
-          zonePermissions: { with: { accessZone: true } },
+          zonePermissions: {
+            with: { accessZone: { columns: { name: true } } },
+          },
         },
       });
 
@@ -536,5 +538,4 @@ export * from './utils';
 export * from './platformAdmin';
 export * from './staff';
 export * from './memberProfileIds';
-export * from './setProfileUserPermissions';
 export * from './updateProfileUserPermissions';
