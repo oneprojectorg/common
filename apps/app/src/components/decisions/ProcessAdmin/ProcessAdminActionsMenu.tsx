@@ -1,7 +1,7 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type { ProcessInstance } from '@op/api/encoders';
+import { type ProcessInstance, ProcessStatus } from '@op/api/encoders';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,13 +20,12 @@ import {
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
 import { toast } from '@op/sense/Toast';
-import { useState } from 'react';
+import { startTransition, useState } from 'react';
 import { LuEllipsis } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { DuplicateProcessModal } from '../DuplicateProcessModal';
-import { getProcessAdminStatus } from './processAdminStatus';
 
 interface ProcessAdminActionsMenuProps {
   name: string;
@@ -38,10 +37,6 @@ interface ProcessAdminActionsMenuProps {
 
 type OpenDialog = 'duplicate' | 'delete' | null;
 
-/**
- * Duplicate for any process, Delete for a draft only: a launched process holds
- * what people did in it, so it is never deleted from here.
- */
 export function ProcessAdminActionsMenu({
   name,
   instance,
@@ -53,7 +48,7 @@ export function ProcessAdminActionsMenu({
     return null;
   }
 
-  const isDraft = getProcessAdminStatus(instance.status) === 'draft';
+  const isDraft = instance.status === ProcessStatus.DRAFT;
   const close = () => setOpenDialog(null);
 
   return (
@@ -120,7 +115,7 @@ function DeleteDraftDialog({
     onSuccess: () => {
       toast.success(t('decisions.deleteDecisionSuccess'));
       utils.decision.listDecisionProfiles.invalidate();
-      router.replace('/decisions?tab=drafts');
+      startTransition(() => router.replace('/decisions?tab=drafts'));
     },
     onError: () => {
       toast.error(t('decisions.deleteDecisionError'));
@@ -150,13 +145,14 @@ function DeleteDraftDialog({
           <AlertDialogAction
             variant="destructive"
             onClick={() => deleteMutation.mutate({ instanceId })}
-            disabled={isLocked}
+            loading={isLocked}
           >
-            {isLocked
-              ? t('decisions.deletingProgress')
-              : t('decisions.deleteDraftAction')}
+            {t('decisions.deleteDraftAction')}
           </AlertDialogAction>
         </AlertDialogFooter>
+        <p role="status" className="sr-only">
+          {isLocked ? t('decisions.deletingProgress') : null}
+        </p>
       </AlertDialogContent>
     </AlertDialog>
   );

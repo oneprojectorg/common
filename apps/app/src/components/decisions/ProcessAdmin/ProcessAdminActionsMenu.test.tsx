@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import type { ProcessInstance } from '@op/api/encoders';
 import { ProcessStatus } from '@op/api/encoders';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,10 +18,15 @@ import { ProcessAdminActionsMenu } from './ProcessAdminActionsMenu';
 const { deletion, router, toast, invalidateList } = vi.hoisted(() => {
   const deletion: {
     mutate: ReturnType<typeof vi.fn>;
-    hook: { onSuccess?: () => void; onError?: () => void };
+    hook: { onSuccess: () => void; onError: () => void };
     isPending: boolean;
     isSuccess: boolean;
-  } = { mutate: vi.fn(), hook: {}, isPending: false, isSuccess: false };
+  } = {
+    mutate: vi.fn(),
+    hook: { onSuccess: () => {}, onError: () => {} },
+    isPending: false,
+    isSuccess: false,
+  };
 
   return {
     deletion,
@@ -55,21 +66,28 @@ vi.mock('@op/sense/Toast', () => ({ toast }));
 vi.mock('../DuplicateProcessModal', () => ({
   DuplicateProcessModal: ({
     item,
+    onClose,
     getDestination,
   }: {
     item: { name: string; processInstance: { id: string } };
+    onClose: () => void;
     getDestination: (slug: string) => string;
   }) => (
     <div role="dialog" aria-label="Duplicate process">
-      Copying {item.name} ({item.processInstance.id}) to{' '}
-      {getDestination('copy-slug')}
+      <p>
+        Copying {item.name} ({item.processInstance.id}) to{' '}
+        {getDestination('copy-slug')}
+      </p>
+      <button type="button" onClick={onClose}>
+        Close
+      </button>
     </div>
   ),
 }));
 
 beforeEach(() => {
   deletion.mutate.mockReset();
-  deletion.hook = {};
+  deletion.hook = { onSuccess: () => {}, onError: () => {} };
   deletion.isPending = false;
   deletion.isSuccess = false;
   router.replace.mockReset();
@@ -130,10 +148,15 @@ describe('ProcessAdminActionsMenu', () => {
       await screen.findByRole('menuitem', { name: 'Duplicate' }),
     );
 
-    expect(
-      (await screen.findByRole('dialog', { name: 'Duplicate process' }))
-        .textContent,
-    ).toBe('Copying Spring grants (instance-1) to /decisions/copy-slug/manage');
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Duplicate process',
+    });
+    expect(within(dialog).getByRole('paragraph').textContent).toBe(
+      'Copying Spring grants (instance-1) to /decisions/copy-slug/manage',
+    );
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('names the draft before deleting it, and deletes nothing on Keep draft', async () => {
@@ -157,7 +180,7 @@ describe('ProcessAdminActionsMenu', () => {
     await user.click(screen.getByRole('button', { name: 'Delete draft' }));
 
     expect(deletion.mutate).toHaveBeenCalledWith({ instanceId: 'instance-1' });
-    deletion.hook.onSuccess?.();
+    deletion.hook.onSuccess();
     expect(toast.success).toHaveBeenCalledWith('Decision deleted successfully');
     expect(invalidateList).toHaveBeenCalled();
     expect(router.replace).toHaveBeenCalledWith('/decisions?tab=drafts');
@@ -168,29 +191,35 @@ describe('ProcessAdminActionsMenu', () => {
 
     await openDelete(user);
     await user.click(screen.getByRole('button', { name: 'Delete draft' }));
-    deletion.hook.onError?.();
+    deletion.hook.onError();
 
     expect(toast.error).toHaveBeenCalledWith('Failed to delete decision');
     expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it('locks the confirmation while the delete runs', async () => {
-    deletion.isPending = true;
-    const user = renderMenu({ status: ProcessStatus.DRAFT });
+  it.each([
+    { state: 'runs', isPending: true, isSuccess: false },
+    { state: 'has succeeded', isPending: false, isSuccess: true },
+  ])(
+    'locks the confirmation once the delete $state',
+    async ({ isPending, isSuccess }) => {
+      deletion.isPending = isPending;
+      deletion.isSuccess = isSuccess;
+      const user = renderMenu({ status: ProcessStatus.DRAFT });
 
-    await openDelete(user);
+      await openDelete(user);
+      const dialog = screen.getByRole('alertdialog');
 
-    expect(
-      screen
-        .getByRole('button', { name: 'Deleting...' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
-    expect(
-      screen
-        .getByRole('button', { name: 'Keep draft' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
-  });
+      expect(within(dialog).getByText('Deleting...').getAttribute('role')).toBe(
+        'status',
+      );
+      for (const button of within(dialog).getAllByRole('button')) {
+        expect(button.hasAttribute('disabled')).toBe(true);
+      }
+      await user.keyboard('{Escape}');
+      expect(screen.getByRole('alertdialog')).toBeTruthy();
+    },
+  );
 });
 
 function renderMenu({
