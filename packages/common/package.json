@@ -14,7 +14,6 @@
     "./src/services/access": "./src/services/access/index.ts",
     "./src/services/decision": "./src/services/decision/index.ts",
     "./locales": "./src/services/translation/locales.ts",
-    "./locales.mjs": "./locales.mjs",
     "./testing": "./testing/index.ts",
     "./testing/data": "./testing/data/index.ts",
     "./testing/helpers": "./testing/helpers/index.ts",

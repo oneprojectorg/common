@@ -1,12 +1,12 @@
-import { SUPPORTED_LOCALES } from '@op/common/locales.mjs';
+import type { SupportedLocale } from '@op/core/locales';
 
-export { SUPPORTED_LOCALES };
-
-export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
-
-/** Narrows an app locale (e.g. next-intl's `useLocale()`) to one we translate into. */
-export const isSupportedLocale = (locale: string): locale is SupportedLocale =>
-  SUPPORTED_LOCALES.some((supported) => supported === locale);
+// The canonical list lives in @op/core (the dependency leaf @op/db can also
+// reach); re-exported here so `@op/common/locales` keeps serving it.
+export {
+  SUPPORTED_LOCALES,
+  isSupportedLocale,
+  type SupportedLocale,
+} from '@op/core/locales';
 
 /**
  * Maps platform locale codes to DeepL target language codes.

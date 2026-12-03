@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from '@op/core/locales';
 import { sql } from 'drizzle-orm';
 import { relations } from 'drizzle-orm/_relations';
 import {
@@ -69,10 +70,10 @@ export const users = pgTable(
     onboardedAt: timestamp({ withTimezone: true, mode: 'string' }),
     notificationPreferences: jsonb().$type<StoredNotificationPreferences>(),
     // Null until the user picks a language; readers resolve null to 'en'.
-    // Deliberately a plain varchar: the SupportedLocale union lives in
-    // @op/common/locales, which this package cannot import (@op/common
-    // depends on @op/db). The service ops and userEncoder narrow it.
-    locale: varchar({ length: 35 }),
+    // `enum` types the column from the shared list without a CHECK
+    // constraint, so dropping a locale later cannot break existing rows
+    // (the service ops and userEncoder degrade out-of-union values).
+    locale: varchar({ length: 35, enum: SUPPORTED_LOCALES }),
     ...timestamps,
   },
   (table) => [
