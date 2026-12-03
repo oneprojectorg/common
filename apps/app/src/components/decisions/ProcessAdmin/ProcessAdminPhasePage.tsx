@@ -4,11 +4,7 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { isolateBidi } from '@/utils/isolateBidi';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import type { DecisionPhase } from '@op/api/encoders';
-import {
-  MAX_PHASE_NAME_LENGTH,
-  type ProposalTemplateSchema,
-  hasOpenReviews,
-} from '@op/common/client';
+import { MAX_PHASE_NAME_LENGTH, hasOpenReviews } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import { Alert, AlertDescription, AlertTitle } from '@op/sense/Alert';
 import { BadgeNumber } from '@op/sense/Badge';
@@ -131,7 +127,6 @@ function ProcessAdminPhasePageSuspense({
           otherPhases={phases.filter((_, position) => position !== index)}
           processInstanceId={processInstanceId}
           reviewsConfig={instanceData.config}
-          decisionForm={instanceData.proposalTemplate}
           isDraft={isDraft}
           isCurrentPhase={
             getProcessAdminStatus(status) === 'live' &&
@@ -159,7 +154,6 @@ function PhaseEditor({
   otherPhases,
   processInstanceId,
   reviewsConfig,
-  decisionForm,
   isDraft,
   isCurrentPhase,
   isLocked,
@@ -170,7 +164,6 @@ function PhaseEditor({
   otherPhases: DecisionPhase[];
   processInstanceId: string;
   reviewsConfig: ReviewsConfig;
-  decisionForm: ProposalTemplateSchema | undefined;
   isDraft: boolean;
   isCurrentPhase: boolean;
   isLocked: boolean;
@@ -179,7 +172,12 @@ function PhaseEditor({
   const tShared = useTranslations();
   const kind = getAdminPhaseKind(phase);
   const canEdit = !isLocked && phase.id !== null;
-  const draft = usePhaseDraft({ slug, phase, decisionForm, canEdit });
+  const draft = usePhaseDraft({
+    slug,
+    processInstanceId,
+    phase,
+    canEdit,
+  });
   const isFormIncomplete =
     draft.dirtyFields.includes('form') &&
     draft.values.form !== undefined &&
