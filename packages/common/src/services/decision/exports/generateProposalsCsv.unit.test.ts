@@ -1349,6 +1349,64 @@ describe('generateProposalsCsv review rows', () => {
     });
   });
 
+  it('writes the own review rows first, then one row per review of each source in edge order, without source columns', async () => {
+    const makeSourceWithoutProposal = (
+      id: string,
+      reviews: SubmittedReviewAnswers[],
+    ) => ({
+      id,
+      profileId: `profile-${id}`,
+      reviews,
+      hasSubmittedReview: reviews.length > 0,
+    });
+    const csv = await generateCsvFromRows({
+      rows: [
+        makeRow({
+          reviews: [
+            makeReview({ answers: { feasible: 'yes' }, reviewerName: 'Own' }),
+          ],
+          sources: [
+            makeSourceWithoutProposal('source-b', [
+              makeReview({
+                answers: { feasible: 'no' },
+                reviewerName: 'First',
+              }),
+            ]),
+            makeSourceWithoutProposal('source-c', []),
+            makeSourceWithoutProposal('source-a', [
+              makeReview({
+                answers: { feasible: 'yes' },
+                reviewerName: 'Second',
+              }),
+            ]),
+          ],
+        }),
+        makeRow({
+          proposal: makeProposal({ id: 'proposal-2', profileId: 'profile-2' }),
+          sources: [makeSourceWithoutProposal('source-d', [])],
+        }),
+      ],
+      reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible'] })],
+      includeReviews: true,
+    });
+
+    const [headers = []] = parseCsv(csv);
+    expect(headers).not.toContain('Contributing Proposal: Proposal ID');
+    expect(
+      parseRows(csv).map((row) => [
+        row['Proposal ID'],
+        row.Record,
+        row.Reviewer,
+        row['Review: Feasible'],
+      ]),
+    ).toEqual([
+      ['proposal-1', 'Review', 'Own', 'Yes'],
+      ['proposal-1', 'Review', 'First', 'No'],
+      ['proposal-1', 'Review', 'Second', 'Yes'],
+      ['proposal-2', 'Proposal', '', ''],
+    ]);
+  });
+
   it("fills only the answer columns of the review's own phase when two phases have different rubrics", async () => {
     const votingRubric: RubricTemplateSchema = {
       type: 'object',

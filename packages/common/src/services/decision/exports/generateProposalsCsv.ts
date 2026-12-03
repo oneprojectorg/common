@@ -643,7 +643,7 @@ export async function generateProposalsCsv({
   reviewPhases: ReviewPhaseForExport[];
   /** Give each phase its columns even when no exported proposal has a submitted review in it. */
   includePhasesWithoutReviews: boolean;
-  /** Write one row per submitted review of each proposal. Absent: one row per proposal. */
+  /** Write one row per submitted review of each proposal and of its sources. Absent: one row per proposal. */
   includeReviews?: boolean;
   /** The app URL of a proposal, from its profile id. */
   getProposalUrl: (proposalProfileId: string) => string;
@@ -677,7 +677,7 @@ export async function generateProposalsCsv({
     if (includeReviews) {
       return buildReviewRows({
         proposalRow,
-        reviews: row.reviews,
+        reviews: getRowReviews(row),
         reviewPhases,
         reviewAnswerColumns,
       });
