@@ -8,6 +8,7 @@ import { DateRangePicker, type DateRangePickerProps } from './index';
 
 const jan12 = new Date(2026, 0, 12);
 const feb8 = new Date(2026, 1, 8);
+const march9 = new Date(2026, 2, 9);
 
 let container: HTMLDivElement;
 let root: Root;
@@ -144,6 +145,7 @@ describe('DateRangePicker selection', () => {
     openPicker();
     clickDay('1/20/2026');
     closePicker();
+    expect(getPopup()).toBeNull();
     openPicker();
     clickDay('1/25/2026');
 
@@ -163,6 +165,17 @@ describe('DateRangePicker selection', () => {
     });
   });
 
+  it('announces the half-picked start', () => {
+    renderPicker({ defaultMonth: jan12 });
+
+    openPicker();
+    clickDay('1/20/2026');
+
+    expect(
+      getPopup()?.querySelector('p[aria-live="polite"]')?.textContent,
+    ).toBe('Jan 20, 2026 –');
+  });
+
   it('reports every click in live selection', () => {
     const onChange = renderPicker({ selection: 'live', defaultMonth: jan12 });
 
@@ -171,6 +184,41 @@ describe('DateRangePicker selection', () => {
 
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(getPopup()).not.toBeNull();
+  });
+
+  it('stays open in live selection once the range is complete', () => {
+    const onChange = renderPicker({
+      selection: 'live',
+      value: { from: new Date(2026, 0, 20) },
+    });
+
+    openPicker();
+    clickDay('1/25/2026');
+
+    expect(onChange).toHaveBeenCalledWith({
+      from: new Date(2026, 0, 20),
+      to: new Date(2026, 0, 25),
+    });
+    expect(getPopup()).not.toBeNull();
+  });
+});
+
+describe('DateRangePicker opening month', () => {
+  it('opens on defaultMonth while no day is picked', () => {
+    renderPicker({ defaultMonth: march9 });
+
+    openPicker();
+
+    expect(getDay('3/9/2026')).not.toBeNull();
+  });
+
+  it('opens on the picked range over defaultMonth', () => {
+    renderPicker({ value: { from: jan12, to: feb8 }, defaultMonth: march9 });
+
+    openPicker();
+
+    expect(getDay('1/12/2026')).not.toBeNull();
+    expect(getDay('3/9/2026')).toBeNull();
   });
 });
 
@@ -238,10 +286,14 @@ function getPopup() {
   return document.querySelector('[data-slot="popover-content"]');
 }
 
-function clickDay(day: string) {
-  const button = document.querySelector<HTMLButtonElement>(
+function getDay(day: string) {
+  return document.querySelector<HTMLButtonElement>(
     `[data-slot="popover-content"] button[data-day="${day}"]`,
   );
+}
+
+function clickDay(day: string) {
+  const button = getDay(day);
   if (!button) {
     throw new Error(`No day button for ${day}`);
   }
