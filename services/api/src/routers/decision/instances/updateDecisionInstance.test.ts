@@ -2463,7 +2463,7 @@ describe.concurrent('updateDecisionInstance later phases with no end date', () =
     ]);
   });
 
-  it('advances into a later date phase that has no end date and on out of it by hand', async ({
+  it('advances by hand into and out of a later date phase that has no end date, with nothing scheduled while in it', async ({
     task,
     onTestFinished,
   }) => {
@@ -2477,12 +2477,12 @@ describe.concurrent('updateDecisionInstance later phases with no end date', () =
       status: ProcessStatus.PUBLISHED,
     });
 
-    await advanceAlong(testData, instanceId, [
-      'submission',
-      'review',
-      'voting',
-    ]);
+    await advanceAlong(testData, instanceId, ['submission', 'review']);
+    expect(
+      await loadTransitionLinks(instanceId, { pendingOnly: true }),
+    ).toEqual([]);
 
+    await advanceAlong(testData, instanceId, ['review', 'voting']);
     expect((await loadInstanceData(instanceId)).instance.currentStateId).toBe(
       'voting',
     );
