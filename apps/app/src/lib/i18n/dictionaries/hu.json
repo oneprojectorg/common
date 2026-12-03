@@ -1011,6 +1011,7 @@
       "confidentialDescription": "Hamarosan: a válaszokat csak a folyamat adminisztrátorai és a bírálók látják majd",
       "budgetFieldDescription": "Az összesítések, a rendezés és a szavazási költségek ezt az összeget használják. Egy űrlapnak egy költségvetési mezője van.",
       "fieldAlreadyAddedHint": "Már szerepel az űrlapon",
+      "categoryOptionsRequiredError": "Adjon meg legalább egy kategóriát",
       "criterionScoringQuestion": "Hogyan pontozzák ezt az értékelők?",
       "maxPointsLabel": "Maximális pontszám",
       "minimumIsTwoError": "A minimum 2",

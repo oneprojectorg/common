@@ -78,6 +78,20 @@ describe('hasFieldErrors', () => {
     );
   });
 
+  it('fails a category with no options, and passes one with a single option', () => {
+    const category = (options: string[]): XFormatPropertySchema => ({
+      ...choice(options),
+      title: 'Category',
+    });
+
+    expect(hasFieldErrors(template({ title, category: category([]) }))).toBe(
+      true,
+    );
+    expect(
+      hasFieldErrors(template({ title, category: category(['Parks']) })),
+    ).toBe(false);
+  });
+
   it('ignores the fixed fields', () => {
     expect(hasFieldErrors(template({ title: { ...title, title: '' } }))).toBe(
       false,
