@@ -2165,6 +2165,7 @@
       "workThemUpDescription": "O que avança é transformado em algo mais completo."
     },
     "processAdmin": {
+      "deleteDraftTitle": "Excluir <bdi>{name}</bdi>?",
       "pageTitle": "Gerenciar {decisionName}",
       "stewardedBy": "Gerenciado por <steward>{name}</steward>",
       "aboutHeading": "Sobre o processo",

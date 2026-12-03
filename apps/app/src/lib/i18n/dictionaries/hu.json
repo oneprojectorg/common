@@ -2165,6 +2165,7 @@
       "workThemUpDescription": "Ami továbblép, részletesebbé épül ki."
     },
     "processAdmin": {
+      "deleteDraftTitle": "Törli a következőt: <bdi>{name}</bdi>?",
       "pageTitle": "{decisionName} kezelése",
       "stewardedBy": "Gondozza: <steward>{name}</steward>",
       "aboutHeading": "A folyamatról",

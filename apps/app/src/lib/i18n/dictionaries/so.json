@@ -2165,6 +2165,7 @@
       "workThemUpDescription": "Waxa hore u socda waxaa laga dhigaa wax ka dhameystiran."
     },
     "processAdmin": {
+      "deleteDraftTitle": "Tirtir <bdi>{name}</bdi>?",
       "pageTitle": "Maamul {decisionName}",
       "stewardedBy": "Waxaa maamula <steward>{name}</steward>",
       "aboutHeading": "Ku saabsan habka",

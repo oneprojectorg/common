@@ -2165,6 +2165,7 @@
       "workThemUpDescription": "What advances gets built into something fuller."
     },
     "processAdmin": {
+      "deleteDraftTitle": "Delete <bdi>{name}</bdi>?",
       "pageTitle": "Manage {decisionName}",
       "stewardedBy": "Stewarded by <steward>{name}</steward>",
       "aboutHeading": "About the process",
