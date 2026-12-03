@@ -100,3 +100,32 @@ function endsWithResults(phases: DecisionPhase[]): boolean {
 
   return last !== undefined && getAdminPhaseKind(last) === 'Results';
 }
+
+export type PhaseDeleteBlock = 'results' | 'onlyPhase' | 'started';
+
+/** Why a phase cannot be deleted, or null when it can. On a process past draft the server keeps every phase up to the current one. */
+export function getPhaseDeleteBlock({
+  status,
+  phases,
+  index,
+  currentStateId,
+}: {
+  status: ProcessAdminStatus;
+  phases: DecisionPhase[];
+  index: number;
+  currentStateId: string | null | undefined;
+}): PhaseDeleteBlock | null {
+  const phase = phases[index];
+  if (phase && getAdminPhaseKind(phase) === 'Results') {
+    return 'results';
+  }
+  if (phases.length <= 1) {
+    return 'onlyPhase';
+  }
+  if (status === 'draft' || !currentStateId) {
+    return null;
+  }
+  const currentIndex = getPhaseIndex({ phases }, currentStateId);
+
+  return currentIndex === -1 || index <= currentIndex ? 'started' : null;
+}

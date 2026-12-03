@@ -6,6 +6,7 @@ import {
   getAdminPhaseKind,
   getAddablePhaseKinds,
   getNewPhaseIndex,
+  getPhaseDeleteBlock,
   getPhaseKindRules,
   isPhaseKindBlocked,
 } from './adminPhaseKind';
@@ -230,4 +231,56 @@ describe('canAddPhase', () => {
       );
     },
   );
+});
+
+describe('getPhaseDeleteBlock', () => {
+  const phases = phasesOf('Collect', 'Review', 'Vote', 'Results');
+
+  it('lets a draft delete any phase but its results phase', () => {
+    const blocks = phases.map((_, index) =>
+      getPhaseDeleteBlock({
+        status: 'draft',
+        phases,
+        index,
+        currentStateId: 'phase-0',
+      }),
+    );
+
+    expect(blocks).toEqual([null, null, null, 'results']);
+  });
+
+  it('keeps every phase up to the current one on a live process', () => {
+    const blocks = phases.map((_, index) =>
+      getPhaseDeleteBlock({
+        status: 'live',
+        phases,
+        index,
+        currentStateId: 'phase-1',
+      }),
+    );
+
+    expect(blocks).toEqual(['started', 'started', null, 'results']);
+  });
+
+  it('keeps every phase when the current phase is missing', () => {
+    expect(
+      getPhaseDeleteBlock({
+        status: 'live',
+        phases,
+        index: 2,
+        currentStateId: 'gone',
+      }),
+    ).toBe('started');
+  });
+
+  it('keeps the only phase', () => {
+    expect(
+      getPhaseDeleteBlock({
+        status: 'draft',
+        phases: phasesOf('Collect'),
+        index: 0,
+        currentStateId: null,
+      }),
+    ).toBe('onlyPhase');
+  });
 });
