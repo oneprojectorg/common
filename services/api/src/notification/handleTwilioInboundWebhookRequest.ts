@@ -18,7 +18,6 @@ import {
   parseTwilioInboundMessage,
   prepareSmsCommand,
   safeParsePhoneNumber,
-  setSessionPageCursor,
   verifyTwilioWebhookSignature,
 } from '@op/common';
 import { SMS_COMMANDS_FEATURE_FLAG, type SmsKeyword } from '@op/core/sms';
@@ -195,15 +194,19 @@ export const handleTwilioInboundWebhookRequest = async ({
   };
 };
 
-// The keywords whose replies need no mutation, so the webhook can answer
+// The keywords whose replies write nothing, so the webhook can answer
 // them without the pipeline. Texted proposal codes are picks; free text
 // without codes is an address or help, and only help is read-only.
+// PROPOSALS and MORE are deliberately absent: they retarget the chat
+// session and advance its page cursor, and those writes must stay behind
+// the pipeline's per-sender queue (a synchronous browse could land ahead
+// of queued picks and steer them to the wrong decision) and behind its
+// per-MessageSid event id (a Twilio retry must not advance the cursor
+// twice and skip a page).
 const READ_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
   'show',
   'list',
   'done',
-  'proposals',
-  'more',
   'info',
   'info-help',
 ]);
@@ -279,11 +282,9 @@ const answerReadCommand = async ({
       return null;
     }
     if (composed.cursor) {
-      await setSessionPageCursor({
-        processInstanceId: composed.cursor.instanceId,
-        authUserId,
-        pageCursor: composed.cursor.pageCursor,
-      });
+      // A reply that moves the page cursor is not read-only; only the
+      // pipeline may write session state (see READ_KEYWORDS).
+      return null;
     }
     return toTwiml(composed.bodies);
   } catch (error) {
