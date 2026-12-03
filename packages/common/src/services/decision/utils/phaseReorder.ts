@@ -7,7 +7,7 @@ import { getStartedPhasesChange, isOrderKept } from './phaseOrder';
 export const PHASE_END_DAY_IS_INCLUSIVE = true;
 
 const NEXT_PHASE_GAP_DAYS = PHASE_END_DAY_IS_INCLUSIVE ? 1 : 0;
-const DAY_MS = 86_400_000;
+const MILLISECONDS_PER_DAY = 86_400_000;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface PhaseDates {
@@ -27,7 +27,7 @@ export type PhaseReorderBlock =
  * The dates `phases` would have in the order given. The first `keepLeading`
  * phases keep their dates; every dated phase after them keeps its length and
  * follows the one before it, starting from the earliest start among them.
- * Undated phases take no time and keep no dates.
+ * A phase without both dates takes no time and is left as it is.
  */
 export function reflowPhaseDates<Phase extends PhaseDates>({
   phases,
@@ -60,7 +60,7 @@ export function reflowPhaseDates<Phase extends PhaseDates>({
       return phase;
     }
 
-    const shift = (cursor - dayOf(times.start)) * DAY_MS;
+    const shift = (cursor - dayOf(times.start)) * MILLISECONDS_PER_DAY;
     cursor = Math.max(dayOf(times.end + shift), cursor) + NEXT_PHASE_GAP_DAYS;
 
     if (shift === 0) {
@@ -95,7 +95,7 @@ export function reorderBlockFor({
   currentPhaseId: string | null;
   resultsPhaseId: string | null;
 }): PhaseReorderBlock | null {
-  if (isOrderKept(before, after)) {
+  if (isOrderKept({ before, after })) {
     return null;
   }
 
@@ -150,7 +150,7 @@ function parsePhaseDates({ startDate, endDate }: PhaseDates): {
   return { startDate, endDate, start, end };
 }
 
-const dayOf = (time: number): number => Math.floor(time / DAY_MS);
+const dayOf = (time: number): number => Math.floor(time / MILLISECONDS_PER_DAY);
 
 const shiftDate = (original: string, time: number): string => {
   const shifted = new Date(time).toISOString();

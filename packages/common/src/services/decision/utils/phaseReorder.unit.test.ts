@@ -57,13 +57,67 @@ describe('reflowPhaseDates', () => {
     expect(reflowed[0]).toBe(collect);
   });
 
-  it('leaves undated phases alone and gives them no time', () => {
+  it('leaves undated phases where they are and gives them no time', () => {
     const draft = { id: 'draft' };
     const startOnly = { id: 'startOnly', startDate: at('2026-01-01') };
 
     expect(
-      reflowPhaseDates({ phases: [collect, draft, startOnly, review] }),
-    ).toEqual([collect, draft, startOnly, review]);
+      reflowPhaseDates({ phases: [collect, vote, draft, startOnly, review] }),
+    ).toEqual([
+      collect,
+      { id: 'vote', startDate: at('2026-03-11'), endDate: at('2026-03-25') },
+      draft,
+      startOnly,
+      { id: 'review', startDate: at('2026-03-26'), endDate: at('2026-03-30') },
+    ]);
+  });
+
+  it('closes a gap between the phases it moves', () => {
+    const later = {
+      id: 'later',
+      startDate: at('2026-04-10'),
+      endDate: at('2026-04-11'),
+    };
+
+    expect(reflowPhaseDates({ phases: [collect, later] })).toEqual([
+      collect,
+      { id: 'later', startDate: at('2026-03-11'), endDate: at('2026-03-12') },
+    ]);
+  });
+
+  it('starts from the moved phases when the kept ones have no dates', () => {
+    expect(
+      reflowPhaseDates({
+        phases: [{ id: 'draft' }, vote, review],
+        keepLeading: 1,
+      }),
+    ).toEqual([
+      { id: 'draft' },
+      { id: 'vote', startDate: at('2026-03-11'), endDate: at('2026-03-25') },
+      { id: 'review', startDate: at('2026-03-26'), endDate: at('2026-03-30') },
+    ]);
+  });
+
+  it('shifts an offset timestamp by UTC days and writes it in UTC, across months', () => {
+    const offset = {
+      id: 'offset',
+      startDate: '2026-02-27T23:30:00-05:00',
+      endDate: '2026-03-02T23:30:00-05:00',
+    };
+    const anchor = {
+      id: 'anchor',
+      startDate: at('2026-02-20'),
+      endDate: at('2026-02-25'),
+    };
+
+    expect(reflowPhaseDates({ phases: [anchor, offset] })).toEqual([
+      anchor,
+      {
+        id: 'offset',
+        startDate: '2026-02-26T04:30:00.000Z',
+        endDate: '2026-03-01T04:30:00.000Z',
+      },
+    ]);
   });
 
   it('returns the phases unchanged when none has dates', () => {
