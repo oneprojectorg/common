@@ -1,13 +1,7 @@
 'use client';
 
-import { formatDateRange } from '@/utils/formatting';
-import { Button } from '@op/sense/Button';
-import { Calendar } from '@op/sense/Calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@op/sense/Popover';
-import { cn } from '@op/sense/lib/utils';
-import { useLocale } from 'next-intl';
-import { useId, useState } from 'react';
-import { LuCalendar } from 'react-icons/lu';
+import { DateRangePicker } from '@op/sense/DateRangePicker';
+import type { DateRange } from '@op/sense/DateRangePicker';
 
 import type { PhaseWindow } from './usePhaseDraft';
 
@@ -30,18 +24,16 @@ export function PhaseDateRangeField({
   disabled?: boolean;
   onChange: (value: PhaseWindow) => void;
 }) {
-  const locale = useLocale();
-  const [isOpen, setIsOpen] = useState(false);
-  const [rangeStart, setRangeStart] = useState<Date | null>(null);
-  const buttonId = useId();
-
   const start = toCalendarDay(value.startDate);
   const end = toCalendarDay(value.endDate);
   const firstFree = getFirstFreeDay(earlierWindows);
-  const beforeFirstFree = firstFree && { before: firstFree };
-  const text = formatDateRange(value.startDate, value.endDate, locale);
 
-  const commit = (from: Date, to: Date) => {
+  const commit = (range: DateRange | undefined) => {
+    const from = range?.from;
+    const to = range?.to;
+    if (!from || !to) {
+      return;
+    }
     // Picking the saved days again restores their stored times, so the window is no longer an edit.
     const isSaved = hasDays(saved, from, to);
     const isUnchanged = hasDays(value, from, to);
@@ -52,65 +44,19 @@ export function PhaseDateRangeField({
           ? value
           : { startDate: toStoredStart(from), endDate: toStoredEnd(to) },
     );
-    setRangeStart(null);
-    setIsOpen(false);
   };
 
   return (
-    <Popover
-      open={isOpen}
-      onOpenChange={(open) => {
-        setIsOpen(open);
-        setRangeStart(null);
-      }}
-    >
-      <PopoverTrigger
-        render={
-          <Button
-            variant="outline"
-            id={buttonId}
-            aria-labelledby={`${labelId} ${buttonId}`}
-            aria-describedby={describedBy}
-            disabled={disabled}
-            className={cn(
-              'w-full justify-start font-normal',
-              !text && 'text-muted-foreground',
-            )}
-          />
-        }
-      >
-        <LuCalendar aria-hidden />
-        {text || placeholder}
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        aria-labelledby={labelId}
-        className="w-auto p-0"
-      >
-        <Calendar
-          mode="range"
-          numberOfMonths={2}
-          selected={
-            rangeStart
-              ? { from: rangeStart, to: undefined }
-              : { from: start, to: end }
-          }
-          defaultMonth={start ?? end ?? firstFree}
-          disabled={beforeFirstFree}
-          onSelect={(_range, day) => {
-            if (!rangeStart) {
-              setRangeStart(day);
-              return;
-            }
-            if (day < rangeStart) {
-              commit(day, rangeStart);
-            } else {
-              commit(rangeStart, day);
-            }
-          }}
-        />
-      </PopoverContent>
-    </Popover>
+    <DateRangePicker
+      value={{ from: start, to: end }}
+      onChange={commit}
+      minDate={firstFree}
+      defaultMonth={firstFree}
+      placeholder={placeholder}
+      aria-labelledby={labelId}
+      aria-describedby={describedBy}
+      disabled={disabled}
+    />
   );
 }
 

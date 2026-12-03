@@ -11,6 +11,7 @@ import {
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AppCalendarLocaleProvider } from '../../../lib/i18n/AppCalendarLocaleProvider';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
 import { usePhaseDraftStore } from './usePhaseDraft';
@@ -123,7 +124,9 @@ const review = {
 
 const page = (phaseSlug: string) => (
   <NextIntlClientProvider locale="en" messages={en}>
-    <ProcessAdminPhasePage slug={SLUG} phaseSlug={phaseSlug} />
+    <AppCalendarLocaleProvider locale="en">
+      <ProcessAdminPhasePage slug={SLUG} phaseSlug={phaseSlug} />
+    </AppCalendarLocaleProvider>
   </NextIntlClientProvider>
 );
 
@@ -205,7 +208,7 @@ describe('ProcessAdminPhasePage', () => {
     );
     expect(screen.getByText('Review phase')).toBeTruthy();
     expect(screen.getByText('Review period')).toBeTruthy();
-    expect(screen.getByText(/^Mar \d+ - Mar \d+$/)).toBeTruthy();
+    expect(screen.getByText(/^Mar \d+\s–\s\d+, 2026$/)).toBeTruthy();
     expect(
       screen.getByText(
         (_, element) =>
@@ -242,7 +245,7 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(screen.getByText('Results phase')).toBeTruthy();
     expect(screen.getByText('Results and close')).toBeTruthy();
-    expect(screen.getByText(/^Apr \d+$/)).toBeTruthy();
+    expect(screen.getByText(/^Apr \d+, 2026 –$/)).toBeTruthy();
     expect(
       dateButton('Results and close').getAttribute('aria-describedby'),
     ).toBe(
@@ -743,7 +746,9 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(day('2026-03-12'));
     fireEvent.click(day('2026-03-04'));
 
-    expect(dateButton('Review period').textContent).toBe('Mar 4 - Mar 12');
+    expect(dateButton('Review period').textContent).toMatch(
+      /^Mar 4\s–\s12, 2026$/,
+    );
   });
 
   it('keeps earlier windows out of reach and opens on the day after them', () => {
