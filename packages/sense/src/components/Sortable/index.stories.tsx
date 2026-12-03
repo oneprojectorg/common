@@ -73,6 +73,69 @@ export const WholeItemDrag: Story = {
   render: () => <WholeItemDemo />,
 };
 
+// `accessibility` replaces dnd-kit's English, id-reading announcements; pass
+// translated copy. `onChange` also hands over the item that was moved.
+const AnnouncementsDemo = () => {
+  const [phases, setPhases] = useState(initialPhases);
+  const [lastMoved, setLastMoved] = useState<string | null>(null);
+  const nameOf = (id: string | number) =>
+    phases.find((phase) => phase.id === id)?.name ?? String(id);
+  const positionOf = (id: string | number) =>
+    phases.findIndex((phase) => phase.id === id) + 1;
+
+  return (
+    <div className="flex w-80 flex-col gap-4">
+      <Sortable
+        items={phases}
+        onChange={(next, moved) => {
+          setPhases(next);
+          setLastMoved(moved.name);
+        }}
+        aria-label="Process phases"
+        className="gap-2"
+        getItemLabel={(phase) => phase.name}
+        accessibility={{
+          screenReaderInstructions: {
+            draggable:
+              'To pick up a phase, press Space. Use the arrow keys to move it, then Space to drop it or Escape to cancel.',
+          },
+          announcements: {
+            onDragStart: ({ active }) =>
+              `Picked up ${nameOf(active.id)}, position ${positionOf(active.id)} of ${phases.length}.`,
+            onDragOver: ({ active, over }) =>
+              over
+                ? `${nameOf(active.id)} moved to position ${positionOf(over.id)} of ${phases.length}.`
+                : undefined,
+            onDragEnd: ({ active, over }) =>
+              over
+                ? `${nameOf(active.id)} dropped at position ${positionOf(over.id)}.`
+                : `${nameOf(active.id)} returned to its place.`,
+            onDragCancel: ({ active }) =>
+              `Move cancelled. ${nameOf(active.id)} stays where it was.`,
+          },
+        }}
+      >
+        {(phase, controls) => (
+          <div className="flex items-center gap-2 rounded-lg border bg-background p-3">
+            <DragHandle
+              {...controls.dragHandleProps}
+              aria-label={`Move ${phase.name}`}
+            />
+            <span className="text-base">{phase.name}</span>
+          </div>
+        )}
+      </Sortable>
+      <p aria-live="polite" className="text-label text-muted-foreground">
+        {lastMoved ? `Last moved: ${lastMoved}` : 'Nothing moved yet'}
+      </p>
+    </div>
+  );
+};
+
+export const TranslatedAnnouncements: Story = {
+  render: () => <AnnouncementsDemo />,
+};
+
 // Rows are both the drag target and the scroll surface here. Check with device
 // emulation — a mouse wheel scrolls regardless of the rows' `touch-action`.
 const WholeItemDragInScrollingListDemo = () => {
