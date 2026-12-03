@@ -321,6 +321,9 @@ vi.mock('@op/api/client', async () => {
             return [options ? options.select(data) : data];
           },
         },
+        deletePhase: {
+          useMutation: () => ({ isPending: false, mutate: vi.fn() }),
+        },
         updatePhase: {
           useMutation: (
             hook: SaveHook & { onSuccess?: (saved: SavedPhase) => unknown },
@@ -2443,6 +2446,57 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  const deleteButton = () =>
+    screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Delete this phase',
+    });
+
+  it('lets a draft delete a phase that is not its results phase', () => {
+    query.phases = [review, vote, results];
+    renderPage('a1b2c3d4');
+
+    expect(deleteButton().disabled).toBe(false);
+  });
+
+  it.each<[string, string, string, string | null, string]>([
+    [
+      'the results phase',
+      'f0e1d2c3',
+      'draft',
+      null,
+      "A process always ends with its results phase, so it can't be deleted.",
+    ],
+    [
+      'the current phase of a live process',
+      'e5f6a7b8',
+      'published',
+      'vote',
+      "The process has already reached this phase, so it can't be deleted.",
+    ],
+  ])(
+    'says why %s cannot be deleted',
+    (_, phaseSlug, status, currentStateId, reason) => {
+      query.status = status;
+      query.currentStateId = currentStateId;
+      query.phases = [review, vote, results];
+      renderPage(phaseSlug);
+
+      expect(deleteButton().disabled).toBe(true);
+      expect(deleteButton().getAttribute('aria-describedby')).toBe(
+        screen.getByText(reason).id,
+      );
+    },
+  );
+
+  it('lets a live process delete a phase after the current one', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phases = [review, vote, results];
+    renderPage('e5f6a7b8');
+
+    expect(deleteButton().disabled).toBe(false);
   });
 });
 

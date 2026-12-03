@@ -26,6 +26,7 @@ import { ButtonLink } from '@/components/ButtonLink';
 import { type CategorySettings, hasFieldErrors } from '../proposalTemplate';
 import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
+import { PhaseDeleteSection } from './PhaseDeleteSection';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhasePeopleCard } from './PhasePeopleCard';
 import { PhaseReviewersCard } from './PhaseReviewersCard';
@@ -33,7 +34,11 @@ import { PhaseSetupBody } from './PhaseSetupBody';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
 import { ReviewAllocationCard } from './ReviewAllocationCard';
-import { getAdminPhaseKind } from './adminPhaseKind';
+import {
+  type PhaseDeleteBlock,
+  getAdminPhaseKind,
+  getPhaseDeleteBlock,
+} from './adminPhaseKind';
 import { isPhaseFormInUse } from './isPhaseFormInUse';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
@@ -103,7 +108,8 @@ function ProcessAdminPhasePageSuspense({
   } = decisionProfile.processInstance;
   const index = phases.findIndex((candidate) => candidate.slug === phaseSlug);
   const phase = phases[index];
-  const isDraft = getProcessAdminStatus(status) === 'draft';
+  const adminStatus = getProcessAdminStatus(status);
+  const isDraft = adminStatus === 'draft';
 
   const phaseName = phase?.name ?? '';
   const decisionName = decisionProfile.name;
@@ -142,13 +148,18 @@ function ProcessAdminPhasePageSuspense({
           }}
           isDraft={isDraft}
           isCurrentPhase={
-            getProcessAdminStatus(status) === 'live' &&
-            phase.phaseId === currentStateId
+            adminStatus === 'live' && phase.phaseId === currentStateId
           }
           isLocked={isPastPhase({ isDraft, currentStateId, phases, index })}
           isFormInUse={isPhaseFormInUse({
             isDraft,
             isCurrentState: phase.phaseId === currentStateId,
+          })}
+          deleteBlock={getPhaseDeleteBlock({
+            status: adminStatus,
+            phases,
+            index,
+            currentStateId,
           })}
         />
       ) : (
@@ -177,6 +188,7 @@ function PhaseEditor({
   isCurrentPhase,
   isLocked,
   isFormInUse,
+  deleteBlock,
 }: {
   slug: string;
   processName: string;
@@ -190,6 +202,7 @@ function PhaseEditor({
   isCurrentPhase: boolean;
   isLocked: boolean;
   isFormInUse: boolean;
+  deleteBlock: PhaseDeleteBlock | null;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
@@ -396,6 +409,16 @@ function PhaseEditor({
           </PhaseSettingsColumn>
         </PhaseColumns>
       </Tabs>
+      {phase.id ? (
+        <PhaseDeleteSection
+          slug={slug}
+          phaseRowId={phase.id}
+          phaseName={phase.name ?? ''}
+          block={deleteBlock}
+          disabled={draft.isSaving}
+          onDeleted={draft.discard}
+        />
+      ) : null}
     </PhasePageFrame>
   );
 }
