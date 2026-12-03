@@ -2329,7 +2329,16 @@
       "reviewsStartedKeepAction": "Sidiisa u daa",
       "reviewsStartedChangeAction": "Si kastaba u beddel",
       "reviewsUncheckedTitle": "Dib-u-eegistu waxaa laga yaabaa inay bilaabatay",
-      "reviewsUncheckedDescription": "Lama hubin karin in qof horay u dhammeeyay dib-u-eegis. Haddii uu dhammeeyay, dib-u-eegayaashu waxay haysanayaan soo-jeedinnada ay hore u haysteen; qaybinta cusub waxay khuseysaa soo-jeedinnada wejigan imanaya hadda wixii ka dambeeya."
+      "reviewsUncheckedDescription": "Lama hubin karin in qof horay u dhammeeyay dib-u-eegis. Haddii uu dhammeeyay, dib-u-eegayaashu waxay haysanayaan soo-jeedinnada ay hore u haysteen; qaybinta cusub waxay khuseysaa soo-jeedinnada wejigan imanaya hadda wixii ka dambeeya.",
+      "phaseReorder": {
+        "unnamedPhase": "Weji aan magac lahayn",
+        "datesTitle": "Dhaqaajinta <phase>{name}</phase> waxay beddeshaa taariikhaha wejiyada",
+        "datesDescription": "Wejiyadu dhererkooda way hayaan. Taariikhaha bilowga waxay la jaanqaadaan kala horreynta cusub.",
+        "datesChangeTo": "waxay noqotaa",
+        "datesUnchanged": "{count, plural, one {# weji kale taariikhihiisa wuu hayaa.} other {# weji oo kale taariikhahooda way hayaan.}}",
+        "keepOrder": "Hay kala horreynta hadda",
+        "updateDates": "Cusboonaysii taariikhaha"
+      }
     }
   },
   "loadingProgress": "Waa la soo rarayaa...",

@@ -2329,7 +2329,16 @@
       "reviewsStartedKeepAction": "Dejarla como está",
       "reviewsStartedChangeAction": "Cambiarla de todos modos",
       "reviewsUncheckedTitle": "Es posible que las revisiones ya hayan comenzado",
-      "reviewsUncheckedDescription": "No se pudo comprobar si alguien ya terminó una revisión. Si es así, los revisores conservan las propuestas que ya tienen; la nueva asignación se aplica a las propuestas que lleguen a esta fase a partir de ahora."
+      "reviewsUncheckedDescription": "No se pudo comprobar si alguien ya terminó una revisión. Si es así, los revisores conservan las propuestas que ya tienen; la nueva asignación se aplica a las propuestas que lleguen a esta fase a partir de ahora.",
+      "phaseReorder": {
+        "unnamedPhase": "Fase sin título",
+        "datesTitle": "Mover <phase>{name}</phase> cambia las fechas de las fases",
+        "datesDescription": "Las fases conservan su duración. Las fechas de inicio se ajustan al nuevo orden.",
+        "datesChangeTo": "cambia a",
+        "datesUnchanged": "{count, plural, one {# fase más conserva sus fechas.} other {# fases más conservan sus fechas.}}",
+        "keepOrder": "Mantener el orden actual",
+        "updateDates": "Actualizar fechas"
+      }
     }
   },
   "loadingProgress": "Cargando...",
