@@ -52,6 +52,7 @@ const FIELD_TYPE_LABEL_KEYS: Record<ProposalExportFieldType, TranslationKey> = {
   long_text: getFieldLabelKey('long_text'),
   dropdown: getFieldLabelKey('dropdown'),
   location: getFieldLabelKey('location'),
+  money: getFieldLabelKey('money'),
   number: 'decisions.proposals.exportFieldTypeNumber',
   person: 'decisions.proposals.exportFieldTypePerson',
   setByCommon: 'decisions.proposals.exportFieldTypeSetByCommon',
