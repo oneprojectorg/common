@@ -13,8 +13,6 @@ import { setProfileUserPermissions } from './setProfileUserPermissions';
  * in between. `permissions` (zone name → bitfield) is the full desired set: a
  * zone that is absent or 0 loses its grant. The bits are unioned with the bits
  * of the member's roles. Returns the resulting direct permissions.
- *
- * @throws ValidationError when the member is the public sentinel.
  */
 export const updateProfileUserPermissions = async ({
   user,
