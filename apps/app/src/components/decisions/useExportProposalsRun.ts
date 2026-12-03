@@ -24,7 +24,6 @@ export type ExportProposalsRunState =
   | {
       status: 'running';
       isStarting: boolean;
-      /** A record not read yet counts as `pending`. */
       progress: 'pending' | 'processing';
     }
   | {
@@ -32,23 +31,16 @@ export type ExportProposalsRunState =
       /** Absent when signing failed. */
       signedUrl?: string;
       fileName?: string;
-      /** Set when the file holds fewer proposals than the phase. */
       truncation?: { rowCount: number; total: number };
       isRetrying: boolean;
       retryDownload: () => Promise<void>;
       markTaken: () => void;
     }
   | {
-      /** The status read failed, so the run's outcome is unknown. */
       status: 'unreadable';
-      /** Drops the run in flight and returns to idle. */
       retry: () => void;
     };
 
-/**
- * One admin CSV export of the current phase's non-draft proposals. The run
- * lives as long as the calling component stays mounted.
- */
 export function useExportProposalsRun({
   processInstanceId,
 }: {
@@ -56,7 +48,6 @@ export function useExportProposalsRun({
 }): ExportProposalsRunState {
   const t = useTranslations();
 
-  // Export state is cache-only, so this id is the only handle on a finished run.
   const [exportId, setExportId] = useState<string | null>(null);
   const [hasTimedOut, setHasTimedOut] = useState(false);
 
@@ -82,16 +73,14 @@ export function useExportProposalsRun({
     { exportId: exportId ?? '' },
     {
       enabled: Boolean(exportId) && !hasTimedOut,
-      // Retries are off globally. Absorb a dropped request before the run
-      // reports itself unreadable.
+      // Absorb a dropped request before the run reports itself unreadable.
       retry: 2,
     },
   );
 
   const isResolved = status?.status === 'completed';
   const isFailed = status?.status === 'failed';
-  // A completed record keeps its signed URL through a failed refetch;
-  // `retryDownload` reports that failure.
+  // A completed record keeps its signed URL through a failed refetch.
   const unreadableError = exportId !== null && !isResolved ? statusError : null;
   const isRunning =
     exportId !== null &&
