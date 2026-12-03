@@ -5,14 +5,16 @@ import { useId, useState } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { ExportIncludeField, ExportIncludeOption } from './ExportIncludeField';
-import { ExportProposalDetailsField } from './ExportProposalDetailsField';
-import { ExportProposalsOptionsStep } from './ExportProposalsDialog';
+import { ExportProposalDetailsFieldSuspense } from './ExportProposalDetailsFieldSuspense';
 import { ExportProposalsDialogFlow } from './ExportProposalsDialogFlow';
 import {
   DEFAULT_REVIEW_PHASE_EXPORT_SELECTION,
   getReviewPhaseExportInput,
 } from './phaseExportSelection';
-import { isExportRunInProgress } from './useExportProposalsRun';
+import {
+  isExportRunInProgress,
+  useExportProposalsRun,
+} from './useExportProposalsRun';
 import { useIsPhaseExportEmpty } from './useIsPhaseExportEmpty';
 
 interface ReviewProposalsExportActionProps {
@@ -38,6 +40,11 @@ export const ReviewProposalsExportAction = ({
     processInstanceId,
     isListEmpty: proposalCount === 0,
   });
+  const run = useExportProposalsRun({
+    processInstanceId,
+    input: getReviewPhaseExportInput({ selection }),
+  });
+  const isRunInProgress = isExportRunInProgress(run);
 
   return (
     <ExportProposalsDialogFlow
@@ -46,44 +53,37 @@ export const ReviewProposalsExportAction = ({
       // would read as exporting that selection.
       triggerLabel={t('exportAllAction')}
       isTriggerDisabled={isEmpty}
-      input={getReviewPhaseExportInput({ selection })}
+      run={run}
+      description={t('exportPhaseReviewsDescription')}
+      proposalCount={proposalCount}
       chosenFieldKeys={selection.chosenProposalFieldKeys}
       onChosenFieldKeysChange={(chosenProposalFieldKeys) =>
         setSelection({ ...selection, chosenProposalFieldKeys })
       }
       isChoosingFields={selection.proposalFieldsChoice === 'chosen'}
     >
-      {({ run, primaryAction, fields }) => (
-        <ExportProposalsOptionsStep
-          run={run}
-          description={t('exportPhaseReviewsDescription')}
-          proposalCount={proposalCount}
-          primaryAction={primaryAction}
-        >
-          <ExportProposalDetailsField
-            value={selection.proposalFieldsChoice}
-            onValueChange={(proposalFieldsChoice) =>
-              setSelection({ ...selection, proposalFieldsChoice })
-            }
-            fields={fields}
-            chosenKeys={selection.chosenProposalFieldKeys}
-            hint={t('exportProposalFieldsHint')}
-            disabled={isExportRunInProgress(run)}
-          />
-          <ExportIncludeField>
-            <ExportIncludeOption
-              id={reviewsId}
-              label={t('exportReviewsLabel')}
-              description={t('exportReviewsDescription')}
-              checked={selection.includeReviews}
-              onCheckedChange={(includeReviews) =>
-                setSelection({ ...selection, includeReviews })
-              }
-              disabled={isExportRunInProgress(run)}
-            />
-          </ExportIncludeField>
-        </ExportProposalsOptionsStep>
-      )}
+      <ExportProposalDetailsFieldSuspense
+        processInstanceId={processInstanceId}
+        value={selection.proposalFieldsChoice}
+        onValueChange={(proposalFieldsChoice) =>
+          setSelection({ ...selection, proposalFieldsChoice })
+        }
+        chosenKeys={selection.chosenProposalFieldKeys}
+        hint={t('exportProposalFieldsHint')}
+        disabled={isRunInProgress}
+      />
+      <ExportIncludeField>
+        <ExportIncludeOption
+          id={reviewsId}
+          label={t('exportReviewsLabel')}
+          description={t('exportReviewsDescription')}
+          checked={selection.includeReviews}
+          onCheckedChange={(includeReviews) =>
+            setSelection({ ...selection, includeReviews })
+          }
+          disabled={isRunInProgress}
+        />
+      </ExportIncludeField>
     </ExportProposalsDialogFlow>
   );
 };

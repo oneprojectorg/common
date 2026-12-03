@@ -9,11 +9,13 @@ import { useId, useState } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { ExportIncludeField, ExportIncludeOption } from '../ExportIncludeField';
-import { ExportProposalDetailsField } from '../ExportProposalDetailsField';
-import { ExportProposalsOptionsStep } from '../ExportProposalsDialog';
+import { ExportProposalDetailsFieldSuspense } from '../ExportProposalDetailsFieldSuspense';
 import { ExportProposalsDialogFlow } from '../ExportProposalsDialogFlow';
 import { FilterBarActions } from '../FilterBar';
-import { isExportRunInProgress } from '../useExportProposalsRun';
+import {
+  isExportRunInProgress,
+  useExportProposalsRun,
+} from '../useExportProposalsRun';
 import {
   DEFAULT_DEVELOP_EXPORT_SELECTION,
   type DevelopExportSelection,
@@ -40,6 +42,12 @@ export function DevelopAdminExportAction({
     },
     { enabled: exportEnabled },
   );
+  // Above the flag check for the rules of hooks; it reads nothing until a run starts.
+  const run = useExportProposalsRun({
+    processInstanceId,
+    input: getDevelopExportInput({ selection }),
+  });
+  const isRunInProgress = isExportRunInProgress(run);
 
   if (!exportEnabled) {
     return null;
@@ -51,37 +59,31 @@ export function DevelopAdminExportAction({
         processInstanceId={processInstanceId}
         phaseId={phaseId}
         triggerLabel={t('Export')}
-        input={getDevelopExportInput({ selection })}
+        run={run}
+        description={t('decisions.develop.exportDescription')}
+        proposalCount={proposalsCount?.total}
         chosenFieldKeys={selection.chosenProposalFieldKeys}
         onChosenFieldKeysChange={(chosenProposalFieldKeys) =>
           setSelection({ ...selection, chosenProposalFieldKeys })
         }
         isChoosingFields={selection.proposalFieldsChoice === 'chosen'}
       >
-        {({ run, primaryAction, fields }) => (
-          <ExportProposalsOptionsStep
-            run={run}
-            description={t('decisions.develop.exportDescription')}
-            proposalCount={proposalsCount?.total}
-            primaryAction={primaryAction}
-          >
-            <DevelopExportIncludeFields
-              selection={selection}
-              onSelectionChange={setSelection}
-              disabled={isExportRunInProgress(run)}
-            />
-            <ExportProposalDetailsField
-              value={selection.proposalFieldsChoice}
-              onValueChange={(proposalFieldsChoice) =>
-                setSelection({ ...selection, proposalFieldsChoice })
-              }
-              fields={fields}
-              chosenKeys={selection.chosenProposalFieldKeys}
-              hint={t('decisions.proposals.exportProposalFieldsHint')}
-              disabled={isExportRunInProgress(run)}
-            />
-          </ExportProposalsOptionsStep>
-        )}
+        <DevelopExportIncludeFields
+          selection={selection}
+          onSelectionChange={setSelection}
+          disabled={isRunInProgress}
+        />
+        <ExportProposalDetailsFieldSuspense
+          processInstanceId={processInstanceId}
+          phaseId={phaseId}
+          value={selection.proposalFieldsChoice}
+          onValueChange={(proposalFieldsChoice) =>
+            setSelection({ ...selection, proposalFieldsChoice })
+          }
+          chosenKeys={selection.chosenProposalFieldKeys}
+          hint={t('decisions.proposals.exportProposalFieldsHint')}
+          disabled={isRunInProgress}
+        />
       </ExportProposalsDialogFlow>
     </FilterBarActions>
   );

@@ -34,10 +34,12 @@ import {
   type ExportProposalsRunState,
   isExportRunInProgress,
 } from './useExportProposalsRun';
+import { useListedProposalExportFields } from './useListedProposalExportFields';
 
-interface ExportProposalsFieldsStepProps {
+interface ExportProposalsFieldsStepSuspenseProps {
+  processInstanceId: string;
+  phaseId?: string;
   run: ExportProposalsRunState;
-  fields: ListedProposalExportField[];
   chosenKeys: ReadonlySet<string>;
   onChosenKeysChange: (chosenKeys: ReadonlySet<string>) => void;
   onBack: () => void;
@@ -56,15 +58,17 @@ const FIELD_TYPE_LABEL_KEYS: Record<ProposalExportFieldType, TranslationKey> = {
   dateSetByCommon: 'decisions.proposals.exportFieldTypeDateSetByCommon',
 };
 
-export const ExportProposalsFieldsStep = ({
+export const ExportProposalsFieldsStepSuspense = ({
+  processInstanceId,
+  phaseId,
   run,
-  fields,
   chosenKeys,
   onChosenKeysChange,
   onBack,
   primaryAction,
-}: ExportProposalsFieldsStepProps) => {
+}: ExportProposalsFieldsStepSuspenseProps) => {
   const t = useTranslations();
+  const fields = useListedProposalExportFields({ processInstanceId, phaseId });
   const id = useId();
   const titleId = `${id}-title`;
   const disabled = isExportRunInProgress(run);

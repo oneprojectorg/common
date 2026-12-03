@@ -13,15 +13,17 @@ import { useId } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import {
-  type ListedProposalExportField,
   type ProposalExportFieldsChoice,
   getChosenProposalExportFieldKeys,
 } from './proposalExportFields';
+import { useListedProposalExportFields } from './useListedProposalExportFields';
 
-interface ExportProposalDetailsFieldProps {
+interface ExportProposalDetailsFieldSuspenseProps {
+  processInstanceId: string;
+  /** The phase whose template lists the fields. Omit for the current phase. */
+  phaseId?: string;
   value: ProposalExportFieldsChoice;
   onValueChange: (value: ProposalExportFieldsChoice) => void;
-  fields: ListedProposalExportField[];
   /** Counted while the value is `chosen`. */
   chosenKeys: ReadonlySet<string>;
   /** Translated line under the select that says whose fields these are. */
@@ -29,15 +31,17 @@ interface ExportProposalDetailsFieldProps {
   disabled: boolean;
 }
 
-export const ExportProposalDetailsField = ({
+export const ExportProposalDetailsFieldSuspense = ({
+  processInstanceId,
+  phaseId,
   value,
   onValueChange,
-  fields,
   chosenKeys,
   hint,
   disabled,
-}: ExportProposalDetailsFieldProps) => {
+}: ExportProposalDetailsFieldSuspenseProps) => {
   const t = useTranslations();
+  const fields = useListedProposalExportFields({ processInstanceId, phaseId });
   const id = useId();
   const triggerId = `${id}-details`;
   const hintId = `${id}-details-hint`;

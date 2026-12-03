@@ -4,14 +4,16 @@ import { useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ExportProposalDetailsField } from './ExportProposalDetailsField';
-import { ExportProposalsOptionsStep } from './ExportProposalsDialog';
+import { ExportProposalDetailsFieldSuspense } from './ExportProposalDetailsFieldSuspense';
 import { ExportProposalsDialogFlow } from './ExportProposalsDialogFlow';
 import {
   DEFAULT_PHASE_EXPORT_SELECTION,
   getPhaseExportInput,
 } from './phaseExportSelection';
-import { isExportRunInProgress } from './useExportProposalsRun';
+import {
+  isExportRunInProgress,
+  useExportProposalsRun,
+} from './useExportProposalsRun';
 import { useIsPhaseExportEmpty } from './useIsPhaseExportEmpty';
 
 interface PhaseProposalsExportActionProps {
@@ -34,6 +36,10 @@ export const PhaseProposalsExportAction = ({
     processInstanceId,
     isListEmpty: proposalCount === 0,
   });
+  const run = useExportProposalsRun({
+    processInstanceId,
+    input: getPhaseExportInput({ selection }),
+  });
 
   return (
     <ExportProposalsDialogFlow
@@ -42,32 +48,25 @@ export const PhaseProposalsExportAction = ({
       // would read as exporting that selection.
       triggerLabel={t('decisions.proposals.exportAllAction')}
       isTriggerDisabled={isEmpty}
-      input={getPhaseExportInput({ selection })}
+      run={run}
+      description={t('decisions.proposals.exportPhaseDescription')}
+      proposalCount={proposalCount}
       chosenFieldKeys={selection.chosenProposalFieldKeys}
       onChosenFieldKeysChange={(chosenProposalFieldKeys) =>
         setSelection({ ...selection, chosenProposalFieldKeys })
       }
       isChoosingFields={selection.proposalFieldsChoice === 'chosen'}
     >
-      {({ run, primaryAction, fields }) => (
-        <ExportProposalsOptionsStep
-          run={run}
-          description={t('decisions.proposals.exportPhaseDescription')}
-          proposalCount={proposalCount}
-          primaryAction={primaryAction}
-        >
-          <ExportProposalDetailsField
-            value={selection.proposalFieldsChoice}
-            onValueChange={(proposalFieldsChoice) =>
-              setSelection({ ...selection, proposalFieldsChoice })
-            }
-            fields={fields}
-            chosenKeys={selection.chosenProposalFieldKeys}
-            hint={t('decisions.proposals.exportProposalFieldsHint')}
-            disabled={isExportRunInProgress(run)}
-          />
-        </ExportProposalsOptionsStep>
-      )}
+      <ExportProposalDetailsFieldSuspense
+        processInstanceId={processInstanceId}
+        value={selection.proposalFieldsChoice}
+        onValueChange={(proposalFieldsChoice) =>
+          setSelection({ ...selection, proposalFieldsChoice })
+        }
+        chosenKeys={selection.chosenProposalFieldKeys}
+        hint={t('decisions.proposals.exportProposalFieldsHint')}
+        disabled={isExportRunInProgress(run)}
+      />
     </ExportProposalsDialogFlow>
   );
 };
