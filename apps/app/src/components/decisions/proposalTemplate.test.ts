@@ -5,6 +5,7 @@ import {
   type ProposalTemplateSchema,
   LOCATION_FIELD_KEY,
   addField,
+  changeFieldType,
   ensureTitleField,
   getField,
   getEditableFields,
@@ -141,6 +142,20 @@ describe('getFieldIdForType', () => {
 });
 
 describe('money fields', () => {
+  it('turns a text field into an amount asked in the default currency', () => {
+    const form = changeFieldType(template({ title, goal }), 'goal', 'money');
+
+    expect(form.properties?.goal).toEqual({
+      type: 'object',
+      title: 'Goal',
+      'x-format': 'money',
+      properties: {
+        amount: { type: 'number' },
+        currency: { type: 'string', default: 'USD' },
+      },
+    });
+  });
+
   it('reads an added amount as a currency field with its maximum', () => {
     const form = addField(template({ title }), 'funding', 'money', 'Funding');
     const withMax: ProposalTemplateSchema = {

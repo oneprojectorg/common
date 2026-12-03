@@ -81,10 +81,6 @@ export function PhaseFormEditor({
           .map((field) => field.id),
       ),
   );
-  // Unhooked: the schema has no confidential flag yet, so the switch is not saved.
-  const [confidentialIds, setConfidentialIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
   const fields = getEditableFields(form);
   const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
@@ -108,7 +104,6 @@ export function PhaseFormEditor({
   const remove = (id: string) => {
     edit((current) => removeField(current, id));
     setCheckedIds((current) => withMember(current, id, false));
-    setConfidentialIds((current) => withMember(current, id, false));
   };
 
   const retype = (id: string, type: FieldType) => {
@@ -122,7 +117,6 @@ export function PhaseFormEditor({
     if (nextId !== id) {
       setExpandedIds((current) => withRenamed(current, id, nextId));
       setCheckedIds((current) => withRenamed(current, id, nextId));
-      setConfidentialIds((current) => withRenamed(current, id, nextId));
     }
   };
 
@@ -178,12 +172,8 @@ export function PhaseFormEditor({
                     ? ['location']
                     : undefined
                 }
-                isConfidential={confidentialIds.has(field.id)}
-                onUpdateConfidential={(id, isConfidential) =>
-                  setConfidentialIds((current) =>
-                    withMember(current, id, isConfidential),
-                  )
-                }
+                // Unhooked: the schema has no confidential flag yet.
+                offersConfidential
                 isExpanded={expandedIds.has(field.id)}
                 onExpandedChange={(isExpanded) =>
                   setExpandedIds((current) =>

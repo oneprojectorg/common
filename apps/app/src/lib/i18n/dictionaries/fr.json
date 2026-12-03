@@ -1008,7 +1008,7 @@
       "criterionRequiredQuestion": "Obligatoire ?",
       "requiredLabel": "Obligatoire",
       "confidentialLabel": "Confidentiel",
-      "confidentialDescription": "Seuls les administrateurs du processus et les évaluateurs voient les réponses",
+      "confidentialDescription": "Bientôt : seuls les administrateurs du processus et les évaluateurs verront les réponses",
       "criterionScoringQuestion": "Comment les évaluateurs doivent-ils noter ceci ?",
       "maxPointsLabel": "Points maximum",
       "minimumIsTwoError": "Le minimum est 2",
