@@ -3,6 +3,7 @@
 import type { RouterOutput } from '@op/api';
 import { trpc } from '@op/api/client';
 import {
+  getResultsDisplay,
   isDevelopPhase,
   isLastPhase,
   isReviewPhase,
@@ -44,7 +45,14 @@ function DecisionStateRouterLegacy({
   slug: string;
 }) {
   // Legacy instances are always in results phase
-  return <ResultsPage instanceId={instanceId} profileSlug={slug} useLegacy />;
+  return (
+    <ResultsPage
+      instanceId={instanceId}
+      profileSlug={slug}
+      display="full"
+      useLegacy
+    />
+  );
 }
 
 type Instance = RouterOutput['decision']['getInstance'];
@@ -234,6 +242,7 @@ function DecisionPage({
         instanceId={instanceId}
         profileSlug={slug}
         decisionSlug={decisionSlug}
+        display={getResultsDisplay(currentPhase ?? {})}
         pinOffset={DECISION_VIEW_PIN_OFFSET}
       />
     );

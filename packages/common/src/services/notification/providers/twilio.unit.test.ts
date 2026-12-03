@@ -269,11 +269,13 @@ describe('parseTwilioStatusCallback', () => {
         MessageSid: 'SM123',
         MessageStatus: 'undelivered',
         ErrorCode: '30003',
+        To: '+15005550006',
       }),
     ).toEqual({
       messageSid: 'SM123',
       status: 'undelivered',
       errorCode: '30003',
+      to: '+15005550006',
     });
   });
 
@@ -291,6 +293,7 @@ describe('parseTwilioStatusCallback', () => {
       messageSid: '',
       status: 'unknown',
       errorCode: undefined,
+      to: '',
     });
   });
 });

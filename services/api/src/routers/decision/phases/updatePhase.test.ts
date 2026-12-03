@@ -612,6 +612,22 @@ describe.concurrent('updatePhase', () => {
     });
   });
 
+  it('sets how a results phase shows its results', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+
+    const result = await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { rules: { results: { display: 'titles' } } },
+    });
+
+    expect(result.data).toEqual({
+      rules: { results: { display: 'titles' } },
+    });
+  });
+
   it('requires authentication', async () => {
     const caller = await createUnauthenticatedCaller();
 

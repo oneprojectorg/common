@@ -1,3 +1,4 @@
+import { trackSmsEvent } from '@op/analytics/sms';
 import {
   type Geocode,
   BallotCostError,
@@ -1671,6 +1672,33 @@ export const submit: SmsCommandHandler = async (context) => {
     case 'needs_decision':
       return sendBallotNeedsDecision(deliver);
     case 'submitted':
+      // Only the run that cast the ballot lands here; a duplicate SUBMIT
+      // comes back as already_submitted, so the event counts each vote once.
+      await step.run('track-vote-recorded', async () => {
+        // The cast ballot can belong to another decision than the line: a
+        // browse by slug retargets findBallotInstance. The slug therefore
+        // comes from the submitted instance, not from the line.
+        const decision =
+          line?.instanceId === resolved.instanceId
+            ? (line.slug ?? null)
+            : ((
+                await swallowUnreadable(() =>
+                  describeEnrolmentDecision({
+                    instanceId: resolved.instanceId,
+                    authUserId: account.authUserId,
+                  }),
+                )
+              )?.slug ?? null);
+        return trackSmsEvent({
+          distinctId: account.authUserId,
+          event: 'sms_vote_recorded',
+          properties: {
+            keyword: 'submit',
+            decision,
+            decision_instance_id: resolved.instanceId,
+          },
+        });
+      });
       return deliverAll({
         deliver,
         stepId: 'send-ballot-submitted',

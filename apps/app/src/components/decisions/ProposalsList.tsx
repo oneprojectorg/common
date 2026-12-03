@@ -30,13 +30,13 @@ import {
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ExportProposalsButton } from './ExportProposalsButton';
 import {
   FilterBarActions,
   FilterBarEnd,
   type FilterBarSelectControl,
 } from './FilterBar';
 import { MobileViewSwitch } from './MobileViewSwitch';
+import { PhaseProposalsExportAction } from './PhaseProposalsExportAction';
 import { ProposalBrowseCard } from './ProposalBrowseCard';
 import { ProposalCardDialogProvider } from './ProposalCardDialogContext';
 import { ProposalFilterTabs } from './ProposalFilterTabs';
@@ -635,12 +635,12 @@ const ProposalsListContent = ({
           leadingSelect={leadingSelect}
         >
           {viewSwitch}
-          {canExportProposals && (
+          {canExportProposals && instance.currentStateId && (
             <FilterBarActions>
-              <ExportProposalsButton
+              <PhaseProposalsExportAction
                 processInstanceId={queryParams.processInstanceId}
-                // Unfiltered, because the export ignores the list's filters.
-                isListEmpty={totalProposalCount === 0}
+                phaseId={instance.currentStateId}
+                proposalCount={totalProposalCount}
               />
             </FilterBarActions>
           )}

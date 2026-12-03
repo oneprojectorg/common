@@ -7,12 +7,15 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AppCalendarLocaleProvider } from '../../../lib/i18n/AppCalendarLocaleProvider';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
+import { usePhaseDraftStore } from './usePhaseDraft';
 
 interface SaveHook {
   onError?: (error: Error) => void;
@@ -20,24 +23,34 @@ interface SaveHook {
 
 interface Save {
   input: unknown;
-  onSuccess?: () => void;
+  onSuccess: () => void;
+  onFailure: () => void;
 }
 
-const { query, toast, logger } = vi.hoisted(() => {
+const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
   const query: {
     phases: DecisionPhase[];
     status: string;
     currentStateId: string | null;
+    config:
+      | {
+          reviewsAllowRevisions?: boolean;
+          reviewsPolicy?: 'full_coverage' | 'single_reviewer' | 'none';
+        }
+      | undefined;
     error: Error | null;
     pending: boolean;
+    submittedCounts: number[];
     saveHook: SaveHook;
     saves: Save[];
   } = {
     phases: [],
     status: 'draft',
     currentStateId: null,
+    config: undefined,
     error: null,
     pending: false,
+    submittedCounts: [],
     saveHook: {},
     saves: [],
   };
@@ -46,8 +59,16 @@ const { query, toast, logger } = vi.hoisted(() => {
     query,
     toast: { success: vi.fn(), error: vi.fn() },
     logger: { error: vi.fn() },
+    navigation: { push: vi.fn() },
+    posthog: { capture: vi.fn() },
   };
 });
+
+type AssignmentsData = {
+  reviewers: { submittedCount: number }[];
+  eligibleReviewers: never[];
+  proposals: never[];
+};
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -62,12 +83,29 @@ vi.mock('@op/api/client', () => ({
             {
               name: 'Community Fund',
               processInstance: {
+                id: 'instance-1',
                 phases: query.phases,
                 status: query.status,
                 currentStateId: query.currentStateId,
+                instanceData: { config: query.config },
               },
             },
           ];
+        },
+      },
+      listPhaseReviewAssignments: {
+        useSuspenseQuery: (
+          _input: unknown,
+          options?: { select: (data: AssignmentsData) => unknown },
+        ) => {
+          const data: AssignmentsData = {
+            reviewers: query.submittedCounts.map((submittedCount) => ({
+              submittedCount,
+            })),
+            eligibleReviewers: [],
+            proposals: [],
+          };
+          return [options ? options.select(data) : data];
         },
       },
       updatePhase: {
@@ -75,9 +113,14 @@ vi.mock('@op/api/client', () => ({
           query.saveHook = hook;
           return {
             isPending: query.pending,
-            mutate: (input: unknown, call?: { onSuccess?: () => void }) => {
-              query.saves.push({ input, onSuccess: call?.onSuccess });
-            },
+            mutateAsync: (input: unknown) =>
+              new Promise<void>((resolve, reject) => {
+                query.saves.push({
+                  input,
+                  onSuccess: () => resolve(),
+                  onFailure: () => reject(new Error('save failed')),
+                });
+              }),
           };
         },
       },
@@ -86,11 +129,16 @@ vi.mock('@op/api/client', () => ({
 }));
 vi.mock('@op/sense/Toast', () => ({ toast }));
 vi.mock('@op/logging/client', () => ({ logger }));
+vi.mock('posthog-js/react', () => ({ usePostHog: () => posthog }));
 
 // The i18n Link prefetches through the app router, which a unit test has none of.
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useRouter: () => ({ prefetch: () => {}, push: () => {}, refresh: () => {} }),
+  useRouter: () => ({
+    prefetch: () => {},
+    push: navigation.push,
+    refresh: () => {},
+  }),
   usePathname: () => '/',
 }));
 vi.mock('@/hooks/useForesight', () => ({
@@ -111,7 +159,9 @@ const review = {
 
 const page = (phaseSlug: string) => (
   <NextIntlClientProvider locale="en" messages={en}>
-    <ProcessAdminPhasePage slug={SLUG} phaseSlug={phaseSlug} />
+    <AppCalendarLocaleProvider locale="en">
+      <ProcessAdminPhasePage slug={SLUG} phaseSlug={phaseSlug} />
+    </AppCalendarLocaleProvider>
   </NextIntlClientProvider>
 );
 
@@ -119,14 +169,18 @@ const renderPage = (phaseSlug: string) => render(page(phaseSlug));
 
 afterEach(() => {
   cleanup();
+  usePhaseDraftStore.setState({ drafts: {}, sent: {} });
   query.phases = [];
   query.status = 'draft';
   query.currentStateId = null;
+  query.config = undefined;
   query.error = null;
   query.pending = false;
+  query.submittedCounts = [];
   query.saves = [];
   vi.restoreAllMocks();
   vi.clearAllMocks();
+  vi.unstubAllEnvs();
 });
 
 const rename = (from: string, to: string) => {
@@ -148,11 +202,18 @@ const startSave = (rerender: Rerender) => {
   rerender(page('a1b2c3d4'));
 };
 
-const settle = (rerender: Rerender, savedName?: string) => {
+/** Lands the latest save with the given name, or fails it when no name is given. */
+const settle = async (rerender: Rerender, savedName?: string) => {
   query.pending = false;
   if (savedName !== undefined) {
     query.phases = [{ ...review, name: savedName }];
   }
+  // As in the app: the saved data reaches the page before the save resolves.
+  rerender(page('a1b2c3d4'));
+  const latest = query.saves.at(-1);
+  await act(async () =>
+    savedName === undefined ? latest?.onFailure() : latest?.onSuccess(),
+  );
   rerender(page('a1b2c3d4'));
 };
 
@@ -164,6 +225,19 @@ const vote = {
   name: 'Vote',
   rules: { voting: { submit: true } },
 };
+
+const results = {
+  ...review,
+  id: 'row-results',
+  slug: 'f0e1d2c3',
+  phaseId: 'results',
+  name: 'Results',
+  rules: {},
+  startDate: '2026-04-02T12:00:00.000Z',
+  endDate: undefined,
+};
+
+const resultsOption = (name: RegExp) => screen.getByRole('radio', { name });
 
 describe('ProcessAdminPhasePage', () => {
   it('shows the phase named in the URL with its kind and dates', () => {
@@ -184,7 +258,7 @@ describe('ProcessAdminPhasePage', () => {
     );
     expect(screen.getByText('Review phase')).toBeTruthy();
     expect(screen.getByText('Review period')).toBeTruthy();
-    expect(screen.getByText(/^Mar \d+ - Mar \d+$/)).toBeTruthy();
+    expect(screen.getByText(/^Mar \d+\s–\s\d+, 2026$/)).toBeTruthy();
     expect(
       screen.getByText(
         (_, element) =>
@@ -205,7 +279,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.queryByText(/Mar/)).toBeNull();
   });
 
-  it('gives a results phase its own labels and a one-day date', () => {
+  it('gives a results phase its own labels, its window and how the two days are used', () => {
     const results = {
       ...review,
       id: 'row-results',
@@ -220,8 +294,15 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('f0e1d2c3');
 
     expect(screen.getByText('Results phase')).toBeTruthy();
-    expect(screen.getByText('When results are shared')).toBeTruthy();
-    expect(screen.getByText(/^Apr \d+$/)).toBeTruthy();
+    expect(screen.getByText('Results and close')).toBeTruthy();
+    expect(screen.getByText(/^Apr \d+, 2026 –$/)).toBeTruthy();
+    expect(
+      dateButton('Results and close').getAttribute('aria-describedby'),
+    ).toBe(
+      screen.getByText(
+        'Results are shared on the first day. The process closes at the end of the last day.',
+      ).id,
+    );
     expect(
       screen.getByText(
         (_, element) =>
@@ -229,6 +310,76 @@ describe('ProcessAdminPhasePage', () => {
           element.textContent === '“Review” has no end date yet.',
       ),
     ).toBeTruthy();
+  });
+
+  it('shows a results phase its display choice and saves the one picked', () => {
+    query.phases = [review, results];
+    renderPage('f0e1d2c3');
+
+    expect(
+      resultsOption(/^The full entries/).getAttribute('aria-checked'),
+    ).toBe('true');
+
+    fireEvent.click(resultsOption(/^Just the titles/));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-results',
+        data: { rules: { results: { display: 'titles' } } },
+      },
+    ]);
+  });
+
+  it('is clean again once the saved results display is picked back', () => {
+    query.phases = [review, results];
+    renderPage('f0e1d2c3');
+
+    fireEvent.click(resultsOption(/^Just the titles/));
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(resultsOption(/^The full entries/));
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('locks the results display of a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'later';
+    query.phases = [review, results, { ...vote, phaseId: 'later' }];
+    renderPage('f0e1d2c3');
+
+    const titles = resultsOption(/^Just the titles/);
+    expect(titles.getAttribute('aria-disabled')).toBe('true');
+
+    fireEvent.click(titles);
+
+    expect(titles.getAttribute('aria-checked')).toBe('false');
+    expect(
+      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+    ).toBe(true);
+    expect(query.saves).toEqual([]);
+  });
+
+  it('shows a saved results display as picked', () => {
+    query.phases = [
+      review,
+      { ...results, rules: { results: { display: 'titles' } } },
+    ];
+    renderPage('f0e1d2c3');
+
+    expect(resultsOption(/^Just the titles/).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('shows the setup of other phases as still to come', () => {
+    query.phases = [review, vote];
+    renderPage('e5f6a7b8');
+
+    expect(screen.getByText('How voting works')).toBeTruthy();
+    expect(screen.getByText('Not ready to set up yet')).toBeTruthy();
+    expect(screen.queryAllByRole('radio')).toEqual([]);
   });
 
   it('says nothing about an earlier phase on the first one', () => {
@@ -291,7 +442,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.getByRole('link', { name: 'Back' })).toBeTruthy();
   });
 
-  it('saves a renamed phase from the header, then settles', () => {
+  it('saves a renamed phase from the header, then settles', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
@@ -307,34 +458,34 @@ describe('ProcessAdminPhasePage', () => {
       { phaseId: 'row-review', name: 'Shortlisting' },
     ]);
 
-    settle(rerender, 'Shortlisting');
+    await settle(rerender, 'Shortlisting');
 
     expect(heading()).toBe('Shortlisting');
     expect(save.hasAttribute('disabled')).toBe(true);
   });
 
-  it('keeps a rename made while an earlier save was in flight', () => {
+  it('keeps a rename made while an earlier save was in flight', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
     startSave(rerender);
     rename('Shortlisting', 'Final shortlist');
-    settle(rerender, 'Shortlisting');
-    act(() => query.saves[0]?.onSuccess?.());
+    await settle(rerender, 'Shortlisting');
+    await act(async () => query.saves[0]?.onSuccess());
 
     expect(heading()).toBe('Final shortlist');
     expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
-  it('keeps the rename and says so when the save fails', () => {
+  it('keeps the rename and says so when the save fails', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
     startSave(rerender);
     act(() => query.saveHook.onError?.(new Error('save failed')));
-    settle(rerender);
+    await settle(rerender);
 
     expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
     expect(logger.error).toHaveBeenCalled();
@@ -342,20 +493,20 @@ describe('ProcessAdminPhasePage', () => {
     expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
-  it('keeps a rename made while a failing save was in flight', () => {
+  it('keeps a rename made while a failing save was in flight', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
     startSave(rerender);
     rename('Shortlisting', 'Final shortlist');
-    settle(rerender);
+    await settle(rerender);
 
     expect(heading()).toBe('Final shortlist');
     expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
-  it('drops a rename that is undone, so a later rename elsewhere shows', () => {
+  it('drops a rename that is undone, so a later rename elsewhere shows', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
@@ -363,53 +514,53 @@ describe('ProcessAdminPhasePage', () => {
     rename('Shortlisting', 'Review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
 
-    settle(rerender, 'Panel review');
+    await settle(rerender, 'Panel review');
 
     expect(heading()).toBe('Panel review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
-  it('drops an unsaved rename once someone else saves it, so their next rename shows', () => {
+  it('drops an unsaved rename once someone else saves it, so their next rename shows', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
-    settle(rerender, 'Shortlisting');
-    settle(rerender, 'Panel review');
+    await settle(rerender, 'Shortlisting');
+    await settle(rerender, 'Panel review');
 
     expect(heading()).toBe('Panel review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
-  it('keeps a rename undone while its save was in flight', () => {
+  it('keeps a rename undone while its save was in flight', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
     startSave(rerender);
     rename('Shortlisting', 'Review');
-    settle(rerender, 'Shortlisting');
-    act(() => query.saves[0]?.onSuccess?.());
+    await settle(rerender, 'Shortlisting');
+    await act(async () => query.saves[0]?.onSuccess());
 
     expect(heading()).toBe('Review');
     expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
-  it('drops a rename undone during a save that fails, so a later rename elsewhere shows', () => {
+  it('drops a rename undone during a save that fails, so a later rename elsewhere shows', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
     rename('Review', 'Shortlisting');
     startSave(rerender);
     rename('Shortlisting', 'Review');
-    settle(rerender);
-    settle(rerender, 'Panel review');
+    await settle(rerender);
+    await settle(rerender, 'Panel review');
 
     expect(heading()).toBe('Panel review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
-  it('keeps an old name typed during a failing save after a rename elsewhere', () => {
+  it('keeps an old name typed during a failing save after a rename elsewhere', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
@@ -418,13 +569,13 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [{ ...review, name: 'Panel review' }];
     rerender(page('a1b2c3d4'));
     rename('Shortlisting', 'Review');
-    settle(rerender);
+    await settle(rerender);
 
     expect(heading()).toBe('Review');
     expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
-  it('drops a name typed during a failing save once it matches a rename elsewhere', () => {
+  it('drops a name typed during a failing save once it matches a rename elsewhere', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
@@ -433,14 +584,14 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [{ ...review, name: 'Panel review' }];
     rerender(page('a1b2c3d4'));
     rename('Shortlisting', 'Panel review');
-    settle(rerender);
-    settle(rerender, 'Final review');
+    await settle(rerender);
+    await settle(rerender, 'Final review');
 
     expect(heading()).toBe('Final review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
-  it('drops a saved rename once a newer rename elsewhere lands during the save', () => {
+  it('drops a saved rename once a newer rename elsewhere lands during the save', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
@@ -448,8 +599,8 @@ describe('ProcessAdminPhasePage', () => {
     startSave(rerender);
     query.phases = [{ ...review, name: 'Panel review' }];
     rerender(page('a1b2c3d4'));
-    settle(rerender, 'Panel review');
-    act(() => query.saves[0]?.onSuccess?.());
+    await settle(rerender, 'Panel review');
+    await act(async () => query.saves[0]?.onSuccess());
 
     expect(heading()).toBe('Panel review');
     expect(saveButton().hasAttribute('disabled')).toBe(true);
@@ -554,4 +705,1015 @@ describe('ProcessAdminPhasePage', () => {
       screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
     ).toBe(true);
   });
+
+  it('says a phase has unsaved changes, and that it is saving', async () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+    const note = () => document.querySelector('[aria-live="polite"]');
+
+    expect(note()?.textContent).toBe('');
+
+    rename('Review', 'Shortlisting');
+    expect(note()?.textContent).toBe('Unsaved changes');
+
+    startSave(rerender);
+    expect(note()?.textContent).toBe('Saving…');
+
+    await settle(rerender, 'Shortlisting');
+    expect(note()?.textContent).toBe('');
+  });
+
+  it('asks before Back throws away unsaved changes', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+
+    expect(screen.getByRole('alertdialog').textContent).toContain(
+      'Discard your changes?',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(heading()).toBe('Shortlisting');
+    expect(navigation.push).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(navigation.push).toHaveBeenCalledWith(
+      expect.stringContaining('/decisions/community-fund/manage'),
+    );
+  });
+
+  it('lets Back open in a new tab without asking', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }), {
+      metaKey: true,
+    });
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(heading()).toBe('Shortlisting');
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it('keeps unsaved changes when the page is left another way, such as browser Back', () => {
+    query.phases = [review];
+    const { unmount } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    unmount();
+    renderPage('a1b2c3d4');
+
+    expect(heading()).toBe('Shortlisting');
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('forgets the changes it was told to discard', () => {
+    query.phases = [review];
+    const { unmount } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    unmount();
+    renderPage('a1b2c3d4');
+
+    expect(heading()).toBe('Review');
+  });
+
+  it('goes Back without asking when nothing is unsaved', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('goes Back without asking while the only changes are being saved', () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it.each(['UTC', 'America/Los_Angeles', 'Pacific/Kiritimati'])(
+    'saves a picked window from the start of its first day to the end of its last, in %s',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      query.phases = [review];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(dateButton('Review period'));
+      fireEvent.click(day('2026-03-04'));
+      fireEvent.click(day('2026-03-12'));
+      fireEvent.click(saveButton());
+
+      expect(query.saves.map((call) => call.input)).toEqual([
+        {
+          phaseId: 'row-review',
+          data: {
+            startDate: '2026-03-04T00:00:00.000Z',
+            endDate: '2026-03-12T23:59:59.999Z',
+          },
+        },
+      ]);
+    },
+  );
+
+  it.each(['America/Los_Angeles', 'Pacific/Kiritimati'])(
+    'keeps the previous phase’s last day out of reach, in %s',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      query.phases = [
+        {
+          ...review,
+          startDate: '2026-04-01T00:00:00.000Z',
+          endDate: '2026-04-20T23:59:59.999Z',
+        },
+        { ...vote, startDate: undefined, endDate: undefined },
+      ];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(dateButton('Voting window'));
+
+      expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
+      expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
+    },
+  );
+
+  it('names the date picker after its card', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+
+    expect(screen.getByRole('dialog', { name: 'Review period' })).toBeTruthy();
+  });
+
+  it('takes the window in either click order', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-12'));
+    fireEvent.click(day('2026-03-04'));
+
+    expect(dateButton('Review period').textContent).toMatch(
+      /^Mar 4\s–\s12, 2026$/,
+    );
+  });
+
+  it('keeps earlier windows out of reach and opens on the day after them', () => {
+    query.phases = [
+      {
+        ...review,
+        startDate: '2026-04-01T00:00:00.000Z',
+        endDate: '2026-04-20T00:00:00.000Z',
+      },
+      { ...vote, startDate: undefined, endDate: undefined },
+    ];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(dateButton('Voting window'));
+
+    expect(day('2026-04-10').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
+    expect(screen.getAllByRole('grid')[0]?.getAttribute('aria-label')).toBe(
+      'April 2026',
+    );
+  });
+
+  it('keeps every day up to the previous phase’s end out of reach', () => {
+    query.phases = [
+      {
+        ...review,
+        startDate: '2026-04-10T00:00:00.000Z',
+        endDate: '2026-04-15T00:00:00.000Z',
+      },
+      { ...vote, startDate: undefined, endDate: undefined },
+    ];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(dateButton('Voting window'));
+
+    expect(day('2026-04-05').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-15').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-16').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('bounds the window at the latest end among all earlier phases', () => {
+    query.phases = [
+      {
+        ...review,
+        id: 'row-collect',
+        slug: '0a1b2c3d',
+        phaseId: 'collect',
+        name: 'Collect',
+        startDate: '2026-04-01T00:00:00.000Z',
+        endDate: '2026-04-20T00:00:00.000Z',
+      },
+      {
+        ...review,
+        startDate: '2026-04-05T00:00:00.000Z',
+        endDate: '2026-04-10T00:00:00.000Z',
+      },
+      { ...vote, startDate: undefined, endDate: undefined },
+    ];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(dateButton('Voting window'));
+
+    expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('bounds the window at the start of an earlier phase that has no end', () => {
+    query.phases = [
+      { ...review, startDate: '2026-04-12T00:00:00.000Z', endDate: undefined },
+      { ...vote, startDate: undefined, endDate: undefined },
+    ];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(dateButton('Voting window'));
+
+    expect(day('2026-04-12').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-13').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('bounds a results window at the previous phase’s end, and takes the picked days again', () => {
+    query.phases = [
+      {
+        ...review,
+        startDate: '2026-04-01T00:00:00.000Z',
+        endDate: '2026-04-20T00:00:00.000Z',
+      },
+      {
+        ...review,
+        id: 'row-results',
+        slug: 'f0e1d2c3',
+        phaseId: 'results',
+        name: 'Results',
+        rules: {},
+        startDate: '2026-04-25T00:00:00.000Z',
+        endDate: '2026-04-30T23:59:59.999Z',
+      },
+    ];
+    renderPage('f0e1d2c3');
+
+    fireEvent.click(dateButton('Results and close'));
+    expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
+    expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(day('2026-04-25'));
+    fireEvent.click(day('2026-04-30'));
+    expect(screen.queryByRole('grid')).toBeNull();
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('leaves every day open on the first phase', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+
+    expect(day('2026-03-01').hasAttribute('disabled')).toBe(false);
+  });
+
+  it('stores both ends as whole days when only the end changes', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-01'));
+    fireEvent.click(day('2026-03-25'));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          startDate: '2026-03-01T00:00:00.000Z',
+          endDate: '2026-03-25T23:59:59.999Z',
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    ['in order', '2026-03-01', '2026-03-20'],
+    ['in reverse order', '2026-03-20', '2026-03-01'],
+  ])(
+    'keeps the stored times when the same days are picked again %s',
+    (_order, first, second) => {
+      query.phases = [review];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(dateButton('Review period'));
+      fireEvent.click(day(first));
+      fireEvent.click(day(second));
+
+      expect(saveButton().hasAttribute('disabled')).toBe(true);
+    },
+  );
+
+  it('restores the stored times when an edited window is set back to the saved days', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-01'));
+    fireEvent.click(day('2026-03-12'));
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(day('2026-03-01'));
+    fireEvent.click(day('2026-03-20'));
+
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('gives a results phase saved with only its sharing day a closing day', () => {
+    query.phases = [
+      {
+        ...review,
+        id: 'row-results',
+        slug: 'f0e1d2c3',
+        phaseId: 'results',
+        name: 'Results',
+        rules: {},
+        startDate: '2026-04-02T12:00:00.000Z',
+        endDate: undefined,
+      },
+    ];
+    renderPage('f0e1d2c3');
+
+    fireEvent.click(dateButton('Results and close'));
+    expect(day('2026-04-02').closest('td')?.getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    fireEvent.click(day('2026-04-02'));
+    fireEvent.click(day('2026-04-30'));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-results',
+        data: {
+          startDate: '2026-04-02T00:00:00.000Z',
+          endDate: '2026-04-30T23:59:59.999Z',
+        },
+      },
+    ]);
+  });
+
+  it('sets a results phase’s sharing day and closing day', () => {
+    const results = {
+      ...review,
+      id: 'row-results',
+      slug: 'f0e1d2c3',
+      phaseId: 'results',
+      name: 'Results',
+      rules: {},
+      startDate: '2026-04-02T12:00:00.000Z',
+      endDate: undefined,
+    };
+    query.phases = [results];
+    renderPage('f0e1d2c3');
+
+    fireEvent.click(dateButton('Results and close'));
+    fireEvent.click(day('2026-04-09'));
+    fireEvent.click(day('2026-05-08'));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-results',
+        data: {
+          startDate: '2026-04-09T00:00:00.000Z',
+          endDate: '2026-05-08T23:59:59.999Z',
+        },
+      },
+    ]);
+  });
+
+  it('locks the window of a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    expect(dateButton('Review period').hasAttribute('disabled')).toBe(true);
+  });
+
+  it('offers a collecting phase its options and saves the whole rule set', () => {
+    query.phases = [
+      { ...review, rules: { proposals: { submit: true, edit: true } } },
+    ];
+    renderPage('a1b2c3d4');
+
+    const editAfter = screen.getByRole('switch', {
+      name: 'Edit after submitting',
+    });
+    expect(editAfter.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('switch', { name: 'Blind review' })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Hide proposals by default' }),
+    );
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            proposals: { submit: true, edit: true, defaults: { hidden: true } },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('starts a review phase blind, and opens its reviews once switching it off is confirmed', async () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const blind = screen.getByRole('switch', { name: 'Blind review' });
+    expect(blind.getAttribute('aria-checked')).toBe('true');
+    expect(
+      screen
+        .getByRole('switch', { name: 'Revision requests' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+
+    fireEvent.click(blind);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Turn off', hidden: true }),
+    );
+    expect(blind.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rules: { reviews: { submit: true, openReviews: true } } },
+      },
+    ]);
+    expect(posthog.capture).not.toHaveBeenCalled();
+
+    await act(async () => query.saves[0]?.onSuccess());
+
+    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+      'open_reviews_toggled',
+      expect.objectContaining({
+        process_id: 'instance-1',
+        phase_id: 'review',
+        enabled: true,
+      }),
+    );
+  });
+
+  it('keeps a review phase blind when switching it off is cancelled', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const blind = screen.getByRole('switch', { name: 'Blind review' });
+    fireEvent.click(blind);
+    expect(
+      screen.getByRole('alertdialog', { name: 'Turn off blind review?' }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cancel', hidden: true }),
+    );
+
+    expect(blind.getAttribute('aria-checked')).toBe('true');
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('reports opening reviews only once a save of it succeeds, not when it fails', async () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Blind review' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Turn off', hidden: true }),
+    );
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[0]?.onFailure());
+
+    expect(posthog.capture).not.toHaveBeenCalled();
+
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[1]?.onSuccess());
+
+    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+      'open_reviews_toggled',
+      expect.objectContaining({ phase_id: 'review', enabled: true }),
+    );
+  });
+
+  it('reports no open-reviews change when a save leaves reviews as they were', async () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Revision requests' }));
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[0]?.onSuccess());
+
+    expect(posthog.capture).not.toHaveBeenCalled();
+  });
+
+  it('is clean again once a switch is set back', () => {
+    query.phases = [{ ...review, rules: { proposals: { submit: true } } }];
+    renderPage('a1b2c3d4');
+
+    const hidden = screen.getByRole('switch', {
+      name: 'Hide proposals by default',
+    });
+    fireEvent.click(hidden);
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+
+    fireEvent.click(hidden);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('is clean again once a switch saved as off by the old builder is set back', () => {
+    query.phases = [
+      { ...review, rules: { proposals: { submit: true, edit: false } } },
+    ];
+    renderPage('a1b2c3d4');
+
+    const editAfter = screen.getByRole('switch', {
+      name: 'Edit after submitting',
+    });
+    fireEvent.click(editAfter);
+    fireEvent.click(editAfter);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it.each([
+    {
+      name: 'Hide proposals by default',
+      rules: { proposals: { submit: true, defaults: { hidden: false } } },
+      confirms: false,
+    },
+    {
+      name: 'Blind review',
+      rules: { reviews: { submit: true, openReviews: false } },
+      confirms: true,
+    },
+  ])(
+    'is clean again once $name, saved as an explicit off rule, is set back',
+    ({ name, rules, confirms }) => {
+      query.phases = [{ ...review, rules }];
+      renderPage('a1b2c3d4');
+
+      const option = screen.getByRole('switch', { name });
+      fireEvent.click(option);
+      if (confirms) {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Turn off', hidden: true }),
+        );
+      }
+      fireEvent.click(option);
+      expect(saveButton().hasAttribute('disabled')).toBe(true);
+    },
+  );
+
+  it('is clean again once inherited revision requests are set back', () => {
+    query.config = { reviewsAllowRevisions: false };
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const revisions = screen.getByRole('switch', { name: 'Revision requests' });
+    fireEvent.click(revisions);
+    fireEvent.click(revisions);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('removes a collecting option’s rule when it is switched off', () => {
+    query.phases = [
+      {
+        ...review,
+        rules: {
+          proposals: { submit: true, edit: true, defaults: { hidden: true } },
+        },
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Hide proposals by default' }),
+    );
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Edit after submitting' }),
+    );
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rules: { proposals: { submit: true, defaults: {} } } },
+      },
+    ]);
+  });
+
+  it('removes the open-reviews rule when blind review is switched back on', async () => {
+    query.phases = [
+      { ...review, rules: { reviews: { submit: true, openReviews: true } } },
+    ];
+    renderPage('a1b2c3d4');
+
+    const blind = screen.getByRole('switch', { name: 'Blind review' });
+    expect(blind.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(blind);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[0]?.onSuccess());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      { phaseId: 'row-review', data: { rules: { reviews: { submit: true } } } },
+    ]);
+    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
+      'open_reviews_toggled',
+      expect.objectContaining({ phase_id: 'review', enabled: false }),
+    );
+  });
+
+  it('offers a develop phase the collecting options and saves them', () => {
+    query.phases = [{ ...review, rules: { proposals: { develop: true } } }];
+    renderPage('a1b2c3d4');
+
+    expect(screen.queryByRole('switch', { name: 'Blind review' })).toBeNull();
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Hide proposals by default' }),
+    );
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: { proposals: { develop: true, defaults: { hidden: true } } },
+        },
+      },
+    ]);
+  });
+
+  it('turns on editing after submitting when it was never set', () => {
+    query.phases = [{ ...review, rules: { proposals: { submit: true } } }];
+    renderPage('a1b2c3d4');
+
+    const editAfter = screen.getByRole('switch', {
+      name: 'Edit after submitting',
+    });
+    expect(editAfter.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(editAfter);
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rules: { proposals: { submit: true, edit: true } } },
+      },
+    ]);
+  });
+
+  it.each([
+    { role: 'collects', rules: { proposals: { submit: true, review: true } } },
+    {
+      role: 'develops',
+      rules: { proposals: { develop: true }, reviews: { submit: true } },
+    },
+  ])(
+    'offers every option to a legacy phase that $role and reviews',
+    ({ rules }) => {
+      query.phases = [{ ...review, rules }];
+      renderPage('a1b2c3d4');
+
+      expect(screen.getAllByRole('switch')).toHaveLength(4);
+      for (const name of [
+        'Hide proposals by default',
+        'Edit after submitting',
+        'Blind review',
+        'Revision requests',
+      ]) {
+        expect(screen.getByRole('switch', { name })).toBeTruthy();
+      }
+    },
+  );
+
+  it.each([
+    {
+      when: 'the phase leaves it unset and the process allows them',
+      config: { reviewsAllowRevisions: true },
+      reviews: { submit: true },
+      isOn: true,
+    },
+    {
+      when: 'the phase turns them off though the process allows them',
+      config: { reviewsAllowRevisions: true },
+      reviews: { submit: true, allowRevisions: false },
+      isOn: false,
+    },
+    {
+      when: 'the phase turns them on though the process does not',
+      config: { reviewsAllowRevisions: false },
+      reviews: { submit: true, allowRevisions: true },
+      isOn: true,
+    },
+  ])(
+    'shows revision requests as $isOn when $when',
+    ({ config, reviews, isOn }) => {
+      query.config = config;
+      query.phases = [{ ...review, rules: { reviews } }];
+      renderPage('a1b2c3d4');
+
+      expect(
+        screen
+          .getByRole('switch', { name: 'Revision requests' })
+          .getAttribute('aria-checked'),
+      ).toBe(String(isOn));
+    },
+  );
+
+  it('reads unset revision requests from the process review settings', () => {
+    query.config = { reviewsAllowRevisions: false };
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const revisions = screen.getByRole('switch', { name: 'Revision requests' });
+    expect(revisions.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(revisions);
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rules: { reviews: { submit: true, allowRevisions: true } } },
+      },
+    ]);
+  });
+
+  it.each([
+    { kind: 'voting', phase: vote },
+    {
+      kind: 'results',
+      phase: { ...vote, phaseId: 'results', name: 'Results', rules: {} },
+    },
+  ])('has no options card on a $kind phase', ({ phase }) => {
+    query.phases = [phase];
+    renderPage('e5f6a7b8');
+
+    expect(screen.queryAllByRole('switch')).toHaveLength(0);
+    expect(screen.queryByText('Options')).toBeNull();
+  });
+
+  it('locks the options of a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [
+      { ...review, rules: { proposals: { submit: true, review: true } } },
+      vote,
+    ];
+    renderPage('a1b2c3d4');
+
+    const options = screen.getAllByRole('switch');
+    expect(options).toHaveLength(4);
+    for (const option of options) {
+      expect(option.hasAttribute('data-disabled')).toBe(true);
+      fireEvent.click(option);
+    }
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('leaves the options of the current phase open on a live process', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    for (const option of screen.getAllByRole('switch')) {
+      expect(option.hasAttribute('data-disabled')).toBe(false);
+    }
+  });
+
+  it('saves a review allocation chosen on a review phase with the phase', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change review allocation' }),
+    );
+    fireEvent.click(
+      screen.getByRole('radio', { name: /^Divide evenly(?! within)/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            reviews: {
+              submit: true,
+              policy: 'single_reviewer',
+              scope: 'all',
+            },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('has no review allocation card on a voting phase', () => {
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    expect(screen.queryByText('Review allocation')).toBeNull();
+  });
+
+  it.each([
+    ['published', true],
+    ['draft', false],
+    ['completed', false],
+    ['cancelled', false],
+  ])(
+    'asks before changing the allocation once reviews are in only while the process is live (%s)',
+    (status, asks) => {
+      query.status = status;
+      query.currentStateId = 'review';
+      query.submittedCounts = [1];
+      query.phases = [review];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Change review allocation' }),
+      );
+      fireEvent.click(
+        screen.getByRole('radio', { name: /^Divide evenly(?! within)/ }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+      expect(
+        screen.queryAllByRole('alertdialog', {
+          name: 'Reviews have already started',
+        }),
+      ).toHaveLength(asks ? 1 : 0);
+      if (!asks) {
+        expect(screen.queryAllByRole('dialog')).toHaveLength(0);
+        expect(screen.getByText('Divide evenly')).toBeTruthy();
+      }
+    },
+  );
+
+  it('changes the allocation of a live process’s later review phase without asking', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.submittedCounts = [1];
+    query.phases = [vote, review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change review allocation' }),
+    );
+    fireEvent.click(
+      screen.getByRole('radio', { name: /^Divide evenly(?! within)/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryAllByRole('alertdialog')).toHaveLength(0);
+    expect(screen.queryAllByRole('dialog')).toHaveLength(0);
+    expect(screen.getByText('Divide evenly')).toBeTruthy();
+  });
+
+  it('locks the review allocation of a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Change review allocation' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('lists the reviewers to assign by hand on the current phase set to manual', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phases = [
+      { ...review, rules: { reviews: { submit: true, policy: 'none' } } },
+      vote,
+    ];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
+
+    expect(screen.getByText('No reviewers yet')).toBeTruthy();
+  });
+
+  it('lists the reviewers when an older decision is set to manual in its process settings', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.config = { reviewsPolicy: 'none' };
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
+
+    expect(screen.getByText('No reviewers yet')).toBeTruthy();
+  });
+
+  it('keeps the reviewers tab a placeholder until a switch to manual is saved', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change review allocation' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Review allocation' });
+    fireEvent.click(
+      within(dialog).getByRole('radio', { name: /I will manually assign/ }),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
+
+    expect(screen.queryByText('No reviewers yet')).toBeNull();
+    expect(screen.getByText('Coming soon')).toBeTruthy();
+  });
+
+  it.each<[string, string, string | null, 'none' | undefined]>([
+    ['a draft', 'draft', null, 'none'],
+    ['a phase not set to manual', 'published', 'review', undefined],
+    ['a phase the process has left', 'published', 'vote', 'none'],
+    ['a completed process', 'completed', 'review', 'none'],
+    ['a cancelled process', 'cancelled', 'review', 'none'],
+  ])(
+    'keeps the reviewers tab a placeholder on %s',
+    (_, status, currentStateId, policy) => {
+      query.status = status;
+      query.currentStateId = currentStateId;
+      query.phases = [
+        { ...review, rules: { reviews: { submit: true, policy } } },
+        vote,
+      ];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
+
+      expect(screen.queryByText('No reviewers yet')).toBeNull();
+      expect(screen.getByText('Coming soon')).toBeTruthy();
+    },
+  );
+
+  it('says a phase the live process has left is view-only', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    const notice = screen.getByRole('note');
+    expect(within(notice).getByText('This phase is view-only')).toBeTruthy();
+  });
+
+  it.each<[string, string, string | null]>([
+    ['a draft', 'draft', null],
+    ['the current phase', 'published', 'review'],
+  ])('says nothing about view-only on %s', (_, status, currentStateId) => {
+    query.status = status;
+    query.currentStateId = currentStateId;
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    expect(screen.queryByRole('note')).toBeNull();
+  });
 });
+
+const dateButton = (title: string) =>
+  screen.getByRole('button', { name: new RegExp(`^${title}`) });
+
+const day = (date: string) => {
+  const button = document.querySelector(`[data-day="${date}"] button`);
+  if (!(button instanceof HTMLElement)) {
+    throw new Error(`No calendar day ${date}`);
+  }
+  return button;
+};

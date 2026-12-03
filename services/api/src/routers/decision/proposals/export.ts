@@ -1,5 +1,10 @@
 import { exportProposals } from '@op/common';
-import { proposalExportReviewFieldsSchema } from '@op/common/client';
+import {
+  proposalExportIncludeReviewsSchema,
+  proposalExportFieldKeysSchema,
+  proposalExportIncludeSourcesSchema,
+  proposalExportReviewFieldsSchema,
+} from '@op/common/client';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
@@ -11,6 +16,9 @@ const exportInputSchema = z.object({
   processInstanceId: z.string().uuid(),
   format: z.enum(['csv']).default('csv'),
   reviewFields: proposalExportReviewFieldsSchema,
+  includeReviews: proposalExportIncludeReviewsSchema,
+  includeSources: proposalExportIncludeSourcesSchema,
+  proposalFields: proposalExportFieldKeysSchema,
 });
 
 const exportOutputSchema = z.object({
@@ -29,6 +37,9 @@ export const exportProposalsRouter = router({
           processInstanceId: input.processInstanceId,
           format: input.format,
           reviewFields: input.reviewFields,
+          includeReviews: input.includeReviews,
+          includeSources: input.includeSources,
+          proposalFields: input.proposalFields,
         },
         user,
       });

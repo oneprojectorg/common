@@ -1,4 +1,5 @@
 import { getSourcesByDevelopedProposal } from '../getSourcesByDevelopedProposal';
+import { listProposals } from '../listProposals';
 import type { ProposalExportReviewField } from '../schemas/proposalExportReviewFields';
 import type {
   ProposalExportRow,
@@ -32,25 +33,25 @@ export const listProposalExportRows = async ({
     processInstanceId,
     developedProposalIds: proposals.map((proposal) => proposal.id),
   });
-
-  const proposalIds = [
+  const sourceIds = [
     ...new Set(
-      proposals.flatMap((proposal) => [
-        proposal.id,
-        ...(sourcesByProposalId.get(proposal.id) ?? []).map(
-          (source) => source.id,
-        ),
-      ]),
+      [...sourcesByProposalId.values()].flat().map((source) => source.id),
     ),
   ];
-  const [reviewAnswers, reviewedProposalIds] = await Promise.all([
-    listReviewAnswersForExport({
-      processInstanceId,
-      proposalIds,
-      reviewFields,
-    }),
-    listReviewedProposalIdsForExport({ processInstanceId, proposalIds }),
-  ]);
+
+  const proposalIds = [
+    ...new Set([...proposals.map((proposal) => proposal.id), ...sourceIds]),
+  ];
+  const [reviewAnswers, reviewedProposalIds, sourceProposals] =
+    await Promise.all([
+      listReviewAnswersForExport({
+        processInstanceId,
+        proposalIds,
+        reviewFields,
+      }),
+      listReviewedProposalIdsForExport({ processInstanceId, proposalIds }),
+      listSourceProposals({ processInstanceId, sourceIds }),
+    ]);
 
   const getReviews = (proposalId: string) =>
     reviewAnswers.reviewsByProposalId.get(proposalId) ?? [];
@@ -62,12 +63,47 @@ export const listProposalExportRows = async ({
       proposal,
       reviews: getReviews(proposal.id),
       hasSubmittedReview: reviewedProposalIds.has(proposal.id),
-      sources: (sourcesByProposalId.get(proposal.id) ?? []).map((source) => ({
-        id: source.id,
-        profileId: source.profileId,
-        reviews: getReviews(source.id),
-        hasSubmittedReview: reviewedProposalIds.has(source.id),
-      })),
+      // A source merged into another proposal is left out of every proposal
+      // list, so the full read does not return it.
+      sources: (sourcesByProposalId.get(proposal.id) ?? []).flatMap(
+        (source) => {
+          const sourceProposal = sourceProposals.get(source.id);
+          if (!sourceProposal) {
+            return [];
+          }
+          return [
+            {
+              proposal: sourceProposal,
+              reviews: getReviews(source.id),
+              hasSubmittedReview: reviewedProposalIds.has(source.id),
+            },
+          ];
+        },
+      ),
     })),
   };
 };
+
+// Reads by id, so a source from an earlier phase is included.
+async function listSourceProposals({
+  processInstanceId,
+  sourceIds,
+}: {
+  processInstanceId: string;
+  sourceIds: string[];
+}): Promise<Map<string, ProposalForExport>> {
+  if (sourceIds.length === 0) {
+    return new Map();
+  }
+  const { items } = await listProposals({
+    input: {
+      processInstanceId,
+      proposalIds: sourceIds,
+      limit: sourceIds.length,
+      skipAccessCheck: true,
+      includeDocumentContent: true,
+    },
+    user: undefined,
+  });
+  return new Map(items.map((proposal) => [proposal.id, proposal]));
+}

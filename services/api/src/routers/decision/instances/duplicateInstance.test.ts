@@ -457,6 +457,44 @@ describe.concurrent('duplicateInstance', () => {
     }
   });
 
+  it('keeps how each phase shows its results when review settings are not included', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const [firstPhase, ...otherPhases] = simpleVoting.phases;
+    const withTitles = (phase: PhaseDefinition): PhaseDefinition => ({
+      ...phase,
+      rules: { ...phase.rules, results: { display: 'titles' } },
+    });
+    const { templateId, userEmail } = await createSimpleTemplate(
+      testData,
+      task.id,
+      { phases: [withTitles(firstPhase), ...otherPhases.map(withTitles)] },
+    );
+    const caller = await createAuthenticatedCaller(userEmail);
+    const source = await caller.decision.createInstanceFromTemplate({
+      templateId,
+      name: `Source Instance ${task.id}`,
+    });
+    testData.trackProfileForCleanup(source.id);
+
+    const duplicate = await caller.decision.duplicateInstance({
+      instanceId: source.processInstance.id,
+      name: 'No Review Settings',
+      include: { ...ALL_INCLUDED, reviewSettings: false },
+    });
+    testData.trackProfileForCleanup(duplicate.id);
+
+    const { instanceData } = await loadInstanceData(
+      duplicate.processInstance.id,
+    );
+    expect(instanceData.phases.length).toBeGreaterThan(0);
+    for (const phase of instanceData.phases) {
+      expect(phase.rules?.results).toEqual({ display: 'titles' });
+    }
+  });
+
   it('should copy phase-level rubric templates in both include.phases branches when include.reviewRubric is true', async ({
     task,
     onTestFinished,

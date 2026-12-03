@@ -25,8 +25,16 @@ export const exportProposals = inngest.createFunction(
   { event: proposalExportRequested.name },
   async ({ event, step }) => {
     // Validate event data
-    const { exportId, processInstanceId, userId, format, reviewFields } =
-      proposalExportRequested.schema.parse(event.data);
+    const {
+      exportId,
+      processInstanceId,
+      userId,
+      format,
+      reviewFields,
+      includeReviews,
+      includeSources,
+      proposalFields,
+    } = proposalExportRequested.schema.parse(event.data);
 
     return runExportJob({
       step,
@@ -77,6 +85,9 @@ export const exportProposals = inngest.createFunction(
                 rows,
                 reviewPhases,
                 includePhasesWithoutReviews,
+                includeReviews,
+                includeSources,
+                proposalFields,
                 getProposalUrl: (proposalProfileId) =>
                   `${proposalUrlPrefix}/${proposalProfileId}`,
                 getProposalReviewsUrl: (proposalProfileId) =>

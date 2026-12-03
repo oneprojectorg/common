@@ -1,15 +1,19 @@
 import { vi } from 'vitest';
 
-vi.mock('@op/analytics/client', () => ({
-  default: () => ({
-    capture() {},
-    identify() {},
-    async getAllFlags() {
-      return {};
-    },
-    async shutdown() {},
-  }),
-}));
+vi.mock('@op/analytics/client', async () => {
+  const { mockAlias, mockCapture, mockFlush, mockGetAllFlags } =
+    await import('@op/common/testing/mocks/posthog');
+  return {
+    default: () => ({
+      capture: mockCapture,
+      alias: mockAlias,
+      flush: mockFlush,
+      identify() {},
+      getAllFlags: mockGetAllFlags,
+      async shutdown() {},
+    }),
+  };
+});
 vi.mock('@op/common/src/services/notification/provider', async () =>
   (await import('./mocks/sms')).smsProviderMock(),
 );

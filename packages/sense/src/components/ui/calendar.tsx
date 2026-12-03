@@ -10,7 +10,9 @@ import {
 import { LuChevronLeft, LuChevronRight, LuChevronDown } from 'react-icons/lu';
 
 import { cn } from '../../lib/utils';
+import { useCalendarLocaleContext } from '../CalendarLocaleProvider';
 import { Button, buttonVariants } from './button';
+import { useDirection } from './direction';
 
 function Calendar({
   className,
@@ -20,7 +22,9 @@ function Calendar({
   showOutsideDays,
   captionLayout = 'label',
   buttonVariant = 'ghost',
-  locale,
+  locale: localeProp,
+  numerals: numeralsProp,
+  dir,
   formatters,
   components,
   ...props
@@ -28,6 +32,9 @@ function Calendar({
   buttonVariant?: React.ComponentProps<typeof Button>['variant'];
 }) {
   const defaultClassNames = getDefaultClassNames();
+  const contextDir = useDirection();
+  const calendarLocale = useCalendarLocaleContext(localeProp !== undefined);
+  const locale = localeProp ?? calendarLocale.locale;
 
   return (
     <DayPicker
@@ -40,9 +47,11 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       locale={locale}
+      numerals={numeralsProp ?? calendarLocale.numerals}
+      dir={dir ?? contextDir}
       formatters={{
         formatMonthDropdown: (date) =>
-          date.toLocaleString(locale?.code, { month: 'short' }),
+          date.toLocaleString(locale?.code ?? 'en-US', { month: 'short' }),
         ...formatters,
       }}
       classNames={{
@@ -112,12 +121,12 @@ function Calendar({
           defaultClassNames.day,
         ),
         range_start: cn(
-          'relative isolate z-0 rounded-s-(--cell-radius) bg-muted after:absolute after:inset-y-0 after:end-0 after:w-4 after:bg-muted',
+          'relative isolate z-0 rounded-s-(--cell-radius) bg-accent after:absolute after:inset-y-0 after:end-0 after:w-4 after:bg-accent',
           defaultClassNames.range_start,
         ),
         range_middle: cn('rounded-none', defaultClassNames.range_middle),
         range_end: cn(
-          'relative isolate z-0 rounded-e-(--cell-radius) bg-muted after:absolute after:inset-y-0 after:start-0 after:w-4 after:bg-muted',
+          'relative isolate z-0 rounded-e-(--cell-radius) bg-accent after:absolute after:inset-y-0 after:start-0 after:w-4 after:bg-accent',
           defaultClassNames.range_end,
         ),
         today: cn(
@@ -215,7 +224,7 @@ function CalendarDayButton({
       data-range-middle={modifiers.range_middle}
       data-outside={modifiers.outside}
       className={cn(
-        'relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 text-sm leading-none font-normal group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring/50 data-[outside=true]:text-muted-foreground/75 data-[range-end=true]:rounded-(--cell-radius) data-[range-end=true]:rounded-e-(--cell-radius) data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-muted data-[range-middle=true]:text-foreground data-[range-start=true]:rounded-(--cell-radius) data-[range-start=true]:rounded-s-(--cell-radius) data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:text-foreground [&>span]:text-xs [&>span]:opacity-70',
+        'relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 text-sm leading-none font-normal group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring/50 data-[outside=true]:text-muted-foreground/75 data-[range-end=true]:rounded-(--cell-radius) data-[range-end=true]:rounded-e-(--cell-radius) data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-accent data-[range-middle=true]:text-foreground data-[range-start=true]:rounded-(--cell-radius) data-[range-start=true]:rounded-s-(--cell-radius) data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:text-foreground [&>span]:text-xs [&>span]:opacity-70',
         defaultClassNames.day,
         className,
       )}

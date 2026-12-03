@@ -1,3 +1,4 @@
+import { trackSmsEvent } from '@op/analytics/sms';
 import {
   findDecisionPhoneNumber,
   getGeocoder,
@@ -131,12 +132,27 @@ export const handleSMSCommand = inngest.createFunction(
       return { message: 'unknown number, skipped' };
     }
 
+    // Inngest replays the function body between steps; the step boundary
+    // keeps the capture to one per inbound text.
+    await step.run('track-command-parsed', () =>
+      trackSmsEvent({
+        distinctId: account.authUserId,
+        event: 'sms_command_parsed',
+        properties: {
+          keyword: keyword ?? 'free_text',
+          has_argument: argument !== null,
+          decision: line?.slug ?? null,
+        },
+      }),
+    );
+
     const text = createTextSender({
       step,
       to,
       from: line ? parsePhoneNumber(line.phone) : undefined,
       purpose: 'answer an SMS command',
       context: { keyword, onLine: line !== null },
+      distinctId: account.authUserId,
     });
 
     if (!text) {
