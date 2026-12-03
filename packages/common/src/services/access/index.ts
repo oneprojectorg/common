@@ -17,7 +17,11 @@ import {
   resolveAccessUserIds,
 } from './cacheKeys';
 import { memoize } from './requestCache';
-import { getNormalizedRoles, zonePermissionsWhere } from './utils';
+import {
+  getNormalizedDirectPermissions,
+  getNormalizedRoles,
+  zonePermissionsWhere,
+} from './utils';
 
 export type OrgUserWithNormalizedRoles = OrganizationUserBase & {
   roles: NormalizedRole[];
@@ -40,12 +44,14 @@ export {
  * Collapse the grant rows matched for a caller (their own ∪ the public
  * {@link GLOBAL_USER_PUBLIC} grant) into a single access record: prefer the
  * caller's own row for identity fields, but union the roles across every
- * matched row. `rows` must be non-empty.
+ * matched row, plus the permissions granted to each row directly. `rows` must
+ * be non-empty.
  */
 const mergeGrantRows = <
   TRow extends {
     authUserId: string;
     roles: Parameters<typeof getNormalizedRoles>[0];
+    zonePermissions?: Parameters<typeof getNormalizedDirectPermissions>[0];
   },
 >(
   rows: TRow[],
@@ -55,9 +61,10 @@ const mergeGrantRows = <
   const ownRow = rows.find((row) => row.authUserId === user?.id);
   return {
     baseRow: ownRow ?? rows[0]!,
-    normalizedRoles: rows.flatMap((row) =>
-      getNormalizedRoles(row.roles, { profileId }),
-    ),
+    normalizedRoles: rows.flatMap((row) => [
+      ...getNormalizedRoles(row.roles, { profileId }),
+      ...getNormalizedDirectPermissions(row.zonePermissions ?? []),
+    ]),
   };
 };
 
@@ -164,6 +171,7 @@ export const getProfileAccessUser = memoize(
               },
             },
           },
+          zonePermissions: { with: { accessZone: true } },
         },
       });
 
@@ -177,7 +185,11 @@ export const getProfileAccessUser = memoize(
         profileId,
       );
 
-      const { roles: _, ...profileUserWithoutRoles } = baseRow;
+      const {
+        roles: _,
+        zonePermissions: __,
+        ...profileUserWithoutRoles
+      } = baseRow;
       return {
         ...profileUserWithoutRoles,
         profile: baseRow.profile,
@@ -199,7 +211,8 @@ export const getProfileAccessUser = memoize(
 
 /**
  * The caller's effective roles on a profile (own grant ∪ public grant), without
- * the join-table identity row. Empty when no grant matched — so `roles.length
+ * the join-table identity row. Direct permissions arrive as one synthetic role
+ * (see {@link getNormalizedDirectPermissions}). Empty when no grant matched — so `roles.length
  * > 0` means "has at least one effective role", slightly tighter than the old
  * presence check, which also held for a row with zero effective roles.
  *
@@ -523,3 +536,5 @@ export * from './utils';
 export * from './platformAdmin';
 export * from './staff';
 export * from './memberProfileIds';
+export * from './setProfileUserPermissions';
+export * from './updateProfileUserPermissions';

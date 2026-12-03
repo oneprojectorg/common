@@ -6,7 +6,11 @@ import { inArray } from 'drizzle-orm';
 
 import { UnauthorizedError, ValidationError } from '../../utils/error';
 import { type AccessUser, resolveAccessUserIds } from './index';
-import { getNormalizedRoles, zonePermissionsWhere } from './utils';
+import {
+  getNormalizedDirectPermissions,
+  getNormalizedRoles,
+  zonePermissionsWhere,
+} from './utils';
 
 // Per-profile-type permission policy. Omitting a type from the record means
 // that type is NOT gated — the caller is opting into lenient pass-through
@@ -85,6 +89,7 @@ export const assertProfileTypeAccess = async ({
           },
         },
       },
+      zonePermissions: { with: { accessZone: true } },
     },
   });
 
@@ -97,6 +102,7 @@ export const assertProfileTypeAccess = async ({
       ...getNormalizedRoles(profileUser.roles, {
         profileId: profileUser.profileId,
       }),
+      ...getNormalizedDirectPermissions(profileUser.zonePermissions),
     ]);
   }
 

@@ -220,6 +220,10 @@ export {
   type AccessRoleMinimal,
 } from './services/access/schemas/accessRole';
 export {
+  profileUserPermissionsSchema,
+  type ProfileUserPermissions,
+} from './services/access/schemas/profileUserPermissions';
+export {
   organizationUserSchema,
   type OrganizationUserBase,
 } from './services/organization/schemas/organizationUser';

@@ -137,3 +137,51 @@ export const getNormalizedRoles = (
       access,
     };
   });
+
+/**
+ * Id of the synthetic {@link NormalizedRole} that carries a member's direct
+ * permissions. It is not an `access_roles.id` and never a UUID.
+ */
+export const DIRECT_PERMISSIONS_ROLE_ID = 'direct-permissions';
+export const DIRECT_PERMISSIONS_ROLE_NAME = 'Direct permissions';
+
+type DirectZonePermission = {
+  permission: number;
+  accessZone: Pick<AccessZone, 'name'>;
+};
+
+/**
+ * Normalizes the permissions granted to a profile member directly into at most
+ * one extra `NormalizedRole`, so that `checkPermission` and `collapseRoles`
+ * union them with the member's role bits. Returns no entry when no row grants a
+ * bit.
+ *
+ * Direct rows have no `profileId` and always apply to the member's own
+ * profile, so the per-profile override rules of
+ * {@link pickEffectivePermissionRows} do not apply to them.
+ */
+export const getNormalizedDirectPermissions = (
+  zonePermissions: DirectZonePermission[],
+): NormalizedRole[] => {
+  const access: Record<string, number> = {};
+
+  for (const zonePermission of zonePermissions) {
+    if (zonePermission.permission === 0) {
+      continue;
+    }
+    const zoneName = zonePermission.accessZone.name;
+    access[zoneName] = (access[zoneName] ?? 0) | zonePermission.permission;
+  }
+
+  if (Object.keys(access).length === 0) {
+    return [];
+  }
+
+  return [
+    {
+      id: DIRECT_PERMISSIONS_ROLE_ID,
+      name: DIRECT_PERMISSIONS_ROLE_NAME,
+      access,
+    },
+  ];
+};
