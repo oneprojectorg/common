@@ -2222,6 +2222,7 @@
       "phaseSaved": "Wejiga waa la keydiyay.",
       "phaseSaving": "Waa la keydinayaa…",
       "phaseUnsavedChanges": "Isbeddello aan la keydin",
+      "phaseFormIncomplete": "Magac u sii goob kasta, liis kasta oo doorashana sii laba doorasho oo buuxa",
       "discardPhaseChangesTitle": "Ma iska tuuraysaa isbeddelladaada?",
       "discardPhaseChangesDescription": "Wejigan waxaa ku jira isbeddello aadan keydin. Haddii aad hadda ka baxdo, way lumayaan.",
       "phaseNameLabel": "Magaca wejiga",

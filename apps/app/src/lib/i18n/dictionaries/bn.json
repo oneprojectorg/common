@@ -2222,6 +2222,7 @@
       "phaseSaved": "পর্যায় সংরক্ষিত হয়েছে।",
       "phaseSaving": "সংরক্ষণ করা হচ্ছে…",
       "phaseUnsavedChanges": "অসংরক্ষিত পরিবর্তন",
+      "phaseFormIncomplete": "প্রতিটি ফিল্ডের নাম দিন এবং প্রতিটি পছন্দের তালিকায় পূরণ করা দুটি পছন্দ দিন",
       "discardPhaseChangesTitle": "আপনার পরিবর্তনগুলো বাতিল করবেন?",
       "discardPhaseChangesDescription": "এই পর্যায়ে এমন পরিবর্তন আছে যা আপনি সংরক্ষণ করেননি। এখন চলে গেলে সেগুলো হারিয়ে যাবে।",
       "phaseNameLabel": "পর্যায়ের নাম",

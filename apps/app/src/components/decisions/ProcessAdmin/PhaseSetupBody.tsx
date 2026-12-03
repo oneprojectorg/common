@@ -1,7 +1,11 @@
 'use client';
 
 import type { PhaseRules } from '@op/api/encoders';
-import { type ResultsDisplay, getResultsDisplay } from '@op/common/client';
+import {
+  type ProposalTemplateSchema,
+  type ResultsDisplay,
+  getResultsDisplay,
+} from '@op/common/client';
 import {
   Card,
   CardContent,
@@ -16,20 +20,25 @@ import { useId } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { AdminEmptyState } from './AdminEmptyState';
+import { PhaseFormEditor } from './PhaseFormEditor';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
   kind,
   rules,
   savedRules,
+  form,
   disabled,
   onRulesChange,
+  onFormChange,
 }: {
   kind: AdminPhaseKind;
   rules: PhaseRules;
   savedRules: PhaseRules;
+  form: ProposalTemplateSchema | undefined;
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
+  onFormChange: (form: ProposalTemplateSchema) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const titleId = useId();
@@ -46,8 +55,10 @@ export function PhaseSetupBody({
           titleId={titleId}
           rules={rules}
           savedRules={savedRules}
+          form={form}
           disabled={disabled}
           onRulesChange={onRulesChange}
+          onFormChange={onFormChange}
         />
       </CardContent>
     </Card>
@@ -59,15 +70,19 @@ function PhaseSetupContent({
   titleId,
   rules,
   savedRules,
+  form,
   disabled,
   onRulesChange,
+  onFormChange,
 }: {
   kind: AdminPhaseKind;
   titleId: string;
   rules: PhaseRules;
   savedRules: PhaseRules;
+  form: ProposalTemplateSchema | undefined;
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
+  onFormChange: (form: ProposalTemplateSchema) => void;
 }) {
   switch (kind) {
     case 'Results':
@@ -83,6 +98,13 @@ function PhaseSetupContent({
     case 'Vote':
       return <PhaseVotingSetup />;
     case 'Collect':
+      return (
+        <PhaseFormEditor
+          form={form}
+          disabled={disabled}
+          onFormChange={onFormChange}
+        />
+      );
     case 'Develop':
     case 'Review':
       return <SetupComingLater />;

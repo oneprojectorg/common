@@ -1,6 +1,7 @@
 'use client';
 
 import type { DecisionPhase, PhaseRules } from '@op/api/encoders';
+import type { ProposalTemplateSchema } from '@op/common/client';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
@@ -15,6 +16,8 @@ interface PhaseFields {
   name: string;
   window: PhaseWindow;
   rules: PhaseRules;
+  /** The form participants fill in. A phase without its own shows the decision's. */
+  form: ProposalTemplateSchema | undefined;
 }
 
 type PhaseField = keyof PhaseFields;
@@ -22,7 +25,7 @@ type PhaseField = keyof PhaseFields;
 /** `rules` holds only the edited rules, laid over the latest saved ones, so a rule saved elsewhere still shows. */
 type PhaseDraft = Partial<PhaseFields>;
 
-const PHASE_FIELDS: PhaseField[] = ['name', 'window', 'rules'];
+const PHASE_FIELDS: PhaseField[] = ['name', 'window', 'rules', 'form'];
 
 const NO_DRAFT: PhaseDraft = {};
 
@@ -53,10 +56,12 @@ export const usePhaseDraftStore = create<{
 export function usePhaseDraft({
   slug,
   phase,
+  decisionForm,
   canEdit,
 }: {
   slug: string;
   phase: DecisionPhase;
+  decisionForm?: ProposalTemplateSchema;
   canEdit: boolean;
 }) {
   const savePhase = useSavePhase(slug);
@@ -70,7 +75,7 @@ export function usePhaseDraft({
       key,
       update(usePhaseDraftStore.getState().drafts[key] ?? NO_DRAFT),
     );
-  const saved = getPhaseFields(phase);
+  const saved = getPhaseFields(phase, decisionForm);
   const storedValues = applyDraft(saved, stored);
 
   // A field or rule the server already holds, or one hidden by a lock, would later mask an edit made elsewhere.
@@ -133,10 +138,15 @@ export function usePhaseDraft({
       .mutateAsync({
         phaseId: rowId,
         ...('name' in sentDraft && { name: edited.name }),
-        ...(('window' in sentDraft || 'rules' in sentDraft) && {
+        ...(('window' in sentDraft ||
+          'rules' in sentDraft ||
+          'form' in sentDraft) && {
           data: {
             ...('window' in sentDraft && edited.window),
             ...('rules' in sentDraft && { rules: edited.rules }),
+            ...('form' in sentDraft && {
+              proposalTemplate: edited.form ?? null,
+            }),
           },
         }),
       })
@@ -158,6 +168,8 @@ export function usePhaseDraft({
     setName: (name: string) => updateDraft((current) => ({ ...current, name })),
     setWindow: (window: PhaseWindow) =>
       updateDraft((current) => ({ ...current, window })),
+    setForm: (form: ProposalTemplateSchema) =>
+      updateDraft((current) => ({ ...current, form })),
     editRules: (patch: PhaseRules) =>
       updateDraft((current) => ({
         ...current,
@@ -185,11 +197,15 @@ function withEntry<Value>(
   return next;
 }
 
-function getPhaseFields(phase: DecisionPhase): PhaseFields {
+function getPhaseFields(
+  phase: DecisionPhase,
+  decisionForm: ProposalTemplateSchema | undefined,
+): PhaseFields {
   return {
     name: phase.name ?? '',
     window: { startDate: phase.startDate, endDate: phase.endDate },
     rules: phase.rules ?? {},
+    form: phase.proposalTemplate ?? decisionForm,
   };
 }
 
@@ -198,6 +214,7 @@ function applyDraft(saved: PhaseFields, draft: PhaseDraft): PhaseFields {
     name: draft.name ?? saved.name,
     window: draft.window ?? saved.window,
     rules: draft.rules ? mergeRules(saved.rules, draft.rules) : saved.rules,
+    form: draft.form ?? saved.form,
   };
 }
 

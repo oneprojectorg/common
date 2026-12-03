@@ -59,6 +59,8 @@ interface FieldCardProps {
   onChangeFieldType?: (fieldId: string, newType: FieldType) => void;
   /** Types this card can't switch to (e.g. a single-instance type already in use). */
   disabledTypes?: FieldType[];
+  /** The types the type select offers; every type when left out. */
+  fieldTypes?: FieldType[];
   isNew?: boolean;
   onNewComplete?: (fieldId: string) => void;
 }
@@ -91,6 +93,7 @@ export function FieldCard({
   onUpdateJsonSchema,
   onChangeFieldType,
   disabledTypes,
+  fieldTypes,
   isNew,
   onNewComplete,
 }: FieldCardProps) {
@@ -117,8 +120,11 @@ export function FieldCard({
 
   // value → label map so base-ui `SelectValue` shows the type label, not the
   // raw stored type key.
+  const typeOptions = fieldTypes
+    ? FIELD_TYPE_OPTIONS.filter((opt) => fieldTypes.includes(opt.type))
+    : FIELD_TYPE_OPTIONS;
   const typeItems = Object.fromEntries(
-    FIELD_TYPE_OPTIONS.map((opt) => [opt.type, t(opt.labelKey)]),
+    typeOptions.map((opt) => [opt.type, t(opt.labelKey)]),
   );
 
   // Only trigger validation when focus leaves the card entirely,
@@ -197,7 +203,7 @@ export function FieldCard({
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  {FIELD_TYPE_OPTIONS.map((opt) => (
+                  {typeOptions.map((opt) => (
                     <SelectItem
                       key={opt.type}
                       value={opt.type}
