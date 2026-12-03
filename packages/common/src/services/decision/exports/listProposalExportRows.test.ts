@@ -163,6 +163,8 @@ describe.concurrent('listProposalExportRows', () => {
     }
 
     return {
+      testData,
+      instanceId,
       listRows,
       developed,
       olderSource,
@@ -198,8 +200,10 @@ describe.concurrent('listProposalExportRows', () => {
         hasSubmittedReview: true,
         sources: [
           {
-            id: olderSource.id,
-            profileId: olderSource.profileId,
+            proposal: expect.objectContaining({
+              id: olderSource.id,
+              profileId: olderSource.profileId,
+            }),
             reviews: [
               {
                 phaseId: 'voting',
@@ -211,14 +215,54 @@ describe.concurrent('listProposalExportRows', () => {
             hasSubmittedReview: true,
           },
           {
-            id: newerSource.id,
-            profileId: newerSource.profileId,
+            proposal: expect.objectContaining({
+              id: newerSource.id,
+              profileId: newerSource.profileId,
+            }),
             reviews: [],
             hasSubmittedReview: false,
           },
         ],
       },
     ]);
+  });
+
+  it('reads each source as a full proposal, also when the instance has moved on from the phase it was listed in', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, instanceId, developed, olderSource, newerSource } =
+      await createDevelopedProposal({ task, onTestFinished });
+    await testData.setCurrentPhase(instanceId, 'voting');
+
+    const result = await listProposalExportRows({
+      processInstanceId: instanceId,
+      proposals: [toProposalForExport(developed)],
+    });
+
+    expect(
+      result.rows.flatMap((row) =>
+        row.sources.map((source) => ({
+          id: source.proposal.id,
+          profileId: source.proposal.profileId,
+          title: source.proposal.profile?.name,
+          status: source.proposal.status,
+          hasSubmitter: Boolean(source.proposal.submittedBy?.name),
+          hasTemplate: Boolean(source.proposal.proposalTemplate),
+          hasProposalData: Boolean(source.proposal.proposalData),
+        })),
+      ),
+    ).toEqual(
+      [olderSource, newerSource].map((source) => ({
+        id: source.id,
+        profileId: source.profileId,
+        title: 'Community Garden Expansion',
+        status: 'submitted',
+        hasSubmitter: true,
+        hasTemplate: true,
+        hasProposalData: true,
+      })),
+    );
   });
 
   it('gives a developed proposal no entry for a taken-down source, so neither its link nor its answers are exported', async ({
@@ -232,7 +276,9 @@ describe.concurrent('listProposalExportRows', () => {
     const result = await listRows();
 
     expect(
-      result.rows.flatMap((row) => row.sources.map((source) => source.id)),
+      result.rows.flatMap((row) =>
+        row.sources.map((source) => source.proposal.id),
+      ),
     ).toEqual([newerSource.id]);
     expect(listReviewPhaseIds(result)).toEqual([['review'], []]);
   });
