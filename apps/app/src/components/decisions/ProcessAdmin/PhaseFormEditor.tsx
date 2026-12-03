@@ -1,6 +1,5 @@
 'use client';
 
-import { buildCategorySchema } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { CollapsibleConfigCard } from '@op/sense/CollapsibleConfigCard';
 import {
@@ -37,6 +36,7 @@ import {
   type ProposalTemplateSchema,
   BUDGET_FIELD_KEY,
   CATEGORY_FIELD_KEY,
+  addCategoryField,
   addField,
   changeFieldType,
   createFieldId,
@@ -51,11 +51,12 @@ import {
   removeField,
   renameField,
   reorderFields,
+  setCategoryOptions,
   setFieldRequired,
   updateFieldDescription,
   updateFieldLabel,
 } from '../proposalTemplate';
-import { addProperty, updateProperty } from '../templateUtils';
+import { updateProperty } from '../templateUtils';
 import { CategoryFieldCard } from './CategoryFieldCard';
 
 const FORM_FIELD_TYPES: FieldType[] = [
@@ -131,35 +132,11 @@ export function PhaseFormEditor({
   };
 
   const addCategory = () => {
-    const { labels, allowMultiple, requireSelection } = categorySettings;
-    const schema = buildCategorySchema(labels.length > 0 ? labels : [''], {
-      allowMultipleCategories: allowMultiple,
-      requireCategorySelection: requireSelection,
-    });
-    edit((current) => {
-      const added = addProperty(current, CATEGORY_FIELD_KEY, {
-        ...schema,
-        title: t('decisions.categoryLabel'),
-      });
-      return requireSelection
-        ? setFieldRequired(added, CATEGORY_FIELD_KEY, true)
-        : added;
-    });
+    edit((current) =>
+      addCategoryField(current, categorySettings, t('decisions.categoryLabel')),
+    );
     setExpandedIds((current) => withMember(current, CATEGORY_FIELD_KEY, true));
   };
-
-  const setCategoryOptions = (labels: string[]) =>
-    edit((current) =>
-      updateProperty(current, CATEGORY_FIELD_KEY, (schema) =>
-        buildCategorySchema(labels, {
-          allowMultipleCategories: categorySettings.allowMultiple,
-          requireCategorySelection: (current.required ?? []).includes(
-            CATEGORY_FIELD_KEY,
-          ),
-          existing: { ...schema },
-        }),
-      ),
-    );
 
   const remove = (id: string) => {
     edit((current) => removeField(current, id));
@@ -283,7 +260,15 @@ export function PhaseFormEditor({
                       withMember(current, field.id, true),
                     )
                   }
-                  onOptionsChange={setCategoryOptions}
+                  onOptionsChange={(labels) =>
+                    edit((current) =>
+                      setCategoryOptions(
+                        current,
+                        labels,
+                        categorySettings.allowMultiple,
+                      ),
+                    )
+                  }
                   onRemove={() => remove(field.id)}
                 />
               ) : (

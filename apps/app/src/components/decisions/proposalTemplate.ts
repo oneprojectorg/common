@@ -508,6 +508,39 @@ export function renameField(
   return renameProperty(template, fromId, toId);
 }
 
+/** Adds the category with the process's choices, or one empty choice to fill in when it has none. */
+export function addCategoryField(
+  template: ProposalTemplateSchema,
+  settings: {
+    labels: string[];
+    allowMultiple: boolean;
+    requireSelection: boolean;
+  },
+  title: string,
+): ProposalTemplateSchema {
+  const added = addProperty(template, CATEGORY_FIELD_KEY, { title });
+  return setCategoryOptions(
+    setPropertyRequired(added, CATEGORY_FIELD_KEY, settings.requireSelection),
+    settings.labels.length > 0 ? settings.labels : [''],
+    settings.allowMultiple,
+  );
+}
+
+/** Replaces the category's choices, keeping its title, description and whether it is required. */
+export function setCategoryOptions(
+  template: ProposalTemplateSchema,
+  labels: string[],
+  allowMultiple: boolean,
+): ProposalTemplateSchema {
+  return updateProperty(template, CATEGORY_FIELD_KEY, (schema) =>
+    buildCategorySchema(labels, {
+      allowMultipleCategories: allowMultiple,
+      requireCategorySelection: isFieldRequired(template, CATEGORY_FIELD_KEY),
+      existing: { ...schema },
+    }),
+  );
+}
+
 export function setFieldRequired(
   template: ProposalTemplateSchema,
   fieldId: string,
@@ -619,7 +652,7 @@ export function ensureLockedFields(
   const hasCategories = (options.categories ?? []).length > 0;
   if (hasCategories) {
     const categoryLabels = (options.categories ?? []).map((c) => c.label);
-    const existing = getFieldSchema(result, 'category');
+    const existing = getFieldSchema(result, CATEGORY_FIELD_KEY);
     const categorySchema = buildCategorySchema(categoryLabels, {
       allowMultipleCategories: options.allowMultipleCategories,
       requireCategorySelection: options.requireCategorySelection,
@@ -636,7 +669,7 @@ export function ensureLockedFields(
         category: categorySchema,
       },
     };
-  } else if (getFieldSchema(result, 'category')) {
+  } else if (getFieldSchema(result, CATEGORY_FIELD_KEY)) {
     const { category: _, ...restProps } = result.properties ?? {};
     result = { ...result, properties: restProps };
   }
@@ -673,9 +706,9 @@ export function ensureLockedFields(
   const currentRequired = new Set(result.required ?? []);
   currentRequired.add('title');
   if (properties.category && options.requireCategorySelection) {
-    currentRequired.add('category');
+    currentRequired.add(CATEGORY_FIELD_KEY);
   } else {
-    currentRequired.delete('category');
+    currentRequired.delete(CATEGORY_FIELD_KEY);
   }
   // The location field is always required when present
   if (properties[LOCATION_FIELD_KEY]) {
