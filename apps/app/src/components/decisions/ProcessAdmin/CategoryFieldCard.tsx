@@ -9,8 +9,8 @@ import { LuTrash2 } from 'react-icons/lu';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
-import { FieldConfigDropdownOptions } from '../ProcessBuilder/stepContent/template/FieldConfigDropdown';
 import type { FieldView } from '../proposalTemplate';
+import { AdminChoicesEditor } from './AdminChoicesEditor';
 
 export function CategoryFieldCard({
   field,
@@ -72,12 +72,10 @@ export function CategoryFieldCard({
         })}
         className={cn(errors.length > 0 && 'border-destructive')}
       >
-        <FieldConfigDropdownOptions
-          initialOptions={field.options}
-          minOptions={0}
-          onOptionsChange={(options) =>
-            onOptionsChange(options.map((option) => option.value))
-          }
+        <AdminChoicesEditor
+          initialChoices={field.options.map((option) => option.value)}
+          minChoices={0}
+          onChange={onOptionsChange}
         />
         <div className="flex justify-end border-t pt-4">
           <Button variant="destructive" size="sm" onClick={onRemove}>

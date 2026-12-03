@@ -2214,6 +2214,8 @@
       "phaseFormLaunched": "Ez az űrlap a folyamat elindítása után nem módosítható.",
       "phaseFormNotFound": "Nem található űrlap",
       "phaseFormStart": "Űrlap létrehozása",
+      "fieldChoices": "Választási lehetőségek",
+      "fieldRemoveChoice": "{number}. lehetőség eltávolítása",
       "discardPhaseChangesTitle": "Elveti a módosításait?",
       "discardPhaseChangesDescription": "Ebben a szakaszban nem mentett módosítások vannak. Ha most kilép, elvesznek.",
       "phaseNameLabel": "Fázis neve",

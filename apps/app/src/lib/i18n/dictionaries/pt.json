@@ -2214,6 +2214,8 @@
       "phaseFormLaunched": "Este formulário não pode ser alterado depois que o processo é lançado.",
       "phaseFormNotFound": "Nenhum formulário encontrado",
       "phaseFormStart": "Criar um formulário",
+      "fieldChoices": "Opções",
+      "fieldRemoveChoice": "Remover a opção {number}",
       "discardPhaseChangesTitle": "Descartar suas alterações?",
       "discardPhaseChangesDescription": "Esta fase tem alterações que você não salvou. Se sair agora, elas serão perdidas.",
       "phaseNameLabel": "Nome da fase",

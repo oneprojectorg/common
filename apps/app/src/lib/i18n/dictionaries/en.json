@@ -2214,6 +2214,8 @@
       "phaseFormLaunched": "This form can't be changed after the process launches.",
       "phaseFormNotFound": "No form found",
       "phaseFormStart": "Start a form",
+      "fieldChoices": "Choices",
+      "fieldRemoveChoice": "Remove option {number}",
       "discardPhaseChangesTitle": "Discard your changes?",
       "discardPhaseChangesDescription": "This phase has edits you haven’t saved. Leaving now throws them away.",
       "phaseNameLabel": "Phase name",

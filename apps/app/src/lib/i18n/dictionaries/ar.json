@@ -2214,6 +2214,8 @@
       "phaseFormLaunched": "لا يمكن تغيير هذا النموذج بعد إطلاق العملية.",
       "phaseFormNotFound": "لم يُعثر على نموذج",
       "phaseFormStart": "إنشاء نموذج",
+      "fieldChoices": "الخيارات",
+      "fieldRemoveChoice": "إزالة الخيار {number}",
       "discardPhaseChangesTitle": "هل تريد تجاهل تغييراتك؟",
       "discardPhaseChangesDescription": "في هذه المرحلة تعديلات لم تحفظها. إذا غادرت الآن فستفقدها.",
       "phaseNameLabel": "اسم المرحلة",

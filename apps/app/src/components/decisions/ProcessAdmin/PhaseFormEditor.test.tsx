@@ -549,7 +549,7 @@ describe('PhaseFormEditor', () => {
       target: { value: 'Parks and trails' },
     });
     const [, removeHousing] = screen.getAllByRole('button', {
-      name: 'Remove option',
+      name: /^Remove option/,
     });
     expect(removeHousing).toBeDefined();
     if (removeHousing) {
@@ -651,7 +651,7 @@ describe('PhaseFormEditor', () => {
     });
 
     addField('Category');
-    fireEvent.click(screen.getByRole('button', { name: 'Remove option' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Remove option/ }));
     fireEvent.blur(screen.getByRole('button', { name: 'Add option' }));
 
     expect(screen.getByText('Add at least one category')).toBeTruthy();
