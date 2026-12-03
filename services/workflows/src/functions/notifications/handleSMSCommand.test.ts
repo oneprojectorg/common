@@ -424,9 +424,7 @@ describe('handleSMSCommand against the database', () => {
     });
 
     expect(result).toEqual({ message: 'help sent' });
-    expect(recordedSms.map((sms) => sms.body)).toEqual([
-      SMS_COMMAND_HELP_MESSAGE,
-    ]);
+    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
     await expect(
       getUserLocale({ authUserId: account.authUserId }),
     ).resolves.toBe('ar');
