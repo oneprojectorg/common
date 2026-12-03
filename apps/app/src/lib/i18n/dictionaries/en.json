@@ -2157,7 +2157,7 @@
       "launchAction": "Launch process",
       "launchBlockedNoPhases": "Add a phase before launching.",
       "launchBlockedFirstPhase": "Finish setting up the first phase before launching.",
-      "launchDialogDescription": "Once launched, people can find the process and take part as each phase opens. You can keep editing it after launch.",
+      "launchDialogDescription": "Once launched, the process goes live and people can take part as each phase opens. You can keep editing it after launch.",
       "launchConfirmAction": "Launch",
       "launchSucceeded": "Your process is live.",
       "saveAndExitAction": "Save and exit",

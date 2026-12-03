@@ -2157,7 +2157,7 @@
       "launchAction": "Lanzar proceso",
       "launchBlockedNoPhases": "Añade una fase antes de lanzar.",
       "launchBlockedFirstPhase": "Termina de configurar la primera fase antes de lanzar.",
-      "launchDialogDescription": "Una vez lanzado, la gente podrá encontrar el proceso y participar a medida que se abra cada fase. Podrás seguir editándolo después del lanzamiento.",
+      "launchDialogDescription": "Una vez lanzado, el proceso estará activo y la gente podrá participar a medida que se abra cada fase. Podrás seguir editándolo después del lanzamiento.",
       "launchConfirmAction": "Lanzar",
       "launchSucceeded": "Tu proceso ya está activo.",
       "saveAndExitAction": "Guardar y salir",
