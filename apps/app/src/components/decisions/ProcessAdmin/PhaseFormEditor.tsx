@@ -31,11 +31,13 @@ import {
   type ProposalTemplateSchema,
   addField,
   changeFieldType,
+  createFieldId,
+  ensureTitleField,
+  getEditableFields,
   getField,
   getFieldErrors,
   getFieldOrder,
   getFieldSchema,
-  getFields,
   removeField,
   reorderFields,
   setFieldRequired,
@@ -70,15 +72,16 @@ export function PhaseFormEditor({
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
   const requiredLabel = t('decisions.processBuilder.requiredLabel');
   const optionalLabel = t('decisions.processBuilder.optionalLabel');
+  const untitledLabel = t('decisions.processBuilder.untitledField');
 
   const edit = (
     update: (current: ProposalTemplateSchema) => ProposalTemplateSchema,
-  ) => onFormChange(withTitleField(update(form), titleLabel));
+  ) => onFormChange(ensureTitleField(update(form), titleLabel));
 
   const add = (type: FieldType) => {
-    const id = crypto.randomUUID().slice(0, 8);
+    const id = createFieldId();
     edit((current) => addField(current, id, type, ''));
-    setExpandedIds((current) => new Set(current).add(id));
+    setExpandedIds((current) => withMember(current, id, true));
     setNewFieldId(id);
   };
 
@@ -103,26 +106,6 @@ export function PhaseFormEditor({
         : withoutKey(current, id);
     });
 
-  if (disabled) {
-    return (
-      <div className="flex flex-col gap-3">
-        <CollapsibleConfigCard
-          label={titleLabel}
-          badgeLabel={requiredLabel}
-          locked
-        />
-        {fields.map((field) => (
-          <CollapsibleConfigCard
-            key={field.id}
-            label={field.label || t('decisions.processBuilder.untitledField')}
-            badgeLabel={field.required ? requiredLabel : optionalLabel}
-            locked
-          />
-        ))}
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col gap-3">
       <CollapsibleConfigCard
@@ -130,120 +113,114 @@ export function PhaseFormEditor({
         badgeLabel={requiredLabel}
         locked
       />
-      <Sortable
-        items={fields}
-        onChange={reorder}
-        dragTrigger="handle"
-        getItemLabel={(field) =>
-          field.label || t('decisions.processBuilder.untitledField')
-        }
-        className="gap-3"
-        renderDragPreview={([field]) =>
-          field ? <FieldCardDragPreview field={field} /> : null
-        }
-        renderDropIndicator={FieldCardDropIndicator}
-        aria-label={t('decisions.processBuilder.formFieldsHeading')}
-      >
-        {(field, controls) => (
-          <FieldCard
-            field={field}
-            fieldSchema={getFieldSchema(form, field.id) ?? {}}
-            errors={errors.get(field.id)}
-            controls={controls}
-            fieldTypes={FORM_FIELD_TYPES}
-            isExpanded={expandedIds.has(field.id)}
-            onExpandedChange={(isExpanded) =>
-              setExpandedIds((current) => {
-                const next = new Set(current);
-                if (isExpanded) {
-                  next.add(field.id);
-                } else {
-                  next.delete(field.id);
-                }
-                return next;
-              })
-            }
-            isNew={field.id === newFieldId}
-            onNewComplete={() => setNewFieldId(null)}
-            onBlur={check}
-            onRemove={remove}
-            onUpdateLabel={(id, label) =>
-              edit((current) => updateFieldLabel(current, id, label))
-            }
-            onUpdateDescription={(id, description) =>
-              edit((current) =>
-                updateFieldDescription(current, id, description || undefined),
-              )
-            }
-            onUpdateRequired={(id, isRequired) =>
-              edit((current) => setFieldRequired(current, id, isRequired))
-            }
-            onUpdateJsonSchema={(id, updates) =>
-              edit((current) =>
-                updateProperty(current, id, (schema) => ({
-                  ...schema,
-                  ...updates,
-                })),
-              )
-            }
-            onChangeFieldType={(id, type) =>
-              edit((current) => changeFieldType(current, id, type))
-            }
+      {disabled ? (
+        fields.map((field) => (
+          <CollapsibleConfigCard
+            key={field.id}
+            label={field.label || untitledLabel}
+            badgeLabel={field.required ? requiredLabel : optionalLabel}
+            locked
           />
-        )}
-      </Sortable>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button variant="outline" className="w-full">
-              <LuPlus aria-hidden />
-              {t('decisions.processBuilder.addFieldAction')}
-            </Button>
-          }
-        />
-        <DropdownMenuContent>
-          {FORM_FIELD_TYPES.map((type) => {
-            const Icon = getFieldIcon(type);
-            return (
-              <DropdownMenuItem key={type} onClick={() => add(type)}>
-                <Icon aria-hidden />
-                {t(getFieldLabelKey(type))}
-              </DropdownMenuItem>
-            );
-          })}
-        </DropdownMenuContent>
-      </DropdownMenu>
+        ))
+      ) : (
+        <>
+          <Sortable
+            items={fields}
+            onChange={reorder}
+            dragTrigger="handle"
+            getItemLabel={(field) => field.label || untitledLabel}
+            className="gap-3"
+            renderDragPreview={([field]) =>
+              field ? <FieldCardDragPreview field={field} /> : null
+            }
+            renderDropIndicator={FieldCardDropIndicator}
+            aria-label={t('decisions.processBuilder.formFieldsHeading')}
+          >
+            {(field, controls) => (
+              <FieldCard
+                field={field}
+                fieldSchema={getFieldSchema(form, field.id) ?? {}}
+                errors={errors.get(field.id)}
+                controls={controls}
+                fieldTypes={FORM_FIELD_TYPES}
+                isExpanded={expandedIds.has(field.id)}
+                onExpandedChange={(isExpanded) =>
+                  setExpandedIds((current) =>
+                    withMember(current, field.id, isExpanded),
+                  )
+                }
+                isNew={field.id === newFieldId}
+                onNewComplete={() => setNewFieldId(null)}
+                onBlur={check}
+                onRemove={remove}
+                onUpdateLabel={(id, label) =>
+                  edit((current) => updateFieldLabel(current, id, label))
+                }
+                onUpdateDescription={(id, description) =>
+                  edit((current) =>
+                    updateFieldDescription(
+                      current,
+                      id,
+                      description || undefined,
+                    ),
+                  )
+                }
+                onUpdateRequired={(id, isRequired) =>
+                  edit((current) => setFieldRequired(current, id, isRequired))
+                }
+                onUpdateJsonSchema={(id, updates) =>
+                  edit((current) =>
+                    updateProperty(current, id, (schema) => ({
+                      ...schema,
+                      ...updates,
+                    })),
+                  )
+                }
+                onChangeFieldType={(id, type) =>
+                  edit((current) => changeFieldType(current, id, type))
+                }
+              />
+            )}
+          </Sortable>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button variant="outline" className="w-full">
+                  <LuPlus aria-hidden />
+                  {t('decisions.processBuilder.addFieldAction')}
+                </Button>
+              }
+            />
+            <DropdownMenuContent>
+              {FORM_FIELD_TYPES.map((type) => {
+                const Icon = getFieldIcon(type);
+                return (
+                  <DropdownMenuItem key={type} onClick={() => add(type)}>
+                    <Icon aria-hidden />
+                    {t(getFieldLabelKey(type))}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      )}
     </div>
   );
 }
 
-/** True when a field lacks a name or usable choices, so the form is not ready to save. */
-export function hasFormErrors(form: ProposalTemplateSchema | undefined) {
-  return form
-    ? getEditableFields(form).some((field) => getFieldErrors(field).length > 0)
-    : false;
-}
-
-function getEditableFields(form: ProposalTemplateSchema): FieldView[] {
-  return getFields(form).filter((field) => !SYSTEM_FIELD_KEYS.has(field.id));
-}
-
-function withTitleField(
-  form: ProposalTemplateSchema,
-  label: string,
-): ProposalTemplateSchema {
-  if (form.properties?.title) {
-    return form;
+function withMember(
+  members: ReadonlySet<string>,
+  member: string,
+  isMember: boolean,
+): ReadonlySet<string> {
+  const next = new Set(members);
+  if (isMember) {
+    next.add(member);
+  } else {
+    next.delete(member);
   }
-  return {
-    ...form,
-    properties: {
-      title: { type: 'string', title: label, 'x-format': 'short-text' },
-      ...form.properties,
-    },
-    'x-field-order': ['title', ...getFieldOrder(form)],
-    required: ['title', ...(form.required ?? [])],
-  };
+  return next;
 }
 
 function withoutKey<Value>(

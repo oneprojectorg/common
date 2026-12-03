@@ -26,8 +26,8 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
+import { hasFieldErrors } from '../proposalTemplate';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
-import { hasFormErrors } from './PhaseFormEditor';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhasePeopleCard } from './PhasePeopleCard';
 import { PhaseReviewersCard } from './PhaseReviewersCard';
@@ -181,7 +181,9 @@ function PhaseEditor({
   const canEdit = !isLocked && phase.id !== null;
   const draft = usePhaseDraft({ slug, phase, decisionForm, canEdit });
   const isFormIncomplete =
-    kind === 'Collect' && hasFormErrors(draft.values.form);
+    kind === 'Collect' &&
+    draft.values.form !== undefined &&
+    hasFieldErrors(draft.values.form);
   const people = usePhaseInvitees({
     processInstanceId,
     phaseId: phase.phaseId,
