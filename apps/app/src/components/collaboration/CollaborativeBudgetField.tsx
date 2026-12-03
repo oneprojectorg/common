@@ -21,6 +21,8 @@ interface CollaborativeBudgetFieldProps {
   maxAmount?: number;
   initialValue?: BudgetData | null;
   onChange?: (budget: BudgetData | null) => void;
+  /** The shared-doc fragment the amount is stored in: the field's template key. */
+  fragmentName: string;
 }
 
 /**
@@ -39,6 +41,7 @@ export function CollaborativeBudgetField({
   maxAmount,
   initialValue = null,
   onChange,
+  fragmentName,
 }: CollaborativeBudgetFieldProps) {
   const t = useTranslations();
   const { ydoc } = useCollaborativeDoc();
@@ -50,7 +53,7 @@ export function CollaborativeBudgetField({
 
   const [budgetText, setBudgetText] = useCollaborativeFragment(
     ydoc,
-    'budget',
+    fragmentName,
     initialBudgetValue ? JSON.stringify(initialBudgetValue) : '',
   );
 

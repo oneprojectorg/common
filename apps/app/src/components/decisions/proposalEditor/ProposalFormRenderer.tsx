@@ -260,6 +260,7 @@ function renderField(
         maxAmount={schema.maximum}
         initialValue={key === 'budget' ? draft.budget : null}
         onChange={(value) => onFieldChange(key, value)}
+        fragmentName={key}
       />
     );
   }
