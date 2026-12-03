@@ -27,7 +27,7 @@ export function DevelopAdminExportAction({
   phaseId,
 }: {
   processInstanceId: string;
-  phaseId: string | undefined;
+  phaseId: string;
 }) {
   const t = useTranslations();
   const exportEnabled = useFeatureFlag('export-feature') ?? false;

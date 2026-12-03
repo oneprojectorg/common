@@ -101,6 +101,7 @@ export function ReviewAllProposalsList({
         <Suspense fallback={<ReviewAllProposalsSkeleton />}>
           <ReviewAllProposalsLoader
             processInstanceId={processInstanceId}
+            phaseId={currentPhase.phaseId}
             decisionSlug={decisionSlug}
             canExport={Boolean(access?.admin)}
             opensInSheet={Boolean(access?.admin)}
@@ -123,6 +124,7 @@ function ReviewAllProposalsSkeleton() {
 
 interface ReviewAllProposalsLoaderProps {
   processInstanceId: string;
+  phaseId: string;
   decisionSlug: string;
   canExport: boolean;
   opensInSheet: boolean;
@@ -176,6 +178,7 @@ function ReviewAllProposalsLoader(props: ReviewAllProposalsLoaderProps) {
 
 function ReviewAllProposalsContent({
   processInstanceId,
+  phaseId,
   decisionSlug,
   canExport,
   opensInSheet,
@@ -270,6 +273,7 @@ function ReviewAllProposalsContent({
             <FilterBarActions>
               <ReviewProposalsExportAction
                 processInstanceId={processInstanceId}
+                phaseId={phaseId}
                 proposalCount={totalProposalCount}
               />
             </FilterBarActions>

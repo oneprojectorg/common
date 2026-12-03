@@ -18,8 +18,8 @@ import type { ExportProposalsRunState } from './useExportProposalsRun';
 
 interface ExportProposalsDialogFlowProps {
   processInstanceId: string;
-  /** The phase whose template lists the fields. Omit for the current phase. */
-  phaseId?: string;
+  /** The phase whose template lists the fields. */
+  phaseId: string;
   triggerLabel: string;
   isTriggerDisabled?: boolean;
   /** Held by the caller, so the run survives a close of the dialog. */

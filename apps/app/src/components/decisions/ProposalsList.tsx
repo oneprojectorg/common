@@ -635,10 +635,11 @@ const ProposalsListContent = ({
           leadingSelect={leadingSelect}
         >
           {viewSwitch}
-          {canExportProposals && (
+          {canExportProposals && instance.currentStateId && (
             <FilterBarActions>
               <PhaseProposalsExportAction
                 processInstanceId={queryParams.processInstanceId}
+                phaseId={instance.currentStateId}
                 proposalCount={totalProposalCount}
               />
             </FilterBarActions>

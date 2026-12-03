@@ -20,8 +20,8 @@ import { useListedProposalExportFields } from './useListedProposalExportFields';
 
 interface ExportProposalDetailsFieldSuspenseProps {
   processInstanceId: string;
-  /** The phase whose template lists the fields. Omit for the current phase. */
-  phaseId?: string;
+  /** The phase whose template lists the fields. */
+  phaseId: string;
   value: ProposalExportFieldsChoice;
   onValueChange: (value: ProposalExportFieldsChoice) => void;
   /** Counted while the value is `chosen`. */

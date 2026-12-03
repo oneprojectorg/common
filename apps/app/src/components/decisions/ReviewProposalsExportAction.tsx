@@ -19,12 +19,14 @@ import { useIsPhaseExportEmpty } from './useIsPhaseExportEmpty';
 
 interface ReviewProposalsExportActionProps {
   processInstanceId: string;
+  phaseId: string;
   /** The phase's proposals, unfiltered: the export ignores the list's filters. */
   proposalCount: number;
 }
 
 export const ReviewProposalsExportAction = ({
   processInstanceId,
+  phaseId,
   proposalCount,
 }: ReviewProposalsExportActionProps) => {
   const t = useTranslations('decisions.proposals');
@@ -45,6 +47,7 @@ export const ReviewProposalsExportAction = ({
   return (
     <ExportProposalsDialogFlow
       processInstanceId={processInstanceId}
+      phaseId={phaseId}
       // "Export all", not a bare "Export": beside an active filter, "Export"
       // would read as exporting that selection.
       triggerLabel={t('exportAllAction')}
@@ -60,6 +63,7 @@ export const ReviewProposalsExportAction = ({
     >
       <ExportProposalDetailsFieldSuspense
         processInstanceId={processInstanceId}
+        phaseId={phaseId}
         value={selection.proposalFieldsChoice}
         onValueChange={(proposalFieldsChoice) =>
           setSelection({ ...selection, proposalFieldsChoice })

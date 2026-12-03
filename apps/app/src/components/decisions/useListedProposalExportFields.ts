@@ -13,13 +13,13 @@ export function useListedProposalExportFields({
   phaseId,
 }: {
   processInstanceId: string;
-  phaseId?: string;
+  phaseId: string;
 }): ListedProposalExportField[] {
-  const [{ proposalTemplate }] =
-    trpc.decision.getPhaseProposalTemplate.useSuspenseQuery({
-      processInstanceId,
-      phaseId,
-    });
+  const [{ formSchemas }] = trpc.decision.getPhaseFormSchemas.useSuspenseQuery({
+    processInstanceId,
+    phaseId,
+    type: 'proposal',
+  });
 
-  return getListedProposalExportFields(proposalTemplate);
+  return getListedProposalExportFields(formSchemas[0]?.schema ?? null);
 }

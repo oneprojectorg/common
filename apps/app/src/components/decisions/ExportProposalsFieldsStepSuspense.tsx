@@ -38,7 +38,7 @@ import { useListedProposalExportFields } from './useListedProposalExportFields';
 
 interface ExportProposalsFieldsStepSuspenseProps {
   processInstanceId: string;
-  phaseId?: string;
+  phaseId: string;
   run: ExportProposalsRunState;
   chosenKeys: ReadonlySet<string>;
   onChosenKeysChange: (chosenKeys: ReadonlySet<string>) => void;
