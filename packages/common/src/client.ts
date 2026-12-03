@@ -27,7 +27,9 @@ export {
 } from './services/decision/schemas/instance';
 export {
   getPhaseFormSchemasInputSchema,
+  phaseFormSchemaInputSchema,
   type GetPhaseFormSchemasInput,
+  type PhaseFormSchemaInput,
 } from './services/decision/schemas/phaseFormSchemas';
 // Re-exported from the decision utils so client components can resolve
 // phase-level settings without pulling in the server-only utils barrel.

@@ -10,6 +10,7 @@ import {
   getPhaseFormSchemasInputSchema,
   instanceOptionalPhaseRefSchema,
   paginated,
+  phaseFormSchemaInputSchema,
   phaseNameInputSchema,
   phaseReviewSettingsSchema,
   proposalSchema,
@@ -611,6 +612,7 @@ export const phaseFormSchemasEncoder = z.object({
     z.object({
       // Null when the schema comes from the instance or process, not a row.
       id: createSelectSchema(formSchemas).shape.id.nullable(),
+      name: createSelectSchema(formSchemas).shape.name.nullable(),
       type: getPhaseFormSchemasInputSchema.shape.type,
       schema: z.custom<ProposalTemplateSchema>(isJsonObject),
     }),
@@ -655,6 +657,10 @@ export const phaseDataInputEncoder = instancePhaseDataInputEncoder
       .nullable()
       .optional(),
   });
+
+export const updatePhaseDataInputEncoder = phaseDataInputEncoder.extend({
+  formSchemas: z.array(phaseFormSchemaInputSchema).optional(),
+});
 
 // A new phase has nothing to clear, so `null` is dropped here.
 export const createPhaseDataInputEncoder = phaseDataInputEncoder.extend({

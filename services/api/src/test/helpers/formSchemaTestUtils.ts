@@ -1,11 +1,11 @@
 import { mockCollab } from '@op/collab/testing';
-import { getInstancePhases } from '@op/common';
+import { type ProposalTemplateSchema, getInstancePhases } from '@op/common';
 import { syncPhaseRows } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { formSchemas, processInstances, proposals } from '@op/db/schema';
 
 /** The instance template: requires a summary, knows nothing of a ballot description. */
-export const instanceTemplate = {
+export const instanceTemplate: ProposalTemplateSchema = {
   type: 'object',
   required: ['title', 'summary'],
   'x-field-order': ['title', 'summary'],
@@ -16,7 +16,7 @@ export const instanceTemplate = {
 };
 
 /** A form schema row's schema: requires a ballot description, has no summary. */
-export const entrySchema = {
+export const entrySchema: ProposalTemplateSchema = {
   type: 'object',
   required: ['title', 'ballotDescription'],
   'x-field-order': ['title', 'ballotDescription'],

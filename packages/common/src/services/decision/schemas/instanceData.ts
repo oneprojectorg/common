@@ -88,7 +88,7 @@ export interface PhaseInstanceData {
   proposalTemplate?: ProposalTemplateSchema;
   /**
    * Form row a proposal created in this phase is written under; the develop
-   * prefill targets it, not `proposalTemplate`. Only a setup script writes it.
+   * prefill targets it, not `proposalTemplate`.
    */
   formSchemaId?: string;
   /**

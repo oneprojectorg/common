@@ -74,7 +74,14 @@ describe.concurrent('getPhaseFormSchemas', () => {
         type: 'proposal',
       }),
     ).toEqual({
-      formSchemas: [{ id: row.id, type: 'proposal', schema: entrySchema }],
+      formSchemas: [
+        {
+          id: row.id,
+          name: 'Phase form',
+          type: 'proposal',
+          schema: entrySchema,
+        },
+      ],
     });
     expect(
       await caller.decision.getPhaseFormSchemas({
@@ -83,7 +90,9 @@ describe.concurrent('getPhaseFormSchemas', () => {
         type: 'proposal',
       }),
     ).toEqual({
-      formSchemas: [{ id: null, type: 'proposal', schema: instanceTemplate }],
+      formSchemas: [
+        { id: null, name: null, type: 'proposal', schema: instanceTemplate },
+      ],
     });
   });
 
@@ -106,7 +115,9 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
 
     expect(result).toEqual({
-      formSchemas: [{ id: null, type: 'proposal', schema: instanceTemplate }],
+      formSchemas: [
+        { id: null, name: null, type: 'proposal', schema: instanceTemplate },
+      ],
     });
   });
 
@@ -131,7 +142,9 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
 
     expect(result).toEqual({
-      formSchemas: [{ id: null, type: 'proposal', schema: instanceTemplate }],
+      formSchemas: [
+        { id: null, name: null, type: 'proposal', schema: instanceTemplate },
+      ],
     });
   });
 
