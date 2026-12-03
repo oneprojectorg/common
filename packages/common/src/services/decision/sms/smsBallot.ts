@@ -17,7 +17,7 @@ import {
   VoterNotEnrolledError,
 } from '../../../utils';
 import { getIndividualProfileId } from '../../access';
-import { ensureBallotDraft, findBallotDraft } from '../ballotDraft';
+import { ensureBallotDraft, findBallotDraftWithPickIds } from '../ballotDraft';
 import { ensureChatSession } from '../chatSession';
 import { getFieldUnit, isAtMost, sumAmounts } from '../fieldUnit';
 import { getBallotProposalFilter } from '../getBallotProposalFilter';
@@ -163,6 +163,28 @@ const savePicks = async (draftId: string, picks: string[]): Promise<void> => {
   `);
 };
 
+const resolveDraftPicks = async ({
+  draftId,
+  stored,
+  extraRows = [],
+}: {
+  draftId: string;
+  stored: readonly string[];
+  extraRows?: readonly PickRow[];
+}) => {
+  const storedRows = await getPickRows([...stored]);
+  const storedIds = new Set(storedRows.map((row) => row.id));
+  const rows = [
+    ...storedRows,
+    ...extraRows.filter((row) => !storedIds.has(row.id)),
+  ];
+  const picks = stored.filter((id) => storedIds.has(id));
+  if (picks.length !== stored.length) {
+    await savePicks(draftId, picks);
+  }
+  return { picks, rows };
+};
+
 const getDraftPicks = async ({
   draft,
   extraRows = [],
@@ -178,18 +200,11 @@ const getDraftPicks = async ({
       asc(decisionsVoteDraftProposals.rank),
       asc(decisionsVoteDraftProposals.createdAt),
     );
-  const stored = pickRows.map((row) => row.proposalId);
-  const storedRows = await getPickRows(stored);
-  const storedIds = new Set(storedRows.map((row) => row.id));
-  const rows = [
-    ...storedRows,
-    ...extraRows.filter((row) => !storedIds.has(row.id)),
-  ];
-  const picks = stored.filter((id) => storedIds.has(id));
-  if (picks.length !== stored.length) {
-    await savePicks(draft.id, picks);
-  }
-  return { picks, rows };
+  return resolveDraftPicks({
+    draftId: draft.id,
+    stored: pickRows.map((row) => row.proposalId),
+    extraRows,
+  });
 };
 
 const priceRows = async (
@@ -389,15 +404,19 @@ export type SmsPickChange =
 
 const getPickContext = async (key: BallotKey) => {
   const scope = await loadBallotScope(key);
-  const [pricing, draft] = await Promise.all([
+  const [pricing, found] = await Promise.all([
     getPricing(scope.instance),
-    findBallotDraft({
+    findBallotDraftWithPickIds({
       processInstanceId: key.instanceId,
       authUserId: key.authUserId,
     }),
   ]);
-  const { picks, rows } = draft
-    ? await getDraftPicks({ draft })
+  const draft = found?.draft ?? null;
+  const { picks, rows } = found
+    ? await resolveDraftPicks({
+        draftId: found.draft.id,
+        stored: found.pickIds,
+      })
     : { picks: [], rows: [] };
   const rowById = new Map(rows.map((row) => [row.id, row]));
 

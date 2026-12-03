@@ -20,6 +20,32 @@ export async function findBallotDraft({
   return draft ?? null;
 }
 
+export async function findBallotDraftWithPickIds({
+  processInstanceId,
+  authUserId,
+}: DraftKey): Promise<{
+  draft: DecisionsVoteDraft;
+  pickIds: string[];
+} | null> {
+  const profileId = await getIndividualProfileId(authUserId);
+  const found = await db.query.decisionsVoteDrafts.findFirst({
+    where: { processInstanceId, profileId },
+    with: {
+      draftProposals: {
+        columns: { proposalId: true },
+        orderBy: { rank: 'asc', createdAt: 'asc' },
+      },
+    },
+  });
+
+  if (!found) {
+    return null;
+  }
+
+  const { draftProposals, ...draft } = found;
+  return { draft, pickIds: draftProposals.map((row) => row.proposalId) };
+}
+
 export async function ensureBallotDraft({
   processInstanceId,
   authUserId,

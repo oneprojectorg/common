@@ -21,7 +21,7 @@ import {
 } from '../listBallotProposals';
 import { getInstanceCurrentPhase } from '../utils/instance';
 import { getVoterEnrolment, isVotingPhase } from '../utils/phaseSettings';
-import { findVoterEnrolment, isVoterEnrolled } from '../voterEnrolment';
+import { findVoterEnrolmentWithTerm, isVoterEnrolled } from '../voterEnrolment';
 
 export { SMS_BALLOT_PAGE_SIZE } from '../../sms/formatSmsBallotBrowse';
 import { SMS_BALLOT_PAGE_SIZE } from '../../sms/formatSmsBallotBrowse';
@@ -41,6 +41,14 @@ export const loadBallotScope = async ({
   authUserId: string;
   instanceId: string;
 }) => {
+  const enrolmentRead = findVoterEnrolmentWithTerm({
+    processInstanceId: instanceId,
+    authUserId,
+  }).then(
+    (value) => ({ ok: true as const, value }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
+
   const instance = await db.query.processInstances.findFirst({
     where: { id: instanceId },
     columns: {
@@ -62,8 +70,8 @@ export const loadBallotScope = async ({
     throw new NotFoundError('Process instance', instanceId);
   }
 
-  const [enrolment, resolved] = await Promise.all([
-    findVoterEnrolment({ processInstanceId: instanceId, authUserId }),
+  const [enrolmentResult, resolved] = await Promise.all([
+    enrolmentRead,
     resolvePhases({ instance }),
     assertProfileAccess({
       user: { id: authUserId },
@@ -76,6 +84,11 @@ export const loadBallotScope = async ({
     }),
   ]);
 
+  if (!enrolmentResult.ok) {
+    throw enrolmentResult.error;
+  }
+
+  const enrolment = enrolmentResult.value;
   const phase = getInstanceCurrentPhase(resolved);
 
   if (!phase || !isVotingPhase(phase)) {
@@ -91,18 +104,12 @@ export const loadBallotScope = async ({
   const taxonomyTermId = isVoterEnrolled(enrolment)
     ? (enrolment?.taxonomyTermId ?? null)
     : null;
-  const term = taxonomyTermId
-    ? await db.query.taxonomyTerms.findFirst({
-        where: { id: taxonomyTermId },
-        columns: { label: true },
-      })
-    : null;
 
   return {
     instance: resolved,
     decisionName: instance.profile.name,
     taxonomyTermId,
-    termLabel: term?.label ?? null,
+    termLabel: taxonomyTermId ? (enrolment?.taxonomyTerm?.label ?? null) : null,
   };
 };
 
