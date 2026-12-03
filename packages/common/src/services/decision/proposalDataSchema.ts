@@ -18,10 +18,11 @@ import type { XFormatPropertySchema } from './types';
 export const PROPOSAL_TITLE_MAX_LENGTH = 200;
 
 /**
- * Cap on a location note, in characters. A longer note fails the location
- * parse and drops the pin, so the editor input must set `maxLength` from it.
+ * Note limit, in characters, for a template whose location `note` property
+ * sets no `maxLength`. The template schema is the server limit, checked at
+ * submit.
  */
-export const LOCATION_NOTE_MAX_LENGTH = 140;
+export const LOCATION_NOTE_DEFAULT_MAX_LENGTH = 140;
 
 const categoryValueSchema = z
   .union([z.string(), z.array(z.string()), z.null()])
@@ -67,7 +68,7 @@ export const locationValueSchema = z
     placeLat: z.number().min(-90).max(90).optional(),
     placeLng: z.number().min(-180).max(180).optional(),
     /** What the pin stands for, written by the author (an area, a section of a road). */
-    note: z.string().max(LOCATION_NOTE_MAX_LENGTH).optional(),
+    note: z.string().optional(),
   })
   .nullish();
 

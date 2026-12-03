@@ -77,6 +77,15 @@ describe('LocationMapField', () => {
     expect(latest).toEqual({ lat: 5, lng: 6, address: 'Picked', note: 'x' });
   });
 
+  it('shows no note input without a limit and still keeps an existing note', async () => {
+    renderField({});
+    expect(screen.queryByLabelText(messages.locationNoteLabel)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'map click' }));
+    await waitFor(() =>
+      expect(latest).toMatchObject({ address: '1 New St', note: 'x' }),
+    );
+  });
+
   it('stores no note key when the note input is cleared', async () => {
     renderField();
     await userEvent.clear(screen.getByLabelText(messages.locationNoteLabel));
@@ -87,18 +96,25 @@ describe('LocationMapField', () => {
 const START: LocationData = { lat: 1, lng: 2, note: 'x' };
 let latest: LocationData | null = null;
 
-function Harness() {
+function Harness({ noteMaxLength }: { noteMaxLength?: number }) {
   const [value, setValue] = useState<LocationData | null>(START);
   latest = value;
   return (
-    <LocationMapField value={value} profileId={null} onChange={setValue} />
+    <LocationMapField
+      value={value}
+      profileId={null}
+      noteMaxLength={noteMaxLength}
+      onChange={setValue}
+    />
   );
 }
 
-function renderField() {
+function renderField(
+  { noteMaxLength }: { noteMaxLength?: number } = { noteMaxLength: 140 },
+) {
   render(
     <NextIntlClientProvider locale="en" messages={en}>
-      <Harness />
+      <Harness noteMaxLength={noteMaxLength} />
     </NextIntlClientProvider>,
   );
 }

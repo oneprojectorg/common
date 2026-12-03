@@ -1,11 +1,7 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import {
-  LOCATION_NOTE_MAX_LENGTH,
-  type LocationData,
-  type MapDefaultView,
-} from '@op/common/client';
+import type { LocationData, MapDefaultView } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Field, FieldLabel } from '@op/sense/Field';
 import { Input } from '@op/sense/Input';
@@ -33,6 +29,8 @@ interface LocationMapFieldProps {
    * the map before the participant has chosen a location.
    */
   defaultMapView?: MapDefaultView;
+  /** Character limit of the note input. Undefined means the template has no note. */
+  noteMaxLength?: number;
   onChange: (value: LocationData | null) => void;
 }
 
@@ -50,6 +48,7 @@ export function LocationMapField({
   value,
   profileId,
   defaultMapView,
+  noteMaxLength,
   onChange,
 }: LocationMapFieldProps) {
   const t = useTranslations('decisions.proposals');
@@ -208,7 +207,7 @@ export function LocationMapField({
         </div>
       </div>
 
-      {value && (
+      {value && noteMaxLength !== undefined && (
         <Field>
           <FieldLabel htmlFor={noteInputId}>
             {t('locationNoteLabel')}
@@ -216,7 +215,7 @@ export function LocationMapField({
           <Input
             id={noteInputId}
             value={value.note ?? ''}
-            maxLength={LOCATION_NOTE_MAX_LENGTH}
+            maxLength={noteMaxLength}
             placeholder={t('locationNotePlaceholder')}
             onChange={(event) =>
               onChange({ ...value, note: event.target.value || undefined })

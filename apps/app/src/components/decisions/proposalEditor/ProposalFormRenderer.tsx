@@ -4,6 +4,7 @@ import { linkifyText } from '@/utils/linkDetection';
 import {
   PROPOSAL_TITLE_MAX_LENGTH,
   formatProposalCategories,
+  getLocationNoteMaxLength,
   isDistrictCategoryLabel,
   parseCategoryFragmentValue,
   parseSchemaOptions,
@@ -332,6 +333,7 @@ function renderField(
             }
             profileId={decisionProfileId}
             defaultMapView={schema['x-map-default']}
+            noteMaxLength={getLocationNoteMaxLength(schema)}
             onChange={(value) => onFieldChange(key, value)}
           />
         </LabeledFieldSet>
