@@ -70,7 +70,13 @@ export const applyInitialUserLocale = async ({
     return { applied: true, locale };
   }
 
-  return { applied: false, locale: row.locale ?? DEFAULT_LOCALE };
+  // The column is a plain varchar; degrade a stored value the platform no
+  // longer supports to the default, as getUserLocale does.
+  return {
+    applied: false,
+    locale:
+      row.locale && isSupportedLocale(row.locale) ? row.locale : DEFAULT_LOCALE,
+  };
 };
 
 export const setUserLocale = async ({
