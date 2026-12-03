@@ -3,6 +3,8 @@ import { withThemeByClassName } from '@storybook/addon-themes';
 import type { Preview } from '@storybook/react-vite';
 import { themes } from 'storybook/theming';
 
+import { CalendarLocaleProvider } from '../src/components/CalendarLocaleProvider';
+
 import './fonts.css';
 
 const preview: Preview = {
@@ -15,9 +17,11 @@ const preview: Preview = {
       defaultTheme: 'light',
     }),
     (Story) => (
-      <div className="p-8 font-sans">
-        <Story />
-      </div>
+      <CalendarLocaleProvider>
+        <div className="p-8 font-sans">
+          <Story />
+        </div>
+      </CalendarLocaleProvider>
     ),
   ],
   parameters: {

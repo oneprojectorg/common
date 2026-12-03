@@ -6,8 +6,8 @@ import { toLatinDigits } from './digits';
 export interface PickerLocaleProps {
   /**
    * date-fns locale from `@op/sense/CalendarLocales`. Sets the month and
-   * weekday names, the first day of the week and the date format. Somali has
-   * no date-fns locale, so pass `enUS` for it.
+   * weekday names, the first day of the week and the date format. Defaults to
+   * the nearest `CalendarLocaleProvider`.
    */
   locale?: Locale;
   /** Text and keyboard direction. Defaults to the nearest `DirectionProvider`. */
@@ -15,7 +15,7 @@ export interface PickerLocaleProps {
 }
 
 export interface PickerNumeralsProps {
-  /** Digit set for the calendar and the shown date, e.g. `arab` for Arabic-Indic digits. Latin when unset. */
+  /** Digit set for the calendar and the shown date, e.g. `arab` for Arabic-Indic digits. Defaults to the nearest `CalendarLocaleProvider`, then Latin. */
   numerals?: DayPickerProps['numerals'];
 }
 

@@ -11,6 +11,7 @@ import {
   type PickerNumeralsProps,
 } from '../../lib/dates';
 import { cn } from '../../lib/utils';
+import { useCalendarLocale } from '../CalendarLocaleProvider';
 import { RequiredAsterisk } from '../RequiredAsterisk';
 import { Button } from '../ui/button';
 import { Calendar, type DateRange } from '../ui/calendar';
@@ -49,8 +50,8 @@ function DateRangePicker({
   onChange,
   minDate,
   maxDate,
-  locale,
-  numerals,
+  locale: localeProp,
+  numerals: numeralsProp,
   dir,
   label,
   description,
@@ -72,6 +73,10 @@ function DateRangePicker({
 
   const [open, setOpen] = React.useState(false);
 
+  const { locale, numerals } = useCalendarLocale({
+    locale: localeProp,
+    numerals: numeralsProp,
+  });
   const range = validRange(value);
   const rangeText = formatRange(range, locale, numerals);
   const describedBy =
