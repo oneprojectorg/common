@@ -1,5 +1,6 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
+import { ProcessStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -225,6 +226,36 @@ describe.concurrent('deleteDecision', () => {
       }),
     ).rejects.toThrow(/not found/i);
   });
+
+  it.for([
+    ProcessStatus.PUBLISHED,
+    ProcessStatus.COMPLETED,
+    ProcessStatus.CANCELLED,
+  ])(
+    'should refuse to delete a %s decision and keep it',
+    async (status, { task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+      const setup = await testData.createDecisionSetup({
+        instanceCount: 1,
+        grantAccess: true,
+        status,
+      });
+
+      const caller = await createAuthenticatedCaller(setup.userEmail);
+
+      await expect(
+        caller.decision.deleteDecision({
+          instanceId: setup.instance.instance.id,
+        }),
+      ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+
+      const kept = await db.query.processInstances.findFirst({
+        where: { id: setup.instance.instance.id },
+      });
+      expect(kept).toBeDefined();
+    },
+  );
 
   it('should require authentication', async () => {
     const caller = createCaller({
