@@ -262,6 +262,54 @@ describe('PhaseFormEditor', () => {
     ).toContain('Location');
   });
 
+  it('adds an amount asked in the default currency, with a maximum', () => {
+    renderEditor();
+
+    addField('Amount');
+    fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
+      target: { value: 'Funding' },
+    });
+    const max = screen.getByRole('textbox', { name: 'Max amount' });
+    fireEvent.change(max, { target: { value: '5000' } });
+    fireEvent.blur(max);
+
+    const form = lastForm();
+    const id = form?.['x-field-order']?.[1] ?? '';
+    expect(form?.properties?.[id]).toMatchObject({
+      title: 'Funding',
+      'x-format': 'money',
+      maximum: 5000,
+      properties: { currency: { default: 'USD' } },
+    });
+  });
+
+  it('adds one location, required, at its fixed key', () => {
+    renderEditor();
+
+    addField('Location');
+
+    expect(lastForm()?.['x-field-order']).toEqual(['title', 'location']);
+    expect(lastForm()?.required).toContain('location');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    expect(
+      screen
+        .getByRole('menuitem', { name: 'Location' })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+
+  it('switches a field confidential without changing the saved form', () => {
+    renderEditor({ initial: savedForm });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    const confidential = screen.getByRole('switch', { name: /^Confidential/ });
+    fireEvent.click(confidential);
+
+    expect(confidential.getAttribute('aria-checked')).toBe('true');
+    expect(forms).toEqual([]);
+  });
+
   it('only lists the fields when it cannot be edited', () => {
     renderEditor({ initial: savedForm, disabled: true });
 

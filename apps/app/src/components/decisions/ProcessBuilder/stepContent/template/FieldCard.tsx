@@ -6,7 +6,12 @@ import {
   CollapsibleConfigCard,
   CollapsibleConfigCardDragPreview,
 } from '@op/sense/CollapsibleConfigCard';
-import { Field, FieldLabel } from '@op/sense/Field';
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+} from '@op/sense/Field';
 import { Input } from '@op/sense/Input';
 import {
   InputGroup,
@@ -61,6 +66,9 @@ interface FieldCardProps {
   disabledTypes?: FieldType[];
   /** The types the type select offers; every type when left out. */
   fieldTypes?: FieldType[];
+  /** Shows a Confidential switch when given. */
+  isConfidential?: boolean;
+  onUpdateConfidential?: (fieldId: string, isConfidential: boolean) => void;
   isNew?: boolean;
   onNewComplete?: (fieldId: string) => void;
 }
@@ -94,6 +102,8 @@ export function FieldCard({
   onChangeFieldType,
   disabledTypes,
   fieldTypes,
+  isConfidential = false,
+  onUpdateConfidential,
   isNew,
   onNewComplete,
 }: FieldCardProps) {
@@ -101,6 +111,7 @@ export function FieldCard({
   const cardRef = useRef<HTMLDivElement>(null);
   const fieldNameRef = useRef<HTMLInputElement>(null);
   const requiredToggleId = useId();
+  const confidentialToggleId = useId();
 
   // Scroll newly added fields into view and auto-focus the name input
   useEffect(() => {
@@ -281,6 +292,25 @@ export function FieldCard({
               aria-label={t('decisions.processBuilder.requiredLabel')}
             />
           </Field>
+          {onUpdateConfidential && (
+            <Field orientation="horizontal" className="w-auto">
+              <Switch
+                id={confidentialToggleId}
+                checked={isConfidential}
+                onCheckedChange={(isSelected) =>
+                  onUpdateConfidential(field.id, isSelected)
+                }
+              />
+              <FieldContent>
+                <FieldLabel htmlFor={confidentialToggleId}>
+                  {t('decisions.processBuilder.confidentialLabel')}
+                </FieldLabel>
+                <FieldDescription>
+                  {t('decisions.processBuilder.confidentialDescription')}
+                </FieldDescription>
+              </FieldContent>
+            </Field>
+          )}
           {onRemove && (
             <Button
               variant="destructive"

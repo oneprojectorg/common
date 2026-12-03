@@ -13,6 +13,7 @@
  * via vendor extensions (`x-*` properties).
  */
 import {
+  DEFAULT_MONEY_CURRENCY,
   type ProposalTemplateSchema,
   SYSTEM_FIELD_KEYS,
   buildCategorySchema,
@@ -39,7 +40,12 @@ import {
 
 export type { ProposalTemplateSchema };
 
-export type FieldType = 'short_text' | 'long_text' | 'dropdown' | 'location';
+export type FieldType =
+  | 'short_text'
+  | 'long_text'
+  | 'dropdown'
+  | 'location'
+  | 'money';
 
 /**
  * The fixed property key used for the single location field. Unlike other
@@ -83,6 +89,7 @@ const X_FORMAT_TO_FIELD_TYPE: Record<string, FieldType> = {
   'long-text': 'long_text',
   dropdown: 'dropdown',
   location: 'location',
+  money: 'money',
 };
 
 // ---------------------------------------------------------------------------
@@ -124,6 +131,17 @@ export function createFieldJsonSchema(type: FieldType): ProposalTemplateSchema {
           ],
         },
         'dropdown',
+      );
+    case 'money':
+      return withXFormat(
+        {
+          type: 'object',
+          properties: {
+            amount: { type: 'number' },
+            currency: { type: 'string', default: DEFAULT_MONEY_CURRENCY },
+          },
+        },
+        'money',
       );
     case 'location':
       // `additionalProperties` is intentionally left unset so an `address`
