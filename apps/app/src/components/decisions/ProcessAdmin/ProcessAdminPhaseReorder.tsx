@@ -121,7 +121,7 @@ export function ProcessAdminPhaseReorder({
         className="gap-4 ps-6 md:ps-0"
       >
         {(phase, { dragHandleProps, index }) => (
-          <div className="relative">
+          <div className="relative rounded-lg bg-background">
             {locked.has(phase.id) ? null : (
               <DragHandle
                 {...dragHandleProps}

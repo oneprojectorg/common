@@ -203,6 +203,14 @@ describe('ProcessAdminPhaseReorder', () => {
     ).toEqual(['Move Collect', 'Move Review', 'Move Vote']);
   });
 
+  it('backs each movable card so a dragged card hides the one beneath it', () => {
+    renderRail();
+
+    expect(
+      screen.getByText('Vote 2026-03-16').parentElement?.className,
+    ).toContain('bg-background');
+  });
+
   it('offers no handle on a live process for phases up to the current one', () => {
     renderRail({ currentStateId: 'review' });
 
