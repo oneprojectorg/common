@@ -2222,6 +2222,7 @@
       "phaseSaved": "Fase guardada.",
       "phaseSaving": "Guardando…",
       "phaseUnsavedChanges": "Cambios sin guardar",
+      "phaseFormIncomplete": "Pon nombre a cada campo y da a cada lista de opciones dos opciones completas",
       "fieldAddDescription": "Añadir descripción",
       "fieldSettings": "Configuración",
       "fieldSettingsFor": "Configuración de {field}",

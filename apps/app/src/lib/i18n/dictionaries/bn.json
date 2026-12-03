@@ -2222,6 +2222,7 @@
       "phaseSaved": "পর্যায় সংরক্ষিত হয়েছে।",
       "phaseSaving": "সংরক্ষণ করা হচ্ছে…",
       "phaseUnsavedChanges": "অসংরক্ষিত পরিবর্তন",
+      "phaseFormIncomplete": "প্রতিটি ফিল্ডের নাম দিন এবং প্রতিটি পছন্দের তালিকায় পূরণ করা দুটি পছন্দ দিন",
       "fieldAddDescription": "বিবরণ যোগ করুন",
       "fieldSettings": "সেটিংস",
       "fieldSettingsFor": "{field}-এর সেটিংস",

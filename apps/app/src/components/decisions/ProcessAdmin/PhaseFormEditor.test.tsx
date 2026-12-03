@@ -1,0 +1,211 @@
+// @vitest-environment jsdom
+import type { ProposalTemplateSchema } from '@op/common/client';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { type ReactNode, useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import en from '../../../lib/i18n/dictionaries/en.json';
+import { PhaseFormEditor } from './PhaseFormEditor';
+
+// dnd-kit measures layout, which jsdom has none of; a button stands in for a finished drag.
+vi.mock('@op/sense/Sortable', () => ({
+  Sortable: <Item,>({
+    items,
+    onChange,
+    children,
+  }: {
+    items: Item[];
+    onChange: (items: Item[]) => void;
+    children: (item: Item, controls: { dragHandleProps: object }) => ReactNode;
+  }) => (
+    <div>
+      <button type="button" onClick={() => onChange([...items].reverse())}>
+        Reverse fields
+      </button>
+      {items.map((item, index) => (
+        <div key={index}>{children(item, { dragHandleProps: {} })}</div>
+      ))}
+    </div>
+  ),
+  DragHandle: () => null,
+}));
+
+const forms: ProposalTemplateSchema[] = [];
+
+// A new field scrolls itself into view, which jsdom has no layout for.
+Element.prototype.scrollIntoView = () => {};
+
+function Harness({
+  initial,
+  disabled = false,
+}: {
+  initial?: ProposalTemplateSchema;
+  disabled?: boolean;
+}) {
+  const [form, setForm] = useState(initial);
+  return (
+    <PhaseFormEditor
+      form={form}
+      disabled={disabled}
+      onFormChange={(next) => {
+        forms.push(next);
+        setForm(next);
+      }}
+    />
+  );
+}
+
+const renderEditor = (props: Parameters<typeof Harness>[0] = {}) =>
+  render(
+    <NextIntlClientProvider locale="en" messages={en}>
+      <Harness {...props} />
+    </NextIntlClientProvider>,
+  );
+
+const lastForm = () => forms.at(-1);
+
+const addField = (type: string) => {
+  fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: type }));
+};
+
+const savedForm: ProposalTemplateSchema = {
+  type: 'object',
+  properties: {
+    title: {
+      type: 'string',
+      title: 'Proposal title',
+      'x-format': 'short-text',
+    },
+    budget: { type: 'number', title: 'Budget', 'x-format': 'money' },
+    goal: { type: 'string', title: 'Goal', 'x-format': 'short-text' },
+    impact: { type: 'string', title: 'Impact', 'x-format': 'long-text' },
+  },
+  'x-field-order': ['title', 'budget', 'goal', 'impact'],
+  required: ['title', 'goal'],
+};
+
+afterEach(() => {
+  cleanup();
+  forms.length = 0;
+});
+
+describe('PhaseFormEditor', () => {
+  it('always shows the title, locked and required, even on an empty form', () => {
+    renderEditor();
+
+    expect(screen.getByText('Proposal title')).toBeTruthy();
+    expect(screen.getByText('Required')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('adds a text field that opens with its name in focus, and keeps the title in the form', () => {
+    renderEditor();
+
+    addField('Short text');
+    const name = screen.getByRole('textbox', { name: /Field name/ });
+    fireEvent.change(name, { target: { value: 'Goal' } });
+
+    const form = lastForm();
+    const [id] = (form?.['x-field-order'] ?? []).slice(1);
+    expect(form?.['x-field-order']?.[0]).toBe('title');
+    expect(form?.required).toContain('title');
+    expect(id && form?.properties?.[id]).toMatchObject({
+      title: 'Goal',
+      'x-format': 'short-text',
+    });
+  });
+
+  it('adds a multiple choice field with two choices to fill in', () => {
+    renderEditor();
+
+    addField('Dropdown');
+    const choices = screen.getAllByRole('textbox', { name: '' });
+    fireEvent.change(choices[0] as HTMLElement, {
+      target: { value: 'Riverside' },
+    });
+
+    const form = lastForm();
+    const id = form?.['x-field-order']?.[1] ?? '';
+    expect(form?.properties?.[id]?.oneOf).toEqual([
+      { const: 'Riverside', title: 'Riverside' },
+      { const: 'Option 2', title: 'Option 2' },
+    ]);
+  });
+
+  it('makes a field required and optional again', () => {
+    renderEditor({ initial: savedForm });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Impact/ }));
+    const required = screen.getByRole('switch', { name: /^Required/ });
+    fireEvent.click(required);
+    expect(lastForm()?.required).toContain('impact');
+
+    fireEvent.click(required);
+    expect(lastForm()?.required).not.toContain('impact');
+  });
+
+  it('removes a field', () => {
+    renderEditor({ initial: savedForm });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(lastForm()?.properties).not.toHaveProperty('goal');
+    expect(lastForm()?.['x-field-order']).toEqual([
+      'title',
+      'budget',
+      'impact',
+    ]);
+    expect(screen.queryByText('Goal')).toBeNull();
+  });
+
+  it('reorders the fields and keeps the fixed ones first', () => {
+    renderEditor({ initial: savedForm });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reverse fields' }));
+
+    expect(lastForm()?.['x-field-order']).toEqual([
+      'title',
+      'budget',
+      'impact',
+      'goal',
+    ]);
+  });
+
+  it('leaves fixed fields other than the title out of the list', () => {
+    renderEditor({ initial: savedForm });
+
+    expect(screen.queryByText('Budget')).toBeNull();
+  });
+
+  it('says a field needs a name once focus leaves it empty', () => {
+    renderEditor();
+
+    addField('Long text');
+    const name = screen.getByRole('textbox', { name: /Field name/ });
+    act(() => {
+      name.blur();
+    });
+
+    expect(screen.getByText('Field label is required')).toBeTruthy();
+  });
+
+  it('only lists the fields when it cannot be edited', () => {
+    renderEditor({ initial: savedForm, disabled: true });
+
+    const goal = screen.getByText('Goal');
+    expect(within(goal.parentElement ?? goal).queryByRole('button')).toBeNull();
+    expect(screen.getByText('Impact')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reverse fields' })).toBeNull();
+  });
+});

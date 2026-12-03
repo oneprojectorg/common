@@ -2222,6 +2222,7 @@
       "phaseSaved": "تم حفظ المرحلة.",
       "phaseSaving": "جارٍ الحفظ…",
       "phaseUnsavedChanges": "تغييرات غير محفوظة",
+      "phaseFormIncomplete": "سمِّ كل حقل وأعطِ كل قائمة اختيارات خيارين مكتملين",
       "fieldAddDescription": "إضافة وصف",
       "fieldSettings": "الإعدادات",
       "fieldSettingsFor": "إعدادات {field}",

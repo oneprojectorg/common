@@ -2222,6 +2222,7 @@
       "phaseSaved": "Wejiga waa la keydiyay.",
       "phaseSaving": "Waa la keydinayaa…",
       "phaseUnsavedChanges": "Isbeddello aan la keydin",
+      "phaseFormIncomplete": "Magac u sii goob kasta, liis kasta oo doorashana sii laba doorasho oo buuxa",
       "fieldAddDescription": "Ku dar sharraxaad",
       "fieldSettings": "Dejinta",
       "fieldSettingsFor": "Dejinta {field}",
