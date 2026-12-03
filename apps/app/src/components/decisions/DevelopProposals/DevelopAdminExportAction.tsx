@@ -51,7 +51,7 @@ export function DevelopAdminExportAction({
   phaseId,
 }: {
   processInstanceId: string;
-  phaseId: string | undefined;
+  phaseId: string;
 }) {
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
   const [isOpen, setIsOpen] = useState(false);
@@ -120,7 +120,7 @@ function DevelopExportStepSuspense({
   proposalCount,
 }: {
   processInstanceId: string;
-  phaseId: string | undefined;
+  phaseId: string;
   run: ExportProposalsRunState;
   step: DevelopExportStep;
   onStepChange: (step: DevelopExportStep) => void;
@@ -129,11 +129,12 @@ function DevelopExportStepSuspense({
   proposalCount?: number;
 }) {
   const t = useTranslations();
-  const [{ proposalTemplate }] =
-    trpc.decision.getPhaseProposalTemplate.useSuspenseQuery({
-      processInstanceId,
-      phaseId,
-    });
+  const [{ formSchemas }] = trpc.decision.getPhaseFormSchemas.useSuspenseQuery({
+    processInstanceId,
+    phaseId,
+    type: 'proposal',
+  });
+  const proposalTemplate = formSchemas[0]?.schema ?? null;
 
   const proposalFields = getListedProposalExportFields(proposalTemplate);
   const input = getDevelopExportInput({ selection, proposalTemplate });
