@@ -1012,6 +1012,7 @@
       "budgetFieldDescription": "Os totais, a ordenação e os custos de votação usam este valor. Um formulário tem um único campo de orçamento.",
       "fieldAlreadyAddedHint": "Já está no formulário",
       "categoryOptionsRequiredError": "Adicione pelo menos uma categoria",
+      "categoryOptionsDuplicateError": "Dê um nome diferente a cada categoria",
       "criterionScoringQuestion": "Como os avaliadores devem pontuar isto?",
       "maxPointsLabel": "Pontos máximos",
       "minimumIsTwoError": "O mínimo é 2",

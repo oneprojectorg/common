@@ -23,9 +23,8 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
-import { hasFieldErrors } from '../proposalTemplate';
+import { type CategorySettings, hasFieldErrors } from '../proposalTemplate';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
-import type { CategorySettings } from './PhaseFormEditor';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhasePeopleCard } from './PhasePeopleCard';
 import { PhaseReviewersCard } from './PhaseReviewersCard';

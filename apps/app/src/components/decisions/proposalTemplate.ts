@@ -56,6 +56,12 @@ export const BUDGET_FIELD_KEY = 'budget';
 /** Category filters, category review and proposal links all read the field at this key. */
 export const CATEGORY_FIELD_KEY = 'category';
 
+export interface CategorySettings {
+  labels: string[];
+  allowMultiple: boolean;
+  requireSelection: boolean;
+}
+
 export const DEFAULT_TEXT_FIELD_MAX_LENGTH: Record<
   Extract<FieldType, 'short_text' | 'long_text'>,
   number
@@ -366,7 +372,8 @@ export function getFieldErrors(field: FormFieldView): TranslationKey[] {
   // so the compiler is the only thing that notices when one is renamed.
   const errors: TranslationKey[] = [];
 
-  if (!field.label.trim()) {
+  // The category's name isn't edited in the form, so a blank one can't be fixed there.
+  if (!field.label.trim() && field.id !== CATEGORY_FIELD_KEY) {
     errors.push('decisions.processBuilder.fieldLabelRequiredError');
   }
 
@@ -377,6 +384,13 @@ export function getFieldErrors(field: FormFieldView): TranslationKey[] {
   if (field.id === CATEGORY_FIELD_KEY) {
     if (field.options.length === 0) {
       errors.push('decisions.processBuilder.categoryOptionsRequiredError');
+    }
+    // Submissions match one choice exactly, so two with the same name make both unpickable.
+    const names = field.options
+      .map((o) => o.value.trim().toLowerCase())
+      .filter(Boolean);
+    if (new Set(names).size < names.length) {
+      errors.push('decisions.processBuilder.categoryOptionsDuplicateError');
     }
   } else if (field.fieldType === 'dropdown' && field.options.length < 2) {
     errors.push('decisions.processBuilder.optionsMinimumError');
@@ -571,11 +585,7 @@ export function renameField(
 /** Adds the category with the process's choices, or one empty choice to fill in when it has none. */
 export function addCategoryField(
   template: ProposalTemplateSchema,
-  settings: {
-    labels: string[];
-    allowMultiple: boolean;
-    requireSelection: boolean;
-  },
+  settings: CategorySettings,
   title: string,
 ): ProposalTemplateSchema {
   const added = addProperty(template, CATEGORY_FIELD_KEY, { title });
@@ -586,15 +596,15 @@ export function addCategoryField(
   );
 }
 
-/** Replaces the category's choices, keeping its title, description and whether it is required. */
+/** Keeps whether the category takes one answer or several unless told otherwise. */
 export function setCategoryOptions(
   template: ProposalTemplateSchema,
   labels: string[],
-  allowMultiple: boolean,
+  allowMultiple?: boolean,
 ): ProposalTemplateSchema {
   return updateProperty(template, CATEGORY_FIELD_KEY, (schema) =>
     buildCategorySchema(labels, {
-      allowMultipleCategories: allowMultiple,
+      allowMultipleCategories: allowMultiple ?? schema.type === 'array',
       requireCategorySelection: isFieldRequired(template, CATEGORY_FIELD_KEY),
       existing: { ...schema },
     }),
