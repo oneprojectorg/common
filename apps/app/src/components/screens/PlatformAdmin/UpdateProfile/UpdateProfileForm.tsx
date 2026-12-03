@@ -1,4 +1,3 @@
-import { useInvalidateProfileQueries } from '@/hooks/useInvalidateProfileQueries';
 import { textOrNull } from '@/utils/textOrNull';
 import { trpc } from '@op/api/client';
 import type { Profile } from '@op/api/encoders';
@@ -22,7 +21,6 @@ export const UpdateProfileForm = ({
   className?: string;
 }) => {
   const utils = trpc.useUtils();
-  const invalidateProfileQueries = useInvalidateProfileQueries();
   const updateProfile = trpc.platform.admin.updateUserProfile.useMutation();
 
   const handleSubmit = async (value: FormFields) => {
@@ -36,12 +34,11 @@ export const UpdateProfileForm = ({
         focusAreas: value.focusAreas || undefined,
       },
     });
-    await refetchEditedProfile();
+    utils.platform.admin.listAllUsers.invalidate();
   };
 
-  const refetchEditedProfile = () => {
-    void invalidateProfileQueries({ slug: profile.slug });
-    return utils.platform.admin.listAllUsers.invalidate();
+  const handleImageUploadSuccess = () => {
+    utils.platform.admin.listAllUsers.invalidate();
   };
 
   return (
@@ -51,7 +48,7 @@ export const UpdateProfileForm = ({
       className={className}
       formId="platform-admin-update-profile-form"
       onSubmit={handleSubmit}
-      onImageUploadSuccess={refetchEditedProfile}
+      onImageUploadSuccess={handleImageUploadSuccess}
       isSubmitting={updateProfile.isPending}
     />
   );

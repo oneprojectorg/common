@@ -19,17 +19,7 @@ vi.mock('@op/api/client', () => {
           getMyAccount: { invalidate },
           getUserProfiles: { invalidate },
         },
-        profile: {
-          getBySlug: { invalidate },
-          list: { invalidate },
-          search: { invalidate },
-          listUsers: { invalidate },
-        },
-        organization: {
-          listUsers: { invalidate },
-          listPosts: { invalidate },
-        },
-        decision: { listDecisionProfiles: { invalidate } },
+        profile: { getBySlug: { invalidate }, list: { invalidate } },
         individual: { getTermsByProfile: { invalidate } },
       }),
       account: {
