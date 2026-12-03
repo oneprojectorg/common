@@ -128,6 +128,20 @@ const makeRow = (
   ...overrides,
 });
 
+const makeSourceEntry = ({
+  id,
+  reviews = [],
+  hasSubmittedReview = reviews.length > 0,
+}: {
+  id: string;
+  reviews?: SubmittedReviewAnswers[];
+  hasSubmittedReview?: boolean;
+}): ProposalExportRow['sources'][number] => ({
+  proposal: makeProposal({ id, profileId: `profile-${id}` }),
+  reviews,
+  hasSubmittedReview,
+});
+
 const getProposalUrl = (proposalProfileId: string) =>
   `https://app.example.test/decisions/sample-process/proposal/${proposalProfileId}`;
 
@@ -941,18 +955,8 @@ describe('generateProposalsCsv link columns', () => {
           proposal: makeProposal({ profileId: 'profile-7' }),
           hasSubmittedReview: true,
           sources: [
-            {
-              id: 'source-b',
-              profileId: 'profile-b',
-              reviews: [],
-              hasSubmittedReview: true,
-            },
-            {
-              id: 'source-a',
-              profileId: 'profile-a',
-              reviews: [],
-              hasSubmittedReview: false,
-            },
+            makeSourceEntry({ id: 'source-b', hasSubmittedReview: true }),
+            makeSourceEntry({ id: 'source-a', hasSubmittedReview: false }),
           ],
         }),
       ],
@@ -964,14 +968,14 @@ describe('generateProposalsCsv link columns', () => {
     );
     expect(row['Contributing Proposal Links']).toBe(
       [
-        'https://app.example.test/decisions/sample-process/proposal/profile-b',
-        'https://app.example.test/decisions/sample-process/proposal/profile-a',
+        'https://app.example.test/decisions/sample-process/proposal/profile-source-b',
+        'https://app.example.test/decisions/sample-process/proposal/profile-source-a',
       ].join(', '),
     );
     expect(row['Review Links']).toBe(
       [
         'https://app.example.test/decisions/sample-process/proposal/profile-7/reviews',
-        'https://app.example.test/decisions/sample-process/proposal/profile-b/reviews',
+        'https://app.example.test/decisions/sample-process/proposal/profile-source-b/reviews',
       ].join(', '),
     );
   });
@@ -985,12 +989,7 @@ describe('generateProposalsCsv link columns', () => {
           ],
           hasSubmittedReview: true,
           sources: [
-            {
-              id: 'source-a',
-              profileId: 'profile-a',
-              reviews: [],
-              hasSubmittedReview: true,
-            },
+            makeSourceEntry({ id: 'source-a', hasSubmittedReview: true }),
           ],
         }),
         makeRow({
@@ -1164,28 +1163,24 @@ describe('generateProposalsCsv review answer columns', () => {
             }),
           ],
           sources: [
-            {
+            makeSourceEntry({
               id: 'source-a',
-              profileId: 'profile-a',
               reviews: [
                 makeReview({
                   phaseId: 'review',
                   answers: { topic: ['topic-roads'] },
                 }),
               ],
-              hasSubmittedReview: true,
-            },
-            {
+            }),
+            makeSourceEntry({
               id: 'source-b',
-              profileId: 'profile-b',
               reviews: [
                 makeReview({
                   phaseId: 'review',
                   answers: { topic: ['topic-parks', 'topic-library'] },
                 }),
               ],
-              hasSubmittedReview: true,
-            },
+            }),
           ],
         }),
       ],
@@ -1352,15 +1347,6 @@ describe('generateProposalsCsv review rows', () => {
   });
 
   it('writes the own review rows first, then one row per review of each source in edge order, without source columns', async () => {
-    const makeSourceWithoutProposal = (
-      id: string,
-      reviews: SubmittedReviewAnswers[],
-    ) => ({
-      id,
-      profileId: `profile-${id}`,
-      reviews,
-      hasSubmittedReview: reviews.length > 0,
-    });
     const csv = await generateCsvFromRows({
       rows: [
         makeRow({
@@ -1368,24 +1354,30 @@ describe('generateProposalsCsv review rows', () => {
             makeReview({ answers: { feasible: 'yes' }, reviewerName: 'Own' }),
           ],
           sources: [
-            makeSourceWithoutProposal('source-b', [
-              makeReview({
-                answers: { feasible: 'no' },
-                reviewerName: 'First',
-              }),
-            ]),
-            makeSourceWithoutProposal('source-c', []),
-            makeSourceWithoutProposal('source-a', [
-              makeReview({
-                answers: { feasible: 'yes' },
-                reviewerName: 'Second',
-              }),
-            ]),
+            makeSourceEntry({
+              id: 'source-b',
+              reviews: [
+                makeReview({
+                  answers: { feasible: 'no' },
+                  reviewerName: 'First',
+                }),
+              ],
+            }),
+            makeSourceEntry({ id: 'source-c' }),
+            makeSourceEntry({
+              id: 'source-a',
+              reviews: [
+                makeReview({
+                  answers: { feasible: 'yes' },
+                  reviewerName: 'Second',
+                }),
+              ],
+            }),
           ],
         }),
         makeRow({
           proposal: makeProposal({ id: 'proposal-2', profileId: 'profile-2' }),
-          sources: [makeSourceWithoutProposal('source-d', [])],
+          sources: [makeSourceEntry({ id: 'source-d' })],
         }),
       ],
       reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible'] })],
@@ -1472,8 +1464,6 @@ describe('generateProposalsCsv source rows', () => {
     title: string;
     reviews?: SubmittedReviewAnswers[];
   }): ProposalExportRow['sources'][number] => ({
-    id,
-    profileId: `profile-${id}`,
     proposal: makeProposal({
       id,
       profileId: `profile-${id}`,
@@ -1653,25 +1643,5 @@ describe('generateProposalsCsv source rows', () => {
       ['proposal-1', 'source-a', 'Proposal'],
       ['proposal-2', '', 'Proposal'],
     ]);
-  });
-
-  it('fails when a source was read without its proposal', async () => {
-    await expect(
-      generateCsvFromRows({
-        rows: [
-          makeRow({
-            sources: [
-              {
-                id: 'source-a',
-                profileId: 'profile-a',
-                reviews: [],
-                hasSubmittedReview: false,
-              },
-            ],
-          }),
-        ],
-        includeSources: true,
-      }),
-    ).rejects.toThrow('Source source-a was read without its proposal');
   });
 });

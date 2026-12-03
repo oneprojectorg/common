@@ -56,11 +56,8 @@ export type ProposalForExport = Pick<
   documentContent?: ProposalDocumentContent;
 };
 
-// A subset of the proposal on purpose: widening a source to the full proposal
-// later must not break the writer.
-type ProposalExportSource = Pick<Proposal, 'id' | 'profileId'> & {
-  /** The source as a full proposal. Read only when the export includes sources. */
-  proposal?: ProposalForExport;
+type ProposalExportSource = {
+  proposal: ProposalForExport;
   reviews: SubmittedReviewAnswers[];
   hasSubmittedReview: boolean;
 };
@@ -376,11 +373,14 @@ function buildProposalRow({
     ...buildProposalValues({ proposal: p, customFieldColumns }),
     'Proposal Link': getProposalUrl(p.profileId),
     'Contributing Proposal Links': sources
-      .map((source) => getProposalUrl(source.profileId))
+      .map((source) => getProposalUrl(source.proposal.profileId))
       .join(', '),
     'Review Links': [
       { profileId: p.profileId, hasSubmittedReview: row.hasSubmittedReview },
-      ...sources,
+      ...sources.map((source) => ({
+        profileId: source.proposal.profileId,
+        hasSubmittedReview: source.hasSubmittedReview,
+      })),
     ]
       .filter((proposal) => proposal.hasSubmittedReview)
       .map((proposal) => getProposalReviewsUrl(proposal.profileId))
@@ -643,16 +643,6 @@ const SOURCE_HEADER_PREFIX = 'Contributing Proposal: ';
 
 const sourceRowKey = (key: string): string => `source:${key}`;
 
-function getSourceProposal(source: ProposalExportSource): ProposalForExport {
-  if (!source.proposal) {
-    throw new ValidationError(
-      `Source ${source.id} was read without its proposal`,
-    );
-  }
-  return source.proposal;
-}
-
-/** The source's proposal columns, keyed apart from the proposal's own. */
 function buildSourceValues({
   source,
   customFieldColumns,
@@ -661,7 +651,7 @@ function buildSourceValues({
   customFieldColumns: CustomFieldColumn[];
 }) {
   const values = buildProposalValues({
-    proposal: getSourceProposal(source),
+    proposal: source.proposal,
     customFieldColumns,
   });
   return Object.fromEntries(
@@ -669,7 +659,6 @@ function buildSourceValues({
   );
 }
 
-/** One row per source, or one row without source cells when it has none. */
 function buildSourceRows<TRow extends object>({
   proposalRow,
   sources,
@@ -691,10 +680,6 @@ function buildSourceRows<TRow extends object>({
   }));
 }
 
-/**
- * The proposal's own review rows, then the review rows of each source. A
- * proposal with sources but no own review has only its source rows.
- */
 function buildProposalAndSourceReviewRows({
   proposalRow,
   row,
@@ -708,6 +693,7 @@ function buildProposalAndSourceReviewRows({
   reviewPhases: ReviewPhaseForExport[];
   reviewAnswerColumns: ReviewAnswerColumn[];
 }) {
+  // A proposal with sources but no review of its own gets only its source rows.
   const ownRows =
     row.reviews.length > 0 || row.sources.length === 0
       ? buildReviewRows({
@@ -734,7 +720,6 @@ function buildProposalAndSourceReviewRows({
   return [...ownRows, ...sourceRows];
 }
 
-/** The source columns: every proposal column, header prefixed. */
 function getSourceColumns(sourceCustomFieldColumns: CustomFieldColumn[]) {
   return [
     ...PROPOSAL_COLUMNS.map((header) => ({ key: header, header })),
@@ -764,7 +749,7 @@ export async function generateProposalsCsv({
   includePhasesWithoutReviews: boolean;
   /** One row per submitted review, the sources' reviews included. Absent: one per proposal. */
   includeReviews?: boolean;
-  /** Write one row per source of each proposal, with the source's columns. Absent: no source columns. */
+  /** One row per source, with the source's columns. Absent: no source columns. */
   includeSources?: boolean;
   /** The app URL of a proposal, from its profile id. */
   getProposalUrl: (proposalProfileId: string) => string;
@@ -791,7 +776,9 @@ export async function generateProposalsCsv({
   // Prefixed later, so source headers only need to be unique among themselves.
   const sourceCustomFieldColumns = includeSources
     ? collectCustomFieldColumns({
-        proposals: rows.flatMap((row) => row.sources.map(getSourceProposal)),
+        proposals: rows.flatMap((row) =>
+          row.sources.map((source) => source.proposal),
+        ),
         usedHeaders: new Set(PROPOSAL_COLUMNS),
       })
     : [];

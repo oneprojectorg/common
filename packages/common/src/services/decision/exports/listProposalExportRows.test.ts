@@ -200,8 +200,10 @@ describe.concurrent('listProposalExportRows', () => {
         hasSubmittedReview: true,
         sources: [
           {
-            id: olderSource.id,
-            profileId: olderSource.profileId,
+            proposal: expect.objectContaining({
+              id: olderSource.id,
+              profileId: olderSource.profileId,
+            }),
             reviews: [
               {
                 phaseId: 'voting',
@@ -213,8 +215,10 @@ describe.concurrent('listProposalExportRows', () => {
             hasSubmittedReview: true,
           },
           {
-            id: newerSource.id,
-            profileId: newerSource.profileId,
+            proposal: expect.objectContaining({
+              id: newerSource.id,
+              profileId: newerSource.profileId,
+            }),
             reviews: [],
             hasSubmittedReview: false,
           },
@@ -223,7 +227,7 @@ describe.concurrent('listProposalExportRows', () => {
     ]);
   });
 
-  it('reads each source as a full proposal when sources are included, also when the instance has moved on from the phase it was listed in', async ({
+  it('reads each source as a full proposal, also when the instance has moved on from the phase it was listed in', async ({
     task,
     onTestFinished,
   }) => {
@@ -234,26 +238,23 @@ describe.concurrent('listProposalExportRows', () => {
     const result = await listProposalExportRows({
       processInstanceId: instanceId,
       proposals: [toProposalForExport(developed)],
-      includeSources: true,
     });
 
     expect(
       result.rows.flatMap((row) =>
         row.sources.map((source) => ({
-          id: source.id,
-          proposalId: source.proposal?.id,
-          profileId: source.proposal?.profileId,
-          title: source.proposal?.profile?.name,
-          status: source.proposal?.status,
-          hasSubmitter: Boolean(source.proposal?.submittedBy?.name),
-          hasTemplate: Boolean(source.proposal?.proposalTemplate),
-          hasProposalData: Boolean(source.proposal?.proposalData),
+          id: source.proposal.id,
+          profileId: source.proposal.profileId,
+          title: source.proposal.profile?.name,
+          status: source.proposal.status,
+          hasSubmitter: Boolean(source.proposal.submittedBy?.name),
+          hasTemplate: Boolean(source.proposal.proposalTemplate),
+          hasProposalData: Boolean(source.proposal.proposalData),
         })),
       ),
     ).toEqual(
       [olderSource, newerSource].map((source) => ({
         id: source.id,
-        proposalId: source.id,
         profileId: source.profileId,
         title: 'Community Garden Expansion',
         status: 'submitted',
@@ -275,7 +276,9 @@ describe.concurrent('listProposalExportRows', () => {
     const result = await listRows();
 
     expect(
-      result.rows.flatMap((row) => row.sources.map((source) => source.id)),
+      result.rows.flatMap((row) =>
+        row.sources.map((source) => source.proposal.id),
+      ),
     ).toEqual([newerSource.id]);
     expect(listReviewPhaseIds(result)).toEqual([['review'], []]);
   });

@@ -76,7 +76,6 @@ export const exportProposals = inngest.createFunction(
                 processInstanceId,
                 proposals,
                 reviewFields,
-                includeSources,
               });
             const proposalUrlPrefix = `${appUrl}/decisions/${processProfileSlug}/proposal`;
 
