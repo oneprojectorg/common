@@ -36,6 +36,7 @@ import {
   CURRENT_PHASE_UNDELETABLE,
   MAX_PHASES_PER_DECISION,
   STARTED_PHASES_LOCKED,
+  getStartedPhasesChange,
 } from './utils/phaseOrder';
 
 // phaseId and name live on the phase's profile.
@@ -136,24 +137,17 @@ export const assertStartedPhasesKept = ({
   after: readonly string[];
   currentStateId: string | null;
 }): void => {
-  const isOrderKept =
-    before.length === after.length &&
-    before.every((phaseId, index) => after[index] === phaseId);
-  if (currentStateId === null || isOrderKept) {
-    return;
-  }
-
-  const currentIndex = before.indexOf(currentStateId);
-  if (currentIndex === -1) {
+  const change = getStartedPhasesChange({
+    before,
+    after,
+    currentPhaseId: currentStateId,
+  });
+  if (change === 'currentPhaseMissing') {
     throw new ValidationError(CURRENT_PHASE_MISSING, {
       phases: 'Move the decision to an existing phase first',
     });
   }
-
-  const isStartedKept = before
-    .slice(0, currentIndex + 1)
-    .every((phaseId, index) => after[index] === phaseId);
-  if (!isStartedKept) {
+  if (change === 'changed') {
     throw new ValidationError(STARTED_PHASES_LOCKED, {
       phases: 'Change only the phases after the current phase',
     });

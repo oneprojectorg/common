@@ -1,7 +1,4 @@
-/**
- * Phase reordering rules shared by the admin rail and its tests. Client-safe:
- * no server-only imports.
- */
+import { getStartedPhasesChange, isOrderKept } from './phaseOrder';
 
 /**
  * Whether a phase's end day belongs to the phase. Inclusive: the next phase
@@ -40,32 +37,31 @@ export function reflowPhaseDates<Phase extends PhaseDates>({
   keepLeading?: number;
 }): Phase[] {
   const kept = phases.slice(0, keepLeading);
-  const moving = phases.slice(keepLeading);
-  const movingStarts = moving
-    .filter(isPhaseDated)
-    .map((phase) => dayOf(Date.parse(phase.startDate)));
+  const moving = phases.slice(keepLeading).map((phase) => ({
+    phase,
+    times: parsePhaseDates(phase),
+  }));
+  const movingStarts = moving.flatMap(({ times }) =>
+    times ? [dayOf(times.start)] : [],
+  );
 
   if (movingStarts.length === 0) {
     return [...phases];
   }
 
-  const keptEnds = kept
-    .filter(isPhaseDated)
-    .map((phase) => dayOf(Date.parse(phase.endDate)));
-  let cursor = Math.max(
-    Math.min(...movingStarts),
-    ...keptEnds.map((day) => day + NEXT_PHASE_GAP_DAYS),
-  );
+  const keptNextDays = kept.flatMap((phase) => {
+    const times = parsePhaseDates(phase);
+    return times ? [dayOf(times.end) + NEXT_PHASE_GAP_DAYS] : [];
+  });
+  let cursor = Math.max(Math.min(...movingStarts), ...keptNextDays);
 
-  const reflowed = moving.map((phase) => {
-    if (!isPhaseDated(phase)) {
+  const reflowed = moving.map(({ phase, times }) => {
+    if (!times) {
       return phase;
     }
 
-    const start = Date.parse(phase.startDate);
-    const end = Date.parse(phase.endDate);
-    const shift = (cursor - dayOf(start)) * DAY_MS;
-    cursor = Math.max(dayOf(end + shift), cursor) + NEXT_PHASE_GAP_DAYS;
+    const shift = (cursor - dayOf(times.start)) * DAY_MS;
+    cursor = Math.max(dayOf(times.end + shift), cursor) + NEXT_PHASE_GAP_DAYS;
 
     if (shift === 0) {
       return phase;
@@ -73,8 +69,8 @@ export function reflowPhaseDates<Phase extends PhaseDates>({
 
     return {
       ...phase,
-      startDate: shiftDate(phase.startDate, start + shift),
-      endDate: shiftDate(phase.endDate, end + shift),
+      startDate: shiftDate(times.startDate, times.start + shift),
+      endDate: shiftDate(times.endDate, times.end + shift),
     };
   });
 
@@ -99,10 +95,7 @@ export function reorderBlockFor({
   currentPhaseId: string | null;
   resultsPhaseId: string | null;
 }): PhaseReorderBlock | null {
-  const isOrderKept =
-    before.length === after.length &&
-    before.every((phaseId, index) => after[index] === phaseId);
-  if (isOrderKept) {
+  if (isOrderKept(before, after)) {
     return null;
   }
 
@@ -115,22 +108,15 @@ export function reorderBlockFor({
     }
   }
 
-  if (currentPhaseId === null) {
+  const change = getStartedPhasesChange({ before, after, currentPhaseId });
+  if (change === 'kept' || currentPhaseId === null) {
     return null;
   }
-
-  const currentIndex = before.indexOf(currentPhaseId);
-  if (currentIndex === -1) {
+  if (change === 'currentPhaseMissing') {
     return { reason: 'currentPhaseMissing', phaseId: movedId };
   }
 
-  const isStartedKept = before
-    .slice(0, currentIndex + 1)
-    .every((phaseId, index) => after[index] === phaseId);
-  if (isStartedKept) {
-    return null;
-  }
-
+  const currentIndex = before.indexOf(currentPhaseId);
   const movedFrom = before.indexOf(movedId);
   if (movedFrom === currentIndex) {
     return { reason: 'currentPhase', phaseId: movedId };
@@ -144,17 +130,28 @@ export function reorderBlockFor({
 export function isPhaseDated<Phase extends PhaseDates>(
   phase: Phase,
 ): phase is Phase & { startDate: string; endDate: string } {
-  return (
-    phase.startDate !== undefined &&
-    phase.endDate !== undefined &&
-    !Number.isNaN(Date.parse(phase.startDate)) &&
-    !Number.isNaN(Date.parse(phase.endDate))
-  );
+  return parsePhaseDates(phase) !== null;
+}
+
+function parsePhaseDates({ startDate, endDate }: PhaseDates): {
+  startDate: string;
+  endDate: string;
+  start: number;
+  end: number;
+} | null {
+  if (startDate === undefined || endDate === undefined) {
+    return null;
+  }
+  const start = Date.parse(startDate);
+  const end = Date.parse(endDate);
+  if (Number.isNaN(start) || Number.isNaN(end)) {
+    return null;
+  }
+  return { startDate, endDate, start, end };
 }
 
 const dayOf = (time: number): number => Math.floor(time / DAY_MS);
 
-// Keeps the stored format: a date-only value stays date-only.
 const shiftDate = (original: string, time: number): string => {
   const shifted = new Date(time).toISOString();
   return DATE_ONLY.test(original) ? shifted.slice(0, 10) : shifted;

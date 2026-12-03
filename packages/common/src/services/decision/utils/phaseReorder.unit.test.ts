@@ -159,120 +159,88 @@ describe('isPhaseDated', () => {
 describe('reorderBlockFor', () => {
   const before = ['collect', 'review', 'vote', 'develop', 'results'];
 
-  it('allows an unchanged order', () => {
-    expect(
-      reorderBlockFor({
-        before,
-        after: before,
-        movedId: 'collect',
-        currentPhaseId: 'vote',
+  it.each([
+    {
+      case: 'allows an unchanged order',
+      after: before,
+      movedId: 'collect',
+      currentPhaseId: 'vote',
+      expected: null,
+    },
+    {
+      case: 'allows any move on a draft except past the results phase',
+      after: ['vote', 'collect', 'review', 'develop', 'results'],
+      movedId: 'vote',
+      currentPhaseId: null,
+      expected: null,
+    },
+    {
+      case: 'refuses moving the results phase',
+      after: ['collect', 'review', 'vote', 'results', 'develop'],
+      movedId: 'results',
+      currentPhaseId: null,
+      expected: { reason: 'resultsPhase', phaseId: 'results' },
+    },
+    {
+      case: 'refuses dropping a phase after the results phase',
+      after: ['collect', 'review', 'vote', 'results', 'develop'],
+      movedId: 'develop',
+      currentPhaseId: null,
+      expected: {
+        reason: 'afterResultsPhase',
+        phaseId: 'develop',
         resultsPhaseId: 'results',
-      }),
-    ).toBeNull();
-  });
-
-  it('allows any move on a draft except past the results phase', () => {
-    expect(
-      reorderBlockFor({
-        before,
-        after: ['vote', 'collect', 'review', 'develop', 'results'],
-        movedId: 'vote',
-        currentPhaseId: null,
-        resultsPhaseId: 'results',
-      }),
-    ).toBeNull();
-  });
-
-  it('refuses moving the results phase', () => {
-    expect(
-      reorderBlockFor({
-        before,
-        after: ['collect', 'review', 'vote', 'results', 'develop'],
-        movedId: 'results',
-        currentPhaseId: null,
-        resultsPhaseId: 'results',
-      }),
-    ).toEqual({ reason: 'resultsPhase', phaseId: 'results' });
-  });
-
-  it('refuses dropping a phase after the results phase', () => {
-    expect(
-      reorderBlockFor({
-        before,
-        after: ['collect', 'review', 'vote', 'results', 'develop'],
-        movedId: 'develop',
-        currentPhaseId: null,
-        resultsPhaseId: 'results',
-      }),
-    ).toEqual({
-      reason: 'afterResultsPhase',
-      phaseId: 'develop',
-      resultsPhaseId: 'results',
-    });
-  });
-
-  it('allows a move after the current phase on a live process', () => {
-    expect(
-      reorderBlockFor({
-        before,
-        after: ['collect', 'review', 'develop', 'vote', 'results'],
-        movedId: 'develop',
-        currentPhaseId: 'review',
-        resultsPhaseId: 'results',
-      }),
-    ).toBeNull();
-  });
-
-  it('refuses moving the current phase', () => {
-    expect(
-      reorderBlockFor({
-        before,
-        after: ['collect', 'vote', 'review', 'develop', 'results'],
-        movedId: 'review',
-        currentPhaseId: 'review',
-        resultsPhaseId: 'results',
-      }),
-    ).toEqual({ reason: 'currentPhase', phaseId: 'review' });
-  });
-
-  it('refuses moving a past phase', () => {
-    expect(
-      reorderBlockFor({
-        before,
-        after: ['review', 'vote', 'collect', 'develop', 'results'],
-        movedId: 'collect',
-        currentPhaseId: 'vote',
-        resultsPhaseId: 'results',
-      }),
-    ).toEqual({ reason: 'pastPhase', phaseId: 'collect' });
-  });
-
-  it('refuses dropping a phase at or before the current phase', () => {
-    expect(
-      reorderBlockFor({
-        before,
-        after: ['collect', 'develop', 'review', 'vote', 'results'],
-        movedId: 'develop',
-        currentPhaseId: 'review',
-        resultsPhaseId: 'results',
-      }),
-    ).toEqual({
-      reason: 'beforeCurrentPhase',
-      phaseId: 'develop',
+      },
+    },
+    {
+      case: 'allows a move after the current phase on a live process',
+      after: ['collect', 'review', 'develop', 'vote', 'results'],
+      movedId: 'develop',
       currentPhaseId: 'review',
-    });
-  });
-
-  it('fails closed when the current phase is not in the order', () => {
+      expected: null,
+    },
+    {
+      case: 'refuses moving the current phase',
+      after: ['collect', 'vote', 'review', 'develop', 'results'],
+      movedId: 'review',
+      currentPhaseId: 'review',
+      expected: { reason: 'currentPhase', phaseId: 'review' },
+    },
+    {
+      case: 'refuses moving a past phase',
+      after: ['review', 'vote', 'collect', 'develop', 'results'],
+      movedId: 'collect',
+      currentPhaseId: 'vote',
+      expected: { reason: 'pastPhase', phaseId: 'collect' },
+    },
+    {
+      case: 'refuses dropping a phase at or before the current phase',
+      after: ['collect', 'develop', 'review', 'vote', 'results'],
+      movedId: 'develop',
+      currentPhaseId: 'review',
+      expected: {
+        reason: 'beforeCurrentPhase',
+        phaseId: 'develop',
+        currentPhaseId: 'review',
+      },
+    },
+    {
+      case: 'fails closed when the current phase is not in the order',
+      after: ['collect', 'review', 'develop', 'vote', 'results'],
+      movedId: 'develop',
+      currentPhaseId: 'gone',
+      expected: { reason: 'currentPhaseMissing', phaseId: 'develop' },
+    },
+  ])('$case', ({ after, movedId, currentPhaseId, expected }) => {
     expect(
       reorderBlockFor({
         before,
-        after: ['collect', 'review', 'develop', 'vote', 'results'],
-        movedId: 'develop',
-        currentPhaseId: 'gone',
-        resultsPhaseId: null,
+        after,
+        movedId,
+        currentPhaseId,
+        resultsPhaseId: 'results',
       }),
-    ).toEqual({ reason: 'currentPhaseMissing', phaseId: 'develop' });
+    ).toEqual(expected);
   });
 
   it('works without a results phase', () => {
