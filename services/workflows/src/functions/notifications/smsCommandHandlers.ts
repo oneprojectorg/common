@@ -1625,9 +1625,38 @@ export const submit: SmsCommandHandler = async (context) => {
       await deleteBallotDraft({ authUserId: account.authUserId, instanceId });
     };
     switch (submission.status) {
-      case 'submitted':
+      case 'submitted': {
         await finishSubmission(submission.voteSubmissionId);
+        // Captured inside the step to spare a boundary. Only the run that
+        // cast the ballot lands here (a duplicate SUBMIT comes back as
+        // already_submitted), and the dedupe uuid keeps the count at one
+        // per ballot when the step itself retries.
+        // The cast ballot can belong to another decision than the line: a
+        // browse by slug retargets findBallotInstance. The slug therefore
+        // comes from the submitted instance, not from the line.
+        const decision =
+          line?.instanceId === instanceId
+            ? (line.slug ?? null)
+            : ((
+                await swallowUnreadable(() =>
+                  describeEnrolmentDecision({
+                    instanceId,
+                    authUserId: account.authUserId,
+                  }),
+                )
+              )?.slug ?? null);
+        await trackSmsEvent({
+          distinctId: account.authUserId,
+          event: 'sms_vote_recorded',
+          properties: {
+            keyword: 'submit',
+            decision,
+            decision_instance_id: instanceId,
+          },
+          dedupeKey: `${submission.voteSubmissionId}:sms_vote_recorded`,
+        });
         return { kind: 'submitted' as const, instanceId };
+      }
       case 'already_submitted': {
         const draft = await findBallotDraft({
           processInstanceId: instanceId,
@@ -1672,33 +1701,6 @@ export const submit: SmsCommandHandler = async (context) => {
     case 'needs_decision':
       return sendBallotNeedsDecision(deliver);
     case 'submitted':
-      // Only the run that cast the ballot lands here; a duplicate SUBMIT
-      // comes back as already_submitted, so the event counts each vote once.
-      await step.run('track-vote-recorded', async () => {
-        // The cast ballot can belong to another decision than the line: a
-        // browse by slug retargets findBallotInstance. The slug therefore
-        // comes from the submitted instance, not from the line.
-        const decision =
-          line?.instanceId === resolved.instanceId
-            ? (line.slug ?? null)
-            : ((
-                await swallowUnreadable(() =>
-                  describeEnrolmentDecision({
-                    instanceId: resolved.instanceId,
-                    authUserId: account.authUserId,
-                  }),
-                )
-              )?.slug ?? null);
-        return trackSmsEvent({
-          distinctId: account.authUserId,
-          event: 'sms_vote_recorded',
-          properties: {
-            keyword: 'submit',
-            decision,
-            decision_instance_id: resolved.instanceId,
-          },
-        });
-      });
       return deliverAll({
         deliver,
         stepId: 'send-ballot-submitted',

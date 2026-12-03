@@ -60,6 +60,7 @@ export const handleSMSCommand = inngest.createFunction(
       keyword,
       argument,
       body,
+      messageSid,
       authUserId: accountAtReceipt,
     } = smsInboundReceived.schema.parse(event.data);
 
@@ -99,6 +100,20 @@ export const handleSMSCommand = inngest.createFunction(
             line: chatLine,
           })
         : null;
+      if (accountId) {
+        // Captured inside the step to spare a boundary; the dedupe uuid keeps
+        // the count at one per inbound text when the step itself retries.
+        await trackSmsEvent({
+          distinctId: accountId,
+          event: 'sms_command_parsed',
+          properties: {
+            keyword: keyword ?? 'free_text',
+            has_argument: argument !== null,
+            decision: chatLine?.slug ?? null,
+          },
+          dedupeKey: `${messageSid}:sms_command_parsed`,
+        });
+      }
       return {
         flagEnabled,
         account: accountId ? { authUserId: accountId } : null,
@@ -131,20 +146,6 @@ export const handleSMSCommand = inngest.createFunction(
       });
       return { message: 'unknown number, skipped' };
     }
-
-    // Inngest replays the function body between steps; the step boundary
-    // keeps the capture to one per inbound text.
-    await step.run('track-command-parsed', () =>
-      trackSmsEvent({
-        distinctId: account.authUserId,
-        event: 'sms_command_parsed',
-        properties: {
-          keyword: keyword ?? 'free_text',
-          has_argument: argument !== null,
-          decision: line?.slug ?? null,
-        },
-      }),
-    );
 
     const text = createTextSender({
       step,
