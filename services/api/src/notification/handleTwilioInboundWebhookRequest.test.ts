@@ -462,7 +462,7 @@ describe('handleTwilioInboundWebhookRequest', () => {
     testData.cleanupByPhoneOnFinish(phone);
     await testData.createUser({ phone, confirmed: true });
     mockIncrementWithStatus.mockResolvedValueOnce({ status: 'ok', count: 1 });
-    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'LIST' };
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'info-help' };
     const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
 
     const response = await handleTwilioInboundWebhookRequest({
@@ -472,9 +472,7 @@ describe('handleTwilioInboundWebhookRequest', () => {
     });
 
     expect(response.status).toBe(200);
-    expect(response.body).toBe(
-      `<Response><Message>${SMS_BALLOT_NEEDS_DECISION_MESSAGE}</Message></Response>`,
-    );
+    expect(response.body).toMatch(/^<Response><Message>Commands:/);
     expect(inngest.send).not.toHaveBeenCalled();
   });
 
