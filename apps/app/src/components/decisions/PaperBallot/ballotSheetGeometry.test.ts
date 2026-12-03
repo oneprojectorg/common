@@ -4,6 +4,7 @@ import {
   BALLOT_SHEET_CONTENT,
   BALLOT_SHEET_FOOTER,
   BALLOT_SHEET_INSTRUCTIONS,
+  BALLOT_SHEET_NUMBER,
   BALLOT_SHEET_PAGE,
   BALLOT_SHEET_QR_CODE,
   BALLOT_SHEET_REGISTRATION_MARK,
@@ -105,5 +106,37 @@ describe('ballotSheetGeometry', () => {
         BALLOT_SHEET_REGISTRATION_MARK.inset -
         BALLOT_SHEET_REGISTRATION_MARK.size,
     );
+  });
+
+  it('sets the sheet number at the E-13B pitch and height', () => {
+    expect(BALLOT_SHEET_NUMBER.digitPitch / BALLOT_SHEET_UNITS_PER_INCH).toBe(
+      1 / 8,
+    );
+    expect(
+      BALLOT_SHEET_NUMBER.height / BALLOT_SHEET_UNITS_PER_INCH,
+    ).toBeCloseTo(0.117, 3);
+    expect(BALLOT_SHEET_NUMBER.width).toBe(
+      BALLOT_SHEET_NUMBER.digitCount * BALLOT_SHEET_NUMBER.digitPitch,
+    );
+    expect(BALLOT_SHEET_NUMBER.top + BALLOT_SHEET_NUMBER.height).toBe(
+      BALLOT_SHEET_NUMBER.baseline,
+    );
+  });
+
+  it('ends the sheet number at the end of the content area with clear space around it', () => {
+    const { clearSpace } = BALLOT_SHEET_NUMBER;
+
+    expect(BALLOT_SHEET_NUMBER.inlineStart + BALLOT_SHEET_NUMBER.width).toBe(
+      BALLOT_SHEET_CONTENT.inlineEnd,
+    );
+    expect(BALLOT_SHEET_NUMBER.top).toBeGreaterThanOrEqual(
+      BALLOT_SHEET_FOOTER.ruleTop + BALLOT_SHEET_FOOTER.ruleWidth + clearSpace,
+    );
+    expect(BALLOT_SHEET_NUMBER.baseline + clearSpace).toBeLessThanOrEqual(
+      BALLOT_SHEET_PAGE.height -
+        BALLOT_SHEET_REGISTRATION_MARK.inset -
+        BALLOT_SHEET_REGISTRATION_MARK.size,
+    );
+    expect(BALLOT_SHEET_NUMBER.digitPitch).toBeGreaterThanOrEqual(clearSpace);
   });
 });

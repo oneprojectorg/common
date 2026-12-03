@@ -2668,7 +2668,7 @@
     "costColumnHeading": "Qiimaha",
     "footerWithCategory": "Warqadda codbixinta ee miisaaniyadda <bdi>{decision}</bdi>, <bdi>{category}</bdi>",
     "footer": "Warqadda codbixinta ee <bdi>{decision}</bdi>",
-    "sheetNumber": "Lr. {number}"
+    "sheetNumber": "<label>Lr.</label> <digits>{number}</digits>"
   },
   "Exit": "Ka bax",
   "Change": "Beddel"

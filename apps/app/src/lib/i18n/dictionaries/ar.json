@@ -2668,7 +2668,7 @@
     "costColumnHeading": "التكلفة",
     "footerWithCategory": "بطاقة اقتراع ميزانية <bdi>{decision}</bdi>، <bdi>{category}</bdi>",
     "footer": "بطاقة اقتراع <bdi>{decision}</bdi>",
-    "sheetNumber": "رقم {number}"
+    "sheetNumber": "<label>رقم</label> <digits>{number}</digits>"
   },
   "Exit": "خروج",
   "Change": "تغيير"

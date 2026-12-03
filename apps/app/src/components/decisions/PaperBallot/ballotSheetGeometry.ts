@@ -76,6 +76,36 @@ export const BALLOT_SHEET_FOOTER = {
   paddingTop: 13,
 } as const;
 
+const SHEET_NUMBER_DIGIT_COUNT = 6;
+/** E-13B sets 8 characters to the inch. */
+const SHEET_NUMBER_DIGIT_PITCH = BALLOT_SHEET_UNITS_PER_INCH / 8;
+/** Advance and height of a GnuMICR digit, as fractions of the font size. */
+const SHEET_NUMBER_FONT = { advance: 0.751, height: 0.702 } as const;
+const SHEET_NUMBER_FONT_SIZE =
+  SHEET_NUMBER_DIGIT_PITCH / SHEET_NUMBER_FONT.advance;
+const SHEET_NUMBER_BASELINE = 1003;
+const SHEET_NUMBER_WIDTH = SHEET_NUMBER_DIGIT_COUNT * SHEET_NUMBER_DIGIT_PITCH;
+const SHEET_NUMBER_HEIGHT = SHEET_NUMBER_FONT_SIZE * SHEET_NUMBER_FONT.height;
+
+/**
+ * The digits of the sheet number, in E-13B at its specified size: 0.125 in to
+ * a digit and 0.117 in high. The box holds one cell for each digit and ends at
+ * the inline-end edge of the content area. Inside the box the digits always
+ * run left to right, most significant first, also on a right-to-left sheet.
+ */
+export const BALLOT_SHEET_NUMBER = {
+  digitCount: SHEET_NUMBER_DIGIT_COUNT,
+  digitPitch: SHEET_NUMBER_DIGIT_PITCH,
+  fontSize: SHEET_NUMBER_FONT_SIZE,
+  inlineStart: BALLOT_SHEET_CONTENT.inlineEnd - SHEET_NUMBER_WIDTH,
+  width: SHEET_NUMBER_WIDTH,
+  top: SHEET_NUMBER_BASELINE - SHEET_NUMBER_HEIGHT,
+  height: SHEET_NUMBER_HEIGHT,
+  baseline: SHEET_NUMBER_BASELINE,
+  /** Least distance from the box to any other ink on the sheet. */
+  clearSpace: 10,
+} as const;
+
 /** Inline centre of each rank column, first rank first. */
 export const getBallotSheetRankColumnCenters = (rankCount: number): number[] =>
   Array.from(

@@ -2668,7 +2668,7 @@
     "costColumnHeading": "Coût",
     "footerWithCategory": "Bulletin de vote du budget <bdi>{decision}</bdi>, <bdi>{category}</bdi>",
     "footer": "Bulletin de vote de <bdi>{decision}</bdi>",
-    "sheetNumber": "N° {number}"
+    "sheetNumber": "<label>N°</label> <digits>{number}</digits>"
   },
   "Exit": "Quitter",
   "Change": "Modifier"

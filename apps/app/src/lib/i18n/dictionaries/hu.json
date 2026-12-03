@@ -2668,7 +2668,7 @@
     "costColumnHeading": "Költség",
     "footerWithCategory": "<bdi>{decision}</bdi> költségvetés, <bdi>{category}</bdi> – szavazólap",
     "footer": "<bdi>{decision}</bdi> – szavazólap",
-    "sheetNumber": "Sorszám: {number}"
+    "sheetNumber": "<label>Sorszám:</label> <digits>{number}</digits>"
   },
   "Exit": "Kilépés",
   "Change": "Módosítás"

@@ -2668,7 +2668,7 @@
     "costColumnHeading": "খরচ",
     "footerWithCategory": "<bdi>{decision}</bdi> বাজেট, <bdi>{category}</bdi> ব্যালট",
     "footer": "<bdi>{decision}</bdi> ব্যালট",
-    "sheetNumber": "নং {number}"
+    "sheetNumber": "<label>নং</label> <digits>{number}</digits>"
   },
   "Exit": "প্রস্থান",
   "Change": "পরিবর্তন করুন"

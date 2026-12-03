@@ -95,8 +95,14 @@ describe('BallotSheet', () => {
       screen.getAllByRole('columnheader').map((cell) => cell.textContent),
     ).toEqual(['#', 'Proposal', 'Cost', '1st', '2nd', '3rd', '4th', '5th']);
     expect(container.querySelector('footer')?.textContent).toBe(
-      'Our Voice, Our Choice Budget, District 5 BallotNo. 000127',
+      'Our Voice, Our Choice Budget, District 5 Ballot',
     );
+    expect(
+      container.querySelector('.ballot-sheet-sheet-number')?.textContent,
+    ).toBe('No. 000127');
+    expect(
+      container.querySelector('.ballot-sheet-sheet-number-label')?.textContent,
+    ).toBe('No.');
     expect(container.querySelector('img')?.getAttribute('src')).toBe(
       'https://assets.example/logo.png',
     );
@@ -144,7 +150,7 @@ describe('BallotSheet', () => {
       'Your 1st choice gets 5 points, 2nd gets 4, 3rd gets 3, 4th gets 2, and 5th gets 1. Proposals with the most points are funded first until the $1,000,000 runs out.',
     );
     expect(container.querySelector('footer')?.textContent).toBe(
-      'Our Voice, Our Choice BallotNo. 000127',
+      'Our Voice, Our Choice Ballot',
     );
   });
 
@@ -216,8 +222,15 @@ describe('BallotSheet', () => {
     expect(
       screen.getAllByRole('columnheader').map((cell) => cell.textContent),
     ).toEqual(['#', 'المقترح', 'التكلفة', '1', '2', '3', '4', '5']);
-    expect(container.querySelector('footer')?.textContent).toContain(
-      'رقم 000127',
+    expect(
+      container.querySelector('.ballot-sheet-sheet-number')?.textContent,
+    ).toBe('رقم 000127');
+    // Latin digits, left to right, whatever the direction of the sheet.
+    const digits = container.querySelector('.ballot-sheet-sheet-number-digits');
+    expect(digits?.textContent).toBe('000127');
+    expect(digits?.getAttribute('dir')).toBe('ltr');
+    expect(container.querySelector('.ballot-sheet')?.getAttribute('dir')).toBe(
+      'rtl',
     );
     expect(
       [...container.querySelectorAll('.ballot-sheet-scoring bdi')].map(
@@ -232,5 +245,71 @@ describe('BallotSheet', () => {
     expect(screen.getByText('Plant 500 street trees').getAttribute('dir')).toBe(
       'auto',
     );
+  });
+
+  describe('when the page and the sheet read in opposite directions', () => {
+    const ARABIC_TITLE = 'زراعة 500 شجرة في الشوارع';
+    const mixedContent: BallotSheetContent = {
+      ...referenceContent,
+      proposals: [
+        { id: 'latin', shortCode: 900, title: 'Plant trees', cost: null },
+        { id: 'arabic', shortCode: 901, title: ARABIC_TITLE, cost: null },
+      ],
+    };
+    // Alignment is CSS keyed on the sheet's own `dir`; a class that reads the
+    // direction of an ancestor would follow the page instead.
+    const getAlignedBlocks = (container: HTMLElement) => [
+      ...container.querySelectorAll(
+        '.ballot-sheet-overline, .ballot-sheet-title, .ballot-sheet-proposal',
+      ),
+    ];
+
+    afterEach(() => {
+      document.documentElement.removeAttribute('dir');
+    });
+
+    it('keeps an English sheet left to right on a right-to-left page', () => {
+      document.documentElement.setAttribute('dir', 'rtl');
+
+      const { container } = renderSheet({ content: mixedContent });
+      const blocks = getAlignedBlocks(container);
+
+      expect(
+        container.querySelector('.ballot-sheet')?.getAttribute('dir'),
+      ).toBe('ltr');
+      expect(blocks).toHaveLength(4);
+      expect(blocks.map((block) => block.getAttribute('dir'))).toEqual(
+        blocks.map(() => 'auto'),
+      );
+      expect(blocks.map((block) => block.className)).toEqual([
+        'ballot-sheet-overline',
+        'ballot-sheet-title',
+        'ballot-sheet-proposal',
+        'ballot-sheet-proposal',
+      ]);
+    });
+
+    it('keeps an Arabic sheet right to left on a left-to-right page', () => {
+      document.documentElement.setAttribute('dir', 'ltr');
+
+      const { container } = renderSheet({
+        content: mixedContent,
+        locale: 'ar',
+      });
+      const blocks = getAlignedBlocks(container);
+
+      expect(
+        container.querySelector('.ballot-sheet')?.getAttribute('dir'),
+      ).toBe('rtl');
+      expect(blocks.map((block) => block.getAttribute('dir'))).toEqual(
+        blocks.map(() => 'auto'),
+      );
+      expect(blocks.map((block) => block.className)).toEqual([
+        'ballot-sheet-overline',
+        'ballot-sheet-title',
+        'ballot-sheet-proposal',
+        'ballot-sheet-proposal',
+      ]);
+    });
   });
 });
