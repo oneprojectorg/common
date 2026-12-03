@@ -250,12 +250,12 @@ describe.concurrent('updatePhase', () => {
     task,
     onTestFinished,
   }) => {
-    const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+    const { adminCaller, initial } = await setupDecision(task, onTestFinished);
     const label = await createCategoryLabel(onTestFinished);
 
     await adminCaller.decision.updatePhase({
-      phaseId: phase.id,
-      data: { proposalTemplate: categoryForm(label) },
+      phaseId: initial.id,
+      data: { formSchemas: [{ schema: categoryForm(label) }] },
     });
 
     expect(await countTerms(label)).toBe(1);
@@ -265,20 +265,29 @@ describe.concurrent('updatePhase', () => {
     task,
     onTestFinished,
   }) => {
-    const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+    const { adminCaller, initial } = await setupDecision(task, onTestFinished);
     const label = await createCategoryLabel(onTestFinished);
 
-    for (const variant of [label, ` ${label.toUpperCase()} `]) {
-      await adminCaller.decision.updatePhase({
-        phaseId: phase.id,
-        data: { proposalTemplate: categoryForm(variant) },
-      });
-    }
+    await adminCaller.decision.updatePhase({
+      phaseId: initial.id,
+      data: { formSchemas: [{ schema: categoryForm(label) }] },
+    });
+    await adminCaller.decision.updatePhase({
+      phaseId: initial.id,
+      data: {
+        formSchemas: [
+          {
+            id: await loadFormSchemaId(initial.id),
+            schema: categoryForm(` ${label.toUpperCase()} `),
+          },
+        ],
+      },
+    });
 
     expect(await countTerms(label)).toBe(1);
   });
 
-  it('creates a taxonomy term for each category a saved form row offers', async ({
+  it('creates no term for choices outside a category field', async ({
     task,
     onTestFinished,
   }) => {
@@ -294,30 +303,11 @@ describe.concurrent('updatePhase', () => {
               ...entrySchema,
               properties: {
                 ...entrySchema.properties,
-                category: buildCategorySchema([label]),
+                area: buildCategorySchema([label]),
               },
             },
           },
         ],
-      },
-    });
-
-    expect(await countTerms(label)).toBe(1);
-  });
-
-  it('creates no term for choices outside a category field', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { phase, adminCaller } = await setupPhase(task, onTestFinished);
-    const label = await createCategoryLabel(onTestFinished);
-    await adminCaller.decision.updatePhase({
-      phaseId: phase.id,
-      data: {
-        proposalTemplate: {
-          type: 'object',
-          properties: { area: buildCategorySchema([label]) },
-        },
       },
     });
 
@@ -1538,8 +1528,11 @@ const PROPOSAL_TEMPLATE = {
 };
 
 const categoryForm = (label: string): ProposalTemplateSchema => ({
-  type: 'object',
-  properties: { category: buildCategorySchema([label]) },
+  ...entrySchema,
+  properties: {
+    ...entrySchema.properties,
+    category: buildCategorySchema([label]),
+  },
 });
 
 // Terms are global, so each test cleans up the ones its unique label created.

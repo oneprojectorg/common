@@ -72,10 +72,8 @@ export const updatePhase = async ({
   // A proposal links to its categories through taxonomy terms matched by
   // label, so they exist before any participant can see the form.
   await ensureProposalTaxonomyTerms(
-    [data?.proposalTemplate, formSchema?.schema].flatMap((form) =>
-      parseSchemaOptions(form?.properties?.category).map((option) =>
-        String(option.value),
-      ),
+    parseSchemaOptions(formSchema?.schema.properties?.category).map((option) =>
+      String(option.value),
     ),
   );
 
