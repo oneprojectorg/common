@@ -1,7 +1,11 @@
 'use client';
 
 import { ProposalTemplateSchema } from '@op/common';
-import { DEFAULT_MONEY_CURRENCY, getCurrencySymbol } from '@op/common/client';
+import {
+  DEFAULT_MONEY_CURRENCY,
+  getCurrencySymbol,
+  getMoneyFieldCurrency,
+} from '@op/common/client';
 import { CollapsibleConfigCard } from '@op/sense/CollapsibleConfigCard';
 import { Field, FieldLabel } from '@op/sense/Field';
 import { NumberField } from '@op/sense/NumberField';
@@ -11,6 +15,7 @@ import { useCallback, useId } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import {
+  createFieldJsonSchema,
   getFieldSchema,
   isFieldRequired,
   setFieldRequired,
@@ -33,8 +38,8 @@ export function BudgetFieldConfig({
   const budgetSchema = getFieldSchema(template, 'budget');
   const showBudget = !!budgetSchema;
   const budgetCurrency =
-    (budgetSchema?.properties?.currency as { default?: string } | undefined)
-      ?.default ?? DEFAULT_MONEY_CURRENCY;
+    (budgetSchema && getMoneyFieldCurrency(budgetSchema)) ??
+    DEFAULT_MONEY_CURRENCY;
   const budgetCurrencySymbol = getCurrencySymbol(budgetCurrency);
   const budgetMaxAmount = budgetSchema?.maximum as number | undefined;
   const budgetRequired = isFieldRequired(template, 'budget');
@@ -53,13 +58,8 @@ export function BudgetFieldConfig({
           properties: {
             ...prev.properties,
             budget: {
-              type: 'object',
+              ...createFieldJsonSchema('money'),
               title: t('budgetLabel'),
-              'x-format': 'money',
-              properties: {
-                amount: { type: 'number' },
-                currency: { type: 'string', default: DEFAULT_MONEY_CURRENCY },
-              },
             },
           },
         }));
