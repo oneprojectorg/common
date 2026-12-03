@@ -411,6 +411,17 @@ export {
   type ListProposalCommentsInput,
 } from './services/posts/schemas';
 
+export {
+  BALLOT_PRINT_BLOCKERS,
+  createBallotBatchInputSchema,
+  getBallotPrintOptionsInputSchema,
+  getBallotSheetPreviewInputSchema,
+  listBallotBatchesInputSchema,
+  voidBallotBatchInputSchema,
+  type BallotPrintBlocker,
+} from './services/decision/ballotBatches/schemas';
+export { MAX_BALLOT_SHEETS_PER_BATCH } from './services/decision/ballotBatches/constants';
+
 // Translation constants (no server dependencies)
 import { SUPPORTED_LOCALES } from './services/translation/locales';
 

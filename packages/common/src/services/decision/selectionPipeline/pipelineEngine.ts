@@ -6,6 +6,17 @@ import { getBlockExecutor } from './blockExecutors';
 import { evaluateExpression } from './expressionEvaluator';
 import type { BranchBlock, ExecutionContext, SelectionPipeline } from './types';
 
+/** The pipeline's variables are defaults; the phase settings override them. */
+export function getPipelineVariables({
+  pipeline,
+  settings,
+}: {
+  pipeline: Pick<SelectionPipeline, 'variables'>;
+  settings: Record<string, unknown>;
+}): Record<string, unknown> {
+  return { ...pipeline.variables, ...settings };
+}
+
 /**
  * Execute a selection pipeline
  */
@@ -14,13 +25,10 @@ export async function executeSelectionPipeline(
   context: ExecutionContext,
 ): Promise<Proposal[]> {
   try {
-    // The pipeline's variables are defaults; the phase settings override them.
-    if (pipeline.variables) {
-      context.variables = {
-        ...pipeline.variables,
-        ...context.variables,
-      };
-    }
+    context.variables = getPipelineVariables({
+      pipeline,
+      settings: context.variables,
+    });
 
     // Execute blocks sequentially
     let currentProposals = context.proposals;

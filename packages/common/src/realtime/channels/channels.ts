@@ -29,6 +29,15 @@ export const Channels = {
   decisionInstance: (instanceId: string) =>
     `decisionInstance:${instanceId}` as const,
 
+  /**
+   * Channel for a decision's paper ballot batches. Subscribed to by
+   * decision.listBallotBatches and decision.getBallotPrintOptions (the next
+   * sheet number), broadcast to by decision.createBallotBatch and
+   * decision.voidBallotBatch.
+   */
+  decisionBallotBatches: (instanceId: string) =>
+    `decisionBallotBatches:${instanceId}` as const,
+
   decisionProposals: (instanceId: string) =>
     `decisionProposals:${instanceId}` as const,
 
@@ -136,6 +145,9 @@ export type OrgRelationshipRequestChannel = ReturnType<
 export type DecisionInstanceChannel = ReturnType<
   typeof Channels.decisionInstance
 >;
+export type DecisionBallotBatchesChannel = ReturnType<
+  typeof Channels.decisionBallotBatches
+>;
 export type DecisionProposalsChannel = ReturnType<
   typeof Channels.decisionProposals
 >;
@@ -181,6 +193,7 @@ export type ChannelName =
   | ProfileJoinRequestChannel
   | OrgRelationshipRequestChannel
   | DecisionInstanceChannel
+  | DecisionBallotBatchesChannel
   | DecisionProposalsChannel
   | DecisionProposalChannel
   | DecisionProposalLikesChannel

@@ -84,3 +84,26 @@ function formatProposalCost(cost: ProposalCost | undefined): string | null {
     ? null
     : formatUnitAmount({ amount: cost.amount, unit: cost.unit });
 }
+
+/** An amount in the unit the ballot prices its proposals in; null when it prices none. */
+export async function formatBallotAmount({
+  instance,
+  amount,
+}: {
+  instance: BallotInstance;
+  amount: number;
+}): Promise<string | null> {
+  const phase = getInstanceCurrentPhase(instance);
+
+  if (!phase) {
+    return null;
+  }
+
+  const unit = await resolveVoterBudgetUnit({
+    instance,
+    phaseId: phase.phaseId,
+    voterCostField: getVoterCostField(phase),
+  });
+
+  return unit ? formatUnitAmount({ amount, unit }) : null;
+}
