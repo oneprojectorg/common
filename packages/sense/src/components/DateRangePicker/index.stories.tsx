@@ -40,6 +40,45 @@ export const Range: Story = {
   },
 };
 
+/** With no range yet, the calendar opens on `defaultMonth`. */
+export const EmptyWithDefaultMonth: Story = {
+  render: function EmptyWithDefaultMonth() {
+    const [range, setRange] = useState<DateRange | undefined>();
+
+    return (
+      <DateRangePicker
+        label="Results phase"
+        description="Starts the day after voting ends."
+        value={range}
+        onChange={setRange}
+        minDate={new Date(2026, 2, 9)}
+        defaultMonth={new Date(2026, 2, 9)}
+        className="w-72"
+      />
+    );
+  },
+};
+
+/** `selection="live"`: every click reports the range so far, and the popover stays open. */
+export const LiveSelection: Story = {
+  render: function LiveSelection() {
+    const [range, setRange] = useState<DateRange | undefined>({
+      from: new Date(2026, 0, 12),
+      to: new Date(2026, 1, 8),
+    });
+
+    return (
+      <DateRangePicker
+        label="Phase dates"
+        selection="live"
+        value={range}
+        onChange={setRange}
+        className="w-72"
+      />
+    );
+  },
+};
+
 /**
  * Arabic, right to left, with Arabic-Indic digits. The `DirectionProvider`
  * stands in for the one the app layout mounts: the picker reads `dir` from it,

@@ -164,6 +164,7 @@ function DatePicker({
         >
           <Calendar
             mode="single"
+            autoFocus
             selected={date}
             defaultMonth={date}
             disabled={getDateBounds(minDate, maxDate)}
@@ -300,6 +301,7 @@ function DatePickerButton({
           >
             <Calendar
               mode="single"
+              autoFocus
               selected={date}
               defaultMonth={date}
               disabled={getDateBounds(minDate, maxDate)}
