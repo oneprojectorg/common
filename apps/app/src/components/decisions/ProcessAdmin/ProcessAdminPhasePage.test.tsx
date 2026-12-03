@@ -1709,19 +1709,9 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.queryByRole('note')).toBeNull();
   });
 
-  const deleteButton = () =>
-    screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Delete this phase',
-    });
-
-  it('lets a draft delete a phase that is not its results phase', () => {
-    query.phases = [review, vote, results];
-    renderPage('a1b2c3d4');
-
-    expect(deleteButton().disabled).toBe(false);
-  });
-
-  it.each<[string, string, string, string | null, string]>([
+  it.each<[string, string, string, string | null, string | null]>([
+    ['a draft phase', 'a1b2c3d4', 'draft', null, null],
+    ['a phase after the current one', 'e5f6a7b8', 'published', 'review', null],
     [
       'the results phase',
       'f0e1d2c3',
@@ -1737,28 +1727,22 @@ describe('ProcessAdminPhasePage', () => {
       "The process has already reached this phase, so it can't be deleted.",
     ],
   ])(
-    'says why %s cannot be deleted',
+    'offers to delete %s, or says why not',
     (_, phaseSlug, status, currentStateId, reason) => {
       query.status = status;
       query.currentStateId = currentStateId;
       query.phases = [review, vote, results];
       renderPage(phaseSlug);
 
-      expect(deleteButton().disabled).toBe(true);
-      expect(deleteButton().getAttribute('aria-describedby')).toBe(
-        screen.getByText(reason).id,
+      const button = screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Delete this phase',
+      });
+      expect(button.disabled).toBe(reason !== null);
+      expect(button.getAttribute('aria-describedby')).toBe(
+        reason === null ? null : screen.getByText(reason).id,
       );
     },
   );
-
-  it('lets a live process delete a phase after the current one', () => {
-    query.status = 'published';
-    query.currentStateId = 'review';
-    query.phases = [review, vote, results];
-    renderPage('e5f6a7b8');
-
-    expect(deleteButton().disabled).toBe(false);
-  });
 });
 
 const dateButton = (title: string) =>
