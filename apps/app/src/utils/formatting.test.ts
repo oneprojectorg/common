@@ -105,6 +105,19 @@ describe('formatDateRange', () => {
     expect(inTimeZone('UTC', range)).toBe('Jul 6 - Aug 28');
     expect(inTimeZone('America/Los_Angeles', range)).toBe('Jul 6 - Aug 28');
   });
+
+  it('adds the year once when both ends share it, and to both when not', () => {
+    const withYear = (start: string, end: string) =>
+      formatDateRange(start, end, 'en-US', { withYear: true }).replace(
+        /\s+/g,
+        ' ',
+      );
+
+    expect(withYear('2026-03-16', '2026-04-02')).toBe('Mar 16 – Apr 2, 2026');
+    expect(withYear('2026-12-28', '2027-01-04')).toBe(
+      'Dec 28, 2026 – Jan 4, 2027',
+    );
+  });
 });
 
 describe('formatNumber', () => {

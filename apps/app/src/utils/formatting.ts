@@ -100,8 +100,16 @@ export function formatDateRange(
   startDate?: string,
   endDate?: string,
   locale: string = 'en-US',
+  { withYear = false }: { withYear?: boolean } = {},
 ): string {
   const short: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+  if (startDate && endDate && withYear) {
+    return new Intl.DateTimeFormat(locale, {
+      ...short,
+      year: 'numeric',
+      timeZone: DATE_ONLY.test(startDate) ? 'UTC' : APP_TIME_ZONE,
+    }).formatRange(new Date(startDate), new Date(endDate));
+  }
   if (startDate && endDate) {
     return `${formatDate(startDate, locale, short)} - ${formatDate(endDate, locale, short)}`;
   }

@@ -62,7 +62,9 @@ export function ReorderDatesDialog({
                 </span>
                 <span className="flex flex-wrap items-center gap-2 text-label">
                   <span className="text-muted-foreground">
-                    {formatDateRange(from.startDate, from.endDate, locale)}
+                    {formatDateRange(from.startDate, from.endDate, locale, {
+                      withYear: true,
+                    })}
                   </span>
                   <LuArrowRight
                     className="size-3.5 shrink-0 text-muted-foreground rtl:-scale-x-100"
@@ -70,7 +72,9 @@ export function ReorderDatesDialog({
                   />
                   <span className="sr-only">{t('datesChangeTo')}</span>
                   <span className="font-strong">
-                    {formatDateRange(to.startDate, to.endDate, locale)}
+                    {formatDateRange(to.startDate, to.endDate, locale, {
+                      withYear: true,
+                    })}
                   </span>
                 </span>
               </li>

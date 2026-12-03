@@ -47,14 +47,14 @@ const pending: PendingReorder = {
   unchanged: 2,
 };
 
-const renderDialog = () => {
+const renderDialog = (shown: PendingReorder = pending) => {
   const onConfirm = vi.fn();
   const onCancel = vi.fn();
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <ReorderDatesDialog
         isOpen
-        pending={pending}
+        pending={shown}
         onConfirm={onConfirm}
         onCancel={onCancel}
       />
@@ -62,6 +62,23 @@ const renderDialog = () => {
   );
   return { onConfirm, onCancel };
 };
+
+const rowTexts = () =>
+  within(screen.getByRole('dialog'))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent?.replace(/\s+/g, ' '));
+
+const shiftVote = (to: { startDate: string; endDate: string }) =>
+  renderDialog({
+    ...pending,
+    shifts: [
+      {
+        phase: vote,
+        from: { startDate: at('2026-03-16'), endDate: at('2026-03-30') },
+        to,
+      },
+    ],
+  });
 
 afterEach(cleanup);
 
@@ -71,21 +88,37 @@ describe('ReorderDatesDialog', () => {
 
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toContain('Moving Vote shifts phase dates');
-    expect(
-      within(dialog)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual([
+    expect(rowTexts()).toEqual([
       expect.stringMatching(
-        /^Vote.*Mar 16 - Mar 30.*changes to.*Mar 11 - Mar 25$/,
+        /^Vote.*Mar 16 – 30, 2026.*changes to.*Mar 11 – 25, 2026$/,
       ),
       expect.stringMatching(
-        /^Review.*Mar 11 - Mar 15.*changes to.*Mar 26 - Mar 30$/,
+        /^Review.*Mar 11 – 15, 2026.*changes to.*Mar 26 – 30, 2026$/,
       ),
     ]);
     expect(
       within(dialog).getByText('2 other phases keep their dates.'),
     ).toBeTruthy();
+  });
+
+  it('shows both years when a range crosses into the next year', () => {
+    shiftVote({ startDate: at('2026-12-28'), endDate: at('2027-01-04') });
+
+    expect(rowTexts()).toEqual([
+      expect.stringMatching(
+        /^Vote.*Mar 16 – 30, 2026.*changes to.*Dec 28, 2026 – Jan 4, 2027$/,
+      ),
+    ]);
+  });
+
+  it('tells a whole-year shift apart from no change', () => {
+    shiftVote({ startDate: at('2027-03-16'), endDate: at('2027-03-30') });
+
+    expect(rowTexts()).toEqual([
+      expect.stringMatching(
+        /^Vote.*Mar 16 – 30, 2026.*changes to.*Mar 16 – 30, 2027$/,
+      ),
+    ]);
   });
 
   it('calls its handlers from Keep current order and Update dates', async () => {
