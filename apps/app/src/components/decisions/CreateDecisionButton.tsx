@@ -19,7 +19,7 @@ export const CreateDecisionButton = () => {
   return (
     <Button loading={isCreating} onClick={createDecision}>
       <LuPlus data-icon="inline-start" />
-      {t('newDecisionAction')}
+      {t('newProcessAction')}
     </Button>
   );
 };
