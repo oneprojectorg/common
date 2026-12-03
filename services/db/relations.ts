@@ -770,9 +770,27 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.profileUsers.id,
       to: r.profileUserToAccessRoles.profileUserId,
     }),
+    /** Permissions granted to the member directly, one row per zone. */
+    zonePermissions: r.many.profileUserPermissionsOnAccessZones({
+      from: r.profileUsers.id,
+      to: r.profileUserPermissionsOnAccessZones.profileUserId,
+    }),
     authUser: r.one.authUsers({
       from: r.profileUsers.authUserId,
       to: r.authUsers.id,
+      optional: false,
+    }),
+  },
+
+  profileUserPermissionsOnAccessZones: {
+    profileUser: r.one.profileUsers({
+      from: r.profileUserPermissionsOnAccessZones.profileUserId,
+      to: r.profileUsers.id,
+      optional: false,
+    }),
+    accessZone: r.one.accessZones({
+      from: r.profileUserPermissionsOnAccessZones.accessZoneId,
+      to: r.accessZones.id,
       optional: false,
     }),
   },
