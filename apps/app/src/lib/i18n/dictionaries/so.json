@@ -2222,6 +2222,7 @@
       "phasePeopleTabResults": "Ka qaybgalayaasha",
       "phaseInviteOnly": "Casuumaad keliya",
       "phaseInviteOnlyDescription": "Kaliya dadka aad casuunto ayaa ka qayb qaadan kara.",
+      "phaseInviteeCount": "{count, plural, one {# qof} other {# qof}}",
       "phasePeopleDescriptionCollect": "Dadka soo diri kara soo jeedin.",
       "phasePeopleDescriptionReview": "Dadka akhriya oo qiimeeya soo jeedinnada.",
       "phasePeopleDescriptionDevelop": "Dadka wejigan ku horumariya soo jeedinnada.",

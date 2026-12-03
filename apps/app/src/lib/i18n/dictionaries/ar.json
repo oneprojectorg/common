@@ -2222,6 +2222,7 @@
       "phasePeopleTabResults": "المشاركون",
       "phaseInviteOnly": "بالدعوة فقط",
       "phaseInviteOnlyDescription": "لا يشارك إلا الأشخاص الذين تدعوهم.",
+      "phaseInviteeCount": "{count, plural, zero {لا أحد} one {شخص واحد} two {شخصان} few {# أشخاص} many {# شخصًا} other {# شخص}}",
       "phasePeopleDescriptionCollect": "الأشخاص الذين يمكنهم تقديم مقترح.",
       "phasePeopleDescriptionReview": "الأشخاص الذين يقرؤون المقترحات ويقيّمونها.",
       "phasePeopleDescriptionDevelop": "الأشخاص الذين يطوّرون المقترحات في هذه المرحلة.",

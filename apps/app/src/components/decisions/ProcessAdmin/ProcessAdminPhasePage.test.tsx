@@ -1711,7 +1711,8 @@ describe('ProcessAdminPhasePage', () => {
 });
 
 describe('ProcessAdminPhasePage people tab', () => {
-  const seedInvitees = (phaseId: string, isInviteOnly = true) =>
+  const seedInvitees = (phaseId: string, isInviteOnly = true) => {
+    const at = new Date().toISOString();
     usePhaseInviteesStore.setState({
       phases: {
         [`instance-1:${phaseId}`]: {
@@ -1721,22 +1722,23 @@ describe('ProcessAdminPhasePage people tab', () => {
               email: 'ada@example.org',
               name: 'Ada Lovelace',
               status: 'done',
-              at: new Date().toISOString(),
+              at,
             },
             {
               email: 'grace@example.org',
               status: 'joined',
-              at: new Date().toISOString(),
+              at,
             },
             {
               email: 'alan@example.org',
               status: 'invited',
-              at: new Date().toISOString(),
+              at,
             },
           ],
         },
       },
     });
+  };
 
   const peopleTab = (name: string) =>
     screen.getByRole('tab', { name: new RegExp(`^${name}`) });
@@ -1766,7 +1768,7 @@ describe('ProcessAdminPhasePage people tab', () => {
         .getByRole('switch', { name: 'Invite only' })
         .getAttribute('aria-checked'),
     ).toBe('true');
-    expect(peopleTab('Voters').textContent).toBe('Voters0');
+    expect(within(peopleTab('Voters')).getByText('0 people')).toBeTruthy();
   });
 
   it('turns invite only on from the options without unsaved changes', () => {
@@ -1805,7 +1807,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
 
     openPeople('Voters');
-    expect(peopleTab('Voters').textContent).toBe('Voters3');
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
     expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
     expect(row(0).getByText('Voted')).toBeTruthy();
     expect(row(1).getByText('Joined')).toBeTruthy();

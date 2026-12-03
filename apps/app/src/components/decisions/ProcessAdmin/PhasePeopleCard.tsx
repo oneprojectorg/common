@@ -50,6 +50,7 @@ export function PhasePeopleCard({
   onMakeInviteOnly: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
+  const draftSuffix = isDraft ? 'Draft' : '';
 
   let body: ReactNode;
   if (!isInviteOnly) {
@@ -76,12 +77,8 @@ export function PhasePeopleCard({
   } else if (invitees.length === 0) {
     body = (
       <AdminEmptyState
-        title={t(isDraft ? 'phaseNoInviteesDraft' : 'phaseNoInvitees')}
-        description={t(
-          isDraft
-            ? 'phaseNoInviteesDraftDescription'
-            : 'phaseNoInviteesDescription',
-        )}
+        title={t(`phaseNoInvitees${draftSuffix}`)}
+        description={t(`phaseNoInvitees${draftSuffix}Description`)}
       />
     );
   } else {
@@ -122,12 +119,11 @@ function InviteeRow({
   const t = useTranslations('decisions.processAdmin');
   const since = useRelativeTime(invitee.at, { style: 'long' });
   const name = invitee.name || invitee.email;
-  let status = t(isDraft ? 'inviteeStatus.added' : 'inviteeStatus.invited');
-  if (invitee.status === 'joined') {
-    status = t('inviteeStatus.joined');
-  } else if (invitee.status === 'done') {
-    status = t(`inviteeStatus.done${kind}`);
-  }
+  const status = {
+    invited: t(isDraft ? 'inviteeStatus.added' : 'inviteeStatus.invited'),
+    joined: t('inviteeStatus.joined'),
+    done: t(`inviteeStatus.done${kind}`),
+  }[invitee.status];
 
   return (
     <li className="flex items-center gap-3 py-3">

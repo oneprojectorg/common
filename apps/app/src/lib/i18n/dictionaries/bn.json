@@ -2222,6 +2222,7 @@
       "phasePeopleTabResults": "অংশগ্রহণকারী",
       "phaseInviteOnly": "শুধু আমন্ত্রণে",
       "phaseInviteOnlyDescription": "শুধু আপনার আমন্ত্রিত ব্যক্তিরাই অংশ নিতে পারবেন।",
+      "phaseInviteeCount": "{count, plural, one {# জন} other {# জন}}",
       "phasePeopleDescriptionCollect": "যাঁরা একটি প্রস্তাব জমা দিতে পারেন।",
       "phasePeopleDescriptionReview": "যাঁরা প্রস্তাবগুলো পড়ে মূল্যায়ন করেন।",
       "phasePeopleDescriptionDevelop": "যাঁরা এই পর্যায়ে প্রস্তাব তৈরি করেন।",

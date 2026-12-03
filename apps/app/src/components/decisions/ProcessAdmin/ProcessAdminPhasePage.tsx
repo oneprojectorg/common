@@ -7,13 +7,13 @@ import type { DecisionPhase } from '@op/api/encoders';
 import { MAX_PHASE_NAME_LENGTH, hasOpenReviews } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import { Alert, AlertDescription, AlertTitle } from '@op/sense/Alert';
+import { BadgeNumber } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import { EditableText } from '@op/sense/EditableText';
 import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
-import { cn } from '@op/sense/lib/utils';
 import { usePostHog } from 'posthog-js/react';
 import { Suspense, type ReactNode, useEffect, useState } from 'react';
 import { LuArrowLeft, LuLock } from 'react-icons/lu';
@@ -261,16 +261,20 @@ function PhaseEditor({
           <TabsTrigger value="people">
             {t(`phasePeopleTab${kind}`)}
             {people.isInviteOnly ? (
-              <span
-                className={cn(
-                  'ms-1 rounded-full px-1.5 text-sm',
-                  people.invitees.length === 0
-                    ? 'bg-destructive-muted text-destructive'
-                    : 'bg-muted',
-                )}
-              >
-                {people.invitees.length}
-              </span>
+              <>
+                <BadgeNumber
+                  variant={
+                    people.invitees.length === 0 ? 'destructive' : 'secondary'
+                  }
+                  className="ms-1"
+                  aria-hidden
+                >
+                  {people.invitees.length}
+                </BadgeNumber>
+                <span className="sr-only">
+                  {t('phaseInviteeCount', { count: people.invitees.length })}
+                </span>
+              </>
             ) : null}
           </TabsTrigger>
         </TabsList>

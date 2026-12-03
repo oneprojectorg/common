@@ -2222,6 +2222,7 @@
       "phasePeopleTabResults": "Participants",
       "phaseInviteOnly": "Invite only",
       "phaseInviteOnlyDescription": "Only the people you invite can take part.",
+      "phaseInviteeCount": "{count, plural, one {# person} other {# people}}",
       "phasePeopleDescriptionCollect": "The people who can send in a proposal.",
       "phasePeopleDescriptionReview": "The people who read and judge the proposals.",
       "phasePeopleDescriptionDevelop": "The people who develop proposals in this phase.",

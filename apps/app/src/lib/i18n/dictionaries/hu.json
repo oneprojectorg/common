@@ -2222,6 +2222,7 @@
       "phasePeopleTabResults": "Résztvevők",
       "phaseInviteOnly": "Csak meghívással",
       "phaseInviteOnlyDescription": "Csak az általad meghívott emberek vehetnek részt.",
+      "phaseInviteeCount": "{count, plural, one {# személy} other {# személy}}",
       "phasePeopleDescriptionCollect": "Akik javaslatot küldhetnek be.",
       "phasePeopleDescriptionReview": "Akik elolvassák és értékelik a javaslatokat.",
       "phasePeopleDescriptionDevelop": "Akik ebben a szakaszban kidolgozzák a javaslatokat.",
