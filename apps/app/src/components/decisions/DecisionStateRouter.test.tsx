@@ -220,7 +220,7 @@ describe('DecisionStateRouter', () => {
     expect(screen.queryByText('develop page')).toBeNull();
   });
 
-  it('shows the full entries on a results phase with no display rule of its own', () => {
+  it('shows full entries on a results phase without a display rule, ignoring an earlier phase’s', () => {
     renderRouter({
       phases: [
         {

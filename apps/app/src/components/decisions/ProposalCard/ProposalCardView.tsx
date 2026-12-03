@@ -201,7 +201,7 @@ export interface ProposalCardViewProps extends Omit<
   actions?: ReactNode;
   /** Show the engagement counts (likes / follows / comments). */
   showMetrics?: boolean;
-  /** False leaves out the preview of what the proposal says. */
+  /** Shows the preview of what the proposal says; omit to show it, false to leave it out. */
   showDescription?: boolean;
   /**
    * Makes the like and follow counts pressable. The counts are the controls —
