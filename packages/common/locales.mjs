@@ -1,17 +1,6 @@
-// Single source of truth for the platform-supported locales. Imported by
-// TypeScript callers (re-exported through `src/services/translation/locales.ts`)
-// and by build-time consumers like `apps/app/next.config.mjs` that cannot read
-// TS. Lives at the package root rather than under `src/` so it cannot shadow
-// `./locales` lookups inside the package.
-
-/** @type {readonly ['en', 'es', 'fr', 'pt', 'bn', 'so', 'ar', 'hu']} */
-export const SUPPORTED_LOCALES = [
-  'en',
-  'es',
-  'fr',
-  'pt',
-  'bn',
-  'so',
-  'ar',
-  'hu',
-];
+// Re-export of the canonical list in @op/core/locales.mjs (the dependency
+// leaf services/db can also reach, so the users.locale column derives its
+// union from the same list). Kept as this package's own entry so internal
+// imports of '@op/common/locales.mjs' and apps/app/next.config.mjs are
+// unchanged.
+export { SUPPORTED_LOCALES } from '@op/core/locales.mjs';
