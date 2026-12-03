@@ -26,10 +26,9 @@ export function buildExpectedTransitions(processInstance: {
     );
   }
 
-  const currentIndex = Math.max(
-    getPhaseIndex(processInstance, currentStateId ?? ''),
-    0,
-  );
+  const currentIndex = currentStateId
+    ? Math.max(getPhaseIndex(processInstance, currentStateId), 0)
+    : 0;
   const transitions: ScheduledTransition[] = [];
 
   phases.forEach((phase, index) => {
