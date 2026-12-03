@@ -2652,6 +2652,24 @@
     "saveErrorStatus": "No pudimos guardar tu cambio. Inténtalo de nuevo.",
     "smsComingSoon": "Las notificaciones por SMS llegarán pronto."
   },
+  "paperBallot": {
+    "howToVoteHeading": "Cómo votar",
+    "fillCircleHint": "Rellena el círculo así",
+    "rankInstruction": "{count, plural, one {Elige # propuesta. Rellena el círculo de su fila.} other {Ordena hasta # propuestas. Rellena la 1.ª columna para tu primera opción, la 2.ª para la siguiente, y así sucesivamente.}}",
+    "circleRule": "{count, plural, one {Rellena un solo círculo. Usa un bolígrafo oscuro.} other {Un círculo por columna y uno por fila. No tienes que ordenar #. Usa un bolígrafo oscuro.}}",
+    "rankOrdinal": "{rank}.ª",
+    "firstChoicePoints": "Tu {rank}.ª opción recibe {points, plural, one {# punto} other {# puntos}}",
+    "nextChoicePoints": "la {rank}.ª recibe {points}",
+    "pointsSentence": "{choices}.",
+    "fundedUntilCategoryBudget": "Las propuestas con más puntos se financian primero, hasta que se agoten los <bdi>{budget}</bdi> de <bdi>{category}</bdi>.",
+    "fundedUntilBudget": "Las propuestas con más puntos se financian primero, hasta que se agoten los <bdi>{budget}</bdi>.",
+    "numberColumnHeading": "N.º",
+    "proposalColumnHeading": "Propuesta",
+    "costColumnHeading": "Costo",
+    "footerWithCategory": "Boleta del presupuesto <bdi>{decision}</bdi>, <bdi>{category}</bdi>",
+    "footer": "Boleta de <bdi>{decision}</bdi>",
+    "sheetNumber": "N.º {number}"
+  },
   "Exit": "Salir",
   "Change": "Cambiar"
 }

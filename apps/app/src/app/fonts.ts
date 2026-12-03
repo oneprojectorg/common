@@ -10,6 +10,15 @@ export const roboto = Roboto({
   display: 'swap',
 });
 
+export const robotoItalic = Roboto({
+  subsets: ['latin'],
+  weight: 'variable',
+  style: 'italic',
+  // Not preloaded so only a page that sets italic text downloads it.
+  preload: false,
+  display: 'swap',
+});
+
 export const robotoSerif = Roboto_Serif({
   subsets: ['latin'],
   weight: ['300', '400'],

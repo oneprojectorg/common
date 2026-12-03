@@ -2652,6 +2652,24 @@
     "saveErrorStatus": "We could not save your change. Try again.",
     "smsComingSoon": "SMS notifications are coming soon."
   },
+  "paperBallot": {
+    "howToVoteHeading": "How to vote",
+    "fillCircleHint": "Fill the circle like this",
+    "rankInstruction": "{count, plural, one {Choose # proposal. Fill the circle in its row.} other {Rank up to # proposals. Fill the 1st column for your top choice, the 2nd for your next, and so on.}}",
+    "circleRule": "{count, plural, one {Fill one circle only. Use a dark pen.} other {One circle per column and one per row. You do not have to rank #. Use a dark pen.}}",
+    "rankOrdinal": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+    "firstChoicePoints": "Your {rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} choice gets {points, plural, one {# point} other {# points}}",
+    "nextChoicePoints": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} gets {points}",
+    "pointsSentence": "{choices}.",
+    "fundedUntilCategoryBudget": "Proposals with the most points are funded first until <bdi>{category}</bdi>'s <bdi>{budget}</bdi> runs out.",
+    "fundedUntilBudget": "Proposals with the most points are funded first until the <bdi>{budget}</bdi> runs out.",
+    "numberColumnHeading": "#",
+    "proposalColumnHeading": "Proposal",
+    "costColumnHeading": "Cost",
+    "footerWithCategory": "<bdi>{decision}</bdi> Budget, <bdi>{category}</bdi> Ballot",
+    "footer": "<bdi>{decision}</bdi> Ballot",
+    "sheetNumber": "No. {number}"
+  },
   "Exit": "Exit",
   "Change": "Change"
 }
