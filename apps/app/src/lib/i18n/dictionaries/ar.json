@@ -1658,6 +1658,8 @@
       "locationSearchLabel": "ابحث عن موقع",
       "locationOutOfBoundsError": "هذا العنوان خارج المنطقة المسموح بها للمقترحات.",
       "useMyLocationAction": "استخدام موقعي",
+      "locationNoteLabel": "ملاحظة عن الموقع (اختياري)",
+      "locationNotePlaceholder": "مثلاً: الحي بالكامل، أو جزء من طريق",
       "documentUnavailable": "تعذر تحميل المحتوى",
       "slashCommandNoResult": "لا توجد نتيجة",
       "likeError": "تعذّر الإعجاب بهذا المقترح. يرجى المحاولة مرة أخرى.",

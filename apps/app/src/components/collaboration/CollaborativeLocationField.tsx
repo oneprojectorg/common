@@ -36,6 +36,7 @@ function serializeLocation(location: LocationData | null): string {
     placeId: location.placeId,
     placeLat: location.placeLat,
     placeLng: location.placeLng,
+    note: location.note,
   });
 }
 
@@ -110,6 +111,7 @@ export function CollaborativeLocationField({
           emitted.lng,
           emitted.address ?? null,
           emitted.placeId ?? null,
+          emitted.note ?? null,
         ])
       : null;
 

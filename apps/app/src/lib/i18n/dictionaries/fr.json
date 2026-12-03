@@ -1658,6 +1658,8 @@
       "locationSearchLabel": "Rechercher un lieu",
       "locationOutOfBoundsError": "Cette adresse se trouve en dehors de la zone autorisée pour les propositions.",
       "useMyLocationAction": "Utiliser ma position",
+      "locationNoteLabel": "Note sur le lieu (facultatif)",
+      "locationNotePlaceholder": "Par exemple : tout le quartier ou une portion de rue",
       "documentUnavailable": "Le contenu n'a pas pu être chargé",
       "slashCommandNoResult": "Aucun résultat",
       "likeError": "Impossible d'aimer cette proposition. Veuillez réessayer.",

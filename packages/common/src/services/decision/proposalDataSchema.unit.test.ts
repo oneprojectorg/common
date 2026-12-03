@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { assembleProposalData } from './assembleProposalData';
 import {
+  LOCATION_NOTE_MAX_LENGTH,
   getPlaceCoordinates,
   getSchemaFieldTitle,
   isDistrictCategoryLabel,
@@ -89,6 +90,24 @@ describe('normalizeLocation', () => {
     expect(
       normalizeLocation({ lat: 1, lng: 2, address: '123 Main St' }),
     ).toEqual({ lat: 1, lng: 2, address: '123 Main St' });
+  });
+
+  it('preserves an optional note', () => {
+    expect(normalizeLocation({ lat: 1, lng: 2, note: 'Whole area' })).toEqual({
+      lat: 1,
+      lng: 2,
+      note: 'Whole area',
+    });
+  });
+
+  it('rejects a note over the length cap', () => {
+    expect(
+      normalizeLocation({
+        lat: 1,
+        lng: 2,
+        note: 'a'.repeat(LOCATION_NOTE_MAX_LENGTH + 1),
+      }),
+    ).toBeUndefined();
   });
 
   it('rejects out-of-bounds coordinates', () => {

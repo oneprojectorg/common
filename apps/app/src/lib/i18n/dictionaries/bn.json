@@ -1658,6 +1658,8 @@
       "locationSearchLabel": "একটি অবস্থান খুঁজুন",
       "locationOutOfBoundsError": "এই ঠিকানাটি অনুমোদিত প্রস্তাব এলাকার বাইরে।",
       "useMyLocationAction": "আমার অবস্থান ব্যবহার করুন",
+      "locationNoteLabel": "অবস্থান সম্পর্কে নোট (ঐচ্ছিক)",
+      "locationNotePlaceholder": "যেমন: পুরো এলাকা, বা একটি রাস্তার অংশ",
       "documentUnavailable": "বিষয়বস্তু লোড করা যায়নি",
       "slashCommandNoResult": "কোনো ফলাফল নেই",
       "likeError": "এই প্রস্তাবে লাইক দেওয়া যায়নি। আবার চেষ্টা করুন।",

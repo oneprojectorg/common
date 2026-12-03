@@ -1658,6 +1658,8 @@
       "locationSearchLabel": "Raadi goob",
       "locationOutOfBoundsError": "Cinwaankan wuxuu ka baxsan yahay aagga soo jeedinta la oggol yahay.",
       "useMyLocationAction": "Isticmaal goobtayda",
+      "locationNoteLabel": "Qoraal ku saabsan goobta (aan qasab aheyn)",
+      "locationNotePlaceholder": "Tusaale ahaan: xaafadda oo dhan, ama qayb ka mid ah waddo",
       "documentUnavailable": "Waxa ku jira lama soo dejin karin",
       "slashCommandNoResult": "Natiijo ma jirto",
       "likeError": "Lama jeclaysiin karin soo jeedintan. Fadlan mar kale isku day.",

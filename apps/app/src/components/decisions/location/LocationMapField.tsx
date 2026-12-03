@@ -1,10 +1,16 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type { LocationData, MapDefaultView } from '@op/common/client';
+import {
+  LOCATION_NOTE_MAX_LENGTH,
+  type LocationData,
+  type MapDefaultView,
+} from '@op/common/client';
 import { Button } from '@op/sense/Button';
+import { Field, FieldLabel } from '@op/sense/Field';
+import { Input } from '@op/sense/Input';
 import type { LngLat } from '@op/sense/Map';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { LuLocate } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -48,6 +54,8 @@ export function LocationMapField({
 }: LocationMapFieldProps) {
   const t = useTranslations('decisions.proposals');
   const styleUrl = useMapStyleUrl();
+  const noteInputId = useId();
+  const note = value?.note;
   const [center, setCenter] = useState<LngLat>(
     value
       ? { lng: value.lng, lat: value.lat }
@@ -90,10 +98,10 @@ export function LocationMapField({
       // Commit the dropped coordinate immediately so the controlled marker
       // sticks at the new spot instead of snapping back to its prior position
       // while reverse geocoding is in flight; the query below then enriches it.
-      onChange({ lat: lngLat.lat, lng: lngLat.lng });
+      onChange({ lat: lngLat.lat, lng: lngLat.lng, note });
       setPendingGeocode(lngLat);
     },
-    [onChange],
+    [onChange, note],
   );
 
   // Once reverse geocoding settles, enrich the already-committed pin with the
@@ -111,6 +119,7 @@ export function LocationMapField({
       placeId: geoname?.placeId,
       placeLat: geoname?.lat,
       placeLng: geoname?.lng,
+      note,
     });
     setPendingGeocode(null);
   }, [
@@ -118,14 +127,15 @@ export function LocationMapField({
     reverseGeocodeQuery.isSuccess,
     reverseGeocodeQuery.data,
     onChange,
+    note,
   ]);
 
   const handleSelect = useCallback(
     (location: LocationData) => {
       setCenter({ lng: location.lng, lat: location.lat });
-      onChange(location);
+      onChange({ ...location, note });
     },
-    [onChange],
+    [onChange, note],
   );
 
   const handleUseMyLocation = useCallback(() => {
@@ -197,6 +207,23 @@ export function LocationMapField({
           </Button>
         </div>
       </div>
+
+      {value && (
+        <Field>
+          <FieldLabel htmlFor={noteInputId}>
+            {t('locationNoteLabel')}
+          </FieldLabel>
+          <Input
+            id={noteInputId}
+            value={value.note ?? ''}
+            maxLength={LOCATION_NOTE_MAX_LENGTH}
+            placeholder={t('locationNotePlaceholder')}
+            onChange={(event) =>
+              onChange({ ...value, note: event.target.value || undefined })
+            }
+          />
+        </Field>
+      )}
     </div>
   );
 }

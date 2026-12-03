@@ -17,6 +17,12 @@ import type { XFormatPropertySchema } from './types';
  */
 export const PROPOSAL_TITLE_MAX_LENGTH = 200;
 
+/**
+ * Cap on a location note, in characters. A longer note fails the location
+ * parse and drops the pin, so the editor input must set `maxLength` from it.
+ */
+export const LOCATION_NOTE_MAX_LENGTH = 140;
+
 const categoryValueSchema = z
   .union([z.string(), z.array(z.string()), z.null()])
   .nullish()
@@ -60,6 +66,8 @@ export const locationValueSchema = z
     placeId: z.string().optional(),
     placeLat: z.number().min(-90).max(90).optional(),
     placeLng: z.number().min(-180).max(180).optional(),
+    /** What the pin stands for, written by the author (an area, a section of a road). */
+    note: z.string().max(LOCATION_NOTE_MAX_LENGTH).optional(),
   })
   .nullish();
 
