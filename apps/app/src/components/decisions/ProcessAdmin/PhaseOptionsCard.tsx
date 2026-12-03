@@ -44,6 +44,8 @@ export function PhaseOptionsCard({
   reviewsConfig,
   disabled,
   onChange,
+  isInviteOnly,
+  onInviteOnlyChange,
 }: {
   rules: PhaseRules;
   savedRules: PhaseRules;
@@ -51,6 +53,9 @@ export function PhaseOptionsCard({
   reviewsConfig: ReviewsConfig;
   disabled: boolean;
   onChange: (patch: PhaseRules) => void;
+  /** Kept out of `rules`: it is not saved with the phase. */
+  isInviteOnly: boolean;
+  onInviteOnlyChange: (isInviteOnly: boolean) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tBuilder = useTranslations('decisions.processBuilder');
@@ -58,15 +63,22 @@ export function PhaseOptionsCard({
   const [isConfirmingOpenReviews, setIsConfirmingOpenReviews] = useState(false);
   const options = getPhaseOptions(savedRules);
 
-  if (options.length === 0) {
-    return null;
-  }
-
   const change = (option: PhaseOption, on: boolean) =>
     onChange(getOptionPatch(option, on, savedRules, reviewsConfig));
 
   return (
     <SettingsCard title={t('phaseOptionsTitle')} contentClassName="gap-4">
+      <ToggleRow
+        label={t('phaseInviteOnly')}
+        description={t('phaseInviteOnlyDescription')}
+        className="items-start py-0"
+      >
+        <Switch
+          checked={isInviteOnly}
+          disabled={disabled}
+          onCheckedChange={onInviteOnlyChange}
+        />
+      </ToggleRow>
       {options.map((option) => (
         <ToggleRow
           key={option}

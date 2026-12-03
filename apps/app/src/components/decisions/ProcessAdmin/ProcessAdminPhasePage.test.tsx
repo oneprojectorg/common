@@ -16,6 +16,7 @@ import { AppCalendarLocaleProvider } from '../../../lib/i18n/AppCalendarLocalePr
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
 import { usePhaseDraftStore } from './usePhaseDraft';
+import { usePhaseInviteesStore } from './usePhaseInvitees';
 
 interface SaveHook {
   onError?: (error: Error) => void;
@@ -170,6 +171,7 @@ const renderPage = (phaseSlug: string) => render(page(phaseSlug));
 afterEach(() => {
   cleanup();
   usePhaseDraftStore.setState({ drafts: {}, sent: {} });
+  usePhaseInviteesStore.setState({ phases: {} });
   query.phases = [];
   query.status = 'draft';
   query.currentStateId = null;
@@ -1400,8 +1402,9 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [{ ...review, rules }];
       renderPage('a1b2c3d4');
 
-      expect(screen.getAllByRole('switch')).toHaveLength(4);
+      expect(screen.getAllByRole('switch')).toHaveLength(5);
       for (const name of [
+        'Invite only',
         'Hide proposals by default',
         'Edit after submitting',
         'Blind review',
@@ -1471,12 +1474,12 @@ describe('ProcessAdminPhasePage', () => {
       kind: 'results',
       phase: { ...vote, phaseId: 'results', name: 'Results', rules: {} },
     },
-  ])('has no options card on a $kind phase', ({ phase }) => {
+  ])('offers a $kind phase only the invite-only option', ({ phase }) => {
     query.phases = [phase];
     renderPage('e5f6a7b8');
 
-    expect(screen.queryAllByRole('switch')).toHaveLength(0);
-    expect(screen.queryByText('Options')).toBeNull();
+    expect(screen.getAllByRole('switch')).toHaveLength(1);
+    expect(screen.getByRole('switch', { name: 'Invite only' })).toBeTruthy();
   });
 
   it('locks the options of a phase the live process has left', () => {
@@ -1489,7 +1492,7 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     const options = screen.getAllByRole('switch');
-    expect(options).toHaveLength(4);
+    expect(options).toHaveLength(5);
     for (const option of options) {
       expect(option.hasAttribute('data-disabled')).toBe(true);
       fireEvent.click(option);
@@ -1640,7 +1643,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.getByText('No reviewers yet')).toBeTruthy();
   });
 
-  it('keeps the reviewers tab a placeholder until a switch to manual is saved', () => {
+  it('keeps the reviewers tab on invitees until a switch to manual is saved', () => {
     query.status = 'published';
     query.currentStateId = 'review';
     query.phases = [review, vote];
@@ -1657,7 +1660,7 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
 
     expect(screen.queryByText('No reviewers yet')).toBeNull();
-    expect(screen.getByText('Coming soon')).toBeTruthy();
+    expect(screen.getByText('Open to anyone with the link')).toBeTruthy();
   });
 
   it.each<[string, string, string | null, 'none' | undefined]>([
@@ -1667,7 +1670,7 @@ describe('ProcessAdminPhasePage', () => {
     ['a completed process', 'completed', 'review', 'none'],
     ['a cancelled process', 'cancelled', 'review', 'none'],
   ])(
-    'keeps the reviewers tab a placeholder on %s',
+    'keeps the reviewers tab on invitees on %s',
     (_, status, currentStateId, policy) => {
       query.status = status;
       query.currentStateId = currentStateId;
@@ -1680,7 +1683,7 @@ describe('ProcessAdminPhasePage', () => {
       fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
 
       expect(screen.queryByText('No reviewers yet')).toBeNull();
-      expect(screen.getByText('Coming soon')).toBeTruthy();
+      expect(screen.getByText('Open to anyone with the link')).toBeTruthy();
     },
   );
 
@@ -1704,6 +1707,239 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     expect(screen.queryByRole('note')).toBeNull();
+  });
+});
+
+describe('ProcessAdminPhasePage people tab', () => {
+  const seedInvitees = (phaseId: string, isInviteOnly = true) => {
+    const at = new Date().toISOString();
+    usePhaseInviteesStore.setState({
+      phases: {
+        [`instance-1:${phaseId}`]: {
+          isInviteOnly,
+          invitees: [
+            {
+              email: 'ada@example.org',
+              name: 'Ada Lovelace',
+              status: 'done',
+              at,
+            },
+            {
+              email: 'grace@example.org',
+              status: 'joined',
+              at,
+            },
+            {
+              email: 'alan@example.org',
+              status: 'invited',
+              at,
+            },
+          ],
+        },
+      },
+    });
+  };
+
+  const peopleTab = (name: string) =>
+    screen.getByRole('tab', { name: new RegExp(`^${name}`) });
+
+  const openPeople = (name: string) => fireEvent.click(peopleTab(name));
+
+  const row = (index: number) => {
+    const item = screen.getAllByRole('listitem')[index];
+    if (!item) {
+      throw new Error(`No row ${index}`);
+    }
+    return within(item);
+  };
+
+  it('says a phase is open to anyone until it is made invite only', () => {
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    openPeople('Voters');
+    expect(screen.getByText('Open to anyone with the link')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Make invite only' }));
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.textContent).toContain('No one added yet');
+    expect(
+      screen
+        .getByRole('switch', { name: 'Invite only' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(within(peopleTab('Voters')).getByText('0 people')).toBeTruthy();
+  });
+
+  it('keeps the make invite only action in the flow after the message', () => {
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    openPeople('Voters');
+    const note = screen.getByRole('note');
+    const message = within(note).getByText(
+      'Prefer a closed group? Switch to invite only.',
+    );
+    const action = within(note).getByRole('button', {
+      name: 'Make invite only',
+    });
+    const slot = action.closest('[data-slot="alert-action"]');
+
+    expect(
+      message.compareDocumentPosition(action) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(slot?.classList.contains('absolute')).toBe(false);
+    expect(note.className).not.toContain('pe-20');
+  });
+
+  it('turns invite only on from the options without unsaved changes', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Invite only' }));
+    openPeople('Voters');
+
+    expect(screen.getByText('No one invited yet')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('keeps the list when invite only is switched off and on again', () => {
+    seedInvitees('vote');
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    const inviteOnly = screen.getByRole('switch', { name: 'Invite only' });
+    fireEvent.click(inviteOnly);
+    fireEvent.click(inviteOnly);
+    openPeople('Voters');
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('shows where each invitee has got to on a live process', () => {
+    seedInvitees('vote');
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    openPeople('Voters');
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+    expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
+    expect(row(0).getByText('Voted')).toBeTruthy();
+    expect(row(1).getByText('grace@example.org')).toBeTruthy();
+    expect(row(1).getByText('Joined')).toBeTruthy();
+    expect(row(2).getByText('Invited')).toBeTruthy();
+  });
+
+  it('calls an invitee added rather than invited while the process is a draft', () => {
+    seedInvitees('vote');
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    openPeople('Voters');
+
+    expect(row(2).getByText('Added')).toBeTruthy();
+  });
+
+  it('locks invite only on a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    expect(
+      screen
+        .getByRole('switch', { name: 'Invite only' })
+        .hasAttribute('data-disabled'),
+    ).toBe(true);
+    openPeople('Reviewers');
+    expect(screen.getByText('Open to anyone with the link')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Make invite only' }),
+    ).toBeNull();
+  });
+
+  it.each([
+    {
+      kind: 'collecting',
+      phase: { ...review, rules: { proposals: { submit: true } } },
+      tab: 'Participants',
+      done: 'Submitted',
+    },
+    {
+      kind: 'developing',
+      phase: { ...review, rules: { proposals: { develop: true } } },
+      tab: 'Participants',
+      done: 'Submitted',
+    },
+    { kind: 'review', phase: review, tab: 'Reviewers', done: 'Reviewed' },
+    {
+      kind: 'results',
+      phase: { ...results, slug: 'a1b2c3d4' },
+      tab: 'Participants',
+      done: 'Joined',
+    },
+  ])('names what done means on a $kind phase', ({ phase, tab, done }) => {
+    seedInvitees(phase.phaseId);
+    query.status = 'published';
+    query.currentStateId = phase.phaseId;
+    query.phases = [phase];
+    renderPage('a1b2c3d4');
+
+    openPeople(tab);
+
+    expect(row(0).getByText(done)).toBeTruthy();
+  });
+
+  it('shows the invitees of a phase the live process has left, read only', () => {
+    seedInvitees('review');
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    const inviteOnly = screen.getByRole('switch', { name: 'Invite only' });
+    fireEvent.click(inviteOnly);
+    openPeople('Reviewers');
+
+    expect(inviteOnly.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('counts no invitees on a tab that lists hand-assigned reviewers', () => {
+    query.status = 'published';
+    query.currentStateId = 'review';
+    query.phases = [
+      { ...review, rules: { reviews: { submit: true, policy: 'none' } } },
+      vote,
+    ];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Invite only' }));
+
+    expect(peopleTab('Reviewers').textContent).toBe('Reviewers');
+  });
+
+  it('keeps invite only to the phase it was set on', () => {
+    query.phases = [review, vote];
+    renderPage('e5f6a7b8');
+    fireEvent.click(screen.getByRole('switch', { name: 'Invite only' }));
+    cleanup();
+
+    renderPage('a1b2c3d4');
+
+    expect(
+      screen
+        .getByRole('switch', { name: 'Invite only' })
+        .getAttribute('aria-checked'),
+    ).toBe('false');
   });
 });
 
