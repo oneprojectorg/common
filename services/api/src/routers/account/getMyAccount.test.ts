@@ -1,6 +1,7 @@
 import { invalidate } from '@op/cache';
+import { setUserLocale } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
+import { db, eq, sql } from '@op/db/client';
 import { users } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
@@ -137,6 +138,55 @@ describe.concurrent('account.getMyAccount: resolution by tier', () => {
 
     const after = await caller.account.getMyAccount();
     expect(after?.email).toBe(setup.userEmail);
+  });
+
+  it('exposes null before a locale is chosen and the stored locale after, past the user cache', async ({
+    onTestFinished,
+  }) => {
+    const callers = createGatingCallers(onTestFinished);
+    const caller = await callers.userJwt();
+
+    const before = await caller.account.getMyAccount();
+    const authUserId = before?.authUserId;
+    if (!authUserId) {
+      throw new Error('expected an account for the signed-in caller');
+    }
+    expect(before.locale).toBeNull();
+
+    // The first call warmed the user cache; setUserLocale purges it. With no
+    // REDIS_URL the cache is a passthrough here, so the purge is load-bearing
+    // only where a cache backend is configured.
+    await setUserLocale({ authUserId, locale: 'ar' });
+
+    const after = await caller.account.getMyAccount();
+    expect(after?.locale).toBe('ar');
+  });
+
+  it('serves null instead of a stored locale the platform no longer supports', async ({
+    onTestFinished,
+  }) => {
+    const callers = createGatingCallers(onTestFinished);
+    const caller = await callers.userJwt();
+
+    const before = await caller.account.getMyAccount();
+    const authUserId = before?.authUserId;
+    if (!authUserId) {
+      throw new Error('expected an account for the signed-in caller');
+    }
+
+    // setUserLocale refuses unsupported values, so write raw SQL to simulate
+    // a value stored before a locale was dropped from SUPPORTED_LOCALES. The
+    // write bypasses the service layer, so purge the user cache by hand or a
+    // configured cache backend would keep serving the pre-write row.
+    await db
+      .update(users)
+      .set({ locale: sql`'xx'` })
+      .where(eq(users.authUserId, authUserId));
+    await invalidate({ type: 'user', params: [authUserId] });
+
+    const after = await caller.account.getMyAccount();
+    expect(after).not.toBeNull();
+    expect(after?.locale).toBeNull();
   });
 
   it('reports network membership for a network email', async ({
