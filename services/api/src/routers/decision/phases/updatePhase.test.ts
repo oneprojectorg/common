@@ -3,13 +3,12 @@ import {
   type PhaseData,
   type ProposalTemplateSchema,
   buildCategorySchema,
-  categoryTermUri,
 } from '@op/common';
 import {
   TestDecisionsDataManager,
   dateAdvancementSchema,
 } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
+import { db, eq, ilike } from '@op/db/client';
 import {
   ProcessStatus,
   ProposalStatus,
@@ -1521,20 +1520,18 @@ const createCategoryLabel = (
 ) => {
   const label = `Parks ${randomUUID()}`;
   onTestFinished(async () => {
-    await db
-      .delete(taxonomyTerms)
-      .where(eq(taxonomyTerms.termUri, categoryTermUri(label)));
+    await db.delete(taxonomyTerms).where(ilike(taxonomyTerms.label, label));
   });
   return label;
 };
 
-// Terms are unique by slug, so a duplicate would share the slug, not the label.
+// Any casing counts, so a duplicate under another slug would show up too.
 const countTerms = async (label: string) =>
   (
     await db
       .select()
       .from(taxonomyTerms)
-      .where(eq(taxonomyTerms.termUri, categoryTermUri(label)))
+      .where(ilike(taxonomyTerms.label, label))
   ).length;
 
 // Ajv's meta-schema rejects a negative minLength. A fresh object per call:
