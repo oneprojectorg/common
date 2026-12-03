@@ -16,6 +16,7 @@ import {
   BALLOT_SHEET_REGISTRATION_MARK,
   BALLOT_SHEET_TABLE,
 } from './ballotSheetGeometry';
+import { formatBallotSheetNumber } from './ballotSheetNumber';
 
 export interface BallotSheetContent {
   decisionName: string;
@@ -171,10 +172,7 @@ export const BallotSheet = ({
 
       <p className="ballot-sheet-sheet-number" style={SHEET_NUMBER_STYLE}>
         {t.rich('sheetNumber', {
-          number: String(sheetNumber).padStart(
-            BALLOT_SHEET_NUMBER.digitCount,
-            '0',
-          ),
+          number: formatBallotSheetNumber(sheetNumber),
           label: (chunks) => (
             <span className="ballot-sheet-sheet-number-label">{chunks}</span>
           ),

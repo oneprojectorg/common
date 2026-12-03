@@ -39,7 +39,10 @@ import { MobileViewSwitch } from './MobileViewSwitch';
 import { PhaseProposalsExportAction } from './PhaseProposalsExportAction';
 import { ProposalBrowseCard } from './ProposalBrowseCard';
 import { ProposalCardDialogProvider } from './ProposalCardDialogContext';
-import { ProposalFilterTabs } from './ProposalFilterTabs';
+import {
+  type ProposalFilterExtraTab,
+  ProposalFilterTabs,
+} from './ProposalFilterTabs';
 import {
   ProposalCardSkeleton,
   ProposalListSkeletonGrid,
@@ -91,6 +94,8 @@ export interface ProposalsListProps {
   proposalsHidden?: boolean;
   /** Opt-in: a surface with its own tab row would stack two. */
   showFilterTabs?: boolean;
+  /** A tab after the filter tabs; needs `showFilterTabs`. */
+  extraTab?: ProposalFilterExtraTab;
   /**
    * The caller's tab row owns the audience axis: no tab bar here, and the
    * filter comes from this rather than the URL.
@@ -297,6 +302,7 @@ const ProposalsListContent = ({
   pinOffset,
   phase,
   showFilterTabs = false,
+  extraTab,
   filters,
   allProposals,
   total,
@@ -679,6 +685,7 @@ const ProposalsListContent = ({
           items={availableFilters}
           value={proposalFilter}
           onValueChange={setProposalFilter}
+          extraTab={extraTab}
         >
           {listBody}
         </ProposalFilterTabs>

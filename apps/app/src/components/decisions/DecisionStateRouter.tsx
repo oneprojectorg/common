@@ -13,6 +13,7 @@ import { notFound } from 'next/navigation';
 import { useCallback } from 'react';
 
 import { CategoryTermMessagesProvider } from './CategoryTermMessagesProvider';
+import { PaperBallotsProvider } from './PaperBallot/PaperBallotsProvider';
 import { ProposalSheet } from './ProposalSheet/ProposalSheet';
 import { ProposalSheetProvider } from './ProposalSheet/ProposalSheetProvider';
 import { ReadOnlyProposalSheet } from './ProposalSheet/ReadOnlyProposalSheet';
@@ -224,13 +225,21 @@ function DecisionPage({
   }
 
   if (isVotingEnabled) {
-    return (
+    const votingPage = (
       <VotingPage
         instanceId={instanceId}
         slug={slug}
         decisionSlug={decisionSlug}
         pinOffset={DECISION_VIEW_PIN_OFFSET}
       />
+    );
+
+    return isAdmin ? (
+      <PaperBallotsProvider processInstanceId={instanceId}>
+        {votingPage}
+      </PaperBallotsProvider>
+    ) : (
+      votingPage
     );
   }
 
