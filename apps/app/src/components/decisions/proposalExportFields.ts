@@ -1,43 +1,23 @@
 import {
   type ProposalExportFixedFieldKey,
+  type ProposalExportFixedFieldType,
   type ProposalTemplateSchema,
   getProposalExportFields,
+  getTemplateFieldKey,
 } from '@op/common/client';
 
 import { type FieldType, getFieldType } from './proposalTemplate';
 
-/** A template field type, or the type of a fixed field that no template field has. */
-export type ProposalExportFieldType =
-  | FieldType
-  | 'number'
-  | 'person'
-  | 'setByCommon'
-  | 'dateSetByCommon';
+export type ProposalExportFieldType = FieldType | ProposalExportFixedFieldType;
 
 export interface ListedProposalExportField {
   key: string;
-  /** The English CSV header. */
   label: string;
   locked: boolean;
-  /** Omitted when the template does not say. */
   type?: ProposalExportFieldType;
 }
 
-/** Every listed field, or only the chosen ones. */
 export type ProposalExportFieldsChoice = 'all' | 'chosen';
-
-const LISTED_FIXED_FIELD_TYPES = new Map<string, ProposalExportFieldType>([
-  ['title', 'short_text'],
-  ['description', 'long_text'],
-  ['budget', 'number'],
-  ['categories', 'dropdown'],
-  ['address', 'location'],
-  ['status', 'setByCommon'],
-  ['submittedBy', 'person'],
-  ['createdAt', 'dateSetByCommon'],
-]);
-
-const CUSTOM_FIELD_KEY_PREFIX = 'custom:';
 
 /** Checked and disabled in the field list. */
 const LOCKED_FIELD_KEYS: ReadonlySet<string> =
@@ -49,35 +29,19 @@ const ALWAYS_SENT_FIELD_KEYS: ProposalExportFixedFieldKey[] = [
   'title',
 ];
 
-/**
- * The proposal fields an admin can choose for a proposals export, in file
- * order: a subset of the fixed fields, then every template field.
- */
 export function getListedProposalExportFields(
   proposalTemplate: ProposalTemplateSchema | null | undefined,
 ): ListedProposalExportField[] {
-  return getProposalExportFields(proposalTemplate).flatMap(
-    ({ key, label }): ListedProposalExportField[] => {
-      const locked = LOCKED_FIELD_KEYS.has(key);
-      const fixedType = LISTED_FIXED_FIELD_TYPES.get(key);
-      if (fixedType) {
-        return [{ key, label, locked, type: fixedType }];
-      }
-      if (!key.startsWith(CUSTOM_FIELD_KEY_PREFIX)) {
-        return [];
-      }
-      const type = proposalTemplate
-        ? getFieldType(
-            proposalTemplate,
-            key.slice(CUSTOM_FIELD_KEY_PREFIX.length),
-          )
-        : undefined;
-      return [{ key, label, locked, type }];
-    },
-  );
+  return getProposalExportFields(proposalTemplate)
+    .filter(({ listed }) => listed)
+    .map(({ key, label, type }) => ({
+      key,
+      label,
+      locked: LOCKED_FIELD_KEYS.has(key),
+      type: type ?? getTemplateFieldType({ proposalTemplate, key }),
+    }));
 }
 
-/** The chosen keys in list order. A locked field is always chosen. */
 export function getChosenProposalExportFieldKeys({
   fields,
   chosenKeys,
@@ -90,11 +54,7 @@ export function getChosenProposalExportFieldKeys({
     .map(({ key }) => key);
 }
 
-/**
- * The keys an export sends for a choice. `all` sends every field the file can
- * hold, the fields the list does not show included; `chosen` sends Proposal ID,
- * Title and the chosen listed fields.
- */
+/** `all` also sends the fields the list does not show. */
 export function getExportedProposalFieldKeys({
   proposalTemplate,
   choice,
@@ -112,4 +72,18 @@ export function getExportedProposalFieldKeys({
     chosenKeys,
   });
   return [...new Set<string>([...ALWAYS_SENT_FIELD_KEYS, ...chosen])];
+}
+
+function getTemplateFieldType({
+  proposalTemplate,
+  key,
+}: {
+  proposalTemplate: ProposalTemplateSchema | null | undefined;
+  key: string;
+}): FieldType | undefined {
+  const templateFieldKey = getTemplateFieldKey(key);
+  if (!proposalTemplate || templateFieldKey === undefined) {
+    return undefined;
+  }
+  return getFieldType(proposalTemplate, templateFieldKey);
 }
