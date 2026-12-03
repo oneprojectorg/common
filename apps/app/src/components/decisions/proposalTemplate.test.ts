@@ -169,6 +169,16 @@ describe('promoteToBudget', () => {
     expect(form.properties?.old?.title).toBe('Amount');
   });
 
+  it('keeps a required field required under the budget key', () => {
+    const form = promoteToBudget(
+      template({ title, match: amount }, ['match']),
+      'match',
+      'old',
+    );
+
+    expect(form.required).toEqual(['budget']);
+  });
+
   it('promotes a field when the form has no budget yet', () => {
     const form = promoteToBudget(
       template({ title, match: amount }),

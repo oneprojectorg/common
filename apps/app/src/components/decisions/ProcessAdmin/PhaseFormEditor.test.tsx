@@ -243,8 +243,11 @@ describe('PhaseFormEditor', () => {
 
     const form = lastForm();
     expect(form?.properties?.budget?.title).toBe('Matching funds');
-    const [, formerId = ''] = form?.['x-field-order'] ?? [];
-    expect(form?.properties?.[formerId]?.title).toBe('Budget');
+    const former = Object.entries(form?.properties ?? {}).find(
+      ([, schema]) => typeof schema === 'object' && schema.title === 'Budget',
+    );
+    expect(former?.[0]).not.toBe('budget');
+    expect(form?.required).toEqual(['title']);
     expect(form?.properties).not.toHaveProperty('match');
     expect(
       screen.getByText('Matching funds is now the budget, replacing Budget'),
@@ -263,6 +266,31 @@ describe('PhaseFormEditor', () => {
     expect(lastForm()?.properties).not.toHaveProperty('budget');
     expect(lastForm()?.properties).toHaveProperty('match');
     expect(screen.getByText('Budget is no longer the budget')).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('switch', { name: /^Use as budget/ }),
+    );
+  });
+
+  it('makes an amount the budget once the budget is gone, and says so', () => {
+    renderEditor({ initial: twoAmounts });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Matching funds/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
+
+    expect(lastForm()?.properties?.budget?.title).toBe('Matching funds');
+    expect(screen.getByText('Matching funds is now the budget')).toBeTruthy();
+  });
+
+  it('makes the next amount added the budget once the budget is gone', () => {
+    renderEditor({ initial: twoAmounts });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    addField('Amount');
+
+    expect(lastForm()?.['x-field-order']).toEqual(['title', 'match', 'budget']);
   });
 
   it('promotes nothing when the budget is removed', () => {

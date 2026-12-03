@@ -157,20 +157,26 @@ export function PhaseFormEditor({
       [field.id, nextId],
     ]);
     setFocusSwitchOf(nextId);
-    setBudgetAnnouncement(
-      !isBudget
-        ? t('decisions.processBuilder.budgetDemotedAnnouncement', {
-            field: label,
-          })
-        : formerBudget
-          ? t('decisions.processBuilder.budgetMovedAnnouncement', {
-              field: label,
-              former: formerBudget.label || untitledLabel,
-            })
-          : t('decisions.processBuilder.budgetPromotedAnnouncement', {
-              field: label,
-            }),
-    );
+    if (!isBudget) {
+      setBudgetAnnouncement(
+        t('decisions.processBuilder.budgetDemotedAnnouncement', {
+          field: label,
+        }),
+      );
+    } else if (formerBudget) {
+      setBudgetAnnouncement(
+        t('decisions.processBuilder.budgetMovedAnnouncement', {
+          field: label,
+          former: formerBudget.label || untitledLabel,
+        }),
+      );
+    } else {
+      setBudgetAnnouncement(
+        t('decisions.processBuilder.budgetPromotedAnnouncement', {
+          field: label,
+        }),
+      );
+    }
   };
 
   const reorder = (items: FieldView[]) =>
