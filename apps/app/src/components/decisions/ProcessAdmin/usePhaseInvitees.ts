@@ -84,7 +84,11 @@ export function usePhaseInvitees({
     invite: (person: Pick<PhaseInvitee, 'email' | 'name' | 'profile'>) => {
       add([person]);
     },
-    copyFrom: (sourcePhaseId: string) => add(getPeople(sourcePhaseId).invitees),
+    copyFrom: (sourcePhaseId: string) =>
+      add(
+        usePhaseInviteesStore.getState().phases[keyOf(sourcePhaseId)]
+          ?.invitees ?? [],
+      ),
     resend: (email: string) =>
       update(key, (current) => ({
         ...current,
