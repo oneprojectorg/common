@@ -1,14 +1,11 @@
 import { cache } from '@op/cache';
-import { getInstancePhases } from '@op/common';
 import {
   TestDecisionsDataManager,
   ensureProposalCategoryTerms,
-  syncPhaseRows,
 } from '@op/common/testing';
 import { createDecisionBoundary } from '@op/common/testing/data';
 import {
   ProposalStatus,
-  processInstances,
   proposalCategories,
   taxonomyTerms,
 } from '@op/db/schema';
@@ -20,6 +17,7 @@ import { appRouter } from '../..';
 import {
   entrySchema,
   insertFormSchema,
+  setCurrentPhaseFormSchema,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -48,29 +46,6 @@ const readCachedUser = ({
   authUserId: string;
   fresh: string;
 }) => cache({ type: 'user', params: [authUserId], fetch: async () => fresh });
-
-/** Points the instance's current phase at a form schema row, as a setup script does. */
-const setCurrentPhaseFormSchema = async (
-  instanceId: string,
-  formSchemaId: string,
-) => {
-  const instance = await db.query.processInstances.findFirst({
-    where: { id: instanceId },
-    columns: { instanceData: true, currentStateId: true },
-  });
-  if (!instance?.instanceData || !instance.currentStateId) {
-    throw new Error(`Instance ${instanceId} has no current phase`);
-  }
-  const { instanceData, currentStateId } = instance;
-  const phases = getInstancePhases(instanceData).map((phase) =>
-    phase.phaseId === currentStateId ? { ...phase, formSchemaId } : phase,
-  );
-  await db
-    .update(processInstances)
-    .set({ instanceData: { ...instanceData, phases } })
-    .where(eq(processInstances.id, instanceId));
-  await syncPhaseRows(instanceId, phases);
-};
 
 // Postgres error code: `proposals.form_schema_id` names no row.
 const FOREIGN_KEY_VIOLATION = '23503';

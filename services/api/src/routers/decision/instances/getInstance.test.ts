@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
 import {
+  entrySchema,
+  insertFormSchema,
+  instanceTemplate,
+  setCurrentPhaseFormSchema,
+} from '../../../test/helpers/formSchemaTestUtils';
+import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
   expectFailsAccessTierGate,
@@ -193,6 +199,51 @@ describe.concurrent('getInstance', () => {
     });
 
     expect(result.process).toBeNull();
+  });
+});
+
+describe.concurrent('getInstance current phase proposal template', () => {
+  it('returns the form schema row of the current phase when the phase names one', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+    const instanceId = setup.instance.instance.id;
+    const row = await insertFormSchema({
+      processInstanceId: instanceId,
+      name: 'Phase form',
+      schema: entrySchema,
+    });
+    await setCurrentPhaseFormSchema(instanceId, row.id);
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getInstance({ instanceId });
+
+    expect(result.currentPhaseProposalTemplate).toEqual(entrySchema);
+  });
+
+  it('returns the instance template when the current phase names no form schema row', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getInstance({
+      instanceId: setup.instance.instance.id,
+    });
+
+    expect(result.currentPhaseProposalTemplate).toEqual(instanceTemplate);
   });
 });
 

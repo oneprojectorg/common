@@ -2,7 +2,12 @@ import { db } from '@op/db/client';
 import type { ProcessInstance } from '@op/db/schema';
 
 import { NotFoundError, ValidationError } from '../../utils';
+import type { PhaseInstanceData } from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
+import {
+  getPhaseProposalTemplate,
+  resolvePhaseTemplate,
+} from './utils/phaseTemplates';
 
 /**
  * Resolves a proposal's template: the `formSchemaId` row when set, otherwise
@@ -28,6 +33,44 @@ export async function resolveProposalTemplate(
   }
 
   return resolveInstanceTemplate({ instanceData, processId });
+}
+
+/**
+ * The template a proposal written in `phaseId` is read under: the phase's
+ * `formSchemaId` row when set, otherwise `getPhaseProposalTemplate`.
+ */
+export async function resolvePhaseProposalTemplate({
+  instance,
+  phaseId,
+}: {
+  instance: Pick<ProcessInstance, 'instanceData' | 'processId'> & {
+    phases: readonly PhaseInstanceData[];
+  };
+  phaseId: string | undefined;
+}): Promise<ProposalTemplateSchema | null> {
+  const formSchemaId = resolvePhaseTemplate(
+    instance,
+    phaseId,
+    (phase) => phase.formSchemaId,
+    undefined,
+  );
+
+  if (formSchemaId) {
+    return resolveProposalTemplate(
+      instance.instanceData,
+      instance.processId,
+      formSchemaId,
+    );
+  }
+
+  return getPhaseProposalTemplate(
+    {
+      proposalTemplate:
+        readProposalTemplate(instance.instanceData) ?? undefined,
+      phases: instance.phases,
+    },
+    phaseId,
+  );
 }
 
 /** List form of `resolveProposalTemplate`. Returns a lookup by proposal id. */

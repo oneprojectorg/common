@@ -390,6 +390,8 @@ const processInstanceWithSchemaEncoderBase = createSelectSchema(
     access: decisionAccessEncoder.optional(),
     selectionsAreConfirmed: z.boolean().optional(),
     inboundTransitionId: z.string().nullish(),
+    /** The current phase's proposal template, resolved on the server. Only `getInstance` sets it. */
+    currentPhaseProposalTemplate: jsonSchemaEncoder.nullish(),
   });
 
 export const processInstanceWithSchemaEncoder = z.preprocess(
