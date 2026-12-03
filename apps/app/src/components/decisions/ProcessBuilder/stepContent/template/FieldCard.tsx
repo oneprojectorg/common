@@ -74,11 +74,8 @@ interface FieldCardProps {
 
 const DESCRIPTION_MAX_LENGTH = 250;
 
-const FIELD_TYPE_OPTIONS = FIELD_CATEGORIES.flatMap((category) =>
-  category.types.map((type) => ({
-    type,
-    labelKey: FIELD_TYPE_REGISTRY[type].labelKey,
-  })),
+const CATEGORY_FIELD_TYPES = FIELD_CATEGORIES.flatMap(
+  (category) => category.types,
 );
 
 /**
@@ -130,12 +127,9 @@ export function FieldCard({
 
   // value → label map so base-ui `SelectValue` shows the type label, not the
   // raw stored type key.
-  const typeOptions = fieldTypes
-    ? [...new Set([...fieldTypes, field.fieldType])].map((type) => ({
-        type,
-        labelKey: FIELD_TYPE_REGISTRY[type].labelKey,
-      }))
-    : FIELD_TYPE_OPTIONS;
+  const typeOptions = [
+    ...new Set([...(fieldTypes ?? CATEGORY_FIELD_TYPES), field.fieldType]),
+  ].map((type) => ({ type, labelKey: FIELD_TYPE_REGISTRY[type].labelKey }));
   const typeItems = Object.fromEntries(
     typeOptions.map((opt) => [opt.type, t(opt.labelKey)]),
   );
