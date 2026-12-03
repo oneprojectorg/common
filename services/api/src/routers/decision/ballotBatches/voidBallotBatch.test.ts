@@ -75,11 +75,11 @@ describe.concurrent('voidBallotBatch', () => {
     });
 
     const stored = await readBatch(batch.id);
-    expect(stored?.voidedAt).toBeInstanceOf(Date);
+    expect(stored?.voidedAt).toEqual(expect.any(String));
     expect(stored?.voidedByProfileId).toBe(admin?.profileId);
     expect(voided).toEqual({
       ...batch,
-      voidedAt: stored?.voidedAt?.toISOString(),
+      voidedAt: stored?.voidedAt,
     });
 
     await expect(

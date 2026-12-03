@@ -2,9 +2,13 @@ import { mockCollab } from '@op/collab/testing';
 import { parseProposalData } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { profiles } from '@op/db/schema';
-import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import {
+  processInstances,
+  profiles,
+  stateTransitionHistory,
+} from '@op/db/schema';
+import { and, eq, sql } from 'drizzle-orm';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   INSIDE_DISTRICT_FIVE,
@@ -280,6 +284,77 @@ describe.concurrent('createBallotBatch', () => {
     expect(await readNextSheetNumber(instanceId)).toBe(1);
   });
 
+  it.for([
+    {
+      change: 'stops being confirmed',
+      selectionConfirmedAt: null,
+      cause: {
+        name: 'BallotPrintUnavailableError',
+        blocker: 'selection_unconfirmed',
+      },
+    },
+    {
+      change: 'is confirmed again',
+      selectionConfirmedAt: new Date('2031-01-01T00:00:00.000Z'),
+      cause: { name: 'ConflictError', statusCode: 409 },
+    },
+  ])(
+    'refuses when the selection $change while the print waits for the decision',
+    async ({ selectionConfirmedAt, cause }, { task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const { instanceId, adminCaller } = await setupBallotDecision(testData, {
+        proposals: THREE_PROPOSALS,
+      });
+
+      const { printing } = await db.transaction(async (tx) => {
+        await tx
+          .select({ id: processInstances.id })
+          .from(processInstances)
+          .where(eq(processInstances.id, instanceId))
+          .for('update');
+        const printing = adminCaller.decision
+          .createBallotBatch({
+            processInstanceId: instanceId,
+            locale: 'en',
+            count: 5,
+          })
+          .then(
+            (created) => ({ created, error: undefined }),
+            (error: unknown) => ({ created: undefined, error }),
+          );
+        // The print has built its sheet once it waits on this lock.
+        await vi.waitFor(
+          async () => {
+            const [row] = await tx.execute<{ waiting: number }>(
+              sql`select count(*)::int as waiting from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))`,
+            );
+            expect(row?.waiting).toBeGreaterThan(0);
+          },
+          { timeout: 10_000, interval: 50 },
+        );
+        // What a revert and a new advance into the phase can leave.
+        await tx
+          .update(stateTransitionHistory)
+          .set({ selectionConfirmedAt })
+          .where(
+            and(
+              eq(stateTransitionHistory.processInstanceId, instanceId),
+              eq(stateTransitionHistory.toStateId, 'voting'),
+            ),
+          );
+
+        return { printing };
+      });
+
+      expect(await printing).toMatchObject({
+        created: undefined,
+        error: { cause },
+      });
+      expect(await readBatches(instanceId)).toEqual([]);
+      expect(await readNextSheetNumber(instanceId)).toBe(1);
+    },
+  );
+
   it('refuses a ballot that has no proposals', async ({
     task,
     onTestFinished,
@@ -353,8 +428,8 @@ describe.concurrent('createBallotBatch', () => {
       categoryName: districts.five.name,
       rankCount: 2,
       rankPoints: [5, 4],
-      // The pipeline spends one budget over every category.
-      budget: null,
+      // The pipeline spends one budget over every category; the sheet states that total.
+      budget: '$1,000,000',
     });
     expect(
       created.snapshot.proposals.map(({ shortCode, title }) => [
