@@ -13,12 +13,14 @@ import {
 
 import { useTranslations } from '@/lib/i18n';
 
-export function KeepPhaseChangesDialog({
+export function KeepChangesDialog({
+  description,
   open,
   onOpenChange,
   onDiscard,
   onSave,
 }: {
+  description: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDiscard: () => void;
@@ -32,9 +34,7 @@ export function KeepPhaseChangesDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('keepChangesTitle')}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t('keepPhaseChangesDescription')}
-          </AlertDialogDescription>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t('keepEditingAction')}</AlertDialogCancel>

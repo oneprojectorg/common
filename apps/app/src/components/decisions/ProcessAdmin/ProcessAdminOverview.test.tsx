@@ -453,6 +453,19 @@ afterEach(() => {
 });
 
 describe('ProcessAdminOverview', () => {
+  const addToLiveRail = async (
+    user: ReturnType<typeof userEvent.setup>,
+    ...kinds: string[]
+  ) => {
+    seed({ phases: [phase, ballotPhase], currentStateId: 'submit' });
+    renderOverview(true);
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+    for (const kind of kinds) {
+      await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+      await user.click(await screen.findByRole('menuitem', { name: kind }));
+    }
+  };
+
   it('offers Add a phase in place of a phases empty state, beside the other empty states', () => {
     seed({});
     renderOverview();
@@ -719,19 +732,6 @@ describe('ProcessAdminOverview', () => {
     expect(document.activeElement).toBe(trigger);
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
   });
-
-  const addToLiveRail = async (
-    user: ReturnType<typeof userEvent.setup>,
-    ...kinds: string[]
-  ) => {
-    seed({ phases: [phase, ballotPhase], currentStateId: 'submit' });
-    renderOverview(true);
-    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
-    for (const kind of kinds) {
-      await user.click(screen.getByRole('button', { name: 'Add a phase' }));
-      await user.click(await screen.findByRole('menuitem', { name: kind }));
-    }
-  };
 
   it('holds a phase added to a live process until Done, then asks', async () => {
     const user = userEvent.setup();

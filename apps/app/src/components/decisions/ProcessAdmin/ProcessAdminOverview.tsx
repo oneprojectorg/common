@@ -32,7 +32,7 @@ import {
   PinnedResourcesSkeleton,
 } from '../OverviewPinnedResources';
 import { AdminEmptyState } from './AdminEmptyState';
-import { KeepPhaseChangesDialog } from './KeepPhaseChangesDialog';
+import { KeepChangesDialog } from './KeepChangesDialog';
 import { ProcessAdminAbout } from './ProcessAdminAbout';
 import { ProcessAdminAddPhaseMenu } from './ProcessAdminAddPhaseMenu';
 import { ProcessAdminBanner } from './ProcessAdminBanner';
@@ -310,7 +310,7 @@ function ProcessAdminPhaseRail({
   const [isConfirmingDone, setIsConfirmingDone] = useState(false);
   const isEditing = isDraft || isEditingLaunched;
   const edits = useUnsavedPhases({ slug, instanceId, phases, isDraft });
-  const shownPhases = edits.phases;
+  const { phases: shownPhases } = edits;
   const stopEditing = () => setIsEditingLaunched(false);
 
   return (
@@ -383,7 +383,8 @@ function ProcessAdminPhaseRail({
           }}
         />
       ) : null}
-      <KeepPhaseChangesDialog
+      <KeepChangesDialog
+        description={t('processAdmin.keepPhaseChangesDescription')}
         open={isConfirmingDone}
         onOpenChange={setIsConfirmingDone}
         onDiscard={() => {

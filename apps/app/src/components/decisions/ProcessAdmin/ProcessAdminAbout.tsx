@@ -2,16 +2,6 @@
 
 import { sanitizeTiptapDoc } from '@op/common/client';
 import { useDebouncedCallback } from '@op/hooks';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@op/sense/AlertDialog';
 import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
 import { RichTextEditor, RichTextViewer } from '@op/sense/RichTextEditor';
@@ -40,6 +30,7 @@ import {
 
 import { OverviewAbout } from '../DecisionOverview';
 import { AdminEmptyState } from './AdminEmptyState';
+import { KeepChangesDialog } from './KeepChangesDialog';
 import { hasViewableOverviewBody } from './hasViewableOverviewBody';
 import type { ProcessAdminStatus } from './processAdminStatus';
 import { useSaveInstance } from './useSaveInstance';
@@ -351,36 +342,13 @@ function LiveAbout({
           readView
         )}
       </AboutFrame>
-      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('keepChangesTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('keepChangesDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('keepEditingAction')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                setIsConfirming(false);
-                close();
-              }}
-            >
-              {t('discardAction')}
-            </AlertDialogAction>
-            <AlertDialogAction
-              onClick={() => {
-                setIsConfirming(false);
-                commit();
-              }}
-            >
-              {tShared('Save changes')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <KeepChangesDialog
+        description={t('keepChangesDescription')}
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
+        onDiscard={close}
+        onSave={commit}
+      />
     </>
   );
 }
