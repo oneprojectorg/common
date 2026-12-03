@@ -53,7 +53,7 @@ afterEach(cleanup);
 
 describe('RubricCriteriaEditor', () => {
   it('reorders criteria and keeps the overall recommendation last', () => {
-    let rubric: RubricTemplateSchema = enableOverallRecommendation(
+    const scored = enableOverallRecommendation(
       addCriterion(
         addCriterion(
           createEmptyRubricTemplate(),
@@ -66,6 +66,11 @@ describe('RubricCriteriaEditor', () => {
         'Impact',
       ),
     );
+    let rubric: RubricTemplateSchema = {
+      ...scored,
+      properties: { ...scored.properties, legacy: { type: 'array' } },
+      'x-field-order': [...(scored['x-field-order'] ?? []), 'legacy'],
+    };
     const onChange = vi.fn((update: RubricUpdate) => {
       rubric = update(rubric);
     });
@@ -80,6 +85,7 @@ describe('RubricCriteriaEditor', () => {
     expect(rubric['x-field-order']).toEqual([
       'impact',
       'clarity',
+      'legacy',
       OVERALL_RECOMMENDATION_KEY,
     ]);
   });

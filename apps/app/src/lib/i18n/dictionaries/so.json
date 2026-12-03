@@ -1013,7 +1013,7 @@
       "scoreDescriptionsHeading": "Qeex waxa uu ka dhigan yahay dhibco kasta",
       "scoreDescriptionsHint": "Ka caawi dib-u-eegayaasha inay si joogto ah dhibco siiyaan iyagoo sharaxaya waxa uu matalo dhibco kasta",
       "scoreDescriptionPlaceholder": "Sharax waxa lagu helo {number} dhibcood...",
-      "scoreDescriptionLabel": "Waxa mudan {number} dhibcood",
+      "scoreDescriptionLabel": "Waxa mudan {number, plural, one {# dhibic} other {# dhibcood}}",
       "optionLabel": "Ikhtiyaar",
       "optionsLabel": "Ikhtiyaaro",
       "dragOptionLabel": "Jiid si loo kala horreysiyo ikhtiyaarka",

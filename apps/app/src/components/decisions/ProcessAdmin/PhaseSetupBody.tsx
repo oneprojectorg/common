@@ -81,6 +81,8 @@ function PhaseSetupContent({
   onRulesChange: (patch: PhaseRules) => void;
   onRubricChange: (update: RubricUpdate) => void;
 }) {
+  const t = useTranslations('decisions.processAdmin');
+
   switch (kind) {
     case 'Results':
       return (
@@ -99,7 +101,16 @@ function PhaseSetupContent({
         <RubricCriteriaEditor
           rubric={rubric}
           disabled={disabled}
-          emptyState={<RubricEmptyState disabled={disabled} />}
+          emptyState={
+            <AdminEmptyState
+              title={t('rubricEmptyTitle')}
+              description={t(
+                disabled
+                  ? 'rubricEmptyLockedDescription'
+                  : 'rubricEmptyDescription',
+              )}
+            />
+          }
           onChange={onRubricChange}
         />
       );
@@ -107,19 +118,6 @@ function PhaseSetupContent({
     case 'Develop':
       return <SetupComingLater />;
   }
-}
-
-function RubricEmptyState({ disabled }: { disabled: boolean }) {
-  const t = useTranslations('decisions.processAdmin');
-
-  return (
-    <AdminEmptyState
-      title={t('rubricEmptyTitle')}
-      description={t(
-        disabled ? 'rubricEmptyLockedDescription' : 'rubricEmptyDescription',
-      )}
-    />
-  );
 }
 
 function PhaseVotingSetup() {

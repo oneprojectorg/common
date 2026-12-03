@@ -1013,7 +1013,7 @@
       "scoreDescriptionsHeading": "Définissez ce que signifie chaque note",
       "scoreDescriptionsHint": "Aidez les évaluateurs à noter de manière cohérente en décrivant ce que représente chaque valeur de point",
       "scoreDescriptionPlaceholder": "Décrivez ce qui mérite {number} points...",
-      "scoreDescriptionLabel": "Ce qui vaut {number} points",
+      "scoreDescriptionLabel": "Ce qui vaut {number, plural, one {# point} other {# points}}",
       "optionLabel": "Option",
       "optionsLabel": "Options",
       "dragOptionLabel": "Glisser pour réorganiser l'option",

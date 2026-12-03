@@ -178,6 +178,7 @@ export function usePhaseDraft({
       })),
     discard: () => storeDraft(key, {}),
     isDirty,
+    isRubricDirty: dirtyFields.includes('rubric'),
     hasUnsentChanges,
     isSaving,
     save,

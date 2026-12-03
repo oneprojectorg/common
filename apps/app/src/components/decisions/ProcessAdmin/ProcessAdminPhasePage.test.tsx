@@ -2379,7 +2379,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     fireEvent.click(screen.getByRole('radio', { name: /^Rating Scale/ }));
     expect(saveButton().matches(':disabled')).toBe(true);
     expect(
-      screen.getAllByRole('textbox', { name: /^What earns \d+ points/ }),
+      screen.getAllByRole('textbox', { name: /^What earns \d+ points?$/ }),
     ).toHaveLength(7);
   });
 
@@ -2394,6 +2394,24 @@ describe('ProcessAdminPhasePage rubric', () => {
 
     expect(saveButton().matches(':disabled')).toBe(true);
     expect(screen.getByText('Fix the review form to save')).toBeTruthy();
+  });
+
+  it('saves a rename beside an untouched rubric that is already invalid', () => {
+    query.rubricTemplate = addCriterion(
+      createEmptyRubricTemplate(),
+      'clarity',
+      'scored',
+      '',
+    );
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlist');
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((save) => save.input)).toEqual([
+      { phaseId: 'row-review', name: 'Shortlist' },
+    ]);
   });
 
   it('says a past phase had no criteria without asking for one', () => {

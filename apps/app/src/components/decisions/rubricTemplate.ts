@@ -540,15 +540,17 @@ export function removeCriterion(
   return removeProperty(template, criterionId);
 }
 
-/** Ids left out of `newOrder`, such as the overall recommendation, keep their place after it. */
+/** Ids left out of `newOrder` follow it, and the overall recommendation stays last. */
 export function reorderCriteria(
   template: RubricTemplateSchema,
   newOrder: string[],
 ): RubricTemplateSchema {
-  return reorderProperties(template, [
-    ...newOrder,
-    ...getCriterionOrder(template).filter((id) => !newOrder.includes(id)),
-  ]);
+  return ensureOverallRecommendationLast(
+    reorderProperties(template, [
+      ...newOrder,
+      ...getCriterionOrder(template).filter((id) => !newOrder.includes(id)),
+    ]),
+  );
 }
 
 export function updateCriterionLabel(

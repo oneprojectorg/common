@@ -206,7 +206,7 @@ function PhaseEditor({
     isCurrentPhase &&
     getReviewAllocationMode(draft.savedRules, reviewsConfig) === 'manual';
   const isRubricInvalid =
-    kind === 'Review' && !isRubricValid(draft.values.rubric);
+    draft.isRubricDirty && !isRubricValid(draft.values.rubric);
   let saveState: string | null = null;
   if (draft.isSaving) {
     saveState = t('phaseSaving');

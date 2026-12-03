@@ -1013,7 +1013,7 @@
       "scoreDescriptionsHeading": "حدد معنى كل درجة",
       "scoreDescriptionsHint": "ساعد المراجعين على التسجيل بشكل متسق من خلال وصف ما تمثله كل قيمة نقطية",
       "scoreDescriptionPlaceholder": "صف ما يحصل على {number} نقاط...",
-      "scoreDescriptionLabel": "ما الذي يستحق {number} نقاط",
+      "scoreDescriptionLabel": "ما الذي يستحق {number, plural, one {نقطة واحدة} two {نقطتين} few {# نقاط} other {# نقطة}}",
       "optionLabel": "خيار",
       "optionsLabel": "الخيارات",
       "dragOptionLabel": "اسحب لإعادة ترتيب الخيار",

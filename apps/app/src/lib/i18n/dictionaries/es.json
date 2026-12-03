@@ -1013,7 +1013,7 @@
       "scoreDescriptionsHeading": "Defina qué significa cada puntuación",
       "scoreDescriptionsHint": "Ayude a los revisores a puntuar de manera consistente describiendo lo que representa cada valor de punto",
       "scoreDescriptionPlaceholder": "Describa qué merece {number} puntos...",
-      "scoreDescriptionLabel": "Qué merece {number} puntos",
+      "scoreDescriptionLabel": "Qué merece {number, plural, one {# punto} other {# puntos}}",
       "optionLabel": "Opción",
       "optionsLabel": "Opciones",
       "dragOptionLabel": "Arrastrar para reordenar opción",

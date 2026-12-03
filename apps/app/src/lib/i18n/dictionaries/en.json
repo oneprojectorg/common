@@ -1013,7 +1013,7 @@
       "scoreDescriptionsHeading": "Define what each score means",
       "scoreDescriptionsHint": "Help reviewers score consistently by describing what each point value represents",
       "scoreDescriptionPlaceholder": "Describe what earns {number} points...",
-      "scoreDescriptionLabel": "What earns {number} points",
+      "scoreDescriptionLabel": "What earns {number, plural, one {# point} other {# points}}",
       "optionLabel": "Option",
       "optionsLabel": "Options",
       "dragOptionLabel": "Drag to reorder option",
