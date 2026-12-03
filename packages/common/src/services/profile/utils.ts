@@ -121,11 +121,19 @@ const isProfileSlugCollision = (value: unknown): boolean =>
   'constraint_name' in value &&
   value.constraint_name === 'profiles_slug_unique';
 
-// The driver's error usually arrives wrapped (DrizzleQueryError.cause), so
-// check the error itself and one level of cause.
-const isProfileSlugCollisionError = (error: unknown): boolean =>
-  isProfileSlugCollision(error) ||
-  (error instanceof Error && isProfileSlugCollision(error.cause));
+// The driver's error arrives wrapped (DrizzleQueryError.cause, sometimes
+// rethrown again by a service), so walk the whole cause chain, bounded in
+// case a chain ever cycles.
+const isProfileSlugCollisionError = (error: unknown): boolean => {
+  let current: unknown = error;
+  for (let depth = 0; depth < 10 && current !== undefined; depth++) {
+    if (isProfileSlugCollision(current)) {
+      return true;
+    }
+    current = current instanceof Error ? current.cause : undefined;
+  }
+  return false;
+};
 
 export const withUniqueProfileSlug = async <T>({
   name,

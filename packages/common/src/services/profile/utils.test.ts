@@ -50,6 +50,37 @@ describe('withUniqueProfileSlug', () => {
     expect(profile.slug).toBe(`${base}-2`);
   });
 
+  it('given the collision arrives wrapped an extra cause level, when the write rethrows it, then it still retries', async () => {
+    const { base, name } = slugFamily();
+    const attempts: string[] = [];
+
+    const profile = await withUniqueProfileSlug({
+      name,
+      write: async ({ slug, tx }) => {
+        attempts.push(slug);
+        if (attempts.length === 1) {
+          await insertCompetitor(slug);
+        }
+        try {
+          const [row] = await tx
+            .insert(profiles)
+            .values({ name, slug })
+            .returning();
+          if (!row) {
+            throw new Error('insert returned no row');
+          }
+          return row;
+        } catch (error) {
+          // A service layer that rethrows pushes the 23505 one level deeper.
+          throw new Error('profile write failed', { cause: error });
+        }
+      },
+    });
+
+    expect(attempts).toEqual([base, `${base}-2`]);
+    expect(profile.slug).toBe(`${base}-2`);
+  });
+
   it('given a caller already inside a transaction, when one attempt loses the race, then the outer transaction survives', async () => {
     const { base, name } = slugFamily();
     let attemptCount = 0;
