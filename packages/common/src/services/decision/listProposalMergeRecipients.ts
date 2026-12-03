@@ -6,6 +6,7 @@ import {
   type EmailRecipient,
   listMemberProfileRecipients,
 } from '../email/recipients';
+import { filterByNotificationPreference } from '../user/notificationPreferences';
 import { isProposalReachable } from './utils/proposal';
 
 export type ProposalMergeNote = {
@@ -85,8 +86,20 @@ export async function listProposalMergeRecipients({
   }
 
   const [sourceCandidates, targetCandidates] = await Promise.all([
-    listMemberProfileRecipients(sourceProposal.profileId),
-    listMemberProfileRecipients(targetProposal.profileId),
+    listMemberProfileRecipients(sourceProposal.profileId).then((recipients) =>
+      filterByNotificationPreference({
+        recipients,
+        category: 'proposalsAndComments',
+        channel: 'email',
+      }),
+    ),
+    listMemberProfileRecipients(targetProposal.profileId).then((recipients) =>
+      filterByNotificationPreference({
+        recipients,
+        category: 'proposalsAndComments',
+        channel: 'email',
+      }),
+    ),
   ]);
 
   const sourceRecipients = collectRecipients({

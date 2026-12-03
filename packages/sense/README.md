@@ -227,15 +227,36 @@ published source lags its declared dependency versions. Reapply if you re-run
 
 - `calendar.tsx` — removed the `table:` `className` entry. `react-day-picker`
   v10 dropped `table` from its `ClassNames` type; the registry still emits it.
+- `calendar.tsx` — the days inside a range and the connectors behind its
+  start and end use `bg-accent` (a light primary tint) in place of `bg-muted`.
+  Our `--muted` is close to white, so a selected range barely showed.
+- `calendar.tsx` — `dir` defaults to the nearest `DirectionProvider`, so the
+  arrow keys and the month chevrons flip on RTL pages without each caller
+  passing it.
+- `calendar.tsx` — `locale` and `numerals` default to the nearest
+  `CalendarLocaleProvider`, so month and weekday names follow the page
+  without each caller passing them. Without a provider it needs a `locale`
+  prop, or it throws in development.
+- `calendar.tsx` — the month dropdown falls back to `en-US`, not the browser
+  language, when no locale is set, so it matches the English grid.
 - `dialog.tsx`, `alert-dialog.tsx` — the backdrop is rendered with `forceRender`.
   Base UI skips the backdrop of a nested dialog by default, which left the
   parent dialog undimmed behind the child.
+- `popover.tsx` — the positioner takes `dir` from the nearest
+  `DirectionProvider`. Floating UI decides which side `align="start"` means
+  from the popup's CSS direction, and the portal moves the popup under
+  `<body>`, so without it a popover in an RTL region aligned to the left.
 - `tabs.tsx` — `Tabs` forwards `orientation` to `TabsPrimitive.Root` as well
   as setting `data-orientation`. The registry only sets the attribute, so the
   styling went vertical while Base UI stayed horizontal: arrow keys stayed
   left/right and the list had no `aria-orientation`.
 - `tabs.tsx` — `TabsList` has a `sidebar` variant (sidebar palette, tinted
   active tab, no card) for a settings-style nav column. Not in the registry.
+- `sidebar.tsx` — `Sidebar` takes a `borderless` prop that drops the `sidebar`
+  variant's edge border. Not in the registry.
+- `sidebar.tsx` — the ⌘B / Ctrl+B toggle skips a keydown whose default is
+  already prevented, so a rich-text editor's Bold shortcut no longer also opens
+  or closes the sidebar.
 - `scroll-area.tsx` — dropped an unused `import * as React from "react"` that
   fails `noUnusedLocals`.
 - `sheet.tsx` — moved the panel width out of the `data-[side=left|right]:`

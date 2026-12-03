@@ -54,6 +54,13 @@ export function getMoneyFieldCurrency(
   return isValidCurrencyCode(declared) ? declared : undefined;
 }
 
+/** The currency a money field prices in: the one it declares, else the default. */
+export function resolveMoneyFieldCurrency(
+  schema: XFormatPropertySchema,
+): string {
+  return getMoneyFieldCurrency(schema) ?? DEFAULT_MONEY_CURRENCY;
+}
+
 /** Declared `amount.minimum`, when the money schema is well-formed. */
 export function getMoneyFieldMinimum(
   schema: XFormatPropertySchema,
@@ -67,11 +74,7 @@ export function resolveMoneyDisplayCurrency(
   value: unknown,
   schema: XFormatPropertySchema,
 ): string {
-  return (
-    getMoneyCurrency(value) ??
-    getMoneyFieldCurrency(schema) ??
-    DEFAULT_MONEY_CURRENCY
-  );
+  return getMoneyCurrency(value) ?? resolveMoneyFieldCurrency(schema);
 }
 
 /** The answer to store: the template currency is stamped in at fill time, never reviewer-picked. */
@@ -81,6 +84,6 @@ export function buildMoneyFieldAnswer(
 ): MoneyAmount {
   return {
     amount,
-    currency: getMoneyFieldCurrency(schema) ?? DEFAULT_MONEY_CURRENCY,
+    currency: resolveMoneyFieldCurrency(schema),
   };
 }

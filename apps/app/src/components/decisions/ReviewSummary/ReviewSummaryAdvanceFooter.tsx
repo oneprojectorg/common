@@ -33,6 +33,8 @@ interface ReviewSummaryAdvanceFooterProps {
    */
   awardsAmounts: boolean;
   processBudget?: number;
+  /** The process's currency, for a proposal that asked for no budget. */
+  currency: string;
 }
 
 export function ReviewSummaryAdvanceFooter({
@@ -43,6 +45,7 @@ export function ReviewSummaryAdvanceFooter({
   proposalTitle,
   awardsAmounts,
   processBudget,
+  currency,
 }: ReviewSummaryAdvanceFooterProps) {
   const t = useTranslations('decisions.review');
   // Both drafts share the selection table's keys (`previousPhaseId` there,
@@ -59,6 +62,7 @@ export function ReviewSummaryAdvanceFooter({
     selectedIds,
     isEnabled: awardsAmounts,
     processBudget,
+    currency,
     draft: awardDraft,
   });
 

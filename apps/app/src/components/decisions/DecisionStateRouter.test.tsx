@@ -50,6 +50,11 @@ vi.mock('./pages/DevelopPreparationPage', () => ({
 vi.mock('./pages/DevelopAdminPage', () => ({
   DevelopAdminPage: () => <div>develop admin page</div>,
 }));
+vi.mock('./pages/ResultsPage', () => ({
+  ResultsPage: ({ display }: { display?: string }) => (
+    <div>results page showing {display}</div>
+  ),
+}));
 vi.mock('./pages/FinalPhaseManualSelectionPage', () => ({
   FinalPhaseManualSelectionPage: () => <div>final selection page</div>,
 }));
@@ -213,5 +218,34 @@ describe('DecisionStateRouter', () => {
     });
     expect(screen.getByText('standard page')).toBeTruthy();
     expect(screen.queryByText('develop page')).toBeNull();
+  });
+
+  it('shows full entries on a results phase without a display rule, ignoring an earlier phase’s', () => {
+    renderRouter({
+      phases: [
+        {
+          ...votePhase,
+          rules: { ...votePhase.rules, results: { display: 'titles' } },
+        },
+        resultsPhase,
+      ],
+      currentStateId: 'results',
+      access: {},
+      selectionsAreConfirmed: true,
+    });
+    expect(screen.getByText('results page showing full')).toBeTruthy();
+  });
+
+  it('passes the results phase’s display rule to the results page', () => {
+    renderRouter({
+      phases: [
+        votePhase,
+        { ...resultsPhase, rules: { results: { display: 'titles' } } },
+      ],
+      currentStateId: 'results',
+      access: {},
+      selectionsAreConfirmed: true,
+    });
+    expect(screen.getByText('results page showing titles')).toBeTruthy();
   });
 });

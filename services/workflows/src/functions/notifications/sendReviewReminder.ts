@@ -1,6 +1,7 @@
 import {
   getReviewerFirstName,
   isInstanceCurrentPhase,
+  filterByNotificationPreference,
   listIndividualProfileRecipientsByProfileId,
   listReviewersWithOpenAssignments,
   renderReviewReminderMessage,
@@ -111,6 +112,15 @@ export const sendReviewReminder = inngest.createFunction(
       const nameByProfileId = new Map(
         reviewerProfiles.map(({ id, name }) => [id, name]),
       );
+      const enabledAuthUserIds = new Set(
+        (
+          await filterByNotificationPreference({
+            recipients: [...recipientsByProfileId.values()].flat(),
+            category: 'processUpdates',
+            channel: 'email',
+          })
+        ).map(({ authUserId }) => authUserId),
+      );
 
       const emails: Array<{
         to: string;
@@ -121,7 +131,9 @@ export const sendReviewReminder = inngest.createFunction(
 
       for (const { reviewerProfileId, remainingCount } of reviewers) {
         const addresses = selectEmailRecipients(
-          recipientsByProfileId.get(reviewerProfileId) ?? [],
+          (recipientsByProfileId.get(reviewerProfileId) ?? []).filter(
+            ({ authUserId }) => enabledAuthUserIds.has(authUserId),
+          ),
         ).sort();
 
         if (addresses.length === 0) {

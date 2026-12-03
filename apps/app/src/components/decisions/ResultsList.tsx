@@ -2,6 +2,17 @@
 
 import { formatAwardedAmount } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
+import type { ResultsDisplay } from '@op/common/client';
+import { Badge } from '@op/sense/Badge';
+import { Button } from '@op/sense/Button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@op/sense/Dialog';
 import {
   Empty,
   EmptyDescription,
@@ -26,11 +37,16 @@ export const ResultsList = ({
   slug,
   instanceId,
   decisionSlug,
+  processCurrency,
+  display,
 }: {
   slug: string;
   instanceId: string;
+  /** Prices an award made to a proposal that asked for no budget. */
+  processCurrency: string;
   /** Decision profile slug for building proposal links in the new route structure */
   decisionSlug?: string;
+  display: ResultsDisplay;
 }) => {
   const t = useTranslations();
   const openInSheet = useOpenProposalInSheet();
@@ -44,7 +60,7 @@ export const ResultsList = ({
     }),
   ]);
 
-  const { items: proposals, total } = instanceResults;
+  const { items: proposals, total, isCountedByPoints } = instanceResults;
 
   if (!proposals || proposals.length === 0) {
     return <NoProposalsFound />;
@@ -58,6 +74,7 @@ export const ResultsList = ({
         count: total,
       })}
     >
+      {isCountedByPoints ? <HowResultsWereCounted /> : null}
       <ProposalMasonry>
         {proposals.map((proposal) => {
           const viewHref = proposalHref({
@@ -73,6 +90,7 @@ export const ResultsList = ({
                   getAllocatedAmount({
                     allocated: proposal.allocated,
                     budget: resolveProposalSystemFields(proposal).budget,
+                    processCurrency,
                   }),
                 )
               : undefined;
@@ -87,7 +105,19 @@ export const ResultsList = ({
               // "Selected" would only repeat the heading above.
               headerBadge={null}
               showMetrics
+              showDescription={display === 'full'}
               totalVotes={showVotes ? (proposal.voteCount ?? 0) : undefined}
+              status={
+                proposal.rankPoints != null &&
+                proposal.selectionRank != null ? (
+                  <Badge variant="secondary">
+                    {t('decisions.rankPointsBadge', {
+                      place: proposal.selectionRank,
+                      points: proposal.rankPoints,
+                    })}
+                  </Badge>
+                ) : undefined
+              }
               awardedLabel={
                 awardedText ? (
                   <StatusBadge variant="success" icon={false}>
@@ -100,6 +130,25 @@ export const ResultsList = ({
         })}
       </ProposalMasonry>
     </ProposalListSection>
+  );
+};
+
+const HowResultsWereCounted = () => {
+  const t = useTranslations('decisions');
+  return (
+    <Dialog>
+      <DialogTrigger
+        render={<Button variant="link" className="-mt-2 self-start px-0" />}
+      >
+        {t('howResultsCountedAction')}
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('pointsOrderTitle')}</DialogTitle>
+          <DialogDescription>{t('pointsOrderBody')}</DialogDescription>
+        </DialogHeader>
+      </DialogContent>
+    </Dialog>
   );
 };
 

@@ -1,4 +1,4 @@
-import { and, asc, db, desc, eq, gt, inArray, or } from '@op/db/client';
+import { and, asc, db, desc, eq, gt, inArray, isNull, or } from '@op/db/client';
 import {
   decisionProcessResultSelections,
   decisionProcessResults,
@@ -17,6 +17,7 @@ import {
   encodeCursor,
 } from '../../utils';
 import { type AccessUser, assertInstanceProfileAccess } from '../access';
+import { getInboundSelection } from './getInboundSelection';
 import { listProposals } from './listProposals';
 
 // Uses selectionRank with id as tiebreaker for stable ordering
@@ -28,6 +29,8 @@ type ResultProposalItem = Awaited<
   selectionRank: number | null;
   voteCount: number;
   allocated: string | null;
+  /** Ranked-choice points the selection pipeline stored; null without one. */
+  rankPoints: number | null;
 };
 
 export const getLatestResultWithProposals = async ({
@@ -47,6 +50,11 @@ export const getLatestResultWithProposals = async ({
        * the filter that shapes `items`, so the two never disagree.
        */
       total: number;
+      /**
+       * True when every selection, on this page or not, has ranked-choice
+       * points. An admin's own addition has none.
+       */
+      isCountedByPoints: boolean;
     })
   | null
 > => {
@@ -55,6 +63,7 @@ export const getLatestResultWithProposals = async ({
       id: processInstances.id,
       profileId: processInstances.profileId,
       ownerProfileId: processInstances.ownerProfileId,
+      currentStateId: processInstances.currentStateId,
     })
     .from(processInstances)
     .where(eq(processInstances.id, processInstanceId))
@@ -105,8 +114,14 @@ export const getLatestResultWithProposals = async ({
             ),
             gt(decisionProcessResultSelections.id, cursorData.id),
           ),
+          // Unranked rows sort last, so every one of them is still ahead.
+          isNull(decisionProcessResultSelections.selectionRank),
         )
-      : gt(decisionProcessResultSelections.id, cursorData.id) // If rank is null, just use id
+      : // Past the ranked rows: only unranked ones are still ahead.
+        and(
+          isNull(decisionProcessResultSelections.selectionRank),
+          gt(decisionProcessResultSelections.id, cursorData.id),
+        )
     : undefined;
 
   // Fetch selections with cursor-based pagination
@@ -160,6 +175,7 @@ export const getLatestResultWithProposals = async ({
       items: [],
       next: null,
       total: await countVisibleSelections(),
+      isCountedByPoints: false,
     };
   }
 
@@ -170,37 +186,42 @@ export const getLatestResultWithProposals = async ({
     : paginatedSelections;
   const paginatedProposalIds = selections.map((s) => s.proposalId);
 
-  const [voteCounts, { items: enrichedProposals }, total] = await Promise.all([
-    db
-      .select({
-        proposalId: decisionsVoteProposals.proposalId,
-        count: countFn(),
-      })
-      .from(decisionsVoteProposals)
-      .innerJoin(
-        decisionsVoteSubmissions,
-        eq(
-          decisionsVoteProposals.voteSubmissionId,
-          decisionsVoteSubmissions.id,
-        ),
-      )
-      .where(
-        and(
-          inArray(decisionsVoteProposals.proposalId, paginatedProposalIds),
-          eq(decisionsVoteSubmissions.processInstanceId, processInstanceId),
-        ),
-      )
-      .groupBy(decisionsVoteProposals.proposalId),
-    listProposals({
-      input: {
+  const [voteCounts, { items: enrichedProposals }, total, inboundSelection] =
+    await Promise.all([
+      db
+        .select({
+          proposalId: decisionsVoteProposals.proposalId,
+          count: countFn(),
+        })
+        .from(decisionsVoteProposals)
+        .innerJoin(
+          decisionsVoteSubmissions,
+          eq(
+            decisionsVoteProposals.voteSubmissionId,
+            decisionsVoteSubmissions.id,
+          ),
+        )
+        .where(
+          and(
+            inArray(decisionsVoteProposals.proposalId, paginatedProposalIds),
+            eq(decisionsVoteSubmissions.processInstanceId, processInstanceId),
+          ),
+        )
+        .groupBy(decisionsVoteProposals.proposalId),
+      listProposals({
+        input: {
+          processInstanceId,
+          proposalIds: paginatedProposalIds,
+          limit: paginatedProposalIds.length,
+        },
+        user,
+      }),
+      countVisibleSelections(),
+      getInboundSelection({
         processInstanceId,
-        proposalIds: paginatedProposalIds,
-        limit: paginatedProposalIds.length,
-      },
-      user,
-    }),
-    countVisibleSelections(),
-  ]);
+        phaseId: instance[0].currentStateId,
+      }),
+    ]);
 
   const voteCountMap = new Map(
     voteCounts.map((vc) => [vc.proposalId, Number(vc.count)]),
@@ -236,6 +257,9 @@ export const getLatestResultWithProposals = async ({
         selectionRank: selectionData?.selectionRank ?? null,
         voteCount: selectionData?.voteCount ?? 0,
         allocated: selectionData?.allocated ?? null,
+        rankPoints:
+          inboundSelection?.outcomes.get(selection.proposalId)?.rankPoints ??
+          null,
       };
     })
     .filter((p) => p !== null);
@@ -254,5 +278,9 @@ export const getLatestResultWithProposals = async ({
     items: proposalsWithRankAndVotes,
     next: nextCursor,
     total,
+    isCountedByPoints: selectedIds.every(
+      ({ proposalId }) =>
+        inboundSelection?.outcomes.get(proposalId)?.rankPoints != null,
+    ),
   };
 };

@@ -24,6 +24,8 @@ export const SMS_KEYWORDS = [
 
 export type SmsKeyword = (typeof SMS_KEYWORDS)[number];
 
+export const SMS_COMMANDS_FEATURE_FLAG = 'sms-commands';
+
 export const SMS_CARRIER_KEYWORD_TYPES = ['STOP', 'START', 'HELP'] as const;
 
 export type SmsCarrierKeyword = (typeof SMS_CARRIER_KEYWORD_TYPES)[number];

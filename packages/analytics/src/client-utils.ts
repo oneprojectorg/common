@@ -59,8 +59,8 @@ export function getDecisionCommonProperties({
  * Development and end-to-end runs answer `true`, so a contributor and CI meet
  * a new feature without a PostHog project behind them.
  *
- * `useFeatureFlag` in the browser and `isFeatureEnabled` on the server both
- * read this; a deployed build asks PostHog.
+ * `useFeatureFlag` in the browser and `isServerFeatureEnabled` in `@op/common`
+ * both read this; a deployed build asks PostHog.
  */
 export const areFeatureFlagsForcedOn = (): boolean =>
   process.env.NODE_ENV === 'development' ||

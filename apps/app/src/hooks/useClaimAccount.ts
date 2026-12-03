@@ -5,7 +5,6 @@ import {
   isSafeRedirectPath,
   normalizePhoneNumber,
   safeParsePhoneNumber,
-  toGoTruePhoneFormat,
 } from '@op/common/client';
 import { SUPPORTED_LOCALES } from '@op/common/locales';
 import { logger } from '@op/logging/client';
@@ -15,6 +14,10 @@ import { useCallback } from 'react';
 import { i18nConfig } from '@/lib/i18n/config';
 import type { TranslateFn } from '@/lib/i18n/routing';
 
+import {
+  isEmailChangeApplied,
+  isPhoneChangeApplied,
+} from './channelChangeApplied';
 import type { PhoneVerifyResult } from './phoneAuth/types';
 import { toVerifyResult } from './phoneAuth/verifyResult';
 
@@ -157,12 +160,7 @@ export function useClaimAccount() {
         return { ok: false, code: error.code, message: error.message };
       }
       // No pending change + email already set ⇒ applied immediately (no OTP).
-      // GoTrue lowercases the stored email, so compare case-insensitively or a
-      // mixed-case entry would dead-end on an OTP screen with no code sent.
-      if (
-        data.user?.email === email.trim().toLowerCase() &&
-        !data.user?.new_email
-      ) {
+      if (isEmailChangeApplied({ user: data.user, email })) {
         await supabase.auth.refreshSession();
         return { ok: true, needsOtp: false };
       }
@@ -211,14 +209,7 @@ export function useClaimAccount() {
         return { ok: false, code: error.code, message: error.message };
       }
 
-      // GoTrue stores the number without the leading `+`, so compare on digits
-      // rather than the E.164 string we sent, or an applied change would read
-      // as pending and dead-end on a code screen with no code sent.
-      const stored = data.user?.phone ?? '';
-      if (
-        stored === toGoTruePhoneFormat(parsed.data) &&
-        !data.user?.new_phone
-      ) {
+      if (isPhoneChangeApplied({ user: data.user, phone: parsed.data })) {
         await supabase.auth.refreshSession();
         return { ok: true, needsOtp: false };
       }

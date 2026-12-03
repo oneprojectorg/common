@@ -373,7 +373,7 @@ test.describe('Decision Manual Selection — full flow', () => {
 
     await awardField('Proposal Alpha').fill('');
     await expect(
-      authenticatedPage.getByText('Enter an amount greater than 0'),
+      authenticatedPage.getByText('Enter an amount of 0 or more'),
     ).toBeVisible();
     await expect(confirmButton).toBeDisabled();
 

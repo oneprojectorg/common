@@ -4,6 +4,7 @@ import {
   PROCESS_NAME_MIN_LENGTH,
   proposalSearchSchema,
   PROPOSAL_TITLE_MAX_LENGTH,
+  RESULTS_DISPLAYS,
   REVIEWS_POLICIES,
   checkpointVersionSchema,
   instanceOptionalPhaseRefSchema,
@@ -108,6 +109,9 @@ const phaseRulesEncoder = z.object({
     })
     .optional(),
   reviews: phaseReviewSettingsSchema.optional(),
+  results: z
+    .object({ display: z.enum(RESULTS_DISPLAYS).optional() })
+    .optional(),
 }) satisfies z.ZodType<CommonPhaseRules>;
 
 /** Selection pipeline block encoder */
@@ -825,6 +829,7 @@ export const proposalFilterSchema = instanceOptionalPhaseRefSchema.extend({
   notAdvanced: z.boolean().optional(),
   /** When set to 'results', all proposals are returned as non-editable */
   phase: z.enum(['results']).optional(),
+  includeBudgetTotal: z.boolean().optional(),
   /** Keyset pagination cursor from the previous page's `next`. */
   cursor: z.string().nullish(),
   limit: z.number().min(1).max(PAGE_LIMIT.max).prefault(PAGE_LIMIT.md),

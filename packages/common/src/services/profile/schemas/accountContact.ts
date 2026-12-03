@@ -1,6 +1,8 @@
 import type { AuthUser } from '@op/db/schema';
 import { z } from 'zod';
 
+import { fromGoTruePhoneFormat } from '../../notification/schemas';
+
 /** Login email, else phone in E.164; never `profiles.email`, the unverified public field. */
 export const accountContactSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('email'), email: z.string() }),
@@ -18,7 +20,7 @@ export function toAccountContact(
   }
 
   if (authUser?.phone) {
-    return { type: 'phone', phone: `+${authUser.phone}` };
+    return { type: 'phone', phone: fromGoTruePhoneFormat(authUser.phone) };
   }
 
   return null;

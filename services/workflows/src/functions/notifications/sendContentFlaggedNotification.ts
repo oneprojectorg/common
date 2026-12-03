@@ -1,3 +1,5 @@
+// Moderation alerts are an operational duty, not a subscription: they bypass
+// the notification-preference filter on purpose.
 import {
   type EmailRecipient,
   listIndividualProfileRecipients,

@@ -61,6 +61,7 @@ const renderDialog = ({
       selectedIds: selected.map(({ id }) => id),
       isEnabled: awardsAmounts,
       processBudget,
+      currency: 'USD',
       draft: [edits, () => {}],
     });
     return (
@@ -252,7 +253,7 @@ describe('ComposeNotificationsDialog awarded amounts', () => {
       'Some award amounts are missing or invalid',
     );
     expect(
-      within(dialog).getByText('Enter an amount greater than 0'),
+      within(dialog).getByText('Enter an amount of 0 or more'),
     ).toBeTruthy();
 
     update({ edits: {} });

@@ -50,8 +50,29 @@ describe('formatResultAmount', () => {
       formatResultAmount({
         allocated: '8000',
         budget: { amount: 12000, currency: 'EUR' },
+        processCurrency: 'USD',
       }),
     ).toBe('€8,000');
+  });
+
+  it('prices an award to a proposal with no budget in the process currency', () => {
+    expect(
+      formatResultAmount({
+        allocated: '500',
+        budget: undefined,
+        processCurrency: 'EUR',
+      }),
+    ).toBe('€500');
+  });
+
+  it('keeps the proposal budget’s currency over the process currency', () => {
+    expect(
+      formatResultAmount({
+        allocated: '500',
+        budget: { amount: 900, currency: 'GBP' },
+        processCurrency: 'EUR',
+      }),
+    ).toBe('£500');
   });
 
   // The regression that matters: falling back to the budget would tell every
@@ -61,21 +82,27 @@ describe('formatResultAmount', () => {
       formatResultAmount({
         allocated: null,
         budget: { amount: 4500, currency: 'EUR' },
+        processCurrency: 'EUR',
       }),
     ).toBe('');
   });
 
   it('returns empty when the allocation is unparseable', () => {
-    expect(formatResultAmount({ allocated: 'not-a-number', budget: {} })).toBe(
-      '',
-    );
+    expect(
+      formatResultAmount({
+        allocated: 'not-a-number',
+        budget: {},
+        processCurrency: 'USD',
+      }),
+    ).toBe('');
   });
 
-  it('falls back to USD when the stored currency is not a real code', () => {
+  it('falls back to USD when neither currency is a real code', () => {
     expect(
       formatResultAmount({
         allocated: '100',
         budget: { amount: 100, currency: 'NOTACODE' },
+        processCurrency: 'nope',
       }),
     ).toBe('$100');
   });

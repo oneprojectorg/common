@@ -7,6 +7,7 @@ import {
   ProposalReviewState,
   type ReviewSettings,
   getProcessBudget,
+  getTemplateBudgetCurrency,
   isLastPhase,
   templateCollectsBudget,
 } from '@op/common/client';
@@ -373,6 +374,9 @@ export function ReviewSummaryView({
             phases: instance.instanceData?.phases,
             currentPhaseId: instance.currentStateId,
           })}
+          currency={getTemplateBudgetCurrency(
+            instance.instanceData?.proposalTemplate,
+          )}
         />
       )}
     </div>

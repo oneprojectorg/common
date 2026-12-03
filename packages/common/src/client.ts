@@ -6,6 +6,7 @@ export * from './services/decision/proposalDataSchema';
 export * from './services/decision/schemas/reviews';
 export * from './services/decision/schemas/developSources';
 export * from './services/decision/schemas/processCategory';
+export * from './services/decision/schemas/proposalExportReviewFields';
 export {
   phaseIdSchema,
   instanceRefSchema,
@@ -23,6 +24,7 @@ export {
   canEditProposals,
   getPhaseReviewSettings,
   getPreviousReviewPhases,
+  getResultsDisplay,
   getVoterCostField,
   getVoterEnrolment,
   getVoterBudget,
@@ -33,6 +35,7 @@ export {
   isReviewPhase,
   isSubmitPhase,
   isVotingPhase,
+  resolveReviewPhaseId,
   resolveReviewSettings,
   type ReviewSettings,
 } from './services/decision/utils/phaseSettings';
@@ -41,6 +44,9 @@ export {
   getInstanceCurrentPhase,
 } from './services/decision/utils/instance';
 export {
+  CURRENT_PHASE_MISSING,
+  CURRENT_PHASE_UNDELETABLE,
+  STARTED_PHASES_LOCKED,
   getPhaseIndex,
   getPreviousPhases,
   isPhaseAtOrBefore,
@@ -224,6 +230,7 @@ export {
 export {
   getProcessBudget,
   type ProcessBudgetPhase,
+  getTemplateBudgetCurrency,
   templateCollectsBudget,
 } from './services/decision/templateBudget';
 export {
@@ -237,6 +244,10 @@ export {
   type ProcessType,
   createInstanceSchema,
 } from './services/decision/schemas/createInstance';
+export {
+  getPresetRules,
+  type PhaseRulesPreset,
+} from './services/decision/getPresetRules';
 export {
   MAX_PHASE_NAME_LENGTH,
   phaseNameInputSchema,
@@ -323,8 +334,10 @@ export {
 export {
   REVIEWS_POLICIES,
   REVIEWS_SCOPES,
+  RESULTS_DISPLAYS,
   phaseReviewSettingsSchema,
   type PhaseReviewSettings,
+  type ResultsDisplay,
   type ReviewsScope,
   type UiSchema,
   type VoterEnrolmentRule,
@@ -468,12 +481,14 @@ export function isSafeRedirectPath(path: string | null): path is string {
 // GoTrue answers the browser directly, so this is the only check the number
 // passes before Twilio Verify sees it.
 export {
+  fromGoTruePhoneFormat,
   isValidTypedPhoneNumber,
   normalizePhoneNumber,
   phoneNumberSchema,
   safeParsePhoneNumber,
   toGoTruePhoneFormat,
 } from './services/notification/schemas';
+export type { PhoneNumber } from './services/notification/schemas';
 export {
   SMS_MAX_BODY_LENGTH,
   clipSmsText,
@@ -496,3 +511,9 @@ export {
   type DashboardPeriod,
   type DashboardSurveyResult,
 } from './services/platform/dashboard/schemas';
+export {
+  type SelectionCountRow,
+  selectionCountRowSchema,
+  type SelectionSortOrder,
+  selectionSortOrderSchema,
+} from './services/decision/schemas/selectionCount';

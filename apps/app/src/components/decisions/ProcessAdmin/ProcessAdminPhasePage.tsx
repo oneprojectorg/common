@@ -2,35 +2,38 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { isolateBidi } from '@/utils/isolateBidi';
-import { trpc } from '@op/api/client';
+import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import type { DecisionPhase } from '@op/api/encoders';
-import { MAX_PHASE_NAME_LENGTH } from '@op/common/client';
+import { MAX_PHASE_NAME_LENGTH, hasOpenReviews } from '@op/common/client';
 import { APP_NAME } from '@op/core';
+import { Alert, AlertDescription, AlertTitle } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@op/sense/Card';
+import { Card, CardContent, CardHeader, CardTitle } from '@op/sense/Card';
 import { EditableText } from '@op/sense/EditableText';
 import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
+import { usePostHog } from 'posthog-js/react';
 import { Suspense, type ReactNode, useEffect, useState } from 'react';
-import { LuArrowLeft } from 'react-icons/lu';
+import { LuArrowLeft, LuLock } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
+import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
+import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
+import { PhaseReviewersCard } from './PhaseReviewersCard';
+import { PhaseSetupBody } from './PhaseSetupBody';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
+import { ReviewAllocationCard } from './ReviewAllocationCard';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { getProcessAdminStatus } from './processAdminStatus';
-import { useSavePhase } from './useSavePhase';
+import { getReviewAllocationMode } from './reviewAllocationMode';
+import { usePhaseDraft } from './usePhaseDraft';
+import { useProcessAdminDecision } from './useProcessAdminDecision';
 
 export function ProcessAdminPhasePage({
   slug,
@@ -84,10 +87,14 @@ function ProcessAdminPhasePageSuspense({
   phaseSlug: string;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const [decisionProfile] = trpc.decision.getDecisionBySlug.useSuspenseQuery({
-    slug,
-  });
-  const { phases, status, currentStateId } = decisionProfile.processInstance;
+  const [decisionProfile] = useProcessAdminDecision(slug);
+  const {
+    id: processInstanceId,
+    phases,
+    status,
+    currentStateId,
+    instanceData,
+  } = decisionProfile.processInstance;
   const index = phases.findIndex((candidate) => candidate.slug === phaseSlug);
   const phase = phases[index];
   const isDraft = getProcessAdminStatus(status) === 'draft';
@@ -113,8 +120,14 @@ function ProcessAdminPhasePageSuspense({
           key={phase.id ?? phase.phaseId}
           slug={slug}
           phase={phase}
-          previousPhase={phases[index - 1]}
+          earlierPhases={phases.slice(0, index)}
+          processInstanceId={processInstanceId}
+          reviewsConfig={instanceData.config}
           isDraft={isDraft}
+          isCurrentPhase={
+            getProcessAdminStatus(status) === 'live' &&
+            phase.phaseId === currentStateId
+          }
           isLocked={isPastPhase({ isDraft, currentStateId, phases, index })}
         />
       ) : (
@@ -133,61 +146,80 @@ function ProcessAdminPhasePageSuspense({
 function PhaseEditor({
   slug,
   phase,
-  previousPhase,
+  earlierPhases,
+  processInstanceId,
+  reviewsConfig,
   isDraft,
+  isCurrentPhase,
   isLocked,
 }: {
   slug: string;
   phase: DecisionPhase;
-  previousPhase: DecisionPhase | undefined;
+  earlierPhases: DecisionPhase[];
+  processInstanceId: string;
+  reviewsConfig: ReviewsConfig;
   isDraft: boolean;
+  isCurrentPhase: boolean;
   isLocked: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
   const kind = getAdminPhaseKind(phase);
-  const savePhase = useSavePhase(slug);
-  const [draftName, setDraftName] = useState<string | null>(null);
-  const savedName = phase.name ?? '';
-  const rowId = phase.id;
-  const canEdit = !isLocked && rowId !== null;
-  const name = canEdit ? (draftName ?? savedName) : savedName;
-  const isDirty = canEdit && name !== savedName;
-
-  // A draft the server already holds, or one hidden by a lock, would later mask a rename made elsewhere.
-  if (
-    draftName !== null &&
-    (!canEdit || (draftName === savedName && !savePhase.isPending))
-  ) {
-    setDraftName(null);
-  }
-
+  const canEdit = !isLocked && phase.id !== null;
+  const draft = usePhaseDraft({ slug, phase, canEdit });
+  const posthog = usePostHog();
   const save = () => {
-    if (!rowId || !isDirty) {
-      return;
-    }
-    const sentName = name;
-    savePhase.mutate(
-      { phaseId: rowId, name: sentName },
-      {
-        // The server took this name, so the draft is spent even if a rename elsewhere has since replaced it.
-        onSuccess: () =>
-          setDraftName((current) => (current === sentName ? null : current)),
-      },
-    );
+    const openReviews = hasOpenReviews({ rules: draft.values.rules });
+    const isOpenReviewsChange =
+      openReviews !== hasOpenReviews({ rules: draft.savedRules });
+    draft.save({
+      onSaved: isOpenReviewsChange
+        ? () =>
+            posthog.capture(
+              'open_reviews_toggled',
+              getDecisionCommonProperties({
+                decisionInstanceId: processInstanceId,
+                additionalProps: {
+                  phase_id: phase.phaseId,
+                  enabled: openReviews,
+                },
+              }),
+            )
+        : undefined,
+    });
   };
+  const isManualReview =
+    kind === 'Review' &&
+    isCurrentPhase &&
+    getReviewAllocationMode(draft.savedRules, reviewsConfig) === 'manual';
+  let saveState: string | null = null;
+  if (draft.isSaving) {
+    saveState = t('phaseSaving');
+  } else if (draft.isDirty) {
+    saveState = t('phaseUnsavedChanges');
+  }
 
   return (
     <PhasePageFrame
       slug={slug}
+      hasUnsavedChanges={draft.hasUnsentChanges}
+      onDiscard={draft.discard}
       action={
-        <Button
-          disabled={!isDirty}
-          loading={savePhase.isPending}
-          onClick={save}
-        >
-          {isDraft ? tShared('Save') : tShared('Update')}
-        </Button>
+        <div className="flex items-center gap-3">
+          <p
+            aria-live="polite"
+            className="sr-only text-sm text-muted-foreground sm:not-sr-only"
+          >
+            {saveState}
+          </p>
+          <Button
+            disabled={!draft.isDirty}
+            loading={draft.isSaving}
+            onClick={save}
+          >
+            {isDraft ? tShared('Save') : tShared('Update')}
+          </Button>
+        </div>
       }
     >
       <PhaseTitle>
@@ -197,7 +229,7 @@ function PhaseEditor({
         <EditableText
           as="h1"
           wrap
-          value={name}
+          value={draft.values.name}
           label={t('phaseNameLabel')}
           editHint={t('editTitleHint')}
           doneLabel={tShared('Done')}
@@ -205,8 +237,17 @@ function PhaseEditor({
           disabled={!canEdit}
           iconClassName="size-5"
           className="font-serif text-display font-light"
-          onCommit={setDraftName}
+          onCommit={draft.setName}
         />
+        {isLocked ? (
+          <Alert role="note" className="mt-2">
+            <LuLock aria-hidden />
+            <AlertTitle>{t('pastPhaseNoticeTitle')}</AlertTitle>
+            <AlertDescription>
+              {t('pastPhaseNoticeDescription')}
+            </AlertDescription>
+          </Alert>
+        ) : null}
       </PhaseTitle>
       <Tabs defaultValue="setup" className="flex flex-col gap-6">
         <TabsList variant="line">
@@ -215,19 +256,52 @@ function PhaseEditor({
         </TabsList>
         <PhaseColumns>
           <TabsContent value="setup" className="min-w-0 flex-1">
-            <PhaseSectionCard
-              title={t(`phaseBodyTitle${kind}`)}
-              description={t(`phaseBodyDescription${kind}`)}
+            <PhaseSetupBody
+              kind={kind}
+              rules={draft.values.rules}
+              savedRules={draft.savedRules}
+              disabled={!canEdit}
+              onRulesChange={draft.editRules}
             />
           </TabsContent>
           <TabsContent value="people" className="min-w-0 flex-1">
-            <PhaseSectionCard title={t(`phasePeopleTab${kind}`)} />
+            {isManualReview ? (
+              <PhaseReviewersCard
+                processInstanceId={processInstanceId}
+                phaseId={phase.phaseId}
+                disabled={!canEdit}
+              />
+            ) : (
+              <PhaseSectionCard title={t(`phasePeopleTab${kind}`)} />
+            )}
           </TabsContent>
           <PhaseSettingsColumn>
             <PhaseWindowCard
-              phase={phase}
               kind={kind}
-              previousPhase={previousPhase}
+              value={draft.values.window}
+              saved={{ startDate: phase.startDate, endDate: phase.endDate }}
+              earlierPhases={earlierPhases}
+              disabled={!canEdit}
+              onChange={draft.setWindow}
+            />
+            {kind === 'Review' ? (
+              <ReviewAllocationCard
+                processInstanceId={processInstanceId}
+                phaseId={phase.phaseId}
+                isCurrentPhase={isCurrentPhase}
+                rules={draft.values.rules}
+                savedRules={draft.savedRules}
+                reviewsConfig={reviewsConfig}
+                disabled={!canEdit}
+                onChange={draft.editRules}
+              />
+            ) : null}
+            <PhaseOptionsCard
+              rules={draft.values.rules}
+              savedRules={draft.savedRules}
+              reviewsConfig={reviewsConfig}
+              disabled={!canEdit}
+              onChange={draft.editRules}
             />
           </PhaseSettingsColumn>
         </PhaseColumns>
@@ -236,20 +310,13 @@ function PhaseEditor({
   );
 }
 
-function PhaseSectionCard({
-  title,
-  description,
-}: {
-  title: string;
-  description?: string;
-}) {
+function PhaseSectionCard({ title }: { title: string }) {
   const t = useTranslations('decisions.processAdmin');
 
   return (
     <Card className="shadow-none">
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>
       <CardContent>
         <p className="text-muted-foreground">{t('phaseComingSoon')}</p>
@@ -261,21 +328,51 @@ function PhaseSectionCard({
 function PhasePageFrame({
   slug,
   action,
+  hasUnsavedChanges = false,
+  onDiscard,
   children,
 }: {
   /** Omitted while loading, when the route's params are not available yet. */
   slug?: string;
   action?: ReactNode;
+  hasUnsavedChanges?: boolean;
+  onDiscard?: () => void;
   children: ReactNode;
 }) {
   const tShared = useTranslations();
+  const [isConfirmingLeave, setIsConfirmingLeave] = useState(false);
+  const backHref = slug ? `/decisions/${slug}/manage` : undefined;
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) {
+      return;
+    }
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsavedChanges]);
 
   return (
     <div className="flex min-h-dvh flex-col bg-muted">
       <header className="sticky top-0 z-30 shrink-0 border-b bg-background">
         <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
-          {slug ? (
-            <ButtonLink href={`/decisions/${slug}/manage`} variant="link">
+          {backHref ? (
+            <ButtonLink
+              href={backHref}
+              variant="link"
+              onClick={(event) => {
+                const opensElsewhere =
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey;
+                if (hasUnsavedChanges && !opensElsewhere) {
+                  event.preventDefault();
+                  setIsConfirmingLeave(true);
+                }
+              }}
+            >
               <LuArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden />
               {tShared('Back')}
             </ButtonLink>
@@ -288,6 +385,14 @@ function PhasePageFrame({
       <main className="mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 md:px-6">
         {children}
       </main>
+      {backHref ? (
+        <DiscardPhaseChangesDialog
+          open={isConfirmingLeave}
+          onOpenChange={setIsConfirmingLeave}
+          leaveHref={backHref}
+          onDiscard={onDiscard}
+        />
+      ) : null}
     </div>
   );
 }

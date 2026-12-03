@@ -1,23 +1,35 @@
 import { type DbClient, and, eq, isNull } from '@op/db/client';
 import {
+  type Proposal,
   ProcessStatus,
   decisionProcessTransitions,
   processInstances,
   stateTransitionHistory,
 } from '@op/db/schema';
+import { amountUnitSchema } from '@op/types/amountUnit';
 
 import { ConflictError } from '../../utils';
 import { attachProposalsToTransition } from './attachProposalsToTransition';
 import { getPhaseProposalCosts } from './getPhaseProposalCosts';
 import { getProposalsForPhase } from './getProposalsForPhase';
 import { type InstanceWithPhases, getPhases } from './instancePhases';
+import type {
+  SelectionCount,
+  SelectionCountRow,
+} from './schemas/selectionCount';
 import type { TransitionData } from './schemas/transitionData';
 import {
   aggregateProposalMetrics,
   executeSelectionPipeline,
 } from './selectionPipeline';
-import { getPipelineMetadata } from './selectionPipeline/getPipelineMetadata';
-import type { ExecutionContext } from './selectionPipeline/types';
+import {
+  getPipelineMetadata,
+  readNumber,
+} from './selectionPipeline/getPipelineMetadata';
+import type {
+  ExecutionContext,
+  VoteAggregation,
+} from './selectionPipeline/types';
 import { usesBudgetBlock } from './selectionPipeline/usesBudgetBlock';
 import { needsSelectionApproval } from './utils/phaseSettings';
 
@@ -141,6 +153,7 @@ export async function advancePhase(
   // Default to pass-none; phases opt into pass-all via an empty-blocks pipeline.
   let selectedProposalIds: string[] = [];
   const selectedMetadata = new Map<string, Record<string, unknown>>();
+  let selectionCount: SelectionCount | undefined;
 
   if (selectionPipeline) {
     const [proposalMetrics, proposalCosts] = await Promise.all([
@@ -166,6 +179,13 @@ export async function advancePhase(
     for (const proposal of selected) {
       selectedMetadata.set(proposal.id, getPipelineMetadata(proposal));
     }
+    selectionCount = context.walked && {
+      rows: toSelectionCountRows({
+        walked: context.walked,
+        selectedIds: new Set(selectedProposalIds),
+        voteData: proposalMetrics,
+      }),
+    };
   }
 
   // An empty selection has nothing to approve; holding it would block the phase
@@ -219,7 +239,10 @@ export async function advancePhase(
       processInstanceId: instanceId,
       fromStateId: fromPhaseId,
       toStateId: toPhaseId,
-      transitionData,
+      transitionData: {
+        ...transitionData,
+        ...(selectionCount && { selectionCount }),
+      },
       triggeredByProfileId,
       selectionConfirmedAt,
     })
@@ -246,6 +269,34 @@ export async function advancePhase(
     selectionAwaitingApproval,
     phases: lockedPhases,
   };
+}
+
+function toSelectionCountRows({
+  walked,
+  selectedIds,
+  voteData,
+}: {
+  walked: Proposal[];
+  selectedIds: ReadonlySet<string>;
+  voteData: Record<string, VoteAggregation>;
+}): SelectionCountRow[] {
+  return walked.map((proposal, index) => {
+    const metadata = getPipelineMetadata(proposal);
+    const votes = voteData[proposal.id];
+    const unit = amountUnitSchema.safeParse(metadata.unit);
+
+    return {
+      proposalId: proposal.id,
+      position: readNumber(metadata.position) ?? index + 1,
+      rankPoints: readNumber(metadata.rankPoints),
+      voteCount: votes?.voteCount ?? 0,
+      firstRankCount: votes?.rankCounts[1] ?? 0,
+      cost: readNumber(metadata.cost) ?? 0,
+      budgetAvailable: readNumber(metadata.budgetAvailable) ?? 0,
+      ...(unit.success && { unit: unit.data }),
+      isSelected: selectedIds.has(proposal.id),
+    };
+  });
 }
 
 /**

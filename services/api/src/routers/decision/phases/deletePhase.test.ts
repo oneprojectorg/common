@@ -1,3 +1,8 @@
+import {
+  CURRENT_PHASE_UNDELETABLE,
+  Channels,
+  STARTED_PHASES_LOCKED,
+} from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import { ProcessStatus, decisionProcessTransitions } from '@op/db/schema';
@@ -9,13 +14,50 @@ import {
   createUnauthenticatedCaller,
   loadPhaseRows,
   loadTransitionLinks,
+  setupDraftDecisionWithPastPhases,
   setupPhase,
   setupPublishedDateDecision,
   setupPublishedDecisionAtThirdPhase,
 } from '../../../test/helpers/phaseTestUtils';
-import { createAuthenticatedCaller } from '../../../test/supabase-utils';
+import {
+  createAuthenticatedCaller,
+  createChannelRecordingCaller,
+} from '../../../test/supabase-utils';
 
 describe.concurrent('deletePhase', () => {
+  it('broadcasts on the decision instance channel', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, adminEmail, trackProfileForCleanup } =
+      await setupPhase(task, onTestFinished);
+    await addPhase({ adminCaller, trackProfileForCleanup, phase });
+    const { caller, mutationChannels } =
+      await createChannelRecordingCaller(adminEmail);
+
+    await caller.decision.deletePhase({ phaseId: phase.id });
+
+    expect(mutationChannels).toEqual([
+      Channels.decisionInstance(phase.processInstanceId),
+    ]);
+  });
+
+  it('broadcasts nothing when the delete is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, createMemberEmail } = await setupPhase(task, onTestFinished);
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      await createMemberEmail(),
+    );
+
+    await expect(
+      caller.decision.deletePhase({ phaseId: phase.id }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+
+    expect(mutationChannels).toEqual([]);
+  });
+
   it('deletes the phase and its profile', async ({ task, onTestFinished }) => {
     const { phase, adminCaller, trackProfileForCleanup } = await setupPhase(
       task,
@@ -80,7 +122,7 @@ describe.concurrent('deletePhase', () => {
     ).rejects.toMatchObject({
       cause: {
         name: 'ValidationError',
-        message: 'The current phase cannot be deleted',
+        message: CURRENT_PHASE_UNDELETABLE,
       },
     });
 
@@ -116,24 +158,38 @@ describe.concurrent('deletePhase', () => {
     ]);
   });
 
-  it('schedules no transition out of a phase the decision has left when an earlier phase is deleted', async ({
+  it('refuses to delete a phase the decision has left and keeps its transitions', async ({
     task,
     onTestFinished,
   }) => {
     const { instanceId, adminCaller, rows } =
       await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+    const rowsBefore = await loadPhaseRows(instanceId);
+    const linksBefore = await loadTransitionLinks(instanceId);
+
+    await expect(
+      adminCaller.decision.deletePhase({ phaseId: rows.review.id }),
+    ).rejects.toMatchObject({
+      cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },
+    });
+
+    expect(await loadPhaseRows(instanceId)).toEqual(rowsBefore);
+    expect(await loadTransitionLinks(instanceId)).toEqual(linksBefore);
+  });
+
+  it('deletes a phase the decision has left while it is a draft', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, rows } =
+      await setupDraftDecisionWithPastPhases(task, onTestFinished);
 
     await adminCaller.decision.deletePhase({ phaseId: rows.review.id });
 
-    expect(
-      await loadTransitionLinks(instanceId, { pendingOnly: true }),
-    ).toMatchObject([
-      {
-        fromStateId: 'voting',
-        toStateId: 'results',
-        fromPhaseId: rows.voting.id,
-        toPhaseId: rows.results.id,
-      },
+    expect((await loadPhaseRows(instanceId)).map(({ id }) => id)).toEqual([
+      rows.submission.id,
+      rows.voting.id,
+      rows.results.id,
     ]);
   });
 

@@ -1,3 +1,4 @@
+import { STARTED_PHASES_LOCKED } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { ProcessStatus, processInstances } from '@op/db/schema';
@@ -105,7 +106,7 @@ describe.concurrent("a draft decision's current phase", () => {
     expect(await loadCurrentPhaseId(instanceId)).toBe(second.phaseId);
   });
 
-  it('stays put on a published decision when its phases are reordered', async ({
+  it('stays put on a published decision when a reorder moves it', async ({
     task,
     onTestFinished,
   }) => {
@@ -118,14 +119,18 @@ describe.concurrent("a draft decision's current phase", () => {
       status: ProcessStatus.PUBLISHED,
     });
 
-    await adminCaller.decision.reorderPhases({
-      instanceId,
-      phases: [second, first].map(({ id }) => ({ phaseId: id })),
+    await expect(
+      adminCaller.decision.reorderPhases({
+        instanceId,
+        phases: [second, first].map(({ id }) => ({ phaseId: id })),
+      }),
+    ).rejects.toMatchObject({
+      cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },
     });
 
     expect((await loadPhaseRows(instanceId)).map(({ id }) => id)).toEqual([
-      second.id,
       first.id,
+      second.id,
     ]);
     expect(await loadCurrentPhaseId(instanceId)).toBe(first.phaseId);
   });

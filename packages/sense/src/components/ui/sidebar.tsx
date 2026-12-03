@@ -92,7 +92,9 @@ function SidebarProvider({
   // Adds a keyboard shortcut to toggle the sidebar.
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      // Not in the registry: a handled key (an editor's Mod-B bold) is not the shortcut.
       if (
+        !event.defaultPrevented &&
         event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
         (event.metaKey || event.ctrlKey)
       ) {
@@ -149,6 +151,7 @@ function Sidebar({
   side = 'left',
   variant = 'sidebar',
   collapsible = 'offcanvas',
+  borderless = false,
   className,
   children,
   dir,
@@ -157,6 +160,8 @@ function Sidebar({
   side?: 'left' | 'right';
   variant?: 'sidebar' | 'floating' | 'inset';
   collapsible?: 'offcanvas' | 'icon' | 'none';
+  /** Not in the registry: drops the `sidebar` variant's edge border, for a sidebar whose tint already sets it off from the page. */
+  borderless?: boolean;
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
 
@@ -235,7 +240,11 @@ function Sidebar({
           // Adjust the padding for floating and inset variants.
           variant === 'floating' || variant === 'inset'
             ? 'p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]'
-            : 'group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l',
+            : cn(
+                'group-data-[collapsible=icon]:w-(--sidebar-width-icon)',
+                !borderless &&
+                  'group-data-[side=left]:border-r group-data-[side=right]:border-l',
+              ),
           className,
         )}
         {...props}

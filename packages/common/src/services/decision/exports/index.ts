@@ -8,3 +8,4 @@ export {
   type ProposalsForExport,
 } from './listProposalsForExport';
 export { generateProposalsCsv } from './generateProposalsCsv';
+export { listProposalExportRows } from './listProposalExportRows';

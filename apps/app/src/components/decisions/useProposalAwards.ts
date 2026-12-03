@@ -45,12 +45,15 @@ export const useProposalAwards = ({
   selectedIds,
   isEnabled,
   processBudget,
+  currency: processCurrency,
   draft,
 }: {
   proposals: readonly AwardProposal[];
   selectedIds: readonly string[];
   isEnabled: boolean;
   processBudget?: number;
+  /** The process's currency, for a proposal that asked for no budget. */
+  currency: string;
   draft?: AwardDraft;
 }): ProposalAwards => {
   const own = useState<AwardEdits>({});
@@ -93,11 +96,9 @@ export const useProposalAwards = ({
   // An empty selection keeps a zero total, so the budget meter stays anchored.
   const currency =
     selected.length === 0
-      ? getBudgetCurrency(undefined)
+      ? processCurrency
       : singleCurrency(
-          selected.map(
-            (id) => requested.get(id)?.currency ?? getBudgetCurrency(undefined),
-          ),
+          selected.map((id) => requested.get(id)?.currency ?? processCurrency),
         );
   const total = isEnabled && currency ? sum(selected, amounts, currency) : null;
   const totalRequested =
@@ -128,7 +129,8 @@ export const useProposalAwards = ({
   return {
     amounts,
     getRequested: (proposalId) => requested.get(proposalId),
-    getCurrency: (proposalId) => getBudgetCurrency(requested.get(proposalId)),
+    getCurrency: (proposalId) =>
+      requested.get(proposalId)?.currency ?? processCurrency,
     hasAdjusted: (proposalId) =>
       amounts.get(proposalId) !== (requested.get(proposalId)?.amount ?? null),
     isValid,
@@ -160,7 +162,8 @@ const requestedOf = (proposal: AwardProposal): MoneyAmount | undefined => {
     return requestedCache.get(proposal);
   }
   const { budget } = resolveProposalSystemFields(proposal);
-  const requested = budget?.amount
+  // A budget of 0 is a request for nothing, not a missing one.
+  const requested = budget
     ? { amount: budget.amount, currency: getBudgetCurrency(budget) }
     : undefined;
   requestedCache.set(proposal, requested);

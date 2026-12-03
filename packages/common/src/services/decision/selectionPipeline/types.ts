@@ -274,6 +274,8 @@ export interface ExecutionContext {
   variables: Record<string, any>;
   outputs: Record<string, any>;
   proposalCosts?: PhaseProposalCosts;
+  /** Set by the engine: every proposal the last budget block walked. */
+  walked?: Proposal[];
 }
 
 /**
@@ -302,6 +304,8 @@ export interface BlockExecutionResult {
   proposals: Proposal[];
   variables?: Record<string, any>; // Variables set by this block
   output?: any; // Output value (for non-proposal-returning blocks)
+  /** Every proposal the block examined in order, including those it dropped. */
+  walked?: Proposal[];
 }
 
 /**

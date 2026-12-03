@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  formatChannelValue,
-  otherChannel,
-  validateChannelValue,
-} from './signInChannels';
+import { formatChannelValue, validateChannelValue } from './signInChannels';
 
 describe('validateChannelValue', () => {
   it('requires a value', () => {
@@ -100,12 +96,5 @@ describe('formatChannelValue', () => {
     expect(formatChannelValue('email', ' iza@oneproject.org ')).toBe(
       'iza@oneproject.org',
     );
-  });
-});
-
-describe('otherChannel', () => {
-  it('pairs email with phone', () => {
-    expect(otherChannel('email')).toBe('phone');
-    expect(otherChannel('phone')).toBe('email');
   });
 });

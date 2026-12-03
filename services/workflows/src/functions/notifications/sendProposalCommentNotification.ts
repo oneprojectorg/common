@@ -1,4 +1,7 @@
-import { listProfileRecipients } from '@op/common';
+import {
+  filterByNotificationPreference,
+  listProfileRecipients,
+} from '@op/common';
 import { selectEmailRecipients } from '@op/common/client';
 import { OPURLConfig } from '@op/core';
 import { db } from '@op/db/client';
@@ -77,7 +80,11 @@ export const sendProposalCommentNotification = inngest.createFunction(
 
     const recipients = selectEmailRecipients(
       await step.run('get-author-recipients', async () =>
-        listProfileRecipients(proposalAuthor),
+        filterByNotificationPreference({
+          recipients: await listProfileRecipients(proposalAuthor),
+          category: 'proposalsAndComments',
+          channel: 'email',
+        }),
       ),
     );
 

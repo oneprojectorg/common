@@ -26,7 +26,7 @@ import { LuRefreshCcw } from 'react-icons/lu';
 import { Link, useTranslations } from '@/lib/i18n';
 
 import { AdvanceToggleButton } from '../selection/AdvanceToggleButton';
-import { AwardCell } from '../selection/AwardCell';
+import { AwardCell, AwardColumnLabel } from '../selection/AwardCell';
 import { ProposalRowMenu } from '../selection/ProposalRowMenu';
 import { SelectionCard } from '../selection/SelectionCard';
 import { SelectionCategoryChips } from '../selection/SelectionCategoryChips';
@@ -114,7 +114,7 @@ export function ReviewSelectionTable({
           )}
           {awards ? (
             <TableHead scope="col" className="text-end">
-              {t('decisions.review.awardLabel')}
+              <AwardColumnLabel />
             </TableHead>
           ) : (
             <TableHead scope="col" className="w-28">

@@ -201,6 +201,8 @@ export interface ProposalCardViewProps extends Omit<
   actions?: ReactNode;
   /** Show the engagement counts (likes / follows / comments). */
   showMetrics?: boolean;
+  /** Shows the preview of what the proposal says; omit to show it, false to leave it out. */
+  showDescription?: boolean;
   /**
    * Makes the like and follow counts pressable. The counts are the controls —
    * there is no separate Like/Follow pair repeating the same two icons. Ignored
@@ -246,6 +248,7 @@ export const ProposalCardView = ({
   aside,
   actions,
   showMetrics = false,
+  showDescription = true,
   canEngage = false,
   revisionRequested = false,
   // A default parameter, so `null` reaches the card as "no badge" while an
@@ -307,7 +310,7 @@ export const ProposalCardView = ({
       budget={budgetText}
       tags={tags}
       authors={authors}
-      description={description}
+      description={showDescription ? description : undefined}
       metrics={metrics}
       totalVotes={totalVotes}
       totalVotesLabel={t('decisions.proposals.totalVotesLabel')}

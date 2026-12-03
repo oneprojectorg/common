@@ -454,6 +454,35 @@ export class TestReviewsDataManager {
     return { pending, completed };
   }
 
+  /**
+   * Links `sourceProposalId` to `targetProposalId` with a `developed` edge.
+   * Pin `createdAt` to control edge order; set `deletedAt` for an unlinked edge.
+   */
+  async createDevelopedEdge({
+    context,
+    sourceProposalId,
+    targetProposalId,
+    createdAt,
+    deletedAt,
+  }: {
+    context: ReviewAssignmentContext;
+    sourceProposalId: string;
+    targetProposalId: string;
+    createdAt?: string;
+    deletedAt?: string;
+  }) {
+    // The edge directly: the reads are under test, not createDevelopedProposal.
+    // It cascades away with the proposals at cleanup.
+    await db.insert(proposalRelationships).values({
+      processInstanceId: context.instance.instance.id,
+      sourceProposalId,
+      targetProposalId,
+      relationshipType: ProposalRelationshipType.DEVELOPED,
+      createdAt,
+      deletedAt,
+    });
+  }
+
   /** Attaches a file to an existing proposal for review payload tests. */
   async attachFileToProposal({
     proposalId,

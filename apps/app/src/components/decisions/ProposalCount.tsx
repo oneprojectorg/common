@@ -17,7 +17,7 @@ export const ProposalCount = ({
 
   if (!narrowed) {
     return (
-      <Header3>
+      <Header3 aria-live="polite">
         {t('proposalCount', {
           count,
         })}
@@ -26,7 +26,7 @@ export const ProposalCount = ({
   }
 
   return (
-    <span className="flex items-baseline gap-1">
+    <span aria-live="polite" className="flex items-baseline gap-1">
       <Header3>{count}</Header3>
       <span className="text-base text-muted-foreground">
         {t('ofTotalProposals', {

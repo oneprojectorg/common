@@ -1,3 +1,4 @@
+import { Channels, STARTED_PHASES_LOCKED } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
@@ -18,15 +19,68 @@ import {
   loadInstancePhases,
   loadPhaseRows,
   loadTransitionLinks,
+  setupDraftDecisionWithPastPhases,
   setupPublishedDateDecision,
   setupPublishedDecisionAtThirdPhase,
 } from '../../../test/helpers/phaseTestUtils';
-import { createAuthenticatedCaller } from '../../../test/supabase-utils';
+import {
+  createAuthenticatedCaller,
+  createChannelRecordingCaller,
+} from '../../../test/supabase-utils';
 
 type OnTestFinished = (fn: () => void | Promise<void>) => void;
 type Caller = Awaited<ReturnType<typeof createAuthenticatedCaller>>;
 
 describe.concurrent('createPhase', () => {
+  it('broadcasts on the decision instance channel', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, setup, instanceId } = await setupDecision(
+      task,
+      onTestFinished,
+    );
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      setup.userEmail,
+    );
+
+    const result = await caller.decision.createPhase({
+      instanceId,
+      name: 'Submissions',
+      sortOrder: 0,
+    });
+    testData.trackProfileForCleanup(result.profileId);
+
+    expect(mutationChannels).toEqual([Channels.decisionInstance(instanceId)]);
+  });
+
+  it('broadcasts nothing when the create is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, setup, instanceId } = await setupDecision(
+      task,
+      onTestFinished,
+    );
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      member.email,
+    );
+
+    await expect(
+      caller.decision.createPhase({
+        instanceId,
+        name: 'Submissions',
+        sortOrder: 0,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+
+    expect(mutationChannels).toEqual([]);
+  });
+
   it('creates a phase and its profile as a decision admin', async ({
     task,
     onTestFinished,
@@ -530,7 +584,30 @@ describe.concurrent('createPhase', () => {
     ]);
   });
 
-  it('schedules no transition out of a phase the decision has left when a phase is inserted before the current one', async ({
+  it('refuses a phase inserted before the current one and keeps the phases and transitions', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, rows } =
+      await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+    const rowsBefore = await loadPhaseRows(instanceId);
+    const linksBefore = await loadTransitionLinks(instanceId);
+
+    await expect(
+      adminCaller.decision.createPhase({
+        instanceId,
+        name: 'Added',
+        sortOrder: rows.voting.sortOrder,
+      }),
+    ).rejects.toMatchObject({
+      cause: { name: 'ValidationError', message: STARTED_PHASES_LOCKED },
+    });
+
+    expect(await loadPhaseRows(instanceId)).toEqual(rowsBefore);
+    expect(await loadTransitionLinks(instanceId)).toEqual(linksBefore);
+  });
+
+  it('adds a phase after the current one of a published decision', async ({
     task,
     onTestFinished,
   }) => {
@@ -540,26 +617,39 @@ describe.concurrent('createPhase', () => {
     const added = await adminCaller.decision.createPhase({
       instanceId,
       name: 'Added',
-      sortOrder: rows.voting.sortOrder,
+      sortOrder: rows.results.sortOrder,
     });
     testData.trackProfileForCleanup(added.profileId);
 
     expect(await loadPhaseRows(instanceId)).toMatchObject([
       { id: rows.submission.id },
       { id: rows.review.id },
-      { id: added.id },
       { id: rows.voting.id },
+      { id: added.id },
       { id: rows.results.id },
     ]);
-    expect(
-      await loadTransitionLinks(instanceId, { pendingOnly: true }),
-    ).toMatchObject([
-      {
-        fromStateId: 'voting',
-        toStateId: 'results',
-        fromPhaseId: rows.voting.id,
-        toPhaseId: rows.results.id,
-      },
+  });
+
+  it('adds a phase before the current one while the decision is a draft', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, rows, testData } =
+      await setupDraftDecisionWithPastPhases(task, onTestFinished);
+
+    const added = await adminCaller.decision.createPhase({
+      instanceId,
+      name: 'Added',
+      sortOrder: rows.review.sortOrder,
+    });
+    testData.trackProfileForCleanup(added.profileId);
+
+    expect((await loadPhaseRows(instanceId)).map(({ id }) => id)).toEqual([
+      rows.submission.id,
+      added.id,
+      rows.review.id,
+      rows.voting.id,
+      rows.results.id,
     ]);
   });
 

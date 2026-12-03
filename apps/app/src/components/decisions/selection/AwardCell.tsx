@@ -83,3 +83,26 @@ export const AwardCell = memo(function AwardCell({
     </div>
   );
 });
+
+/**
+ * The Award column's header label, laid out as the cell is so it sits over the
+ * amount field and not over the Advance toggle beside it.
+ */
+export function AwardColumnLabel() {
+  const t = useTranslations('decisions.review');
+
+  return (
+    <div className="flex items-center justify-end gap-x-3">
+      <span className="w-40 shrink-0 text-start">{t('awardLabel')}</span>
+      {/* Takes the toggle's width; hidden from sight, focus and readers. */}
+      <AdvanceToggleButton
+        isSelected={false}
+        title=""
+        onPress={noop}
+        className="invisible"
+      />
+    </div>
+  );
+}
+
+const noop = () => {};

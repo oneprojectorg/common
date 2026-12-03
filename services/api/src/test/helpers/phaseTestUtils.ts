@@ -48,13 +48,16 @@ export async function setupPhase(
     exceptRowId: phase.id,
   });
 
-  const createMemberCaller = async () => {
+  const createMemberEmail = async () => {
     const member = await testData.createMemberUser({
       organization: setup.organization,
       instanceProfileIds: [setup.instance.profileId],
     });
-    return createAuthenticatedCaller(member.email);
+    return member.email;
   };
+
+  const createMemberCaller = async () =>
+    createAuthenticatedCaller(await createMemberEmail());
 
   const createOtherDecisionAdminCaller = async () => {
     const other = await testData.createDecisionSetup({
@@ -74,9 +77,11 @@ export async function setupPhase(
 
   return {
     phase,
+    adminEmail: setup.userEmail,
     adminCaller,
     trackProfileForCleanup: (profileId: string) =>
       testData.trackProfileForCleanup(profileId),
+    createMemberEmail,
     createMemberCaller,
     createOtherDecisionAdminCaller,
     createOutsiderCaller,
@@ -171,7 +176,7 @@ export async function setupPublishedDateDecision(
   return { testData, instanceId, adminCaller, initial, final, endDate };
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Advances along `phaseIds` one step at a time, completing each departed phase's transition.
 export async function advanceAlong(
@@ -237,6 +242,24 @@ export async function setupPublishedDecisionAtThirdPhase(
     adminCaller,
     rows: { submission, review, voting, results },
   };
+}
+
+// The decision from setupPublishedDecisionAtThirdPhase moved back to draft; it stays on `voting`.
+export async function setupDraftDecisionWithPastPhases(
+  task: { id: string },
+  onTestFinished: OnTestFinished,
+) {
+  const setup = await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+  await setup.adminCaller.decision.updateDecisionInstance({
+    instanceId: setup.instanceId,
+    status: ProcessStatus.DRAFT,
+  });
+  const { instance } = await loadInstanceData(setup.instanceId);
+  expect(instance).toMatchObject({
+    status: ProcessStatus.DRAFT,
+    currentStateId: 'voting',
+  });
+  return setup;
 }
 
 export async function loadInstanceData(instanceId: string) {

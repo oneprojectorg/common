@@ -4,15 +4,33 @@ import { Events, event } from '@op/events';
 import { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 import { randomUUID } from 'crypto';
+import type { z } from 'zod';
 
 import { NotFoundError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { seedExportRecord } from '../exports';
 import { exportStatusCacheKey } from './exports';
+import type { ProposalExportReviewField } from './schemas/proposalExportReviewFields';
+
+type EventReviewField = NonNullable<
+  z.infer<typeof Events.proposalExportRequested.schema>['reviewFields']
+>[number];
+
+// `never` unless the input and the event carry the same review field keys and
+// value types (optionality is not compared), so the `event.send` below stops
+// compiling when the two drift.
+type ReviewFieldOfInputAndEvent = [
+  Required<ProposalExportReviewField>,
+  Required<EventReviewField>,
+] extends [Required<EventReviewField>, Required<ProposalExportReviewField>]
+  ? ProposalExportReviewField
+  : never;
 
 export interface ExportProposalsInput {
   processInstanceId: string;
   format: 'csv';
+  /** Rubric fields the file adds as columns. Absent: every rubric field. */
+  reviewFields?: ProposalExportReviewField[];
 }
 
 export const exportProposals = async ({
@@ -80,6 +98,9 @@ export const exportProposals = async ({
       processInstanceId: input.processInstanceId,
       userId: user.id,
       format: input.format,
+      reviewFields: input.reviewFields satisfies
+        | ReviewFieldOfInputAndEvent[]
+        | undefined,
     },
   });
 

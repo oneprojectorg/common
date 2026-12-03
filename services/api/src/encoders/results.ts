@@ -1,3 +1,4 @@
+import { moneyAmountSchema } from '@op/common/client';
 import { z } from 'zod';
 
 import { dbFilter } from '../utils';
@@ -15,5 +16,5 @@ export const getResultsStatsInputSchema = z.object({
 export const resultsStatsEncoder = z.object({
   membersVoted: z.number(),
   proposalsFunded: z.number(),
-  totalAllocated: z.number(),
+  totalAllocated: moneyAmountSchema.nullable(),
 });

@@ -57,9 +57,10 @@ export function isInstanceCurrentPhase(
   return instance.currentStateId != null && instance.currentStateId === phaseId;
 }
 
-function getPhasesOf<Phase extends { phaseId: string }>(
-  instance: PhasedInstance<Phase>,
-): readonly Phase[] {
+export function getPhasesOf<Phase extends { phaseId: string }>(instance: {
+  phases?: readonly Phase[];
+  instanceData?: { phases?: readonly Phase[] } | null;
+}): readonly Phase[] {
   if (instance.phases !== undefined) {
     return instance.phases;
   }

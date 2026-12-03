@@ -1,4 +1,7 @@
-import { listProfileRecipients } from '@op/common';
+import {
+  filterByNotificationPreference,
+  listProfileRecipients,
+} from '@op/common';
 import { selectEmailRecipients } from '@op/common/client';
 import { OPURLConfig } from '@op/core';
 import { db } from '@op/db/client';
@@ -97,7 +100,11 @@ export const sendProposalRevisionResubmittedNotification =
           seenReviewerProfileIds.add(assignment.reviewerProfileId);
 
           const recipients = selectEmailRecipients(
-            await listProfileRecipients(assignment.reviewer),
+            await filterByNotificationPreference({
+              recipients: await listProfileRecipients(assignment.reviewer),
+              category: 'proposalsAndComments',
+              channel: 'email',
+            }),
           );
 
           if (recipients.length === 0) {

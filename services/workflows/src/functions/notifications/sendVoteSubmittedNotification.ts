@@ -107,6 +107,8 @@ export const sendVoteSubmittedNotification = inngest.createFunction(
       return;
     }
 
+    // Ballot receipts confirm the member's own action, so they bypass the
+    // notification-preference filter on purpose.
     // Step 2: One address for a person's vote; every admin for an org's.
     const recipients = selectEmailRecipients(
       await step.run('get-voter-recipients', async () =>

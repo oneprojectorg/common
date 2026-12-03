@@ -349,6 +349,24 @@ describe.concurrent('listSelectionCandidates', () => {
     ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
+  // `funding` is a held count's order; with no count the list comes back in
+  // vote order and must not claim otherwise.
+  it('reports "votes" when "funding" is asked for and no count is held', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, caller } = await seedInstance(testData);
+
+    const result = await caller.decision.listSelectionCandidates({
+      processInstanceId: instanceId,
+      sortOrder: 'funding',
+    });
+
+    expect(result.selectionCount).toEqual([]);
+    expect(result.sortOrder).toBe('votes');
+  });
+
   it('orders candidates by descending vote count when sortOrder is "votes"', async ({
     task,
     onTestFinished,

@@ -4,18 +4,10 @@ import { useCanLinkToProfile } from '@/hooks/useCanLinkToProfile';
 import { getPublicUrl } from '@/utils';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
-import { trpc } from '@op/api/client';
 import type { ProcessInstance } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from '@op/sense/Empty';
 import { Header2 } from '@op/sense/Header';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
-import { StatusBadge } from '@op/sense/StatusBadge';
 import { useRouter } from 'next/navigation';
 import {
   Suspense,
@@ -25,7 +17,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { LuArrowLeft, LuPencil } from 'react-icons/lu';
+import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 import { Link } from '@/lib/i18n/routing';
@@ -34,23 +26,28 @@ import { ButtonLink } from '@/components/ButtonLink';
 
 import { DecisionHero } from '../DecisionHero';
 import { DecisionHeroBanner } from '../DecisionHeroBanner';
-import { OverviewAbout } from '../DecisionOverview';
 import {
   OverviewPinnedResourcesSuspense,
   PinnedResourcesError,
   PinnedResourcesSkeleton,
 } from '../OverviewPinnedResources';
+import { AdminEmptyState } from './AdminEmptyState';
+import { ProcessAdminAbout } from './ProcessAdminAbout';
+import { ProcessAdminAddPhaseMenu } from './ProcessAdminAddPhaseMenu';
 import { ProcessAdminBanner } from './ProcessAdminBanner';
-import { ProcessAdminLaunchButton } from './ProcessAdminLaunchButton';
+import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { ProcessAdminOverviewSkeleton } from './ProcessAdminOverviewSkeleton';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
+import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
 import { ProcessAdminTitle } from './ProcessAdminTitle';
+import { canAddPhase } from './adminPhaseKind';
 import {
   type ProcessAdminStatus,
-  STATUS_BADGE_VARIANT,
   getProcessAdminStatus,
 } from './processAdminStatus';
+import { useCreatePhase } from './useCreatePhase';
+import { useProcessAdminDecision } from './useProcessAdminDecision';
 
 interface ProcessAdminOverviewProps {
   slug: string;
@@ -78,10 +75,9 @@ export function ProcessAdminOverview({
     <APIErrorBoundary
       fallbacks={{
         default: () => (
-          <div className="flex min-h-dvh flex-col bg-background">
-            <ProcessAdminTopBar slug={slug} />
+          <ProcessAdminFrame slug={slug}>
             <ProcessAdminLoadError subject="overview" />
-          </div>
+          </ProcessAdminFrame>
         ),
       }}
     >
@@ -101,20 +97,17 @@ function ProcessAdminOverviewSuspense({
   isOpen,
   aboutSlot,
 }: ProcessAdminOverviewProps) {
-  const [decisionProfile] = trpc.decision.getDecisionBySlug.useSuspenseQuery({
-    slug,
-  });
+  const [decisionProfile] = useProcessAdminDecision(slug);
   const instance = decisionProfile.processInstance;
   const status = getProcessAdminStatus(instance.status);
   const t = useTranslations('decisions.processAdmin');
   useRefreshWhenOpenInputsChange(instance);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
-      <ProcessAdminTopBar
-        slug={slug}
-        process={{ name: decisionProfile.name, instance }}
-      />
+    <ProcessAdminFrame
+      slug={slug}
+      process={{ name: decisionProfile.name, instance }}
+    >
       <main className="flex flex-col">
         <ProcessAdminHero
           slug={slug}
@@ -127,11 +120,12 @@ function ProcessAdminOverviewSuspense({
           <div className="flex min-w-0 flex-1 flex-col gap-10">
             <ProcessAdminPhaseRail
               slug={slug}
+              instanceId={instance.id}
               phases={instance.phases}
               currentStateId={instance.currentStateId}
               templates={instance.instanceData}
               isOpen={isOpen}
-              isDraft={status === 'draft'}
+              status={status}
             />
             {instance.profileId ? (
               <APIErrorBoundary
@@ -152,65 +146,16 @@ function ProcessAdminOverviewSuspense({
             ) : null}
           </div>
           <ProcessAdminAbout
+            slug={slug}
+            instanceId={instance.id}
+            status={status}
+            body={instance.instanceData.overview?.body}
             description={instance.description}
             aboutSlot={aboutSlot}
           />
         </div>
       </main>
-    </div>
-  );
-}
-
-// A draft cannot launch from here yet; a live process links to what participants see.
-function ProcessAdminTopBar({
-  slug,
-  process,
-}: {
-  slug: string;
-  /** Omitted when the process failed to load: the bar then shows no badge and no actions. */
-  process?: { name: string; instance: ProcessInstance };
-}) {
-  const t = useTranslations('decisions.processAdmin');
-  const statusLabels: Record<ProcessAdminStatus, string> = {
-    draft: t('statusDraft'),
-    live: t('statusLive'),
-    completed: t('statusCompleted'),
-    cancelled: t('statusCancelled'),
-  };
-  const status = process
-    ? getProcessAdminStatus(process.instance.status)
-    : undefined;
-
-  let actions: ReactNode = null;
-  if (process && status === 'draft') {
-    actions = <ProcessAdminLaunchButton />;
-  } else if (process) {
-    actions = (
-      <ButtonLink href={`/decisions/${slug}`} variant="link">
-        {t('viewProcess')}
-      </ButtonLink>
-    );
-  }
-
-  return (
-    <header className="sticky top-0 z-30 border-b bg-accent">
-      <div className="flex h-14 items-center gap-3 px-4 md:px-6">
-        <div className="flex flex-1 justify-start">
-          <ButtonLink href={`/decisions/${slug}/edit`} variant="link">
-            <LuArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden />
-            {t('backToEditor')}
-          </ButtonLink>
-        </div>
-        {status ? (
-          <StatusBadge variant={STATUS_BADGE_VARIANT[status]} icon={false}>
-            {statusLabels[status]}
-          </StatusBadge>
-        ) : null}
-        <div className="flex flex-1 items-center justify-end gap-3">
-          {actions}
-        </div>
-      </div>
-    </header>
+    </ProcessAdminFrame>
   );
 }
 
@@ -234,29 +179,73 @@ function ProcessAdminHero({
   const steward = instance.steward;
   const stewardSlug = canLinkToProfile ? steward?.slug : undefined;
 
+  const stewardAvatar = steward ? (
+    <ProfileAvatar
+      name={steward.name}
+      {...getAvatarImageProps(getPublicUrl(steward.avatarImage?.name))}
+      alt=""
+      size="sm"
+    />
+  ) : null;
+  // A draft's menu draws the avatar beside the name, so a new choice shows both while it saves.
+  const isStewardMenu = status === 'draft' && Boolean(steward);
+
+  const renderStewardName = (chunks: ReactNode) => {
+    const plain = stewardSlug ? (
+      <Link href={`/profile/${stewardSlug}`} className="underline">
+        <bdi>{chunks}</bdi>
+      </Link>
+    ) : (
+      <bdi>{chunks}</bdi>
+    );
+    if (!isStewardMenu || !steward) {
+      return plain;
+    }
+    const plainWithAvatar = (
+      <span className="inline-flex items-center gap-1.5">
+        {stewardAvatar}
+        {plain}
+      </span>
+    );
+    return (
+      <APIErrorBoundary fallbacks={{ default: () => plainWithAvatar }}>
+        <Suspense fallback={plainWithAvatar}>
+          <ProcessAdminStewardMenu
+            slug={slug}
+            instance={instance}
+            name={steward.name}
+            fallback={plainWithAvatar}
+          />
+        </Suspense>
+      </APIErrorBoundary>
+    );
+  };
+
   const stewardLine = steward ? (
     <p className="flex items-center justify-center gap-1.5">
-      <ProfileAvatar
-        name={steward.name}
-        {...getAvatarImageProps(getPublicUrl(steward.avatarImage?.name))}
-        alt=""
-        size="sm"
-      />
-      <span>
+      {isStewardMenu ? null : stewardAvatar}
+      <span className="flex items-center gap-1">
         {t.rich('processAdmin.stewardedBy', {
           name: steward.name,
-          steward: (chunks) =>
-            stewardSlug ? (
-              <Link href={`/profile/${stewardSlug}`} className="underline">
-                <bdi>{chunks}</bdi>
-              </Link>
-            ) : (
-              <bdi>{chunks}</bdi>
-            ),
+          steward: renderStewardName,
         })}
       </span>
     </p>
   ) : undefined;
+  // A deleted steward profile leaves a draft with none; an admin who may choose one can do it here.
+  const chooseStewardLine =
+    status === 'draft' && !steward ? (
+      <APIErrorBoundary fallbacks={{ default: () => null }}>
+        <Suspense fallback={null}>
+          <ProcessAdminStewardMenu
+            slug={slug}
+            instance={instance}
+            name={null}
+            fallback={null}
+          />
+        </Suspense>
+      </APIErrorBoundary>
+    ) : undefined;
 
   return (
     <DecisionHeroBanner heroImagePath={overview?.heroImage}>
@@ -281,7 +270,7 @@ function ProcessAdminHero({
           hasImage={hasImage}
           showTranslateLink={false}
           className="gap-3"
-          description={stewardLine}
+          description={stewardLine ?? chooseStewardLine}
         >
           {showBrowseProposals ? (
             <ButtonLink
@@ -300,19 +289,22 @@ function ProcessAdminHero({
 
 function ProcessAdminPhaseRail({
   slug,
+  instanceId,
   phases,
   currentStateId,
   templates,
   isOpen,
-  isDraft,
+  status,
 }: Pick<
   ComponentProps<typeof ProcessAdminPhaseTimeline>,
   'slug' | 'phases' | 'currentStateId' | 'templates'
-> & { isOpen: boolean; isDraft: boolean }) {
+> & { instanceId: string; isOpen: boolean; status: ProcessAdminStatus }) {
   const t = useTranslations('decisions');
   const tShared = useTranslations();
+  const isDraft = status === 'draft';
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
   const isEditing = isDraft || isEditingLaunched;
+  const createPhase = useCreatePhase(slug);
 
   return (
     <section className="flex flex-col gap-4">
@@ -352,57 +344,17 @@ function ProcessAdminPhaseRail({
           hasStarted={isOpen}
           isEditing={isEditing}
         />
-      ) : (
-        <AdminEmptyState
-          title={t('processAdmin.noPhasesTitle')}
-          description={t('processAdmin.noPhasesDescription')}
+      ) : null}
+      {canAddPhase({ status, phases, currentStateId }) &&
+      (isEditing || phases.length === 0) ? (
+        <ProcessAdminAddPhaseMenu
+          instanceId={instanceId}
+          phases={phases}
+          createPhase={createPhase}
+          onAdd={() => setIsEditingLaunched(true)}
         />
-      )}
+      ) : null}
     </section>
-  );
-}
-
-function ProcessAdminAbout({
-  description,
-  aboutSlot,
-}: {
-  description: string | null | undefined;
-  aboutSlot: ReactNode;
-}) {
-  const t = useTranslations('decisions.processAdmin');
-
-  return (
-    <section className="flex min-w-0 flex-col gap-3 md:w-80 md:shrink-0 lg:w-140">
-      <Header2 className="text-label">{t('aboutHeading')}</Header2>
-      {aboutSlot || description ? (
-        <OverviewAbout
-          bodySlot={aboutSlot}
-          fallbackText={description ?? undefined}
-        />
-      ) : (
-        <AdminEmptyState
-          title={t('noAboutTitle')}
-          description={t('noAboutDescription')}
-        />
-      )}
-    </section>
-  );
-}
-
-function AdminEmptyState({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <Empty className="border border-dashed">
-      <EmptyHeader>
-        <EmptyTitle>{title}</EmptyTitle>
-        <EmptyDescription>{description}</EmptyDescription>
-      </EmptyHeader>
-    </Empty>
   );
 }
 

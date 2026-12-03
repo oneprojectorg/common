@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // `eq`/`inArray` record (column, value) pairs so the tests can pin which row
 // each query addresses.
+vi.mock('../user/notificationPreferences', () => ({
+  // Pass-through: preference filtering has its own integration tests.
+  filterByNotificationPreference: vi.fn(
+    async ({ recipients }: { recipients: Array<unknown> }) => recipients,
+  ),
+}));
+
 vi.mock('@op/db/client', () => {
   const selections: { rows: Array<unknown> } = { rows: [] };
   const transitions: { rows: Array<unknown> } = { rows: [] };
@@ -267,6 +274,49 @@ describe('listResultNotificationRecipients', () => {
       'users.name',
     ]);
     expect(nameSelect).not.toContain('profiles.email');
+  });
+
+  // An award to a proposal that asked for nothing was entered in the
+  // process's currency, so that is the currency its author is told.
+  it('prices an award to a budgetless proposal in the process currency', async () => {
+    findInstance.mockResolvedValue({
+      id: INSTANCE_ID,
+      name: 'Participatory Budgeting 2026',
+      instanceData: {
+        phases: [{ phaseId: 'voting', name: 'Voting' }],
+        proposalTemplate: {
+          properties: {
+            budget: {
+              type: 'object',
+              properties: { currency: { type: 'string', const: 'EUR' } },
+            },
+          },
+        },
+      },
+      currentStateId: 'voting',
+      profile: { slug: 'pb-2026' },
+    } as never);
+    findProposals.mockResolvedValue([
+      proposal({
+        id: 'selected-1',
+        title: 'Community Garden Revamp',
+        profileId: 'profile-a-selected',
+        budget: null,
+      }),
+    ] as never);
+
+    const result = await run();
+
+    expect(result).toMatchObject({
+      ok: true,
+      notification: {
+        recipients: [
+          expect.objectContaining({
+            values: expect.objectContaining({ amount: '€8,000' }),
+          }),
+        ],
+      },
+    });
   });
 
   it('splits the phase pool by the named result row', async () => {

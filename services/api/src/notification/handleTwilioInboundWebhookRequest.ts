@@ -1,15 +1,25 @@
 import {
+  SMS_COMMAND_ACK_MESSAGE,
   extractSmsCode,
   getPhoneSignupState,
   isCarrierKeyword,
+  isServerFeatureEnabled,
   parseCarrierKeyword,
+  parseProposalCodes,
   parseSmsCommand,
   parseTwilioInboundMessage,
   safeParsePhoneNumber,
   verifyTwilioWebhookSignature,
 } from '@op/common';
+import { SMS_COMMANDS_FEATURE_FLAG, type SmsKeyword } from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
+
+const EMPTY_TWIML = '<Response></Response>';
+// Every command reply, the quick help's included, crosses several Inngest
+// invocations and arrives seconds later; the help exemption is deliberate.
+const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set(['info-help']);
+const COMMAND_ACK_TWIML = `<Response><Message>${SMS_COMMAND_ACK_MESSAGE}</Message></Response>`;
 
 export interface TwilioInboundWebhookRequest {
   rawBody: string;
@@ -66,7 +76,7 @@ export const handleTwilioInboundWebhookRequest = async ({
       messageSid: message.messageSid,
       carrierKeyword,
     });
-    return { status: 200, body: '<Response></Response>' };
+    return { status: 200, body: EMPTY_TWIML };
   }
 
   const { keyword, argument } = parseSmsCommand(message.body);
@@ -91,7 +101,24 @@ export const handleTwilioInboundWebhookRequest = async ({
     messageSid: message.messageSid,
   });
 
-  return { status: 200, body: '<Response></Response>' };
+  const slowCommand =
+    keyword !== null
+      ? !ACK_EXEMPT_KEYWORDS.has(keyword)
+      : parseProposalCodes(message.body) !== null;
+  // When the kill switch is off or unreadable, the pipeline sends nothing, so
+  // no ack goes out. The cached read can lag a switch-off by its 60s TTL.
+  const acknowledge =
+    typeof authUserId === 'string' &&
+    slowCommand &&
+    (await isServerFeatureEnabled({
+      key: SMS_COMMANDS_FEATURE_FLAG,
+      distinctId: 'server',
+    }));
+
+  return {
+    status: 200,
+    body: acknowledge ? COMMAND_ACK_TWIML : EMPTY_TWIML,
+  };
 };
 
 const resolveInboundAccount = async (

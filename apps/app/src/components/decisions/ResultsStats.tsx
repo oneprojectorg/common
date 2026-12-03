@@ -23,7 +23,9 @@ export function ResultsStats({ instanceId, className }: ResultsStatsProps) {
   }
 
   const hasVotes = stats.membersVoted > 0;
-  const hasAllocation = stats.totalAllocated > 0;
+  // No total when the awards are in more than one currency.
+  const { totalAllocated } = stats;
+  const hasAllocation = totalAllocated !== null && totalAllocated.amount > 0;
 
   // The list under the tabs already counts the selected proposals, so that
   // figure alone, with no vote and no money beside it, is not worth a row.
@@ -41,7 +43,11 @@ export function ResultsStats({ instanceId, className }: ResultsStatsProps) {
       </StatCard>
       {hasAllocation && (
         <StatCard label={t('totalAllocatedStat')}>
-          {formatCurrency(stats.totalAllocated)}
+          {formatCurrency(
+            totalAllocated.amount,
+            undefined,
+            totalAllocated.currency,
+          )}
         </StatCard>
       )}
     </StatCardGroup>

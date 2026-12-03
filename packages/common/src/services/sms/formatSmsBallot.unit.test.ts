@@ -33,7 +33,7 @@ describe('formatSmsPicksAdded', () => {
       [
         'Pick 1: "Fifth Ave crosswalk lighting" ($85,000).',
         '$915,000 left.',
-        'Text another code, LIST to see your ballot, or DONE to review.',
+        'To add another pick, text its number. Text PROPOSALS to browse, LIST to see your ballot, or DONE to review.',
       ].join('\n'),
     ]);
   });
@@ -63,7 +63,7 @@ describe('formatSmsPicksAdded', () => {
         'Pick 2: "Linden rec center evening hours" ($240,000).',
         'Pick 3: "Neighborhood tree planting" ($150,000).',
         '$525,000 left.',
-        'Text DONE to review.',
+        'Text another number, PROPOSALS to browse, or DONE to review.',
       ].join('\n'),
     ]);
   });
@@ -75,7 +75,9 @@ describe('formatSmsPicksAdded', () => {
         remaining: null,
         firstPick: false,
       }),
-    ).toEqual(['Pick 1: "Tree planting".\nText DONE to review.']);
+    ).toEqual([
+      'Pick 1: "Tree planting".\nText another number, PROPOSALS to browse, or DONE to review.',
+    ]);
   });
 });
 
@@ -90,7 +92,7 @@ describe('formatSmsPickOverBudget', () => {
     ).toEqual([
       [
         '"Main St resurfacing" costs $600,000. You have $525,000 left.',
-        'Reply REMOVE plus a code to make room, or pick a smaller project.',
+        'Reply REMOVE plus a number to make room, or pick a smaller project.',
       ].join('\n'),
     ]);
   });
@@ -143,14 +145,14 @@ describe('formatSmsBallot', () => {
   it('given LIST, then the ballot is listed with totals and the next-steps footer', () => {
     expect(
       formatSmsBallot({
-        scope: '"Park Funding"',
+        scope: 'Park Funding',
         picks: picks.slice(0, 1),
         allocated: '$85,000',
         unspent: '$915,000',
         review: false,
       }),
     ).toEqual([
-      'Your "Park Funding" ballot:\n1. 101 Fifth Ave crosswalk lighting $85,000.\n$85,000 allocated, $915,000 unspent.\nText DONE to review, or a code to add.',
+      'Your Park Funding ballot:\n1. 101 Fifth Ave crosswalk lighting $85,000.\n$85,000 allocated, $915,000 unspent.\nText DONE to review, or a number to add.',
     ]);
   });
 
@@ -166,7 +168,7 @@ describe('formatSmsBallot', () => {
         review: false,
       }),
     ).toEqual([
-      'Your District 5 ballot:\n1. Uncoded project.\nText DONE to review, or a code to add.',
+      'Your District 5 ballot:\n1. Uncoded project.\nText DONE to review, or a number to add.',
     ]);
   });
 
@@ -180,7 +182,7 @@ describe('formatSmsBallot', () => {
         review: true,
       }),
     ).toEqual([
-      'Your ballot is empty. Text a code from your guide, or PROPOSALS to browse.',
+      'Your ballot is empty. Text a number from your guide, or PROPOSALS to browse.',
     ]);
   });
 });
@@ -190,11 +192,11 @@ describe('pick changes', () => {
     expect(
       formatSmsPickRemoved({ title: 'Tree planting', remaining: '$1,000,000' }),
     ).toBe(
-      'Removed "Tree planting". $1,000,000 left. Text a code to add, or DONE to review.',
+      'Removed "Tree planting". $1,000,000 left. Text a number to add, or DONE to review.',
     );
     expect(
       formatSmsPickRemoved({ title: 'Tree planting', remaining: null }),
-    ).toBe('Removed "Tree planting". Text a code to add, or DONE to review.');
+    ).toBe('Removed "Tree planting". Text a number to add, or DONE to review.');
   });
 
   it('given a moved or repeated pick, then the text names its position and points at LIST', () => {
@@ -210,7 +212,7 @@ describe('pick changes', () => {
 describe('submit replies', () => {
   it('given the shared number, then each submit reply points at SHOW for the other decisions', () => {
     expect(formatSmsBallotSubmitted(false)).toBe(
-      'Your ballot is in. One ballot per person. However, your vote is never public. Text SHOW to see your other decisions.',
+      'Congratulations - your ballot is in! One ballot per person, and your vote is never public. Text SHOW to see your other decisions.',
     );
     expect(formatSmsBallotAlreadySubmitted(false)).toBe(
       'Your ballot is already in. One ballot per person. Text SHOW to see your other decisions.',
@@ -219,7 +221,7 @@ describe('submit replies', () => {
 
   it("given the decision's own line where SHOW describes this decision, then the hint promises its status instead", () => {
     expect(formatSmsBallotSubmitted(true)).toBe(
-      "Your ballot is in. One ballot per person. However, your vote is never public. Text SHOW for this decision's status.",
+      "Congratulations - your ballot is in! One ballot per person, and your vote is never public. Text SHOW for this decision's status.",
     );
     expect(formatSmsBallotAlreadySubmitted(true)).toBe(
       "Your ballot is already in. One ballot per person. Text SHOW for this decision's status.",
@@ -228,10 +230,10 @@ describe('submit replies', () => {
 
   it('given an empty SUBMIT, then the hint carries the slug on the shared number and drops it on the line', () => {
     expect(formatSmsBallotEmptySubmit(null)).toBe(
-      'Your ballot is empty. Text PROPOSALS to browse, then a code to pick.',
+      'Your ballot is empty. Text PROPOSALS to browse, then a number to pick.',
     );
     expect(formatSmsBallotEmptySubmit('park-funding')).toBe(
-      'Your ballot is empty. Text PROPOSALS park-funding to browse, then a code to pick.',
+      'Your ballot is empty. Text PROPOSALS park-funding to browse, then a number to pick.',
     );
   });
 
@@ -245,7 +247,7 @@ describe('submit replies', () => {
 describe('formatSmsNotOnYourBallot', () => {
   it('given a code that is not a pick, then the text repeats the code and points at LIST', () => {
     expect(formatSmsNotOnYourBallot(999)).toBe(
-      'No pick with code 999 is on your ballot. Text LIST to see your picks.',
+      'No pick with number 999 is on your ballot. Text LIST to see your picks.',
     );
   });
 });

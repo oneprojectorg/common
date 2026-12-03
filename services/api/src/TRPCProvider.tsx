@@ -84,7 +84,7 @@ export function TRPCProvider({
             // Bump whenever a persisted payload's shape changes. Entries are
             // kept for 24h, so without this a returning user restores posts
             // shaped for the previous release and renders undefined counts.
-            buster: 'reviewer-summary-status-1',
+            buster: 'results-total-currency-1',
             dehydrateOptions: {
               shouldDehydrateQuery: (query) => {
                 const queryIsReadyForPersistance =
