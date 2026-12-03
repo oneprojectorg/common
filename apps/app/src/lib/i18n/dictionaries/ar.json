@@ -2334,6 +2334,7 @@
       "deletePhaseBlockedResults": "تنتهي العملية دائمًا بمرحلة النتائج، لذلك لا يمكن حذفها.",
       "deletePhaseBlockedOnlyPhase": "تحتاج العملية إلى مرحلة واحدة على الأقل، لذلك لا يمكن حذف هذه المرحلة.",
       "deletePhaseBlockedStarted": "وصلت العملية إلى هذه المرحلة بالفعل، لذلك لا يمكن حذفها.",
+      "deletePhaseBlockedFinished": "انتهت العملية، لذلك لا يمكن حذف مراحلها.",
       "phaseDeleted": "تم حذف المرحلة.",
       "deletePhaseError": "لم يتم حذف المرحلة.",
       "previousPhaseEnds": "نهاية «<name>{phaseName}</name>»: {date}.",

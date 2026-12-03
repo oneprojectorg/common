@@ -24,6 +24,7 @@ const BLOCK_MESSAGE_KEY = {
   results: 'deletePhaseBlockedResults',
   onlyPhase: 'deletePhaseBlockedOnlyPhase',
   started: 'deletePhaseBlockedStarted',
+  finished: 'deletePhaseBlockedFinished',
 } as const satisfies Record<PhaseDeleteBlock, string>;
 
 export function PhaseDeleteSection({
@@ -44,20 +45,18 @@ export function PhaseDeleteSection({
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
   const router = useRouter();
-  const deletePhase = useDeletePhase({
-    slug,
-    onDeleted: () => {
-      onDeleted();
-      router.replace(`/decisions/${slug}/manage`);
-    },
-  });
+  const deletePhase = useDeletePhase({ slug, onDeleted });
   const [isConfirming, setIsConfirming] = useState(false);
   const blockId = useId();
 
   const confirm = () =>
     deletePhase.mutate(
       { phaseId: phaseRowId },
-      { onSettled: () => setIsConfirming(false) },
+      {
+        // Unlike the hook's callbacks, these skip a page the admin has already left.
+        onSuccess: () => router.replace(`/decisions/${slug}/manage`),
+        onSettled: () => setIsConfirming(false),
+      },
     );
 
   return (
@@ -108,6 +107,7 @@ export function PhaseDeleteSection({
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
+              disabled={block !== null || disabled}
               loading={deletePhase.isPending}
               onClick={confirm}
             >

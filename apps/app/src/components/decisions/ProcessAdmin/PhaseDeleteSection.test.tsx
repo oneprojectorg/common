@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { STARTED_PHASES_LOCKED } from '@op/common/client';
+import {
+  CURRENT_PHASE_MISSING,
+  CURRENT_PHASE_UNDELETABLE,
+  STARTED_PHASES_LOCKED,
+} from '@op/common/client';
 import {
   act,
   cleanup,
@@ -15,6 +19,7 @@ import { PhaseDeleteSection } from './PhaseDeleteSection';
 import type { PhaseDeleteBlock } from './adminPhaseKind';
 
 interface MutateCallbacks {
+  onSuccess: () => void;
   onSettled: () => void;
 }
 
@@ -26,9 +31,10 @@ interface DeleteHook {
 const { mutation, toast, logger, navigation } = vi.hoisted(() => {
   const mutation: {
     hook: DeleteHook;
+    isPending: boolean;
     calls: { input: unknown; callbacks: MutateCallbacks }[];
     invalidate: () => Promise<void>;
-  } = { hook: {}, calls: [], invalidate: vi.fn() };
+  } = { hook: {}, isPending: false, calls: [], invalidate: vi.fn() };
 
   return {
     mutation,
@@ -48,7 +54,7 @@ vi.mock('@op/api/client', () => ({
         useMutation: (hook: DeleteHook) => {
           mutation.hook = hook;
           return {
-            isPending: false,
+            isPending: mutation.isPending,
             mutate: (input: unknown, callbacks: MutateCallbacks) =>
               mutation.calls.push({ input, callbacks }),
           };
@@ -70,7 +76,12 @@ const onDeleted = vi.fn();
 const renderSection = ({
   block = null,
   phaseName = 'Vote',
-}: { block?: PhaseDeleteBlock | null; phaseName?: string } = {}) =>
+  disabled = false,
+}: {
+  block?: PhaseDeleteBlock | null;
+  phaseName?: string;
+  disabled?: boolean;
+} = {}) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <PhaseDeleteSection
@@ -78,7 +89,7 @@ const renderSection = ({
         phaseRowId="row-vote"
         phaseName={phaseName}
         block={block}
-        disabled={false}
+        disabled={disabled}
         onDeleted={onDeleted}
       />
     </NextIntlClientProvider>,
@@ -98,6 +109,7 @@ const lastCall = () => {
 afterEach(() => {
   cleanup();
   mutation.calls = [];
+  mutation.isPending = false;
   vi.clearAllMocks();
 });
 
@@ -135,6 +147,7 @@ describe('PhaseDeleteSection', () => {
 
     act(() => {
       mutation.hook.onSuccess?.();
+      lastCall().callbacks.onSuccess();
       lastCall().callbacks.onSettled();
     });
 
@@ -157,6 +170,16 @@ describe('PhaseDeleteSection', () => {
       STARTED_PHASES_LOCKED,
       "The process has already reached this phase, so it can't be deleted.",
     ],
+    [
+      'the current phase is deleted',
+      CURRENT_PHASE_UNDELETABLE,
+      "The process has already reached this phase, so it can't be deleted.",
+    ],
+    [
+      'the current phase is missing',
+      CURRENT_PHASE_MISSING,
+      "The process has already reached this phase, so it can't be deleted.",
+    ],
     ['anything else fails', 'Network down', 'The phase was not deleted.'],
   ])('stays on the phase when %s', (_, message, shown) => {
     renderSection();
@@ -169,10 +192,35 @@ describe('PhaseDeleteSection', () => {
     });
 
     expect(toast.error).toHaveBeenCalledWith(shown);
-    expect(logger.error).toHaveBeenCalledOnce();
+    expect(logger.error).toHaveBeenCalledWith('Phase delete failed', {
+      error: expect.any(Error),
+    });
     expect(onDeleted).not.toHaveBeenCalled();
     expect(navigation.replace).not.toHaveBeenCalled();
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('keeps the dialog open while the delete runs', () => {
+    mutation.isPending = true;
+    renderSection();
+    openDialog();
+
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel' })
+        .disabled,
+    ).toBe(true);
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+  });
+
+  it('waits for a phase save to finish', () => {
+    renderSection({ disabled: true });
+
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Delete this phase',
+      }).disabled,
+    ).toBe(true);
   });
 
   it('says why a blocked phase cannot be deleted', () => {

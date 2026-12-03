@@ -2334,6 +2334,7 @@
       "deletePhaseBlockedResults": "Hannaan kasta wuxuu had iyo jeer ku dhammaadaa wejiga natiijooyinka, sidaas darteed lama tirtiri karo.",
       "deletePhaseBlockedOnlyPhase": "Hannaanku wuxuu u baahan yahay ugu yaraan hal weji, sidaas darteed kan lama tirtiri karo.",
       "deletePhaseBlockedStarted": "Hannaanku horey ayuu u gaaray wejigan, sidaas darteed lama tirtiri karo.",
+      "deletePhaseBlockedFinished": "Hannaanku wuu dhammaaday, sidaas darteed wejiyadiisa lama tirtiri karo.",
       "phaseDeleted": "Wejiga waa la tirtiray.",
       "deletePhaseError": "Wejiga lama tirtirin.",
       "previousPhaseEnds": "Dhammaadka “<name>{phaseName}</name>”: {date}.",
