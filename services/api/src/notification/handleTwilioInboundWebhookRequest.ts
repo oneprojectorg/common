@@ -1,6 +1,9 @@
 import {
   SMS_COMMAND_ACK_MESSAGE,
+  composeSmsCommandListReply,
+  composeSmsCommandReply,
   extractSmsCode,
+  findDecisionPhoneNumber,
   getPhoneSignupState,
   isCarrierKeyword,
   isServerFeatureEnabled,
@@ -8,7 +11,9 @@ import {
   parseProposalCodes,
   parseSmsCommand,
   parseTwilioInboundMessage,
+  prepareSmsCommand,
   safeParsePhoneNumber,
+  setSessionPageCursor,
   verifyTwilioWebhookSignature,
 } from '@op/common';
 import { SMS_COMMANDS_FEATURE_FLAG, type SmsKeyword } from '@op/core/sms';
@@ -82,6 +87,29 @@ export const handleTwilioInboundWebhookRequest = async ({
   const { keyword, argument } = parseSmsCommand(message.body);
   const authUserId = await resolveInboundAccount(message.from);
 
+  // A read-only command is answered here, from the webhook, as TwiML:
+  // the reply reaches the member in one HTTP exchange instead of a
+  // chain of Inngest invocations. The pipeline still answers every
+  // mutation, and every message this path returns null for.
+  const syncReply =
+    typeof authUserId === 'string'
+      ? await answerReadCommand({
+          keyword,
+          argument,
+          body: message.body,
+          to: message.to || null,
+          authUserId,
+        })
+      : null;
+
+  if (syncReply !== null) {
+    logger.info('Twilio inbound message answered from the webhook', {
+      messageSid: message.messageSid,
+      keyword,
+    });
+    return { status: 200, body: syncReply };
+  }
+
   await inngest.send({
     id: `sms-inbound-${message.messageSid}`,
     name: Events.smsInboundReceived.name,
@@ -119,6 +147,105 @@ export const handleTwilioInboundWebhookRequest = async ({
     status: 200,
     body: acknowledge ? COMMAND_ACK_TWIML : EMPTY_TWIML,
   };
+};
+
+// The keywords whose replies need no mutation, so the webhook can answer
+// them without the pipeline. Texted proposal codes are picks; free text
+// without codes is an address or help, and only help is read-only.
+const READ_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
+  'show',
+  'list',
+  'done',
+  'proposals',
+  'more',
+  'info',
+  'info-help',
+]);
+
+const escapeXml = (text: string): string =>
+  text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+
+const toTwiml = (bodies: string[]): string =>
+  `<Response>${bodies
+    .map((body) => `<Message>${escapeXml(body)}</Message>`)
+    .join('')}</Response>`;
+
+// null sends the message through the Inngest pipeline instead. This path
+// skips the pipeline's per-sender rate limit; the webhook-level limit is
+// tracked separately.
+const answerReadCommand = async ({
+  keyword,
+  argument,
+  body,
+  to,
+  authUserId,
+}: {
+  keyword: SmsKeyword | null;
+  argument: string | null;
+  body: string;
+  to: string | null;
+  authUserId: string;
+}): Promise<string | null> => {
+  const readOnly =
+    keyword === null
+      ? parseProposalCodes(body) === null
+      : READ_KEYWORDS.has(keyword);
+  if (!readOnly) {
+    return null;
+  }
+  try {
+    const enabled = await isServerFeatureEnabled({
+      key: SMS_COMMANDS_FEATURE_FLAG,
+      distinctId: 'server',
+    });
+    if (!enabled) {
+      return null;
+    }
+    if (keyword === 'info-help') {
+      return toTwiml(composeSmsCommandListReply().bodies);
+    }
+    const found = to ? await findDecisionPhoneNumber({ phone: to }) : null;
+    const line = found
+      ? { id: found.id, slug: found.slug, instanceId: found.instanceId }
+      : null;
+    const prepared = await prepareSmsCommand({
+      keyword,
+      argument,
+      body,
+      account: { authUserId },
+      line,
+    });
+    if (!prepared) {
+      return null;
+    }
+    const composed = composeSmsCommandReply({
+      keyword,
+      argument,
+      line,
+      prepared,
+    });
+    if (!composed) {
+      return null;
+    }
+    if (composed.cursor) {
+      await setSessionPageCursor({
+        processInstanceId: composed.cursor.instanceId,
+        authUserId,
+        pageCursor: composed.cursor.pageCursor,
+      });
+    }
+    return toTwiml(composed.bodies);
+  } catch (error) {
+    logger.error('Webhook SMS reply failed, falling back to the pipeline', {
+      error,
+    });
+    return null;
+  }
 };
 
 const resolveInboundAccount = async (

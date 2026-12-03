@@ -1,4 +1,7 @@
-import { parsePhoneNumber } from '@op/common';
+import {
+  SMS_BALLOT_NEEDS_DECISION_MESSAGE,
+  parsePhoneNumber,
+} from '@op/common';
 import { TestPhoneAuthDataManager } from '@op/common/testing/helpers';
 // The ack-sending cases force flags on through NEXT_PUBLIC_E2E rather than
 // this spy; that path never reaches the flag cache, so no test can serve
@@ -251,7 +254,7 @@ describe('handleTwilioInboundWebhookRequest', () => {
     expect(mockGetAllFlags).toHaveBeenCalledTimes(1);
   });
 
-  it('given the quick help keyword from a confirmed number, when handled, then the reply stays empty', async ({
+  it('given the quick help keyword from a confirmed number, when handled, then the webhook returns the command list itself', async ({
     task,
     onTestFinished,
   }) => {
@@ -270,7 +273,85 @@ describe('handleTwilioInboundWebhookRequest', () => {
       url: URL,
     });
 
-    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+    expect(response.status).toBe(200);
+    expect(response.body).toMatch(/^<Response><Message>Commands:/);
+    expect(response.body).toContain('SHOW [name]');
+    expect(inngest.send).not.toHaveBeenCalled();
+  });
+
+  it('given LIST from a confirmed number with no ballot, when handled, then the webhook returns the needs-decision reply itself', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550778');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'LIST' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toBe(
+      `<Response><Message>${SMS_BALLOT_NEEDS_DECISION_MESSAGE}</Message></Response>`,
+    );
+    expect(inngest.send).not.toHaveBeenCalled();
+  });
+
+  it('given free text from a confirmed number with the flag on, when handled, then the webhook returns the help reply itself', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550779');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'hello there' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toContain('we didn&apos;t understand that');
+    expect(inngest.send).not.toHaveBeenCalled();
+  });
+
+  it('given SHOW and an unknown slug with markup characters, when handled, then the echoed slug is XML-escaped', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550781');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'SHOW a&b<c' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toContain('a&amp;b&lt;c');
+    expect(response.body).not.toContain('a&b<c');
+    expect(inngest.send).not.toHaveBeenCalled();
   });
 
   it('given a slow command from an unknown number, when handled, then the reply stays empty because signup answers it', async () => {
