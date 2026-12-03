@@ -4,7 +4,6 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import { Button } from '@op/sense/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@op/sense/Card';
-import { Dialog } from '@op/sense/Dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,12 +18,11 @@ import { LuEllipsisVertical, LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ManageAssignmentsDialogContent } from '../ReviewAssignments/ManageAssignmentsDialog';
+import { EditAssignmentsDialog } from '../ReviewAssignments/EditAssignmentsDialog';
 import {
   type ReviewerRow,
   buildReviewerRows,
 } from '../ReviewAssignments/buildReviewerRows';
-import { useLastOpenId } from '../useLastOpenId';
 
 type PhaseReviewersCardProps = {
   processInstanceId: string;
@@ -82,7 +80,6 @@ function ReviewerList({
     [data.reviewers, data.eligibleReviewers, data.proposals],
   );
   const [editReviewerId, setEditReviewerId] = useState<string | null>(null);
-  const shownEditReviewerId = useLastOpenId(editReviewerId);
 
   if (rows.length === 0) {
     return (
@@ -105,23 +102,12 @@ function ReviewerList({
           />
         ))}
       </ul>
-      <Dialog
-        open={editReviewerId !== null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setEditReviewerId(null);
-          }
-        }}
-      >
-        {shownEditReviewerId ? (
-          <ManageAssignmentsDialogContent
-            processInstanceId={processInstanceId}
-            phaseId={phaseId}
-            reviewerProfileId={shownEditReviewerId}
-            onSaved={() => setEditReviewerId(null)}
-          />
-        ) : null}
-      </Dialog>
+      <EditAssignmentsDialog
+        processInstanceId={processInstanceId}
+        phaseId={phaseId}
+        reviewerProfileId={editReviewerId}
+        onClose={() => setEditReviewerId(null)}
+      />
     </>
   );
 }
