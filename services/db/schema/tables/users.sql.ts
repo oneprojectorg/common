@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from '@op/core/locales.mjs';
 import { sql } from 'drizzle-orm';
 import { relations } from 'drizzle-orm/_relations';
 import {
@@ -72,7 +73,7 @@ export const users = pgTable(
     // Deliberately a plain varchar: the SupportedLocale union lives in
     // @op/common/locales, which this package cannot import (@op/common
     // depends on @op/db). The service ops and userEncoder narrow it.
-    locale: varchar({ length: 35 }),
+    locale: varchar({ length: 35, enum: SUPPORTED_LOCALES }),
     ...timestamps,
   },
   (table) => [
