@@ -2291,6 +2291,7 @@
       "keepChangesTitle": "Manter suas alterações?",
       "keepChangesDescription": "Você editou a seção Sobre sem salvar. Manter as alterações as coloca na página que os participantes leem.",
       "keepPhaseChangesDescription": "Você alterou as fases sem salvar. Manter as alterações as coloca na página que os participantes leem.",
+      "unsavedPhases": "{count, plural, one {# fase ainda não salva} other {# fases ainda não salvas}}",
       "discardAction": "Descartar",
       "keepEditingAction": "Continuar editando",
       "savingStatus": "Salvando…",

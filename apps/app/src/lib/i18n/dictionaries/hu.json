@@ -2291,6 +2291,7 @@
       "keepChangesTitle": "Megtartja a módosításokat?",
       "keepChangesDescription": "Mentés nélkül szerkesztette a folyamatról szóló szakaszt. A módosítások megtartásával azok megjelennek a résztvevők által olvasott oldalon.",
       "keepPhaseChangesDescription": "Mentés nélkül módosította a fázisokat. Ha megtartja a módosításokat, azok megjelennek a résztvevők által olvasott oldalon.",
+      "unsavedPhases": "{count, plural, other {# fázis még nincs mentve}}",
       "discardAction": "Elvetés",
       "keepEditingAction": "Szerkesztés folytatása",
       "savingStatus": "Mentés…",

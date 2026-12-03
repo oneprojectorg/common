@@ -106,7 +106,6 @@ export interface NewPhase {
   name: string;
 }
 
-/** Shows unsaved phases where a new phase goes, as phases with no row yet. */
 export function withUnsavedPhases(
   phases: DecisionPhase[],
   unsaved: NewPhase[],
