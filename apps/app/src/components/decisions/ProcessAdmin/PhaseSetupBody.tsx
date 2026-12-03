@@ -127,11 +127,13 @@ function PhaseSetupContent({
           aria-describedby={formNotice ? noticeId : undefined}
           className="flex flex-col gap-3"
         >
-          {formNotice ? (
-            <p id={noticeId} className="text-muted-foreground">
-              {formNotice}
-            </p>
-          ) : null}
+          <p
+            id={noticeId}
+            aria-live="polite"
+            className={formNotice ? 'text-muted-foreground' : 'sr-only'}
+          >
+            {formNotice}
+          </p>
           {form ? (
             <PhaseFormEditor
               form={form}
