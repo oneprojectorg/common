@@ -23,6 +23,7 @@ import {
   DAY_MS,
   PHASE_NAME,
   createUnauthenticatedCaller,
+  loadInstancePhases,
   loadPhaseRows,
   loadTransitionLinks,
   setupPhase,
@@ -804,9 +805,9 @@ describe.concurrent('updatePhase', () => {
 
       const [row] = await loadFormRows(instanceId);
       expect(row).toMatchObject({ name: 'Proposal', schema: entrySchema });
-      expect(await loadPhaseData(initial.id)).toMatchObject({
-        formSchemaId: row?.id,
-      });
+      const data = await loadPhaseData(initial.id);
+      expect(data).toMatchObject({ formSchemaId: row?.id });
+      expect(data).not.toHaveProperty('formSchemas');
     });
 
     it('gives the client the new row id through getPhaseFormSchemas', async ({
@@ -1056,7 +1057,13 @@ describe.concurrent('updatePhase', () => {
       });
     });
 
-    it('refuses two forms', async ({ task, onTestFinished }) => {
+    it.for([
+      {
+        list: 'two forms',
+        formSchemas: [{ schema: entrySchema }, { schema: instanceTemplate }],
+      },
+      { list: 'an empty list', formSchemas: [] },
+    ])('refuses $list', async ({ formSchemas }, { task, onTestFinished }) => {
       const { adminCaller, instanceId, initial } = await setupDecision(
         task,
         onTestFinished,
@@ -1065,15 +1072,13 @@ describe.concurrent('updatePhase', () => {
       await expect(
         adminCaller.decision.updatePhase({
           phaseId: initial.id,
-          data: {
-            formSchemas: [
-              { schema: entrySchema },
-              { schema: instanceTemplate },
-            ],
-          },
+          data: { formSchemas },
         }),
       ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
       expect(await loadFormRows(instanceId)).toEqual([]);
+      expect(await loadPhaseData(initial.id)).not.toHaveProperty(
+        'formSchemaId',
+      );
     });
 
     it('refuses a form with no id when the phase already has a form row', async ({
@@ -1316,6 +1321,114 @@ describe.concurrent('updatePhase', () => {
 
       expect(await loadFormRows(instanceId)).toEqual([]);
       await expectPhase(initial, { name: initial.name, data: initial.data });
+    });
+
+    it('leaves the form row and the phase unchanged when a later check of an update fails', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, instanceId, initial } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { formSchemas: [{ schema: entrySchema }] },
+      });
+      const rowsBefore = await loadFormRows(instanceId);
+      const [created] = rowsBefore;
+      if (!created) {
+        throw new Error('Expected the phase form row');
+      }
+      const dataBefore = await loadPhaseData(initial.id);
+
+      await expect(
+        adminCaller.decision.updatePhase({
+          phaseId: initial.id,
+          name: 'Renamed',
+          data: {
+            description: 'Changed',
+            settings: { anything: true },
+            formSchemas: [
+              {
+                id: created.id,
+                name: 'Changed form',
+                schema: instanceTemplate,
+              },
+            ],
+          },
+        }),
+      ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+
+      expect(await loadFormRows(instanceId)).toEqual(rowsBefore);
+      expect(await loadPhaseData(initial.id)).toEqual(dataBefore);
+      expect(
+        (await loadPhaseRows(instanceId)).find(({ id }) => id === initial.id)
+          ?.name,
+      ).toBe(initial.name);
+    });
+
+    it('keeps the form row pointer when the phase proposal template is cleared', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, instanceId, initial } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: {
+          proposalTemplate: instanceTemplate,
+          formSchemas: [{ schema: entrySchema }],
+        },
+      });
+      const rowsBefore = await loadFormRows(instanceId);
+      const formSchemaId = await loadFormSchemaId(initial.id);
+
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { proposalTemplate: null },
+      });
+
+      const data = await loadPhaseData(initial.id);
+      expect(data).not.toHaveProperty('proposalTemplate');
+      expect(data).toMatchObject({ formSchemaId });
+      expect(await loadFormRows(instanceId)).toEqual(rowsBefore);
+    });
+
+    it('keeps the form row pointer when the decision save changes a phase field', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, instanceId, initial } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { formSchemas: [{ schema: entrySchema }] },
+      });
+      const formSchemaId = await loadFormSchemaId(initial.id);
+      const phases = await loadInstancePhases(instanceId);
+
+      await adminCaller.decision.updateDecisionInstance({
+        instanceId,
+        phases: phases.map((phase) =>
+          phase.phaseId === 'initial'
+            ? {
+                phaseId: phase.phaseId,
+                name: phase.name,
+                description: 'Changed',
+              }
+            : { phaseId: phase.phaseId, name: phase.name },
+        ),
+      });
+
+      expect(await loadPhaseData(initial.id)).toMatchObject({
+        description: 'Changed',
+        formSchemaId,
+      });
     });
   });
 });
