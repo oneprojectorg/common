@@ -28,6 +28,18 @@ const { APP_URL, instanceRowHolder, selectChain } = vi.hoisted(() => {
 vi.mock('@op/common', () => ({
   listProcessParticipants: vi.fn(),
   resolveManualSelectionStatus: vi.fn(),
+  // The real resolver reads phase rows from the db; these tests store the
+  // phases on instanceData, the resolver's fallback source.
+  resolvePhases: async ({
+    instance,
+  }: {
+    instance: { instanceData: { phases: unknown[] } };
+  }) => ({ ...instance, phases: instance.instanceData.phases }),
+  filterByNotificationPreference: async ({
+    recipients,
+  }: {
+    recipients: unknown[];
+  }) => recipients,
 }));
 vi.mock('@op/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@op/core')>()),
@@ -87,6 +99,7 @@ const processReadyToNotify = () => {
   });
   vi.mocked(resolveManualSelectionStatus).mockResolvedValue({
     selectionsAreConfirmed: true,
+    inboundTransitionId: null,
   });
   vi.mocked(listProcessParticipants).mockResolvedValue([
     participant('ada@example.org', 1),
@@ -203,6 +216,7 @@ describe('sendPhaseTransitionNotification', () => {
     vi.mocked(resolveManualSelectionStatus).mockResolvedValue({
       selectionsAreConfirmed: false,
       previousPhaseId: 'voting',
+      inboundTransitionId: null,
     });
     const t = new InngestTestEngine({
       function: sendPhaseTransitionNotification,
