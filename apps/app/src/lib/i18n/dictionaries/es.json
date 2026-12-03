@@ -2367,13 +2367,30 @@
       "reviewsUncheckedTitle": "Es posible que las revisiones ya hayan comenzado",
       "reviewsUncheckedDescription": "No se pudo comprobar si alguien ya terminó una revisión. Si es así, los revisores conservan las propuestas que ya tienen; la nueva asignación se aplica a las propuestas que lleguen a esta fase a partir de ahora.",
       "phaseReorder": {
+        "listLabel": "Fases, en orden",
         "unnamedPhase": "Fase sin título",
+        "handleLabel": "Mover {name}",
+        "instructions": "Para tomar una fase, pulsa Espacio o Intro. Muévela con las flechas y pulsa Espacio o Intro para soltarla, o Escape para cancelar.",
+        "pickedUp": "Tomaste {name}. Está en la posición {position} de {total}.",
+        "movedOver": "{name} pasó a la posición {position} de {total}.",
+        "cancelled": "Movimiento cancelado. {name} se queda donde estaba.",
         "datesTitle": "Mover <phase>{name}</phase> cambia las fechas de las fases",
         "datesDescription": "Las fases conservan su duración. Las fechas de inicio se ajustan al nuevo orden.",
         "datesChangeTo": "cambia a",
         "datesUnchanged": "{count, plural, one {# fase más conserva sus fechas.} other {# fases más conservan sus fechas.}}",
         "keepOrder": "Mantener el orden actual",
-        "updateDates": "Actualizar fechas"
+        "updateDates": "Actualizar fechas",
+        "saved": "Orden de las fases guardado",
+        "acknowledge": "Entendido",
+        "blockedStartedTitle": "<phase>{name}</phase> ya comenzó",
+        "blockedStartedBody": "Las fases hasta la fase actual no se pueden mover.",
+        "blockedBeforeCurrentTitle": "<phase>{name}</phase> no puede ir antes de <currentPhase>{current}</currentPhase>",
+        "blockedBeforeCurrentBody": "<currentPhase>{current}</currentPhase> está en curso. Solo se pueden reordenar las fases posteriores.",
+        "blockedMissingTitle": "No se pueden reordenar las fases",
+        "blockedMissingBody": "Falta la fase actual. Primero mueve la decisión a una fase existente.",
+        "blockedResultsTitle": "<phase>{results}</phase> va al final",
+        "blockedResultsBody": "La fase de resultados siempre va al final, así que ninguna fase puede ir después.",
+        "planStale": "Las fases cambiaron mientras decidías, así que ese movimiento no se aplicó. Inténtalo de nuevo."
       }
     }
   },
