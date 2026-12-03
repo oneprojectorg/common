@@ -179,8 +179,13 @@ const second = withoutDates(review);
 const third = withoutDates(vote);
 const undated = [first, second, third];
 
-const move = (after: StoredPhase[], moved: StoredPhase) =>
-  act(() => captured.sortable?.onChange(after, moved));
+const move = (after: StoredPhase[], moved: StoredPhase) => {
+  const { sortable } = captured;
+  if (!sortable) {
+    throw new Error('The rail rendered no sortable list');
+  }
+  act(() => sortable.onChange(after, moved));
+};
 
 const rowNames = () =>
   within(screen.getByRole('list', { name: 'Phases, in order', hidden: true }))
@@ -190,6 +195,7 @@ const rowNames = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  captured.sortable = null;
 });
 afterEach(cleanup);
 
@@ -213,13 +219,23 @@ describe('ProcessAdminPhaseReorder', () => {
   });
 
   it('offers no handle on a live process for phases up to the current one', () => {
-    renderRail({ currentStateId: 'review' });
+    renderRail({ currentStateId: 'collect' });
 
     expect(
       screen
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Move Vote']);
+    ).toEqual(['Move Review', 'Move Vote']);
+  });
+
+  it('shows plain cards when fewer than two phases can move', () => {
+    renderRail({ currentStateId: 'review' });
+
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(
+      screen.queryByRole('list', { name: 'Phases you can move' }),
+    ).toBeNull();
+    expect(rowNames()).toEqual(['Collect', 'Review', 'Vote', 'Results']);
   });
 
   it('previews the order and lists the phases whose dates move before writing', async () => {
@@ -330,20 +346,40 @@ describe('ProcessAdminPhaseReorder', () => {
     expect(rowNames()).toEqual(['Collect', 'Review', 'Vote', 'Results']);
   });
 
-  it('writes the locked phases first when a movable phase moves to the top', async () => {
+  it('keeps the locked phases first when a movable phase moves to the top', async () => {
     const user = userEvent.setup();
     renderRail({ currentStateId: 'collect' });
 
     move([vote, review], vote);
-    await user.click(
-      await screen.findByRole('button', { name: 'Update dates' }),
-    );
+    await screen.findByRole('dialog');
+    expect(rowNames()).toEqual(['Collect', 'Vote', 'Review', 'Results']);
+    await user.click(screen.getByRole('button', { name: 'Update dates' }));
 
-    expect(
-      mutate.mock.calls[0]?.[0].phases.map(
-        ({ phaseId }: { phaseId: string }) => phaseId,
-      ),
-    ).toEqual(['row-collect', 'row-vote', 'row-review', 'row-results']);
+    expect(mutate).toHaveBeenCalledWith({
+      instanceId: 'instance-1',
+      phases: [
+        {
+          phaseId: 'row-collect',
+          startDate: at('2026-03-01'),
+          endDate: at('2026-03-10'),
+        },
+        {
+          phaseId: 'row-vote',
+          startDate: at('2026-03-11'),
+          endDate: at('2026-03-25'),
+        },
+        {
+          phaseId: 'row-review',
+          startDate: at('2026-03-26'),
+          endDate: at('2026-03-30'),
+        },
+        {
+          phaseId: 'row-results',
+          startDate: at('2026-03-31'),
+          endDate: at('2026-03-31'),
+        },
+      ],
+    });
   });
 
   it('explains a move when the current phase is missing and writes nothing', async () => {
