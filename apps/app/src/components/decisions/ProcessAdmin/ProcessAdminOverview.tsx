@@ -312,10 +312,12 @@ function ProcessAdminPhaseRail({
   const edits = useUnsavedPhases({ slug, instanceId, phases, isDraft });
   const { phases: shownPhases } = edits;
   const stopEditing = () => setIsEditingLaunched(false);
-  const unsavedStatus =
-    edits.unsavedCount > 0 && !edits.isSaving
-      ? t('processAdmin.unsavedPhases', { count: edits.unsavedCount })
-      : null;
+  let unsavedStatus: string | null = null;
+  if (edits.unsavedCount > 0) {
+    unsavedStatus = edits.isSaving
+      ? t('processAdmin.savingPhases')
+      : t('processAdmin.unsavedPhases', { count: edits.unsavedCount });
+  }
 
   return (
     <section className="flex flex-col gap-4">
