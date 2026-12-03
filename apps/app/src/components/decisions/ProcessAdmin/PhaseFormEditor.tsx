@@ -102,9 +102,8 @@ export function PhaseFormEditor({
       changeFieldType(renameField(current, id, nextId), nextId, type),
     );
     if (nextId !== id) {
-      setExpandedIds((current) =>
-        withMember(withMember(current, id, false), nextId, true),
-      );
+      setExpandedIds((current) => withRenamed(current, id, nextId));
+      setCheckedIds((current) => withRenamed(current, id, nextId));
     }
   };
 
@@ -219,6 +218,16 @@ export function PhaseFormEditor({
       )}
     </div>
   );
+}
+
+function withRenamed(
+  members: ReadonlySet<string>,
+  from: string,
+  to: string,
+): ReadonlySet<string> {
+  return members.has(from)
+    ? withMember(withMember(members, from, false), to, true)
+    : members;
 }
 
 function withMember(

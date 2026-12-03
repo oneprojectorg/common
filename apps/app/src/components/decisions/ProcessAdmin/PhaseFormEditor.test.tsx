@@ -205,6 +205,7 @@ describe('PhaseFormEditor', () => {
     act(() => {
       name.blur();
     });
+    expect(screen.getByText('Field label is required')).toBeTruthy();
     fireEvent.change(name, { target: { value: 'Impact' } });
 
     expect(screen.queryByText('Field label is required')).toBeNull();
@@ -240,6 +241,25 @@ describe('PhaseFormEditor', () => {
 
     expect(lastForm()?.['x-field-order']).toEqual(['title', 'goal']);
     expect(lastForm()?.required).toEqual(['title', 'goal']);
+  });
+
+  it('names the type of an inherited location field it does not offer', () => {
+    renderEditor({
+      initial: {
+        ...savedForm,
+        properties: {
+          ...savedForm.properties,
+          location: { type: 'object', title: 'Where', 'x-format': 'location' },
+        },
+        'x-field-order': ['title', 'location'],
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Where/ }));
+
+    expect(
+      screen.getByRole('combobox', { name: 'Type' }).textContent,
+    ).toContain('Location');
   });
 
   it('only lists the fields when it cannot be edited', () => {
