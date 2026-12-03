@@ -52,10 +52,7 @@ export interface SortableProps<T extends SortableItem> {
   getItemLabel?: (item: T) => string;
   /** Accessible label for the list */
   'aria-label'?: string;
-  /**
-   * Screen reader copy for a drag. dnd-kit's defaults are English and name
-   * items by id, so pass these on any translated page.
-   */
+  /** Screen reader copy; dnd-kit's defaults are English and read item ids. */
   accessibility?: {
     announcements?: Announcements;
     screenReaderInstructions?: ScreenReaderInstructions;
