@@ -70,7 +70,6 @@ export const Events = {
       includeReviews: z.boolean().optional(),
       includeSources: z.boolean().optional(),
       proposalFields: proposalExportFieldKeysSchema,
-      sourceFields: proposalExportFieldKeysSchema,
     }),
   },
   personalDataExportRequested: {

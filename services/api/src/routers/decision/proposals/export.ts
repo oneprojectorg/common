@@ -19,7 +19,6 @@ const exportInputSchema = z.object({
   includeReviews: proposalExportIncludeReviewsSchema,
   includeSources: proposalExportIncludeSourcesSchema,
   proposalFields: proposalExportFieldKeysSchema,
-  sourceFields: proposalExportFieldKeysSchema,
 });
 
 const exportOutputSchema = z.object({
@@ -41,7 +40,6 @@ export const exportProposalsRouter = router({
           includeReviews: input.includeReviews,
           includeSources: input.includeSources,
           proposalFields: input.proposalFields,
-          sourceFields: input.sourceFields,
         },
         user,
       });

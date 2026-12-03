@@ -37,8 +37,6 @@ export interface ExportProposalsInput {
   includeSources?: boolean;
   /** Field keys of the proposal's own columns. Absent: every column. */
   proposalFields?: string[];
-  /** Field keys of the source columns. Absent: every column. */
-  sourceFields?: string[];
 }
 
 export const exportProposals = async ({
@@ -112,7 +110,6 @@ export const exportProposals = async ({
       includeReviews: input.includeReviews,
       includeSources: input.includeSources,
       proposalFields: input.proposalFields,
-      sourceFields: input.sourceFields,
     },
   });
 

@@ -22,8 +22,8 @@ export const proposalExportIncludeReviewsSchema = z.boolean().optional();
 // as rows, with their own columns.
 export const proposalExportIncludeSourcesSchema = z.boolean().optional();
 
-// Keys from `getProposalExportFields`, for the proposal's own columns or for the
-// source columns. Absent: every column. Present: the listed columns, plus
+// Keys from `getProposalExportFields` for the proposal's own columns. Absent:
+// every column. Present: the listed columns, plus
 // Proposal ID and Title; an unknown key is ignored.
 export const proposalExportFieldKeysSchema = z
   .array(z.string().min(1).max(200))

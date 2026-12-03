@@ -156,7 +156,6 @@ const generateCsvFromRows = ({
   includeReviews,
   includeSources,
   proposalFields,
-  sourceFields,
 }: {
   rows: ProposalExportRow[];
   reviewPhases?: ReviewPhaseForExport[];
@@ -164,7 +163,6 @@ const generateCsvFromRows = ({
   includeReviews?: boolean;
   includeSources?: boolean;
   proposalFields?: string[];
-  sourceFields?: string[];
 }) =>
   generateProposalsCsv({
     rows,
@@ -173,7 +171,6 @@ const generateCsvFromRows = ({
     includeReviews,
     includeSources,
     proposalFields,
-    sourceFields,
     getProposalUrl,
     getProposalReviewsUrl,
   });
@@ -1734,42 +1731,33 @@ describe('generateProposalsCsv field selection', () => {
     ]);
   });
 
-  it('writes only the selected source columns, with the source Proposal ID and Title, and keeps every proposal column', async () => {
-    const csv = await generateCsvFromRows({
+  it('writes every source column when only some proposal columns are selected', async () => {
+    const getSourceHeaders = (csv: string) =>
+      getHeaders(csv).filter((header) =>
+        header.startsWith('Contributing Proposal: '),
+      );
+    const all = await generateCsvFromRows({
       rows: [rowWithSource],
       includeSources: true,
-      sourceFields: ['custom:impact', 'proposalLink'],
+    });
+    const selected = await generateCsvFromRows({
+      rows: [rowWithSource],
+      includeSources: true,
+      proposalFields: ['custom:summary'],
     });
 
-    const headers = getHeaders(csv);
-    expect(
-      headers.slice(headers.indexOf('Contributing Proposal Links')),
-    ).toEqual([
-      'Contributing Proposal Links',
-      'Contributing Proposal: Proposal ID',
-      'Contributing Proposal: Title',
+    expect(getSourceHeaders(selected)).toEqual(getSourceHeaders(all));
+    expect(getSourceHeaders(selected)).toContain(
       'Contributing Proposal: Expected impact',
-      'Review Links',
-    ]);
-    expect(headers).toContain('Proposal summary');
-    expect(parseSingleRow(csv)).toMatchObject({
-      'Contributing Proposal: Proposal ID': 'source-a',
-      'Contributing Proposal: Title': 'A',
-      'Contributing Proposal: Expected impact': 'Shade',
-    });
+    );
+    expect(getHeaders(selected)).not.toContain('Budget');
   });
 
   it('writes the same file when every field of the template is selected as when the selection is absent', async () => {
     const proposalFields = getProposalExportFields(template).map(
       ({ key }) => key,
     );
-    const sourceFields = getProposalExportFields(sourceTemplate).map(
-      ({ key }) => key,
-    );
-    const generate = (selection: {
-      proposalFields?: string[];
-      sourceFields?: string[];
-    }) =>
+    const generate = (selection: { proposalFields?: string[] }) =>
       generateCsvFromRows({
         rows: [rowWithSource],
         reviewPhases: [makeReviewPhase({ fieldKeys: ['feasible'] })],
@@ -1780,7 +1768,7 @@ describe('generateProposalsCsv field selection', () => {
       });
 
     const unselected = await generate({});
-    expect(await generate({ proposalFields, sourceFields })).toBe(unselected);
+    expect(await generate({ proposalFields })).toBe(unselected);
     expect(getHeaders(unselected).slice(0, proposalFields.length)).toEqual(
       getProposalExportFields(template).map(({ label }) => label),
     );

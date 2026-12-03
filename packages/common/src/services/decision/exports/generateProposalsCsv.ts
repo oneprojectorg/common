@@ -717,21 +717,12 @@ function getProposalColumns({
   }).map(({ key, label }) => ({ key, header: label }));
 }
 
-/** The source columns: the selected fixed and template fields, header prefixed. */
-function getSourceColumns({
-  sourceCustomFieldColumns,
-  sourceFields,
-}: {
-  sourceCustomFieldColumns: CustomFieldColumn[];
-  sourceFields?: string[];
-}) {
-  return selectFields({
-    fields: [
-      ...PROPOSAL_EXPORT_FIXED_FIELDS,
-      ...toCustomFields(sourceCustomFieldColumns),
-    ],
-    selectedKeys: sourceFields,
-  }).map(({ key, label }) => ({
+/** The source columns: every fixed and template field, header prefixed. */
+function getSourceColumns(sourceCustomFieldColumns: CustomFieldColumn[]) {
+  return [
+    ...PROPOSAL_EXPORT_FIXED_FIELDS,
+    ...toCustomFields(sourceCustomFieldColumns),
+  ].map(({ key, label }) => ({
     key: sourceRowKey(key),
     header: `${SOURCE_HEADER_PREFIX}${label}`,
   }));
@@ -744,7 +735,6 @@ export async function generateProposalsCsv({
   includeReviews,
   includeSources,
   proposalFields,
-  sourceFields,
   getProposalUrl,
   getProposalReviewsUrl,
 }: {
@@ -759,8 +749,6 @@ export async function generateProposalsCsv({
   includeSources?: boolean;
   /** Field keys of the proposal's own columns to write. Absent: every column. */
   proposalFields?: string[];
-  /** Field keys of the source columns to write. Absent: every column. */
-  sourceFields?: string[];
   /** The app URL of a proposal, from its profile id. */
   getProposalUrl: (proposalProfileId: string) => string;
   /** The app URL of a proposal's reviews page, from its profile id. */
@@ -791,7 +779,7 @@ export async function generateProposalsCsv({
       })
     : [];
   const sourceColumns = includeSources
-    ? getSourceColumns({ sourceCustomFieldColumns, sourceFields })
+    ? getSourceColumns(sourceCustomFieldColumns)
     : [];
 
   const csvRows = rows.flatMap((row) => {
