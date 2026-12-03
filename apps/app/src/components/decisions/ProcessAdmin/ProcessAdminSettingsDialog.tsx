@@ -16,19 +16,18 @@ import {
 } from '@op/sense/Dialog';
 import { Field, FieldError, FieldLabel, FieldTitle } from '@op/sense/Field';
 import { Input } from '@op/sense/Input';
-import { OptionBox } from '@op/sense/OptionBox';
-import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { toast } from '@op/sense/Toast';
 import { Suspense, useId, useState } from 'react';
-import { LuCopy, LuGlobe, LuLink, LuSettings } from 'react-icons/lu';
+import { LuCopy, LuGlobe, LuSettings } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { CharacterCounter } from '@/components/collaboration/CharacterCounter';
 
 import { ProcessAdminStewardSelect } from './ProcessAdminSteward';
+import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
 import { ProcessAdminsPanel } from './ProcessAdminsPanel';
 import { useSaveInstance } from './useSaveInstance';
 
@@ -257,7 +256,6 @@ function VisibilitySection({
   isPrivate: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const optionId = useId();
   const shownPrivate = saveInstance.isPending
     ? (saveInstance.variables.config?.isPrivate ?? isPrivate)
     : isPrivate;
@@ -267,51 +265,17 @@ function VisibilitySection({
       <p className="text-sm text-muted-foreground">
         {t('visibilityDescription')}
       </p>
-      <RadioGroup
-        value={shownPrivate ? 'unlisted' : 'public'}
-        aria-label={t('visibilitySection')}
+      <ProcessAdminVisibilityOptions
+        isPrivate={shownPrivate}
         // Locked while a save runs, so the last save to finish cannot beat the last choice.
         disabled={saveInstance.isPending}
-        className="gap-3"
-        onValueChange={(value) => {
+        onChange={(nextIsPrivate) => {
           saveInstance.mutate({
             instanceId,
-            config: { isPrivate: value === 'unlisted' },
+            config: { isPrivate: nextIsPrivate },
           });
         }}
-      >
-        {[
-          {
-            value: 'public',
-            Icon: LuGlobe,
-            label: t('visibilityPublic'),
-            hint: t('visibilityPublicHint'),
-          },
-          {
-            value: 'unlisted',
-            Icon: LuLink,
-            label: t('visibilityUnlisted'),
-            hint: t('visibilityUnlistedHint'),
-          },
-        ].map(({ value, Icon, label, hint }) => (
-          <OptionBox
-            key={value}
-            htmlFor={`${optionId}-${value}`}
-            control={
-              <RadioGroupItem id={`${optionId}-${value}`} value={value} />
-            }
-            controlPlacement="end"
-            label={
-              <span className="flex items-center gap-2">
-                <Icon className="size-4" aria-hidden />
-                {label}
-              </span>
-            }
-            description={hint}
-            className="rounded-xl p-4"
-          />
-        ))}
-      </RadioGroup>
+      />
     </div>
   );
 }

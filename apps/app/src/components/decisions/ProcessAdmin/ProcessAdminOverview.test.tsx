@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -16,96 +17,122 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminOverview } from './ProcessAdminOverview';
 
-const { query, updateInstance, createPhase, utils, toast, logger } =
-  await vi.hoisted(async () => {
-    const { useState } = await import('react');
-    const query: {
-      decisionProfile: unknown;
-      resources: unknown[];
-      userProfiles: { id: string; name: string }[];
-      error: Error | null;
-    } = {
-      decisionProfile: null,
-      resources: [],
-      userProfiles: [],
-      error: null,
-    };
+const {
+  query,
+  updateInstance,
+  createPhase,
+  utils,
+  toast,
+  logger,
+  listeners,
+  useSyncExternalStore,
+} = await vi.hoisted(async () => {
+  const { useEffect, useRef, useState, useSyncExternalStore } =
+    await import('react');
+  const query: {
+    decisionProfile: unknown;
+    resources: unknown[];
+    userProfiles: { id: string; name: string }[];
+    error: Error | null;
+  } = {
+    decisionProfile: null,
+    resources: [],
+    userProfiles: [],
+    error: null,
+  };
 
-    const utils = {
-      // Applies the updater, as the query cache would, so a test can read what the page shows before any refetch.
-      setData: vi.fn(
-        (_input: unknown, update: (current: unknown) => unknown) => {
-          query.decisionProfile = update(query.decisionProfile);
-        },
-      ),
-      invalidate: vi.fn(
-        async (_input: unknown, _filters?: unknown, _options?: unknown) => {},
-      ),
-    };
-    const toast = { success: vi.fn(), error: vi.fn() };
-    const logger = { error: vi.fn() };
+  const listeners = new Set<() => void>();
 
-    interface Callbacks {
-      onSuccess?: (saved: unknown, input: unknown) => unknown;
-      onError?: (error: Error) => unknown;
-      onSettled?: (saved: unknown, error: Error | null) => unknown;
-    }
+  const utils = {
+    // Applies the updater and re-renders subscribers, as the query cache would.
+    setData: vi.fn((_input: unknown, update: (current: unknown) => unknown) => {
+      query.decisionProfile = update(query.decisionProfile);
+      listeners.forEach((listener) => listener());
+    }),
+    invalidate: vi.fn(
+      async (_input: unknown, _filters?: unknown, _options?: unknown) => {},
+    ),
+  };
+  const toast = { success: vi.fn(), error: vi.fn() };
+  const logger = { error: vi.fn() };
 
-    /** A mutation mock whose latest save stays pending, per hook instance, until the test settles it with `succeed` or `fail`. */
-    const pendingMutation = () => {
-      const mutate = vi.fn();
-      let settleLatest = async (_outcome: {
-        error?: Error;
-        saved?: unknown;
-      }) => {};
+  interface Callbacks {
+    onSuccess?: (saved: unknown, input: unknown) => unknown;
+    onError?: (error: Error) => unknown;
+    onSettled?: (saved: unknown, error: Error | null) => unknown;
+  }
 
-      const useMutation = (hook: Callbacks = {}) => {
-        const [variables, setVariables] = useState<unknown>(undefined);
-        const [isPending, setIsPending] = useState(false);
+  /** A mutation mock whose latest save stays pending, per hook instance, until the test settles it with `succeed` or `fail`. */
+  const pendingMutation = () => {
+    const mutate = vi.fn();
+    let settleLatest = async (_outcome: {
+      error?: Error;
+      saved?: unknown;
+    }) => {};
 
-        return {
-          isPending,
-          variables,
-          mutate: (input: unknown, call: Callbacks = {}) => {
-            mutate(input, call);
-            setVariables(input);
-            setIsPending(true);
-            settleLatest = async ({ error, saved }) => {
-              if (error) {
-                await hook.onError?.(error);
-                await hook.onSettled?.(undefined, error);
-                await call.onError?.(error);
-              } else {
-                await hook.onSuccess?.(saved, input);
-                await hook.onSettled?.(saved, null);
-                await call.onSuccess?.(saved, input);
-              }
-              await call.onSettled?.(saved, error ?? null);
-              setIsPending(false);
-            };
-          },
+    const useMutation = (hook: Callbacks = {}) => {
+      const [variables, setVariables] = useState<unknown>(undefined);
+      const [isPending, setIsPending] = useState(false);
+      const isMounted = useRef(true);
+      useEffect(() => {
+        isMounted.current = true;
+        return () => {
+          isMounted.current = false;
         };
-      };
+      }, []);
 
       return {
-        mutate,
-        useMutation,
-        succeed: (saved: unknown) => settleLatest({ saved }),
-        fail: () => settleLatest({ error: new Error('save failed') }),
+        isPending,
+        variables,
+        mutate: (input: unknown, call: Callbacks = {}) => {
+          mutate(input, call);
+          setVariables(input);
+          setIsPending(true);
+          settleLatest = async ({ error, saved }) => {
+            if (error) {
+              await hook.onError?.(error);
+              await hook.onSettled?.(undefined, error);
+              if (isMounted.current) {
+                await call.onError?.(error);
+              }
+            } else {
+              await hook.onSuccess?.(saved, input);
+              await hook.onSettled?.(saved, null);
+              if (isMounted.current) {
+                await call.onSuccess?.(saved, input);
+              }
+            }
+            if (isMounted.current) {
+              await call.onSettled?.(saved, error ?? null);
+            }
+            setIsPending(false);
+          };
+        },
       };
     };
 
     return {
-      query,
-      updateInstance: pendingMutation(),
-      createPhase: pendingMutation(),
-      utils,
-      toast,
-      logger,
+      mutate,
+      useMutation,
+      succeed: (saved: unknown) => settleLatest({ saved }),
+      fail: () => settleLatest({ error: new Error('save failed') }),
     };
-  });
+  };
+
+  return {
+    query,
+    updateInstance: pendingMutation(),
+    createPhase: pendingMutation(),
+    utils,
+    toast,
+    logger,
+    listeners,
+    useSyncExternalStore,
+  };
+});
 
 const refresh = vi.hoisted(() => vi.fn());
+const replace = vi.hoisted(() => vi.fn());
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -121,7 +148,14 @@ vi.mock('@op/api/client', () => ({
           if (query.error) {
             throw query.error;
           }
-          return [query.decisionProfile];
+          const decisionProfile = useSyncExternalStore(
+            (listener) => {
+              listeners.add(listener);
+              return () => listeners.delete(listener);
+            },
+            () => query.decisionProfile,
+          );
+          return [decisionProfile];
         },
       },
       updateDecisionInstance: { useMutation: updateInstance.useMutation },
@@ -139,7 +173,7 @@ vi.mock('@op/api/client', () => ({
 // neither of which a unit test has.
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useRouter: () => ({ prefetch: () => {}, push: () => {}, refresh }),
+  useRouter: () => ({ prefetch: () => {}, push: () => {}, refresh, replace }),
   usePathname: () => '/',
 }));
 vi.mock('@/hooks/useForesight', () => ({
@@ -174,6 +208,8 @@ vi.mock('./ProcessAdminsPanel', () => ({
   ),
 }));
 vi.mock('@op/sense/Toast', () => ({ toast }));
+const posthog = vi.hoisted(() => ({ capture: vi.fn() }));
+vi.mock('posthog-js/react', () => ({ usePostHog: () => posthog }));
 
 vi.mock('@/components/Resources/PinnedResourceCard', () => ({
   PinnedResourceCard: ({ resource }: { resource: { title: string } }) => (
@@ -349,6 +385,13 @@ const resultsPhase = {
 };
 const launchButton = () =>
   screen.getByRole('button', { name: 'Launch process' });
+const openLaunchDialog = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(launchButton());
+  return screen.getByRole('dialog', { name: 'Launch process' });
+};
+const isChecked = (dialog: HTMLElement, name: RegExp) =>
+  within(dialog).getByRole('radio', { name }).getAttribute('aria-checked') ===
+  'true';
 const hintOf = (button: HTMLElement) =>
   document.getElementById(button.getAttribute('aria-describedby') ?? '')
     ?.textContent;
@@ -357,6 +400,8 @@ const editorHref = (phaseSlug: string) =>
 
 afterEach(() => {
   cleanup();
+  query.decisionProfile = null;
+  listeners.clear();
   query.resources = [];
   query.userProfiles = [];
   query.error = null;
@@ -960,6 +1005,155 @@ describe('ProcessAdminOverview', () => {
 
     expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
     expect(launchButton()).toBeTruthy();
+  });
+
+  it('launches a ready draft with the visibility chosen in the dialog', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    expect(isChecked(dialog, /Public/)).toBe(true);
+
+    await user.click(within(dialog).getByRole('radio', { name: /Unlisted/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      status: ProcessStatus.PUBLISHED,
+      config: { isPrivate: true },
+    });
+    await succeedSave({
+      slug: 'decision-community-fund',
+      processInstance: { status: ProcessStatus.PUBLISHED },
+      didPublish: true,
+    });
+
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace.mock.calls[0]?.[0]).toBe(
+      '/en/decisions/decision-community-fund/manage',
+    );
+    expect(utils.invalidate).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith('Your process is live.');
+    expect(posthog.capture).toHaveBeenCalledTimes(1);
+    expect(posthog.capture).toHaveBeenCalledWith(
+      'process_launch_confirmed',
+      expect.objectContaining({
+        process_id: 'instance-1',
+        location: expect.any(String),
+        timezone: expect.any(String),
+        language: expect.any(String),
+      }),
+    );
+    expect(utils.setData).not.toHaveBeenCalled();
+    const leaving = screen.getByRole('dialog', { name: 'Launch process' });
+    expect(
+      within(leaving)
+        .getByRole('button', { name: 'Cancel' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
+  });
+
+  it('keeps the dialog and the chosen visibility when the launch fails', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('radio', { name: /Unlisted/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await failSave();
+
+    expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(posthog.capture).not.toHaveBeenCalled();
+    const open = screen.getByRole('dialog', { name: 'Launch process' });
+    expect(isChecked(open, /Unlisted/)).toBe(true);
+    const confirm = within(open).getByRole('button', { name: 'Launch' });
+    expect(confirm.hasAttribute('disabled')).toBe(false);
+    expect(confirm.hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('neither toasts nor captures when the save does not publish', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await succeedSave({ processInstance: {}, didPublish: false });
+
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(posthog.capture).not.toHaveBeenCalled();
+  });
+
+  it('locks the dialog while the launch is saving', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await user.keyboard('{Escape}');
+
+    expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
+    expect(
+      within(dialog)
+        .getByRole('button', { name: 'Cancel' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('starts the dialog from the saved visibility and saves nothing on Cancel', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase], isPrivate: true });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    expect(isChecked(dialog, /Unlisted/)).toBe(true);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+  });
+
+  it('closes the launch dialog when a refetch leaves the first phase unready', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    const { rerender } = renderOverview();
+    expect(await openLaunchDialog(user)).toBeTruthy();
+
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, endDate: null }],
+    });
+    rerender(overview());
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    rerender(overview());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(launchButton().getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('opens no launch dialog while the first phase is not ready', async () => {
+    const user = userEvent.setup();
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, endDate: null }],
+    });
+    renderOverview();
+
+    await user.click(launchButton());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('gives a live process Settings, not a launch', () => {

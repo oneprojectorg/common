@@ -7,7 +7,12 @@ import { toast } from '@op/sense/Toast';
 import { useTranslations } from '@/lib/i18n';
 
 /** Saves a change to the process instance, showing the saved process at once and toasting on failure. */
-export function useSaveInstance(slug: string) {
+export function useSaveInstance(
+  slug: string,
+  {
+    onSaved,
+  }: { onSaved?: (saved: { didPublish: boolean; slug: string }) => void } = {},
+) {
   const t = useTranslations('decisions.processAdmin');
   const utils = trpc.useUtils();
 
@@ -15,6 +20,11 @@ export function useSaveInstance(slug: string) {
     // Saves to one process run in order, so an earlier save cannot land after a later one.
     scope: { id: `process-admin-save:${slug}` },
     onSuccess: async (saved) => {
+      onSaved?.(saved);
+      // Publishing retires this slug and the caller leaves the page: writing or refetching it would flash the page in between.
+      if (saved.didPublish) {
+        return;
+      }
       // The response carries no access, steward, owner or process.
       utils.decision.getDecisionBySlug.setData(
         { slug },

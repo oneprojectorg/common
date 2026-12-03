@@ -4,19 +4,28 @@ import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { isPhaseReady } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { ProcessAdminLaunchDialog } from './ProcessAdminLaunchDialog';
+
 export function ProcessAdminLaunchButton({
+  slug,
   instance,
 }: {
+  slug: string;
   instance: ProcessInstanceWithPhases;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const hintId = useId();
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   const blocker = getLaunchBlocker(instance);
   const hint = blocker === null ? null : t(blocker);
+
+  if (hint !== null && isDialogOpen) {
+    setIsDialogOpen(false);
+  }
 
   // Focusable while disabled, so the tooltip stays reachable by hover and keyboard.
   return (
@@ -29,6 +38,7 @@ export function ProcessAdminLaunchButton({
               focusableWhenDisabled
               aria-describedby={hint === null ? undefined : hintId}
               className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              onClick={() => setIsDialogOpen(true)}
             />
           }
         >
@@ -41,6 +51,13 @@ export function ProcessAdminLaunchButton({
           {hint}
         </span>
       )}
+      <ProcessAdminLaunchDialog
+        slug={slug}
+        instanceId={instance.id}
+        isPrivate={Boolean(instance.instanceData.config?.isPrivate)}
+        isOpen={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+      />
     </>
   );
 }

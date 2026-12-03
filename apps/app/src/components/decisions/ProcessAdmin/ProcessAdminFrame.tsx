@@ -50,7 +50,7 @@ export function ProcessAdminFrame({
       className="min-h-dvh flex-col bg-background [--header-height:--spacing(14)]"
     >
       {isDraft ? (
-        <DraftTopBar instance={process.instance} />
+        <DraftTopBar slug={slug} instance={process.instance} />
       ) : (
         <AppTopBar slug={slug} process={process} />
       )}
@@ -93,7 +93,13 @@ function AppTopBar({
   );
 }
 
-function DraftTopBar({ instance }: { instance: ProcessInstanceWithPhases }) {
+function DraftTopBar({
+  slug,
+  instance,
+}: {
+  slug: string;
+  instance: ProcessInstanceWithPhases;
+}) {
   const t = useTranslations('decisions.processAdmin');
 
   return (
@@ -111,7 +117,7 @@ function DraftTopBar({ instance }: { instance: ProcessInstanceWithPhases }) {
           {instance.profileId ? (
             <ProcessAdminsDialog profileId={instance.profileId} />
           ) : null}
-          <ProcessAdminLaunchButton instance={instance} />
+          <ProcessAdminLaunchButton slug={slug} instance={instance} />
         </div>
       </div>
     </header>
