@@ -98,7 +98,6 @@ export const UpdateOrganizationForm = forwardRef<
   UpdateOrganizationFormProps
 >(({ profile, onSuccess, className }, ref) => {
   const t = useTranslations();
-  const utils = trpc.useUtils();
   const router = useRouter();
 
   // Fetch organization terms for focus areas and communities served
@@ -159,11 +158,6 @@ export const UpdateOrganizationForm = forwardRef<
 
     try {
       await updateOrganization.mutateAsync(updateData);
-
-      // Invalidate relevant queries
-      await utils.organization.getBySlug.invalidate({
-        slug: profile.profile.slug,
-      });
       router.refresh();
 
       onSuccess();

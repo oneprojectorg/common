@@ -1,4 +1,5 @@
 import { updateOrganization } from '@op/common';
+import { Channels } from '@op/common/realtime';
 import { waitUntil } from '@vercel/functions';
 
 import { organizationsEncoder } from '../../encoders/organizations';
@@ -20,6 +21,8 @@ export const updateOrganizationRouter = router({
         data: input,
         user,
       });
+
+      ctx.registerMutationChannels([Channels.profile(org.profile.id)]);
 
       // Track funding toggle analytics if funding status changed (non-blocking)
       if (

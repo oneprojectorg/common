@@ -1,5 +1,6 @@
 import { getProfile, listProfiles } from '@op/common';
 import { PAGE_LIMIT, paginated } from '@op/common/client';
+import { Channels } from '@op/common/realtime';
 import { EntityType } from '@op/db/schema';
 import { z } from 'zod';
 
@@ -64,6 +65,8 @@ export const getProfileRouter = router({
         slug,
         user,
       });
+
+      ctx.registerQueryChannels([Channels.profile(profile.id)]);
 
       // Return the profile data using the profile encoder
       return universalProfileSchema.parse(profile);

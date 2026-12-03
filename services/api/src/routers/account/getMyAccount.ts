@@ -1,5 +1,6 @@
 import { cache } from '@op/cache';
 import { CommonError, getNetworkMembership, getUserByAuthId } from '@op/common';
+import { Channels } from '@op/common/realtime';
 import { z } from 'zod';
 
 import { encodeUser, userEncoder } from '../../encoders';
@@ -40,6 +41,22 @@ export const getMyAccount = router({
         // This should never happen, but if it does throw an error so we can investigate.
         throw new CommonError('Common user not found');
       }
+
+      const { currentOrganization } = user;
+      ctx.registerQueryChannels(
+        [
+          user.profileId,
+          user.currentProfileId,
+          currentOrganization && !Array.isArray(currentOrganization)
+            ? currentOrganization.profile?.id
+            : undefined,
+          ...user.organizationUsers.map(
+            (orgUser) => orgUser.organization?.profile?.id,
+          ),
+        ]
+          .filter((profileId) => typeof profileId === 'string')
+          .map((profileId) => Channels.profile(profileId)),
+      );
 
       return encodeUser({ user, authUser: ctx.user, isNetworkMember });
     }),

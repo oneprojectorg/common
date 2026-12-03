@@ -6,6 +6,17 @@ export const Channels = {
   org: (orgId: string) => `org:${orgId}` as const,
   user: (userId: string) => `user:${userId}` as const,
   /**
+   * Channel for one profile's details: name, bio, avatar, banner and the
+   * organization record behind an org profile.
+   * Subscribers: account.getMyAccount, account.getUserProfiles,
+   * profile.getBySlug, organization.getBySlug,
+   * organization.getOrganizationsByProfile, individual.getTermsByProfile.
+   * Broadcasters: account.updateUserProfile,
+   * platform.admin.updateUserProfile, profile.saveProfileImage,
+   * organization.updateOrganization.
+   */
+  profile: (profileId: string) => `profile:${profileId}` as const,
+  /**
    * Channel for join profile request invalidation.
    * @param profileId - The profile ID involved in the request
    * @param type - 'source' for requests FROM this profile, 'target' for requests TO this profile
@@ -151,6 +162,7 @@ export type ReviewAssignmentChannel = ReturnType<
 export type ReviewAssignmentsChannel = ReturnType<
   typeof Channels.reviewAssignments
 >;
+export type ProfileChannel = ReturnType<typeof Channels.profile>;
 export type ProfilePostsChannel = ReturnType<typeof Channels.profilePosts>;
 export type PostCommentsChannel = ReturnType<typeof Channels.postComments>;
 export type ProfileResourcesChannel = ReturnType<
@@ -178,6 +190,7 @@ export type ChannelName =
   | GlobalChannel
   | OrgChannel
   | UserChannel
+  | ProfileChannel
   | ProfileJoinRequestChannel
   | OrgRelationshipRequestChannel
   | DecisionInstanceChannel

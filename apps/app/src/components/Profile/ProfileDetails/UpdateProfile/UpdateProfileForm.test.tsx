@@ -10,25 +10,13 @@ import { UpdateProfileForm } from './UpdateProfileForm';
 
 const { mutateAsync } = vi.hoisted(() => ({ mutateAsync: vi.fn() }));
 
-vi.mock('@op/api/client', () => {
-  const invalidate = () => Promise.resolve();
-  return {
-    trpc: {
-      useUtils: () => ({
-        account: {
-          getMyAccount: { invalidate },
-          getUserProfiles: { invalidate },
-        },
-        profile: { getBySlug: { invalidate }, list: { invalidate } },
-        individual: { getTermsByProfile: { invalidate } },
-      }),
-      account: {
-        updateUserProfile: { useMutation: () => ({ mutateAsync }) },
-        getMyAccount: { useQuery: () => ({ data: undefined }) },
-      },
+vi.mock('@op/api/client', () => ({
+  trpc: {
+    account: {
+      updateUserProfile: { useMutation: () => ({ mutateAsync }) },
     },
-  };
-});
+  },
+}));
 
 vi.mock('@/hooks/useProfileImageUpload', () => ({
   useProfileImageUpload: () => ({
