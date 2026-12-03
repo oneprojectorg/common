@@ -17,21 +17,14 @@ type ButtonVariant = ComponentProps<typeof Button>['variant'];
 
 interface ExportProposalsRunActionProps {
   run: ExportProposalsRunState;
-  /** What a click on the idle action starts. */
   input: ExportProposalsRunInput;
-  /** Translated label of the idle action. */
   label: string;
-  /** Keeps the idle action disabled. Omit to allow a start. */
   isStartDisabled?: boolean;
-  /** Omit for the primary button. */
   variant?: ButtonVariant;
 }
 
-/**
- * The one control that follows an export run. The file is a link, not an
- * automatic download: it arrives in the background, and a save dialog at an
- * arbitrary moment is easy to miss.
- */
+// A link, not an automatic download: the file arrives in the background, and a
+// save dialog at an arbitrary moment is easy to miss.
 export const ExportProposalsRunAction = ({
   run,
   input,
@@ -69,10 +62,7 @@ export const ExportProposalsRunAction = ({
   );
 };
 
-/**
- * The file is well-formed and reports success, so only this line says it is
- * incomplete. Not a toast: the toast is gone when the admin opens the file.
- */
+// Not a toast: the toast is gone when the admin opens the file.
 export const ExportTruncationNotice = ({
   rowCount,
   total,
@@ -85,12 +75,9 @@ export const ExportTruncationNotice = ({
   return (
     <p
       className="flex items-center gap-1 text-label text-warning-muted-foreground"
-      // Appears when the run settles, with no navigation to announce it.
       aria-live="polite"
     >
       <LuTriangleAlert aria-hidden />
-      {/* ICU `number` rather than bare interpolation: these run to five
-          figures, and grouping separators are locale-specific. */}
       {t('decisions.proposals.exportPartialNotice', {
         rowCount,
         total,
@@ -117,8 +104,6 @@ const StartExportButton = ({
   const isRunning = run.status === 'running';
   const start = run.status === 'idle' ? run.start : undefined;
 
-  // Accepted-but-not-started and running fail differently: a wait stuck on the
-  // first means nothing picked the job up.
   const runningLabel =
     run.status === 'running' && run.progress === 'processing'
       ? t('decisions.proposals.exportGenerating')
@@ -126,19 +111,15 @@ const StartExportButton = ({
 
   return (
     <>
-      {/* Disabling the button takes focus with it, so the label moving from
-          "Preparing..." to "Generating..." is announced from here. */}
+      {/* The disabled button loses focus, so its label change is announced here. */}
       <span role="status" aria-live="polite" className="sr-only">
         {isRunning ? runningLabel : ''}
       </span>
       <Button
         variant={variant}
-        // Disabled rather than `loading` once a run is under way: the spinner
-        // would hide the label, which is the only thing that says which part is
-        // busy.
+        // Not `loading` while running: the spinner would hide the progress label.
         disabled={isDisabled || isRunning}
         loading={run.isStarting}
-        // Disabled alone reads as "unavailable", which a run in progress is not.
         aria-busy={isRunning}
         onClick={() => start?.(input)}
       >
@@ -149,10 +130,6 @@ const StartExportButton = ({
   );
 };
 
-/**
- * A completed run without a URL means only the signing failed: the file is in
- * the bucket, so re-reading the record is the whole recovery.
- */
 const CompletedExportAction = ({
   variant,
   signedUrl,
@@ -170,7 +147,6 @@ const CompletedExportAction = ({
 }) => {
   const t = useTranslations();
 
-  // Settling swaps the control for another element without a navigation.
   const settledAnnouncement = signedUrl
     ? t('decisions.proposals.exportReady')
     : t('decisions.proposals.exportPrepareError');
@@ -191,7 +167,6 @@ const CompletedExportAction = ({
             void onRetry();
           }}
           disabled={isRetrying}
-          // Disabled alone reads as "unavailable", which a retry in flight is not.
           aria-busy={isRetrying}
         >
           <LuDownload aria-hidden />
