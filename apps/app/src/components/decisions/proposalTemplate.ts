@@ -276,6 +276,15 @@ export function getField(
   };
 }
 
+/** The fields an admin edits: every field except the fixed title, category and budget. */
+export function getEditableFields(
+  template: ProposalTemplateSchema,
+): FieldView[] {
+  return getFields(template).filter(
+    (field) => !SYSTEM_FIELD_KEYS.has(field.id),
+  );
+}
+
 export function getFields(template: ProposalTemplateSchema): FieldView[] {
   const order = getFieldOrder(template);
   const fields: FieldView[] = [];
@@ -317,9 +326,20 @@ export function getFieldErrors(field: FieldView): TranslationKey[] {
   return errors;
 }
 
+/** True when an editable field lacks a name or usable choices. */
+export function hasFieldErrors(template: ProposalTemplateSchema): boolean {
+  return getEditableFields(template).some(
+    (field) => getFieldErrors(field).length > 0,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Immutable mutators — each returns a new template
 // ---------------------------------------------------------------------------
+
+export function createFieldId(): string {
+  return crypto.randomUUID().slice(0, 8);
+}
 
 export function addField(
   template: ProposalTemplateSchema,
@@ -432,6 +452,25 @@ function createLockedFieldSchema(
   title: string,
 ): ProposalTemplateSchema {
   return withXFormat({ type: 'string', title }, xFormat);
+}
+
+/** Adds the locked, required title field first when the template has none. */
+export function ensureTitleField(
+  template: ProposalTemplateSchema,
+  titleLabel: string,
+): ProposalTemplateSchema {
+  if (getFieldSchema(template, 'title')) {
+    return template;
+  }
+  return {
+    ...template,
+    properties: {
+      title: createLockedFieldSchema('short-text', titleLabel),
+      ...template.properties,
+    },
+    'x-field-order': ['title', ...getFieldOrder(template)],
+    required: ['title', ...(template.required ?? [])],
+  };
 }
 
 // ---------------------------------------------------------------------------
