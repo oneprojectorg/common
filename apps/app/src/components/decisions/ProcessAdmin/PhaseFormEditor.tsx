@@ -16,7 +16,7 @@ import {
 } from '@op/sense/Field';
 import { Sortable } from '@op/sense/Sortable';
 import { Switch } from '@op/sense/Switch';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -92,6 +92,7 @@ export function PhaseFormEditor({
   const [budgetAnnouncement, setBudgetAnnouncement] = useState('');
   // Promoting re-keys cards, which remounts them; focus follows the switch to its new card.
   const [focusSwitchOf, setFocusSwitchOf] = useState<string | null>(null);
+  const clearFocusSwitch = useCallback(() => setFocusSwitchOf(null), []);
   const fields = getFormFields(form);
   const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
   const hasBudget = getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined;
@@ -129,10 +130,7 @@ export function PhaseFormEditor({
         nextId,
       ),
     );
-    if (nextId !== id) {
-      setExpandedIds((current) => withRenamed(current, id, nextId));
-      setCheckedIds((current) => withRenamed(current, id, nextId));
-    }
+    rekey([[id, nextId]]);
   };
 
   const rekey = (renames: [from: string, to: string][]) => {
@@ -148,33 +146,31 @@ export function PhaseFormEditor({
   const setBudget = (field: FieldView, isBudget: boolean) => {
     const label = field.label || untitledLabel;
     const freshId = createFieldId();
-    if (!isBudget) {
-      edit((current) => renameField(current, BUDGET_FIELD_KEY, freshId));
-      rekey([[BUDGET_FIELD_KEY, freshId]]);
-      setFocusSwitchOf(freshId);
-      setBudgetAnnouncement(
-        t('decisions.processBuilder.budgetDemotedAnnouncement', {
-          field: label,
-        }),
-      );
-      return;
-    }
     const formerBudget = fields.find((item) => item.id === BUDGET_FIELD_KEY);
-    edit((current) => promoteToBudget(current, field.id, freshId));
+    const nextId = isBudget ? BUDGET_FIELD_KEY : freshId;
+    edit((current) =>
+      isBudget
+        ? promoteToBudget(current, field.id, freshId)
+        : renameField(current, BUDGET_FIELD_KEY, freshId),
+    );
     rekey([
       [BUDGET_FIELD_KEY, freshId],
-      [field.id, BUDGET_FIELD_KEY],
+      [field.id, nextId],
     ]);
-    setFocusSwitchOf(BUDGET_FIELD_KEY);
+    setFocusSwitchOf(nextId);
     setBudgetAnnouncement(
-      formerBudget
-        ? t('decisions.processBuilder.budgetMovedAnnouncement', {
+      !isBudget
+        ? t('decisions.processBuilder.budgetDemotedAnnouncement', {
             field: label,
-            former: formerBudget.label || untitledLabel,
           })
-        : t('decisions.processBuilder.budgetPromotedAnnouncement', {
-            field: label,
-          }),
+        : formerBudget
+          ? t('decisions.processBuilder.budgetMovedAnnouncement', {
+              field: label,
+              former: formerBudget.label || untitledLabel,
+            })
+          : t('decisions.processBuilder.budgetPromotedAnnouncement', {
+              field: label,
+            }),
     );
   };
 
@@ -238,7 +234,7 @@ export function PhaseFormEditor({
                     <BudgetSwitch
                       fieldId={field.id}
                       shouldFocus={field.id === focusSwitchOf}
-                      onFocused={() => setFocusSwitchOf(null)}
+                      onFocused={clearFocusSwitch}
                       onCheckedChange={(isBudget) => setBudget(field, isBudget)}
                     />
                   )

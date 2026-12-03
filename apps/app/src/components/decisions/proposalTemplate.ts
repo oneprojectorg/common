@@ -305,10 +305,11 @@ export function getEditableFields(
   );
 }
 
-/** The fields the phase form editor lists: every field but the fixed title and category. */
+/** The fields the phase form editor lists: the editable ones and the budget. */
 export function getFormFields(template: ProposalTemplateSchema): FieldView[] {
   return getFields(template).filter(
-    (field) => field.id !== 'title' && field.id !== 'category',
+    (field) =>
+      !SYSTEM_FIELD_KEYS.has(field.id) || field.id === BUDGET_FIELD_KEY,
   );
 }
 
