@@ -2,6 +2,7 @@
 import type { ProcessInstance } from '@op/api/encoders';
 import { ProcessStatus } from '@op/api/encoders';
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -15,31 +16,40 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminActionsMenu } from './ProcessAdminActionsMenu';
 
-const { deletion, router, toast, invalidateList } = vi.hoisted(() => {
-  const deletion: {
-    mutate: ReturnType<typeof vi.fn>;
-    hook: { onSuccess: () => void; onError: () => void };
-    isPending: boolean;
-    isSuccess: boolean;
-  } = {
-    mutate: vi.fn(),
-    hook: { onSuccess: () => {}, onError: () => {} },
-    isPending: false,
-    isSuccess: false,
-  };
+const { deletion, router, toast, invalidateList, invalidateDecision } =
+  vi.hoisted(() => {
+    const deletion: {
+      mutate: ReturnType<typeof vi.fn>;
+      hook: {
+        onSuccess: () => void;
+        onError: (error: unknown) => void;
+      };
+      isPending: boolean;
+      isSuccess: boolean;
+    } = {
+      mutate: vi.fn(),
+      hook: { onSuccess: () => {}, onError: () => {} },
+      isPending: false,
+      isSuccess: false,
+    };
 
-  return {
-    deletion,
-    router: { replace: vi.fn() },
-    toast: { success: vi.fn(), error: vi.fn() },
-    invalidateList: vi.fn(),
-  };
-});
+    return {
+      deletion,
+      router: { replace: vi.fn() },
+      toast: { success: vi.fn(), error: vi.fn() },
+      invalidateList: vi.fn(),
+      invalidateDecision: vi.fn(),
+    };
+  });
 
 vi.mock('@op/api/client', () => ({
+  isTRPCClientError: () => true,
   trpc: {
     useUtils: () => ({
-      decision: { listDecisionProfiles: { invalidate: invalidateList } },
+      decision: {
+        listDecisionProfiles: { invalidate: invalidateList },
+        getDecisionBySlug: { invalidate: invalidateDecision },
+      },
     }),
     decision: {
       deleteDecision: {
@@ -94,6 +104,7 @@ beforeEach(() => {
   toast.success.mockReset();
   toast.error.mockReset();
   invalidateList.mockReset();
+  invalidateDecision.mockReset();
 });
 
 afterEach(cleanup);
@@ -140,7 +151,7 @@ describe('ProcessAdminActionsMenu', () => {
     ).toBeNull();
   });
 
-  it('duplicates this process and lands on the copy’s admin page', async () => {
+  it('opens the duplicate dialog for this process, bound for the copy’s admin page', async () => {
     const user = renderMenu({ status: ProcessStatus.PUBLISHED });
 
     await user.click(screen.getByRole('button', { name: 'Decision options' }));
@@ -191,10 +202,33 @@ describe('ProcessAdminActionsMenu', () => {
 
     await openDelete(user);
     await user.click(screen.getByRole('button', { name: 'Delete draft' }));
-    deletion.hook.onError();
+    deletion.hook.onError({});
 
     expect(toast.error).toHaveBeenCalledWith('Failed to delete decision');
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('says the process has launched and closes when the server refuses the delete', async () => {
+    const user = renderMenu({ status: ProcessStatus.DRAFT });
+
+    await openDelete(user);
+    await user.click(screen.getByRole('button', { name: 'Delete draft' }));
+    act(() => deletion.hook.onError({ data: { httpStatus: 409 } }));
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'This process has launched, so it can no longer be deleted.',
+    );
+    expect(invalidateDecision).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+
+  it('closes the confirmation once the process launches under it', async () => {
+    const user = renderMenu({ status: ProcessStatus.DRAFT });
+
+    await openDelete(user);
+    user.rerenderWith(ProcessStatus.PUBLISHED);
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 
   it.each([
@@ -229,6 +263,21 @@ function renderMenu({
   status: ProcessInstance['status'];
   admin?: boolean;
 }) {
+  const { rerender } = render(menu({ status, admin }));
+
+  return Object.assign(userEvent.setup(), {
+    rerenderWith: (next: ProcessInstance['status']) =>
+      rerender(menu({ status: next, admin })),
+  });
+}
+
+function menu({
+  status,
+  admin,
+}: {
+  status: ProcessInstance['status'];
+  admin: boolean;
+}) {
   const instance = {
     id: 'instance-1',
     name: 'Spring grants',
@@ -248,13 +297,11 @@ function renderMenu({
     },
   };
 
-  render(
+  return (
     <NextIntlClientProvider locale="en" messages={en}>
       <ProcessAdminActionsMenu name="Spring grants" instance={instance} />
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
-
-  return userEvent.setup();
 }
 
 async function openDelete(user: ReturnType<typeof userEvent.setup>) {

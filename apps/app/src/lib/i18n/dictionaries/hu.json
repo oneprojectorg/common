@@ -2186,6 +2186,7 @@
       "workThemUpDescription": "Ami továbblép, részletesebbé épül ki."
     },
     "processAdmin": {
+      "deleteDraftLaunched": "Ez a folyamat már elindult, ezért nem törölhető.",
       "deleteDraftTitle": "Törli a következőt: <bdi>{name}</bdi>?",
       "pageTitle": "{decisionName} kezelése",
       "stewardedBy": "Gondozza: <steward>{name}</steward>",

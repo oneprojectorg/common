@@ -253,7 +253,11 @@ describe.concurrent('deleteDecision', () => {
       const kept = await db.query.processInstances.findFirst({
         where: { id: setup.instance.instance.id },
       });
-      expect(kept).toBeDefined();
+      expect(kept?.status).toBe(status);
+      const keptProfile = await db.query.profiles.findFirst({
+        where: { id: setup.instance.profileId },
+      });
+      expect(keptProfile).toBeDefined();
     },
   );
 
