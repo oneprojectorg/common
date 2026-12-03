@@ -32,6 +32,7 @@ export const SMS_COMMAND_LIST_MESSAGE = [
   'REMOVE [code] drop a pick',
   'DONE review your ballot',
   'SUBMIT cast it',
+  'LANGUAGE choose your language',
   'INFO-HELP this list',
   'Reply STOP to unsubscribe.',
 ].join('\n');

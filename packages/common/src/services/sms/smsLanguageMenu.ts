@@ -23,6 +23,14 @@ export const formatSmsLanguageMenu = (): string =>
     ...SMS_LANGUAGE_MENU.map((option) => `${option.digit} ${option.name}`),
   ].join('\n');
 
+// The welcome is already in English, so it offers only the other languages.
+export const formatSmsWelcomeLanguageLine = (): string =>
+  `Other languages, reply with the number: ${SMS_LANGUAGE_MENU.filter(
+    (option) => option.locale !== 'en',
+  )
+    .map((option) => `${option.digit} ${option.name}`)
+    .join(', ')}`;
+
 const CONFIRMATIONS: Record<SupportedLocale, string> = {
   en: 'Language set: English',
   es: 'Idioma configurado: Español',

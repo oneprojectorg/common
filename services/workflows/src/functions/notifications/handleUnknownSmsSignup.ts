@@ -6,7 +6,7 @@ import {
   createConfirmedPhoneAccount,
   discardUnconfirmedPhoneSignup,
   findDecisionPhoneNumber,
-  formatSmsLanguageMenu,
+  formatSmsWelcomeLanguageLine,
   getPhoneSignupState,
   isServerFeatureEnabled,
   parsePhoneNumber,
@@ -50,7 +50,7 @@ const welcomeMessage = (replaying: boolean, onDecisionLine: boolean): string =>
       ? `${WELCOME_BASE}\nText VOTE to register.`
       : `${WELCOME_BASE}\nText SHOW to see your decisions.`;
 const withLanguageMenu = (welcome: string, commandsEnabled: boolean): string =>
-  commandsEnabled ? `${welcome}\n${formatSmsLanguageMenu()}` : welcome;
+  commandsEnabled ? `${welcome}\n${formatSmsWelcomeLanguageLine()}` : welcome;
 const { smsInboundReceived } = Events;
 
 type ConfirmationOutcome =

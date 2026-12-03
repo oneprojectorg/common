@@ -33,8 +33,9 @@ import {
   findBallotDraft,
   findVoterEnrolment,
   formatUnitAmount,
-  applyInitialUserLocale,
   formatSmsLanguageConfirmation,
+  formatSmsLanguageMenu,
+  setUserLocale,
   isProposalCode,
   isVoterEnrolled,
   parseProposalCodes,
@@ -188,6 +189,15 @@ export const infoHelp: SmsCommandHandler = async ({ deliver }) => {
     SMS_COMMAND_LIST_MESSAGE,
   );
   return failed ?? { message: 'command list sent' };
+};
+
+export const language: SmsCommandHandler = async ({ deliver }) => {
+  const failed = await deliver(
+    'send-language-menu',
+    'Language menu',
+    formatSmsLanguageMenu(),
+  );
+  return failed ?? { message: 'language menu sent' };
 };
 
 const listDecisions: SmsCommandHandler = async ({ step, account, deliver }) => {
@@ -517,22 +527,22 @@ export const freeText: SmsCommandHandler = async (context) => {
     return sendSmsHelp(deliver);
   }
 
+  // A single digit is a language choice every time, so a voter can switch
+  // again mid-flow (design memo); nothing else claims one digit.
   const languagePick = parseSmsLanguageSelection(address);
   if (languagePick !== null) {
-    const selection = await step.run('apply-language-selection', () =>
-      applyInitialUserLocale({
+    const locale = await step.run('apply-language-selection', () =>
+      setUserLocale({
         authUserId: account.authUserId,
         locale: languagePick,
       }),
     );
-    if (selection.applied) {
-      const failed = await deliver(
-        'send-language-confirmation',
-        'Language confirmation',
-        formatSmsLanguageConfirmation(selection.locale),
-      );
-      return failed ?? { message: 'language set' };
-    }
+    const failed = await deliver(
+      'send-language-confirmation',
+      'Language confirmation',
+      formatSmsLanguageConfirmation(locale),
+    );
+    return failed ?? { message: 'language set' };
   }
 
   const codes = parseProposalCodes(address);

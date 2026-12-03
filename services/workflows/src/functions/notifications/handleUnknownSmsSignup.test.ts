@@ -2,7 +2,7 @@ import { InngestTestEngine } from '@inngest/test';
 import {
   type PhoneNumber,
   SMS_MAX_BODY_LENGTH,
-  formatSmsLanguageMenu,
+  formatSmsWelcomeLanguageLine,
   parsePhoneNumber,
   PHONE_SIGNUP_REPLY_WINDOW_MINUTES,
   requestPhoneSignupCode,
@@ -168,7 +168,7 @@ describe('handleUnknownSmsSignup against the database', () => {
     ]);
     expect(recordedSms[0]?.body).toContain('Terms of Service');
     expect(recordedSms[0]?.body).toContain('Text VOTE to register');
-    expect(recordedSms[0]?.body).toContain(formatSmsLanguageMenu());
+    expect(recordedSms[0]?.body).toContain(formatSmsWelcomeLanguageLine());
     expect(recordedSms[0]?.body.length).toBeLessThanOrEqual(
       SMS_MAX_BODY_LENGTH,
     );
@@ -196,7 +196,7 @@ describe('handleUnknownSmsSignup against the database', () => {
 
     expect(result).toMatchObject({ message: 'account created' });
     expect(recordedSms[0]?.body).toContain('Terms of Service');
-    expect(recordedSms[0]?.body).not.toContain(formatSmsLanguageMenu());
+    expect(recordedSms[0]?.body).not.toContain(formatSmsWelcomeLanguageLine());
   });
 
   it('given a stranger texts VOTE to a bound line, then the welcome comes from that line and the command replays', async ({
@@ -229,7 +229,7 @@ describe('handleUnknownSmsSignup against the database', () => {
     ]);
     expect(recordedSms[0]?.body).not.toContain('Text VOTE to register');
     expect(recordedSms[0]?.body).toContain('Terms of Service');
-    expect(recordedSms[0]?.body).toContain(formatSmsLanguageMenu());
+    expect(recordedSms[0]?.body).toContain(formatSmsWelcomeLanguageLine());
   });
 
   it('given a lapsed unconfirmed signup, when the number texts a line, then the existing account is confirmed instead of recreated', async ({

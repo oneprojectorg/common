@@ -8,6 +8,7 @@ export { parseSmsLanguageSelection } from './parseSmsLanguageSelection';
 export {
   formatSmsLanguageConfirmation,
   formatSmsLanguageMenu,
+  formatSmsWelcomeLanguageLine,
 } from './smsLanguageMenu';
 export * from './parseCarrierKeyword';
 export * from './formatSmsProposals';
