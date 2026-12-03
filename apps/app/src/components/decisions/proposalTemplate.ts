@@ -489,7 +489,10 @@ export function ensureTitleField(
       ...template.properties,
     },
     'x-field-order': ['title', ...getFieldOrder(template)],
-    required: ['title', ...(template.required ?? [])],
+    required: [
+      'title',
+      ...(template.required ?? []).filter((id) => id !== 'title'),
+    ],
   };
 }
 

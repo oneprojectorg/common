@@ -93,6 +93,12 @@ describe('ensureTitleField', () => {
     });
   });
 
+  it('lists the title as required once when the form required it without declaring it', () => {
+    const form = ensureTitleField(template({ goal }, ['title']), 'Title');
+
+    expect(form.required).toEqual(['title']);
+  });
+
   it('makes an optional title required without moving or renaming it', () => {
     const form = ensureTitleField(
       template({ goal, title: { ...title, title: 'Name' } }),
