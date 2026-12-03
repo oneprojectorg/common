@@ -55,7 +55,6 @@ const FIELD_TYPE_LABEL_KEYS: Record<ProposalExportFieldType, TranslationKey> = {
   dateSetByCommon: 'decisions.proposals.exportFieldTypeDateSetByCommon',
 };
 
-/** The step where an admin checks the proposal fields the file holds. */
 export const ExportProposalsFieldsStep = ({
   run,
   fields,

@@ -22,10 +22,7 @@ export const DEFAULT_DEVELOP_EXPORT_SELECTION: DevelopExportSelection = {
   chosenProposalFieldKeys: new Set(['title', 'description']),
 };
 
-/**
- * The export input for a selection. A flag is sent only when it is on, and a
- * contributing proposal always carries all its fields.
- */
+/** A contributing proposal always carries all its fields. */
 export function getDevelopExportInput({
   selection,
   proposalTemplate,

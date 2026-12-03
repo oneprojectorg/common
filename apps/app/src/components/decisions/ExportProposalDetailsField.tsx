@@ -17,16 +17,14 @@ import type { ProposalExportFieldsChoice } from './proposalExportFields';
 interface ExportProposalDetailsFieldProps {
   value: ProposalExportFieldsChoice;
   onValueChange: (value: ProposalExportFieldsChoice) => void;
-  /** Fields in the list. */
   fieldCount: number;
-  /** Fields checked in the list, shown while the value is `chosen`. */
+  /** Shown while the value is `chosen`. */
   chosenCount: number;
   /** Translated line under the select that says whose fields these are. */
   hint: string;
   disabled: boolean;
 }
 
-/** Whether an export writes every listed proposal field or only the chosen ones. */
 export const ExportProposalDetailsField = ({
   value,
   onValueChange,

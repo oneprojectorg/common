@@ -46,11 +46,6 @@ import {
 
 type DevelopExportStep = 'options' | 'fields';
 
-/**
- * The develop screen's export: a dialog where the admin chooses the fields of
- * the developed proposals and adds the contributing proposals and their reviews
- * to the file.
- */
 export function DevelopAdminExportAction({
   processInstanceId,
   phaseId,

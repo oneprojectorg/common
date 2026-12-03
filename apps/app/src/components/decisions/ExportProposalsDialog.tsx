@@ -44,7 +44,6 @@ import {
 interface ExportProposalsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The current step, such as `ExportProposalsOptionsStep`. */
   children: ReactNode;
 }
 
@@ -84,7 +83,6 @@ export const ExportProposalsDialog = ({
   );
 };
 
-/** The first step: which proposals, the format, and the caller's controls. */
 export const ExportProposalsOptionsStep = ({
   run,
   description,
@@ -121,7 +119,6 @@ export const ExportProposalsOptionsStep = ({
   );
 };
 
-/** Stands in for a step while the data it lists loads. */
 export const ExportProposalsStepSkeleton = () => {
   const t = useTranslations();
 
@@ -170,7 +167,6 @@ const ExportProposalsDialogHeader = ({
   </DialogHeader>
 );
 
-/** The notice of a completed run whose file holds fewer proposals than the phase. */
 export const ExportRunTruncationNotice = ({
   run,
 }: {
@@ -183,11 +179,7 @@ export const ExportRunTruncationNotice = ({
     />
   ) : null;
 
-/**
- * Ref callback for a step's title: takes focus when the control that changed
- * the step left the page with the previous step. The dialog's first focus is
- * left alone.
- */
+/** Focuses a step's title only when the control that changed the step left the page with it. */
 export function focusIfFocusWasLost(node: HTMLElement | null) {
   if (
     node &&
