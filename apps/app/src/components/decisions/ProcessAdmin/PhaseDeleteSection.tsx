@@ -44,21 +44,20 @@ export function PhaseDeleteSection({
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
   const router = useRouter();
-  const deletePhase = useDeletePhase(slug);
+  const deletePhase = useDeletePhase({
+    slug,
+    onDeleted: () => {
+      onDeleted();
+      router.replace(`/decisions/${slug}/manage`);
+    },
+  });
   const [isConfirming, setIsConfirming] = useState(false);
   const blockId = useId();
 
   const confirm = () =>
     deletePhase.mutate(
       { phaseId: phaseRowId },
-      {
-        onSuccess: () => {
-          onDeleted();
-          setIsConfirming(false);
-          router.replace(`/decisions/${slug}/manage`);
-        },
-        onError: () => setIsConfirming(false),
-      },
+      { onSettled: () => setIsConfirming(false) },
     );
 
   return (

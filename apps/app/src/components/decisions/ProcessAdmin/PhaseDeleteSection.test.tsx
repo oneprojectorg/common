@@ -15,12 +15,11 @@ import { PhaseDeleteSection } from './PhaseDeleteSection';
 import type { PhaseDeleteBlock } from './adminPhaseKind';
 
 interface MutateCallbacks {
-  onSuccess: () => void;
-  onError: () => void;
+  onSettled: () => void;
 }
 
 interface DeleteHook {
-  onSuccess?: () => Promise<void>;
+  onSuccess?: () => void;
   onError?: (error: Error) => void;
 }
 
@@ -126,7 +125,7 @@ describe('PhaseDeleteSection', () => {
     );
   });
 
-  it('deletes the phase, drops its draft and returns to the overview', async () => {
+  it('deletes the phase, drops its draft and returns to the overview', () => {
     renderSection();
     openDialog();
     fireEvent.click(screen.getByRole('button', { name: 'Delete phase' }));
@@ -134,9 +133,9 @@ describe('PhaseDeleteSection', () => {
     expect(lastCall().input).toEqual({ phaseId: 'row-vote' });
     expect(navigation.replace).not.toHaveBeenCalled();
 
-    await act(async () => {
-      await mutation.hook.onSuccess?.();
-      lastCall().callbacks.onSuccess();
+    act(() => {
+      mutation.hook.onSuccess?.();
+      lastCall().callbacks.onSettled();
     });
 
     expect(toast.success).toHaveBeenCalledWith('Phase deleted.');
@@ -166,7 +165,7 @@ describe('PhaseDeleteSection', () => {
 
     act(() => {
       mutation.hook.onError?.(new Error(message));
-      lastCall().callbacks.onError();
+      lastCall().callbacks.onSettled();
     });
 
     expect(toast.error).toHaveBeenCalledWith(shown);

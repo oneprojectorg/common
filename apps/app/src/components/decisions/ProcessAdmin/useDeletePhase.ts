@@ -17,15 +17,22 @@ const STARTED_PHASE_ERRORS = new Set([
   CURRENT_PHASE_MISSING,
 ]);
 
-export function useDeletePhase(slug: string) {
+export function useDeletePhase({
+  slug,
+  onDeleted,
+}: {
+  slug: string;
+  onDeleted: () => void;
+}) {
   const t = useTranslations('decisions.processAdmin');
   const utils = trpc.useUtils();
 
   return trpc.decision.deletePhase.useMutation({
     scope: { id: `process-admin-save:${slug}` },
-    onSuccess: async () => {
+    onSuccess: () => {
       toast.success(t('phaseDeleted'));
-      await utils.decision.getDecisionBySlug.invalidate({ slug }, undefined, {
+      onDeleted();
+      void utils.decision.getDecisionBySlug.invalidate({ slug }, undefined, {
         cancelRefetch: false,
       });
     },
