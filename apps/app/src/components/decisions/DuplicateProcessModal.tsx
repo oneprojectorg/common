@@ -16,7 +16,7 @@ import { Input } from '@op/sense/Input';
 import { RequiredAsterisk } from '@op/sense/RequiredAsterisk';
 import { Skeleton } from '@op/sense/Skeleton';
 import { toast } from '@op/sense/Toast';
-import { Suspense, useRef, useState } from 'react';
+import { Suspense, startTransition, useRef, useState } from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
@@ -122,7 +122,7 @@ const DuplicateFormContent = ({
       toast.success(t('decisions.processBuilder.duplicateProcessSuccess'));
       utils.decision.listDecisionProfiles.invalidate();
       onClose();
-      router.push(getDestination(duplicate.slug));
+      startTransition(() => router.push(getDestination(duplicate.slug)));
     },
     onError: () => {
       toast.error(t('decisions.processBuilder.duplicateProcessError'));
