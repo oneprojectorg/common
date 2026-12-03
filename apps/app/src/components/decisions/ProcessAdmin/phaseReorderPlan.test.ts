@@ -104,6 +104,19 @@ describe('planPhaseReorder', () => {
     ).toEqual({ kind: 'currentPhaseMissing' });
   });
 
+  it('keeps the started phases and their dates on a live process', () => {
+    const plan = planPhaseReorder({
+      before: [collect, review, vote, results],
+      after: [collect, vote, review, results],
+      currentStateId: 'collect',
+    });
+
+    expect(plan).toMatchObject({
+      kind: 'reorder',
+      reflowed: [collect, expect.anything(), expect.anything(), results],
+    });
+  });
+
   it('reorders undated phases with no date shifts', () => {
     const first = withoutDates(collect);
     const second = withoutDates(review);

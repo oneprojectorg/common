@@ -71,8 +71,8 @@ export function reflowPhaseDates<Phase extends PhaseDates>({
 
 /**
  * The phases a reorder leaves in place: every phase up to the current one has
- * started, and a results phase stays last. A draft passes `currentPhaseId:
- * null`. A current phase missing from `phases` locks none before it.
+ * started, and a results phase stays last. A missing current phase locks no
+ * started phase, so check `getStartedPhasesChange` before saving.
  */
 export function getLockedPhaseIds({
   phases,

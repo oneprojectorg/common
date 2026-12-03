@@ -229,6 +229,12 @@ describe('getLockedPhaseIds', () => {
       expected: ['collect', 'review', 'results'],
     },
     {
+      case: 'locks every phase when the last one before results is current',
+      currentPhaseId: 'vote',
+      resultsPhaseId: 'results',
+      expected: ['collect', 'review', 'vote', 'results'],
+    },
+    {
       case: 'locks only results when the current phase is missing',
       currentPhaseId: 'gone',
       resultsPhaseId: 'results',

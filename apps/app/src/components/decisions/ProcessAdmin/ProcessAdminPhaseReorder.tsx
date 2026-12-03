@@ -7,8 +7,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ReorderBlockedDialog } from './ProcessAdminReorderBlockedDialog';
 import { ReorderDatesDialog } from './ProcessAdminReorderDatesDialog';
+import { ReorderMissingPhaseDialog } from './ProcessAdminReorderMissingPhaseDialog';
 import {
   type PendingReorder,
   type StoredPhase,
@@ -36,7 +36,7 @@ export function ProcessAdminPhaseReorder({
   const { optimistic, reorder } = useReorderPhases({ slug, instanceId });
   const [pending, setPending] = useState<PendingReorder | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
-  const [isBlocked, setIsBlocked] = useState(false);
+  const [isCurrentPhaseMissing, setIsCurrentPhaseMissing] = useState(false);
 
   const stored = optimistic ?? phases;
   const isPlanStale =
@@ -71,7 +71,7 @@ export function ProcessAdminPhaseReorder({
       currentStateId,
     });
     if (plan.kind === 'currentPhaseMissing') {
-      setIsBlocked(true);
+      setIsCurrentPhaseMissing(true);
       return;
     }
     if (plan.shifts.length === 0) {
@@ -170,9 +170,9 @@ export function ProcessAdminPhaseReorder({
         onCancel={() => setIsConfirming(false)}
       />
 
-      <ReorderBlockedDialog
-        isOpen={isBlocked}
-        onDismiss={() => setIsBlocked(false)}
+      <ReorderMissingPhaseDialog
+        isOpen={isCurrentPhaseMissing}
+        onDismiss={() => setIsCurrentPhaseMissing(false)}
       />
     </>
   );

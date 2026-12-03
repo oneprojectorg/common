@@ -12,7 +12,7 @@ import {
 
 import { useTranslations } from '@/lib/i18n';
 
-export function ReorderBlockedDialog({
+export function ReorderMissingPhaseDialog({
   isOpen,
   onDismiss,
 }: {
