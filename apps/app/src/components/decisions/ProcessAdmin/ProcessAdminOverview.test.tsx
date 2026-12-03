@@ -1040,7 +1040,12 @@ describe('ProcessAdminOverview', () => {
     expect(posthog.capture).toHaveBeenCalledTimes(1);
     expect(posthog.capture).toHaveBeenCalledWith(
       'process_launch_confirmed',
-      expect.anything(),
+      expect.objectContaining({
+        process_id: 'instance-1',
+        location: expect.any(String),
+        timezone: expect.any(String),
+        language: expect.any(String),
+      }),
     );
     expect(screen.queryByRole('button', { name: 'Launch process' })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -1056,6 +1061,8 @@ describe('ProcessAdminOverview', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
     await failSave();
 
+    expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
+    expect(logger.error).toHaveBeenCalledTimes(1);
     expect(toast.success).not.toHaveBeenCalled();
     expect(posthog.capture).not.toHaveBeenCalled();
     const open = screen.getByRole('dialog', { name: 'Launch process' });
