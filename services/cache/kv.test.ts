@@ -10,6 +10,8 @@ type FakeRedis = {
   // accepts commands. `tryGetFromRedis` gates on `isReady`.
   isReady: boolean;
   on: Mock;
+  once: Mock;
+  off: Mock;
   connect: Mock;
   get: Mock<(key: string) => Promise<string | null>>;
   setEx: Mock<(key: string, ttl: number, data: string) => Promise<unknown>>;
@@ -35,6 +37,8 @@ const fakeRedis: FakeRedis = {
   isOpen: true,
   isReady: true,
   on: vi.fn(),
+  once: vi.fn(),
+  off: vi.fn(),
   connect: vi.fn(),
   get: vi.fn<(key: string) => Promise<string | null>>(),
   setEx: vi.fn<(key: string, ttl: number, data: string) => Promise<unknown>>(),
@@ -396,12 +400,17 @@ describe('get()', () => {
 
 describe('getWithStatus()', () => {
   beforeEach(() => {
+    fakeRedis.isOpen = true;
     fakeRedis.isReady = true;
     fakeRedis.get.mockReset();
+    fakeRedis.once.mockReset();
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
+    fakeRedis.isOpen = true;
+    fakeRedis.isReady = true;
   });
 
   it('reports a hit with the parsed value', async () => {
@@ -432,9 +441,20 @@ describe('getWithStatus()', () => {
   // A client that never became ready means this deployment has no working
   // cache. That supports no claim about one key, so it answers as a miss and
   // the caller degrades instead of reporting an error for every read.
-  it('reports a miss when the client is not ready', async () => {
+  it('reports a miss when a connecting client is not ready within the wait', async () => {
+    vi.useFakeTimers();
+    fakeRedis.isReady = false;
+    const result = getWithStatus('k');
+    await vi.advanceTimersByTimeAsync(2_000);
+    await expect(result).resolves.toEqual({ status: 'miss' });
+    expect(fakeRedis.get).not.toHaveBeenCalled();
+  });
+
+  it('reports a miss at once, without waiting, when the client has closed', async () => {
+    fakeRedis.isOpen = false;
     fakeRedis.isReady = false;
     await expect(getWithStatus('k')).resolves.toEqual({ status: 'miss' });
+    expect(fakeRedis.once).not.toHaveBeenCalled();
     expect(fakeRedis.get).not.toHaveBeenCalled();
   });
 });
@@ -471,11 +491,37 @@ describe('set()', () => {
 
 describe('setWithStatus()', () => {
   beforeEach(() => {
+    fakeRedis.isOpen = true;
+    fakeRedis.isReady = true;
     fakeRedis.setEx.mockReset();
+    fakeRedis.once.mockReset();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    fakeRedis.isOpen = true;
+    fakeRedis.isReady = true;
+  });
+
+  it('sends the write once a connecting client becomes ready', async () => {
+    fakeRedis.isReady = false;
+    fakeRedis.setEx.mockResolvedValue('OK');
+    const readyListeners: Array<() => void> = [];
+    fakeRedis.once.mockImplementation((event: string, listener: () => void) => {
+      if (event === 'ready') {
+        readyListeners.push(listener);
+      }
+    });
+
+    const result = setWithStatus('k', { a: 1 }, 60);
+    expect(readyListeners).toHaveLength(1);
+    expect(fakeRedis.setEx).not.toHaveBeenCalled();
+
+    fakeRedis.isReady = true;
+    readyListeners.forEach((listener) => listener());
+
+    await expect(result).resolves.toEqual({ status: 'ok' });
+    expect(fakeRedis.setEx).toHaveBeenCalledWith('k', 60, '{"a":1}');
   });
 
   it('reports ok once setEx resolves', async () => {

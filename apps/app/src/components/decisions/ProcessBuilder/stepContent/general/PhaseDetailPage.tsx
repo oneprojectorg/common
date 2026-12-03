@@ -327,6 +327,10 @@ function PhaseDetailForm({
           <div className="flex-1">
             <DatePicker
               label={t('decisions.processBuilder.startDateLabel')}
+              placeholder={t('decisions.processBuilder.phaseDatePlaceholder')}
+              calendarLabel={t(
+                'decisions.processBuilder.phaseDateCalendarLabel',
+              )}
               value={safeParseLocal(phase.startDate)}
               maxDate={safeParseLocal(phase.endDate)}
               onChange={(date) => {
@@ -354,6 +358,10 @@ function PhaseDetailForm({
           >
             <DatePicker
               label={t('decisions.processBuilder.endDateLabel')}
+              placeholder={t('decisions.processBuilder.phaseDatePlaceholder')}
+              calendarLabel={t(
+                'decisions.processBuilder.phaseDateCalendarLabel',
+              )}
               required
               value={safeParseLocal(phase.endDate)}
               minDate={safeParseLocal(phase.startDate)}

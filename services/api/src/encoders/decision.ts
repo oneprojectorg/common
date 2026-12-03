@@ -4,8 +4,10 @@ import {
   PROCESS_NAME_MIN_LENGTH,
   proposalSearchSchema,
   PROPOSAL_TITLE_MAX_LENGTH,
+  RESULTS_DISPLAYS,
   REVIEWS_POLICIES,
   checkpointVersionSchema,
+  getPhaseFormSchemasInputSchema,
   instanceOptionalPhaseRefSchema,
   paginated,
   phaseNameInputSchema,
@@ -26,6 +28,7 @@ import {
   ProposalStatus,
   Visibility,
   decisionProcesses,
+  formSchemas,
   processInstances,
   stateTransitionHistory,
 } from '@op/db/schema';
@@ -108,6 +111,9 @@ const phaseRulesEncoder = z.object({
     })
     .optional(),
   reviews: phaseReviewSettingsSchema.optional(),
+  results: z
+    .object({ display: z.enum(RESULTS_DISPLAYS).optional() })
+    .optional(),
 }) satisfies z.ZodType<CommonPhaseRules>;
 
 /** Selection pipeline block encoder */
@@ -599,6 +605,17 @@ const instancePhaseDataInputEncoder = instancePhaseDataEncoder.extend({
 
 const isJsonObject = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export const phaseFormSchemasEncoder = z.object({
+  formSchemas: z.array(
+    z.object({
+      // Null when the schema comes from the instance or process, not a row.
+      id: createSelectSchema(formSchemas).shape.id.nullable(),
+      type: getPhaseFormSchemasInputSchema.shape.type,
+      schema: z.custom<ProposalTemplateSchema>(isJsonObject),
+    }),
+  ),
+});
 
 // selectionPipelineEncoder strips block-specific fields; pass the pipeline whole.
 export const phaseDataEncoder = instancePhaseDataEncoder

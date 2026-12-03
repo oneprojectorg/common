@@ -19,3 +19,4 @@ export * from './exportStatus';
 export * from './proposalExportReviewFields';
 export * from './votingProgress';
 export * from './search';
+export * from './phaseFormSchemas';

@@ -143,7 +143,6 @@ export const ProfileUsersAccess = ({
 
           <ProfileUsersAccessTable
             profileUsers={profileUsers}
-            profileId={profileId}
             sortDescriptor={sortDescriptor}
             onSortChange={setSortDescriptor}
             isLoading={isPending || rolesPending}

@@ -66,7 +66,6 @@ export type SortDescriptor = {
 // Exported component with loading and error states
 export const ProfileUsersAccessTable = ({
   profileUsers,
-  profileId,
   sortDescriptor,
   onSortChange,
   isLoading,
@@ -79,7 +78,6 @@ export const ProfileUsersAccessTable = ({
   isDraft,
 }: {
   profileUsers: ProfileUser[];
-  profileId: string;
   sortDescriptor: SortDescriptor;
   onSortChange: (descriptor: SortDescriptor) => void;
   isLoading: boolean;
@@ -124,7 +122,6 @@ export const ProfileUsersAccessTable = ({
   return isMobile ? (
     <MobileProfileUsersContent
       profileUsers={profileUsers}
-      profileId={profileId}
       isLoading={isLoading}
       roles={roles}
       invites={invites}
@@ -134,7 +131,6 @@ export const ProfileUsersAccessTable = ({
   ) : (
     <ProfileUsersAccessTableContent
       profileUsers={profileUsers}
-      profileId={profileId}
       sortDescriptor={sortDescriptor}
       onSortChange={onSortChange}
       isLoading={isLoading}
@@ -312,7 +308,6 @@ const RoleSelectWithRemove = ({
 const ProfileUserRoleSelect = ({
   profileUserId,
   currentRoleId,
-  profileId,
   roles,
   userName,
   processName,
@@ -321,7 +316,6 @@ const ProfileUserRoleSelect = ({
 }: {
   profileUserId: string;
   currentRoleId?: string;
-  profileId: string;
   roles: { id: string; name: string }[];
   userName: string;
   processName?: string;
@@ -329,13 +323,11 @@ const ProfileUserRoleSelect = ({
   className?: string;
 }) => {
   const t = useTranslations();
-  const utils = trpc.useUtils();
   const [isRemoveModalOpen, setIsRemoveModalOpen] = useState(false);
 
   const updateRoles = trpc.profile.updateUserRoles.useMutation({
     onSuccess: () => {
       toast.success(t('decisions.updateRoleSuccess'));
-      void utils.profile.listUsers.invalidate({ profileId });
     },
     onError: (error) => {
       toast.error(error.message || t('decisions.updateRoleError'));
@@ -345,7 +337,6 @@ const ProfileUserRoleSelect = ({
   const removeUser = trpc.profile.removeUser.useMutation({
     onSuccess: () => {
       toast.success(t('decisions.removeUserSuccess'));
-      void utils.profile.listUsers.invalidate({ profileId });
       setIsRemoveModalOpen(false);
     },
     onError: (error) => {
@@ -385,7 +376,6 @@ const ProfileUserRoleSelect = ({
 const InviteRoleSelect = ({
   inviteId,
   currentRoleId,
-  profileId,
   roles,
   inviteeName,
   processName,
@@ -393,20 +383,17 @@ const InviteRoleSelect = ({
 }: {
   inviteId: string;
   currentRoleId: string;
-  profileId: string;
   roles: { id: string; name: string }[];
   inviteeName: string;
   processName?: string;
   className?: string;
 }) => {
   const t = useTranslations();
-  const utils = trpc.useUtils();
   const [isRemoveModalOpen, setIsRemoveModalOpen] = useState(false);
 
   const updateInvite = trpc.profile.updateProfileInvite.useMutation({
     onSuccess: () => {
       toast.success(t('decisions.updateRoleSuccess'));
-      void utils.profile.listProfileInvites.invalidate({ profileId });
     },
     onError: (error) => {
       toast.error(error.message || t('decisions.updateRoleError'));
@@ -416,7 +403,6 @@ const InviteRoleSelect = ({
   const deleteInvite = trpc.profile.deleteProfileInvite.useMutation({
     onSuccess: () => {
       toast.success(t('decisions.removeInviteSuccess'));
-      void utils.profile.listProfileInvites.invalidate({ profileId });
       setIsRemoveModalOpen(false);
     },
     onError: (error) => {
@@ -455,12 +441,10 @@ const InviteRoleSelect = ({
 
 const MobileProfileUserCard = ({
   profileUser,
-  profileId,
   roles,
   processName,
 }: {
   profileUser: ProfileUser;
-  profileId: string;
   roles: { id: string; name: string }[];
   processName?: string;
 }) => {
@@ -498,7 +482,6 @@ const MobileProfileUserCard = ({
       <ProfileUserRoleSelect
         profileUserId={profileUser.id}
         currentRoleId={currentRole?.id}
-        profileId={profileId}
         roles={roles}
         userName={displayName}
         processName={processName}
@@ -511,13 +494,11 @@ const MobileProfileUserCard = ({
 
 const MobileInviteCard = ({
   invite,
-  profileId,
   roles,
   processName,
   isDraft,
 }: {
   invite: ProfileInvite;
-  profileId: string;
   roles: { id: string; name: string }[];
   processName?: string;
   isDraft: boolean;
@@ -545,7 +526,6 @@ const MobileInviteCard = ({
       <InviteRoleSelect
         inviteId={invite.id}
         currentRoleId={invite.accessRoleId}
-        profileId={profileId}
         roles={roles}
         inviteeName={displayName}
         processName={processName}
@@ -557,7 +537,6 @@ const MobileInviteCard = ({
 
 const MobileProfileUsersContent = ({
   profileUsers,
-  profileId,
   isLoading,
   roles,
   invites,
@@ -565,7 +544,6 @@ const MobileProfileUsersContent = ({
   isDraft,
 }: {
   profileUsers: ProfileUser[];
-  profileId: string;
   isLoading: boolean;
   roles: { id: string; name: string }[];
   invites: ProfileInvite[];
@@ -581,7 +559,6 @@ const MobileProfileUsersContent = ({
             <MobileInviteCard
               key={invite.id}
               invite={invite}
-              profileId={profileId}
               roles={roles}
               processName={processName}
               isDraft={isDraft}
@@ -591,7 +568,6 @@ const MobileProfileUsersContent = ({
             <MobileProfileUserCard
               key={profileUser.id}
               profileUser={profileUser}
-              profileId={profileId}
               roles={roles}
               processName={processName}
             />
@@ -657,7 +633,6 @@ const SortableHead = ({
 // Desktop table content component
 const ProfileUsersAccessTableContent = ({
   profileUsers,
-  profileId,
   sortDescriptor,
   onSortChange,
   isLoading,
@@ -667,7 +642,6 @@ const ProfileUsersAccessTableContent = ({
   isDraft,
 }: {
   profileUsers: ProfileUser[];
-  profileId: string;
   sortDescriptor: SortDescriptor;
   onSortChange: (descriptor: SortDescriptor) => void;
   isLoading: boolean;
@@ -745,7 +719,6 @@ const ProfileUsersAccessTableContent = ({
                   <InviteRoleSelect
                     inviteId={invite.id}
                     currentRoleId={invite.accessRoleId}
-                    profileId={profileId}
                     roles={roles}
                     inviteeName={displayName}
                     processName={processName}
@@ -799,7 +772,6 @@ const ProfileUsersAccessTableContent = ({
                   <ProfileUserRoleSelect
                     profileUserId={profileUser.id}
                     currentRoleId={currentRole?.id}
-                    profileId={profileId}
                     roles={roles}
                     userName={displayName}
                     processName={processName}

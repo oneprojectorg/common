@@ -226,6 +226,11 @@ test.describe('Proposals CSV export', () => {
     });
     await expect(exportButton).toBeEnabled();
     await exportButton.click();
+    // The trigger opens the options dialog; its footer action starts the run.
+    await authenticatedPage
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Export', exact: true })
+      .click();
 
     // The transient Preparing.../Generating... labels are deliberately not
     // asserted: a run that settles quickly can pass through both before
