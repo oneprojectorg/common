@@ -309,6 +309,10 @@ function ProcessAdminPhaseRail({
   const edits = useUnsavedPhases({ slug, instanceId, phases, isDraft });
   const { phases: shownPhases } = edits;
   const stopEditing = () => setIsEditingLaunched(false);
+  const unsavedStatus =
+    edits.unsavedCount > 0 && !edits.isSaving
+      ? t('processAdmin.unsavedPhases', { count: edits.unsavedCount })
+      : null;
 
   return (
     <section className="flex flex-col gap-4">
@@ -359,14 +363,14 @@ function ProcessAdminPhaseRail({
           isEditing={isEditing}
         />
       ) : null}
-      <p
-        aria-live="polite"
-        className="text-sm text-muted-foreground empty:hidden"
-      >
-        {edits.unsavedCount > 0
-          ? t('processAdmin.unsavedPhases', { count: edits.unsavedCount })
-          : null}
+      <p aria-live="polite" className="sr-only">
+        {unsavedStatus}
       </p>
+      {unsavedStatus ? (
+        <p aria-hidden className="text-sm text-muted-foreground">
+          {unsavedStatus}
+        </p>
+      ) : null}
       {canAddPhase({ status, phases, currentStateId }) &&
       (isEditing || shownPhases.length === 0) ? (
         <ProcessAdminAddPhaseMenu

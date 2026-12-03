@@ -733,7 +733,9 @@ describe('ProcessAdminOverview', () => {
     const user = userEvent.setup();
     await addToLiveRail(user, 'Share results', 'Review input');
 
-    expect(screen.getByText('2 phases not saved yet')).toBeTruthy();
+    expect(
+      screen.getByText('2 phases not saved yet', { selector: '[aria-live]' }),
+    ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
@@ -788,7 +790,9 @@ describe('ProcessAdminOverview', () => {
     await waitFor(() => expect(createPhase.mutate).toHaveBeenCalledTimes(2));
     await act(() => createPhase.fail());
 
-    expect(screen.getByText('1 phase not saved yet')).toBeTruthy();
+    expect(
+      screen.getByText('1 phase not saved yet', { selector: '[aria-live]' }),
+    ).toBeTruthy();
     expect(screen.queryByText('Review input')).toBeNull();
     expect(screen.getByText('Share results')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
