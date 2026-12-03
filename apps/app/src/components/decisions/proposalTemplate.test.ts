@@ -94,9 +94,13 @@ describe('ensureTitleField', () => {
   });
 
   it('lists the title as required once when the form required it without declaring it', () => {
-    const form = ensureTitleField(template({ goal }, ['title']), 'Title');
+    const form = ensureTitleField(
+      { ...template({ goal }, ['title']), 'x-field-order': ['title', 'goal'] },
+      'Title',
+    );
 
     expect(form.required).toEqual(['title']);
+    expect(form['x-field-order']).toEqual(['title', 'goal']);
   });
 
   it('makes an optional title required without moving or renaming it', () => {
