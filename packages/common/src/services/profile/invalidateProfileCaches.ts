@@ -1,5 +1,5 @@
 import { invalidateMultiple } from '@op/cache';
-import { and, db, eq, isNull, ne, or } from '@op/db/client';
+import { and, db, eq, inArray, isNull, ne, or } from '@op/db/client';
 import {
   ProposalStatus,
   Visibility,
@@ -15,7 +15,10 @@ import { logger } from '@op/logging';
 import pMap from 'p-map';
 
 import { invalidateProfileUserCacheForProfile } from '../access/permissions';
-import { invalidateDecisionInstance } from '../decision/decisionCache';
+import {
+  invalidateDecisionInstance,
+  invalidateProposalSubmitters,
+} from '../decision/decisionCache';
 
 const DECISION_INVALIDATION_CONCURRENCY = 5;
 
@@ -57,6 +60,13 @@ const invalidateAccounts = async (profileId: string): Promise<void> => {
         or(
           eq(users.profileId, profileId),
           eq(users.currentProfileId, profileId),
+          inArray(
+            users.lastOrgId,
+            db
+              .select({ id: organizations.id })
+              .from(organizations)
+              .where(eq(organizations.profileId, profileId)),
+          ),
         ),
       ),
     db
@@ -66,11 +76,6 @@ const invalidateAccounts = async (profileId: string): Promise<void> => {
         organizations,
         eq(organizations.id, organizationUsers.organizationId),
       )
-      .where(eq(organizations.profileId, profileId)),
-    db
-      .select({ authUserId: users.authUserId })
-      .from(users)
-      .innerJoin(organizations, eq(organizations.id, users.lastOrgId))
       .where(eq(organizations.profileId, profileId)),
   ]);
 
@@ -122,12 +127,29 @@ const invalidateDecisions = async (profileId: string): Promise<void> => {
       ),
   ]);
 
-  const rows = collectLookupRows({ lookups, profileId });
-  const instanceIds = new Set(rows.map((instance) => instance.id));
+  const [ownedLookup, submittedLookup] = lookups;
+  const ownedIds = new Set(
+    collectLookupRows({ lookups: [ownedLookup], profileId }).map(
+      (instance) => instance.id,
+    ),
+  );
+  const submittedIds = collectLookupRows({
+    lookups: [submittedLookup],
+    profileId,
+  })
+    .map((instance) => instance.id)
+    .filter((instanceId) => !ownedIds.has(instanceId));
 
   await pMap(
-    instanceIds,
-    (instanceId) => invalidateDecisionInstance(instanceId),
+    [
+      ...[...ownedIds].map(
+        (instanceId) => () => invalidateDecisionInstance(instanceId),
+      ),
+      ...submittedIds.map(
+        (instanceId) => () => invalidateProposalSubmitters(instanceId),
+      ),
+    ],
+    (invalidateInstance) => invalidateInstance(),
     {
       concurrency: DECISION_INVALIDATION_CONCURRENCY,
       stopOnError: false,

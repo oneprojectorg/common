@@ -2,7 +2,7 @@ import { invalidateMultiple } from '@op/cache';
 import { TestOrganizationDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import { users } from '@op/db/schema';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   accessTierGatingCell,
@@ -133,7 +133,6 @@ describe('organization.update', () => {
       .set({ currentProfileId: organization.profileId })
       .where(eq(users.authUserId, actingUser.authUserId));
     const caller = await createAuthenticatedCaller(adminUser.email);
-    vi.mocked(invalidateMultiple).mockClear();
 
     await caller.organization.update({
       id: organization.id,

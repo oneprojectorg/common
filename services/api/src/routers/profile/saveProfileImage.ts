@@ -8,7 +8,7 @@ import { trackImageUpload } from '../../utils/analytics';
 /**
  * Records a profile avatar/banner uploaded directly to storage via a signed
  * URL (see `signProfileImageUploadUrl`). Validation + persistence live in the
- * @op/common service.
+ * @op/common service; this wrapper only adds analytics.
  */
 export const saveProfileImageRouter = router({
   saveProfileImage: authenticatedConfirmedProcedure()
