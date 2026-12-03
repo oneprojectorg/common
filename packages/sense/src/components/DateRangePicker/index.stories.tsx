@@ -41,6 +41,30 @@ export const Range: Story = {
 };
 
 /**
+ * `selection="complete"`: each opening starts a fresh range, and `onChange`
+ * runs once both days are picked, then the popover closes. Pick one day twice
+ * for a one-day range. With no range yet, it opens on `defaultMonth`.
+ */
+export const CompleteSelection: Story = {
+  render: function CompleteSelection() {
+    const [range, setRange] = useState<DateRange | undefined>();
+
+    return (
+      <DateRangePicker
+        label="Results phase"
+        description="Starts the day after voting ends."
+        selection="complete"
+        value={range}
+        onChange={setRange}
+        minDate={new Date(2026, 2, 9)}
+        defaultMonth={new Date(2026, 2, 9)}
+        className="w-72"
+      />
+    );
+  },
+};
+
+/**
  * Arabic, right to left, with Arabic-Indic digits. The `DirectionProvider`
  * stands in for the one the app layout mounts: the picker reads `dir` from it,
  * so the arrow keys and the month chevrons flip.

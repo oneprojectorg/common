@@ -2,7 +2,7 @@
 import { act, type ReactNode } from 'react';
 import { ar, enUS } from 'react-day-picker/locale';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DateRangePicker } from './index';
 
@@ -118,4 +118,139 @@ function getAccessibleName(element: Element | null) {
     .split(' ')
     .map((id) => document.getElementById(id)?.textContent)
     .join(' ');
+}
+
+describe('DateRangePicker complete selection', () => {
+  it('waits for both days, orders them and closes', () => {
+    const onChange = vi.fn();
+    render(
+      <DateRangePicker
+        locale={enUS}
+        selection="complete"
+        value={{ from: jan12, to: feb8 }}
+        onChange={onChange}
+      />,
+    );
+
+    openPicker();
+    clickDay('1/25/2026');
+    expect(onChange).not.toHaveBeenCalled();
+    expect(getPopup()).not.toBeNull();
+
+    clickDay('1/20/2026');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({
+      from: new Date(2026, 0, 20),
+      to: new Date(2026, 0, 25),
+    });
+    expect(getPopup()).toBeNull();
+  });
+
+  it('starts a fresh range each time it opens', () => {
+    const onChange = vi.fn();
+    render(
+      <DateRangePicker
+        locale={enUS}
+        selection="complete"
+        value={{ from: jan12, to: feb8 }}
+        onChange={onChange}
+      />,
+    );
+
+    openPicker();
+    clickDay('1/20/2026');
+    closePicker();
+    openPicker();
+    clickDay('1/25/2026');
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('commits a one-day range when the same day is picked twice', () => {
+    const onChange = vi.fn();
+    render(
+      <DateRangePicker
+        locale={enUS}
+        selection="complete"
+        onChange={onChange}
+        defaultMonth={jan12}
+      />,
+    );
+
+    openPicker();
+    clickDay('1/20/2026');
+    clickDay('1/20/2026');
+
+    expect(onChange).toHaveBeenCalledWith({
+      from: new Date(2026, 0, 20),
+      to: new Date(2026, 0, 20),
+    });
+  });
+
+  it('reports every click in live selection', () => {
+    const onChange = vi.fn();
+    render(
+      <DateRangePicker
+        locale={enUS}
+        onChange={onChange}
+        defaultMonth={jan12}
+      />,
+    );
+
+    openPicker();
+    clickDay('1/20/2026');
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(getPopup()).not.toBeNull();
+  });
+});
+
+describe('DateRangePicker outside labelling', () => {
+  it('names the trigger with the outside label and its dates', () => {
+    render(
+      <>
+        <span id="outside-label">Voting</span>
+        <span id="outside-hint">Ends before results.</span>
+        <DateRangePicker
+          locale={enUS}
+          aria-labelledby="outside-label"
+          aria-describedby="outside-hint"
+          value={{ from: jan12, to: feb8 }}
+        />
+      </>,
+    );
+
+    const trigger = container.querySelector('button');
+    expect(getAccessibleName(trigger)).toMatch(
+      /^Voting Jan 12\s–\sFeb 8, 2026$/,
+    );
+    expect(trigger?.getAttribute('aria-describedby')).toBe('outside-hint');
+  });
+});
+
+function openPicker() {
+  const trigger = container.querySelector('button');
+  act(() => trigger?.click());
+}
+
+function closePicker() {
+  act(() => {
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+  });
+}
+
+function getPopup() {
+  return document.querySelector('[data-slot="popover-content"]');
+}
+
+function clickDay(day: string) {
+  const button = document.querySelector<HTMLButtonElement>(
+    `[data-slot="popover-content"] button[data-day="${day}"]`,
+  );
+  if (!button) {
+    throw new Error(`No day button for ${day}`);
+  }
+  act(() => button.click());
 }

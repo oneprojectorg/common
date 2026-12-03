@@ -37,14 +37,24 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   /** Shows the range as a fixed record: renders a read-only text field in place of the button, so it stays focusable and is announced as read-only. */
   readOnly?: boolean;
   required?: boolean;
+  /**
+   * `live`: each click calls `onChange` with the range so far, and the popover
+   * stays open. `complete`: each opening starts a fresh range, `onChange` runs
+   * once with both days in order and the popover closes; closing early drops
+   * the half-picked start, and picking one day twice gives a one-day range.
+   */
+  selection?: 'live' | 'complete';
+  /** The month the calendar opens on while no day is picked. */
+  defaultMonth?: Date;
+  /** Ids of a label outside the picker. It names the trigger and the popup in place of `label`. */
+  'aria-labelledby'?: string;
+  /** Ids of hints outside the picker, announced with the trigger alongside `description` and `errorMessage`. */
+  'aria-describedby'?: string;
   id?: string;
   className?: string;
 }
 
-/**
- * Picks a start and an end day from a two-month calendar in a popover. Each
- * click calls `onChange` with the range so far; the popover stays open.
- */
+/** Picks a start and an end day from a two-month calendar in a popover. */
 function DateRangePicker({
   value,
   onChange,
@@ -61,6 +71,10 @@ function DateRangePicker({
   disabled,
   readOnly,
   required,
+  selection = 'live',
+  defaultMonth,
+  'aria-labelledby': labelledBy,
+  'aria-describedby': outsideDescribedBy,
   id,
   className,
 }: DateRangePickerProps) {
@@ -72,6 +86,7 @@ function DateRangePicker({
   const errorId = `${controlId}-error`;
 
   const [open, setOpen] = React.useState(false);
+  const [pendingStart, setPendingStart] = React.useState<Date>();
 
   const { locale, numerals } = useCalendarLocale({
     locale: localeProp,
@@ -79,10 +94,36 @@ function DateRangePicker({
   });
   const range = validRange(value);
   const rangeText = formatRange(range, locale, numerals);
+  const shownRange = pendingStart ? { from: pendingStart } : range;
+  const nameId = labelledBy ?? labelId;
   const describedBy =
-    [description ? descriptionId : null, errorMessage ? errorId : null]
+    [
+      outsideDescribedBy,
+      description ? descriptionId : null,
+      errorMessage ? errorId : null,
+    ]
       .filter(Boolean)
       .join(' ') || undefined;
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    setPendingStart(undefined);
+  };
+
+  const handleSelect = (next: DateRange | undefined, day: Date) => {
+    if (selection === 'live') {
+      onChange?.(next);
+      return;
+    }
+    if (!pendingStart) {
+      setPendingStart(day);
+      return;
+    }
+    const [from, to] =
+      day < pendingStart ? [day, pendingStart] : [pendingStart, day];
+    onChange?.({ from, to });
+    handleOpenChange(false);
+  };
 
   return (
     <div
@@ -105,11 +146,12 @@ function DateRangePicker({
           required={required}
           aria-invalid={errorMessage ? true : undefined}
           aria-describedby={describedBy}
-          aria-label={label ? undefined : calendarLabel}
+          aria-labelledby={labelledBy}
+          aria-label={label || labelledBy ? undefined : calendarLabel}
         />
       ) : (
-        <Popover open={open} onOpenChange={setOpen}>
-          {label ? null : (
+        <Popover open={open} onOpenChange={handleOpenChange}>
+          {label || labelledBy ? null : (
             <span id={labelId} hidden>
               {calendarLabel}
             </span>
@@ -120,7 +162,7 @@ function DateRangePicker({
                 id={controlId}
                 variant="outline"
                 disabled={disabled}
-                aria-labelledby={`${labelId} ${valueId}`}
+                aria-labelledby={`${nameId} ${valueId}`}
                 aria-describedby={describedBy}
                 aria-invalid={errorMessage ? true : undefined}
                 className={cn(
@@ -135,22 +177,22 @@ function DateRangePicker({
           </PopoverTrigger>
           <PopoverContent
             align="start"
-            aria-labelledby={labelId}
+            aria-labelledby={nameId}
             className="w-auto p-0"
           >
             <Calendar
               mode="range"
               numberOfMonths={2}
-              selected={range}
-              defaultMonth={range?.from ?? range?.to}
-              onSelect={onChange}
+              selected={shownRange}
+              defaultMonth={range?.from ?? range?.to ?? defaultMonth}
+              onSelect={handleSelect}
               disabled={getDateBounds(minDate, maxDate)}
               locale={locale}
               numerals={numerals}
               dir={dir}
             />
             <p className="sr-only" aria-live="polite">
-              {rangeText}
+              {formatRange(shownRange, locale, numerals)}
             </p>
           </PopoverContent>
         </Popover>
