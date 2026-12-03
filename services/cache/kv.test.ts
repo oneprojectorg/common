@@ -617,8 +617,16 @@ describe('deleteIfEqualsWithStatus()', () => {
 
 describe('incrementWithStatus()', () => {
   beforeEach(() => {
+    fakeRedis.isOpen = true;
     fakeRedis.isReady = true;
     fakeRedis.eval.mockReset();
+    fakeRedis.once.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    fakeRedis.isOpen = true;
+    fakeRedis.isReady = true;
   });
 
   const count = () => incrementWithStatus({ key: 'k', ttlSeconds: 3600 });
@@ -627,16 +635,39 @@ describe('incrementWithStatus()', () => {
     fakeRedis.eval.mockResolvedValue(3);
 
     await expect(count()).resolves.toEqual({ status: 'ok', count: 3 });
-    expect(fakeRedis.eval).toHaveBeenCalledWith(expect.any(String), {
-      keys: ['k'],
-      arguments: ['3600'],
-    });
+    // The script text is the counter's contract: one INCR, the expiry set
+    // only on the window's first increment, the running count returned. A
+    // script that stopped incrementing, never set the expiry, or restarted
+    // it on every message would fail here.
+    expect(fakeRedis.eval).toHaveBeenCalledWith(
+      "local count = redis.call('INCR', KEYS[1]) if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return count",
+      {
+        keys: ['k'],
+        arguments: ['3600'],
+      },
+    );
   });
 
-  it('reports disabled when the client never became ready', async () => {
+  // A configured client in an outage must read as a failed count, never as
+  // "no limit": allowWebhookReply fails closed on `error` and open on
+  // `disabled`, which is reserved for a deployment with no Redis at all.
+  it('reports an error when a connecting client is not ready within the wait', async () => {
+    vi.useFakeTimers();
     fakeRedis.isReady = false;
 
-    await expect(count()).resolves.toEqual({ status: 'disabled' });
+    const result = count();
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    await expect(result).resolves.toEqual({ status: 'error' });
+    expect(fakeRedis.eval).not.toHaveBeenCalled();
+  });
+
+  it('reports an error at once, without waiting, when the client has closed', async () => {
+    fakeRedis.isOpen = false;
+    fakeRedis.isReady = false;
+
+    await expect(count()).resolves.toEqual({ status: 'error' });
+    expect(fakeRedis.once).not.toHaveBeenCalled();
     expect(fakeRedis.eval).not.toHaveBeenCalled();
   });
 

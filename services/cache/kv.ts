@@ -533,9 +533,10 @@ export const deleteIfEqualsWithStatus = async ({
 const INCREMENT_WITH_WINDOW_SCRIPT =
   "local count = redis.call('INCR', KEYS[1]) if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end return count";
 
-// `disabled` also covers a configured client that never became ready: both
-// mean this deployment has no working counter, so a caller rate-limiting on
-// it must choose a policy, not read a count.
+// `disabled` means no Redis is configured, so no counter can exist anywhere.
+// A configured client that cannot serve reports `error`, never `disabled`:
+// a rate-limit caller that treats an absent Redis as "no limit" must not
+// extend that to an outage, or the limit disappears whenever Redis does.
 export type RedisIncrementResult =
   | { status: 'ok'; count: number }
   | { status: 'disabled' }
@@ -553,8 +554,13 @@ export const incrementWithStatus = async ({
   key: string;
   ttlSeconds: number;
 }): Promise<RedisIncrementResult> => {
-  if (!redis || !redis.isReady) {
+  if (!redis) {
     return { status: 'disabled' };
+  }
+  await waitForRedisReady();
+  if (!redis.isReady) {
+    cacheMetrics.recordError('set');
+    return { status: 'error' };
   }
 
   const signal = AbortSignal.timeout(REDIS_COMMAND_TIMEOUT_MS);
