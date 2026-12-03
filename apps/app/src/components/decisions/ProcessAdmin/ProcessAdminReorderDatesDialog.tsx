@@ -18,8 +18,6 @@ import { useTranslations } from '@/lib/i18n';
 
 import type { PendingReorder } from './phaseReorderPlan';
 
-const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
-
 export function ReorderDatesDialog({
   isOpen,
   pending,
@@ -96,3 +94,5 @@ export function ReorderDatesDialog({
     </Dialog>
   );
 }
+
+const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
