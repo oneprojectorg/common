@@ -380,7 +380,7 @@ const compareMembers = (a: ProfileUser, b: ProfileUser) =>
   inServerOrder(a.name ?? '', b.name ?? '') ||
   inServerOrder(a.email ?? '', b.email ?? '');
 
-function AdminPicker({
+export function AdminPicker({
   inputRef,
   takenEmails,
   onPick,

@@ -1,5 +1,6 @@
 'use client';
 
+import type { DecisionPhase } from '@op/api/encoders';
 import { useRelativeTime } from '@op/hooks';
 import {
   Alert,
@@ -15,40 +16,68 @@ import {
   CardHeader,
   CardTitle,
 } from '@op/sense/Card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@op/sense/DropdownMenu';
 import { ProfileItem } from '@op/sense/ProfileItem';
 import { StatusBadge } from '@op/sense/StatusBadge';
-import { type ReactNode, useRef } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { LuLink } from 'react-icons/lu';
+import {
+  LuEllipsisVertical,
+  LuLink,
+  LuUserPlus,
+  LuUsers,
+} from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 
 import { AdminEmptyState } from './AdminEmptyState';
+import { CopyInviteesDialog, InviteDialog } from './PhaseInviteDialogs';
 import type { AdminPhaseKind } from './adminPhaseKind';
-import type { InviteeStatus, PhaseInvitee } from './usePhaseInvitees';
+import type {
+  InviteeStatus,
+  PhaseInvitee,
+  PhaseInviteesState,
+} from './usePhaseInvitees';
 
 export function PhasePeopleCard({
   kind,
   isDraft,
-  isInviteOnly,
-  invitees,
+  people,
+  otherPhases,
   disabled,
-  onMakeInviteOnly,
 }: {
   kind: AdminPhaseKind;
   isDraft: boolean;
-  isInviteOnly: boolean;
-  invitees: PhaseInvitee[];
+  people: PhaseInviteesState;
+  /** The process's other phases, whose invitees can be copied here. */
+  otherPhases: DecisionPhase[];
   disabled: boolean;
-  onMakeInviteOnly: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const draftSuffix = isDraft ? 'Draft' : '';
+  const actionLabel = t(
+    isDraft ? 'phaseAddPeopleAction' : 'phaseInvitePeopleAction',
+  );
   const bodyRef = useRef<HTMLDivElement>(null);
+  const inviteButtonRef = useRef<HTMLButtonElement>(null);
+  const [dialog, setDialog] = useState<'invite' | 'copy' | null>(null);
+  const [status, setStatus] = useState<ReactNode>(null);
+  const { isInviteOnly, invitees } = people;
+  const sources = otherPhases.flatMap((phase) => {
+    const count = people.getInvitees(phase.phaseId).length;
+    return count > 0
+      ? [{ phaseId: phase.phaseId, name: phase.name, count }]
+      : [];
+  });
   const makeInviteOnly = () => {
-    flushSync(onMakeInviteOnly);
+    flushSync(() => people.setInviteOnly(true));
     bodyRef.current?.focus();
   };
 
@@ -86,14 +115,28 @@ export function PhasePeopleCard({
   } else {
     body = (
       <ul className="flex flex-col divide-y divide-border">
-        {invitees.map((invitee) => (
-          <InviteeRow
-            key={invitee.email}
-            kind={kind}
-            isDraft={isDraft}
-            invitee={invitee}
-          />
-        ))}
+        {invitees.map((invitee) => {
+          const name = invitee.name || invitee.email;
+          return (
+            <InviteeRow
+              key={invitee.email}
+              kind={kind}
+              isDraft={isDraft}
+              invitee={invitee}
+              disabled={disabled}
+              onResend={() => {
+                people.resend(invitee.email);
+                setStatus(t.rich('inviteeResentStatus', { name, bdi }));
+              }}
+              onRemove={() => {
+                people.remove(invitee.email);
+                setStatus(t.rich('inviteeRemovedStatus', { name, bdi }));
+                // The row's menu hands focus back to its trigger as it unmounts.
+                requestAnimationFrame(() => inviteButtonRef.current?.focus());
+              }}
+            />
+          );
+        })}
       </ul>
     );
   }
@@ -104,7 +147,7 @@ export function PhasePeopleCard({
         <CardTitle>{t(`phasePeopleTab${kind}`)}</CardTitle>
         <CardDescription>{t(`phasePeopleDescription${kind}`)}</CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-4">
         <div
           ref={bodyRef}
           tabIndex={-1}
@@ -113,7 +156,44 @@ export function PhasePeopleCard({
         >
           {body}
         </div>
+        {isInviteOnly && !disabled ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              ref={inviteButtonRef}
+              variant="outline"
+              onClick={() => setDialog('invite')}
+            >
+              <LuUserPlus className="size-4" aria-hidden />
+              {actionLabel}
+            </Button>
+            {sources.length > 0 ? (
+              <Button variant="link" onClick={() => setDialog('copy')}>
+                <LuUsers className="size-4" aria-hidden />
+                {t('phaseCopyInviteesAction')}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        <p aria-live="polite" className="sr-only">
+          {status}
+        </p>
       </CardContent>
+      <InviteDialog
+        open={dialog === 'invite'}
+        onOpenChange={(open) => setDialog(open ? 'invite' : null)}
+        title={actionLabel}
+        takenEmails={new Set(invitees.map((invitee) => invitee.email))}
+        onInvite={people.invite}
+      />
+      <CopyInviteesDialog
+        open={dialog === 'copy'}
+        onOpenChange={(open) => setDialog(open ? 'copy' : null)}
+        sources={sources}
+        onCopy={(phaseId) => {
+          people.copyFrom(phaseId);
+          setDialog(null);
+        }}
+      />
     </Card>
   );
 }
@@ -124,16 +204,25 @@ const STATUS_BADGE_VARIANT = {
   done: 'success',
 } as const satisfies Record<InviteeStatus, string>;
 
+const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
+
 function InviteeRow({
   kind,
   isDraft,
   invitee,
+  disabled,
+  onResend,
+  onRemove,
 }: {
   kind: AdminPhaseKind;
   isDraft: boolean;
   invitee: PhaseInvitee;
+  disabled: boolean;
+  onResend: () => void;
+  onRemove: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
+  const tShared = useTranslations();
   const since = useRelativeTime(invitee.at, { style: 'long' });
   const name = invitee.name || invitee.email;
   const status = {
@@ -161,6 +250,31 @@ function InviteeRow({
       <StatusBadge variant={STATUS_BADGE_VARIANT[invitee.status]} icon={false}>
         {status}
       </StatusBadge>
+      {disabled ? null : (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('inviteeActionsLabel', { name })}
+              />
+            }
+          >
+            <LuEllipsisVertical className="size-4" aria-hidden />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="bottom" align="end" className="min-w-44">
+            {!isDraft && invitee.status === 'invited' ? (
+              <DropdownMenuItem onClick={onResend}>
+                {t('resendInviteAction')}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem variant="destructive" onClick={onRemove}>
+              {tShared('Remove')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </li>
   );
 }

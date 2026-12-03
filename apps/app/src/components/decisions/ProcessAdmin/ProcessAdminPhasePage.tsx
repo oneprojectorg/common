@@ -123,6 +123,7 @@ function ProcessAdminPhasePageSuspense({
           slug={slug}
           phase={phase}
           earlierPhases={phases.slice(0, index)}
+          otherPhases={phases.filter((_, position) => position !== index)}
           processInstanceId={processInstanceId}
           reviewsConfig={instanceData.config}
           isDraft={isDraft}
@@ -149,6 +150,7 @@ function PhaseEditor({
   slug,
   phase,
   earlierPhases,
+  otherPhases,
   processInstanceId,
   reviewsConfig,
   isDraft,
@@ -158,6 +160,7 @@ function PhaseEditor({
   slug: string;
   phase: DecisionPhase;
   earlierPhases: DecisionPhase[];
+  otherPhases: DecisionPhase[];
   processInstanceId: string;
   reviewsConfig: ReviewsConfig;
   isDraft: boolean;
@@ -301,10 +304,9 @@ function PhaseEditor({
               <PhasePeopleCard
                 kind={kind}
                 isDraft={isDraft}
-                isInviteOnly={people.isInviteOnly}
-                invitees={people.invitees}
+                people={people}
+                otherPhases={otherPhases}
                 disabled={!canEdit}
-                onMakeInviteOnly={() => people.setInviteOnly(true)}
               />
             )}
           </TabsContent>
