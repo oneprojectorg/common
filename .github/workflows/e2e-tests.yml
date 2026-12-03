@@ -7,8 +7,10 @@ on:
   pull_request_target:
   workflow_dispatch:
 
+# Keyed by PR number: a fork can name its branch after one of ours, and a
+# branch-name key would let it cancel our runs.
 concurrency:
-  group: e2e-${{ github.head_ref || github.run_id }}
+  group: e2e-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -20,7 +22,9 @@ jobs:
     # Fork PRs route through the `fork-ci` environment so a maintainer must
     # approve before `secrets.TIPTAP_PRO_TOKEN` is materialised on the runner.
     # Internal PRs (and pushes) evaluate to an empty string and skip the gate.
-    environment: ${{ github.event.pull_request.head.repo.fork == true && 'fork-ci' || '' }}
+    # Compared by name: the fork flag is null once the fork is deleted, which
+    # would skip the gate.
+    environment: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && 'fork-ci' || '' }}
 
     env:
       NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:56321
@@ -38,13 +42,14 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: '.nvmrc'
 
@@ -52,7 +57,7 @@ jobs:
         run: corepack enable
 
       - name: Install pnpm
-        run: corepack prepare pnpm@latest --activate
+        run: corepack install
 
       # Runner config, not the checked-out .npmrc: these jobs check out the PR's
       # head, so that file is PR-authored and must not be handed the token.
@@ -69,8 +74,11 @@ jobs:
         run: |
           echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
 
-      - name: Setup pnpm cache
-        uses: actions/cache@v4
+      # Fork runs restore but never save: dev's runs restore these caches, so a
+      # fork's code must not write one.
+      - name: Restore pnpm cache
+        id: pnpm-store
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
           key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -80,11 +88,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Save pnpm cache
+        if: (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository) && steps.pnpm-store.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ steps.pnpm-store.outputs.cache-primary-key }}
+
       - name: Build E2E
         run: pnpm build:e2e
 
       - name: Upload app build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: app-build
           path: apps/app/.next/
@@ -93,7 +108,7 @@ jobs:
           retention-days: 1
 
       - name: Upload api build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: api-build
           path: apps/api/.next/
@@ -110,7 +125,9 @@ jobs:
     # Fork PRs route through the `fork-ci` environment so a maintainer must
     # approve before `secrets.TIPTAP_PRO_TOKEN` is materialised on the runner.
     # Internal PRs (and pushes) evaluate to an empty string and skip the gate.
-    environment: ${{ github.event.pull_request.head.repo.fork == true && 'fork-ci' || '' }}
+    # Compared by name: the fork flag is null once the fork is deleted, which
+    # would skip the gate.
+    environment: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && 'fork-ci' || '' }}
 
     strategy:
       fail-fast: false
@@ -138,13 +155,14 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: '.nvmrc'
 
@@ -152,7 +170,7 @@ jobs:
         run: corepack enable
 
       - name: Install pnpm
-        run: corepack prepare pnpm@latest --activate
+        run: corepack install
 
       # Runner config, not the checked-out .npmrc: these jobs check out the PR's
       # head, so that file is PR-authored and must not be handed the token.
@@ -169,8 +187,11 @@ jobs:
         run: |
           echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
 
-      - name: Setup pnpm cache
-        uses: actions/cache@v4
+      # Fork runs restore but never save: dev's runs restore these caches, so a
+      # fork's code must not write one.
+      - name: Restore pnpm cache
+        id: pnpm-store
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
           key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -179,6 +200,13 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Save pnpm cache
+        if: (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository) && steps.pnpm-store.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ steps.pnpm-store.outputs.cache-primary-key }}
 
       # Start Supabase before the build artifacts land, so no downloaded file
       # can stand in for the CLI it runs (CodeQL: artifact poisoning).
@@ -215,13 +243,13 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Download app build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: app-build
           path: apps/app/.next/
 
       - name: Download api build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: api-build
           path: apps/api/.next/
@@ -232,8 +260,8 @@ jobs:
           PLAYWRIGHT_VERSION=$(pnpm -C ./tests/e2e exec playwright --version | head -n1 | awk '{print $2}')
           echo "version=${PLAYWRIGHT_VERSION}" >> $GITHUB_OUTPUT
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
+      - name: Restore Playwright browsers
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
@@ -242,6 +270,13 @@ jobs:
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm -C ./tests/e2e exec playwright install --with-deps chromium
+
+      - name: Save Playwright browsers
+        if: (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository) && steps.playwright-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
 
       - name: Install Playwright system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
@@ -264,7 +299,7 @@ jobs:
         run: pnpm -C ./tests/e2e exec playwright test --project=e2e --shard=${{ matrix.shard }}/2 --reporter=blob
 
       - name: Upload Playwright blob report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() && !cancelled() }}
         with:
           name: blob-report-${{ matrix.shard }}
@@ -281,12 +316,12 @@ jobs:
       # merge-reports only stitches together blob artifacts; it must not run
       # fork code, so it stays on the base ref (no PR head checkout).
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: '.nvmrc'
 
@@ -294,10 +329,10 @@ jobs:
         run: corepack enable
 
       - name: Install pnpm
-        run: corepack prepare pnpm@latest --activate
+        run: corepack install
 
       - name: Download blob reports
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: all-blob-reports
           pattern: blob-report-*
@@ -319,7 +354,7 @@ jobs:
 
       - name: Upload Playwright report
         if: steps.blob-reports.outputs.found == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-report
           path: tests/e2e/playwright-report/
@@ -342,7 +377,9 @@ jobs:
     # Fork PRs route through the `fork-ci` environment so a maintainer must
     # approve before `secrets.TIPTAP_PRO_TOKEN` is materialised on the runner.
     # Internal PRs (and pushes) evaluate to an empty string and skip the gate.
-    environment: ${{ github.event.pull_request.head.repo.fork == true && 'fork-ci' || '' }}
+    # Compared by name: the fork flag is null once the fork is deleted, which
+    # would skip the gate.
+    environment: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name != github.repository && 'fork-ci' || '' }}
 
     env:
       # E2E Supabase instance environment variables (port 56xxx)
@@ -365,13 +402,14 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: '.nvmrc'
 
@@ -379,7 +417,7 @@ jobs:
         run: corepack enable
 
       - name: Install pnpm
-        run: corepack prepare pnpm@latest --activate
+        run: corepack install
 
       # Runner config, not the checked-out .npmrc: these jobs check out the PR's
       # head, so that file is PR-authored and must not be handed the token.
@@ -396,8 +434,11 @@ jobs:
         run: |
           echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
 
-      - name: Setup pnpm cache
-        uses: actions/cache@v4
+      # Fork runs restore but never save: dev's runs restore these caches, so a
+      # fork's code must not write one.
+      - name: Restore pnpm cache
+        id: pnpm-store
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
           key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -406,6 +447,13 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Save pnpm cache
+        if: (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository) && steps.pnpm-store.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ steps.pnpm-store.outputs.cache-primary-key }}
 
       # Start Supabase before the build artifacts land, so no downloaded file
       # can stand in for the CLI it runs (CodeQL: artifact poisoning).
@@ -442,13 +490,13 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Download app build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: app-build
           path: apps/app/.next/
 
       - name: Download api build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: api-build
           path: apps/api/.next/
@@ -459,8 +507,8 @@ jobs:
           PLAYWRIGHT_VERSION=$(pnpm -C ./tests/e2e exec playwright --version | head -n1 | awk '{print $2}')
           echo "version=${PLAYWRIGHT_VERSION}" >> $GITHUB_OUTPUT
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
+      - name: Restore Playwright browsers
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
@@ -469,6 +517,13 @@ jobs:
       - name: Install Playwright browsers
         if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm -C ./tests/e2e exec playwright install --with-deps chromium
+
+      - name: Save Playwright browsers
+        if: (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository) && steps.playwright-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
 
       - name: Install Playwright system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
@@ -499,7 +554,7 @@ jobs:
 
       - name: Upload baseline report
         id: upload-report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() && !cancelled() }}
         with:
           name: a11y-baseline-report
@@ -534,14 +589,14 @@ jobs:
 
       - name: Post sticky PR comment
         if: ${{ github.event_name == 'pull_request_target' && !cancelled() && steps.a11y-diff.outputs.has-changes == 'true' }}
-        uses: marocchino/sticky-pull-request-comment@v2
+        uses: marocchino/sticky-pull-request-comment@773744901bac0e8cbb5a0dc842800d45e9b2b405 # v2.9.4
         with:
           header: a11y-baseline
           path: tests/e2e/a11y-baseline/diff.md
 
       - name: Remove sticky PR comment when no deviation
         if: ${{ github.event_name == 'pull_request_target' && !cancelled() && steps.a11y-diff.outputs.has-changes == 'false' }}
-        uses: marocchino/sticky-pull-request-comment@v2
+        uses: marocchino/sticky-pull-request-comment@773744901bac0e8cbb5a0dc842800d45e9b2b405 # v2.9.4
         with:
           header: a11y-baseline
           delete: true
