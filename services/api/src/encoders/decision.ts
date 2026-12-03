@@ -10,6 +10,7 @@ import {
   getPhaseFormSchemasInputSchema,
   instanceOptionalPhaseRefSchema,
   paginated,
+  phaseFormSchemaInputSchema,
   phaseNameInputSchema,
   phaseReviewSettingsSchema,
   proposalSchema,
@@ -657,25 +658,8 @@ export const phaseDataInputEncoder = instancePhaseDataInputEncoder
       .optional(),
   });
 
-const phaseFormSchemaEncoder =
-  phaseFormSchemasEncoder.shape.formSchemas.element;
-
 export const updatePhaseDataInputEncoder = phaseDataInputEncoder.extend({
-  // Omitted leaves the phase's form unchanged. No `id` creates the form row; an `id` changes it.
-  formSchemas: z
-    .array(
-      phaseFormSchemaEncoder.pick({ schema: true }).extend({
-        id: phaseFormSchemaEncoder.shape.id.unwrap().optional(),
-        // Omitted: a create stores the default name, an update keeps the stored one.
-        name: z
-          .string()
-          .trim()
-          .min(1)
-          .pipe(phaseFormSchemaEncoder.shape.name.unwrap())
-          .optional(),
-      }),
-    )
-    .optional(),
+  formSchemas: z.array(phaseFormSchemaInputSchema).optional(),
 });
 
 // A new phase has nothing to clear, so `null` is dropped here.

@@ -25,6 +25,7 @@ import {
 } from './phaseHelpers';
 import { writePhasesWithLock } from './phaseWrites';
 import type { PhaseOverride } from './schemas/instanceData';
+import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
 import type { ProposalTemplateSchema } from './types';
 import { PROPOSAL_TITLE_FIELD } from './utils/phaseReadiness';
 
@@ -32,17 +33,11 @@ type ClearablePhaseField = 'headline' | 'rubricTemplate' | 'proposalTemplate';
 
 const PHASE_FORM_SCHEMA_NAME = 'Proposal';
 
-type PhaseFormSchemaUpdate = {
-  id?: string;
-  name?: string;
-  schema: ProposalTemplateSchema;
-};
-
 // `null` on a clearable field deletes the stored key.
 export type PhaseDataUpdate = Omit<PhaseOverride, 'phaseId' | 'name'> &
   Pick<PhaseData, 'settingsSchema' | 'selectionPipeline'> & {
     proposalTemplate?: ProposalTemplateSchema | null;
-    formSchemas?: PhaseFormSchemaUpdate[];
+    formSchemas?: PhaseFormSchemaInput[];
   };
 
 export const updatePhase = async ({
@@ -166,8 +161,8 @@ const toPhaseDataPatch = (
 };
 
 const assertSingleValidFormSchema = (
-  formSchemaUpdates: PhaseFormSchemaUpdate[],
-): PhaseFormSchemaUpdate => {
+  formSchemaUpdates: PhaseFormSchemaInput[],
+): PhaseFormSchemaInput => {
   const [formSchema, ...others] = formSchemaUpdates;
   if (!formSchema || others.length > 0) {
     throw new ValidationError('A phase has exactly one form', {
@@ -201,7 +196,7 @@ const writePhaseFormSchema = async ({
   phaseId: string;
   processInstanceId: string;
   stored: { phases: ProcessPhaseWithProfile[]; status: string | null };
-  formSchema: PhaseFormSchemaUpdate;
+  formSchema: PhaseFormSchemaInput;
 }): Promise<string> => {
   const currentFormSchemaId = stored.phases.find(({ id }) => id === phaseId)
     ?.data.formSchemaId;
