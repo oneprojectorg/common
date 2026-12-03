@@ -51,14 +51,14 @@ export const updateUserProfile = async ({
   }
 
   // Prepare profile data
-  const profileData: any = {};
+  const profileData: Partial<typeof profiles.$inferInsert> = {};
   if (name !== undefined) profileData.name = name;
   if (bio !== undefined) profileData.bio = textOrNull(bio);
   if (email !== undefined) profileData.email = email;
   if (website !== undefined) profileData.website = website;
 
   // Prepare user data (username and title stay in users table)
-  const userData: any = {};
+  const userData: Partial<typeof users.$inferInsert> = {};
   if (username !== undefined) userData.username = username;
   if (title !== undefined) userData.title = textOrNull(title);
 
@@ -74,7 +74,7 @@ export const updateUserProfile = async ({
   } else {
     // Create new profile for user
     if (Object.keys(profileData).length > 0) {
-      const newProfile = await withUniqueProfileSlug({
+      await withUniqueProfileSlug({
         name: name || currentUser.name || 'Unnamed User',
         db: dbClient,
         write: async ({ slug, tx }) => {
@@ -93,15 +93,16 @@ export const updateUserProfile = async ({
           if (!profile) {
             throw new Error('Failed to create profile');
           }
+
+          // Link in the same transaction, or a crash strands the profile.
+          await tx
+            .update(users)
+            .set({ currentProfileId: profile.id, profileId: profile.id })
+            .where(eq(users.authUserId, user.id));
+
           return profile;
         },
       });
-
-      // Update user's profileId and currentProfileId to point to the new profile
-      await dbClient
-        .update(users)
-        .set({ currentProfileId: newProfile.id, profileId: newProfile.id })
-        .where(eq(users.authUserId, user.id));
     }
   }
 
@@ -124,13 +125,11 @@ export const updateUserProfile = async ({
       },
     });
 
-    if (updatedCurrentUser?.profile) {
+    // The legacy _query relation types the profile loosely; `in` narrows it.
+    if (updatedCurrentUser?.profile && 'id' in updatedCurrentUser.profile) {
       // Check if individual record exists
       let individualRecord = await dbClient._query.individuals.findFirst({
-        where: eq(
-          individuals.profileId,
-          (updatedCurrentUser.profile as any).id,
-        ),
+        where: eq(individuals.profileId, updatedCurrentUser.profile.id),
       });
 
       // Create individual record if it doesn't exist
@@ -138,7 +137,7 @@ export const updateUserProfile = async ({
         const [newIndividual] = await dbClient
           .insert(individuals)
           .values({
-            profileId: (updatedCurrentUser.profile as any).id,
+            profileId: updatedCurrentUser.profile.id,
           })
           .returning();
 

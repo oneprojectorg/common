@@ -1,4 +1,4 @@
-import type { DbClient } from '@op/db/client';
+import { type DbClient, db as defaultDb } from '@op/db/client';
 import { randomUUID } from 'node:crypto';
 import slugify from 'slugify';
 
@@ -20,7 +20,7 @@ export const generateUniqueProfileSlug = async ({
 
 export const withUniqueProfileSlug = async <T>({
   name,
-  db,
+  db = defaultDb,
   write,
 }: {
   name: string;
@@ -28,8 +28,7 @@ export const withUniqueProfileSlug = async <T>({
   write: (args: { slug: string; tx: DbClient }) => Promise<T>;
 }): Promise<T> => {
   const slug = await generateUniqueProfileSlug({ name });
-  if (!db) {
-    throw new Error('withUniqueProfileSlug mock requires an explicit db');
-  }
-  return write({ slug, tx: db });
+  // The salted slug cannot collide, so the mock runs the write once; the
+  // real retry path has its own integration test.
+  return db.transaction(async (tx) => write({ slug, tx }));
 };

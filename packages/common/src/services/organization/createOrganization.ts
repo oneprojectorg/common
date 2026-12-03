@@ -125,16 +125,18 @@ export const createOrganization = async ({
     }
   }
 
+  const profileName = data.name ?? 'New Organization';
+
   return db.transaction(async (tx) => {
     // Create an org profile
     const profile = await withUniqueProfileSlug({
-      name: data.name ?? 'org',
+      name: profileName,
       db: tx,
       write: async ({ slug, tx: attemptTx }) => {
         const [row] = await attemptTx
           .insert(profiles)
           .values({
-            name: data.name! ?? 'New Organization',
+            name: profileName,
             slug,
             email: data.email,
             bio: data.bio,
