@@ -1,4 +1,5 @@
 import {
+  type ProposalExportFixedFieldKey,
   type ProposalTemplateSchema,
   getProposalExportFields,
 } from '@op/common/client';
@@ -38,6 +39,16 @@ const LISTED_FIXED_FIELD_TYPES = new Map<string, ProposalExportFieldType>([
 
 const CUSTOM_FIELD_KEY_PREFIX = 'custom:';
 
+/** Checked and disabled in the field list. */
+const LOCKED_FIELD_KEYS: ReadonlySet<string> =
+  new Set<ProposalExportFixedFieldKey>(['title']);
+
+/** Sent with every chosen set, so each row of the file stays identifiable. */
+const ALWAYS_SENT_FIELD_KEYS: ProposalExportFixedFieldKey[] = [
+  'proposalId',
+  'title',
+];
+
 /**
  * The proposal fields an admin can choose for a proposals export, in file
  * order: a subset of the fixed fields, then every template field.
@@ -46,7 +57,8 @@ export function getListedProposalExportFields(
   proposalTemplate: ProposalTemplateSchema | null | undefined,
 ): ListedProposalExportField[] {
   return getProposalExportFields(proposalTemplate).flatMap(
-    ({ key, label, locked }): ListedProposalExportField[] => {
+    ({ key, label }): ListedProposalExportField[] => {
+      const locked = LOCKED_FIELD_KEYS.has(key);
       const fixedType = LISTED_FIXED_FIELD_TYPES.get(key);
       if (fixedType) {
         return [{ key, label, locked, type: fixedType }];
@@ -80,8 +92,8 @@ export function getChosenProposalExportFieldKeys({
 
 /**
  * The keys an export sends for a choice. `all` sends every field the file can
- * hold, the fields the list does not show included; `chosen` sends the chosen
- * listed fields.
+ * hold, the fields the list does not show included; `chosen` sends Proposal ID,
+ * Title and the chosen listed fields.
  */
 export function getExportedProposalFieldKeys({
   proposalTemplate,
@@ -95,8 +107,9 @@ export function getExportedProposalFieldKeys({
   if (choice === 'all') {
     return getProposalExportFields(proposalTemplate).map(({ key }) => key);
   }
-  return getChosenProposalExportFieldKeys({
+  const chosen = getChosenProposalExportFieldKeys({
     fields: getListedProposalExportFields(proposalTemplate),
     chosenKeys,
   });
+  return [...new Set<string>([...ALWAYS_SENT_FIELD_KEYS, ...chosen])];
 }

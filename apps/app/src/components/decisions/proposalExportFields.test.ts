@@ -111,13 +111,13 @@ describe('getExportedProposalFieldKeys', () => {
     ]);
   });
 
-  it('sends only the locked and chosen listed fields for chosen fields', () => {
+  it('sends Proposal ID, Title and the chosen listed fields for chosen fields', () => {
     expect(
       getExportedProposalFieldKeys({
         proposalTemplate: template,
         choice: 'chosen',
         chosenKeys: new Set(['custom:theme', 'likes']),
       }),
-    ).toEqual(['title', 'custom:theme']);
+    ).toEqual(['proposalId', 'title', 'custom:theme']);
   });
 });
