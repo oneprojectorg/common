@@ -37,40 +37,35 @@ export function useUnsavedPhases({
     return () => window.removeEventListener('beforeunload', warn);
   }, [hasUnsaved]);
 
-  const create = (
-    { kind, name }: NewPhase,
-    sortOrder: number,
-    onSuccess?: () => void,
-  ) =>
-    createPhase.mutate(
-      { instanceId, name, sortOrder, data: { rules: getPhaseKindRules(kind) } },
-      { onSuccess },
-    );
+  const toInput = ({ kind, name }: NewPhase, sortOrder: number) => ({
+    instanceId,
+    name,
+    sortOrder,
+    data: { rules: getPhaseKindRules(kind) },
+  });
 
   return {
     phases: withUnsavedPhases(phases, unsaved),
-    hasUnsaved,
+    unsavedCount: unsaved.length,
     isSaving: createPhase.isPending,
     add: (phase: NewPhase) =>
       isDraft
-        ? create(phase, getNewPhaseIndex(phases))
+        ? createPhase.mutate(toInput(phase, getNewPhaseIndex(phases)))
         : setUnsaved((current) => addUnsavedPhase(current, phase)),
     discard: () => setUnsaved([]),
-    /** Creates them one at a time, in order; a failure keeps the rest for another try. */
-    save: (onSaved: () => void) => {
+    /** Creates them one at a time, in order, and goes on after the rail unmounts; a failure keeps the rest for another try. */
+    save: async (onSaved: () => void) => {
       const firstIndex = getNewPhaseIndex(phases);
-      const saveFrom = (offset: number) => {
-        const next = unsaved[offset];
-        if (!next) {
-          onSaved();
+      for (const [offset, phase] of unsaved.entries()) {
+        try {
+          await createPhase.mutateAsync(toInput(phase, firstIndex + offset));
+        } catch {
+          // useCreatePhase reports the failure.
           return;
         }
-        create(next, firstIndex + offset, () => {
-          setUnsaved((current) => current.slice(1));
-          saveFrom(offset + 1);
-        });
-      };
-      saveFrom(0);
+        setUnsaved((current) => current.slice(1));
+      }
+      onSaved();
     },
   };
 }

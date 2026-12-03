@@ -327,7 +327,7 @@ function ProcessAdminPhaseRail({
             onClick={() => {
               if (!isEditingLaunched) {
                 setIsEditingLaunched(true);
-              } else if (edits.hasUnsaved) {
+              } else if (edits.unsavedCount > 0) {
                 setIsConfirmingDone(true);
               } else {
                 stopEditing();
@@ -372,6 +372,14 @@ function ProcessAdminPhaseRail({
           </Suspense>
         </APIErrorBoundary>
       ) : null}
+      <p
+        aria-live="polite"
+        className="text-sm text-muted-foreground empty:hidden"
+      >
+        {edits.unsavedCount > 0
+          ? t('processAdmin.unsavedPhases', { count: edits.unsavedCount })
+          : null}
+      </p>
       {canAddPhase({ status, phases, currentStateId }) &&
       (isEditing || shownPhases.length === 0) ? (
         <ProcessAdminAddPhaseMenu
@@ -391,7 +399,7 @@ function ProcessAdminPhaseRail({
           edits.discard();
           stopEditing();
         }}
-        onSave={() => edits.save(stopEditing)}
+        onSave={() => void edits.save(stopEditing)}
       />
     </section>
   );
