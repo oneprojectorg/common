@@ -675,7 +675,7 @@ function buildProposalAndSourceReviewRows({
   return [...ownRows, ...sourceRows];
 }
 
-/** Every field when `selectedKeys` is absent, else the listed and the locked ones, in file order. */
+/** Every field when `selectedKeys` is absent, else the fields it names, in file order. */
 function selectFields({
   fields,
   selectedKeys,
@@ -687,7 +687,7 @@ function selectFields({
     return fields;
   }
   const selected = new Set(selectedKeys);
-  return fields.filter((field) => field.locked || selected.has(field.key));
+  return fields.filter((field) => selected.has(field.key));
 }
 
 const toCustomFields = (
@@ -696,7 +696,7 @@ const toCustomFields = (
   customFieldColumns.map(({ key, header }) => ({
     key: toCustomFieldKey(key),
     label: header,
-    locked: false,
+    listed: true,
   }));
 
 /** The proposal's own columns: the selected fixed, template and link fields. */
@@ -774,7 +774,9 @@ export async function generateProposalsCsv({
   // Prefixed later, so source headers only need to be unique among themselves.
   const sourceCustomFieldColumns = includeSources
     ? collectCustomFieldColumns({
-        proposals: rows.flatMap((row) => row.sources.map((source) => source.proposal)),
+        proposals: rows.flatMap((row) =>
+          row.sources.map((source) => source.proposal),
+        ),
         usedHeaders: new Set(FIXED_FIELD_LABELS),
       })
     : [];

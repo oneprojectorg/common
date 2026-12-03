@@ -7,7 +7,15 @@ export * from './services/decision/schemas/reviews';
 export * from './services/decision/schemas/developSources';
 export * from './services/decision/schemas/processCategory';
 export * from './services/decision/schemas/proposalExportReviewFields';
-export { getProposalExportFields } from './services/decision/exports/getProposalExportFields';
+export {
+  getProposalExportFields,
+  getTemplateFieldKey,
+  toCustomFieldKey,
+  type ProposalExportField,
+  type ProposalExportFixedFieldKey,
+  type ProposalExportFixedFieldType,
+  type ProposalExportLinkFieldKey,
+} from './services/decision/exports/getProposalExportFields';
 export {
   phaseIdSchema,
   instanceRefSchema,

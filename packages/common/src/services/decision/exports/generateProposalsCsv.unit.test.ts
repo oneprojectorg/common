@@ -1686,35 +1686,31 @@ describe('generateProposalsCsv field selection', () => {
 
   const getHeaders = (csv: string): string[] => parseCsv(csv)[0] ?? [];
 
-  it('writes only the selected proposal columns in file order, with Proposal ID and Title', async () => {
+  it('writes only the selected proposal columns, in file order', async () => {
     const csv = await generateCsvFromRows({
       rows: [rowWithSource],
       proposalFields: ['proposalLink', 'custom:summary', 'budget'],
     });
 
     expect(getHeaders(csv)).toEqual([
-      'Proposal ID',
-      'Title',
       'Budget',
       'Proposal summary',
       'Proposal Link',
       'Review Links',
     ]);
     expect(parseSingleRow(csv)).toMatchObject({
-      'Proposal ID': 'proposal-1',
-      Title: 'Bike lanes on Main St',
       'Proposal summary': 'Paint',
       'Proposal Link': getProposalUrl('profile-1'),
     });
   });
 
-  it('writes Proposal ID and Title when the selection is empty', async () => {
+  it('writes no proposal column when the selection is empty', async () => {
     const csv = await generateCsvFromRows({
       rows: [makeRow()],
       proposalFields: [],
     });
 
-    expect(getHeaders(csv)).toEqual(['Proposal ID', 'Title', 'Review Links']);
+    expect(getHeaders(csv)).toEqual(['Review Links']);
   });
 
   it('ignores a key that matches no column of the exported proposals', async () => {
@@ -1723,12 +1719,7 @@ describe('generateProposalsCsv field selection', () => {
       proposalFields: ['custom:missing', 'code', 'Code'],
     });
 
-    expect(getHeaders(csv)).toEqual([
-      'Proposal ID',
-      'Code',
-      'Title',
-      'Review Links',
-    ]);
+    expect(getHeaders(csv)).toEqual(['Code', 'Review Links']);
   });
 
   it('writes every source column when only some proposal columns are selected', async () => {

@@ -84,16 +84,8 @@ describe('getProposalExportFields', () => {
     expect(
       fields.filter(({ key }) => key === 'code' || key === 'custom:code'),
     ).toEqual([
-      { key: 'code', label: 'Code', locked: false },
-      { key: 'custom:code', label: 'Code (code)', locked: false },
+      { key: 'code', label: 'Code', listed: false },
+      { key: 'custom:code', label: 'Code (code)', listed: true },
     ]);
-  });
-
-  it('locks only Proposal ID and Title', () => {
-    expect(
-      getProposalExportFields(template)
-        .filter(({ locked }) => locked)
-        .map(({ key }) => key),
-    ).toEqual(['proposalId', 'title']);
   });
 });
