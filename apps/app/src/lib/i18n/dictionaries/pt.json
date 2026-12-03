@@ -2186,6 +2186,8 @@
       "saveError": "Sua alteração não foi salva.",
       "addBannerAction": "Adicionar banner",
       "launchAction": "Lançar processo",
+      "launchBlockedNoPhases": "Adicione uma fase antes de lançar.",
+      "launchBlockedFirstPhase": "Termine de configurar a primeira fase antes de lançar.",
       "saveAndExitAction": "Salvar e sair",
       "draftProcessBadge": "Processo em rascunho",
       "editPhases": "Editar fases",

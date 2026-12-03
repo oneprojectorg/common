@@ -347,6 +347,11 @@ const resultsPhase = {
   name: 'Results',
   rules: {},
 };
+const launchButton = () =>
+  screen.getByRole('button', { name: 'Launch process' });
+const hintOf = (button: HTMLElement) =>
+  document.getElementById(button.getAttribute('aria-describedby') ?? '')
+    ?.textContent;
 const editorHref = (phaseSlug: string) =>
   `/en/decisions/${SLUG}/manage/phase/${phaseSlug}`;
 
@@ -859,17 +864,83 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByRole('link', { name: 'Save and exit' })).toBeNull();
   });
 
-  it('gives a draft its admins and an inert launch, not Settings', () => {
+  it('gives a draft its admins and a launch, not Settings', () => {
     seed({ status: ProcessStatus.DRAFT });
     renderOverview();
 
     expect(screen.getByRole('button', { name: 'Manage admins' })).toBeTruthy();
-    expect(
-      screen
-        .getByRole('button', { name: 'Launch process' })
-        .getAttribute('aria-disabled'),
-    ).toBe('true');
+    expect(launchButton()).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+  });
+
+  it('holds the launch of a draft with no phases and says to add one', () => {
+    seed({ status: ProcessStatus.DRAFT });
+    renderOverview();
+
+    const launch = launchButton();
+    expect(launch.getAttribute('aria-disabled')).toBe('true');
+    expect(hintOf(launch)).toBe('Add a phase before launching.');
+  });
+
+  it('holds the launch until the first phase is set up, whatever the later phases', () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, endDate: null }, votePhase],
+    });
+    renderOverview();
+
+    const launch = launchButton();
+    expect(launch.getAttribute('aria-disabled')).toBe('true');
+    expect(hintOf(launch)).toBe(
+      'Finish setting up the first phase before launching.',
+    );
+  });
+
+  it('ignores a click, Enter and Space on a held launch', async () => {
+    const user = userEvent.setup();
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, endDate: null }],
+    });
+    renderOverview();
+
+    const launch = launchButton();
+    await user.click(launch);
+    act(() => launch.focus());
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+
+    expect(document.activeElement).toBe(launch);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+  });
+
+  it('enables the launch once the first phase is set up, even with a later phase unready', () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [phase, { ...votePhase, startDate: null }],
+    });
+    renderOverview();
+
+    const launch = launchButton();
+    expect(launch.getAttribute('aria-disabled')).toBe('false');
+    expect(launch.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('enables the launch in place when a refetch makes the first phase ready', () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, startDate: null }],
+    });
+    const { rerender } = renderOverview();
+    expect(launchButton().getAttribute('aria-disabled')).toBe('true');
+    act(() => launchButton().focus());
+
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    rerender(overview());
+
+    expect(launchButton().getAttribute('aria-disabled')).toBe('false');
+    expect(document.activeElement).toBe(launchButton());
   });
 
   it('opens the admins of the process it shows', () => {
@@ -888,7 +959,7 @@ describe('ProcessAdminOverview', () => {
     renderOverview();
 
     expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Launch process' })).toBeTruthy();
+    expect(launchButton()).toBeTruthy();
   });
 
   it('gives a live process Settings, not a launch', () => {

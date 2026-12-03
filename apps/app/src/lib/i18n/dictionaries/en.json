@@ -2186,6 +2186,8 @@
       "saveError": "Your change was not saved.",
       "addBannerAction": "Add banner",
       "launchAction": "Launch process",
+      "launchBlockedNoPhases": "Add a phase before launching.",
+      "launchBlockedFirstPhase": "Finish setting up the first phase before launching.",
       "saveAndExitAction": "Save and exit",
       "draftProcessBadge": "Draft process",
       "editPhases": "Edit phases",

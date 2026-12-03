@@ -1,6 +1,6 @@
 'use client';
 
-import type { ProcessInstance } from '@op/api/encoders';
+import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { SidebarProvider } from '@op/sense/Sidebar';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import type { ReactNode } from 'react';
@@ -20,7 +20,7 @@ import { getProcessAdminStatus } from './processAdminStatus';
 
 interface AdminProcess {
   name: string;
-  instance: ProcessInstance;
+  instance: ProcessInstanceWithPhases;
 }
 
 interface ProcessAdminFrameProps {
@@ -93,7 +93,7 @@ function AppTopBar({
   );
 }
 
-function DraftTopBar({ instance }: { instance: ProcessInstance }) {
+function DraftTopBar({ instance }: { instance: ProcessInstanceWithPhases }) {
   const t = useTranslations('decisions.processAdmin');
 
   return (
@@ -111,7 +111,7 @@ function DraftTopBar({ instance }: { instance: ProcessInstance }) {
           {instance.profileId ? (
             <ProcessAdminsDialog profileId={instance.profileId} />
           ) : null}
-          <ProcessAdminLaunchButton />
+          <ProcessAdminLaunchButton instance={instance} />
         </div>
       </div>
     </header>

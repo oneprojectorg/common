@@ -2186,6 +2186,8 @@
       "saveError": "Isbeddelkaaga lama kaydin.",
       "addBannerAction": "Ku dar bandhig",
       "launchAction": "Billow habraaca",
+      "launchBlockedNoPhases": "Ku dar weji ka hor intaadan bilaabin.",
+      "launchBlockedFirstPhase": "Dhammee diyaarinta wejiga koowaad ka hor intaadan bilaabin.",
       "saveAndExitAction": "Kaydi oo ka bax",
       "draftProcessBadge": "Habraac qabyo ah",
       "editPhases": "Wax ka bedel wejiyada",

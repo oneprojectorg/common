@@ -2186,6 +2186,8 @@
       "saveError": "A módosítás nem lett mentve.",
       "addBannerAction": "Banner hozzáadása",
       "launchAction": "Folyamat indítása",
+      "launchBlockedNoPhases": "Indítás előtt adj hozzá egy fázist.",
+      "launchBlockedFirstPhase": "Indítás előtt fejezd be az első fázis beállítását.",
       "saveAndExitAction": "Mentés és kilépés",
       "draftProcessBadge": "Folyamatpiszkozat",
       "editPhases": "Szerkesztés: fázisok",

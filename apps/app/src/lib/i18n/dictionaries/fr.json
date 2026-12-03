@@ -2186,6 +2186,8 @@
       "saveError": "Votre modification n’a pas été enregistrée.",
       "addBannerAction": "Ajouter une bannière",
       "launchAction": "Lancer le processus",
+      "launchBlockedNoPhases": "Ajoutez une phase avant le lancement.",
+      "launchBlockedFirstPhase": "Terminez la configuration de la première phase avant le lancement.",
       "saveAndExitAction": "Enregistrer et quitter",
       "draftProcessBadge": "Processus en brouillon",
       "editPhases": "Modifier les phases",

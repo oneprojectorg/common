@@ -1,44 +1,64 @@
 'use client';
 
+import type { ProcessInstanceWithPhases } from '@op/api/encoders';
+import { isPhaseReady } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
 import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-// Untranslated on purpose: temporary copy until the launch milestone ships.
-const LAUNCH_UNAVAILABLE_HINT =
-  'Launching from this page is not available yet. Launch from the editor.';
-
-/**
- * The draft bar's launch control. Launching from this page lands with the
- * launch milestone; until then the button stays visible, inert and explained,
- * to pointer users by tooltip and to everyone else by its description.
- */
-export function ProcessAdminLaunchButton() {
+export function ProcessAdminLaunchButton({
+  instance,
+}: {
+  instance: ProcessInstanceWithPhases;
+}) {
   const t = useTranslations('decisions.processAdmin');
   const hintId = useId();
+  const blocker = getLaunchBlocker(instance);
+  const hint = blocker === null ? null : t(blocker);
 
+  // Focusable while disabled, so the tooltip stays reachable by hover and keyboard.
   return (
     <>
-      <Tooltip>
+      <Tooltip disabled={hint === null}>
         <TooltipTrigger
           render={
             <Button
-              aria-disabled
-              aria-describedby={hintId}
-              className="cursor-not-allowed opacity-50"
-              onClick={(event) => event.preventDefault()}
+              disabled={hint !== null}
+              focusableWhenDisabled
+              aria-describedby={hint === null ? undefined : hintId}
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             />
           }
         >
           {t('launchAction')}
         </TooltipTrigger>
-        <TooltipContent>{LAUNCH_UNAVAILABLE_HINT}</TooltipContent>
+        {hint === null ? null : <TooltipContent>{hint}</TooltipContent>}
       </Tooltip>
-      <span id={hintId} className="sr-only">
-        {LAUNCH_UNAVAILABLE_HINT}
-      </span>
+      {hint === null ? null : (
+        <span id={hintId} className="sr-only">
+          {hint}
+        </span>
+      )}
     </>
   );
+}
+
+function getLaunchBlocker({
+  phases,
+  instanceData,
+}: ProcessInstanceWithPhases):
+  | 'launchBlockedNoPhases'
+  | 'launchBlockedFirstPhase'
+  | null {
+  const [firstPhase] = phases;
+
+  if (!firstPhase) {
+    return 'launchBlockedNoPhases';
+  }
+
+  return isPhaseReady({ phase: firstPhase, decision: instanceData })
+    ? null
+    : 'launchBlockedFirstPhase';
 }
