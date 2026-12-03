@@ -3,6 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import { ProposalStatus } from '@op/api/encoders';
+import type { ProposalExportReviewField } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import { toast } from '@op/sense/Toast';
@@ -28,6 +29,10 @@ export interface ExportProposalsButtonProps {
    * own visibility counts it.
    */
   isListEmpty?: boolean;
+  /** Rubric fields the file adds as review answer columns. Omit for every rubric field. */
+  reviewFields?: ProposalExportReviewField[];
+  /** Translated label of the idle button. Omit for "Export all". */
+  label?: string;
 }
 
 /**
@@ -264,6 +269,8 @@ const CompletedExportAction = ({
 const ExportProposalsButtonContent = ({
   processInstanceId,
   isListEmpty = false,
+  reviewFields,
+  label,
 }: ExportProposalsButtonProps) => {
   const t = useTranslations();
 
@@ -474,14 +481,17 @@ const ExportProposalsButtonContent = ({
           startExport.mutate({
             processInstanceId,
             format: 'csv',
+            reviewFields,
           })
         }
       >
         <LuArrowDownToLine aria-hidden />
-        {/* Named for what it covers, not for where it sits. The control lives in
-          the filter bar and no longer follows it, so a bare "Export" beside an
-          active filter would read as exporting that selection. */}
-        {isRunning ? runningLabel : t('decisions.proposals.exportAllAction')}
+        {/* The default names what the export covers: a bare "Export" beside an
+          active filter would read as exporting that selection. A caller that
+          passes its own label owns that meaning. */}
+        {isRunning
+          ? runningLabel
+          : (label ?? t('decisions.proposals.exportAllAction'))}
       </Button>
     </>
   );

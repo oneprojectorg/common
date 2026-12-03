@@ -5,9 +5,15 @@ import {
   decisionsVoteSubmissions,
   proposals,
 } from '@op/db/schema';
+import { logger } from '@op/logging';
 import { checkPermission, permission } from 'access-zones';
-import { count as countFn } from 'drizzle-orm';
+import { type SQL, count as countFn } from 'drizzle-orm';
 
+import {
+  DEFAULT_MONEY_CURRENCY,
+  type MoneyAmount,
+  isValidCurrencyCode,
+} from '../../money';
 import {
   PAGE_LIMIT,
   decodeCursor,
@@ -80,6 +86,7 @@ export interface ListProposalsInput {
    * are formally published (gate prevents live-tally exposure during voting).
    */
   includeVoteCounts?: boolean;
+  includeBudgetTotal?: boolean;
   /**
    * Internal override: also return the full `documentContent` fragments per
    * row. Not exposed on the tRPC schema — list reads ship the precomputed
@@ -130,6 +137,7 @@ export const listProposals = async ({
   const emptyResult = {
     items: [],
     total: 0,
+    budgetTotal: null,
     canManageProposals,
     next: null,
   };
@@ -187,7 +195,7 @@ export const listProposals = async ({
       AND ${decisionsVoteSubmissions.processInstanceId} = ${input.processInstanceId}
     )`;
 
-  const [rawProposalList, countResult] = await Promise.all([
+  const [rawProposalList, totals] = await Promise.all([
     db.query.proposals.findMany({
       // Cursor lives only on the data query so `total` stays the full count.
       // `votes` sorts by a computed aggregate, so it can't keyset (never paginated).
@@ -253,13 +261,12 @@ export const listProposals = async ({
     }),
     // Count uses the same builder against the schema table, producing
     // unaliased SQL that matches the FROM clause here.
-    db
-      .select({ count: countFn() })
-      .from(proposals)
-      .where(buildWhereClause(proposals)),
+    getListTotals({
+      where: buildWhereClause(proposals),
+      processInstanceId,
+      includeBudgetTotal: input.includeBudgetTotal === true,
+    }),
   ]);
-
-  const count = countResult[0]?.count || 0;
 
   const hasMore = rawProposalList.length > limit;
   const proposalList = hasMore
@@ -414,11 +421,76 @@ export const listProposals = async ({
 
   return {
     items: proposalsWithCounts,
-    total: Number(count),
+    total: totals.total,
+    budgetTotal: totals.budgetTotal,
     canManageProposals,
     next,
   };
 };
+
+async function getListTotals({
+  where,
+  processInstanceId,
+  includeBudgetTotal,
+}: {
+  where: SQL;
+  processInstanceId: string;
+  includeBudgetTotal: boolean;
+}): Promise<{ total: number; budgetTotal: MoneyAmount | null }> {
+  if (!includeBudgetTotal) {
+    const [row] = await db
+      .select({ count: countFn() })
+      .from(proposals)
+      .where(where);
+    return { total: Number(row?.count ?? 0), budgetTotal: null };
+  }
+
+  const { amount, currency } = getStoredBudgetColumns();
+  const [row] = await db
+    .select({
+      count: countFn(),
+      amount: sql<string | null>`sum(${amount})`,
+      minCurrency: sql<string | null>`min(${currency})`,
+      maxCurrency: sql<string | null>`max(${currency})`,
+    })
+    .from(proposals)
+    .where(where);
+
+  const total = Number(row?.count ?? 0);
+  if (!row || row.amount == null || row.minCurrency == null) {
+    return { total, budgetTotal: null };
+  }
+  if (row.minCurrency !== row.maxCurrency) {
+    logger.warn('Proposal budgets cannot be summed', {
+      processInstanceId,
+      reason: 'mixed-currencies',
+    });
+    return { total, budgetTotal: null };
+  }
+  if (!isValidCurrencyCode(row.minCurrency)) {
+    logger.warn('Proposal budgets cannot be summed', {
+      processInstanceId,
+      reason: 'invalid-currency',
+    });
+    return { total, budgetTotal: null };
+  }
+  return {
+    total,
+    budgetTotal: { amount: Number(row.amount), currency: row.minCurrency },
+  };
+}
+
+// Casts run only after `jsonb_typeof` or the pattern accepts the value, so stored data cannot fail the list.
+function getStoredBudgetColumns(): { amount: SQL; currency: SQL } {
+  const budget = sql`${proposals.proposalData}->'budget'`;
+  const isCanonical = sql`jsonb_typeof(${budget}->'amount') = 'number' AND jsonb_typeof(${budget}->'currency') = 'string'`;
+  const isLegacy = sql`(jsonb_typeof(${budget}) = 'number' OR (jsonb_typeof(${budget}) = 'string' AND btrim(${budget} #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$'))`;
+
+  return {
+    amount: sql`CASE WHEN ${isCanonical} THEN (${budget}->>'amount')::numeric WHEN ${isLegacy} THEN btrim(${budget} #>> '{}')::numeric END`,
+    currency: sql`CASE WHEN ${isCanonical} THEN upper(btrim(${budget}->>'currency')) WHEN ${isLegacy} THEN ${DEFAULT_MONEY_CURRENCY}::text END`,
+  };
+}
 
 /**
  * Where a left-behind row can advance to. The rules past the row's own status

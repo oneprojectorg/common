@@ -10,3 +10,6 @@ cached once per worker, and `setup.ts` only points `vi.mock` at them.
 - A test that reads `mock.calls` must be `it.sequential`. A concurrent
   sibling's `beforeEach` runs `vi.clearAllMocks()` mid-test and erases the
   history; filtering by an owned id guards contamination, not erasure.
+- `posthog.ts` holds `mockGetAllFlags`, which the `@op/analytics/client` stub
+  answers. A one-shot `mockRejectedValueOnce` must be consumed in its own
+  test, or the queued rejection leaks into the next case.

@@ -7,6 +7,7 @@ import { ProposalStatus, Visibility } from '@op/api/encoders';
 import {
   type Proposal,
   type ProposalSelection,
+  getTemplateBudgetCurrency,
   normalizeProposalCategories,
   parseTranslatedMeta,
 } from '@op/common/client';
@@ -211,6 +212,8 @@ export function ProposalPreview({
                           ? getAllocatedAmount({
                               allocated: selection.allocated,
                               budget,
+                              processCurrency:
+                                getTemplateBudgetCurrency(proposalTemplate),
                             })
                           : budget
                       }

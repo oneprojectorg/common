@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { getProcessBudget, templateCollectsBudget } from './templateBudget';
+import {
+  getProcessBudget,
+  getTemplateBudgetCurrency,
+  templateCollectsBudget,
+} from './templateBudget';
 import type { ProposalTemplateSchema } from './types';
 
 describe('templateCollectsBudget', () => {
@@ -20,6 +24,43 @@ describe('templateCollectsBudget', () => {
     expect(templateCollectsBudget(null)).toBe(false);
     expect(templateCollectsBudget(undefined)).toBe(false);
     expect(templateCollectsBudget({ type: 'object' })).toBe(false);
+  });
+});
+
+describe('getTemplateBudgetCurrency', () => {
+  it("returns the budget field's currency", () => {
+    const template: ProposalTemplateSchema = {
+      type: 'object',
+      properties: {
+        budget: {
+          type: 'object',
+          'x-format': 'money',
+          properties: {
+            amount: { type: 'number' },
+            currency: { type: 'string', default: 'EUR' },
+          },
+        },
+      },
+    };
+
+    expect(getTemplateBudgetCurrency(template)).toBe('EUR');
+  });
+
+  it('falls back to the default without a budget field or a valid code', () => {
+    expect(getTemplateBudgetCurrency(null)).toBe('USD');
+    expect(getTemplateBudgetCurrency({ type: 'object' })).toBe('USD');
+    expect(
+      getTemplateBudgetCurrency({
+        type: 'object',
+        properties: {
+          budget: {
+            type: 'object',
+            'x-format': 'money',
+            properties: { currency: { type: 'string', default: 'nope' } },
+          },
+        },
+      }),
+    ).toBe('USD');
   });
 });
 

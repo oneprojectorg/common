@@ -2,12 +2,8 @@ import { logger } from '@op/logging';
 import { type AmountUnit, amountUnitSchema } from '@op/types/amountUnit';
 import { z } from 'zod';
 
-import {
-  DEFAULT_MONEY_CURRENCY,
-  getCurrencySymbol,
-  isValidCurrencyCode,
-} from '../../money';
-import { getMoneyFieldCurrency, isMoneyFieldSchema } from './rubric/money';
+import { getCurrencySymbol, isValidCurrencyCode } from '../../money';
+import { isMoneyFieldSchema, resolveMoneyFieldCurrency } from './rubric/money';
 import type { XFormatPropertySchema } from './types';
 
 const unitAmountValueSchema = z.union([
@@ -76,7 +72,7 @@ export function getFieldUnit(
   if (isMoneyFieldSchema(schema)) {
     return {
       kind: 'currency',
-      code: getMoneyFieldCurrency(schema) ?? DEFAULT_MONEY_CURRENCY,
+      code: resolveMoneyFieldCurrency(schema),
     };
   }
 

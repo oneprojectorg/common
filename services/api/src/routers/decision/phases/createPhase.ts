@@ -1,4 +1,4 @@
-import { createPhase } from '@op/common';
+import { Channels, createPhase } from '@op/common';
 import { phaseNameInputSchema } from '@op/common/client';
 import { z } from 'zod';
 
@@ -35,6 +35,10 @@ export const createPhaseRouter = router({
         sortOrder: input.sortOrder,
         data: input.data,
       });
+
+      ctx.registerMutationChannels([
+        Channels.decisionInstance(phase.processInstanceId),
+      ]);
 
       return createPhaseOutputSchema.parse({
         id: phase.id,

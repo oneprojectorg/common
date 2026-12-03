@@ -5,10 +5,11 @@ import {
 import type {
   PhaseReviewSettings,
   PhaseRules,
+  ResultsDisplay,
   ReviewsPolicy,
   VoterEnrolmentRule,
 } from '../schemas/types';
-import { assertInstancePhase } from './instance';
+import { assertInstancePhase, getPhasesOf } from './instance';
 import { type PhaseSource, getPreviousPhases } from './phaseOrder';
 
 /**
@@ -64,6 +65,12 @@ export function canEditProposals(phase: {
   rules?: { proposals?: { edit?: boolean } };
 }): boolean {
   return phase.rules?.proposals?.edit ?? false;
+}
+
+export function getResultsDisplay(phase: {
+  rules?: Pick<PhaseRules, 'results'>;
+}): ResultsDisplay {
+  return phase.rules?.results?.display ?? 'full';
 }
 
 /** Voting happens in this phase. */
@@ -225,6 +232,30 @@ export function getPreviousReviewPhases<Phase extends ReviewPhase>(
   phaseId: string,
 ): Phase[] {
   return getPreviousPhases(source, phaseId).filter(isReviewPhase);
+}
+
+/**
+ * The most recent review phase at or before the current phase: review
+ * assignments stay pinned to their review phase after the instance advances.
+ * Falls back to the current phase when no review phase precedes it.
+ */
+export function resolveReviewPhaseId(instance: {
+  currentStateId: string | null;
+  phases?: readonly ReviewPhase[];
+  instanceData?: { phases?: readonly ReviewPhase[] } | null;
+}): string | undefined {
+  const phases = getPhasesOf(instance);
+  const currentIndex = phases.findIndex(
+    (phase) => phase.phaseId === instance.currentStateId,
+  );
+  const startIndex = currentIndex === -1 ? phases.length - 1 : currentIndex;
+  for (let i = startIndex; i >= 0; i--) {
+    const phase = phases[i];
+    if (phase && isReviewPhase(phase)) {
+      return phase.phaseId;
+    }
+  }
+  return instance.currentStateId ?? undefined;
 }
 
 function reviewSettingsFromPhase(

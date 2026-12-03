@@ -60,24 +60,46 @@ const HeaderActions = () => {
     <ClientOnly>
       {user && <CreateMenu />}
       <LocaleChooser />
-      {user && (
-        <ErrorBoundary
-          fallback={
-            <div className="size-10 rounded-full border bg-white shadow" />
-          }
-        >
-          <Suspense
-            fallback={
-              <Skeleton className="size-10 rounded-full border bg-white shadow" />
-            }
-          >
-            <UserAvatarMenu />
-          </Suspense>
-        </ErrorBoundary>
-      )}
+      {user && <HeaderAccountMenu />}
     </ClientOnly>
   );
 };
+
+/** The app menu trigger and the logo home. Needs a `SidebarProvider` above it. */
+export const HeaderStart = ({ className }: { className?: string }) => {
+  const t = useTranslations();
+
+  return (
+    <div className={cn('flex items-center gap-3', className)}>
+      <SidebarTrigger
+        aria-label={t('shell.toggleSidebarLabel')}
+        className="size-8 rounded-lg md:size-11"
+      >
+        <LuAlignJustify className="size-4" />
+      </SidebarTrigger>
+      <Link href="/" aria-label={t('Home')}>
+        <CommonLogo />
+      </Link>
+    </div>
+  );
+};
+
+/** The signed-in account menu with its loading and error placeholders. */
+export const HeaderAccountMenu = () => (
+  <ErrorBoundary
+    fallback={
+      <div className="size-10 rounded-full border bg-background shadow" />
+    }
+  >
+    <Suspense
+      fallback={
+        <Skeleton className="size-10 rounded-full border bg-background shadow" />
+      }
+    >
+      <UserAvatarMenu />
+    </Suspense>
+  </ErrorBoundary>
+);
 
 /**
  * One responsive header for desktop and mobile. Rendered once (not a
@@ -94,22 +116,7 @@ export const SiteHeader = () => {
 
   return (
     <header className="relative z-20 flex h-auto w-full items-center justify-between gap-3 border-b border-border bg-background px-4 py-2 md:grid md:grid-cols-[1fr_auto_1fr] md:px-6">
-      <div
-        className={cn(
-          'flex items-center gap-3',
-          isMobileSearchExpanded && 'hidden',
-        )}
-      >
-        <SidebarTrigger
-          aria-label={t('shell.toggleSidebarLabel')}
-          className="size-8 rounded-lg md:size-11"
-        >
-          <LuAlignJustify className="size-4" />
-        </SidebarTrigger>
-        <Link href="/" aria-label={t('Home')}>
-          <CommonLogo />
-        </Link>
-      </div>
+      <HeaderStart className={cn(isMobileSearchExpanded && 'hidden')} />
 
       <ErrorBoundary fallback={<Skeleton className="h-11 w-96" />}>
         <div

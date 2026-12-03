@@ -34,11 +34,15 @@ const renderFooter = ({
   phaseId,
   awardsAmounts,
   processBudget,
+  currency = 'USD',
+  awardProposal = proposal,
 }: {
   /** Unique per test: the draft hooks cache snapshots per key module-wide. */
   phaseId: string;
   awardsAmounts: boolean;
   processBudget?: number;
+  currency?: string;
+  awardProposal?: AwardProposal;
 }) => {
   const user = userEvent.setup();
   render(
@@ -47,10 +51,11 @@ const renderFooter = ({
         instanceId={INSTANCE}
         phaseId={phaseId}
         visitId={null}
-        proposal={proposal}
+        proposal={awardProposal}
         proposalTitle="Solar roof"
         awardsAmounts={awardsAmounts}
         processBudget={processBudget}
+        currency={currency}
       />
     </NextIntlClientProvider>,
   );
@@ -84,6 +89,22 @@ describe('ReviewSummaryAdvanceFooter', () => {
     // Then the edit lands in the shared award draft, keyed like the
     // selection table's `useManualAwardDraft(instanceId, previousPhaseId)`.
     expect(readDraft(awardsKey('phase-award-edit'))).toEqual({ solar: 3000 });
+  });
+
+  it('prices the award of a proposal with no budget in the process currency', () => {
+    // Given a EUR process and a proposal that asked for no budget.
+    renderFooter({
+      phaseId: 'phase-award-currency',
+      awardsAmounts: true,
+      currency: 'EUR',
+      awardProposal: {
+        ...proposal,
+        proposalData: { ...proposal.proposalData, budget: undefined },
+      },
+    });
+
+    // Then the award is entered in euros, as the selection table has it.
+    expect(screen.getByText('€')).toBeTruthy();
   });
 
   it('advances the proposal into the draft the selection table reads', async () => {

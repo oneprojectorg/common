@@ -33,7 +33,11 @@ const MAX_SIDEBAR_DECISIONS = 3;
 
 const ACTIVE_DECISIONS_LIST_ID = 'sidebar-active-decisions';
 
-export const SidebarNav = () => {
+export const SidebarNav = ({
+  borderless = false,
+}: {
+  borderless?: boolean;
+}) => {
   const t = useTranslations();
   const pathname = usePathname();
   // The Sidebar positions itself with physical left/right, so the side has to
@@ -46,7 +50,8 @@ export const SidebarNav = () => {
     <Sidebar
       side={isRtl ? 'right' : 'left'}
       collapsible="offcanvas"
-      className="top-(--header-height) h-[calc(100svh-var(--header-height))]! border-none"
+      borderless={borderless}
+      className="top-(--header-height) h-[calc(100svh-var(--header-height))]!"
     >
       <SidebarContent className="gap-4 overscroll-contain ps-6 pe-4 pt-4 pb-8">
         <SidebarGroup className="p-0">

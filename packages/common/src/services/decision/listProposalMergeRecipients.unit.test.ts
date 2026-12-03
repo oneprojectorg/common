@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Boundary mock: drive the two reads and the recipient lookup, assert the
 // filtering rules.
+vi.mock('../user/notificationPreferences', () => ({
+  // Pass-through: preference filtering has its own integration tests.
+  filterByNotificationPreference: vi.fn(
+    async ({ recipients }: { recipients: Array<unknown> }) => recipients,
+  ),
+}));
+
 vi.mock('@op/db/client', () => ({
   db: {
     query: {

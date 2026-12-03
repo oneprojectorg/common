@@ -1,9 +1,10 @@
 'use client';
 
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { formatCurrency } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
 import { ProposalStatus } from '@op/api/encoders';
-import { type Proposal, nextCursor } from '@op/common/client';
+import { type MoneyAmount, type Proposal, nextCursor } from '@op/common/client';
 import { useDebounce, useInfiniteScroll } from '@op/hooks';
 import {
   Empty,
@@ -12,12 +13,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@op/sense/Empty';
+import { Header2 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Table, TableCell, TableRowHeader } from '@op/sense/Table';
 import { cn } from '@op/sense/lib/utils';
 import {
   type ReactNode,
+  Suspense,
   createContext,
   useCallback,
   useContext,
@@ -111,6 +114,7 @@ export function useDevelopEntries() {
         categoryId: query.categoryId,
         status: ProposalStatus.SUBMITTED,
         limit: PROPOSALS_PAGE_LIMIT,
+        includeBudgetTotal: true,
       },
       { getNextPageParam: nextCursor },
     );
@@ -124,10 +128,83 @@ export function useDevelopEntries() {
   return {
     entries,
     total: data.pages[0]?.total ?? 0,
+    budgetTotal: data.pages[0]?.budgetTotal ?? null,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
   };
+}
+
+export function DevelopEntriesCount() {
+  return (
+    // Outside Suspense so the live region exists before the count changes.
+    <div role="status" aria-live="polite">
+      <APIErrorBoundary fallbacks={{ default: () => null }}>
+        <Suspense fallback={<Skeleton aria-hidden className="h-7 w-40" />}>
+          <DevelopEntriesCountSuspense />
+        </Suspense>
+      </APIErrorBoundary>
+    </div>
+  );
+}
+
+function DevelopEntriesCountSuspense() {
+  const t = useTranslations('decisions.develop');
+  const { processInstanceId, phaseId } = useDevelopEntriesContext().meta.query;
+  const [{ total: unfilteredTotal }] =
+    trpc.decision.listProposals.useSuspenseQuery({
+      processInstanceId,
+      phaseId,
+      status: ProposalStatus.SUBMITTED,
+      limit: 1,
+    });
+  const { total: count, budgetTotal } = useDevelopEntries();
+  const budget = getBudgetText(budgetTotal);
+
+  const isNarrowed = count < unfilteredTotal;
+
+  if (!isNarrowed) {
+    return (
+      <Header2 className="text-title font-normal">
+        {budget === null
+          ? t('entriesCount', { count })
+          : t.rich('entriesCountWithBudget', {
+              count,
+              budget,
+              bdi: (chunks) => <bdi>{chunks}</bdi>,
+            })}
+      </Header2>
+    );
+  }
+
+  if (budget === null) {
+    return (
+      <span className="flex items-baseline gap-1">
+        <Header2 className="text-title font-normal">{count}</Header2>
+        <span className="text-base text-muted-foreground">
+          {t('ofTotalEntries', { total: unfilteredTotal })}
+        </span>
+      </span>
+    );
+  }
+
+  return (
+    <span className="flex items-baseline gap-1">
+      <Header2 className="text-title font-normal">{count}</Header2>
+      <span className="sr-only">
+        {t('ofTotalEntriesWithBudget', { total: unfilteredTotal, budget })}
+      </span>
+      <span aria-hidden className="text-base text-muted-foreground">
+        {t('ofTotalEntries', { total: unfilteredTotal })}
+      </span>
+      <span aria-hidden className="text-base text-muted-foreground">
+        ·
+      </span>
+      <span aria-hidden className="text-base">
+        <bdi>{budget}</bdi>
+      </span>
+    </span>
+  );
 }
 
 export function useDevelopEntriesNarrowed() {
@@ -326,4 +403,11 @@ function useDevelopEntriesContext() {
     throw new Error('Develop entries parts need a DevelopEntriesProvider');
   }
   return context;
+}
+
+function getBudgetText(budgetTotal: MoneyAmount | null): string | null {
+  if (!budgetTotal || budgetTotal.amount === 0) {
+    return null;
+  }
+  return formatCurrency(budgetTotal.amount, undefined, budgetTotal.currency);
 }

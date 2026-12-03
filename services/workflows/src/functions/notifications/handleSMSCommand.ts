@@ -1,11 +1,12 @@
-import { isFeatureEnabled } from '@op/analytics';
 import {
   findDecisionPhoneNumber,
   getGeocoder,
   getPhoneSignupState,
+  isServerFeatureEnabled,
   parsePhoneNumber,
 } from '@op/common';
 import { assertNever } from '@op/core';
+import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
 
@@ -32,7 +33,6 @@ import {
 } from './smsInboundLimits';
 import {
   INVALID_PHONE_RESULT,
-  SMS_COMMANDS_FEATURE_FLAG,
   SMS_UNAVAILABLE_RESULT,
   createTextSender,
   parseInboundNumber,
@@ -64,10 +64,10 @@ export const handleSMSCommand = inngest.createFunction(
     const to = parseInboundNumber(from, 'command');
 
     const resolved = await step.run('resolve-context', async () => {
-      const flagEnabled = await isFeatureEnabled(
-        SMS_COMMANDS_FEATURE_FLAG,
-        'server',
-      );
+      const flagEnabled = await isServerFeatureEnabled({
+        key: SMS_COMMANDS_FEATURE_FLAG,
+        distinctId: 'server',
+      });
       if (!flagEnabled || !to) {
         return { flagEnabled, account: null, line: null };
       }

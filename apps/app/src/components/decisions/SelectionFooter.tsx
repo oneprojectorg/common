@@ -8,7 +8,7 @@ import {
   FooterBarStart,
 } from '@op/sense/FooterBar';
 import { cn } from '@op/sense/lib/utils';
-import { LuCircleCheck } from 'react-icons/lu';
+import { LuCircleCheckBig } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -66,8 +66,14 @@ export const SelectionFooter = ({
       <FooterBarStart
         className={cn(showMeter && 'max-md:min-w-0 max-md:flex-1')}
       >
-        <span className="flex items-center gap-2 text-base">
-          <LuCircleCheck className="size-5 shrink-0" aria-hidden />
+        <span
+          aria-live="polite"
+          className="flex items-center gap-2 text-base font-strong"
+        >
+          <LuCircleCheckBig
+            className="size-5 shrink-0 text-primary"
+            aria-hidden
+          />
           {publishesResults
             ? t('winningProposalsSelectedCount', { count: numSelected })
             : t('proposalsSelectedCount', { count: numSelected })}

@@ -12,9 +12,10 @@ import { BudgetBlock } from './BudgetBlock';
 
 const costs = { a: 400, b: 500, c: 200, d: 100 };
 const proposals = Object.keys(costs).map((id) => buildProposalRow({ id }));
+const usdUnit = { kind: 'currency', code: 'USD' } as const;
 const usd = (amount: number | null): ProposalCost => ({
   amount,
-  unit: { kind: 'currency', code: 'USD' },
+  unit: usdUnit,
 });
 const eur = (amount: number | null): ProposalCost => ({
   amount,
@@ -48,10 +49,37 @@ describe('BudgetBlock', () => {
     const result = run(1000);
 
     expect(result.proposals.map(getPipelineMetadata)).toEqual([
-      { position: 1, cost: 400, budgetAvailable: 1000 },
-      { position: 2, cost: 500, budgetAvailable: 600 },
-      { position: 4, cost: 100, budgetAvailable: 100 },
+      { position: 1, cost: 400, budgetAvailable: 1000, unit: usdUnit },
+      { position: 2, cost: 500, budgetAvailable: 600, unit: usdUnit },
+      { position: 4, cost: 100, budgetAvailable: 100, unit: usdUnit },
     ]);
+  });
+
+  it('reports every proposal it walked, including the ones it skipped', () => {
+    const result = run(1000);
+
+    expect(ids(result.walked ?? [])).toEqual(['a', 'b', 'c', 'd']);
+    expect(result.walked?.map(getPipelineMetadata)[2]).toEqual({
+      position: 3,
+      cost: 200,
+      budgetAvailable: 100,
+      unit: usdUnit,
+    });
+  });
+
+  it('records the unit of a custom-unit walk on every proposal it walked', () => {
+    const hours = { kind: 'custom', label: 'hours' } as const;
+    const inHours = new Map<string, ProposalCost | Error>(
+      Object.entries(costs).map(([id, amount]) => [
+        id,
+        { amount, unit: hours },
+      ]),
+    );
+    const result = run(1000, { proposalCosts: inHours });
+
+    expect(
+      result.walked?.map((proposal) => getPipelineMetadata(proposal).unit),
+    ).toEqual([hours, hours, hours, hours]);
   });
 
   it('leaves the input rows untouched', () => {

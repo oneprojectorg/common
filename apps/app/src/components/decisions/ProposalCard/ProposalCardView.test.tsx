@@ -89,6 +89,7 @@ type CardProps = {
   subject?: Proposal;
   locale?: 'en' | 'fr';
   showTranslateLink?: boolean;
+  showDescription?: boolean;
   /** An interactive card root around the link, e.g. the voting toggle. */
   onCardClick?: () => void;
 };
@@ -97,6 +98,7 @@ const card = ({
   subject = spanish,
   locale = 'en',
   showTranslateLink,
+  showDescription,
   onCardClick,
 }: CardProps): ReactNode => (
   <NextIntlClientProvider locale={locale} messages={locale === 'fr' ? fr : en}>
@@ -104,6 +106,7 @@ const card = ({
       proposal={subject}
       headerBadge={null}
       showTranslateLink={showTranslateLink}
+      showDescription={showDescription}
       onClick={onCardClick}
     />
   </NextIntlClientProvider>
@@ -266,5 +269,20 @@ describe('ProposalCardView translate link', () => {
     await user.click(seeTranslation());
 
     expect(onCardClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProposalCardView description', () => {
+  it('shows the preview by default', () => {
+    renderCard({ subject: english });
+
+    expect(screen.getByText(PREVIEW_EN)).toBeTruthy();
+  });
+
+  it('shows the title alone when the description is turned off', () => {
+    renderCard({ subject: english, showDescription: false });
+
+    expect(title()).toBe(TITLE_EN);
+    expect(screen.queryByText(PREVIEW_EN)).toBeNull();
   });
 });

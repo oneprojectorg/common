@@ -35,6 +35,7 @@ const Harness = ({
     selectedIds,
     isEnabled: true,
     processBudget,
+    currency: 'USD',
     draft: [edits, () => {}],
   });
 

@@ -41,6 +41,7 @@ export class BudgetBlock implements BlockExecutor<BudgetBlockType> {
     }
 
     const accepted: Proposal[] = [];
+    const walkedProposals: Proposal[] = [];
     let acceptedTotal = 0;
     let walkUnit: AmountUnit | undefined;
 
@@ -61,11 +62,6 @@ export class BudgetBlock implements BlockExecutor<BudgetBlockType> {
           );
         }
       }
-      const total = sumAmounts([acceptedTotal, cost]);
-      if (!isAtMost({ amount: total, limit: budget })) {
-        continue;
-      }
-
       const walked: Proposal = structuredClone(proposal);
       setValueByPath(walked, 'metadata.position', index + 1);
       setValueByPath(walked, 'metadata.cost', cost);
@@ -74,10 +70,24 @@ export class BudgetBlock implements BlockExecutor<BudgetBlockType> {
         'metadata.budgetAvailable',
         sumAmounts([budget, -acceptedTotal]),
       );
+      walkedProposals.push(walked);
+
+      const total = sumAmounts([acceptedTotal, cost]);
+      if (!isAtMost({ amount: total, limit: budget })) {
+        continue;
+      }
       accepted.push(walked);
       acceptedTotal = total;
     }
 
-    return { proposals: accepted };
+    // The budget and every cost share the walk's unit, so the count can show
+    // them in it rather than in the process currency.
+    if (walkUnit) {
+      for (const walked of walkedProposals) {
+        setValueByPath(walked, 'metadata.unit', walkUnit);
+      }
+    }
+
+    return { proposals: accepted, walked: walkedProposals };
   }
 }

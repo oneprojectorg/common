@@ -1,0 +1,486 @@
+// @vitest-environment jsdom
+import type { DecisionPhase } from '@op/api/encoders';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { usePhaseDraft, usePhaseDraftStore } from './usePhaseDraft';
+
+const { mutation } = vi.hoisted(() => {
+  const mutation: {
+    isPending: boolean;
+    calls: {
+      input: unknown;
+      succeed: () => void;
+      fail: () => void;
+    }[];
+  } = { isPending: false, calls: [] };
+
+  return { mutation };
+});
+
+vi.mock('./useSavePhase', () => ({
+  useSavePhase: () => ({
+    isPending: mutation.isPending,
+    mutateAsync: (input: unknown) =>
+      new Promise<void>((resolve, reject) => {
+        mutation.calls.push({
+          input,
+          succeed: () => resolve(),
+          fail: () => reject(new Error('save failed')),
+        });
+      }),
+  }),
+}));
+
+const review: DecisionPhase = {
+  id: 'row-review',
+  slug: 'a1b2c3d4',
+  phaseId: 'review',
+  name: 'Review',
+  startDate: '2026-03-01T00:00:00.000Z',
+  endDate: '2026-03-20T00:00:00.000Z',
+  rules: { reviews: { submit: true }, proposals: { submit: false } },
+};
+
+const renderDraft = (phase: DecisionPhase = review, canEdit = true) =>
+  renderHook(
+    (props: { phase: DecisionPhase; canEdit: boolean }) =>
+      usePhaseDraft({ slug: 'community-fund', ...props }),
+    { initialProps: { phase, canEdit } },
+  );
+
+afterEach(() => {
+  usePhaseDraftStore.setState({ drafts: {}, sent: {} });
+  mutation.isPending = false;
+  mutation.calls = [];
+});
+
+describe('usePhaseDraft', () => {
+  it('sends only the fields that changed, with data fields under data', () => {
+    const { result } = renderDraft();
+
+    act(() =>
+      result.current.setWindow({
+        startDate: '2026-03-01T00:00:00.000Z',
+        endDate: '2026-03-27T00:00:00.000Z',
+      }),
+    );
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          startDate: '2026-03-01T00:00:00.000Z',
+          endDate: '2026-03-27T00:00:00.000Z',
+          rules: {
+            reviews: { submit: true, allowRevisions: true },
+            proposals: { submit: false },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('keeps both ends of an edited window when one end matches the server', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() =>
+      result.current.setWindow({
+        startDate: review.startDate,
+        endDate: '2026-03-10T00:00:00.000Z',
+      }),
+    );
+    rerender({
+      phase: { ...review, startDate: '2026-03-15T00:00:00.000Z' },
+      canEdit: true,
+    });
+
+    expect(result.current.values.window).toEqual({
+      startDate: review.startDate,
+      endDate: '2026-03-10T00:00:00.000Z',
+    });
+  });
+
+  it('lays edited rules over rules saved elsewhere', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    rerender({
+      phase: {
+        ...review,
+        rules: {
+          ...review.rules,
+          reviews: { submit: true, openReviews: true },
+        },
+      },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.reviews).toEqual({
+      submit: true,
+      openReviews: true,
+      allowRevisions: true,
+    });
+  });
+
+  it('is clean once an edited rule is set back to unset', () => {
+    const { result } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    expect(result.current.isDirty).toBe(true);
+
+    act(() =>
+      result.current.editRules({ reviews: { allowRevisions: undefined } }),
+    );
+    expect(result.current.isDirty).toBe(false);
+  });
+
+  it('forgets a rule set back to its saved value, so a change saved elsewhere shows', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    act(() => result.current.editRules({ proposals: { submit: true } }));
+    act(() => result.current.editRules({ proposals: { submit: false } }));
+    rerender({
+      phase: { ...review, rules: { ...review.rules, proposals: {} } },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.proposals).toEqual({});
+    expect(result.current.values.rules.reviews).toEqual({
+      submit: true,
+      allowRevisions: true,
+    });
+  });
+
+  it('forgets a saved rule while a rule edited during the save stays, so a later change elsewhere shows', async () => {
+    const { result, rerender } = renderDraft();
+
+    act(() =>
+      result.current.editRules({ proposals: { defaults: { hidden: true } } }),
+    );
+    act(() => result.current.save());
+    mutation.isPending = true;
+    rerender({ phase: review, canEdit: true });
+    act(() => result.current.editRules({ proposals: { edit: true } }));
+    mutation.isPending = false;
+    const savedRules = {
+      ...review.rules,
+      proposals: { submit: false, defaults: { hidden: true } },
+    };
+    rerender({ phase: { ...review, rules: savedRules }, canEdit: true });
+    await act(async () => mutation.calls[0]?.succeed());
+    rerender({
+      phase: {
+        ...review,
+        rules: { ...savedRules, proposals: { submit: false, defaults: {} } },
+      },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.proposals).toEqual({
+      submit: false,
+      edit: true,
+      defaults: {},
+    });
+  });
+
+  it('spends the sent rules on success though a rule was edited during the save', async () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { openReviews: true } }));
+    act(() => result.current.save());
+    mutation.isPending = true;
+    rerender({ phase: review, canEdit: true });
+    act(() => result.current.editRules({ reviews: { allowRevisions: false } }));
+    await act(async () => mutation.calls[0]?.succeed());
+    mutation.isPending = false;
+    rerender({ phase: review, canEdit: true });
+
+    expect(result.current.values.rules.reviews).toEqual({
+      submit: true,
+      allowRevisions: false,
+    });
+  });
+
+  it('sends only the rules when only the rules changed', () => {
+    const { result } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            reviews: { submit: true, allowRevisions: true },
+            proposals: { submit: false },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('sends a results display edited beside another rule', () => {
+    const { result } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    act(() => result.current.editRules({ results: { display: 'titles' } }));
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            reviews: { submit: true, allowRevisions: true },
+            proposals: { submit: false },
+            results: { display: 'titles' },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('forgets a results display set back while another rule stays edited', () => {
+    const { result } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    act(() => result.current.editRules({ results: { display: 'titles' } }));
+    act(() => result.current.editRules({ results: { display: undefined } }));
+    expect(result.current.isDirty).toBe(true);
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rules: {
+            reviews: { submit: true, allowRevisions: true },
+            proposals: { submit: false },
+          },
+        },
+      },
+    ]);
+  });
+
+  it('keeps each phase’s unsaved draft apart from other phases and decisions', () => {
+    const first = renderDraft();
+    act(() => first.result.current.setName('Shortlist'));
+    first.unmount();
+
+    const otherPhase = renderHook(() =>
+      usePhaseDraft({
+        slug: 'community-fund',
+        phase: { ...review, id: 'row-vote', phaseId: 'vote', name: 'Vote' },
+        canEdit: true,
+      }),
+    );
+    const otherDecision = renderHook(() =>
+      usePhaseDraft({ slug: 'city-budget', phase: review, canEdit: true }),
+    );
+    const samePhase = renderDraft();
+
+    expect(otherPhase.result.current.values.name).toBe('Vote');
+    expect(otherDecision.result.current.values.name).toBe('Review');
+    expect(samePhase.result.current.values.name).toBe('Shortlist');
+  });
+
+  it('spends a save that lands after the page has closed, so a later rename elsewhere shows', async () => {
+    const first = renderDraft();
+    act(() => first.result.current.setName('Shortlist'));
+    act(() => first.result.current.save());
+    first.unmount();
+    await act(async () => mutation.calls[0]?.succeed());
+
+    const back = renderDraft({ ...review, name: 'Final' });
+
+    expect(back.result.current.values.name).toBe('Final');
+    expect(back.result.current.isDirty).toBe(false);
+  });
+
+  it('keeps an undo made during a save when the page is opened again before it lands', async () => {
+    const first = renderDraft();
+    act(() => first.result.current.setName('Shortlist'));
+    act(() => first.result.current.save());
+    act(() => first.result.current.setName('Review'));
+    first.unmount();
+
+    const back = renderDraft();
+    expect(back.result.current.isSaving).toBe(true);
+    expect(back.result.current.values.name).toBe('Review');
+    expect(back.result.current.hasUnsentChanges).toBe(true);
+
+    back.rerender({ phase: { ...review, name: 'Shortlist' }, canEdit: true });
+    await act(async () => mutation.calls[0]?.succeed());
+
+    expect(back.result.current.values.name).toBe('Review');
+    expect(back.result.current.isDirty).toBe(true);
+  });
+
+  it('spends saved rules after the page has closed', async () => {
+    const first = renderDraft();
+    act(() =>
+      first.result.current.editRules({ reviews: { allowRevisions: true } }),
+    );
+    act(() => first.result.current.save());
+    first.unmount();
+    await act(async () => mutation.calls[0]?.succeed());
+
+    const back = renderDraft({
+      ...review,
+      rules: { ...review.rules, reviews: { submit: true } },
+    });
+
+    expect(back.result.current.values.rules.reviews).toEqual({ submit: true });
+    expect(back.result.current.isDirty).toBe(false);
+  });
+
+  it('keeps a failed save’s edits after the page has closed', async () => {
+    const first = renderDraft();
+    act(() => first.result.current.setName('Shortlist'));
+    act(() => first.result.current.save());
+    first.unmount();
+    await act(async () => mutation.calls[0]?.fail());
+
+    const back = renderDraft();
+
+    expect(back.result.current.values.name).toBe('Shortlist');
+    expect(back.result.current.isDirty).toBe(true);
+    expect(back.result.current.isSaving).toBe(false);
+  });
+
+  it('does not let a switch turned on and off again mask a later change elsewhere', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.editRules({ proposals: { edit: true } }));
+    act(() =>
+      result.current.editRules({ proposals: { defaults: { hidden: true } } }),
+    );
+    act(() =>
+      result.current.editRules({
+        proposals: { defaults: { hidden: undefined } },
+      }),
+    );
+    rerender({
+      phase: {
+        ...review,
+        rules: {
+          ...review.rules,
+          proposals: { submit: false, defaults: { hidden: true } },
+        },
+      },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.proposals?.defaults).toEqual({
+      hidden: true,
+    });
+  });
+
+  it('keeps a rule removed during a save, and counts it as unsent', async () => {
+    const saved = {
+      ...review,
+      rules: { reviews: { submit: true, openReviews: true } },
+    };
+    const { result, rerender } = renderDraft(saved);
+
+    act(() => result.current.editRules({ reviews: { allowRevisions: false } }));
+    act(() => result.current.save());
+    act(() =>
+      result.current.editRules({ reviews: { openReviews: undefined } }),
+    );
+    expect(result.current.hasUnsentChanges).toBe(true);
+
+    rerender({
+      phase: {
+        ...saved,
+        rules: {
+          reviews: { submit: true, openReviews: true, allowRevisions: false },
+        },
+      },
+      canEdit: true,
+    });
+    await act(async () => mutation.calls[0]?.succeed());
+
+    expect(result.current.values.rules.reviews?.openReviews).toBeUndefined();
+    expect(result.current.isDirty).toBe(true);
+  });
+
+  it('counts an undo made during a save as unsent', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.setName('Shortlist'));
+    act(() => result.current.save());
+    mutation.isPending = true;
+    rerender({ phase: review, canEdit: true });
+    act(() => result.current.setName('Review'));
+
+    expect(result.current.hasUnsentChanges).toBe(true);
+  });
+
+  it('keeps a failed save’s edits as unsent', async () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.setName('Shortlist'));
+    act(() => result.current.save());
+    mutation.isPending = true;
+    rerender({ phase: review, canEdit: true });
+    mutation.isPending = false;
+    await act(async () => mutation.calls[0]?.fail());
+
+    expect(mutation.calls[0]?.input).toEqual({
+      phaseId: 'row-review',
+      name: 'Shortlist',
+    });
+    expect(result.current.values.name).toBe('Shortlist');
+    expect(result.current.hasUnsentChanges).toBe(true);
+  });
+
+  it('counts only changes made after a save was sent as unsent', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.setName('Shortlist'));
+    act(() => result.current.save());
+    mutation.isPending = true;
+    rerender({ phase: review, canEdit: true });
+    expect(result.current.hasUnsentChanges).toBe(false);
+
+    act(() => result.current.setName('Final shortlist'));
+    expect(result.current.hasUnsentChanges).toBe(true);
+  });
+
+  it('keeps a field edited after the save was sent, and drops the saved one', async () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.setName('Shortlist'));
+    act(() => result.current.save());
+    mutation.isPending = true;
+    const window = {
+      startDate: review.startDate,
+      endDate: '2026-03-27T00:00:00.000Z',
+    };
+    act(() => result.current.setWindow(window));
+    mutation.isPending = false;
+    rerender({ phase: { ...review, name: 'Shortlist' }, canEdit: true });
+    await act(async () => mutation.calls[0]?.succeed());
+
+    expect(result.current.values.name).toBe('Shortlist');
+    expect(result.current.values.window).toEqual(window);
+    expect(result.current.isDirty).toBe(true);
+  });
+
+  it('shows and sends nothing while the phase is locked', () => {
+    const { result } = renderDraft(review, false);
+
+    act(() => result.current.setName('Shortlist'));
+    act(() => result.current.save());
+
+    expect(result.current.values.name).toBe('Review');
+    expect(result.current.isDirty).toBe(false);
+    expect(mutation.calls).toEqual([]);
+  });
+});

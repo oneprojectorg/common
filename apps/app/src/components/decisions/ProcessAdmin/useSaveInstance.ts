@@ -29,10 +29,8 @@ export function useSaveInstance(slug: string) {
             },
           },
       );
-      // The realtime channel already refetches; join that fetch instead of restarting it.
-      await utils.decision.getDecisionBySlug.invalidate({ slug }, undefined, {
-        cancelRefetch: false,
-      });
+      // Restarts a fetch already in flight: it read before this save and would restore the old values.
+      await utils.decision.getDecisionBySlug.invalidate({ slug });
     },
     onError: (error) => {
       logger.error('Process save failed', { error });

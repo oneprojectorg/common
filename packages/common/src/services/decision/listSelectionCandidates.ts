@@ -5,11 +5,16 @@ import { permission } from 'access-zones';
 
 import { CommonError, NotFoundError } from '../../utils';
 import { assertProfileAccess } from '../assert';
+import { getInboundSelection } from './getInboundSelection';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getPhases } from './instancePhases';
 import { isLegacyInstanceData } from './isLegacyInstance';
 import { listProposals } from './listProposals';
 import type { Proposal } from './schemas/proposal';
+import type {
+  SelectionCountRow,
+  SelectionSortOrder,
+} from './schemas/selectionCount';
 
 export interface SelectionCandidates {
   items: Proposal[];
@@ -20,6 +25,14 @@ export interface SelectionCandidates {
    * awaits approval. Like `totalCandidates`, not narrowed by `categoryId`.
    */
   pipelinePickIds: string[];
+  /**
+   * The held pipeline's count for every pool proposal its budget walked, in
+   * its order: the picks, the ones it skipped and the ones the budget never
+   * reached. Empty without such a pipeline.
+   */
+  selectionCount: SelectionCountRow[];
+  /** The order `items` came back in: the one asked for, or the default. */
+  sortOrder: SelectionSortOrder;
 }
 
 interface ListSelectionCandidatesInput {
@@ -28,11 +41,11 @@ interface ListSelectionCandidatesInput {
   /** Filter via the canonical `proposalCategories` join, not `proposalData.category`. */
   categoryId?: string;
   /**
-   * `votes` is the default for the final-phase manual selection so admins see
-   * highest-voted proposals first. `newest`/`oldest` retain the prior behavior
-   * for callers that still want a createdAt sort.
+   * `funding` follows the held pipeline's count, and is `votes` when there
+   * is no count to follow. Left out, it is `funding` when there is a count
+   * and `votes`, highest-voted first, when there is not.
    */
-  sortOrder?: 'votes' | 'newest' | 'oldest';
+  sortOrder?: SelectionSortOrder;
   db?: DbClient;
 }
 
@@ -45,7 +58,7 @@ export async function listSelectionCandidates({
   processInstanceId,
   user,
   categoryId,
-  sortOrder = 'votes',
+  sortOrder,
   db = defaultDb,
 }: ListSelectionCandidatesInput): Promise<SelectionCandidates> {
   const instance = await db.query.processInstances.findFirst({
@@ -70,12 +83,18 @@ export async function listSelectionCandidates({
 
   const previousPhaseId = await resolvePreviousPhaseId({ instance, db });
   if (!previousPhaseId) {
-    return { items: [], totalCandidates: 0, pipelinePickIds: [] };
+    return {
+      items: [],
+      totalCandidates: 0,
+      pipelinePickIds: [],
+      selectionCount: [],
+      sortOrder: resolveSortOrder({ sortOrder, hasCount: false }),
+    };
   }
 
   // Resolved unconditionally: `totalCandidates` and `pipelinePickIds` describe
   // the unfiltered pool even when the filter matches nothing.
-  const [phaseCandidateIds, categoryRows, heldIds] = await Promise.all([
+  const [phaseCandidateIds, categoryRows, inbound] = await Promise.all([
     getProposalIdsForPhase({ instance, phaseId: previousPhaseId, db }),
     categoryId
       ? db
@@ -83,17 +102,35 @@ export async function listSelectionCandidates({
           .from(proposalCategories)
           .where(eq(proposalCategories.taxonomyTermId, categoryId))
       : undefined,
-    resolveHeldSelection({
+    getInboundSelection({
       processInstanceId,
-      currentStateId: instance.currentStateId,
+      phaseId: instance.currentStateId,
+      includeCount: true,
       db,
     }),
   ]);
   const totalCandidates = phaseCandidateIds.length;
-  const pipelinePickIds = phaseCandidateIds.filter((id) => heldIds.has(id));
+  // Held only: once confirmed, the attachments are the admin's list.
+  const held = inbound && !inbound.isConfirmed ? inbound : undefined;
+  const pipelinePickIds = phaseCandidateIds.filter((id) =>
+    held?.outcomes.has(id),
+  );
+  const poolIds = new Set(phaseCandidateIds);
+  const selectionCount =
+    held?.count?.rows.filter((row) => poolIds.has(row.proposalId)) ?? [];
+  const sort = resolveSortOrder({
+    sortOrder,
+    hasCount: selectionCount.length > 0,
+  });
+  const pool = {
+    totalCandidates,
+    pipelinePickIds,
+    selectionCount,
+    sortOrder: sort,
+  };
 
   if (categoryRows?.length === 0) {
-    return { items: [], totalCandidates, pipelinePickIds };
+    return { items: [], ...pool };
   }
 
   const categoryProposalIds = categoryRows
@@ -105,7 +142,7 @@ export async function listSelectionCandidates({
     : phaseCandidateIds;
 
   if (candidateIds.length === 0) {
-    return { items: [], totalCandidates, pipelinePickIds };
+    return { items: [], ...pool };
   }
 
   // Single relational query: `listProposals` joins the vote-count subquery via
@@ -115,43 +152,52 @@ export async function listSelectionCandidates({
       processInstanceId,
       proposalIds: candidateIds,
       limit: candidateIds.length,
-      orderBy: sortOrder === 'votes' ? 'votes' : 'createdAt',
-      dir: sortOrder === 'oldest' ? 'asc' : 'desc',
+      orderBy: sort === 'votes' || sort === 'funding' ? 'votes' : 'createdAt',
+      dir: sort === 'oldest' ? 'asc' : 'desc',
       includeVoteCounts: true,
     },
     user,
   });
 
-  return { items, totalCandidates, pipelinePickIds };
+  return {
+    items: sort === 'funding' ? inCountOrder(items, selectionCount) : items,
+    ...pool,
+  };
 }
 
 /**
- * The proposals the pipeline attached to the latest inbound transition while
- * it awaits approval. Empty once confirmed, or when the phase was entered
- * without a pipeline.
+ * `funding` is the held count's order. Without a count there is none to
+ * follow, so the list is in vote order and says so.
  */
-async function resolveHeldSelection({
-  processInstanceId,
-  currentStateId,
-  db,
+function resolveSortOrder({
+  sortOrder,
+  hasCount,
 }: {
-  processInstanceId: string;
-  currentStateId: string | null;
-  db: DbClient;
-}): Promise<Set<string>> {
-  if (!currentStateId) {
-    return new Set();
-  }
-  const inbound = await db.query.stateTransitionHistory.findFirst({
-    where: { processInstanceId, toStateId: currentStateId },
-    orderBy: { transitionedAt: 'desc' },
-    columns: { selectionConfirmedAt: true },
-    with: { transitionProposals: { columns: { proposalId: true } } },
+  sortOrder: SelectionSortOrder | undefined;
+  hasCount: boolean;
+}): SelectionSortOrder {
+  const defaultSort = hasCount ? 'funding' : 'votes';
+
+  return sortOrder === 'funding' ? defaultSort : (sortOrder ?? defaultSort);
+}
+
+/**
+ * The proposals the count walked in its order, then the rest as the database
+ * ordered them. The count's order lives on the transition, not in a column
+ * the proposal query can sort by, and the list is the whole pool.
+ */
+function inCountOrder(
+  items: Proposal[],
+  selectionCount: readonly SelectionCountRow[],
+): Proposal[] {
+  const byId = new Map(items.map((proposal) => [proposal.id, proposal]));
+  const counted = selectionCount.flatMap((row) => {
+    const proposal = byId.get(row.proposalId);
+    return proposal ? [proposal] : [];
   });
-  if (!inbound || inbound.selectionConfirmedAt !== null) {
-    return new Set();
-  }
-  return new Set(inbound.transitionProposals.map((row) => row.proposalId));
+  const countedIds = new Set(counted.map((proposal) => proposal.id));
+
+  return [...counted, ...items.filter((p) => !countedIds.has(p.id))];
 }
 
 async function resolvePreviousPhaseId({

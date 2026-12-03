@@ -1,4 +1,4 @@
-import { MAX_PHASES_PER_DECISION, reorderPhases } from '@op/common';
+import { Channels, MAX_PHASES_PER_DECISION, reorderPhases } from '@op/common';
 import { list } from '@op/common/client';
 import { z } from 'zod';
 
@@ -42,6 +42,10 @@ export const reorderPhasesRouter = router({
         processInstanceId: input.instanceId,
         phases: input.phases,
       });
+
+      ctx.registerMutationChannels([
+        Channels.decisionInstance(input.instanceId),
+      ]);
 
       return reorderPhasesOutputSchema.parse({ items });
     }),

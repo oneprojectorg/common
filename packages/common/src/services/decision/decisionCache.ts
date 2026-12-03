@@ -17,7 +17,8 @@ const DECISION_CACHE_KEYS = [
   // Versioned because the cached payload shape changed in ADR-0003; old
   // entries expire on their own.
   'submitters:v2',
-  'stats',
+  // Versioned because the total became an amount with its currency.
+  'stats:v2',
 ] as const;
 
 /**

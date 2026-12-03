@@ -13,7 +13,7 @@ describe('formatSmsDecisionInfo', () => {
         proposalCount: 3,
       }),
     ).toBe(
-      '"Park Funding" (park-funding): Voting phase, voting open, 3 proposals.\nText VOTE park-funding to register, or PROPOSALS park-funding to browse.',
+      'Park Funding (park-funding): Voting phase, voting open, 3 proposals.\nText VOTE park-funding to register, or PROPOSALS park-funding to browse.',
     );
   });
 
@@ -27,7 +27,7 @@ describe('formatSmsDecisionInfo', () => {
         proposalCount: 1,
       }),
     ).toBe(
-      '"Bike Lanes" (bike-lanes): Submission phase, voting closed, 1 proposal.',
+      'Bike Lanes (bike-lanes): Submission phase, voting closed, 1 proposal.',
     );
   });
 
@@ -41,7 +41,7 @@ describe('formatSmsDecisionInfo', () => {
         proposalCount: 0,
       }),
     ).toBe(
-      '"Bike Lanes" (bike-lanes): no phase open, voting closed, 0 proposals.',
+      'Bike Lanes (bike-lanes): no phase open, voting closed, 0 proposals.',
     );
   });
 
@@ -57,7 +57,7 @@ describe('formatSmsDecisionInfo', () => {
 
     expect(
       infoLine!.endsWith(
-        '..." (long-name): Voting phase, voting open, 2 proposals.',
+        '... (long-name): Voting phase, voting open, 2 proposals.',
       ),
     ).toBe(true);
     expect(infoLine!.length).toBeLessThanOrEqual(160);

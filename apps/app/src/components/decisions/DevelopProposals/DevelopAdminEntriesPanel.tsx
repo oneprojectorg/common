@@ -2,9 +2,7 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
-import { ProposalStatus } from '@op/api/encoders';
 import type { Proposal } from '@op/common/client';
-import { Header2 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
 import {
   TableBody,
@@ -23,7 +21,9 @@ import { CategoryFilterSelect } from '../CategoryFilterSelect';
 import { FilterBar, FilterBarEnd, FilterBarStart } from '../FilterBar';
 import { ProposalsLoadError } from '../ProposalsLoadError';
 import { ALL_CATEGORIES } from '../proposalFilterQuery';
+import { DevelopAdminExportAction } from './DevelopAdminExportAction';
 import {
+  DevelopEntriesCount,
   DevelopEntriesEmpty,
   DevelopEntriesNextPage,
   DevelopEntriesProvider,
@@ -68,19 +68,7 @@ export function DevelopAdminEntriesPanel({
       <div className="flex flex-col gap-10">
         <FilterBar>
           <FilterBarStart>
-            {/* Outside Suspense so the live region exists before the count changes. */}
-            <div role="status" aria-live="polite">
-              <APIErrorBoundary fallbacks={{ default: () => null }}>
-                <Suspense
-                  fallback={<Skeleton aria-hidden className="h-7 w-40" />}
-                >
-                  <DevelopAdminEntriesCountSuspense
-                    processInstanceId={processInstanceId}
-                    phaseId={phaseId}
-                  />
-                </Suspense>
-              </APIErrorBoundary>
-            </div>
+            <DevelopEntriesCount />
             <DevelopEntriesSearch />
           </FilterBarStart>
           <FilterBarEnd>
@@ -91,6 +79,7 @@ export function DevelopAdminEntriesPanel({
                 />
               </Suspense>
             </APIErrorBoundary>
+            <DevelopAdminExportAction processInstanceId={processInstanceId} />
           </FilterBarEnd>
         </FilterBar>
 
@@ -109,46 +98,6 @@ export function DevelopAdminEntriesPanel({
         </APIErrorBoundary>
       </div>
     </DevelopEntriesProvider>
-  );
-}
-
-// Same shape as the proposals list's `ProposalCount`.
-function DevelopAdminEntriesCountSuspense({
-  processInstanceId,
-  phaseId,
-}: {
-  processInstanceId: string;
-  phaseId: string | undefined;
-}) {
-  const t = useTranslations('decisions.develop');
-  // Only `.total` is read, hence `limit: 1`. Read before the list so it
-  // starts in the same render as the table's list request.
-  const [{ total: unfilteredTotal }] =
-    trpc.decision.listProposals.useSuspenseQuery({
-      processInstanceId,
-      phaseId,
-      status: ProposalStatus.SUBMITTED,
-      limit: 1,
-    });
-  const { total: count } = useDevelopEntries();
-
-  // The totals are cached apart and can refresh out of step; `>=` keeps a
-  // "13 of 12" from showing.
-  if (count >= unfilteredTotal) {
-    return (
-      <Header2 className="text-title font-normal">
-        {t('entriesCount', { count })}
-      </Header2>
-    );
-  }
-
-  return (
-    <span className="flex items-baseline gap-1">
-      <Header2 className="text-title font-normal">{count}</Header2>
-      <span className="text-base text-muted-foreground">
-        {t('ofTotalEntries', { total: unfilteredTotal })}
-      </span>
-    </span>
   );
 }
 

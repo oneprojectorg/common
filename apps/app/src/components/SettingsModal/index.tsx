@@ -19,9 +19,10 @@ import { LuX } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { AccountSettings } from './AccountSettings';
-import { NotificationSettings } from './NotificationSettings';
+import { NotificationSettingsPane } from './NotificationSettingsPane';
 import { PrivacySettings } from './PrivacySettings';
 import { YourDataSettings } from './YourDataSettings';
+import { formatChannelValue } from './signInChannels';
 import { useSettingsMockState } from './useSettingsMockState';
 
 interface SettingsModalProps {
@@ -38,7 +39,9 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
   // arrow keys follow the layout: up/down in the sidebar, left/right in the strip
   const isSidebarLayout = useMediaQuery(`(min-width: ${screens.sm})`);
   const [section, setSection] = useState<SettingsSection>('account');
-  const settings = useSettingsMockState(user.email ?? null);
+  const email = user.email ?? null;
+  const phone = user.phone ? formatChannelValue('phone', user.phone) : null;
+  const settings = useSettingsMockState();
   const accountTabRef = useRef<HTMLButtonElement>(null);
 
   const goToAccount = () => {
@@ -111,11 +114,9 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
 
           <TabsContent value="account" className={PANEL_CLASS_NAME}>
             <AccountSettings
-              email={settings.email}
-              phone={settings.phone}
+              email={email}
+              phone={phone}
               twoStepEnabled={settings.twoStepEnabled}
-              setChannel={settings.setChannel}
-              removeChannel={settings.removeChannel}
               setTwoStepEnabled={settings.setTwoStepEnabled}
             />
           </TabsContent>
@@ -127,11 +128,9 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
             />
           </TabsContent>
           <TabsContent value="notifications" className={PANEL_CLASS_NAME}>
-            <NotificationSettings
-              email={settings.email}
-              phone={settings.phone}
-              notifications={settings.notifications}
-              setNotification={settings.setNotification}
+            <NotificationSettingsPane
+              email={email}
+              phone={phone}
               onGoToAccount={goToAccount}
             />
           </TabsContent>

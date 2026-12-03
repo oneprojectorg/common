@@ -8,7 +8,11 @@ import en from '../../../lib/i18n/dictionaries/en.json';
 import { useSavePhase } from './useSavePhase';
 
 interface Hook {
-  onSuccess?: (saved: { id: string; name: string }) => Promise<void>;
+  onSuccess?: (saved: {
+    id: string;
+    name: string;
+    data: Record<string, unknown>;
+  }) => Promise<void>;
 }
 
 const { captured, utils } = vi.hoisted(() => {
@@ -53,7 +57,7 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 );
 
 describe('useSavePhase', () => {
-  it('renames the saved phase in both cached phase lists', async () => {
+  it('writes every saved field into both cached phase lists', async () => {
     captured.cached = {
       name: 'Community Fund',
       processInstance: {
@@ -71,18 +75,36 @@ describe('useSavePhase', () => {
     };
     renderHook(() => useSavePhase('community-fund'), { wrapper });
 
-    await captured.hook.onSuccess?.({ id: 'row-review', name: 'Shortlist' });
+    await captured.hook.onSuccess?.({
+      id: 'row-review',
+      name: 'Shortlist',
+      data: {
+        startDate: '2026-03-01T00:00:00.000Z',
+        rules: { reviews: { submit: true } },
+      },
+    });
 
     expect(captured.cached).toEqual({
       name: 'Community Fund',
       processInstance: {
         phases: [
-          { id: 'row-review', phaseId: 'review', name: 'Shortlist' },
+          {
+            id: 'row-review',
+            phaseId: 'review',
+            name: 'Shortlist',
+            startDate: '2026-03-01T00:00:00.000Z',
+            rules: { reviews: { submit: true } },
+          },
           { id: 'row-vote', phaseId: 'vote', name: 'Vote' },
         ],
         instanceData: {
           phases: [
-            { phaseId: 'review', name: 'Shortlist' },
+            {
+              phaseId: 'review',
+              name: 'Shortlist',
+              startDate: '2026-03-01T00:00:00.000Z',
+              rules: { reviews: { submit: true } },
+            },
             { phaseId: 'vote', name: 'Vote' },
           ],
         },
@@ -93,7 +115,11 @@ describe('useSavePhase', () => {
   it('restarts a refetch already in flight, so it cannot restore the old name', async () => {
     renderHook(() => useSavePhase('community-fund'), { wrapper });
 
-    await captured.hook.onSuccess?.({ id: 'row-review', name: 'Shortlist' });
+    await captured.hook.onSuccess?.({
+      id: 'row-review',
+      name: 'Shortlist',
+      data: {},
+    });
 
     expect(utils.decision.getDecisionBySlug.invalidate).toHaveBeenCalledWith({
       slug: 'community-fund',

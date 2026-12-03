@@ -7,7 +7,11 @@ import type {
   ProposalAllocation,
   ResultNotificationMessages,
 } from '@op/common/client';
-import { getProcessBudget, templateCollectsBudget } from '@op/common/client';
+import {
+  getProcessBudget,
+  getTemplateBudgetCurrency,
+  templateCollectsBudget,
+} from '@op/common/client';
 import { Alert, AlertAction, AlertDescription } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
 import {
@@ -31,7 +35,9 @@ import {
   type SelectionFilters,
 } from './ManualSelectionToolbar';
 import { ProposalCardDialogProvider } from './ProposalCardDialogContext';
+import { RankedCountIntroDialog } from './RankedCountIntroDialog';
 import { SelectableProposalsTable } from './SelectableProposalsTable';
+import { SelectionCountStats } from './SelectionCountStats';
 import { SelectionFooter } from './SelectionFooter';
 import { ALL_CATEGORIES } from './proposalFilterQuery';
 import { useManualAwardDraft } from './useManualAwardDraft';
@@ -65,8 +71,9 @@ export const ManualSelectionList = ({
 
   const [selectedCategory, setSelectedCategory] =
     useState<string>(ALL_CATEGORIES);
-  const [sortOrder, setSortOrder] =
-    useState<SelectionFilters['sortOrder']>('votes');
+  // Unset, the server picks: the count's order when there is one, else votes.
+  const [chosenSortOrder, setChosenSortOrder] =
+    useState<SelectionFilters['sortOrder']>();
 
   const categoryId =
     selectedCategory === ALL_CATEGORIES ? undefined : selectedCategory;
@@ -85,11 +92,28 @@ export const ManualSelectionList = ({
   // Non-suspense + placeholderData so category/sort changes don't blank
   // the table while the server re-fetches.
   const candidatesQuery = trpc.decision.listSelectionCandidates.useQuery(
-    { processInstanceId: instanceId, categoryId, sortOrder },
+    { processInstanceId: instanceId, categoryId, sortOrder: chosenSortOrder },
     { placeholderData: (prev) => prev },
   );
   const candidates = candidatesQuery.data?.items;
   const totalCandidates = candidatesQuery.data?.totalCandidates ?? 0;
+  const selectionCount = candidatesQuery.data?.selectionCount;
+  const count = useMemo(
+    () => new Map(selectionCount?.map((row) => [row.proposalId, row])),
+    [selectionCount],
+  );
+  const hasCount = count.size > 0;
+  // A budget pipeline can order by something other than ranked points; the
+  // intro explains points, so it needs a count that has them.
+  const isCountedByPoints =
+    selectionCount?.some((row) => row.rankPoints != null) ?? false;
+  // Funding order goes when the count does; the server's answer stands in.
+  const sortOrder =
+    (chosenSortOrder === 'funding' && !hasCount
+      ? undefined
+      : chosenSortOrder) ??
+    candidatesQuery.data?.sortOrder ??
+    'votes';
 
   // Keyed by the inbound transition, so a revert and re-advance starts clean.
   const [selectedIds, setSelectedIds] = useManualSelection(
@@ -108,6 +132,9 @@ export const ManualSelectionList = ({
   // No budget key in the instance's proposal template means the process
   // collects no budgets, so the column would only ever show "—".
   const showBudget = templateCollectsBudget(
+    instance.instanceData?.proposalTemplate,
+  );
+  const processCurrency = getTemplateBudgetCurrency(
     instance.instanceData?.proposalTemplate,
   );
   const awardsAmounts = isFinalPhase && showBudget;
@@ -194,6 +221,7 @@ export const ManualSelectionList = ({
     selectedIds: confirmIds,
     isEnabled: awardsAmounts,
     processBudget,
+    currency: processCurrency,
     draft: awardDraft,
   });
 
@@ -255,7 +283,7 @@ export const ManualSelectionList = ({
         setSelectedCategory(patch.selectedCategory);
       }
       if (patch.sortOrder !== undefined) {
-        setSortOrder(patch.sortOrder);
+        setChosenSortOrder(patch.sortOrder);
       }
     },
     [],
@@ -378,8 +406,20 @@ export const ManualSelectionList = ({
   return (
     <ProposalCardDialogProvider mergePhaseId={previousPhaseId}>
       <div className="relative flex flex-col gap-6 pb-20">
+        {isCountedByPoints ? (
+          <RankedCountIntroDialog instanceId={instanceId} />
+        ) : null}
+        {hasCount ? (
+          <SelectionCountStats
+            processInstanceId={instanceId}
+            numSelected={numSelected}
+            allocated={awardsAmounts ? awards.total : null}
+            processBudget={processBudget}
+          />
+        ) : null}
         <ManualSelectionToolbar
           count={candidates.length}
+          hasFundingOrder={hasCount}
           categories={categories}
           filters={toolbarFilters}
           onChange={handleToolbarChange}
@@ -426,7 +466,10 @@ export const ManualSelectionList = ({
               `/decisions/${decisionSlug}/proposal/${p.profileId}`
             }
             showVotes={isFinalPhase}
+            count={count}
+            isCountOrder={sortOrder === 'funding'}
             showBudget={showBudget}
+            currency={processCurrency}
             canEditProposals={!isFinalPhase}
             awards={awardsAmounts ? awards : undefined}
           />

@@ -1,6 +1,6 @@
 import { createClient } from '@op/api/serverClient';
 import { CommonError } from '@op/common';
-import { resolveReviewSettings } from '@op/common/client';
+import { resolveReviewPhaseId, resolveReviewSettings } from '@op/common/client';
 import { forbidden, notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
@@ -26,13 +26,13 @@ interface ReviewerReviewProps {
  * Resolves the proposal-keyed reviews URL per viewer:
  *   1. instance admin        → the "Review Progress" summary screen
  *   2. reviewer assigned in the current phase → their own review screen
- *   3. unassigned reviewer, current phase has open reviews → the summary
- *      screen, read-only
+ *   3. unassigned reviewer, the most recent review phase has open reviews →
+ *      the summary screen, read-only
  *   4. anyone else           → forbidden()
  *
  * Once the instance advances past the review phase, a reviewer's own review is
  * reachable through its `/reviews/[assignmentId]` link, and this URL belongs to
- * the admin summary (which walks back to the last review phase).
+ * the summary (which walks back to the last review phase).
  *
  * Only the slug fetch that picks the branch is awaited here — the route's
  * neutral `loading.tsx` shell covers it. Each branch then streams behind the
@@ -81,7 +81,7 @@ export async function ProposalReviewsLayout({
     Boolean(decisionProfile.processInstance.access?.review) &&
     resolveReviewSettings(
       decisionProfile.processInstance.instanceData ?? {},
-      phaseId,
+      resolveReviewPhaseId(decisionProfile.processInstance),
     ).openReviews;
 
   return (

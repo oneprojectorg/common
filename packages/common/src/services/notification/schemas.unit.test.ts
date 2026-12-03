@@ -3,6 +3,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ValidationError } from '../../utils/error';
 import {
   extractSmsCode,
+  fromGoTruePhoneFormat,
   type GoTruePhoneFormat,
   isValidTypedPhoneNumber,
   normalizePhoneNumber,
@@ -143,6 +144,16 @@ describe('isValidTypedPhoneNumber', () => {
     // Same case normalizePhoneNumber pins: it isn't rewritten into a guess,
     // so it still fails E.164 validation.
     expect(isValidTypedPhoneNumber('020 7946 0958')).toBe(false);
+  });
+});
+
+describe('fromGoTruePhoneFormat', () => {
+  it('restores the leading + on a stored GoTrue number', () => {
+    expect(fromGoTruePhoneFormat('15005550006')).toBe('+15005550006');
+  });
+
+  it('keeps a number that already carries its +', () => {
+    expect(fromGoTruePhoneFormat('+15005550006')).toBe('+15005550006');
   });
 });
 

@@ -4,6 +4,7 @@ import { permission } from 'access-zones';
 import { NotFoundError } from '../../../utils';
 import { selectEmailRecipients } from '../../../utils/email';
 import { listIndividualProfileRecipientsByProfileId } from '../../email/recipients';
+import { filterByNotificationPreference } from '../../user/notificationPreferences';
 import {
   countAdvancingByCategory,
   isCategoryReviewerDevelopConfirmed,
@@ -66,9 +67,13 @@ export async function getCategoryDevelopmentRecipients({
   const recipientsByProfileId =
     await listIndividualProfileRecipientsByProfileId(adminProfileIds);
   const adminEmails = selectEmailRecipients(
-    adminProfileIds.flatMap(
-      (profileId) => recipientsByProfileId.get(profileId) ?? [],
-    ),
+    await filterByNotificationPreference({
+      recipients: adminProfileIds.flatMap(
+        (profileId) => recipientsByProfileId.get(profileId) ?? [],
+      ),
+      category: 'processUpdates',
+      channel: 'email',
+    }),
   );
 
   return {

@@ -3,7 +3,7 @@ import { Skeleton } from '@op/sense/Skeleton';
 export function ProcessAdminOverviewSkeleton() {
   return (
     <div aria-hidden="true" className="flex min-h-dvh flex-col bg-background">
-      <div className="h-14 border-b bg-accent" />
+      <div className="h-14 border-b bg-background" />
       <div className="flex flex-col items-center gap-3 bg-muted px-4 pt-16 pb-8 md:px-6 md:pb-16">
         <Skeleton className="h-10 w-2/3 md:h-14 md:w-1/2" />
         <Skeleton className="h-5 w-48" />

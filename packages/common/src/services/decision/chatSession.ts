@@ -50,7 +50,7 @@ export async function ensureChatSession({
   phoneNumberId?: string | null;
 }): Promise<DecisionChatSession> {
   const profileId = await getIndividualProfileId(authUserId);
-  await db
+  const [session] = await db
     .insert(decisionChatSessions)
     .values({
       processInstanceId,
@@ -66,10 +66,8 @@ export async function ensureChatSession({
         phoneNumberId === undefined
           ? { updatedAt: sql`(now() AT TIME ZONE 'utc'::text)` }
           : { phoneNumberId, updatedAt: sql`(now() AT TIME ZONE 'utc'::text)` },
-    });
-  const session = await db.query.decisionChatSessions.findFirst({
-    where: { processInstanceId, profileId },
-  });
+    })
+    .returning();
 
   if (!session) {
     throw new NotFoundError('Chat session', processInstanceId);

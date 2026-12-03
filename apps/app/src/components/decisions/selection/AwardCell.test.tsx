@@ -31,6 +31,7 @@ const Harness = ({
     proposals: [solar],
     selectedIds: isSelected ? ['solar'] : [],
     isEnabled: true,
+    currency: 'USD',
   });
 
   return (
@@ -95,7 +96,7 @@ describe('AwardCell', () => {
 
     await user.clear(field());
 
-    expect(screen.getByText('Enter an amount greater than 0')).toBeTruthy();
+    expect(screen.getByText('Enter an amount of 0 or more')).toBeTruthy();
     expect(field().getAttribute('aria-invalid')).toBe('true');
   });
 
@@ -105,7 +106,7 @@ describe('AwardCell', () => {
 
     await user.clear(field());
 
-    expect(screen.queryByText('Enter an amount greater than 0')).toBeNull();
+    expect(screen.queryByText('Enter an amount of 0 or more')).toBeNull();
     expect(field().getAttribute('aria-invalid')).toBeNull();
   });
 

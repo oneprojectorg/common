@@ -1,4 +1,4 @@
-import type { PhaseData } from '@op/common';
+import { Channels, type PhaseData } from '@op/common';
 import {
   TestDecisionsDataManager,
   dateAdvancementSchema,
@@ -9,16 +9,55 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
+  DAY_MS,
   PHASE_NAME,
   createUnauthenticatedCaller,
   loadPhaseRows,
   loadTransitionLinks,
   setupPhase,
   setupPublishedDateDecision,
+  setupPublishedDecisionAtThirdPhase,
 } from '../../../test/helpers/phaseTestUtils';
-import { createAuthenticatedCaller } from '../../../test/supabase-utils';
+import {
+  createAuthenticatedCaller,
+  createChannelRecordingCaller,
+} from '../../../test/supabase-utils';
 
 describe.concurrent('updatePhase', () => {
+  it('broadcasts on the decision instance channel', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminEmail } = await setupPhase(task, onTestFinished);
+    const { caller, mutationChannels } =
+      await createChannelRecordingCaller(adminEmail);
+
+    await caller.decision.updatePhase({
+      phaseId: phase.id,
+      name: 'Final Review',
+    });
+
+    expect(mutationChannels).toEqual([
+      Channels.decisionInstance(phase.processInstanceId),
+    ]);
+  });
+
+  it('broadcasts nothing when the update is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, createMemberEmail } = await setupPhase(task, onTestFinished);
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      await createMemberEmail(),
+    );
+
+    await expect(
+      caller.decision.updatePhase({ phaseId: phase.id, name: 'Final Review' }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+
+    expect(mutationChannels).toEqual([]);
+  });
+
   it('renames the phase and keeps the slug and data', async ({
     task,
     onTestFinished,
@@ -573,6 +612,22 @@ describe.concurrent('updatePhase', () => {
     });
   });
 
+  it('sets how a results phase shows its results', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+
+    const result = await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { rules: { results: { display: 'titles' } } },
+    });
+
+    expect(result.data).toEqual({
+      rules: { results: { display: 'titles' } },
+    });
+  });
+
   it('requires authentication', async () => {
     const caller = await createUnauthenticatedCaller();
 
@@ -672,6 +727,28 @@ describe.concurrent('updatePhase', () => {
       data: initial.data,
     });
     expect(await loadTransitionLinks(instanceId)).toEqual(before);
+  });
+
+  it('edits the dates and text of a phase a published decision has left', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { adminCaller, rows } = await setupPublishedDecisionAtThirdPhase(
+      task,
+      onTestFinished,
+    );
+    const endDate = new Date(Date.now() + 5 * DAY_MS).toISOString();
+
+    await adminCaller.decision.updatePhase({
+      phaseId: rows.review.id,
+      name: 'Shortlist',
+      data: { description: 'Narrow the field', endDate },
+    });
+
+    await expectPhase(rows.review, {
+      name: 'Shortlist',
+      data: { ...rows.review.data, description: 'Narrow the field', endDate },
+    });
   });
 
   it('refuses an update that leaves a published date-advanced phase with no end date', async ({

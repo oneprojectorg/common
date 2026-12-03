@@ -1,5 +1,5 @@
-import { isFeatureEnabled } from '@op/analytics';
 import {
+  type PhoneNumber,
   type PhoneSignupConfirmation,
   type PhoneSignupState,
   confirmPhoneSignupCode,
@@ -7,16 +7,19 @@ import {
   discardUnconfirmedPhoneSignup,
   findDecisionPhoneNumber,
   getPhoneSignupState,
+  isServerFeatureEnabled,
   parsePhoneNumber,
+  parseProposalCodes,
   PHONE_SIGNUP_REPLY_WINDOW_MINUTES,
   recordPhoneSignupConsent,
   requestPhoneSignupCode,
 } from '@op/common';
+import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
+import type { GetStepTools } from 'inngest';
 
 import { remainingReplyWindow } from './replyWindow';
-import { parseProposalCodes } from './smsCommandHandlers';
 import {
   SMS_THROTTLE_LIMIT,
   SMS_THROTTLE_PERIOD,
@@ -24,7 +27,6 @@ import {
 } from './smsInboundLimits';
 import {
   INVALID_PHONE_RESULT,
-  SMS_COMMANDS_FEATURE_FLAG,
   SMS_UNAVAILABLE_RESULT,
   createTextSender,
   parseInboundNumber,
@@ -92,10 +94,10 @@ export const handleUnknownSmsSignup = inngest.createFunction(
     const resolved = await step.run(
       'check-known-number',
       async (): Promise<SignupContext | PhoneSignupState> => {
-        const flagEnabled = await isFeatureEnabled(
-          SMS_SIGNUP_FEATURE_FLAG,
-          'server',
-        );
+        const flagEnabled = await isServerFeatureEnabled({
+          key: SMS_SIGNUP_FEATURE_FLAG,
+          distinctId: 'server',
+        });
         if (!flagEnabled || !to) {
           return {
             flagEnabled,
@@ -133,7 +135,10 @@ export const handleUnknownSmsSignup = inngest.createFunction(
         ? resolved
         : {
             flagEnabled: await step.run('check-feature-flag', () =>
-              isFeatureEnabled(SMS_SIGNUP_FEATURE_FLAG, 'server'),
+              isServerFeatureEnabled({
+                key: SMS_SIGNUP_FEATURE_FLAG,
+                distinctId: 'server',
+              }),
             ),
             state: resolved,
             line:
@@ -233,122 +238,13 @@ export const handleUnknownSmsSignup = inngest.createFunction(
 
       authUserId = created.authUserId;
     } else {
-      const discardAbandonedSignup = (codeSentNoLaterThan: number) =>
-        step.run('discard-abandoned-signup', () =>
-          discardUnconfirmedPhoneSignup({
-            phone: to,
-            codeSentNoLaterThan: new Date(codeSentNoLaterThan),
-          }),
-        );
+      const flow = await confirmSignupCodeOverSms({ step, to, sendText });
 
-      const codeRequest = await step.run('request-signup-code', () =>
-        requestPhoneSignupCode({ phone: to }),
-      );
-
-      if (codeRequest.status === 'rejected') {
-        logger.warn('GoTrue refused to send a signup code, aborting signup', {
-          reason: codeRequest.reason,
-        });
-        return { message: 'code send rejected', reason: codeRequest.reason };
+      if (flow.status !== 'confirmed') {
+        return flow.reply;
       }
 
-      const codeSentAt = await step.run('read-code-sent-at', async () => {
-        const attempt = await getPhoneSignupState({ phone: to });
-        return attempt.status === 'attempt_in_progress'
-          ? attempt.codeSentAt.getTime()
-          : Date.now();
-      });
-
-      const consentResult = await sendText(
-        'send-consent-request',
-        'Consent request',
-        CONSENT_MESSAGE,
-      );
-
-      if (consentResult.status === 'rejected') {
-        logger.warn('Consent request permanently rejected, aborting signup', {
-          reason: consentResult.reason,
-        });
-        const discard = await discardAbandonedSignup(codeSentAt);
-        return {
-          message: 'consent send rejected',
-          reason: consentResult.reason,
-          discard: discard.status,
-        };
-      }
-
-      const replyDeadline = await step.run(
-        'start-reply-window',
-        () => Date.now() + REPLY_WINDOW_MS,
-      );
-
-      const awaitConfirmation = async (
-        attempt: number,
-      ): Promise<ConfirmationOutcome> => {
-        if (attempt > MAX_REPLY_ATTEMPTS) {
-          return { status: 'exhausted' };
-        }
-
-        const reply = await step.waitForEvent(
-          `wait-for-confirmation-${attempt}`,
-          {
-            event: smsInboundReceived.name,
-            match: 'data.from',
-            timeout: remainingReplyWindow(replyDeadline),
-          },
-        );
-
-        if (!reply) {
-          return { status: 'timed_out' };
-        }
-
-        const { code } = smsInboundReceived.schema.parse(reply.data);
-
-        if (!code) {
-          logger.info('Reply did not look like a signup code', { attempt });
-          return awaitConfirmation(attempt + 1);
-        }
-
-        const confirmation = await step.run(
-          `confirm-signup-code-${attempt}`,
-          () => confirmPhoneSignupCode({ phone: to, token: code }),
-        );
-
-        if (confirmation.status === 'rejected') {
-          logger.info('GoTrue rejected the signup code', {
-            attempt,
-            reason: confirmation.reason,
-          });
-          return awaitConfirmation(attempt + 1);
-        }
-
-        return confirmation;
-      };
-
-      const outcome = await awaitConfirmation(1);
-
-      if (outcome.status === 'timed_out') {
-        logger.info('No confirmation reply received in time');
-        const discard = await discardAbandonedSignup(codeSentAt);
-        return {
-          message: 'timed out waiting for confirmation',
-          discard: discard.status,
-        };
-      }
-
-      if (outcome.status === 'exhausted') {
-        logger.info('No valid signup code in the allowed replies', {
-          attempts: MAX_REPLY_ATTEMPTS,
-        });
-        const discard = await discardAbandonedSignup(codeSentAt);
-        return {
-          message: 'code not confirmed',
-          attempts: MAX_REPLY_ATTEMPTS,
-          discard: discard.status,
-        };
-      }
-
-      authUserId = outcome.authUserId;
+      authUserId = flow.authUserId;
     }
 
     const sawConsentTerms = context.sawConsentTerms === true;
@@ -364,7 +260,10 @@ export const handleUnknownSmsSignup = inngest.createFunction(
                   ? confirmedState.profileId
                   : null,
               ),
-          isFeatureEnabled(SMS_COMMANDS_FEATURE_FLAG, 'server'),
+          isServerFeatureEnabled({
+            key: SMS_COMMANDS_FEATURE_FLAG,
+            distinctId: 'server',
+          }),
         ]);
         return { profileId, commandsEnabled };
       },
@@ -404,3 +303,138 @@ export const handleUnknownSmsSignup = inngest.createFunction(
     return { message: 'account created', authUserId, replayed: replaying };
   },
 );
+
+const confirmSignupCodeOverSms = async ({
+  step,
+  to,
+  sendText,
+}: {
+  step: GetStepTools<typeof inngest>;
+  to: PhoneNumber;
+  sendText: NonNullable<ReturnType<typeof createTextSender>>;
+}) => {
+  const discardAbandonedSignup = (codeSentNoLaterThan: number) =>
+    step.run('discard-abandoned-signup', () =>
+      discardUnconfirmedPhoneSignup({
+        phone: to,
+        codeSentNoLaterThan: new Date(codeSentNoLaterThan),
+      }),
+    );
+
+  const codeRequest = await step.run('request-signup-code', () =>
+    requestPhoneSignupCode({ phone: to }),
+  );
+
+  if (codeRequest.status === 'rejected') {
+    logger.warn('GoTrue refused to send a signup code, aborting signup', {
+      reason: codeRequest.reason,
+    });
+    return {
+      status: 'aborted' as const,
+      reply: { message: 'code send rejected', reason: codeRequest.reason },
+    };
+  }
+
+  const codeSentAt = await step.run('read-code-sent-at', async () => {
+    const attempt = await getPhoneSignupState({ phone: to });
+    return attempt.status === 'attempt_in_progress'
+      ? attempt.codeSentAt.getTime()
+      : Date.now();
+  });
+
+  const consentResult = await sendText(
+    'send-consent-request',
+    'Consent request',
+    CONSENT_MESSAGE,
+  );
+
+  if (consentResult.status === 'rejected') {
+    logger.warn('Consent request permanently rejected, aborting signup', {
+      reason: consentResult.reason,
+    });
+    const discard = await discardAbandonedSignup(codeSentAt);
+    return {
+      status: 'aborted' as const,
+      reply: {
+        message: 'consent send rejected',
+        reason: consentResult.reason,
+        discard: discard.status,
+      },
+    };
+  }
+
+  const replyDeadline = await step.run(
+    'start-reply-window',
+    () => Date.now() + REPLY_WINDOW_MS,
+  );
+
+  const awaitConfirmation = async (
+    attempt: number,
+  ): Promise<ConfirmationOutcome> => {
+    if (attempt > MAX_REPLY_ATTEMPTS) {
+      return { status: 'exhausted' };
+    }
+
+    const reply = await step.waitForEvent(`wait-for-confirmation-${attempt}`, {
+      event: smsInboundReceived.name,
+      match: 'data.from',
+      timeout: remainingReplyWindow(replyDeadline),
+    });
+
+    if (!reply) {
+      return { status: 'timed_out' };
+    }
+
+    const { code } = smsInboundReceived.schema.parse(reply.data);
+
+    if (!code) {
+      logger.info('Reply did not look like a signup code', { attempt });
+      return awaitConfirmation(attempt + 1);
+    }
+
+    const confirmation = await step.run(`confirm-signup-code-${attempt}`, () =>
+      confirmPhoneSignupCode({ phone: to, token: code }),
+    );
+
+    if (confirmation.status === 'rejected') {
+      logger.info('GoTrue rejected the signup code', {
+        attempt,
+        reason: confirmation.reason,
+      });
+      return awaitConfirmation(attempt + 1);
+    }
+
+    return confirmation;
+  };
+
+  const outcome = await awaitConfirmation(1);
+
+  if (outcome.status === 'timed_out') {
+    logger.info('No confirmation reply received in time');
+    const discard = await discardAbandonedSignup(codeSentAt);
+    return {
+      status: 'aborted' as const,
+      reply: {
+        message: 'timed out waiting for confirmation',
+        discard: discard.status,
+      },
+    };
+  }
+
+  if (outcome.status === 'exhausted') {
+    logger.info('No valid signup code in the allowed replies', {
+      attempts: MAX_REPLY_ATTEMPTS,
+    });
+    const discard = await discardAbandonedSignup(codeSentAt);
+    return {
+      status: 'aborted' as const,
+      reply: {
+        message: 'code not confirmed',
+        attempts: MAX_REPLY_ATTEMPTS,
+        discard: discard.status,
+      },
+    };
+  }
+
+  return { status: 'confirmed' as const, authUserId: outcome.authUserId };
+};

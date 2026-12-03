@@ -1,7 +1,14 @@
 'use client';
 
-import type { MoneyAmount, Proposal } from '@op/common/client';
+import { formatCurrency } from '@/utils/formatting';
+import type {
+  MoneyAmount,
+  Proposal,
+  SelectionCountRow,
+} from '@op/common/client';
 import { useMediaQuery } from '@op/hooks';
+import { Badge, BadgeNumber } from '@op/sense/Badge';
+import { Button } from '@op/sense/Button';
 import {
   Table,
   TableBody,
@@ -10,13 +17,17 @@ import {
   TableHeader,
   TableRow,
 } from '@op/sense/Table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
+import { cn } from '@op/sense/lib/utils';
 import { screens } from '@op/styles/constants';
-import { memo } from 'react';
+import { type ReactNode, memo, useState } from 'react';
+import { LuChevronDown, LuInfo, LuStepForward } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { formatBallotAmount } from './ballot';
 import { AdvanceToggleButton } from './selection/AdvanceToggleButton';
-import { AwardCell } from './selection/AwardCell';
+import { AwardCell, AwardColumnLabel } from './selection/AwardCell';
 import { ProposalRowMenu } from './selection/ProposalRowMenu';
 import { SelectionCard } from './selection/SelectionCard';
 import { SelectionCategoryChips } from './selection/SelectionCategoryChips';
@@ -31,10 +42,19 @@ interface SelectableProposalsTableProps {
   getProposalHref?: (proposal: Proposal) => string;
   /** Show the per-proposal vote count column. Only used by the final-phase view. */
   showVotes?: boolean;
+  /**
+   * The selection pipeline's count by proposal id. With any, the table shows
+   * the count's columns in place of budget, category and votes.
+   */
+  count?: ReadonlyMap<string, SelectionCountRow>;
+  /** The list follows the count, so the budget line can be drawn in it. */
+  isCountOrder?: boolean;
   /** Show the budget column. False when the proposal template collects no budget. */
   showBudget?: boolean;
   /** Offer Edit in the row menu. Proposals can't be edited in the results phase. */
   canEditProposals?: boolean;
+  /** The process's currency, for amounts no proposal budget prices. */
+  currency: string;
   awards?: ProposalAwards;
 }
 
@@ -54,6 +74,16 @@ interface SelectableRowProps {
   isSelected: boolean;
   href: string | undefined;
   showVotes: boolean;
+  /** Whether the table shows the count's columns at all. */
+  showCount: boolean;
+  /** Undefined for a proposal the count never walked. */
+  count: SelectionCountRow | undefined;
+  /** The count passed it over for cost and took a later proposal. */
+  isSkipped: boolean;
+  /** What this proposal's own amounts are in. */
+  currency: string;
+  /** What the budget the count measured against is in. */
+  processCurrency: string;
   showBudget: boolean;
   canEditProposals: boolean;
   onToggle: (proposalId: string) => void;
@@ -70,21 +100,93 @@ export const SelectableProposalsTable = ({
   selectedIds,
   onToggle,
   getProposalHref,
-  showVotes = false,
+  showVotes: showVotesColumn = false,
+  count,
+  isCountOrder = false,
   showBudget: showBudgetColumn = true,
   canEditProposals = true,
+  currency: processCurrency,
   awards,
 }: SelectableProposalsTableProps) => {
   const t = useTranslations();
   const isMobile = useMediaQuery(`(max-width: ${screens.md})`);
   const selectedSet = new Set(selectedIds);
-  const showBudget = showBudgetColumn && !awards;
+  const showCount = (count?.size ?? 0) > 0;
+  const showBudget = showBudgetColumn && !awards && !showCount;
+  const showVotes = showVotesColumn && !showCount;
+  // Proposal, award or select, and options; then what each mode adds: place
+  // and the four count figures, or category with budget and votes.
+  const columnCount =
+    3 + (showCount ? 5 : 1) + (showBudget ? 1 : 0) + (showVotes ? 1 : 0);
+  const [isBelowLineShown, setIsBelowLineShown] = useState(false);
+  // The place of the last proposal the count selected.
+  const budgetLine = Math.max(
+    0,
+    ...[...(count?.values() ?? [])]
+      .filter((row) => row.isSelected)
+      .map((row) => row.position),
+  );
+  const lineRow = [...(count?.values() ?? [])].find(
+    (row) => row.position === budgetLine,
+  );
+  const budgetLineLabel = lineRow
+    ? t('decisions.review.budgetLineLabel', {
+        left: formatCountAmount({
+          amount: lineRow.budgetAvailable - lineRow.cost,
+          unit: lineRow.unit,
+          currency: processCurrency,
+        }),
+      })
+    : undefined;
+  const isBelowLine = (proposal: Proposal) =>
+    (count?.get(proposal.id)?.position ?? Infinity) > budgetLine;
+  const drawsBudgetLine = isCountOrder && budgetLine > 0;
+  const aboveLine = drawsBudgetLine
+    ? proposals.filter((proposal) => !isBelowLine(proposal))
+    : proposals;
+  const belowLine = drawsBudgetLine ? proposals.filter(isBelowLine) : [];
+  // A selected proposal is never folded: confirming acts on it.
+  const foldable = belowLine.filter(
+    (proposal) => !selectedSet.has(proposal.id),
+  );
+  const budgetLineToggle =
+    foldable.length > 0 ? (
+      <Button
+        variant="outline"
+        title={budgetLineLabel}
+        aria-expanded={isBelowLineShown}
+        onClick={() => setIsBelowLineShown((shown) => !shown)}
+      >
+        {t(
+          isBelowLineShown
+            ? 'decisions.review.hideBelowBudgetLine'
+            : 'decisions.review.showBelowBudgetLine',
+          { count: foldable.length },
+        )}
+        <LuChevronDown
+          aria-hidden
+          className={cn(
+            'transition-transform motion-reduce:transition-none',
+            isBelowLineShown && 'rotate-180',
+          )}
+        />
+      </Button>
+    ) : null;
+  const shownBelowLine = isBelowLineShown
+    ? belowLine
+    : belowLine.filter((proposal) => selectedSet.has(proposal.id));
 
   const rowProps = (proposal: Proposal): SelectableRowProps => ({
     proposal,
     isSelected: selectedSet.has(proposal.id),
     href: getProposalHref?.(proposal),
     showVotes,
+    showCount,
+    count: count?.get(proposal.id),
+    isSkipped:
+      count?.get(proposal.id)?.isSelected === false && !isBelowLine(proposal),
+    currency: awards?.getCurrency(proposal.id) ?? processCurrency,
+    processCurrency,
     showBudget,
     canEditProposals,
     onToggle,
@@ -106,7 +208,19 @@ export const SelectableProposalsTable = ({
         className="flex flex-col gap-3"
         aria-label={t('decisions.review.eligibleProposalsHeading')}
       >
-        {proposals.map((proposal) => (
+        {aboveLine.map((proposal) => (
+          <li key={proposal.id}>
+            <SelectableProposalCard {...rowProps(proposal)} />
+          </li>
+        ))}
+        {belowLine.length > 0 ? (
+          <li className="flex justify-center border-t border-input pt-3">
+            {budgetLineToggle ?? (
+              <span className="sr-only">{budgetLineLabel}</span>
+            )}
+          </li>
+        ) : null}
+        {shownBelowLine.map((proposal) => (
           <li key={proposal.id}>
             <SelectableProposalCard {...rowProps(proposal)} />
           </li>
@@ -122,17 +236,43 @@ export const SelectableProposalsTable = ({
     >
       <TableHeader>
         <TableRow>
+          {showCount ? (
+            <TableHead className="w-12">
+              <span aria-hidden>#</span>
+              <span className="sr-only">
+                {t('decisions.review.placeLabel')}
+              </span>
+            </TableHead>
+          ) : null}
           <TableHead>{t('decisions.proposals.proposalLabel')}</TableHead>
           {showBudget ? (
             <TableHead>{t('decisions.budgetLabel')}</TableHead>
           ) : null}
-          <TableHead>{t('decisions.categoryLabel')}</TableHead>
+          {showCount ? (
+            <>
+              <CountHead
+                label={t('decisions.review.pointsLabel')}
+                hint={t('decisions.review.pointsHint')}
+              />
+              <CountHead
+                label={t('decisions.review.votersLabel')}
+                hint={t('decisions.review.votersHint')}
+              />
+              <CountHead
+                label={t('decisions.review.rankedFirstLabel')}
+                hint={t('decisions.review.rankedFirstHint')}
+              />
+              <CountHead label={t('decisions.review.costLabel')} />
+            </>
+          ) : (
+            <TableHead>{t('decisions.categoryLabel')}</TableHead>
+          )}
           {showVotes ? (
             <TableHead>{t('decisions.review.votesLabel')}</TableHead>
           ) : null}
           {awards ? (
             <TableHead className="text-end">
-              {t('decisions.review.awardLabel')}
+              <AwardColumnLabel />
             </TableHead>
           ) : (
             <TableHead className="w-32 text-end">
@@ -149,10 +289,30 @@ export const SelectableProposalsTable = ({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {proposals.map((proposal) => (
+        {aboveLine.map((proposal) => (
           <SelectableProposalRow key={proposal.id} {...rowProps(proposal)} />
         ))}
       </TableBody>
+      {belowLine.length > 0 ? (
+        // Its own body: the last row above drops its hairline, so the budget
+        // line is the one rule between the two.
+        <TableBody className="border-t border-input">
+          <TableRow className="border-0 hover:bg-transparent">
+            <TableCell
+              colSpan={columnCount}
+              className={cn('text-center', budgetLineToggle ? 'py-4' : 'p-0')}
+            >
+              {/* The toggle carries the label as its title. */}
+              {budgetLineToggle ?? (
+                <span className="sr-only">{budgetLineLabel}</span>
+              )}
+            </TableCell>
+          </TableRow>
+          {shownBelowLine.map((proposal) => (
+            <SelectableProposalRow key={proposal.id} {...rowProps(proposal)} />
+          ))}
+        </TableBody>
+      ) : null}
     </Table>
   );
 };
@@ -177,6 +337,10 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
     isSelected,
     href,
     showVotes,
+    showCount,
+    count,
+    isSkipped,
+    currency,
     showBudget,
     canEditProposals,
     onToggle,
@@ -187,20 +351,36 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
     proposal,
     defaultTitle: t('decisions.proposals.untitledProposal'),
   });
+  // A skipped row reads as passed over until the admin advances it.
+  const isMuted = isSkipped && !isSelected;
 
   return (
     <TableRow className="group">
+      {showCount ? (
+        <TableCell>
+          {count ? (
+            <PlaceBadge place={count.position} isMuted={isMuted} />
+          ) : (
+            <span className="text-sm text-muted-foreground">—</span>
+          )}
+        </TableCell>
+      ) : null}
       <TableCell>
         <div className="flex flex-col">
           {href ? (
             <Link
               href={href}
-              className="text-base text-foreground hover:underline"
+              className={cn(
+                'text-base hover:underline',
+                isMuted ? 'text-muted-foreground' : 'text-foreground',
+              )}
             >
               <bdi>{fields.title}</bdi>
             </Link>
           ) : (
-            <span className="text-base">
+            <span
+              className={cn('text-base', isMuted && 'text-muted-foreground')}
+            >
               <bdi>{fields.title}</bdi>
             </span>
           )}
@@ -209,6 +389,7 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
               {fields.submitterName}
             </span>
           ) : null}
+          <CountNotes {...props} />
         </div>
       </TableCell>
       {showBudget ? (
@@ -220,9 +401,26 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
           )}
         </TableCell>
       ) : null}
-      <TableCell>
-        <SelectionCategoryChips labels={fields.categories} />
-      </TableCell>
+      {showCount ? (
+        <>
+          <CountCell isMuted={isMuted}>{count?.rankPoints}</CountCell>
+          <CountCell isMuted={isMuted}>{count?.voteCount}</CountCell>
+          <CountCell isMuted={isMuted}>{count?.firstRankCount}</CountCell>
+          <CountCell isMuted={isMuted}>
+            {count
+              ? formatCountAmount({
+                  amount: count.cost,
+                  unit: count.unit,
+                  currency,
+                })
+              : null}
+          </CountCell>
+        </>
+      ) : (
+        <TableCell>
+          <SelectionCategoryChips labels={fields.categories} />
+        </TableCell>
+      )}
       {showVotes ? (
         <TableCell>
           <span className="text-base">
@@ -264,7 +462,17 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
 const SelectableProposalCard = memo(function SelectableProposalCard(
   props: SelectableRowProps,
 ) {
-  const { proposal, isSelected, href, showVotes, showBudget, onToggle } = props;
+  const {
+    proposal,
+    isSelected,
+    href,
+    showVotes,
+    showCount,
+    count,
+    currency,
+    showBudget,
+    onToggle,
+  } = props;
   const t = useTranslations();
   const award = rowAward(props);
   const fields = resolvePresentationFields({
@@ -298,7 +506,42 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
         {showBudget && fields.budget ? (
           <span className="text-base">{fields.budget}</span>
         ) : null}
-        <SelectionCategoryChips labels={fields.categories} />
+        {showCount ? null : (
+          <SelectionCategoryChips labels={fields.categories} />
+        )}
+        {count ? (
+          <>
+            <span>
+              <span className="sr-only">
+                {t('decisions.review.placeLabel')}{' '}
+              </span>
+              <PlaceBadge
+                place={count.position}
+                isMuted={props.isSkipped && !isSelected}
+              />
+            </span>
+            {count.rankPoints !== null ? (
+              <span className="text-base">
+                {t('decisions.review.pointsCount', { count: count.rankPoints })}
+              </span>
+            ) : null}
+            <span className="text-sm text-muted-foreground">
+              {t('decisions.review.votersCount', { count: count.voteCount })}
+            </span>
+            <span className="text-sm text-muted-foreground">
+              {t('decisions.review.rankedFirstCount', {
+                count: count.firstRankCount,
+              })}
+            </span>
+            <span className="text-base">
+              {formatCountAmount({
+                amount: count.cost,
+                unit: count.unit,
+                currency,
+              })}
+            </span>
+          </>
+        ) : null}
         {showVotes ? (
           <span className="text-sm text-muted-foreground">
             {t('decisions.review.votesCount', {
@@ -307,6 +550,7 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
           </span>
         ) : null}
       </div>
+      <CountNotes {...props} />
 
       {award ? (
         <AwardCell
@@ -328,3 +572,179 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
     </SelectionCard>
   );
 });
+
+/** A proposal's place in the count's order, on a round badge. */
+const PlaceBadge = ({
+  place,
+  isMuted,
+}: {
+  place: number;
+  isMuted: boolean;
+}) => (
+  <BadgeNumber
+    variant="secondary"
+    className={cn(
+      'text-sm font-normal tabular-nums',
+      isMuted && 'bg-muted text-muted-foreground',
+    )}
+  >
+    {place}
+  </BadgeNumber>
+);
+
+/** A count figure; a dash for a proposal the count never walked. */
+const CountCell = ({
+  isMuted,
+  children,
+}: {
+  isMuted: boolean;
+  children: ReactNode;
+}) => (
+  <TableCell
+    className={cn('text-end tabular-nums', isMuted && 'text-muted-foreground')}
+  >
+    {children ?? <span className="text-sm text-muted-foreground">—</span>}
+  </TableCell>
+);
+
+const CountHead = ({ label, hint }: { label: string; hint?: string }) => (
+  // Named outright, or the hint button's name would run into the column's.
+  <TableHead aria-label={label} className="text-end">
+    {label}
+    {hint ? <ColumnHint column={label}>{hint}</ColumnHint> : null}
+  </TableHead>
+);
+
+/**
+ * An info button beside a column header; hovering or focusing it explains the
+ * column. The button is named for the column and described by the hint, so
+ * the sentence does not become part of the header's name.
+ */
+function ColumnHint({
+  column,
+  children,
+}: {
+  column: string;
+  children: string;
+}) {
+  const t = useTranslations();
+
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={t('decisions.review.columnHintLabel', { column })}
+            aria-description={children}
+            className="ms-0.5 align-middle text-muted-foreground"
+          >
+            <LuInfo aria-hidden className="size-4" />
+          </Button>
+        }
+      />
+      <TooltipContent
+        side="bottom"
+        align="end"
+        className="max-w-60 text-start whitespace-normal"
+      >
+        {children}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * Under the title: where the admin's selection departs from the count, then
+ * why the count passed the proposal over.
+ */
+const CountNotes = ({
+  showCount,
+  count,
+  isSelected,
+  isSkipped,
+  currency,
+  processCurrency,
+}: SelectableRowProps) => {
+  const t = useTranslations('decisions.review');
+  const countSelected = count?.isSelected ?? false;
+
+  if (!showCount) {
+    return null;
+  }
+
+  return (
+    <>
+      {countSelected !== isSelected ? (
+        <span className="mt-1 text-sm font-strong text-accent-foreground">
+          {t(countSelected ? 'countSelectedNote' : 'countNotSelectedNote')}
+        </span>
+      ) : null}
+      {isSkipped && count ? (
+        <SkippedNote
+          count={count}
+          currency={currency}
+          processCurrency={processCurrency}
+        />
+      ) : null}
+    </>
+  );
+};
+
+const SkippedNote = ({
+  count,
+  currency,
+  processCurrency,
+}: {
+  count: SelectionCountRow;
+  /** What the proposal asked in. */
+  currency: string;
+  /** What the budget it was measured against is held in. */
+  processCurrency: string;
+}) => {
+  const t = useTranslations();
+
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+      <Badge variant="warning">
+        <LuStepForward
+          aria-hidden
+          data-icon="inline-start"
+          className="text-warning rtl:-scale-x-100"
+        />
+        {t('decisions.review.skippedBadge')}
+      </Badge>
+      {t('decisions.review.skippedReason', {
+        cost: formatCountAmount({
+          amount: count.cost,
+          unit: count.unit,
+          currency,
+        }),
+        available: formatCountAmount({
+          amount: count.budgetAvailable,
+          unit: count.unit,
+          currency: processCurrency,
+        }),
+      })}
+    </span>
+  );
+};
+
+/**
+ * A count figure in the unit the count was taken in, which may be points or
+ * hours rather than money. A count stored without its unit was in money.
+ */
+function formatCountAmount({
+  amount,
+  unit,
+  currency,
+}: {
+  amount: number;
+  unit: SelectionCountRow['unit'];
+  currency: string;
+}): string {
+  return unit
+    ? formatBallotAmount({ amount, unit })
+    : formatCurrency(amount, undefined, currency);
+}

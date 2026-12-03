@@ -1,4 +1,5 @@
 import type { ResultNotificationMessages } from '../resultNotificationTemplate';
+import type { SelectionCount } from './selectionCount';
 
 export interface ManualSelectionAudit {
   byProfileId: string;
@@ -13,5 +14,7 @@ export interface ManualSelectionAudit {
 
 export interface TransitionData {
   manualSelection?: ManualSelectionAudit;
+  /** The departing phase's pipeline count, when it walked a budget. */
+  selectionCount?: SelectionCount;
   [key: string]: unknown;
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useDirection } from '@base-ui/react/direction-provider';
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover';
 import * as React from 'react';
 
@@ -35,6 +36,8 @@ function PopoverContent({
     | 'positionMethod'
     | 'collisionPadding'
   > & { container?: PopoverPrimitive.Portal.Props['container'] }) {
+  const direction = useDirection();
+
   return (
     <PopoverPrimitive.Portal container={container}>
       <PopoverPrimitive.Positioner
@@ -50,6 +53,9 @@ function PopoverContent({
         // Space kept from the viewport edges; also narrows `--available-width`.
         collisionPadding={collisionPadding}
         className="isolate z-50"
+        // Floating UI flips `start`/`end` from the popup's CSS direction, not
+        // the DirectionProvider, and the portal leaves the popup under <body>.
+        dir={direction}
       >
         <PopoverPrimitive.Popup
           data-slot="popover-content"

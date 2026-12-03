@@ -4,7 +4,12 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { ProposalFilter } from '@op/api/encoders';
-import { hasVotingPhase } from '@op/common/client';
+import {
+  type ProposalTemplateSchema,
+  type ResultsDisplay,
+  getTemplateBudgetCurrency,
+  hasVotingPhase,
+} from '@op/common/client';
 import { match } from '@op/core';
 import {
   Empty,
@@ -58,15 +63,18 @@ interface ResultsPageInstance {
       rules?: { voting?: { submit?: boolean } };
     }[];
     overview?: { heroImage?: string } | null;
+    proposalTemplate?: ProposalTemplateSchema | null;
   } | null;
 }
 
 function ResultsPageLegacy({
   instanceId,
   profileSlug,
+  display,
 }: {
   instanceId: string;
   profileSlug: string;
+  display: ResultsDisplay;
 }) {
   const [instance] = trpc.decision.getLegacyInstance.useSuspenseQuery({
     instanceId,
@@ -75,6 +83,7 @@ function ResultsPageLegacy({
     <ResultsPageContent
       instanceId={instanceId}
       profileSlug={profileSlug}
+      display={display}
       instance={instance}
       isLegacy
     />
@@ -85,6 +94,7 @@ export function ResultsPage({
   instanceId,
   profileSlug,
   decisionSlug,
+  display,
   useLegacy = false,
   pinOffset,
 }: {
@@ -93,6 +103,7 @@ export function ResultsPage({
   profileSlug: string;
   /** Decision profile slug (e.g. "pp-decides-season-5") — used for building proposal links in the new route structure */
   decisionSlug?: string;
+  display: ResultsDisplay;
   /** Use legacy getInstance endpoint (for /profile/[slug]/decisions/[id] route) */
   useLegacy?: boolean;
   /** Sticky filter-bar pin offset, forwarded to ProposalsList. */
@@ -100,7 +111,11 @@ export function ResultsPage({
 }) {
   if (useLegacy) {
     return (
-      <ResultsPageLegacy instanceId={instanceId} profileSlug={profileSlug} />
+      <ResultsPageLegacy
+        instanceId={instanceId}
+        profileSlug={profileSlug}
+        display={display}
+      />
     );
   }
   const [instance] = trpc.decision.getInstance.useSuspenseQuery({ instanceId });
@@ -109,6 +124,7 @@ export function ResultsPage({
       instanceId={instanceId}
       profileSlug={profileSlug}
       decisionSlug={decisionSlug}
+      display={display}
       instance={instance}
       pinOffset={pinOffset}
     />
@@ -119,6 +135,7 @@ function ResultsPageContent({
   instanceId,
   profileSlug,
   decisionSlug,
+  display,
   instance,
   isLegacy = false,
   pinOffset,
@@ -126,6 +143,7 @@ function ResultsPageContent({
   instanceId: string;
   profileSlug: string;
   decisionSlug?: string;
+  display: ResultsDisplay;
   instance: ResultsPageInstance;
   isLegacy?: boolean;
   pinOffset?: number;
@@ -168,6 +186,9 @@ function ResultsPageContent({
   });
 
   const heroImagePath = instance.instanceData?.overview?.heroImage;
+  const processCurrency = getTemplateBudgetCurrency(
+    instance.instanceData?.proposalTemplate,
+  );
   const hasHeroImage = Boolean(heroImagePath);
 
   return (
@@ -245,6 +266,8 @@ function ResultsPageContent({
                     slug={profileSlug}
                     instanceId={instanceId}
                     decisionSlug={decisionSlug}
+                    processCurrency={processCurrency}
+                    display={display}
                   />
                 </Suspense>
               </APIErrorBoundary>

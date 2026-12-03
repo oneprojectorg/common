@@ -37,23 +37,23 @@ describe('formatSmsBallotPageHeading', () => {
   it('given one proposal in total, then the noun is singular', () => {
     expect(
       formatSmsBallotPageHeading({
-        scope: '"Park Funding"',
+        scope: 'Park Funding',
         total: 1,
         count: 1,
         continued: false,
       }),
-    ).toBe('"Park Funding" has 1 proposal. First 1:');
+    ).toBe('Park Funding has 1 proposal. First 1:');
   });
 });
 
 describe('formatSmsBallotScope', () => {
-  it('given a district, then the scope is the district; without one it is the quoted decision name', () => {
+  it('given a district, then the scope is the district; without one it is the decision name', () => {
     expect(
       formatSmsBallotScope({ termLabel: 'District 5', decisionName: 'Park' }),
     ).toBe('District 5');
     expect(
       formatSmsBallotScope({ termLabel: null, decisionName: 'Park' }),
-    ).toBe('"Park"');
+    ).toBe('Park');
   });
 });
 
@@ -66,10 +66,11 @@ describe('a browse page', () => {
         ],
         hasMore: true,
         heading: 'District 5 has 35 proposals. First 1:',
-        footer: 'Reply MORE for the rest, or INFO plus a code.',
+        footer:
+          "Text a proposal's number to add it to your ballot. Reply MORE for the next 5, or INFO and a number for details.",
       }),
     ).toEqual([
-      'District 5 has 35 proposals. First 1:\n214 Fifth Ave crosswalk lighting ($85,000)\nReply MORE for the rest, or INFO plus a code.',
+      "District 5 has 35 proposals. First 1:\n214 Fifth Ave crosswalk lighting ($85,000)\nText a proposal's number to add it to your ballot. Reply MORE for the next 5, or INFO and a number for details.",
     ]);
   });
 });
@@ -77,19 +78,19 @@ describe('a browse page', () => {
 describe('browse refusals', () => {
   it('given a member who must register first, then the text names the decision and VOTE', () => {
     expect(formatSmsRegisterFirst('Park Funding')).toBe(
-      'Text VOTE to register for "Park Funding" before browsing its proposals.',
+      'Text VOTE to register for Park Funding before browsing its proposals.',
     );
   });
 
   it('given a code that is not on the ballot, then the text repeats the code and points at PROPOSALS', () => {
     expect(formatSmsProposalNotOnBallot(999)).toBe(
-      'No proposal with code 999 is on your ballot. Text PROPOSALS to browse the ballot.',
+      'No proposal with number 999 is on your ballot. Text PROPOSALS to browse the ballot.',
     );
   });
 
   it('given the shared number, then the PROPOSALS hint carries the decision slug', () => {
     expect(formatSmsProposalNotOnBallot(999, 'park-funding')).toBe(
-      'No proposal with code 999 is on your ballot. Text PROPOSALS park-funding to browse the ballot.',
+      'No proposal with number 999 is on your ballot. Text PROPOSALS park-funding to browse the ballot.',
     );
   });
 
@@ -103,10 +104,10 @@ describe('browse refusals', () => {
 describe('browse footers', () => {
   it('then the last page and the end of the browse both name picking as the next step', () => {
     expect(SMS_BROWSE_LAST_FOOTER).toBe(
-      'Text a code to pick it, or INFO plus a code for details.',
+      "Text a proposal's number to add it to your ballot, or INFO and a number for details.",
     );
     expect(SMS_BROWSE_END_MESSAGE).toBe(
-      'That was the last page. Text a code to pick, or PROPOSALS to start again.',
+      "That was the last page. Text a proposal's number to add it, or PROPOSALS to start again.",
     );
   });
 });
@@ -114,7 +115,7 @@ describe('browse footers', () => {
 describe('formatSmsRegisterFirst on the shared number', () => {
   it('given the slug the member typed, then the text tells them to text VOTE with it', () => {
     expect(formatSmsRegisterFirst('Park Funding', 'park-funding')).toBe(
-      'Text VOTE park-funding to register for "Park Funding" before browsing its proposals.',
+      'Text VOTE park-funding to register for Park Funding before browsing its proposals.',
     );
   });
 });

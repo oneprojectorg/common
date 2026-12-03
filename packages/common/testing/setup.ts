@@ -6,13 +6,17 @@ import { beforeAll, beforeEach, vi } from 'vitest';
 vi.mock('@op/common/src/services/profile/utils');
 // A spy here, not in a test file: a per-file vi.mock misses modules an earlier file cached.
 vi.mock('@op/common/src/services/decision/onPhaseAdvanced', { spy: true });
-vi.mock('@op/analytics/client', () => ({
-  default: () => ({
-    capture() {},
-    identify() {},
-    async shutdown() {},
-  }),
-}));
+vi.mock('@op/analytics/client', async () => {
+  const { mockGetAllFlags } = await import('./mocks/posthog');
+  return {
+    default: () => ({
+      capture() {},
+      identify() {},
+      getAllFlags: mockGetAllFlags,
+      async shutdown() {},
+    }),
+  };
+});
 vi.mock('@op/collab', async () => import('@op/collab/testing'));
 vi.mock('deepl-node', async () => (await import('./mocks/deepl')).deeplMock);
 

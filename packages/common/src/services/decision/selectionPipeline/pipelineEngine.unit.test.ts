@@ -5,6 +5,7 @@ import { buildProposalRow } from '../../../../testing/helpers/proposalRows';
 import { executeSelectionPipeline } from './pipelineEngine';
 import type {
   ExecutionContext,
+  ProposalCost,
   SelectionPipeline,
   VoteAggregation,
 } from './types';
@@ -599,6 +600,12 @@ const top = (
   extra: Partial<{ input: string; output: string }> = {},
 ) => ({ id: `top-${count}`, type: 'limit' as const, count, ...extra });
 
+const fitBudget = { id: 'fit-budget', type: 'budget' as const, budget: 1000 };
+const cost = (amount: number): ProposalCost => ({
+  amount,
+  unit: { kind: 'currency', code: 'USD' },
+});
+
 describe('executeSelectionPipeline branches', () => {
   it('runs the first branch whose condition holds and stores its output', async () => {
     const outputs: Record<string, unknown> = {};
@@ -660,6 +667,45 @@ describe('executeSelectionPipeline branches', () => {
     );
 
     expect(selected).toHaveLength(2);
+  });
+
+  // The count is what the transition keeps for the admin; a budget that runs
+  // in a branch has to leave it on the caller's context like any other.
+  it.each([
+    {
+      path: 'a matched branch',
+      route: {
+        branches: [{ condition: { value: true }, blocks: [fitBudget] }],
+      },
+    },
+    {
+      path: 'the default branch',
+      route: {
+        branches: [{ condition: { value: false }, blocks: [top(1)] }],
+        default: { blocks: [fitBudget] },
+      },
+    },
+  ])('hands back the count of a budget run in $path', async ({ route }) => {
+    const context: ExecutionContext = {
+      proposals,
+      proposalCosts: new Map([
+        ['p1', cost(400)],
+        ['p2', cost(700)],
+      ]),
+      variables: {},
+      outputs: {},
+    };
+
+    const selected = await executeSelectionPipeline(
+      {
+        version: '1.0.0',
+        blocks: [{ id: 'route', type: 'branch', ...route }],
+      },
+      context,
+    );
+
+    expect(selected.map((item) => item.id)).toEqual(['p1']);
+    expect(context.walked?.map((item) => item.id)).toEqual(['p1', 'p2']);
   });
 });
 
