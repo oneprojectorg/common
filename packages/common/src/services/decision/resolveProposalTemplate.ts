@@ -37,7 +37,7 @@ export async function resolveProposalTemplate(
 
 /**
  * The template a proposal written in `phaseId` is read under: the phase's
- * `formSchemaId` row when set, otherwise `getPhaseProposalTemplate`.
+ * `formSchemaId` row, else the phase's own template, else the instance's.
  */
 export async function resolvePhaseProposalTemplate({
   instance,
@@ -63,13 +63,9 @@ export async function resolvePhaseProposalTemplate({
     );
   }
 
-  return getPhaseProposalTemplate(
-    {
-      proposalTemplate:
-        readProposalTemplate(instance.instanceData) ?? undefined,
-      phases: instance.phases,
-    },
-    phaseId,
+  return (
+    getPhaseProposalTemplate({ phases: instance.phases }, phaseId) ??
+    resolveInstanceTemplate(instance)
   );
 }
 

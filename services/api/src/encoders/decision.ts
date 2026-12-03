@@ -390,8 +390,6 @@ const processInstanceWithSchemaEncoderBase = createSelectSchema(
     access: decisionAccessEncoder.optional(),
     selectionsAreConfirmed: z.boolean().optional(),
     inboundTransitionId: z.string().nullish(),
-    /** The current phase's proposal template, resolved on the server. Only `getInstance` sets it. */
-    currentPhaseProposalTemplate: jsonSchemaEncoder.nullish(),
   });
 
 export const processInstanceWithSchemaEncoder = z.preprocess(
@@ -605,6 +603,10 @@ const instancePhaseDataInputEncoder = instancePhaseDataEncoder.extend({
 
 const isJsonObject = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export const phaseProposalTemplateEncoder = z.object({
+  proposalTemplate: z.custom<ProposalTemplateSchema>(isJsonObject).nullable(),
+});
 
 // selectionPipelineEncoder strips block-specific fields; pass the pipeline whole.
 export const phaseDataEncoder = instancePhaseDataEncoder

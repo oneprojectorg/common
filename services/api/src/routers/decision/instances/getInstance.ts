@@ -1,8 +1,4 @@
-import {
-  Channels,
-  getInstance,
-  resolvePhaseProposalTemplate,
-} from '@op/common';
+import { Channels, getInstance } from '@op/common';
 
 import {
   getInstanceInputSchema,
@@ -77,18 +73,12 @@ export const getInstanceRouter = router({
         user,
       });
 
-      const currentPhaseProposalTemplate = await resolvePhaseProposalTemplate({
-        instance,
-        phaseId: instance.currentStateId ?? undefined,
-      });
-
       ctx.registerQueryChannels([Channels.decisionInstance(input.instanceId)]);
 
       return processInstanceWithSchemaEncoder.parse({
         ...instance,
         instanceData: instance.instanceData,
         process: instance.process,
-        currentPhaseProposalTemplate,
       });
     }),
 });
