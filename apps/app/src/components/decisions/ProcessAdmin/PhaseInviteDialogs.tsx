@@ -64,14 +64,16 @@ export function InviteDialog({
             inputRef={inputRef}
             takenEmails={takenEmails}
             onPick={(option) => {
-              const name =
-                option.kind === 'person' ? option.result.name : option.email;
-              onInvite(
+              const person =
                 option.kind === 'person'
-                  ? { email: option.email, name, profile: option.result }
-                  : { email: option.email },
-              );
-              setLastAdded(name);
+                  ? {
+                      email: option.email,
+                      name: option.result.name,
+                      profile: option.result,
+                    }
+                  : { email: option.email };
+              onInvite(person);
+              setLastAdded(person.name ?? person.email);
             }}
           />
           <p aria-live="polite" className="text-sm text-muted-foreground">

@@ -80,14 +80,7 @@ export function usePhaseInvitees({
       update(key, (current) => ({ ...current, isInviteOnly })),
     invite: (person: Pick<PhaseInvitee, 'email' | 'name' | 'profile'>) =>
       add([person]),
-    copyFrom: (sourcePhaseId: string) =>
-      add(
-        getInvitees(sourcePhaseId).map(({ email, name, profile }) => ({
-          email,
-          name,
-          profile,
-        })),
-      ),
+    copyFrom: (sourcePhaseId: string) => add(getInvitees(sourcePhaseId)),
     resend: (email: string) =>
       update(key, (current) => ({
         ...current,
