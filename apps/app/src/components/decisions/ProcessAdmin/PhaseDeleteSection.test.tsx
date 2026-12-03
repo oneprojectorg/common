@@ -73,7 +73,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
 
 const onDeleted = vi.fn();
 
-const renderSection = ({
+const section = ({
   block = null,
   phaseName = 'Vote',
   disabled = false,
@@ -81,19 +81,21 @@ const renderSection = ({
   block?: PhaseDeleteBlock | null;
   phaseName?: string;
   disabled?: boolean;
-} = {}) =>
-  render(
-    <NextIntlClientProvider locale="en" messages={en}>
-      <PhaseDeleteSection
-        slug="community-fund"
-        phaseRowId="row-vote"
-        phaseName={phaseName}
-        block={block}
-        disabled={disabled}
-        onDeleted={onDeleted}
-      />
-    </NextIntlClientProvider>,
-  );
+} = {}) => (
+  <NextIntlClientProvider locale="en" messages={en}>
+    <PhaseDeleteSection
+      slug="community-fund"
+      phaseRowId="row-vote"
+      phaseName={phaseName}
+      block={block}
+      disabled={disabled}
+      onDeleted={onDeleted}
+    />
+  </NextIntlClientProvider>
+);
+
+const renderSection = (props?: Parameters<typeof section>[0]) =>
+  render(section(props));
 
 const openDialog = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Delete this phase' }));
@@ -220,6 +222,21 @@ describe('PhaseDeleteSection', () => {
       screen.getByRole<HTMLButtonElement>('button', {
         name: 'Delete this phase',
       }).disabled,
+    ).toBe(true);
+  });
+
+  it('says why in the open dialog when the phase becomes blocked', () => {
+    const { rerender } = renderSection();
+    openDialog();
+    rerender(section({ block: 'started' }));
+
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain(
+      "The process has already reached this phase, so it can't be deleted.",
+    );
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Delete phase' })
+        .disabled,
     ).toBe(true);
   });
 

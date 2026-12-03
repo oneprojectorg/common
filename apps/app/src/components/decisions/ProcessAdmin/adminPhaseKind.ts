@@ -103,7 +103,7 @@ function endsWithResults(phases: DecisionPhase[]): boolean {
 
 export type PhaseDeleteBlock = 'results' | 'onlyPhase' | 'started' | 'finished';
 
-/** Why a phase cannot be deleted, or null when it can. On a live process the server keeps every phase up to the current one; a finished process, like adding, takes no change. */
+/** Why a phase cannot be deleted, or null when it can. On a live process the server keeps every phase up to the current one; a completed or cancelled process keeps all its phases. */
 export function getPhaseDeleteBlock({
   status,
   phases,
@@ -115,14 +115,14 @@ export function getPhaseDeleteBlock({
   index: number;
   currentStateId: string | null | undefined;
 }): PhaseDeleteBlock | null {
+  if (status !== 'draft' && status !== 'live') {
+    return 'finished';
+  }
   if (index === phases.length - 1 && endsWithResults(phases)) {
     return 'results';
   }
   if (phases.length <= 1) {
     return 'onlyPhase';
-  }
-  if (status !== 'draft' && status !== 'live') {
-    return 'finished';
   }
   if (status === 'draft' || !currentStateId) {
     return null;

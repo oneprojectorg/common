@@ -97,8 +97,10 @@ export function PhaseDeleteSection({
                   })
                 : t('deletePhaseTitleUnnamed')}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('deletePhaseDescription')}
+            <AlertDialogDescription aria-live="polite">
+              {block
+                ? t(BLOCK_MESSAGE_KEY[block])
+                : t('deletePhaseDescription')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
