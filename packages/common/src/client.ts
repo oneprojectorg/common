@@ -67,6 +67,14 @@ export {
   isPhaseAtOrBefore,
 } from './services/decision/utils/phaseOrder';
 export {
+  PHASE_END_DAY_IS_INCLUSIVE,
+  isPhaseDated,
+  reflowPhaseDates,
+  reorderBlockFor,
+  type PhaseDates,
+  type PhaseReorderBlock,
+} from './services/decision/utils/phaseReorder';
+export {
   getPhaseProposalTemplate,
   getPhaseRubricTemplate,
   resolvePhaseTemplate,
