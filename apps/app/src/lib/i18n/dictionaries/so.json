@@ -2383,14 +2383,8 @@
         "updateDates": "Cusboonaysii taariikhaha",
         "saved": "Kala horreynta wejiyada waa la keydiyay",
         "acknowledge": "Waan fahmay",
-        "blockedStartedTitle": "<phase>{name}</phase> horay ayuu u bilaabmay",
-        "blockedStartedBody": "Wejiyada ilaa wejiga hadda lama dhaqaajin karo.",
-        "blockedBeforeCurrentTitle": "<phase>{name}</phase> ma dhaafi karo <currentPhase>{current}</currentPhase> hortiisa",
-        "blockedBeforeCurrentBody": "<currentPhase>{current}</currentPhase> hadda ayuu socdaa. Kaliya wejiyada ka dambeeya ayaa dib loo habayn karaa.",
         "blockedMissingTitle": "Wejiyada dib looma habayn karo",
         "blockedMissingBody": "Wejiga hadda waa maqan yahay. Marka hore go’aanka u wareeji weji jira.",
-        "blockedResultsTitle": "<phase>{results}</phase> ayaa ugu dambeeya",
-        "blockedResultsBody": "Wejiga natiijooyinka had iyo jeer waa kan ugu dambeeya, markaa weji kale kama dambayn karo.",
         "planStale": "Wejiyadu way isbeddeleen intaad go’aansanaysay, markaa dhaqaajintaas lama dabaqin. Mar kale isku day."
       }
     }

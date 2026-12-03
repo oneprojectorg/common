@@ -1,18 +1,18 @@
 'use client';
 
-import type { PhaseReorderBlock } from '@op/common/client';
+import { getLockedPhaseIds } from '@op/common/client';
 import { type Announcements, DragHandle, Sortable } from '@op/sense/Sortable';
 import { toast } from '@op/sense/Toast';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { ReorderBlockedDialog } from './ProcessAdminReorderBlockedDialog';
 import { ReorderDatesDialog } from './ProcessAdminReorderDatesDialog';
+import { ReorderMissingPhaseDialog } from './ProcessAdminReorderMissingPhaseDialog';
 import {
   type PendingReorder,
   type StoredPhase,
-  getLockedPhaseIds,
+  getResultsPhaseId,
   getScheduleKey,
   planPhaseReorder,
 } from './phaseReorderPlan';
@@ -36,7 +36,7 @@ export function ProcessAdminPhaseReorder({
   const { optimistic, reorder } = useReorderPhases({ slug, instanceId });
   const [pending, setPending] = useState<PendingReorder | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
-  const [blocked, setBlocked] = useState<PhaseReorderBlock | null>(null);
+  const [isCurrentPhaseMissing, setIsCurrentPhaseMissing] = useState(false);
 
   const stored = optimistic ?? phases;
   const isPlanStale =
@@ -44,7 +44,11 @@ export function ProcessAdminPhaseReorder({
     pending?.scheduleKey !== getScheduleKey({ phases: stored, currentStateId });
   const isConfirmOpen = isConfirming && !isPlanStale;
   const shown = isConfirmOpen && pending ? pending.ordered : stored;
-  const locked = getLockedPhaseIds({ phases: stored, currentStateId });
+  const locked = getLockedPhaseIds({
+    phases: stored,
+    currentPhaseId: currentStateId,
+    resultsPhaseId: getResultsPhaseId(stored),
+  });
   const { leading, movable, trailing } = splitLocked({ phases: shown, locked });
   const cards = getCards(shown);
   const nameOf = (id: string | number) =>
@@ -64,11 +68,10 @@ export function ProcessAdminPhaseReorder({
     const plan = planPhaseReorder({
       before: stored,
       after,
-      moved,
       currentStateId,
     });
-    if (plan.kind === 'blocked') {
-      setBlocked(plan.block);
+    if (plan.kind === 'currentPhaseMissing') {
+      setIsCurrentPhaseMissing(true);
       return;
     }
     if (plan.shifts.length === 0) {
@@ -167,10 +170,9 @@ export function ProcessAdminPhaseReorder({
         onCancel={() => setIsConfirming(false)}
       />
 
-      <ReorderBlockedDialog
-        block={blocked}
-        nameOf={nameOf}
-        onDismiss={() => setBlocked(null)}
+      <ReorderMissingPhaseDialog
+        isOpen={isCurrentPhaseMissing}
+        onDismiss={() => setIsCurrentPhaseMissing(false)}
       />
     </>
   );
@@ -183,7 +185,7 @@ function splitLocked({
   phases: StoredPhase[];
   locked: Set<string>;
 }) {
-  const movable = phases.filter((phase) => !locked.has(phase.id));
+  const movable = phases.filter((phase) => !locked.has(phase.phaseId));
   const first = movable[0];
   const leadingEnd = first ? phases.indexOf(first) : phases.length;
 

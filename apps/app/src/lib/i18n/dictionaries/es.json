@@ -2383,14 +2383,8 @@
         "updateDates": "Actualizar fechas",
         "saved": "Orden de las fases guardado",
         "acknowledge": "Entendido",
-        "blockedStartedTitle": "<phase>{name}</phase> ya comenzó",
-        "blockedStartedBody": "Las fases hasta la fase actual no se pueden mover.",
-        "blockedBeforeCurrentTitle": "<phase>{name}</phase> no puede ir antes de <currentPhase>{current}</currentPhase>",
-        "blockedBeforeCurrentBody": "<currentPhase>{current}</currentPhase> está en curso. Solo se pueden reordenar las fases posteriores.",
         "blockedMissingTitle": "No se pueden reordenar las fases",
         "blockedMissingBody": "Falta la fase actual. Primero mueve la decisión a una fase existente.",
-        "blockedResultsTitle": "<phase>{results}</phase> va al final",
-        "blockedResultsBody": "La fase de resultados siempre va al final, así que ninguna fase puede ir después.",
         "planStale": "Las fases cambiaron mientras decidías, así que ese movimiento no se aplicó. Inténtalo de nuevo."
       }
     }

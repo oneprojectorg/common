@@ -2383,14 +2383,8 @@
         "updateDates": "Mettre à jour les dates",
         "saved": "Ordre des phases enregistré",
         "acknowledge": "Compris",
-        "blockedStartedTitle": "<phase>{name}</phase> a déjà commencé",
-        "blockedStartedBody": "Les phases jusqu’à la phase en cours ne peuvent pas être déplacées.",
-        "blockedBeforeCurrentTitle": "<phase>{name}</phase> ne peut pas passer avant <currentPhase>{current}</currentPhase>",
-        "blockedBeforeCurrentBody": "<currentPhase>{current}</currentPhase> est en cours. Seules les phases suivantes peuvent être réordonnées.",
         "blockedMissingTitle": "Impossible de réordonner les phases",
         "blockedMissingBody": "La phase en cours est introuvable. Placez d’abord la décision dans une phase existante.",
-        "blockedResultsTitle": "<phase>{results}</phase> reste en dernier",
-        "blockedResultsBody": "La phase des résultats vient toujours en dernier : aucune phase ne peut passer après.",
         "planStale": "Les phases ont changé pendant que vous décidiez : ce déplacement n’a pas été appliqué. Réessayez."
       }
     }
