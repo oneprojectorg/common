@@ -24,6 +24,7 @@ import {
   BALLOT_SHEET_TABLE,
   getBallotSheetColumnWidths,
 } from './ballotSheetGeometry';
+import { formatBallotSheetNumber } from './ballotSheetNumber';
 
 export interface BallotSheetContent {
   decisionName: string;
@@ -204,10 +205,7 @@ export const BallotSheet = ({
         height={BALLOT_SHEET_NUMBER.height}
       >
         {t.rich('sheetNumber', {
-          number: String(sheetNumber).padStart(
-            BALLOT_SHEET_NUMBER.digitCount,
-            '0',
-          ),
+          number: formatBallotSheetNumber(sheetNumber),
           label: (chunks) => (
             <PrintMachineNumberCaption className="ballot-sheet-sheet-number-label">
               {chunks}
