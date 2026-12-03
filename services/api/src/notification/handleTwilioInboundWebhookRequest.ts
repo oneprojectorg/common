@@ -1,9 +1,9 @@
-import { incrementWithStatus } from '@op/cache';
 import {
   aliasSmsSignup,
   smsAnalyticsDistinctId,
   trackSmsEvent,
 } from '@op/analytics/sms';
+import { incrementWithStatus } from '@op/cache';
 import {
   SMS_COMMAND_ACK_MESSAGE,
   composeSmsCommandListReply,
