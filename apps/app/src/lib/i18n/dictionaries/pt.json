@@ -2522,6 +2522,24 @@
     "saveErrorStatus": "Não foi possível salvar sua alteração. Tente novamente.",
     "smsComingSoon": "As notificações por SMS chegarão em breve."
   },
+  "paperBallot": {
+    "howToVoteHeading": "Como votar",
+    "fillCircleHint": "Preencha o círculo assim",
+    "rankInstruction": "{count, plural, one {Escolha # proposta. Preencha o círculo da linha dela.} other {Ordene até # propostas. Preencha a 1.ª coluna para a sua primeira escolha, a 2.ª para a seguinte, e assim por diante.}}",
+    "circleRule": "{count, plural, one {Preencha apenas um círculo. Use uma caneta escura.} other {Um círculo por coluna e um por linha. Não é preciso ordenar #. Use uma caneta escura.}}",
+    "rankOrdinal": "{rank}.ª",
+    "firstChoicePoints": "A sua {rank}.ª escolha recebe {points, plural, one {# ponto} other {# pontos}}",
+    "nextChoicePoints": "a {rank}.ª recebe {points}",
+    "pointsSentence": "{choices}.",
+    "fundedUntilCategoryBudget": "As propostas com mais pontos são financiadas primeiro, até acabarem os <bdi>{budget}</bdi> de <bdi>{category}</bdi>.",
+    "fundedUntilBudget": "As propostas com mais pontos são financiadas primeiro, até acabarem os <bdi>{budget}</bdi>.",
+    "numberColumnHeading": "N.º",
+    "proposalColumnHeading": "Proposta",
+    "costColumnHeading": "Custo",
+    "footerWithCategory": "Cédula do orçamento <bdi>{decision}</bdi>, <bdi>{category}</bdi>",
+    "footer": "Cédula de <bdi>{decision}</bdi>",
+    "sheetNumber": "N.º {number}"
+  },
   "Alpha": "Alfa",
   "Exit": "Sair",
   "Change": "Alterar"

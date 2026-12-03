@@ -2522,6 +2522,24 @@
     "saveErrorStatus": "Nous n’avons pas pu enregistrer votre modification. Réessayez.",
     "smsComingSoon": "Les notifications par SMS arrivent bientôt."
   },
+  "paperBallot": {
+    "howToVoteHeading": "Comment voter",
+    "fillCircleHint": "Remplissez le cercle comme ceci",
+    "rankInstruction": "{count, plural, one {Choisissez # proposition. Remplissez le cercle de sa ligne.} other {Classez jusqu’à # propositions. Remplissez la 1re colonne pour votre premier choix, la 2e pour le suivant, et ainsi de suite.}}",
+    "circleRule": "{count, plural, one {Remplissez un seul cercle. Utilisez un stylo foncé.} other {Un cercle par colonne et un par ligne. Vous n’êtes pas obligé d’en classer #. Utilisez un stylo foncé.}}",
+    "rankOrdinal": "{rank, selectordinal, one {#er} other {#e}}",
+    "firstChoicePoints": "Votre {rank, selectordinal, one {#er} other {#e}} choix reçoit {points, plural, one {# point} other {# points}}",
+    "nextChoicePoints": "le {rank, selectordinal, one {#er} other {#e}} en reçoit {points}",
+    "pointsSentence": "{choices}.",
+    "fundedUntilCategoryBudget": "Les propositions qui ont le plus de points sont financées en premier, jusqu’à épuisement des <bdi>{budget}</bdi> de <bdi>{category}</bdi>.",
+    "fundedUntilBudget": "Les propositions qui ont le plus de points sont financées en premier, jusqu’à épuisement des <bdi>{budget}</bdi>.",
+    "numberColumnHeading": "N°",
+    "proposalColumnHeading": "Proposition",
+    "costColumnHeading": "Coût",
+    "footerWithCategory": "Bulletin de vote du budget <bdi>{decision}</bdi>, <bdi>{category}</bdi>",
+    "footer": "Bulletin de vote de <bdi>{decision}</bdi>",
+    "sheetNumber": "N° {number}"
+  },
   "Alpha": "Alpha",
   "Exit": "Quitter",
   "Change": "Modifier"

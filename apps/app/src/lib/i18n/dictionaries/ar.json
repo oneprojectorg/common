@@ -2522,6 +2522,24 @@
     "saveErrorStatus": "تعذر حفظ التغيير. حاول مرة أخرى.",
     "smsComingSoon": "إشعارات الرسائل النصية القصيرة قادمة قريبًا."
   },
+  "paperBallot": {
+    "howToVoteHeading": "طريقة التصويت",
+    "fillCircleHint": "املأ الدائرة هكذا",
+    "rankInstruction": "{count, plural, one {اختر مقترحًا واحدًا. املأ الدائرة في صفه.} other {رتّب المقترحات، بحد أقصى #. املأ دائرة العمود 1 لاختيارك الأول، ودائرة العمود 2 لاختيارك التالي، وهكذا.}}",
+    "circleRule": "{count, plural, one {املأ دائرة واحدة فقط. استخدم قلمًا داكنًا.} other {دائرة واحدة في كل عمود وواحدة في كل صف. لا يلزمك ترتيب # كلها. استخدم قلمًا داكنًا.}}",
+    "rankOrdinal": "{rank}",
+    "firstChoicePoints": "اختيارك رقم {rank} يحصل على {points, plural, one {نقطة واحدة} two {نقطتين} few {# نقاط} many {# نقطة} other {# نقطة}}",
+    "nextChoicePoints": "رقم {rank} على {points}",
+    "pointsSentence": "{choices}.",
+    "fundedUntilCategoryBudget": "تُموَّل المقترحات الحاصلة على أكبر عدد من النقاط أولًا، إلى أن تنفد ميزانية <bdi>{category}</bdi> البالغة <bdi>{budget}</bdi>.",
+    "fundedUntilBudget": "تُموَّل المقترحات الحاصلة على أكبر عدد من النقاط أولًا، إلى أن تنفد الميزانية البالغة <bdi>{budget}</bdi>.",
+    "numberColumnHeading": "#",
+    "proposalColumnHeading": "المقترح",
+    "costColumnHeading": "التكلفة",
+    "footerWithCategory": "بطاقة اقتراع ميزانية <bdi>{decision}</bdi>، <bdi>{category}</bdi>",
+    "footer": "بطاقة اقتراع <bdi>{decision}</bdi>",
+    "sheetNumber": "رقم {number}"
+  },
   "Alpha": "ألفا",
   "Exit": "خروج",
   "Change": "تغيير"

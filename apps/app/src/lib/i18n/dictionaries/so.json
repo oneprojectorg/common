@@ -2522,6 +2522,24 @@
     "saveErrorStatus": "Isbeddelkaaga lama kaydin karin. Mar kale isku day.",
     "smsComingSoon": "Ogeysiisyada SMS dhawaan ayay imanayaan."
   },
+  "paperBallot": {
+    "howToVoteHeading": "Sida loo codeeyo",
+    "fillCircleHint": "Goobada sidan u buuxi",
+    "rankInstruction": "{count, plural, one {Dooro # soo jeedin. Buuxi goobada safkeeda ku taal.} other {Kala hormari ilaa # soo jeedimo. Tiirka 1aad u buuxi doorashadaada koowaad, kan 2aad tan xigta, sidaasna ku wad.}}",
+    "circleRule": "{count, plural, one {Hal goobo oo keliya buuxi. Isticmaal qalin madow.} other {Hal goobo tiir kasta iyo hal goobo saf kasta. Qasab ma aha inaad dhammaan # kala hormariso. Isticmaal qalin madow.}}",
+    "rankOrdinal": "{rank}aad",
+    "firstChoicePoints": "Doorashadaada {rank}aad waxay helaysaa {points} dhibcood",
+    "nextChoicePoints": "tan {rank}aad {points}",
+    "pointsSentence": "{choices}.",
+    "fundedUntilCategoryBudget": "Soo jeedimaha dhibcaha ugu badan hela ayaa marka hore la maalgeliyaa, ilaa <bdi>{budget}</bdi> ee <bdi>{category}</bdi> ay ka dhammaato.",
+    "fundedUntilBudget": "Soo jeedimaha dhibcaha ugu badan hela ayaa marka hore la maalgeliyaa, ilaa <bdi>{budget}</bdi> ay ka dhammaato.",
+    "numberColumnHeading": "#",
+    "proposalColumnHeading": "Soo jeedin",
+    "costColumnHeading": "Qiimaha",
+    "footerWithCategory": "Warqadda codbixinta ee miisaaniyadda <bdi>{decision}</bdi>, <bdi>{category}</bdi>",
+    "footer": "Warqadda codbixinta ee <bdi>{decision}</bdi>",
+    "sheetNumber": "Lr. {number}"
+  },
   "Alpha": "Alpha",
   "Exit": "Ka bax",
   "Change": "Beddel"
