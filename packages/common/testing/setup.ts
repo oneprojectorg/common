@@ -7,10 +7,13 @@ vi.mock('@op/common/src/services/profile/utils');
 // A spy here, not in a test file: a per-file vi.mock misses modules an earlier file cached.
 vi.mock('@op/common/src/services/decision/onPhaseAdvanced', { spy: true });
 vi.mock('@op/analytics/client', async () => {
-  const { mockGetAllFlags } = await import('./mocks/posthog');
+  const { mockAlias, mockCapture, mockFlush, mockGetAllFlags } =
+    await import('./mocks/posthog');
   return {
     default: () => ({
-      capture() {},
+      capture: mockCapture,
+      alias: mockAlias,
+      flush: mockFlush,
       identify() {},
       getAllFlags: mockGetAllFlags,
       async shutdown() {},

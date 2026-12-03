@@ -263,6 +263,7 @@ export interface TwilioStatusCallback {
   messageSid: string;
   status: string;
   errorCode?: string;
+  to: string;
 }
 
 export const verifyTwilioWebhookSignature = ({
@@ -283,6 +284,7 @@ export const parseTwilioStatusCallback = (
   messageSid: params.MessageSid ?? '',
   status: params.MessageStatus ?? 'unknown',
   errorCode: params.ErrorCode,
+  to: params.To ?? '',
 });
 
 export interface TwilioInboundMessage {
