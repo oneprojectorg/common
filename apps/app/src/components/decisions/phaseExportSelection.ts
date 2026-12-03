@@ -1,5 +1,3 @@
-import type { ProposalTemplateSchema } from '@op/common/client';
-
 import {
   DEFAULT_CHOSEN_PROPOSAL_EXPORT_FIELD_KEYS,
   type ProposalExportFieldsChoice,
@@ -28,15 +26,11 @@ export const DEFAULT_REVIEW_PHASE_EXPORT_SELECTION: ReviewPhaseExportSelection =
 /** The export input for a selection of the phase's proposal fields. */
 export function getPhaseExportInput({
   selection,
-  proposalTemplate,
 }: {
   selection: PhaseExportSelection;
-  /** The template of the phase's proposals. */
-  proposalTemplate: ProposalTemplateSchema | null | undefined;
 }): ExportProposalsRunInput {
   return {
     proposalFields: getExportedProposalFieldKeys({
-      proposalTemplate,
       choice: selection.proposalFieldsChoice,
       chosenKeys: selection.chosenProposalFieldKeys,
     }),
@@ -49,12 +43,10 @@ export function getPhaseExportInput({
  */
 export function getReviewPhaseExportInput({
   selection,
-  proposalTemplate,
 }: {
   selection: ReviewPhaseExportSelection;
-  proposalTemplate: ProposalTemplateSchema | null | undefined;
 }): ExportProposalsRunInput {
-  const input = getPhaseExportInput({ selection, proposalTemplate });
+  const input = getPhaseExportInput({ selection });
 
   if (selection.includeReviews) {
     input.includeReviews = true;

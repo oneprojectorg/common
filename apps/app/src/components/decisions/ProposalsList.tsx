@@ -639,7 +639,6 @@ const ProposalsListContent = ({
             <FilterBarActions>
               <PhaseProposalsExportAction
                 processInstanceId={queryParams.processInstanceId}
-                proposalTemplate={instance.currentPhaseProposalTemplate}
                 proposalCount={totalProposalCount}
               />
             </FilterBarActions>

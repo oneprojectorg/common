@@ -1,5 +1,3 @@
-import type { ProposalTemplateSchema } from '@op/common/client';
-
 import {
   DEFAULT_CHOSEN_PROPOSAL_EXPORT_FIELD_KEYS,
   type ProposalExportFieldsChoice,
@@ -29,14 +27,11 @@ export const DEFAULT_DEVELOP_EXPORT_SELECTION: DevelopExportSelection = {
  */
 export function getDevelopExportInput({
   selection,
-  proposalTemplate,
 }: {
   selection: DevelopExportSelection;
-  proposalTemplate: ProposalTemplateSchema | null | undefined;
 }): ExportProposalsRunInput {
   const input: ExportProposalsRunInput = {
     proposalFields: getExportedProposalFieldKeys({
-      proposalTemplate,
       choice: selection.proposalFieldsChoice,
       chosenKeys: selection.chosenProposalFieldKeys,
     }),

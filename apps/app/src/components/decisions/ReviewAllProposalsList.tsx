@@ -4,11 +4,7 @@ import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import type { DecisionAccess, InstancePhaseData } from '@op/api/encoders';
-import {
-  type ProcessCategory,
-  type ProposalTemplateSchema,
-  nextCursor,
-} from '@op/common/client';
+import { type ProcessCategory, nextCursor } from '@op/common/client';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Suspense, useMemo } from 'react';
 
@@ -61,8 +57,6 @@ interface ReviewAllProposalsListProps {
   canSeeReviewProgress: boolean;
   /** Px offset where the filter bar pins (clears the floating phase toggle). */
   pinOffset?: number;
-  /** The current phase's proposal template, which lists the export's fields. */
-  proposalTemplate: ProposalTemplateSchema | null | undefined;
 }
 
 /** Owns its loading and error states, because it is the whole review surface for an admin who is not a reviewer. */
@@ -74,7 +68,6 @@ export function ReviewAllProposalsList({
   currentPhase,
   canSeeReviewProgress,
   pinOffset,
-  proposalTemplate,
 }: ReviewAllProposalsListProps) {
   if (!canSeeReviewProgress) {
     return (
@@ -112,7 +105,6 @@ export function ReviewAllProposalsList({
             canExport={Boolean(access?.admin)}
             opensInSheet={Boolean(access?.admin)}
             pinOffset={pinOffset}
-            proposalTemplate={proposalTemplate}
           />
         </Suspense>
       </ProposalReviewDecorationProvider>
@@ -135,7 +127,6 @@ interface ReviewAllProposalsLoaderProps {
   canExport: boolean;
   opensInSheet: boolean;
   pinOffset?: number;
-  proposalTemplate: ProposalTemplateSchema | null | undefined;
 }
 
 function ReviewAllProposalsLoader(props: ReviewAllProposalsLoaderProps) {
@@ -189,7 +180,6 @@ function ReviewAllProposalsContent({
   canExport,
   opensInSheet,
   pinOffset,
-  proposalTemplate,
   filters,
   categories,
   allProposals,
@@ -280,7 +270,6 @@ function ReviewAllProposalsContent({
             <FilterBarActions>
               <ReviewProposalsExportAction
                 processInstanceId={processInstanceId}
-                proposalTemplate={proposalTemplate}
                 proposalCount={totalProposalCount}
               />
             </FilterBarActions>

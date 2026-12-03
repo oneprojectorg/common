@@ -3,7 +3,6 @@
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { trpc } from '@op/api/client';
 import { ProposalStatus } from '@op/api/encoders';
-import type { ProposalTemplateSchema } from '@op/common/client';
 import { FieldGroup } from '@op/sense/Field';
 import { useId, useState } from 'react';
 
@@ -14,7 +13,6 @@ import { ExportProposalDetailsField } from '../ExportProposalDetailsField';
 import { ExportProposalsOptionsStep } from '../ExportProposalsDialog';
 import { ExportProposalsDialogFlow } from '../ExportProposalsDialogFlow';
 import { FilterBarActions } from '../FilterBar';
-import { getListedProposalExportFields } from '../proposalExportFields';
 import { isExportRunInProgress } from '../useExportProposalsRun';
 import {
   DEFAULT_DEVELOP_EXPORT_SELECTION,
@@ -25,12 +23,9 @@ import {
 export function DevelopAdminExportAction({
   processInstanceId,
   phaseId,
-  proposalTemplate,
 }: {
   processInstanceId: string;
   phaseId: string | undefined;
-  /** The template of the developed proposals. */
-  proposalTemplate: ProposalTemplateSchema | null | undefined;
 }) {
   const t = useTranslations();
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
@@ -50,22 +45,20 @@ export function DevelopAdminExportAction({
     return null;
   }
 
-  const proposalFields = getListedProposalExportFields(proposalTemplate);
-
   return (
     <FilterBarActions>
       <ExportProposalsDialogFlow
         processInstanceId={processInstanceId}
+        phaseId={phaseId}
         triggerLabel={t('Export')}
-        input={getDevelopExportInput({ selection, proposalTemplate })}
-        fields={proposalFields}
+        input={getDevelopExportInput({ selection })}
         chosenFieldKeys={selection.chosenProposalFieldKeys}
         onChosenFieldKeysChange={(chosenProposalFieldKeys) =>
           setSelection({ ...selection, chosenProposalFieldKeys })
         }
         isChoosingFields={selection.proposalFieldsChoice === 'chosen'}
       >
-        {({ run, primaryAction }) => (
+        {({ run, primaryAction, fields }) => (
           <ExportProposalsOptionsStep
             run={run}
             description={t('decisions.develop.exportDescription')}
@@ -82,7 +75,7 @@ export function DevelopAdminExportAction({
               onValueChange={(proposalFieldsChoice) =>
                 setSelection({ ...selection, proposalFieldsChoice })
               }
-              fields={proposalFields}
+              fields={fields}
               chosenKeys={selection.chosenProposalFieldKeys}
               hint={t('decisions.proposals.exportProposalFieldsHint')}
               disabled={isExportRunInProgress(run)}

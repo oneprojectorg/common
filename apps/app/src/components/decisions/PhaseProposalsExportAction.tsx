@@ -1,6 +1,5 @@
 'use client';
 
-import type { ProposalTemplateSchema } from '@op/common/client';
 import { useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -12,13 +11,11 @@ import {
   DEFAULT_PHASE_EXPORT_SELECTION,
   getPhaseExportInput,
 } from './phaseExportSelection';
-import { getListedProposalExportFields } from './proposalExportFields';
 import { isExportRunInProgress } from './useExportProposalsRun';
 import { useIsPhaseExportEmpty } from './useIsPhaseExportEmpty';
 
 interface PhaseProposalsExportActionProps {
   processInstanceId: string;
-  proposalTemplate: ProposalTemplateSchema | null | undefined;
   /** The phase's proposals, unfiltered: the export ignores the list's filters. */
   proposalCount: number;
 }
@@ -29,7 +26,6 @@ interface PhaseProposalsExportActionProps {
  */
 export const PhaseProposalsExportAction = ({
   processInstanceId,
-  proposalTemplate,
   proposalCount,
 }: PhaseProposalsExportActionProps) => {
   const t = useTranslations();
@@ -38,7 +34,6 @@ export const PhaseProposalsExportAction = ({
     processInstanceId,
     isListEmpty: proposalCount === 0,
   });
-  const proposalFields = getListedProposalExportFields(proposalTemplate);
 
   return (
     <ExportProposalsDialogFlow
@@ -47,15 +42,14 @@ export const PhaseProposalsExportAction = ({
       // would read as exporting that selection.
       triggerLabel={t('decisions.proposals.exportAllAction')}
       isTriggerDisabled={isEmpty}
-      input={getPhaseExportInput({ selection, proposalTemplate })}
-      fields={proposalFields}
+      input={getPhaseExportInput({ selection })}
       chosenFieldKeys={selection.chosenProposalFieldKeys}
       onChosenFieldKeysChange={(chosenProposalFieldKeys) =>
         setSelection({ ...selection, chosenProposalFieldKeys })
       }
       isChoosingFields={selection.proposalFieldsChoice === 'chosen'}
     >
-      {({ run, primaryAction }) => (
+      {({ run, primaryAction, fields }) => (
         <ExportProposalsOptionsStep
           run={run}
           description={t('decisions.proposals.exportPhaseDescription')}
@@ -67,7 +61,7 @@ export const PhaseProposalsExportAction = ({
             onValueChange={(proposalFieldsChoice) =>
               setSelection({ ...selection, proposalFieldsChoice })
             }
-            fields={proposalFields}
+            fields={fields}
             chosenKeys={selection.chosenProposalFieldKeys}
             hint={t('decisions.proposals.exportProposalFieldsHint')}
             disabled={isExportRunInProgress(run)}

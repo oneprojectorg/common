@@ -59,31 +59,31 @@ export function getChosenProposalExportFieldKeys({
 }
 
 /**
- * `all` also sends the fields the list does not show. `chosen` sends each
- * chosen field with the fields that complete its answer.
+ * `all` sends no keys, so the file holds every column, also for proposals
+ * written under another template. `chosen` sends each chosen field with the
+ * fields that complete its answer.
  */
 export function getExportedProposalFieldKeys({
-  proposalTemplate,
   choice,
   chosenKeys,
 }: {
-  proposalTemplate: ProposalTemplateSchema | null | undefined;
   choice: ProposalExportFieldsChoice;
   chosenKeys: ReadonlySet<string>;
-}): string[] {
+}): string[] | undefined {
   if (choice === 'all') {
-    return getProposalExportFields(proposalTemplate).map(({ key }) => key);
+    return undefined;
   }
-  const companionsByKey = new Map(
-    getProposalExportFields(null).map(({ key, companions }) => [
-      key,
-      companions ?? [],
-    ]),
+  // Without a template the list holds only the fixed and link fields.
+  const fieldsByKey = new Map(
+    getProposalExportFields(null).map((field) => [field.key, field]),
   );
-  const chosen = getChosenProposalExportFieldKeys({
-    fields: getListedProposalExportFields(proposalTemplate),
-    chosenKeys,
-  }).flatMap((key) => [key, ...(companionsByKey.get(key) ?? [])]);
+  const chosen = [...chosenKeys].flatMap((key) => {
+    if (getTemplateFieldKey(key) !== undefined) {
+      return [key];
+    }
+    const field = fieldsByKey.get(key);
+    return field?.listed ? [key, ...(field.companions ?? [])] : [];
+  });
   return [...new Set<string>([...ALWAYS_SENT_FIELD_KEYS, ...chosen])];
 }
 

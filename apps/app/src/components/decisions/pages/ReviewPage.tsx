@@ -103,7 +103,6 @@ export function ReviewPage({
       currentPhase={currentPhase}
       canSeeReviewProgress={canSeeReviewCounts}
       pinOffset={pinOffset}
-      proposalTemplate={instance.currentPhaseProposalTemplate}
     />
   );
 
