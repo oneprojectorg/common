@@ -2331,13 +2331,30 @@
       "reviewsUncheckedTitle": "Lehet, hogy az értékelések már elkezdődtek",
       "reviewsUncheckedDescription": "Nem sikerült ellenőrizni, hogy valaki befejezett-e már egy értékelést. Ha igen, az értékelők megtartják a már kiosztott javaslataikat; az új elosztás az ettől kezdve ebbe a szakaszba érkező javaslatokra vonatkozik.",
       "phaseReorder": {
+        "listLabel": "Szakaszok sorrendben",
         "unnamedPhase": "Névtelen szakasz",
+        "handleLabel": "{name} áthelyezése",
+        "instructions": "Szakasz felvételéhez nyomja meg a Szóköz vagy az Enter billentyűt. A nyilakkal mozgassa, majd a Szóközzel vagy az Enterrel tegye le, vagy az Escape billentyűvel vonja vissza.",
+        "pickedUp": "{name} felvéve. Helye: {position} / {total}.",
+        "movedOver": "{name} új helye: {position} / {total}.",
+        "cancelled": "Áthelyezés visszavonva. {name} a helyén marad.",
         "datesTitle": "<phase>{name}</phase> áthelyezése módosítja a szakaszok dátumait",
         "datesDescription": "A szakaszok hossza nem változik. A kezdő dátumok az új sorrendhez igazodnak.",
         "datesChangeTo": "erre változik:",
         "datesUnchanged": "{count, plural, one {# további szakasz dátumai nem változnak.} other {# további szakasz dátumai nem változnak.}}",
         "keepOrder": "Jelenlegi sorrend megtartása",
-        "updateDates": "Dátumok frissítése"
+        "updateDates": "Dátumok frissítése",
+        "saved": "Szakaszsorrend mentve",
+        "acknowledge": "Értem",
+        "blockedStartedTitle": "<phase>{name}</phase> már elkezdődött",
+        "blockedStartedBody": "A jelenlegi szakaszig tartó szakaszok nem helyezhetők át.",
+        "blockedBeforeCurrentTitle": "<phase>{name}</phase> nem kerülhet <currentPhase>{current}</currentPhase> elé",
+        "blockedBeforeCurrentBody": "<currentPhase>{current}</currentPhase> most zajlik. Csak az utána következő szakaszok rendezhetők át.",
+        "blockedMissingTitle": "A szakaszok nem rendezhetők át",
+        "blockedMissingBody": "A jelenlegi szakasz hiányzik. Előbb helyezze a döntést egy létező szakaszba.",
+        "blockedResultsTitle": "<phase>{results}</phase> marad az utolsó",
+        "blockedResultsBody": "Az eredmények szakasza mindig az utolsó, így egyik szakasz sem kerülhet utána.",
+        "planStale": "A szakaszok megváltoztak, amíg döntött, ezért az áthelyezés nem történt meg. Próbálja újra."
       }
     }
   },
