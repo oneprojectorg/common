@@ -14,23 +14,19 @@ import { LuPlus } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import {
+  type NewPhase,
   getAddablePhaseKinds,
-  getNewPhaseIndex,
-  getPhaseKindRules,
   isPhaseKindBlocked,
 } from './adminPhaseKind';
-import type { useCreatePhase } from './useCreatePhase';
 
 export function ProcessAdminAddPhaseMenu({
-  instanceId,
   phases,
-  createPhase,
+  isAdding,
   onAdd,
 }: {
-  instanceId: string;
   phases: DecisionPhase[];
-  createPhase: ReturnType<typeof useCreatePhase>;
-  onAdd: () => void;
+  isAdding: boolean;
+  onAdd: (phase: NewPhase) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const addable = getAddablePhaseKinds(phases);
@@ -46,7 +42,7 @@ export function ProcessAdminAddPhaseMenu({
               isEmpty ? 'w-full' : 'w-fit',
               'aria-disabled:opacity-80',
             )}
-            loading={createPhase.isPending}
+            loading={isAdding}
             focusableWhenDisabled
             aria-label={t('addPhaseAction')}
           />
@@ -65,15 +61,7 @@ export function ProcessAdminAddPhaseMenu({
               key={kind}
               disabled={isBlocked}
               className={isBlocked ? 'items-start' : undefined}
-              onClick={() => {
-                onAdd();
-                createPhase.mutate({
-                  instanceId,
-                  name: label,
-                  sortOrder: getNewPhaseIndex(phases),
-                  data: { rules: getPhaseKindRules(kind) },
-                });
-              }}
+              onClick={() => onAdd({ kind, name: label })}
             >
               <span className="flex flex-col">
                 {label}

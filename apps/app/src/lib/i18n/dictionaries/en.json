@@ -2290,6 +2290,7 @@
       "aboutPlaceholder": "Write what participants need to know about this process — its goals, timeline, who's running it, how to participate.",
       "keepChangesTitle": "Keep your changes?",
       "keepChangesDescription": "You have edited the about section without saving. Keeping the changes puts them on the page participants read.",
+      "keepPhaseChangesDescription": "You have changed the phases without saving. Keeping the changes puts them on the page participants read.",
       "discardAction": "Discard",
       "keepEditingAction": "Keep editing",
       "savingStatus": "Saving…",

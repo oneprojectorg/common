@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type AdminPhaseKind,
+  type NewPhase,
+  addUnsavedPhase,
   canAddPhase,
   getAdminPhaseKind,
   getAddablePhaseKinds,
   getNewPhaseIndex,
   getPhaseKindRules,
   isPhaseKindBlocked,
+  withUnsavedPhases,
 } from './adminPhaseKind';
 
 const phase = { id: 'row-1', slug: 'a1b2c3d4', phaseId: 'phase-1' };
@@ -230,4 +233,27 @@ describe('canAddPhase', () => {
       );
     },
   );
+});
+
+describe('unsaved phases', () => {
+  it('shows them before a results phase, which stays last', () => {
+    const shown = withUnsavedPhases(phasesOf('Collect', 'Results'), [
+      { kind: 'Vote', name: 'Vote' },
+    ]);
+
+    expect(shown.map(({ name, id }) => [name ?? null, id])).toEqual([
+      [null, 'row-0'],
+      ['Vote', null],
+      [null, 'row-1'],
+    ]);
+    expect(shown[1]?.rules).toEqual(getPhaseKindRules('Vote'));
+  });
+
+  it('adds before an unsaved results phase', () => {
+    const results: NewPhase = { kind: 'Results', name: 'Results' };
+    const vote: NewPhase = { kind: 'Vote', name: 'Vote' };
+
+    expect(addUnsavedPhase([results], vote)).toEqual([vote, results]);
+    expect(addUnsavedPhase([vote], results)).toEqual([vote, results]);
+  });
 });
