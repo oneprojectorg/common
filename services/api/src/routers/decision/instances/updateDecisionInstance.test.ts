@@ -14,11 +14,12 @@ import {
 import {
   TestDecisionsDataManager,
   dateAdvancementSchema,
+  fourPhaseDateSchema,
   syncPhaseRows,
 } from '@op/common/testing';
 import { db, eq, sql } from '@op/db/client';
 import { ProcessStatus, processInstances, processPhases } from '@op/db/schema';
-import { describe, expect, it, vi } from 'vitest';
+import { type TestContext, describe, expect, it, vi } from 'vitest';
 
 import { appRouter } from '../..';
 import {
@@ -29,6 +30,7 @@ import {
 } from '../../../test/helpers/gating/decision';
 import {
   DAY_MS,
+  advanceAlong,
   loadBlobPhases,
   loadInstanceData,
   loadInstancePhases,
@@ -2343,5 +2345,159 @@ describe.concurrent('updateDecisionInstance started phases', () => {
       ProcessStatus.PUBLISHED,
     );
     expect(await loadPhaseRows(instanceId)).toEqual(rowsBefore);
+  });
+});
+
+describe.concurrent('updateDecisionInstance later phases with no end date', () => {
+  type PhaseRow = Awaited<ReturnType<typeof loadPhaseRows>>[number];
+
+  const removeEndDate = async (row: PhaseRow) => {
+    const { endDate: _endDate, ...data } = row.data;
+    await db
+      .update(processPhases)
+      .set({ data })
+      .where(eq(processPhases.id, row.id));
+  };
+
+  // A draft whose four phases advance by date; only those named get an end date.
+  const setupDraftDatedUpTo = async (
+    { task, onTestFinished }: Pick<TestContext, 'task' | 'onTestFinished'>,
+    datedPhaseCount: number,
+  ) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      processSchema: fourPhaseDateSchema,
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const adminCaller = await createAuthenticatedCaller(setup.userEmail);
+    const rows = await loadPhaseRows(instanceId);
+    const endDates = rows
+      .slice(0, datedPhaseCount)
+      .map((_, index) =>
+        new Date(Date.now() + (index + 1) * DAY_MS).toISOString(),
+      );
+    for (const [index, endDate] of endDates.entries()) {
+      const row = rows[index];
+      if (row) {
+        await adminCaller.decision.updatePhase({
+          phaseId: row.id,
+          data: { endDate },
+        });
+      }
+    }
+
+    return { testData, instanceId, adminCaller, endDates };
+  };
+
+  const loadScheduledSteps = async (instanceId: string) =>
+    (await loadTransitionLinks(instanceId)).map(
+      ({ fromStateId, toStateId }) => `${fromStateId}->${toStateId}`,
+    );
+
+  it('launches with only the first phase dated, then schedules a later phase once it is dated', async (context) => {
+    const { instanceId, adminCaller } = await setupDraftDatedUpTo(context, 1);
+
+    const launched = await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    expect(launched.didPublish).toBe(true);
+    expect(await loadScheduledSteps(instanceId)).toEqual([
+      'submission->review',
+    ]);
+
+    const [, review] = await loadPhaseRows(instanceId);
+    if (!review) {
+      throw new Error('Expected the review phase row');
+    }
+    const reviewEndDate = new Date(Date.now() + 5 * DAY_MS).toISOString();
+    await adminCaller.decision.updatePhase({
+      phaseId: review.id,
+      data: { endDate: reviewEndDate },
+    });
+
+    expect(await loadTransitionLinks(instanceId)).toMatchObject([
+      {
+        fromStateId: 'review',
+        toStateId: 'voting',
+        scheduledDate: reviewEndDate,
+      },
+      { fromStateId: 'submission', toStateId: 'review' },
+    ]);
+  });
+
+  it('drops the transition out of a later phase on the save after its end date goes', async (context) => {
+    const { instanceId, adminCaller } = await setupDraftDatedUpTo(context, 2);
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+    expect(await loadScheduledSteps(instanceId)).toEqual([
+      'review->voting',
+      'submission->review',
+    ]);
+
+    const rows = await loadPhaseRows(instanceId);
+    const review = rows[1];
+    if (!review) {
+      throw new Error('Expected the review phase row');
+    }
+    await removeEndDate(review);
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      phases: rows.map((row) => ({ phaseId: row.data.phaseId ?? row.slug })),
+    });
+
+    expect(await loadScheduledSteps(instanceId)).toEqual([
+      'submission->review',
+    ]);
+  });
+
+  it('advances into a later date phase that has no end date and on out of it by hand', async (context) => {
+    const { testData, instanceId, adminCaller } = await setupDraftDatedUpTo(
+      context,
+      1,
+    );
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    await advanceAlong(testData, instanceId, [
+      'submission',
+      'review',
+      'voting',
+    ]);
+
+    expect((await loadInstanceData(instanceId)).instance.currentStateId).toBe(
+      'voting',
+    );
+  });
+
+  it('still refuses a save of a live decision whose current date phase has no end date', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { instanceId, adminCaller, rows } =
+      await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+    await removeEndDate(rows.voting);
+    const before = await loadTransitionLinks(instanceId);
+
+    await expect(
+      adminCaller.decision.updatePhase({
+        phaseId: rows.results.id,
+        name: 'Outcome',
+      }),
+    ).rejects.toMatchObject({
+      cause: {
+        name: 'ValidationError',
+        message:
+          'Phase "Voting" must have an end date because it advances by date',
+      },
+    });
+    expect(await loadTransitionLinks(instanceId)).toEqual(before);
   });
 });
