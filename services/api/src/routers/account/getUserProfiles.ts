@@ -1,5 +1,6 @@
 import { UnauthorizedError, getUserWithProfiles } from '@op/common';
 import { list } from '@op/common/client';
+import { Channels } from '@op/common/realtime';
 import { EntityType, ObjectsInStorage, Profile } from '@op/db/schema';
 import { z } from 'zod';
 
@@ -103,6 +104,10 @@ export const getUserProfiles = router({
           }
         }
       }
+
+      ctx.registerQueryChannels(
+        userProfiles.map((profile) => Channels.profile(profile.id)),
+      );
 
       return { items: userProfiles };
     }),

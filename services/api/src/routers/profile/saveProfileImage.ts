@@ -1,4 +1,5 @@
 import { saveProfileImage as saveProfileImageService } from '@op/common';
+import { Channels } from '@op/common/realtime';
 import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 
@@ -26,6 +27,7 @@ export const saveProfileImageRouter = router({
         input,
         user: ctx.user,
       });
+      ctx.registerMutationChannels([Channels.profile(input.profileId)]);
       waitUntil(
         trackImageUpload(
           ctx,

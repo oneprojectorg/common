@@ -1,4 +1,5 @@
 import { NotFoundError, updateUserProfile } from '@op/common';
+import { Channels } from '@op/common/realtime';
 import { createSBServiceClient } from '@op/supabase/server';
 import { z } from 'zod';
 
@@ -19,7 +20,7 @@ export const updateUserProfileRouter = router({
       }),
     )
     .output(userEncoder)
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input, ctx }) => {
       const { authUserId, data } = input;
 
       const supabase = createSBServiceClient();
@@ -34,6 +35,10 @@ export const updateUserProfileRouter = router({
         input: data,
         user: targetUserData.user,
       });
+
+      if (result.profileId) {
+        ctx.registerMutationChannels([Channels.profile(result.profileId)]);
+      }
 
       return encodeUser({ user: result, authUser: targetUserData.user });
     }),

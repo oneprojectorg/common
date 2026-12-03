@@ -1,5 +1,6 @@
 import { cache } from '@op/cache';
 import { getOrganization, getOrganizationTerms } from '@op/common';
+import { Channels } from '@op/common/realtime';
 import { z } from 'zod';
 
 import {
@@ -16,7 +17,7 @@ export const getOrganizationRouter = router({
   getBySlug: networkAuthenticatedProcedure()
     .input(inputSchema)
     .output(organizationsWithProfileEncoder)
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
       const { slug } = input;
 
       const result = await cache({
@@ -27,6 +28,8 @@ export const getOrganizationRouter = router({
           skipMemCache: true,
         },
       });
+
+      ctx.registerQueryChannels([Channels.profile(result.profile.id)]);
 
       return organizationsWithProfileEncoder.parse(result);
     }),

@@ -13,12 +13,7 @@ export const UpdateProfileForm = forwardRef<
     className?: string;
   }
 >(({ profile, onSuccess, className }, ref): ReactNode => {
-  const utils = trpc.useUtils();
   const updateProfile = trpc.account.updateUserProfile.useMutation();
-
-  // Get current user's profile ID for the focus areas component
-  const { data: userAccount } = trpc.account.getMyAccount.useQuery();
-  const profileId = userAccount?.profile?.id;
 
   const handleSubmit = async (value: FormFields) => {
     await updateProfile.mutateAsync({
@@ -32,23 +27,6 @@ export const UpdateProfileForm = forwardRef<
       website: value.website || undefined,
       focusAreas: value.focusAreas || undefined,
     });
-    utils.account.getMyAccount.invalidate();
-    utils.account.getUserProfiles.invalidate();
-    utils.profile.getBySlug.invalidate({
-      slug: profile.slug,
-    });
-    utils.profile.list.invalidate();
-    utils.individual.getTermsByProfile.invalidate({
-      profileId,
-    });
-  };
-
-  const handleImageUploadSuccess = () => {
-    utils.account.getMyAccount.invalidate();
-    utils.account.getUserProfiles.invalidate();
-    utils.profile.getBySlug.invalidate({
-      slug: profile.slug,
-    });
   };
 
   return (
@@ -59,7 +37,6 @@ export const UpdateProfileForm = forwardRef<
       className={className}
       formId="update-profile-form"
       onSubmit={handleSubmit}
-      onImageUploadSuccess={handleImageUploadSuccess}
       isSubmitting={updateProfile.isPending}
     />
   );

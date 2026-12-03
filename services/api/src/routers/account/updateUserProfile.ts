@@ -1,4 +1,5 @@
 import { updateUserProfile as updateUserProfileService } from '@op/common';
+import { Channels } from '@op/common/realtime';
 
 import { encodeUser, userEncoder } from '../../encoders';
 import { authenticatedConfirmedProcedure, router } from '../../trpcFactory';
@@ -17,6 +18,10 @@ const updateUserProfile = router({
         input,
         user,
       });
+
+      if (result.profileId) {
+        ctx.registerMutationChannels([Channels.profile(result.profileId)]);
+      }
 
       return encodeUser({ user: result, authUser: user });
     }),
