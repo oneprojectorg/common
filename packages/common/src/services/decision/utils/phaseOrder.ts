@@ -27,7 +27,7 @@ export function getStartedPhasesChange({
   after: readonly string[];
   currentPhaseId: string | null;
 }): 'kept' | 'changed' | 'currentPhaseMissing' {
-  if (currentPhaseId === null || isOrderKept(before, after)) {
+  if (currentPhaseId === null || isOrderKept({ before, after })) {
     return 'kept';
   }
 
@@ -43,10 +43,13 @@ export function getStartedPhasesChange({
     : 'changed';
 }
 
-export function isOrderKept(
-  before: readonly string[],
-  after: readonly string[],
-): boolean {
+export function isOrderKept({
+  before,
+  after,
+}: {
+  before: readonly string[];
+  after: readonly string[];
+}): boolean {
   return (
     before.length === after.length &&
     before.every((phaseId, index) => after[index] === phaseId)
