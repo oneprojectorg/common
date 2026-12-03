@@ -226,9 +226,11 @@ export const updateUserProfile = async ({
     throw new Error('User not found after update');
   }
 
-  await (updatedUser.profileId
-    ? invalidateProfileCaches({ profileId: updatedUser.profileId })
-    : invalidate({ type: 'user', params: [user.id] }));
+  if (updatedUser.profileId) {
+    await invalidateProfileCaches({ profileId: updatedUser.profileId });
+  } else {
+    await invalidate({ type: 'user', params: [user.id] });
+  }
 
   return updatedUser;
 };

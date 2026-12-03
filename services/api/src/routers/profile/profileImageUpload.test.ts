@@ -6,7 +6,7 @@ import {
 import { db, eq } from '@op/db/client';
 import { ProcessStatus, ProposalStatus, processInstances } from '@op/db/schema';
 import { Buffer } from 'node:buffer';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import {
   accessTierGatingCell,
@@ -294,6 +294,10 @@ describe.concurrent('saveProfileImage', () => {
       type: 'decision',
       paramsList: expect.arrayContaining([[instanceId, 'submitters:v2']]),
     });
+    expect(invalidateMultiple).not.toHaveBeenCalledWith({
+      type: 'decision',
+      paramsList: expect.arrayContaining([[instanceId, 'instance:v2']]),
+    });
   });
 
   it.sequential('busts the cached decisions the profile owns', async ({
@@ -306,22 +310,13 @@ describe.concurrent('saveProfileImage', () => {
       instanceCount: 1,
       status: ProcessStatus.PUBLISHED,
     });
-    const instanceId = setup.instance.instance.id;
-    const instance = await db.query.processInstances.findFirst({
-      where: { id: instanceId },
-      columns: { ownerProfileId: true },
-    });
-    if (!instance) {
-      throw new Error(`Instance ${instanceId} not found`);
-    }
-    const { ownerProfileId } = instance;
+    const { id: instanceId, ownerProfileId } = setup.instance.instance;
     await testData.grantProfileAccess(
       ownerProfileId,
       setup.user.id,
       setup.userEmail,
     );
     const caller = await createAuthenticatedCaller(setup.userEmail);
-    vi.mocked(invalidateMultiple).mockClear();
 
     const signed = await uploadProfileImageForTest({
       caller,
@@ -364,7 +359,6 @@ describe.concurrent('saveProfileImage', () => {
       .update(processInstances)
       .set({ stewardProfileId: profileId })
       .where(eq(processInstances.id, instanceId));
-    vi.mocked(invalidateMultiple).mockClear();
 
     const signed = await uploadProfileImageForTest({
       caller,
