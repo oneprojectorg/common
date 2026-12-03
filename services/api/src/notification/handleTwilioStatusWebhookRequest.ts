@@ -53,6 +53,9 @@ export const handleTwilioStatusWebhookRequest = async ({
       provider_message_id: callback.messageSid,
       error_code: callback.errorCode ?? null,
     },
+    // The status keeps one message's separate updates separate; only a
+    // retried callback for the same transition collapses.
+    dedupeKey: `${callback.messageSid}:${callback.status}:sms_delivery_status`,
   });
 
   return { status: 200, body: '<Response></Response>' };

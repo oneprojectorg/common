@@ -7,6 +7,7 @@ import { TestPhoneAuthDataManager } from '@op/common/testing/helpers';
 // this spy; that path never reaches the flag cache, so no test can serve
 // another test a cached answer.
 import {
+  mockAlias,
   mockCapture,
   mockFlush,
   mockGetAllFlags,
@@ -490,8 +491,22 @@ describe('handleTwilioInboundWebhookRequest analytics', () => {
         known_sender: false,
         carrier_keyword: null,
       },
+      uuid: expect.any(String),
     });
     expect(mockFlush).toHaveBeenCalled();
+  });
+
+  it('given Twilio retries the same message, when captured twice, then both captures share one uuid', async () => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', HMAC_SECRET);
+
+    await handle(MESSAGE_PARAMS);
+    await handle(MESSAGE_PARAMS);
+
+    const uuids = mockCapture.mock.calls
+      .map(([message]) => (message as { uuid?: string }).uuid)
+      .filter((uuid): uuid is string => typeof uuid === 'string');
+    expect(uuids).toHaveLength(2);
+    expect(uuids[1]).toBe(uuids[0]);
   });
 
   it('given a confirmed sender, when a message arrives, then the capture uses the account id', async ({
@@ -514,6 +529,13 @@ describe('handleTwilioInboundWebhookRequest analytics', () => {
         known_sender: true,
         carrier_keyword: null,
       },
+      uuid: expect.any(String),
+    });
+    // The confirmed account never ran SMS signup, so this inbound text is
+    // what links its phone pseudonym to the account person.
+    expect(mockAlias).toHaveBeenCalledWith({
+      distinctId: authUserId,
+      alias: smsAnalyticsDistinctId(phone),
     });
   });
 
@@ -531,11 +553,13 @@ describe('handleTwilioInboundWebhookRequest analytics', () => {
         known_sender: null,
         carrier_keyword: 'STOP',
       },
+      uuid: expect.any(String),
     });
     expect(mockCapture).toHaveBeenCalledWith({
       distinctId: pseudonym,
       event: 'sms_opt_out',
       properties: { decision: null },
+      uuid: expect.any(String),
     });
     expect(inngest.send).not.toHaveBeenCalled();
   });

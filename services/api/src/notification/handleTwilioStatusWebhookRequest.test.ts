@@ -151,8 +151,28 @@ describe('handleTwilioStatusWebhookRequest analytics', () => {
         provider_message_id: 'SM123',
         error_code: null,
       },
+      uuid: expect.any(String),
     });
     expect(mockFlush).toHaveBeenCalled();
+  });
+
+  it('given two status updates for one message, when handled, then their uuids differ but a retried update repeats its uuid', async () => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', HMAC_SECRET);
+
+    await handle({
+      ...CALLBACK_PARAMS,
+      MessageStatus: 'sent',
+      To: '+15005550006',
+    });
+    await handle({ ...CALLBACK_PARAMS, To: '+15005550006' });
+    await handle({ ...CALLBACK_PARAMS, To: '+15005550006' });
+
+    const uuids = mockCapture.mock.calls.map(
+      ([message]) => (message as { uuid: string }).uuid,
+    );
+    expect(uuids).toHaveLength(3);
+    expect(uuids[0]).not.toBe(uuids[1]);
+    expect(uuids[2]).toBe(uuids[1]);
   });
 
   it('given an undelivered receipt, when handled, then the capture carries the Twilio error code', async () => {

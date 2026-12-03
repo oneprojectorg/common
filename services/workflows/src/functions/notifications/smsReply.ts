@@ -59,12 +59,17 @@ export const createTextSender = ({
   from,
   purpose,
   context,
+  distinctId,
 }: {
   step: GetStepTools<typeof inngest>;
   to: PhoneNumber;
   from?: PhoneNumber;
   purpose: string;
   context?: Record<string, unknown>;
+  // The recipient's auth user id when the caller knows the account. Without
+  // it the capture falls back to the phone pseudonym, which splits a known
+  // member into two PostHog persons.
+  distinctId?: string | null;
 }) => {
   const provider = getSmsProvider();
   if (!provider?.sendSms) {
@@ -79,7 +84,7 @@ export const createTextSender = ({
     step.run(stepId, async () => {
       const result = await sendSms({ to, body, ...(from ? { from } : {}) });
       await trackSmsEvent({
-        distinctId: smsAnalyticsDistinctId(to),
+        distinctId: distinctId ?? smsAnalyticsDistinctId(to),
         event: 'sms_reply_sent',
         properties: {
           purpose,

@@ -1,5 +1,4 @@
 import { InngestTestEngine } from '@inngest/test';
-import { smsAnalyticsDistinctId } from '@op/analytics/sms';
 import {
   SMS_MAX_BODY_LENGTH,
   affirmVoterAttestation,
@@ -92,6 +91,7 @@ const NUMBERS = {
   pickUnenrolled: '+15005550049',
   pickLimit: '+15005550050',
   pickOtherLine: '+15005550051',
+  pickBrowsedSubmit: '+15005550124',
   pickClosed: '+15005550052',
   pickRetry: '+15005550053',
   pickAfterList: '+15005550031',
@@ -155,6 +155,7 @@ const LINES = {
   pickLimit: '+16145550161',
   pickOtherLineA: '+16145550195',
   pickOtherLineB: '+16145550196',
+  pickBrowsedSubmit: '+16145550200',
   pickClosed: '+16145550197',
   pickRetry: '+16145550198',
   pickAfterList: '+16145550176',
@@ -2061,6 +2062,57 @@ describe('handleSMSCommand building and casting the ballot', () => {
     ).toHaveLength(1);
   });
 
+  it("given a ballot browsed by slug on another decision's line, when the member texts SUBMIT, then the vote event names the browsed decision", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const { member } = await seed(fixture, {
+      phone: NUMBERS.pickBrowsedSubmit,
+      line: LINES.pickBrowsedSubmit,
+      name: `Line Decision ${task.id}`,
+    });
+    const browsed = await fixture.createVotingInstance({
+      owner: member,
+      name: `Browsed Decision ${task.id}`,
+      proposalTitles: PROPOSALS,
+      votingRules: {
+        voterBudget: 1_000_000,
+        maxVotesPerMember: 10,
+        ranked: true,
+      },
+    });
+    await fixture.addMember(browsed.instanceProfileId, member);
+    await run(
+      smsInboundEvent({
+        from: NUMBERS.pickBrowsedSubmit,
+        to: LINES.pickBrowsedSubmit,
+        keyword: 'proposals',
+        argument: browsed.slug,
+        messageSid: `SM-${task.id}-browse-other`,
+      }),
+    );
+    await text(NUMBERS.pickBrowsedSubmit, LINES.pickBrowsedSubmit, '103');
+    mockCapture.mockClear();
+
+    const { result } = await keyword(
+      NUMBERS.pickBrowsedSubmit,
+      LINES.pickBrowsedSubmit,
+      'submit',
+    );
+
+    expect(result).toEqual({ message: 'ballot submitted' });
+    expect(mockCapture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'sms_vote_recorded',
+        properties: expect.objectContaining({
+          decision: browsed.slug,
+          decision_instance_id: browsed.instanceId,
+        }),
+      }),
+    );
+  });
+
   it('given two picks, when the owner deletes one of the proposals, then LIST shows the other alone and SUBMIT casts it', async ({
     task,
     onTestFinished,
@@ -3061,8 +3113,10 @@ describe('handleSMSCommand analytics', () => {
       event: 'sms_command_parsed',
       properties: { keyword: 'show', has_argument: true, decision: null },
     });
+    // The reply goes to a known account, so it joins the member's person
+    // rather than the phone pseudonym.
     expect(mockCapture).toHaveBeenCalledWith({
-      distinctId: smsAnalyticsDistinctId(phone),
+      distinctId: member.authUserId,
       event: 'sms_reply_sent',
       properties: {
         purpose: 'answer an SMS command',
@@ -3075,7 +3129,7 @@ describe('handleSMSCommand analytics', () => {
     expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('5005550301');
   });
 
-  it('given no HMAC secret, when a member texts, then the parse is captured under the account and the reply event is dropped', async ({
+  it('given no HMAC secret, when a member texts, then the parse and the reply are both captured under the account', async ({
     task,
     onTestFinished,
   }) => {
@@ -3094,8 +3148,13 @@ describe('handleSMSCommand analytics', () => {
         event: 'sms_command_parsed',
       }),
     );
-    expect(mockCapture).not.toHaveBeenCalledWith(
-      expect.objectContaining({ event: 'sms_reply_sent' }),
+    // The account id needs no pseudonym, so the reply event survives the
+    // missing secret.
+    expect(mockCapture).toHaveBeenCalledWith(
+      expect.objectContaining({
+        distinctId: member.authUserId,
+        event: 'sms_reply_sent',
+      }),
     );
     expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('5005550302');
   });

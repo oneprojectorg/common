@@ -138,6 +138,7 @@ export const handleSMSCommand = inngest.createFunction(
       from: line ? parsePhoneNumber(line.phone) : undefined,
       purpose: 'answer an SMS command',
       context: { keyword, onLine: line !== null },
+      distinctId: account.authUserId,
     });
 
     if (!text) {

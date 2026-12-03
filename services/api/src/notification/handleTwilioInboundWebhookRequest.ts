@@ -1,4 +1,8 @@
-import { smsAnalyticsDistinctId, trackSmsEvent } from '@op/analytics/sms';
+import {
+  aliasSmsSignup,
+  smsAnalyticsDistinctId,
+  trackSmsEvent,
+} from '@op/analytics/sms';
 import {
   SMS_COMMAND_ACK_MESSAGE,
   extractSmsCode,
@@ -91,12 +95,14 @@ export const handleTwilioInboundWebhookRequest = async ({
         known_sender: null,
         carrier_keyword: carrierKeyword,
       },
+      dedupeKey: `${message.messageSid}:sms_inbound_received`,
     });
     if (carrierKeyword === 'STOP') {
       await trackSmsEvent({
         distinctId,
         event: 'sms_opt_out',
         properties: { decision },
+        dedupeKey: `${message.messageSid}:sms_opt_out`,
       });
     }
     return { status: 200, body: EMPTY_TWIML };
@@ -105,17 +111,22 @@ export const handleTwilioInboundWebhookRequest = async ({
   const { keyword, argument } = parseSmsCommand(message.body);
   const authUserId = await resolveInboundAccount(message.from);
 
+  const phoneDistinctId = smsAnalyticsDistinctId(message.from);
+  if (typeof authUserId === 'string') {
+    // An existing confirmed account never runs SMS signup, so the merge that
+    // signup performs happens here: replies, receipts and opt-outs captured
+    // under the phone pseudonym join the account's person.
+    await aliasSmsSignup({ authUserId, phoneDistinctId });
+  }
   await trackSmsEvent({
-    distinctId:
-      typeof authUserId === 'string'
-        ? authUserId
-        : smsAnalyticsDistinctId(message.from),
+    distinctId: typeof authUserId === 'string' ? authUserId : phoneDistinctId,
     event: 'sms_inbound_received',
     properties: {
       decision,
       known_sender: authUserId === undefined ? null : authUserId !== null,
       carrier_keyword: null,
     },
+    dedupeKey: `${message.messageSid}:sms_inbound_received`,
   });
 
   await inngest.send({

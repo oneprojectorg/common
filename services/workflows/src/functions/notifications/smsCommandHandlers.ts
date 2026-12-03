@@ -1486,17 +1486,31 @@ export const submit: SmsCommandHandler = async (context) => {
     case 'submitted':
       // Only the run that cast the ballot lands here; a duplicate SUBMIT
       // comes back as already_submitted, so the event counts each vote once.
-      await step.run('track-vote-recorded', () =>
-        trackSmsEvent({
+      await step.run('track-vote-recorded', async () => {
+        // The cast ballot can belong to another decision than the line: a
+        // browse by slug retargets findBallotInstance. The slug therefore
+        // comes from the submitted instance, not from the line.
+        const decision =
+          line?.instanceId === instanceId
+            ? (line.slug ?? null)
+            : ((
+                await swallowUnreadable(() =>
+                  describeEnrolmentDecision({
+                    instanceId,
+                    authUserId: account.authUserId,
+                  }),
+                )
+              )?.slug ?? null);
+        return trackSmsEvent({
           distinctId: account.authUserId,
           event: 'sms_vote_recorded',
           properties: {
             keyword: 'submit',
-            decision: line?.slug ?? null,
+            decision,
             decision_instance_id: instanceId,
           },
-        }),
-      );
+        });
+      });
       await finishSubmission(submission.voteSubmissionId);
       return deliverAll({
         deliver,

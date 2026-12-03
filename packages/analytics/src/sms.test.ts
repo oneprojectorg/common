@@ -94,6 +94,71 @@ describe('trackSmsEvent', () => {
       trackSmsEvent({ distinctId: 'user-1', event: 'sms_reply_sent' }),
     ).resolves.toBeUndefined();
   });
+
+  it('given a dedupe key, when tracked twice, then both captures share one uuid', async () => {
+    await trackSmsEvent({
+      distinctId: 'user-1',
+      event: 'sms_inbound_received',
+      dedupeKey: 'SM123:sms_inbound_received',
+    });
+    await trackSmsEvent({
+      distinctId: 'user-1',
+      event: 'sms_inbound_received',
+      dedupeKey: 'SM123:sms_inbound_received',
+    });
+
+    const [first, second] = capture.mock.calls.map(([message]) => message);
+    expect(first.uuid).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    expect(second.uuid).toBe(first.uuid);
+  });
+
+  it('given two dedupe keys, when tracked, then the uuids differ', async () => {
+    await trackSmsEvent({
+      distinctId: 'user-1',
+      event: 'sms_inbound_received',
+      dedupeKey: 'SM123:sms_inbound_received',
+    });
+    await trackSmsEvent({
+      distinctId: 'user-1',
+      event: 'sms_opt_out',
+      dedupeKey: 'SM123:sms_opt_out',
+    });
+
+    const [first, second] = capture.mock.calls.map(([message]) => message);
+    expect(second.uuid).not.toBe(first.uuid);
+  });
+
+  it('given no dedupe key, when tracked, then no uuid is sent', async () => {
+    await trackSmsEvent({ distinctId: 'user-1', event: 'sms_reply_sent' });
+
+    expect(capture.mock.calls[0]?.[0]).not.toHaveProperty('uuid');
+  });
+
+  it('given a hung flush, when tracked, then it returns at the deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      flush.mockImplementationOnce(() => new Promise<void>(() => {}));
+
+      let settled = false;
+      const tracked = trackSmsEvent({
+        distinctId: 'user-1',
+        event: 'sms_reply_sent',
+      }).then(() => {
+        settled = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(999);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await tracked;
+      expect(settled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('aliasSmsSignup', () => {
@@ -124,5 +189,26 @@ describe('aliasSmsSignup', () => {
     await expect(
       aliasSmsSignup({ authUserId: 'user-1', phoneDistinctId: 'sms:abc123' }),
     ).resolves.toBeUndefined();
+  });
+
+  it('given a hung flush, when aliased, then it returns at the deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      flush.mockImplementationOnce(() => new Promise<void>(() => {}));
+
+      let settled = false;
+      const aliased = aliasSmsSignup({
+        authUserId: 'user-1',
+        phoneDistinctId: 'sms:abc123',
+      }).then(() => {
+        settled = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(1000);
+      await aliased;
+      expect(settled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
