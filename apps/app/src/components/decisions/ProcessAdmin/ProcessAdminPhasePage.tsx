@@ -8,12 +8,12 @@ import { MAX_PHASE_NAME_LENGTH, hasOpenReviews } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import { Alert, AlertDescription, AlertTitle } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@op/sense/Card';
 import { EditableText } from '@op/sense/EditableText';
 import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
+import { cn } from '@op/sense/lib/utils';
 import { usePostHog } from 'posthog-js/react';
 import { Suspense, type ReactNode, useEffect, useState } from 'react';
 import { LuArrowLeft, LuLock } from 'react-icons/lu';
@@ -24,6 +24,7 @@ import { ButtonLink } from '@/components/ButtonLink';
 
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
+import { PhasePeopleCard } from './PhasePeopleCard';
 import { PhaseReviewersCard } from './PhaseReviewersCard';
 import { PhaseSetupBody } from './PhaseSetupBody';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
@@ -33,6 +34,7 @@ import { getAdminPhaseKind } from './adminPhaseKind';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
+import { usePhaseInvitees } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 
 export function ProcessAdminPhasePage({
@@ -167,6 +169,10 @@ function PhaseEditor({
   const kind = getAdminPhaseKind(phase);
   const canEdit = !isLocked && phase.id !== null;
   const draft = usePhaseDraft({ slug, phase, canEdit });
+  const people = usePhaseInvitees({
+    processInstanceId,
+    phaseId: phase.phaseId,
+  });
   const posthog = usePostHog();
   const save = () => {
     const openReviews = hasOpenReviews({ rules: draft.values.rules });
@@ -252,7 +258,21 @@ function PhaseEditor({
       <Tabs defaultValue="setup" className="flex flex-col gap-6">
         <TabsList variant="line">
           <TabsTrigger value="setup">{t(`phaseSetupTab${kind}`)}</TabsTrigger>
-          <TabsTrigger value="people">{t(`phasePeopleTab${kind}`)}</TabsTrigger>
+          <TabsTrigger value="people">
+            {t(`phasePeopleTab${kind}`)}
+            {people.isInviteOnly ? (
+              <span
+                className={cn(
+                  'ms-1 rounded-full px-1.5 text-sm',
+                  people.invitees.length === 0
+                    ? 'bg-destructive-muted text-destructive'
+                    : 'bg-muted',
+                )}
+              >
+                {people.invitees.length}
+              </span>
+            ) : null}
+          </TabsTrigger>
         </TabsList>
         <PhaseColumns>
           <TabsContent value="setup" className="min-w-0 flex-1">
@@ -272,7 +292,14 @@ function PhaseEditor({
                 disabled={!canEdit}
               />
             ) : (
-              <PhaseSectionCard title={t(`phasePeopleTab${kind}`)} />
+              <PhasePeopleCard
+                kind={kind}
+                isDraft={isDraft}
+                isInviteOnly={people.isInviteOnly}
+                invitees={people.invitees}
+                disabled={!canEdit}
+                onMakeInviteOnly={() => people.setInviteOnly(true)}
+              />
             )}
           </TabsContent>
           <PhaseSettingsColumn>
@@ -302,26 +329,13 @@ function PhaseEditor({
               reviewsConfig={reviewsConfig}
               disabled={!canEdit}
               onChange={draft.editRules}
+              isInviteOnly={people.isInviteOnly}
+              onInviteOnlyChange={people.setInviteOnly}
             />
           </PhaseSettingsColumn>
         </PhaseColumns>
       </Tabs>
     </PhasePageFrame>
-  );
-}
-
-function PhaseSectionCard({ title }: { title: string }) {
-  const t = useTranslations('decisions.processAdmin');
-
-  return (
-    <Card className="shadow-none">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <p className="text-muted-foreground">{t('phaseComingSoon')}</p>
-      </CardContent>
-    </Card>
   );
 }
 
