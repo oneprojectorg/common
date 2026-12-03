@@ -6,6 +6,7 @@ import {
   processInstances,
   stateTransitionHistory,
 } from '@op/db/schema';
+import { randomUUID } from 'node:crypto';
 
 import { getInstancePhases } from '../../src';
 import {
@@ -38,10 +39,14 @@ export async function createDevelopPhaseSetup({
     status: ProcessStatus.PUBLISHED,
   });
   const instanceId = setup.instance.instance.id;
+  // The proposal's profile slug comes from its title through a check-then-
+  // insert, so two test files inside that window with the same title race
+  // on profiles_slug_unique. The salt keeps parallel setups apart.
+  const salt = randomUUID().slice(0, 8);
   const source = await testData.createProposal({
     userEmail: setup.userEmail,
     processInstanceId: instanceId,
-    proposalData: { title: 'Source' },
+    proposalData: { title: `Source ${salt}` },
     status: ProposalStatus.SUBMITTED,
   });
   const otherSources: Array<typeof source> = [];
@@ -50,7 +55,7 @@ export async function createDevelopPhaseSetup({
       await testData.createProposal({
         userEmail: setup.userEmail,
         processInstanceId: instanceId,
-        proposalData: { title: `Source ${index + 1}` },
+        proposalData: { title: `Source ${salt} ${index + 1}` },
         status: ProposalStatus.SUBMITTED,
       }),
     );
