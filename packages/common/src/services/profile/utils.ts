@@ -127,21 +127,6 @@ const isProfileSlugCollisionError = (error: unknown): boolean =>
   isProfileSlugCollision(error) ||
   (error instanceof Error && isProfileSlugCollision(error.cause));
 
-/**
- * Generates a unique profile slug for `name` and runs `write` with it,
- * retrying with a freshly generated slug when the write loses the race on
- * `profiles_slug_unique`.
- *
- * `generateUniqueProfileSlug` checks existing rows before returning, but two
- * concurrent writers deriving a slug from the same name pass that check
- * together and one insert fails with Postgres error 23505. Every profile
- * write that stores a generated slug goes through this wrapper so the loser
- * retries instead of failing.
- *
- * Each attempt runs `write` in its own transaction on `db`. When `db` is
- * already a transaction that nests as a savepoint, so a lost race rolls back
- * only the attempt and the caller's transaction stays usable.
- */
 export const withUniqueProfileSlug = async <T>({
   name,
   db = defaultDb,

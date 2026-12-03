@@ -10,7 +10,6 @@ import { withUniqueProfileSlug } from './utils';
 // the real retry path, so it takes the real implementation back.
 vi.unmock('@op/common/src/services/profile/utils');
 
-/** A per-test slug family, so parallel runs and cleanup never collide. */
 const slugFamily = () => {
   const base = `slug-race-${randomUUID().slice(0, 8)}`;
   onTestFinished(async () => {
@@ -19,7 +18,6 @@ const slugFamily = () => {
   return { base, name: base };
 };
 
-/** Simulates the racer that wins the slug between the pre-check and the write. */
 const insertCompetitor = async (slug: string) => {
   await db.insert(profiles).values({ name: 'competitor', slug });
 };
