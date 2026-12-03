@@ -1,4 +1,7 @@
-import { SUPPORTED_LOCALES } from '@op/common/locales.mjs';
+// The canonical list lives in @op/core (the dependency-free leaf @op/db can
+// also reach). Deliberately the plain .mjs, not a TS entrypoint: it imports
+// nothing, so it cannot put the og-image bundle's chunks in a cycle.
+import { SUPPORTED_LOCALES } from '@op/core/locales.mjs';
 
 export { SUPPORTED_LOCALES };
 

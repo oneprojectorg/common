@@ -1,5 +1,5 @@
 import analyzer from '@next/bundle-analyzer';
-import { SUPPORTED_LOCALES } from '@op/common/locales.mjs';
+import { SUPPORTED_LOCALES } from '@op/core/locales.mjs';
 import { getPreviewApiUrl } from '@op/core/previews';
 import { withPostHogConfig } from '@posthog/nextjs-config';
 import dotenv from 'dotenv';
