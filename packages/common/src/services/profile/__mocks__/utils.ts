@@ -18,11 +18,6 @@ export const generateUniqueProfileSlug = async ({
   return `${base}-${randomUUID().substring(0, 8)}`;
 };
 
-/**
- * Mock that runs the write once with a salted slug and no retry transaction.
- * The salt makes collisions between concurrent tests vanishingly unlikely,
- * so the retry path never engages here; it has its own integration test.
- */
 export const withUniqueProfileSlug = async <T>({
   name,
   db,
