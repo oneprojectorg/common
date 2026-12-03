@@ -165,9 +165,12 @@ export function usePhaseDraft({
         // Unlike mutate's callbacks, this runs after the page has closed too.
         async () => {
           // The save does not return a new form row's id: the save stays pending until it is loaded,
-          // so the next save edits that row instead of creating a second one.
+          // so the next save edits that row instead of creating a second one. Loaded even when the
+          // page has closed, so the form shown on return is not the cached one without the id.
           if (sentForm) {
-            await utils.decision.getPhaseFormSchemas.invalidate(formInput);
+            await utils.decision.getPhaseFormSchemas.invalidate(formInput, {
+              refetchType: 'all',
+            });
           }
           updateDraft(spend);
           onSaved?.();
