@@ -7,7 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./amountUnit": "./src/amountUnit.ts",
-    "./ballotBatch": "./src/ballotBatch.ts",
+    "./externalBallotBatch": "./src/externalBallotBatch.ts",
     "./relationships": "./src/relationships.ts"
   },
   "types": "./src/index.ts",

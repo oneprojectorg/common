@@ -1,4 +1,4 @@
-import type { BallotBatchSnapshot } from '@op/types/ballotBatch';
+import type { ExternalBallotBatchSnapshot } from '@op/types/externalBallotBatch';
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -17,10 +17,10 @@ import { processInstances } from './processInstances.sql';
 import { profiles } from './profiles.sql';
 import { taxonomyTerms } from './taxonomies.sql';
 
-export type { BallotBatchSnapshot };
+export type { ExternalBallotBatchSnapshot };
 
-export const decisionBallotBatches = pgTable(
-  'decision_ballot_batches',
+export const decisionExternalBallotBatches = pgTable(
+  'decision_external_ballot_batches',
   {
     id: autoId().primaryKey(),
     // DEFERRABLE INITIALLY DEFERRED in the migration; Drizzle cannot express
@@ -42,10 +42,10 @@ export const decisionBallotBatches = pgTable(
       },
     ),
     locale: text().notNull(),
-    firstSheetNumber: integer('first_sheet_number').notNull(),
-    lastSheetNumber: integer('last_sheet_number').notNull(),
-    snapshot: jsonb().$type<BallotBatchSnapshot>().notNull(),
-    printedByProfileId: uuid('printed_by_profile_id').references(
+    firstBallotNumber: integer('first_ballot_number').notNull(),
+    lastBallotNumber: integer('last_ballot_number').notNull(),
+    snapshot: jsonb().$type<ExternalBallotBatchSnapshot>().notNull(),
+    issuedByProfileId: uuid('issued_by_profile_id').references(
       () => profiles.id,
       {
         onUpdate: 'cascade',
@@ -64,24 +64,24 @@ export const decisionBallotBatches = pgTable(
   },
   (table) => [
     ...serviceRolePolicies,
-    uniqueIndex('decision_ballot_batches_instance_first_sheet_uniq').on(
-      table.processInstanceId,
-      table.firstSheetNumber,
-    ),
-    index('decision_ballot_batches_taxonomy_term_idx')
+    uniqueIndex(
+      'decision_external_ballot_batches_instance_first_ballot_uniq',
+    ).on(table.processInstanceId, table.firstBallotNumber),
+    index('decision_external_ballot_batches_taxonomy_term_idx')
       .on(table.taxonomyTermId)
       .where(sql`taxonomy_term_id IS NOT NULL`),
-    index('decision_ballot_batches_printed_by_profile_idx')
-      .on(table.printedByProfileId)
-      .where(sql`printed_by_profile_id IS NOT NULL`),
-    index('decision_ballot_batches_voided_by_profile_idx')
+    index('decision_external_ballot_batches_issued_by_profile_idx')
+      .on(table.issuedByProfileId)
+      .where(sql`issued_by_profile_id IS NOT NULL`),
+    index('decision_external_ballot_batches_voided_by_profile_idx')
       .on(table.voidedByProfileId)
       .where(sql`voided_by_profile_id IS NOT NULL`),
     check(
-      'decision_ballot_batches_sheet_range_chk',
-      sql`${table.firstSheetNumber} >= 1 AND ${table.lastSheetNumber} >= ${table.firstSheetNumber}`,
+      'decision_external_ballot_batches_ballot_range_chk',
+      sql`${table.firstBallotNumber} >= 1 AND ${table.lastBallotNumber} >= ${table.firstBallotNumber}`,
     ),
   ],
 );
 
-export type BallotBatch = typeof decisionBallotBatches.$inferSelect;
+export type ExternalBallotBatch =
+  typeof decisionExternalBallotBatches.$inferSelect;
