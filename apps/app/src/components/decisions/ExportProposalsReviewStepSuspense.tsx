@@ -40,7 +40,6 @@ interface ExportProposalsReviewStepSuspenseProps {
   /** Translated names of the extras the file carries. Omit when the dialog offers none. */
   includedExtraLabels?: readonly string[];
   onBack: () => void;
-  /** The footer's primary control, usually the run's action. */
   primaryAction: ReactNode;
 }
 
