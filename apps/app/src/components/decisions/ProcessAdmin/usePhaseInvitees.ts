@@ -1,14 +1,14 @@
 'use client';
 
-import { trpc } from '@op/api/client';
+import { isTRPCClientError, trpc } from '@op/api/client';
 import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
+import { NO_ACCOUNT_ERROR_CODE } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 import { useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { getHttpStatus } from '../DevelopProposals/getHttpStatus';
 import { getPhaseSaveScope, useStoreSavedPhase } from './useSavePhase';
 
 export type PhaseInviteOnlyState = ReturnType<typeof usePhaseInviteOnly>;
@@ -19,9 +19,12 @@ interface WriteCallbacks {
   onSuccess: () => void;
 }
 
-/** The server answers 400 when no account uses the address. */
+/** Whether the server refused an address because no account uses it; the client types `error.data` as `object`. */
 export const isNoAccountError = (error: unknown) =>
-  getHttpStatus(error) === 400;
+  isTRPCClientError(error) &&
+  !!error.data &&
+  'errorCode' in error.data &&
+  error.data.errorCode === NO_ACCOUNT_ERROR_CODE;
 
 /**
  * Whether only a phase's invitees take part in it. A switch saves at once and on its own, outside the
