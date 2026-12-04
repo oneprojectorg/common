@@ -48,6 +48,8 @@ export function PhaseDeleteSection({
   const deletePhase = useDeletePhase({ slug, onDeleted });
   const [isConfirming, setIsConfirming] = useState(false);
   const blockId = useId();
+  const blockMessage = block ? t(BLOCK_MESSAGE_KEY[block]) : null;
+  const cannotDelete = block !== null || disabled;
 
   const confirm = () =>
     deletePhase.mutate(
@@ -66,16 +68,16 @@ export function PhaseDeleteSection({
         <Button
           variant="ghost"
           className="text-destructive"
-          disabled={block !== null || disabled}
-          aria-describedby={block ? blockId : undefined}
+          disabled={cannotDelete}
+          aria-describedby={blockMessage ? blockId : undefined}
           onClick={() => setIsConfirming(true)}
         >
           <LuTrash2 className="size-4" aria-hidden />
           {t('deletePhaseAction')}
         </Button>
-        {block ? (
+        {blockMessage ? (
           <p id={blockId} className="text-muted-foreground">
-            {t(BLOCK_MESSAGE_KEY[block])}
+            {blockMessage}
           </p>
         ) : null}
       </div>
@@ -98,9 +100,7 @@ export function PhaseDeleteSection({
                 : t('deletePhaseTitleUnnamed')}
             </AlertDialogTitle>
             <AlertDialogDescription aria-live="polite">
-              {block
-                ? t(BLOCK_MESSAGE_KEY[block])
-                : t('deletePhaseDescription')}
+              {blockMessage ?? t('deletePhaseDescription')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -109,7 +109,7 @@ export function PhaseDeleteSection({
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              disabled={block !== null || disabled}
+              disabled={cannotDelete}
               loading={deletePhase.isPending}
               onClick={confirm}
             >

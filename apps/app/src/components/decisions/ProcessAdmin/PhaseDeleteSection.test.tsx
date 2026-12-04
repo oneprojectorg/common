@@ -28,6 +28,9 @@ interface DeleteHook {
   onError?: (error: Error) => void;
 }
 
+const STARTED_MESSAGE =
+  "The process has already reached this phase, so it can't be deleted.";
+
 const { mutation, toast, logger, navigation } = vi.hoisted(() => {
   const mutation: {
     hook: DeleteHook;
@@ -166,24 +169,12 @@ describe('PhaseDeleteSection', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it.each<[string, string, string]>([
-    [
-      'the process has reached the phase',
-      STARTED_PHASES_LOCKED,
-      "The process has already reached this phase, so it can't be deleted.",
-    ],
-    [
-      'the current phase is deleted',
-      CURRENT_PHASE_UNDELETABLE,
-      "The process has already reached this phase, so it can't be deleted.",
-    ],
-    [
-      'the current phase is missing',
-      CURRENT_PHASE_MISSING,
-      "The process has already reached this phase, so it can't be deleted.",
-    ],
-    ['anything else fails', 'Network down', 'The phase was not deleted.'],
-  ])('stays on the phase when %s', (_, message, shown) => {
+  it.each<[string, string]>([
+    [STARTED_PHASES_LOCKED, STARTED_MESSAGE],
+    [CURRENT_PHASE_UNDELETABLE, STARTED_MESSAGE],
+    [CURRENT_PHASE_MISSING, STARTED_MESSAGE],
+    ['Network down', 'The phase was not deleted.'],
+  ])('stays on the phase when the delete fails with %s', (message, shown) => {
     renderSection();
     openDialog();
     fireEvent.click(screen.getByRole('button', { name: 'Delete phase' }));
