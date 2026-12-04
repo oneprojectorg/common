@@ -54,6 +54,13 @@ interface InviteOutcome {
   name: string;
 }
 
+/**
+ * How a button looks when it is disabled but can still hold focus. The sense button mutes only a
+ * natively disabled one, so without this its hover and press styles still answer the pointer.
+ */
+export const FOCUSABLE_DISABLED_CLASS =
+  'aria-disabled:pointer-events-none aria-disabled:opacity-50';
+
 export function PhaseInviteDialog({
   open,
   onOpenChange,
@@ -214,7 +221,10 @@ function CopySourceListSuspense({
           <li key={source.id}>
             <Button
               variant="outline"
-              className="h-auto w-full justify-start gap-3 p-3 text-start aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              className={cn(
+                'h-auto w-full justify-start gap-3 p-3 text-start',
+                FOCUSABLE_DISABLED_CLASS,
+              )}
               disabled={count === 0 || isCopying}
               // A phase with nobody on its list has nothing to copy, so only it is natively disabled:
               // a copy in flight must find focus still on its button, inside the dialog.

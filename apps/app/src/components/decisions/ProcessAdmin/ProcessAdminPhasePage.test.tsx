@@ -181,6 +181,7 @@ type AssignmentsData = {
 
 vi.mock('@op/api/client', async () => {
   const { useRef, useState, useSyncExternalStore } = await import('react');
+  const { NO_ACCOUNT_ERROR_CODE } = await import('@op/common/client');
   const useServerData = () =>
     useSyncExternalStore(server.subscribe, server.getVersion);
   /** One invitee row's write: pending per caller, answering through the callbacks of the caller's last render. */
@@ -360,14 +361,11 @@ vi.mock('@op/api/client', async () => {
                 server.receive('add', input, () => {
                   const email = input.email.toLowerCase();
                   const name = query.accounts[email];
-                  const error =
-                    server.fail('add') ??
-                    (name === undefined
-                      ? new server.ServerError(400, 'NO_ACCOUNT')
-                      : null);
-                  if (error || name === undefined) {
+                  const refusal = server.fail('add');
+                  if (refusal || name === undefined) {
                     const failure =
-                      error ?? new server.ServerError(400, 'NO_ACCOUNT');
+                      refusal ??
+                      new server.ServerError(400, NO_ACCOUNT_ERROR_CODE);
                     hook.onError(failure);
                     reject(failure);
                     return;
@@ -2918,6 +2916,33 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(row(2).getByText('Added')).toBeTruthy();
     expect(
       screen.getByText('2 people added from', { exact: false }),
+    ).toBeTruthy();
+  });
+
+  it('leaves the invite dialog open when a copy ends after the admin has moved on to it', async () => {
+    seedInvitees('row-review');
+    query.phases = [inviteOnlyReview, inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy from another phase' }),
+    );
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: /Review/,
+      }),
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    expect(screen.getByRole('dialog', { name: 'Add people' })).toBeTruthy();
+
+    await settleWrites();
+
+    expect(screen.getByRole('dialog', { name: 'Add people' })).toBeTruthy();
+    expect(
+      screen.getByText('3 people added from', { exact: false }),
     ).toBeTruthy();
   });
 
