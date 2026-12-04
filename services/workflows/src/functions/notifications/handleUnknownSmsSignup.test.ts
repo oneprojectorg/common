@@ -2,6 +2,8 @@ import { InngestTestEngine } from '@inngest/test';
 import { smsAnalyticsDistinctId } from '@op/analytics/sms';
 import {
   type PhoneNumber,
+  SMS_MAX_BODY_LENGTH,
+  formatSmsLanguageMenu,
   parsePhoneNumber,
   PHONE_SIGNUP_REPLY_WINDOW_MINUTES,
   requestPhoneSignupCode,
@@ -168,6 +170,35 @@ describe('handleUnknownSmsSignup against the database', () => {
     ]);
     expect(recordedSms[0]?.body).toContain('Terms of Service');
     expect(recordedSms[0]?.body).toContain('Text VOTE to register');
+    expect(recordedSms[0]?.body).toContain(formatSmsLanguageMenu());
+    expect(recordedSms[0]?.body.length).toBeLessThanOrEqual(
+      SMS_MAX_BODY_LENGTH,
+    );
+  });
+
+  it('given SMS commands are disabled, when a stranger signs up on a line, then the welcome carries no language menu', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550016');
+    testData.cleanupByPhoneOnFinish(phone);
+    const line = await createBoundLine(task.id, onTestFinished);
+    const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+    const { result } = await t.execute({
+      events: [smsInboundEvent({ from: phone, to: line })],
+      steps: [
+        {
+          id: 'record-signup-consent',
+          handler: () => ({ profileId: null, commandsEnabled: false }),
+        },
+      ],
+    });
+
+    expect(result).toMatchObject({ message: 'account created' });
+    expect(recordedSms[0]?.body).toContain('Terms of Service');
+    expect(recordedSms[0]?.body).not.toContain(formatSmsLanguageMenu());
   });
 
   it('given a stranger texts VOTE to a bound line, then the welcome comes from that line and the command replays', async ({
@@ -200,6 +231,7 @@ describe('handleUnknownSmsSignup against the database', () => {
     ]);
     expect(recordedSms[0]?.body).not.toContain('Text VOTE to register');
     expect(recordedSms[0]?.body).toContain('Terms of Service');
+    expect(recordedSms[0]?.body).toContain(formatSmsLanguageMenu());
   });
 
   it('given a lapsed unconfirmed signup, when the number texts a line, then the existing account is confirmed instead of recreated', async ({

@@ -18,6 +18,9 @@ vi.mock('@op/common', async () => {
   const { parseProposalCodes } = await vi.importActual<
     Pick<typeof import('@op/common'), 'parseProposalCodes'>
   >('@op/common/src/services/sms/parseProposalCodes');
+  const { formatSmsLanguageMenu } = await vi.importActual<
+    Pick<typeof import('@op/common'), 'formatSmsLanguageMenu'>
+  >('@op/common/src/services/sms/smsLanguageMenu');
   class ValidationError extends Error {}
   return {
     confirmPhoneSignupCode: vi.fn(),
@@ -30,6 +33,7 @@ vi.mock('@op/common', async () => {
     recordPhoneSignupConsent: vi.fn(),
     requestPhoneSignupCode: vi.fn(),
     PHONE_SIGNUP_REPLY_WINDOW_MINUTES: 10,
+    formatSmsLanguageMenu,
     parseProposalCodes,
     parsePhoneNumber: (value: string) => value,
     safeParsePhoneNumber: (value: string) =>
