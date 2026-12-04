@@ -39,7 +39,7 @@ export type CreateDecisionInstanceOptions = {
 
 export type PhaseFormOptions = Pick<
   Parameters<typeof insertPhaseFormSchemas>[0],
-  'phaseIds' | 'templateByPhaseId'
+  'phaseIds' | 'formByPhaseId'
 >;
 
 export const createDecisionInstance = async ({

@@ -9,6 +9,8 @@ import { isDevelopPhase, isSubmitPhase } from './utils/phaseSettings';
 
 const PHASE_FORM_SCHEMA_NAME = 'Proposal';
 
+export type CopiedForm = { name: string; schema: ProposalTemplateSchema };
+
 // Labels are stored as written, in English like the presets.
 export const DEFAULT_PROPOSAL_FORM: ProposalTemplateSchema = {
   type: 'object',
@@ -59,11 +61,13 @@ export const insertPhaseFormSchema = async ({
   processInstanceId,
   phase,
   template,
+  name,
 }: {
   tx: TransactionType;
   processInstanceId: string;
   phase: Pick<PhaseInstanceData, 'rules' | 'proposalTemplate' | 'formSchemaId'>;
   template: ProposalTemplateSchema | null;
+  name?: string;
 }): Promise<string | undefined> => {
   if (
     phase.formSchemaId !== undefined ||
@@ -75,6 +79,7 @@ export const insertPhaseFormSchema = async ({
   return insertFormSchema({
     tx,
     processInstanceId,
+    name,
     schema: phase.proposalTemplate ?? template ?? DEFAULT_PROPOSAL_FORM,
   });
 };
@@ -85,7 +90,7 @@ export const insertPhaseFormSchemas = async ({
   processInstanceId,
   phases,
   phaseIds,
-  templateByPhaseId,
+  formByPhaseId,
   instanceTemplate,
 }: {
   tx: TransactionType;
@@ -93,17 +98,19 @@ export const insertPhaseFormSchemas = async ({
   phases: readonly PhaseInstanceData[];
   phaseIds: ReadonlySet<string>;
   // A form a phase starts with in place of the instance's.
-  templateByPhaseId?: ReadonlyMap<string, ProposalTemplateSchema>;
+  formByPhaseId?: ReadonlyMap<string, CopiedForm>;
   instanceTemplate: ProposalTemplateSchema | null;
 }): Promise<PhaseInstanceData[]> => {
   const withForms: PhaseInstanceData[] = [];
   for (const phase of phases) {
+    const form = formByPhaseId?.get(phase.phaseId);
     const formSchemaId = phaseIds.has(phase.phaseId)
       ? await insertPhaseFormSchema({
           tx,
           processInstanceId,
           phase,
-          template: templateByPhaseId?.get(phase.phaseId) ?? instanceTemplate,
+          template: form?.schema ?? instanceTemplate,
+          name: form?.name,
         })
       : undefined;
     withForms.push(formSchemaId ? { ...phase, formSchemaId } : phase);

@@ -2300,6 +2300,44 @@ describe.concurrent('updateDecisionInstance started phases', () => {
     ]);
   });
 
+  it('gives a phase the legacy builder adds no form row', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { testData, instanceId, adminCaller } =
+      await setupPublishedDecisionAtThirdPhase(task, onTestFinished);
+    const phases = toBuilderPhases(await loadPhaseRows(instanceId));
+    const resultsEndDate = new Date(Date.now() + 10 * DAY_MS).toISOString();
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      phases: [
+        ...phases.map((phase) =>
+          phase.phaseId === 'results'
+            ? { ...phase, endDate: resultsEndDate }
+            : phase,
+        ),
+        {
+          phaseId: 'late-entries',
+          name: 'Late entries',
+          rules: { proposals: { submit: true } },
+        },
+      ],
+    });
+
+    const added = (await loadPhaseRows(instanceId)).at(-1);
+    if (added) {
+      testData.trackProfileForCleanup(added.profileId);
+    }
+    expect(added?.data).toMatchObject({ phaseId: 'late-entries' });
+    expect(added?.data).not.toHaveProperty('formSchemaId');
+    expect(
+      await db.query.formSchemas.findMany({
+        where: { processInstanceId: instanceId },
+      }),
+    ).toEqual([]);
+  });
+
   it('saves a phase list without a phase the decision has left while it is a draft', async ({
     task,
     onTestFinished,

@@ -15,6 +15,7 @@ import {
   createDecisionInstance,
 } from './createInstanceFromTemplate';
 import { resolvePhases } from './instancePhases';
+import type { CopiedForm } from './phaseFormSchemas';
 import { resolvePhaseProposalTemplate } from './resolveProposalTemplate';
 import type {
   DecisionInstanceData,
@@ -22,7 +23,6 @@ import type {
   PhaseInstanceData,
 } from './schemas/instanceData';
 import type { ProcessConfig } from './schemas/types';
-import type { ProposalTemplateSchema } from './types';
 
 export type DuplicateInstanceIncludeFlags = {
   processSettings: boolean;
@@ -176,15 +176,18 @@ async function getPhaseFormsToCopy({
         ),
       )
     : [];
-  const templateByPhaseId = new Map<string, ProposalTemplateSchema>();
+  const formByPhaseId = new Map<string, CopiedForm>();
   resolved.forEach((form, index) => {
     const phaseId = phaseIds[index];
-    if (form && phaseId) {
-      templateByPhaseId.set(phaseId, form.template);
+    if (form?.formSchemaName && phaseId) {
+      formByPhaseId.set(phaseId, {
+        name: form.formSchemaName,
+        schema: form.template,
+      });
     }
   });
 
-  return { phaseIds: new Set(phaseIds), templateByPhaseId };
+  return { phaseIds: new Set(phaseIds), formByPhaseId };
 }
 
 /** Category-related config keys */
