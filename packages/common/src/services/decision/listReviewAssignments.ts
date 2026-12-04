@@ -29,7 +29,7 @@ import { getInstance } from './getInstance';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { decisionPermission } from './permissions';
 import { getCurrentProposalHistoryIds } from './proposal/history';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { resolveProposalTemplates } from './resolveProposalTemplate';
 import { isReviewOutOfDate } from './review/staleness';
 import {
   canEditSubmittedReview,
@@ -344,15 +344,15 @@ export async function listAssignmentsForReviewer({
   const hasMore = rows.length > limit;
   const assignments = hasMore ? rows.slice(0, limit) : rows;
 
-  const proposalTemplate = await resolveProposalTemplate(
-    instance.instanceData,
-    instance.processId,
-  );
+  const templateFor = await resolveProposalTemplates({
+    proposals: assignments.map((assignment) => assignment.proposal),
+    instance,
+  });
 
   const docContentInputs: Array<{
     id: string;
     proposalData: unknown;
-    proposalTemplate: typeof proposalTemplate;
+    proposalTemplate: ReturnType<typeof templateFor>;
     collaborationDocVersionId?: number;
   }> = [];
 
@@ -362,7 +362,7 @@ export async function listAssignmentsForReviewer({
     docContentInputs.push({
       id: proposalSnapshot.id,
       proposalData: proposalSnapshot.proposalData,
-      proposalTemplate,
+      proposalTemplate: templateFor(proposalSnapshot.id),
       collaborationDocVersionId:
         proposalSnapshot.proposalData.collaborationDocVersionId,
     });
@@ -399,7 +399,7 @@ export async function listAssignmentsForReviewer({
         ...assignment,
         proposal: {
           ...proposalSnapshot,
-          proposalTemplate,
+          proposalTemplate: templateFor(proposalSnapshot.id),
           documentContent,
           htmlContent,
         },

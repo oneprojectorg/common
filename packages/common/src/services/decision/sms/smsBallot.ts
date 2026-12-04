@@ -70,6 +70,7 @@ const getPricing = async (
   const proposalTemplate = await resolveProposalTemplate(
     instance.instanceData,
     instance.processId,
+    null,
   );
   const unit = getFieldUnit(proposalTemplate?.properties?.[voterCostField]);
   if (budget !== undefined && !unit) {
