@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { listProposalsForExport } from './listProposalsForExport';
 
 describe.concurrent('listProposalsForExport', () => {
-  it('keeps only the listed proposals of the instance, in the unfiltered order', async ({
+  it('keeps only the listed non-draft proposals of the instance, in the unfiltered order', async ({
     task,
     onTestFinished,
   }) => {
@@ -33,12 +33,19 @@ describe.concurrent('listProposalsForExport', () => {
         status: ProposalStatus.SUBMITTED,
       });
 
-    const [first, second, third, otherInstanceProposal] = await Promise.all([
-      createSubmitted('First', processInstanceId),
-      createSubmitted('Second', processInstanceId),
-      createSubmitted('Third', processInstanceId),
-      createSubmitted('Other instance', otherInstance.instance.id),
-    ]);
+    const [first, second, third, otherInstanceProposal, draft] =
+      await Promise.all([
+        createSubmitted('First', processInstanceId),
+        createSubmitted('Second', processInstanceId),
+        createSubmitted('Third', processInstanceId),
+        createSubmitted('Other instance', otherInstance.instance.id),
+        testData.createProposal({
+          userEmail: setup.userEmail,
+          processInstanceId,
+          proposalData: { title: `Draft ${task.id}` },
+          status: ProposalStatus.DRAFT,
+        }),
+      ]);
 
     const listForExport = (proposalIds?: string[]) =>
       listProposalsForExport({
@@ -49,7 +56,7 @@ describe.concurrent('listProposalsForExport', () => {
 
     const [all, picked] = await Promise.all([
       listForExport(),
-      listForExport([third.id, first.id, otherInstanceProposal.id]),
+      listForExport([third.id, draft.id, first.id, otherInstanceProposal.id]),
     ]);
 
     const allIds = all.proposals.map((proposal) => proposal.id);
