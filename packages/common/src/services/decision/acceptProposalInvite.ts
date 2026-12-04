@@ -1,9 +1,5 @@
 import { db, eq } from '@op/db/client';
-import {
-  profileInvites,
-  profileUserToAccessRoles,
-  profileUsers,
-} from '@op/db/schema';
+import { profileInvites, profileUsers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import {
@@ -14,6 +10,7 @@ import {
 } from '../../utils/error';
 import { invalidateProfileUserAccessCache } from '../access';
 import { assertGlobalRole } from '../assert';
+import { grantInviteAccess } from '../profile/grantInviteAccess';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 
 /**
@@ -95,8 +92,13 @@ export const acceptProposalInvite = async ({
 
   // Write all data
 
-  const decisionRoleIdToGrant =
-    pendingDecisionInvite?.accessRoleId ?? memberRole.id;
+  // A pending decision invite decides the decision-side grant: its role, or
+  // for a role-less invite its direct permissions. With no invite the new
+  // member gets the Member role.
+  const decisionGrant = pendingDecisionInvite ?? {
+    accessRoleId: memberRole.id,
+    metadata: null,
+  };
 
   const profileUser = await db.transaction(async (tx) => {
     const now = new Date().toISOString();
@@ -133,27 +135,23 @@ export const acceptProposalInvite = async ({
 
     // Assign roles and mark invites accepted
     const followUpWrites: Promise<unknown>[] = [
+      grantInviteAccess({
+        tx,
+        profileUserId: proposalProfileUser.id,
+        invite,
+      }),
       tx
         .update(profileInvites)
         .set({ acceptedOn: now })
         .where(eq(profileInvites.id, invite.id)),
     ];
 
-    // An invite without a role grants no role.
-    if (invite.accessRoleId) {
-      followUpWrites.push(
-        tx.insert(profileUserToAccessRoles).values({
-          profileUserId: proposalProfileUser.id,
-          accessRoleId: invite.accessRoleId,
-        }),
-      );
-    }
-
     if (decisionProfileUser) {
       followUpWrites.push(
-        tx.insert(profileUserToAccessRoles).values({
+        grantInviteAccess({
+          tx,
           profileUserId: decisionProfileUser.id,
-          accessRoleId: decisionRoleIdToGrant,
+          invite: decisionGrant,
         }),
       );
 
@@ -193,7 +191,10 @@ export const acceptProposalInvite = async ({
     emitDecisionMemberRolesChanged({
       decisionProfileId: decisionProfileIdToAdd,
       authUserId: user.id,
-      addedRoleIds: [decisionRoleIdToGrant],
+      // Empty for a role-less grant: the consumer re-derives from the database.
+      addedRoleIds: decisionGrant.accessRoleId
+        ? [decisionGrant.accessRoleId]
+        : [],
       removedRoleIds: [],
     });
   }

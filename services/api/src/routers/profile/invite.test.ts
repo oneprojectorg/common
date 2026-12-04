@@ -794,7 +794,7 @@ describe.concurrent('Profile Invite Integration Tests', () => {
     expect(allowListEntry).toBeDefined();
   });
 
-  it('should reject duplicate emails in same batch via database constraint', async ({
+  it('stores one invite for an email repeated in the same batch and reports the repeat as failed', async ({
     task,
     onTestFinished,
   }) => {
@@ -803,26 +803,30 @@ describe.concurrent('Profile Invite Integration Tests', () => {
       users: { admin: 1 },
     });
 
-    // Create a standalone user to be invited
     const standaloneUser = await testData.createStandaloneUser();
-    // Track for defensive cleanup in case transaction doesn't roll back
     testData.trackProfileInvite(standaloneUser.email, profile.id);
 
     const { session } = await createIsolatedSession(adminUser.email);
     const caller = createCaller(await createTestContextWithSession(session));
 
-    // Send same email twice in one request - DB unique constraint prevents this
-    await expect(
-      caller.invite({
-        invitations: [
-          { email: standaloneUser.email, roleId: ROLES.MEMBER.id },
-          { email: standaloneUser.email, roleId: ROLES.ADMIN.id },
-        ],
-        profileId: profile.id,
-      }),
-    ).rejects.toThrow();
+    const result = await caller.invite({
+      invitations: [
+        { email: standaloneUser.email, roleId: ROLES.MEMBER.id },
+        { email: standaloneUser.email, roleId: ROLES.ADMIN.id },
+      ],
+      profileId: profile.id,
+    });
 
-    // Verify no invite was created (transaction rolled back)
+    expect(result.details.successful).toEqual([
+      standaloneUser.email.toLowerCase(),
+    ]);
+    expect(result.details.failed).toEqual([
+      {
+        email: standaloneUser.email.toLowerCase(),
+        reason: 'User already has a pending invite to this profile',
+      },
+    ]);
+
     const invites = await db.query.profileInvites.findMany({
       where: {
         profileId: profile.id,
@@ -831,7 +835,52 @@ describe.concurrent('Profile Invite Integration Tests', () => {
       },
     });
 
-    expect(invites).toHaveLength(0);
+    expect(invites).toHaveLength(1);
+    expect(invites[0]?.accessRoleId).toBe(ROLES.MEMBER.id);
+  });
+
+  it('stores one pending invite when two calls invite the same person at once', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser } = await testData.createProfile({
+      users: { admin: 1 },
+    });
+
+    const standaloneUser = await testData.createStandaloneUser();
+    testData.trackProfileInvite(standaloneUser.email, profile.id);
+
+    const { session } = await createIsolatedSession(adminUser.email);
+    const caller = createCaller(await createTestContextWithSession(session));
+    const input = {
+      invitations: [{ email: standaloneUser.email, roleId: ROLES.MEMBER.id }],
+      profileId: profile.id,
+    };
+
+    const results = await Promise.all([
+      caller.invite(input),
+      caller.invite(input),
+    ]);
+
+    expect(results.flatMap((result) => result.details.successful)).toHaveLength(
+      1,
+    );
+    expect(results.flatMap((result) => result.details.failed)).toEqual([
+      {
+        email: standaloneUser.email.toLowerCase(),
+        reason: 'User already has a pending invite to this profile',
+      },
+    ]);
+
+    const invites = await db.query.profileInvites.findMany({
+      where: {
+        profileId: profile.id,
+        email: standaloneUser.email.toLowerCase(),
+        acceptedOn: { isNull: true },
+      },
+    });
+    expect(invites).toHaveLength(1);
   });
 
   it('should normalize mixed case emails to lowercase', async ({
