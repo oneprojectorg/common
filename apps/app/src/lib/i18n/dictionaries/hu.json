@@ -2564,13 +2564,7 @@
     "printedCountHeading": "{count, plural, one {# szavazólap kinyomtatva} other {# szavazólap kinyomtatva}}",
     "printNewBallotsAction": "Új szavazólapok nyomtatása",
     "batchSummary": "{language}, nyomtatva: {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, nyomtatva: {date}",
-    "voidedCount": "{count, number} érvénytelenítve",
-    "voidUnusedAction": "Fel nem használtak érvénytelenítése",
-    "voidDialogTitle": "{count, plural, one {Érvényteleníti a(z) # fel nem használt lapot?} other {Érvényteleníti a(z) # fel nem használt lapot?}}",
-    "voidDialogDescription": "A {appName} a továbbiakban nem fogadja el {count, plural, =1 {a(z) {first}. lapot, ha még nem számolta meg} other {a(z) {first}–{last}. lapok közül azokat, amelyeket még nem számolt meg}}. Akkor tegye ezt, ha a megmaradt szavazólapokat megsemmisítették, vagy azok elvesztek. Ez nem vonható vissza.",
-    "voidSheetsAction": "Lapok érvénytelenítése",
-    "voidedSuccess": "{count, plural, one {# lap érvénytelenítve.} other {# lap érvénytelenítve.}}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, nyomtatva: {date}"
   },
   "Alpha": "Alfa",
   "Exit": "Kilépés",

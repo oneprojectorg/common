@@ -2564,13 +2564,7 @@
     "printedCountHeading": "{count, plural, one {# ballot printed} other {# ballots printed}}",
     "printNewBallotsAction": "Print new ballots",
     "batchSummary": "{language}, printed {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, printed {date}",
-    "voidedCount": "{count, number} voided",
-    "voidUnusedAction": "Void unused",
-    "voidDialogTitle": "{count, plural, one {Void # unused sheet?} other {Void # unused sheets?}}",
-    "voidDialogDescription": "{appName} will stop accepting {count, plural, =1 {sheet {first}} other {sheets {first} to {last}}} that it hasn’t counted yet. Do this when the leftover ballots are destroyed or lost. You can’t undo it.",
-    "voidSheetsAction": "Void sheets",
-    "voidedSuccess": "{count, plural, one {# sheet voided.} other {# sheets voided.}}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, printed {date}"
   },
   "Alpha": "Alpha",
   "Exit": "Exit",
