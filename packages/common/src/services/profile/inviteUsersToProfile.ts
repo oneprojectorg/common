@@ -171,9 +171,7 @@ export const inviteUsersToProfile = async ({
 /**
  * The invite writer behind {@link inviteUsersToProfile}: validates the
  * invitations, stores them, and notifies (a draft process queues the invites
- * that do not grant decisions admin). Each invitation names an email and
- * either a roleId or the permissions the new member gets directly, with no
- * role.
+ * that do not grant decisions admin).
  *
  * Makes NO access check, so never call it from a router: the calling service
  * authorizes the requester first.
@@ -350,11 +348,11 @@ export const createProfileInvites = async ({
       .map((role) => role.id),
   );
 
-  const results = {
-    successful: [] as string[],
-    failed: [] as { email: string; reason: string }[],
+  const results: InviteUsersToProfileResult['details'] = {
+    successful: [],
+    failed: [],
     // Auth user IDs of existing users who were successfully invited (for cache invalidation)
-    existingUserAuthIds: [] as string[],
+    existingUserAuthIds: [],
   };
 
   // Compute repeated values once (same for every invitation)
@@ -550,10 +548,6 @@ export const createProfileInvites = async ({
     success: results.successful.length > 0,
     message,
     processId: processInstance?.id ?? null,
-    details: {
-      successful: results.successful,
-      failed: results.failed,
-      existingUserAuthIds: results.existingUserAuthIds,
-    },
+    details: results,
   };
 };

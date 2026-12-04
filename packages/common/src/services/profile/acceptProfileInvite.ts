@@ -91,12 +91,13 @@ export const acceptProfileInvite = async ({
       throw new CommonError('Failed to create profile user');
     }
 
-    await grantInviteAccess({ tx, profileUserId: profileUser.id, invite });
-
-    await tx
-      .update(profileInvites)
-      .set({ acceptedOn })
-      .where(eq(profileInvites.id, inviteId));
+    await Promise.all([
+      grantInviteAccess({ tx, profileUserId: profileUser.id, invite }),
+      tx
+        .update(profileInvites)
+        .set({ acceptedOn })
+        .where(eq(profileInvites.id, inviteId)),
+    ]);
 
     return profileUser;
   });
