@@ -1,4 +1,4 @@
-import { db, eq } from '@op/db/client';
+import { and, db, eq, isNull } from '@op/db/client';
 import { EntityType, profileInvites, profileUsers } from '@op/db/schema';
 import { User } from '@op/supabase/lib';
 
@@ -75,8 +75,22 @@ export const acceptProfileInvite = async ({
     return { profileUser: existingMembership };
   }
 
-  // 4. Transaction: create profileUser, assign the grant, mark accepted
+  // 4. Transaction: claim the invite, create profileUser, assign the grant
   const result = await db.transaction(async (tx) => {
+    // The invite row is the lock shared with declineProfileInvite: claiming it
+    // first makes a concurrent decline fail, or fails here when it won.
+    const [claimedInvite] = await tx
+      .update(profileInvites)
+      .set({ acceptedOn })
+      .where(
+        and(eq(profileInvites.id, inviteId), isNull(profileInvites.acceptedOn)),
+      )
+      .returning({ id: profileInvites.id });
+
+    if (!claimedInvite) {
+      throw new ConflictError('This invite is no longer pending');
+    }
+
     const [profileUser] = await tx
       .insert(profileUsers)
       .values({
@@ -91,13 +105,7 @@ export const acceptProfileInvite = async ({
       throw new CommonError('Failed to create profile user');
     }
 
-    await Promise.all([
-      grantInviteAccess({ tx, profileUserId: profileUser.id, invite }),
-      tx
-        .update(profileInvites)
-        .set({ acceptedOn })
-        .where(eq(profileInvites.id, inviteId)),
-    ]);
+    await grantInviteAccess({ tx, profileUserId: profileUser.id, invite });
 
     return profileUser;
   });
