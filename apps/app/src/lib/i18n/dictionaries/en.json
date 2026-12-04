@@ -2367,13 +2367,27 @@
       "reviewsUncheckedTitle": "Reviews may have started",
       "reviewsUncheckedDescription": "Couldn’t check whether anyone has finished a review. If they have, reviewers keep the proposals they already have; the new allocation applies to proposals that reach this phase from now on.",
       "phaseReorder": {
+        "listLabel": "Phases, in order",
+        "movableLabel": "Phases you can move",
         "unnamedPhase": "Untitled phase",
+        "handleLabel": "Move {name}",
+        "instructions": "To pick up a phase, press Space or Enter. Use the arrow keys to move it, then press Space or Enter to drop it, or Escape to cancel.",
+        "pickedUp": "Picked up {name}. It is in position {position} of {total}.",
+        "movedOver": "{name} moved to position {position} of {total}.",
+        "cancelled": "Move cancelled. {name} stays where it was.",
         "datesTitle": "Moving <phase>{name}</phase> shifts phase dates",
         "datesDescription": "Phases keep their length. Start dates update to match the new order.",
         "datesChangeTo": "changes to",
         "datesUnchanged": "{count, plural, one {# other phase keeps its dates.} other {# other phases keep their dates.}}",
         "keepOrder": "Keep current order",
-        "updateDates": "Update dates"
+        "updateDates": "Update dates",
+        "saved": "Phase order saved",
+        "saving": "Saving the new order…",
+        "savingInstructions": "Phases can be moved again once the new order is saved.",
+        "acknowledge": "Got it",
+        "blockedMissingTitle": "Phases can't be reordered",
+        "blockedMissingBody": "The current phase is missing. Move the decision to an existing phase first.",
+        "planStale": "The phases changed while you were deciding, so that move wasn't applied. Try it again."
       }
     }
   },

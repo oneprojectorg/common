@@ -343,6 +343,7 @@ function ProcessAdminPhaseRail({
           templates={templates}
           hasStarted={isOpen}
           isEditing={isEditing}
+          reorder={{ instanceId, isDraft }}
         />
       ) : null}
       {canAddPhase({ status, phases, currentStateId }) &&
