@@ -6,7 +6,7 @@ import {
 import { type NormalizedRole, collapseRoles, permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError } from '../../utils';
-import { getIndividualProfileId } from '../access';
+import { DIRECT_PERMISSIONS_ROLE_ID, getIndividualProfileId } from '../access';
 import { assertProfileAccess } from '../assert';
 import { fromDecisionBitField } from './permissions';
 
@@ -89,10 +89,13 @@ function getSurveyMeta({
   roles: NormalizedRole[];
   locale: string;
 }) {
-  const roles = profileRoles.map((role) => ({
-    id: role.id,
-    name: role.name,
-  }));
+  // Direct permissions are not a role; they still count in `capabilities`.
+  const roles = profileRoles
+    .filter((role) => role.id !== DIRECT_PERMISSIONS_ROLE_ID)
+    .map((role) => ({
+      id: role.id,
+      name: role.name,
+    }));
 
   const decisionsBits = collapseRoles(profileRoles)['decisions'] ?? 0;
 

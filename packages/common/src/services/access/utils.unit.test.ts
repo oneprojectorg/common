@@ -1,6 +1,13 @@
+import { checkPermission, collapseRoles } from 'access-zones';
 import { describe, expect, it } from 'vitest';
 
-import { getNormalizedRoles, pickEffectivePermissionRows } from './utils';
+import {
+  DIRECT_PERMISSIONS_ROLE_ID,
+  DIRECT_PERMISSIONS_ROLE_NAME,
+  getNormalizedDirectPermissions,
+  getNormalizedRoles,
+  pickEffectivePermissionRows,
+} from './utils';
 
 type Row = {
   accessZoneId: string;
@@ -176,5 +183,72 @@ describe('getNormalizedRoles', () => {
     expect(
       getNormalizedRoles([{ accessRole: { id: 'role-2', name: 'Empty' } }]),
     ).toEqual([{ id: 'role-2', name: 'Empty', access: {} }]);
+  });
+});
+
+describe('getNormalizedDirectPermissions', () => {
+  const directRow = (zoneName: string, permission: number) => ({
+    permission,
+    accessZone: { name: zoneName },
+  });
+
+  it('returns no entry when the member has no direct rows', () => {
+    expect(getNormalizedDirectPermissions([])).toEqual([]);
+  });
+
+  it('returns no entry when every direct row grants no bit', () => {
+    expect(getNormalizedDirectPermissions([directRow('decisions', 0)])).toEqual(
+      [],
+    );
+  });
+
+  it('folds rows for several zones into one entry that is not a role', () => {
+    expect(
+      getNormalizedDirectPermissions([
+        directRow('decisions', 64),
+        directRow('profile', 2),
+        directRow('admin', 0),
+      ]),
+    ).toEqual([
+      {
+        id: DIRECT_PERMISSIONS_ROLE_ID,
+        name: DIRECT_PERMISSIONS_ROLE_NAME,
+        access: { decisions: 64, profile: 2 },
+      },
+    ]);
+  });
+
+  it('unions the direct bits with the bits of the roles for each zone', () => {
+    const roles = [
+      ...getNormalizedRoles([
+        {
+          accessRole: {
+            id: 'role-1',
+            name: 'Member',
+            zonePermissions: [
+              {
+                accessRoleId: 'role-1',
+                accessZoneId: 'zoneA',
+                permission: 0b0110,
+                profileId: null,
+                accessZone: { id: 'zoneA', name: 'decisions' },
+              },
+            ],
+          },
+        },
+      ]),
+      ...getNormalizedDirectPermissions([
+        directRow('decisions', 0b1000100),
+        directRow('profile', 0b0010),
+      ]),
+    ];
+
+    expect(collapseRoles(roles)).toEqual({
+      decisions: 0b1000110,
+      profile: 0b0010,
+    });
+    expect(checkPermission({ decisions: 0b1000000 }, roles)).toBe(true);
+    expect(checkPermission({ decisions: 0b0010 }, roles)).toBe(true);
+    expect(checkPermission({ decisions: 0b0001 }, roles)).toBe(false);
   });
 });
