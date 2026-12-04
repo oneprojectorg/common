@@ -2186,6 +2186,8 @@
       "workThemUpDescription": "Ce qui avance devient quelque chose de plus complet."
     },
     "processAdmin": {
+      "deleteDraftRefused": "Ce processus n’est plus un brouillon, il ne peut donc pas être supprimé.",
+      "deleteDraftTitle": "Supprimer <bdi>{name}</bdi> ?",
       "pageTitle": "Gérer {decisionName}",
       "stewardedBy": "Géré par <steward>{name}</steward>",
       "aboutHeading": "À propos du processus",

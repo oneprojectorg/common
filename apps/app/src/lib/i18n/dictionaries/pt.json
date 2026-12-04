@@ -2186,6 +2186,8 @@
       "workThemUpDescription": "O que avança é transformado em algo mais completo."
     },
     "processAdmin": {
+      "deleteDraftRefused": "Este processo não é mais um rascunho, por isso não pode ser excluído.",
+      "deleteDraftTitle": "Excluir <bdi>{name}</bdi>?",
       "pageTitle": "Gerenciar {decisionName}",
       "stewardedBy": "Gerenciado por <steward>{name}</steward>",
       "aboutHeading": "Sobre o processo",

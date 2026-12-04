@@ -323,6 +323,7 @@ const profile = ({
     currentStateId,
     steward,
     owner,
+    access: { admin: true },
     phases,
     instanceData: {
       phases,
@@ -1156,6 +1157,20 @@ describe('ProcessAdminOverview', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it.each([ProcessStatus.DRAFT, ProcessStatus.PUBLISHED])(
+    'offers the process actions in the top bar of a %s process',
+    (status) => {
+      seed({ status });
+      renderOverview();
+
+      expect(
+        within(screen.getByRole('banner')).getByRole('button', {
+          name: 'Decision options',
+        }),
+      ).toBeTruthy();
+    },
+  );
 
   it('gives a live process Settings, not a launch', () => {
     seed({});

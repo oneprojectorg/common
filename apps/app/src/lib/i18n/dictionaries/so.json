@@ -2186,6 +2186,8 @@
       "workThemUpDescription": "Waxa hore u socda waxaa laga dhigaa wax ka dhameystiran."
     },
     "processAdmin": {
+      "deleteDraftRefused": "Habkani hadda qoraal ma aha, sidaa darteed lama tirtiri karo.",
+      "deleteDraftTitle": "Tirtir <bdi>{name}</bdi>?",
       "pageTitle": "Maamul {decisionName}",
       "stewardedBy": "Waxaa maamula <steward>{name}</steward>",
       "aboutHeading": "Ku saabsan habka",

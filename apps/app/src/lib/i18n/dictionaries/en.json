@@ -2186,6 +2186,8 @@
       "workThemUpDescription": "What advances gets built into something fuller."
     },
     "processAdmin": {
+      "deleteDraftRefused": "This process is no longer a draft, so it can’t be deleted.",
+      "deleteDraftTitle": "Delete <bdi>{name}</bdi>?",
       "pageTitle": "Manage {decisionName}",
       "stewardedBy": "Stewarded by <steward>{name}</steward>",
       "aboutHeading": "About the process",
