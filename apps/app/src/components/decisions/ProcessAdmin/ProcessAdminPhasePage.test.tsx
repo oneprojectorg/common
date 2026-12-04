@@ -87,8 +87,9 @@ const { query, server, toast, logger, navigation, posthog } = vi.hoisted(() => {
     countReads: string[];
     /** Every invitee and invite-only write the page sent, in order. */
     writes: { name: WriteName; input: unknown }[];
-    /** The writes the server refuses. */
+    /** The writes the server refuses, and the status it refuses them with. */
     failing: WriteName[];
+    failureStatus: number;
     removing: string | null;
   } = {
     phases: [],
@@ -108,16 +109,17 @@ const { query, server, toast, logger, navigation, posthog } = vi.hoisted(() => {
     countReads: [],
     writes: [],
     failing: [],
+    failureStatus: 500,
     removing: null,
   };
 
   /** A failed call, as the tRPC client reports it. */
   class ServerError extends Error {
-    data: { httpStatus: number };
+    data: { httpStatus: number; errorCode?: string };
 
-    constructor(httpStatus: number) {
+    constructor(httpStatus: number, errorCode?: string) {
       super(`HTTP ${httpStatus}`);
-      this.data = { httpStatus };
+      this.data = { httpStatus, errorCode };
     }
   }
 
@@ -145,7 +147,9 @@ const { query, server, toast, logger, navigation, posthog } = vi.hoisted(() => {
       server.unanswered.push(answer);
     },
     fail: (name: WriteName) =>
-      query.failing.includes(name) ? new ServerError(500) : null,
+      query.failing.includes(name)
+        ? new ServerError(query.failureStatus)
+        : null,
     decision: (): CachedDecision => ({
       name: 'Community Fund',
       processInstance: {
@@ -325,9 +329,12 @@ vi.mock('@op/api/client', async () => {
                   const name = query.accounts[email];
                   const error =
                     server.fail('add') ??
-                    (name === undefined ? new server.ServerError(400) : null);
+                    (name === undefined
+                      ? new server.ServerError(400, 'NO_ACCOUNT')
+                      : null);
                   if (error || name === undefined) {
-                    const failure = error ?? new server.ServerError(400);
+                    const failure =
+                      error ?? new server.ServerError(400, 'NO_ACCOUNT');
                     hook.onError(failure);
                     reject(failure);
                     return;
@@ -474,6 +481,7 @@ afterEach(() => {
   query.countReads = [];
   query.writes = [];
   query.failing = [];
+  query.failureStatus = 500;
   query.removing = null;
   server.unanswered = [];
   query.status = 'draft';
@@ -2390,6 +2398,29 @@ describe('ProcessAdminPhasePage people tab', () => {
     );
     expect(logger.error).toHaveBeenCalled();
     expect(query.invitees['row-vote'] ?? []).toEqual([]);
+  });
+
+  it('does not read another refusal of an address as a missing account', async () => {
+    query.accounts = { 'new@example.org': null };
+    query.failing = ['add'];
+    query.failureStatus = 400;
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.type(personPicker(), 'new@example.org');
+    fireEvent.click(
+      await screen.findByRole('option', { name: 'Invite new@example.org' }),
+    );
+    await settleWrites();
+
+    expect(dialog.textContent).toContain(
+      'new@example.org was not added. Try again.',
+    );
+    expect(dialog.textContent).not.toContain('No account uses');
+    expect(logger.error).toHaveBeenCalled();
   });
 
   it('invites a person found by name on a live phase', async () => {
