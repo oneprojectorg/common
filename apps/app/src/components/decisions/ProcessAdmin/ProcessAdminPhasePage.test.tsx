@@ -82,6 +82,8 @@ const { query, server, toast, logger, navigation, posthog } = vi.hoisted(() => {
     /** The accounts the server knows, as lowercased email to name. */
     accounts: Record<string, string | null>;
     listError: Error | null;
+    /** How long a write to the cached list takes to reach its readers, as TanStack's notify scheduler defers it. Null is at once. */
+    cacheWriteDelay: number | null;
     /** The phase row ids whose list the page read, and those it read only to count. */
     listReads: string[];
     countReads: string[];
@@ -104,6 +106,7 @@ const { query, server, toast, logger, navigation, posthog } = vi.hoisted(() => {
     invitees: {},
     accounts: {},
     listError: null,
+    cacheWriteDelay: null,
     listReads: [],
     countReads: [],
     writes: [],
@@ -229,10 +232,17 @@ vi.mock('@op/api/client', async () => {
               input: { phaseId: string },
               update: (current: InviteeList) => InviteeList,
             ) => {
-              query.invitees[input.phaseId] = update(
-                readInvitees(input.phaseId),
-              ).items;
-              server.changed();
+              const write = () => {
+                query.invitees[input.phaseId] = update(
+                  readInvitees(input.phaseId),
+                ).items;
+                server.changed();
+              };
+              if (query.cacheWriteDelay === null) {
+                write();
+              } else {
+                setTimeout(write, query.cacheWriteDelay);
+              }
             },
           },
         },
@@ -389,37 +399,48 @@ vi.mock('@op/api/client', async () => {
           }) => useRowWrite('remove', hook),
         },
         copyPhaseInvitees: {
-          useMutation: (hook: { onError: (error: Error) => void }) => ({
-            isPending: false,
-            mutate: (
-              input: { phaseId: string; sourcePhaseId: string },
-              callbacks: {
-                onSuccess: (copied: { addedCount: number }) => void;
+          useMutation: (hook: { onError: (error: Error) => void }) => {
+            const [isPending, setPending] = useState(false);
+
+            return {
+              isPending,
+              mutate: (
+                input: { phaseId: string; sourcePhaseId: string },
+                callbacks: {
+                  onSuccess: (copied: { addedCount: number }) => void;
+                },
+              ) => {
+                setPending(true);
+                server.receive('copy', input, () => {
+                  setPending(false);
+                  const error = server.fail('copy');
+                  if (error) {
+                    hook.onError(error);
+                    return;
+                  }
+                  const current = readInvitees(input.phaseId).items;
+                  const missing = readInvitees(
+                    input.sourcePhaseId,
+                  ).items.filter(
+                    (person) =>
+                      !current.some(
+                        (invitee) => invitee.email === person.email,
+                      ),
+                  );
+                  // The page writes nothing here: the list's channel reads it again.
+                  query.invitees[input.phaseId] = [
+                    ...current,
+                    ...missing.map((person) => ({
+                      ...person,
+                      profileUserId: `${person.profileUserId}-copy`,
+                    })),
+                  ];
+                  server.changed();
+                  callbacks.onSuccess({ addedCount: missing.length });
+                });
               },
-            ) =>
-              server.receive('copy', input, () => {
-                const error = server.fail('copy');
-                if (error) {
-                  hook.onError(error);
-                  return;
-                }
-                const current = readInvitees(input.phaseId).items;
-                const missing = readInvitees(input.sourcePhaseId).items.filter(
-                  (person) =>
-                    !current.some((invitee) => invitee.email === person.email),
-                );
-                // The page writes nothing here: the list's channel reads it again.
-                query.invitees[input.phaseId] = [
-                  ...current,
-                  ...missing.map((person) => ({
-                    ...person,
-                    profileUserId: `${person.profileUserId}-copy`,
-                  })),
-                ];
-                server.changed();
-                callbacks.onSuccess({ addedCount: missing.length });
-              }),
-          }),
+            };
+          },
         },
       },
     },
@@ -472,6 +493,7 @@ afterEach(() => {
   query.invitees = {};
   query.accounts = {};
   query.listError = null;
+  query.cacheWriteDelay = null;
   query.listReads = [];
   query.countReads = [];
   query.writes = [];
@@ -2606,6 +2628,32 @@ describe('ProcessAdminPhasePage people tab', () => {
     ).toBeTruthy();
   });
 
+  it('moves focus off a removed row before the cache renders the list without it', async () => {
+    seedInvitees('row-vote');
+    query.cacheWriteDelay = 50;
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    const actions = screen.getByRole('button', {
+      name: 'Actions for grace@example.org',
+    });
+    const addPeople = screen.getByRole('button', { name: 'Add people' });
+
+    fireEvent.click(actions);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    await waitFor(() => expect(document.activeElement).toBe(actions));
+    await settleWrites();
+
+    // The row is still on the page: focus must not wait for it to leave, or it drops to the body.
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(document.activeElement).toBe(addPeople);
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('listitem')).toHaveLength(2),
+    );
+    expect(document.activeElement).toBe(addPeople);
+  });
+
   it('keeps focus on the invite button once the last invitee is removed', async () => {
     query.invitees['row-vote'] = [invitee('alan@example.org', 'invited')];
     query.status = 'published';
@@ -2810,16 +2858,27 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Copy from another phase' }),
     );
-    fireEvent.click(
+    const source = () =>
       within(screen.getByRole('dialog')).getByRole('button', {
         name: /Review/,
-      }),
-    );
+      });
+    source().focus();
+    fireEvent.click(source());
+
+    // A natively disabled button drops focus out of the dialog in a browser; jsdom would keep it and hide that.
+    expect(source().hasAttribute('disabled')).toBe(false);
+    expect(source().getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(source());
+    fireEvent.click(source());
+    expect(query.writes).toHaveLength(1);
+
     await settleWrites();
 
     expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.getByText('No one added yet')).toBeTruthy();
+    expect(source().getAttribute('aria-disabled')).not.toBe('true');
+    expect(document.activeElement).toBe(source());
   });
 
   it('offers no copy from a phase that is not invite only', () => {

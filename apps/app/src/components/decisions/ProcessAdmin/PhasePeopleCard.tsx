@@ -322,6 +322,7 @@ function InviteeRow({
   const tShared = useTranslations();
   const since = useRelativeTime(invitee.at, { style: 'long' });
   const [isMenuOpen, setMenuOpen] = useState(false);
+  const rowRef = useRef<HTMLLIElement>(null);
   const name = invitee.name || invitee.email;
   const status = {
     invited: t(isDraft ? 'inviteeStatus.added' : 'inviteeStatus.invited'),
@@ -334,18 +335,26 @@ function InviteeRow({
     onResent: () => toast.success(t.rich('inviteeResentStatus', { name, bdi })),
     onRemoved: () => {
       onStatus(t.rich('inviteeRemovedStatus', { name, bdi }));
-      // The row took its menu along. Focus that went with it moves to the invite button.
-      requestAnimationFrame(() => {
-        const focused = document.activeElement;
-        if (!focused || focused === document.body || !focused.isConnected) {
-          inviteButtonRef.current?.focus();
-        }
-      });
+      const focused = document.activeElement;
+      // Focus inside the row moves to the invite button before the row leaves, and so does focus
+      // that a channel refresh already took along with the row.
+      if (
+        rowRef.current?.contains(focused) ||
+        !focused ||
+        focused === document.body ||
+        !focused.isConnected
+      ) {
+        inviteButtonRef.current?.focus();
+      }
     },
   });
 
   return (
-    <li className="flex items-center gap-3 py-3" aria-busy={isRemoving}>
+    <li
+      ref={rowRef}
+      className="flex items-center gap-3 py-3"
+      aria-busy={isRemoving}
+    >
       <ProfileItem
         className="min-w-0 flex-1"
         avatar={
@@ -375,7 +384,7 @@ function InviteeRow({
                 variant="ghost"
                 size="icon-sm"
                 aria-disabled={isRemoving}
-                className="aria-disabled:opacity-50"
+                className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                 aria-label={t('inviteeActionsLabel', { name })}
               />
             }

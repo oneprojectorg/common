@@ -214,9 +214,11 @@ function CopySourceListSuspense({
           <li key={source.id}>
             <Button
               variant="outline"
-              className="h-auto w-full justify-start gap-3 p-3 text-start"
-              // A phase with nobody on its list has nothing to copy.
+              className="h-auto w-full justify-start gap-3 p-3 text-start aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
               disabled={count === 0 || isCopying}
+              // A phase with nobody on its list has nothing to copy, so only it is natively disabled:
+              // a copy in flight must find focus still on its button, inside the dialog.
+              focusableWhenDisabled={count > 0}
               onClick={() => onCopy(source)}
             >
               <LuUsers className="size-4 shrink-0" aria-hidden />
