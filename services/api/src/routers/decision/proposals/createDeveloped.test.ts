@@ -484,6 +484,29 @@ describe.concurrent('createDevelopedProposal', () => {
     });
   });
 
+  it('refuses a draft once the decision is completed', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, source } = await createDevelopPhaseSetup({
+      testData,
+    });
+    await db
+      .update(processInstances)
+      .set({ status: ProcessStatus.COMPLETED })
+      .where(eq(processInstances.id, instanceId));
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.createDevelopedProposal({
+        processInstanceId: instanceId,
+        sourceProposalIds: [source.id],
+        proposalData: { title: 'Too late' },
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+  });
+
   it('refuses on an instance without a decision profile', async ({
     task,
     onTestFinished,

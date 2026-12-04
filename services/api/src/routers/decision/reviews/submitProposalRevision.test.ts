@@ -6,10 +6,12 @@ import {
   TestReviewsDataManager,
 } from '@op/common/testing';
 import {
+  ProcessStatus,
   ProposalReviewAssignmentStatus,
   ProposalReviewRequestState,
+  processInstances,
 } from '@op/db/schema';
-import { db } from '@op/db/test';
+import { db, eq } from '@op/db/test';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -275,6 +277,41 @@ describe.concurrent('submitProposalRevision', () => {
         note: '   ',
       }),
     ).rejects.toThrow();
+
+    const request = await db.query.proposalReviewRequests.findFirst({
+      where: { assignmentId: created.assignment.id },
+    });
+    expect(request?.state).toBe(ProposalReviewRequestState.REQUESTED);
+  });
+
+  it('rejects a revision response once the decision is completed', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const created = await testData.createReviewAssignment({
+      title: 'Completed Decision',
+      status: ProposalReviewAssignmentStatus.AWAITING_AUTHOR_REVISION,
+    });
+
+    await createRevisionRequest({
+      assignmentId: created.assignment.id,
+      requestComment: 'Please revise.',
+    });
+
+    await db
+      .update(processInstances)
+      .set({ status: ProcessStatus.COMPLETED })
+      .where(eq(processInstances.id, created.context.instance.instance.id));
+
+    const authorCaller = await createAuthenticatedCaller(created.author.email);
+
+    await expect(
+      authorCaller.decision.submitProposalRevision({
+        proposalId: created.proposal.id,
+        note: 'Answering after the end date.',
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
 
     const request = await db.query.proposalReviewRequests.findFirst({
       where: { assignmentId: created.assignment.id },
