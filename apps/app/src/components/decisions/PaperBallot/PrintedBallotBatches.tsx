@@ -5,31 +5,13 @@ import { formatDate } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
 import type { ExternalBallotBatchSummary } from '@op/api/encoders';
 import { nextCursor } from '@op/common/client';
-import { APP_NAME } from '@op/core';
 import { useInfiniteScroll } from '@op/hooks';
-import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@op/sense/Dialog';
 import { Header2 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
-import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
 import { useLocale } from 'next-intl';
-import {
-  type ReactNode,
-  Suspense,
-  useCallback,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type ReactNode, Suspense, useCallback, useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -42,8 +24,8 @@ import { formatBallotSheetNumber } from './ballotSheetNumber';
 
 /**
  * The batches of paper ballots a decision has printed, newest first, with the
- * actions to print more and to void a batch. It renders nothing outside a
- * `PaperBallotsProvider` that allows paper ballots.
+ * action to print more. It renders nothing outside a `PaperBallotsProvider`
+ * that allows paper ballots.
  */
 export const PrintedBallotBatches = () => {
   const paperBallots = usePaperBallots();
@@ -91,13 +73,8 @@ const PrintedBallotBatchesSuspense = ({
     });
   // A batch numbered from here on was printed while this list was open.
   const [firstNewSheetNumber] = useState(options.nextBallotNumber);
-  const [voidBatchId, setVoidBatchId] = useState<string | null>(null);
-  const [isVoidDialogOpen, setIsVoidDialogOpen] = useState(false);
 
   const batches = data.pages.flatMap((page) => page.items);
-  const voidBatch = batches.find(
-    ({ id, voidedAt }) => id === voidBatchId && voidedAt === null,
-  );
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
@@ -118,19 +95,10 @@ const PrintedBallotBatchesSuspense = ({
             key={batch.id}
             batch={batch}
             isNew={batch.firstBallotNumber >= firstNewSheetNumber}
-            onVoid={() => {
-              setVoidBatchId(batch.id);
-              setIsVoidDialogOpen(true);
-            }}
           />
         ))}
         {shouldShowTrigger ? <li ref={nextPageRef} aria-hidden /> : null}
       </ul>
-      <VoidBallotBatchDialog
-        batch={voidBatch}
-        open={isVoidDialogOpen && voidBatch !== undefined}
-        onOpenChange={setIsVoidDialogOpen}
-      />
     </section>
   );
 };
@@ -138,11 +106,9 @@ const PrintedBallotBatchesSuspense = ({
 const BallotBatchRow = ({
   batch,
   isNew,
-  onVoid,
 }: {
   batch: ExternalBallotBatchSummary;
   isNew: boolean;
-  onVoid: () => void;
 }) => {
   const t = useTranslations('paperBallot');
   const pageLocale = useLocale();
@@ -177,88 +143,7 @@ const BallotBatchRow = ({
               })}
         </p>
       </div>
-      {batch.voidedAt === null ? (
-        <div className="flex shrink-0 gap-2">
-          <Button variant="outline" size="sm" onClick={onVoid}>
-            {t('voidUnusedAction')}
-          </Button>
-        </div>
-      ) : (
-        <p className="shrink-0 text-sm whitespace-nowrap text-muted-foreground">
-          {t('voidedCount', { count: sheetCount })}
-        </p>
-      )}
     </li>
-  );
-};
-
-const VoidBallotBatchDialog = ({
-  batch,
-  open,
-  onOpenChange,
-}: {
-  /** Undefined when no batch is chosen, or the chosen one is voided or gone. */
-  batch: ExternalBallotBatchSummary | undefined;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) => {
-  const t = useTranslations('paperBallot');
-  const tShared = useTranslations();
-  const popupRef = useRef<HTMLDivElement>(null);
-  const voidBatch = trpc.decision.voidExternalBallotBatch.useMutation({
-    onSuccess: (voided) => {
-      onOpenChange(false);
-      toast.success(t('voidedSuccess', { count: getSheetCount(voided) }));
-    },
-    onError: (error) => {
-      logger.error('Could not void the paper ballot batch', { error });
-      toast.error(tShared('Something went wrong'));
-    },
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        ref={popupRef}
-        // The dialog takes focus, not its first button.
-        initialFocus={popupRef}
-        className="sm:w-130 sm:max-w-dialog"
-      >
-        {batch ? (
-          <>
-            <DialogHeader>
-              <DialogTitle>
-                {t('voidDialogTitle', { count: getSheetCount(batch) })}
-              </DialogTitle>
-              <DialogDescription>
-                {t('voidDialogDescription', {
-                  appName: APP_NAME,
-                  count: getSheetCount(batch),
-                  first: formatBallotSheetNumber(batch.firstBallotNumber),
-                  last: formatBallotSheetNumber(batch.lastBallotNumber),
-                })}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter className="gap-3">
-              <Button
-                variant="outline"
-                disabled={voidBatch.isPending}
-                onClick={() => onOpenChange(false)}
-              >
-                {tShared('Cancel')}
-              </Button>
-              <Button
-                variant="destructive"
-                loading={voidBatch.isPending}
-                onClick={() => voidBatch.mutate({ batchId: batch.id })}
-              >
-                {t('voidSheetsAction')}
-              </Button>
-            </DialogFooter>
-          </>
-        ) : null}
-      </DialogContent>
-    </Dialog>
   );
 };
 
