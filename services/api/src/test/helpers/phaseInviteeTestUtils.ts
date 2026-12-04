@@ -3,9 +3,7 @@ import { TestProfileUserDataManager } from '@op/common/testing';
 import { and, db, eq, isNull } from '@op/db/client';
 import { profileInvites } from '@op/db/schema';
 
-import { setupPhase } from './phaseTestUtils';
-
-type OnTestFinished = (fn: () => void | Promise<void>) => void;
+import { type OnTestFinished, setupPhase } from './phaseTestUtils';
 
 /** A draft decision with one phase of the given kind, and accounts to invite to it. */
 export async function setupInviteePhase(

@@ -26,7 +26,6 @@ export * from './createPhase';
 export * from './deletePhase';
 export * from './reorderPhases';
 export * from './updatePhase';
-export { type PhaseInvitee } from './schemas/phaseInvitees';
 export * from './listPhaseInvitees';
 export * from './addPhaseInvitee';
 export * from './removePhaseInvitee';
