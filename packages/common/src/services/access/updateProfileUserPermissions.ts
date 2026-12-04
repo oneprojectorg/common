@@ -10,9 +10,10 @@ import { setProfileUserPermissions } from './setProfileUserPermissions';
 
 /**
  * Replaces the permissions granted to a profile member directly, with no role
- * in between. `permissions` (zone name → bitfield) is the full desired set: a
- * zone that is absent or 0 loses its grant. The bits are unioned with the bits
- * of the member's roles. Returns the resulting direct permissions.
+ * in between. `permissions` (zone name → bitfield) is the full desired set;
+ * see {@link setProfileUserPermissions} for the replacement rule. The bits are
+ * unioned with the bits of the member's roles. Returns the resulting direct
+ * permissions.
  */
 export const updateProfileUserPermissions = async ({
   user,
