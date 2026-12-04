@@ -110,7 +110,7 @@ test.describe('Process admin phase reorder', () => {
     await openPhaseEditing(page, managePath);
     await expect.poll(() => readPhaseOrder(page)).toEqual(PHASE_NAMES);
 
-    await moveUpOne(page, FINAL_VOTE);
+    await moveUpOne(page, FINAL_VOTE, 4);
 
     // The seeded phases run back to back, so the move reflows their dates.
     const datesDialog = page.getByRole('dialog', {
@@ -139,7 +139,7 @@ test.describe('Process admin phase reorder', () => {
 
     await openPhaseEditing(page, managePath);
 
-    await moveUpOne(page, SHORTLIST);
+    await moveUpOne(page, FINAL_VOTE, 4);
 
     const refusal = page.getByRole('alertdialog', {
       name: "Phases can't be reordered",
@@ -210,19 +210,24 @@ function moveHandle(page: Page, phaseName: string) {
   return page.getByRole('button', { name: `Move ${phaseName}`, exact: true });
 }
 
-// Space picks the phase up, ArrowUp moves it one place, Space drops it. Each
-// step waits for the drag library's announcement before the next key.
-async function moveUpOne(page: Page, phaseName: string) {
-  const handle = moveHandle(page, phaseName);
-  await handle.focus();
+// Space picks the phase up, ArrowUp moves it one place, Space drops it. The
+// drag library announces each position, and listens for arrows a moment after
+// the pick-up, so an ArrowUp it missed is pressed again.
+async function moveUpOne(page: Page, phaseName: string, position: number) {
+  const announced = (at: number) =>
+    page.getByRole('status').filter({
+      hasText: `${phaseName} moved to position ${at} of ${PHASE_NAMES.length}.`,
+    });
+
+  await moveHandle(page, phaseName).focus();
   await page.keyboard.press('Space');
-  await expect(
-    page.getByRole('status').filter({ hasText: `Picked up ${phaseName}.` }),
-  ).toHaveCount(1);
-  await page.keyboard.press('ArrowUp');
-  await expect(
-    page.getByRole('status').filter({ hasText: `${phaseName} moved to` }),
-  ).toHaveCount(1);
+  await expect(announced(position)).toHaveCount(1);
+  await expect(async () => {
+    if ((await announced(position - 1).count()) === 0) {
+      await page.keyboard.press('ArrowUp');
+    }
+    await expect(announced(position - 1)).toHaveCount(1, { timeout: 2_000 });
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press('Space');
 }
 
