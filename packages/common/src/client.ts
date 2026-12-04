@@ -551,3 +551,4 @@ export {
   type SelectionSortOrder,
   selectionSortOrderSchema,
 } from './services/decision/schemas/selectionCount';
+export { NO_ACCOUNT_ERROR_CODE } from './utils/error';
