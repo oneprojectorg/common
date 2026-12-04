@@ -19,6 +19,7 @@ import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import type { CategorySettings } from '../proposalTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
 import { PhaseFormEditor } from './PhaseFormEditor';
 import type { AdminPhaseKind } from './adminPhaseKind';
@@ -28,6 +29,7 @@ export function PhaseSetupBody({
   rules,
   savedRules,
   form,
+  categorySettings,
   disabled,
   onRulesChange,
   onFormChange,
@@ -36,6 +38,7 @@ export function PhaseSetupBody({
   rules: PhaseRules;
   savedRules: PhaseRules;
   form: ProposalTemplateSchema | undefined;
+  categorySettings: CategorySettings;
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
@@ -56,6 +59,7 @@ export function PhaseSetupBody({
           rules={rules}
           savedRules={savedRules}
           form={form}
+          categorySettings={categorySettings}
           disabled={disabled}
           onRulesChange={onRulesChange}
           onFormChange={onFormChange}
@@ -71,6 +75,7 @@ function PhaseSetupContent({
   rules,
   savedRules,
   form,
+  categorySettings,
   disabled,
   onRulesChange,
   onFormChange,
@@ -80,6 +85,7 @@ function PhaseSetupContent({
   rules: PhaseRules;
   savedRules: PhaseRules;
   form: ProposalTemplateSchema | undefined;
+  categorySettings: CategorySettings;
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
@@ -101,6 +107,7 @@ function PhaseSetupContent({
       return (
         <PhaseFormEditor
           form={form}
+          categorySettings={categorySettings}
           disabled={disabled}
           onFormChange={onFormChange}
         />

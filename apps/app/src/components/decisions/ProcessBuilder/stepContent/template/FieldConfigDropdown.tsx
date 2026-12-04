@@ -44,6 +44,8 @@ export function FieldConfigDropdown({
 interface FieldConfigDropdownOptionsProps {
   initialOptions: FieldOption[];
   onOptionsChange: (options: FieldOption[]) => void;
+  /** Options that can't be removed below; two for a multiple choice question. */
+  minOptions?: number;
 }
 
 /**
@@ -51,9 +53,10 @@ interface FieldConfigDropdownOptionsProps {
  * Manages its own option state with stable IDs for Sortable,
  * initialized from props on mount.
  */
-function FieldConfigDropdownOptions({
+export function FieldConfigDropdownOptions({
   initialOptions,
   onOptionsChange,
+  minOptions = 2,
 }: FieldConfigDropdownOptionsProps) {
   const t = useTranslations('decisions.processBuilder');
   const containerRef = useRef<HTMLDivElement>(null);
@@ -149,7 +152,7 @@ function FieldConfigDropdownOptions({
                 aria-label={t('optionNumber', { number: index + 1 })}
                 className="w-full"
               />
-              <Tooltip disabled={options.length > 2}>
+              <Tooltip disabled={options.length > minOptions}>
                 <TooltipTrigger
                   render={
                     // aria-disabled (not the `disabled` attr) so the button
@@ -160,13 +163,13 @@ function FieldConfigDropdownOptions({
                       variant="outline"
                       size="icon"
                       aria-label={t('removeOptionAction')}
-                      aria-disabled={options.length <= 2 || undefined}
+                      aria-disabled={options.length <= minOptions || undefined}
                       className={cn(
-                        options.length <= 2 &&
+                        options.length <= minOptions &&
                           'cursor-not-allowed opacity-50 hover:bg-transparent',
                       )}
                       onClick={() => {
-                        if (options.length > 2) {
+                        if (options.length > minOptions) {
                           handleRemoveOption(option.id);
                         }
                       }}
