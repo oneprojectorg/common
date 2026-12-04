@@ -210,9 +210,8 @@ function moveHandle(page: Page, phaseName: string) {
   return page.getByRole('button', { name: `Move ${phaseName}`, exact: true });
 }
 
-// Space picks the phase up, ArrowUp moves it one place, Space drops it. The
-// drag library announces each position, and listens for arrows a moment after
-// the pick-up, so an ArrowUp it missed is pressed again.
+// The drag library listens for arrows a moment after the pick-up, so an
+// ArrowUp it missed is pressed again.
 async function moveUpOne(page: Page, phaseName: string, position: number) {
   const announced = (at: number) =>
     page.getByRole('status').filter({
