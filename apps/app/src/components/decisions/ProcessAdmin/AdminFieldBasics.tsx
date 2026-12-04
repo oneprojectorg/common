@@ -30,6 +30,8 @@ export function AdminFieldBasics({
   field,
   types,
   takenTypes,
+  focusesType,
+  onTypeFocused,
   onLabelChange,
   onTypeChange,
   onDescriptionChange,
@@ -38,6 +40,9 @@ export function AdminFieldBasics({
   types: FieldType[];
   /** Types a form has one of, offered only to the field that already is one. */
   takenTypes: FieldType[];
+  /** A type change moved the field to a new key, which remounts its card. */
+  focusesType: boolean;
+  onTypeFocused: () => void;
   onLabelChange: (label: string) => void;
   onTypeChange: (type: FieldType) => void;
   onDescriptionChange: (description: string) => void;
@@ -84,7 +89,12 @@ export function AdminFieldBasics({
               }
             }}
           >
-            <SelectTrigger id={`${id}-type`} className="w-full bg-background">
+            <SelectTrigger
+              id={`${id}-type`}
+              autoFocus={focusesType}
+              onFocus={focusesType ? onTypeFocused : undefined}
+              className="w-full bg-background"
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

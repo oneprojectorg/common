@@ -2217,6 +2217,7 @@
       "fieldChoices": "Choix",
       "fieldRemoveChoice": "Retirer l'option {number}",
       "fieldLocked": "Ne peut pas être modifié",
+      "titleField": "Titre",
       "discardPhaseChangesTitle": "Abandonner vos modifications ?",
       "discardPhaseChangesDescription": "Cette phase contient des modifications non enregistrées. Si vous partez maintenant, elles seront perdues.",
       "phaseNameLabel": "Nom de la phase",

@@ -86,6 +86,7 @@ export function PhaseFormEditor({
   );
   const [newFieldId, setNewFieldId] = useState<string | null>(null);
   const clearNewField = useCallback(() => setNewFieldId(null), []);
+  const [retypedId, setRetypedId] = useState<string | null>(null);
   // A field shows its errors once focus has left it, or from the start when it arrived broken.
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(
     () =>
@@ -143,6 +144,7 @@ export function PhaseFormEditor({
       ),
     );
     rekey([[id, nextId]]);
+    setRetypedId(nextId === id ? null : nextId);
   };
 
   const rekey = (renames: [from: string, to: string][]) => {
@@ -166,7 +168,10 @@ export function PhaseFormEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      <AdminLockedField label={titleLabel} isRequired />
+      <AdminLockedField
+        label={t('decisions.processAdmin.titleField')}
+        isRequired
+      />
       {disabled ? (
         fields.map((field) => (
           <AdminLockedField
@@ -261,6 +266,8 @@ export function PhaseFormEditor({
                       field={field}
                       types={FORM_FIELD_TYPES}
                       takenTypes={takenTypes}
+                      focusesType={field.id === retypedId}
+                      onTypeFocused={() => setRetypedId(null)}
                       onLabelChange={(next) =>
                         edit((current) =>
                           updateFieldLabel(current, field.id, next),

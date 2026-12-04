@@ -155,7 +155,9 @@ export function AdminLockedField({
 
   return (
     <div className="flex items-center gap-3 rounded-lg border px-4 py-4">
-      <LuLock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="flex size-6 shrink-0 items-center justify-center">
+        <LuLock className="size-4 text-muted-foreground" aria-hidden />
+      </span>
       <span className="sr-only">{t('decisions.processAdmin.fieldLocked')}</span>
       <span className="font-serif">
         <FieldRowLabel label={label} isRequired={isRequired} />

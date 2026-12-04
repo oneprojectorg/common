@@ -21,7 +21,7 @@ import { PhaseFormEditor } from './PhaseFormEditor';
 
 // dnd-kit measures layout, which jsdom has none of; a button stands in for a finished drag.
 vi.mock('@op/sense/Sortable', () => ({
-  Sortable: <Item,>({
+  Sortable: <Item extends { id: string }>({
     items,
     onChange,
     children,
@@ -34,8 +34,8 @@ vi.mock('@op/sense/Sortable', () => ({
       <button type="button" onClick={() => onChange([...items].reverse())}>
         Reverse fields
       </button>
-      {items.map((item, index) => (
-        <div key={index}>{children(item, { dragHandleProps: {} })}</div>
+      {items.map((item) => (
+        <div key={item.id}>{children(item, { dragHandleProps: {} })}</div>
       ))}
     </div>
   ),
@@ -130,10 +130,10 @@ describe('PhaseFormEditor', () => {
   it('always shows the title, locked and required, even on an empty form', () => {
     renderEditor();
 
-    expect(screen.getByText('Proposal title')).toBeTruthy();
-    expect(
-      screen.getByText('Proposal title').closest('div')?.textContent,
-    ).toContain('Required');
+    expect(screen.getByText('Title')).toBeTruthy();
+    expect(screen.getByText('Title').closest('div')?.textContent).toContain(
+      'Required',
+    );
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
@@ -346,6 +346,9 @@ describe('PhaseFormEditor', () => {
       title: 'Goal',
       'x-format': 'money',
     });
+    expect(document.activeElement).toBe(
+      screen.getByRole('combobox', { name: 'Type' }),
+    );
   });
 
   it('offers an amount again once the budget is removed', () => {
