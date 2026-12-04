@@ -1,4 +1,14 @@
-import { and, db, eq, inArray, or, sql } from '@op/db/client';
+import {
+  type SQLWrapper,
+  and,
+  db,
+  eq,
+  gt,
+  inArray,
+  lt,
+  or,
+  sql,
+} from '@op/db/client';
 import {
   profileUserToAccessRoles,
   profileUsers,
@@ -95,38 +105,66 @@ export const listProfileUsers = async ({
       : undefined;
 
   // Build cursor condition for pagination
-  // The cursor must match the ORDER BY columns for correct pagination
-  type ProfileUserCursor = { value: string; tiebreaker?: string };
+  // The cursor must match the ORDER BY columns for correct pagination. An
+  // anonymous row's email is NULL (and a row's name can be), so the cursor
+  // carries exact values, null included — a bare `email > cursor` is NULL for
+  // such a row and silently drops it from every page after the first. The id
+  // breaks ties because neither names nor emails are unique or required.
+  type ProfileUserCursor = {
+    value: string | null;
+    email?: string | null;
+    id?: string;
+  };
   const decodedCursor = cursor
     ? decodeCursor<ProfileUserCursor>(cursor)
     : undefined;
 
-  // An anonymous row's email is NULL, so every sort key goes through
-  // COALESCE: a bare `email > cursor` is NULL for such a row and silently
-  // drops it from every page after the first. The id (compared as text, which
-  // matches uuid byte order for the canonical form) breaks ties, because
-  // neither names nor the coalesced emails are unique.
-  const compareOp = dir === 'asc' ? sql`>` : sql`<`;
-  const idText = sql`(${profileUsers.id})::text`;
-  const emailKey = sql`COALESCE(${profileUsers.email}, '')`;
-  const nameKey = sql`COALESCE(${profileUsers.name}, '')`;
+  const compareFn = dir === 'asc' ? gt : lt;
+
+  // "Comes strictly after v" and "ties with v" for a nullable key, matching
+  // Postgres's default ordering (asc puts NULLs last, desc puts them first).
+  const afterKey = (col: SQLWrapper, value: string | null) => {
+    if (dir === 'asc') {
+      return value === null
+        ? sql`false`
+        : sql`(${col} > ${value} OR ${col} IS NULL)`;
+    }
+    return value === null ? sql`${col} IS NOT NULL` : sql`${col} < ${value}`;
+  };
+  const sameKey = (col: SQLWrapper, value: string | null) =>
+    value === null ? sql`${col} IS NULL` : sql`${col} = ${value}`;
 
   const buildCursorCondition = () => {
-    if (!decodedCursor) {
+    if (!decodedCursor || !decodedCursor.id) {
       return undefined;
     }
-    const tiebreaker = decodedCursor.tiebreaker ?? '';
+    const idAfter = compareFn(profileUsers.id, decodedCursor.id);
+    const emailThenId = or(
+      afterKey(profileUsers.email, decodedCursor.email ?? null),
+      and(sameKey(profileUsers.email, decodedCursor.email ?? null), idAfter),
+    );
 
-    const sortKey =
-      orderBy === 'email'
-        ? emailKey
-        : orderBy === 'name'
-          ? nameKey
-          : buildRoleNameSubquery(profileUsers.id);
+    if (orderBy === 'email') {
+      return or(
+        afterKey(profileUsers.email, decodedCursor.value),
+        and(sameKey(profileUsers.email, decodedCursor.value), idAfter),
+      );
+    }
 
+    if (orderBy === 'name') {
+      return or(
+        afterKey(profileUsers.name, decodedCursor.value),
+        and(sameKey(profileUsers.name, decodedCursor.value), emailThenId),
+      );
+    }
+
+    // orderBy === 'role' — the COALESCEd subquery never yields NULL, so a
+    // plain comparison is safe.
+    const roleSubquery = buildRoleNameSubquery(profileUsers.id);
+    const compareOp = dir === 'asc' ? sql`>` : sql`<`;
     return sql`(
-      ${sortKey} ${compareOp} ${decodedCursor.value}
-      OR (${sortKey} = ${decodedCursor.value} AND ${idText} ${compareOp} ${tiebreaker})
+      ${roleSubquery} ${compareOp} ${decodedCursor.value ?? ''}
+      OR (${roleSubquery} = ${decodedCursor.value ?? ''} AND (${emailThenId}))
     )`;
   };
 
@@ -181,21 +219,24 @@ export const listProfileUsers = async ({
     },
     orderBy: (table, { asc, desc }) => {
       const orderFn = dir === 'desc' ? desc : asc;
-      // The same COALESCE keys as the cursor condition, with id as the
-      // tiebreaker, so keyset pagination stays consistent.
-      const idOrder = sql`(${table.id})::text`;
 
       if (orderBy === 'role') {
         // Use shared subquery helper for consistency with cursor condition
         const roleNameSubquery = buildRoleNameSubquery(table.id);
-        return [orderFn(roleNameSubquery), orderFn(idOrder)];
+        return [
+          orderFn(roleNameSubquery),
+          orderFn(table.email),
+          orderFn(table.id),
+        ];
       }
 
       if (orderBy === 'email') {
-        return [orderFn(sql`COALESCE(${table.email}, '')`), orderFn(idOrder)];
+        return [orderFn(table.email), orderFn(table.id)];
       }
 
-      return [orderFn(sql`COALESCE(${table.name}, '')`), orderFn(idOrder)];
+      // Default to name, with email then id so the order is total and the
+      // keyset cursor can resume exactly.
+      return [orderFn(table.name), orderFn(table.email), orderFn(table.id)];
     },
     limit: limit + 1,
   });
@@ -217,15 +258,16 @@ export const listProfileUsers = async ({
 
     if (orderBy === 'email') {
       return encodeCursor<ProfileUserCursor>({
-        value: lastResult.email ?? '',
-        tiebreaker: lastResult.id,
+        value: lastResult.email ?? null,
+        id: lastResult.id,
       });
     }
 
     if (orderBy === 'name') {
       return encodeCursor<ProfileUserCursor>({
-        value: lastResult.name ?? '',
-        tiebreaker: lastResult.id,
+        value: lastResult.name ?? null,
+        email: lastResult.email ?? null,
+        id: lastResult.id,
       });
     }
 
@@ -245,7 +287,8 @@ export const listProfileUsers = async ({
     const firstRoleName = sortedRoles[0]?.accessRole.name ?? '';
     return encodeCursor<ProfileUserCursor>({
       value: firstRoleName,
-      tiebreaker: lastResult.id,
+      email: lastResult.email ?? null,
+      id: lastResult.id,
     });
   };
 
