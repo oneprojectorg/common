@@ -32,8 +32,6 @@ interface ExportProposalsDialogFlowProps {
   description: string;
   /** Proposals in this phase. Omit while unknown for no count. */
   proposalCount?: number;
-  /** The category the "Pick proposals" step opens on, or `ALL_CATEGORIES`. */
-  initialCategoryId: string;
   proposalScope: ProposalExportScope;
   onProposalScopeChange: (proposalScope: ProposalExportScope) => void;
   chosenFieldKeys: ReadonlySet<string>;
@@ -51,7 +49,6 @@ export const ExportProposalsDialogFlow = ({
   run,
   description,
   proposalCount,
-  initialCategoryId,
   proposalScope,
   onProposalScopeChange,
   chosenFieldKeys,
@@ -115,7 +112,6 @@ export const ExportProposalsDialogFlow = ({
           {steps.step === 'pick' && proposalCount != null ? (
             <ExportProposalsPickStepSuspense
               processInstanceId={processInstanceId}
-              initialCategoryId={initialCategoryId}
               proposalCount={proposalCount}
               pickedIds={proposalScope.pickedIds}
               onPickedIdsChange={steps.handlePickedIdsChange}

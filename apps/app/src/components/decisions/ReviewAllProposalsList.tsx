@@ -275,7 +275,6 @@ function ReviewAllProposalsContent({
                 processInstanceId={processInstanceId}
                 phaseId={phaseId}
                 proposalCount={totalProposalCount}
-                categoryId={filters.selectedCategory}
               />
             </FilterBarActions>
           )}

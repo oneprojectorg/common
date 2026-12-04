@@ -25,12 +25,9 @@ import {
 export function DevelopAdminExportAction({
   processInstanceId,
   phaseId,
-  categoryId,
 }: {
   processInstanceId: string;
   phaseId: string;
-  /** The entries' category filter, or `ALL_CATEGORIES`. */
-  categoryId: string;
 }) {
   const t = useTranslations();
   const exportEnabled = useFeatureFlag('export-feature') ?? false;
@@ -64,7 +61,6 @@ export function DevelopAdminExportAction({
         run={run}
         description={t('decisions.develop.exportDescription')}
         proposalCount={proposalsCount?.total}
-        initialCategoryId={categoryId}
         proposalScope={selection.proposalScope}
         onProposalScopeChange={(proposalScope) =>
           setSelection({ ...selection, proposalScope })

@@ -21,15 +21,12 @@ interface PhaseProposalsExportActionProps {
   phaseId: string;
   /** The phase's proposals, unfiltered: the export ignores the list's filters. */
   proposalCount: number;
-  /** The list's category filter, or `ALL_CATEGORIES`. */
-  categoryId: string;
 }
 
 export const PhaseProposalsExportAction = ({
   processInstanceId,
   phaseId,
   proposalCount,
-  categoryId,
 }: PhaseProposalsExportActionProps) => {
   const t = useTranslations();
   const [selection, setSelection] = useState(DEFAULT_PHASE_EXPORT_SELECTION);
@@ -50,7 +47,6 @@ export const PhaseProposalsExportAction = ({
       run={run}
       description={t('decisions.proposals.exportPhaseDescription')}
       proposalCount={proposalCount}
-      initialCategoryId={categoryId}
       proposalScope={selection.proposalScope}
       onProposalScopeChange={(proposalScope) =>
         setSelection({ ...selection, proposalScope })

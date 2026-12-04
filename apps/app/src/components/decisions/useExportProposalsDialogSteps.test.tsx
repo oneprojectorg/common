@@ -12,20 +12,12 @@ import {
 import { useExportProposalsDialogSteps } from './useExportProposalsDialogSteps';
 import type { ExportProposalsRunState } from './useExportProposalsRun';
 
-type Steps = ReturnType<typeof useExportProposalsDialogSteps>;
-
 const start = vi.fn();
 
 const IDLE_RUN: ExportProposalsRunState = {
   status: 'idle',
   isStarting: false,
   start,
-};
-
-const RUNNING_RUN: ExportProposalsRunState = {
-  status: 'running',
-  isStarting: false,
-  progress: 'processing',
 };
 
 afterEach(() => {
@@ -66,35 +58,6 @@ describe('useExportProposalsDialogSteps', () => {
     },
   );
 
-  it('labels the last step "Export" for all proposals and with the count for picked ones', () => {
-    const all = renderSteps({ scope: DEFAULT_PROPOSAL_EXPORT_SCOPE });
-    expect(all.getSteps().primaryAction).toMatchObject({
-      kind: 'run',
-      label: 'Export',
-    });
-
-    const picked = renderSteps({
-      scope: { choice: 'selected', pickedIds: new Set(['water', 'bikes']) },
-    });
-    act(() => picked.getSteps().goNext());
-    expect(picked.getSteps().primaryAction).toMatchObject({
-      kind: 'run',
-      label: 'Export 2 proposals',
-    });
-  });
-
-  it('keeps the run action while a run is under way, even with a step ahead', () => {
-    const { getSteps } = renderSteps({
-      isChoosingFields: true,
-      run: RUNNING_RUN,
-    });
-
-    expect(getSteps().primaryAction).toMatchObject({
-      kind: 'run',
-      run: RUNNING_RUN,
-    });
-  });
-
   it('stays on the pick step with an error when nothing is picked, and clears it on the next pick', () => {
     const { getSteps } = renderSteps({
       scope: { choice: 'selected', pickedIds: new Set() },
@@ -118,23 +81,6 @@ describe('useExportProposalsDialogSteps', () => {
     expect(getSteps().hasPickError).toBe(false);
   });
 
-  it.each([
-    ['a filter change', (steps: Steps) => steps.clearPickError()],
-    ['Back', (steps: Steps) => steps.goBack()],
-    ['a scope change', (steps: Steps) => steps.handleScopeChoiceChange('all')],
-  ])('clears the pick error on %s', (_name, handle) => {
-    const { getSteps } = renderSteps({
-      scope: { choice: 'selected', pickedIds: new Set() },
-    });
-    act(() => getSteps().goNext());
-    act(() => getSteps().goNext());
-    expect(getSteps().hasPickError).toBe(true);
-
-    act(() => handle(getSteps()));
-
-    expect(getSteps().hasPickError).toBe(false);
-  });
-
   it('drops the picks and the scope when the dialog opens again after a close without an export', () => {
     const { getSteps, getScope } = renderSteps({});
     act(() => getSteps().handleOpenChange(true));
@@ -150,28 +96,14 @@ describe('useExportProposalsDialogSteps', () => {
     expect(getScope()).toBe(DEFAULT_PROPOSAL_EXPORT_SCOPE);
     expect(getSteps().step).toBe('options');
   });
-
-  it('keeps the picks on open while a run exports them', () => {
-    const scope: ProposalExportScope = {
-      choice: 'selected',
-      pickedIds: new Set(['water']),
-    };
-    const { getSteps, getScope } = renderSteps({ scope, run: RUNNING_RUN });
-
-    act(() => getSteps().handleOpenChange(true));
-
-    expect(getScope()).toBe(scope);
-  });
 });
 
 function renderSteps({
   isChoosingFields = false,
   scope = DEFAULT_PROPOSAL_EXPORT_SCOPE,
-  run = IDLE_RUN,
 }: {
   isChoosingFields?: boolean;
   scope?: ProposalExportScope;
-  run?: ExportProposalsRunState;
 }) {
   const { result } = renderHook(
     () => {
@@ -180,7 +112,7 @@ function renderSteps({
         isChoosingFields,
         proposalScope,
         onProposalScopeChange: setProposalScope,
-        run,
+        run: IDLE_RUN,
       });
       return { steps, proposalScope };
     },

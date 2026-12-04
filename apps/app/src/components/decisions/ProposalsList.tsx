@@ -641,7 +641,6 @@ const ProposalsListContent = ({
                 processInstanceId={queryParams.processInstanceId}
                 phaseId={instance.currentStateId}
                 proposalCount={totalProposalCount}
-                categoryId={selectedCategory}
               />
             </FilterBarActions>
           )}

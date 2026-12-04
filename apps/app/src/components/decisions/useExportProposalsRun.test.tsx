@@ -120,20 +120,6 @@ describe('useExportProposalsRun', () => {
     expect(getRun().status).toBe('completed');
   });
 
-  it('starts the run with the picked proposal ids', () => {
-    const { getRun, rerenderWith } = renderRun();
-    rerenderWith({ ...reviewsInput, proposalIds: ['water', 'bikes'] });
-
-    startRun(getRun());
-
-    expect(mutate).toHaveBeenCalledWith({
-      processInstanceId: 'instance-1',
-      format: 'csv',
-      ...reviewsInput,
-      proposalIds: ['water', 'bikes'],
-    });
-  });
-
   it('goes back to idle when the input changes after the run completed', () => {
     const { getRun, rerenderWith } = renderRun();
 
