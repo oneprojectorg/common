@@ -1,55 +1,58 @@
 import { db, eq, sql } from '@op/db/client';
-import { decisionBallotBatches, processInstances } from '@op/db/schema';
-import { ballotBatchSnapshotSchema } from '@op/types/ballotBatch';
+import { decisionExternalBallotBatches, processInstances } from '@op/db/schema';
+import { externalBallotBatchSnapshotSchema } from '@op/types/externalBallotBatch';
 
 import { ConflictError, ValidationError } from '../../../utils/error';
 import { getIndividualProfileId } from '../../access';
 import { resolvePhases } from '../instancePhases';
 import { lockProcessInstanceOrThrow } from '../lockProcessInstance';
-import { assertBallotBatchAccess } from './ballotBatchAuth';
+import { ExternalBallotUnavailableError } from './errors';
 import {
-  getBallotPrintRules,
+  getExternalBallotRules,
   getBallotSelectionMark,
-  getBallotSheet,
-} from './ballotSheet';
-import { BallotPrintUnavailableError } from './errors';
-import type { CreateBallotBatchInput, CreatedBallotBatch } from './schemas';
-import { toBallotBatchSummary } from './utils';
+  getExternalBallot,
+} from './externalBallot';
+import { assertExternalBallotBatchAccess } from './externalBallotBatchAuth';
+import type {
+  CreateExternalBallotBatchInput,
+  CreatedExternalBallotBatch,
+} from './schemas';
+import { toExternalBallotBatchSummary } from './utils';
 
 /**
- * Records one print of `count` sheets and takes their numbers from the
- * decision's counter. The result is the only copy of the sheets handed out:
+ * Records one issue of `count` ballots and takes their numbers from the
+ * decision's counter. The result is the only copy of the ballots handed out:
  * no operation returns them again.
  */
-export const createBallotBatch = async ({
+export const createExternalBallotBatch = async ({
   authUserId,
   processInstanceId,
   taxonomyTermId,
   locale,
   count,
-}: CreateBallotBatchInput & {
+}: CreateExternalBallotBatchInput & {
   authUserId: string;
-}): Promise<CreatedBallotBatch> => {
-  const decision = await assertBallotBatchAccess({
+}): Promise<CreatedExternalBallotBatch> => {
+  const decision = await assertExternalBallotBatchAccess({
     authUserId,
     processInstanceId,
   });
-  const [printedByProfileId, sheet] = await Promise.all([
+  const [issuedByProfileId, ballot] = await Promise.all([
     getIndividualProfileId(authUserId),
-    getBallotSheet({
+    getExternalBallot({
       instance: await resolvePhases({ instance: decision.instance }),
       profileId: decision.profileId,
       decisionName: decision.decisionName,
       taxonomyTermId,
     }),
   ]);
-  // Checked before the write: a sheet the API cannot return would use its
-  // numbers and never reach the printer.
-  const parsed = ballotBatchSnapshotSchema.safeParse(sheet.snapshot);
+  // Checked before the write: a ballot the API cannot return would use its
+  // numbers and never reach the admin.
+  const parsed = externalBallotBatchSnapshotSchema.safeParse(ballot.snapshot);
 
   if (!parsed.success) {
     throw new ValidationError(
-      'The ballot of this voting phase cannot be printed: its rules or proposals give a sheet that is not valid.',
+      'The ballot of this voting phase cannot be issued: its rules or proposals give a ballot that is not valid.',
     );
   }
 
@@ -57,13 +60,13 @@ export const createBallotBatch = async ({
 
   const batch = await db.transaction(async (tx) => {
     // Every writer that moves the phase or changes a selection takes this
-    // lock. The sheet was built without it, because that reads on other
+    // lock. The ballot was built without it, because that reads on other
     // connections; what it depends on is read again here.
     const locked = await lockProcessInstanceOrThrow({
       db: tx,
       instanceId: processInstanceId,
     });
-    const rules = await getBallotPrintRules({
+    const rules = await getExternalBallotRules({
       instance: await resolvePhases({
         instance: {
           id: processInstanceId,
@@ -76,7 +79,7 @@ export const createBallotBatch = async ({
     });
 
     if (rules.blocker !== null) {
-      throw new BallotPrintUnavailableError(rules.blocker);
+      throw new ExternalBallotUnavailableError(rules.blocker);
     }
 
     const selectionMark = await getBallotSelectionMark({
@@ -86,40 +89,42 @@ export const createBallotBatch = async ({
     });
 
     if (
-      rules.phase.phaseId !== sheet.phaseId ||
-      selectionMark !== sheet.selectionMark
+      rules.phase.phaseId !== ballot.phaseId ||
+      selectionMark !== ballot.selectionMark
     ) {
       throw new ConflictError(
-        'The phase or its selection changed while the ballot was prepared. Print again.',
+        'The phase or its selection changed while the ballot was prepared. Issue it again.',
       );
     }
 
-    const firstSheetNumber = locked.nextBallotSheetNumber;
-    const lastSheetNumber = firstSheetNumber + count - 1;
+    const firstBallotNumber = locked.nextExternalBallotNumber;
+    const lastBallotNumber = firstBallotNumber + count - 1;
 
     const [inserted] = await tx
-      .insert(decisionBallotBatches)
+      .insert(decisionExternalBallotBatches)
       .values({
         processInstanceId,
-        phaseId: sheet.phaseId,
+        phaseId: ballot.phaseId,
         taxonomyTermId: taxonomyTermId ?? null,
         locale,
-        firstSheetNumber,
-        lastSheetNumber,
+        firstBallotNumber,
+        lastBallotNumber,
         snapshot,
-        printedByProfileId,
+        issuedByProfileId,
       })
       .returning();
 
     if (!inserted) {
-      throw new ConflictError('The ballot batch was not created. Print again.');
+      throw new ConflictError(
+        'The ballot batch was not created. Issue it again.',
+      );
     }
 
     await tx
       .update(processInstances)
       .set({
-        nextBallotSheetNumber: lastSheetNumber + 1,
-        // Handing out sheet numbers is not an edit of the decision.
+        nextExternalBallotNumber: lastBallotNumber + 1,
+        // Handing out ballot numbers is not an edit of the decision.
         updatedAt: sql`${processInstances.updatedAt}`,
       })
       .where(eq(processInstances.id, processInstanceId));
@@ -128,7 +133,7 @@ export const createBallotBatch = async ({
   });
 
   return {
-    batch: toBallotBatchSummary({
+    batch: toExternalBallotBatchSummary({
       ...batch,
       categoryName: snapshot.categoryName,
     }),

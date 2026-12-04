@@ -1,6 +1,6 @@
 export * from './access';
 export * from './attachments';
-export * from './ballotBatches';
+export * from './externalBallotBatches';
 export * from './customForms';
 export * from './decision';
 export * from './joinProfileRequests';

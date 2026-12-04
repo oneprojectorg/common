@@ -2,22 +2,24 @@ import { TestDecisionsDataManager } from '@op/common/testing';
 import { describe, expect, it } from 'vitest';
 
 import {
-  ballotBatchGatingCells,
+  externalBallotBatchGatingCells,
   createBallotMemberCaller,
   setupBallotDecision,
-} from '../../../test/helpers/ballotBatchTestUtils';
+} from '../../../test/helpers/externalBallotBatchTestUtils';
 import { describeDecisionAccessTierGating } from '../../../test/helpers/gating/decision';
 
 const ONE_PROPOSAL = [{ title: 'Crosswalk lighting', budget: 85_000 }];
 
 describeDecisionAccessTierGating(
-  'listBallotBatches',
-  ballotBatchGatingCells((caller, { instanceId }) =>
-    caller.decision.listBallotBatches({ processInstanceId: instanceId }),
+  'listExternalBallotBatches',
+  externalBallotBatchGatingCells((caller, { instanceId }) =>
+    caller.decision.listExternalBallotBatches({
+      processInstanceId: instanceId,
+    }),
   ),
 );
 
-describe.concurrent('listBallotBatches', () => {
+describe.concurrent('listExternalBallotBatches', () => {
   it('refuses a member who does not administer the decision', async ({
     task,
     onTestFinished,
@@ -26,7 +28,7 @@ describe.concurrent('listBallotBatches', () => {
     const decision = await setupBallotDecision(testData, {
       proposals: ONE_PROPOSAL,
     });
-    await decision.adminCaller.decision.createBallotBatch({
+    await decision.adminCaller.decision.createExternalBallotBatch({
       processInstanceId: decision.instanceId,
       locale: 'en',
       count: 1,
@@ -34,13 +36,13 @@ describe.concurrent('listBallotBatches', () => {
     const memberCaller = await createBallotMemberCaller(testData, decision);
 
     await expect(
-      memberCaller.decision.listBallotBatches({
+      memberCaller.decision.listExternalBallotBatches({
         processInstanceId: decision.instanceId,
       }),
     ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
-  it('pages through the batches of the decision alone, newest first, without the printed proposals', async ({
+  it('pages through the batches of the decision alone, newest first, without their proposals', async ({
     task,
     onTestFinished,
   }) => {
@@ -51,7 +53,7 @@ describe.concurrent('listBallotBatches', () => {
     const other = await setupBallotDecision(testData, {
       proposals: ONE_PROPOSAL,
     });
-    await other.adminCaller.decision.createBallotBatch({
+    await other.adminCaller.decision.createExternalBallotBatch({
       processInstanceId: other.instanceId,
       locale: 'en',
       count: 9,
@@ -63,7 +65,7 @@ describe.concurrent('listBallotBatches', () => {
       ['ar', 10],
     ] as const) {
       created.push(
-        await adminCaller.decision.createBallotBatch({
+        await adminCaller.decision.createExternalBallotBatch({
           processInstanceId: instanceId,
           locale,
           count,
@@ -71,11 +73,11 @@ describe.concurrent('listBallotBatches', () => {
       );
     }
 
-    const firstPage = await adminCaller.decision.listBallotBatches({
+    const firstPage = await adminCaller.decision.listExternalBallotBatches({
       processInstanceId: instanceId,
       limit: 2,
     });
-    const secondPage = await adminCaller.decision.listBallotBatches({
+    const secondPage = await adminCaller.decision.listExternalBallotBatches({
       processInstanceId: instanceId,
       limit: 2,
       cursor: firstPage.next,
@@ -86,8 +88,8 @@ describe.concurrent('listBallotBatches', () => {
     expect(secondPage).toEqual({ items: [created[0]?.batch], next: null });
     expect(
       [...firstPage.items, ...secondPage.items].map((batch) => [
-        batch.firstSheetNumber,
-        batch.lastSheetNumber,
+        batch.firstBallotNumber,
+        batch.lastBallotNumber,
         batch.locale,
       ]),
     ).toEqual([
@@ -106,16 +108,16 @@ describe.concurrent('listBallotBatches', () => {
     const { instanceId, adminCaller } = await setupBallotDecision(testData, {
       proposals: ONE_PROPOSAL,
     });
-    const { batch } = await adminCaller.decision.createBallotBatch({
+    const { batch } = await adminCaller.decision.createExternalBallotBatch({
       processInstanceId: instanceId,
       locale: 'en',
       count: 1,
     });
-    const voided = await adminCaller.decision.voidBallotBatch({
+    const voided = await adminCaller.decision.voidExternalBallotBatch({
       batchId: batch.id,
     });
 
-    const page = await adminCaller.decision.listBallotBatches({
+    const page = await adminCaller.decision.listExternalBallotBatches({
       processInstanceId: instanceId,
     });
 
@@ -133,7 +135,7 @@ describe.concurrent('listBallotBatches', () => {
     });
 
     await expect(
-      adminCaller.decision.listBallotBatches({
+      adminCaller.decision.listExternalBallotBatches({
         processInstanceId: instanceId,
         cursor: Buffer.from(JSON.stringify({ date: 'now' })).toString('base64'),
       }),

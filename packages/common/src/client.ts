@@ -440,18 +440,18 @@ export {
 } from './services/posts/schemas';
 
 export {
-  BALLOT_PRINT_BLOCKERS,
-  ballotBatchSummarySchema,
-  ballotPrintOptionsSchema,
-  createBallotBatchInputSchema,
-  createdBallotBatchSchema,
-  getBallotPrintOptionsInputSchema,
-  getBallotSheetPreviewInputSchema,
-  listBallotBatchesInputSchema,
-  voidBallotBatchInputSchema,
-  type BallotPrintBlocker,
-} from './services/decision/ballotBatches/schemas';
-export { MAX_BALLOT_SHEETS_PER_BATCH } from './services/decision/ballotBatches/constants';
+  EXTERNAL_BALLOT_BLOCKERS,
+  externalBallotBatchSummarySchema,
+  externalBallotOptionsSchema,
+  createExternalBallotBatchInputSchema,
+  createdExternalBallotBatchSchema,
+  getExternalBallotOptionsInputSchema,
+  getExternalBallotPreviewInputSchema,
+  listExternalBallotBatchesInputSchema,
+  voidExternalBallotBatchInputSchema,
+  type ExternalBallotBlocker,
+} from './services/decision/externalBallotBatches/schemas';
+export { MAX_EXTERNAL_BALLOTS_PER_BATCH } from './services/decision/externalBallotBatches/constants';
 
 // Translation constants (no server dependencies)
 import { SUPPORTED_LOCALES } from './services/translation/locales';
