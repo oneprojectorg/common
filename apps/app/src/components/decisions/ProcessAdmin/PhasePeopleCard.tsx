@@ -26,10 +26,12 @@ import {
 import { ProfileItem } from '@op/sense/ProfileItem';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
+import { toast } from '@op/sense/Toast';
 import {
   type ReactNode,
   type RefObject,
   Suspense,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -54,6 +56,7 @@ import {
 import type { AdminPhaseKind } from './adminPhaseKind';
 import {
   type PhaseInviteOnlyState,
+  usePhaseInviteeWrites,
   usePhaseInvitees,
 } from './usePhaseInvitees';
 
@@ -84,7 +87,11 @@ export function PhasePeopleCard({
   const t = useTranslations('decisions.processAdmin');
   const bodyRef = useRef<HTMLDivElement>(null);
   const inviteButtonRef = useRef<HTMLButtonElement>(null);
-  const [status, setStatus] = useState<ReactNode>(null);
+  const titleId = useId();
+  // The id changes with every status, so the same words twice in a row are announced twice.
+  const [status, setStatus] = useState<{ id: number; content: ReactNode }>();
+  const announce = (content: ReactNode) =>
+    setStatus((last) => ({ id: (last?.id ?? 0) + 1, content }));
   // Only a saved phase is invite only, so an invite-only phase always has a row to list.
   const phaseRowId = inviteOnly.isInviteOnly ? phase.id : null;
   const makeInviteOnly = () => {
@@ -95,14 +102,15 @@ export function PhasePeopleCard({
   return (
     <Card className="shadow-none">
       <CardHeader>
-        <CardTitle>{t(`phasePeopleTab${kind}`)}</CardTitle>
+        <CardTitle id={titleId}>{t(`phasePeopleTab${kind}`)}</CardTitle>
         <CardDescription>{t(`phasePeopleDescription${kind}`)}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div
           ref={bodyRef}
           tabIndex={-1}
-          aria-live="polite"
+          role="group"
+          aria-labelledby={titleId}
           className="rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {phaseRowId ? (
@@ -128,7 +136,7 @@ export function PhasePeopleCard({
                   isDraft={isDraft}
                   disabled={disabled}
                   inviteButtonRef={inviteButtonRef}
-                  onStatus={setStatus}
+                  onStatus={announce}
                 />
               </Suspense>
             </APIErrorBoundary>
@@ -163,14 +171,15 @@ export function PhasePeopleCard({
                 phaseId={phaseRowId}
                 isDraft={isDraft}
                 otherPhases={otherPhases}
+                isInviteOnlySaving={inviteOnly.isSaving}
                 inviteButtonRef={inviteButtonRef}
-                onStatus={setStatus}
+                onStatus={announce}
               />
             </Suspense>
           </APIErrorBoundary>
         ) : null}
         <p aria-live="polite" className="sr-only">
-          {status}
+          {status ? <span key={status.id}>{status.content}</span> : null}
         </p>
       </CardContent>
     </Card>
@@ -185,7 +194,7 @@ function PhaseInviteeListSuspense({
   onStatus,
 }: InviteeListProps & { disabled: boolean }) {
   const t = useTranslations('decisions.processAdmin');
-  const { invitees, resend, remove, removingId } = usePhaseInvitees(phaseId);
+  const { invitees } = usePhaseInvitees(phaseId);
   const draftSuffix = isDraft ? 'Draft' : '';
 
   if (invitees.length === 0) {
@@ -199,42 +208,17 @@ function PhaseInviteeListSuspense({
 
   return (
     <ul className="flex flex-col divide-y divide-border">
-      {invitees.map((invitee) => {
-        const name = invitee.name || invitee.email;
-        return (
-          <InviteeRow
-            key={invitee.profileUserId}
-            isDraft={isDraft}
-            invitee={invitee}
-            disabled={disabled}
-            isRemoving={removingId === invitee.profileUserId}
-            onResend={() =>
-              resend(invitee.profileUserId, {
-                onSuccess: () =>
-                  onStatus(t.rich('inviteeResentStatus', { name, bdi })),
-              })
-            }
-            onRemove={() =>
-              remove(invitee.profileUserId, {
-                onSuccess: () => {
-                  onStatus(t.rich('inviteeRemovedStatus', { name, bdi }));
-                  // The row took its menu along. Focus that went with it moves to the invite button.
-                  requestAnimationFrame(() => {
-                    const focused = document.activeElement;
-                    if (
-                      !focused ||
-                      focused === document.body ||
-                      !focused.isConnected
-                    ) {
-                      inviteButtonRef.current?.focus();
-                    }
-                  });
-                },
-              })
-            }
-          />
-        );
-      })}
+      {invitees.map((invitee) => (
+        <InviteeRow
+          key={invitee.profileUserId}
+          phaseId={phaseId}
+          isDraft={isDraft}
+          invitee={invitee}
+          disabled={disabled}
+          inviteButtonRef={inviteButtonRef}
+          onStatus={onStatus}
+        />
+      ))}
     </ul>
   );
 }
@@ -243,9 +227,14 @@ function PhaseInviteeActionsSuspense({
   phaseId,
   isDraft,
   otherPhases,
+  isInviteOnlySaving,
   inviteButtonRef,
   onStatus,
-}: InviteeListProps & { otherPhases: DecisionPhase[] }) {
+}: InviteeListProps & {
+  otherPhases: DecisionPhase[];
+  /** The invite-only switch is not confirmed yet, so nobody is added until it is. */
+  isInviteOnlySaving: boolean;
+}) {
   const t = useTranslations('decisions.processAdmin');
   const { invitees, invite, copyFrom, isCopying } = usePhaseInvitees(phaseId);
   const [dialog, setDialog] = useState<'invite' | 'copy' | null>(null);
@@ -267,13 +256,18 @@ function PhaseInviteeActionsSuspense({
       <Button
         ref={inviteButtonRef}
         variant="outline"
+        disabled={isInviteOnlySaving}
         onClick={() => setDialog('invite')}
       >
         <LuUserPlus className="size-4" aria-hidden />
         {actionLabel}
       </Button>
       {sources.length > 0 ? (
-        <Button variant="link" onClick={() => setDialog('copy')}>
+        <Button
+          variant="link"
+          disabled={isInviteOnlySaving}
+          onClick={() => setDialog('copy')}
+        >
           <LuUsers className="size-4" aria-hidden />
           {t('phaseCopyInviteesAction')}
         </Button>
@@ -317,28 +311,38 @@ const STATUS_BADGE_VARIANT = {
 const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
 
 function InviteeRow({
+  phaseId,
   isDraft,
   invitee,
   disabled,
-  isRemoving,
-  onResend,
-  onRemove,
-}: {
-  isDraft: boolean;
-  invitee: PhaseInvitee;
-  disabled: boolean;
-  isRemoving: boolean;
-  onResend: () => void;
-  onRemove: () => void;
-}) {
+  inviteButtonRef,
+  onStatus,
+}: InviteeListProps & { invitee: PhaseInvitee; disabled: boolean }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
   const since = useRelativeTime(invitee.at, { style: 'long' });
+  const [isMenuOpen, setMenuOpen] = useState(false);
   const name = invitee.name || invitee.email;
   const status = {
     invited: t(isDraft ? 'inviteeStatus.added' : 'inviteeStatus.invited'),
     joined: t('inviteeStatus.joined'),
   }[invitee.status];
+  const { resend, isResending, remove, isRemoving } = usePhaseInviteeWrites({
+    phaseId,
+    profileUserId: invitee.profileUserId,
+    // The toast shows it and announces it.
+    onResent: () => toast.success(t.rich('inviteeResentStatus', { name, bdi })),
+    onRemoved: () => {
+      onStatus(t.rich('inviteeRemovedStatus', { name, bdi }));
+      // The row took its menu along. Focus that went with it moves to the invite button.
+      requestAnimationFrame(() => {
+        const focused = document.activeElement;
+        if (!focused || focused === document.body || !focused.isConnected) {
+          inviteButtonRef.current?.focus();
+        }
+      });
+    },
+  });
 
   return (
     <li className="flex items-center gap-3 py-3" aria-busy={isRemoving}>
@@ -360,13 +364,18 @@ function InviteeRow({
         {status}
       </StatusBadge>
       {disabled ? null : (
-        <DropdownMenu>
+        <DropdownMenu
+          open={isMenuOpen}
+          onOpenChange={(open) => setMenuOpen(open && !isRemoving)}
+        >
           <DropdownMenuTrigger
             render={
+              // Not natively disabled: a failed removal must find focus still on the trigger.
               <Button
                 variant="ghost"
                 size="icon-sm"
-                disabled={isRemoving}
+                aria-disabled={isRemoving}
+                className="aria-disabled:opacity-50"
                 aria-label={t('inviteeActionsLabel', { name })}
               />
             }
@@ -375,11 +384,11 @@ function InviteeRow({
           </DropdownMenuTrigger>
           <DropdownMenuContent side="bottom" align="end" className="min-w-44">
             {!isDraft && invitee.status === 'invited' ? (
-              <DropdownMenuItem onClick={onResend}>
+              <DropdownMenuItem disabled={isResending} onClick={resend}>
                 {t('resendInviteAction')}
               </DropdownMenuItem>
             ) : null}
-            <DropdownMenuItem variant="destructive" onClick={onRemove}>
+            <DropdownMenuItem variant="destructive" onClick={remove}>
               {tShared('Remove')}
             </DropdownMenuItem>
           </DropdownMenuContent>
