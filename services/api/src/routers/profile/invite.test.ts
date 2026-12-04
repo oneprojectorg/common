@@ -1,8 +1,4 @@
-import {
-  decisionPermission,
-  getIndividualProfileId,
-  inviteUsersToProfile,
-} from '@op/common';
+import { decisionPermission } from '@op/common';
 import {
   TestDecisionsDataManager,
   TestProfileUserDataManager,
@@ -17,7 +13,6 @@ import {
 } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { event } from '@op/events';
-import { permission } from 'access-zones';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -801,7 +796,7 @@ describe.concurrent('Profile Invite Integration Tests', () => {
     },
   );
 
-  it('should reject duplicate emails in same batch via database constraint', async ({
+  it('stores one invite for an email repeated in the same batch and reports the repeat as failed', async ({
     task,
     onTestFinished,
   }) => {
@@ -810,26 +805,30 @@ describe.concurrent('Profile Invite Integration Tests', () => {
       users: { admin: 1 },
     });
 
-    // Create a standalone user to be invited
     const standaloneUser = await testData.createStandaloneUser();
-    // Track for defensive cleanup in case transaction doesn't roll back
     testData.trackProfileInvite(standaloneUser.email, profile.id);
 
     const { session } = await createIsolatedSession(adminUser.email);
     const caller = createCaller(await createTestContextWithSession(session));
 
-    // Send same email twice in one request - DB unique constraint prevents this
-    await expect(
-      caller.invite({
-        invitations: [
-          { email: standaloneUser.email, roleId: ROLES.MEMBER.id },
-          { email: standaloneUser.email, roleId: ROLES.ADMIN.id },
-        ],
-        profileId: profile.id,
-      }),
-    ).rejects.toThrow();
+    const result = await caller.invite({
+      invitations: [
+        { email: standaloneUser.email, roleId: ROLES.MEMBER.id },
+        { email: standaloneUser.email, roleId: ROLES.ADMIN.id },
+      ],
+      profileId: profile.id,
+    });
 
-    // Verify no invite was created (transaction rolled back)
+    expect(result.details.successful).toEqual([
+      standaloneUser.email.toLowerCase(),
+    ]);
+    expect(result.details.failed).toEqual([
+      {
+        email: standaloneUser.email.toLowerCase(),
+        reason: 'User already has a pending invite to this profile',
+      },
+    ]);
+
     const invites = await db.query.profileInvites.findMany({
       where: {
         profileId: profile.id,
@@ -838,7 +837,52 @@ describe.concurrent('Profile Invite Integration Tests', () => {
       },
     });
 
-    expect(invites).toHaveLength(0);
+    expect(invites).toHaveLength(1);
+    expect(invites[0]?.accessRoleId).toBe(ROLES.MEMBER.id);
+  });
+
+  it('stores one pending invite when two calls invite the same person at once', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser } = await testData.createProfile({
+      users: { admin: 1 },
+    });
+
+    const standaloneUser = await testData.createStandaloneUser();
+    testData.trackProfileInvite(standaloneUser.email, profile.id);
+
+    const { session } = await createIsolatedSession(adminUser.email);
+    const caller = createCaller(await createTestContextWithSession(session));
+    const input = {
+      invitations: [{ email: standaloneUser.email, roleId: ROLES.MEMBER.id }],
+      profileId: profile.id,
+    };
+
+    const results = await Promise.all([
+      caller.invite(input),
+      caller.invite(input),
+    ]);
+
+    expect(results.flatMap((result) => result.details.successful)).toHaveLength(
+      1,
+    );
+    expect(results.flatMap((result) => result.details.failed)).toEqual([
+      {
+        email: standaloneUser.email.toLowerCase(),
+        reason: 'User already has a pending invite to this profile',
+      },
+    ]);
+
+    const invites = await db.query.profileInvites.findMany({
+      where: {
+        profileId: profile.id,
+        email: standaloneUser.email.toLowerCase(),
+        acceptedOn: { isNull: true },
+      },
+    });
+    expect(invites).toHaveLength(1);
   });
 
   it('should normalize mixed case emails to lowercase', async ({
@@ -976,127 +1020,6 @@ describe.concurrent('Profile Invite Integration Tests', () => {
       expect(invites.every((invite) => invite.notifiedAt === null)).toBe(true);
     },
   );
-
-  it('stores no role and the granted permissions for an invitation without a role', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
-    const { profile, adminUser } = await testData.createProfile({
-      users: { admin: 1 },
-    });
-    const invitee = await testData.createStandaloneUser();
-    testData.trackProfileInvite(invitee.email, profile.id);
-
-    const { session } = await createIsolatedSession(adminUser.email);
-    const permissions = {
-      profile: permission.READ,
-      decisions: permission.READ | decisionPermission.VOTE,
-    };
-
-    const result = await inviteUsersToProfile({
-      invitations: [{ email: invitee.email, permissions }],
-      profileId: profile.id,
-      requesterProfileId: await getIndividualProfileId(session.user.id),
-      user: session.user,
-    });
-
-    expect(result.details.successful).toEqual([invitee.email.toLowerCase()]);
-
-    const invite = await db.query.profileInvites.findFirst({
-      where: { profileId: profile.id, email: invitee.email.toLowerCase() },
-    });
-    expect(invite?.accessRoleId).toBeNull();
-    expect(invite?.metadata).toEqual({ permissions });
-  });
-
-  it('refuses an invitation without a role that names an unknown zone, and stores nothing', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
-    const { profile, adminUser } = await testData.createProfile({
-      users: { admin: 1 },
-    });
-    const invitee = await testData.createStandaloneUser();
-    testData.trackProfileInvite(invitee.email, profile.id);
-
-    const { session } = await createIsolatedSession(adminUser.email);
-
-    await expect(
-      inviteUsersToProfile({
-        invitations: [
-          {
-            email: invitee.email,
-            permissions: { noSuchZone: permission.READ },
-          },
-        ],
-        profileId: profile.id,
-        requesterProfileId: await getIndividualProfileId(session.user.id),
-        user: session.user,
-      }),
-    ).rejects.toMatchObject({ name: 'ValidationError' });
-
-    const invites = await db.query.profileInvites.findMany({
-      where: { profileId: profile.id },
-    });
-    expect(invites).toHaveLength(0);
-  });
-
-  // This test asserts on the global event.send mock, so it must run
-  // sequentially to avoid race conditions with other tests
-  it.sequential('queues an invitation without a role during a draft unless it grants decisions admin', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const decisionData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
-
-    const setup = await decisionData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
-      status: ProcessStatus.DRAFT,
-    });
-    const profileId = setup.instance.profileId;
-
-    const readerInvitee = await testData.createStandaloneUser();
-    const adminInvitee = await testData.createStandaloneUser();
-    testData.trackProfileInvite(readerInvitee.email, profileId);
-    testData.trackProfileInvite(adminInvitee.email, profileId);
-
-    const { session } = await createIsolatedSession(setup.userEmail);
-
-    vi.mocked(event.send).mockClear();
-
-    await inviteUsersToProfile({
-      invitations: [
-        {
-          email: readerInvitee.email,
-          permissions: { decisions: permission.READ },
-        },
-        {
-          email: adminInvitee.email,
-          permissions: { decisions: permission.READ | permission.ADMIN },
-        },
-      ],
-      profileId,
-      requesterProfileId: await getIndividualProfileId(session.user.id),
-      user: session.user,
-    });
-
-    expect(event.send).toHaveBeenCalledTimes(1);
-    expect(event.send).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          invitations: [
-            expect.objectContaining({
-              email: adminInvitee.email.toLowerCase(),
-            }),
-          ],
-        }),
-      }),
-    );
-  });
 });
 
 import {

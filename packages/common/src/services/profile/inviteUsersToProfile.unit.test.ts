@@ -127,7 +127,11 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
       const tx = {
         insert: () => ({
           values: () => ({
-            returning: async () => [{ id: 'invite-1' }],
+            onConflictDoNothing: () => ({
+              returning: async () => [
+                { id: 'invite-1', email: 'invitee@example.test' },
+              ],
+            }),
           }),
         }),
       };
@@ -162,10 +166,12 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
       const tx = {
         insert: () => ({
           values: () => ({
-            returning: async () => {
-              callOrder.push('tx.insert.returning');
-              return [{ id: 'invite-1' }];
-            },
+            onConflictDoNothing: () => ({
+              returning: async () => {
+                callOrder.push('tx.insert.returning');
+                return [{ id: 'invite-1', email: 'invitee@example.test' }];
+              },
+            }),
           }),
         }),
       };
@@ -185,6 +191,67 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
       'tx.insert.returning',
       'tx.resolved',
       'event.send',
+    ]);
+  });
+
+  it('reports an invite a concurrent call stored first as failed, and notifies nobody', async () => {
+    mockTransaction.mockImplementation((async (
+      cb: (tx: unknown) => Promise<unknown>,
+    ) =>
+      cb({
+        insert: () => ({
+          values: () => ({
+            onConflictDoNothing: () => ({ returning: async () => [] }),
+          }),
+        }),
+      })) as never);
+
+    const result = await inviteUsersToProfile(invitationInput);
+
+    expect(result.success).toBe(false);
+    expect(result.details.successful).toEqual([]);
+    expect(result.details.failed).toEqual([
+      {
+        email: 'invitee@example.test',
+        reason: 'User already has a pending invite to this profile',
+      },
+    ]);
+    expect(mockEventSend).not.toHaveBeenCalled();
+  });
+
+  it('forwards only the role of an invitation to the invite writer', async () => {
+    const storedInvites: unknown[] = [];
+    mockTransaction.mockImplementation((async (
+      cb: (tx: unknown) => Promise<unknown>,
+    ) =>
+      cb({
+        insert: () => ({
+          values: (rows: unknown) => {
+            storedInvites.push(rows);
+            return {
+              onConflictDoNothing: () => ({
+                returning: async () => [
+                  { id: 'invite-1', email: 'invitee@example.test' },
+                ],
+              }),
+            };
+          },
+        }),
+      })) as never);
+    mockEventSend.mockResolvedValue(undefined as never);
+    const invitationWithPermissions = {
+      email: 'invitee@example.test',
+      roleId: ROLE_ID,
+      permissions: { decisions: 1 },
+    };
+
+    await inviteUsersToProfile({
+      ...invitationInput,
+      invitations: [invitationWithPermissions],
+    });
+
+    expect(storedInvites.at(-1)).toEqual([
+      expect.objectContaining({ accessRoleId: ROLE_ID, metadata: null }),
     ]);
   });
 });

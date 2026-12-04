@@ -11,6 +11,7 @@ import { Events, event } from '@op/events';
 import { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
+import { sql } from 'drizzle-orm';
 
 import { hasEmail } from '../../utils/email';
 import { CommonError, ValidationError } from '../../utils/error';
@@ -22,13 +23,26 @@ import {
 import { assertProfile, assertProfileAccess } from '../assert';
 import { decisionPermission } from '../decision/permissions';
 
+type RoleInvitation = { email: string; roleId: string };
+
 /**
  * One invitation: a role, or permissions granted to the new member directly
  * (zone name → bitfield) with no role. Exactly one of the two.
  */
-export type ProfileInvitation =
-  | { email: string; roleId: string; permissions?: undefined }
+type ProfileInvitation =
+  | (RoleInvitation & { permissions?: undefined })
   | { email: string; roleId?: undefined; permissions: ProfileUserPermissions };
+
+type InviteUsersToProfileResult = {
+  success: boolean;
+  message: string;
+  processId: string | null;
+  details: {
+    successful: string[];
+    failed: { email: string; reason: string }[];
+    existingUserAuthIds: string[];
+  };
+};
 
 type PreparedInvite = {
   email: string;
@@ -40,6 +54,9 @@ type PreparedInvite = {
   authUserId?: string;
 };
 
+const PENDING_INVITE_REASON =
+  'User already has a pending invite to this profile';
+
 const hasAdminBit = (bits: number | undefined): boolean =>
   ((bits ?? 0) & permission.ADMIN) !== 0;
 
@@ -48,8 +65,7 @@ const hasAdminBit = (bits: number | undefined): boolean =>
  * Inngest event. Draft processes queue non-admin invites until publish.
  */
 const sendInviteNotifications = async ({
-  preparedInvites,
-  insertedInviteIds,
+  createdInvites,
   isDraft,
   senderProfileId,
   inviterName,
@@ -57,8 +73,7 @@ const sendInviteNotifications = async ({
   inviteUrl,
   personalMessage,
 }: {
-  preparedInvites: PreparedInvite[];
-  insertedInviteIds: Array<{ id: string }>;
+  createdInvites: Array<{ inviteId: string; invite: PreparedInvite }>;
   isDraft: boolean;
   senderProfileId: string;
   inviterName: string;
@@ -66,12 +81,9 @@ const sendInviteNotifications = async ({
   inviteUrl: string;
   personalMessage?: string;
 }) => {
-  const notifiedInvites = preparedInvites
-    .map((inv, idx) => ({ inv, inviteId: insertedInviteIds[idx]?.id }))
-    .filter(
-      (entry): entry is typeof entry & { inviteId: string } =>
-        !!entry.inviteId && (!isDraft || entry.inv.grantsDecisionAdmin),
-    );
+  const notifiedInvites = createdInvites.filter(
+    ({ invite }) => !isDraft || invite.grantsDecisionAdmin,
+  );
 
   if (notifiedInvites.length === 0) {
     return;
@@ -83,8 +95,8 @@ const sendInviteNotifications = async ({
       senderProfileId,
       inviteIds: notifiedInvites.map((n) => n.inviteId),
       invitations: notifiedInvites.map((n) => ({
-        email: n.inv.email,
-        authUserId: n.inv.authUserId,
+        email: n.invite.email,
+        authUserId: n.invite.authUserId,
         inviterName,
         profileName,
         inviteUrl,
@@ -109,14 +121,68 @@ const generateInviteResultMessage = (
 };
 
 /**
- * Invite users to a profile. Each invitation names an email and either a
- * roleId or the permissions the new member gets directly, with no role.
+ * Invite users to a profile, each with a role.
+ *
+ * @throws UnauthorizedError unless the requester is a profile admin or holds
+ *   the decision-level invite permission.
+ */
+export const inviteUsersToProfile = async ({
+  invitations,
+  profileId,
+  requesterProfileId,
+  personalMessage,
+  user,
+}: {
+  invitations: RoleInvitation[];
+  profileId: string;
+  requesterProfileId: string;
+  personalMessage?: string;
+  user: User;
+}): Promise<InviteUsersToProfileResult> => {
+  if (invitations.length === 0) {
+    throw new CommonError('At least one invitation is required');
+  }
+
+  // Existence first, so a nonexistent profile is a 404 for every caller.
+  await assertProfile(profileId);
+  // Throws on no membership.
+  await assertProfileAccess({
+    user,
+    profileId,
+    permissions: [
+      { profile: permission.ADMIN },
+      { decisions: decisionPermission.INVITE_MEMBERS },
+    ],
+    notMemberMessage:
+      'User must be associated with this profile to send invites',
+  });
+
+  return createProfileInvites({
+    // Only the role is forwarded: a requester who may invite must not choose
+    // the bits a role-less invitation grants.
+    invitations: invitations.map(({ email, roleId }) => ({ email, roleId })),
+    profileId,
+    requesterProfileId,
+    personalMessage,
+    user,
+  });
+};
+
+/**
+ * The invite writer behind {@link inviteUsersToProfile}: validates the
+ * invitations, stores them, and notifies (a draft process queues the invites
+ * that do not grant decisions admin). Each invitation names an email and
+ * either a roleId or the permissions the new member gets directly, with no
+ * role.
+ *
+ * Makes NO access check, so never call it from a router: the calling service
+ * authorizes the requester first.
  *
  * @throws ValidationError for an invitation with both or neither of roleId
  *   and permissions, a bitfield that is not a non-negative integer, or a zone
  *   name that does not exist.
  */
-export const inviteUsersToProfile = async ({
+export const createProfileInvites = async ({
   invitations,
   profileId,
   requesterProfileId,
@@ -128,7 +194,7 @@ export const inviteUsersToProfile = async ({
   requesterProfileId: string;
   personalMessage?: string;
   user: User;
-}) => {
+}): Promise<InviteUsersToProfileResult> => {
   if (invitations.length === 0) {
     throw new CommonError('At least one invitation is required');
   }
@@ -243,19 +309,6 @@ export const inviteUsersToProfile = async ({
       : [],
   ]);
 
-  // Assert the requester may invite to this profile (profile admin or an
-  // explicit decision-level invite permission). Throws on no membership.
-  await assertProfileAccess({
-    user,
-    profileId,
-    permissions: [
-      { profile: permission.ADMIN },
-      { decisions: decisionPermission.INVITE_MEMBERS },
-    ],
-    notMemberMessage:
-      'User must be associated with this profile to send invites',
-  });
-
   // Validate all roles exist
   const rolesById = new Map(targetRoles.map((r) => [r.id, r]));
   const invalidRoleIds = uniqueRoleIds.filter((id) => !rolesById.has(id));
@@ -354,7 +407,7 @@ export const inviteUsersToProfile = async ({
     if (pendingInviteEmailsSet.has(email)) {
       results.failed.push({
         email,
-        reason: 'User already has a pending invite to this profile',
+        reason: PENDING_INVITE_REASON,
       });
       continue;
     }
@@ -414,6 +467,8 @@ export const inviteUsersToProfile = async ({
         await tx.insert(allowList).values(allowListEntries);
       }
 
+      // A concurrent call can store the same pending invite after the read
+      // above, so the pending-invite unique index decides, not that read.
       return tx
         .insert(profileInvites)
         .values(
@@ -428,12 +483,34 @@ export const inviteUsersToProfile = async ({
             message: personalMessage,
           })),
         )
-        .returning({ id: profileInvites.id });
+        .onConflictDoNothing({
+          target: [profileInvites.email, profileInvites.profileId],
+          where: sql`accepted_on IS NULL`,
+        })
+        .returning({ id: profileInvites.id, email: profileInvites.email });
     });
 
+    const insertedInviteIdsByEmail = new Map(
+      insertedInvites.map((invite) => [invite.email, invite.id]),
+    );
+    const createdInvites: Array<{ inviteId: string; invite: PreparedInvite }> =
+      [];
+    for (const invite of preparedInvites) {
+      const inviteId = insertedInviteIdsByEmail.get(invite.email);
+      if (inviteId === undefined) {
+        results.failed.push({
+          email: invite.email,
+          reason: PENDING_INVITE_REASON,
+        });
+        continue;
+      }
+      // An email repeated in one call is stored once.
+      insertedInviteIdsByEmail.delete(invite.email);
+      createdInvites.push({ inviteId, invite });
+    }
+
     await sendInviteNotifications({
-      preparedInvites,
-      insertedInviteIds: insertedInvites,
+      createdInvites,
       isDraft,
       senderProfileId: requesterProfileId,
       inviterName,
@@ -442,15 +519,14 @@ export const inviteUsersToProfile = async ({
       personalMessage,
     });
 
-    // Mark all as successful since transaction completed
-    results.successful.push(...preparedInvites.map((inv) => inv.email));
+    results.successful.push(
+      ...createdInvites.map(({ invite }) => invite.email),
+    );
     // Collect auth user IDs for existing users (for cache invalidation)
     results.existingUserAuthIds.push(
-      ...preparedInvites
-        .filter(
-          (inv): inv is typeof inv & { authUserId: string } => !!inv.authUserId,
-        )
-        .map((inv) => inv.authUserId),
+      ...createdInvites.flatMap(({ invite }) =>
+        invite.authUserId ? [invite.authUserId] : [],
+      ),
     );
   }
 
