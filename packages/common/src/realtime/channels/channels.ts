@@ -91,11 +91,7 @@ export const Channels = {
    * Subscribed to by both queries, broadcast to by membership mutations
    * (e.g. removeUser).
    *
-   * A phase's profile uses it for the phase's invitees: subscribed to by
-   * decision.listPhaseInvitees (with the decision's channel, which decides
-   * each row's status), broadcast to by addPhaseInvitee, removePhaseInvitee
-   * and copyPhaseInvitees. Those that create a decision invite (add, copy,
-   * resendPhaseInvite) broadcast to the decision's channel too.
+   * A phase's profile uses it for the phase's invitees.
    */
   profileMembers: (profileId: string) => `profileMembers:${profileId}` as const,
 

@@ -63,9 +63,10 @@ export const addPhaseInvitee = async ({
         ),
       )
       .limit(1);
-    const [member] = existing
-      ? [existing]
-      : await tx
+    const member =
+      existing ??
+      (
+        await tx
           .insert(profileUsers)
           .values({
             authUserId,
@@ -73,7 +74,8 @@ export const addPhaseInvitee = async ({
             email: account.email,
             name: account.name,
           })
-          .returning({ id: profileUsers.id });
+          .returning({ id: profileUsers.id })
+      )[0];
     if (!member) {
       throw new ConflictError('Failed to add the person to the phase');
     }

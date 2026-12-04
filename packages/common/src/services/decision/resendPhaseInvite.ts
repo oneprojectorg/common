@@ -1,5 +1,4 @@
 import { db, sql } from '@op/db/client';
-import { ProcessStatus } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import { ConflictError, NotFoundError } from '../../utils';
@@ -27,10 +26,10 @@ export const resendPhaseInvite = async ({
   phaseId: string;
   profileUserId: string;
 }): Promise<{ decisionProfileId: string; didCreateInvite: boolean }> => {
-  const { phaseProfileId, decisionProfileId, processStatus } =
+  const { phaseProfileId, decisionProfileId, isDraft } =
     await assertPhaseInviteeAdmin({ user, phaseId });
 
-  if (processStatus === ProcessStatus.DRAFT) {
+  if (isDraft) {
     throw new ConflictError('Invites are sent when the decision is published');
   }
 

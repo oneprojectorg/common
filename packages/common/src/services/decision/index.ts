@@ -27,7 +27,6 @@ export * from './deletePhase';
 export * from './reorderPhases';
 export * from './updatePhase';
 export { DEFAULT_PROPOSAL_FORM } from './phaseFormSchemas';
-export { type PhaseInvitee } from './schemas/phaseInvitees';
 export * from './listPhaseInvitees';
 export * from './addPhaseInvitee';
 export * from './removePhaseInvitee';

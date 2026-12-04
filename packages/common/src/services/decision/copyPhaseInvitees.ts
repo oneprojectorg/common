@@ -30,10 +30,13 @@ export const copyPhaseInvitees = async ({
   phaseProfileId: string;
   decisionProfileId: string;
 }> => {
-  const { phaseProfileId, decisionProfileId, permissions, phases } =
+  const { phaseProfileId, decisionProfileId, processInstanceId, permissions } =
     await assertPhaseInviteeAdmin({ user, phaseId });
 
-  const source = phases.find(({ id }) => id === sourcePhaseId);
+  const source = await db.query.processPhases.findFirst({
+    where: { id: sourcePhaseId, processInstanceId },
+    columns: { profileId: true },
+  });
   if (!source) {
     throw new NotFoundError('Phase', sourcePhaseId);
   }

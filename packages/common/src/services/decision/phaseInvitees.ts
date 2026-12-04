@@ -1,12 +1,4 @@
-import {
-  type SQL,
-  type TransactionType,
-  and,
-  asc,
-  db,
-  eq,
-  sql,
-} from '@op/db/client';
+import { type TransactionType, and, asc, db, eq, sql } from '@op/db/client';
 import {
   ProcessStatus,
   objectsInStorage,
@@ -17,29 +9,20 @@ import {
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { alias } from 'drizzle-orm/pg-core';
-import { z } from 'zod';
 
 import { NotFoundError } from '../../utils';
 import type { ProfileUserPermissions } from '../access/schemas/profileUserPermissions';
-import {
-  type ProcessPhaseWithProfile,
-  assertDecisionAdmin,
-  listPhases,
-} from './phaseHelpers';
+import { assertDecisionAdmin, toPhaseRowData } from './phaseHelpers';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
 import { getPhaseInviteePermissions } from './utils/phaseInviteePermissions';
 
-const processStatusSchema = z.enum(ProcessStatus).nullable();
-
-export type PhaseInviteeContext = {
+type PhaseInviteeContext = {
   phaseProfileId: string;
   decisionProfileId: string;
   processInstanceId: string;
-  processStatus: ProcessStatus | null;
+  isDraft: boolean;
   /** What an invitee of this phase holds on the phase's profile. */
   permissions: ProfileUserPermissions;
-  /** Every phase of the instance, this one included. */
-  phases: ProcessPhaseWithProfile[];
 };
 
 /**
@@ -59,7 +42,7 @@ export const assertPhaseInviteeAdmin = async ({
 }): Promise<PhaseInviteeContext> => {
   const phase = await db.query.processPhases.findFirst({
     where: { id: phaseId },
-    columns: { profileId: true, processInstanceId: true },
+    columns: { profileId: true, processInstanceId: true, data: true },
     with: { processInstance: { columns: { profileId: true, status: true } } },
   });
 
@@ -75,24 +58,12 @@ export const assertPhaseInviteeAdmin = async ({
 
   await assertDecisionAdmin({ user, decisionProfileId });
 
-  const phases = await listPhases({
-    db,
-    processInstanceId: phase.processInstanceId,
-  });
-  const row = phases.find(({ id }) => id === phaseId);
-  // Deleted between the two reads.
-  if (!row) {
-    throw new NotFoundError('Phase', phaseId);
-  }
-
   return {
     phaseProfileId: phase.profileId,
     decisionProfileId,
     processInstanceId: phase.processInstanceId,
-    // The column is a Postgres enum that Drizzle types as a string.
-    processStatus: processStatusSchema.parse(phase.processInstance.status),
-    permissions: getPhaseInviteePermissions(row.data),
-    phases,
+    isDraft: phase.processInstance.status === ProcessStatus.DRAFT,
+    permissions: getPhaseInviteePermissions(toPhaseRowData(phase.data)),
   };
 };
 
@@ -112,11 +83,6 @@ export const lockPhaseInvitees = async ({
     sql`SELECT pg_advisory_xact_lock(hashtext(${'phase_invitees:' + phaseProfileId}))`,
   );
 };
-
-const toIsoString = (timestamp: SQL): SQL<string | null> =>
-  sql<
-    string | null
-  >`to_char(${timestamp} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
 /**
  * The members of a phase's profile, oldest first. Makes NO access check.
@@ -160,9 +126,9 @@ export const readPhaseInvitees = async ({
       isJoined: sql<boolean>`${joinedAt} IS NOT NULL`,
       // A person with no pending decision invite (deleted, or never needed)
       // counts from the day they were added to the phase.
-      at: toIsoString(
-        sql`coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt})`,
-      ),
+      at: sql<
+        string | null
+      >`to_char(coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
       profile: {
         id: profiles.id,
         name: profiles.name,
@@ -188,22 +154,20 @@ export const readPhaseInvitees = async ({
     )
     .orderBy(asc(profileUsers.createdAt), asc(profileUsers.id));
 
-  return rows.flatMap((row) =>
+  const invitees: PhaseInvitee[] = [];
+  for (const row of rows) {
     // Accounts only: every account has an email and a formatted timestamp.
-    row.email && row.at
-      ? [
-          {
-            profileUserId: row.profileUserId,
-            email: row.email,
-            name: row.name,
-            profile: row.profile && {
-              ...row.profile,
-              avatarImage: row.avatarImage,
-            },
-            status: row.isJoined ? ('joined' as const) : ('invited' as const),
-            at: row.at,
-          },
-        ]
-      : [],
-  );
+    if (!row.email || !row.at) {
+      continue;
+    }
+    invitees.push({
+      profileUserId: row.profileUserId,
+      email: row.email,
+      name: row.name,
+      profile: row.profile && { ...row.profile, avatarImage: row.avatarImage },
+      status: row.isJoined ? 'joined' : 'invited',
+      at: row.at,
+    });
+  }
+  return invitees;
 };
