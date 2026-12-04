@@ -3094,6 +3094,85 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(document.activeElement).toBe(addPeople);
   });
 
+  it('moves focus to the invite button when a removal ends before the menu has given focus back', async () => {
+    seedInvitees('row-vote');
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    const actions = screen.getByRole('button', {
+      name: 'Actions for grace@example.org',
+    });
+    const addPeople = screen.getByRole('button', { name: 'Add people' });
+
+    fireEvent.click(actions);
+    const removeItem = screen.getByRole('menuitem', { name: 'Remove' });
+    // A browser has focus on the item that is picked; a click in jsdom moves none.
+    act(() => removeItem.focus());
+
+    // jsdom plays no animations, so the menu would unmount at once. A browser keeps it, and
+    // focus inside it, for as long as its exit animation runs.
+    let endExitAnimation = () => {};
+    const exitAnimation = new Promise<void>((resolve) => {
+      endExitAnimation = resolve;
+    });
+    Object.defineProperty(Element.prototype, 'getAnimations', {
+      configurable: true,
+      value: () => [{ finished: exitAnimation }],
+    });
+    try {
+      fireEvent.click(removeItem);
+
+      // The menu is in a portal, so focus is outside the row and not on its trigger yet.
+      expect(document.activeElement).toBe(removeItem);
+      expect(actions.closest('li')?.contains(removeItem)).toBe(false);
+      await settleWrites();
+
+      expect(document.activeElement).toBe(addPeople);
+
+      await act(async () => endExitAnimation());
+      await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'getAnimations');
+    }
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    // The closed menu must not take focus back to the trigger of a row that has left.
+    expect(document.activeElement).toBe(addPeople);
+  });
+
+  it('moves focus to the invite button when a removal ends while invite only is still saving', async () => {
+    seedInvitees('row-vote');
+    query.phases = [inviteOnlyReview, vote];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(inviteOnlySwitch());
+    openPeople('Voters');
+    const addPeople = () => screen.getByRole('button', { name: 'Add people' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions for grace@example.org' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+
+    expect(query.writes.map((write) => write.name)).toEqual([
+      'inviteOnly',
+      'remove',
+    ]);
+    // The removal is answered and the invite-only save is not.
+    const [answerRemoval] = server.unanswered.splice(1);
+    await act(async () => answerRemoval?.());
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    // A natively disabled button cannot take focus, so focus would drop to the body.
+    expect(addPeople().hasAttribute('disabled')).toBe(false);
+    expect(addPeople().getAttribute('aria-disabled')).toBe('true');
+    await waitFor(() => expect(document.activeElement).toBe(addPeople()));
+
+    await settleWrites();
+
+    expect(addPeople().getAttribute('aria-disabled')).not.toBe('true');
+    expect(document.activeElement).toBe(addPeople());
+  });
+
   it('keeps focus on the invite button once the last invitee is removed', async () => {
     query.invitees['row-vote'] = [invitee('alan@example.org', 'invited')];
     query.status = 'published';
@@ -3222,30 +3301,24 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(inviteOnlySwitch());
     openPeople('Voters');
 
+    const addPeople = () => screen.getByRole('button', { name: 'Add people' });
+    const copy = () =>
+      screen.getByRole('button', { name: 'Copy from another phase' });
+
     expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
-    expect(
-      screen
-        .getByRole('button', { name: 'Add people' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
-    expect(
-      screen
-        .getByRole('button', { name: 'Copy from another phase' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
+    // Disabled to assistive technology and to a click, but able to hold focus.
+    expect(addPeople().getAttribute('aria-disabled')).toBe('true');
+    expect(copy().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(addPeople());
+    fireEvent.click(copy());
+    expect(screen.queryByRole('dialog')).toBeNull();
 
     await settleWrites();
 
-    expect(
-      screen
-        .getByRole('button', { name: 'Add people' })
-        .hasAttribute('disabled'),
-    ).toBe(false);
-    expect(
-      screen
-        .getByRole('button', { name: 'Copy from another phase' })
-        .hasAttribute('disabled'),
-    ).toBe(false);
+    expect(addPeople().getAttribute('aria-disabled')).not.toBe('true');
+    expect(copy().getAttribute('aria-disabled')).not.toBe('true');
+    fireEvent.click(addPeople());
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('copies another phase’s invitees, skipping anyone already here', async () => {
