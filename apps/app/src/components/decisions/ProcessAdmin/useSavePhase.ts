@@ -1,6 +1,7 @@
 'use client';
 
-import { type RouterOutput, trpc } from '@op/api/client';
+import { trpc } from '@op/api/client';
+import type { UpdatedPhase } from '@op/api/encoders';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 
@@ -32,7 +33,7 @@ export function useSavePhase(slug: string) {
 export function useStoreSavedPhase(slug: string) {
   const utils = trpc.useUtils();
 
-  return (saved: RouterOutput['decision']['updatePhase']): Promise<void> => {
+  return (saved: UpdatedPhase): Promise<void> => {
     utils.decision.getDecisionBySlug.setData({ slug }, (current) => {
       if (!current) {
         return current;
