@@ -133,15 +133,21 @@ export const acceptProposalInvite = async ({
 
     // Assign roles and mark invites accepted
     const followUpWrites: Promise<unknown>[] = [
-      tx.insert(profileUserToAccessRoles).values({
-        profileUserId: proposalProfileUser.id,
-        accessRoleId: invite.accessRoleId,
-      }),
       tx
         .update(profileInvites)
         .set({ acceptedOn: now })
         .where(eq(profileInvites.id, invite.id)),
     ];
+
+    // An invite without a role grants no role.
+    if (invite.accessRoleId) {
+      followUpWrites.push(
+        tx.insert(profileUserToAccessRoles).values({
+          profileUserId: proposalProfileUser.id,
+          accessRoleId: invite.accessRoleId,
+        }),
+      );
+    }
 
     if (decisionProfileUser) {
       followUpWrites.push(

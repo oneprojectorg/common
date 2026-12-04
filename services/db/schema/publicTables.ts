@@ -51,7 +51,10 @@ export {
   profileInvites,
   profileInvitesRelations,
 } from './tables/profileInvites.sql';
-export type { ProfileInvite } from './tables/profileInvites.sql';
+export type {
+  ProfileInvite,
+  ProfileInviteMetadata,
+} from './tables/profileInvites.sql';
 
 export {
   posts,

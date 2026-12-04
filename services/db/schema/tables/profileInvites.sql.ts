@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { relations } from 'drizzle-orm/_relations';
 import {
   index,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -14,6 +15,14 @@ import { autoId, serviceRolePolicies, timestamps } from '../../helpers';
 import { accessRoles } from './access.sql';
 import { entityTypeEnum } from './entities.sql';
 import { profiles } from './profiles.sql';
+
+/**
+ * What a role-less invite grants on acceptance: permission bits per access
+ * zone name, written as direct permissions on the new member.
+ */
+export type ProfileInviteMetadata = {
+  permissions?: Record<string, number>;
+};
 
 /**
  * Profile invites table - tracks pending invitations to profiles.
@@ -35,11 +44,11 @@ export const profileInvites = pgTable(
       }),
     // Denormalized from profiles for filtering (e.g., "show only org invites")
     profileEntityType: entityTypeEnum('profile_entity_type').notNull(),
-    accessRoleId: uuid('access_role_id')
-      .notNull()
-      .references(() => accessRoles.id, {
-        onDelete: 'cascade',
-      }),
+    // null = a role-less invite; `metadata.permissions` says what it grants
+    accessRoleId: uuid('access_role_id').references(() => accessRoles.id, {
+      onDelete: 'cascade',
+    }),
+    metadata: jsonb().$type<ProfileInviteMetadata>(),
     inviteeProfileId: uuid('invitee_profile_id').references(() => profiles.id, {
       onDelete: 'set null',
     }),

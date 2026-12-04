@@ -382,7 +382,8 @@ const InviteRoleSelect = ({
   className = 'sm:w-32',
 }: {
   inviteId: string;
-  currentRoleId: string;
+  // null for a role-less invite, which shows no selected role.
+  currentRoleId: string | null;
   roles: { id: string; name: string }[];
   inviteeName: string;
   processName?: string;
@@ -423,7 +424,7 @@ const InviteRoleSelect = ({
 
   return (
     <RoleSelectWithRemove
-      value={currentRoleId}
+      value={currentRoleId ?? ''}
       onRoleChange={handleRoleChange}
       roles={roles}
       disabled={isPending}
