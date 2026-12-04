@@ -59,6 +59,7 @@ interface ExportProposalsPickStepSuspenseProps {
   proposalCount: number;
   pickedIds: ReadonlySet<string>;
   onPickedIdsChange: (pickedIds: ReadonlySet<string>) => void;
+  disabled: boolean;
   hasPickError: boolean;
   onFilterChange: () => void;
   onBack: () => void;
@@ -74,6 +75,7 @@ export const ExportProposalsPickStepSuspense = ({
   proposalCount,
   pickedIds,
   onPickedIdsChange,
+  disabled,
   hasPickError,
   onFilterChange,
   onBack,
@@ -182,7 +184,7 @@ export const ExportProposalsPickStepSuspense = ({
               <Checkbox
                 checked={shownPickState === 'all'}
                 indeterminate={shownPickState === 'some'}
-                disabled={shownIds.length === 0}
+                disabled={disabled || shownIds.length === 0}
                 aria-label={t(
                   'decisions.proposals.exportPickSelectAllShownLabel',
                 )}
@@ -222,6 +224,7 @@ export const ExportProposalsPickStepSuspense = ({
                 key={proposal.id}
                 proposal={proposal}
                 isPicked={pickedIds.has(proposal.id)}
+                disabled={disabled}
                 onToggle={handleProposalToggle}
               />
             ))
@@ -258,6 +261,7 @@ export const ExportProposalsPickStepSuspense = ({
             <Button
               variant="link"
               size="inline"
+              disabled={disabled}
               onClick={() => onPickedIdsChange(new Set())}
             >
               {t('Clear')}
@@ -276,10 +280,12 @@ export const ExportProposalsPickStepSuspense = ({
 const PickProposalRow = ({
   proposal,
   isPicked,
+  disabled,
   onToggle,
 }: {
   proposal: Proposal;
   isPicked: boolean;
+  disabled: boolean;
   onToggle: (id: string) => void;
 }) => {
   const t = useTranslations();
@@ -299,13 +305,17 @@ const PickProposalRow = ({
 
   return (
     <TableRow
-      className={cn('cursor-pointer', isPicked && 'bg-accent hover:bg-accent')}
-      onClick={() => onToggle(proposal.id)}
+      className={cn(
+        !disabled && 'cursor-pointer',
+        isPicked && 'bg-accent hover:bg-accent',
+      )}
+      onClick={disabled ? undefined : () => onToggle(proposal.id)}
     >
       {/* The checkbox toggles the row itself; its click must not reach the row. */}
       <TableCell onClick={(event) => event.stopPropagation()}>
         <Checkbox
           checked={isPicked}
+          disabled={disabled}
           aria-label={t('decisions.proposals.exportPickSelectProposalLabel', {
             title: fields.title,
           })}

@@ -3,9 +3,15 @@ import {
   type ProposalExportFieldsChoice,
   getExportedProposalFieldKeys,
 } from '../proposalExportFields';
+import {
+  DEFAULT_PROPOSAL_EXPORT_SCOPE,
+  type ProposalExportScope,
+  getProposalScopeInput,
+} from '../proposalExportScope';
 import type { ExportProposalsRunInput } from '../useExportProposalsRun';
 
 export interface DevelopExportSelection {
+  proposalScope: ProposalExportScope;
   includeSources: boolean;
   /** Only `true` together with `includeSources`. */
   includeReviews: boolean;
@@ -15,6 +21,7 @@ export interface DevelopExportSelection {
 }
 
 export const DEFAULT_DEVELOP_EXPORT_SELECTION: DevelopExportSelection = {
+  proposalScope: DEFAULT_PROPOSAL_EXPORT_SCOPE,
   includeSources: true,
   includeReviews: true,
   proposalFieldsChoice: 'all',
@@ -31,6 +38,7 @@ export function getDevelopExportInput({
   selection: DevelopExportSelection;
 }): ExportProposalsRunInput {
   const input: ExportProposalsRunInput = {
+    ...getProposalScopeInput(selection.proposalScope),
     proposalFields: getExportedProposalFieldKeys({
       choice: selection.proposalFieldsChoice,
       chosenKeys: selection.chosenProposalFieldKeys,

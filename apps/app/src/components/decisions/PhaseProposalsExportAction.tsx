@@ -43,13 +43,14 @@ export const PhaseProposalsExportAction = ({
     <ExportProposalsDialogFlow
       processInstanceId={processInstanceId}
       phaseId={phaseId}
-      // "Export all", not a bare "Export": beside an active filter, "Export"
-      // would read as exporting that selection.
-      triggerLabel={t('decisions.proposals.exportAllAction')}
       isTriggerDisabled={isEmpty}
       run={run}
       description={t('decisions.proposals.exportPhaseDescription')}
       proposalCount={proposalCount}
+      proposalScope={selection.proposalScope}
+      onProposalScopeChange={(proposalScope) =>
+        setSelection({ ...selection, proposalScope })
+      }
       chosenFieldKeys={selection.chosenProposalFieldKeys}
       onChosenFieldKeysChange={(chosenProposalFieldKeys) =>
         setSelection({ ...selection, chosenProposalFieldKeys })

@@ -222,7 +222,8 @@ test.describe('Proposals CSV export', () => {
     ).toHaveCount(0);
 
     const exportButton = authenticatedPage.getByRole('button', {
-      name: 'Export all',
+      name: 'Export',
+      exact: true,
     });
     await expect(exportButton).toBeEnabled();
     await exportButton.click();
@@ -323,7 +324,8 @@ test.describe('Proposals CSV export', () => {
   }) => {
     const { instance, slug } = await createProcessAndInstance({ org });
     const exportButton = authenticatedPage.getByRole('button', {
-      name: 'Export all',
+      name: 'Export',
+      exact: true,
     });
     const rejectedCounted = () =>
       authenticatedPage.waitForResponse(
