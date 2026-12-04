@@ -6,7 +6,12 @@ import {
   CollapsibleConfigCard,
   CollapsibleConfigCardDragPreview,
 } from '@op/sense/CollapsibleConfigCard';
-import { Field, FieldLabel } from '@op/sense/Field';
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+} from '@op/sense/Field';
 import { Input } from '@op/sense/Input';
 import {
   InputGroup,
@@ -61,17 +66,16 @@ interface FieldCardProps {
   disabledTypes?: FieldType[];
   /** The types the type select offers; every type when left out. */
   fieldTypes?: FieldType[];
+  /** Shows the Confidential setting, not yet available. */
+  offersConfidential?: boolean;
   isNew?: boolean;
   onNewComplete?: (fieldId: string) => void;
 }
 
 const DESCRIPTION_MAX_LENGTH = 250;
 
-const FIELD_TYPE_OPTIONS = FIELD_CATEGORIES.flatMap((category) =>
-  category.types.map((type) => ({
-    type,
-    labelKey: FIELD_TYPE_REGISTRY[type].labelKey,
-  })),
+const CATEGORY_FIELD_TYPES = FIELD_CATEGORIES.flatMap(
+  (category) => category.types,
 );
 
 /**
@@ -94,6 +98,7 @@ export function FieldCard({
   onChangeFieldType,
   disabledTypes,
   fieldTypes,
+  offersConfidential = false,
   isNew,
   onNewComplete,
 }: FieldCardProps) {
@@ -101,6 +106,8 @@ export function FieldCard({
   const cardRef = useRef<HTMLDivElement>(null);
   const fieldNameRef = useRef<HTMLInputElement>(null);
   const requiredToggleId = useId();
+  const confidentialToggleId = useId();
+  const confidentialHintId = useId();
 
   // Scroll newly added fields into view and auto-focus the name input
   useEffect(() => {
@@ -120,11 +127,9 @@ export function FieldCard({
 
   // value → label map so base-ui `SelectValue` shows the type label, not the
   // raw stored type key.
-  const typeOptions = fieldTypes
-    ? FIELD_TYPE_OPTIONS.filter(
-        (opt) => fieldTypes.includes(opt.type) || opt.type === field.fieldType,
-      )
-    : FIELD_TYPE_OPTIONS;
+  const typeOptions = [
+    ...new Set([...(fieldTypes ?? CATEGORY_FIELD_TYPES), field.fieldType]),
+  ].map((type) => ({ type, labelKey: FIELD_TYPE_REGISTRY[type].labelKey }));
   const typeItems = Object.fromEntries(
     typeOptions.map((opt) => [opt.type, t(opt.labelKey)]),
   );
@@ -281,6 +286,24 @@ export function FieldCard({
               aria-label={t('decisions.processBuilder.requiredLabel')}
             />
           </Field>
+          {offersConfidential && (
+            <Field orientation="horizontal" className="w-auto">
+              <Switch
+                id={confidentialToggleId}
+                checked={false}
+                disabled
+                aria-describedby={confidentialHintId}
+              />
+              <FieldContent>
+                <FieldLabel htmlFor={confidentialToggleId}>
+                  {t('decisions.processBuilder.confidentialLabel')}
+                </FieldLabel>
+                <FieldDescription id={confidentialHintId}>
+                  {t('decisions.processBuilder.confidentialDescription')}
+                </FieldDescription>
+              </FieldContent>
+            </Field>
+          )}
           {onRemove && (
             <Button
               variant="destructive"

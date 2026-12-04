@@ -1007,6 +1007,8 @@
       "criterionGuidancePlaceholder": "Provide additional guidance for participants...",
       "criterionRequiredQuestion": "Required?",
       "requiredLabel": "Required",
+      "confidentialLabel": "Confidential",
+      "confidentialDescription": "Coming soon: only process admins and reviewers will see the answers",
       "criterionScoringQuestion": "How should reviewers score this?",
       "maxPointsLabel": "Max points",
       "minimumIsTwoError": "Minimum is 2",

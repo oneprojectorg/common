@@ -1007,6 +1007,8 @@
       "criterionGuidancePlaceholder": "Proporcione orientación adicional para los participantes...",
       "criterionRequiredQuestion": "¿Requerido?",
       "requiredLabel": "Requerido",
+      "confidentialLabel": "Confidencial",
+      "confidentialDescription": "Próximamente: solo quienes administran el proceso y quienes revisan verán las respuestas",
       "criterionScoringQuestion": "¿Cómo deben puntuar esto los revisores?",
       "maxPointsLabel": "Puntos máximos",
       "minimumIsTwoError": "El mínimo es 2",

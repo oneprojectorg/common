@@ -1007,6 +1007,8 @@
       "criterionGuidancePlaceholder": "قدم إرشادات إضافية للمشاركين...",
       "criterionRequiredQuestion": "مطلوب؟",
       "requiredLabel": "مطلوب",
+      "confidentialLabel": "سري",
+      "confidentialDescription": "قريبًا: لن يرى الإجابات إلا مسؤولو العملية والمراجعون",
       "criterionScoringQuestion": "كيف يجب أن يسجل المراجعون هذا؟",
       "maxPointsLabel": "الحد الأقصى للنقاط",
       "minimumIsTwoError": "الحد الأدنى هو 2",
