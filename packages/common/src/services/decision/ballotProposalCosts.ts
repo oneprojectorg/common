@@ -1,8 +1,13 @@
 import { formatUnitAmount } from './fieldUnit';
-import { getProposalCostsByForm } from './getProposalCostsByForm';
+import {
+  type ProposalCost,
+  getAmountsInUnit,
+  getProposalCostsByForm,
+} from './getProposalCostsByForm';
 import type { InstanceWithPhases } from './instancePhases';
+import { resolveVoterBudgetUnit } from './resolveVoterBudgetUnit';
 import { getInstanceCurrentPhase } from './utils/instance';
-import { getVoterCostField } from './utils/phaseSettings';
+import { getVoterBudget, getVoterCostField } from './utils/phaseSettings';
 
 export type BallotInstance = InstanceWithPhases<{
   id: string;
@@ -29,23 +34,53 @@ export async function priceBallotProposals({
     return unpriced;
   }
 
-  const costs = await getProposalCostsByForm({
-    instanceData: instance.instanceData,
-    processId: instance.processId,
+  const voterCostField = getVoterCostField(phase);
+  const hasVoterBudget = getVoterBudget(phase) !== undefined;
+  const [costs, budgetUnit] = await Promise.all([
+    getProposalCostsByForm({
+      instanceData: instance.instanceData,
+      processId: instance.processId,
+      proposals,
+      voterCostField,
+      unreadable: 'null',
+    }),
+    hasVoterBudget
+      ? resolveVoterBudgetUnit({
+          instance,
+          phaseId: phase.phaseId,
+          voterCostField,
+        })
+      : undefined,
+  ]);
+
+  if (!hasVoterBudget) {
+    return new Map(
+      proposals.map(({ id }) => [id, formatProposalCost(costs.get(id))]),
+    );
+  }
+
+  if (!budgetUnit) {
+    return unpriced;
+  }
+
+  const amounts = getAmountsInUnit({
     proposals,
-    voterCostField: getVoterCostField(phase),
+    costs,
+    unit: budgetUnit,
+    voterCostField,
     unreadable: 'null',
   });
 
   return new Map(
-    proposals.map(({ id }) => {
-      const cost = costs.get(id);
-      return [
-        id,
-        cost?.amount == null || !cost.unit
-          ? null
-          : formatUnitAmount({ amount: cost.amount, unit: cost.unit }),
-      ];
-    }),
+    proposals.map(({ id }) => [
+      id,
+      formatProposalCost({ amount: amounts.get(id) ?? null, unit: budgetUnit }),
+    ]),
   );
+}
+
+function formatProposalCost(cost: ProposalCost | undefined): string | null {
+  return cost?.amount == null || !cost.unit
+    ? null
+    : formatUnitAmount({ amount: cost.amount, unit: cost.unit });
 }

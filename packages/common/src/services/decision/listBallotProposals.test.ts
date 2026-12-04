@@ -177,9 +177,48 @@ const entryForm = {
   },
 };
 
+const dotsEntryForm = {
+  ...entryForm,
+  properties: {
+    ...entryForm.properties,
+    cost: {
+      type: 'number',
+      title: 'Cost',
+      'x-unit': { kind: 'custom', label: 'dots' },
+    },
+  },
+};
+
+// The voting phase's form, which sets the unit of the voter budget.
+const votingForm = {
+  type: 'object',
+  required: ['title'],
+  properties: {
+    title: entryForm.properties.title,
+    cost: entryForm.properties.cost,
+  },
+};
+
+const uncappedEntryVotingSchema: DecisionSchemaDefinition = {
+  ...entryVotingSchema,
+  id: 'sms-ballot-entry-reads-uncapped',
+  phases: [
+    entryVotingSchema.phases[0],
+    {
+      id: 'voting',
+      name: 'Voting',
+      rules: {
+        proposals: { submit: false },
+        voting: { submit: true, voterCostField: 'cost' },
+      },
+    },
+  ],
+};
+
 /**
  * A voting phase that charges from `cost`, holding one submitted proposal per
- * item, each written under `entryForm`. No phase names `entryForm`.
+ * item, each written under `entryForm` (or `dotsEntryForm` when `inDots`).
+ * No phase names either form.
  */
 const seedEntryVoting = async (
   testData: TestDecisionsDataManager,
@@ -187,28 +226,42 @@ const seedEntryVoting = async (
     title: string;
     cost: number;
     description: string;
+    inDots?: boolean;
   }>,
+  processSchema: DecisionSchemaDefinition = entryVotingSchema,
 ) => {
   const setup = await testData.createDecisionSetup({
     instanceCount: 1,
     grantAccess: true,
     status: ProcessStatus.PUBLISHED,
-    processSchema: entryVotingSchema,
+    processSchema,
     proposalTemplate,
   });
   const instanceId = setup.instance.instance.id;
-  const form = await testData.createFormSchema({
-    processInstanceId: instanceId,
-    name: 'Ballot entry',
-    schema: entryForm,
+  const [form, dotsForm, phaseForm] = await Promise.all(
+    [entryForm, dotsEntryForm, votingForm].map((schema) =>
+      testData.createFormSchema({
+        processInstanceId: instanceId,
+        name: 'Ballot entry',
+        schema,
+      }),
+    ),
+  );
+  if (!form || !dotsForm || !phaseForm) {
+    throw new Error('A ballot form was not created');
+  }
+  await testData.setPhaseFormSchemaId({
+    instanceId,
+    phaseId: 'voting',
+    formSchemaId: phaseForm.id,
   });
-  for (const { title, cost, description } of items) {
+  for (const { title, cost, description, inDots } of items) {
     const proposal = await testData.createProposal({
       userEmail: setup.userEmail,
       processInstanceId: instanceId,
       proposalData: { title },
       status: ProposalStatus.SUBMITTED,
-      formSchemaId: form.id,
+      formSchemaId: inDots ? dotsForm.id : form.id,
     });
     const { collaborationDocId } = parseProposalData(proposal.proposalData);
     if (!collaborationDocId) {
@@ -218,7 +271,11 @@ const seedEntryVoting = async (
     }
     mockCollab.setDocFragmentResponses(collaborationDocId, {
       title: textFragment(title),
-      cost: textFragment(JSON.stringify({ amount: cost, currency: 'USD' })),
+      cost: textFragment(
+        inDots
+          ? String(cost)
+          : JSON.stringify({ amount: cost, currency: 'USD' }),
+      ),
       entryDescription: textFragment(description),
     });
   }
@@ -229,6 +286,20 @@ const seedEntryVoting = async (
   });
   return { instanceId };
 };
+
+const mixedUnitEntries = [
+  {
+    title: 'Crosswalk lighting',
+    cost: 85_000,
+    description: 'Lights at the crossing.',
+  },
+  {
+    title: 'Bench repair',
+    cost: 3,
+    description: 'New slats.',
+    inDots: true,
+  },
+];
 
 describe.concurrent('listBallotProposals', () => {
   it('given three submitted proposals in a voting phase, when the ballot is listed, then they come back in code order with their titles and costs', async ({
@@ -387,6 +458,46 @@ describe.concurrent('listBallotProposals', () => {
     expect(page.items.map(({ title, cost }) => [title, cost])).toEqual([
       ['Crosswalk lighting', '$85,000'],
       ['Tree planting', '$150,000'],
+    ]);
+  });
+
+  it('given a budget in USD, when the ballot is listed, then an entry whose form prices its cost in dots shows no cost', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId } = await seedEntryVoting(testData, mixedUnitEntries);
+
+    const page = await listBallotProposals({
+      instance: await readInstance(instanceId),
+      limit: 10,
+    });
+
+    expect(page.items.map(({ title, cost }) => [title, cost])).toEqual([
+      ['Crosswalk lighting', '$85,000'],
+      ['Bench repair', null],
+    ]);
+  });
+
+  it('given no voter budget, when the ballot is listed, then each entry shows its cost in its own unit', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId } = await seedEntryVoting(
+      testData,
+      mixedUnitEntries,
+      uncappedEntryVotingSchema,
+    );
+
+    const page = await listBallotProposals({
+      instance: await readInstance(instanceId),
+      limit: 10,
+    });
+
+    expect(page.items.map(({ title, cost }) => [title, cost])).toEqual([
+      ['Crosswalk lighting', '$85,000'],
+      ['Bench repair', '3 dots'],
     ]);
   });
 });
