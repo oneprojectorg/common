@@ -104,6 +104,7 @@ export function PhaseFormEditor({
   const addFieldRef = useRef<HTMLButtonElement>(null);
   const fields = getFormFields(form);
   const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
+  const hasBudget = getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined;
   const budgetField = fields.find((field) => field.id === BUDGET_FIELD_KEY);
   const hasCategory = getFieldSchema(form, CATEGORY_FIELD_KEY) !== undefined;
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
@@ -115,7 +116,7 @@ export function PhaseFormEditor({
 
   const add = (type: FieldType) => {
     const id =
-      type === 'money' && !budgetField
+      type === 'money' && !hasBudget
         ? BUDGET_FIELD_KEY
         : getFieldIdForType(createFieldId(), type);
     edit((current) =>
@@ -163,7 +164,6 @@ export function PhaseFormEditor({
   const setBudget = (field: FieldView, isBudget: boolean) => {
     const label = field.label || untitledLabel;
     const freshId = createFieldId();
-    const formerBudget = fields.find((item) => item.id === BUDGET_FIELD_KEY);
     const nextId = isBudget ? BUDGET_FIELD_KEY : freshId;
     edit((current) =>
       isBudget
@@ -182,11 +182,11 @@ export function PhaseFormEditor({
           field: label,
         }),
       );
-    } else if (formerBudget) {
+    } else if (budgetField) {
       setBudgetAnnouncement(
         t('decisions.processBuilder.budgetMovedAnnouncement', {
           field: label,
-          former: formerBudget.label || untitledLabel,
+          former: budgetField.label || untitledLabel,
         }),
       );
     } else {
@@ -348,6 +348,7 @@ export function PhaseFormEditor({
                     ) : null}
                     {field.fieldType === 'money' ? (
                       <BudgetSetting
+                        fieldName={label}
                         isBudget={field.id === BUDGET_FIELD_KEY}
                         budgetFieldName={
                           budgetField && field.id !== BUDGET_FIELD_KEY
@@ -408,12 +409,14 @@ export function PhaseFormEditor({
 }
 
 function BudgetSetting({
+  fieldName,
   isBudget,
   budgetFieldName,
   shouldFocus,
   onFocused,
   onChange,
 }: {
+  fieldName: string;
   isBudget: boolean;
   /** Another field that is the budget now, which turning this on replaces. */
   budgetFieldName?: string;
@@ -434,6 +437,7 @@ function BudgetSetting({
   return (
     <AdminSettingSwitch
       label={t('useAsBudgetLabel')}
+      switchLabel={t('useAsBudgetFor', { field: isolateBidi(fieldName) })}
       description={
         <>
           <span className="block">{t('useAsBudgetDescription')}</span>

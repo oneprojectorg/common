@@ -1010,6 +1010,7 @@
       "confidentialLabel": "Bizalmas",
       "confidentialDescription": "Hamarosan: a válaszokat csak a folyamat adminisztrátorai és a bírálók látják majd",
       "useAsBudgetLabel": "Használat a javaslat költségvetéseként",
+      "useAsBudgetFor": "Használat a javaslat költségvetéseként: {field}",
       "useAsBudgetDescription": "Az összesítések, a rendezés és a szavazási költségek ezt az összeget használják. Egy űrlapnak egy költségvetési mezője van.",
       "useAsBudgetMovesHere": "Jelenleg {name} a költségvetési mező. Ha ezt bekapcsolja, a költségvetés erre a mezőre kerül.",
       "budgetPromotedAnnouncement": "{field} lett a költségvetés",

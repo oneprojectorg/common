@@ -1010,6 +1010,7 @@
       "confidentialLabel": "Confidential",
       "confidentialDescription": "Coming soon: only process admins and reviewers will see the answers",
       "useAsBudgetLabel": "Use as the proposal budget",
+      "useAsBudgetFor": "Use as the proposal budget: {field}",
       "useAsBudgetDescription": "Totals, sorting and voting costs use this amount. A form has one budget field.",
       "useAsBudgetMovesHere": "{name} is the budget field now. Turning this on moves the budget to this field.",
       "budgetPromotedAnnouncement": "{field} is now the budget",

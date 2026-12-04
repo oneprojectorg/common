@@ -1010,6 +1010,7 @@
       "confidentialLabel": "Confidentiel",
       "confidentialDescription": "Bientôt : seuls les administrateurs du processus et les évaluateurs verront les réponses",
       "useAsBudgetLabel": "Utiliser comme budget de la proposition",
+      "useAsBudgetFor": "Utiliser comme budget de la proposition : {field}",
       "useAsBudgetDescription": "Les totaux, le tri et le coût des votes utilisent ce montant. Un formulaire a un seul champ de budget.",
       "useAsBudgetMovesHere": "{name} est actuellement le champ de budget. Activer cette option déplace le budget vers ce champ.",
       "budgetPromotedAnnouncement": "{field} est maintenant le budget",

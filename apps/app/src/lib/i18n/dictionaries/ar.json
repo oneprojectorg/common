@@ -1010,6 +1010,7 @@
       "confidentialLabel": "سري",
       "confidentialDescription": "قريبًا: لن يرى الإجابات إلا مسؤولو العملية والمراجعون",
       "useAsBudgetLabel": "استخدام كميزانية المقترح",
+      "useAsBudgetFor": "استخدام كميزانية المقترح: {field}",
       "useAsBudgetDescription": "تستخدم المجاميع والترتيب وتكاليف التصويت هذا المبلغ. للنموذج حقل ميزانية واحد.",
       "useAsBudgetMovesHere": "{name} هو حقل الميزانية الآن. تفعيل هذا ينقل الميزانية إلى هذا الحقل.",
       "budgetPromotedAnnouncement": "أصبح {field} الميزانية",

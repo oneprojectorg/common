@@ -9,6 +9,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { type ReactNode, useState } from 'react';
@@ -93,9 +94,13 @@ const openSettings = (field: string, index = 0) =>
   );
 
 const budgetSwitches = () =>
-  screen.getAllByRole('switch', { name: 'Use as the proposal budget' });
+  screen.getAllByRole('switch', { name: /^Use as the proposal budget/ });
 const budgetSwitch = () =>
-  screen.getByRole('switch', { name: 'Use as the proposal budget' });
+  screen.getByRole('switch', { name: /^Use as the proposal budget/ });
+const budgetSwitchOf = (field: string) =>
+  screen.getByRole('switch', {
+    name: `Use as the proposal budget: \u2068${field}\u2069`,
+  });
 const description = (element: HTMLElement) =>
   document.getElementById(element.getAttribute('aria-describedby') ?? '')
     ?.textContent;
@@ -330,9 +335,39 @@ describe('PhaseFormEditor', () => {
     expect(form?.required).toEqual(['title']);
     expect(form?.properties).not.toHaveProperty('match');
     expect(
-      screen.getByText('Matching funds is now the budget, replacing Budget'),
+      screen
+        .getByText('Matching funds is now the budget, replacing Budget')
+        .closest('[aria-live="polite"]'),
     ).toBeTruthy();
-    expect(document.activeElement).toBe(budgetSwitch());
+    expect(document.activeElement).toBe(budgetSwitchOf('Matching funds'));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+    expect(budgetSwitchOf('Budget').getAttribute('aria-checked')).toBe('false');
+    expect(budgetSwitchOf('Matching funds').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+
+  it('keeps the budget switch out of Settings and says nothing of another budget when there is none', () => {
+    renderEditor();
+
+    addField('Amount');
+    addField('Amount');
+    fireEvent.click(budgetSwitches()[0] ?? document.body);
+
+    expect(description(budgetSwitches()[1] ?? document.body)).toBe(
+      'Totals, sorting and voting costs use this amount. A form has one budget field.',
+    );
+    openSettings('Untitled field', 1);
+    const popup = screen.getByRole('dialog', {
+      name: 'Settings for Untitled field',
+    });
+    expect(
+      within(popup).queryByRole('switch', { name: /proposal budget/ }),
+    ).toBeNull();
+    expect(
+      within(popup).getByRole('switch', { name: /^Required/ }),
+    ).toBeTruthy();
   });
 
   it('leaves the form without a budget when the budget is turned off', () => {

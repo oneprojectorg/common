@@ -50,6 +50,7 @@ export function AdminFieldSettings({
 /** A labelled switch with its explanation, read with the switch and shown under the label. */
 export function AdminSettingSwitch({
   label,
+  switchLabel,
   description,
   checked,
   disabled,
@@ -57,6 +58,8 @@ export function AdminSettingSwitch({
   onCheckedChange,
 }: {
   label: string;
+  /** Names the switch where several share a visible label; it starts with that label. */
+  switchLabel?: string;
   description: ReactNode;
   checked: boolean;
   disabled?: boolean;
@@ -68,7 +71,16 @@ export function AdminSettingSwitch({
   return (
     <Field orientation="horizontal">
       <FieldContent>
-        <FieldLabel htmlFor={`${id}-switch`}>{label}</FieldLabel>
+        <FieldLabel htmlFor={`${id}-switch`}>
+          {switchLabel ? (
+            <>
+              <span aria-hidden>{label}</span>
+              <span className="sr-only">{switchLabel}</span>
+            </>
+          ) : (
+            label
+          )}
+        </FieldLabel>
         <FieldDescription id={`${id}-description`}>
           {description}
         </FieldDescription>

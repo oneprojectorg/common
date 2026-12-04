@@ -1010,6 +1010,7 @@
       "confidentialLabel": "Confidencial",
       "confidentialDescription": "Em breve: só os administradores do processo e os avaliadores verão as respostas",
       "useAsBudgetLabel": "Usar como orçamento da proposta",
+      "useAsBudgetFor": "Usar como orçamento da proposta: {field}",
       "useAsBudgetDescription": "Os totais, a ordenação e os custos de votação usam este valor. Um formulário tem um único campo de orçamento.",
       "useAsBudgetMovesHere": "{name} é o campo de orçamento agora. Ativar isto move o orçamento para este campo.",
       "budgetPromotedAnnouncement": "{field} agora é o orçamento",
