@@ -124,6 +124,9 @@ vi.mock('@op/api/client', () => ({
           return [options ? options.select(data) : data];
         },
       },
+      deletePhase: {
+        useMutation: () => ({ isPending: false, mutate: vi.fn() }),
+      },
       updatePhase: {
         useMutation: (hook: SaveHook) => {
           query.saveHook = hook;
@@ -1724,6 +1727,41 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(screen.queryByRole('note')).toBeNull();
   });
+
+  it.each<[string, string, string, string | null, string | null]>([
+    ['a draft phase', 'a1b2c3d4', 'draft', null, null],
+    ['a phase after the current one', 'e5f6a7b8', 'published', 'review', null],
+    [
+      'the results phase',
+      'f0e1d2c3',
+      'draft',
+      null,
+      "A process always ends with its results phase, so it can't be deleted.",
+    ],
+    [
+      'the current phase of a live process',
+      'e5f6a7b8',
+      'published',
+      'vote',
+      "The process has already reached this phase, so it can't be deleted.",
+    ],
+  ])(
+    'offers to delete %s, or says why not',
+    (_, phaseSlug, status, currentStateId, reason) => {
+      query.status = status;
+      query.currentStateId = currentStateId;
+      query.phases = [review, vote, results];
+      renderPage(phaseSlug);
+
+      const button = screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Delete this phase',
+      });
+      expect(button.disabled).toBe(reason !== null);
+      expect(button.getAttribute('aria-describedby')).toBe(
+        reason === null ? null : screen.getByText(reason).id,
+      );
+    },
+  );
 });
 
 describe('ProcessAdminPhasePage people tab', () => {

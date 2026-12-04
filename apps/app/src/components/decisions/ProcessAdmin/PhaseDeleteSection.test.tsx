@@ -1,0 +1,262 @@
+// @vitest-environment jsdom
+import {
+  CURRENT_PHASE_MISSING,
+  CURRENT_PHASE_UNDELETABLE,
+  STARTED_PHASES_LOCKED,
+} from '@op/common/client';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import en from '../../../lib/i18n/dictionaries/en.json';
+import { PhaseDeleteSection } from './PhaseDeleteSection';
+import type { PhaseDeleteBlock } from './adminPhaseKind';
+
+interface MutateCallbacks {
+  onSuccess: () => void;
+  onSettled: () => void;
+}
+
+interface DeleteHook {
+  onSuccess?: () => void;
+  onError?: (error: Error) => void;
+}
+
+const STARTED_MESSAGE =
+  "The process has already reached this phase, so it can't be deleted.";
+
+const { mutation, toast, logger, navigation } = vi.hoisted(() => {
+  const mutation: {
+    hook: DeleteHook;
+    isPending: boolean;
+    calls: { input: unknown; callbacks: MutateCallbacks }[];
+    invalidate: () => Promise<void>;
+  } = { hook: {}, isPending: false, calls: [], invalidate: vi.fn() };
+
+  return {
+    mutation,
+    toast: { success: vi.fn(), error: vi.fn() },
+    logger: { error: vi.fn() },
+    navigation: { replace: vi.fn() },
+  };
+});
+
+vi.mock('@op/api/client', () => ({
+  trpc: {
+    useUtils: () => ({
+      decision: { getDecisionBySlug: { invalidate: mutation.invalidate } },
+    }),
+    decision: {
+      deletePhase: {
+        useMutation: (hook: DeleteHook) => {
+          mutation.hook = hook;
+          return {
+            isPending: mutation.isPending,
+            mutate: (input: unknown, callbacks: MutateCallbacks) =>
+              mutation.calls.push({ input, callbacks }),
+          };
+        },
+      },
+    },
+  },
+}));
+vi.mock('@op/sense/Toast', () => ({ toast }));
+vi.mock('@op/logging/client', () => ({ logger }));
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRouter: () => ({ replace: navigation.replace }),
+  usePathname: () => '/',
+}));
+
+const onDeleted = vi.fn();
+
+const section = ({
+  block = null,
+  phaseName = 'Vote',
+  disabled = false,
+}: {
+  block?: PhaseDeleteBlock | null;
+  phaseName?: string;
+  disabled?: boolean;
+} = {}) => (
+  <NextIntlClientProvider locale="en" messages={en}>
+    <PhaseDeleteSection
+      slug="community-fund"
+      phaseRowId="row-vote"
+      phaseName={phaseName}
+      block={block}
+      disabled={disabled}
+      onDeleted={onDeleted}
+    />
+  </NextIntlClientProvider>
+);
+
+const renderSection = (props?: Parameters<typeof section>[0]) =>
+  render(section(props));
+
+const openDialog = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'Delete this phase' }));
+
+const lastCall = () => {
+  const call = mutation.calls.at(-1);
+  if (!call) {
+    throw new Error('No delete was sent');
+  }
+  return call;
+};
+
+afterEach(() => {
+  cleanup();
+  mutation.calls = [];
+  mutation.isPending = false;
+  vi.clearAllMocks();
+});
+
+describe('PhaseDeleteSection', () => {
+  it('asks before deleting, naming the phase', () => {
+    renderSection();
+    openDialog();
+
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain('Delete “Vote”?');
+    expect(dialog.textContent).toContain(
+      'The phase and everything in it will be permanently deleted.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(mutation.calls).toHaveLength(0);
+  });
+
+  it('asks about an unnamed phase without quoting an empty name', () => {
+    renderSection({ phaseName: '' });
+    openDialog();
+
+    expect(screen.getByRole('alertdialog').textContent).toContain(
+      'Delete this phase?',
+    );
+  });
+
+  it('deletes the phase, drops its draft and returns to the overview', () => {
+    renderSection();
+    openDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete phase' }));
+
+    expect(lastCall().input).toEqual({ phaseId: 'row-vote' });
+    expect(navigation.replace).not.toHaveBeenCalled();
+
+    act(() => {
+      mutation.hook.onSuccess?.();
+      lastCall().callbacks.onSuccess();
+      lastCall().callbacks.onSettled();
+    });
+
+    expect(toast.success).toHaveBeenCalledWith('Phase deleted.');
+    expect(mutation.invalidate).toHaveBeenCalledWith(
+      { slug: 'community-fund' },
+      undefined,
+      { cancelRefetch: false },
+    );
+    expect(onDeleted).toHaveBeenCalledOnce();
+    expect(navigation.replace).toHaveBeenCalledWith(
+      expect.stringContaining('/decisions/community-fund/manage'),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it.each<[string, string]>([
+    [STARTED_PHASES_LOCKED, STARTED_MESSAGE],
+    [CURRENT_PHASE_UNDELETABLE, STARTED_MESSAGE],
+    [CURRENT_PHASE_MISSING, STARTED_MESSAGE],
+    ['Network down', 'The phase was not deleted.'],
+  ])('stays on the phase when the delete fails with %s', (message, shown) => {
+    renderSection();
+    openDialog();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete phase' }));
+
+    act(() => {
+      mutation.hook.onError?.(new Error(message));
+      lastCall().callbacks.onSettled();
+    });
+
+    expect(toast.error).toHaveBeenCalledWith(shown);
+    expect(mutation.invalidate).toHaveBeenCalledWith({
+      slug: 'community-fund',
+    });
+    expect(logger.error).toHaveBeenCalledWith('Phase delete failed', {
+      error: expect.any(Error),
+    });
+    expect(onDeleted).not.toHaveBeenCalled();
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('keeps the dialog open while the delete runs', () => {
+    mutation.isPending = true;
+    renderSection();
+    openDialog();
+
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Cancel' })
+        .disabled,
+    ).toBe(true);
+    fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+  });
+
+  it('waits for a phase save to finish', () => {
+    renderSection({ disabled: true });
+
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Delete this phase',
+      }).disabled,
+    ).toBe(true);
+  });
+
+  it('says why in the open dialog when the phase becomes blocked', () => {
+    const { rerender } = renderSection();
+    openDialog();
+    rerender(section({ block: 'started' }));
+
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain(
+      "The process has already reached this phase, so it can't be deleted.",
+    );
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Delete phase' })
+        .disabled,
+    ).toBe(true);
+  });
+
+  it('announces a block that arrives while the dialog is closed', () => {
+    const { rerender } = renderSection();
+    const region = screen.getByRole('button', {
+      name: 'Delete this phase',
+    }).nextElementSibling;
+    expect(region?.getAttribute('aria-live')).toBe('polite');
+
+    rerender(section({ block: 'started' }));
+
+    expect(region?.textContent).toBe(STARTED_MESSAGE);
+  });
+
+  it('says why a blocked phase cannot be deleted', () => {
+    renderSection({ block: 'onlyPhase' });
+
+    const button = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Delete this phase',
+    });
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute('aria-describedby')).toBe(
+      screen.getByText(
+        "A process needs at least one phase, so this one can't be deleted.",
+      ).id,
+    );
+  });
+});

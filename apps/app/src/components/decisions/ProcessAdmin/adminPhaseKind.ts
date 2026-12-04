@@ -100,3 +100,62 @@ export function endsWithResults(phases: DecisionPhase[]): boolean {
 
   return last !== undefined && getAdminPhaseKind(last) === 'Results';
 }
+
+export type PhaseDeleteBlock = 'results' | 'onlyPhase' | 'started' | 'finished';
+
+export function getPhaseDeleteBlock({
+  status,
+  phases,
+  index,
+  currentStateId,
+}: {
+  status: ProcessAdminStatus;
+  phases: DecisionPhase[];
+  index: number;
+  currentStateId: string | null | undefined;
+}): PhaseDeleteBlock | null {
+  if (status !== 'draft' && status !== 'live') {
+    return 'finished';
+  }
+  if (index === phases.length - 1 && endsWithResults(phases)) {
+    return 'results';
+  }
+  if (phases.length <= 1) {
+    return 'onlyPhase';
+  }
+  return index <= getCurrentPhaseIndex({ status, phases, currentStateId })
+    ? 'started'
+    : null;
+}
+
+export function isPastPhase({
+  status,
+  phases,
+  index,
+  currentStateId,
+}: {
+  status: ProcessAdminStatus;
+  phases: DecisionPhase[];
+  index: number;
+  currentStateId: string | null | undefined;
+}): boolean {
+  return index < getCurrentPhaseIndex({ status, phases, currentStateId });
+}
+
+/** -1 before the process starts; a current phase missing from the list counts as past every phase. */
+function getCurrentPhaseIndex({
+  status,
+  phases,
+  currentStateId,
+}: {
+  status: ProcessAdminStatus;
+  phases: DecisionPhase[];
+  currentStateId: string | null | undefined;
+}): number {
+  if (status === 'draft' || !currentStateId) {
+    return -1;
+  }
+  const currentIndex = getPhaseIndex({ phases }, currentStateId);
+
+  return currentIndex === -1 ? phases.length : currentIndex;
+}
