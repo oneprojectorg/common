@@ -1,10 +1,7 @@
 import type { User } from '@op/supabase/lib';
 
-import {
-  type PhaseInvitee,
-  assertPhaseInviteeAdmin,
-  readPhaseInvitees,
-} from './phaseInvitees';
+import { assertPhaseInviteeAdmin, readPhaseInvitees } from './phaseInvitees';
+import type { PhaseInvitee } from './schemas/phaseInvitees';
 
 /**
  * The people invited to a phase: the members of the phase's profile, oldest

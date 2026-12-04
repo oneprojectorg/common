@@ -5,9 +5,10 @@ import { phaseInviteeEncoder } from '../../../encoders/phaseInvitees';
 import { authenticatedConfirmedProcedure, router } from '../../../trpcFactory';
 
 export const addPhaseInviteeRouter = router({
-  // The same limit as profile.invite: this can send an invite email.
+  // An admin adds a list one person at a time, and each call sends at most
+  // one invite email: one add every two seconds, half the default rate.
   addPhaseInvitee: authenticatedConfirmedProcedure({
-    rateLimit: { windowSize: 60, maxRequests: 10 },
+    rateLimit: { windowSize: 60, maxRequests: 30 },
   })
     .input(addPhaseInviteeInputSchema)
     .output(phaseInviteeEncoder)

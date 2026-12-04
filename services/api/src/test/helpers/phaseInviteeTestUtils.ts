@@ -1,6 +1,7 @@
 import { type PhaseRulesPreset, getPresetRules } from '@op/common/client';
 import { TestProfileUserDataManager } from '@op/common/testing';
-import { db } from '@op/db/client';
+import { and, db, eq, isNull } from '@op/db/client';
+import { profileInvites } from '@op/db/schema';
 
 import { setupPhase } from './phaseTestUtils';
 
@@ -80,3 +81,22 @@ export const loadPendingDecisionInvites = async ({
       acceptedOn: { isNull: true },
     },
   });
+
+/** What declining or deleting the invite leaves: no pending decision invite. */
+export const deletePendingDecisionInvites = async ({
+  decisionProfileId,
+  email,
+}: {
+  decisionProfileId: string;
+  email: string;
+}) => {
+  await db
+    .delete(profileInvites)
+    .where(
+      and(
+        eq(profileInvites.profileId, decisionProfileId),
+        eq(profileInvites.email, email.toLowerCase()),
+        isNull(profileInvites.acceptedOn),
+      ),
+    );
+};

@@ -42,6 +42,7 @@ export const errorFormatter: ErrorFormatter<TContext, TRPCErrorShape> = ({
         ...shape.data,
         code: getStatusKeyFromCode(cause.statusCode ?? 500),
         httpStatus: cause.statusCode ?? 500,
+        errorCode: cause.errorCode,
         timestamp: cause.timestamp,
         // Omit the entire error object before it goes to the client
       },

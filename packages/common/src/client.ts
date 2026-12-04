@@ -35,6 +35,7 @@ export {
   addPhaseInviteeInputSchema,
   copyPhaseInviteesInputSchema,
   phaseInviteeRefInputSchema,
+  phaseInviteeSchema,
   phaseInviteesInputSchema,
 } from './services/decision/schemas/phaseInvitees';
 // Re-exported from the decision utils so client components can resolve

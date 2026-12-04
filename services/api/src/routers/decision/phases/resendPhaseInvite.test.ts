@@ -1,13 +1,16 @@
+import { Channels } from '@op/common';
 import { ProcessStatus } from '@op/db/schema';
 import { event } from '@op/events';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  deletePendingDecisionInvites,
   loadPendingDecisionInvites,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
 import { createUnauthenticatedCaller } from '../../../test/helpers/phaseTestUtils';
+import { createChannelRecordingCaller } from '../../../test/supabase-utils';
 
 describe.concurrent('resendPhaseInvite', () => {
   // This test asserts on the global event.send mock, so it must run
@@ -63,7 +66,86 @@ describe.concurrent('resendPhaseInvite', () => {
     );
   });
 
-  it('refuses an invitee who has no pending decision invite', async ({
+  it('invites the person to the decision again when their invite was deleted, and broadcasts on the decision channel', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminEmail, adminCaller, decisionProfileId, createAccount } =
+      await setupInviteePhase(task, onTestFinished);
+    const account = await createAccount();
+    const invitee = await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: phase.processInstanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+    await deletePendingDecisionInvites({
+      decisionProfileId,
+      email: account.email,
+    });
+    const { caller, mutationChannels } =
+      await createChannelRecordingCaller(adminEmail);
+
+    await caller.decision.resendPhaseInvite({
+      phaseId: phase.id,
+      profileUserId: invitee.profileUserId,
+    });
+
+    const invites = await loadPendingDecisionInvites({
+      decisionProfileId,
+      email: account.email,
+    });
+    expect(invites).toHaveLength(1);
+    expect(invites[0]?.accessRoleId).toBeNull();
+    expect(event.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          inviteIds: [invites[0]?.id],
+          invitations: [
+            expect.objectContaining({ email: account.email.toLowerCase() }),
+          ],
+        }),
+      }),
+    );
+    expect(mutationChannels).toEqual([
+      Channels.profileMembers(decisionProfileId),
+    ]);
+  });
+
+  it('refuses while the decision is a draft, and invites nobody', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, createAccount } =
+      await setupInviteePhase(task, onTestFinished);
+    const account = await createAccount();
+    const invitee = await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    await deletePendingDecisionInvites({
+      decisionProfileId,
+      email: account.email,
+    });
+
+    await expect(
+      adminCaller.decision.resendPhaseInvite({
+        phaseId: phase.id,
+        profileUserId: invitee.profileUserId,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+
+    expect(
+      await loadPendingDecisionInvites({
+        decisionProfileId,
+        email: account.email,
+      }),
+    ).toEqual([]);
+  });
+
+  it('refuses an invitee who has already joined the decision', async ({
     task,
     onTestFinished,
   }) => {
@@ -89,7 +171,7 @@ describe.concurrent('resendPhaseInvite', () => {
     ).rejects.toMatchObject({
       cause: {
         name: 'ConflictError',
-        message: 'This person has no pending invite to resend',
+        message: 'This person has already joined the decision',
       },
     });
   });
