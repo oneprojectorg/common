@@ -872,7 +872,7 @@ describe.concurrent('submitVote with proposals under their own forms', () => {
     ).rejects.toMatchObject({ cause: { name: 'BallotCostError' } });
   });
 
-  it('accepts a ballot within the voter budget and rejects one over it when each proposal is priced under its own USD form and the instance template prices the cost in dots', async ({
+  it('accepts a ballot within the voter budget and rejects one over it when each proposal is priced under its own USD form, the submission phase names that form, and the instance template prices the cost in dots', async ({
     task,
     onTestFinished,
   }) => {
@@ -898,7 +898,7 @@ describe.concurrent('submitVote with proposals under their own forms', () => {
     );
     await testData.setPhaseFormSchemaId({
       instanceId,
-      phaseId: 'voting',
+      phaseId: 'submission',
       formSchemaId: forms[0]!.id,
     });
 
@@ -933,7 +933,7 @@ describe.concurrent('submitVote with proposals under their own forms', () => {
 });
 
 describe.concurrent('getVotingStatus budget unit', () => {
-  it('takes the cap unit from the form the voting phase names, and from the instance template when it names none', async ({
+  it('takes the cap unit from the instance template when no phase names a form, from the form an earlier phase names, and from the form of the voting phase over an earlier one', async ({
     task,
     onTestFinished,
   }) => {
@@ -954,18 +954,31 @@ describe.concurrent('getVotingStatus budget unit', () => {
 
     expect(await readCostUnit()).toEqual(DOTS);
 
-    const form = await testData.createFormSchema({
+    const usdForm = await testData.createFormSchema({
       processInstanceId: instance.instance.id,
       name: 'Entry',
       schema: usdCostForm,
     });
     await testData.setPhaseFormSchemaId({
       instanceId: instance.instance.id,
-      phaseId: 'voting',
-      formSchemaId: form.id,
+      phaseId: 'submission',
+      formSchemaId: usdForm.id,
     });
 
     expect(await readCostUnit()).toEqual(USD);
+
+    const dotsForm = await testData.createFormSchema({
+      processInstanceId: instance.instance.id,
+      name: 'Ballot',
+      schema: buildProposalTemplate(['cost']),
+    });
+    await testData.setPhaseFormSchemaId({
+      instanceId: instance.instance.id,
+      phaseId: 'voting',
+      formSchemaId: dotsForm.id,
+    });
+
+    expect(await readCostUnit()).toEqual(DOTS);
   });
 });
 

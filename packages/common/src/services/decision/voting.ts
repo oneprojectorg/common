@@ -21,16 +21,15 @@ import {
 } from '../../utils';
 import { assertInstanceProfileAccess, getIndividualProfileId } from '../access';
 import { assertProfileAccess } from '../assert';
-import { getFieldUnit } from './fieldUnit';
 import { getBallotProposalFilter } from './getBallotProposalFilter';
 import type { ProposalCosts } from './getProposalCosts';
 import {
   getAmountsInUnit,
   getProposalCostsByForm,
 } from './getProposalCostsByForm';
-import { resolvePhases } from './instancePhases';
+import { type InstanceWithPhases, resolvePhases } from './instancePhases';
 import { decisionPermission } from './permissions';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { resolveVoterBudgetUnit } from './resolveVoterBudgetUnit';
 import { processDecisionProcessSchema } from './schemaRegistry';
 import { validateVoteBudget, validateVoteSelection } from './schemaValidators';
 import type { PhaseInstanceData } from './schemas/instanceData';
@@ -53,7 +52,7 @@ interface PhaseConfig {
   voterCostField: string;
   ranked: boolean;
   enrolment: ReturnType<typeof getVoterEnrolment>;
-  voterBudgetFormSchemaId: string | null;
+  phaseId: string;
 }
 
 /** Extract voting/proposal rules for the current phase. */
@@ -86,9 +85,14 @@ function getCurrentPhaseConfig(processInstance: {
     voterCostField: getVoterCostField(currentPhase),
     ranked: isRankedVoting(currentPhase),
     enrolment: getVoterEnrolment(currentPhase),
-    voterBudgetFormSchemaId: currentPhase.formSchemaId ?? null,
+    phaseId: currentPhase.phaseId,
   };
 }
+
+type VotingInstance = InstanceWithPhases<{
+  instanceData: unknown;
+  processId: string | null;
+}>;
 
 interface VoteCap {
   voterBudget: number;
@@ -103,24 +107,20 @@ async function getVoteCap({
   processInstance,
 }: {
   phaseConfig: PhaseConfig;
-  processInstance: { instanceData: unknown; processId: string | null };
+  processInstance: VotingInstance;
 }): Promise<VoteCap | undefined> {
   if (phaseConfig.voterBudget === undefined) {
     return undefined;
   }
 
-  const proposalTemplate = await resolveProposalTemplate(
-    processInstance.instanceData,
-    processInstance.processId,
-    phaseConfig.voterBudgetFormSchemaId,
-  );
-
   return {
     voterBudget: phaseConfig.voterBudget,
     voterCostField: phaseConfig.voterCostField,
-    unit: getFieldUnit(
-      proposalTemplate?.properties?.[phaseConfig.voterCostField],
-    ),
+    unit: await resolveVoterBudgetUnit({
+      instance: processInstance,
+      phaseId: phaseConfig.phaseId,
+      voterCostField: phaseConfig.voterCostField,
+    }),
   };
 }
 
@@ -137,11 +137,7 @@ async function getBallotPricing({
   selectedProposalIds,
 }: {
   phaseConfig: PhaseConfig;
-  processInstance: {
-    id: string;
-    instanceData: unknown;
-    processId: string | null;
-  };
+  processInstance: VotingInstance & { id: string };
   eligibleProposals: Array<{
     id: string;
     proposalData: unknown;
@@ -223,11 +219,7 @@ async function getValidatedBallot({
 }: {
   selectedProposalIds: string[];
   phaseConfig: PhaseConfig;
-  processInstance: {
-    id: string;
-    instanceData: unknown;
-    processId: string | null;
-  };
+  processInstance: VotingInstance & { id: string };
   eligibleProposals: Array<{
     id: string;
     proposalData: unknown;

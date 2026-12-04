@@ -2,6 +2,7 @@ import { TestDecisionsDataManager } from '@op/common/testing';
 import { ProcessStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
+import type { DecisionSchemaDefinition } from '../schemas/types';
 import { getSmsVotingDecision } from './getSmsVotingDecision';
 
 const titleField = { type: 'string', title: 'Title', 'x-format': 'short-text' };
@@ -36,12 +37,21 @@ const usdCostForm = {
   },
 };
 
-const budgetVotingSchema = {
+const budgetVotingSchema: DecisionSchemaDefinition = {
   id: 'sms-voting-decision-budget',
   version: '1.0.0',
   name: 'SMS voting decision budget',
-  description: 'A voting phase capped at 10, charged from cost',
+  description: 'A submission phase followed by a voting phase capped at 10',
   phases: [
+    {
+      id: 'submission',
+      name: 'Submission',
+      rules: {
+        proposals: { submit: true },
+        voting: { submit: false },
+        advancement: { method: 'manual', needsApproval: false },
+      },
+    },
     {
       id: 'voting',
       name: 'Voting',
@@ -54,7 +64,7 @@ const budgetVotingSchema = {
 };
 
 describe.concurrent('getSmsVotingDecision', () => {
-  it('given a voting phase with a budget, then the budget is in the unit of the form the phase names, or of the instance template when it names none', async ({
+  it('given a voting phase with a budget, then the budget is in the unit of the instance template when no phase names a form, and of the form an earlier phase names', async ({
     task,
     onTestFinished,
   }) => {
@@ -67,6 +77,11 @@ describe.concurrent('getSmsVotingDecision', () => {
       proposalTemplate: dotsCostTemplate,
     });
     const instanceId = setup.instance.instance.id;
+    await testData.advancePhase({
+      instanceId,
+      fromPhaseId: 'submission',
+      toPhaseId: 'voting',
+    });
     const readBudget = async () =>
       (
         await getSmsVotingDecision({
@@ -84,7 +99,7 @@ describe.concurrent('getSmsVotingDecision', () => {
     });
     await testData.setPhaseFormSchemaId({
       instanceId,
-      phaseId: 'voting',
+      phaseId: 'submission',
       formSchemaId: form.id,
     });
 

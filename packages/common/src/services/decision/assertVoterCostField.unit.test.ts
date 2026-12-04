@@ -4,7 +4,7 @@ vi.mock('@op/db/client', () => ({
   db: {
     query: {
       decisionProcesses: { findFirst: vi.fn() },
-      formSchemas: { findFirst: vi.fn() },
+      formSchemas: { findMany: vi.fn() },
     },
   },
   eq: vi.fn(),
@@ -20,7 +20,7 @@ import type { ProposalTemplateSchema } from './types';
 const PROCESS_ID = 'process-1';
 
 const findProcess = vi.mocked(db.query.decisionProcesses.findFirst);
-const findFormSchema = vi.mocked(db.query.formSchemas.findFirst);
+const findFormSchemas = vi.mocked(db.query.formSchemas.findMany);
 
 const template = (
   properties: ProposalTemplateSchema['properties'],
@@ -40,16 +40,24 @@ const dotsTemplate = template({
 const instanceData = ({
   proposalTemplate,
   voting,
+  submissionFormSchemaId,
   votingFormSchemaId,
 }: {
   proposalTemplate?: ProposalTemplateSchema;
   voting?: { voterBudget?: number; voterCostField?: string };
+  submissionFormSchemaId?: string;
   votingFormSchemaId?: string;
 }): DecisionInstanceData =>
   ({
     ...(proposalTemplate ? { proposalTemplate } : {}),
     phases: [
-      { phaseId: 'submission', rules: { proposals: { submit: true } } },
+      {
+        phaseId: 'submission',
+        ...(submissionFormSchemaId
+          ? { formSchemaId: submissionFormSchemaId }
+          : {}),
+        rules: { proposals: { submit: true } },
+      },
       {
         phaseId: 'voting',
         ...(votingFormSchemaId ? { formSchemaId: votingFormSchemaId } : {}),
@@ -147,7 +155,9 @@ describe('assertVoterCostField', () => {
 
   describe('when the capped phase names a form', () => {
     it('accepts a cap the form prices, though the instance template does not', async () => {
-      findFormSchema.mockResolvedValue({ schema: dotsTemplate } as never);
+      findFormSchemas.mockResolvedValue([
+        { id: 'form-1', schema: dotsTemplate },
+      ] as never);
 
       await expect(
         assertVoterCostField({
@@ -161,19 +171,40 @@ describe('assertVoterCostField', () => {
       ).resolves.toBeUndefined();
     });
 
-    it('rejects a cap the form does not price, though the instance template does', async () => {
-      findFormSchema.mockResolvedValue({ schema: budgetTemplate } as never);
+    it('rejects a cap that neither the form nor the instance template prices', async () => {
+      findFormSchemas.mockResolvedValue([
+        { id: 'form-1', schema: budgetTemplate },
+      ] as never);
 
       await expect(
         assertVoterCostField({
           instanceData: instanceData({
-            proposalTemplate: dotsTemplate,
+            proposalTemplate: budgetTemplate,
             voting: { voterBudget: 10, voterCostField: 'cost' },
             votingFormSchemaId: 'form-1',
           }),
           processId: PROCESS_ID,
         }),
       ).rejects.toBeInstanceOf(ValidationError);
+    });
+  });
+
+  describe('when an earlier phase names a form and the capped phase names none', () => {
+    it('accepts a cap the form prices, though the instance template does not', async () => {
+      findFormSchemas.mockResolvedValue([
+        { id: 'form-1', schema: dotsTemplate },
+      ] as never);
+
+      await expect(
+        assertVoterCostField({
+          instanceData: instanceData({
+            proposalTemplate: budgetTemplate,
+            voting: { voterBudget: 10, voterCostField: 'cost' },
+            submissionFormSchemaId: 'form-1',
+          }),
+          processId: PROCESS_ID,
+        }),
+      ).resolves.toBeUndefined();
     });
   });
 });

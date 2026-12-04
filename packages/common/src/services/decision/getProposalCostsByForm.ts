@@ -12,10 +12,6 @@ export interface ProposalCost {
   unit: AmountUnit | undefined;
 }
 
-/**
- * Reads each proposal's cost under its own form, in the unit that form gives
- * the cost field. Resolves one template per distinct `formSchemaId`.
- */
 export async function getProposalCostsByForm({
   instanceData,
   processId,
@@ -74,11 +70,7 @@ export async function getProposalCostsByForm({
   return new Map(costs.flat());
 }
 
-/**
- * The amounts of `costs` in `unit`, the unit a cap is compared in. A proposal
- * whose form prices the cost field in another unit, or not at all, is null or
- * throws `BallotCostError`, so it never counts as free.
- */
+// A proposal priced in another unit, or not priced, is null or throws: it never counts as free.
 export function getAmountsInUnit({
   proposals,
   costs,

@@ -19,14 +19,14 @@ import {
 import { getIndividualProfileId } from '../../access';
 import { ensureBallotDraft, findBallotDraftWithPicks } from '../ballotDraft';
 import { ensureChatSession } from '../chatSession';
-import { getFieldUnit, isAtMost, sumAmounts } from '../fieldUnit';
+import { isAtMost, sumAmounts } from '../fieldUnit';
 import { getBallotProposalFilter } from '../getBallotProposalFilter';
 import {
   getAmountsInUnit,
   getProposalCostsByForm,
 } from '../getProposalCostsByForm';
 import type { InstanceWithPhases } from '../instancePhases';
-import { resolveProposalTemplate } from '../resolveProposalTemplate';
+import { resolveVoterBudgetUnit } from '../resolveVoterBudgetUnit';
 import { getInstanceCurrentPhase } from '../utils/instance';
 import {
   getVoterBudget,
@@ -68,14 +68,17 @@ const getPricing = async (
   }>,
 ) => {
   const phase = getInstanceCurrentPhase(instance);
-  const budget = phase ? getVoterBudget(phase) : undefined;
-  const voterCostField = phase ? getVoterCostField(phase) : 'budget';
-  const proposalTemplate = await resolveProposalTemplate(
-    instance.instanceData,
-    instance.processId,
-    phase?.formSchemaId ?? null,
-  );
-  const unit = getFieldUnit(proposalTemplate?.properties?.[voterCostField]);
+  if (!phase) {
+    throw new ValidationError('Voting is not open for this decision');
+  }
+
+  const budget = getVoterBudget(phase);
+  const voterCostField = getVoterCostField(phase);
+  const unit = await resolveVoterBudgetUnit({
+    instance,
+    phaseId: phase.phaseId,
+    voterCostField,
+  });
   if (budget !== undefined && !unit) {
     throw new BallotCostError(
       `Voting is misconfigured: "${voterCostField}" is not a priced field on the proposal template, so no ballot can be cast. Ask an admin to correct the decision.`,
@@ -88,8 +91,8 @@ const getPricing = async (
     instanceData: instance.instanceData,
     processId: instance.processId,
     unit,
-    ranked: phase ? isRankedVoting(phase) : false,
-    maxPicks: phase?.rules?.voting?.maxVotesPerMember ?? null,
+    ranked: isRankedVoting(phase),
+    maxPicks: phase.rules?.voting?.maxVotesPerMember ?? null,
   };
 };
 
