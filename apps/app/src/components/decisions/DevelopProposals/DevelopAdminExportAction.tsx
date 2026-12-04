@@ -70,6 +70,14 @@ export function DevelopAdminExportAction({
           setSelection({ ...selection, chosenProposalFieldKeys })
         }
         isChoosingFields={selection.proposalFieldsChoice === 'chosen'}
+        includedExtraLabels={[
+          ...(selection.includeSources
+            ? [t('decisions.develop.exportSourcesLabel')]
+            : []),
+          ...(selection.includeReviews
+            ? [t('decisions.proposals.exportReviewsLabel')]
+            : []),
+        ]}
       >
         <DevelopExportIncludeFields
           selection={selection}

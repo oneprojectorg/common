@@ -28,12 +28,20 @@ afterEach(() => {
 describe('useExportProposalsDialogSteps', () => {
   it.each([
     { isChoosingFields: false, choice: 'all', steps: ['options'] },
-    { isChoosingFields: true, choice: 'all', steps: ['options', 'fields'] },
-    { isChoosingFields: false, choice: 'selected', steps: ['options', 'pick'] },
+    {
+      isChoosingFields: true,
+      choice: 'all',
+      steps: ['options', 'fields', 'review'],
+    },
+    {
+      isChoosingFields: false,
+      choice: 'selected',
+      steps: ['options', 'pick', 'review'],
+    },
     {
       isChoosingFields: true,
       choice: 'selected',
-      steps: ['options', 'fields', 'pick'],
+      steps: ['options', 'fields', 'pick', 'review'],
     },
   ] as const)(
     'walks $steps when choosing fields is $isChoosingFields and the scope is $choice',
@@ -63,16 +71,8 @@ describe('useExportProposalsDialogSteps', () => {
       scope: { choice: 'selected', pickedIds: new Set() },
     });
     act(() => getSteps().goNext());
+    act(() => getSteps().goNext());
 
-    const action = getSteps().primaryAction;
-    if (action.kind !== 'run' || action.run.status !== 'idle') {
-      throw new Error('Expected an idle run action');
-    }
-    const { start: startFromPickStep } = action.run;
-    expect(action.label).toBe('Export');
-    act(() => startFromPickStep());
-
-    expect(start).not.toHaveBeenCalled();
     expect(getSteps().step).toBe('pick');
     expect(getSteps().hasPickError).toBe(true);
 

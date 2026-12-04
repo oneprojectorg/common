@@ -14,6 +14,7 @@ import {
 } from './ExportProposalsDialog';
 import { ExportProposalsFieldsStepSuspense } from './ExportProposalsFieldsStepSuspense';
 import { ExportProposalsPickStepSuspense } from './ExportProposalsPickStepSuspense';
+import { ExportProposalsReviewStepSuspense } from './ExportProposalsReviewStepSuspense';
 import { ExportProposalsRunAction } from './ExportProposalsRunAction';
 import type { ProposalExportScope } from './proposalExportScope';
 import { useExportProposalsDialogSteps } from './useExportProposalsDialogSteps';
@@ -38,6 +39,8 @@ interface ExportProposalsDialogFlowProps {
   onChosenFieldKeysChange: (chosenFieldKeys: ReadonlySet<string>) => void;
   /** The options step leads to the "Choose fields" step instead of starting the run. */
   isChoosingFields: boolean;
+  /** Translated names of the extras the file carries. Omit when the dialog offers none. */
+  includedExtraLabels?: readonly string[];
   /** The options step's controls. They may suspend. */
   children: ReactNode;
 }
@@ -54,6 +57,7 @@ export const ExportProposalsDialogFlow = ({
   chosenFieldKeys,
   onChosenFieldKeysChange,
   isChoosingFields,
+  includedExtraLabels,
   children,
 }: ExportProposalsDialogFlowProps) => {
   const t = useTranslations();
@@ -124,6 +128,20 @@ export const ExportProposalsDialogFlow = ({
           ) : null}
           {steps.step === 'pick' && proposalCount == null ? (
             <ExportProposalsStepSkeleton />
+          ) : null}
+          {steps.step === 'review' ? (
+            <ExportProposalsReviewStepSuspense
+              processInstanceId={processInstanceId}
+              phaseId={phaseId}
+              run={run}
+              proposalCount={proposalCount}
+              proposalScope={proposalScope}
+              isChoosingFields={isChoosingFields}
+              chosenFieldKeys={chosenFieldKeys}
+              includedExtraLabels={includedExtraLabels}
+              onBack={steps.goBack}
+              primaryAction={primaryAction}
+            />
           ) : null}
         </Suspense>
       </APIErrorBoundary>
