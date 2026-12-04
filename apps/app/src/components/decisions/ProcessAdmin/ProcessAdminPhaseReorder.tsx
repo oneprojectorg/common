@@ -16,24 +16,21 @@ import {
   getScheduleKey,
   planPhaseReorder,
 } from './phaseReorderPlan';
-import { useReorderPhases } from './useReorderPhases';
+import type { useReorderPhases } from './useReorderPhases';
 
 export function ProcessAdminPhaseReorder({
-  slug,
-  instanceId,
   phases,
   currentStateId,
   getCards,
+  saving: { optimistic, reorder, isSaving },
 }: {
-  slug: string;
-  instanceId: string;
   phases: StoredPhase[];
   /** Null on a draft, where no phase has started. */
   currentStateId: string | null;
   getCards: (ordered: StoredPhase[]) => Map<string, ReactNode>;
+  saving: ReturnType<typeof useReorderPhases>;
 }) {
   const t = useTranslations('decisions.processAdmin.phaseReorder');
-  const { optimistic, reorder } = useReorderPhases({ slug, instanceId });
   const [pending, setPending] = useState<PendingReorder | null>(null);
   const [isConfirming, setIsConfirming] = useState(false);
   const [isCurrentPhaseMissing, setIsCurrentPhaseMissing] = useState(false);
@@ -117,6 +114,7 @@ export function ProcessAdminPhaseReorder({
     <>
       <ol
         aria-label={t('listLabel')}
+        aria-busy={isSaving}
         className="flex flex-col gap-4 ps-6 md:ps-0"
       >
         {leading.map((phase) => (
@@ -128,9 +126,14 @@ export function ProcessAdminPhaseReorder({
               items={movable}
               onChange={handleChange}
               aria-label={t('movableLabel')}
+              disabled={isSaving}
               accessibility={{
                 announcements,
-                screenReaderInstructions: { draggable: t('instructions') },
+                screenReaderInstructions: {
+                  draggable: isSaving
+                    ? t('savingInstructions')
+                    : t('instructions'),
+                },
               }}
               className="gap-4"
             >
@@ -141,7 +144,7 @@ export function ProcessAdminPhaseReorder({
                     aria-label={t('handleLabel', {
                       name: phase.name || t('unnamedPhase'),
                     })}
-                    className="absolute -start-6 top-4"
+                    className="absolute -start-6 top-4 aria-disabled:cursor-not-allowed"
                   />
                   {cards.get(phase.phaseId)}
                 </div>

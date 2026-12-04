@@ -2382,6 +2382,8 @@
         "keepOrder": "Jelenlegi sorrend megtartása",
         "updateDates": "Dátumok frissítése",
         "saved": "Szakaszsorrend mentve",
+        "saving": "Az új sorrend mentése…",
+        "savingInstructions": "Az új sorrend mentése után ismét áthelyezheti a szakaszokat.",
         "acknowledge": "Értem",
         "blockedMissingTitle": "A szakaszok nem rendezhetők át",
         "blockedMissingBody": "A jelenlegi szakasz hiányzik. Előbb helyezze a döntést egy létező szakaszba.",

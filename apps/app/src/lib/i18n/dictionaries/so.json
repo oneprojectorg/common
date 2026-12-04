@@ -2382,6 +2382,8 @@
         "keepOrder": "Hay kala horreynta hadda",
         "updateDates": "Cusboonaysii taariikhaha",
         "saved": "Kala horreynta wejiyada waa la keydiyay",
+        "saving": "Kala horreynta cusub waa la keydinayaa…",
+        "savingInstructions": "Wejiyada mar kale ayaad dhaqaajin kartaa marka kala horreynta cusub la keydiyo.",
         "acknowledge": "Waan fahmay",
         "blockedMissingTitle": "Wejiyada dib looma habayn karo",
         "blockedMissingBody": "Wejiga hadda waa maqan yahay. Marka hore go’aanka u wareeji weji jira.",

@@ -2382,6 +2382,8 @@
         "keepOrder": "Mantener el orden actual",
         "updateDates": "Actualizar fechas",
         "saved": "Orden de las fases guardado",
+        "saving": "Guardando el nuevo orden…",
+        "savingInstructions": "Podrás volver a mover las fases cuando se guarde el nuevo orden.",
         "acknowledge": "Entendido",
         "blockedMissingTitle": "No se pueden reordenar las fases",
         "blockedMissingBody": "Falta la fase actual. Primero mueve la decisión a una fase existente.",

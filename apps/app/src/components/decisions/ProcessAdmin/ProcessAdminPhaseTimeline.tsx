@@ -11,6 +11,7 @@ import { Link, useTranslations } from '@/lib/i18n';
 import { ProcessAdminPhaseReorder } from './ProcessAdminPhaseReorder';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { isEveryPhaseStored } from './phaseReorderPlan';
+import { useReorderPhases } from './useReorderPhases';
 
 export function ProcessAdminPhaseTimeline({
   slug,
@@ -33,6 +34,9 @@ export function ProcessAdminPhaseTimeline({
 }) {
   const locale = useLocale();
   const t = useTranslations('decisions');
+  // Above the editing branch, so Done during a save keeps the moved order.
+  const saving = useReorderPhases({ slug, instanceId: reorder?.instanceId });
+  const shown = saving.optimistic ?? phases;
 
   // A card's state depends on its position, and the rail shows unsaved orders.
   const getCards = (ordered: DecisionPhase[]): Map<string, ReactNode> => {
@@ -88,28 +92,37 @@ export function ProcessAdminPhaseTimeline({
     );
   };
 
-  if (isEditing && reorder && phases.length > 1 && isEveryPhaseStored(phases)) {
-    return (
-      <ProcessAdminPhaseReorder
-        slug={slug}
-        instanceId={reorder.instanceId}
-        phases={phases}
-        currentStateId={reorder.isDraft ? null : (currentStateId ?? null)}
-        getCards={getCards}
-      />
-    );
-  }
-
-  const cards = getCards(phases);
-
-  return (
-    <ol className="flex flex-col gap-4">
-      {phases.map((phase, index) => (
+  const isReordering =
+    isEditing && reorder && phases.length > 1 && isEveryPhaseStored(phases);
+  const cards = getCards(shown);
+  const list = isReordering ? (
+    <ProcessAdminPhaseReorder
+      phases={phases}
+      currentStateId={reorder.isDraft ? null : (currentStateId ?? null)}
+      getCards={getCards}
+      saving={saving}
+    />
+  ) : (
+    <ol className="flex flex-col gap-4" aria-busy={saving.isSaving}>
+      {shown.map((phase, index) => (
         <li key={phase.id ?? `unstored-${index}`}>
           {cards.get(phase.phaseId)}
         </li>
       ))}
     </ol>
+  );
+
+  if (!reorder) {
+    return list;
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {list}
+      <p role="status" className="text-label text-muted-foreground">
+        {saving.isSlowSave ? t('processAdmin.phaseReorder.saving') : '\u00a0'}
+      </p>
+    </div>
   );
 }
 

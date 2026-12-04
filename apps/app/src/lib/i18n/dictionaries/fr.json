@@ -2382,6 +2382,8 @@
         "keepOrder": "Garder l’ordre actuel",
         "updateDates": "Mettre à jour les dates",
         "saved": "Ordre des phases enregistré",
+        "saving": "Enregistrement du nouvel ordre…",
+        "savingInstructions": "Vous pourrez de nouveau déplacer les phases une fois le nouvel ordre enregistré.",
         "acknowledge": "Compris",
         "blockedMissingTitle": "Impossible de réordonner les phases",
         "blockedMissingBody": "La phase en cours est introuvable. Placez d’abord la décision dans une phase existante.",

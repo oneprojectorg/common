@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminPhaseReorder } from './ProcessAdminPhaseReorder';
 import type { StoredPhase } from './phaseReorderPlan';
+import { useReorderPhases } from './useReorderPhases';
 
 interface MutationHook {
   onSuccess?: () => void;
@@ -75,7 +76,7 @@ vi.mock('@op/sense/Sortable', async (importOriginal) => ({
                 role: 'button',
                 'aria-roledescription': 'sortable',
                 'aria-describedby': '',
-                'aria-disabled': false,
+                'aria-disabled': props.disabled ?? false,
                 'aria-pressed': undefined,
               },
               isDragging: false,
@@ -145,19 +146,25 @@ const renderRail = ({
   };
 };
 
-const rail = ({
-  phases,
-  currentStateId,
-}: {
+const rail = (props: {
   phases: StoredPhase[];
   currentStateId: string | null;
 }) => (
   <NextIntlClientProvider locale="en" messages={en}>
+    <Rail {...props} />
+  </NextIntlClientProvider>
+);
+
+function Rail(props: { phases: StoredPhase[]; currentStateId: string | null }) {
+  const saving = useReorderPhases({
+    slug: 'community-fund',
+    instanceId: 'instance-1',
+  });
+
+  return (
     <ProcessAdminPhaseReorder
-      slug="community-fund"
-      instanceId="instance-1"
-      phases={phases}
-      currentStateId={currentStateId}
+      {...props}
+      saving={saving}
       getCards={(ordered) =>
         new Map(
           ordered.map((phase) => [
@@ -169,8 +176,8 @@ const rail = ({
         )
       }
     />
-  </NextIntlClientProvider>
-);
+  );
+}
 
 const withoutDates = (phase: StoredPhase): StoredPhase => ({
   ...phase,
@@ -467,16 +474,39 @@ describe('ProcessAdminPhaseReorder', () => {
     expect(rowNames()).toEqual(['Collect', 'Review', 'Vote']);
   });
 
-  it('keeps a later reorder showing while an earlier write settles', async () => {
-    renderRail({ phases: undated });
+  it('locks every handle while a save runs, through a refetch, and frees them after', async () => {
+    const { rerenderWith } = renderRail({ phases: undated });
+    const handle = () => screen.getByRole('button', { name: 'Move Vote' });
+    const instructions = () =>
+      captured.sortable?.accessibility?.screenReaderInstructions?.draggable;
 
     move([second, first, third], second);
-    move([second, third, first], third);
-    await act(() =>
-      captured.hook.onSettled?.(undefined, null, mutate.mock.calls[0]?.[0]),
+    rerenderWith([first, { ...second, name: 'Review' }, third]);
+
+    expect(captured.sortable?.disabled).toBe(true);
+    expect(handle().getAttribute('aria-disabled')).toBe('true');
+    expect(instructions()).toBe(
+      'Phases can be moved again once the new order is saved.',
     );
 
-    expect(rowNames()).toEqual(['Review', 'Vote', 'Collect']);
+    await act(() => captured.hook.onSettled?.(undefined, null, undefined));
+
+    expect(captured.sortable?.disabled).toBe(false);
+    expect(handle().getAttribute('aria-disabled')).toBe('false');
+    expect(instructions()).toMatch(/^To pick up a phase/);
+  });
+
+  it('leaves the handles free when the dates dialog is cancelled', async () => {
+    const user = userEvent.setup();
+    renderRail();
+
+    move([collect, vote, review], vote);
+    await user.click(
+      await screen.findByRole('button', { name: 'Keep current order' }),
+    );
+
+    expect(captured.sortable?.disabled).toBe(false);
+    expect(mutate).not.toHaveBeenCalled();
   });
 
   it('refetches the decision once the write settles', async () => {

@@ -2382,6 +2382,8 @@
         "keepOrder": "Keep current order",
         "updateDates": "Update dates",
         "saved": "Phase order saved",
+        "saving": "Saving the new order…",
+        "savingInstructions": "Phases can be moved again once the new order is saved.",
         "acknowledge": "Got it",
         "blockedMissingTitle": "Phases can't be reordered",
         "blockedMissingBody": "The current phase is missing. Move the decision to an existing phase first.",
