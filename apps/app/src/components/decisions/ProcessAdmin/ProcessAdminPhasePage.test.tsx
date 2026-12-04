@@ -34,6 +34,7 @@ import {
   updateScoreLabel,
 } from '../rubricTemplate';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
+import type { RubricSourceDecision } from './rubricSources';
 import { usePhaseDraftStore } from './usePhaseDraft';
 
 interface SaveHook {
@@ -101,6 +102,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       searchResults: {
         results: { id: string; name: string; user: { email: string } }[];
       }[];
+      decisions: RubricSourceDecision[];
       invitees: Record<string, PhaseInvitee[]>;
       /** The name of each address that has an account. */
       accounts: Record<string, string>;
@@ -125,6 +127,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       saveHook: {},
       saves: [],
       searchResults: [],
+      decisions: [],
       invitees: {},
       accounts: {},
       listError: null,
@@ -330,6 +333,9 @@ vi.mock('@op/api/client', async () => {
             }
             return [server.decision()];
           },
+        },
+        listDecisionProfiles: {
+          useSuspenseQuery: () => [{ items: query.decisions }],
         },
         listPhaseReviewAssignments: {
           useSuspenseQuery: (
@@ -575,6 +581,7 @@ afterEach(() => {
   query.saves = [];
   query.searchResults = [];
   linkStatus.pending = false;
+  query.decisions = [];
   vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.unstubAllEnvs();
@@ -4060,6 +4067,79 @@ describe('ProcessAdminPhasePage rubric', () => {
       screen.getByText('Reviewers in this phase had no fields to answer.'),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add a field' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Rubric from a previous process' }),
+    ).toBeNull();
+  });
+
+  it('starts an empty form from one built for another process', () => {
+    const otherProcess = (
+      id: string,
+      name: string,
+      admin: boolean,
+    ): RubricSourceDecision => ({
+      name,
+      processInstance: {
+        id,
+        access: { admin },
+        instanceData: {
+          phases: [
+            {
+              phaseId: 'shortlist',
+              name: 'Shortlist',
+              rubricTemplate: clarityRubric,
+            },
+          ],
+        },
+      },
+    });
+    query.decisions = [
+      otherProcess('instance-1', 'Community Fund', true),
+      otherProcess('instance-2', 'Arts Fund', true),
+      otherProcess('instance-3', 'Someone Else’s Fund', false),
+    ];
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rubric from a previous process' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog)
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+        .filter((text) => text?.includes('Fund')),
+    ).toEqual(['Arts FundShortlist · 2 fields']);
+    fireEvent.click(within(dialog).getByRole('button', { name: /Arts Fund/ }));
+
+    expect(rows()).toEqual([
+      expect.stringContaining('Clarity'),
+      expect.stringContaining('Impact'),
+    ]);
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add a field' }),
+    );
+    fireEvent.click(saveButton());
+    expect(getCriteria(savedRubric()).map(({ id }) => id)).toEqual([
+      'clarity',
+      'impact',
+    ]);
+  });
+
+  it('says when no other process has a form to start from', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rubric from a previous process' }),
+    );
+
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        'None of the other processes you manage has a review form yet.',
+      ),
+    ).toBeTruthy();
   });
 
   it('adds the recommendation from the menu, named and pinned after the fields', () => {

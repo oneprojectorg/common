@@ -31,6 +31,7 @@ import { PhaseRubricPreview } from './PhaseRubricPreview';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
+  processInstanceId,
   kind,
   rules,
   savedRules,
@@ -44,6 +45,7 @@ export function PhaseSetupBody({
   onRubricChange,
   reviewsConfig,
 }: {
+  processInstanceId: string;
   kind: AdminPhaseKind;
   rules: PhaseRules;
   savedRules: PhaseRules;
@@ -85,6 +87,7 @@ export function PhaseSetupBody({
       </CardHeader>
       <CardContent>
         <PhaseSetupContent
+          processInstanceId={processInstanceId}
           kind={kind}
           titleId={titleId}
           rules={rules}
@@ -104,6 +107,7 @@ export function PhaseSetupBody({
 }
 
 function PhaseSetupContent({
+  processInstanceId,
   kind,
   titleId,
   rules,
@@ -117,6 +121,7 @@ function PhaseSetupContent({
   savedRubric,
   onRubricChange,
 }: {
+  processInstanceId: string;
   kind: AdminPhaseKind;
   titleId: string;
   rules: PhaseRules;
@@ -146,6 +151,7 @@ function PhaseSetupContent({
     case 'Review':
       return (
         <PhaseRubricEditor
+          processInstanceId={processInstanceId}
           rubric={rubric}
           savedRubric={savedRubric}
           disabled={disabled}
