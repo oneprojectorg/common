@@ -672,6 +672,25 @@ export function updateScoreLabel(
   return updateProperty(template, criterionId, (s) => ({ ...s, oneOf }));
 }
 
+/** Resizes a rating and moves the label of its old top score to the new top, so both ends keep their meaning. */
+export function setRatingMaximum(
+  template: RubricTemplateSchema,
+  criterionId: string,
+  maximum: number,
+): RubricTemplateSchema {
+  const current = getCriterionMaxPoints(template, criterionId);
+  if (current === undefined || current === maximum) {
+    return template;
+  }
+  const topLabel = getCriterionScoreLabels(template, criterionId)[current - 1];
+  const resized = updateScoredMaxPoints(template, criterionId, maximum);
+  const cleared =
+    maximum > current
+      ? updateScoreLabel(resized, criterionId, current, '')
+      : resized;
+  return updateScoreLabel(cleared, criterionId, maximum, topLabel ?? '');
+}
+
 /**
  * Replace the full option list of a single-select criterion — labels, order,
  * additions, and removals in one call (mirrors the proposal template's

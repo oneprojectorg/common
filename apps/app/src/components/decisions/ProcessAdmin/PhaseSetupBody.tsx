@@ -15,9 +15,9 @@ import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { RubricCriteriaEditor } from '../ProcessBuilder/stepContent/rubric/RubricCriteriaEditor';
 import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
+import { PhaseRubricEditor } from './PhaseRubricEditor';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
@@ -81,8 +81,6 @@ function PhaseSetupContent({
   onRulesChange: (patch: PhaseRules) => void;
   onRubricChange: (update: RubricUpdate) => void;
 }) {
-  const t = useTranslations('decisions.processAdmin');
-
   switch (kind) {
     case 'Results':
       return (
@@ -98,19 +96,9 @@ function PhaseSetupContent({
       return <PhaseVotingSetup />;
     case 'Review':
       return (
-        <RubricCriteriaEditor
+        <PhaseRubricEditor
           rubric={rubric}
           disabled={disabled}
-          emptyState={
-            <AdminEmptyState
-              title={t('rubricEmptyTitle')}
-              description={t(
-                disabled
-                  ? 'rubricEmptyLockedDescription'
-                  : 'rubricEmptyDescription',
-              )}
-            />
-          }
           onChange={onRubricChange}
         />
       );

@@ -13,7 +13,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { AppCalendarLocaleProvider } from '../../../lib/i18n/AppCalendarLocaleProvider';
@@ -25,7 +25,8 @@ import {
   createEmptyRubricTemplate,
   enableOverallRecommendation,
   getCriteria,
-  updateScoredMaxPoints,
+  getCriterion,
+  updateScoreLabel,
 } from '../rubricTemplate';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
 import { usePhaseDraftStore } from './usePhaseDraft';
@@ -287,9 +288,6 @@ const savedRubric = () =>
       .object({ data: z.object({ rubricTemplate: z.unknown() }) })
       .parse(query.saves.at(-1)?.input).data.rubricTemplate,
   );
-
-const expandCriterion = (label: string) =>
-  fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
 
 describe('ProcessAdminPhasePage', () => {
   it('shows the phase named in the URL with its kind and dates', () => {
@@ -2260,16 +2258,33 @@ const day = (date: string) => {
 };
 
 describe('ProcessAdminPhasePage rubric', () => {
-  it('adds a criterion to a review phase and saves it with the phase', () => {
+  const addField = (type: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: type }));
+  };
+  const fieldName = () => screen.getByRole('textbox', { name: 'Field name' });
+  const expandField = (label: string) =>
+    fireEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${label}`) }),
+    );
+
+  beforeEach(() => {
+    // jsdom lays nothing out, so it has no scrolling to do.
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  const rows = () =>
+    within(screen.getByRole('list', { name: 'Review form fields' }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+
+  it('adds a field of the chosen type to a review phase and saves it with the phase', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
-    expect(screen.getByText('No criteria yet')).toBeTruthy();
+    expect(screen.getByText('No fields yet')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add criterion' }));
-    fireEvent.change(screen.getByRole('textbox', { name: /^Label/ }), {
-      target: { value: 'Feasibility' },
-    });
+    addField('Yes / No');
+    fireEvent.change(fieldName(), { target: { value: 'Eligible?' } });
     fireEvent.click(saveButton());
 
     expect(
@@ -2279,8 +2294,17 @@ describe('ProcessAdminPhasePage rubric', () => {
         required,
       })),
     ).toEqual([
-      { label: 'Feasibility', criterionType: 'scored', required: true },
+      { label: 'Eligible?', criterionType: 'yes_no', required: true },
     ]);
+  });
+
+  it('puts focus in the name of a field just added', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    addField('Rating scale');
+
+    expect(document.activeElement).toBe(fieldName());
   });
 
   it('starts from the process rubric when the phase has none of its own', () => {
@@ -2288,40 +2312,35 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
-    expect(
-      within(screen.getByRole('list', { name: 'Rubric criteria' }))
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual([
+    expect(rows()).toEqual([
       expect.stringContaining('Clarity'),
       expect.stringContaining('Impact'),
     ]);
     expect(saveButton().hasAttribute('disabled')).toBe(true);
   });
 
-  it('removes a criterion once the admin confirms', () => {
+  it('removes a field', () => {
     query.phases = [{ ...review, rubricTemplate: clarityRubric }];
     renderPage('a1b2c3d4');
 
-    expandCriterion('Clarity');
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
-    fireEvent.click(
-      within(screen.getByRole('alertdialog')).getByRole('button', {
-        name: 'Delete',
-      }),
-    );
+    expandField('Clarity');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Clarity' }));
     fireEvent.click(saveButton());
 
     expect(getCriteria(savedRubric()).map(({ id }) => id)).toEqual(['impact']);
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add a field' }),
+    );
   });
 
-  it('keeps the overall recommendation last when a criterion is added', () => {
+  it('keeps the overall recommendation last when a field is added', () => {
     query.phases = [
       { ...review, rubricTemplate: enableOverallRecommendation(clarityRubric) },
     ];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add criterion' }));
+    addField('Text');
+    fireEvent.change(fieldName(), { target: { value: 'Anything else?' } });
     fireEvent.click(saveButton());
 
     expect(savedRubric()['x-field-order']?.at(-1)).toBe(
@@ -2340,19 +2359,16 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [{ ...review, rubricTemplate: clarityRubric }];
     renderPage('a1b2c3d4');
 
-    const list = screen.getByRole('list', { name: 'Rubric criteria' });
-    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(list).queryByText('Budget')).toBeNull();
+    expect(rows()).toHaveLength(2);
+    expect(screen.queryByText('Budget')).toBeNull();
   });
 
-  it('saves an edited criterion and leaves the others as they were', () => {
+  it('saves an edited field and leaves the others as they were', () => {
     query.phases = [{ ...review, rubricTemplate: clarityRubric }];
     renderPage('a1b2c3d4');
 
-    expandCriterion('Clarity');
-    fireEvent.change(screen.getByRole('textbox', { name: /^Label/ }), {
-      target: { value: 'Is it clear?' },
-    });
+    expandField('Clarity');
+    fireEvent.change(fieldName(), { target: { value: 'Is it clear?' } });
     fireEvent.click(saveButton());
 
     expect(
@@ -2363,37 +2379,60 @@ describe('ProcessAdminPhasePage rubric', () => {
     ]);
   });
 
-  it('brings back a rating scale when a criterion switches away and back', () => {
+  it('keeps what both ends of a rating mean when its scale changes', () => {
     query.phases = [
       {
         ...review,
-        rubricTemplate: updateScoredMaxPoints(clarityRubric, 'clarity', 7),
+        rubricTemplate: updateScoreLabel(
+          updateScoreLabel(clarityRubric, 'clarity', 1, 'Unclear'),
+          'clarity',
+          5,
+          'Crystal clear',
+        ),
       },
     ];
     renderPage('a1b2c3d4');
 
-    expandCriterion('Clarity');
-    fireEvent.click(screen.getByRole('radio', { name: /^Yes\/No/ }));
-    expect(saveButton().matches(':disabled')).toBe(false);
+    expandField('Clarity');
+    fireEvent.click(screen.getByRole('radio', { name: '1–7' }));
 
-    fireEvent.click(screen.getByRole('radio', { name: /^Rating Scale/ }));
-    expect(saveButton().matches(':disabled')).toBe(true);
-    expect(
-      screen.getAllByRole('textbox', { name: /^What earns \d+ points?$/ }),
-    ).toHaveLength(7);
+    expect(screen.getByRole('textbox', { name: '7 means' })).toHaveProperty(
+      'value',
+      'Crystal clear',
+    );
+    fireEvent.click(saveButton());
+    expect(getCriterion(savedRubric(), 'clarity')).toMatchObject({
+      maxPoints: 7,
+      scoreLabels: ['Unclear', '', '', '', '', '', 'Crystal clear'],
+    });
   });
 
-  it('holds the save while a criterion has no label', () => {
+  it('saves a field marked required in its settings', () => {
     query.phases = [{ ...review, rubricTemplate: clarityRubric }];
     renderPage('a1b2c3d4');
 
-    expandCriterion('Clarity');
-    fireEvent.change(screen.getByRole('textbox', { name: /^Label/ }), {
-      target: { value: ' ' },
-    });
+    expandField('Clarity');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Settings for Clarity' }),
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Required' }));
+    fireEvent.click(saveButton());
+
+    expect(getCriterion(savedRubric(), 'clarity')?.required).toBe(true);
+  });
+
+  it('holds the save while a field has no name, and says why once focus leaves it', () => {
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    expandField('Clarity');
+    fireEvent.change(fieldName(), { target: { value: ' ' } });
 
     expect(saveButton().matches(':disabled')).toBe(true);
     expect(screen.getByText('Fix the review form to save')).toBeTruthy();
+
+    fireEvent.blur(fieldName());
+    expect(screen.getByText('Criterion label is required')).toBeTruthy();
   });
 
   it('saves a rename beside an untouched rubric that is already invalid', () => {
@@ -2414,15 +2453,16 @@ describe('ProcessAdminPhasePage rubric', () => {
     ]);
   });
 
-  it('says a past phase had no criteria without asking for one', () => {
+  it('says a past phase had no fields without asking for one', () => {
     query.status = 'published';
     query.currentStateId = 'vote';
     query.phases = [review, vote];
     renderPage('a1b2c3d4');
 
     expect(
-      screen.getByText('Reviewers in this phase had no criteria to answer.'),
+      screen.getByText('Reviewers in this phase had no fields to answer.'),
     ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a field' })).toBeNull();
   });
 
   it('shows a past phase rubric without letting it change', () => {
@@ -2431,17 +2471,12 @@ describe('ProcessAdminPhasePage rubric', () => {
     query.phases = [{ ...review, rubricTemplate: clarityRubric }, vote];
     renderPage('a1b2c3d4');
 
-    expect(screen.queryByRole('button', { name: 'Add criterion' })).toBeNull();
+    expect(screen.getByText('Clarity')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a field' })).toBeNull();
     expect(
-      screen.queryByRole('button', { name: 'Drag to reorder criterion' }),
+      screen.queryByRole('button', { name: /^Drag to reorder/ }),
     ).toBeNull();
-
-    expandCriterion('Clarity');
-
-    expect(
-      screen.getByRole('textbox', { name: /^Label/ }).matches(':disabled'),
-    ).toBe(true);
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Field name' })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Update' }).matches(':disabled'),
     ).toBe(true);

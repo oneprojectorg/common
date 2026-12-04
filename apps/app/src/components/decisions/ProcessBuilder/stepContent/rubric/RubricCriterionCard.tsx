@@ -52,9 +52,9 @@ const MAX_DESCRIPTION_LENGTH = 250;
 interface RubricCriterionCardProps {
   criterion: CriterionView;
   errors?: TranslationKey[];
-  /** Omitted, the card is locked in place. */
-  controls?: SortableItemControls;
-  disabled?: boolean;
+  // Required by @op/sense CollapsibleConfigCard's editable-card union (always
+  // supplied by the Sortable render prop that mounts this card).
+  controls: SortableItemControls;
   isExpanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
   onRemove?: (criterionId: string) => void;
@@ -89,7 +89,6 @@ export function RubricCriterionCard({
   criterion,
   errors = [],
   controls,
-  disabled = false,
   isExpanded,
   onExpandedChange,
   onRemove,
@@ -109,8 +108,6 @@ export function RubricCriterionCard({
   const requiredToggleId = useId();
 
   const displayLabel = criterion.label || t('decisions.untitledLabel');
-  const sortable: { locked: true } | { controls: SortableItemControls } =
-    controls ? { controls } : { locked: true };
 
   const badgeLabel =
     criterion.criterionType === 'scored' && criterion.maxPoints
@@ -141,7 +138,7 @@ export function RubricCriterionCard({
         isCollapsible
         isExpanded={isExpanded}
         onExpandedChange={onExpandedChange}
-        {...sortable}
+        controls={controls}
         dragHandleAriaLabel={t('decisions.processBuilder.dragCriterionLabel')}
         className={cn(
           'data-open:bg-muted',
@@ -149,7 +146,7 @@ export function RubricCriterionCard({
           errors.length > 0 && 'border-destructive',
         )}
       >
-        <fieldset disabled={disabled} className="min-w-0 space-y-2.5">
+        <div className="space-y-2.5">
           {/* Label */}
           <Field className="min-w-0 flex-1">
             <FieldLabel htmlFor={`${criterion.id}-label`}>
@@ -205,7 +202,6 @@ export function RubricCriterionCard({
           {/* Criterion type radio selector */}
           <CriterionTypeSelector
             value={criterion.criterionType}
-            disabled={disabled}
             onChange={(newType) => onChangeType?.(criterion.id, newType)}
           />
 
@@ -253,7 +249,6 @@ export function RubricCriterionCard({
               <Switch
                 id={requiredToggleId}
                 checked={criterion.required}
-                disabled={disabled}
                 onCheckedChange={(isSelected) =>
                   onUpdateRequired(criterion.id, isSelected)
                 }
@@ -272,7 +267,7 @@ export function RubricCriterionCard({
               </Button>
             )}
           </div>
-        </fieldset>
+        </div>
       </CollapsibleConfigCard>
     </div>
   );
@@ -284,11 +279,9 @@ export function RubricCriterionCard({
 
 function CriterionTypeSelector({
   value,
-  disabled,
   onChange,
 }: {
   value: RubricCriterionType;
-  disabled: boolean;
   onChange: (type: RubricCriterionType) => void;
 }) {
   const t = useTranslations();
@@ -301,7 +294,6 @@ function CriterionTypeSelector({
       </FieldLegend>
       <RadioGroup
         value={value}
-        disabled={disabled}
         onValueChange={(newValue) => onChange(newValue as RubricCriterionType)}
       >
         {CRITERION_TYPES.map((type) => {
@@ -421,10 +413,6 @@ function ScoredCriterionConfig({
                   {scoreValue}
                 </span>
                 <Textarea
-                  aria-label={t(
-                    'decisions.processBuilder.scoreDescriptionLabel',
-                    { number: scoreValue },
-                  )}
                   value={label}
                   onChange={(e) =>
                     onUpdateScoreLabel(scoreValue, e.target.value)
@@ -464,7 +452,7 @@ interface OptionRow {
  * every change; row ids are the stored option ids so relabels/reorders never
  * break saved answers.
  */
-function SingleSelectCriterionConfig({
+export function SingleSelectCriterionConfig({
   criterion,
   onUpdateOptions,
 }: {
@@ -611,9 +599,6 @@ function SingleSelectCriterionConfig({
                   className="text-muted-foreground hover:text-muted-foreground"
                 />
                 <Input
-                  aria-label={t('decisions.processBuilder.optionNumber', {
-                    number: index + 1,
-                  })}
                   value={option.value}
                   onChange={(e) =>
                     handleUpdateOption(option.id, e.target.value)
