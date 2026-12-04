@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { DecisionPhase } from '@op/api/encoders';
+import { rubricTemplateSchema } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import {
   act,
@@ -12,10 +13,22 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import { AppCalendarLocaleProvider } from '../../../lib/i18n/AppCalendarLocaleProvider';
 import en from '../../../lib/i18n/dictionaries/en.json';
+import {
+  OVERALL_RECOMMENDATION_KEY,
+  type RubricTemplateSchema,
+  addCriterion,
+  createEmptyRubricTemplate,
+  enableOverallRecommendation,
+  getCriteria,
+  getCriterion,
+  setRatingMaximum,
+  updateScoreLabel,
+} from '../rubricTemplate';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
 import { usePhaseDraftStore } from './usePhaseDraft';
 import { usePhaseInviteesStore } from './usePhaseInvitees';
@@ -41,6 +54,7 @@ const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
           reviewsPolicy?: 'full_coverage' | 'single_reviewer' | 'none';
         }
       | undefined;
+    rubricTemplate: RubricTemplateSchema | undefined;
     error: Error | null;
     pending: boolean;
     submittedCounts: number[];
@@ -54,6 +68,7 @@ const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
     status: 'draft',
     currentStateId: null,
     config: undefined,
+    rubricTemplate: undefined,
     error: null,
     pending: false,
     submittedCounts: [],
@@ -103,7 +118,10 @@ vi.mock('@op/api/client', () => ({
                 phases: query.phases,
                 status: query.status,
                 currentStateId: query.currentStateId,
-                instanceData: { config: query.config },
+                instanceData: {
+                  config: query.config,
+                  rubricTemplate: query.rubricTemplate,
+                },
               },
             },
           ];
@@ -191,6 +209,7 @@ afterEach(() => {
   query.status = 'draft';
   query.currentStateId = null;
   query.config = undefined;
+  query.rubricTemplate = undefined;
   query.error = null;
   query.pending = false;
   query.submittedCounts = [];
@@ -256,6 +275,20 @@ const results = {
 };
 
 const resultsOption = (name: RegExp) => screen.getByRole('radio', { name });
+
+const clarityRubric = addCriterion(
+  addCriterion(createEmptyRubricTemplate(), 'clarity', 'scored', 'Clarity'),
+  'impact',
+  'yes_no',
+  'Impact',
+);
+
+const savedRubric = () =>
+  rubricTemplateSchema.parse(
+    z
+      .object({ data: z.object({ rubricTemplate: z.unknown() }) })
+      .parse(query.saves.at(-1)?.input).data.rubricTemplate,
+  );
 
 describe('ProcessAdminPhasePage', () => {
   it('shows the phase named in the URL with its kind and dates', () => {
@@ -2224,3 +2257,285 @@ const day = (date: string) => {
   }
   return button;
 };
+
+describe('ProcessAdminPhasePage rubric', () => {
+  const addField = (type: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: type }));
+  };
+  const fieldName = () => screen.getByRole('textbox', { name: 'Field name' });
+  const expandField = (label: string) =>
+    fireEvent.click(
+      screen.getByRole('button', { name: new RegExp(`^${label}`) }),
+    );
+
+  beforeEach(() => {
+    // jsdom lays nothing out, so it has no scrolling to do.
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  const rows = () =>
+    within(screen.getByRole('list', { name: 'Review form fields' }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+
+  it('adds a field of the chosen type to a review phase and saves it with the phase', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    expect(screen.getByText('No fields yet')).toBeTruthy();
+
+    addField('Yes / No');
+    fireEvent.change(fieldName(), { target: { value: 'Eligible?' } });
+    fireEvent.click(saveButton());
+
+    expect(
+      getCriteria(savedRubric()).map(({ label, criterionType, required }) => ({
+        label,
+        criterionType,
+        required,
+      })),
+    ).toEqual([
+      { label: 'Eligible?', criterionType: 'yes_no', required: true },
+    ]);
+  });
+
+  it('puts focus in the name of a field just added', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    addField('Rating scale');
+
+    expect(document.activeElement).toBe(fieldName());
+  });
+
+  it('starts from the process rubric when the phase has none of its own', () => {
+    query.rubricTemplate = clarityRubric;
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    expect(rows()).toEqual([
+      expect.stringContaining('Clarity'),
+      expect.stringContaining('Impact'),
+    ]);
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+  });
+
+  it('removes a field', () => {
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    expandField('Clarity');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Clarity' }));
+    fireEvent.click(saveButton());
+
+    expect(getCriteria(savedRubric()).map(({ id }) => id)).toEqual(['impact']);
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add a field' }),
+    );
+  });
+
+  it('keeps the overall recommendation last when a field is added', () => {
+    query.phases = [
+      { ...review, rubricTemplate: enableOverallRecommendation(clarityRubric) },
+    ];
+    renderPage('a1b2c3d4');
+
+    addField('Text');
+    fireEvent.change(fieldName(), { target: { value: 'Anything else?' } });
+    fireEvent.click(saveButton());
+
+    expect(savedRubric()['x-field-order']?.at(-1)).toBe(
+      OVERALL_RECOMMENDATION_KEY,
+    );
+    expect(getCriteria(savedRubric())).toHaveLength(3);
+  });
+
+  it('prefers the phase rubric over the process rubric', () => {
+    query.rubricTemplate = addCriterion(
+      createEmptyRubricTemplate(),
+      'budget',
+      'long_text',
+      'Budget',
+    );
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    expect(rows()).toHaveLength(2);
+    expect(screen.queryByText('Budget')).toBeNull();
+  });
+
+  it('saves an edited field and leaves the others as they were', () => {
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    expandField('Clarity');
+    fireEvent.change(fieldName(), { target: { value: 'Is it clear?' } });
+    fireEvent.click(saveButton());
+
+    expect(
+      getCriteria(savedRubric()).map(({ id, label }) => ({ id, label })),
+    ).toEqual([
+      { id: 'clarity', label: 'Is it clear?' },
+      { id: 'impact', label: 'Impact' },
+    ]);
+  });
+
+  it('keeps what both ends of a rating mean when its scale changes', () => {
+    query.phases = [
+      {
+        ...review,
+        rubricTemplate: updateScoreLabel(
+          updateScoreLabel(clarityRubric, 'clarity', 1, 'Unclear'),
+          'clarity',
+          5,
+          'Crystal clear',
+        ),
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    expandField('Clarity');
+    fireEvent.click(screen.getByRole('radio', { name: '1–7' }));
+
+    expect(screen.getByRole('textbox', { name: '7 means' })).toHaveProperty(
+      'value',
+      'Crystal clear',
+    );
+    fireEvent.click(saveButton());
+    expect(getCriterion(savedRubric(), 'clarity')).toMatchObject({
+      maxPoints: 7,
+      scoreLabels: ['Unclear', '', '', '', '', '', 'Crystal clear'],
+    });
+  });
+
+  it('brings back a rating scale when a field switches away and back', async () => {
+    query.phases = [
+      {
+        ...review,
+        rubricTemplate: updateScoreLabel(
+          setRatingMaximum(clarityRubric, 'clarity', 7),
+          'clarity',
+          7,
+          'Crystal clear',
+        ),
+      },
+    ];
+    renderPage('a1b2c3d4');
+    const user = userEvent.setup();
+    const scoreWith = async (type: string) => {
+      await user.click(screen.getByRole('combobox', { name: 'Scored by' }));
+      await user.click(await screen.findByRole('option', { name: type }));
+    };
+
+    expandField('Clarity');
+    await scoreWith('Yes / No');
+    expect(screen.queryByRole('radio', { name: '1–7' })).toBeNull();
+
+    await scoreWith('Rating scale');
+    expect(
+      screen.getByRole('radio', { name: '1–7' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.getByRole('textbox', { name: '7 means' })).toHaveProperty(
+      'value',
+      'Crystal clear',
+    );
+  });
+
+  it("moves focus to the empty form's Add a field after the only field is deleted", () => {
+    query.phases = [
+      {
+        ...review,
+        rubricTemplate: addCriterion(
+          createEmptyRubricTemplate(),
+          'clarity',
+          'scored',
+          'Clarity',
+        ),
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    expandField('Clarity');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Clarity' }));
+
+    expect(screen.getByText('No fields yet')).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add a field' }),
+    );
+  });
+
+  it('saves a field marked required in its settings', () => {
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    expandField('Clarity');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Settings for Clarity' }),
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Required' }));
+    fireEvent.click(saveButton());
+
+    expect(getCriterion(savedRubric(), 'clarity')?.required).toBe(true);
+  });
+
+  it('holds the save while a field has no name, and says why once focus leaves it', () => {
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    expandField('Clarity');
+    fireEvent.change(fieldName(), { target: { value: ' ' } });
+
+    expect(saveButton().matches(':disabled')).toBe(true);
+    expect(screen.getByText('Fix the review form to save')).toBeTruthy();
+
+    fireEvent.blur(fieldName());
+    expect(screen.getByText('Criterion label is required')).toBeTruthy();
+  });
+
+  it('saves a rename beside an untouched rubric that is already invalid', () => {
+    query.rubricTemplate = addCriterion(
+      createEmptyRubricTemplate(),
+      'clarity',
+      'scored',
+      '',
+    );
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlist');
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((save) => save.input)).toEqual([
+      { phaseId: 'row-review', name: 'Shortlist' },
+    ]);
+  });
+
+  it('says a past phase had no fields without asking for one', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [review, vote];
+    renderPage('a1b2c3d4');
+
+    expect(
+      screen.getByText('Reviewers in this phase had no fields to answer.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a field' })).toBeNull();
+  });
+
+  it('shows a past phase rubric without letting it change', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }, vote];
+    renderPage('a1b2c3d4');
+
+    expect(screen.getByText('Clarity')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a field' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^Drag to reorder/ }),
+    ).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Field name' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Update' }).matches(':disabled'),
+    ).toBe(true);
+  });
+});

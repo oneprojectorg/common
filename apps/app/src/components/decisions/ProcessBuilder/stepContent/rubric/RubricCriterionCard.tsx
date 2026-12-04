@@ -452,7 +452,7 @@ interface OptionRow {
  * every change; row ids are the stored option ids so relabels/reorders never
  * break saved answers.
  */
-function SingleSelectCriterionConfig({
+export function SingleSelectCriterionConfig({
   criterion,
   onUpdateOptions,
 }: {
@@ -599,6 +599,9 @@ function SingleSelectCriterionConfig({
                   className="text-muted-foreground hover:text-muted-foreground"
                 />
                 <Input
+                  aria-label={t('decisions.processBuilder.optionNumber', {
+                    number: index + 1,
+                  })}
                   value={option.value}
                   onChange={(e) =>
                     handleUpdateOption(option.id, e.target.value)

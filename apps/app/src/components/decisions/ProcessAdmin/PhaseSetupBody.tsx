@@ -15,21 +15,27 @@ import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
+import { PhaseRubricEditor } from './PhaseRubricEditor';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
   kind,
   rules,
   savedRules,
+  rubric,
   disabled,
   onRulesChange,
+  onRubricChange,
 }: {
   kind: AdminPhaseKind;
   rules: PhaseRules;
   savedRules: PhaseRules;
+  rubric: RubricTemplateSchema;
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
+  onRubricChange: (update: RubricUpdate) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const titleId = useId();
@@ -46,8 +52,10 @@ export function PhaseSetupBody({
           titleId={titleId}
           rules={rules}
           savedRules={savedRules}
+          rubric={rubric}
           disabled={disabled}
           onRulesChange={onRulesChange}
+          onRubricChange={onRubricChange}
         />
       </CardContent>
     </Card>
@@ -59,15 +67,19 @@ function PhaseSetupContent({
   titleId,
   rules,
   savedRules,
+  rubric,
   disabled,
   onRulesChange,
+  onRubricChange,
 }: {
   kind: AdminPhaseKind;
   titleId: string;
   rules: PhaseRules;
   savedRules: PhaseRules;
+  rubric: RubricTemplateSchema;
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
+  onRubricChange: (update: RubricUpdate) => void;
 }) {
   switch (kind) {
     case 'Results':
@@ -82,9 +94,16 @@ function PhaseSetupContent({
       );
     case 'Vote':
       return <PhaseVotingSetup />;
+    case 'Review':
+      return (
+        <PhaseRubricEditor
+          rubric={rubric}
+          disabled={disabled}
+          onChange={onRubricChange}
+        />
+      );
     case 'Collect':
     case 'Develop':
-    case 'Review':
       return <SetupComingLater />;
   }
 }
