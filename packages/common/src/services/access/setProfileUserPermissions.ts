@@ -48,9 +48,11 @@ export const setProfileUserPermissions = async ({
           columns: { id: true, name: true },
         })
       : [];
-  const zoneIdByName = new Map(zones.map((zone) => [zone.name, zone.id]));
+  const knownZoneNames = new Set(zones.map((zone) => zone.name));
 
-  const unknownZoneNames = zoneNames.filter((name) => !zoneIdByName.has(name));
+  const unknownZoneNames = zoneNames.filter(
+    (name) => !knownZoneNames.has(name),
+  );
   if (unknownZoneNames.length > 0) {
     throw new ValidationError(
       `permissions names unknown zone(s): ${unknownZoneNames.join(', ')}`,
@@ -75,10 +77,10 @@ export const setProfileUserPermissions = async ({
     );
   }
 
-  const rows = Object.entries(parsed.data).flatMap(([zoneName, permission]) => {
-    const accessZoneId = zoneIdByName.get(zoneName);
-    return accessZoneId && permission !== 0
-      ? [{ profileUserId, accessZoneId, permission }]
+  const rows = zones.flatMap((zone) => {
+    const permission = parsed.data[zone.name] ?? 0;
+    return permission !== 0
+      ? [{ profileUserId, accessZoneId: zone.id, permission }]
       : [];
   });
 
