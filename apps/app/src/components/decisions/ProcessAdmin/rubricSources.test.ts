@@ -21,8 +21,8 @@ const decision = (
 
 describe('getRubricSources', () => {
   it('lists each phase with its own review form', () => {
-    const sources = getRubricSources(
-      [
+    const sources = getRubricSources({
+      decisions: [
         decision('a', {
           phases: [
             { phaseId: 'collect', name: 'Collect' },
@@ -30,8 +30,8 @@ describe('getRubricSources', () => {
           ],
         }),
       ],
-      'current',
-    );
+      currentProcessInstanceId: 'current',
+    });
 
     expect(sources).toEqual([
       {
@@ -44,32 +44,36 @@ describe('getRubricSources', () => {
     ]);
   });
 
-  it('falls back to the process-wide form when no phase has one', () => {
-    const sources = getRubricSources(
-      [
+  it('lists the process-wide form beside the phases that override it', () => {
+    const sources = getRubricSources({
+      decisions: [
         decision('a', {
           rubricTemplate: rubric,
-          phases: [{ phaseId: 'review' }],
+          phases: [
+            { phaseId: 'shortlist', name: 'Shortlist', rubricTemplate: rubric },
+            { phaseId: 'final', name: 'Final' },
+          ],
         }),
       ],
-      'current',
-    );
+      currentProcessInstanceId: 'current',
+    });
 
     expect(sources.map(({ key, phaseName }) => ({ key, phaseName }))).toEqual([
       { key: 'a', phaseName: undefined },
+      { key: 'a:shortlist', phaseName: 'Shortlist' },
     ]);
   });
 
   it('leaves out the current process, processes the user does not manage and forms with no fields', () => {
     expect(
-      getRubricSources(
-        [
+      getRubricSources({
+        decisions: [
           decision('current', { rubricTemplate: rubric }),
           decision('a', { rubricTemplate: rubric }, false),
           decision('b', { rubricTemplate: createEmptyRubricTemplate() }),
         ],
-        'current',
-      ),
+        currentProcessInstanceId: 'current',
+      }),
     ).toEqual([]);
   });
 });

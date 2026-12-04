@@ -45,7 +45,7 @@ export function PhaseRubricReuseDialog({
           <DialogTitle>{t('rubricReuse')}</DialogTitle>
           <DialogDescription>{t('rubricReuseDescription')}</DialogDescription>
         </DialogHeader>
-        <div className="px-6 pt-2 pb-6">
+        <div aria-live="polite" className="px-6 pt-2 pb-6">
           <APIErrorBoundary
             fallbacks={{
               default: () => (
@@ -82,7 +82,10 @@ function RubricSourceList({
   const [data] = trpc.decision.listDecisionProfiles.useSuspenseQuery({
     limit: PAGE_LIMIT.max,
   });
-  const sources = getRubricSources(data.items, processInstanceId);
+  const sources = getRubricSources({
+    decisions: data.items,
+    currentProcessInstanceId: processInstanceId,
+  });
 
   if (sources.length === 0) {
     return <p className="text-muted-foreground">{t('rubricReuseEmpty')}</p>;
@@ -105,14 +108,11 @@ function RubricSourceList({
               >
                 {source.processName}
               </span>
-              <span className="font-normal text-muted-foreground">
-                {source.phaseName ? (
-                  <>
-                    <bdi>{source.phaseName}</bdi>
-                    {' · '}
-                  </>
-                ) : null}
-                {t('rubricFieldCount', { count: source.fieldCount })}
+              <span className="flex flex-wrap gap-x-2 font-normal text-muted-foreground">
+                {source.phaseName ? <bdi>{source.phaseName}</bdi> : null}
+                <span>
+                  {t('rubricFieldCount', { count: source.fieldCount })}
+                </span>
               </span>
             </span>
           </Button>

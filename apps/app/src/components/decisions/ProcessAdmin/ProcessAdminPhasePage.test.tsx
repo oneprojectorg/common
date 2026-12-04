@@ -2573,7 +2573,7 @@ describe('ProcessAdminPhasePage rubric', () => {
         .getAllByRole('button')
         .map((button) => button.textContent)
         .filter((text) => text?.includes('Fund')),
-    ).toEqual(['Arts FundShortlist · 2 fields']);
+    ).toEqual(['Arts FundShortlist2 fields']);
     fireEvent.click(within(dialog).getByRole('button', { name: /Arts Fund/ }));
 
     expect(rows()).toEqual([

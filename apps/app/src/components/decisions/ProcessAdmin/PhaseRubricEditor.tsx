@@ -173,7 +173,7 @@ export function PhaseRubricEditor({
               <PhaseRubricReuseDialog
                 processInstanceId={processInstanceId}
                 onChoose={(source) => {
-                  onChange(() => source);
+                  onChange(() => ensureOverallRecommendationLast(source));
                   setShouldFocusAdd(true);
                 }}
               />
