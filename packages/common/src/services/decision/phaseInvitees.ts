@@ -110,12 +110,12 @@ export const readPhaseInvitees = async ({
 }): Promise<PhaseInvitee[]> => {
   const decisionMembers = alias(profileUsers, 'decision_members');
 
-  const joinedAt = sql`(
-    SELECT min(${decisionMembers.createdAt})
+  const decisionMembership = sql`
     FROM ${profileUsers} AS ${decisionMembers}
     WHERE ${decisionMembers.profileId} = ${decisionProfileId}
-      AND ${decisionMembers.authUserId} = ${profileUsers.authUserId}
-  )`;
+      AND ${decisionMembers.authUserId} = ${profileUsers.authUserId}`;
+  const isJoined = sql<boolean>`EXISTS (SELECT 1 ${decisionMembership})`;
+  const joinedAt = sql`(SELECT min(${decisionMembers.createdAt}) ${decisionMembership})`;
   const invitedAt = sql`(
     SELECT min(${profileInvites.createdAt})
     FROM ${profileInvites}
@@ -132,7 +132,7 @@ export const readPhaseInvitees = async ({
       // Not null: the WHERE keeps only accounts with an email.
       email: sql<string>`${users.email}`,
       name: users.name,
-      isJoined: sql<boolean>`${joinedAt} IS NOT NULL`,
+      isJoined,
       // A person with no pending decision invite (deleted, or never needed)
       // counts from the day they were added to the phase.
       at: sql<string>`to_char(coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
