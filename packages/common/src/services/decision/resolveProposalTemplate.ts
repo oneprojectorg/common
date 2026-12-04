@@ -1,5 +1,5 @@
 import { db } from '@op/db/client';
-import type { ProcessInstance } from '@op/db/schema';
+import type { ProcessInstance, Proposal } from '@op/db/schema';
 
 import { NotFoundError, ValidationError } from '../../utils';
 import type { PhaseInstanceData } from './schemas/instanceData';
@@ -8,6 +8,11 @@ import {
   getPhaseProposalTemplate,
   resolvePhaseTemplate,
 } from './utils/phaseTemplates';
+
+export type ProposalTemplateInstance = Pick<
+  ProcessInstance,
+  'instanceData' | 'processId'
+>;
 
 /**
  * Resolves a proposal's template: the `formSchemaId` row when set, otherwise
@@ -37,7 +42,7 @@ export async function resolvePhaseProposalTemplate({
   instance,
   phaseId,
 }: {
-  instance: Pick<ProcessInstance, 'instanceData' | 'processId'> & {
+  instance: ProposalTemplateInstance & {
     phases: readonly PhaseInstanceData[];
   };
   phaseId: string;
@@ -72,8 +77,8 @@ export async function resolveProposalTemplates({
   proposals,
   instance,
 }: {
-  proposals: ReadonlyArray<{ id: string; formSchemaId: string | null }>;
-  instance: Pick<ProcessInstance, 'instanceData' | 'processId'>;
+  proposals: ReadonlyArray<Pick<Proposal, 'id' | 'formSchemaId'>>;
+  instance: ProposalTemplateInstance;
 }): Promise<(proposalId: string) => ProposalTemplateSchema | null> {
   const formSchemaIds = [
     ...new Set(

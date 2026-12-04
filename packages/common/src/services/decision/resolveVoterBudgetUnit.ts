@@ -1,8 +1,8 @@
-import type { ProcessInstance } from '@op/db/schema';
 import type { AmountUnit } from '@op/types/amountUnit';
 
 import { getFieldUnit } from './fieldUnit';
 import {
+  type ProposalTemplateInstance,
   getFormSchemaTemplates,
   resolveProposalTemplate,
 } from './resolveProposalTemplate';
@@ -16,7 +16,7 @@ export async function resolveVoterBudgetUnit({
   phaseId,
   voterCostField,
 }: {
-  instance: Pick<ProcessInstance, 'instanceData' | 'processId'> & {
+  instance: ProposalTemplateInstance & {
     phases: readonly PhaseInstanceData[];
   };
   phaseId: string;
