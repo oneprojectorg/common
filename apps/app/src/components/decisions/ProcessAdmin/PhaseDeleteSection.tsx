@@ -64,7 +64,7 @@ export function PhaseDeleteSection({
   return (
     <div className="flex flex-col items-start gap-6">
       <Separator />
-      <div className="flex flex-col items-start gap-2">
+      <div className="flex flex-col items-start">
         <Button
           variant="ghost"
           className="text-destructive"
@@ -75,11 +75,13 @@ export function PhaseDeleteSection({
           <LuTrash2 className="size-4" aria-hidden />
           {t('deletePhaseAction')}
         </Button>
-        {blockMessage ? (
-          <p id={blockId} className="text-muted-foreground">
-            {blockMessage}
-          </p>
-        ) : null}
+        <div aria-live="polite">
+          {blockMessage ? (
+            <p id={blockId} className="mt-2 text-muted-foreground">
+              {blockMessage}
+            </p>
+          ) : null}
+        </div>
       </div>
       <AlertDialog
         open={isConfirming}

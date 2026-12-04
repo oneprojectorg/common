@@ -231,6 +231,18 @@ describe('PhaseDeleteSection', () => {
     ).toBe(true);
   });
 
+  it('announces a block that arrives while the dialog is closed', () => {
+    const { rerender } = renderSection();
+    const region = screen.getByRole('button', {
+      name: 'Delete this phase',
+    }).nextElementSibling;
+    expect(region?.getAttribute('aria-live')).toBe('polite');
+
+    rerender(section({ block: 'started' }));
+
+    expect(region?.textContent).toBe(STARTED_MESSAGE);
+  });
+
   it('says why a blocked phase cannot be deleted', () => {
     renderSection({ block: 'onlyPhase' });
 
