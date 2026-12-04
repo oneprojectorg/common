@@ -290,6 +290,41 @@ describe.concurrent('duplicateInstance', () => {
       expect(await loadForms(created.processInstance.id)).toEqual(sourceForms);
     });
 
+    it.for([
+      { label: 'review settings', excluded: { reviewSettings: false } },
+      { label: 'phases', excluded: { phases: false } },
+    ])(
+      "keeps each source phase's form when $label are not included",
+      async ({ excluded }, { task, onTestFinished }) => {
+        const { created, caller, testData } = await setupSourceWithForms(
+          task,
+          onTestFinished,
+        );
+
+        const duplicate = await caller.decision.duplicateInstance({
+          instanceId: created.processInstance.id,
+          name: `Duplicate of ${created.name}`,
+          include: { ...ALL_INCLUDED, ...excluded },
+        });
+        testData.trackProfileForCleanup(duplicate.id);
+
+        const [rows, copyForms] = await Promise.all([
+          loadPhaseRows(duplicate.processInstance.id),
+          loadForms(duplicate.processInstance.id),
+        ]);
+        const formOf = (formSchemaId: string | undefined) =>
+          copyForms.find(({ id }) => id === formSchemaId);
+
+        expect(rows.map(({ data }) => formOf(data.formSchemaId))).toEqual([
+          expect.objectContaining({
+            name: 'Grant application',
+            schema: instanceTemplate,
+          }),
+          expect.objectContaining({ name: 'Proposal', schema: entrySchema }),
+        ]);
+      },
+    );
+
     it('starts the copy from the default form when the proposal template is not included', async ({
       task,
       onTestFinished,

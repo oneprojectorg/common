@@ -84,7 +84,11 @@ export const insertPhaseFormSchema = async ({
   });
 };
 
-/** Gives each listed phase that collects proposals a form row. */
+/**
+ * Gives each listed phase that collects proposals a form row. A phase with a
+ * form in `formByPhaseId` gets that form whatever its rules, so a copy that
+ * drops the phase's rules keeps its questions.
+ */
 export const insertPhaseFormSchemas = async ({
   tx,
   processInstanceId,
@@ -104,18 +108,52 @@ export const insertPhaseFormSchemas = async ({
 }): Promise<PhaseInstanceData[]> => {
   const withForms: PhaseInstanceData[] = [];
   for (const phase of phases) {
-    const form = formByPhaseId?.get(phase.phaseId);
-    const formSchemaId =
-      (phaseIds?.has(phase.phaseId) ?? true)
-        ? await insertPhaseFormSchema({
-            tx,
-            processInstanceId,
-            phase,
-            template: form?.schema ?? instanceTemplate,
-            name: form?.name,
-          })
-        : undefined;
-    withForms.push(formSchemaId ? { ...phase, formSchemaId } : phase);
+    withForms.push(
+      await withPhaseFormSchema({
+        tx,
+        processInstanceId,
+        phase,
+        listed: phaseIds?.has(phase.phaseId) ?? true,
+        form: formByPhaseId?.get(phase.phaseId),
+        instanceTemplate,
+      }),
+    );
   }
   return withForms;
+};
+
+const withPhaseFormSchema = async ({
+  tx,
+  processInstanceId,
+  phase,
+  listed,
+  form,
+  instanceTemplate,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  phase: PhaseInstanceData;
+  listed: boolean;
+  form: CopiedForm | undefined;
+  instanceTemplate: ProposalTemplateSchema | null;
+}): Promise<PhaseInstanceData> => {
+  if (!listed || phase.formSchemaId !== undefined) {
+    return phase;
+  }
+
+  const formSchemaId = form
+    ? await insertFormSchema({
+        tx,
+        processInstanceId,
+        name: form.name,
+        schema: form.schema,
+      })
+    : await insertPhaseFormSchema({
+        tx,
+        processInstanceId,
+        phase,
+        template: instanceTemplate,
+      });
+
+  return formSchemaId ? { ...phase, formSchemaId } : phase;
 };
