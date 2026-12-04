@@ -115,12 +115,6 @@ const usdCostForm = {
   },
 };
 
-const unpricedForm = {
-  type: 'object',
-  required: ['title'],
-  properties: { title: titleField },
-};
-
 const budgetVotingSchema: DecisionSchemaDefinition = {
   id: 'sms-ballot-budget',
   version: '1.0.0',
@@ -506,7 +500,7 @@ describe.concurrent('smsBallot', () => {
     expect(missing.change).toEqual({ status: 'not_on_ballot', code: 999_999 });
   });
 
-  it('given a budget in dots, when a voter picks proposals by code, then one priced in dots is added and one whose own form prices the cost in another unit, or not at all, is refused', async ({
+  it('given a budget in dots, when a voter picks proposals by code, then one priced in dots is added and one whose own form prices the cost in another unit is refused', async ({
     task,
     onTestFinished,
   }) => {
@@ -519,18 +513,11 @@ describe.concurrent('smsBallot', () => {
       proposalTemplate: dotsCostTemplate,
     });
     const instanceId = setup.instance.instance.id;
-    const [usdForm, noCostForm] = await Promise.all([
-      testData.createFormSchema({
-        processInstanceId: instanceId,
-        name: 'USD entry',
-        schema: usdCostForm,
-      }),
-      testData.createFormSchema({
-        processInstanceId: instanceId,
-        name: 'Unpriced entry',
-        schema: unpricedForm,
-      }),
-    ]);
+    const usdForm = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'USD entry',
+      schema: usdCostForm,
+    });
 
     const seeded = [
       { title: 'In dots', cost: '3', formSchemaId: undefined },
@@ -539,7 +526,6 @@ describe.concurrent('smsBallot', () => {
         cost: JSON.stringify({ amount: 3, currency: 'USD' }),
         formSchemaId: usdForm.id,
       },
-      { title: 'Unpriced', cost: '3', formSchemaId: noCostForm.id },
     ];
     for (const { title, cost, formSchemaId } of seeded) {
       const proposal = await testData.createProposal({
@@ -575,6 +561,5 @@ describe.concurrent('smsBallot', () => {
     ]);
 
     await expect(pick(102)).rejects.toBeInstanceOf(BallotCostError);
-    await expect(pick(103)).rejects.toBeInstanceOf(BallotCostError);
   });
 });

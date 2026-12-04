@@ -179,8 +179,7 @@ const entryForm = {
 
 /**
  * A voting phase that charges from `cost`, holding one submitted proposal per
- * item, each written under `entryForm`. The voting phase names `entryForm` for
- * its budget unless `votingPhaseForm` is false.
+ * item, each written under `entryForm`. No phase names `entryForm`.
  */
 const seedEntryVoting = async (
   testData: TestDecisionsDataManager,
@@ -189,7 +188,6 @@ const seedEntryVoting = async (
     cost: number;
     description: string;
   }>,
-  { votingPhaseForm = true }: { votingPhaseForm?: boolean } = {},
 ) => {
   const setup = await testData.createDecisionSetup({
     instanceCount: 1,
@@ -204,13 +202,6 @@ const seedEntryVoting = async (
     name: 'Ballot entry',
     schema: entryForm,
   });
-  if (votingPhaseForm) {
-    await testData.setPhaseFormSchemaId({
-      instanceId,
-      phaseId: 'voting',
-      formSchemaId: form.id,
-    });
-  }
   for (const { title, cost, description } of items) {
     const proposal = await testData.createProposal({
       userEmail: setup.userEmail,
@@ -370,7 +361,7 @@ describe.concurrent('listBallotProposals', () => {
     expect(page.items.map(({ title }) => title)).toEqual(['Kept']);
   });
 
-  it('given entries written under a form whose cost field the instance template lacks, when the ballot is listed, then each entry is priced from that form', async ({
+  it('given entries whose rows name a form their voting phase does not, when the ballot is listed, then each cost comes from the form on the row', async ({
     task,
     onTestFinished,
   }) => {
@@ -396,33 +387,6 @@ describe.concurrent('listBallotProposals', () => {
     expect(page.items.map(({ title, cost }) => [title, cost])).toEqual([
       ['Crosswalk lighting', '$85,000'],
       ['Tree planting', '$150,000'],
-    ]);
-  });
-
-  it('given an entry whose row names a form its voting phase does not, when the ballot is listed, then its cost comes from the form on the row', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { instanceId } = await seedEntryVoting(
-      testData,
-      [
-        {
-          title: 'Crosswalk lighting',
-          cost: 85_000,
-          description: 'Lights at the crossing.',
-        },
-      ],
-      { votingPhaseForm: false },
-    );
-
-    const page = await listBallotProposals({
-      instance: await readInstance(instanceId),
-      limit: 10,
-    });
-
-    expect(page.items.map(({ title, cost }) => [title, cost])).toEqual([
-      ['Crosswalk lighting', '$85,000'],
     ]);
   });
 });

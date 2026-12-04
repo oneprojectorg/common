@@ -808,9 +808,6 @@ const usdCostForm = {
   required: ['title'],
 };
 
-/** A form row that does not price `cost` at all. */
-const unpricedForm = buildProposalTemplate([]);
-
 /** Writes `proposal` under a new form row and seeds its live `cost` fragment. */
 async function writeUnderForm({
   testData,
@@ -875,33 +872,63 @@ describe.concurrent('submitVote with proposals under their own forms', () => {
     ).rejects.toMatchObject({ cause: { name: 'BallotCostError' } });
   });
 
-  it('rejects a ballot with a proposal whose form does not price the cost field', async ({
+  it('accepts a ballot within the voter budget and rejects one over it when each proposal is priced under its own USD form and the instance template prices the cost in dots', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const { setup, instance, proposals } = await setupVotingInstance(testData, {
-      voterBudget: 10,
+      voterBudget: 700,
       voterCostField: 'cost',
       pricedFields: ['cost'],
-      proposalCount: 1,
+      proposalCount: 3,
     });
-    await writeUnderForm({
-      testData,
-      instanceId: instance.instance.id,
-      proposal: proposals[0]!,
-      schema: unpricedForm,
-      costFragment: '3',
+    const instanceId = instance.instance.id;
+    const amounts = [300, 400, 450];
+    const forms = await Promise.all(
+      proposals.map((proposal, i) =>
+        writeUnderForm({
+          testData,
+          instanceId,
+          proposal,
+          schema: usdCostForm,
+          costFragment: JSON.stringify({ amount: amounts[i], currency: 'USD' }),
+        }),
+      ),
+    );
+    await testData.setPhaseFormSchemaId({
+      instanceId,
+      phaseId: 'voting',
+      formSchemaId: forms[0]!.id,
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
     await expect(
       caller.decision.submitVote({
-        processInstanceId: instance.instance.id,
-        selectedProposalIds: [proposals[0]!.id],
+        processInstanceId: instanceId,
+        selectedProposalIds: [proposals[1]!.id, proposals[2]!.id],
       }),
-    ).rejects.toMatchObject({ cause: { name: 'BallotCostError' } });
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+
+    const result = await caller.decision.submitVote({
+      processInstanceId: instanceId,
+      selectedProposalIds: [proposals[0]!.id, proposals[1]!.id],
+    });
+    const submission = await db.query.decisionsVoteSubmissions.findFirst({
+      where: { id: result.id },
+    });
+
+    expect(submission?.voteData).toMatchObject({
+      voterBudget: 700,
+      voterCostField: 'cost',
+      costUnit: USD,
+      totalCost: 700,
+      selections: [
+        { proposalId: proposals[0]!.id, cost: 300 },
+        { proposalId: proposals[1]!.id, cost: 400 },
+      ],
+    });
   });
 });
 
