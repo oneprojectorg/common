@@ -5,19 +5,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assertProfile, assertProfileAccess } from '../assert';
 import { inviteUsersToProfile } from './inviteUsersToProfile';
 
-// Pull in `server-only` is blocked under Vitest; stub the modules whose
-// imports would resolve to it. Only the surface this test exercises is wired
-// up — table handles fall through as object identities the query builders
-// can stringify without complaint.
 // The rows the global-sentinel read returns.
 const { globalUsers } = vi.hoisted(() => ({
   globalUsers: new Array<{ email: string | null }>(),
 }));
 
+// Pull in `server-only` is blocked under Vitest; stub the modules whose
+// imports would resolve to it. Only the surface this test exercises is wired
+// up — table handles fall through as object identities the query builders
+// can stringify without complaint.
 vi.mock('@op/db/client', () => ({
   db: {
-    select: () => ({ from: () => ({ where: async () => globalUsers }) }),
     query: {
+      users: { findMany: async () => globalUsers },
       accessRoles: { findMany: vi.fn() },
       allowList: { findMany: vi.fn() },
       profileInvites: { findMany: vi.fn() },
@@ -35,7 +35,6 @@ vi.mock('@op/db/schema', () => ({
   ProcessStatus: { DRAFT: 'draft', PUBLISHED: 'published' },
   allowList: { _: 'allowList' },
   profileInvites: { id: 'profileInvites.id' },
-  users: { email: 'users.email', authUserId: 'users.authUserId' },
 }));
 
 vi.mock('@op/events', () => ({
@@ -100,6 +99,32 @@ const invitationInput = {
   user: USER,
 };
 
+type InviteRow = { id: string; email: string };
+
+const STORED_INVITE: InviteRow = {
+  id: 'invite-1',
+  email: 'invitee@example.test',
+};
+
+/**
+ * A transaction client whose invite insert resolves `returning()` with
+ * `returning`, and reports the inserted rows to `onValues`.
+ */
+const inviteInsertTx = ({
+  returning = async () => [STORED_INVITE],
+  onValues,
+}: {
+  returning?: () => Promise<InviteRow[]>;
+  onValues?: (rows: unknown) => void;
+} = {}) => ({
+  insert: () => ({
+    values: (rows: unknown) => {
+      onValues?.(rows);
+      return { onConflictDoNothing: () => ({ returning }) };
+    },
+  }),
+});
+
 const setHappyPathPreconditions = () => {
   globalUsers.length = 0;
   mockAssertProfile.mockImplementation(async (id: string) =>
@@ -133,18 +158,7 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
       cb: (tx: unknown) => Promise<unknown>,
     ) => {
       txOpen = true;
-      const tx = {
-        insert: () => ({
-          values: () => ({
-            onConflictDoNothing: () => ({
-              returning: async () => [
-                { id: 'invite-1', email: 'invitee@example.test' },
-              ],
-            }),
-          }),
-        }),
-      };
-      const result = await cb(tx);
+      const result = await cb(inviteInsertTx());
       txOpen = false;
       txCallbackResolved = true;
       return result;
@@ -172,19 +186,14 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
     mockTransaction.mockImplementation((async (
       cb: (tx: unknown) => Promise<unknown>,
     ) => {
-      const tx = {
-        insert: () => ({
-          values: () => ({
-            onConflictDoNothing: () => ({
-              returning: async () => {
-                callOrder.push('tx.insert.returning');
-                return [{ id: 'invite-1', email: 'invitee@example.test' }];
-              },
-            }),
-          }),
+      const result = await cb(
+        inviteInsertTx({
+          returning: async () => {
+            callOrder.push('tx.insert.returning');
+            return [STORED_INVITE];
+          },
         }),
-      };
-      const result = await cb(tx);
+      );
       callOrder.push('tx.resolved');
       return result;
     }) as never);
@@ -206,14 +215,7 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
   it('reports an invite a concurrent call stored first as failed, and notifies nobody', async () => {
     mockTransaction.mockImplementation((async (
       cb: (tx: unknown) => Promise<unknown>,
-    ) =>
-      cb({
-        insert: () => ({
-          values: () => ({
-            onConflictDoNothing: () => ({ returning: async () => [] }),
-          }),
-        }),
-      })) as never);
+    ) => cb(inviteInsertTx({ returning: async () => [] }))) as never);
 
     const result = await inviteUsersToProfile(invitationInput);
 
@@ -233,20 +235,9 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
     mockTransaction.mockImplementation((async (
       cb: (tx: unknown) => Promise<unknown>,
     ) =>
-      cb({
-        insert: () => ({
-          values: (rows: unknown) => {
-            storedInvites.push(rows);
-            return {
-              onConflictDoNothing: () => ({
-                returning: async () => [
-                  { id: 'invite-1', email: 'invitee@example.test' },
-                ],
-              }),
-            };
-          },
-        }),
-      })) as never);
+      cb(
+        inviteInsertTx({ onValues: (rows) => storedInvites.push(rows) }),
+      )) as never);
     mockEventSend.mockResolvedValue(undefined as never);
     const invitationWithPermissions = {
       email: 'invitee@example.test',
