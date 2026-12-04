@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@op/sense/Select';
+import { cn } from '@op/sense/lib/utils';
 import { useId, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
@@ -60,13 +61,16 @@ const NAME_PLACEHOLDER: Record<RubricFieldType, TranslationKey> = {
 /** What a field asks and how it is scored, then its description. */
 export function RubricFieldBasics({
   criterion,
+  isTypeFixed = false,
   onLabelChange,
   onTypeChange,
   onDescriptionChange,
 }: {
   criterion: CriterionView;
+  /** The answers are fixed, as on the recommendation, so there is no type to pick. */
+  isTypeFixed?: boolean;
   onLabelChange: (label: string) => void;
-  onTypeChange: (type: RubricCriterionType) => void;
+  onTypeChange?: (type: RubricCriterionType) => void;
   onDescriptionChange: (description: string) => void;
 }) {
   const t = useTranslations();
@@ -97,7 +101,12 @@ export function RubricFieldBasics({
   return (
     <>
       <div className="grid gap-2.5 sm:grid-cols-3">
-        <Field className="min-w-0 sm:col-span-2">
+        <Field
+          className={cn(
+            'min-w-0',
+            isTypeFixed ? 'sm:col-span-3' : 'sm:col-span-2',
+          )}
+        >
           <FieldLabel htmlFor={`${id}-name`}>
             {t('decisions.processBuilder.fieldNameLabel')}
           </FieldLabel>
@@ -112,32 +121,34 @@ export function RubricFieldBasics({
             onChange={(event) => onLabelChange(event.target.value)}
           />
         </Field>
-        <Field className="min-w-0">
-          <FieldLabel htmlFor={`${id}-type`}>
-            {t('decisions.processAdmin.rubricScoredBy')}
-          </FieldLabel>
-          <Select
-            value={type}
-            items={typeNames}
-            onValueChange={(value) => {
-              const next = RUBRIC_TYPES.find((option) => option === value);
-              if (next) {
-                onTypeChange(next);
-              }
-            }}
-          >
-            <SelectTrigger id={`${id}-type`} className="w-full bg-background">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {typeOptions.map((option) => (
-                <SelectItem key={option} value={option}>
-                  {typeNames[option]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        {isTypeFixed ? null : (
+          <Field className="min-w-0">
+            <FieldLabel htmlFor={`${id}-type`}>
+              {t('decisions.processAdmin.rubricScoredBy')}
+            </FieldLabel>
+            <Select
+              value={type}
+              items={typeNames}
+              onValueChange={(value) => {
+                const next = RUBRIC_TYPES.find((option) => option === value);
+                if (next) {
+                  onTypeChange?.(next);
+                }
+              }}
+            >
+              <SelectTrigger id={`${id}-type`} className="w-full bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {typeOptions.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {typeNames[option]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
       </div>
       {showsDescription ? (
         <Field>

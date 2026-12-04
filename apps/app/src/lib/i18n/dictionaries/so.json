@@ -2285,6 +2285,8 @@
       "rubricTypeYesNo": "Haa / Maya",
       "rubricTypeSingleSelect": "Doorasho badan",
       "rubricTypeLongText": "Qoraal",
+      "rubricTypeRecommendation": "Talo-bixin",
+      "rubricFieldPinned": "Had iyo jeer ugu dambeeya",
       "rubricNamePlaceholderScored": "tusaale: Intee buu suurtogal yahay?",
       "rubricNamePlaceholderYesNo": "tusaale: Ma buuxinayaa shuruudaha u-qalmitaanka?",
       "rubricNamePlaceholderSingleSelect": "tusaale: Mudnaanta noocee ah buu u adeegayaa?",

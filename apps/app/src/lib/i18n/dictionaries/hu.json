@@ -2285,6 +2285,8 @@
       "rubricTypeYesNo": "Igen / Nem",
       "rubricTypeSingleSelect": "Feleletválasztós",
       "rubricTypeLongText": "Szöveg",
+      "rubricTypeRecommendation": "Ajánlás",
+      "rubricFieldPinned": "Mindig az utolsó",
       "rubricNamePlaceholderScored": "pl. Mennyire megvalósítható?",
       "rubricNamePlaceholderYesNo": "pl. Megfelel a jogosultsági feltételeknek?",
       "rubricNamePlaceholderSingleSelect": "pl. Melyik prioritást szolgálja?",
