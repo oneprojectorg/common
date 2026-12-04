@@ -174,6 +174,7 @@ export function Sortable<T extends SortableItem>({
   getItemLabel,
   'aria-label': ariaLabel = 'Sortable list',
   renderDropIndicator,
+  accessibility,
 }: SortableProps<T>) {
   const reducedMotion = usePrefersReducedMotion();
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
@@ -213,8 +214,10 @@ export function Sortable<T extends SortableItem>({
       const newIndex = items.findIndex(
         (item) => String(item.id) === String(over.id),
       );
-      const newItems = arrayMove(items, oldIndex, newIndex);
-      onChange(newItems);
+      const moved = items[oldIndex];
+      if (moved && newIndex !== -1) {
+        onChange(arrayMove(items, oldIndex, newIndex), moved);
+      }
     }
 
     setActiveId(null);
@@ -231,6 +234,7 @@ export function Sortable<T extends SortableItem>({
   return (
     <DndContext
       id={dndContextId}
+      accessibility={accessibility}
       sensors={sensors}
       collisionDetection={closestCenter}
       onDragStart={handleDragStart}

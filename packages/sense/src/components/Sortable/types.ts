@@ -1,4 +1,7 @@
+import type { Announcements, ScreenReaderInstructions } from '@dnd-kit/core';
 import type { ReactNode } from 'react';
+
+export type { Announcements, ScreenReaderInstructions };
 
 export interface SortableItem {
   id: string | number;
@@ -33,8 +36,8 @@ export interface DropIndicatorProps<T extends SortableItem> {
 export interface SortableProps<T extends SortableItem> {
   /** Array of items to render and reorder */
   items: T[];
-  /** Callback when items are reordered */
-  onChange: (items: T[]) => void;
+  /** Callback when items are reordered, with the item that was dragged */
+  onChange: (items: T[], moved: T) => void;
   /** How drag is triggered: 'handle' requires a drag handle, 'item' makes entire item draggable */
   dragTrigger?: 'handle' | 'item';
   /** Render function for each item */
@@ -49,6 +52,11 @@ export interface SortableProps<T extends SortableItem> {
   getItemLabel?: (item: T) => string;
   /** Accessible label for the list */
   'aria-label'?: string;
+  /** Screen reader copy; dnd-kit's defaults are English and read item ids. */
+  accessibility?: {
+    announcements?: Announcements;
+    screenReaderInstructions?: ScreenReaderInstructions;
+  };
   /**
    * Component to render as the drop indicator while dragging.
    * Receives the item being dragged and a children prop containing the item content
