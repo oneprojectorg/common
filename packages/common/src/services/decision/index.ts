@@ -213,6 +213,9 @@ export * from './utils/phaseSettings';
 // Phase-order navigation
 export * from './utils/phaseOrder';
 
+// Phase reordering and date reflow
+export * from './utils/phaseReorder';
+
 // Phase-scoped template resolution
 export * from './utils/phaseTemplates';
 

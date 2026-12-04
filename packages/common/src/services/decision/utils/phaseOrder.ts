@@ -14,6 +14,48 @@ export const CURRENT_PHASE_UNDELETABLE = 'The current phase cannot be deleted';
 export const CURRENT_PHASE_MISSING =
   'The current phase is missing, so phases cannot be added, removed or reordered';
 
+/**
+ * Whether a new order keeps every phase up to the current one in place.
+ * Nothing has started without a current phase, so any order keeps them.
+ */
+export function getStartedPhasesChange({
+  before,
+  after,
+  currentPhaseId,
+}: {
+  before: readonly string[];
+  after: readonly string[];
+  currentPhaseId: string | null;
+}): 'kept' | 'changed' | 'currentPhaseMissing' {
+  if (currentPhaseId === null || isOrderKept({ before, after })) {
+    return 'kept';
+  }
+
+  const currentIndex = before.indexOf(currentPhaseId);
+  if (currentIndex === -1) {
+    return 'currentPhaseMissing';
+  }
+
+  return before
+    .slice(0, currentIndex + 1)
+    .every((phaseId, index) => after[index] === phaseId)
+    ? 'kept'
+    : 'changed';
+}
+
+function isOrderKept({
+  before,
+  after,
+}: {
+  before: readonly string[];
+  after: readonly string[];
+}): boolean {
+  return (
+    before.length === after.length &&
+    before.every((phaseId, index) => after[index] === phaseId)
+  );
+}
+
 export interface PhaseSource<Phase extends { phaseId: string }> {
   phases?: readonly Phase[];
 }
