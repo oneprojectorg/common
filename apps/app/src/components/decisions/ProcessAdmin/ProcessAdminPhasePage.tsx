@@ -38,6 +38,7 @@ import {
   type PhaseDeleteBlock,
   getAdminPhaseKind,
   getPhaseDeleteBlock,
+  isPastPhase,
 } from './adminPhaseKind';
 import { isPhaseFormInUse } from './isPhaseFormInUse';
 import { getProcessAdminStatus } from './processAdminStatus';
@@ -150,7 +151,12 @@ function ProcessAdminPhasePageSuspense({
           isCurrentPhase={
             adminStatus === 'live' && phase.phaseId === currentStateId
           }
-          isLocked={isPastPhase({ isDraft, currentStateId, phases, index })}
+          isLocked={isPastPhase({
+            status: adminStatus,
+            currentStateId,
+            phases,
+            index,
+          })}
           isFormInUse={isPhaseFormInUse({
             isDraft,
             isCurrentState: phase.phaseId === currentStateId,
@@ -568,25 +574,4 @@ function PhaseSettingsColumn({ children }: { children: ReactNode }) {
       {children}
     </div>
   );
-}
-
-function isPastPhase({
-  isDraft,
-  currentStateId,
-  phases,
-  index,
-}: {
-  isDraft: boolean;
-  currentStateId: string | null | undefined;
-  phases: DecisionPhase[];
-  index: number;
-}): boolean {
-  if (isDraft || !currentStateId) {
-    return false;
-  }
-  const currentIndex = phases.findIndex(
-    (candidate) => candidate.phaseId === currentStateId,
-  );
-  // A current phase missing from the list locks every phase.
-  return currentIndex === -1 || index < currentIndex;
 }
