@@ -15,7 +15,10 @@ import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRoles
 
 /**
  * Accept a proposal invite and ensure the user is also added as a Member
- * of the parent decision process
+ * of the parent decision process.
+ *
+ * `joinedDecisionProfileId` is the decision's profile when this call made the
+ * user a member of it, and null when they already were one.
  */
 export const acceptProposalInvite = async ({
   profileId: proposalProfileId,
@@ -196,5 +199,5 @@ export const acceptProposalInvite = async ({
     });
   }
 
-  return { profileUser };
+  return { profileUser, joinedDecisionProfileId: decisionProfileIdToAdd };
 };
