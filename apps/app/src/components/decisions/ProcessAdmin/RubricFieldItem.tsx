@@ -36,7 +36,8 @@ export function RubricFieldItem({
   /** The row's name: the field's label, or a fallback while it has none. */
   label: string;
   isRequired: boolean;
-  controls: SortableItemControls;
+  /** From the list's Sortable; a pinned row has none, and shows a lock in the handle's place. */
+  controls?: SortableItemControls;
   errors: TranslationKey[];
   isNew: boolean;
   onNewComplete: () => void;
@@ -77,13 +78,22 @@ export function RubricFieldItem({
       )}
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 ps-4">
-        <DragHandle
-          {...controls.dragHandleProps}
-          aria-label={t('decisions.processBuilder.dragFieldLabel', {
-            field: label,
-          })}
-          className="size-6 self-center p-0 text-muted-foreground"
-        />
+        {controls ? (
+          <DragHandle
+            {...controls.dragHandleProps}
+            aria-label={t('decisions.processBuilder.dragFieldLabel', {
+              field: label,
+            })}
+            className="size-6 self-center p-0 text-muted-foreground"
+          />
+        ) : (
+          <span className="flex size-6 items-center justify-center self-center text-muted-foreground">
+            <LuLock className="size-4" aria-hidden />
+            <span className="sr-only">
+              {t('decisions.processAdmin.rubricFieldPinned')}
+            </span>
+          </span>
+        )}
         <AccordionTrigger className="items-center gap-3 py-4 pe-4 hover:no-underline">
           <RubricFieldLabel label={label} isRequired={isRequired} />
         </AccordionTrigger>

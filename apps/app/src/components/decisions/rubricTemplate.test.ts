@@ -553,6 +553,7 @@ describe('reorderCriteria', () => {
         'long_text',
         'Legacy',
       ),
+      'Overall',
     );
 
     const reordered = reorderCriteria(template, ['b', 'a']);

@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
 import { cn } from '@op/sense/lib/utils';
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { IconType } from 'react-icons';
 import {
   LuCircleCheck,
@@ -38,11 +38,14 @@ export function RubricAddFieldMenu({
   ref,
   isPrimary = false,
   onAdd,
+  children,
 }: {
   ref: Ref<HTMLButtonElement>;
   /** The one way in from an empty form is filled; under a list it is outlined. */
   isPrimary?: boolean;
   onAdd: (type: RubricFieldType) => void;
+  /** Items after the types. */
+  children?: ReactNode;
 }) {
   const t = useTranslations();
 
@@ -70,6 +73,7 @@ export function RubricAddFieldMenu({
             </DropdownMenuItem>
           );
         })}
+        {children}
       </DropdownMenuContent>
     </DropdownMenu>
   );
