@@ -94,7 +94,6 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       /** The writes the server refuses, and the status it refuses them with. */
       failing: WriteName[];
       failureStatus: number;
-      removing: string | null;
     } = {
       phases: [],
       status: 'draft',
@@ -116,7 +115,6 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       writes: [],
       failing: [],
       failureStatus: 500,
-      removing: null,
     };
 
     /** A failed call, as the tRPC client reports it. */
@@ -195,9 +193,34 @@ type AssignmentsData = {
 };
 
 vi.mock('@op/api/client', async () => {
-  const { useSyncExternalStore } = await import('react');
+  const { useRef, useState, useSyncExternalStore } = await import('react');
   const useServerData = () =>
     useSyncExternalStore(server.subscribe, server.getVersion);
+  /** One invitee row's write: pending per caller, answering through the callbacks of the caller's last render. */
+  const useRowWrite = (
+    name: 'resend' | 'remove',
+    hook: { onSuccess: () => void; onError: (error: Error) => void },
+  ) => {
+    const [isPending, setPending] = useState(false);
+    const latest = useRef(hook);
+    latest.current = hook;
+
+    return {
+      isPending,
+      mutate: (input: InviteeRef) => {
+        setPending(true);
+        server.receive(name, input, () => {
+          setPending(false);
+          const error = server.fail(name);
+          if (error) {
+            latest.current.onError(error);
+          } else {
+            latest.current.onSuccess();
+          }
+        });
+      },
+    };
+  };
   const readInvitees = (phaseId: string): InviteeList => ({
     items: query.invitees[phaseId] ?? [],
   });
@@ -387,44 +410,16 @@ vi.mock('@op/api/client', async () => {
           }),
         },
         resendPhaseInvite: {
-          useMutation: (hook: { onError: (error: Error) => void }) => ({
-            mutate: (input: InviteeRef, callbacks: { onSuccess: () => void }) =>
-              server.receive('resend', input, () => {
-                const error = server.fail('resend');
-                if (error) {
-                  hook.onError(error);
-                } else {
-                  callbacks.onSuccess();
-                }
-              }),
-          }),
+          useMutation: (hook: {
+            onSuccess: () => void;
+            onError: (error: Error) => void;
+          }) => useRowWrite('resend', hook),
         },
         removePhaseInvitee: {
           useMutation: (hook: {
-            onSuccess: (result: undefined, input: InviteeRef) => void;
+            onSuccess: () => void;
             onError: (error: Error) => void;
-          }) => ({
-            isPending: query.removing !== null,
-            variables: { profileUserId: query.removing },
-            mutate: (
-              input: InviteeRef,
-              callbacks: { onSuccess: () => void },
-            ) => {
-              query.removing = input.profileUserId;
-              server.changed();
-              server.receive('remove', input, () => {
-                query.removing = null;
-                const error = server.fail('remove');
-                if (error) {
-                  hook.onError(error);
-                  server.changed();
-                } else {
-                  hook.onSuccess(undefined, input);
-                  callbacks.onSuccess();
-                }
-              });
-            },
-          }),
+          }) => useRowWrite('remove', hook),
         },
         copyPhaseInvitees: {
           useMutation: (hook: { onError: (error: Error) => void }) => ({
@@ -522,7 +517,6 @@ afterEach(() => {
   query.writes = [];
   query.failing = [];
   query.failureStatus = 500;
-  query.removing = null;
   server.unanswered = [];
   query.status = 'draft';
   query.currentStateId = null;
@@ -2505,6 +2499,10 @@ describe('ProcessAdminPhasePage people tab', () => {
       name: 'Search people on Common, or type an email address',
     });
 
+  /** The words of the last toast, which the page passes as rich text. */
+  const toastText = (shown: typeof toast.success) =>
+    render(<>{shown.mock.lastCall?.[0]}</>).container.textContent;
+
   const row = (index: number) => {
     const item = screen.getAllByRole('listitem')[index];
     if (!item) {
@@ -2925,14 +2923,49 @@ describe('ProcessAdminPhasePage people tab', () => {
         input: { phaseId: 'row-vote', profileUserId: 'pu-alan@example.org' },
       },
     ]);
-    expect(screen.queryByText('was sent again.', { exact: false })).toBeNull();
+    expect(toast.success).not.toHaveBeenCalled();
 
     await settleWrites();
 
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(toastText(toast.success)).toBe(
+      'The invite to alan@example.org was sent again.',
+    );
+  });
+
+  it('sends one resend when it is asked for again before the server answers', async () => {
+    seedInvitees('row-vote');
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    const actions = () =>
+      screen.getByRole('button', { name: 'Actions for alan@example.org' });
+
+    fireEvent.click(actions());
+    const resend = screen.getByRole('menuitem', { name: 'Resend invite' });
+    fireEvent.click(resend);
+    // The first click closes the menu; a second one that still lands is ignored.
+    fireEvent.click(resend);
+    fireEvent.click(actions());
+
     expect(
-      screen.getByText('was sent again.', { exact: false }).textContent,
-    ).toBe('The invite to alan@example.org was sent again.');
-    expect(toast.success).not.toHaveBeenCalled();
+      screen
+        .getByRole('menuitem', { name: 'Resend invite' })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Resend invite' }));
+    expect(query.writes).toHaveLength(1);
+
+    await settleWrites();
+
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(
+      screen
+        .getByRole('menuitem', { name: 'Resend invite' })
+        .getAttribute('aria-disabled'),
+    ).not.toBe('true');
   });
 
   it('says a resend failed and claims nothing was sent', async () => {
@@ -2953,7 +2986,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(toast.error).toHaveBeenCalledWith(
       'The invite was not sent. Try again.',
     );
-    expect(screen.queryByText('was sent again.', { exact: false })).toBeNull();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('offers no resend while the process is a draft', () => {
@@ -2993,8 +3026,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(
       screen
         .getByRole('button', { name: 'Actions for grace@example.org' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
     expect(
       screen.queryByText('was removed from the list.', { exact: false }),
     ).toBeNull();
@@ -3046,6 +3079,16 @@ describe('ProcessAdminPhasePage people tab', () => {
       screen.getByRole('button', { name: 'Actions for grace@example.org' }),
     );
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    const actions = () =>
+      screen.getByRole('button', { name: 'Actions for grace@example.org' });
+
+    // A natively disabled button drops focus in a browser; jsdom would keep it and hide that.
+    expect(actions().hasAttribute('disabled')).toBe(false);
+    expect(actions().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(actions());
+    expect(screen.queryByRole('menuitem', { name: 'Remove' })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(actions()));
+
     await settleWrites();
 
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
@@ -3053,9 +3096,106 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(
       screen.queryByText('was removed from the list.', { exact: false }),
     ).toBeNull();
+    expect(actions().getAttribute('aria-disabled')).not.toBe('true');
+    expect(document.activeElement).toBe(actions());
+  });
+
+  it('removes two people asked for in quick succession, sends each once and says so for both', async () => {
+    seedInvitees('row-vote');
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    const actions = (email: string) =>
+      screen.getByRole('button', { name: `Actions for ${email}` });
+    const status = () =>
+      screen.getByText('was removed from the list.', { exact: false });
+
+    fireEvent.click(actions('grace@example.org'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    fireEvent.click(actions('alan@example.org'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+
+    expect(actions('grace@example.org').getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    expect(actions('alan@example.org').getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+    // A row waiting for the server opens no menu to remove it again.
+    fireEvent.click(actions('grace@example.org'));
+    expect(screen.queryByRole('menuitem', { name: 'Remove' })).toBeNull();
+    expect(query.writes.map((write) => write.input)).toEqual([
+      { phaseId: 'row-vote', profileUserId: 'pu-grace@example.org' },
+      { phaseId: 'row-vote', profileUserId: 'pu-alan@example.org' },
+    ]);
+
+    const [answerFirst, answerSecond] = server.unanswered.splice(0);
+    await act(async () => answerFirst?.());
+
+    expect(status().textContent).toBe(
+      'grace@example.org was removed from the list.',
+    );
+    const firstAnnouncement = status();
+
+    await act(async () => answerSecond?.());
+
+    expect(status().textContent).toBe(
+      'alan@example.org was removed from the list.',
+    );
+    // A new node each time, so a screen reader reads a status that repeats the last one.
+    expect(status()).not.toBe(firstAnnouncement);
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Add people' }),
+      ),
+    );
+  });
+
+  it('reads the list to a screen reader only through its status line', () => {
+    seedInvitees('row-vote');
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    const list = screen.getByRole('list');
+    const group = screen.getByRole('group', { name: 'Voters' });
+
+    expect(group.contains(list)).toBe(true);
+    expect(list.closest('[aria-live]')).toBeNull();
+    expect(group.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('adds nobody until the server has saved invite only', async () => {
+    seedInvitees('row-review');
+    query.phases = [inviteOnlyReview, vote];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(inviteOnlySwitch());
+    openPeople('Voters');
+
+    expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
     expect(
       screen
-        .getByRole('button', { name: 'Actions for grace@example.org' })
+        .getByRole('button', { name: 'Add people' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(
+      screen
+        .getByRole('button', { name: 'Copy from another phase' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+
+    await settleWrites();
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Add people' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
+    expect(
+      screen
+        .getByRole('button', { name: 'Copy from another phase' })
         .hasAttribute('disabled'),
     ).toBe(false);
   });

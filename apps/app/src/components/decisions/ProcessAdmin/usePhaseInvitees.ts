@@ -15,10 +15,6 @@ export type PhaseInviteOnlyState = ReturnType<typeof usePhaseInviteOnly>;
 
 export type PhaseInviteesState = ReturnType<typeof usePhaseInvitees>;
 
-interface WriteCallbacks {
-  onSuccess: () => void;
-}
-
 /** Whether the server refused an address because no account uses it; the client types `error.data` as `object`. */
 export const isNoAccountError = (error: unknown) =>
   isTRPCClientError(error) &&
@@ -54,6 +50,8 @@ export function usePhaseInviteOnly({
 
   return {
     isInviteOnly: rowId !== null && (requested ?? phase.inviteOnly ?? false),
+    /** A switch is waiting for the server, so the flag shown is not confirmed yet. */
+    isSaving: requested !== null,
     setInviteOnly: (inviteOnly: boolean) => {
       if (rowId === null) {
         return;
@@ -71,14 +69,9 @@ export function usePhaseInviteOnly({
 /** The invitees of a saved phase and the writes to its list. Suspends on the list. `phaseId` is the phase's row id. */
 export function usePhaseInvitees(phaseId: string) {
   const t = useTranslations('decisions.processAdmin');
-  const utils = trpc.useUtils();
   const [{ items: invitees }] =
     trpc.decision.listPhaseInvitees.useSuspenseQuery({ phaseId });
-  const setInvitees = (change: (current: PhaseInvitee[]) => PhaseInvitee[]) =>
-    utils.decision.listPhaseInvitees.setData(
-      { phaseId },
-      (current) => current && { ...current, items: change(current.items) },
-    );
+  const setInvitees = useSetPhaseInvitees(phaseId);
 
   const add = trpc.decision.addPhaseInvitee.useMutation({
     // Shown before the channel refresh lands, so the picker stops offering the address at once.
@@ -96,25 +89,6 @@ export function usePhaseInvitees(phaseId: string) {
       }
     },
   });
-  const resendInvite = trpc.decision.resendPhaseInvite.useMutation({
-    onError: (error) => {
-      logger.error('Phase invite resend failed', { error });
-      toast.error(t('resendInviteError'));
-    },
-  });
-  const removeInvitee = trpc.decision.removePhaseInvitee.useMutation({
-    // Gone before the channel refresh lands, so focus can move off the row at once.
-    onSuccess: (_, removed) =>
-      setInvitees((current) =>
-        current.filter(
-          (invitee) => invitee.profileUserId !== removed.profileUserId,
-        ),
-      ),
-    onError: (error) => {
-      logger.error('Phase invitee removal failed', { error });
-      toast.error(t('saveError'));
-    },
-  });
   const copy = trpc.decision.copyPhaseInvitees.useMutation({
     onError: (error) => {
       logger.error('Phase invitee copy failed', { error });
@@ -126,19 +100,66 @@ export function usePhaseInvitees(phaseId: string) {
     invitees,
     /** Rejects with the server's error. */
     invite: (email: string) => add.mutateAsync({ phaseId, email }),
-    resend: (profileUserId: string, callbacks: WriteCallbacks) =>
-      resendInvite.mutate({ phaseId, profileUserId }, callbacks),
-    remove: (profileUserId: string, callbacks: WriteCallbacks) =>
-      removeInvitee.mutate({ phaseId, profileUserId }, callbacks),
-    /** The invitee a removal in flight is taking off the list. */
-    removingId: removeInvitee.isPending
-      ? removeInvitee.variables.profileUserId
-      : null,
     copyFrom: (
       sourcePhaseId: string,
       callbacks: { onSuccess: (copied: { addedCount: number }) => void },
     ) => copy.mutate({ phaseId, sourcePhaseId }, callbacks),
     isCopying: copy.isPending,
+  };
+}
+
+/**
+ * The writes to one invitee. Each row holds its own, so two rows can wait for the server at once, and
+ * a write in flight ignores a second request. The callbacks run even when the row has left the list.
+ */
+export function usePhaseInviteeWrites({
+  phaseId,
+  profileUserId,
+  onResent,
+  onRemoved,
+}: {
+  /** The phase's row id. */
+  phaseId: string;
+  profileUserId: string;
+  onResent: () => void;
+  onRemoved: () => void;
+}) {
+  const t = useTranslations('decisions.processAdmin');
+  const setInvitees = useSetPhaseInvitees(phaseId);
+  const resendInvite = trpc.decision.resendPhaseInvite.useMutation({
+    onSuccess: onResent,
+    onError: (error) => {
+      logger.error('Phase invite resend failed', { error });
+      toast.error(t('resendInviteError'));
+    },
+  });
+  const removeInvitee = trpc.decision.removePhaseInvitee.useMutation({
+    onSuccess: () => {
+      // Gone before the channel refresh lands, so focus can move off the row at once.
+      setInvitees((current) =>
+        current.filter((invitee) => invitee.profileUserId !== profileUserId),
+      );
+      onRemoved();
+    },
+    onError: (error) => {
+      logger.error('Phase invitee removal failed', { error });
+      toast.error(t('saveError'));
+    },
+  });
+
+  return {
+    resend: () => {
+      if (!resendInvite.isPending) {
+        resendInvite.mutate({ phaseId, profileUserId });
+      }
+    },
+    isResending: resendInvite.isPending,
+    remove: () => {
+      if (!removeInvitee.isPending) {
+        removeInvitee.mutate({ phaseId, profileUserId });
+      }
+    },
+    isRemoving: removeInvitee.isPending,
   };
 }
 
@@ -158,4 +179,14 @@ export function usePhaseInviteeCounts(phaseIds: string[]): number[] {
   );
 
   return lists.map((list) => list.items.length);
+}
+
+function useSetPhaseInvitees(phaseId: string) {
+  const utils = trpc.useUtils();
+
+  return (change: (current: PhaseInvitee[]) => PhaseInvitee[]) =>
+    utils.decision.listPhaseInvitees.setData(
+      { phaseId },
+      (current) => current && { ...current, items: change(current.items) },
+    );
 }
