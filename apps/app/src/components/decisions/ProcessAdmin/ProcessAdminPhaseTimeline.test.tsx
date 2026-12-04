@@ -25,6 +25,27 @@ vi.mock('@/hooks/useForesight', () => ({
   useForesight: () => ({ elementRef: { current: null } }),
 }));
 
+// The form each phase resolves to on the server, by phase key.
+const forms = vi.hoisted(() => ({ byPhaseId: {} as Record<string, object> }));
+vi.mock('@op/api/client', () => ({
+  trpc: {
+    useSuspenseQueries: (build: (t: FormQueries) => { phaseId: string }[]) => [
+      build({ decision: { getPhaseFormSchemas: (input) => input } }).map(
+        ({ phaseId }) => {
+          const schema = forms.byPhaseId[phaseId];
+          return { formSchemas: schema ? [{ schema }] : [] };
+        },
+      ),
+    ],
+  },
+}));
+
+type FormQueries = {
+  decision: {
+    getPhaseFormSchemas: (input: { phaseId: string }) => { phaseId: string };
+  };
+};
+
 const SLUG = 'community-fund';
 
 const submit = {
@@ -58,25 +79,36 @@ const vote = {
 const editorHref = (phaseSlug: string) =>
   `/en/decisions/${SLUG}/manage/phase/${phaseSlug}`;
 
-const templates = {
-  proposalTemplate: { type: 'object', properties: { summary: {} } },
+const validForm = {
+  type: 'object',
+  required: ['title'],
+  properties: {
+    title: { type: 'string', title: 'Title', 'x-format': 'short-text' },
+    summary: { type: 'string', title: 'Summary', 'x-format': 'long-text' },
+  },
 };
 
-const renderTimeline = (
-  props: Partial<ComponentProps<typeof ProcessAdminPhaseTimeline>>,
-) =>
-  render(
+const renderTimeline = ({
+  formsByPhaseId = { submit: validForm },
+  ...props
+}: Partial<ComponentProps<typeof ProcessAdminPhaseTimeline>> & {
+  formsByPhaseId?: Record<string, object>;
+}) => {
+  forms.byPhaseId = formsByPhaseId;
+  return render(
     <NextIntlClientProvider locale="en" messages={en}>
       <ProcessAdminPhaseTimeline
         slug={SLUG}
         phases={[submit, vote]}
+        processInstanceId="instance-1"
         currentStateId={null}
         hasStarted
-        templates={templates}
+        templates={{}}
         {...props}
       />
     </NextIntlClientProvider>,
   );
+};
 
 afterEach(cleanup);
 
@@ -176,15 +208,31 @@ describe('ProcessAdminPhaseTimeline', () => {
     expect(screen.getByText('People decide between them')).toBeTruthy();
   });
 
-  it('asks for setup on a collecting phase with no form of its own or from the decision', () => {
-    renderTimeline({ templates: {} });
+  it('asks for setup on a collecting phase with no form', () => {
+    renderTimeline({ formsByPhaseId: {} });
 
     expect(screen.getByRole('link', { name: 'Set up Submit' })).toBeTruthy();
     expect(screen.getByText('People send in proposals')).toBeTruthy();
   });
 
+  it('asks for setup on a collecting phase whose form has a field the editor flags', () => {
+    renderTimeline({
+      formsByPhaseId: {
+        submit: {
+          ...validForm,
+          properties: {
+            ...validForm.properties,
+            pick: { type: 'string', title: 'Pick one', 'x-format': 'dropdown' },
+          },
+        },
+      },
+    });
+
+    expect(screen.getByRole('link', { name: 'Set up Submit' })).toBeTruthy();
+  });
+
   it('never asks the current phase for setup', () => {
-    renderTimeline({ currentStateId: 'submit', templates: {} });
+    renderTimeline({ currentStateId: 'submit', formsByPhaseId: {} });
 
     expect(screen.queryByRole('link', { name: /^Set up/ })).toBeNull();
   });
@@ -193,7 +241,7 @@ describe('ProcessAdminPhaseTimeline', () => {
     renderTimeline({
       currentStateId: 'vote',
       phases: [submit, { ...vote, endDate: undefined }],
-      templates: {},
+      formsByPhaseId: {},
     });
 
     expect(screen.queryByRole('link', { name: 'Set up Submit' })).toBeNull();
@@ -219,7 +267,7 @@ describe('ProcessAdminPhaseTimeline', () => {
   it('gives a phase with no row yet no editor link, even when it needs setup', () => {
     renderTimeline({
       isEditing: true,
-      templates: {},
+      formsByPhaseId: {},
       phases: [submit, vote].map((phase) => ({
         ...phase,
         id: null,

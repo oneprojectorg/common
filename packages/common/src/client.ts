@@ -79,6 +79,11 @@ export {
 } from './services/decision/utils/phaseTemplates';
 export { isPhaseReady } from './services/decision/utils/phaseReadiness';
 export {
+  type ProposalFieldIssue,
+  getProposalFieldIssues,
+  isProposalFormValid,
+} from './services/decision/utils/proposalFormValidity';
+export {
   attachmentSchema,
   documentContentSchema,
   proposalAccessSchema,

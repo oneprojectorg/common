@@ -1,26 +1,45 @@
 'use client';
 
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
-import { isPhaseReady } from '@op/common/client';
+import { type ProposalTemplateSchema, isPhaseReady } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
-import { useId, useState } from 'react';
+import { Suspense, useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { ProcessAdminLaunchDialog } from './ProcessAdminLaunchDialog';
+import { usePhaseProposalForms } from './usePhaseProposalForms';
 
-export function ProcessAdminLaunchButton({
-  slug,
-  instance,
-}: {
+type LaunchButtonProps = {
   slug: string;
   instance: ProcessInstanceWithPhases;
-}) {
+};
+
+export function ProcessAdminLaunchButton(props: LaunchButtonProps) {
+  const t = useTranslations('decisions.processAdmin');
+  // Launch stays off until the first phase's form is known to be valid.
+  const unavailable = <Button disabled>{t('launchAction')}</Button>;
+
+  return (
+    <APIErrorBoundary fallbacks={{ default: () => unavailable }}>
+      <Suspense fallback={unavailable}>
+        <LaunchButtonSuspense {...props} />
+      </Suspense>
+    </APIErrorBoundary>
+  );
+}
+
+function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
   const t = useTranslations('decisions.processAdmin');
   const hintId = useId();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const blocker = getLaunchBlocker(instance);
+  const proposalForms = usePhaseProposalForms({
+    processInstanceId: instance.id,
+    phases: instance.phases.slice(0, 1),
+  });
+  const blocker = getLaunchBlocker(instance, proposalForms);
   const hint = blocker === null ? null : t(blocker);
 
   if (hint !== null && isDialogOpen) {
@@ -62,20 +81,21 @@ export function ProcessAdminLaunchButton({
   );
 }
 
-function getLaunchBlocker({
-  phases,
-  instanceData,
-}: ProcessInstanceWithPhases):
-  | 'launchBlockedNoPhases'
-  | 'launchBlockedFirstPhase'
-  | null {
+function getLaunchBlocker(
+  { phases, instanceData }: ProcessInstanceWithPhases,
+  proposalForms: ReadonlyMap<string, ProposalTemplateSchema | null>,
+): 'launchBlockedNoPhases' | 'launchBlockedFirstPhase' | null {
   const [firstPhase] = phases;
 
   if (!firstPhase) {
     return 'launchBlockedNoPhases';
   }
 
-  return isPhaseReady({ phase: firstPhase, decision: instanceData })
+  return isPhaseReady({
+    phase: firstPhase,
+    decision: instanceData,
+    proposalForm: proposalForms.get(firstPhase.phaseId),
+  })
     ? null
     : 'launchBlockedFirstPhase';
 }

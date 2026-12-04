@@ -339,6 +339,7 @@ function ProcessAdminPhaseRail({
         <ProcessAdminPhaseTimeline
           slug={slug}
           phases={phases}
+          processInstanceId={instanceId}
           currentStateId={currentStateId}
           templates={templates}
           hasStarted={isOpen}

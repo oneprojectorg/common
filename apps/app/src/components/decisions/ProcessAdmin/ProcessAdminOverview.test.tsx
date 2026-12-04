@@ -34,11 +34,14 @@ const {
     resources: unknown[];
     userProfiles: { id: string; name: string }[];
     error: Error | null;
+    // The form each phase resolves to on the server, by phase key.
+    forms: Record<string, object>;
   } = {
     decisionProfile: null,
     resources: [],
     userProfiles: [],
     error: null,
+    forms: {},
   };
 
   const listeners = new Set<() => void>();
@@ -131,12 +134,35 @@ const {
   };
 });
 
+type FormQueries = {
+  decision: {
+    getPhaseFormSchemas: (input: { phaseId: string }) => { phaseId: string };
+  };
+};
+
+const validForm = {
+  type: 'object',
+  required: ['title'],
+  properties: {
+    title: { type: 'string', title: 'Title', 'x-format': 'short-text' },
+    summary: { type: 'string', title: 'Summary', 'x-format': 'long-text' },
+  },
+};
+
 const refresh = vi.hoisted(() => vi.fn());
 const replace = vi.hoisted(() => vi.fn());
 
 vi.mock('@op/api/client', () => ({
   trpc: {
     useUtils: () => ({ decision: { getDecisionBySlug: utils } }),
+    useSuspenseQueries: (build: (t: FormQueries) => { phaseId: string }[]) => [
+      build({ decision: { getPhaseFormSchemas: (input) => input } }).map(
+        ({ phaseId }) => {
+          const schema = query.forms[phaseId];
+          return { formSchemas: schema ? [{ schema }] : [] };
+        },
+      ),
+    ],
     account: {
       getUserProfiles: {
         useSuspenseQuery: () => [{ items: query.userProfiles }],
@@ -333,8 +359,12 @@ const profile = ({
   },
 });
 
-const seed = (options: Parameters<typeof profile>[0]) => {
+const seed = ({
+  forms = {},
+  ...options
+}: Parameters<typeof profile>[0] & { forms?: Record<string, object> }) => {
   query.decisionProfile = profile(options);
+  query.forms = forms;
 };
 
 const overview = (isOpen = false, aboutSlot: ReactNode = null) => (
@@ -406,6 +436,7 @@ afterEach(() => {
   query.resources = [];
   query.userProfiles = [];
   query.error = null;
+  query.forms = {};
   vi.clearAllMocks();
 });
 
@@ -522,7 +553,7 @@ describe('ProcessAdminOverview', () => {
     seed({
       phases: [phase, developPhase],
       currentStateId: 'submit',
-      proposalTemplate: { type: 'object', properties: { summary: {} } },
+      forms: { develop: validForm },
     });
     renderOverview(true);
 
@@ -940,6 +971,49 @@ describe('ProcessAdminOverview', () => {
     expect(hintOf(launch)).toBe(
       'Finish setting up the first phase before launching.',
     );
+  });
+
+  it('holds the launch while the first phase collects proposals under a form that is not valid', () => {
+    const collecting = { ...phase, rules: { proposals: { submit: true } } };
+    const { required: _required, ...titleOptional } = validForm;
+    const unlabelled = {
+      ...validForm,
+      properties: {
+        ...validForm.properties,
+        summary: { type: 'string', title: ' ', 'x-format': 'long-text' },
+      },
+    };
+    const titleOnly = {
+      ...validForm,
+      properties: { title: validForm.properties.title },
+    };
+
+    for (const form of [undefined, titleOptional, unlabelled, titleOnly]) {
+      seed({
+        status: ProcessStatus.DRAFT,
+        phases: [collecting],
+        forms: form ? { submit: form } : {},
+      });
+      renderOverview();
+
+      const launch = launchButton();
+      expect(launch.getAttribute('aria-disabled')).toBe('true');
+      expect(hintOf(launch)).toBe(
+        'Finish setting up the first phase before launching.',
+      );
+      cleanup();
+    }
+  });
+
+  it("enables the launch once the first phase's form is valid", () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, rules: { proposals: { submit: true } } }],
+      forms: { submit: validForm },
+    });
+    renderOverview();
+
+    expect(launchButton().getAttribute('aria-disabled')).toBe('false');
   });
 
   it('ignores a click, Enter and Space on a held launch', async () => {
