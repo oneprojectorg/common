@@ -3,6 +3,7 @@ import {
   type PhaseRulesPreset,
   getPhaseIndex,
   getPresetRules,
+  getPreviousPhases,
   isDevelopPhase,
   isReviewPhase,
   isSubmitPhase,
@@ -174,16 +175,11 @@ function getCurrentPhaseIndex({
 }
 
 function getUnsourcedDevelopPhaseIds(phases: DecisionPhase[]): string[] {
-  let hasSubmitPhase = false;
-  const unsourced: string[] = [];
-  for (const phase of phases) {
-    if (isDevelopPhase(phase) && !hasSubmitPhase) {
-      unsourced.push(phase.phaseId);
-    }
-    if (isSubmitPhase(phase)) {
-      hasSubmitPhase = true;
-    }
-  }
-
-  return unsourced;
+  return phases
+    .filter(
+      (phase) =>
+        isDevelopPhase(phase) &&
+        !getPreviousPhases({ phases }, phase.phaseId).some(isSubmitPhase),
+    )
+    .map((phase) => phase.phaseId);
 }
