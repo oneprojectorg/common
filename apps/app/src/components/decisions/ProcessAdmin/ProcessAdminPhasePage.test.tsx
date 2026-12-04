@@ -1801,6 +1801,167 @@ describe('ProcessAdminPhasePage', () => {
     ]);
   });
 
+  describe('confirming a form change on the current phase', () => {
+    const requireGoal = () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Settings for Goal' }),
+      );
+      fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+    };
+    const updateButton = () => screen.getByRole('button', { name: 'Update' });
+    const launchWithForm = () => {
+      query.status = 'published';
+      query.currentStateId = 'review';
+      query.phaseForm = form;
+      query.phaseFormId = 'form-1';
+    };
+    const savedForm = {
+      phaseId: 'row-review',
+      data: {
+        formSchemas: [
+          { id: 'form-1', schema: { ...form, required: ['title', 'goal'] } },
+        ],
+      },
+    };
+
+    it('asks before the form changes, then saves on confirm', async () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      requireGoal();
+      fireEvent.click(updateButton());
+
+      const dialog = screen.getByRole('alertdialog', {
+        name: "Update this phase's form?",
+      });
+      expect(dialog.textContent).toContain(
+        'Any proposals already started in this phase will use the changed form.',
+      );
+      expect(query.saves).toEqual([]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Update form' }));
+
+      expect(query.saves.map((call) => call.input)).toEqual([savedForm]);
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    });
+
+    it.each(['completed', 'cancelled'])(
+      'asks on the current phase of a %s decision too',
+      (status) => {
+        launchWithForm();
+        query.status = status;
+        query.phases = [collect, vote];
+        renderPage('a1b2c3d4');
+
+        requireGoal();
+        fireEvent.click(updateButton());
+
+        expect(screen.getByRole('alertdialog')).toBeTruthy();
+        expect(query.saves).toEqual([]);
+      },
+    );
+
+    it('closes the question once the phase locks under it', async () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      const { rerender } = renderPage('a1b2c3d4');
+
+      requireGoal();
+      fireEvent.click(updateButton());
+      query.currentStateId = 'vote';
+      rerender(page('a1b2c3d4'));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(query.saves).toEqual([]);
+    });
+
+    it('keeps the edit unsaved and returns to Update on cancel', async () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      requireGoal();
+      fireEvent.click(updateButton());
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(query.saves).toEqual([]);
+      await waitFor(() => expect(document.activeElement).toBe(updateButton()));
+
+      fireEvent.click(updateButton());
+      fireEvent.click(screen.getByRole('button', { name: 'Update form' }));
+      expect(query.saves.map((call) => call.input)).toEqual([savedForm]);
+    });
+
+    it('saves a draft decision without asking', () => {
+      query.currentStateId = 'review';
+      query.phaseForm = form;
+      query.phaseFormId = 'form-1';
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      requireGoal();
+      fireEvent.click(saveButton());
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(query.saves.map((call) => call.input)).toEqual([savedForm]);
+    });
+
+    it('saves an upcoming phase without asking', () => {
+      launchWithForm();
+      const upcoming = {
+        ...collect,
+        id: 'row-next',
+        slug: 'c9d8e7f6',
+        phaseId: 'next',
+      };
+      query.phases = [collect, upcoming];
+      renderPage('c9d8e7f6');
+
+      requireGoal();
+      fireEvent.click(updateButton());
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(query.saves.map((call) => call.input)).toEqual([
+        { ...savedForm, phaseId: 'row-next' },
+      ]);
+    });
+
+    it('saves other changes to the current phase without asking', () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      rename('Submissions', 'Applications');
+      fireEvent.click(updateButton());
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(query.saves.map((call) => call.input)).toEqual([
+        { phaseId: 'row-review', name: 'Applications' },
+      ]);
+    });
+
+    it('offers no form change to confirm while the form is read-only', () => {
+      launchWithForm();
+      query.phaseFormId = null;
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      expect(
+        screen.queryByRole('button', { name: 'Settings for Goal' }),
+      ).toBeNull();
+      rename('Submissions', 'Applications');
+      fireEvent.click(updateButton());
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(query.saves.map((call) => call.input)).toEqual([
+        { phaseId: 'row-review', name: 'Applications' },
+      ]);
+    });
+  });
+
   it('holds the next save until the new form row’s id is loaded', async () => {
     let loadForm = () => {};
     utils.decision.getPhaseFormSchemas.invalidate.mockReturnValueOnce(

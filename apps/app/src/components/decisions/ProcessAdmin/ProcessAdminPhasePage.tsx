@@ -15,7 +15,7 @@ import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { usePostHog } from 'posthog-js/react';
-import { Suspense, type ReactNode, useEffect, useState } from 'react';
+import { Suspense, type ReactNode, useEffect, useRef, useState } from 'react';
 import { LuArrowLeft, LuLock } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -23,6 +23,7 @@ import { useTranslations } from '@/lib/i18n';
 import { ButtonLink } from '@/components/ButtonLink';
 
 import { type CategorySettings, hasFieldErrors } from '../proposalTemplate';
+import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhasePeopleCard } from './PhasePeopleCard';
@@ -32,6 +33,7 @@ import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
 import { ReviewAllocationCard } from './ReviewAllocationCard';
 import { getAdminPhaseKind } from './adminPhaseKind';
+import { formMayHaveProposals } from './formMayHaveProposals';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
@@ -142,6 +144,10 @@ function ProcessAdminPhasePageSuspense({
             phase.phaseId === currentStateId
           }
           isLocked={isPastPhase({ isDraft, currentStateId, phases, index })}
+          isFormInUse={formMayHaveProposals({
+            isDraft,
+            isCurrentPhase: phase.phaseId === currentStateId,
+          })}
         />
       ) : (
         <PhasePageFrame slug={slug}>
@@ -167,6 +173,7 @@ function PhaseEditor({
   isDraft,
   isCurrentPhase,
   isLocked,
+  isFormInUse,
 }: {
   slug: string;
   phase: DecisionPhase;
@@ -178,6 +185,7 @@ function PhaseEditor({
   isDraft: boolean;
   isCurrentPhase: boolean;
   isLocked: boolean;
+  isFormInUse: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
@@ -219,6 +227,20 @@ function PhaseEditor({
         : undefined,
     });
   };
+  const updateButtonRef = useRef<HTMLButtonElement>(null);
+  const [isConfirmingForm, setIsConfirmingForm] = useState(false);
+  const needsFormConfirm = isFormInUse && draft.dirtyFields.includes('form');
+  // A refresh can lock the phase or land the change while the dialog is open.
+  if (isConfirmingForm && !needsFormConfirm) {
+    setIsConfirmingForm(false);
+  }
+  const requestSave = () => {
+    if (needsFormConfirm) {
+      setIsConfirmingForm(true);
+    } else {
+      save();
+    }
+  };
   const isManualReview =
     kind === 'Review' &&
     isCurrentPhase &&
@@ -246,12 +268,19 @@ function PhaseEditor({
             {saveState}
           </p>
           <Button
+            ref={updateButtonRef}
             disabled={!draft.isDirty || isFormIncomplete}
             loading={draft.isSaving}
-            onClick={save}
+            onClick={requestSave}
           >
             {isDraft ? tShared('Save') : tShared('Update')}
           </Button>
+          <ConfirmPhaseFormChangeDialog
+            open={isConfirmingForm}
+            onOpenChange={setIsConfirmingForm}
+            onConfirm={save}
+            returnFocusRef={updateButtonRef}
+          />
         </div>
       }
     >
