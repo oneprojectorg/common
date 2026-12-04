@@ -16,8 +16,7 @@ import { LuLock, LuSettings, LuTrash2 } from 'react-icons/lu';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
-/** One field of the phase form: its row, and the editor it opens into. */
-export function AdminFieldItem({
+export function AdminFieldCard({
   id,
   label,
   isRequired,
@@ -38,7 +37,6 @@ export function AdminFieldItem({
   errors: TranslationKey[];
   isNew: boolean;
   onNewComplete: () => void;
-  /** Focus left the card, so its errors can show. */
   onBlur: () => void;
   /** What the Settings popover holds; no Settings button without it. */
   settings?: ReactNode;
@@ -47,6 +45,9 @@ export function AdminFieldItem({
 }) {
   const t = useTranslations();
   const itemRef = useRef<HTMLDivElement>(null);
+  const settingsLabel = t('decisions.processAdmin.fieldSettingsFor', {
+    field: label,
+  });
 
   useEffect(() => {
     if (isNew) {
@@ -89,7 +90,7 @@ export function AdminFieldItem({
       <AccordionContent className="flex flex-col gap-3 ps-13 pe-4 pt-3 sm:pe-10">
         {children}
         <Separator className="mt-4" />
-        <div className="mt-1 flex items-center justify-between gap-3">
+        <div className="mt-1 flex items-center gap-3">
           {settings ? (
             <Popover>
               <PopoverTrigger
@@ -98,9 +99,7 @@ export function AdminFieldItem({
                     variant="outline"
                     size="sm"
                     className="bg-background"
-                    aria-label={t('decisions.processAdmin.fieldSettingsFor', {
-                      field: label,
-                    })}
+                    aria-label={settingsLabel}
                   />
                 }
               >
@@ -110,20 +109,17 @@ export function AdminFieldItem({
               <PopoverContent
                 side="bottom"
                 align="start"
-                aria-label={t('decisions.processAdmin.fieldSettingsFor', {
-                  field: label,
-                })}
+                aria-label={settingsLabel}
                 className="w-80"
               >
                 <div className="flex flex-col gap-4">{settings}</div>
               </PopoverContent>
             </Popover>
-          ) : (
-            <span />
-          )}
+          ) : null}
           <Button
             variant="destructive"
             size="sm"
+            className="ms-auto"
             aria-label={t('decisions.processAdmin.fieldDeleteFor', {
               field: label,
             })}
@@ -148,7 +144,6 @@ export function AdminFieldItem({
   );
 }
 
-/** A field that stays as it is: the Title, or every field of a read-only form. */
 export function AdminLockedField({
   label,
   isRequired,

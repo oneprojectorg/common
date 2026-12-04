@@ -15,52 +15,42 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@op/sense/Select';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { FIELD_TYPE_REGISTRY } from '../ProcessBuilder/stepContent/template/fieldRegistry';
+import { getFieldLabelKey } from '../ProcessBuilder/stepContent/template/fieldRegistry';
 import type { FieldType, FieldView } from '../proposalTemplate';
 
 const NAME_MAX_LENGTH = 50;
 const DESCRIPTION_MAX_LENGTH = 250;
 
-/** The two decisions that make a field, its name and its type, then its description. */
 export function AdminFieldBasics({
   field,
   types,
-  disabledTypes,
+  isLocationTaken,
   onLabelChange,
   onTypeChange,
   onDescriptionChange,
 }: {
   field: FieldView;
   types: FieldType[];
-  disabledTypes: FieldType[];
+  isLocationTaken: boolean;
   onLabelChange: (label: string) => void;
   onTypeChange: (type: FieldType) => void;
   onDescriptionChange: (description: string) => void;
 }) {
   const t = useTranslations();
   const id = useId();
-  const descriptionRef = useRef<HTMLInputElement>(null);
   const [showsDescription, setShowsDescription] = useState(
     Boolean(field.description),
   );
-  const [focusDescription, setFocusDescription] = useState(false);
   // The field's own type stays listed, so a saved type outside the offered ones still shows its name.
   const typeOptions = [...new Set([...types, field.fieldType])];
   const typeNames = Object.fromEntries(
-    typeOptions.map((type) => [type, t(FIELD_TYPE_REGISTRY[type].labelKey)]),
+    typeOptions.map((type) => [type, t(getFieldLabelKey(type))]),
   );
-
-  useEffect(() => {
-    if (focusDescription) {
-      descriptionRef.current?.focus();
-      setFocusDescription(false);
-    }
-  }, [focusDescription]);
 
   return (
     <>
@@ -101,7 +91,7 @@ export function AdminFieldBasics({
                 <SelectItem
                   key={type}
                   value={type}
-                  disabled={disabledTypes.includes(type)}
+                  disabled={isLocationTaken && type === 'location'}
                 >
                   {typeNames[type]}
                 </SelectItem>
@@ -117,8 +107,8 @@ export function AdminFieldBasics({
           </FieldLabel>
           <InputGroup className="bg-background">
             <InputGroupInput
-              ref={descriptionRef}
               id={`${id}-description`}
+              autoFocus={!field.description}
               value={field.description ?? ''}
               maxLength={DESCRIPTION_MAX_LENGTH}
               dir="auto"
@@ -137,10 +127,7 @@ export function AdminFieldBasics({
           variant="link"
           size="inline"
           className="h-11 w-fit"
-          onClick={() => {
-            setShowsDescription(true);
-            setFocusDescription(true);
-          }}
+          onClick={() => setShowsDescription(true)}
         >
           <LuPlus className="size-4" aria-hidden />
           {t('decisions.processAdmin.fieldAddDescription')}

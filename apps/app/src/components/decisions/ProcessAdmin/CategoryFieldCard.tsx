@@ -6,7 +6,7 @@ import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
 import type { FieldView } from '../proposalTemplate';
 import { AdminChoicesEditor } from './AdminChoicesEditor';
-import { AdminFieldItem } from './AdminFieldCard';
+import { AdminFieldCard } from './AdminFieldCard';
 
 export function CategoryFieldCard({
   field,
@@ -30,7 +30,7 @@ export function CategoryFieldCard({
   const t = useTranslations();
 
   return (
-    <AdminFieldItem
+    <AdminFieldCard
       id={field.id}
       label={field.label.trim() || t('decisions.categoryLabel')}
       isRequired={field.required}
@@ -46,6 +46,6 @@ export function CategoryFieldCard({
         minChoices={0}
         onChange={onOptionsChange}
       />
-    </AdminFieldItem>
+    </AdminFieldCard>
   );
 }

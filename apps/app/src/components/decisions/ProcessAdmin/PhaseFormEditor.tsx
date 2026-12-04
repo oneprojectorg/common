@@ -54,7 +54,7 @@ import { AdminChoicesEditor } from './AdminChoicesEditor';
 import { AdminFieldBasics } from './AdminFieldBasics';
 import {
   AdminFieldDragPreview,
-  AdminFieldItem,
+  AdminFieldCard,
   AdminLockedField,
 } from './AdminFieldCard';
 import { AdminFieldSettings, AdminSettingSwitch } from './AdminFieldSettings';
@@ -278,7 +278,7 @@ export function PhaseFormEditor({
                     })),
                   );
                 return (
-                  <AdminFieldItem
+                  <AdminFieldCard
                     id={field.id}
                     label={label}
                     isRequired={field.required}
@@ -290,7 +290,7 @@ export function PhaseFormEditor({
                     settings={
                       <AdminFieldSettings
                         isRequired={field.required}
-                        isRequiredFixed={field.fieldType === 'location'}
+                        isRequiredFixed={field.id === LOCATION_FIELD_KEY}
                         onRequiredChange={(isRequired) =>
                           edit((current) =>
                             setFieldRequired(current, field.id, isRequired),
@@ -303,10 +303,8 @@ export function PhaseFormEditor({
                     <AdminFieldBasics
                       field={field}
                       types={FORM_FIELD_TYPES}
-                      disabledTypes={
+                      isLocationTaken={
                         hasLocation && field.id !== LOCATION_FIELD_KEY
-                          ? ['location']
-                          : []
                       }
                       onLabelChange={(next) =>
                         edit((current) =>
@@ -360,7 +358,7 @@ export function PhaseFormEditor({
                         onChange={(isBudget) => setBudget(field, isBudget)}
                       />
                     ) : null}
-                  </AdminFieldItem>
+                  </AdminFieldCard>
                 );
               }}
             </Sortable>
