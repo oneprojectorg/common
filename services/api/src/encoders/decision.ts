@@ -652,10 +652,6 @@ export const phaseDataInputEncoder = instancePhaseDataInputEncoder
   .extend({
     settingsSchema: z.custom<PhaseSettingsSchema>(isJsonObject).optional(),
     selectionPipeline: selectionPipelineSchema.optional(),
-    proposalTemplate: z
-      .custom<ProposalTemplateSchema>(isJsonObject)
-      .nullable()
-      .optional(),
   });
 
 export const updatePhaseDataInputEncoder = phaseDataInputEncoder.extend({
@@ -666,11 +662,6 @@ export const updatePhaseDataInputEncoder = phaseDataInputEncoder.extend({
 export const createPhaseDataInputEncoder = phaseDataInputEncoder.extend({
   headline: phaseHeadlineInputEncoder.transform((value) => value ?? undefined),
   rubricTemplate: rubricTemplateSchema
-    .nullable()
-    .optional()
-    .transform((value) => value ?? undefined),
-  proposalTemplate: z
-    .custom<ProposalTemplateSchema>(isJsonObject)
     .nullable()
     .optional()
     .transform((value) => value ?? undefined),

@@ -213,45 +213,27 @@ describe.concurrent('updatePhase', () => {
     });
   });
 
-  it('sets a proposal template and clears it with null', async ({
+  it('drops a sent proposal template instead of storing it on the phase', async ({
     task,
     onTestFinished,
   }) => {
     const { phase, adminCaller } = await setupPhase(task, onTestFinished);
 
+    // In a variable: the input type no longer has this key.
+    const data = {
+      description: 'Pitch an idea',
+      proposalTemplate: PROPOSAL_TEMPLATE,
+    };
     const result = await adminCaller.decision.updatePhase({
       phaseId: phase.id,
-      data: {
-        description: 'Pitch an idea',
-        proposalTemplate: PROPOSAL_TEMPLATE,
-      },
+      data,
     });
-    expect(result.data.proposalTemplate).toEqual(PROPOSAL_TEMPLATE);
-
-    await adminCaller.decision.updatePhase({
-      phaseId: phase.id,
-      data: { proposalTemplate: null },
-    });
+    expect(result.data).not.toHaveProperty('proposalTemplate');
 
     await expectPhase(phase, {
       name: PHASE_NAME,
       data: { description: 'Pitch an idea' },
     });
-  });
-
-  it('rejects a proposal template that is not a valid JSON Schema', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { phase, adminCaller } = await setupPhase(task, onTestFinished);
-
-    await expect(
-      adminCaller.decision.updatePhase({
-        phaseId: phase.id,
-        data: { proposalTemplate: notASchema() },
-      }),
-    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
-    await expectPhase(phase, UNCHANGED);
   });
 
   it('updates the name and data together', async ({ task, onTestFinished }) => {
@@ -1366,35 +1348,6 @@ describe.concurrent('updatePhase', () => {
         (await loadPhaseRows(instanceId)).find(({ id }) => id === initial.id)
           ?.name,
       ).toBe(initial.name);
-    });
-
-    it('keeps the form row pointer when the phase proposal template is cleared', async ({
-      task,
-      onTestFinished,
-    }) => {
-      const { adminCaller, instanceId, initial } = await setupDecision(
-        task,
-        onTestFinished,
-      );
-      await adminCaller.decision.updatePhase({
-        phaseId: initial.id,
-        data: {
-          proposalTemplate: instanceTemplate,
-          formSchemas: [{ schema: entrySchema }],
-        },
-      });
-      const rowsBefore = await loadFormRows(instanceId);
-      const formSchemaId = await loadFormSchemaId(initial.id);
-
-      await adminCaller.decision.updatePhase({
-        phaseId: initial.id,
-        data: { proposalTemplate: null },
-      });
-
-      const data = await loadPhaseData(initial.id);
-      expect(data).not.toHaveProperty('proposalTemplate');
-      expect(data).toMatchObject({ formSchemaId });
-      expect(await loadFormRows(instanceId)).toEqual(rowsBefore);
     });
 
     it('keeps the form row pointer when the decision save changes a phase field', async ({
