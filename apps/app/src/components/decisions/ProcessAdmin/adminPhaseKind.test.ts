@@ -300,12 +300,16 @@ describe('isPastPhase', () => {
       isPastPhase({ status, phases, index, currentStateId }),
     );
 
-  it('locks only the phases before the current one', () => {
-    expect(pastOf('live', 'phase-1')).toEqual([true, false, false]);
-  });
+  it.each<ProcessAdminStatus>(['live', 'completed', 'cancelled'])(
+    'locks only the phases before the current one on a %s process',
+    (status) => {
+      expect(pastOf(status, 'phase-1')).toEqual([true, false, false]);
+    },
+  );
 
   it('locks nothing on a draft or before a current phase is set', () => {
     expect(pastOf('draft', 'phase-1')).toEqual([false, false, false]);
+    expect(pastOf('draft', 'gone')).toEqual([false, false, false]);
     expect(pastOf('live', null)).toEqual([false, false, false]);
   });
 
