@@ -17,12 +17,12 @@ export const DEFAULT_PROPOSAL_FORM: ProposalTemplateSchema = {
   properties: {
     [PROPOSAL_TITLE_FIELD]: {
       type: 'string',
-      title: 'Proposal title',
+      title: 'Title',
       'x-format': 'short-text',
     },
     summary: {
       type: 'string',
-      title: 'Proposal summary',
+      title: 'Summary',
       'x-format': 'long-text',
     },
   },
