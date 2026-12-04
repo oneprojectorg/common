@@ -6,11 +6,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   INSIDE_DISTRICT_FIVE,
-  ballotBatchGatingCells,
+  externalBallotBatchGatingCells,
   createBallotDistricts,
   createBallotMemberCaller,
   setupBallotDecision,
-} from '../../../test/helpers/ballotBatchTestUtils';
+} from '../../../test/helpers/externalBallotBatchTestUtils';
 import { describeDecisionAccessTierGating } from '../../../test/helpers/gating/decision';
 
 const TWO_PROPOSALS = [
@@ -19,13 +19,13 @@ const TWO_PROPOSALS = [
 ];
 
 describeDecisionAccessTierGating(
-  'getBallotPrintOptions',
-  ballotBatchGatingCells((caller, { instanceId }) =>
-    caller.decision.getBallotPrintOptions({ processInstanceId: instanceId }),
+  'getExternalBallotOptions',
+  externalBallotBatchGatingCells((caller, { instanceId }) =>
+    caller.decision.getExternalBallotOptions({ processInstanceId: instanceId }),
   ),
 );
 
-describe.concurrent('getBallotPrintOptions', () => {
+describe.concurrent('getExternalBallotOptions', () => {
   it('refuses a member who does not administer the decision', async ({
     task,
     onTestFinished,
@@ -37,13 +37,13 @@ describe.concurrent('getBallotPrintOptions', () => {
     const memberCaller = await createBallotMemberCaller(testData, decision);
 
     await expect(
-      memberCaller.decision.getBallotPrintOptions({
+      memberCaller.decision.getExternalBallotOptions({
         processInstanceId: decision.instanceId,
       }),
     ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
-  it('offers a print with the next sheet number, which follows the last batch', async ({
+  it('offers an issue with the next ballot number, which follows the last batch', async ({
     task,
     onTestFinished,
   }) => {
@@ -57,15 +57,15 @@ describe.concurrent('getBallotPrintOptions', () => {
       columns: { slug: true },
     });
 
-    const before = await adminCaller.decision.getBallotPrintOptions({
+    const before = await adminCaller.decision.getExternalBallotOptions({
       processInstanceId: instanceId,
     });
-    await adminCaller.decision.createBallotBatch({
+    await adminCaller.decision.createExternalBallotBatch({
       processInstanceId: instanceId,
       locale: 'en',
       count: 3,
     });
-    const after = await adminCaller.decision.getBallotPrintOptions({
+    const after = await adminCaller.decision.getExternalBallotOptions({
       processInstanceId: instanceId,
     });
 
@@ -73,15 +73,15 @@ describe.concurrent('getBallotPrintOptions', () => {
       blocker: null,
       categories: [],
       isCategoryRequired: false,
-      nextSheetNumber: 1,
-      maxSheetCount: 500,
+      nextBallotNumber: 1,
+      maxBallotCount: 500,
       logoUrl: null,
       decisionUrl: expect.stringMatching(
         // The test setup mocks the app's base URL away, so only the path is fixed.
         new RegExp(`/decisions/${decisionProfile?.slug}$`),
       ),
     });
-    expect(after.nextSheetNumber).toBe(4);
+    expect(after.nextBallotNumber).toBe(4);
   });
 
   it('gives the avatar of the profile that owns the decision as the logo', async ({
@@ -101,7 +101,10 @@ describe.concurrent('getBallotPrintOptions', () => {
     }
     const [avatar] = await db
       .insert(objectsInStorage)
-      .values({ bucketId: 'assets', name: `paper-ballot-test/${instanceId}` })
+      .values({
+        bucketId: 'assets',
+        name: `external-ballot-test/${instanceId}`,
+      })
       .returning();
     if (!avatar) {
       throw new Error('The avatar was not stored');
@@ -111,11 +114,11 @@ describe.concurrent('getBallotPrintOptions', () => {
       .set({ avatarImageId: avatar.id })
       .where(eq(profiles.id, instance.ownerProfileId));
 
-    const result = await adminCaller.decision.getBallotPrintOptions({
+    const result = await adminCaller.decision.getExternalBallotOptions({
       processInstanceId: instanceId,
     });
 
-    expect(result.logoUrl).toBe(`/assets/paper-ballot-test/${instanceId}`);
+    expect(result.logoUrl).toBe(`/assets/external-ballot-test/${instanceId}`);
   });
 
   it.for([
@@ -148,7 +151,7 @@ describe.concurrent('getBallotPrintOptions', () => {
         ...options,
       });
 
-      const result = await adminCaller.decision.getBallotPrintOptions({
+      const result = await adminCaller.decision.getExternalBallotOptions({
         processInstanceId: instanceId,
       });
 
@@ -165,7 +168,7 @@ describe.concurrent('getBallotPrintOptions', () => {
       proposals: [],
     });
 
-    const result = await adminCaller.decision.getBallotPrintOptions({
+    const result = await adminCaller.decision.getExternalBallotOptions({
       processInstanceId: instanceId,
     });
 
@@ -198,7 +201,7 @@ describe.concurrent('getBallotPrintOptions', () => {
       throw new Error('The districts were not created');
     }
 
-    const result = await adminCaller.decision.getBallotPrintOptions({
+    const result = await adminCaller.decision.getExternalBallotOptions({
       processInstanceId: instanceId,
     });
 

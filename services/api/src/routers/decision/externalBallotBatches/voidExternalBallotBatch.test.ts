@@ -4,28 +4,28 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
-  ballotBatchGatingCells,
+  externalBallotBatchGatingCells,
   createBallotMemberCaller,
   setupBallotDecision,
-} from '../../../test/helpers/ballotBatchTestUtils';
+} from '../../../test/helpers/externalBallotBatchTestUtils';
 import { describeDecisionAccessTierGating } from '../../../test/helpers/gating/decision';
 
 const ONE_PROPOSAL = [{ title: 'Crosswalk lighting', budget: 85_000 }];
 
 const readBatch = (batchId: string) =>
-  db.query.decisionBallotBatches.findFirst({
+  db.query.decisionExternalBallotBatches.findFirst({
     where: { id: batchId },
     columns: { voidedAt: true, voidedByProfileId: true },
   });
 
 describeDecisionAccessTierGating(
-  'voidBallotBatch',
-  ballotBatchGatingCells((caller) =>
-    caller.decision.voidBallotBatch({ batchId: randomUUID() }),
+  'voidExternalBallotBatch',
+  externalBallotBatchGatingCells((caller) =>
+    caller.decision.voidExternalBallotBatch({ batchId: randomUUID() }),
   ),
 );
 
-describe.concurrent('voidBallotBatch', () => {
+describe.concurrent('voidExternalBallotBatch', () => {
   it('refuses a member who does not administer the decision and leaves the batch valid', async ({
     task,
     onTestFinished,
@@ -34,15 +34,16 @@ describe.concurrent('voidBallotBatch', () => {
     const decision = await setupBallotDecision(testData, {
       proposals: ONE_PROPOSAL,
     });
-    const { batch } = await decision.adminCaller.decision.createBallotBatch({
-      processInstanceId: decision.instanceId,
-      locale: 'en',
-      count: 3,
-    });
+    const { batch } =
+      await decision.adminCaller.decision.createExternalBallotBatch({
+        processInstanceId: decision.instanceId,
+        locale: 'en',
+        count: 3,
+      });
     const memberCaller = await createBallotMemberCaller(testData, decision);
 
     await expect(
-      memberCaller.decision.voidBallotBatch({ batchId: batch.id }),
+      memberCaller.decision.voidExternalBallotBatch({ batchId: batch.id }),
     ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
 
     expect(await readBatch(batch.id)).toEqual({
@@ -60,7 +61,7 @@ describe.concurrent('voidBallotBatch', () => {
       testData,
       { proposals: ONE_PROPOSAL },
     );
-    const { batch } = await adminCaller.decision.createBallotBatch({
+    const { batch } = await adminCaller.decision.createExternalBallotBatch({
       processInstanceId: instanceId,
       locale: 'en',
       count: 3,
@@ -70,7 +71,7 @@ describe.concurrent('voidBallotBatch', () => {
       columns: { profileId: true },
     });
 
-    const voided = await adminCaller.decision.voidBallotBatch({
+    const voided = await adminCaller.decision.voidExternalBallotBatch({
       batchId: batch.id,
     });
 
@@ -83,7 +84,7 @@ describe.concurrent('voidBallotBatch', () => {
     });
 
     await expect(
-      adminCaller.decision.voidBallotBatch({ batchId: batch.id }),
+      adminCaller.decision.voidExternalBallotBatch({ batchId: batch.id }),
     ).rejects.toMatchObject({
       cause: { name: 'ConflictError', statusCode: 409 },
     });
@@ -100,7 +101,7 @@ describe.concurrent('voidBallotBatch', () => {
     });
 
     await expect(
-      adminCaller.decision.voidBallotBatch({ batchId: randomUUID() }),
+      adminCaller.decision.voidExternalBallotBatch({ batchId: randomUUID() }),
     ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
   });
 });

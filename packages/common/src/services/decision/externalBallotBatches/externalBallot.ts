@@ -7,7 +7,7 @@ import {
   isNotNull,
 } from '@op/db/client';
 import {
-  type BallotBatchSnapshot,
+  type ExternalBallotBatchSnapshot,
   decisionBoundaries,
   taxonomyTerms,
 } from '@op/db/schema';
@@ -32,12 +32,12 @@ import {
   isRankedVoting,
   isVotingPhase,
 } from '../utils/phaseSettings';
-import { BALLOT_SHEET_PROPOSAL_PAGE_SIZE } from './constants';
-import { BallotPrintUnavailableError } from './errors';
-import type { BallotPrintBlocker } from './schemas';
+import { EXTERNAL_BALLOT_PROPOSAL_PAGE_SIZE } from './constants';
+import { ExternalBallotUnavailableError } from './errors';
+import type { ExternalBallotBlocker } from './schemas';
 
-export type BallotPrintRules =
-  | { blocker: BallotPrintBlocker }
+export type ExternalBallotRules =
+  | { blocker: ExternalBallotBlocker }
   | {
       blocker: null;
       phase: PhaseInstanceData;
@@ -56,14 +56,14 @@ export interface BallotCategoryScope {
   isCategoryRequired: boolean;
 }
 
-/** What the phase needs before a sheet can be drawn; proposals are counted apart. */
-export async function getBallotPrintRules({
+/** What the phase needs before a ballot can be issued; proposals are counted apart. */
+export async function getExternalBallotRules({
   instance,
   db = defaultDb,
 }: {
   instance: Pick<BallotInstance, 'id' | 'currentStateId' | 'phases'>;
   db?: DbClient;
-}): Promise<BallotPrintRules> {
+}): Promise<ExternalBallotRules> {
   const phase = getInstanceCurrentPhase(instance);
 
   if (!phase || !isVotingPhase(phase)) {
@@ -137,10 +137,10 @@ export async function getBallotCategoryScope({
 }
 
 /**
- * What a sheet printed now shows. Throws when the decision cannot print, or
+ * What a ballot issued now shows. Throws when the decision cannot issue one, or
  * when `taxonomyTermId` is not a ballot of this phase.
  */
-export async function getBallotSheet({
+export async function getExternalBallot({
   instance,
   profileId,
   decisionName,
@@ -152,14 +152,14 @@ export async function getBallotSheet({
   taxonomyTermId?: string;
 }): Promise<{
   phaseId: string;
-  snapshot: BallotBatchSnapshot;
+  snapshot: ExternalBallotBatchSnapshot;
   /** {@link getBallotSelectionMark} as it was before the proposals were read. */
   selectionMark: string;
 }> {
-  const rules = await getBallotPrintRules({ instance });
+  const rules = await getExternalBallotRules({ instance });
 
   if (rules.blocker !== null) {
-    throw new BallotPrintUnavailableError(rules.blocker);
+    throw new ExternalBallotUnavailableError(rules.blocker);
   }
 
   const { phase, rankLimit } = rules;
@@ -175,12 +175,12 @@ export async function getBallotSheet({
   const proposals = await listEveryBallotProposal({ instance, taxonomyTermId });
 
   if (proposals.length === 0) {
-    throw new BallotPrintUnavailableError('no_proposals');
+    throw new ExternalBallotUnavailableError('no_proposals');
   }
 
   const settings = phase.settings ?? {};
   const rankCount = Math.min(rankLimit, proposals.length);
-  // The pipeline spends one budget over the whole decision; a sheet for one
+  // The pipeline spends one budget over the whole decision; a ballot for one
   // category states that same total.
   const budgetAmount = getSelectionBudget({
     pipeline: phase.selectionPipeline,
@@ -260,7 +260,7 @@ async function assertBallotCategory({
   if (!taxonomyTermId) {
     if (isCategoryRequired) {
       throw new ValidationError(
-        'This voting phase has one ballot for each category. Choose the category to print.',
+        'This voting phase has one ballot for each category. Choose the category to issue.',
       );
     }
 
@@ -293,7 +293,7 @@ async function listEveryBallotProposal({
       instance,
       taxonomyTermId,
       after,
-      limit: BALLOT_SHEET_PROPOSAL_PAGE_SIZE,
+      limit: EXTERNAL_BALLOT_PROPOSAL_PAGE_SIZE,
     });
     proposals.push(...page.items);
     after = page.nextCursor ?? undefined;

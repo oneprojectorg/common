@@ -1,20 +1,23 @@
 import { countBallotProposals } from '../countBallotProposals';
 import { resolvePhases } from '../instancePhases';
 import { getInstanceCurrentPhase } from '../utils/instance';
-import { assertBallotBatchAccess } from './ballotBatchAuth';
-import { getBallotCategoryScope, getBallotPrintRules } from './ballotSheet';
-import { MAX_BALLOT_SHEETS_PER_BATCH } from './constants';
-import type { BallotPrintOptions } from './schemas';
+import { MAX_EXTERNAL_BALLOTS_PER_BATCH } from './constants';
+import {
+  getBallotCategoryScope,
+  getExternalBallotRules,
+} from './externalBallot';
+import { assertExternalBallotBatchAccess } from './externalBallotBatchAuth';
+import type { ExternalBallotOptions } from './schemas';
 
-/** What the print dialog offers for a decision, and why it cannot print when it cannot. */
-export const getBallotPrintOptions = async ({
+/** What a decision offers for an issue of external ballots, and why it cannot issue when it cannot. */
+export const getExternalBallotOptions = async ({
   authUserId,
   processInstanceId,
 }: {
   authUserId: string;
   processInstanceId: string;
-}): Promise<BallotPrintOptions> => {
-  const decision = await assertBallotBatchAccess({
+}): Promise<ExternalBallotOptions> => {
+  const decision = await assertExternalBallotBatchAccess({
     authUserId,
     processInstanceId,
   });
@@ -22,7 +25,7 @@ export const getBallotPrintOptions = async ({
   const phase = getInstanceCurrentPhase(instance);
 
   const [rules, scope, proposalCount] = await Promise.all([
-    getBallotPrintRules({ instance }),
+    getExternalBallotRules({ instance }),
     phase
       ? getBallotCategoryScope({ profileId: decision.profileId, phase })
       : { categories: [], isCategoryRequired: false },
@@ -43,8 +46,8 @@ export const getBallotPrintOptions = async ({
       rules.blocker ?? (proposalCount === 0 ? ('no_proposals' as const) : null),
     categories,
     isCategoryRequired: scope.isCategoryRequired,
-    nextSheetNumber: decision.instance.nextBallotSheetNumber,
-    maxSheetCount: MAX_BALLOT_SHEETS_PER_BATCH,
+    nextBallotNumber: decision.instance.nextExternalBallotNumber,
+    maxBallotCount: MAX_EXTERNAL_BALLOTS_PER_BATCH,
     logoUrl: decision.logoUrl,
     decisionUrl: decision.decisionUrl,
   };
