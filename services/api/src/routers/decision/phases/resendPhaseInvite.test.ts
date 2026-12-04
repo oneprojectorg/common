@@ -1,4 +1,5 @@
 import { Channels } from '@op/common';
+import { getPresetRules } from '@op/common/client';
 import { ProcessStatus } from '@op/db/schema';
 import { event } from '@op/events';
 import { randomUUID } from 'node:crypto';
@@ -174,6 +175,36 @@ describe.concurrent('resendPhaseInvite', () => {
         message: 'This person has already joined the decision',
       },
     });
+  });
+
+  it('refuses a profile user who is on another phase of the decision', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, trackProfileForCleanup, createAccount } =
+      await setupInviteePhase(task, onTestFinished);
+    const otherPhase = await adminCaller.decision.createPhase({
+      instanceId: phase.processInstanceId,
+      name: 'Collect',
+      sortOrder: 1,
+      data: { rules: getPresetRules('submissions') },
+    });
+    trackProfileForCleanup(otherPhase.profileId);
+    const otherPhaseInvitee = await adminCaller.decision.addPhaseInvitee({
+      phaseId: otherPhase.id,
+      email: (await createAccount()).email,
+    });
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: phase.processInstanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    await expect(
+      adminCaller.decision.resendPhaseInvite({
+        phaseId: phase.id,
+        profileUserId: otherPhaseInvitee.profileUserId,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
   });
 
   it('refuses a member of the decision who does not administer it', async ({
