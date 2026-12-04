@@ -2568,6 +2568,9 @@ describe('ProcessAdminPhasePage rubric', () => {
       screen.getByRole('button', { name: 'Rubric from a previous process' }),
     );
     const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('status').textContent).toBe(
+      '1 review form to choose from',
+    );
     expect(
       within(dialog)
         .getAllByRole('button')

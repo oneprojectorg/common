@@ -2294,6 +2294,7 @@
       "rubricReuseDescription": "Comece com um formulário de avaliação que você criou para outro processo. Você pode alterá-lo depois.",
       "rubricReuseLoadError": "Não foi possível carregar seus outros processos. Tente novamente mais tarde.",
       "rubricReuseEmpty": "Nenhum dos outros processos que você gerencia tem um formulário de avaliação ainda.",
+      "rubricReuseCount": "{count, plural, one {# formulário de avaliação para escolher} other {# formulários de avaliação para escolher}}",
       "rubricFieldCount": "{count, plural, one {# campo} other {# campos}}",
       "rubricNamePlaceholderScored": "ex.: Quão viável é isto?",
       "rubricNamePlaceholderYesNo": "ex.: Atende aos critérios de elegibilidade?",
