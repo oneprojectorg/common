@@ -96,6 +96,11 @@ export interface PhaseInstanceData {
    * `getDevelopPrefillMappings`. Set by a setup script, not the API.
    */
   developPrefillMappings?: SchemaMapping[];
+  /**
+   * Only the phase's invitees take part in it. Absent means open to every
+   * participant. Stored only: nothing enforces it yet.
+   */
+  inviteOnly?: boolean;
 }
 
 /** Public-facing overview content (headline, short description, rich text body) */

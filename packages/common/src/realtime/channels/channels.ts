@@ -90,6 +90,11 @@ export const Channels = {
    * (profile.users.listUsers) and role member counts (profile.listRoles).
    * Subscribed to by both queries, broadcast to by membership mutations
    * (e.g. removeUser).
+   *
+   * A phase's profile uses it for the phase's invitees: subscribed to by
+   * decision.listPhaseInvitees (with the decision's channel, which decides
+   * each row's status), broadcast to by addPhaseInvitee, removePhaseInvitee
+   * and copyPhaseInvitees.
    */
   profileMembers: (profileId: string) => `profileMembers:${profileId}` as const,
 

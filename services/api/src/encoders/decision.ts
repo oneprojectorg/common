@@ -260,6 +260,8 @@ export const instancePhaseDataEncoder = z.object({
   // Phase-specific rubric; resolve via getPhaseRubricTemplate (instance-level
   // rubricTemplate is the fallback)
   rubricTemplate: rubricTemplateSchema.optional(),
+  // Absent means the phase is open to every participant.
+  inviteOnly: z.boolean().optional(),
 });
 
 /**
