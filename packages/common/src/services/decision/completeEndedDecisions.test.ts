@@ -3,6 +3,7 @@ import { and, db, eq, inArray } from '@op/db/client';
 import {
   ProcessStatus,
   ProposalStatus,
+  decisionProcessResults,
   processInstances,
   processPhases,
   profiles,
@@ -144,6 +145,50 @@ describe.concurrent('completeEndedDecisions', () => {
     expect(second.failed).toBe(0);
     await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
     await expect(readUpdatedAt(instanceId)).resolves.toBe(completedAt);
+  });
+
+  it('given a failed final result run, then the sweep holds the decision published until a successful one lands', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const instanceId = setup.instance.instance.id;
+
+    const advanced = await testData.advancePhase({
+      instanceId,
+      fromPhaseId: 'initial',
+      toPhaseId: 'final',
+    });
+    expect(advanced).toMatchObject({ conflict: false });
+    await setPhaseEndDate(instanceId, 'final', PAST);
+
+    // What a crashed processResults run leaves behind (it stamps its own
+    // failure row and onPhaseAdvanced swallows the error).
+    await db.insert(decisionProcessResults).values({
+      processInstanceId: instanceId,
+      success: false,
+      errorMessage: 'simulated pipeline failure',
+    });
+
+    const held = await completeEndedDecisions();
+    expect(held.failed).toBe(0);
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.PUBLISHED);
+
+    // A later retry writes a successful row; the next sweep completes.
+    await db.insert(decisionProcessResults).values({
+      processInstanceId: instanceId,
+      success: true,
+      executedAt: new Date(Date.now() + 1000).toISOString(),
+    });
+
+    const completed = await completeEndedDecisions();
+    expect(completed.failed).toBe(0);
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
   });
 
   it('given a decision stuck in an earlier phase, then it stays published even though the last phase dates have passed', async ({
