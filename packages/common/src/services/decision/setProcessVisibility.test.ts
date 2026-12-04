@@ -158,7 +158,37 @@ describe.concurrent('setProcessVisibility', () => {
     expect(second).toEqual(first);
   });
 
-  it('restores the account snapshot on "Show my name", and re-anonymizing mints a fresh number', async ({
+  it('mints the next number above the ones in use on the profile', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance.instance;
+    const instanceProfileId = requireProfileId(instance);
+    await testData.makeDecisionPublic(instanceProfileId);
+
+    const first = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: setup.user,
+    });
+
+    const participant = await testData.createMemberUser({
+      organization: { id: setup.organization.id },
+    });
+    const second = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: participant.user,
+    });
+
+    expect(first.name).toBe('Participant 1');
+    expect(second.name).toBe('Participant 2');
+  });
+
+  it('restores the account snapshot on "Show my name", and re-anonymizing mints from the numbers in use', async ({
     task,
     onTestFinished,
   }) => {
@@ -189,14 +219,14 @@ describe.concurrent('setProcessVisibility', () => {
       expect(row.email).toBe(setup.userEmail);
     }
 
-    // The old number was publicly beside the real name in the interim;
-    // reusing it would link the pseudonym back to the person.
+    // The number is a display label, not a stable identifier: the freed
+    // number was the only one in use on this profile, so the next mint
+    // starts over and reuses it.
     const reAnonymous = await setProcessVisibility({
       input: { processInstanceId: instance.id, isAnonymous: true },
       user: setup.user,
     });
-    expect(reAnonymous.name).toMatch(/^Participant \d+$/);
-    expect(reAnonymous.name).not.toBe(anonymous.name);
+    expect(reAnonymous.name).toBe(anonymous.name);
   });
 
   it('refuses the named choice for an unclaimed account', async ({

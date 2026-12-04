@@ -22,9 +22,9 @@ export interface ProcessVisibility {
 /**
  * Writes the caller's per-process visibility choice: the membership row on the
  * process instance's own profile. "Stay anonymous" mints a "Participant N"
- * pseudonym from the instance's counter and hides the row's email; "Show my
- * name" restores the account's name and email snapshot. A member with no row
- * is named by default, so choosing "Show my name" without a row writes
+ * pseudonym above the numbers in use on the profile and hides the row's email;
+ * "Show my name" restores the account's name and email snapshot. A member with
+ * no row is named by default, so choosing "Show my name" without a row writes
  * nothing.
  */
 export const setProcessVisibility = async ({
@@ -90,24 +90,35 @@ export const setProcessVisibility = async ({
           return { isAnonymous: true, name: anonymousRow.name };
         }
 
-        // Keep an already-minted pseudonym; otherwise bump the instance's
-        // counter. The atomic bump takes the instance's row lock, so two
-        // concurrent choices never share a number. A fresh number on every
-        // named→anonymous transition: a number that was ever shown beside the
-        // real name would link the pseudonym back to the person.
+        // Keep an already-minted pseudonym; otherwise mint one above the
+        // highest number the profile's anonymous rows carry, under the
+        // instance's row lock so two concurrent choices never share a number.
+        // The number is a display label, not a stable identifier: one freed
+        // by "Show my name" can be minted again later.
         let pseudonym = anonymousRow?.name ?? null;
         if (!pseudonym) {
-          const [minted] = await tx
-            .update(processInstances)
-            .set({
-              nextParticipantNumber: sql`${processInstances.nextParticipantNumber} + 1`,
-            })
+          const [locked] = await tx
+            .select({ id: processInstances.id })
+            .from(processInstances)
             .where(eq(processInstances.id, processInstanceId))
-            .returning({ next: processInstances.nextParticipantNumber });
-          if (!minted) {
+            .for('update');
+          if (!locked) {
             throw new NotFoundError('Decision instance', processInstanceId);
           }
-          pseudonym = `Participant ${minted.next - 1}`;
+          // The bounded \d{1,9} keeps a user-written name that merely looks
+          // like a pseudonym from overflowing the int cast.
+          const [taken] = await tx
+            .select({
+              top: sql<number>`coalesce(max((regexp_match(${profileUsers.name}, '^Participant (\\d{1,9})$'))[1]::int), 0)`,
+            })
+            .from(profileUsers)
+            .where(
+              and(
+                eq(profileUsers.profileId, instanceProfileId),
+                eq(profileUsers.isAnonymous, true),
+              ),
+            );
+          pseudonym = `Participant ${(taken?.top ?? 0) + 1}`;
         }
 
         if (existingRows.length > 0) {
