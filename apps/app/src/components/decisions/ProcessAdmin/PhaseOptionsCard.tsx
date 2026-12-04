@@ -52,7 +52,7 @@ export function PhaseOptionsCard({
   reviewsConfig: ReviewsConfig;
   disabled: boolean;
   onChange: (patch: PhaseRules) => void;
-  /** Kept out of `rules`: it is not saved with the phase. */
+  /** Kept out of `rules`: a switch saves at once, apart from the phase's other edits. */
   isInviteOnly: boolean;
   onInviteOnlyChange: (isInviteOnly: boolean) => void;
 }) {
