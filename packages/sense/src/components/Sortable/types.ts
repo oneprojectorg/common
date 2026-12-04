@@ -52,6 +52,8 @@ export interface SortableProps<T extends SortableItem> {
   getItemLabel?: (item: T) => string;
   /** Accessible label for the list */
   'aria-label'?: string;
+  /** Blocks every drag start; handles stay focusable and read as disabled. */
+  disabled?: boolean;
   /** Screen reader copy; dnd-kit's defaults are English and read item ids. */
   accessibility?: {
     announcements?: Announcements;

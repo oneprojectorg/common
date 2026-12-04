@@ -47,6 +47,27 @@ export const WithHandle: Story = {
   render: () => <WithHandleDemo />,
 };
 
+// `disabled` blocks every drag, say while a save runs; handles stay focusable.
+export const Disabled: Story = {
+  render: () => (
+    <Sortable
+      items={initialPhases}
+      onChange={() => {}}
+      disabled
+      aria-label="Process phases"
+      className="w-80 gap-2"
+      getItemLabel={(phase) => phase.name}
+    >
+      {(phase, controls) => (
+        <div className="flex items-center gap-2 rounded-lg border bg-background p-3">
+          <DragHandle {...controls.dragHandleProps} />
+          <span className="text-base">{phase.name}</span>
+        </div>
+      )}
+    </Sortable>
+  ),
+};
+
 // The whole row is draggable when dragTrigger="item".
 const WholeItemDemo = () => {
   const [phases, setPhases] = useState(initialPhases);

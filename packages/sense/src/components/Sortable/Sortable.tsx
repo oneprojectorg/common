@@ -55,6 +55,7 @@ interface SortableItemWrapperProps<T extends SortableItem> {
   getItemLabel?: (item: T) => string;
   renderDropIndicator?: (props: DropIndicatorProps<T>) => React.ReactNode;
   reducedMotion: boolean;
+  disabled: boolean;
 }
 
 function SortableItemWrapper<T extends SortableItem>({
@@ -66,6 +67,7 @@ function SortableItemWrapper<T extends SortableItem>({
   getItemLabel,
   renderDropIndicator,
   reducedMotion,
+  disabled,
 }: SortableItemWrapperProps<T>) {
   const {
     attributes,
@@ -79,6 +81,7 @@ function SortableItemWrapper<T extends SortableItem>({
   } = useSortable({
     id: String(item.id),
     transition: reducedMotion ? null : undefined,
+    disabled,
   });
 
   const style: React.CSSProperties = {
@@ -175,6 +178,7 @@ export function Sortable<T extends SortableItem>({
   'aria-label': ariaLabel = 'Sortable list',
   renderDropIndicator,
   accessibility,
+  disabled = false,
 }: SortableProps<T>) {
   const reducedMotion = usePrefersReducedMotion();
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
@@ -260,6 +264,7 @@ export function Sortable<T extends SortableItem>({
               getItemLabel={getItemLabel}
               renderDropIndicator={renderDropIndicator}
               reducedMotion={reducedMotion}
+              disabled={disabled}
             >
               {children}
             </SortableItemWrapper>
