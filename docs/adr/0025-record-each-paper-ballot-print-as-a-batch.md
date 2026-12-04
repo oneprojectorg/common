@@ -8,18 +8,38 @@ Accepted
 
 ## Context
 
-A voter can cast a ballot on the web or by text message. Common cannot
-produce a paper ballot. An admin who runs an in-person vote needs to print
-one sheet per voter for the voting phase, and Common must later count each
-returned sheet one time.
+How a ballot works today:
 
-A printed sheet cannot change. The proposals on the ballot can: an admin
-can hide a proposal or edit its cost after the sheets are printed. A count
-must read a sheet against the list that was printed on it.
+- A voter casts a ballot on the web or by text message. Common has no paper
+  ballot and no print view of a ballot.
+- Common stores a ballot only after a voter casts it: one row in
+  `decisions_vote_submissions`, and one row in `decisions_vote_proposals`
+  for each chosen proposal with its rank.
+- Common stores nothing about a ballot before that. Each time it shows the
+  ballot, it reads the proposals of the voting phase again, in short code
+  order, with their current titles and costs.
+- An admin can hide a proposal or edit its cost during the voting phase.
+  The next voter who opens the ballot sees the change.
 
-In scope: how a sheet is numbered, what Common stores about a print, and
-how the sheets reach the printer. Out of scope: how Common reads and counts
-a returned sheet.
+This works because a voter reads the ballot and casts it in one session.
+Paper separates the two. An admin who runs an in-person vote prints one
+sheet per voter, and a voter returns the sheet hours or days later. The
+sheet cannot change, but the proposals can. Common also has no record that
+a sheet exists, so it cannot count a returned sheet one time or refuse a
+copy.
+
+What this ADR changes:
+
+- Common stores a record of each print, with the proposals and the ballot
+  rules as they were printed. This is a new table,
+  `decision_ballot_batches`.
+- Each sheet gets a number. This is a new counter column on
+  `decision_process_instances`.
+- The app gets a print view of the ballot, and the browser prints it.
+
+What it does not change: how Common reads, stores and counts a ballot cast
+on the web or by text message. How Common reads and counts a returned sheet
+is a later decision.
 
 ## Decision
 
