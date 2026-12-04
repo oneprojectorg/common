@@ -278,6 +278,8 @@ export function Sortable<T extends SortableItem>({
           // overlay re-scopes itself so the preview matches the in-list item.
           <DragOverlay
             className="sense"
+            // The z-50 overlay layer: a dialog opened by the drop mounts later and covers the preview.
+            zIndex={50}
             dropAnimation={reducedMotion ? null : undefined}
             transition={reducedMotion ? noOverlayTransition : undefined}
           >
