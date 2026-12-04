@@ -2,6 +2,7 @@
 
 import { formatDate } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
+import { ProposalStatus } from '@op/api/encoders';
 import {
   PAGE_LIMIT,
   type Proposal,
@@ -91,6 +92,7 @@ export const ExportProposalsPickStepSuspense = ({
     trpc.decision.listProposals.useSuspenseInfiniteQuery(
       {
         processInstanceId,
+        status: ProposalStatus.SUBMITTED,
         dir: 'desc',
         limit: PAGE_LIMIT.max,
         categoryId:
