@@ -139,7 +139,12 @@ export function ProcessAdminPhaseReorder({
               className="gap-4"
             >
               {(phase, { dragHandleProps }) => (
-                <div className="relative rounded-lg bg-background">
+                <div
+                  className={cn(
+                    'relative rounded-lg transition-colors motion-reduce:transition-none',
+                    isSaving ? 'bg-muted' : 'bg-background',
+                  )}
+                >
                   <DragHandle
                     {...dragHandleProps}
                     aria-label={t('handleLabel', {
@@ -147,7 +152,7 @@ export function ProcessAdminPhaseReorder({
                     })}
                     className={cn(
                       'absolute -start-6 top-4',
-                      isSaving && 'cursor-not-allowed',
+                      isSaving && 'cursor-not-allowed opacity-50',
                     )}
                   />
                   {cards.get(phase.phaseId)}
