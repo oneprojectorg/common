@@ -56,6 +56,7 @@ import {
 import type { AdminPhaseKind } from './adminPhaseKind';
 import {
   type PhaseInviteOnlyState,
+  usePhaseInviteeList,
   usePhaseInviteeWrites,
   usePhaseInvitees,
 } from './usePhaseInvitees';
@@ -194,7 +195,7 @@ function PhaseInviteeListSuspense({
   onStatus,
 }: InviteeListProps & { disabled: boolean }) {
   const t = useTranslations('decisions.processAdmin');
-  const { invitees } = usePhaseInvitees(phaseId);
+  const invitees = usePhaseInviteeList(phaseId);
   const draftSuffix = isDraft ? 'Draft' : '';
 
   if (invitees.length === 0) {
@@ -285,7 +286,8 @@ function PhaseInviteeActionsSuspense({
         sources={sources}
         isCopying={isCopying}
         onCopy={(source) =>
-          copyFrom(source.id, {
+          copyFrom({
+            sourcePhaseId: source.id,
             onSuccess: ({ addedCount }) => {
               setDialog(null);
               onStatus(

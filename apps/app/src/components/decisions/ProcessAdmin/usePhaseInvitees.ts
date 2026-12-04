@@ -69,8 +69,7 @@ export function usePhaseInviteOnly({
 /** The invitees of a saved phase and the writes to its list. Suspends on the list. `phaseId` is the phase's row id. */
 export function usePhaseInvitees(phaseId: string) {
   const t = useTranslations('decisions.processAdmin');
-  const [{ items: invitees }] =
-    trpc.decision.listPhaseInvitees.useSuspenseQuery({ phaseId });
+  const invitees = usePhaseInviteeList(phaseId);
   const setInvitees = useSetPhaseInvitees(phaseId);
 
   const add = trpc.decision.addPhaseInvitee.useMutation({
@@ -100,10 +99,13 @@ export function usePhaseInvitees(phaseId: string) {
     invitees,
     /** Rejects with the server's error. */
     invite: (email: string) => add.mutateAsync({ phaseId, email }),
-    copyFrom: (
-      sourcePhaseId: string,
-      callbacks: { onSuccess: (copied: { addedCount: number }) => void },
-    ) => copy.mutate({ phaseId, sourcePhaseId }, callbacks),
+    copyFrom: ({
+      sourcePhaseId,
+      onSuccess,
+    }: {
+      sourcePhaseId: string;
+      onSuccess: (copied: { addedCount: number }) => void;
+    }) => copy.mutate({ phaseId, sourcePhaseId }, { onSuccess }),
     isCopying: copy.isPending,
   };
 }
@@ -163,13 +165,18 @@ export function usePhaseInviteeWrites({
   };
 }
 
-/** How many invitees a saved phase has. Suspends on the list it shares with {@link usePhaseInvitees}. */
-export function usePhaseInviteeCount(phaseId: string): number {
+/** The invitees of a saved phase, with none of the writes. Suspends on the list. `phaseId` is the phase's row id. */
+export function usePhaseInviteeList(phaseId: string): PhaseInvitee[] {
   const [{ items }] = trpc.decision.listPhaseInvitees.useSuspenseQuery({
     phaseId,
   });
 
-  return items.length;
+  return items;
+}
+
+/** How many invitees a saved phase has. Suspends on the list it shares with {@link usePhaseInvitees}. */
+export function usePhaseInviteeCount(phaseId: string): number {
+  return usePhaseInviteeList(phaseId).length;
 }
 
 /** How many invitees each phase has, in the order given. Takes phase row ids. */
