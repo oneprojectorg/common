@@ -117,12 +117,12 @@ export function ProcessAdminPhaseTimeline({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <>
       {list}
-      <p role="status" className="text-label text-muted-foreground">
-        {saving.isSlowSave ? t('processAdmin.phaseReorder.saving') : '\u00a0'}
+      <p role="status" className="sr-only">
+        {saving.isSlowSave ? t('processAdmin.phaseReorder.saving') : ''}
       </p>
-    </div>
+    </>
   );
 }
 
