@@ -9,10 +9,7 @@ import { cn } from '../../lib/utils';
 const tableCellClassName =
   'p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pe-0';
 
-/**
- * Deviation: `containerClassName` styles the scrolling container. Give it a
- * height to scroll the rows under a `sticky` `TableHeader`.
- */
+/** Deviation: `containerClassName` styles the scrolling container, for rows under a `sticky` header. */
 function Table({
   className,
   containerClassName,
