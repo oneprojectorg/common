@@ -345,7 +345,10 @@ function ProfileInviteModalContent({
       counts[roleId] = (counts[roleId] ?? 0) + items.length;
     }
     for (const invite of optimisticInvites) {
-      counts[invite.accessRoleId] = (counts[invite.accessRoleId] ?? 0) + 1;
+      // A role-less invite belongs to no role group.
+      if (invite.accessRoleId) {
+        counts[invite.accessRoleId] = (counts[invite.accessRoleId] ?? 0) + 1;
+      }
     }
 
     return counts;

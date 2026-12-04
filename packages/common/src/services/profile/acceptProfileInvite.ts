@@ -93,12 +93,15 @@ export const acceptProfileInvite = async ({
       throw new CommonError('Failed to create profile user');
     }
 
-    // Role assignment and invite update can run in parallel
+    // Role assignment and invite update can run in parallel. An invite
+    // without a role grants no role.
     await Promise.all([
-      tx.insert(profileUserToAccessRoles).values({
-        profileUserId: profileUser.id,
-        accessRoleId: invite.accessRoleId,
-      }),
+      invite.accessRoleId
+        ? tx.insert(profileUserToAccessRoles).values({
+            profileUserId: profileUser.id,
+            accessRoleId: invite.accessRoleId,
+          })
+        : null,
       tx
         .update(profileInvites)
         .set({ acceptedOn })
@@ -120,7 +123,7 @@ export const acceptProfileInvite = async ({
     emitDecisionMemberRolesChanged({
       decisionProfileId: invite.profileId,
       authUserId: user.id,
-      addedRoleIds: [invite.accessRoleId],
+      addedRoleIds: invite.accessRoleId ? [invite.accessRoleId] : [],
       removedRoleIds: [],
     });
   }

@@ -729,7 +729,8 @@ export const relations = defineRelations(schema, (r) => ({
   /**
    * Profile invites relations
    *
-   * profileId, accessRoleId, and invitedBy are NOT NULL.
+   * profileId and invitedBy are NOT NULL. accessRoleId is null on a
+   * role-less invite.
    */
   profileInvites: {
     profile: r.one.profiles({
@@ -740,7 +741,6 @@ export const relations = defineRelations(schema, (r) => ({
     accessRole: r.one.accessRoles({
       from: r.profileInvites.accessRoleId,
       to: r.accessRoles.id,
-      optional: false,
     }),
     inviteeProfile: r.one.profiles({
       from: r.profileInvites.inviteeProfileId,
