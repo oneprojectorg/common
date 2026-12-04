@@ -14,6 +14,46 @@ import { createUnauthenticatedCaller } from '../../../test/helpers/phaseTestUtil
 import { createAuthenticatedCaller } from '../../../test/supabase-utils';
 
 describe.concurrent('listPhaseInvitees', () => {
+  it('drops an invitee from every phase list when they decline the decision invite', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, createAccount } =
+      await setupInviteePhase(task, onTestFinished, 'voting');
+    const account = await createAccount();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    const [invite] = await loadPendingDecisionInvites({
+      decisionProfileId,
+      email: account.email,
+    });
+    if (!invite) {
+      throw new Error('Expected a pending decision invite');
+    }
+
+    const inviteeCaller = await createAuthenticatedCaller(account.email);
+    await inviteeCaller.profile.declineInvite({ inviteId: invite.id });
+
+    const { items } = await adminCaller.decision.listPhaseInvitees({
+      phaseId: phase.id,
+    });
+    expect(items).toEqual([]);
+    expect(
+      await loadMemberGrants({
+        profileId: phase.profileId,
+        authUserId: account.authUserId,
+      }),
+    ).toEqual([]);
+    expect(
+      await loadPendingDecisionInvites({
+        decisionProfileId,
+        email: account.email,
+      }),
+    ).toEqual([]);
+  });
+
   it('shows an invitee as invited until they accept the decision invite, then as joined with read-only access to the decision', async ({
     task,
     onTestFinished,
