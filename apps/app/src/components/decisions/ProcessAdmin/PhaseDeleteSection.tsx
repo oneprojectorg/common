@@ -1,5 +1,6 @@
 'use client';
 
+import { isolateBidi } from '@/utils/isolateBidi';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,6 +13,7 @@ import {
 } from '@op/sense/AlertDialog';
 import { Button } from '@op/sense/Button';
 import { Separator } from '@op/sense/Separator';
+import { useFormatter } from 'next-intl';
 import { useId, useState } from 'react';
 import { LuTrash2 } from 'react-icons/lu';
 
@@ -25,13 +27,14 @@ const BLOCK_MESSAGE_KEY = {
   onlyPhase: 'deletePhaseBlockedOnlyPhase',
   started: 'deletePhaseBlockedStarted',
   finished: 'deletePhaseBlockedFinished',
-} as const satisfies Record<PhaseDeleteBlock, string>;
+} as const satisfies Record<Exclude<PhaseDeleteBlock, 'developSource'>, string>;
 
 export function PhaseDeleteSection({
   slug,
   phaseRowId,
   phaseName,
   block,
+  developPhaseNames,
   disabled,
   onDeleted,
 }: {
@@ -39,16 +42,31 @@ export function PhaseDeleteSection({
   phaseRowId: string;
   phaseName: string;
   block: PhaseDeleteBlock | null;
+  developPhaseNames: string[];
   disabled: boolean;
   onDeleted: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
+  const format = useFormatter();
   const router = useRouter();
   const deletePhase = useDeletePhase({ slug, onDeleted });
   const [isConfirming, setIsConfirming] = useState(false);
   const blockId = useId();
-  const blockMessage = block ? t(BLOCK_MESSAGE_KEY[block]) : null;
+  const getBlockMessage = (reason: PhaseDeleteBlock) =>
+    reason === 'developSource'
+      ? t('deletePhaseBlockedDevelopSource', {
+          count: developPhaseNames.length,
+          names: format.list(
+            developPhaseNames.map((name) =>
+              isolateBidi(
+                name || tShared('decisions.processBuilder.untitledPhase'),
+              ),
+            ),
+          ),
+        })
+      : t(BLOCK_MESSAGE_KEY[reason]);
+  const blockMessage = block ? getBlockMessage(block) : null;
   const cannotDelete = block !== null || disabled;
 
   const confirm = () =>

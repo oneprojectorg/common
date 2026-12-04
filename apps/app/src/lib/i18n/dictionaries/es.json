@@ -2318,6 +2318,7 @@
       "deletePhaseBlockedOnlyPhase": "Un proceso necesita al menos una fase, así que esta no se puede eliminar.",
       "deletePhaseBlockedStarted": "El proceso ya llegó a esta fase, así que no se puede eliminar.",
       "deletePhaseBlockedFinished": "El proceso ya terminó, así que sus fases no se pueden eliminar.",
+      "deletePhaseBlockedDevelopSource": "Los participantes envían propuestas en esta fase, y {names} {count, plural, one {las desarrolla} other {las desarrollan}}. Elimina primero {count, plural, one {esa fase} other {esas fases}}.",
       "phaseDeleted": "Fase eliminada.",
       "deletePhaseError": "La fase no se eliminó.",
       "previousPhaseEnds": "Fin de «<name>{phaseName}</name>»: {date}.",

@@ -2318,6 +2318,7 @@
       "deletePhaseBlockedOnlyPhase": "A folyamatnak legalább egy fázisra szüksége van, ezért ez nem törölhető.",
       "deletePhaseBlockedStarted": "A folyamat már elérte ezt a fázist, ezért nem törölhető.",
       "deletePhaseBlockedFinished": "A folyamat véget ért, ezért a fázisai nem törölhetők.",
+      "deletePhaseBlockedDevelopSource": "A résztvevők ebben a fázisban nyújtják be a javaslatokat, és {names} {count, plural, one {továbbfejleszti őket} other {továbbfejlesztik őket}}. Először {count, plural, one {azt a fázist} other {azokat a fázisokat}} törölje.",
       "phaseDeleted": "Fázis törölve.",
       "deletePhaseError": "A fázis nem lett törölve.",
       "previousPhaseEnds": "„<name>{phaseName}</name>” vége: {date}.",

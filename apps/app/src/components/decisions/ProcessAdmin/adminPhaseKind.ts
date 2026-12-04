@@ -3,6 +3,7 @@ import {
   type PhaseRulesPreset,
   getPhaseIndex,
   getPresetRules,
+  getPreviousPhases,
   isDevelopPhase,
   isReviewPhase,
   isSubmitPhase,
@@ -101,7 +102,12 @@ export function endsWithResults(phases: DecisionPhase[]): boolean {
   return last !== undefined && getAdminPhaseKind(last) === 'Results';
 }
 
-export type PhaseDeleteBlock = 'results' | 'onlyPhase' | 'started' | 'finished';
+export type PhaseDeleteBlock =
+  | 'results'
+  | 'onlyPhase'
+  | 'started'
+  | 'finished'
+  | 'developSource';
 
 export function getPhaseDeleteBlock({
   status,
@@ -123,9 +129,34 @@ export function getPhaseDeleteBlock({
   if (phases.length <= 1) {
     return 'onlyPhase';
   }
-  return index <= getCurrentPhaseIndex({ status, phases, currentStateId })
-    ? 'started'
+  if (index <= getCurrentPhaseIndex({ status, phases, currentStateId })) {
+    return 'started';
+  }
+
+  return getPhasesLosingSource(phases, index).length > 0
+    ? 'developSource'
     : null;
+}
+
+export function getPhasesLosingSource(
+  phases: DecisionPhase[],
+  index: number,
+): DecisionPhase[] {
+  const deleted = phases[index];
+  if (!deleted || !isSubmitPhase(deleted)) {
+    return [];
+  }
+  const remaining = phases.filter((_, phaseIndex) => phaseIndex !== index);
+
+  return phases
+    .slice(index + 1)
+    .filter(
+      (phase) =>
+        isDevelopPhase(phase) &&
+        !getPreviousPhases({ phases: remaining }, phase.phaseId).some(
+          isSubmitPhase,
+        ),
+    );
 }
 
 export function isPastPhase({

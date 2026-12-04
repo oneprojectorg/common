@@ -35,6 +35,7 @@ import {
   type PhaseDeleteBlock,
   getAdminPhaseKind,
   getPhaseDeleteBlock,
+  getPhasesLosingSource,
   isPastPhase,
 } from './adminPhaseKind';
 import { getProcessAdminStatus } from './processAdminStatus';
@@ -149,6 +150,9 @@ function ProcessAdminPhasePageSuspense({
             index,
             currentStateId,
           })}
+          developPhaseNames={getPhasesLosingSource(phases, index).map(
+            (dependent) => dependent.name ?? '',
+          )}
         />
       ) : (
         <PhasePageFrame slug={slug}>
@@ -174,6 +178,7 @@ function PhaseEditor({
   isCurrentPhase,
   isLocked,
   deleteBlock,
+  developPhaseNames,
 }: {
   slug: string;
   phase: DecisionPhase;
@@ -185,6 +190,7 @@ function PhaseEditor({
   isCurrentPhase: boolean;
   isLocked: boolean;
   deleteBlock: PhaseDeleteBlock | null;
+  developPhaseNames: string[];
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
@@ -368,6 +374,7 @@ function PhaseEditor({
           phaseRowId={phase.id}
           phaseName={phase.name ?? ''}
           block={deleteBlock}
+          developPhaseNames={developPhaseNames}
           disabled={draft.isSaving}
           onDeleted={draft.discard}
         />
