@@ -2333,6 +2333,7 @@
       "rubricReuseDescription": "Ka bilow foom dib-u-eegis ah oo aad u dhistay hannaan kale. Waad beddeli kartaa kadib.",
       "rubricReuseLoadError": "Lama soo rarin karin hannaanadaada kale. Isku day mar kale goor dambe.",
       "rubricReuseEmpty": "Midkoodna hannaanada kale ee aad maamusho ma laha foom dib-u-eegis weli.",
+      "rubricReuseCount": "{count, plural, one {# foom dib-u-eegis ah oo aad ka dooran karto} other {# foomam dib-u-eegis ah oo aad ka dooran karto}}",
       "rubricFieldCount": "{count, plural, one {# goob} other {# goobood}}",
       "rubricNamePlaceholderScored": "tusaale: Intee buu suurtogal yahay?",
       "rubricNamePlaceholderYesNo": "tusaale: Ma buuxinayaa shuruudaha u-qalmitaanka?",

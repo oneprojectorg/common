@@ -2333,6 +2333,7 @@
       "rubricReuseDescription": "Partez d’un formulaire d’évaluation créé pour un autre processus. Vous pourrez le modifier ensuite.",
       "rubricReuseLoadError": "Impossible de charger vos autres processus. Réessayez plus tard.",
       "rubricReuseEmpty": "Aucun des autres processus que vous gérez n’a encore de formulaire d’évaluation.",
+      "rubricReuseCount": "{count, plural, one {# formulaire d’évaluation au choix} other {# formulaires d’évaluation au choix}}",
       "rubricFieldCount": "{count, plural, one {# champ} other {# champs}}",
       "rubricNamePlaceholderScored": "ex. Est-ce réalisable ?",
       "rubricNamePlaceholderYesNo": "ex. Respecte-t-il les critères d’éligibilité ?",

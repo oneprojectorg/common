@@ -2333,6 +2333,7 @@
       "rubricReuseDescription": "Kezdje egy másik folyamathoz készített értékelőlappal. Utána módosíthatja.",
       "rubricReuseLoadError": "Nem sikerült betölteni a többi folyamatát. Próbálja újra később.",
       "rubricReuseEmpty": "A többi kezelt folyamata közül egyiknek sincs még értékelőlapja.",
+      "rubricReuseCount": "{count, plural, one {# értékelőlap közül választhat} other {# értékelőlap közül választhat}}",
       "rubricFieldCount": "{count, plural, one {# mező} other {# mező}}",
       "rubricNamePlaceholderScored": "pl. Mennyire megvalósítható?",
       "rubricNamePlaceholderYesNo": "pl. Megfelel a jogosultsági feltételeknek?",

@@ -2333,6 +2333,7 @@
       "rubricReuseDescription": "Empieza con un formulario de revisión que creaste para otro proceso. Puedes cambiarlo después.",
       "rubricReuseLoadError": "No se pudieron cargar tus otros procesos. Inténtalo más tarde.",
       "rubricReuseEmpty": "Ninguno de los otros procesos que gestionas tiene aún un formulario de revisión.",
+      "rubricReuseCount": "{count, plural, one {# formulario de revisión para elegir} other {# formularios de revisión para elegir}}",
       "rubricFieldCount": "{count, plural, one {# campo} other {# campos}}",
       "rubricNamePlaceholderScored": "p. ej., ¿Qué tan viable es?",
       "rubricNamePlaceholderYesNo": "p. ej., ¿Cumple los requisitos de elegibilidad?",

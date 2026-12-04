@@ -45,11 +45,11 @@ export function PhaseRubricReuseDialog({
           <DialogTitle>{t('rubricReuse')}</DialogTitle>
           <DialogDescription>{t('rubricReuseDescription')}</DialogDescription>
         </DialogHeader>
-        <div aria-live="polite" className="px-6 pt-2 pb-6">
+        <div className="px-6 pt-2 pb-6">
           <APIErrorBoundary
             fallbacks={{
               default: () => (
-                <p className="text-muted-foreground">
+                <p role="status" className="text-muted-foreground">
                   {t('rubricReuseLoadError')}
                 </p>
               ),
@@ -88,37 +88,46 @@ function RubricSourceList({
   });
 
   if (sources.length === 0) {
-    return <p className="text-muted-foreground">{t('rubricReuseEmpty')}</p>;
+    return (
+      <p role="status" className="text-muted-foreground">
+        {t('rubricReuseEmpty')}
+      </p>
+    );
   }
 
   return (
-    <ul className="flex flex-col gap-2">
-      {sources.map((source) => (
-        <li key={source.key}>
-          <Button
-            variant="outline"
-            className="h-auto w-full justify-start gap-3 p-3 text-start"
-            onClick={() => onChoose(source.rubric)}
-          >
-            <LuClipboardList className="size-4 shrink-0" aria-hidden />
-            <span className="flex min-w-0 flex-col">
-              <span
-                dir="auto"
-                className="truncate font-strong ltr:text-left rtl:text-right"
-              >
-                {source.processName}
-              </span>
-              <span className="flex flex-wrap gap-x-2 font-normal text-muted-foreground">
-                {source.phaseName ? <bdi>{source.phaseName}</bdi> : null}
-                <span>
-                  {t('rubricFieldCount', { count: source.fieldCount })}
+    <>
+      <p role="status" className="sr-only">
+        {t('rubricReuseCount', { count: sources.length })}
+      </p>
+      <ul className="flex flex-col gap-2">
+        {sources.map((source) => (
+          <li key={source.key}>
+            <Button
+              variant="outline"
+              className="h-auto w-full justify-start gap-3 p-3 text-start"
+              onClick={() => onChoose(source.rubric)}
+            >
+              <LuClipboardList className="size-4 shrink-0" aria-hidden />
+              <span className="flex min-w-0 flex-col">
+                <span
+                  dir="auto"
+                  className="truncate font-strong ltr:text-left rtl:text-right"
+                >
+                  {source.processName}
+                </span>
+                <span className="flex flex-wrap gap-x-2 font-normal text-muted-foreground">
+                  {source.phaseName ? <bdi>{source.phaseName}</bdi> : null}
+                  <span>
+                    {t('rubricFieldCount', { count: source.fieldCount })}
+                  </span>
                 </span>
               </span>
-            </span>
-          </Button>
-        </li>
-      ))}
-    </ul>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
