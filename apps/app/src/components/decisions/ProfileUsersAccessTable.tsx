@@ -238,7 +238,8 @@ const RoleSelectWithRemove = ({
   onRemove,
   isRemoving,
 }: {
-  value: string;
+  /** The selected role's id. null when the member or invite has no role. */
+  value: string | null;
   onRoleChange: (roleId: string) => void;
   roles: { id: string; name: string }[];
   disabled?: boolean;
@@ -271,7 +272,10 @@ const RoleSelectWithRemove = ({
           }
         />
         <DropdownMenuContent align="end" className="min-w-(--anchor-width)">
-          <DropdownMenuRadioGroup value={value} onValueChange={onRoleChange}>
+          <DropdownMenuRadioGroup
+            value={value ?? ''}
+            onValueChange={onRoleChange}
+          >
             {roles.map((role) => (
               <DropdownMenuRadioItem key={role.id} value={role.id} closeOnClick>
                 {role.name}
@@ -357,7 +361,7 @@ const ProfileUserRoleSelect = ({
 
   return (
     <RoleSelectWithRemove
-      value={currentRoleId || ''}
+      value={currentRoleId ?? null}
       onRoleChange={handleRoleChange}
       roles={roles}
       disabled={isPending || isOwner}
@@ -382,7 +386,6 @@ const InviteRoleSelect = ({
   className = 'sm:w-32',
 }: {
   inviteId: string;
-  // null for a role-less invite, which shows no selected role.
   currentRoleId: string | null;
   roles: { id: string; name: string }[];
   inviteeName: string;
@@ -424,7 +427,7 @@ const InviteRoleSelect = ({
 
   return (
     <RoleSelectWithRemove
-      value={currentRoleId ?? ''}
+      value={currentRoleId}
       onRoleChange={handleRoleChange}
       roles={roles}
       disabled={isPending}
