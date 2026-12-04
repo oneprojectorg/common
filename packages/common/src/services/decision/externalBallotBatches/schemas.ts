@@ -43,10 +43,6 @@ export const listExternalBallotBatchesInputSchema = z
   .object({ processInstanceId: z.uuid() })
   .extend(paginationInput('md').shape);
 
-export const voidExternalBallotBatchInputSchema = z.object({
-  batchId: z.uuid(),
-});
-
 export type CreateExternalBallotBatchInput = z.infer<
   typeof createExternalBallotBatchInputSchema
 >;
@@ -84,7 +80,6 @@ export const externalBallotBatchSummarySchema = z.object({
   categoryName: z.string().nullable(),
   locale: z.string(),
   createdAt: z.string().nullable(),
-  voidedAt: z.string().nullable(),
   issuedByProfileId: z.uuid().nullable(),
 });
 

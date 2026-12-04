@@ -102,7 +102,6 @@ describe.concurrent('createExternalBallotBatch', () => {
       lastBallotNumber: 50,
       categoryName: null,
       locale: 'es',
-      voidedAt: null,
     });
     expect(second.batch).toMatchObject({
       firstBallotNumber: 51,
@@ -163,8 +162,6 @@ describe.concurrent('createExternalBallotBatch', () => {
       lastBallotNumber: 50,
       snapshot: first.snapshot,
       issuedByProfileId: admin?.profileId,
-      voidedAt: null,
-      voidedByProfileId: null,
     });
     expect(first.batch.issuedByProfileId).toBe(admin?.profileId);
     expect(storedSecond?.id).toBe(second.batch.id);

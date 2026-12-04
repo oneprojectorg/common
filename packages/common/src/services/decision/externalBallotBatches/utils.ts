@@ -11,7 +11,6 @@ export function toExternalBallotBatchSummary(
     | 'lastBallotNumber'
     | 'locale'
     | 'createdAt'
-    | 'voidedAt'
     | 'issuedByProfileId'
   > & { categoryName: string | null },
 ): ExternalBallotBatchSummary {
@@ -23,7 +22,6 @@ export function toExternalBallotBatchSummary(
     categoryName: batch.categoryName,
     locale: batch.locale,
     createdAt: batch.createdAt,
-    voidedAt: batch.voidedAt,
     issuedByProfileId: batch.issuedByProfileId,
   };
 }
