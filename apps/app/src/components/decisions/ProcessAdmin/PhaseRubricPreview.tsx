@@ -16,13 +16,19 @@ import { LuEye } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { RubricFormPreview } from '../Review/ReviewRubricForm';
-import { type RubricTemplateSchema, getCriterionOrder } from '../rubricTemplate';
+import {
+  type RubricTemplateSchema,
+  getCriterionOrder,
+} from '../rubricTemplate';
 
 /** Opens the review form as a reviewer will see it, to try before it goes out. */
 export function PhaseRubricPreview({
   rubric,
+  disabled,
 }: {
   rubric: RubricTemplateSchema;
+  /** A past phase: its empty form has nothing left to add. */
+  disabled: boolean;
 }) {
   const t = useTranslations();
   const hasFields = getCriterionOrder(rubric).length > 0;
@@ -49,7 +55,11 @@ export function PhaseRubricPreview({
             <RubricFormPreview rubricTemplate={rubric} />
           ) : (
             <p className="text-muted-foreground">
-              {t('decisions.processAdmin.rubricEmptyDescription')}
+              {t(
+                disabled
+                  ? 'decisions.processAdmin.rubricEmptyLockedDescription'
+                  : 'decisions.processAdmin.rubricEmptyDescription',
+              )}
             </p>
           )}
         </div>

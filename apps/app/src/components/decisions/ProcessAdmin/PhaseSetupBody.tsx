@@ -63,7 +63,7 @@ export function PhaseSetupBody({
         <CardDescription>{t(`phaseBodyDescription${kind}`)}</CardDescription>
         {kind === 'Review' ? (
           <CardAction>
-            <PhaseRubricPreview rubric={rubric} />
+            <PhaseRubricPreview rubric={rubric} disabled={disabled} />
           </CardAction>
         ) : null}
       </CardHeader>
