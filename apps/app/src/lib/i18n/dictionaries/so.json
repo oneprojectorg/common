@@ -2214,6 +2214,8 @@
       "phaseFormLaunched": "Foomkan lama beddeli karo marka habka la bilaabo kadib.",
       "phaseFormNotFound": "Lama helin foom",
       "phaseFormStart": "Bilow foom",
+      "fieldChoices": "Doorashooyinka",
+      "fieldRemoveChoice": "Ka saar doorashada {number}",
       "discardPhaseChangesTitle": "Ma iska tuuraysaa isbeddelladaada?",
       "discardPhaseChangesDescription": "Wejigan waxaa ku jira isbeddello aadan keydin. Haddii aad hadda ka baxdo, way lumayaan.",
       "phaseNameLabel": "Magaca wejiga",

@@ -53,7 +53,7 @@ interface FieldConfigDropdownOptionsProps {
  * Manages its own option state with stable IDs for Sortable,
  * initialized from props on mount.
  */
-export function FieldConfigDropdownOptions({
+function FieldConfigDropdownOptions({
   initialOptions,
   onOptionsChange,
   minOptions = 2,
