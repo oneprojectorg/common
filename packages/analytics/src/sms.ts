@@ -59,6 +59,71 @@ const dedupeUuid = (key: string): string => {
   ].join('-');
 };
 
+/**
+ * Queues one SMS event without flushing, so a caller on a hot path can
+ * capture several events and pay for one flush. Pair every capture with a
+ * later `flushSmsAnalytics`; on a serverless instance the batch interval
+ * alone can be frozen away with the instance.
+ */
+export const captureSmsEvent = ({
+  distinctId,
+  event,
+  properties,
+  dedupeKey,
+}: {
+  distinctId: string | null;
+  event: SmsAnalyticsEvent;
+  properties?: SmsAnalyticsProperties;
+  dedupeKey?: string;
+}): void => {
+  if (!distinctId) {
+    return;
+  }
+  try {
+    PostHogClient().capture({
+      distinctId,
+      event,
+      properties,
+      ...(dedupeKey ? { uuid: dedupeUuid(dedupeKey) } : {}),
+    });
+  } catch {
+    // Analytics never breaks the SMS flow.
+  }
+};
+
+/**
+ * Queues the signup alias without flushing. The counterpart of
+ * `captureSmsEvent` for `aliasSmsSignup`.
+ */
+export const captureSmsSignupAlias = ({
+  authUserId,
+  phoneDistinctId,
+}: {
+  authUserId: string;
+  phoneDistinctId: string | null;
+}): void => {
+  if (!phoneDistinctId) {
+    return;
+  }
+  try {
+    PostHogClient().alias({ distinctId: authUserId, alias: phoneDistinctId });
+  } catch {
+    // Analytics never breaks the SMS flow.
+  }
+};
+
+/**
+ * Sends everything queued, waiting at most the flush deadline. One call
+ * covers every `captureSmsEvent` and `captureSmsSignupAlias` before it.
+ */
+export const flushSmsAnalytics = async (): Promise<void> => {
+  try {
+    await flushWithDeadline(PostHogClient());
+  } catch {
+    // Analytics never breaks the SMS flow.
+  }
+};
+
 export const trackSmsEvent = async ({
   distinctId,
   event,
@@ -73,20 +138,10 @@ export const trackSmsEvent = async ({
   if (!distinctId) {
     return;
   }
-  try {
-    const posthog = PostHogClient();
-    posthog.capture({
-      distinctId,
-      event,
-      properties,
-      ...(dedupeKey ? { uuid: dedupeUuid(dedupeKey) } : {}),
-    });
-    // SMS volume is low and the serverless instance can freeze right after
-    // the response, so waiting on the batch interval would drop events.
-    await flushWithDeadline(posthog);
-  } catch {
-    // Analytics never breaks the SMS flow.
-  }
+  // SMS volume is low and the serverless instance can freeze right after
+  // the response, so waiting on the batch interval would drop events.
+  captureSmsEvent({ distinctId, event, properties, dedupeKey });
+  await flushSmsAnalytics();
 };
 
 export const aliasSmsSignup = async ({
@@ -99,11 +154,6 @@ export const aliasSmsSignup = async ({
   if (!phoneDistinctId) {
     return;
   }
-  try {
-    const posthog = PostHogClient();
-    posthog.alias({ distinctId: authUserId, alias: phoneDistinctId });
-    await flushWithDeadline(posthog);
-  } catch {
-    // Analytics never breaks the SMS flow.
-  }
+  captureSmsSignupAlias({ authUserId, phoneDistinctId });
+  await flushSmsAnalytics();
 };
