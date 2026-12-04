@@ -12,20 +12,52 @@ import { getIndividualProfileId } from '../access';
 import { decisionPermission } from '../decision/permissions';
 import { createProfileInvites } from './inviteUsersToProfile';
 
+/**
+ * A decision whose admin is the requester. `createInvitee` makes a standalone
+ * user and tracks the invite it is about to receive for cleanup.
+ */
+const setUpDecision = async ({
+  taskId,
+  onTestFinished,
+  status,
+}: {
+  taskId: string;
+  onTestFinished: (fn: () => void | Promise<void>) => void;
+  status?: ProcessStatus;
+}) => {
+  const decisionData = new TestDecisionsDataManager(taskId, onTestFinished);
+  const testData = new TestProfileUserDataManager(taskId, onTestFinished);
+  const setup = await decisionData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+    status,
+  });
+  const profileId = setup.instance.profileId;
+
+  return {
+    profileId,
+    requester: {
+      requesterProfileId: await getIndividualProfileId(setup.user.id),
+      user: setup.user,
+    },
+    createInvitee: async () => {
+      const invitee = await testData.createStandaloneUser();
+      testData.trackProfileInvite(invitee.email, profileId);
+      return invitee;
+    },
+  };
+};
+
 describe.concurrent('createProfileInvites, for an invitation without a role', () => {
   it('stores no role and the granted permissions', async ({
     task,
     onTestFinished,
   }) => {
-    const decisionData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
-    const setup = await decisionData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
+    const { profileId, requester, createInvitee } = await setUpDecision({
+      taskId: task.id,
+      onTestFinished,
     });
-    const profileId = setup.instance.profileId;
-    const invitee = await testData.createStandaloneUser();
-    testData.trackProfileInvite(invitee.email, profileId);
+    const invitee = await createInvitee();
 
     const permissions = {
       profile: permission.READ,
@@ -35,8 +67,7 @@ describe.concurrent('createProfileInvites, for an invitation without a role', ()
     const result = await createProfileInvites({
       invitations: [{ email: invitee.email, permissions }],
       profileId,
-      requesterProfileId: await getIndividualProfileId(setup.user.id),
-      user: setup.user,
+      ...requester,
     });
 
     expect(result.details.successful).toEqual([invitee.email.toLowerCase()]);
@@ -52,15 +83,11 @@ describe.concurrent('createProfileInvites, for an invitation without a role', ()
     task,
     onTestFinished,
   }) => {
-    const decisionData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
-    const setup = await decisionData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
+    const { profileId, requester, createInvitee } = await setUpDecision({
+      taskId: task.id,
+      onTestFinished,
     });
-    const profileId = setup.instance.profileId;
-    const invitee = await testData.createStandaloneUser();
-    testData.trackProfileInvite(invitee.email, profileId);
+    const invitee = await createInvitee();
 
     await expect(
       createProfileInvites({
@@ -71,8 +98,7 @@ describe.concurrent('createProfileInvites, for an invitation without a role', ()
           },
         ],
         profileId,
-        requesterProfileId: await getIndividualProfileId(setup.user.id),
-        user: setup.user,
+        ...requester,
       }),
     ).rejects.toMatchObject({ name: 'ValidationError' });
 
@@ -88,19 +114,14 @@ describe.concurrent('createProfileInvites, for an invitation without a role', ()
     task,
     onTestFinished,
   }) => {
-    const decisionData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
-    const setup = await decisionData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
+    const { profileId, requester, createInvitee } = await setUpDecision({
+      taskId: task.id,
+      onTestFinished,
       status: ProcessStatus.DRAFT,
     });
-    const profileId = setup.instance.profileId;
 
-    const readerInvitee = await testData.createStandaloneUser();
-    const adminInvitee = await testData.createStandaloneUser();
-    testData.trackProfileInvite(readerInvitee.email, profileId);
-    testData.trackProfileInvite(adminInvitee.email, profileId);
+    const readerInvitee = await createInvitee();
+    const adminInvitee = await createInvitee();
 
     vi.mocked(event.send).mockClear();
 
@@ -116,8 +137,7 @@ describe.concurrent('createProfileInvites, for an invitation without a role', ()
         },
       ],
       profileId,
-      requesterProfileId: await getIndividualProfileId(setup.user.id),
-      user: setup.user,
+      ...requester,
     });
 
     expect(event.send).toHaveBeenCalledTimes(1);
