@@ -1,4 +1,4 @@
-import { and, db, eq, notExists } from '@op/db/client';
+import { and, db, eq, isNotNull, notExists } from '@op/db/client';
 import { profileUsers, users } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { alias } from 'drizzle-orm/pg-core';
@@ -61,6 +61,8 @@ export const copyPhaseInvitees = async ({
       .where(
         and(
           eq(profileUsers.profileId, source.profileId),
+          // The invitee list shows no account without an email.
+          isNotNull(users.email),
           notExists(
             tx
               .select({ id: targetMembers.id })
