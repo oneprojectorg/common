@@ -11,7 +11,7 @@ import {
 } from './proposalExportScope';
 import type { ExportProposalsRunState } from './useExportProposalsRun';
 
-type ExportProposalsDialogStep = 'options' | 'fields' | 'pick';
+type ExportProposalsDialogStep = 'options' | 'fields' | 'pick' | 'review';
 
 type ExportProposalsPrimaryAction =
   | { kind: 'next' }
@@ -59,7 +59,8 @@ export function useExportProposalsDialogSteps({
   };
 
   const goNext = () => {
-    if (step === 'pick' && isPickMissing) {
+    if (isPickMissing && (step === 'pick' || step === 'review')) {
+      setStep('pick');
       setHasPickError(true);
       return;
     }
@@ -124,6 +125,10 @@ function getExportProposalsDialogSteps({
   }
   if (scopeChoice === 'selected') {
     steps.push('pick');
+  }
+  // Straight from Options nothing is hidden, so there is nothing to review.
+  if (steps.length > 1) {
+    steps.push('review');
   }
   return steps;
 }

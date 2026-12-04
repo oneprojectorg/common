@@ -61,6 +61,9 @@ export const ReviewProposalsExportAction = ({
         setSelection({ ...selection, chosenProposalFieldKeys })
       }
       isChoosingFields={selection.proposalFieldsChoice === 'chosen'}
+      includedExtraLabels={
+        selection.includeReviews ? [t('exportReviewsLabel')] : []
+      }
     >
       <ExportProposalDetailsFieldSuspense
         processInstanceId={processInstanceId}
