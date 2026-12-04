@@ -1,18 +1,22 @@
-import { OPURLConfig } from '@op/core';
 import { db, sql } from '@op/db/client';
-import { ProcessStatus, users } from '@op/db/schema';
-import { Events, event } from '@op/events';
+import { ProcessStatus } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import { ConflictError, NotFoundError } from '../../utils';
+import {
+  ensureReadOnlyDecisionInvites,
+  sendDecisionInvites,
+} from './decisionInvites';
 import { assertPhaseInviteeAdmin } from './phaseInvitees';
 
 /**
- * Sends a phase invitee the email of their pending decision invite again.
+ * Sends a phase invitee the email of their pending decision invite again. A
+ * person with no pending invite (declined or deleted) is invited again with
+ * read-only access.
  *
  * @throws NotFoundError when the profile user is not a member of the phase.
  * @throws ConflictError while the decision is a draft (invites go out on
- *   publish), and when the person has no pending decision invite.
+ *   publish), and when the person is already a member of the decision.
  */
 export const resendPhaseInvite = async ({
   user,
@@ -22,7 +26,7 @@ export const resendPhaseInvite = async ({
   user: User;
   phaseId: string;
   profileUserId: string;
-}): Promise<void> => {
+}): Promise<{ decisionProfileId: string; didCreateInvite: boolean }> => {
   const { phaseProfileId, decisionProfileId, processStatus } =
     await assertPhaseInviteeAdmin({ user, phaseId });
 
@@ -38,41 +42,50 @@ export const resendPhaseInvite = async ({
     throw new NotFoundError('Phase invitee', profileUserId);
   }
 
-  // The invite is keyed on the account's email; profile_users.email is a
-  // copy that is never synced.
+  const [account, decisionMember] = await Promise.all([
+    // The invite is keyed on the account's email; profile_users.email is a
+    // copy that is never synced.
+    db.query.users.findFirst({
+      where: { authUserId: member.authUserId },
+      columns: { email: true },
+    }),
+    db.query.profileUsers.findFirst({
+      where: { profileId: decisionProfileId, authUserId: member.authUserId },
+      columns: { id: true },
+    }),
+  ]);
+  if (!account?.email) {
+    throw new NotFoundError('Phase invitee', profileUserId);
+  }
+  if (decisionMember) {
+    throw new ConflictError('This person has already joined the decision');
+  }
+  const email = account.email.toLowerCase();
+
   const invite = await db.query.profileInvites.findFirst({
     where: {
       profileId: decisionProfileId,
       acceptedOn: { isNull: true },
-      RAW: (table) => sql`lower(${table.email}) = (
-        SELECT lower(${users.email}) FROM ${users}
-        WHERE ${users.authUserId} = ${member.authUserId}
-      )`,
+      RAW: (table) => sql`lower(${table.email}) = ${email}`,
     },
     with: {
-      profile: { columns: { name: true, slug: true } },
+      profile: { columns: { name: true } },
       inviter: { columns: { name: true } },
     },
   });
-  if (!invite) {
-    throw new ConflictError('This person has no pending invite to resend');
+
+  if (invite) {
+    await sendDecisionInvites([invite]);
+    return { decisionProfileId, didCreateInvite: false };
   }
 
-  // The Inngest workflow stamps notifiedAt once the email is delivered.
-  await event.send({
-    name: Events.profileInviteSent.name,
-    data: {
-      senderProfileId: invite.invitedBy,
-      inviteIds: [invite.id],
-      invitations: [
-        {
-          email: invite.email,
-          inviterName: invite.inviter.name || 'A team member',
-          profileName: invite.profile.name,
-          inviteUrl: `${OPURLConfig('APP').ENV_URL}/decisions/${invite.profile.slug}/invite`,
-          personalMessage: invite.message ?? undefined,
-        },
-      ],
-    },
+  // Creating the invite sends its email. A concurrent resend can create it
+  // first, and then that call has sent it.
+  const invitedEmails = await ensureReadOnlyDecisionInvites({
+    user,
+    decisionProfileId,
+    emails: [email],
   });
+
+  return { decisionProfileId, didCreateInvite: invitedEmails.length > 0 };
 };

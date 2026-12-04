@@ -1,21 +1,17 @@
 import { and, db, eq, sql } from '@op/db/client';
 import { profileUsers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
 
-import { CommonError, ValidationError } from '../../utils';
-import {
-  getIndividualProfileId,
-  invalidateProfileUserAccessCache,
-} from '../access';
+import { ConflictError, NoAccountError, NotFoundError } from '../../utils';
+import { invalidateProfileUserAccessCache } from '../access';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
-import { createProfileInvites } from '../profile/inviteUsersToProfile';
+import { ensureReadOnlyDecisionInvites } from './decisionInvites';
 import {
-  type PhaseInvitee,
   assertPhaseInviteeAdmin,
   lockPhaseInvitees,
   readPhaseInvitees,
 } from './phaseInvitees';
+import type { PhaseInvitee } from './schemas/phaseInvitees';
 
 /**
  * Invites a person to a phase: makes them a member of the phase's profile with
@@ -23,7 +19,7 @@ import {
  * with read-only access unless they are a member or already invited. Adding a
  * person who is already on the phase re-applies the permissions.
  *
- * @throws ValidationError when no account uses the email.
+ * @throws NoAccountError when no account uses the email.
  */
 export const addPhaseInvitee = async ({
   user,
@@ -49,9 +45,7 @@ export const addPhaseInvitee = async ({
     columns: { authUserId: true, email: true, name: true },
   });
   if (!account) {
-    throw new ValidationError('No account uses this email', {
-      email: 'Invite a person who already has an account',
-    });
+    throw new NoAccountError();
   }
   const { authUserId } = account;
 
@@ -81,7 +75,7 @@ export const addPhaseInvitee = async ({
           })
           .returning({ id: profileUsers.id });
     if (!member) {
-      throw new CommonError('Failed to add the person to the phase');
+      throw new ConflictError('Failed to add the person to the phase');
     }
 
     await setProfileUserPermissions({
@@ -98,20 +92,12 @@ export const addPhaseInvitee = async ({
     profileId: phaseProfileId,
   });
 
-  // After the phase write, outside its transaction: this sends an event. It
-  // skips a person who is a decision member or holds a pending invite, and a
-  // draft queues the invite until publish. If it fails, adding the person
-  // again retries it.
-  await createProfileInvites({
-    invitations: [
-      {
-        email: normalizedEmail,
-        permissions: { profile: permission.READ, decisions: permission.READ },
-      },
-    ],
-    profileId: decisionProfileId,
-    requesterProfileId: await getIndividualProfileId(user.id),
+  // After the phase write, outside its transaction: this sends an event. If
+  // it fails, adding the person again retries it.
+  await ensureReadOnlyDecisionInvites({
     user,
+    decisionProfileId,
+    emails: [normalizedEmail],
   });
 
   const [invitee] = await readPhaseInvitees({
@@ -119,8 +105,9 @@ export const addPhaseInvitee = async ({
     decisionProfileId,
     profileUserId,
   });
+  // Removed by a concurrent call.
   if (!invitee) {
-    throw new CommonError('Failed to add the person to the phase');
+    throw new NotFoundError('Phase invitee', profileUserId);
   }
 
   return { invitee, phaseProfileId, decisionProfileId };

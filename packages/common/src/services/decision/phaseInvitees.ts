@@ -8,6 +8,7 @@ import {
   sql,
 } from '@op/db/client';
 import {
+  ProcessStatus,
   objectsInStorage,
   profileInvites,
   profileUsers,
@@ -16,38 +17,25 @@ import {
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { alias } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
 
-import { CommonError, NotFoundError } from '../../utils';
+import { NotFoundError } from '../../utils';
 import type { ProfileUserPermissions } from '../access/schemas/profileUserPermissions';
-import type { ProfileMinimal } from '../profile/schemas/profileMinimal';
 import {
   type ProcessPhaseWithProfile,
   assertDecisionAdmin,
   listPhases,
 } from './phaseHelpers';
+import type { PhaseInvitee } from './schemas/phaseInvitees';
 import { getPhaseInviteePermissions } from './utils/phaseInviteePermissions';
 
-/**
- * A member of a phase's profile. `joined` once the person is a member of the
- * decision; `invited` until then.
- */
-export type PhaseInvitee = {
-  profileUserId: string;
-  /** The account's email. */
-  email: string;
-  name: string | null;
-  /** The person's individual profile, for the avatar. */
-  profile: ProfileMinimal | null;
-  status: 'invited' | 'joined';
-  /** When the status was reached, as an ISO string. */
-  at: string;
-};
+const processStatusSchema = z.enum(ProcessStatus).nullable();
 
 export type PhaseInviteeContext = {
   phaseProfileId: string;
   decisionProfileId: string;
   processInstanceId: string;
-  processStatus: string | null;
+  processStatus: ProcessStatus | null;
   /** What an invitee of this phase holds on the phase's profile. */
   permissions: ProfileUserPermissions;
   /** Every phase of the instance, this one included. */
@@ -82,7 +70,7 @@ export const assertPhaseInviteeAdmin = async ({
   const decisionProfileId = phase.processInstance.profileId;
   // Legacy instances can lack a profile.
   if (!decisionProfileId) {
-    throw new CommonError('Decision profile not found');
+    throw new NotFoundError('Decision profile');
   }
 
   await assertDecisionAdmin({ user, decisionProfileId });
@@ -101,7 +89,8 @@ export const assertPhaseInviteeAdmin = async ({
     phaseProfileId: phase.profileId,
     decisionProfileId,
     processInstanceId: phase.processInstanceId,
-    processStatus: phase.processInstance.status,
+    // The column is a Postgres enum that Drizzle types as a string.
+    processStatus: processStatusSchema.parse(phase.processInstance.status),
     permissions: getPhaseInviteePermissions(row.data),
     phases,
   };
@@ -172,7 +161,7 @@ export const readPhaseInvitees = async ({
       // A person with no pending decision invite (deleted, or never needed)
       // counts from the day they were added to the phase.
       at: toIsoString(
-        sql`coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt}, now())`,
+        sql`coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt})`,
       ),
       profile: {
         id: profiles.id,

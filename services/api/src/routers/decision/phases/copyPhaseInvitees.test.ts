@@ -5,7 +5,9 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
+  deletePendingDecisionInvites,
   loadMemberGrants,
+  loadPendingDecisionInvites,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
 import { createUnauthenticatedCaller } from '../../../test/helpers/phaseTestUtils';
@@ -20,6 +22,7 @@ describe.concurrent('copyPhaseInvitees', () => {
       phase: source,
       adminEmail,
       adminCaller,
+      decisionProfileId,
       trackProfileForCleanup,
       createAccount,
     } = await setupInviteePhase(task, onTestFinished, 'voting');
@@ -54,6 +57,7 @@ describe.concurrent('copyPhaseInvitees', () => {
     expect(result).toEqual({ addedCount: 1 });
     expect(mutationChannels).toEqual([
       Channels.profileMembers(target.profileId),
+      Channels.profileMembers(decisionProfileId),
     ]);
     // The person already on the phase keeps their one row.
     expect(
@@ -84,6 +88,76 @@ describe.concurrent('copyPhaseInvitees', () => {
         sourcePhaseId: source.id,
       }),
     ).toEqual({ addedCount: 0 });
+  });
+
+  it('invites a person it adds to the decision when their decision invite was deleted, and skips a person already on the phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const {
+      phase: source,
+      adminCaller,
+      decisionProfileId,
+      trackProfileForCleanup,
+      createAccount,
+    } = await setupInviteePhase(task, onTestFinished);
+    const target = await adminCaller.decision.createPhase({
+      instanceId: source.processInstanceId,
+      name: 'Collect',
+      sortOrder: 1,
+      data: { rules: getPresetRules('submissions') },
+    });
+    trackProfileForCleanup(target.profileId);
+
+    const onBoth = await createAccount();
+    const onSourceOnly = await createAccount();
+    for (const account of [onBoth, onSourceOnly]) {
+      await adminCaller.decision.addPhaseInvitee({
+        phaseId: source.id,
+        email: account.email,
+      });
+    }
+    const existing = await adminCaller.decision.addPhaseInvitee({
+      phaseId: target.id,
+      email: onBoth.email,
+    });
+    for (const account of [onBoth, onSourceOnly]) {
+      await deletePendingDecisionInvites({
+        decisionProfileId,
+        email: account.email,
+      });
+    }
+
+    const result = await adminCaller.decision.copyPhaseInvitees({
+      phaseId: target.id,
+      sourcePhaseId: source.id,
+    });
+
+    expect(result).toEqual({ addedCount: 1 });
+    expect(
+      await loadMemberGrants({
+        profileId: target.profileId,
+        authUserId: onBoth.authUserId,
+      }),
+    ).toMatchObject([{ profileUserId: existing.profileUserId }]);
+    const invites = await loadPendingDecisionInvites({
+      decisionProfileId,
+      email: onSourceOnly.email,
+    });
+    expect(invites).toHaveLength(1);
+    expect(invites[0]).toMatchObject({
+      accessRoleId: null,
+      metadata: {
+        permissions: { profile: permission.READ, decisions: permission.READ },
+      },
+    });
+    // The copy did not add this person, so it invites them to nothing.
+    expect(
+      await loadPendingDecisionInvites({
+        decisionProfileId,
+        email: onBoth.email,
+      }),
+    ).toEqual([]);
   });
 
   it('refuses a source phase of another decision', async ({

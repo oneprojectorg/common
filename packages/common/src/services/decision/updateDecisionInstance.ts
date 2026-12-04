@@ -1,5 +1,4 @@
 import { trackAdminSetProcess, trackAdminSetRubric } from '@op/analytics';
-import { OPURLConfig } from '@op/core';
 import { type TransactionType, db, eq } from '@op/db/client';
 import {
   type ProcessInstance,
@@ -8,7 +7,6 @@ import {
   processInstances,
   profiles,
 } from '@op/db/schema';
-import { Events, event } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
@@ -18,6 +16,7 @@ import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
 import { assertVoterCostField } from './assertVoterCostField';
 import { createTransitionsForProcess } from './createTransitionsForProcess';
+import { sendDecisionInvites } from './decisionInvites';
 import {
   type InstanceDataUpdate,
   type PhaseEndDateChange,
@@ -219,7 +218,7 @@ export const updateDecisionInstance = async ({
   const profile = await getDecisionProfile(profileId);
 
   if (written.isBeingPublished) {
-    await sendQueuedInvites({ profileId, profileSlug: profile.slug });
+    await sendQueuedInvites(profileId);
     waitUntil(trackAdminSetProcess(user.id, instanceId));
   }
 
@@ -445,13 +444,7 @@ async function saveInstanceData({
   };
 }
 
-async function sendQueuedInvites({
-  profileId,
-  profileSlug,
-}: {
-  profileId: string;
-  profileSlug: string | null;
-}) {
+async function sendQueuedInvites(profileId: string) {
   const queuedInvites = await db.query.profileInvites.findMany({
     where: {
       profileId,
@@ -463,31 +456,7 @@ async function sendQueuedInvites({
     },
   });
 
-  const [firstInvite] = queuedInvites;
-  if (!firstInvite) {
-    return;
-  }
-
-  const baseUrl = OPURLConfig('APP').ENV_URL;
-  const inviteUrl = profileSlug
-    ? `${baseUrl}/decisions/${profileSlug}/invite`
-    : baseUrl;
-
-  // notifiedAt is set by the Inngest workflow after successful email delivery
-  await event.send({
-    name: Events.profileInviteSent.name,
-    data: {
-      senderProfileId: firstInvite.invitedBy,
-      inviteIds: queuedInvites.map((invite) => invite.id),
-      invitations: queuedInvites.map((invite) => ({
-        email: invite.email,
-        inviterName: invite.inviter?.name || 'A team member',
-        profileName: invite.profile.name,
-        inviteUrl,
-        personalMessage: invite.message ?? undefined,
-      })),
-    },
-  });
+  await sendDecisionInvites(queuedInvites);
 }
 
 async function assertCanChangeSteward({

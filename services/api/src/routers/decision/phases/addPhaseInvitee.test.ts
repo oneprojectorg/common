@@ -1,4 +1,6 @@
 import { Channels, decisionPermission } from '@op/common';
+import { getPresetRules } from '@op/common/client';
+import { event } from '@op/events';
 import { permission } from 'access-zones';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -141,6 +143,77 @@ describe.concurrent('addPhaseInvitee', () => {
     ).toHaveLength(1);
   });
 
+  it('keeps one decision invite and fails neither call when the person is added to two phases at once', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const {
+      phase,
+      adminCaller,
+      decisionProfileId,
+      trackProfileForCleanup,
+      createAccount,
+    } = await setupInviteePhase(task, onTestFinished);
+    const otherPhase = await adminCaller.decision.createPhase({
+      instanceId: phase.processInstanceId,
+      name: 'Collect',
+      sortOrder: 1,
+      data: { rules: getPresetRules('submissions') },
+    });
+    trackProfileForCleanup(otherPhase.profileId);
+    const account = await createAccount();
+
+    const invitees = await Promise.all(
+      [phase.id, otherPhase.id].map((phaseId) =>
+        adminCaller.decision.addPhaseInvitee({
+          phaseId,
+          email: account.email,
+        }),
+      ),
+    );
+
+    expect(invitees.map((invitee) => invitee.status)).toEqual([
+      'invited',
+      'invited',
+    ]);
+    expect(
+      await loadPendingDecisionInvites({
+        decisionProfileId,
+        email: account.email,
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('queues the decision invite of a draft decision and sends no email', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, createAccount } =
+      await setupInviteePhase(task, onTestFinished);
+    const account = await createAccount();
+
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+
+    const invites = await loadPendingDecisionInvites({
+      decisionProfileId,
+      email: account.email,
+    });
+    expect(invites).toHaveLength(1);
+    expect(invites[0]).toMatchObject({ accessRoleId: null, notifiedAt: null });
+    expect(event.send).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          invitations: expect.arrayContaining([
+            expect.objectContaining({ email: account.email.toLowerCase() }),
+          ]),
+        }),
+      }),
+    );
+  });
+
   it('refuses an email that no account uses, and adds nobody', async ({
     task,
     onTestFinished,
@@ -153,7 +226,9 @@ describe.concurrent('addPhaseInvitee', () => {
 
     await expect(
       adminCaller.decision.addPhaseInvitee({ phaseId: phase.id, email }),
-    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+    ).rejects.toMatchObject({
+      cause: { name: 'NoAccountError', errorCode: 'NO_ACCOUNT' },
+    });
 
     expect(
       await adminCaller.decision.listPhaseInvitees({ phaseId: phase.id }),
