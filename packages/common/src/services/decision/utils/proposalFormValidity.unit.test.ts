@@ -40,6 +40,22 @@ describe('isProposalFormValid', () => {
     );
   });
 
+  it('ignores the locked category field, which the editor cannot fix', () => {
+    const category = {
+      type: 'string',
+      title: 'Category',
+      'x-format': 'dropdown',
+      oneOf: options('Parks'),
+    };
+
+    expect(
+      isProposalFormValid({
+        ...valid,
+        properties: { title, summary, category },
+      }),
+    ).toBe(true);
+  });
+
   it('refuses a form with a field the editor flags', () => {
     expect(
       isProposalFormValid({

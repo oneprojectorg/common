@@ -1,3 +1,4 @@
+import { SYSTEM_FIELD_KEYS } from '../getProposalTemplateFieldOrder';
 import { parseSchemaOptions } from '../proposalDataSchema';
 import type { ProposalTemplateSchema, XFormatPropertySchema } from '../types';
 
@@ -15,6 +16,11 @@ const EDITABLE_FORMATS = new Set([
   'dropdown',
   'location',
 ]);
+
+// The editor cannot change these, so it never flags them; budget stays editable.
+const LOCKED_FIELD_KEYS = new Set(
+  [...SYSTEM_FIELD_KEYS].filter((key) => key !== 'budget'),
+);
 
 /** What the form editor flags on one field; empty when the field is fine. */
 export function getProposalFieldIssues(
@@ -55,6 +61,10 @@ export function isProposalFormValid(
     properties[PROPOSAL_TITLE_FIELD] !== undefined &&
     (form?.required ?? []).includes(PROPOSAL_TITLE_FIELD) &&
     keys.some((key) => key !== PROPOSAL_TITLE_FIELD) &&
-    keys.every((key) => getProposalFieldIssues(properties[key]).length === 0)
+    keys.every(
+      (key) =>
+        LOCKED_FIELD_KEYS.has(key) ||
+        getProposalFieldIssues(properties[key]).length === 0,
+    )
   );
 }

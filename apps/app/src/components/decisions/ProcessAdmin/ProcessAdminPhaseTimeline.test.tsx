@@ -13,25 +13,21 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useRouter: () => ({ prefetch: () => {}, push: () => {}, refresh: () => {} }),
   usePathname: () => '/',
 }));
-vi.mock('@op/api/client', () => ({
-  trpc: {
-    useUtils: () => ({
-      decision: { getDecisionBySlug: { invalidate: vi.fn() } },
-    }),
-    decision: { reorderPhases: { useMutation: () => ({ mutate: vi.fn() }) } },
-  },
-}));
 vi.mock('@/hooks/useForesight', () => ({
   useForesight: () => ({ elementRef: { current: null } }),
 }));
 
 // The form each phase resolves to on the server, by phase key.
-const forms = vi.hoisted(() => ({ byPhaseId: {} as Record<string, object> }));
+const forms = vi.hoisted(() => ({
+  byPhaseId: {} as Record<string, object>,
+  requested: [] as string[],
+}));
 vi.mock('@op/api/client', () => ({
   trpc: {
     useSuspenseQueries: (build: (t: FormQueries) => { phaseId: string }[]) => [
       build({ decision: { getPhaseFormSchemas: (input) => input } }).map(
         ({ phaseId }) => {
+          forms.requested.push(phaseId);
           const schema = forms.byPhaseId[phaseId];
           return { formSchemas: schema ? [{ schema }] : [] };
         },
@@ -99,6 +95,7 @@ const renderTimeline = ({
   formsByPhaseId?: Record<string, object>;
 }) => {
   forms.byPhaseId = formsByPhaseId;
+  forms.requested = [];
   return render(
     <NextIntlClientProvider locale="en" messages={en}>
       <ProcessAdminPhaseTimeline
@@ -250,6 +247,29 @@ describe('ProcessAdminPhaseTimeline', () => {
 
     expect(screen.queryByRole('link', { name: 'Set up Submit' })).toBeNull();
     expect(screen.getByText('Submit')).toBeTruthy();
+  });
+
+  it('reads forms only for phases after the current one', () => {
+    const develop = {
+      ...submit,
+      id: 'row-develop',
+      slug: 'd4e5f6a7',
+      phaseId: 'develop',
+      name: 'Develop',
+      rules: { proposals: { develop: true } },
+    };
+    renderTimeline({
+      currentStateId: 'review',
+      phases: [submit, review, develop],
+    });
+
+    expect(new Set(forms.requested)).toEqual(new Set(['develop']));
+  });
+
+  it('reads every collecting phase before the process starts', () => {
+    renderTimeline({ currentStateId: 'vote', hasStarted: false });
+
+    expect(new Set(forms.requested)).toEqual(new Set(['submit']));
   });
 
   it('makes only the first phase that needs setup the primary action', () => {
