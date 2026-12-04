@@ -134,22 +134,40 @@ const backfillInstance = (
               ),
             )
         : [];
-    const existingByAuthUserId = new Map(
-      existingRows.map((row) => [row.authUserId, row]),
-    );
+    const rowsByAuthUserId = new Map<string, typeof existingRows>();
+    for (const row of existingRows) {
+      const rows = rowsByAuthUserId.get(row.authUserId);
+      if (rows) {
+        rows.push(row);
+      } else {
+        rowsByAuthUserId.set(row.authUserId, [row]);
+      }
+    }
 
     const toInsert = authors.filter(
-      (author) => !existingByAuthUserId.has(author.authUserId),
+      (author) => !rowsByAuthUserId.has(author.authUserId),
     );
+    // An account can hold several rows on the profile, and the whole pair
+    // flips together — one named sibling left behind would leak the identity.
+    // So a pair flips only when none of its rows carries an email snapshot.
     const toFlip = authors.filter((author) => {
-      const row = existingByAuthUserId.get(author.authUserId);
-      return row !== undefined && !row.isAnonymous && row.email === null;
+      const rows = rowsByAuthUserId.get(author.authUserId);
+      return (
+        rows !== undefined &&
+        rows.some((row) => !row.isAnonymous) &&
+        rows.every((row) => row.email === null)
+      );
     });
-    // Never wipe an email snapshot: report these rows instead of touching them.
+    // Never wipe an email snapshot: report these pairs instead of touching
+    // them, even when a sibling row of the same pair is email-free.
     const skippedWithEmail = authors
       .filter((author) => {
-        const row = existingByAuthUserId.get(author.authUserId);
-        return row !== undefined && !row.isAnonymous && row.email !== null;
+        const rows = rowsByAuthUserId.get(author.authUserId);
+        return (
+          rows !== undefined &&
+          rows.some((row) => !row.isAnonymous) &&
+          rows.some((row) => row.email !== null)
+        );
       })
       .map((author) => author.authUserId);
 
