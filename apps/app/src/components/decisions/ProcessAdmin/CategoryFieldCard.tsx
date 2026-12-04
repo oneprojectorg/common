@@ -1,16 +1,12 @@
 'use client';
 
-import { Button } from '@op/sense/Button';
-import { CollapsibleConfigCard } from '@op/sense/CollapsibleConfigCard';
 import type { SortableItemControls } from '@op/sense/Sortable';
-import { cn } from '@op/sense/lib/utils';
-import { useEffect, useRef } from 'react';
-import { LuTrash2 } from 'react-icons/lu';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
 import type { FieldView } from '../proposalTemplate';
 import { AdminChoicesEditor } from './AdminChoicesEditor';
+import { AdminFieldCard } from './AdminFieldCard';
 
 export function CategoryFieldCard({
   field,
@@ -18,8 +14,6 @@ export function CategoryFieldCard({
   controls,
   isNew,
   onNewComplete,
-  isExpanded,
-  onExpandedChange,
   onBlur,
   onOptionsChange,
   onRemove,
@@ -29,68 +23,29 @@ export function CategoryFieldCard({
   controls: SortableItemControls;
   isNew: boolean;
   onNewComplete: () => void;
-  isExpanded: boolean;
-  onExpandedChange: (isExpanded: boolean) => void;
   onBlur: () => void;
   onOptionsChange: (labels: string[]) => void;
   onRemove: () => void;
 }) {
   const t = useTranslations();
-  const label = field.label.trim() || t('decisions.categoryLabel');
-  const cardRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (isNew) {
-      cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      cardRef.current?.querySelector('input')?.focus({ preventScroll: true });
-      onNewComplete();
-    }
-  }, [isNew, onNewComplete]);
 
   return (
-    <div
-      ref={cardRef}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          onBlur();
-        }
-      }}
+    <AdminFieldCard
+      id={field.id}
+      label={field.label.trim() || t('decisions.categoryLabel')}
+      isRequired={field.required}
+      controls={controls}
+      errors={errors}
+      isNew={isNew}
+      onNewComplete={onNewComplete}
+      onBlur={onBlur}
+      onDelete={onRemove}
     >
-      <CollapsibleConfigCard
-        label={label}
-        badgeLabel={
-          field.required
-            ? t('decisions.processBuilder.requiredLabel')
-            : t('decisions.processBuilder.optionalLabel')
-        }
-        isCollapsible
-        isExpanded={isExpanded}
-        onExpandedChange={onExpandedChange}
-        controls={controls}
-        dragHandleAriaLabel={t('decisions.processBuilder.dragFieldLabel', {
-          field: label,
-        })}
-        className={cn(errors.length > 0 && 'border-destructive')}
-      >
-        <AdminChoicesEditor
-          initialChoices={field.options.map((option) => option.value)}
-          minChoices={0}
-          onChange={onOptionsChange}
-        />
-        <div className="flex justify-end border-t pt-4">
-          <Button variant="destructive" size="sm" onClick={onRemove}>
-            <LuTrash2 className="size-4" aria-hidden />
-            {t('Delete')}
-          </Button>
-        </div>
-      </CollapsibleConfigCard>
-      <div aria-live="polite" className="space-y-1 px-4 pt-2">
-        {errors.map((error) => (
-          <p key={error} className="text-destructive">
-            {t(error)}
-          </p>
-        ))}
-      </div>
-    </div>
+      <AdminChoicesEditor
+        initialChoices={field.options.map((option) => option.value)}
+        minChoices={0}
+        onChange={onOptionsChange}
+      />
+    </AdminFieldCard>
   );
 }

@@ -1764,6 +1764,7 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings for Goal' }));
     fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
     fireEvent.click(saveButton());
 
@@ -1784,6 +1785,7 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings for Goal' }));
     fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
     fireEvent.click(saveButton());
 
@@ -1811,6 +1813,7 @@ describe('ProcessAdminPhasePage', () => {
     const { rerender } = renderPage('a1b2c3d4');
 
     fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings for Goal' }));
     fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
     fireEvent.click(saveButton());
     const savedForm = { ...form, required: ['title', 'goal'] };
@@ -1828,6 +1831,7 @@ describe('ProcessAdminPhasePage', () => {
     query.phaseFormId = 'form-1';
     rerender(page('a1b2c3d4'));
     await act(async () => loadForm());
+    fireEvent.click(screen.getByRole('button', { name: 'Settings for Goal' }));
     fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
     fireEvent.click(saveButton());
 

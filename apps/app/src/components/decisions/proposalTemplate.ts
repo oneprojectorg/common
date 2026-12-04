@@ -416,18 +416,6 @@ export function getFieldIdForType(fieldId: string, type: FieldType): string {
   return fieldId;
 }
 
-/** Moves the budget role to an amount field; the former budget, if any, becomes `formerBudgetId`. */
-export function promoteToBudget(
-  template: ProposalTemplateSchema,
-  fieldId: string,
-  formerBudgetId: string,
-): ProposalTemplateSchema {
-  const withoutBudget = getFieldSchema(template, BUDGET_FIELD_KEY)
-    ? renameField(template, BUDGET_FIELD_KEY, formerBudgetId)
-    : template;
-  return renameField(withoutBudget, fieldId, BUDGET_FIELD_KEY);
-}
-
 export function addField(
   template: ProposalTemplateSchema,
   fieldId: string,
