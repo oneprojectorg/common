@@ -17,7 +17,7 @@ export function useReorderPhases({
 }: {
   slug: string;
   /** Absent where the timeline cannot reorder. */
-  instanceId: string | undefined;
+  instanceId?: string;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const utils = trpc.useUtils();
@@ -45,9 +45,7 @@ export function useReorderPhases({
     },
     // Clears once the refetch lands, so the rail never flashes the old order.
     onSettled: async () => {
-      await utils.decision.getDecisionBySlug.invalidate({ slug }, undefined, {
-        cancelRefetch: false,
-      });
+      await utils.decision.getDecisionBySlug.invalidate({ slug });
       setOptimistic(null);
     },
   });

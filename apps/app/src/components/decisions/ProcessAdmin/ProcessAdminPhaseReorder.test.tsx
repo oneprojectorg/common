@@ -509,16 +509,12 @@ describe('ProcessAdminPhaseReorder', () => {
     expect(mutate).not.toHaveBeenCalled();
   });
 
-  it('refetches the decision once the write settles', async () => {
+  it('starts a fresh refetch once the write settles, not one already running', async () => {
     renderRail();
 
     await act(() => captured.hook.onSettled?.(undefined, null, undefined));
 
-    expect(invalidate).toHaveBeenCalledWith(
-      { slug: 'community-fund' },
-      undefined,
-      { cancelRefetch: false },
-    );
+    expect(invalidate).toHaveBeenCalledWith({ slug: 'community-fund' });
   });
 
   it('announces moves by phase name and position', () => {
