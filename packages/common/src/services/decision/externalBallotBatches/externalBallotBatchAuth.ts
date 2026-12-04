@@ -22,7 +22,7 @@ export interface ExternalBallotBatchDecision {
   logoUrl: string | null;
 }
 
-/** Only an admin of the decision issues, lists or voids its external ballots. */
+/** Only an admin of the decision issues or lists its external ballots. */
 export async function assertExternalBallotBatchAccess({
   authUserId,
   processInstanceId,

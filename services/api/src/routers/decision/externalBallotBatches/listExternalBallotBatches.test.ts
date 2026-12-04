@@ -100,31 +100,6 @@ describe.concurrent('listExternalBallotBatches', () => {
     expect(firstPage.items[0]).not.toHaveProperty('snapshot');
   });
 
-  it('shows a void batch with the time it was voided', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
-      proposals: ONE_PROPOSAL,
-    });
-    const { batch } = await adminCaller.decision.createExternalBallotBatch({
-      processInstanceId: instanceId,
-      locale: 'en',
-      count: 1,
-    });
-    const voided = await adminCaller.decision.voidExternalBallotBatch({
-      batchId: batch.id,
-    });
-
-    const page = await adminCaller.decision.listExternalBallotBatches({
-      processInstanceId: instanceId,
-    });
-
-    expect(voided.voidedAt).toEqual(expect.any(String));
-    expect(page.items).toEqual([voided]);
-  });
-
   it('refuses a cursor that is not from this list', async ({
     task,
     onTestFinished,

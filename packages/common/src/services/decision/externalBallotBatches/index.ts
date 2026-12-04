@@ -5,4 +5,3 @@ export * from './getExternalBallotOptions';
 export * from './getExternalBallotPreview';
 export * from './createExternalBallotBatch';
 export * from './listExternalBallotBatches';
-export * from './voidExternalBallotBatch';

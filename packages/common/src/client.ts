@@ -453,7 +453,6 @@ export {
   getExternalBallotOptionsInputSchema,
   getExternalBallotPreviewInputSchema,
   listExternalBallotBatchesInputSchema,
-  voidExternalBallotBatchInputSchema,
   type ExternalBallotBlocker,
 } from './services/decision/externalBallotBatches/schemas';
 export { MAX_EXTERNAL_BALLOTS_PER_BATCH } from './services/decision/externalBallotBatches/constants';

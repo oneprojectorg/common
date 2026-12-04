@@ -41,7 +41,6 @@ export const listExternalBallotBatches = async ({
       >`${decisionExternalBallotBatches.snapshot}->>'categoryName'`,
       locale: decisionExternalBallotBatches.locale,
       createdAt: decisionExternalBallotBatches.createdAt,
-      voidedAt: decisionExternalBallotBatches.voidedAt,
       issuedByProfileId: decisionExternalBallotBatches.issuedByProfileId,
     })
     .from(decisionExternalBallotBatches)

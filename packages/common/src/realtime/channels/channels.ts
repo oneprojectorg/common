@@ -32,8 +32,7 @@ export const Channels = {
   /**
    * Channel for a decision's external ballot batches. Subscribed to by
    * decision.listExternalBallotBatches and decision.getExternalBallotOptions (the next
-   * ballot number), broadcast to by decision.createExternalBallotBatch and
-   * decision.voidExternalBallotBatch.
+   * ballot number), broadcast to by decision.createExternalBallotBatch.
    */
   decisionExternalBallotBatches: (instanceId: string) =>
     `decisionExternalBallotBatches:${instanceId}` as const,
