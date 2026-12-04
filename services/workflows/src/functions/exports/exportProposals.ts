@@ -34,6 +34,7 @@ export const exportProposals = inngest.createFunction(
       includeReviews,
       includeSources,
       proposalFields,
+      proposalIds,
     } = proposalExportRequested.schema.parse(event.data);
 
     return runExportJob({
@@ -64,12 +65,13 @@ export const exportProposals = inngest.createFunction(
             }
             const appUrl = OPURLConfig('APP').ENV_URL;
 
-            // Unfiltered on purpose: every non-draft proposal in the current
-            // phase, so every admin gets the same file.
+            // Every non-draft proposal in the current phase, so every admin
+            // gets the same file; `proposalIds` only narrows that set.
             const { proposals, total, truncated } =
               await listProposalsForExport({
                 processInstanceId,
                 userId,
+                proposalIds,
               });
 
             const { rows, reviewPhases, includePhasesWithoutReviews } =
@@ -102,7 +104,10 @@ export const exportProposals = inngest.createFunction(
           });
 
         const completion = await step.run('upload-to-storage', async () => {
-          const fileName = exportFileName(extension);
+          const fileName = exportFileName({
+            extension,
+            scope: proposalIds ? 'selected' : 'all',
+          });
 
           const { signedUrl, urlExpiresAt } = await uploadExportFile({
             filePath: exportFilePath(processInstanceId, fileName),

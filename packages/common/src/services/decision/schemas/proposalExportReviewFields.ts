@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { EXPORT_MAX_ROWS } from '../exports/constants';
+
 // A rubric field a proposal export adds as a column. Without `phaseId` the key
 // matches the rubric of every phase that has it.
 const proposalExportReviewFieldSchema = z.object({
@@ -27,6 +29,14 @@ export const proposalExportIncludeSourcesSchema = z.boolean().optional();
 export const proposalExportFieldKeysSchema = z
   .array(z.string().min(1).max(200))
   .max(200)
+  .optional();
+
+// Absent: every non-draft proposal of the current phase. Present: only those of
+// them with a listed id; an id outside that set is left out.
+export const proposalExportProposalIdsSchema = z
+  .array(z.uuid())
+  .min(1)
+  .max(EXPORT_MAX_ROWS)
   .optional();
 
 export type ProposalExportReviewField = z.infer<

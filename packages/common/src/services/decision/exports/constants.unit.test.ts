@@ -62,14 +62,22 @@ describe('exportFileName', () => {
   // for every export. Supabase rejected the `[` as an invalid key, and had it
   // not, every file would have shared one guessable name.
   it('carries a full random uuid', () => {
-    expect(exportFileName('csv')).toMatch(
+    expect(exportFileName({ extension: 'csv', scope: 'all' })).toMatch(
       /^proposals_export_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}_\d+\.csv$/,
+    );
+  });
+
+  it('leads with selected when the file holds only the picked proposals', () => {
+    expect(exportFileName({ extension: 'csv', scope: 'selected' })).toMatch(
+      /^selected_proposals_export_[0-9a-f-]{36}_\d+\.csv$/,
     );
   });
 
   it('is unique across calls', () => {
     const names = new Set(
-      Array.from({ length: 100 }, () => exportFileName('csv')),
+      Array.from({ length: 100 }, () =>
+        exportFileName({ extension: 'csv', scope: 'all' }),
+      ),
     );
     expect(names.size).toBe(100);
   });
@@ -77,8 +85,11 @@ describe('exportFileName', () => {
   // Supabase storage rejects keys containing characters outside this set, and
   // the failure surfaces only at upload time, deep inside the workflow.
   it('produces a key Supabase will accept', () => {
-    expect(exportFilePath('instance-1', exportFileName('csv'))).toMatch(
-      /^[a-zA-Z0-9!\-_.*'()/]+$/,
-    );
+    expect(
+      exportFilePath(
+        'instance-1',
+        exportFileName({ extension: 'csv', scope: 'all' }),
+      ),
+    ).toMatch(/^[a-zA-Z0-9!\-_.*'()/]+$/);
   });
 });

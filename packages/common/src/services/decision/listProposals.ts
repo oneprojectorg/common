@@ -71,6 +71,8 @@ export interface ListProposalsInput {
    * votedByProfileId.
    */
   proposalIds?: string[];
+  /** Internal: keep only these ids of the resolved scope. Unlike `proposalIds`, phase resolution still applies. */
+  onlyProposalIds?: string[];
   phase?: 'results';
   limit?: number;
   // Keyset pagination cursor from a previous page's `next` (see `getCursorCondition`).
