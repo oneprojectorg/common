@@ -1,4 +1,4 @@
-import { and, db, eq, sql } from '@op/db/client';
+import { and, db, eq } from '@op/db/client';
 import { profileUsers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
@@ -45,10 +45,11 @@ export const addPhaseInvitee = async ({
   const normalizedEmail = email.toLowerCase();
   const account = await db.query.users.findFirst({
     where: {
+      // Signup stores the email in lower case.
+      email: normalizedEmail,
       // A global sentinel user (GLOBAL_USER_PUBLIC) is never an invitee:
       // public access comes only from making the decision public.
-      RAW: (table) =>
-        sql`lower(${table.email}) = ${normalizedEmail} AND ${excludeGlobalUsers(table.authUserId)}`,
+      RAW: (table) => excludeGlobalUsers(table.authUserId),
     },
     columns: { authUserId: true, email: true, name: true },
   });
