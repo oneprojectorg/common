@@ -26,6 +26,7 @@ import {
   decisionPermission,
   fromDecisionBitField,
 } from './permissions';
+import { canEditProposalContent } from './proposalAuth';
 import { isAnonymousAuthor } from './proposalAuthor';
 import { type ProposalData, parseProposalData } from './proposalDataSchema';
 import { isDecisionProfileAdmin, isDevelopedEntry } from './proposalVisibility';
@@ -305,13 +306,11 @@ export const getPermissionsOnProposal = async ({
   // for callers who'd be rejected on submit. Leave the other bits
   // (update / admin) on proposal-profile roles — editability and admin
   // signal are separate concerns from comment access.
-  let isDecisionAdmin = false;
   if (proposal.processInstance.profileId) {
     const decisionRoles = await getProfileAccessRoles({
       user,
       profileId: proposal.processInstance.profileId,
     });
-    isDecisionAdmin = isDecisionProfileAdmin(decisionRoles);
     if (
       checkPermission(
         [
@@ -328,8 +327,11 @@ export const getPermissionsOnProposal = async ({
   return {
     access,
     isEditable:
-      (access.update || isDecisionAdmin) &&
-      (await isStatusEditable({ proposal })),
+      (await canEditProposalContent({
+        user,
+        proposal,
+        instance: proposal.processInstance,
+      })) && (await isStatusEditable({ proposal })),
   };
 };
 

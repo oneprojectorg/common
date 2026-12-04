@@ -77,6 +77,90 @@ describe.concurrent('decision.getCollabToken', () => {
     ]);
   });
 
+  it('issues a document-scoped token to an invited collaborator', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+
+    const [author, collaborator] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [setup.instance.profileId],
+      }),
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [setup.instance.profileId],
+      }),
+    ]);
+
+    const proposal = await testData.createProposal({
+      userEmail: author.email,
+      processInstanceId: setup.instance.instance.id,
+      proposalData: { title: 'Shared Proposal' },
+    });
+
+    await testData.grantProfileAccess(
+      proposal.profileId,
+      collaborator.authUserId,
+      collaborator.email,
+      false,
+    );
+
+    const { collaborationDocId } = parseProposalData(proposal.proposalData);
+    const caller = await createAuthenticatedCaller(collaborator.email);
+
+    const { token } = await caller.decision.getCollabToken({
+      proposalProfileId: proposal.profileId,
+    });
+
+    expect(decodeCollabToken(token).permissions).toEqual([
+      { action: 'Documents:Write', resource: collaborationDocId },
+    ]);
+  });
+
+  it('refuses a process member with no standing on the proposal', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+
+    const [author, otherMember] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [setup.instance.profileId],
+      }),
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [setup.instance.profileId],
+      }),
+    ]);
+
+    const proposal = await testData.createProposal({
+      userEmail: author.email,
+      processInstanceId: setup.instance.instance.id,
+      proposalData: { title: 'Member Proposal' },
+    });
+
+    const caller = await createAuthenticatedCaller(otherMember.email);
+
+    await expect(
+      caller.decision.getCollabToken({
+        proposalProfileId: proposal.profileId,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+  });
+
   it('refuses an authenticated user with no standing on the process', async ({
     task,
     onTestFinished,
