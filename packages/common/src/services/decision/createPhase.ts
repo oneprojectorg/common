@@ -25,8 +25,7 @@ export const createPhase = async ({
   processInstanceId: string;
   name: string;
   sortOrder: number;
-  // A phase form is a `decision_form_schemas` row, set through `updatePhase`.
-  data?: Omit<PhaseData, 'proposalTemplate'>;
+  data?: PhaseData;
 }): Promise<{ phase: ProcessPhase; profile: Profile }> => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
@@ -39,7 +38,8 @@ export const createPhase = async ({
 
   await assertDecisionAdmin({ user, decisionProfileId: instance.profileId });
 
-  const phaseData = data ?? {};
+  // A phase form is a `decision_form_schemas` row, set through `updatePhase`.
+  const { proposalTemplate: _proposalTemplate, ...phaseData } = data ?? {};
   assertPhaseSchemasCompile(phaseData);
   assertPhaseSettings({ data: phaseData, phaseLabel: name });
 
