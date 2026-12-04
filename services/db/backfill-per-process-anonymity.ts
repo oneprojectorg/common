@@ -17,9 +17,9 @@ import {
  *
  * For every account that is still anonymous at the auth level, each process it
  * submitted a proposal to gets a role-free membership row on the process
- * instance's profile, with is_anonymous = true and the account's current
- * "Participant N" pseudonym as the row's name. The row's email stays NULL so
- * member listings cannot resolve the row to the account.
+ * instance's profile, with is_anonymous = true and the account profile's
+ * current pseudonym as the row's name. The row's email stays NULL so member
+ * listings cannot resolve the row to the account.
  *
  * This script never destroys data: a membership row that already carries an
  * email snapshot is reported and left untouched, because flipping it anonymous
@@ -39,7 +39,6 @@ interface InstanceReport {
   inserted: number;
   flipped: number;
   skippedWithEmail: string[];
-  counterSeededTo: number | null;
 }
 
 const parseOptions = (argv: string[]): Options => ({
@@ -48,22 +47,6 @@ const parseOptions = (argv: string[]): Options => ({
     .filter((arg) => arg.startsWith('--instance='))
     .map((arg) => arg.slice('--instance='.length)),
 });
-
-// The largest "Participant N" number the counter accepts as a seed. A name is
-// user-influenced text, so the parse guards against values that would not fit
-// the integer column.
-const MAX_PARTICIPANT_NUMBER = 2_000_000_000;
-
-const parseParticipantNumber = (name: string | null): number | null => {
-  const match = name?.match(/^Participant (\d{1,10})$/);
-  if (!match?.[1]) {
-    return null;
-  }
-  const value = Number.parseInt(match[1], 10);
-  return Number.isSafeInteger(value) && value <= MAX_PARTICIPANT_NUMBER
-    ? value
-    : null;
-};
 
 // auth.users and public.users share the bare name "users", which drizzle
 // refuses in one query; the alias keeps them apart.
@@ -99,15 +82,12 @@ const backfillInstance = (
   instanceId: string,
   processProfileId: string,
   dryRun: boolean,
-): Promise<
-  Pick<
-    InstanceReport,
-    'inserted' | 'flipped' | 'skippedWithEmail' | 'counterSeededTo'
-  >
-> =>
+): Promise<Pick<InstanceReport, 'inserted' | 'flipped' | 'skippedWithEmail'>> =>
   db.transaction(async (tx) => {
+    // Pseudonym minting serializes on the instance row, so holding its lock
+    // keeps a concurrent mint from reading the member rows mid-backfill.
     const [instance] = await tx
-      .select({ next: processInstances.nextParticipantNumber })
+      .select({ id: processInstances.id })
       .from(processInstances)
       .where(eq(processInstances.id, instanceId))
       .for('update');
@@ -173,37 +153,10 @@ const backfillInstance = (
       })
       .map((author) => author.authUserId);
 
-    // Seed the counter above every pseudonym this profile's anonymous rows
-    // carry, so a newly minted "Participant N" never collides with one that
-    // the old global sequence assigned.
-    const alreadyAnonymousNames =
-      authors.length > 0
-        ? await tx
-            .select({ name: profileUsers.name })
-            .from(profileUsers)
-            .where(
-              and(
-                eq(profileUsers.profileId, processProfileId),
-                eq(profileUsers.isAnonymous, true),
-              ),
-            )
-        : [];
-    const carriedNumbers = [
-      ...alreadyAnonymousNames.map((row) => row.name),
-      ...toInsert.map((author) => author.pseudonym),
-      ...toFlip.map((author) => author.pseudonym),
-    ]
-      .map(parseParticipantNumber)
-      .filter((value): value is number => value !== null);
-    const seed =
-      carriedNumbers.length > 0 ? Math.max(...carriedNumbers) + 1 : null;
-    const counterSeededTo = seed !== null && seed > instance.next ? seed : null;
-
     const report = {
       inserted: toInsert.length,
       flipped: toFlip.length,
       skippedWithEmail,
-      counterSeededTo,
     };
 
     if (dryRun) {
@@ -231,13 +184,6 @@ const backfillInstance = (
             eq(profileUsers.authUserId, author.authUserId),
           ),
         );
-    }
-
-    if (counterSeededTo !== null) {
-      await tx
-        .update(processInstances)
-        .set({ nextParticipantNumber: counterSeededTo })
-        .where(eq(processInstances.id, instanceId));
     }
 
     return report;
@@ -270,10 +216,8 @@ logger.info('Backfill per-process anonymity started', { mode });
 const reports = await run(options);
 
 for (const report of reports) {
-  const counter =
-    report.counterSeededTo === null ? '-' : `counter→${report.counterSeededTo}`;
   say(
-    `${report.instanceId}  ${report.inserted} inserted  ${report.flipped} flipped  ${counter}  ${report.name ?? ''}`,
+    `${report.instanceId}  ${report.inserted} inserted  ${report.flipped} flipped  ${report.name ?? ''}`,
   );
   if (report.skippedWithEmail.length > 0) {
     say(
@@ -286,7 +230,6 @@ for (const report of reports) {
     inserted: report.inserted,
     flipped: report.flipped,
     skippedWithEmail: report.skippedWithEmail.length,
-    counterSeededTo: report.counterSeededTo,
   });
 }
 

@@ -1,4 +1,3 @@
-ALTER TABLE "decision_process_instances" ADD COLUMN "next_participant_number" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
 ALTER TABLE "profile_users" ADD COLUMN "is_anonymous" boolean DEFAULT false NOT NULL;
 
 -- The data backfill that carries the old global anonymity choice into

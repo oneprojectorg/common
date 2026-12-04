@@ -5032,19 +5032,6 @@
       "table": "decision_process_instances"
     },
     {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "1",
-      "generated": null,
-      "identity": null,
-      "name": "next_participant_number",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "decision_process_instances"
-    },
-    {
       "type": "tsvector",
       "typeSchema": null,
       "notNull": false,
