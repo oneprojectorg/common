@@ -26,6 +26,11 @@ export * from './createPhase';
 export * from './deletePhase';
 export * from './reorderPhases';
 export * from './updatePhase';
+export * from './listPhaseInvitees';
+export * from './addPhaseInvitee';
+export * from './removePhaseInvitee';
+export * from './resendPhaseInvite';
+export * from './copyPhaseInvitees';
 
 // Instance management
 export * from './createInstanceFromTemplate';

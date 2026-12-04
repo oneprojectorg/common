@@ -31,6 +31,13 @@ export {
   type GetPhaseFormSchemasInput,
   type PhaseFormSchemaInput,
 } from './services/decision/schemas/phaseFormSchemas';
+export {
+  addPhaseInviteeInputSchema,
+  copyPhaseInviteesInputSchema,
+  phaseInviteeRefInputSchema,
+  phaseInviteeSchema,
+  phaseInviteesInputSchema,
+} from './services/decision/schemas/phaseInvitees';
 // Re-exported from the decision utils so client components can resolve
 // phase-level settings without pulling in the server-only utils barrel.
 export {
@@ -538,3 +545,4 @@ export {
   type SelectionSortOrder,
   selectionSortOrderSchema,
 } from './services/decision/schemas/selectionCount';
+export { NO_ACCOUNT_ERROR_CODE } from './utils/error';

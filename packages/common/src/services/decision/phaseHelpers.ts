@@ -532,7 +532,7 @@ const isPhaseRowData = (value: unknown): value is PhaseRowData =>
   isJsonObject(value);
 
 // No phase field is nullable, but older rows can hold null; read it as unset so one row cannot fail a whole response.
-const toPhaseRowData = (value: unknown): PhaseRowData => {
+export const toPhaseRowData = (value: unknown): PhaseRowData => {
   if (!isJsonObject(value)) {
     return {};
   }

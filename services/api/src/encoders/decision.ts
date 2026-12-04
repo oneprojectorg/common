@@ -260,6 +260,8 @@ export const instancePhaseDataEncoder = z.object({
   // Phase-specific rubric; resolve via getPhaseRubricTemplate (instance-level
   // rubricTemplate is the fallback)
   rubricTemplate: rubricTemplateSchema.optional(),
+  // Absent means the phase is open to every participant.
+  inviteOnly: z.boolean().optional(),
 });
 
 /**
@@ -627,6 +629,15 @@ export const phaseDataEncoder = instancePhaseDataEncoder
     proposalTemplate: z.custom<ProposalTemplateSchema>(isJsonObject).optional(),
   });
 
+/** What `decision.updatePhase` stored: the phase row id, its profile, and its data. */
+export const updatedPhaseEncoder = z.object({
+  id: z.string(),
+  profileId: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  data: phaseDataEncoder,
+});
+
 /** A phase with the id the phase endpoints take and its profile slug; both `null` while the decision still reads instanceData.phases. */
 const phaseEncoder = phaseDataEncoder.extend({
   phaseId: z.string(),
@@ -935,6 +946,7 @@ export type PhaseRules = z.infer<typeof phaseRulesEncoder>;
 export type PhaseDefinition = z.infer<typeof phaseDefinitionEncoder>;
 export type InstancePhaseData = z.infer<typeof instancePhaseDataEncoder>;
 export type DecisionPhase = z.infer<typeof phaseEncoder>;
+export type UpdatedPhase = z.infer<typeof updatedPhaseEncoder>;
 export type InstanceData = z.infer<typeof instanceDataWithSchemaEncoder>;
 
 // Re-export shared types from @op/common so consumers can import from either package

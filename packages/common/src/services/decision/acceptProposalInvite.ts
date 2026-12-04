@@ -1,4 +1,4 @@
-import { db, eq } from '@op/db/client';
+import { and, db, inArray, isNull } from '@op/db/client';
 import { profileInvites, profileUsers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
@@ -15,7 +15,12 @@ import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRoles
 
 /**
  * Accept a proposal invite and ensure the user is also added as a Member
- * of the parent decision process
+ * of the parent decision process.
+ *
+ * `joinedDecisionProfileId` is the decision's profile when this call made the
+ * user a member of it. It is null when the call created no decision
+ * membership: the user was already a member, or the proposal has no decision
+ * profile.
  */
 export const acceptProposalInvite = async ({
   profileId: proposalProfileId,
@@ -107,6 +112,26 @@ export const acceptProposalInvite = async ({
       email,
     };
 
+    // The invite rows are the lock shared with declineProfileInvite: claiming
+    // them first makes a concurrent decline fail, or fails here when it won.
+    const inviteIds = pendingDecisionInvite
+      ? [invite.id, pendingDecisionInvite.id]
+      : [invite.id];
+    const claimedInvites = await tx
+      .update(profileInvites)
+      .set({ acceptedOn: now })
+      .where(
+        and(
+          inArray(profileInvites.id, inviteIds),
+          isNull(profileInvites.acceptedOn),
+        ),
+      )
+      .returning({ id: profileInvites.id });
+
+    if (claimedInvites.length !== inviteIds.length) {
+      throw new ConflictError('This invite is no longer pending');
+    }
+
     // Insert new profileUsers
     const [proposalUser, decisionUser] = await Promise.all([
       tx
@@ -133,39 +158,20 @@ export const acceptProposalInvite = async ({
       );
     }
 
-    // Assign roles and mark invites accepted
-    const followUpWrites: Promise<unknown>[] = [
+    await Promise.all([
       grantInviteAccess({
         tx,
         profileUserId: proposalProfileUser.id,
         invite,
       }),
-      tx
-        .update(profileInvites)
-        .set({ acceptedOn: now })
-        .where(eq(profileInvites.id, invite.id)),
-    ];
-
-    if (decisionProfileUser) {
-      followUpWrites.push(
-        grantInviteAccess({
-          tx,
-          profileUserId: decisionProfileUser.id,
-          invite: decisionGrant,
-        }),
-      );
-
-      if (pendingDecisionInvite) {
-        followUpWrites.push(
-          tx
-            .update(profileInvites)
-            .set({ acceptedOn: now })
-            .where(eq(profileInvites.id, pendingDecisionInvite.id)),
-        );
-      }
-    }
-
-    await Promise.all(followUpWrites);
+      decisionProfileUser
+        ? grantInviteAccess({
+            tx,
+            profileUserId: decisionProfileUser.id,
+            invite: decisionGrant,
+          })
+        : null,
+    ]);
 
     return proposalProfileUser;
   });
@@ -199,5 +205,5 @@ export const acceptProposalInvite = async ({
     });
   }
 
-  return { profileUser };
+  return { profileUser, joinedDecisionProfileId: decisionProfileIdToAdd };
 };

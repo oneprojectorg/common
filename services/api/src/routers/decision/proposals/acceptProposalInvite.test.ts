@@ -1,3 +1,4 @@
+import { Channels } from '@op/common';
 import {
   TestDecisionsDataManager,
   TestProfileUserDataManager,
@@ -14,6 +15,7 @@ import {
   expectFailsAccessTierGate,
 } from '../../../test/helpers/gating/decision';
 import {
+  createChannelRecordingCaller,
   createIsolatedSession,
   createTestContextWithSession,
 } from '../../../test/supabase-utils';
@@ -66,10 +68,17 @@ describe.concurrent('decision.acceptProposalInvite', () => {
 
     profileData.trackProfileInvite(invitee.email, proposal.profileId);
 
-    const caller = await createAuthenticatedCaller(invitee.email);
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      invitee.email,
+    );
     await caller.decision.acceptProposalInvite({
       profileId: proposal.profileId,
     });
+
+    expect(mutationChannels).toEqual([
+      Channels.profileMembers(proposal.profileId),
+      Channels.profileMembers(instance.profileId),
+    ]);
 
     // Assert: user is a profileUser of the proposal profile
     const proposalProfileUser = await db.query.profileUsers.findFirst({
@@ -154,10 +163,16 @@ describe.concurrent('decision.acceptProposalInvite', () => {
 
     profileData.trackProfileInvite(invitee.email, proposal.profileId);
 
-    const caller = await createAuthenticatedCaller(invitee.email);
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      invitee.email,
+    );
     await caller.decision.acceptProposalInvite({
       profileId: proposal.profileId,
     });
+
+    expect(mutationChannels).toEqual([
+      Channels.profileMembers(proposal.profileId),
+    ]);
 
     // Assert: proposal profileUser was still created
     const proposalProfileUser = await db.query.profileUsers.findFirst({
