@@ -1,4 +1,4 @@
-import { and, db, eq, inArray, isNull, or } from '@op/db/client';
+import { and, db, eq, inArray, isNull } from '@op/db/client';
 import {
   EntityType,
   processInstances,
@@ -19,9 +19,10 @@ import { invalidateProfileUserAccessCache } from '../access';
  * Decline a profile invite by hard-deleting the invite record.
  * Verifies user email matches invite email (case-insensitive).
  *
- * Declining a decision's invite also takes the person off the decision and
- * off every phase of it, so no phase keeps them as an invitee. An owner's
- * membership stays. Returns the profiles the person was removed from.
+ * Declining a decision's invite also takes a person who is not a member of the
+ * decision off every phase of it, so no phase keeps them as an invitee. A
+ * member of the decision loses nothing: their invite was stale. Returns the
+ * phase profiles the person was removed from.
  */
 export const declineProfileInvite = async ({
   inviteId,
@@ -64,6 +65,21 @@ export const declineProfileInvite = async ({
       return [];
     }
 
+    // A member can hold a stale pending invite, see acceptProfileInvite.
+    const [decisionMember] = await tx
+      .select({ id: profileUsers.id })
+      .from(profileUsers)
+      .where(
+        and(
+          eq(profileUsers.profileId, invite.profileId),
+          eq(profileUsers.authUserId, user.id),
+        ),
+      )
+      .limit(1);
+    if (decisionMember) {
+      return [];
+    }
+
     const phaseProfileIds = tx
       .select({ profileId: processPhases.profileId })
       .from(processPhases)
@@ -78,11 +94,7 @@ export const declineProfileInvite = async ({
       .where(
         and(
           eq(profileUsers.authUserId, user.id),
-          eq(profileUsers.isOwner, false),
-          or(
-            eq(profileUsers.profileId, invite.profileId),
-            inArray(profileUsers.profileId, phaseProfileIds),
-          ),
+          inArray(profileUsers.profileId, phaseProfileIds),
         ),
       )
       .returning({ profileId: profileUsers.profileId });
