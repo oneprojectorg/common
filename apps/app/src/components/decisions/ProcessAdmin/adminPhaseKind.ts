@@ -124,10 +124,39 @@ export function getPhaseDeleteBlock({
   if (phases.length <= 1) {
     return 'onlyPhase';
   }
+  return index <= getCurrentPhaseIndex({ status, phases, currentStateId })
+    ? 'started'
+    : null;
+}
+
+export function isPastPhase({
+  status,
+  phases,
+  index,
+  currentStateId,
+}: {
+  status: ProcessAdminStatus;
+  phases: DecisionPhase[];
+  index: number;
+  currentStateId: string | null | undefined;
+}): boolean {
+  return index < getCurrentPhaseIndex({ status, phases, currentStateId });
+}
+
+/** -1 before the process starts; a current phase missing from the list counts as past every phase. */
+function getCurrentPhaseIndex({
+  status,
+  phases,
+  currentStateId,
+}: {
+  status: ProcessAdminStatus;
+  phases: DecisionPhase[];
+  currentStateId: string | null | undefined;
+}): number {
   if (status === 'draft' || !currentStateId) {
-    return null;
+    return -1;
   }
   const currentIndex = getPhaseIndex({ phases }, currentStateId);
 
-  return currentIndex === -1 || index <= currentIndex ? 'started' : null;
+  return currentIndex === -1 ? phases.length : currentIndex;
 }
