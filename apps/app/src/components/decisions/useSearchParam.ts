@@ -5,7 +5,7 @@ import { useDebounce } from '@op/hooks';
 import { parseAsString, useQueryState } from 'nuqs';
 import { useDeferredValue } from 'react';
 
-const SEARCH_DEBOUNCE_MS = 300;
+export const SEARCH_DEBOUNCE_MS = 300;
 
 export const useSearchParam = ({
   key,

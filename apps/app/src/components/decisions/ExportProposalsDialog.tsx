@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from '@op/sense/Select';
 import { Skeleton } from '@op/sense/Skeleton';
+import { cn } from '@op/sense/lib/utils';
 import { type ReactNode, useId } from 'react';
 import { LuArrowDownToLine } from 'react-icons/lu';
 
@@ -46,8 +47,11 @@ interface ExportProposalsDialogProps {
   onOpenChange: (open: boolean) => void;
   triggerLabel: string;
   isTriggerDisabled?: boolean;
+  size?: ExportProposalsDialogSize;
   children: ReactNode;
 }
+
+type ExportProposalsDialogSize = 'default' | 'wide';
 
 interface ExportProposalsOptionsStepProps {
   run: ExportProposalsRunState;
@@ -60,11 +64,17 @@ interface ExportProposalsOptionsStepProps {
   children: ReactNode;
 }
 
+const DIALOG_SIZE_CLASS_NAMES: Record<ExportProposalsDialogSize, string> = {
+  default: 'sm:max-w-140',
+  wide: 'sm:max-w-180',
+};
+
 export const ExportProposalsDialog = ({
   open,
   onOpenChange,
   triggerLabel,
   isTriggerDisabled = false,
+  size = 'default',
   children,
 }: ExportProposalsDialogProps) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
@@ -77,7 +87,7 @@ export const ExportProposalsDialog = ({
     </DialogTrigger>
     <DialogContent
       showCloseButton={false}
-      className="gap-5 p-6 sm:max-w-140 sm:shadow-lg"
+      className={cn('gap-5 p-6 sm:shadow-lg', DIALOG_SIZE_CLASS_NAMES[size])}
     >
       {children}
       <DialogCloseButton />
