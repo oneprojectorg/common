@@ -18,7 +18,7 @@ import {
 import type { User } from '@op/supabase/lib';
 import { alias } from 'drizzle-orm/pg-core';
 
-import { NotFoundError } from '../../utils';
+import { NotFoundError, excludeGlobalUsers } from '../../utils';
 import type { ProfileUserPermissions } from '../access/schemas/profileUserPermissions';
 import { assertDecisionAdmin, toPhaseRowData } from './phaseHelpers';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
@@ -157,6 +157,7 @@ export const readPhaseInvitees = async ({
       and(
         eq(profileUsers.profileId, phaseProfileId),
         isNotNull(users.email),
+        excludeGlobalUsers(profileUsers.authUserId),
         profileUserId ? eq(profileUsers.id, profileUserId) : undefined,
       ),
     )
