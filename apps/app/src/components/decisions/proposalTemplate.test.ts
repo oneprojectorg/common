@@ -1,0 +1,139 @@
+import type { XFormatPropertySchema } from '@op/common/client';
+import { describe, expect, it } from 'vitest';
+
+import {
+  type ProposalTemplateSchema,
+  LOCATION_FIELD_KEY,
+  ensureTitleField,
+  getEditableFields,
+  getFieldIdForType,
+  hasFieldErrors,
+} from './proposalTemplate';
+
+const template = (
+  properties: ProposalTemplateSchema['properties'],
+  required: string[] = [],
+): ProposalTemplateSchema => ({
+  type: 'object',
+  properties,
+  'x-field-order': Object.keys(properties ?? {}),
+  required,
+});
+
+const title: XFormatPropertySchema = {
+  type: 'string',
+  title: 'Title',
+  'x-format': 'short-text',
+};
+const goal: XFormatPropertySchema = {
+  type: 'string',
+  title: 'Goal',
+  'x-format': 'short-text',
+};
+const choice = (options: string[]): XFormatPropertySchema => ({
+  type: 'string',
+  title: 'Area',
+  'x-format': 'dropdown',
+  oneOf: options.map((option) => ({ const: option, title: option })),
+});
+
+describe('getEditableFields', () => {
+  it('leaves out the title, category and budget', () => {
+    const fields = getEditableFields(
+      template({
+        title,
+        category: { ...choice(['A', 'B']), title: 'Category' },
+        budget: { type: 'number', title: 'Budget', 'x-format': 'money' },
+        goal,
+      }),
+    );
+
+    expect(fields.map((field) => field.id)).toEqual(['goal']);
+  });
+});
+
+describe('hasFieldErrors', () => {
+  it('passes a form whose fields are named and whose choice lists are filled', () => {
+    expect(
+      hasFieldErrors(template({ title, goal, area: choice(['A', 'B']) })),
+    ).toBe(false);
+  });
+
+  it('fails a field with no name', () => {
+    expect(
+      hasFieldErrors(template({ title, goal: { ...goal, title: ' ' } })),
+    ).toBe(true);
+  });
+
+  it.each([
+    ['an empty choice', ['A', '']],
+    ['a single choice', ['A']],
+  ])('fails a choice list with %s', (_, options) => {
+    expect(hasFieldErrors(template({ title, area: choice(options) }))).toBe(
+      true,
+    );
+  });
+
+  it('ignores the fixed fields', () => {
+    expect(hasFieldErrors(template({ title: { ...title, title: '' } }))).toBe(
+      false,
+    );
+  });
+});
+
+describe('ensureTitleField', () => {
+  it('adds a required title first to a form that has none', () => {
+    const form = ensureTitleField(template({ goal }, ['goal']), 'Title');
+
+    expect(form['x-field-order']).toEqual(['title', 'goal']);
+    expect(form.required).toEqual(['title', 'goal']);
+    expect(form.properties?.title).toMatchObject({
+      title: 'Title',
+      'x-format': 'short-text',
+    });
+  });
+
+  it('lists the title as required once when the form required it without declaring it', () => {
+    const form = ensureTitleField(
+      { ...template({ goal }, ['title']), 'x-field-order': ['title', 'goal'] },
+      'Title',
+    );
+
+    expect(form.required).toEqual(['title']);
+    expect(form['x-field-order']).toEqual(['title', 'goal']);
+  });
+
+  it('makes an optional title required without moving or renaming it', () => {
+    const form = ensureTitleField(
+      template({ goal, title: { ...title, title: 'Name' } }),
+      'Title',
+    );
+
+    expect(form['x-field-order']).toEqual(['goal', 'title']);
+    expect(form.required).toEqual(['title']);
+    expect(form.properties?.title?.title).toBe('Name');
+  });
+
+  it('returns a form that already has a required title unchanged', () => {
+    const form = template({ title, goal }, ['title']);
+
+    expect(ensureTitleField(form, 'Title')).toBe(form);
+  });
+});
+
+describe('getFieldIdForType', () => {
+  it('gives a location field the location key', () => {
+    expect(getFieldIdForType('abc', 'location')).toBe(LOCATION_FIELD_KEY);
+  });
+
+  it('gives a field leaving the location type a fresh key', () => {
+    const id = getFieldIdForType(LOCATION_FIELD_KEY, 'short_text');
+
+    expect(id).not.toBe(LOCATION_FIELD_KEY);
+    expect(id).toHaveLength(8);
+  });
+
+  it('keeps any other field’s key', () => {
+    expect(getFieldIdForType('abc', 'dropdown')).toBe('abc');
+  });
+});

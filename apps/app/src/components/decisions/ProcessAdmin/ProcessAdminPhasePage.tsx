@@ -22,6 +22,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
+import { hasFieldErrors } from '../proposalTemplate';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhasePeopleCard } from './PhasePeopleCard';
@@ -171,7 +172,16 @@ function PhaseEditor({
   const tShared = useTranslations();
   const kind = getAdminPhaseKind(phase);
   const canEdit = !isLocked && phase.id !== null;
-  const draft = usePhaseDraft({ slug, phase, canEdit });
+  const draft = usePhaseDraft({
+    slug,
+    processInstanceId,
+    phase,
+    canEdit,
+  });
+  const isFormIncomplete =
+    draft.dirtyFields.includes('form') &&
+    draft.values.form !== undefined &&
+    hasFieldErrors(draft.values.form);
   const people = usePhaseInvitees({
     processInstanceId,
     phaseId: phase.phaseId,
@@ -204,6 +214,8 @@ function PhaseEditor({
   let saveState: string | null = null;
   if (draft.isSaving) {
     saveState = t('phaseSaving');
+  } else if (draft.isDirty && isFormIncomplete) {
+    saveState = t('phaseFormIncomplete');
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
   }
@@ -222,7 +234,7 @@ function PhaseEditor({
             {saveState}
           </p>
           <Button
-            disabled={!draft.isDirty}
+            disabled={!draft.isDirty || isFormIncomplete}
             loading={draft.isSaving}
             onClick={save}
           >
@@ -289,8 +301,10 @@ function PhaseEditor({
               kind={kind}
               rules={draft.values.rules}
               savedRules={draft.savedRules}
+              form={draft.values.form}
               disabled={!canEdit}
               onRulesChange={draft.editRules}
+              onFormChange={draft.setForm}
             />
           </TabsContent>
           <TabsContent value="people" className="min-w-0 flex-1">

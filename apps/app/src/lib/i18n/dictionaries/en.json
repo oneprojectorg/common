@@ -2200,6 +2200,7 @@
       "phaseSaved": "Phase saved.",
       "phaseSaving": "Saving…",
       "phaseUnsavedChanges": "Unsaved changes",
+      "phaseFormIncomplete": "Name every field and give each choice list two filled-in choices",
       "discardPhaseChangesTitle": "Discard your changes?",
       "discardPhaseChangesDescription": "This phase has edits you haven’t saved. Leaving now throws them away.",
       "phaseNameLabel": "Phase name",
