@@ -2,7 +2,6 @@
 
 import { codeFailureMessage } from '@/hooks/phoneAuth/failureMessage';
 import {
-  type ClaimVerifyMode,
   getClaimEmailErrorMessage,
   goToOnboarding,
   useClaimAccount,
@@ -44,7 +43,6 @@ export const LinkAccountPanel = () => {
   const redirectParam = searchParams.get('redirect');
 
   const [linkError, setLinkError] = useState<string | undefined>();
-  const [verifyMode, setVerifyMode] = useState<ClaimVerifyMode>('claim');
   // Guards against double-submit and drives the button loading state (link mode
   // doesn't run the login query LoginPanel relies on for this).
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -58,6 +56,11 @@ export const LinkAccountPanel = () => {
     setTokenError,
     loginSuccess,
     setLoginSuccess,
+    // The mode lives with the code step in the shared store: this panel
+    // unmounts whenever useAuthUser refetches (returning from the email tab),
+    // and a remount must not downgrade a 'login' verification to 'claim'.
+    claimVerifyMode: verifyMode,
+    setClaimVerifyMode: setVerifyMode,
     clearPhoneFlow,
   } = useAuthPanelStore();
   const emailIsValid = isValidEmail(email);
@@ -159,6 +162,7 @@ export const LinkAccountPanel = () => {
   // anon session (only the success/token state is cleared).
   const goBack = () => {
     setLoginSuccess(false);
+    setVerifyMode('claim');
     setToken(undefined);
     setTokenError(undefined);
     setLinkError(undefined);
