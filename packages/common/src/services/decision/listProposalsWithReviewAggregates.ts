@@ -1,6 +1,6 @@
 import { and, db, eq, inArray, isNull } from '@op/db/client';
 import {
-  type ProcessInstance,
+  type Proposal,
   ProposalReviewState,
   ProposalStatus,
   proposalCategories,
@@ -22,7 +22,10 @@ import {
 import { getCurrentProposalHistoryIds } from './proposal/history';
 import { parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
-import { resolveProposalTemplates } from './resolveProposalTemplate';
+import {
+  type ProposalTemplateInstance,
+  resolveProposalTemplates,
+} from './resolveProposalTemplate';
 import { isReviewOutOfDate } from './review/staleness';
 import { assertCanReadPhaseReviews } from './reviewHelpers';
 import { instanceOptionalPhaseRefSchema } from './schemas/instance';
@@ -34,11 +37,6 @@ import {
 } from './schemas/reviews';
 import type { RubricTemplateSchema } from './types';
 import { getPhaseRubricTemplate } from './utils/phaseTemplates';
-
-type ProposalTemplateInstance = Pick<
-  ProcessInstance,
-  'instanceData' | 'processId'
->;
 
 // ── Input schema ───────────────────────────────────────────────────────
 
@@ -287,12 +285,7 @@ async function listPhaseProposalsWithAggregates({
  * default.
  */
 async function withSubmittedSystemFields<
-  T extends {
-    id: string;
-    status: string | null;
-    proposalData: unknown;
-    formSchemaId: string | null;
-  },
+  T extends Pick<Proposal, 'id' | 'status' | 'proposalData' | 'formSchemaId'>,
 >({
   proposals,
   instance,

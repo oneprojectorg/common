@@ -4,10 +4,10 @@ import { permission } from 'access-zones';
 
 import { NotFoundError } from '../../../utils';
 import { assertProfileAccess } from '../../assert';
-import { formatUnitAmount, getFieldUnit } from '../fieldUnit';
+import { formatUnitAmount } from '../fieldUnit';
 import { getDecisionBySlug } from '../getDecisionBySlug';
 import { type InstanceWithPhases, resolvePhases } from '../instancePhases';
-import { resolveProposalTemplate } from '../resolveProposalTemplate';
+import { resolveVoterBudgetUnit } from '../resolveVoterBudgetUnit';
 import type { VoterEnrolmentRule } from '../schemas/types';
 import { getInstanceCurrentPhase } from '../utils/instance';
 import {
@@ -40,17 +40,13 @@ const summarizeVotingInstance = async (
 ): Promise<SmsVotingDecision> => {
   const phase = getInstanceCurrentPhase(instance);
   const voterBudget = phase ? getVoterBudget(phase) : undefined;
-  const template =
-    phase && voterBudget !== undefined
-      ? await resolveProposalTemplate(
-          instance.instanceData,
-          instance.processId,
-          null,
-        )
-      : null;
   const unit =
-    phase && template
-      ? getFieldUnit(template.properties?.[getVoterCostField(phase)])
+    phase && voterBudget !== undefined
+      ? await resolveVoterBudgetUnit({
+          instance,
+          phaseId: phase.phaseId,
+          voterCostField: getVoterCostField(phase),
+        })
       : undefined;
 
   return {

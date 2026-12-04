@@ -4,6 +4,7 @@ import type { ProcessStatus } from '@op/db/schema';
 import {
   ProposalStatus,
   decisionProcesses,
+  formSchemas,
   locations,
   processInstances,
   processPhases,
@@ -28,6 +29,7 @@ import {
   createOrganization as createOrganizationService,
   createProposal as createProposalService,
   type PhaseData,
+  getInstancePhases,
   getTemplate,
   joinOrganization,
 } from '../../src';
@@ -41,7 +43,7 @@ import {
 import { readProfileIdForAuthUser } from '../data/test-data';
 import { createTestUser, supabaseTestAdminClient } from '../supabase';
 import { advanceInstancePhase } from './advanceInstancePhase';
-import { emptyBlobPhases } from './phaseRowFixtures';
+import { emptyBlobPhases, syncPhaseRows } from './phaseRowFixtures';
 
 // Fixture schemas are literals written straight to `process_schema` (jsonb), so
 // this mirrors the looser shape the api decision encoders decode them into.
@@ -632,6 +634,9 @@ export class TestDecisionsDataManager {
    * propagate TipTap fetch failures, so tests that aren't exercising the
    * doc-unavailable path should seed a fetchable doc — mirroring production,
    * where a proposal's collaboration document always exists.
+   *
+   * Set `formSchemaId` to write the row under that form whatever its phase
+   * sets.
    */
   async createProposal({
     userEmail,
@@ -640,6 +645,7 @@ export class TestDecisionsDataManager {
     status,
     createdAt,
     seedCollabDoc = false,
+    formSchemaId,
   }: {
     userEmail: string;
     processInstanceId: string;
@@ -654,6 +660,7 @@ export class TestDecisionsDataManager {
     status?: ProposalStatus;
     createdAt?: Date;
     seedCollabDoc?: boolean;
+    formSchemaId?: string;
   }) {
     this.ensureCleanupRegistered();
 
@@ -697,7 +704,7 @@ export class TestDecisionsDataManager {
       }
     }
 
-    if (nonDefaultStatus || legacyProposalData || createdAt) {
+    if (nonDefaultStatus || legacyProposalData || createdAt || formSchemaId) {
       const shortCode = nonDefaultStatus
         ? await claimShortCode(processInstanceId)
         : undefined;
@@ -707,6 +714,7 @@ export class TestDecisionsDataManager {
           ...(nonDefaultStatus ? { status: nonDefaultStatus, shortCode } : {}),
           ...(createdAt ? { createdAt: createdAt.toISOString() } : {}),
           ...(legacyProposalData ? { proposalData: legacyProposalData } : {}),
+          ...(formSchemaId ? { formSchemaId } : {}),
         })
         .where(eq(proposals.id, proposal.id));
       return {
@@ -714,10 +722,66 @@ export class TestDecisionsDataManager {
         ...(nonDefaultStatus ? { status: nonDefaultStatus, shortCode } : {}),
         ...(createdAt ? { createdAt: createdAt.toISOString() } : {}),
         ...(legacyProposalData ? { proposalData: legacyProposalData } : {}),
+        ...(formSchemaId ? { formSchemaId } : {}),
       };
     }
 
     return proposal;
+  }
+
+  /**
+   * Inserts a `decision_form_schemas` row, which has no service write path.
+   * Deleting the instance in cleanup cascades to it.
+   */
+  async createFormSchema({
+    processInstanceId,
+    name,
+    schema,
+  }: {
+    processInstanceId: string;
+    name: string;
+    schema: Record<string, unknown>;
+  }) {
+    const [row] = await db
+      .insert(formSchemas)
+      .values({ processInstanceId, name, schema })
+      .returning();
+    if (!row) {
+      throw new Error('Form schema insert returned no row');
+    }
+    return row;
+  }
+
+  /**
+   * Sets the `formSchemaId` of `phaseId`, as the setup script does.
+   */
+  async setPhaseFormSchemaId({
+    instanceId,
+    phaseId,
+    formSchemaId,
+  }: {
+    instanceId: string;
+    phaseId: string;
+    formSchemaId: string;
+  }): Promise<void> {
+    const instance = await db.query.processInstances.findFirst({
+      where: { id: instanceId },
+      columns: { instanceData: true },
+    });
+    const phases = getInstancePhases(instance?.instanceData);
+    if (!phases.some((phase) => phase.phaseId === phaseId)) {
+      throw new Error(`Phase ${phaseId} is not on instance ${instanceId}`);
+    }
+    const updated = phases.map((phase) =>
+      phase.phaseId === phaseId ? { ...phase, formSchemaId } : phase,
+    );
+    await db
+      .update(processInstances)
+      .set({
+        instanceData: sql`jsonb_set(${processInstances.instanceData}, '{phases}', ${JSON.stringify(updated)}::jsonb)`,
+      })
+      .where(eq(processInstances.id, instanceId));
+    await syncPhaseRows(instanceId, updated);
   }
 
   /**

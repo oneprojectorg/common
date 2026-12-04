@@ -1,6 +1,5 @@
 import { ValidationError } from '../../utils';
-import { getFieldUnit } from './fieldUnit';
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import { resolveVoterBudgetUnit } from './resolveVoterBudgetUnit';
 import type { DecisionInstanceData } from './schemas/instanceData';
 import { getVoterCostField, getVoterBudget } from './utils/phaseSettings';
 
@@ -12,20 +11,26 @@ export async function assertVoterCostField({
   instanceData: DecisionInstanceData;
   processId: string | null;
 }): Promise<void> {
+  const instance = { instanceData, processId, phases: instanceData.phases };
   const capped = instanceData.phases.filter(
     (phase) => getVoterBudget(phase) !== undefined,
   );
 
-  if (capped.length === 0) {
-    return;
-  }
+  const checks = await Promise.all(
+    capped.map(async (phase) => {
+      const voterCostField = getVoterCostField(phase);
+      const unit = await resolveVoterBudgetUnit({
+        instance,
+        phaseId: phase.phaseId,
+        voterCostField,
+      });
 
-  const template = await resolveProposalTemplate(instanceData, processId, null);
+      return { voterCostField, unit };
+    }),
+  );
 
-  for (const phase of capped) {
-    const voterCostField = getVoterCostField(phase);
-
-    if (!getFieldUnit(template?.properties?.[voterCostField])) {
+  for (const { voterCostField, unit } of checks) {
+    if (!unit) {
       throw new ValidationError(
         `A voter budget charges from "${voterCostField}", which is not a money field or a numeric field with a unit on the proposal template.`,
         { voterCostField: 'Must name a priced field on the proposal template' },

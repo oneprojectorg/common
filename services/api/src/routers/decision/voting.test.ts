@@ -1,5 +1,9 @@
 import { mockCollab } from '@op/collab/testing';
-import { affirmVoterAttestation, resolveVoterAddress } from '@op/common';
+import {
+  affirmVoterAttestation,
+  parseProposalData,
+  resolveVoterAddress,
+} from '@op/common';
 import type { BudgetData, VoterEnrolmentRule } from '@op/common/client';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import {
@@ -791,6 +795,190 @@ describe.concurrent('submitVote knapsack budget', () => {
     expect(voteData?.selections).toEqual([
       { proposalId: proposals[0]!.id, cost: null },
     ]);
+  });
+});
+
+/** A form row whose `cost` is money in USD, unlike the instance template's dots. */
+const usdCostForm = {
+  type: 'object',
+  properties: {
+    title: { type: 'string', title: 'Title', 'x-format': 'short-text' },
+    cost: { ...pricedFieldSchemas.budget, title: 'Cost' },
+  },
+  required: ['title'],
+};
+
+/** Writes `proposal` under a new form row and seeds its live `cost` fragment. */
+async function writeUnderForm({
+  testData,
+  instanceId,
+  proposal,
+  schema,
+  costFragment,
+}: {
+  testData: TestDecisionsDataManager;
+  instanceId: string;
+  proposal: { id: string; proposalData: unknown };
+  schema: Record<string, unknown>;
+  costFragment: string;
+}) {
+  const form = await testData.createFormSchema({
+    processInstanceId: instanceId,
+    name: 'Entry',
+    schema,
+  });
+  await db
+    .update(proposalsTable)
+    .set({ formSchemaId: form.id })
+    .where(eq(proposalsTable.id, proposal.id));
+  const { collaborationDocId } = parseProposalData(proposal.proposalData);
+  if (!collaborationDocId) {
+    throw new Error(`Proposal ${proposal.id} has no collaboration document`);
+  }
+  mockCollab.setDocFragments(collaborationDocId, {
+    title: 'Entry',
+    cost: costFragment,
+  });
+  return form;
+}
+
+describe.concurrent('submitVote with proposals under their own forms', () => {
+  it('rejects a ballot with a proposal whose form prices the cost in another unit than the budget', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance, proposals } = await setupVotingInstance(testData, {
+      voterBudget: 10,
+      voterCostField: 'cost',
+      pricedFields: ['cost'],
+      proposalCount: 1,
+    });
+    await writeUnderForm({
+      testData,
+      instanceId: instance.instance.id,
+      proposal: proposals[0]!,
+      schema: usdCostForm,
+      costFragment: JSON.stringify({ amount: 3, currency: 'USD' }),
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.submitVote({
+        processInstanceId: instance.instance.id,
+        selectedProposalIds: [proposals[0]!.id],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'BallotCostError' } });
+  });
+
+  it('accepts a ballot within the voter budget and rejects one over it when each proposal is priced under its own USD form, the submission phase names that form, and the instance template prices the cost in dots', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance, proposals } = await setupVotingInstance(testData, {
+      voterBudget: 700,
+      voterCostField: 'cost',
+      pricedFields: ['cost'],
+      proposalCount: 3,
+    });
+    const instanceId = instance.instance.id;
+    const amounts = [300, 400, 450];
+    const forms = await Promise.all(
+      proposals.map((proposal, i) =>
+        writeUnderForm({
+          testData,
+          instanceId,
+          proposal,
+          schema: usdCostForm,
+          costFragment: JSON.stringify({ amount: amounts[i], currency: 'USD' }),
+        }),
+      ),
+    );
+    await testData.setPhaseFormSchemaId({
+      instanceId,
+      phaseId: 'submission',
+      formSchemaId: forms[0]!.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.submitVote({
+        processInstanceId: instanceId,
+        selectedProposalIds: [proposals[1]!.id, proposals[2]!.id],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+
+    const result = await caller.decision.submitVote({
+      processInstanceId: instanceId,
+      selectedProposalIds: [proposals[0]!.id, proposals[1]!.id],
+    });
+    const submission = await db.query.decisionsVoteSubmissions.findFirst({
+      where: { id: result.id },
+    });
+
+    expect(submission?.voteData).toMatchObject({
+      voterBudget: 700,
+      voterCostField: 'cost',
+      costUnit: USD,
+      totalCost: 700,
+      selections: [
+        { proposalId: proposals[0]!.id, cost: 300 },
+        { proposalId: proposals[1]!.id, cost: 400 },
+      ],
+    });
+  });
+});
+
+describe.concurrent('getVotingStatus budget unit', () => {
+  it('takes the cap unit from the instance template when no phase names a form, from the form an earlier phase names, and from the form of the voting phase over an earlier one', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance } = await setupVotingInstance(testData, {
+      voterBudget: 10,
+      voterCostField: 'cost',
+      pricedFields: ['cost'],
+      proposalCount: 0,
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const readCostUnit = async () =>
+      (
+        await caller.decision.getVotingStatus({
+          processInstanceId: instance.instance.id,
+        })
+      ).votingConfiguration.costUnit;
+
+    expect(await readCostUnit()).toEqual(DOTS);
+
+    const usdForm = await testData.createFormSchema({
+      processInstanceId: instance.instance.id,
+      name: 'Entry',
+      schema: usdCostForm,
+    });
+    await testData.setPhaseFormSchemaId({
+      instanceId: instance.instance.id,
+      phaseId: 'submission',
+      formSchemaId: usdForm.id,
+    });
+
+    expect(await readCostUnit()).toEqual(USD);
+
+    const dotsForm = await testData.createFormSchema({
+      processInstanceId: instance.instance.id,
+      name: 'Ballot',
+      schema: buildProposalTemplate(['cost']),
+    });
+    await testData.setPhaseFormSchemaId({
+      instanceId: instance.instance.id,
+      phaseId: 'voting',
+      formSchemaId: dotsForm.id,
+    });
+
+    expect(await readCostUnit()).toEqual(DOTS);
   });
 });
 

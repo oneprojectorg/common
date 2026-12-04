@@ -2,7 +2,7 @@ import { mockCollab, textFragment } from '@op/collab/testing';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { ensureProposalCategoryTerms } from '@op/common/testing/data';
 import { db, eq } from '@op/db/client';
-import { ProcessStatus } from '@op/db/schema';
+import { ProcessStatus, ProposalStatus } from '@op/db/schema';
 import {
   decisionVoterEnrolments,
   proposals,
@@ -10,6 +10,7 @@ import {
 } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
+import { BallotCostError } from '../../../utils';
 import { findBallotDraft } from '../ballotDraft';
 import { parseProposalData } from '../proposalDataSchema';
 import type { DecisionSchemaDefinition } from '../schemas/types';
@@ -82,6 +83,95 @@ const proposalTemplate = {
       },
     },
   },
+};
+
+const DOTS = { kind: 'custom', label: 'dots' } as const;
+
+const titleField = { type: 'string', title: 'Title', 'x-format': 'short-text' };
+
+const dotsCostTemplate = {
+  type: 'object',
+  required: ['title'],
+  properties: {
+    title: titleField,
+    cost: { type: 'number', title: 'Cost', 'x-unit': DOTS },
+  },
+};
+
+const usdCostForm = {
+  type: 'object',
+  required: ['title'],
+  properties: {
+    title: titleField,
+    cost: {
+      type: 'object',
+      title: 'Cost',
+      'x-format': 'money',
+      properties: {
+        amount: { type: 'number' },
+        currency: { type: 'string', default: 'USD' },
+      },
+    },
+  },
+};
+
+const budgetVotingSchema: DecisionSchemaDefinition = {
+  id: 'sms-ballot-budget',
+  version: '1.0.0',
+  name: 'SMS ballot budget',
+  description: 'A submission phase followed by a voting phase capped in dots',
+  phases: [
+    {
+      id: 'submission',
+      name: 'Submission',
+      rules: {
+        proposals: { submit: true },
+        voting: { submit: false },
+        advancement: { method: 'manual', needsApproval: false },
+      },
+      selectionPipeline: {
+        version: '1.0.0',
+        blocks: [{ id: 'all', type: 'limit', count: 10 }],
+      },
+    },
+    {
+      id: 'voting',
+      name: 'Voting',
+      rules: {
+        proposals: { submit: false },
+        voting: { submit: true, voterBudget: 10, voterCostField: 'cost' },
+      },
+    },
+  ],
+};
+
+const seedCostProposal = async ({
+  testData,
+  userEmail,
+  instanceId,
+  title,
+  cost,
+  formSchemaId,
+}: {
+  testData: TestDecisionsDataManager;
+  userEmail: string;
+  instanceId: string;
+  title: string;
+  cost: string;
+  formSchemaId?: string;
+}) => {
+  const proposal = await testData.createProposal({
+    userEmail,
+    processInstanceId: instanceId,
+    proposalData: { title },
+    status: ProposalStatus.SUBMITTED,
+    ...(formSchemaId ? { formSchemaId } : {}),
+  });
+  const { collaborationDocId } = parseProposalData(proposal.proposalData);
+  if (!collaborationDocId) {
+    throw new Error(`Proposal ${proposal.id} has no collaboration document`);
+  }
+  mockCollab.setDocFragments(collaborationDocId, { title, cost });
 };
 
 const seedVotingDecision = async (
@@ -437,5 +527,113 @@ describe.concurrent('smsBallot', () => {
       position: 1,
     });
     expect(missing.change).toEqual({ status: 'not_on_ballot', code: 999_999 });
+  });
+
+  it('given a budget in dots, when a voter picks proposals by code, then one priced in dots is added and one whose own form prices the cost in another unit is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+      processSchema: budgetVotingSchema,
+      proposalTemplate: dotsCostTemplate,
+    });
+    const instanceId = setup.instance.instance.id;
+    const usdForm = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'USD entry',
+      schema: usdCostForm,
+    });
+
+    const seeded = [
+      { title: 'In dots', cost: '3', formSchemaId: undefined },
+      {
+        title: 'In dollars',
+        cost: JSON.stringify({ amount: 3, currency: 'USD' }),
+        formSchemaId: usdForm.id,
+      },
+    ];
+    for (const proposal of seeded) {
+      await seedCostProposal({
+        testData,
+        userEmail: setup.userEmail,
+        instanceId,
+        ...proposal,
+      });
+    }
+    await testData.advancePhase({
+      instanceId,
+      fromPhaseId: 'submission',
+      toPhaseId: 'voting',
+    });
+    const pick = (code: number) =>
+      addSmsBallotPicks({
+        authUserId: setup.user.id,
+        instanceId,
+        codes: [code],
+      });
+
+    const added = await pick(101);
+    expect(added.results).toMatchObject([
+      { status: 'added', pick: { title: 'In dots', cost: 3 } },
+    ]);
+
+    await expect(pick(102)).rejects.toBeInstanceOf(BallotCostError);
+  });
+
+  it('given the submission phase names a USD form and the voting phase names none, when a voter picks a proposal written under that form, then it is added and the budget is in dollars', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+      processSchema: budgetVotingSchema,
+      proposalTemplate: dotsCostTemplate,
+    });
+    const instanceId = setup.instance.instance.id;
+    const usdForm = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'USD entry',
+      schema: usdCostForm,
+    });
+    await testData.setPhaseFormSchemaId({
+      instanceId,
+      phaseId: 'submission',
+      formSchemaId: usdForm.id,
+    });
+    await seedCostProposal({
+      testData,
+      userEmail: setup.userEmail,
+      instanceId,
+      title: 'In dollars',
+      cost: JSON.stringify({ amount: 3, currency: 'USD' }),
+      formSchemaId: usdForm.id,
+    });
+    await testData.advancePhase({
+      instanceId,
+      fromPhaseId: 'submission',
+      toPhaseId: 'voting',
+    });
+
+    const added = await addSmsBallotPicks({
+      authUserId: setup.user.id,
+      instanceId,
+      codes: [101],
+    });
+
+    expect(added.results).toMatchObject([
+      { status: 'added', pick: { title: 'In dollars', cost: 3 } },
+    ]);
+    expect(added.summary).toMatchObject({
+      unit: { kind: 'currency', code: 'USD' },
+      budget: 10,
+      remaining: 7,
+    });
   });
 });
