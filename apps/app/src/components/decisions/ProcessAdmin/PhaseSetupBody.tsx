@@ -4,6 +4,7 @@ import type { PhaseRules } from '@op/api/encoders';
 import { type ResultsDisplay, getResultsDisplay } from '@op/common/client';
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -18,6 +19,7 @@ import { useTranslations } from '@/lib/i18n';
 import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
 import { PhaseRubricEditor } from './PhaseRubricEditor';
+import { PhaseRubricPreview } from './PhaseRubricPreview';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
@@ -45,6 +47,11 @@ export function PhaseSetupBody({
       <CardHeader>
         <CardTitle id={titleId}>{t(`phaseBodyTitle${kind}`)}</CardTitle>
         <CardDescription>{t(`phaseBodyDescription${kind}`)}</CardDescription>
+        {kind === 'Review' ? (
+          <CardAction>
+            <PhaseRubricPreview rubric={rubric} disabled={disabled} />
+          </CardAction>
+        ) : null}
       </CardHeader>
       <CardContent>
         <PhaseSetupContent
