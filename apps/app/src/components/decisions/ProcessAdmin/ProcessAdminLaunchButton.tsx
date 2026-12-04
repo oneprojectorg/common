@@ -19,12 +19,14 @@ type LaunchButtonProps = {
 
 export function ProcessAdminLaunchButton(props: LaunchButtonProps) {
   const t = useTranslations('decisions.processAdmin');
-  // Launch stays off until the first phase's form is known to be valid.
-  const unavailable = <Button disabled>{t('launchAction')}</Button>;
 
   return (
-    <APIErrorBoundary fallbacks={{ default: () => unavailable }}>
-      <Suspense fallback={unavailable}>
+    <APIErrorBoundary
+      fallbacks={{
+        default: () => <LaunchTrigger hint={t('launchCheckError')} />,
+      }}
+    >
+      <Suspense fallback={<LaunchTrigger hint={null} isPending />}>
         <LaunchButtonSuspense {...props} />
       </Suspense>
     </APIErrorBoundary>
@@ -33,31 +35,57 @@ export function ProcessAdminLaunchButton(props: LaunchButtonProps) {
 
 function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
   const t = useTranslations('decisions.processAdmin');
-  const hintId = useId();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const proposalForms = usePhaseProposalForms({
     processInstanceId: instance.id,
     phases: instance.phases.slice(0, 1),
   });
-  const blocker = getLaunchBlocker(instance, proposalForms);
+  const blocker = getLaunchBlocker({ instance, proposalForms });
   const hint = blocker === null ? null : t(blocker);
 
   if (hint !== null && isDialogOpen) {
     setIsDialogOpen(false);
   }
 
-  // Focusable while disabled, so the tooltip stays reachable by hover and keyboard.
+  return (
+    <>
+      <LaunchTrigger hint={hint} onLaunch={() => setIsDialogOpen(true)} />
+      <ProcessAdminLaunchDialog
+        slug={slug}
+        instanceId={instance.id}
+        isPrivate={Boolean(instance.instanceData.config?.isPrivate)}
+        isOpen={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+      />
+    </>
+  );
+}
+
+// Focusable while disabled, so the tooltip stays reachable by hover and keyboard.
+function LaunchTrigger({
+  hint,
+  isPending = false,
+  onLaunch,
+}: {
+  hint: string | null;
+  isPending?: boolean;
+  onLaunch?: () => void;
+}) {
+  const t = useTranslations('decisions.processAdmin');
+  const hintId = useId();
+  const isHeld = hint !== null || isPending;
+
   return (
     <>
       <Tooltip disabled={hint === null}>
         <TooltipTrigger
           render={
             <Button
-              disabled={hint !== null}
+              disabled={isHeld}
               focusableWhenDisabled
               aria-describedby={hint === null ? undefined : hintId}
               className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-              onClick={() => setIsDialogOpen(true)}
+              onClick={onLaunch}
             />
           }
         >
@@ -70,21 +98,17 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
           {hint}
         </span>
       )}
-      <ProcessAdminLaunchDialog
-        slug={slug}
-        instanceId={instance.id}
-        isPrivate={Boolean(instance.instanceData.config?.isPrivate)}
-        isOpen={isDialogOpen}
-        onOpenChange={setIsDialogOpen}
-      />
     </>
   );
 }
 
-function getLaunchBlocker(
-  { phases, instanceData }: ProcessInstanceWithPhases,
-  proposalForms: ReadonlyMap<string, ProposalTemplateSchema | undefined>,
-): 'launchBlockedNoPhases' | 'launchBlockedFirstPhase' | null {
+function getLaunchBlocker({
+  instance: { phases, instanceData },
+  proposalForms,
+}: {
+  instance: ProcessInstanceWithPhases;
+  proposalForms: ReadonlyMap<string, ProposalTemplateSchema | undefined>;
+}): 'launchBlockedNoPhases' | 'launchBlockedFirstPhase' | null {
   const [firstPhase] = phases;
 
   if (!firstPhase) {

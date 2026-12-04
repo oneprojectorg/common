@@ -36,12 +36,16 @@ const {
     error: Error | null;
     // The form each phase resolves to on the server, by phase key.
     forms: Record<string, object>;
+    formsError: Error | null;
+    formRequests: unknown[];
   } = {
     decisionProfile: null,
     resources: [],
     userProfiles: [],
     error: null,
     forms: {},
+    formsError: null,
+    formRequests: [],
   };
 
   const listeners = new Set<() => void>();
@@ -134,10 +138,9 @@ const {
   };
 });
 
+type FormRequest = { phaseId: string };
 type FormQueries = {
-  decision: {
-    getPhaseFormSchemas: (input: { phaseId: string }) => { phaseId: string };
-  };
+  decision: { getPhaseFormSchemas: (input: FormRequest) => FormRequest };
 };
 
 const validForm = {
@@ -155,14 +158,21 @@ const replace = vi.hoisted(() => vi.fn());
 vi.mock('@op/api/client', () => ({
   trpc: {
     useUtils: () => ({ decision: { getDecisionBySlug: utils } }),
-    useSuspenseQueries: (build: (t: FormQueries) => { phaseId: string }[]) => [
-      build({ decision: { getPhaseFormSchemas: (input) => input } }).map(
-        ({ phaseId }) => {
+    useSuspenseQueries: (build: (t: FormQueries) => FormRequest[]) => {
+      if (query.formsError) {
+        throw query.formsError;
+      }
+      const requests = build({
+        decision: { getPhaseFormSchemas: (input) => input },
+      });
+      query.formRequests.push(...requests);
+      return [
+        requests.map(({ phaseId }) => {
           const schema = query.forms[phaseId];
           return { formSchemas: schema ? [{ schema }] : [] };
-        },
-      ),
-    ],
+        }),
+      ];
+    },
     account: {
       getUserProfiles: {
         useSuspenseQuery: () => [{ items: query.userProfiles }],
@@ -437,6 +447,8 @@ afterEach(() => {
   query.userProfiles = [];
   query.error = null;
   query.forms = {};
+  query.formsError = null;
+  query.formRequests = [];
   vi.clearAllMocks();
 });
 
@@ -973,25 +985,31 @@ describe('ProcessAdminOverview', () => {
     );
   });
 
-  it('holds the launch while the first phase collects proposals under a form that is not valid', () => {
-    const collecting = { ...phase, rules: { proposals: { submit: true } } };
-    const { required: _required, ...titleOptional } = validForm;
-    const unlabelled = {
-      ...validForm,
-      properties: {
-        ...validForm.properties,
-        summary: { type: 'string', title: ' ', 'x-format': 'long-text' },
-      },
-    };
-    const titleOnly = {
-      ...validForm,
-      properties: { title: validForm.properties.title },
-    };
+  const titleOnly = {
+    ...validForm,
+    properties: { title: validForm.properties.title },
+  };
+  const { required: _required, ...titleOptional } = validForm;
+  const unlabelled = {
+    ...validForm,
+    properties: {
+      ...validForm.properties,
+      summary: { type: 'string', title: ' ', 'x-format': 'long-text' },
+    },
+  };
 
-    for (const form of [undefined, titleOptional, unlabelled, titleOnly]) {
+  it.each([
+    ['no form', { submit: true }, undefined],
+    ['an optional title', { submit: true }, titleOptional],
+    ['a field with no label', { submit: true }, unlabelled],
+    ['only a title', { submit: true }, titleOnly],
+    ['a develop phase with no form', { develop: true }, undefined],
+  ])(
+    'holds the launch while the first phase collects proposals under %s',
+    (_case, proposals, form) => {
       seed({
         status: ProcessStatus.DRAFT,
-        phases: [collecting],
+        phases: [{ ...phase, rules: { proposals } }],
         forms: form ? { submit: form } : {},
       });
       renderOverview();
@@ -1001,8 +1019,52 @@ describe('ProcessAdminOverview', () => {
       expect(hintOf(launch)).toBe(
         'Finish setting up the first phase before launching.',
       );
-      cleanup();
-    }
+    },
+  );
+
+  it('asks the server for the form of the first phase in this decision', () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, rules: { proposals: { submit: true } } }],
+      forms: { submit: validForm },
+    });
+    renderOverview();
+
+    expect(query.formRequests).toContainEqual({
+      processInstanceId: 'instance-1',
+      phaseId: 'submit',
+      type: 'proposal',
+    });
+  });
+
+  it('launches on a valid first form whatever the form of a later collecting phase', () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [
+        { ...phase, rules: { proposals: { submit: true } } },
+        developPhase,
+      ],
+      forms: { submit: validForm },
+    });
+    renderOverview();
+
+    expect(launchButton().getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('holds the launch and says why when the form check fails, and keeps the overview', () => {
+    query.formsError = new Error('form check failed');
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, rules: { proposals: { submit: true } } }],
+    });
+    renderOverview();
+
+    const launch = launchButton();
+    expect(launch.getAttribute('aria-disabled')).toBe('true');
+    expect(hintOf(launch)).toBe(
+      "We couldn't check whether the first phase is ready. Refresh the page to try again.",
+    );
+    expect(screen.getAllByText('Community Fund').length).toBeGreaterThan(0);
   });
 
   it("enables the launch once the first phase's form is valid", () => {

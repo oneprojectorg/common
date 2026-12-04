@@ -2188,6 +2188,7 @@
       "launchAction": "Lanzar proceso",
       "launchBlockedNoPhases": "Añade una fase antes de lanzar.",
       "launchBlockedFirstPhase": "Termina de configurar la primera fase antes de lanzar.",
+      "launchCheckError": "No pudimos comprobar si la primera fase está lista. Actualiza la página para intentarlo de nuevo.",
       "launchDialogDescription": "Una vez lanzado, el proceso estará activo y la gente podrá participar a medida que se abra cada fase. Podrás seguir editándolo después del lanzamiento.",
       "launchConfirmAction": "Lanzar",
       "launchSucceeded": "Tu proceso ya está activo.",

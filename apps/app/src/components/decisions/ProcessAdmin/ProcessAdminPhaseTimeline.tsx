@@ -40,7 +40,20 @@ export function ProcessAdminPhaseTimeline({
   // Above the editing branch, so Done during a save keeps the moved order.
   const saving = useReorderPhases({ slug, instanceId: reorder?.instanceId });
   const shown = saving.optimistic ?? phases;
-  const proposalForms = usePhaseProposalForms({ processInstanceId, phases });
+  const savedCurrentIndex = phases.findIndex(
+    (phase) => phase.phaseId === currentStateId,
+  );
+  const proposalForms = usePhaseProposalForms({
+    processInstanceId,
+    phases: phases.filter(
+      (_, index) =>
+        getPhaseState({
+          index,
+          currentIndex: savedCurrentIndex,
+          hasStarted,
+        }) === 'upcoming',
+    ),
+  });
 
   // A card's state depends on its position, and the rail shows unsaved orders.
   const getCards = (ordered: DecisionPhase[]): Map<string, ReactNode> => {

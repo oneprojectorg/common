@@ -8,6 +8,7 @@ import type { ProcessInstance } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
+import { Skeleton } from '@op/sense/Skeleton';
 import { useRouter } from 'next/navigation';
 import {
   Suspense,
@@ -336,16 +337,24 @@ function ProcessAdminPhaseRail({
         ) : null}
       </div>
       {phases.length > 0 ? (
-        <ProcessAdminPhaseTimeline
-          slug={slug}
-          phases={phases}
-          processInstanceId={instanceId}
-          currentStateId={currentStateId}
-          templates={templates}
-          hasStarted={isOpen}
-          isEditing={isEditing}
-          reorder={{ instanceId, isDraft }}
-        />
+        <APIErrorBoundary
+          fallbacks={{
+            default: () => <ProcessAdminLoadError subject="overview" />,
+          }}
+        >
+          <Suspense fallback={<PhaseTimelineSkeleton />}>
+            <ProcessAdminPhaseTimeline
+              slug={slug}
+              phases={phases}
+              processInstanceId={instanceId}
+              currentStateId={currentStateId}
+              templates={templates}
+              hasStarted={isOpen}
+              isEditing={isEditing}
+              reorder={{ instanceId, isDraft }}
+            />
+          </Suspense>
+        </APIErrorBoundary>
       ) : null}
       {canAddPhase({ status, phases, currentStateId }) &&
       (isEditing || phases.length === 0) ? (
@@ -378,4 +387,13 @@ function useRefreshWhenOpenInputsChange(instance: ProcessInstance) {
     renderedInputs.current = openInputs;
     router.refresh();
   }, [openInputs, router]);
+}
+
+function PhaseTimelineSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-4">
+      <Skeleton className="h-20 w-full rounded-lg" />
+      <Skeleton className="h-20 w-full rounded-lg" />
+    </div>
+  );
 }

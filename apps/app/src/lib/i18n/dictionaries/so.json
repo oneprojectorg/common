@@ -2188,6 +2188,7 @@
       "launchAction": "Billow habraaca",
       "launchBlockedNoPhases": "Ku dar weji ka hor intaadan bilaabin.",
       "launchBlockedFirstPhase": "Dhammee diyaarinta wejiga koowaad ka hor intaadan bilaabin.",
+      "launchCheckError": "Ma aanu hubin karin in wejiga koowaad diyaar yahay. Dib u cusbooneysii bogga si aad mar kale isku daydo.",
       "launchDialogDescription": "Marka la bilaabo, habraacu wuu shaqeynayaa, dadkuna way ka qayb qaadan karaan marba haddii weji furmo. Waad sii wax ka beddeli kartaa kadib bilaabista.",
       "launchConfirmAction": "Bilow",
       "launchSucceeded": "Habraacaagu hadda wuu shaqeynayaa.",
