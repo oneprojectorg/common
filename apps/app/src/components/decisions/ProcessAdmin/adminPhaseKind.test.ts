@@ -7,6 +7,7 @@ import {
   getAddablePhaseKinds,
   getNewPhaseIndex,
   getPhaseDeleteBlock,
+  getPhasesLosingSource,
   getPhaseKindRules,
   isPastPhase,
   isPhaseKindBlocked,
@@ -344,6 +345,17 @@ describe('getPhaseDeleteBlock', () => {
 
   it('keeps the only phase', () => {
     expect(blocksOf('draft', null, phasesOf('Collect'))).toEqual(['onlyPhase']);
+  });
+});
+
+describe('getPhasesLosingSource', () => {
+  it('lists every Develop phase the delete would leave without proposals', () => {
+    const phases = phasesOf('Collect', 'Develop', 'Develop', 'Results');
+
+    expect(
+      getPhasesLosingSource(phases, 0).map((dependent) => dependent.phaseId),
+    ).toEqual(['phase-1', 'phase-2']);
+    expect(getPhasesLosingSource(phases, 1)).toEqual([]);
   });
 });
 

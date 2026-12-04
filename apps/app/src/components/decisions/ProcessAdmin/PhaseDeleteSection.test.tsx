@@ -79,10 +79,12 @@ const onDeleted = vi.fn();
 
 const section = ({
   block = null,
+  developPhaseNames = [],
   phaseName = 'Vote',
   disabled = false,
 }: {
   block?: PhaseDeleteBlock | null;
+  developPhaseNames?: string[];
   phaseName?: string;
   disabled?: boolean;
 } = {}) => (
@@ -92,6 +94,7 @@ const section = ({
       phaseRowId="row-vote"
       phaseName={phaseName}
       block={block}
+      developPhaseNames={developPhaseNames}
       disabled={disabled}
       onDeleted={onDeleted}
     />
@@ -247,15 +250,23 @@ describe('PhaseDeleteSection', () => {
     expect(region?.textContent).toBe(STARTED_MESSAGE);
   });
 
-  it('tells the admin how to free a phase a Develop phase needs', () => {
-    renderSection({ block: 'developSource' });
+  it.each<[string[], string]>([
+    [
+      ['Refine'],
+      'Participants submit proposals in this phase, and \u2068Refine\u2069 develops them. Delete that phase first.',
+    ],
+    [
+      ['Refine', ''],
+      'Participants submit proposals in this phase, and \u2068Refine\u2069 and \u2068Untitled phase\u2069 develop them. Delete those phases first.',
+    ],
+  ])(
+    'names the phases that would lose their proposals: %j',
+    (developPhaseNames, message) => {
+      renderSection({ block: 'developSource', developPhaseNames });
 
-    expect(
-      screen.getByText(
-        'Participants submit proposals in this phase, and a later Develop phase needs them. Delete the Develop phase first.',
-      ),
-    ).toBeTruthy();
-  });
+      expect(screen.getByText(message)).toBeTruthy();
+    },
+  );
 
   it.each<[PhaseDeleteBlock, string]>([
     [
