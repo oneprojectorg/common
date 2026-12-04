@@ -2411,7 +2411,8 @@
         "blockedMissingBody": "Falta la fase actual. Primero mueve la decisión a una fase existente.",
         "planStale": "Las fases cambiaron mientras decidías, así que ese movimiento no se aplicó. Inténtalo de nuevo."
       }
-    }
+    },
+    "newProcessAction": "Nuevo proceso"
   },
   "loadingProgress": "Cargando...",
   "validEmailError": "Ingresa una dirección de correo electrónico válida",

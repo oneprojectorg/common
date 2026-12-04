@@ -2411,7 +2411,8 @@
         "blockedMissingBody": "A jelenlegi szakasz hiányzik. Előbb helyezze a döntést egy létező szakaszba.",
         "planStale": "A szakaszok megváltoztak, amíg döntött, ezért az áthelyezés nem történt meg. Próbálja újra."
       }
-    }
+    },
+    "newProcessAction": "Új folyamat"
   },
   "loadingProgress": "Betöltés...",
   "validEmailError": "Adjon meg egy érvényes e-mail-címet",

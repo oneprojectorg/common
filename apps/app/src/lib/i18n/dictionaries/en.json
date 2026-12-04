@@ -2411,7 +2411,8 @@
         "blockedMissingBody": "The current phase is missing. Move the decision to an existing phase first.",
         "planStale": "The phases changed while you were deciding, so that move wasn't applied. Try it again."
       }
-    }
+    },
+    "newProcessAction": "New process"
   },
   "loadingProgress": "Loading...",
   "validEmailError": "Enter a valid email address",
