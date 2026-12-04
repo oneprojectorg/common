@@ -2,7 +2,12 @@ import { and, db, eq, sql } from '@op/db/client';
 import { profileUsers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
-import { ConflictError, NoAccountError, NotFoundError } from '../../utils';
+import {
+  ConflictError,
+  NoAccountError,
+  NotFoundError,
+  excludeGlobalUsers,
+} from '../../utils';
 import { invalidateProfileUserAccessCache } from '../access';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 import { ensureReadOnlyDecisionInvites } from './decisionInvites';
@@ -40,7 +45,10 @@ export const addPhaseInvitee = async ({
   const normalizedEmail = email.toLowerCase();
   const account = await db.query.users.findFirst({
     where: {
-      RAW: (table) => sql`lower(${table.email}) = ${normalizedEmail}`,
+      // A global sentinel user (GLOBAL_USER_PUBLIC) is never an invitee:
+      // public access comes only from making the decision public.
+      RAW: (table) =>
+        sql`lower(${table.email}) = ${normalizedEmail} AND ${excludeGlobalUsers(table.authUserId)}`,
     },
     columns: { authUserId: true, email: true, name: true },
   });

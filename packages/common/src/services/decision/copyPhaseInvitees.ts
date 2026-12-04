@@ -3,7 +3,7 @@ import { profileUsers, users } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { alias } from 'drizzle-orm/pg-core';
 
-import { NotFoundError } from '../../utils';
+import { NotFoundError, excludeGlobalUsers } from '../../utils';
 import { invalidateProfileUserAccessCache } from '../access';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 import { ensureReadOnlyDecisionInvites } from './decisionInvites';
@@ -61,8 +61,10 @@ export const copyPhaseInvitees = async ({
       .where(
         and(
           eq(profileUsers.profileId, source.profileId),
-          // The invitee list shows no account without an email.
+          // The invitee list shows no account without an email, and no
+          // global sentinel user.
           isNotNull(users.email),
+          excludeGlobalUsers(profileUsers.authUserId),
           notExists(
             tx
               .select({ id: targetMembers.id })
