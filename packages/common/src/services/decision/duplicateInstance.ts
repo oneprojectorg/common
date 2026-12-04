@@ -1,13 +1,22 @@
 import { type DbClient, db as defaultDb, eq } from '@op/db/client';
-import { accessRolePermissionsOnAccessZones, accessRoles } from '@op/db/schema';
+import {
+  type ProcessInstance,
+  accessRolePermissionsOnAccessZones,
+  accessRoles,
+} from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { checkPermission, permission } from 'access-zones';
 
 import { CommonError, NotFoundError, UnauthorizedError } from '../../utils';
 import { getProfileAccessRolesWithOrgFallback } from '../access';
 import { assertProfileAccess, assertUserByAuthId } from '../assert';
-import { createDecisionInstance } from './createInstanceFromTemplate';
+import {
+  type PhaseFormOptions,
+  createDecisionInstance,
+} from './createInstanceFromTemplate';
 import { resolvePhases } from './instancePhases';
+import type { CopiedForm } from './phaseFormSchemas';
+import { resolvePhaseProposalTemplate } from './resolveProposalTemplate';
 import type {
   DecisionInstanceData,
   InstanceOverview,
@@ -23,6 +32,10 @@ export type DuplicateInstanceIncludeFlags = {
   reviewSettings: boolean;
   reviewRubric: boolean;
   roles: boolean;
+};
+
+type SourceWithPhases = Pick<ProcessInstance, 'instanceData' | 'processId'> & {
+  phases: PhaseInstanceData[];
 };
 
 export type DuplicateInstanceOptions = {
@@ -115,6 +128,10 @@ export const duplicateInstance = async ({
 
   // Delegate core creation (profile, instance, default roles, profile user)
   const profile = await createDecisionInstance({
+    phaseForms: await getPhaseFormsToCopy({
+      source: { ...sourceInstance, phases: source.phases },
+      include,
+    }),
     processId: sourceInstance.processId,
     name,
     description: sourceInstance.description ?? undefined,
@@ -136,6 +153,42 @@ export const duplicateInstance = async ({
 
   return profile;
 };
+
+/**
+ * A source phase with a form row gets a row of its own in the copy, never the
+ * source's: an edit to one would change the other's proposals.
+ */
+async function getPhaseFormsToCopy({
+  source,
+  include,
+}: {
+  source: SourceWithPhases;
+  include: DuplicateInstanceIncludeFlags;
+}): Promise<PhaseFormOptions> {
+  const phaseIds = source.phases
+    .filter((phase) => phase.formSchemaId !== undefined)
+    .map((phase) => phase.phaseId);
+
+  const resolved = include.proposalTemplate
+    ? await Promise.all(
+        phaseIds.map((phaseId) =>
+          resolvePhaseProposalTemplate({ instance: source, phaseId }),
+        ),
+      )
+    : [];
+  const formByPhaseId = new Map<string, CopiedForm>();
+  resolved.forEach((form, index) => {
+    const phaseId = phaseIds[index];
+    if (form?.formSchemaName && phaseId) {
+      formByPhaseId.set(phaseId, {
+        name: form.formSchemaName,
+        schema: form.template,
+      });
+    }
+  });
+
+  return { phaseIds: new Set(phaseIds), formByPhaseId };
+}
 
 /** Category-related config keys */
 const CATEGORY_KEYS = [

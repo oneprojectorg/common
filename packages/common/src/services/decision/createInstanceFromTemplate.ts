@@ -15,7 +15,9 @@ import { invalidateProfileUserAccessCache } from '../access';
 import { assertUserByAuthId } from '../assert';
 import { createDefaultDecisionRoles } from './decisionRoles';
 import { getTemplate } from './getTemplate';
+import { attachPhaseForms } from './phaseFormSchemas';
 import { reconcilePhases } from './phaseHelpers';
+import { resolveInstanceTemplate } from './resolveProposalTemplate';
 import type { DecisionInstanceData } from './schemas/instanceData';
 import { createInstanceDataFromTemplate } from './schemas/instanceData';
 
@@ -31,7 +33,14 @@ export type CreateDecisionInstanceOptions = {
   creatorEmail: string;
   /** Defaults to DRAFT */
   status?: ProcessStatus;
+  /** Omitted, no phase gets a form row: the legacy builder edits the instance's template. */
+  phaseForms?: PhaseFormOptions;
 };
+
+export type PhaseFormOptions = Pick<
+  Parameters<typeof attachPhaseForms>[0],
+  'phaseIds' | 'formByPhaseId'
+>;
 
 export const createDecisionInstance = async ({
   processId,
@@ -43,7 +52,12 @@ export const createDecisionInstance = async ({
   creatorAuthUserId,
   creatorEmail,
   status = ProcessStatus.DRAFT,
+  phaseForms,
 }: CreateDecisionInstanceOptions) => {
+  const instanceTemplate = phaseForms
+    ? await resolveInstanceTemplate({ instanceData, processId })
+    : null;
+
   const instanceProfileId = await db.transaction(async (tx) => {
     // Create a DECISION profile for the instance
     const slug = `decision-${randomUUID()}`;
@@ -86,7 +100,15 @@ export const createDecisionInstance = async ({
       tx,
       processInstanceId: newInstance.id,
       existing: [],
-      phases: instanceData.phases,
+      phases: phaseForms
+        ? await attachPhaseForms({
+            tx,
+            processInstanceId: newInstance.id,
+            phases: instanceData.phases,
+            instanceTemplate,
+            ...phaseForms,
+          })
+        : instanceData.phases,
     });
 
     const { admin: adminRole } = await createDefaultDecisionRoles({

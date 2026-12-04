@@ -1,9 +1,12 @@
 import {
+  DEFAULT_PROPOSAL_FORM,
   MAX_PHASES_PER_DECISION,
   PROCESS_NAME_MAX_LENGTH,
   PROCESS_NAME_MIN_LENGTH,
 } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
+import { db } from '@op/db/client';
+import { ProcessStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -82,6 +85,87 @@ describe.concurrent('createInstance', () => {
 
     expect(instanceData.phases).toHaveLength(grantDraft.phases.length);
     expectRowsMatchPhases(rows, instanceData.phases);
+  });
+
+  it('gives each phase that collects proposals its own form row, the default form when nothing resolves', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const result = await caller.decision.createInstance({
+      ...grantDraft,
+      name: `Grant Forms ${task.id}`,
+    });
+    testData.trackProfileForCleanup(result.id);
+    const instanceId = result.processInstance.id;
+
+    const [rows, forms] = await Promise.all([
+      loadPhaseRows(instanceId),
+      db.query.formSchemas.findMany({
+        where: { processInstanceId: instanceId },
+      }),
+    ]);
+
+    expect(forms).toEqual([
+      expect.objectContaining({
+        name: 'Proposal',
+        schema: DEFAULT_PROPOSAL_FORM,
+      }),
+    ]);
+    expect(rows.map(({ data }) => data.formSchemaId)).toEqual([
+      forms[0]?.id,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('stamps a proposal with the form row and lets the row be edited after launch', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ instanceCount: 0 });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const result = await caller.decision.createInstance({
+      ...grantDraft,
+      name: `Grant Stamp ${task.id}`,
+    });
+    testData.trackProfileForCleanup(result.id);
+    const instanceId = result.processInstance.id;
+    const [submissions] = await loadPhaseRows(instanceId);
+    const formSchemaId = submissions?.data.formSchemaId;
+    if (!submissions || !formSchemaId) {
+      throw new Error('The submissions phase has no form row');
+    }
+
+    await caller.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const proposal = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Stamped' },
+    });
+    expect(proposal.formSchemaId).toBe(formSchemaId);
+
+    const edited = {
+      ...DEFAULT_PROPOSAL_FORM,
+      required: ['title', 'summary'],
+    };
+    await caller.decision.updatePhase({
+      phaseId: submissions.id,
+      data: { formSchemas: [{ id: formSchemaId, schema: edited }] },
+    });
+
+    const row = await db.query.formSchemas.findFirst({
+      where: { id: formSchemaId },
+    });
+    expect(row?.schema).toEqual(edited);
   });
 
   it('creates a blank draft with no phases', async ({

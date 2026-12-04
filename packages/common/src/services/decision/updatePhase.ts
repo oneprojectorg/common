@@ -9,12 +9,8 @@ import {
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
-import {
-  CommonError,
-  ConflictError,
-  NotFoundError,
-  ValidationError,
-} from '../../utils';
+import { ConflictError, NotFoundError, ValidationError } from '../../utils';
+import { insertFormSchema } from './phaseFormSchemas';
 import {
   type PhaseData,
   type ProcessPhaseWithProfile,
@@ -30,8 +26,6 @@ import type { ProposalTemplateSchema } from './types';
 import { PROPOSAL_TITLE_FIELD } from './utils/phaseReadiness';
 
 type ClearablePhaseField = 'headline' | 'rubricTemplate' | 'proposalTemplate';
-
-const PHASE_FORM_SCHEMA_NAME = 'Proposal';
 
 // `null` on a clearable field deletes the stored key.
 export type PhaseDataUpdate = Omit<PhaseOverride, 'phaseId' | 'name'> &
@@ -214,18 +208,12 @@ const writePhaseFormSchema = async ({
       );
     }
 
-    const [created] = await tx
-      .insert(formSchemas)
-      .values({
-        processInstanceId,
-        name: formSchema.name ?? PHASE_FORM_SCHEMA_NAME,
-        schema: formSchema.schema,
-      })
-      .returning({ id: formSchemas.id });
-    if (!created) {
-      throw new CommonError('Failed to create the phase form');
-    }
-    return created.id;
+    return insertFormSchema({
+      tx,
+      processInstanceId,
+      name: formSchema.name,
+      schema: formSchema.schema,
+    });
   }
 
   if (formSchema.id !== currentFormSchemaId) {
