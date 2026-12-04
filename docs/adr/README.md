@@ -89,4 +89,4 @@ what it decided.
 - [0022. Map data between form schemas with declarative rules](./0022-map-data-between-form-schemas-with-declarative-rules.md)
 - [0023. Store notifications as outbox, activity, and per-recipient rows](./0023-store-notifications-behind-a-transactional-outbox.md)
 - [0024. Grant permissions to a profile member directly](./0024-grant-permissions-to-a-profile-member-directly.md)
-- [0025. Record each paper ballot print as a batch of numbered sheets](./0025-record-each-paper-ballot-print-as-a-batch.md)
+- [0025. Record external ballots as batches of numbered ballots](./0025-record-external-ballots-as-batches.md)
