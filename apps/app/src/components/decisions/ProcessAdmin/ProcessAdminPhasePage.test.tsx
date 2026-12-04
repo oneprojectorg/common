@@ -2832,8 +2832,76 @@ describe('ProcessAdminPhasePage people tab', () => {
     );
     expect(dialog.textContent).not.toContain('is on the list.');
     expect(logger.error).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
     expect(screen.getByText('No one added yet')).toBeTruthy();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('says in a toast that an address has no account when the answer lands after the dialog closed', async () => {
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.type(personPicker(), 'nobody@example.org');
+    fireEvent.click(
+      await screen.findByRole('option', { name: 'Invite nobody@example.org' }),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(toast.error).not.toHaveBeenCalled();
+    await settleWrites();
+
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toastText(toast.error)).toBe(
+      'No account uses nobody@example.org. Invite a person who has an account.',
+    );
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(screen.getByText('No one added yet')).toBeTruthy();
+  });
+
+  it('says in a toast that a person was not added when the server fails after the dialog closed', async () => {
+    query.accounts = { 'new@example.org': null };
+    query.failing = ['add'];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.type(personPicker(), 'new@example.org');
+    fireEvent.click(
+      await screen.findByRole('option', { name: 'Invite new@example.org' }),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await settleWrites();
+
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toastText(toast.error)).toBe(
+      'new@example.org was not added. Try again.',
+    );
+    expect(logger.error).toHaveBeenCalled();
+  });
+
+  it('shows no toast for a person added after the dialog closed', async () => {
+    query.accounts = { 'new@example.org': null };
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.type(personPicker(), 'new@example.org');
+    fireEvent.click(
+      await screen.findByRole('option', { name: 'Invite new@example.org' }),
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    await settleWrites();
+
+    expect(row(0).getByText('new@example.org')).toBeTruthy();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('says a person was not added when the server fails', async () => {
@@ -2856,6 +2924,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     );
     expect(logger.error).toHaveBeenCalled();
     expect(query.invitees['row-vote'] ?? []).toEqual([]);
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('does not read another refusal of an address as a missing account', async () => {

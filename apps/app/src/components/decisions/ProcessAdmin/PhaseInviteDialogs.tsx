@@ -17,6 +17,7 @@ import {
   type ReactNode,
   type RefObject,
   Suspense,
+  useEffect,
   useRef,
   useState,
 } from 'react';
@@ -84,7 +85,7 @@ export function PhaseInviteDialog({
             {t('phaseInviteDialogDescription')}
           </DialogDescription>
         </DialogHeader>
-        <InvitePicker inputRef={inputRef} {...picker} />
+        <InvitePicker inputRef={inputRef} isDialogOpen={open} {...picker} />
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>
             {tShared('Done')}
@@ -145,10 +146,23 @@ export function PhaseCopyInviteesDialog({
 /** Lives inside the dialog's content, so closing the dialog clears the status of the last pick. */
 function InvitePicker({
   inputRef,
+  isDialogOpen,
   takenEmails,
   onInvite,
-}: InvitePickerProps & { inputRef: RefObject<HTMLInputElement | null> }) {
+}: InvitePickerProps & {
+  inputRef: RefObject<HTMLInputElement | null>;
+  isDialogOpen: boolean;
+}) {
   const t = useTranslations('decisions.processAdmin');
+  // False from the moment the dialog closes, also while its content is still mounted to animate out:
+  // an add that settles after that is reported by a toast, not here.
+  const isStatusShown = useRef(isDialogOpen);
+  useEffect(() => {
+    isStatusShown.current = isDialogOpen;
+    return () => {
+      isStatusShown.current = false;
+    };
+  }, [isDialogOpen]);
   const [adding, setAdding] = useState<string[]>([]);
   const [outcome, setOutcome] = useState<InviteOutcome | null>(null);
   const addingName = adding.at(-1);
@@ -172,14 +186,20 @@ function InvitePicker({
           const name =
             option.kind === 'person' ? option.result.name : option.email;
           const settle = (settled: InviteOutcome) => {
-            setOutcome(settled);
+            if (isStatusShown.current) {
+              setOutcome(settled);
+            }
             setAdding((current) => {
               const index = current.indexOf(name);
               return current.filter((_, position) => position !== index);
             });
           };
           setAdding((current) => [...current, name]);
-          onInvite(option.email).then(
+          onInvite({
+            email: option.email,
+            name,
+            isStatusShown: () => isStatusShown.current,
+          }).then(
             (invitee) =>
               settle({ kind: 'added', name: invitee.name || invitee.email }),
             (error: unknown) =>
