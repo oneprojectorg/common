@@ -2255,7 +2255,7 @@
       "deletePhaseBlockedOnlyPhase": "A process needs at least one phase, so this one can't be deleted.",
       "deletePhaseBlockedStarted": "The process has already reached this phase, so it can't be deleted.",
       "deletePhaseBlockedFinished": "The process has ended, so its phases can't be deleted.",
-      "deletePhaseBlockedDevelopSource": "Participants submit proposals in this phase, and a later Develop phase needs them. Delete the Develop phase first.",
+      "deletePhaseBlockedDevelopSource": "Participants submit proposals in this phase, and {names} {count, plural, one {develops them} other {develop them}}. Delete {count, plural, one {that phase} other {those phases}} first.",
       "phaseDeleted": "Phase deleted.",
       "deletePhaseError": "The phase was not deleted.",
       "previousPhaseEnds": "End of “<name>{phaseName}</name>”: {date}.",

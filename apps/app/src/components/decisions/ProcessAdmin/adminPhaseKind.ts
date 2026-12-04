@@ -132,14 +132,24 @@ export function getPhaseDeleteBlock({
   if (index <= getCurrentPhaseIndex({ status, phases, currentStateId })) {
     return 'started';
   }
-  const unsourced = getUnsourcedDevelopPhaseIds(phases);
-  const remaining = phases.filter((_, phaseIndex) => phaseIndex !== index);
 
-  return getUnsourcedDevelopPhaseIds(remaining).some(
-    (phaseId) => !unsourced.includes(phaseId),
-  )
+  return getPhasesLosingSource(phases, index).length > 0
     ? 'developSource'
     : null;
+}
+
+export function getPhasesLosingSource(
+  phases: DecisionPhase[],
+  index: number,
+): DecisionPhase[] {
+  const unsourced = getUnsourcedDevelopPhases(phases).map(
+    (phase) => phase.phaseId,
+  );
+  const remaining = phases.filter((_, phaseIndex) => phaseIndex !== index);
+
+  return getUnsourcedDevelopPhases(remaining).filter(
+    (phase) => !unsourced.includes(phase.phaseId),
+  );
 }
 
 export function isPastPhase({
@@ -174,12 +184,10 @@ function getCurrentPhaseIndex({
   return currentIndex === -1 ? phases.length : currentIndex;
 }
 
-function getUnsourcedDevelopPhaseIds(phases: DecisionPhase[]): string[] {
-  return phases
-    .filter(
-      (phase) =>
-        isDevelopPhase(phase) &&
-        !getPreviousPhases({ phases }, phase.phaseId).some(isSubmitPhase),
-    )
-    .map((phase) => phase.phaseId);
+function getUnsourcedDevelopPhases(phases: DecisionPhase[]): DecisionPhase[] {
+  return phases.filter(
+    (phase) =>
+      isDevelopPhase(phase) &&
+      !getPreviousPhases({ phases }, phase.phaseId).some(isSubmitPhase),
+  );
 }
