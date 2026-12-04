@@ -158,7 +158,9 @@ export const readPhaseInvitees = async ({
         eq(profileUsers.profileId, phaseProfileId),
         isNotNull(users.email),
         excludeGlobalUsers(profileUsers.authUserId),
-        profileUserId ? eq(profileUsers.id, profileUserId) : undefined,
+        profileUserId !== undefined
+          ? eq(profileUsers.id, profileUserId)
+          : undefined,
       ),
     )
     .orderBy(asc(profileUsers.createdAt), asc(profileUsers.id));
