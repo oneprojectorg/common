@@ -1,4 +1,12 @@
-import { type TransactionType, and, asc, db, eq, sql } from '@op/db/client';
+import {
+  type TransactionType,
+  and,
+  asc,
+  db,
+  eq,
+  isNotNull,
+  sql,
+} from '@op/db/client';
 import {
   ProcessStatus,
   objectsInStorage,
@@ -121,14 +129,13 @@ export const readPhaseInvitees = async ({
   const rows = await db
     .select({
       profileUserId: profileUsers.id,
-      email: users.email,
+      // Not null: the WHERE keeps only accounts with an email.
+      email: sql<string>`${users.email}`,
       name: users.name,
       isJoined: sql<boolean>`${joinedAt} IS NOT NULL`,
       // A person with no pending decision invite (deleted, or never needed)
       // counts from the day they were added to the phase.
-      at: sql<
-        string | null
-      >`to_char(coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+      at: sql<string>`to_char(coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
       profile: {
         id: profiles.id,
         name: profiles.name,
@@ -149,25 +156,18 @@ export const readPhaseInvitees = async ({
     .where(
       and(
         eq(profileUsers.profileId, phaseProfileId),
+        isNotNull(users.email),
         profileUserId ? eq(profileUsers.id, profileUserId) : undefined,
       ),
     )
     .orderBy(asc(profileUsers.createdAt), asc(profileUsers.id));
 
-  const invitees: PhaseInvitee[] = [];
-  for (const row of rows) {
-    // Accounts only: every account has an email and a formatted timestamp.
-    if (!row.email || !row.at) {
-      continue;
-    }
-    invitees.push({
-      profileUserId: row.profileUserId,
-      email: row.email,
-      name: row.name,
-      profile: row.profile && { ...row.profile, avatarImage: row.avatarImage },
-      status: row.isJoined ? 'joined' : 'invited',
-      at: row.at,
-    });
-  }
-  return invitees;
+  return rows.map((row) => ({
+    profileUserId: row.profileUserId,
+    email: row.email,
+    name: row.name,
+    profile: row.profile && { ...row.profile, avatarImage: row.avatarImage },
+    status: row.isJoined ? 'joined' : 'invited',
+    at: row.at,
+  }));
 };
