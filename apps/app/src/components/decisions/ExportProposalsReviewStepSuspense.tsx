@@ -24,7 +24,7 @@ import {
   ExportRunTruncationNotice,
   focusIfFocusWasLost,
 } from './ExportProposalsDialog';
-import type { ProposalExportScope } from './exportPickSelection';
+import type { ProposalExportScope } from './proposalExportScope';
 import type { ExportProposalsRunState } from './useExportProposalsRun';
 import { useListedProposalExportFields } from './useListedProposalExportFields';
 
