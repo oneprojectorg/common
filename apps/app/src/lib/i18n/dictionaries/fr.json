@@ -2365,7 +2365,16 @@
       "reviewsStartedKeepAction": "La garder telle quelle",
       "reviewsStartedChangeAction": "La modifier quand même",
       "reviewsUncheckedTitle": "Les évaluations ont peut-être commencé",
-      "reviewsUncheckedDescription": "Impossible de vérifier si quelqu’un a déjà terminé une évaluation. Si c’est le cas, les évaluateurs gardent les propositions qu’ils ont déjà ; la nouvelle répartition s’applique aux propositions qui arrivent dans cette phase à partir de maintenant."
+      "reviewsUncheckedDescription": "Impossible de vérifier si quelqu’un a déjà terminé une évaluation. Si c’est le cas, les évaluateurs gardent les propositions qu’ils ont déjà ; la nouvelle répartition s’applique aux propositions qui arrivent dans cette phase à partir de maintenant.",
+      "phaseReorder": {
+        "unnamedPhase": "Phase sans titre",
+        "datesTitle": "Déplacer <phase>{name}</phase> décale les dates des phases",
+        "datesDescription": "Les phases gardent leur durée. Les dates de début suivent le nouvel ordre.",
+        "datesChangeTo": "devient",
+        "datesUnchanged": "{count, plural, one {# autre phase garde ses dates.} other {# autres phases gardent leurs dates.}}",
+        "keepOrder": "Garder l’ordre actuel",
+        "updateDates": "Mettre à jour les dates"
+      }
     }
   },
   "loadingProgress": "En train de charger…",
