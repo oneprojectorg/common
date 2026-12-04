@@ -101,7 +101,12 @@ export function endsWithResults(phases: DecisionPhase[]): boolean {
   return last !== undefined && getAdminPhaseKind(last) === 'Results';
 }
 
-export type PhaseDeleteBlock = 'results' | 'onlyPhase' | 'started' | 'finished';
+export type PhaseDeleteBlock =
+  | 'results'
+  | 'onlyPhase'
+  | 'started'
+  | 'finished'
+  | 'developSource';
 
 export function getPhaseDeleteBlock({
   status,
@@ -123,8 +128,16 @@ export function getPhaseDeleteBlock({
   if (phases.length <= 1) {
     return 'onlyPhase';
   }
-  return index <= getCurrentPhaseIndex({ status, phases, currentStateId })
-    ? 'started'
+  if (index <= getCurrentPhaseIndex({ status, phases, currentStateId })) {
+    return 'started';
+  }
+  const unsourced = getUnsourcedDevelopPhaseIds(phases);
+  const remaining = phases.filter((_, other) => other !== index);
+
+  return getUnsourcedDevelopPhaseIds(remaining).some(
+    (phaseId) => !unsourced.includes(phaseId),
+  )
+    ? 'developSource'
     : null;
 }
 
@@ -158,4 +171,19 @@ function getCurrentPhaseIndex({
   const currentIndex = getPhaseIndex({ phases }, currentStateId);
 
   return currentIndex === -1 ? phases.length : currentIndex;
+}
+
+function getUnsourcedDevelopPhaseIds(phases: DecisionPhase[]): string[] {
+  let hasSubmitPhase = false;
+  const unsourced: string[] = [];
+  for (const phase of phases) {
+    if (isDevelopPhase(phase) && !hasSubmitPhase) {
+      unsourced.push(phase.phaseId);
+    }
+    if (isSubmitPhase(phase)) {
+      hasSubmitPhase = true;
+    }
+  }
+
+  return unsourced;
 }

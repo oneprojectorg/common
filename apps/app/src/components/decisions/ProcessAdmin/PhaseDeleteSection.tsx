@@ -25,6 +25,7 @@ const BLOCK_MESSAGE_KEY = {
   onlyPhase: 'deletePhaseBlockedOnlyPhase',
   started: 'deletePhaseBlockedStarted',
   finished: 'deletePhaseBlockedFinished',
+  developSource: 'deletePhaseBlockedDevelopSource',
 } as const satisfies Record<PhaseDeleteBlock, string>;
 
 export function PhaseDeleteSection({

@@ -2335,6 +2335,7 @@
       "deletePhaseBlockedOnlyPhase": "Hannaanku wuxuu u baahan yahay ugu yaraan hal weji, sidaas darteed kan lama tirtiri karo.",
       "deletePhaseBlockedStarted": "Hannaanku horey ayuu u gaaray wejigan, sidaas darteed lama tirtiri karo.",
       "deletePhaseBlockedFinished": "Hannaanku wuu dhammaaday, sidaas darteed wejiyadiisa lama tirtiri karo.",
+      "deletePhaseBlockedDevelopSource": "Ka qaybgalayaashu waxay wejigan ku soo gudbiyaan soo jeedinno, oo weji horumarineed oo dambe ayaa u baahan. Marka hore tirtir wejiga horumarinta, ama ku dar weji kale oo soo ururiya soo jeedinno.",
       "phaseDeleted": "Wejiga waa la tirtiray.",
       "deletePhaseError": "Wejiga lama tirtirin.",
       "previousPhaseEnds": "Dhammaadka “<name>{phaseName}</name>”: {date}.",

@@ -247,6 +247,16 @@ describe('PhaseDeleteSection', () => {
     expect(region?.textContent).toBe(STARTED_MESSAGE);
   });
 
+  it('tells the admin how to free a phase a Develop phase needs', () => {
+    renderSection({ block: 'developSource' });
+
+    expect(
+      screen.getByText(
+        'Participants submit proposals in this phase, and a later Develop phase needs them. Delete the Develop phase first, or add another phase that collects proposals.',
+      ),
+    ).toBeTruthy();
+  });
+
   it.each<[PhaseDeleteBlock, string]>([
     [
       'onlyPhase',
