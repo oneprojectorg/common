@@ -1,6 +1,5 @@
 'use client';
 
-import { isolateBidi } from '@/utils/isolateBidi';
 import type { XFormatPropertySchema } from '@op/common/client';
 import { Accordion } from '@op/sense/Accordion';
 import { Button } from '@op/sense/Button';
@@ -11,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
 import { Sortable } from '@op/sense/Sortable';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { LuPlus, LuTags } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -40,7 +39,6 @@ import {
   getFieldOrder,
   getFieldSchema,
   getFormFields,
-  promoteToBudget,
   removeField,
   renameField,
   reorderFields,
@@ -57,7 +55,7 @@ import {
   AdminFieldCard,
   AdminLockedField,
 } from './AdminFieldCard';
-import { AdminFieldSettings, AdminSettingSwitch } from './AdminFieldSettings';
+import { AdminFieldSettings } from './AdminFieldSettings';
 import { CategoryFieldCard } from './CategoryFieldCard';
 
 const FORM_FIELD_TYPES: FieldType[] = [
@@ -97,16 +95,15 @@ export function PhaseFormEditor({
           .map((field) => field.id),
       ),
   );
-  const [budgetAnnouncement, setBudgetAnnouncement] = useState('');
-  // Promoting re-keys cards, which remounts them; focus follows the switch to its new card.
-  const [focusSwitchOf, setFocusSwitchOf] = useState<string | null>(null);
-  const clearFocusSwitch = useCallback(() => setFocusSwitchOf(null), []);
   const addFieldRef = useRef<HTMLButtonElement>(null);
   const fields = getFormFields(form);
   const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
   const hasBudget = getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined;
-  const budgetField = fields.find((field) => field.id === BUDGET_FIELD_KEY);
   const hasCategory = getFieldSchema(form, CATEGORY_FIELD_KEY) !== undefined;
+  const takenTypes = FORM_FIELD_TYPES.filter(
+    (type) =>
+      (type === 'location' && hasLocation) || (type === 'money' && hasBudget),
+  );
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
   const untitledLabel = t('decisions.processBuilder.untitledField');
 
@@ -115,10 +112,7 @@ export function PhaseFormEditor({
   ) => onFormChange(ensureTitleField(update(form), titleLabel));
 
   const add = (type: FieldType) => {
-    const id =
-      type === 'money' && !hasBudget
-        ? BUDGET_FIELD_KEY
-        : getFieldIdForType(createFieldId(), type);
+    const id = getAdminFieldId(createFieldId(), type);
     edit((current) =>
       withLocationRequired(addField(current, id, type, ''), id),
     );
@@ -141,7 +135,7 @@ export function PhaseFormEditor({
   };
 
   const retype = (id: string, type: FieldType) => {
-    const nextId = getFieldIdForType(id, type);
+    const nextId = getAdminFieldId(id, type);
     edit((current) =>
       withLocationRequired(
         changeFieldType(renameField(current, id, nextId), nextId, type),
@@ -159,43 +153,6 @@ export function PhaseFormEditor({
       );
     setExpandedIds(apply);
     setCheckedIds(apply);
-  };
-
-  const setBudget = (field: FieldView, isBudget: boolean) => {
-    const label = field.label || untitledLabel;
-    const freshId = createFieldId();
-    const nextId = isBudget ? BUDGET_FIELD_KEY : freshId;
-    edit((current) =>
-      isBudget
-        ? promoteToBudget(current, field.id, freshId)
-        : renameField(current, BUDGET_FIELD_KEY, freshId),
-    );
-    rekey([
-      [BUDGET_FIELD_KEY, freshId],
-      [field.id, nextId],
-    ]);
-    setFocusSwitchOf(nextId);
-    setNewFieldId(null);
-    if (!isBudget) {
-      setBudgetAnnouncement(
-        t('decisions.processBuilder.budgetDemotedAnnouncement', {
-          field: label,
-        }),
-      );
-    } else if (budgetField) {
-      setBudgetAnnouncement(
-        t('decisions.processBuilder.budgetMovedAnnouncement', {
-          field: label,
-          former: budgetField.label || untitledLabel,
-        }),
-      );
-    } else {
-      setBudgetAnnouncement(
-        t('decisions.processBuilder.budgetPromotedAnnouncement', {
-          field: label,
-        }),
-      );
-    }
   };
 
   const reorder = (items: FieldView[]) =>
@@ -303,9 +260,7 @@ export function PhaseFormEditor({
                     <AdminFieldBasics
                       field={field}
                       types={FORM_FIELD_TYPES}
-                      isLocationTaken={
-                        hasLocation && field.id !== LOCATION_FIELD_KEY
-                      }
+                      takenTypes={takenTypes}
                       onLabelChange={(next) =>
                         edit((current) =>
                           updateFieldLabel(current, field.id, next),
@@ -344,19 +299,10 @@ export function PhaseFormEditor({
                         onUpdateJsonSchema={updateSchema}
                       />
                     ) : null}
-                    {field.fieldType === 'money' ? (
-                      <BudgetSetting
-                        fieldName={label}
-                        isBudget={field.id === BUDGET_FIELD_KEY}
-                        budgetFieldName={
-                          budgetField && field.id !== BUDGET_FIELD_KEY
-                            ? budgetField.label || untitledLabel
-                            : undefined
-                        }
-                        shouldFocus={field.id === focusSwitchOf}
-                        onFocused={clearFocusSwitch}
-                        onChange={(isBudget) => setBudget(field, isBudget)}
-                      />
+                    {field.id === BUDGET_FIELD_KEY ? (
+                      <p className="text-muted-foreground">
+                        {t('decisions.processBuilder.budgetFieldDescription')}
+                      </p>
                     ) : null}
                   </AdminFieldCard>
                 );
@@ -376,84 +322,44 @@ export function PhaseFormEditor({
               <DropdownMenuItem disabled={hasCategory} onClick={addCategory}>
                 <LuTags aria-hidden />
                 {t('decisions.categoryLabel')}
-                {hasCategory && (
-                  <span className="ms-auto text-muted-foreground">
-                    {t('decisions.processBuilder.categoryAlreadyAddedHint')}
-                  </span>
-                )}
+                {hasCategory && <AlreadyAddedHint />}
               </DropdownMenuItem>
               {FORM_FIELD_TYPES.map((type) => {
                 const Icon = getFieldIcon(type);
+                const isTaken = takenTypes.includes(type);
                 return (
                   <DropdownMenuItem
                     key={type}
-                    disabled={type === 'location' && hasLocation}
+                    disabled={isTaken}
                     onClick={() => add(type)}
                   >
                     <Icon aria-hidden />
                     {t(getFieldLabelKey(type))}
+                    {isTaken && <AlreadyAddedHint />}
                   </DropdownMenuItem>
                 );
               })}
             </DropdownMenuContent>
           </DropdownMenu>
-          <p aria-live="polite" className="sr-only">
-            {budgetAnnouncement}
-          </p>
         </>
       )}
     </div>
   );
 }
 
-function BudgetSetting({
-  fieldName,
-  isBudget,
-  budgetFieldName,
-  shouldFocus,
-  onFocused,
-  onChange,
-}: {
-  fieldName: string;
-  isBudget: boolean;
-  /** Another field that is the budget now, which turning this on replaces. */
-  budgetFieldName?: string;
-  shouldFocus: boolean;
-  onFocused: () => void;
-  onChange: (isBudget: boolean) => void;
-}) {
+function AlreadyAddedHint() {
   const t = useTranslations('decisions.processBuilder');
-  const switchRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (shouldFocus) {
-      switchRef.current?.focus();
-      onFocused();
-    }
-  }, [shouldFocus, onFocused]);
 
   return (
-    <AdminSettingSwitch
-      label={t('useAsBudgetLabel')}
-      switchLabel={t('useAsBudgetFor', { field: isolateBidi(fieldName) })}
-      description={
-        <>
-          <span className="block">{t('useAsBudgetDescription')}</span>
-          {budgetFieldName ? (
-            <span className="block">
-              {' '}
-              {t('useAsBudgetMovesHere', {
-                name: isolateBidi(budgetFieldName),
-              })}
-            </span>
-          ) : null}
-        </>
-      }
-      checked={isBudget}
-      switchRef={switchRef}
-      onCheckedChange={onChange}
-    />
+    <span className="ms-auto text-muted-foreground">
+      {t('fieldAlreadyAddedHint')}
+    </span>
   );
+}
+
+/** A form has one location and one amount, each at its fixed key. */
+function getAdminFieldId(fieldId: string, type: FieldType): string {
+  return type === 'money' ? BUDGET_FIELD_KEY : getFieldIdForType(fieldId, type);
 }
 
 function withLocationRequired(

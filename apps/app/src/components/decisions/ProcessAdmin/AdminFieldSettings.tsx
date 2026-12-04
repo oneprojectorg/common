@@ -7,7 +7,7 @@ import {
   FieldLabel,
 } from '@op/sense/Field';
 import { Switch } from '@op/sense/Switch';
-import { type ReactNode, type Ref, useId } from 'react';
+import { type ReactNode, useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -41,22 +41,17 @@ export function AdminFieldSettings({
 }
 
 /** A labelled switch with its explanation, read with the switch and shown under the label. */
-export function AdminSettingSwitch({
+function AdminSettingSwitch({
   label,
-  switchLabel,
   description,
   checked,
   disabled,
-  switchRef,
   onCheckedChange,
 }: {
   label: string;
-  /** Names the switch where several share a visible label; it starts with that label. */
-  switchLabel?: string;
   description?: ReactNode;
   checked: boolean;
   disabled?: boolean;
-  switchRef?: Ref<HTMLElement>;
   onCheckedChange?: (checked: boolean) => void;
 }) {
   const id = useId();
@@ -64,16 +59,7 @@ export function AdminSettingSwitch({
   return (
     <Field orientation="horizontal">
       <FieldContent>
-        <FieldLabel htmlFor={`${id}-switch`}>
-          {switchLabel ? (
-            <>
-              <span aria-hidden>{label}</span>
-              <span className="sr-only">{switchLabel}</span>
-            </>
-          ) : (
-            label
-          )}
-        </FieldLabel>
+        <FieldLabel htmlFor={`${id}-switch`}>{label}</FieldLabel>
         {description ? (
           <FieldDescription id={`${id}-description`}>
             {description}
@@ -81,7 +67,6 @@ export function AdminSettingSwitch({
         ) : null}
       </FieldContent>
       <Switch
-        ref={switchRef}
         id={`${id}-switch`}
         className="ms-auto"
         checked={checked}

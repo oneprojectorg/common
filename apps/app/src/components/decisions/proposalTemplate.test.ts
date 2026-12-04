@@ -12,7 +12,6 @@ import {
   getEditableFields,
   getFieldIdForType,
   hasFieldErrors,
-  promoteToBudget,
 } from './proposalTemplate';
 
 const template = (
@@ -200,46 +199,6 @@ describe('getFieldIdForType', () => {
 
   it('keeps any other field’s key', () => {
     expect(getFieldIdForType('abc', 'dropdown')).toBe('abc');
-  });
-});
-
-describe('promoteToBudget', () => {
-  const amount: XFormatPropertySchema = {
-    type: 'object',
-    title: 'Amount',
-    'x-format': 'money',
-  };
-
-  it('moves the budget key to the field and keeps the former budget as an amount', () => {
-    const form = promoteToBudget(
-      template({ title, budget: amount, match: { ...amount, title: 'Match' } }),
-      'match',
-      'old',
-    );
-
-    expect(form['x-field-order']).toEqual(['title', 'old', 'budget']);
-    expect(form.properties?.budget?.title).toBe('Match');
-    expect(form.properties?.old?.title).toBe('Amount');
-  });
-
-  it('keeps a required field required under the budget key', () => {
-    const form = promoteToBudget(
-      template({ title, match: amount }, ['match']),
-      'match',
-      'old',
-    );
-
-    expect(form.required).toEqual(['budget']);
-  });
-
-  it('promotes a field when the form has no budget yet', () => {
-    const form = promoteToBudget(
-      template({ title, match: amount }),
-      'match',
-      'old',
-    );
-
-    expect(form['x-field-order']).toEqual(['title', 'budget']);
   });
 });
 

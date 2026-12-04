@@ -29,14 +29,15 @@ const DESCRIPTION_MAX_LENGTH = 250;
 export function AdminFieldBasics({
   field,
   types,
-  isLocationTaken,
+  takenTypes,
   onLabelChange,
   onTypeChange,
   onDescriptionChange,
 }: {
   field: FieldView;
   types: FieldType[];
-  isLocationTaken: boolean;
+  /** Types a form has one of, offered only to the field that already is one. */
+  takenTypes: FieldType[];
   onLabelChange: (label: string) => void;
   onTypeChange: (type: FieldType) => void;
   onDescriptionChange: (description: string) => void;
@@ -91,7 +92,9 @@ export function AdminFieldBasics({
                 <SelectItem
                   key={type}
                   value={type}
-                  disabled={isLocationTaken && type === 'location'}
+                  disabled={
+                    type !== field.fieldType && takenTypes.includes(type)
+                  }
                 >
                   {typeNames[type]}
                 </SelectItem>
