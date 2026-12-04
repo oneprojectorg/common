@@ -25,53 +25,21 @@ import {
   printedBatch,
 } from './paperBallotTestData';
 
-const { api, flags, useVoidMutation, toast, logger, dialog } = vi.hoisted(
-  () => {
-    interface VoidHook {
-      onSuccess?: (voided: unknown) => void;
-      onError?: (error: Error) => void;
-    }
+const { api, flags, dialog } = vi.hoisted(() => {
+  const api: {
+    options: unknown;
+    batches: unknown[];
+    optionsInputs: unknown[];
+  } = {
+    options: null,
+    batches: [],
+    optionsInputs: [],
+  };
 
-    const api: {
-      options: unknown;
-      batches: unknown[];
-      optionsInputs: unknown[];
-      voidInputs: unknown[];
-      settleVoid: (outcome: { voided?: unknown; error?: Error }) => void;
-    } = {
-      options: null,
-      batches: [],
-      optionsInputs: [],
-      voidInputs: [],
-      settleVoid: () => {},
-    };
+  const dialog: { onPrinted: () => void } = { onPrinted: () => {} };
 
-    const useVoidMutation = (hook: VoidHook = {}) => ({
-      isPending: false,
-      mutate: (input: unknown) => {
-        api.voidInputs.push(input);
-        api.settleVoid = ({ voided, error }) => {
-          if (error) {
-            hook.onError?.(error);
-          } else {
-            hook.onSuccess?.(voided);
-          }
-        };
-      },
-    });
-
-    const dialog: { onPrinted: () => void } = { onPrinted: () => {} };
-
-    return {
-      api,
-      flags: { paperBallots: true },
-      useVoidMutation,
-      toast: { success: vi.fn(), error: vi.fn() },
-      logger: { error: vi.fn(), warn: vi.fn() },
-      dialog,
-    };
-  },
-);
+  return { api, flags: { paperBallots: true }, dialog };
+});
 
 vi.mock('@/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (key: string) =>
@@ -96,15 +64,12 @@ vi.mock('@op/api/client', () => ({
           },
         ],
       },
-      voidExternalBallotBatch: { useMutation: useVoidMutation },
     },
   },
 }));
 vi.mock('@op/hooks', () => ({
   useInfiniteScroll: () => ({ ref: () => {}, shouldShowTrigger: false }),
 }));
-vi.mock('@op/sense/Toast', () => ({ toast }));
-vi.mock('@op/logging/client', () => ({ logger }));
 vi.mock('@/components/LocaleChooser', () => ({
   localeDisplayNames: { en: 'English', es: 'Español' },
 }));
@@ -122,7 +87,7 @@ vi.mock('./PrintBallotsDialog', () => ({
   },
 }));
 
-const voidedBatch: ExternalBallotBatchSummary = {
+const singleSheetBatch: ExternalBallotBatchSummary = {
   ...printedBatch,
   id: 'a7c9e1b3-4d6f-4082-b1c3-8e0a2c4f6d95',
   firstBallotNumber: 201,
@@ -130,7 +95,6 @@ const voidedBatch: ExternalBallotBatchSummary = {
   categoryName: null,
   locale: 'es',
   createdAt: '2026-11-09T09:30:00.000Z',
-  voidedAt: '2026-11-10T08:00:00.000Z',
 };
 
 const TabState = () => {
@@ -154,7 +118,7 @@ const TabState = () => {
 const renderPaperBallots = ({
   // Sheets 000001 to 000201 are printed.
   options = { ...printOptions, nextBallotNumber: 202 },
-  batches = [voidedBatch, printedBatch],
+  batches = [singleSheetBatch, printedBatch],
   children,
 }: {
   options?: ExternalBallotOptions;
@@ -178,7 +142,6 @@ afterEach(() => {
   vi.clearAllMocks();
   flags.paperBallots = true;
   api.optionsInputs = [];
-  api.voidInputs = [];
 });
 
 describe('PaperBallotsProvider', () => {
@@ -249,8 +212,8 @@ describe('PaperBallotsProvider', () => {
       expect(
         screen.queryByRole('button', { name: 'Print new ballots' }),
       ).toBeNull();
-      // The batches already printed can still be read and voided.
-      expect(screen.getByRole('button', { name: 'Void unused' })).toBeTruthy();
+      // The batches already printed can still be read.
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
     },
   );
 
@@ -284,27 +247,14 @@ describe('PrintedBallotBatches', () => {
       screen.getByRole('heading', { name: '201 ballots printed' }),
     ).toBeTruthy();
 
-    const [voided, printed] = screen.getAllByRole('listitem');
+    const [single, printed] = screen.getAllByRole('listitem');
 
-    expect(within(voided!).getByText('Sheet 000201')).toBeTruthy();
-    expect(within(voided!).getByText('Español, printed Nov 9')).toBeTruthy();
+    expect(within(single!).getByText('Sheet 000201')).toBeTruthy();
+    expect(within(single!).getByText('Español, printed Nov 9')).toBeTruthy();
     expect(within(printed!).getByText('Sheets 000001 to 000200')).toBeTruthy();
     expect(
       within(printed!).getByText(/, English, printed Nov 3/).textContent,
     ).toBe('District 5, English, printed Nov 3');
-  });
-
-  it('shows a voided batch as voided, with nothing left to void', () => {
-    renderPaperBallots({ children: <PrintedBallotBatches /> });
-
-    const [voided, printed] = screen.getAllByRole('listitem');
-
-    expect(within(voided!).getByText('1 voided')).toBeTruthy();
-    expect(within(voided!).queryByRole('button')).toBeNull();
-    expect(within(printed!).queryByText(/voided/)).toBeNull();
-    expect(
-      within(printed!).getByRole('button', { name: 'Void unused' }),
-    ).toHaveProperty('disabled', false);
   });
 
   it('counts zero ballots before the first print', () => {
@@ -326,61 +276,6 @@ describe('PrintedBallotBatches', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Print new ballots' }));
 
     expect(screen.getByRole('dialog', { name: 'print dialog' })).toBeTruthy();
-  });
-
-  it('voids a batch only after the admin confirms', () => {
-    renderPaperBallots({ children: <PrintedBallotBatches /> });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Void unused' }));
-
-    const confirm = screen.getByRole('dialog', {
-      name: 'Void 200 unused sheets?',
-    });
-
-    expect(
-      within(confirm).getByText(
-        'Common will stop accepting sheets 000001 to 000200 that it hasn’t counted yet. Do this when the leftover ballots are destroyed or lost. You can’t undo it.',
-      ),
-    ).toBeTruthy();
-    expect(api.voidInputs).toEqual([]);
-
-    fireEvent.click(
-      within(confirm).getByRole('button', { name: 'Void sheets' }),
-    );
-
-    expect(api.voidInputs).toEqual([{ batchId: printedBatch.id }]);
-    expect(toast.success).not.toHaveBeenCalled();
-
-    act(() =>
-      api.settleVoid({
-        voided: { ...printedBatch, voidedAt: '2026-11-12T10:00:00.000Z' },
-      }),
-    );
-
-    expect(toast.success).toHaveBeenCalledWith('200 sheets voided.');
-  });
-
-  it('voids nothing when the admin cancels', () => {
-    renderPaperBallots({ children: <PrintedBallotBatches /> });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Void unused' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-
-    expect(api.voidInputs).toEqual([]);
-  });
-
-  it('keeps the confirmation open and reports the generic error when the void fails', () => {
-    renderPaperBallots({ children: <PrintedBallotBatches /> });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Void unused' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Void sheets' }));
-    act(() => api.settleVoid({ error: new Error('forbidden') }));
-
-    expect(toast.error).toHaveBeenCalledWith('Something went wrong');
-    expect(logger.error).toHaveBeenCalled();
-    expect(
-      screen.getByRole('dialog', { name: 'Void 200 unused sheets?' }),
-    ).toBeTruthy();
   });
 
   it('offers no second print of a batch and no count of returned ballots', () => {

@@ -2697,13 +2697,7 @@
     "printedCountHeading": "{count, plural, one {# boleta impresa} other {# boletas impresas}}",
     "printNewBallotsAction": "Imprimir boletas nuevas",
     "batchSummary": "{language}, impresas el {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, impresas el {date}",
-    "voidedCount": "{count, plural, one {# anulada} other {# anuladas}}",
-    "voidUnusedAction": "Anular las no usadas",
-    "voidDialogTitle": "{count, plural, one {¿Anular # hoja no usada?} other {¿Anular # hojas no usadas?}}",
-    "voidDialogDescription": "{appName} dejará de aceptar {count, plural, =1 {la hoja {first} si aún no la ha contado} other {las hojas {first} a {last} que aún no haya contado}}. Hazlo cuando las boletas sobrantes se hayan destruido o perdido. No se puede deshacer.",
-    "voidSheetsAction": "Anular hojas",
-    "voidedSuccess": "{count, plural, one {# hoja anulada.} other {# hojas anuladas.}}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, impresas el {date}"
   },
   "Exit": "Salir",
   "Change": "Cambiar"

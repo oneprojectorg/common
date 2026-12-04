@@ -2697,13 +2697,7 @@
     "printedCountHeading": "{count, plural, one {# bulletin imprimé} other {# bulletins imprimés}}",
     "printNewBallotsAction": "Imprimer de nouveaux bulletins",
     "batchSummary": "{language}, imprimés le {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, imprimés le {date}",
-    "voidedCount": "{count, plural, one {# annulée} other {# annulées}}",
-    "voidUnusedAction": "Annuler les inutilisées",
-    "voidDialogTitle": "{count, plural, one {Annuler # feuille inutilisée ?} other {Annuler # feuilles inutilisées ?}}",
-    "voidDialogDescription": "{appName} n’acceptera plus {count, plural, =1 {la feuille {first} s’il ne l’a pas encore comptée} other {les feuilles {first} à {last} qu’il n’a pas encore comptées}}. Faites-le lorsque les bulletins restants sont détruits ou perdus. Cette action est irréversible.",
-    "voidSheetsAction": "Annuler les feuilles",
-    "voidedSuccess": "{count, plural, one {# feuille annulée.} other {# feuilles annulées.}}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, imprimés le {date}"
   },
   "Exit": "Quitter",
   "Change": "Modifier"

@@ -2697,13 +2697,7 @@
     "printedCountHeading": "{count, plural, one {#টি ব্যালট প্রিন্ট হয়েছে} other {#টি ব্যালট প্রিন্ট হয়েছে}}",
     "printNewBallotsAction": "নতুন ব্যালট প্রিন্ট করুন",
     "batchSummary": "{language}, {date} তারিখে প্রিন্ট করা",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, {date} তারিখে প্রিন্ট করা",
-    "voidedCount": "{count, number}টি বাতিল",
-    "voidUnusedAction": "অব্যবহৃতগুলো বাতিল করুন",
-    "voidDialogTitle": "{count, plural, one {#টি অব্যবহৃত শিট বাতিল করবেন?} other {#টি অব্যবহৃত শিট বাতিল করবেন?}}",
-    "voidDialogDescription": "{appName} {count, plural, =1 {শিট {first}} other {শিট {first} থেকে {last}}}-এর মধ্যে যেগুলো এখনো গণনা করেনি, সেগুলো আর গ্রহণ করবে না। বাকি ব্যালটগুলো নষ্ট করা হলে বা হারিয়ে গেলে এটি করুন। এটি আর ফেরানো যাবে না।",
-    "voidSheetsAction": "শিট বাতিল করুন",
-    "voidedSuccess": "{count, plural, one {#টি শিট বাতিল হয়েছে।} other {#টি শিট বাতিল হয়েছে।}}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, {date} তারিখে প্রিন্ট করা"
   },
   "Exit": "প্রস্থান",
   "Change": "পরিবর্তন করুন"

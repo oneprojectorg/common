@@ -2697,13 +2697,7 @@
     "printedCountHeading": "{count, plural, one {# warqad codbixin ayaa la daabacay} other {# warqadood oo codbixin ayaa la daabacay}}",
     "printNewBallotsAction": "Daabac warqado cusub",
     "batchSummary": "{language}, la daabacay {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, la daabacay {date}",
-    "voidedCount": "{count, number} la buriyay",
-    "voidUnusedAction": "Buri kuwa aan la isticmaalin",
-    "voidDialogTitle": "{count, plural, one {Ma burinaysaa # xaashi oo aan la isticmaalin?} other {Ma burinaysaa # xaashi oo aan la isticmaalin?}}",
-    "voidDialogDescription": "{appName} ma aqbali doono {count, plural, =1 {xaashi {first} haddii uusan weli tirin} other {xaashiyaha {first} ilaa {last} ee uusan weli tirin}}. Sidan samee marka warqadaha haray la burburiyo ama ay lumaan. Dib looma celin karo.",
-    "voidSheetsAction": "Buri xaashiyaha",
-    "voidedSuccess": "{count, plural, one {# xaashi ayaa la buriyay.} other {# xaashi ayaa la buriyay.}}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, la daabacay {date}"
   },
   "Exit": "Ka bax",
   "Change": "Beddel"

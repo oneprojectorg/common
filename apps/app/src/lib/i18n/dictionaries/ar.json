@@ -2697,13 +2697,7 @@
     "printedCountHeading": "{count, plural, =0 {لم تُطبع أي بطاقة اقتراع} one {طُبعت بطاقة اقتراع واحدة} two {طُبعت بطاقتا اقتراع} few {طُبعت # بطاقات اقتراع} other {طُبعت # بطاقة اقتراع}}",
     "printNewBallotsAction": "طباعة بطاقات اقتراع جديدة",
     "batchSummary": "{language}، طُبعت في {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>، {language}، طُبعت في {date}",
-    "voidedCount": "{count, number} ملغاة",
-    "voidUnusedAction": "إلغاء غير المستخدمة",
-    "voidDialogTitle": "{count, plural, one {إلغاء ورقة واحدة غير مستخدمة؟} two {إلغاء ورقتين غير مستخدمتين؟} few {إلغاء # أوراق غير مستخدمة؟} other {إلغاء # ورقة غير مستخدمة؟}}",
-    "voidDialogDescription": "سيتوقف {appName} عن قبول {count, plural, =1 {الورقة {first} إن لم يكن قد عدّها بعد} other {الأوراق من {first} إلى {last} التي لم يعدّها بعد}}. افعل ذلك عند إتلاف بطاقات الاقتراع المتبقية أو فقدانها. لا يمكن التراجع عن هذا الإجراء.",
-    "voidSheetsAction": "إلغاء الأوراق",
-    "voidedSuccess": "{count, plural, one {أُلغيت ورقة واحدة.} two {أُلغيت ورقتان.} few {أُلغيت # أوراق.} other {أُلغيت # ورقة.}}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>، {language}، طُبعت في {date}"
   },
   "Exit": "خروج",
   "Change": "تغيير"

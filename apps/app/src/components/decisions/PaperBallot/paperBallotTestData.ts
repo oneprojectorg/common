@@ -45,6 +45,5 @@ export const printedBatch: ExternalBallotBatchSummary = {
   categoryName: 'District 5',
   locale: 'en',
   createdAt: '2026-11-03T15:00:00.000Z',
-  voidedAt: null,
   issuedByProfileId: null,
 };

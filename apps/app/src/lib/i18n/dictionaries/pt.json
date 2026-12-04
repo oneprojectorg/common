@@ -2697,13 +2697,7 @@
     "printedCountHeading": "{count, plural, one {# cédula impressa} other {# cédulas impressas}}",
     "printNewBallotsAction": "Imprimir novas cédulas",
     "batchSummary": "{language}, impressas em {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, impressas em {date}",
-    "voidedCount": "{count, plural, one {# anulada} other {# anuladas}}",
-    "voidUnusedAction": "Anular as não usadas",
-    "voidDialogTitle": "{count, plural, one {Anular # folha não usada?} other {Anular # folhas não usadas?}}",
-    "voidDialogDescription": "{appName} deixará de aceitar {count, plural, =1 {a folha {first} se ainda não a contou} other {as folhas {first} a {last} que ainda não contou}}. Faça isso quando as cédulas restantes forem destruídas ou perdidas. Não é possível desfazer.",
-    "voidSheetsAction": "Anular folhas",
-    "voidedSuccess": "{count, plural, one {# folha anulada.} other {# folhas anuladas.}}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, impressas em {date}"
   },
   "Exit": "Sair",
   "Change": "Alterar"
