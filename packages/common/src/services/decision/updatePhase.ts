@@ -26,17 +26,15 @@ import {
 import { writePhasesWithLock } from './phaseWrites';
 import type { PhaseOverride } from './schemas/instanceData';
 import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
-import type { ProposalTemplateSchema } from './types';
 import { PROPOSAL_TITLE_FIELD } from './utils/phaseReadiness';
 
-type ClearablePhaseField = 'headline' | 'rubricTemplate' | 'proposalTemplate';
+type ClearablePhaseField = 'headline' | 'rubricTemplate';
 
 const PHASE_FORM_SCHEMA_NAME = 'Proposal';
 
 // `null` on a clearable field deletes the stored key.
 export type PhaseDataUpdate = Omit<PhaseOverride, 'phaseId' | 'name'> &
   Pick<PhaseData, 'settingsSchema' | 'selectionPipeline'> & {
-    proposalTemplate?: ProposalTemplateSchema | null;
     formSchemas?: PhaseFormSchemaInput[];
   };
 
@@ -136,7 +134,7 @@ export const updatePhase = async ({
 const toPhaseDataPatch = (
   input: Omit<PhaseDataUpdate, 'formSchemas'>,
 ): { set: PhaseData; clear: ClearablePhaseField[] } => {
-  const { headline, rubricTemplate, proposalTemplate, ...rest } = input;
+  const { headline, rubricTemplate, ...rest } = input;
 
   const clear: ClearablePhaseField[] = [];
   if (headline === null) {
@@ -145,15 +143,11 @@ const toPhaseDataPatch = (
   if (rubricTemplate === null) {
     clear.push('rubricTemplate');
   }
-  if (proposalTemplate === null) {
-    clear.push('proposalTemplate');
-  }
 
   const set: PhaseData = {
     ...rest,
     ...(headline != null && { headline }),
     ...(rubricTemplate != null && { rubricTemplate }),
-    ...(proposalTemplate != null && { proposalTemplate }),
   };
   assertPhaseSchemasCompile(set);
 

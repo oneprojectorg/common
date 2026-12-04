@@ -23,7 +23,8 @@ export const createPhase = async ({
   processInstanceId: string;
   name: string;
   sortOrder: number;
-  data?: PhaseData;
+  // A phase form is a `decision_form_schemas` row, set through `updatePhase`.
+  data?: Omit<PhaseData, 'proposalTemplate'>;
 }): Promise<{ phase: ProcessPhase; profile: Profile }> => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },

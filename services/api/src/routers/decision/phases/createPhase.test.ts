@@ -303,7 +303,7 @@ describe.concurrent('createPhase', () => {
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
-  it('accepts a null headline, rubric and proposal form and stores none', async ({
+  it('accepts a null headline and rubric and stores neither', async ({
     task,
     onTestFinished,
   }) => {
@@ -320,7 +320,6 @@ describe.concurrent('createPhase', () => {
         description: 'Pitch an idea',
         headline: null,
         rubricTemplate: null,
-        proposalTemplate: null,
       },
     });
 
@@ -331,22 +330,29 @@ describe.concurrent('createPhase', () => {
     expect(stored?.data).toEqual({ description: 'Pitch an idea' });
   });
 
-  it('stores a proposal form', async ({ task, onTestFinished }) => {
+  it('drops a sent proposal form instead of storing it on the phase', async ({
+    task,
+    onTestFinished,
+  }) => {
     const { testData, instanceId, adminCaller } = await setupDecision(
       task,
       onTestFinished,
     );
 
-    const proposalTemplate = {
-      type: 'object' as const,
-      properties: { title: { type: 'string' as const } },
-      required: ['title'],
+    // In a variable: the input type no longer has this key.
+    const data = {
+      description: 'Pitch an idea',
+      proposalTemplate: {
+        type: 'object',
+        properties: { title: { type: 'string' } },
+        required: ['title'],
+      },
     };
     const result = await adminCaller.decision.createPhase({
       instanceId,
       name: 'Submissions',
       sortOrder: 0,
-      data: { proposalTemplate },
+      data,
     });
     testData.trackProfileForCleanup(result.profileId);
 
@@ -354,32 +360,7 @@ describe.concurrent('createPhase', () => {
       where: { id: result.id },
       columns: { data: true },
     });
-    expect(phase?.data).toEqual({ proposalTemplate });
-  });
-
-  it('refuses a proposal form that is not a valid JSON Schema and creates nothing', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { instanceId, adminCaller } = await setupDecision(
-      task,
-      onTestFinished,
-    );
-
-    const before = await listPhaseIds(instanceId);
-
-    const name = `Bad Form ${randomUUID()}`;
-    await expect(
-      adminCaller.decision.createPhase({
-        instanceId,
-        name,
-        sortOrder: 0,
-        data: { proposalTemplate: { type: 'string', minLength: -1 } },
-      }),
-    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
-
-    expect(await listPhaseIds(instanceId)).toEqual(before);
-    await expectNoProfileNamed(name);
+    expect(phase?.data).toEqual({ description: 'Pitch an idea' });
   });
 
   it('accepts a settings schema, settings and a pipeline from the client', async ({
