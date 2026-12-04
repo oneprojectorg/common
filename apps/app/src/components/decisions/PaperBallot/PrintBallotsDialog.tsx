@@ -2,7 +2,7 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
-import type { CreatedBallotBatch } from '@op/api/encoders';
+import type { CreatedExternalBallotBatch } from '@op/api/encoders';
 import { APP_NAME } from '@op/core';
 import { logger } from '@op/logging/client';
 import { Alert, AlertDescription, AlertTitle } from '@op/sense/Alert';
@@ -61,7 +61,7 @@ interface PrintBallotsDialogProps {
 type PrintStep = 'setup' | 'preview';
 
 interface PrintedBatch {
-  created: CreatedBallotBatch;
+  created: CreatedExternalBallotBatch;
   locale: Locale;
 }
 
@@ -83,14 +83,14 @@ export const PrintBallotsDialog = ({
   const [printedBatch, setPrintedBatch] = useState<PrintedBatch | null>(null);
   const popupRef = useRef<HTMLDivElement>(null);
 
-  const handleSheetsReady = ({ batch }: CreatedBallotBatch) => {
+  const handleSheetsReady = ({ batch }: CreatedExternalBallotBatch) => {
     window.print();
     onOpenChange(false);
     toast.success(
       t('sentToPrintSuccess', {
-        count: batch.lastSheetNumber - batch.firstSheetNumber + 1,
-        first: formatBallotSheetNumber(batch.firstSheetNumber),
-        last: formatBallotSheetNumber(batch.lastSheetNumber),
+        count: batch.lastBallotNumber - batch.firstBallotNumber + 1,
+        first: formatBallotSheetNumber(batch.firstBallotNumber),
+        last: formatBallotSheetNumber(batch.lastBallotNumber),
       }),
     );
     onPrinted();
@@ -140,10 +140,10 @@ export const PrintBallotsDialog = ({
         <BallotSheets
           key={printedBatch.created.batch.id}
           content={printedBatch.created.snapshot}
-          firstSheetNumber={printedBatch.created.batch.firstSheetNumber}
+          firstSheetNumber={printedBatch.created.batch.firstBallotNumber}
           count={
-            printedBatch.created.batch.lastSheetNumber -
-            printedBatch.created.batch.firstSheetNumber +
+            printedBatch.created.batch.lastBallotNumber -
+            printedBatch.created.batch.firstBallotNumber +
             1
           }
           logoUrl={printedBatch.created.logoUrl}
@@ -188,7 +188,7 @@ const PrintBallotsStepsSuspense = ({
   const t = useTranslations('paperBallot');
   const tShared = useTranslations();
   const pageLocale = useLocale();
-  const [options] = trpc.decision.getBallotPrintOptions.useSuspenseQuery({
+  const [options] = trpc.decision.getExternalBallotOptions.useSuspenseQuery({
     processInstanceId,
   });
   const [categoryId, setCategoryId] = useState(
@@ -205,7 +205,7 @@ const PrintBallotsStepsSuspense = ({
   const quantityFieldId = useId();
   const quantityHelpId = useId();
 
-  const createBatch = trpc.decision.createBallotBatch.useMutation({
+  const createBatch = trpc.decision.createExternalBallotBatch.useMutation({
     onSuccess: (created, input) => onCreated({ created, locale: input.locale }),
     onError: (error) => {
       logger.error('Could not create the paper ballot batch', { error });
@@ -215,7 +215,7 @@ const PrintBallotsStepsSuspense = ({
 
   const sheetCount = getSheetCount({
     quantity,
-    max: options.maxSheetCount,
+    max: options.maxBallotCount,
   });
   const isQuantityInvalid = hasRejectedQuantity && sheetCount === null;
   const category = options.categories.find(({ id }) => id === categoryId);
@@ -238,7 +238,7 @@ const PrintBallotsStepsSuspense = ({
         categoryName={category?.name ?? null}
         locale={locale}
         sheetCount={sheetCount}
-        firstSheetNumber={options.nextSheetNumber}
+        firstSheetNumber={options.nextBallotNumber}
         logoUrl={options.logoUrl}
         decisionUrl={options.decisionUrl}
         isPrinting={createBatch.isPending || isPrinting}
@@ -255,14 +255,14 @@ const PrintBallotsStepsSuspense = ({
     );
   }
 
-  let quantityHelp = t('sheetCountLimitHint', { max: options.maxSheetCount });
+  let quantityHelp = t('sheetCountLimitHint', { max: options.maxBallotCount });
   if (isQuantityInvalid) {
-    quantityHelp = t('sheetCountError', { max: options.maxSheetCount });
+    quantityHelp = t('sheetCountError', { max: options.maxBallotCount });
   } else if (sheetCount !== null) {
     quantityHelp = t('sheetRange', {
       count: sheetCount,
-      first: formatBallotSheetNumber(options.nextSheetNumber),
-      last: formatBallotSheetNumber(options.nextSheetNumber + sheetCount - 1),
+      first: formatBallotSheetNumber(options.nextBallotNumber),
+      last: formatBallotSheetNumber(options.nextBallotNumber + sheetCount - 1),
     });
   }
 
@@ -335,7 +335,7 @@ const PrintBallotsStepsSuspense = ({
             id={quantityFieldId}
             className="max-w-40 tracking-wider tabular-nums"
             inputMode="numeric"
-            maxLength={String(options.maxSheetCount).length}
+            maxLength={String(options.maxBallotCount).length}
             autoComplete="off"
             dir="ltr"
             value={quantity}
@@ -589,7 +589,7 @@ const BallotSheetPreviewSuspense = ({
   logoUrl: string | null;
   decisionUrl: string;
 }) => {
-  const [content] = trpc.decision.getBallotSheetPreview.useSuspenseQuery({
+  const [content] = trpc.decision.getExternalBallotPreview.useSuspenseQuery({
     processInstanceId,
     taxonomyTermId: categoryId,
   });
