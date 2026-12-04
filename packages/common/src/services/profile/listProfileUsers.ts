@@ -1,4 +1,4 @@
-import { and, db, eq, gt, inArray, lt, or, sql } from '@op/db/client';
+import { and, db, eq, inArray, or, sql } from '@op/db/client';
 import {
   profileUserToAccessRoles,
   profileUsers,
@@ -101,35 +101,32 @@ export const listProfileUsers = async ({
     ? decodeCursor<ProfileUserCursor>(cursor)
     : undefined;
 
-  const compareFn = dir === 'asc' ? gt : lt;
+  // An anonymous row's email is NULL, so every sort key goes through
+  // COALESCE: a bare `email > cursor` is NULL for such a row and silently
+  // drops it from every page after the first. The id (compared as text, which
+  // matches uuid byte order for the canonical form) breaks ties, because
+  // neither names nor the coalesced emails are unique.
+  const compareOp = dir === 'asc' ? sql`>` : sql`<`;
+  const idText = sql`(${profileUsers.id})::text`;
+  const emailKey = sql`COALESCE(${profileUsers.email}, '')`;
+  const nameKey = sql`COALESCE(${profileUsers.name}, '')`;
 
   const buildCursorCondition = () => {
     if (!decodedCursor) {
       return undefined;
     }
+    const tiebreaker = decodedCursor.tiebreaker ?? '';
 
-    if (orderBy === 'email') {
-      // Email is unique, no tiebreaker needed
-      return compareFn(profileUsers.email, decodedCursor.value);
-    }
+    const sortKey =
+      orderBy === 'email'
+        ? emailKey
+        : orderBy === 'name'
+          ? nameKey
+          : buildRoleNameSubquery(profileUsers.id);
 
-    if (orderBy === 'name') {
-      // ORDER BY name, email - compound condition
-      return or(
-        compareFn(profileUsers.name, decodedCursor.value),
-        and(
-          eq(profileUsers.name, decodedCursor.value),
-          compareFn(profileUsers.email, decodedCursor.tiebreaker ?? ''),
-        ),
-      );
-    }
-
-    // orderBy === 'role' - uses shared subquery helper
-    const roleSubquery = buildRoleNameSubquery(profileUsers.id);
-    const compareOp = dir === 'asc' ? sql`>` : sql`<`;
     return sql`(
-      ${roleSubquery} ${compareOp} ${decodedCursor.value}
-      OR (${roleSubquery} = ${decodedCursor.value} AND ${profileUsers.email} ${compareOp} ${decodedCursor.tiebreaker ?? ''})
+      ${sortKey} ${compareOp} ${decodedCursor.value}
+      OR (${sortKey} = ${decodedCursor.value} AND ${idText} ${compareOp} ${tiebreaker})
     )`;
   };
 
@@ -184,20 +181,21 @@ export const listProfileUsers = async ({
     },
     orderBy: (table, { asc, desc }) => {
       const orderFn = dir === 'desc' ? desc : asc;
+      // The same COALESCE keys as the cursor condition, with id as the
+      // tiebreaker, so keyset pagination stays consistent.
+      const idOrder = sql`(${table.id})::text`;
 
       if (orderBy === 'role') {
         // Use shared subquery helper for consistency with cursor condition
         const roleNameSubquery = buildRoleNameSubquery(table.id);
-        // Add email as secondary sort for consistent cursor pagination
-        return [orderFn(roleNameSubquery), orderFn(table.email)];
+        return [orderFn(roleNameSubquery), orderFn(idOrder)];
       }
 
       if (orderBy === 'email') {
-        return [orderFn(table.email)];
+        return [orderFn(sql`COALESCE(${table.email}, '')`), orderFn(idOrder)];
       }
 
-      // Default to name, with email as secondary for consistent ordering
-      return [orderFn(table.name), orderFn(table.email)];
+      return [orderFn(sql`COALESCE(${table.name}, '')`), orderFn(idOrder)];
     },
     limit: limit + 1,
   });
@@ -220,13 +218,14 @@ export const listProfileUsers = async ({
     if (orderBy === 'email') {
       return encodeCursor<ProfileUserCursor>({
         value: lastResult.email ?? '',
+        tiebreaker: lastResult.id,
       });
     }
 
     if (orderBy === 'name') {
       return encodeCursor<ProfileUserCursor>({
         value: lastResult.name ?? '',
-        tiebreaker: lastResult.email ?? '',
+        tiebreaker: lastResult.id,
       });
     }
 
@@ -246,7 +245,7 @@ export const listProfileUsers = async ({
     const firstRoleName = sortedRoles[0]?.accessRole.name ?? '';
     return encodeCursor<ProfileUserCursor>({
       value: firstRoleName,
-      tiebreaker: lastResult.email ?? '',
+      tiebreaker: lastResult.id,
     });
   };
 

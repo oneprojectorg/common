@@ -1,7 +1,12 @@
 import { trackAdminInvitedParticipants } from '@op/analytics';
 import { OPURLConfig } from '@op/core';
-import { db } from '@op/db/client';
-import { ProcessStatus, allowList, profileInvites } from '@op/db/schema';
+import { db, inArray } from '@op/db/client';
+import {
+  ProcessStatus,
+  allowList,
+  profileInvites,
+  profileUserToAccessRoles,
+} from '@op/db/schema';
 import { Events, event } from '@op/events';
 import { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
@@ -251,9 +256,29 @@ export const inviteUsersToProfile = async ({
       .map((user) => [user.email.toLowerCase(), user]),
   );
 
+  // A membership row without roles is visibility-only (the per-process
+  // anonymity choice) and grants no access, so it does not make its holder
+  // "already a member": the invite must still be able to carry a role.
+  const existingRowIds = existingUsers.flatMap((user) =>
+    user.profileUsers.map((row) => row.id),
+  );
+  const roleCarryingRowIds = new Set(
+    existingRowIds.length > 0
+      ? (
+          await db
+            .select({ profileUserId: profileUserToAccessRoles.profileUserId })
+            .from(profileUserToAccessRoles)
+            .where(
+              inArray(profileUserToAccessRoles.profileUserId, existingRowIds),
+            )
+        ).map((junction) => junction.profileUserId)
+      : [],
+  );
   const existingProfileUserAuthIds = new Set(
     existingUsers
-      .filter((user) => user.profileUsers.length > 0)
+      .filter((user) =>
+        user.profileUsers.some((row) => roleCarryingRowIds.has(row.id)),
+      )
       .map((user) => user.authUserId),
   );
 

@@ -69,18 +69,25 @@ export const acceptProposalInvite = async ({
 
   // Check if we need to add the user to the parent decision process
   let decisionProfileIdToAdd: string | null = null;
+  // When the user already holds a role-free row there (the per-process
+  // visibility choice, which grants no access), the role lands on that row:
+  // a fresh row with the account's email would stand beside the pseudonym in
+  // the member listing and leak the identity.
+  let decisionRowToGrant: string | null = null;
   let pendingDecisionInvite: typeof invite | null = null;
 
   if (proposal?.processInstance?.profileId) {
-    const existingDecisionMembership = await db.query.profileUsers.findFirst({
+    const existingDecisionRows = await db.query.profileUsers.findMany({
       where: {
         profileId: proposal.processInstance.profileId,
         authUserId: user.id,
       },
+      with: { roles: true },
     });
 
-    if (!existingDecisionMembership) {
+    if (existingDecisionRows.every((row) => row.roles.length === 0)) {
       decisionProfileIdToAdd = proposal.processInstance.profileId;
+      decisionRowToGrant = existingDecisionRows[0]?.id ?? null;
 
       pendingDecisionInvite =
         (await db.query.profileInvites.findFirst({
@@ -105,13 +112,15 @@ export const acceptProposalInvite = async ({
       email,
     };
 
-    // Insert new profileUsers
+    // Insert new profileUsers. The decision row is only inserted when the
+    // user holds no row there at all; an existing role-free row takes the
+    // role instead.
     const [proposalUser, decisionUser] = await Promise.all([
       tx
         .insert(profileUsers)
         .values({ ...userValues, profileId: invite.profileId })
         .returning(),
-      decisionProfileIdToAdd
+      decisionProfileIdToAdd && !decisionRowToGrant
         ? tx
             .insert(profileUsers)
             .values({ ...userValues, profileId: decisionProfileIdToAdd })
@@ -124,8 +133,9 @@ export const acceptProposalInvite = async ({
       throw new CommonError('Failed to create profile user');
     }
 
-    const decisionProfileUser = decisionUser?.[0];
-    if (decisionProfileIdToAdd && !decisionProfileUser) {
+    const decisionProfileUserId =
+      decisionRowToGrant ?? decisionUser?.[0]?.id ?? null;
+    if (decisionProfileIdToAdd && !decisionProfileUserId) {
       throw new CommonError(
         'Failed to create profile user for decision process',
       );
@@ -149,10 +159,10 @@ export const acceptProposalInvite = async ({
       );
     }
 
-    if (decisionProfileUser) {
+    if (decisionProfileUserId) {
       followUpWrites.push(
         tx.insert(profileUserToAccessRoles).values({
-          profileUserId: decisionProfileUser.id,
+          profileUserId: decisionProfileUserId,
           accessRoleId: decisionRoleIdToGrant,
         }),
       );

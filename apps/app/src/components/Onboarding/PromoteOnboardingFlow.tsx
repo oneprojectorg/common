@@ -101,6 +101,16 @@ export const PromoteOnboardingFlow = ({
         await renameProfile({
           name: personalDetails.fullName,
         });
+        // "Show my name" must also clear a membership row the backfill or a
+        // retried earlier attempt left anonymous, or the proposal they just
+        // submitted would keep the saved pseudonym.
+        const decision = await trpcUtils.decision.getDecisionBySlug.fetch({
+          slug: decisionSlug,
+        });
+        await setProcessVisibility({
+          processInstanceId: decision.processInstance.id,
+          isAnonymous: false,
+        });
       }
       if (decisionSlug && personalDetails?.mode === 'anonymous') {
         // "Stay anonymous" is a promise about this process: write the
