@@ -11,6 +11,7 @@ import {
   decisionPhoneNumbers,
   decisionProcesses,
   processInstances,
+  processPhases,
   profileRelationships,
   profileUserToAccessRoles,
   profileUsers,
@@ -342,6 +343,11 @@ export interface CreateDecisionInstanceOptions {
   /** Rubric every review phase scores against; a review screen needs one. */
   rubricTemplate?: RubricTemplateSchema;
   phaseSettings?: Record<string, Record<string, unknown>>;
+  /**
+   * Also writes the phases as `decision_process_phases` rows. The process
+   * admin reorders and deletes stored phases only.
+   */
+  storePhaseRows?: boolean;
 }
 
 export interface CreateDecisionInstanceResult {
@@ -376,6 +382,7 @@ export async function createDecisionInstance(
     currentStateId,
     rubricTemplate,
     phaseSettings,
+    storePhaseRows = false,
   } = opts;
 
   const instanceSlug = slug ?? `test-instance-${randomUUID()}`;
@@ -464,6 +471,13 @@ export async function createDecisionInstance(
     throw new Error('Failed to create process instance');
   }
 
+  if (storePhaseRows) {
+    await insertPhaseRows({
+      processInstanceId: processInstance.id,
+      phases: instanceData.phases,
+    });
+  }
+
   // 3. Grant the user access to the decision profile
   if (grantAdminAccess) {
     await grantDecisionProfileAccess({
@@ -480,6 +494,37 @@ export async function createDecisionInstance(
     slug: instanceSlug,
     name,
   };
+}
+
+// Mirrors what reconcilePhases in @op/common writes for a phase it mints.
+async function insertPhaseRows({
+  processInstanceId,
+  phases,
+}: {
+  processInstanceId: string;
+  phases: { phaseId: string; name: string }[];
+}) {
+  for (const [sortOrder, { name, ...data }] of phases.entries()) {
+    const [phaseProfile] = await db
+      .insert(profiles)
+      .values({
+        name,
+        slug: `test-phase-${randomUUID()}`,
+        type: EntityType.PHASE,
+      })
+      .returning();
+
+    if (!phaseProfile) {
+      throw new Error(`Failed to create the profile of phase ${data.phaseId}`);
+    }
+
+    await db.insert(processPhases).values({
+      processInstanceId,
+      sortOrder,
+      profileId: phaseProfile.id,
+      data,
+    });
+  }
 }
 
 export interface GrantDecisionProfileAccessOptions {
