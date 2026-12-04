@@ -83,7 +83,7 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
 
 function getLaunchBlocker(
   { phases, instanceData }: ProcessInstanceWithPhases,
-  proposalForms: ReadonlyMap<string, ProposalTemplateSchema | null>,
+  proposalForms: ReadonlyMap<string, ProposalTemplateSchema | undefined>,
 ): 'launchBlockedNoPhases' | 'launchBlockedFirstPhase' | null {
   const [firstPhase] = phases;
 

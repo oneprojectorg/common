@@ -3,8 +3,6 @@ import type { ProposalTemplateSchema } from '../types';
 import { isDevelopPhase, isReviewPhase, isSubmitPhase } from './phaseSettings';
 import { isProposalFormValid } from './proposalFormValidity';
 
-export { PROPOSAL_TITLE_FIELD } from './proposalFormValidity';
-
 type FieldsTemplate = { properties?: Record<string, unknown> } | undefined;
 
 /**

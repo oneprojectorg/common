@@ -16,7 +16,7 @@ export function usePhaseProposalForms({
 }: {
   processInstanceId: string;
   phases: ReadonlyArray<Pick<DecisionPhase, 'phaseId' | 'rules'>>;
-}): ReadonlyMap<string, ProposalTemplateSchema | null> {
+}): ReadonlyMap<string, ProposalTemplateSchema | undefined> {
   const collecting = phases.filter(
     (phase) => isSubmitPhase(phase) || isDevelopPhase(phase),
   );
@@ -33,7 +33,7 @@ export function usePhaseProposalForms({
   return new Map(
     collecting.map(({ phaseId }, index) => [
       phaseId,
-      results[index]?.formSchemas[0]?.schema ?? null,
+      results[index]?.formSchemas[0]?.schema,
     ]),
   );
 }

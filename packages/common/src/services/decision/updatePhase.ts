@@ -23,7 +23,7 @@ import { writePhasesWithLock } from './phaseWrites';
 import type { PhaseOverride } from './schemas/instanceData';
 import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
 import type { ProposalTemplateSchema } from './types';
-import { PROPOSAL_TITLE_FIELD } from './utils/phaseReadiness';
+import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
 type ClearablePhaseField = 'headline' | 'rubricTemplate' | 'proposalTemplate';
 
