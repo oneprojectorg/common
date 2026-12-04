@@ -79,12 +79,6 @@ export async function priceBallotProposals({
   );
 }
 
-function formatProposalCost(cost: ProposalCost | undefined): string | null {
-  return cost?.amount == null || !cost.unit
-    ? null
-    : formatUnitAmount({ amount: cost.amount, unit: cost.unit });
-}
-
 /** An amount in the unit the ballot prices its proposals in; null when it prices none. */
 export async function formatBallotAmount({
   instance,
@@ -106,4 +100,10 @@ export async function formatBallotAmount({
   });
 
   return unit ? formatUnitAmount({ amount, unit }) : null;
+}
+
+function formatProposalCost(cost: ProposalCost | undefined): string | null {
+  return cost?.amount == null || !cost.unit
+    ? null
+    : formatUnitAmount({ amount: cost.amount, unit: cost.unit });
 }

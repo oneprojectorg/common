@@ -3,10 +3,10 @@ import { db } from '@op/db/client';
 import { describe, expect, it } from 'vitest';
 
 import {
-  ballotBatchGatingCells,
+  externalBallotBatchGatingCells,
   createBallotMemberCaller,
   setupBallotDecision,
-} from '../../../test/helpers/ballotBatchTestUtils';
+} from '../../../test/helpers/externalBallotBatchTestUtils';
 import { describeDecisionAccessTierGating } from '../../../test/helpers/gating/decision';
 
 const THREE_PROPOSALS = [
@@ -16,13 +16,13 @@ const THREE_PROPOSALS = [
 ];
 
 describeDecisionAccessTierGating(
-  'getBallotSheetPreview',
-  ballotBatchGatingCells((caller, { instanceId }) =>
-    caller.decision.getBallotSheetPreview({ processInstanceId: instanceId }),
+  'getExternalBallotPreview',
+  externalBallotBatchGatingCells((caller, { instanceId }) =>
+    caller.decision.getExternalBallotPreview({ processInstanceId: instanceId }),
   ),
 );
 
-describe.concurrent('getBallotSheetPreview', () => {
+describe.concurrent('getExternalBallotPreview', () => {
   it('refuses a member who does not administer the decision', async ({
     task,
     onTestFinished,
@@ -34,13 +34,13 @@ describe.concurrent('getBallotSheetPreview', () => {
     const memberCaller = await createBallotMemberCaller(testData, decision);
 
     await expect(
-      memberCaller.decision.getBallotSheetPreview({
+      memberCaller.decision.getExternalBallotPreview({
         processInstanceId: decision.instanceId,
       }),
     ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
-  it('shows the sheet a print would give without taking a sheet number', async ({
+  it('shows the ballot an issue would give without taking a ballot number', async ({
     task,
     onTestFinished,
   }) => {
@@ -51,7 +51,7 @@ describe.concurrent('getBallotSheetPreview', () => {
       budget: 500_000,
     });
 
-    const preview = await adminCaller.decision.getBallotSheetPreview({
+    const preview = await adminCaller.decision.getExternalBallotPreview({
       processInstanceId: instanceId,
     });
 
@@ -76,11 +76,11 @@ describe.concurrent('getBallotSheetPreview', () => {
 
     const instance = await db.query.processInstances.findFirst({
       where: { id: instanceId },
-      columns: { nextBallotSheetNumber: true },
-      with: { ballotBatches: { columns: { id: true } } },
+      columns: { nextExternalBallotNumber: true },
+      with: { externalBallotBatches: { columns: { id: true } } },
     });
-    expect(instance?.nextBallotSheetNumber).toBe(1);
-    expect(instance?.ballotBatches).toEqual([]);
+    expect(instance?.nextExternalBallotNumber).toBe(1);
+    expect(instance?.externalBallotBatches).toEqual([]);
   });
 
   it('states no points and no budget when the phase pipeline counts neither', async ({
@@ -94,7 +94,7 @@ describe.concurrent('getBallotSheetPreview', () => {
       budget: 500_000,
     });
 
-    const preview = await adminCaller.decision.getBallotSheetPreview({
+    const preview = await adminCaller.decision.getExternalBallotPreview({
       processInstanceId: instanceId,
     });
 
@@ -114,7 +114,7 @@ describe.concurrent('getBallotSheetPreview', () => {
       proposals: THREE_PROPOSALS,
     });
 
-    const preview = await adminCaller.decision.getBallotSheetPreview({
+    const preview = await adminCaller.decision.getExternalBallotPreview({
       processInstanceId: instanceId,
     });
 
@@ -132,11 +132,11 @@ describe.concurrent('getBallotSheetPreview', () => {
     });
 
     await expect(
-      adminCaller.decision.getBallotSheetPreview({
+      adminCaller.decision.getExternalBallotPreview({
         processInstanceId: instanceId,
       }),
     ).rejects.toMatchObject({
-      cause: { name: 'BallotPrintUnavailableError', blocker: 'not_ranked' },
+      cause: { name: 'ExternalBallotUnavailableError', blocker: 'not_ranked' },
     });
   });
 });

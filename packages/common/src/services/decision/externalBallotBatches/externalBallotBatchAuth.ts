@@ -6,30 +6,30 @@ import { NotFoundError } from '../../../utils/error';
 import { assetPublicUrl } from '../../../utils/storage';
 import { assertProfileAccess } from '../../assert';
 
-export interface BallotBatchDecision {
+export interface ExternalBallotBatchDecision {
   instance: {
     id: string;
     instanceData: unknown;
     currentStateId: string | null;
     processId: string | null;
-    nextBallotSheetNumber: number;
+    nextExternalBallotNumber: number;
   };
   profileId: string;
   decisionName: string;
-  /** Absolute link to the decision's page; the code on a sheet holds it. */
+  /** Absolute link to the decision's page; an external ballot can carry it. */
   decisionUrl: string;
   /** The avatar of the profile that owns the decision. */
   logoUrl: string | null;
 }
 
-/** Only an admin of the decision prints, lists or voids its paper ballots. */
-export async function assertBallotBatchAccess({
+/** Only an admin of the decision issues, lists or voids its external ballots. */
+export async function assertExternalBallotBatchAccess({
   authUserId,
   processInstanceId,
 }: {
   authUserId: string;
   processInstanceId: string;
-}): Promise<BallotBatchDecision> {
+}): Promise<ExternalBallotBatchDecision> {
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
     columns: {
@@ -38,7 +38,7 @@ export async function assertBallotBatchAccess({
       instanceData: true,
       currentStateId: true,
       processId: true,
-      nextBallotSheetNumber: true,
+      nextExternalBallotNumber: true,
     },
     with: {
       profile: { columns: { name: true, slug: true } },

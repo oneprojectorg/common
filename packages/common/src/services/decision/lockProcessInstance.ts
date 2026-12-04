@@ -11,7 +11,7 @@ export type LockedProcessInstance = Pick<
   | 'processId'
   | 'nextShortCode'
   | 'description'
-  | 'nextBallotSheetNumber'
+  | 'nextExternalBallotNumber'
 >;
 
 /**
@@ -38,7 +38,7 @@ export async function lockProcessInstance({
       processId: processInstances.processId,
       nextShortCode: processInstances.nextShortCode,
       description: processInstances.description,
-      nextBallotSheetNumber: processInstances.nextBallotSheetNumber,
+      nextExternalBallotNumber: processInstances.nextExternalBallotNumber,
     })
     .from(processInstances)
     .where(eq(processInstances.id, instanceId))

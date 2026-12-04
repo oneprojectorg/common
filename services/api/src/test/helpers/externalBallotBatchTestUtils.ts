@@ -65,8 +65,8 @@ export function buildBallotSchema({
 }: BallotSchemaOptions = {}) {
   return {
     ...schemaWithRankedBudgetPipeline,
-    id: 'paper-ballot',
-    name: 'Paper ballot',
+    id: 'external-ballot',
+    name: 'External ballot',
     phases: schemaWithRankedBudgetPipeline.phases.map((phase) => {
       if (phase.id === 'submission') {
         return {
@@ -244,7 +244,7 @@ export async function createBallotDistricts({
  * The four gating cells of a ballot batch procedure on a network tier: the
  * tier gate stops every caller below the network, and admits the admin.
  */
-export function ballotBatchGatingCells(
+export function externalBallotBatchGatingCells(
   call: (
     caller: GatingCaller,
     decision: { instanceId: string },

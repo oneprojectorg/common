@@ -13,11 +13,11 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   INSIDE_DISTRICT_FIVE,
   INSIDE_DISTRICT_SEVEN,
-  ballotBatchGatingCells,
+  externalBallotBatchGatingCells,
   createBallotDistricts,
   createBallotMemberCaller,
   setupBallotDecision,
-} from '../../../test/helpers/ballotBatchTestUtils';
+} from '../../../test/helpers/externalBallotBatchTestUtils';
 import { describeDecisionAccessTierGating } from '../../../test/helpers/gating/decision';
 
 const THREE_PROPOSALS = [
@@ -27,23 +27,23 @@ const THREE_PROPOSALS = [
 ];
 
 const readBatches = (instanceId: string) =>
-  db.query.decisionBallotBatches.findMany({
+  db.query.decisionExternalBallotBatches.findMany({
     where: { processInstanceId: instanceId },
-    orderBy: { firstSheetNumber: 'asc' },
+    orderBy: { firstBallotNumber: 'asc' },
   });
 
-const readNextSheetNumber = async (instanceId: string) => {
+const readNextBallotNumber = async (instanceId: string) => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: instanceId },
-    columns: { nextBallotSheetNumber: true },
+    columns: { nextExternalBallotNumber: true },
   });
-  return instance?.nextBallotSheetNumber;
+  return instance?.nextExternalBallotNumber;
 };
 
 describeDecisionAccessTierGating(
-  'createBallotBatch',
-  ballotBatchGatingCells((caller, { instanceId }) =>
-    caller.decision.createBallotBatch({
+  'createExternalBallotBatch',
+  externalBallotBatchGatingCells((caller, { instanceId }) =>
+    caller.decision.createExternalBallotBatch({
       processInstanceId: instanceId,
       locale: 'en',
       count: 1,
@@ -51,8 +51,8 @@ describeDecisionAccessTierGating(
   ),
 );
 
-describe.concurrent('createBallotBatch', () => {
-  it('refuses a member who does not administer the decision and takes no sheet number', async ({
+describe.concurrent('createExternalBallotBatch', () => {
+  it('refuses a member who does not administer the decision and takes no ballot number', async ({
     task,
     onTestFinished,
   }) => {
@@ -63,7 +63,7 @@ describe.concurrent('createBallotBatch', () => {
     const memberCaller = await createBallotMemberCaller(testData, decision);
 
     await expect(
-      memberCaller.decision.createBallotBatch({
+      memberCaller.decision.createExternalBallotBatch({
         processInstanceId: decision.instanceId,
         locale: 'en',
         count: 10,
@@ -71,10 +71,10 @@ describe.concurrent('createBallotBatch', () => {
     ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
 
     expect(await readBatches(decision.instanceId)).toEqual([]);
-    expect(await readNextSheetNumber(decision.instanceId)).toBe(1);
+    expect(await readNextBallotNumber(decision.instanceId)).toBe(1);
   });
 
-  it('numbers the sheets of each batch after the last batch and stores what they show', async ({
+  it('numbers the ballots of each batch after the last batch and stores what they show', async ({
     task,
     onTestFinished,
   }) => {
@@ -85,12 +85,12 @@ describe.concurrent('createBallotBatch', () => {
         budget: 1_000_000,
       });
 
-    const first = await adminCaller.decision.createBallotBatch({
+    const first = await adminCaller.decision.createExternalBallotBatch({
       processInstanceId: instanceId,
       locale: 'es',
       count: 50,
     });
-    const second = await adminCaller.decision.createBallotBatch({
+    const second = await adminCaller.decision.createExternalBallotBatch({
       processInstanceId: instanceId,
       locale: 'en',
       count: 1,
@@ -98,18 +98,18 @@ describe.concurrent('createBallotBatch', () => {
 
     expect(first.batch).toMatchObject({
       processInstanceId: instanceId,
-      firstSheetNumber: 1,
-      lastSheetNumber: 50,
+      firstBallotNumber: 1,
+      lastBallotNumber: 50,
       categoryName: null,
       locale: 'es',
       voidedAt: null,
     });
     expect(second.batch).toMatchObject({
-      firstSheetNumber: 51,
-      lastSheetNumber: 51,
+      firstBallotNumber: 51,
+      lastBallotNumber: 51,
       locale: 'en',
     });
-    expect(await readNextSheetNumber(instanceId)).toBe(52);
+    expect(await readNextBallotNumber(instanceId)).toBe(52);
 
     const decisionProfile = await db.query.profiles.findFirst({
       where: { id: setup.instance.profileId },
@@ -159,14 +159,14 @@ describe.concurrent('createBallotBatch', () => {
       phaseId: 'voting',
       taxonomyTermId: null,
       locale: 'es',
-      firstSheetNumber: 1,
-      lastSheetNumber: 50,
+      firstBallotNumber: 1,
+      lastBallotNumber: 50,
       snapshot: first.snapshot,
-      printedByProfileId: admin?.profileId,
+      issuedByProfileId: admin?.profileId,
       voidedAt: null,
       voidedByProfileId: null,
     });
-    expect(first.batch.printedByProfileId).toBe(admin?.profileId);
+    expect(first.batch.issuedByProfileId).toBe(admin?.profileId);
     expect(storedSecond?.id).toBe(second.batch.id);
   });
 
@@ -182,7 +182,7 @@ describe.concurrent('createBallotBatch', () => {
 
     const created = await Promise.all(
       counts.map((count) =>
-        adminCaller.decision.createBallotBatch({
+        adminCaller.decision.createExternalBallotBatch({
           processInstanceId: instanceId,
           locale: 'en',
           count,
@@ -193,22 +193,22 @@ describe.concurrent('createBallotBatch', () => {
     const total = counts.reduce((sum, count) => sum + count, 0);
     const numbers = created.flatMap(({ batch }) =>
       Array.from(
-        { length: batch.lastSheetNumber - batch.firstSheetNumber + 1 },
-        (_, index) => batch.firstSheetNumber + index,
+        { length: batch.lastBallotNumber - batch.firstBallotNumber + 1 },
+        (_, index) => batch.firstBallotNumber + index,
       ),
     );
     expect(
       created.map(
-        ({ batch }) => batch.lastSheetNumber - batch.firstSheetNumber + 1,
+        ({ batch }) => batch.lastBallotNumber - batch.firstBallotNumber + 1,
       ),
     ).toEqual(counts);
     expect(new Set(numbers).size).toBe(total);
     expect(Math.min(...numbers)).toBe(1);
     expect(Math.max(...numbers)).toBe(total);
-    expect(await readNextSheetNumber(instanceId)).toBe(total + 1);
+    expect(await readNextBallotNumber(instanceId)).toBe(total + 1);
   });
 
-  it('keeps the printed list when a proposal is edited after the print', async ({
+  it('keeps the issued list when a proposal is edited after the issue', async ({
     task,
     onTestFinished,
   }) => {
@@ -217,7 +217,7 @@ describe.concurrent('createBallotBatch', () => {
       testData,
       { proposals: THREE_PROPOSALS },
     );
-    const created = await adminCaller.decision.createBallotBatch({
+    const created = await adminCaller.decision.createExternalBallotBatch({
       processInstanceId: instanceId,
       locale: 'en',
       count: 2,
@@ -247,7 +247,7 @@ describe.concurrent('createBallotBatch', () => {
       cost: '$85,000',
     });
     // The live ballot did change, so the stored list is a copy and not a view.
-    const preview = await adminCaller.decision.getBallotSheetPreview({
+    const preview = await adminCaller.decision.getExternalBallotPreview({
       processInstanceId: instanceId,
     });
     expect(preview.proposals[0]).toMatchObject({
@@ -267,21 +267,21 @@ describe.concurrent('createBallotBatch', () => {
     });
 
     await expect(
-      adminCaller.decision.createBallotBatch({
+      adminCaller.decision.createExternalBallotBatch({
         processInstanceId: instanceId,
         locale: 'en',
         count: 5,
       }),
     ).rejects.toMatchObject({
       cause: {
-        name: 'BallotPrintUnavailableError',
+        name: 'ExternalBallotUnavailableError',
         blocker: 'selection_unconfirmed',
         statusCode: 409,
       },
     });
 
     expect(await readBatches(instanceId)).toEqual([]);
-    expect(await readNextSheetNumber(instanceId)).toBe(1);
+    expect(await readNextBallotNumber(instanceId)).toBe(1);
   });
 
   it.for([
@@ -289,7 +289,7 @@ describe.concurrent('createBallotBatch', () => {
       change: 'stops being confirmed',
       selectionConfirmedAt: null,
       cause: {
-        name: 'BallotPrintUnavailableError',
+        name: 'ExternalBallotUnavailableError',
         blocker: 'selection_unconfirmed',
       },
     },
@@ -299,21 +299,21 @@ describe.concurrent('createBallotBatch', () => {
       cause: { name: 'ConflictError', statusCode: 409 },
     },
   ])(
-    'refuses when the selection $change while the print waits for the decision',
+    'refuses when the selection $change while the issue waits for the decision',
     async ({ selectionConfirmedAt, cause }, { task, onTestFinished }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const { instanceId, adminCaller } = await setupBallotDecision(testData, {
         proposals: THREE_PROPOSALS,
       });
 
-      const { printing } = await db.transaction(async (tx) => {
+      const { issuing } = await db.transaction(async (tx) => {
         await tx
           .select({ id: processInstances.id })
           .from(processInstances)
           .where(eq(processInstances.id, instanceId))
           .for('update');
-        const printing = adminCaller.decision
-          .createBallotBatch({
+        const issuing = adminCaller.decision
+          .createExternalBallotBatch({
             processInstanceId: instanceId,
             locale: 'en',
             count: 5,
@@ -322,7 +322,7 @@ describe.concurrent('createBallotBatch', () => {
             (created) => ({ created, error: undefined }),
             (error: unknown) => ({ created: undefined, error }),
           );
-        // The print has built its sheet once it waits on this lock.
+        // The issue has built its ballot once it waits on this lock.
         await vi.waitFor(
           async () => {
             const [row] = await tx.execute<{ waiting: number }>(
@@ -343,15 +343,15 @@ describe.concurrent('createBallotBatch', () => {
             ),
           );
 
-        return { printing };
+        return { issuing };
       });
 
-      expect(await printing).toMatchObject({
+      expect(await issuing).toMatchObject({
         created: undefined,
         error: { cause },
       });
       expect(await readBatches(instanceId)).toEqual([]);
-      expect(await readNextSheetNumber(instanceId)).toBe(1);
+      expect(await readNextBallotNumber(instanceId)).toBe(1);
     },
   );
 
@@ -365,18 +365,21 @@ describe.concurrent('createBallotBatch', () => {
     });
 
     await expect(
-      adminCaller.decision.createBallotBatch({
+      adminCaller.decision.createExternalBallotBatch({
         processInstanceId: instanceId,
         locale: 'en',
         count: 5,
       }),
     ).rejects.toMatchObject({
-      cause: { name: 'BallotPrintUnavailableError', blocker: 'no_proposals' },
+      cause: {
+        name: 'ExternalBallotUnavailableError',
+        blocker: 'no_proposals',
+      },
     });
     expect(await readBatches(instanceId)).toEqual([]);
   });
 
-  it('prints the ballot of one category when the phase has a ballot for each', async ({
+  it('issues the ballot of one category when the phase has a ballot for each', async ({
     task,
     onTestFinished,
   }) => {
@@ -416,7 +419,7 @@ describe.concurrent('createBallotBatch', () => {
       throw new Error('The districts were not created');
     }
 
-    const created = await adminCaller.decision.createBallotBatch({
+    const created = await adminCaller.decision.createExternalBallotBatch({
       processInstanceId: instanceId,
       taxonomyTermId: districts.five.id,
       locale: 'en',
@@ -428,7 +431,7 @@ describe.concurrent('createBallotBatch', () => {
       categoryName: districts.five.name,
       rankCount: 2,
       rankPoints: [5, 4],
-      // The pipeline spends one budget over every category; the sheet states that total.
+      // The pipeline spends one budget over every category; the ballot states that total.
       budget: '$1,000,000',
     });
     expect(
@@ -444,7 +447,7 @@ describe.concurrent('createBallotBatch', () => {
     expect(stored?.taxonomyTermId).toBe(districts.five.id);
 
     await expect(
-      adminCaller.decision.createBallotBatch({
+      adminCaller.decision.createExternalBallotBatch({
         processInstanceId: instanceId,
         locale: 'en',
         count: 4,
@@ -478,7 +481,7 @@ describe.concurrent('createBallotBatch', () => {
     }
 
     await expect(
-      adminCaller.decision.createBallotBatch({
+      adminCaller.decision.createExternalBallotBatch({
         processInstanceId: instanceId,
         taxonomyTermId: districts.five.id,
         locale: 'en',
@@ -488,7 +491,7 @@ describe.concurrent('createBallotBatch', () => {
     expect(await readBatches(instanceId)).toEqual([]);
   });
 
-  it('accepts 500 sheets in one batch and refuses a count outside 1 to 500', async ({
+  it('accepts 500 ballots in one batch and refuses a count outside 1 to 500', async ({
     task,
     onTestFinished,
   }) => {
@@ -499,25 +502,25 @@ describe.concurrent('createBallotBatch', () => {
 
     for (const count of [0, 501, 2.5]) {
       await expect(
-        adminCaller.decision.createBallotBatch({
+        adminCaller.decision.createExternalBallotBatch({
           processInstanceId: instanceId,
           locale: 'en',
           count,
         }),
       ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     }
-    expect(await readNextSheetNumber(instanceId)).toBe(1);
+    expect(await readNextBallotNumber(instanceId)).toBe(1);
 
-    const created = await adminCaller.decision.createBallotBatch({
+    const created = await adminCaller.decision.createExternalBallotBatch({
       processInstanceId: instanceId,
       locale: 'en',
       count: 500,
     });
 
     expect(created.batch).toMatchObject({
-      firstSheetNumber: 1,
-      lastSheetNumber: 500,
+      firstBallotNumber: 1,
+      lastBallotNumber: 500,
     });
-    expect(await readNextSheetNumber(instanceId)).toBe(501);
+    expect(await readNextBallotNumber(instanceId)).toBe(501);
   });
 });

@@ -1,6 +1,6 @@
 import { mergeRouters } from '../../trpcFactory';
-import { ballotBatchesRouter } from './ballotBatches';
 import { deleteProposalAttachment } from './deleteProposalAttachment';
+import { externalBallotBatchesRouter } from './externalBallotBatches';
 import { instancesRouter } from './instances';
 import { listBoundaryShapesRouter } from './listBoundaryShapes';
 import { phasesRouter } from './phases';
@@ -28,7 +28,7 @@ export const decisionRouter = mergeRouters(
   surveyRouter,
   resolveBoundaryRouter,
   listBoundaryShapesRouter,
-  ballotBatchesRouter,
+  externalBallotBatchesRouter,
 );
 
 export type { SurveyInternalData } from './survey';

@@ -1,21 +1,21 @@
 import { and, db, eq, isNull } from '@op/db/client';
-import { decisionBallotBatches } from '@op/db/schema';
+import { decisionExternalBallotBatches } from '@op/db/schema';
 
 import { ConflictError, NotFoundError } from '../../../utils/error';
 import { getIndividualProfileId } from '../../access';
-import { assertBallotBatchAccess } from './ballotBatchAuth';
-import type { BallotBatchSummary } from './schemas';
-import { toBallotBatchSummary } from './utils';
+import { assertExternalBallotBatchAccess } from './externalBallotBatchAuth';
+import type { ExternalBallotBatchSummary } from './schemas';
+import { toExternalBallotBatchSummary } from './utils';
 
-/** Marks a batch void, so a count accepts none of its sheets. A void is final. */
-export const voidBallotBatch = async ({
+/** Marks a batch void, so a count accepts none of its ballots. A void is final. */
+export const voidExternalBallotBatch = async ({
   authUserId,
   batchId,
 }: {
   authUserId: string;
   batchId: string;
-}): Promise<BallotBatchSummary> => {
-  const batch = await db.query.decisionBallotBatches.findFirst({
+}): Promise<ExternalBallotBatchSummary> => {
+  const batch = await db.query.decisionExternalBallotBatches.findFirst({
     where: { id: batchId },
     columns: { processInstanceId: true },
   });
@@ -24,21 +24,21 @@ export const voidBallotBatch = async ({
     throw new NotFoundError('Ballot batch', batchId);
   }
 
-  await assertBallotBatchAccess({
+  await assertExternalBallotBatchAccess({
     authUserId,
     processInstanceId: batch.processInstanceId,
   });
 
   const [voided] = await db
-    .update(decisionBallotBatches)
+    .update(decisionExternalBallotBatches)
     .set({
       voidedAt: new Date().toISOString(),
       voidedByProfileId: await getIndividualProfileId(authUserId),
     })
     .where(
       and(
-        eq(decisionBallotBatches.id, batchId),
-        isNull(decisionBallotBatches.voidedAt),
+        eq(decisionExternalBallotBatches.id, batchId),
+        isNull(decisionExternalBallotBatches.voidedAt),
       ),
     )
     .returning();
@@ -47,7 +47,7 @@ export const voidBallotBatch = async ({
     throw new ConflictError('This ballot batch is already void.');
   }
 
-  return toBallotBatchSummary({
+  return toExternalBallotBatchSummary({
     ...voided,
     categoryName: voided.snapshot.categoryName,
   });
