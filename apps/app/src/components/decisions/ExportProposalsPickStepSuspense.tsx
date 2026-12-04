@@ -59,18 +59,13 @@ import { SEARCH_DEBOUNCE_MS } from './useSearchParam';
 
 interface ExportProposalsPickStepSuspenseProps {
   processInstanceId: string;
-  /** The category the step opens on, or `ALL_CATEGORIES`. */
-  initialCategoryId: string;
   /** Proposals in the phase with no filter. */
   proposalCount: number;
   pickedIds: ReadonlySet<string>;
   onPickedIdsChange: (pickedIds: ReadonlySet<string>) => void;
-  /** Shows "Pick at least one proposal." in place of the picked count. */
   hasPickError: boolean;
-  /** Called when the search or the category changes. */
   onFilterChange: () => void;
   onBack: () => void;
-  /** The footer's primary control, usually the run's action. */
   primaryAction: ReactNode;
 }
 
@@ -78,7 +73,6 @@ const COLUMN_COUNT = 4;
 
 export const ExportProposalsPickStepSuspense = ({
   processInstanceId,
-  initialCategoryId,
   proposalCount,
   pickedIds,
   onPickedIdsChange,
@@ -92,7 +86,7 @@ export const ExportProposalsPickStepSuspense = ({
   const [search, setSearch] = useState('');
   const [debouncedSearch] = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS);
   const appliedSearch = useDeferredValue(debouncedSearch);
-  const [categoryId, setCategoryId] = useState(initialCategoryId);
+  const [categoryId, setCategoryId] = useState(ALL_CATEGORIES);
   const appliedCategoryId = useDeferredValue(categoryId);
 
   trpc.decision.getCategories.usePrefetchQuery({ processInstanceId });

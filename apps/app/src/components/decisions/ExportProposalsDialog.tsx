@@ -47,7 +47,6 @@ interface ExportProposalsDialogProps {
   onOpenChange: (open: boolean) => void;
   triggerLabel: string;
   isTriggerDisabled?: boolean;
-  /** `wide` fits the "Pick proposals" table. */
   size?: ExportProposalsDialogSize;
   children: ReactNode;
 }

@@ -14,7 +14,6 @@ export function getShownPickState({
   return pickedShownCount === shownIds.length ? 'all' : 'some';
 }
 
-/** Picks or unpicks the shown proposals and keeps every other pick. */
 export function setShownPicked({
   shownIds,
   pickedIds,

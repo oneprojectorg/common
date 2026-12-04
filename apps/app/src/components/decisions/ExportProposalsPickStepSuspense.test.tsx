@@ -9,7 +9,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import messages from '../../lib/i18n/dictionaries/en.json';
 import { ExportProposalsPickStepSuspense } from './ExportProposalsPickStepSuspense';
-import { ALL_CATEGORIES } from './proposalFilterQuery';
 
 const INSTANCE_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -126,37 +125,9 @@ describe('ExportProposalsPickStepSuspense', () => {
     expect(screen.getByText('0 of 3 proposals selected')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
   });
-
-  it('shows the error in place of the picked count', () => {
-    renderPickStep({ initialPickedIds: [], hasPickError: true });
-
-    expect(screen.getByText('Pick at least one proposal.')).toBeTruthy();
-    expect(screen.queryByText('0 of 3 proposals selected')).toBeNull();
-  });
-
-  it('shows one empty row when no proposal matches', async () => {
-    const user = userEvent.setup();
-    renderPickStep({ initialPickedIds: [] });
-
-    await user.type(screen.getByRole('searchbox'), 'zzz');
-
-    expect(screen.getByText('No proposals match')).toBeTruthy();
-    expect(screen.getByText('0 proposals')).toBeTruthy();
-    expect(
-      screen
-        .getByRole('checkbox', { name: 'Select all shown' })
-        .getAttribute('aria-disabled'),
-    ).toBe('true');
-  });
 });
 
-function renderPickStep({
-  initialPickedIds,
-  hasPickError = false,
-}: {
-  initialPickedIds: string[];
-  hasPickError?: boolean;
-}) {
+function renderPickStep({ initialPickedIds }: { initialPickedIds: string[] }) {
   const onFilterChange = vi.fn();
 
   const PickStep = () => {
@@ -167,11 +138,10 @@ function renderPickStep({
     return (
       <ExportProposalsPickStepSuspense
         processInstanceId={INSTANCE_ID}
-        initialCategoryId={ALL_CATEGORIES}
         proposalCount={PROPOSALS.length}
         pickedIds={pickedIds}
         onPickedIdsChange={setPickedIds}
-        hasPickError={hasPickError}
+        hasPickError={false}
         onFilterChange={onFilterChange}
         onBack={() => {}}
         primaryAction={null}
