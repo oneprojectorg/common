@@ -81,33 +81,45 @@ const {
         };
       }, []);
 
+      const run = (
+        input: unknown,
+        call: Callbacks,
+        promise: Callbacks = {},
+      ) => {
+        mutate(input, call);
+        setVariables(input);
+        setIsPending(true);
+        settleLatest = async ({ error, saved }) => {
+          if (error) {
+            await hook.onError?.(error);
+            await hook.onSettled?.(undefined, error);
+            await promise.onError?.(error);
+            if (isMounted.current) {
+              await call.onError?.(error);
+            }
+          } else {
+            await hook.onSuccess?.(saved, input);
+            await hook.onSettled?.(saved, null);
+            await promise.onSuccess?.(saved, input);
+            if (isMounted.current) {
+              await call.onSuccess?.(saved, input);
+            }
+          }
+          if (isMounted.current) {
+            await call.onSettled?.(saved, error ?? null);
+          }
+          setIsPending(false);
+        };
+      };
+
       return {
         isPending,
         variables,
-        mutate: (input: unknown, call: Callbacks = {}) => {
-          mutate(input, call);
-          setVariables(input);
-          setIsPending(true);
-          settleLatest = async ({ error, saved }) => {
-            if (error) {
-              await hook.onError?.(error);
-              await hook.onSettled?.(undefined, error);
-              if (isMounted.current) {
-                await call.onError?.(error);
-              }
-            } else {
-              await hook.onSuccess?.(saved, input);
-              await hook.onSettled?.(saved, null);
-              if (isMounted.current) {
-                await call.onSuccess?.(saved, input);
-              }
-            }
-            if (isMounted.current) {
-              await call.onSettled?.(saved, error ?? null);
-            }
-            setIsPending(false);
-          };
-        },
+        mutate: (input: unknown, call: Callbacks = {}) => run(input, call),
+        mutateAsync: (input: unknown) =>
+          new Promise((resolve, reject) =>
+            run(input, {}, { onSuccess: resolve, onError: reject }),
+          ),
       };
     };
 
@@ -410,6 +422,19 @@ afterEach(() => {
 });
 
 describe('ProcessAdminOverview', () => {
+  const addToLiveRail = async (
+    user: ReturnType<typeof userEvent.setup>,
+    ...kinds: string[]
+  ) => {
+    seed({ phases: [phase, ballotPhase], currentStateId: 'submit' });
+    renderOverview(true);
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+    for (const kind of kinds) {
+      await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+      await user.click(await screen.findByRole('menuitem', { name: kind }));
+    }
+  };
+
   it('offers Add a phase in place of a phases empty state, beside the other empty states', () => {
     seed({});
     renderOverview();
@@ -663,7 +688,7 @@ describe('ProcessAdminOverview', () => {
 
   it('keeps Add a phase and its focus after the first add on a live process', async () => {
     seed({});
-    const { rerender } = renderOverview();
+    renderOverview();
     const user = userEvent.setup();
 
     screen.getByRole('button', { name: 'Add a phase' }).focus();
@@ -671,41 +696,130 @@ describe('ProcessAdminOverview', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: 'Collect input' }),
     );
+
     const trigger = screen.getByRole('button', { name: 'Add a phase' });
-    trigger.focus();
-
-    await act(() => createPhase.succeed({ id: 'row-new' }));
-    seed({ phases: [{ ...phase, rules: { proposals: { submit: true } } }] });
-    rerender(overview());
-
-    expect(screen.getByRole('button', { name: 'Add a phase' })).toBe(trigger);
     expect(document.activeElement).toBe(trigger);
     expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
   });
 
-  it('keeps Add a phase busy across Done and Edit while an add is in flight', async () => {
-    seed({ phases: [ballotPhase], currentStateId: 'vote' });
-    renderOverview(true);
+  it('holds a phase added to a live process until Done, then asks', async () => {
     const user = userEvent.setup();
+    await addToLiveRail(user, 'Review input');
 
-    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
-    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Collect input' }),
-    );
+    expect(createPhase.mutate).not.toHaveBeenCalled();
+    expect(screen.getByText('Review input')).toBeTruthy();
+
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain('Keep your changes?');
+    expect(dialog.textContent).toContain(
+      'You have changed the phases without saving.',
+    );
 
-    const trigger = screen.getByRole('button', { name: 'Add a phase' });
-    expect(trigger.getAttribute('aria-busy')).toBe('true');
-    expect(trigger.getAttribute('aria-disabled')).toBe('true');
-    expect(trigger.hasAttribute('disabled')).toBe(false);
-    await user.click(trigger);
-    trigger.focus();
-    await user.keyboard('{Enter}');
-    await user.keyboard(' ');
-    expect(screen.queryByRole('menuitem')).toBeNull();
-    expect(createPhase.mutate).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+    expect(screen.getByText('Review input')).toBeTruthy();
+  });
+
+  it('drops the unsaved phases on Discard and stops editing', async () => {
+    const user = userEvent.setup();
+    await addToLiveRail(user, 'Review input');
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+
+    expect(createPhase.mutate).not.toHaveBeenCalled();
+    expect(screen.queryByText('Review input')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Edit phases' })).toBeTruthy();
+  });
+
+  it('saves the unsaved phases in order, with a results phase last', async () => {
+    const user = userEvent.setup();
+    await addToLiveRail(user, 'Share results', 'Review input');
+
+    expect(
+      screen.getByText('2 phases not saved yet', { selector: '[aria-live]' }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(createPhase.mutate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'Review input', sortOrder: 2 }),
+      expect.anything(),
+    );
+    const done = screen.getByRole('button', { name: 'Done' });
+    expect(done.getAttribute('aria-disabled')).toBe('true');
+    expect(
+      screen.getByText('Saving phases…', { selector: '[aria-live]' }),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: 'Add a phase' })
+        .getAttribute('aria-busy'),
+    ).toBe('true');
+
+    await act(() => createPhase.succeed({ id: 'row-review' }));
+    await waitFor(() =>
+      expect(createPhase.mutate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: 'Share results', sortOrder: 3 }),
+        expect.anything(),
+      ),
+    );
+
+    await act(() => createPhase.succeed({ id: 'row-results' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Edit phases' })).toBeTruthy(),
+    );
+    expect(createPhase.mutate).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/not saved yet/)).toBeNull();
+  });
+
+  it('keeps editing with the unsaved phases when a save fails', async () => {
+    const user = userEvent.setup();
+    await addToLiveRail(user, 'Review input');
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await act(() => createPhase.fail());
+
+    expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
+    expect(screen.getByText('Review input')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+  });
+
+  it('keeps only the phases left when a later save fails', async () => {
+    const user = userEvent.setup();
+    await addToLiveRail(user, 'Review input', 'Share results');
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await act(() => createPhase.succeed({ id: 'row-review' }));
+    await waitFor(() => expect(createPhase.mutate).toHaveBeenCalledTimes(2));
+    await act(() => createPhase.fail());
+
+    expect(
+      screen.getByText('1 phase not saved yet', { selector: '[aria-live]' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Review input')).toBeNull();
+    expect(screen.getByText('Share results')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+  });
+
+  it('warns before unload only while phases are unsaved', async () => {
+    const user = userEvent.setup();
+    await addToLiveRail(user, 'Review input');
+    const unload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    expect(unload()).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(unload()).toBe(false);
   });
 
   it('adds a phase before the results phase, which stays last', async () => {

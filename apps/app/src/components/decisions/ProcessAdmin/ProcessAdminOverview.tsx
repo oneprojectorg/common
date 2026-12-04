@@ -32,6 +32,7 @@ import {
   PinnedResourcesSkeleton,
 } from '../OverviewPinnedResources';
 import { AdminEmptyState } from './AdminEmptyState';
+import { KeepChangesDialog } from './KeepChangesDialog';
 import { ProcessAdminAbout } from './ProcessAdminAbout';
 import { ProcessAdminAddPhaseMenu } from './ProcessAdminAddPhaseMenu';
 import { ProcessAdminBanner } from './ProcessAdminBanner';
@@ -46,8 +47,8 @@ import {
   type ProcessAdminStatus,
   getProcessAdminStatus,
 } from './processAdminStatus';
-import { useCreatePhase } from './useCreatePhase';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
+import { useUnsavedPhases } from './useUnsavedPhases';
 
 interface ProcessAdminOverviewProps {
   slug: string;
@@ -303,19 +304,38 @@ function ProcessAdminPhaseRail({
   const tShared = useTranslations();
   const isDraft = status === 'draft';
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
+  const [isConfirmingDone, setIsConfirmingDone] = useState(false);
   const isEditing = isDraft || isEditingLaunched;
-  const createPhase = useCreatePhase(slug);
+  const edits = useUnsavedPhases({ slug, instanceId, phases, isDraft });
+  const { phases: shownPhases } = edits;
+  const stopEditing = () => setIsEditingLaunched(false);
+  let unsavedStatus: string | null = null;
+  if (edits.unsavedCount > 0) {
+    unsavedStatus = edits.isSaving
+      ? t('processAdmin.savingPhases')
+      : t('processAdmin.unsavedPhases', { count: edits.unsavedCount });
+  }
 
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <Header2 className="text-label">{t('processOverviewHeading')}</Header2>
-        {!isDraft && phases.length > 0 ? (
+        {!isDraft && shownPhases.length > 0 ? (
           <Button
             variant="link"
             size="inline"
             className="text-label"
-            onClick={() => setIsEditingLaunched((editing) => !editing)}
+            disabled={edits.isSaving}
+            focusableWhenDisabled
+            onClick={() => {
+              if (!isEditingLaunched) {
+                setIsEditingLaunched(true);
+              } else if (edits.unsavedCount > 0) {
+                setIsConfirmingDone(true);
+              } else {
+                stopEditing();
+              }
+            }}
             aria-label={
               isEditingLaunched ? undefined : t('processAdmin.editPhases')
             }
@@ -335,10 +355,10 @@ function ProcessAdminPhaseRail({
           </Button>
         ) : null}
       </div>
-      {phases.length > 0 ? (
+      {shownPhases.length > 0 ? (
         <ProcessAdminPhaseTimeline
           slug={slug}
-          phases={phases}
+          phases={shownPhases}
           currentStateId={currentStateId}
           templates={templates}
           hasStarted={isOpen}
@@ -346,15 +366,35 @@ function ProcessAdminPhaseRail({
           reorder={{ instanceId, isDraft }}
         />
       ) : null}
+      <p aria-live="polite" className="sr-only">
+        {unsavedStatus}
+      </p>
+      {unsavedStatus ? (
+        <p aria-hidden className="text-sm text-muted-foreground">
+          {unsavedStatus}
+        </p>
+      ) : null}
       {canAddPhase({ status, phases, currentStateId }) &&
-      (isEditing || phases.length === 0) ? (
+      (isEditing || shownPhases.length === 0) ? (
         <ProcessAdminAddPhaseMenu
-          instanceId={instanceId}
-          phases={phases}
-          createPhase={createPhase}
-          onAdd={() => setIsEditingLaunched(true)}
+          phases={shownPhases}
+          isAdding={edits.isSaving}
+          onAdd={(phase) => {
+            setIsEditingLaunched(true);
+            edits.add(phase);
+          }}
         />
       ) : null}
+      <KeepChangesDialog
+        description={t('processAdmin.keepPhaseChangesDescription')}
+        open={isConfirmingDone}
+        onOpenChange={setIsConfirmingDone}
+        onDiscard={() => {
+          edits.discard();
+          stopEditing();
+        }}
+        onSave={() => void edits.save(stopEditing)}
+      />
     </section>
   );
 }
