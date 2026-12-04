@@ -27,8 +27,7 @@ const proposalExportFieldKeysSchema = z
   .max(200)
   .optional();
 
-// Mirrors `proposalExportProposalIdsSchema` in `@op/common`; 5_000 is its
-// `EXPORT_MAX_ROWS`.
+// Mirrors `proposalExportProposalIdsSchema` in `@op/common`; 5_000 is `EXPORT_MAX_ROWS`.
 const proposalExportProposalIdsSchema = z
   .array(z.uuid())
   .min(1)
@@ -72,13 +71,13 @@ export const Events = {
     schema: z.object({
       exportId: z.string().uuid(),
       processInstanceId: z.string().uuid(),
+      proposalIds: proposalExportProposalIdsSchema,
       userId: z.string().uuid(),
       format: z.enum(['csv']),
       reviewFields: z.array(proposalExportReviewFieldSchema).max(50).optional(),
       includeReviews: z.boolean().optional(),
       includeSources: z.boolean().optional(),
       proposalFields: proposalExportFieldKeysSchema,
-      proposalIds: proposalExportProposalIdsSchema,
     }),
   },
   personalDataExportRequested: {

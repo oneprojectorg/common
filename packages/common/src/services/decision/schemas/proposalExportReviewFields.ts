@@ -31,8 +31,7 @@ export const proposalExportFieldKeysSchema = z
   .max(200)
   .optional();
 
-// Absent: every non-draft proposal of the current phase. Present: only those of
-// them with a listed id; an id outside that set is left out.
+// Absent: the current phase's non-draft proposals. Present: the listed ids of the instance, from any phase.
 export const proposalExportProposalIdsSchema = z
   .array(z.uuid())
   .min(1)

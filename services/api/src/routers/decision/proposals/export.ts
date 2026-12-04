@@ -12,15 +12,16 @@ import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
 
 // No filters: what an export covers is fixed by the job — every non-draft
 // proposal in the instance's current phase — rather than by whatever the
-// requester happened to have on screen. `proposalIds` only narrows that set.
+// requester happened to have on screen.
+// `proposalIds` replaces that set with the listed proposals, from any phase.
 const exportInputSchema = z.object({
   processInstanceId: z.string().uuid(),
+  proposalIds: proposalExportProposalIdsSchema,
   format: z.enum(['csv']).default('csv'),
   reviewFields: proposalExportReviewFieldsSchema,
   includeReviews: proposalExportIncludeReviewsSchema,
   includeSources: proposalExportIncludeSourcesSchema,
   proposalFields: proposalExportFieldKeysSchema,
-  proposalIds: proposalExportProposalIdsSchema,
 });
 
 const exportOutputSchema = z.object({
@@ -37,12 +38,12 @@ export const exportProposalsRouter = router({
       const { exportId } = await exportProposals({
         input: {
           processInstanceId: input.processInstanceId,
+          proposalIds: input.proposalIds,
           format: input.format,
           reviewFields: input.reviewFields,
           includeReviews: input.includeReviews,
           includeSources: input.includeSources,
           proposalFields: input.proposalFields,
-          proposalIds: input.proposalIds,
         },
         user,
       });

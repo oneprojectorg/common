@@ -400,14 +400,6 @@ export const resolveProposalListScope = async ({
       clause = and(clause, explicitScopeFilter)!;
     }
 
-    if (input.onlyProposalIds !== undefined) {
-      const onlyProposalIdsFilter =
-        input.onlyProposalIds.length > 0
-          ? inArray(proposalsTable.id, input.onlyProposalIds)
-          : sql`false`;
-      clause = and(clause, onlyProposalIdsFilter)!;
-    }
-
     if (categoryProposalIds.length > 0) {
       clause = and(clause, inArray(proposalsTable.id, categoryProposalIds))!;
     }

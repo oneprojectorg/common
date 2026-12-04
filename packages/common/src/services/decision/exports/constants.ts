@@ -58,16 +58,7 @@ export const exportFilePath = (processInstanceId: string, fileName: string) =>
  * it, and browsers provide it. This module therefore needs no Node-only import.
  *
  * @param extension - File extension, with no leading dot. `csv` today.
- * @param scope - `selected` when the file holds only the proposals the admin picked.
  * @returns A fresh name. Every call returns a different one.
  */
-export const exportFileName = ({
-  extension,
-  scope,
-}: {
-  extension: string;
-  scope: 'all' | 'selected';
-}) => {
-  const prefix = scope === 'selected' ? 'selected_' : '';
-  return `${prefix}proposals_export_${crypto.randomUUID()}_${Date.now()}.${extension}`;
-};
+export const exportFileName = (extension: string) =>
+  `proposals_export_${crypto.randomUUID()}_${Date.now()}.${extension}`;
