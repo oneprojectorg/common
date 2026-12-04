@@ -1,5 +1,9 @@
 import { type DbClient, db as defaultDb, eq } from '@op/db/client';
-import { accessRolePermissionsOnAccessZones, accessRoles } from '@op/db/schema';
+import {
+  type ProcessInstance,
+  accessRolePermissionsOnAccessZones,
+  accessRoles,
+} from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { checkPermission, permission } from 'access-zones';
 
@@ -28,6 +32,10 @@ export type DuplicateInstanceIncludeFlags = {
   reviewSettings: boolean;
   reviewRubric: boolean;
   roles: boolean;
+};
+
+type SourceWithPhases = Pick<ProcessInstance, 'instanceData' | 'processId'> & {
+  phases: PhaseInstanceData[];
 };
 
 export type DuplicateInstanceOptions = {
@@ -154,26 +162,27 @@ async function getPhaseFormsToCopy({
   source,
   include,
 }: {
-  source: Parameters<typeof resolvePhaseProposalTemplate>[0]['instance'];
+  source: SourceWithPhases;
   include: DuplicateInstanceIncludeFlags;
 }): Promise<PhaseFormOptions> {
   const phaseIds = source.phases
     .filter((phase) => phase.formSchemaId !== undefined)
     .map((phase) => phase.phaseId);
-  if (!include.proposalTemplate) {
-    return { phaseIds: new Set(phaseIds) };
-  }
 
+  const resolved = include.proposalTemplate
+    ? await Promise.all(
+        phaseIds.map((phaseId) =>
+          resolvePhaseProposalTemplate({ instance: source, phaseId }),
+        ),
+      )
+    : [];
   const templateByPhaseId = new Map<string, ProposalTemplateSchema>();
-  for (const phaseId of phaseIds) {
-    const resolved = await resolvePhaseProposalTemplate({
-      instance: source,
-      phaseId,
-    });
-    if (resolved) {
-      templateByPhaseId.set(phaseId, resolved.template);
+  resolved.forEach((form, index) => {
+    const phaseId = phaseIds[index];
+    if (form && phaseId) {
+      templateByPhaseId.set(phaseId, form.template);
     }
-  }
+  });
 
   return { phaseIds: new Set(phaseIds), templateByPhaseId };
 }

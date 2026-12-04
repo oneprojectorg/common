@@ -78,3 +78,35 @@ export const insertPhaseFormSchema = async ({
     schema: phase.proposalTemplate ?? template ?? DEFAULT_PROPOSAL_FORM,
   });
 };
+
+/** Gives each listed phase that collects proposals a form row. */
+export const insertPhaseFormSchemas = async ({
+  tx,
+  processInstanceId,
+  phases,
+  phaseIds,
+  templateByPhaseId,
+  instanceTemplate,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  phases: readonly PhaseInstanceData[];
+  phaseIds: ReadonlySet<string>;
+  // A form a phase starts with in place of the instance's.
+  templateByPhaseId?: ReadonlyMap<string, ProposalTemplateSchema>;
+  instanceTemplate: ProposalTemplateSchema | null;
+}): Promise<PhaseInstanceData[]> => {
+  const withForms: PhaseInstanceData[] = [];
+  for (const phase of phases) {
+    const formSchemaId = phaseIds.has(phase.phaseId)
+      ? await insertPhaseFormSchema({
+          tx,
+          processInstanceId,
+          phase,
+          template: templateByPhaseId?.get(phase.phaseId) ?? instanceTemplate,
+        })
+      : undefined;
+    withForms.push(formSchemaId ? { ...phase, formSchemaId } : phase);
+  }
+  return withForms;
+};
