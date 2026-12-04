@@ -48,11 +48,6 @@ import { SearchField } from '@/components/SearchField';
 
 import { CategoryFilterSelect } from './CategoryFilterSelect';
 import { focusIfFocusWasLost } from './ExportProposalsDialog';
-import {
-  getShownPickState,
-  setShownPicked,
-  togglePicked,
-} from './exportPickSelection';
 import { ALL_CATEGORIES } from './proposalFilterQuery';
 import { resolvePresentationFields } from './selection/proposalPresentation';
 import { SEARCH_DEBOUNCE_MS } from './useSearchParam';
@@ -68,6 +63,8 @@ interface ExportProposalsPickStepSuspenseProps {
   onBack: () => void;
   primaryAction: ReactNode;
 }
+
+type ShownPickState = 'all' | 'some' | 'none';
 
 const COLUMN_COUNT = 4;
 
@@ -339,3 +336,53 @@ const PickProposalRow = ({
     </TableRow>
   );
 };
+
+function getShownPickState({
+  shownIds,
+  pickedIds,
+}: {
+  shownIds: readonly string[];
+  pickedIds: ReadonlySet<string>;
+}): ShownPickState {
+  const pickedShownCount = shownIds.filter((id) => pickedIds.has(id)).length;
+  if (pickedShownCount === 0) {
+    return 'none';
+  }
+  return pickedShownCount === shownIds.length ? 'all' : 'some';
+}
+
+function setShownPicked({
+  shownIds,
+  pickedIds,
+  isPicked,
+}: {
+  shownIds: readonly string[];
+  pickedIds: ReadonlySet<string>;
+  isPicked: boolean;
+}): ReadonlySet<string> {
+  const next = new Set(pickedIds);
+  for (const id of shownIds) {
+    if (isPicked) {
+      next.add(id);
+    } else {
+      next.delete(id);
+    }
+  }
+  return next;
+}
+
+function togglePicked({
+  id,
+  pickedIds,
+}: {
+  id: string;
+  pickedIds: ReadonlySet<string>;
+}): ReadonlySet<string> {
+  const next = new Set(pickedIds);
+  if (next.has(id)) {
+    next.delete(id);
+  } else {
+    next.add(id);
+  }
+  return next;
+}
