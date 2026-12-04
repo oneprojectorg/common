@@ -61,6 +61,15 @@ export const Disabled: Story = {
   ),
 };
 
+export const Indeterminate: Story = {
+  render: () => (
+    <div className="flex items-center gap-2">
+      <Checkbox id="checkbox-indeterminate" indeterminate />
+      <Label htmlFor="checkbox-indeterminate">Select all shown</Label>
+    </div>
+  ),
+};
+
 export const Invalid: Story = {
   render: () => (
     <div className="flex items-center gap-2">
