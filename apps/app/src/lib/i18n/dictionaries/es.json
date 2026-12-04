@@ -2365,7 +2365,30 @@
       "reviewsStartedKeepAction": "Dejarla como está",
       "reviewsStartedChangeAction": "Cambiarla de todos modos",
       "reviewsUncheckedTitle": "Es posible que las revisiones ya hayan comenzado",
-      "reviewsUncheckedDescription": "No se pudo comprobar si alguien ya terminó una revisión. Si es así, los revisores conservan las propuestas que ya tienen; la nueva asignación se aplica a las propuestas que lleguen a esta fase a partir de ahora."
+      "reviewsUncheckedDescription": "No se pudo comprobar si alguien ya terminó una revisión. Si es así, los revisores conservan las propuestas que ya tienen; la nueva asignación se aplica a las propuestas que lleguen a esta fase a partir de ahora.",
+      "phaseReorder": {
+        "listLabel": "Fases, en orden",
+        "movableLabel": "Fases que puedes mover",
+        "unnamedPhase": "Fase sin título",
+        "handleLabel": "Mover {name}",
+        "instructions": "Para tomar una fase, pulsa Espacio o Intro. Muévela con las flechas y pulsa Espacio o Intro para soltarla, o Escape para cancelar.",
+        "pickedUp": "Tomaste {name}. Está en la posición {position} de {total}.",
+        "movedOver": "{name} pasó a la posición {position} de {total}.",
+        "cancelled": "Movimiento cancelado. {name} se queda donde estaba.",
+        "datesTitle": "Mover <phase>{name}</phase> cambia las fechas de las fases",
+        "datesDescription": "Las fases conservan su duración. Las fechas de inicio se ajustan al nuevo orden.",
+        "datesChangeTo": "cambia a",
+        "datesUnchanged": "{count, plural, one {# fase más conserva sus fechas.} other {# fases más conservan sus fechas.}}",
+        "keepOrder": "Mantener el orden actual",
+        "updateDates": "Actualizar fechas",
+        "saved": "Orden de las fases guardado",
+        "saving": "Guardando el nuevo orden…",
+        "savingInstructions": "Podrás volver a mover las fases cuando se guarde el nuevo orden.",
+        "acknowledge": "Entendido",
+        "blockedMissingTitle": "No se pueden reordenar las fases",
+        "blockedMissingBody": "Falta la fase actual. Primero mueve la decisión a una fase existente.",
+        "planStale": "Las fases cambiaron mientras decidías, así que ese movimiento no se aplicó. Inténtalo de nuevo."
+      }
     },
     "newProcessAction": "Nuevo proceso"
   },

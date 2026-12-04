@@ -55,6 +55,7 @@ interface SortableItemWrapperProps<T extends SortableItem> {
   getItemLabel?: (item: T) => string;
   renderDropIndicator?: (props: DropIndicatorProps<T>) => React.ReactNode;
   reducedMotion: boolean;
+  disabled: boolean;
 }
 
 function SortableItemWrapper<T extends SortableItem>({
@@ -66,6 +67,7 @@ function SortableItemWrapper<T extends SortableItem>({
   getItemLabel,
   renderDropIndicator,
   reducedMotion,
+  disabled,
 }: SortableItemWrapperProps<T>) {
   const {
     attributes,
@@ -79,6 +81,7 @@ function SortableItemWrapper<T extends SortableItem>({
   } = useSortable({
     id: String(item.id),
     transition: reducedMotion ? null : undefined,
+    disabled,
   });
 
   const style: React.CSSProperties = {
@@ -174,6 +177,8 @@ export function Sortable<T extends SortableItem>({
   getItemLabel,
   'aria-label': ariaLabel = 'Sortable list',
   renderDropIndicator,
+  accessibility,
+  disabled = false,
 }: SortableProps<T>) {
   const reducedMotion = usePrefersReducedMotion();
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
@@ -213,8 +218,10 @@ export function Sortable<T extends SortableItem>({
       const newIndex = items.findIndex(
         (item) => String(item.id) === String(over.id),
       );
-      const newItems = arrayMove(items, oldIndex, newIndex);
-      onChange(newItems);
+      const moved = items[oldIndex];
+      if (moved && newIndex !== -1) {
+        onChange(arrayMove(items, oldIndex, newIndex), moved);
+      }
     }
 
     setActiveId(null);
@@ -231,6 +238,7 @@ export function Sortable<T extends SortableItem>({
   return (
     <DndContext
       id={dndContextId}
+      accessibility={accessibility}
       sensors={sensors}
       collisionDetection={closestCenter}
       onDragStart={handleDragStart}
@@ -256,6 +264,7 @@ export function Sortable<T extends SortableItem>({
               getItemLabel={getItemLabel}
               renderDropIndicator={renderDropIndicator}
               reducedMotion={reducedMotion}
+              disabled={disabled}
             >
               {children}
             </SortableItemWrapper>
@@ -269,6 +278,8 @@ export function Sortable<T extends SortableItem>({
           // overlay re-scopes itself so the preview matches the in-list item.
           <DragOverlay
             className="sense"
+            // The z-50 overlay layer: a dialog opened by the drop mounts later and covers the preview.
+            zIndex={50}
             dropAnimation={reducedMotion ? null : undefined}
             transition={reducedMotion ? noOverlayTransition : undefined}
           >

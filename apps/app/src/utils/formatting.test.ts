@@ -100,10 +100,29 @@ describe('formatDate in the viewer zone', () => {
 describe('formatDateRange', () => {
   it('renders the same range in a western time zone as in UTC', () => {
     const range = () =>
-      formatDateRange(MIDNIGHT_EASTERN, '2026-08-28T04:00:00.000Z');
+      formatDateRange(MIDNIGHT_EASTERN, '2026-08-28T04:00:00.000Z').replace(
+        /\s+/g,
+        ' ',
+      );
 
-    expect(inTimeZone('UTC', range)).toBe('Jul 6 - Aug 28');
-    expect(inTimeZone('America/Los_Angeles', range)).toBe('Jul 6 - Aug 28');
+    expect(inTimeZone('UTC', range)).toBe('Jul 6 – Aug 28, 2026');
+    expect(inTimeZone('America/Los_Angeles', range)).toBe(
+      'Jul 6 – Aug 28, 2026',
+    );
+  });
+
+  it('adds the year once when both ends share it, and to both when not', () => {
+    const withYear = (start: string, end: string) =>
+      formatDateRange(start, end).replace(/\s+/g, ' ');
+
+    expect(withYear('2026-03-16', '2026-04-02')).toBe('Mar 16 – Apr 2, 2026');
+    expect(withYear('2026-12-28', '2027-01-04')).toBe(
+      'Dec 28, 2026 – Jan 4, 2027',
+    );
+  });
+
+  it('falls back to a single date instead of throwing on an unparseable end', () => {
+    expect(formatDateRange('2026-03-16', 'not a date')).toBe('Mar 16, 2026');
   });
 });
 

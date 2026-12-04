@@ -95,7 +95,7 @@ export function getPhaseKindRules(kind: AdminPhaseKind): PhaseRules {
   return getPresetRules(PRESET_BY_KIND[kind]);
 }
 
-function endsWithResults(phases: DecisionPhase[]): boolean {
+export function endsWithResults(phases: DecisionPhase[]): boolean {
   const last = phases.at(-1);
 
   return last !== undefined && getAdminPhaseKind(last) === 'Results';

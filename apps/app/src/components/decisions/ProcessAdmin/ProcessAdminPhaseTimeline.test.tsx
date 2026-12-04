@@ -13,6 +13,14 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useRouter: () => ({ prefetch: () => {}, push: () => {}, refresh: () => {} }),
   usePathname: () => '/',
 }));
+vi.mock('@op/api/client', () => ({
+  trpc: {
+    useUtils: () => ({
+      decision: { getDecisionBySlug: { invalidate: vi.fn() } },
+    }),
+    decision: { reorderPhases: { useMutation: () => ({ mutate: vi.fn() }) } },
+  },
+}));
 vi.mock('@/hooks/useForesight', () => ({
   useForesight: () => ({ elementRef: { current: null } }),
 }));
@@ -232,5 +240,36 @@ describe('ProcessAdminPhaseTimeline', () => {
     });
 
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('lets every phase move on a draft, whatever its current phase says', () => {
+    renderTimeline({
+      currentStateId: 'submit',
+      hasStarted: false,
+      isEditing: true,
+      phases: [submit, review, vote],
+      reorder: { instanceId: 'instance-1', isDraft: true },
+    });
+
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Move / })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Move Submit', 'Move Review', 'Move Vote']);
+  });
+
+  it('locks phases up to the current one on a live process', () => {
+    renderTimeline({
+      currentStateId: 'submit',
+      isEditing: true,
+      phases: [submit, review, vote],
+      reorder: { instanceId: 'instance-1', isDraft: false },
+    });
+
+    expect(
+      screen
+        .getAllByRole('button', { name: /^Move / })
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Move Review', 'Move Vote']);
   });
 });

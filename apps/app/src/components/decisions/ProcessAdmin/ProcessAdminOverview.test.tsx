@@ -160,6 +160,7 @@ vi.mock('@op/api/client', () => ({
       },
       updateDecisionInstance: { useMutation: updateInstance.useMutation },
       createPhase: { useMutation: createPhase.useMutation },
+      reorderPhases: { useMutation: () => ({ mutate: () => {} }) },
     },
     resources: {
       list: {
