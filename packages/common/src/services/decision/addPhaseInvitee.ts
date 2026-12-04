@@ -1,4 +1,4 @@
-import { and, db, eq } from '@op/db/client';
+import { db } from '@op/db/client';
 import { profileUsers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
@@ -62,16 +62,10 @@ export const addPhaseInvitee = async ({
     await lockPhaseInvitees({ tx, phaseProfileId });
 
     // Read under the lock: a concurrent add may have inserted the row.
-    const [existing] = await tx
-      .select({ id: profileUsers.id })
-      .from(profileUsers)
-      .where(
-        and(
-          eq(profileUsers.profileId, phaseProfileId),
-          eq(profileUsers.authUserId, authUserId),
-        ),
-      )
-      .limit(1);
+    const existing = await tx.query.profileUsers.findFirst({
+      where: { profileId: phaseProfileId, authUserId },
+      columns: { id: true },
+    });
     const member =
       existing ??
       (

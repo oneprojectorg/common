@@ -6,7 +6,7 @@ import {
   ensureReadOnlyDecisionInvites,
   sendDecisionInvites,
 } from './decisionInvites';
-import { assertPhaseInviteeAdmin } from './phaseInvitees';
+import { assertPhaseInviteeAdmin, readPhaseInvitees } from './phaseInvitees';
 
 /**
  * Sends a phase invitee the email of their pending decision invite again. A
@@ -33,33 +33,20 @@ export const resendPhaseInvite = async ({
     throw new ConflictError('Invites are sent when the decision is published');
   }
 
-  const member = await db.query.profileUsers.findFirst({
-    where: { id: profileUserId, profileId: phaseProfileId },
-    columns: { authUserId: true },
+  const [invitee] = await readPhaseInvitees({
+    phaseProfileId,
+    decisionProfileId,
+    profileUserId,
   });
-  if (!member) {
+  if (!invitee) {
     throw new NotFoundError('Phase invitee', profileUserId);
   }
-
-  const [account, decisionMember] = await Promise.all([
-    // The invite is keyed on the account's email; profile_users.email is a
-    // copy that is never synced.
-    db.query.users.findFirst({
-      where: { authUserId: member.authUserId },
-      columns: { email: true },
-    }),
-    db.query.profileUsers.findFirst({
-      where: { profileId: decisionProfileId, authUserId: member.authUserId },
-      columns: { id: true },
-    }),
-  ]);
-  if (!account?.email) {
-    throw new NotFoundError('Phase invitee', profileUserId);
-  }
-  if (decisionMember) {
+  if (invitee.status === 'joined') {
     throw new ConflictError('This person has already joined the decision');
   }
-  const email = account.email.toLowerCase();
+  // The account's email, which the invite is keyed on; profile_users.email is
+  // a copy that is never synced.
+  const email = invitee.email.toLowerCase();
 
   const invite = await db.query.profileInvites.findFirst({
     where: {

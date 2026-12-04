@@ -49,7 +49,6 @@ export const declineProfileInvite = async ({
   }
 
   const removed = await db.transaction(async (tx) => {
-    // Hard-delete the invite
     const [deleted] = await tx
       .delete(profileInvites)
       .where(
@@ -66,16 +65,10 @@ export const declineProfileInvite = async ({
     }
 
     // A member can hold a stale pending invite, see acceptProfileInvite.
-    const [decisionMember] = await tx
-      .select({ id: profileUsers.id })
-      .from(profileUsers)
-      .where(
-        and(
-          eq(profileUsers.profileId, invite.profileId),
-          eq(profileUsers.authUserId, user.id),
-        ),
-      )
-      .limit(1);
+    const decisionMember = await tx.query.profileUsers.findFirst({
+      where: { profileId: invite.profileId, authUserId: user.id },
+      columns: { id: true },
+    });
     if (decisionMember) {
       return [];
     }
