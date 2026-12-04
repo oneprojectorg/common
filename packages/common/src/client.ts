@@ -37,6 +37,7 @@ export {
   allowsComments,
   areCommentsAllowed,
   canEditProposals,
+  collectsProposals,
   getPhaseReviewSettings,
   getPreviousReviewPhases,
   getResultsDisplay,

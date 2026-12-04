@@ -26,7 +26,7 @@ export function ProcessAdminLaunchButton(props: LaunchButtonProps) {
         default: () => <LaunchTrigger hint={t('launchCheckError')} />,
       }}
     >
-      <Suspense fallback={<LaunchTrigger hint={null} isPending />}>
+      <Suspense fallback={<LaunchTrigger hint={null} />}>
         <LaunchButtonSuspense {...props} />
       </Suspense>
     </APIErrorBoundary>
@@ -49,7 +49,10 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
 
   return (
     <>
-      <LaunchTrigger hint={hint} onLaunch={() => setIsDialogOpen(true)} />
+      <LaunchTrigger
+        hint={hint}
+        onLaunch={hint === null ? () => setIsDialogOpen(true) : undefined}
+      />
       <ProcessAdminLaunchDialog
         slug={slug}
         instanceId={instance.id}
@@ -64,16 +67,13 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
 // Focusable while disabled, so the tooltip stays reachable by hover and keyboard.
 function LaunchTrigger({
   hint,
-  isPending = false,
   onLaunch,
 }: {
   hint: string | null;
-  isPending?: boolean;
   onLaunch?: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const hintId = useId();
-  const isHeld = hint !== null || isPending;
 
   return (
     <>
@@ -81,7 +81,7 @@ function LaunchTrigger({
         <TooltipTrigger
           render={
             <Button
-              disabled={isHeld}
+              disabled={onLaunch === undefined}
               focusableWhenDisabled
               aria-describedby={hint === null ? undefined : hintId}
               className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"

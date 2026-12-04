@@ -3,10 +3,9 @@
 import type { PhaseRules } from '@op/api/encoders';
 import {
   canEditProposals,
+  collectsProposals,
   hasOpenReviews,
-  isDevelopPhase,
   isReviewPhase,
-  isSubmitPhase,
   resolveReviewSettings,
 } from '@op/common/client';
 import {
@@ -141,7 +140,7 @@ export function PhaseOptionsCard({
 function getPhaseOptions(rules: PhaseRules): PhaseOption[] {
   const phase = { rules };
   const options: PhaseOption[] = [];
-  if (isSubmitPhase(phase) || isDevelopPhase(phase)) {
+  if (collectsProposals(phase)) {
     options.push('privateSubmissions', 'editAfterSubmitting');
   }
   if (isReviewPhase(phase)) {

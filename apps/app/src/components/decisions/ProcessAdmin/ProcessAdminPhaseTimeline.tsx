@@ -45,14 +45,10 @@ export function ProcessAdminPhaseTimeline({
   );
   const proposalForms = usePhaseProposalForms({
     processInstanceId,
-    phases: phases.filter(
-      (_, index) =>
-        getPhaseState({
-          index,
-          currentIndex: savedCurrentIndex,
-          hasStarted,
-        }) === 'upcoming',
-    ),
+    phases:
+      hasStarted && savedCurrentIndex >= 0
+        ? phases.slice(savedCurrentIndex + 1)
+        : phases,
   });
 
   // A card's state depends on its position, and the rail shows unsaved orders.

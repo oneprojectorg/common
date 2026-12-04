@@ -4,7 +4,7 @@ import { formSchemas } from '@op/db/schema';
 import { CommonError } from '../../utils';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
-import { isDevelopPhase, isSubmitPhase } from './utils/phaseSettings';
+import { collectsProposals } from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
 const PHASE_FORM_SCHEMA_NAME = 'Proposal';
@@ -67,10 +67,7 @@ export const insertCollectingPhaseForm = async ({
   phase: Pick<PhaseInstanceData, 'rules' | 'proposalTemplate' | 'formSchemaId'>;
   template: ProposalTemplateSchema | null;
 }): Promise<string | undefined> => {
-  if (
-    phase.formSchemaId !== undefined ||
-    !(isSubmitPhase(phase) || isDevelopPhase(phase))
-  ) {
+  if (phase.formSchemaId !== undefined || !collectsProposals(phase)) {
     return undefined;
   }
 

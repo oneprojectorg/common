@@ -8,7 +8,6 @@ import type { ProcessInstance } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
-import { Skeleton } from '@op/sense/Skeleton';
 import { useRouter } from 'next/navigation';
 import {
   Suspense,
@@ -38,7 +37,10 @@ import { ProcessAdminAddPhaseMenu } from './ProcessAdminAddPhaseMenu';
 import { ProcessAdminBanner } from './ProcessAdminBanner';
 import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
-import { ProcessAdminOverviewSkeleton } from './ProcessAdminOverviewSkeleton';
+import {
+  PhaseTimelineSkeleton,
+  ProcessAdminOverviewSkeleton,
+} from './ProcessAdminOverviewSkeleton';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
 import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
 import { ProcessAdminTitle } from './ProcessAdminTitle';
@@ -387,13 +389,4 @@ function useRefreshWhenOpenInputsChange(instance: ProcessInstance) {
     renderedInputs.current = openInputs;
     router.refresh();
   }, [openInputs, router]);
-}
-
-function PhaseTimelineSkeleton() {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-4">
-      <Skeleton className="h-20 w-full rounded-lg" />
-      <Skeleton className="h-20 w-full rounded-lg" />
-    </div>
-  );
 }

@@ -2,8 +2,7 @@ import { trpc } from '@op/api/client';
 import type { DecisionPhase } from '@op/api/encoders';
 import {
   type ProposalTemplateSchema,
-  isDevelopPhase,
-  isSubmitPhase,
+  collectsProposals,
 } from '@op/common/client';
 
 /**
@@ -17,9 +16,7 @@ export function usePhaseProposalForms({
   processInstanceId: string;
   phases: ReadonlyArray<Pick<DecisionPhase, 'phaseId' | 'rules'>>;
 }): ReadonlyMap<string, ProposalTemplateSchema | undefined> {
-  const collecting = phases.filter(
-    (phase) => isSubmitPhase(phase) || isDevelopPhase(phase),
-  );
+  const collecting = phases.filter(collectsProposals);
   const [results] = trpc.useSuspenseQueries((t) =>
     collecting.map(({ phaseId }) =>
       t.decision.getPhaseFormSchemas({

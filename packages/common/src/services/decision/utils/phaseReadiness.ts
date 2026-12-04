@@ -1,6 +1,6 @@
 import type { PhaseRules } from '../schemas/types';
 import type { ProposalTemplateSchema } from '../types';
-import { isDevelopPhase, isReviewPhase, isSubmitPhase } from './phaseSettings';
+import { collectsProposals, isReviewPhase } from './phaseSettings';
 import { isProposalFormValid } from './proposalFormValidity';
 
 type FieldsTemplate = { properties?: Record<string, unknown> } | undefined;
@@ -34,10 +34,7 @@ export function isPhaseReady({
     return false;
   }
 
-  if (
-    (isSubmitPhase(phase) || isDevelopPhase(phase)) &&
-    !isProposalFormValid(proposalForm)
-  ) {
+  if (collectsProposals(phase) && !isProposalFormValid(proposalForm)) {
     return false;
   }
 
