@@ -6,14 +6,19 @@ import { checkPermission, permission } from 'access-zones';
 import { CommonError, NotFoundError, UnauthorizedError } from '../../utils';
 import { getProfileAccessRolesWithOrgFallback } from '../access';
 import { assertProfileAccess, assertUserByAuthId } from '../assert';
-import { createDecisionInstance } from './createInstanceFromTemplate';
+import {
+  type PhaseFormOptions,
+  createDecisionInstance,
+} from './createInstanceFromTemplate';
 import { resolvePhases } from './instancePhases';
+import { resolvePhaseProposalTemplate } from './resolveProposalTemplate';
 import type {
   DecisionInstanceData,
   InstanceOverview,
   PhaseInstanceData,
 } from './schemas/instanceData';
 import type { ProcessConfig } from './schemas/types';
+import type { ProposalTemplateSchema } from './types';
 
 export type DuplicateInstanceIncludeFlags = {
   processSettings: boolean;
@@ -115,6 +120,10 @@ export const duplicateInstance = async ({
 
   // Delegate core creation (profile, instance, default roles, profile user)
   const profile = await createDecisionInstance({
+    phaseForms: await getPhaseFormsToCopy({
+      source: { ...sourceInstance, phases: source.phases },
+      include,
+    }),
     processId: sourceInstance.processId,
     name,
     description: sourceInstance.description ?? undefined,
@@ -136,6 +145,38 @@ export const duplicateInstance = async ({
 
   return profile;
 };
+
+/**
+ * A source phase with a form row gets a row of its own in the copy, never the
+ * source's: an edit to one would change the other's proposals.
+ */
+async function getPhaseFormsToCopy({
+  source,
+  include,
+}: {
+  source: Parameters<typeof resolvePhaseProposalTemplate>[0]['instance'];
+  include: DuplicateInstanceIncludeFlags;
+}): Promise<PhaseFormOptions> {
+  const phaseIds = source.phases
+    .filter((phase) => phase.formSchemaId !== undefined)
+    .map((phase) => phase.phaseId);
+  if (!include.proposalTemplate) {
+    return { phaseIds: new Set(phaseIds) };
+  }
+
+  const templateByPhaseId = new Map<string, ProposalTemplateSchema>();
+  for (const phaseId of phaseIds) {
+    const resolved = await resolvePhaseProposalTemplate({
+      instance: source,
+      phaseId,
+    });
+    if (resolved) {
+      templateByPhaseId.set(phaseId, resolved.template);
+    }
+  }
+
+  return { phaseIds: new Set(phaseIds), templateByPhaseId };
+}
 
 /** Category-related config keys */
 const CATEGORY_KEYS = [

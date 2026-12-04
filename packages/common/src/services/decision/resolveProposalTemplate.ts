@@ -174,7 +174,8 @@ const asProposalTemplate = (schema: unknown): ProposalTemplateSchema => {
   return schema;
 };
 
-async function resolveInstanceTemplate({
+/** The instance's own proposal template, else its process's. */
+export async function resolveInstanceTemplate({
   instanceData,
   processId,
 }: {

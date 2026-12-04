@@ -32,5 +32,6 @@ export const createInstance = async ({
     processId: null,
     instanceData,
     name: draft.name,
+    phaseForms: {},
   });
 };

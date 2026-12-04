@@ -12,10 +12,15 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
+  entrySchema,
+  instanceTemplate,
+} from '../../../test/helpers/formSchemaTestUtils';
+import {
   createUnauthenticatedCaller,
   expectNoProfileNamed,
   listPhaseIds,
   loadBlobPhases,
+  loadInstanceData,
   loadInstancePhases,
   loadPhaseRows,
   loadTransitionLinks,
@@ -487,6 +492,144 @@ describe.concurrent('createPhase', () => {
     expect(await loadBlobPhases(instanceId)).toEqual(blobPhases);
   });
 
+  describe('form row', () => {
+    it('gives a phase that collects proposals a row holding its own template', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { testData, instanceId, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+
+      const added = await adminCaller.decision.createPhase({
+        instanceId,
+        name: 'Submissions',
+        sortOrder: 2,
+        data: {
+          rules: { proposals: { submit: true } },
+          proposalTemplate: entrySchema,
+        },
+      });
+      testData.trackProfileForCleanup(added.profileId);
+
+      const [row] = await loadFormRows(instanceId);
+      expect(row).toMatchObject({ name: 'Proposal', schema: entrySchema });
+      expect(await loadPhaseData(added.id)).toMatchObject({
+        formSchemaId: row?.id,
+      });
+    });
+
+    it("gives a develop phase with no template a row holding the decision's template", async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { testData, instanceId, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      const { instanceData } = await loadInstanceData(instanceId);
+      await db
+        .update(processInstances)
+        .set({
+          instanceData: { ...instanceData, proposalTemplate: instanceTemplate },
+        })
+        .where(eq(processInstances.id, instanceId));
+
+      const added = await adminCaller.decision.createPhase({
+        instanceId,
+        name: 'Develop',
+        sortOrder: 2,
+        data: { rules: { proposals: { develop: true } } },
+      });
+      testData.trackProfileForCleanup(added.profileId);
+
+      const [row] = await loadFormRows(instanceId);
+      expect(row?.schema).toEqual(instanceTemplate);
+      expect(await loadPhaseData(added.id)).toMatchObject({
+        formSchemaId: row?.id,
+      });
+    });
+
+    it('gives a phase that collects no proposals no row', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { testData, instanceId, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+
+      const added = await adminCaller.decision.createPhase({
+        instanceId,
+        name: 'Vote',
+        sortOrder: 2,
+        data: { rules: { voting: { submit: true } } },
+      });
+      testData.trackProfileForCleanup(added.profileId);
+
+      expect(await loadFormRows(instanceId)).toEqual([]);
+      expect(await loadPhaseData(added.id)).not.toHaveProperty('formSchemaId');
+    });
+
+    it('gives a phase added to a launched decision a row', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { testData, instanceId, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      await adminCaller.decision.updateDecisionInstance({
+        instanceId,
+        status: ProcessStatus.PUBLISHED,
+      });
+
+      const added = await adminCaller.decision.createPhase({
+        instanceId,
+        name: 'Late submissions',
+        sortOrder: 2,
+        data: { rules: { proposals: { submit: true } } },
+      });
+      testData.trackProfileForCleanup(added.profileId);
+
+      const [row] = await loadFormRows(instanceId);
+      expect(await loadPhaseData(added.id)).toMatchObject({
+        formSchemaId: row?.id,
+      });
+    });
+
+    it('converts blob phases without rows and gives only the added phase one', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { testData, instanceId, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+      );
+      await testData.removePhaseRows(instanceId);
+
+      const added = await adminCaller.decision.createPhase({
+        instanceId,
+        name: 'Added',
+        sortOrder: 2,
+        data: { rules: { proposals: { submit: true } } },
+      });
+      testData.trackProfileForCleanup(added.profileId);
+
+      const [row, ...others] = await loadFormRows(instanceId);
+      expect(others).toEqual([]);
+      const rows = await loadPhaseRows(instanceId);
+      expect(
+        rows.map(({ id, data }) => [id === added.id, data.formSchemaId]),
+      ).toEqual([
+        [false, undefined],
+        [false, undefined],
+        [true, row?.id],
+      ]);
+    });
+  });
+
   it('refuses a phase after a date-advanced phase with no end date and writes nothing', async ({
     task,
     onTestFinished,
@@ -702,3 +845,14 @@ const expectRejectedAndNothingWritten = async (
 
   await expectNoProfileNamed(name);
 };
+
+const loadFormRows = (processInstanceId: string) =>
+  db.query.formSchemas.findMany({ where: { processInstanceId } });
+
+const loadPhaseData = async (phaseId: string) =>
+  (
+    await db.query.processPhases.findFirst({
+      where: { id: phaseId },
+      columns: { data: true },
+    })
+  )?.data;

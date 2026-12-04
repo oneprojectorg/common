@@ -26,6 +26,7 @@ export * from './createPhase';
 export * from './deletePhase';
 export * from './reorderPhases';
 export * from './updatePhase';
+export { DEFAULT_PROPOSAL_FORM } from './phaseFormSchemas';
 
 // Instance management
 export * from './createInstanceFromTemplate';

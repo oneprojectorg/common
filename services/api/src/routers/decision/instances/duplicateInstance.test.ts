@@ -1,4 +1,8 @@
-import { type DecisionInstanceData, simpleVoting } from '@op/common';
+import {
+  DEFAULT_PROPOSAL_FORM,
+  type DecisionInstanceData,
+  simpleVoting,
+} from '@op/common';
 import type { DecisionSchemaDefinition, PhaseDefinition } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq, sql } from '@op/db/client';
@@ -11,6 +15,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
+import { entrySchema } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
@@ -201,6 +206,98 @@ describe.concurrent('duplicateInstance', () => {
     for (const row of duplicateRows) {
       expect(sourceProfileIds).not.toContain(row.profileId);
     }
+  });
+
+  describe('form rows', () => {
+    const setupSourceWithForm = async (
+      task: { id: string },
+      onTestFinished: Parameters<typeof createWizardDraft>[1],
+    ) => {
+      const draft = await createWizardDraft(task, onTestFinished);
+      const [phase] = await loadPhaseRows(draft.created.processInstance.id);
+      const formSchemaId = phase?.data.formSchemaId;
+      if (!phase || !formSchemaId) {
+        throw new Error('The wizard draft phase has no form row');
+      }
+      await draft.caller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { formSchemas: [{ id: formSchemaId, schema: entrySchema }] },
+      });
+      return { ...draft, formSchemaId };
+    };
+
+    it("copies the source phase's form into a row of its own", async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { created, caller, testData, formSchemaId } =
+        await setupSourceWithForm(task, onTestFinished);
+
+      const duplicate = await caller.decision.duplicateInstance({
+        instanceId: created.processInstance.id,
+        name: `Duplicate of ${created.name}`,
+        include: ALL_INCLUDED,
+      });
+      testData.trackProfileForCleanup(duplicate.id);
+
+      const [row] = await loadPhaseRows(duplicate.processInstance.id);
+      const copyFormId = row?.data.formSchemaId;
+      expect(copyFormId).toBeDefined();
+      expect(copyFormId).not.toBe(formSchemaId);
+      const copyForm = await db.query.formSchemas.findFirst({
+        where: { id: copyFormId },
+      });
+      expect(copyForm).toMatchObject({
+        processInstanceId: duplicate.processInstance.id,
+        schema: entrySchema,
+      });
+    });
+
+    it('starts the copy from the default form when the proposal template is not included', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { created, caller, testData, formSchemaId } =
+        await setupSourceWithForm(task, onTestFinished);
+
+      const duplicate = await caller.decision.duplicateInstance({
+        instanceId: created.processInstance.id,
+        name: `Duplicate of ${created.name}`,
+        include: { ...ALL_INCLUDED, proposalTemplate: false },
+      });
+      testData.trackProfileForCleanup(duplicate.id);
+
+      const [row] = await loadPhaseRows(duplicate.processInstance.id);
+      expect(row?.data.formSchemaId).not.toBe(formSchemaId);
+      const copyForm = await db.query.formSchemas.findFirst({
+        where: { id: row?.data.formSchemaId },
+      });
+      expect(copyForm?.schema).toEqual(DEFAULT_PROPOSAL_FORM);
+    });
+
+    it('gives no row to a copy of a source whose phases have none', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const { result: source, caller } = await createSourceInstance(
+        testData,
+        task.id,
+      );
+
+      const duplicate = await caller.decision.duplicateInstance({
+        instanceId: source.processInstance.id,
+        name: `Duplicate of ${source.name}`,
+        include: ALL_INCLUDED,
+      });
+      testData.trackProfileForCleanup(duplicate.id);
+
+      expect(
+        await db.query.formSchemas.findMany({
+          where: { processInstanceId: duplicate.processInstance.id },
+        }),
+      ).toEqual([]);
+    });
   });
 
   it('refuses a legacy source whose phases cannot be minted before writing anything', async ({

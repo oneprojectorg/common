@@ -15,9 +15,12 @@ import { invalidateProfileUserAccessCache } from '../access';
 import { assertUserByAuthId } from '../assert';
 import { createDefaultDecisionRoles } from './decisionRoles';
 import { getTemplate } from './getTemplate';
+import { insertPhaseFormSchema } from './phaseFormSchemas';
 import { reconcilePhases } from './phaseHelpers';
+import { resolveInstanceTemplate } from './resolveProposalTemplate';
 import type { DecisionInstanceData } from './schemas/instanceData';
 import { createInstanceDataFromTemplate } from './schemas/instanceData';
+import type { ProposalTemplateSchema } from './types';
 
 export type CreateDecisionInstanceOptions = {
   processId: string | null;
@@ -31,6 +34,15 @@ export type CreateDecisionInstanceOptions = {
   creatorEmail: string;
   /** Defaults to DRAFT */
   status?: ProcessStatus;
+  /** Omitted, no phase gets a form row: the legacy builder edits the instance's template. */
+  phaseForms?: PhaseFormOptions;
+};
+
+export type PhaseFormOptions = {
+  /** Phases that get a form row when they collect proposals; all when omitted. */
+  phaseIds?: ReadonlySet<string>;
+  /** A form a phase starts with in place of the instance's. */
+  templateByPhaseId?: ReadonlyMap<string, ProposalTemplateSchema>;
 };
 
 export const createDecisionInstance = async ({
@@ -43,7 +55,12 @@ export const createDecisionInstance = async ({
   creatorAuthUserId,
   creatorEmail,
   status = ProcessStatus.DRAFT,
+  phaseForms,
 }: CreateDecisionInstanceOptions) => {
+  const instanceTemplate = phaseForms
+    ? await resolveInstanceTemplate({ instanceData, processId })
+    : null;
+
   const instanceProfileId = await db.transaction(async (tx) => {
     // Create a DECISION profile for the instance
     const slug = `decision-${randomUUID()}`;
@@ -87,6 +104,19 @@ export const createDecisionInstance = async ({
       processInstanceId: newInstance.id,
       existing: [],
       phases: instanceData.phases,
+      createForm:
+        phaseForms &&
+        ((phase) =>
+          phaseForms.phaseIds && !phaseForms.phaseIds.has(phase.phaseId)
+            ? Promise.resolve(undefined)
+            : insertPhaseFormSchema({
+                tx,
+                processInstanceId: newInstance.id,
+                phase,
+                template:
+                  phaseForms.templateByPhaseId?.get(phase.phaseId) ??
+                  instanceTemplate,
+              })),
     });
 
     const { admin: adminRole } = await createDefaultDecisionRoles({

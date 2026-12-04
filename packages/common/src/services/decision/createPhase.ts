@@ -3,6 +3,7 @@ import type { ProcessPhase, Profile } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import { CommonError, NotFoundError } from '../../utils';
+import { insertPhaseFormSchema } from './phaseFormSchemas';
 import {
   type PhaseData,
   assertDecisionAdmin,
@@ -11,6 +12,7 @@ import {
   insertPhase,
 } from './phaseHelpers';
 import { writePhasesWithLock } from './phaseWrites';
+import { resolveInstanceTemplate } from './resolveProposalTemplate';
 
 export const createPhase = async ({
   user,
@@ -27,7 +29,7 @@ export const createPhase = async ({
 }): Promise<{ phase: ProcessPhase; profile: Profile }> => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
-    columns: { profileId: true },
+    columns: { profileId: true, instanceData: true, processId: true },
   });
 
   if (!instance) {
@@ -40,16 +42,26 @@ export const createPhase = async ({
   assertPhaseSchemasCompile(phaseData);
   assertPhaseSettings({ data: phaseData, phaseLabel: name });
 
+  const instanceTemplate = await resolveInstanceTemplate(instance);
+
   const { result: created, phases } = await writePhasesWithLock({
     processInstanceId,
-    write: (tx) =>
-      insertPhase({
+    write: async (tx) => {
+      const formSchemaId = await insertPhaseFormSchema({
+        tx,
+        processInstanceId,
+        phase: phaseData,
+        template: instanceTemplate,
+      });
+
+      return insertPhase({
         tx,
         processInstanceId,
         name,
         sortOrder,
-        data: phaseData,
-      }),
+        data: formSchemaId ? { ...phaseData, formSchemaId } : phaseData,
+      });
+    },
   });
   const placed = phases.find(({ id }) => id === created.phase.id);
   if (!placed) {

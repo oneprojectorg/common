@@ -332,11 +332,14 @@ export const reconcilePhases = async ({
   processInstanceId,
   existing,
   phases,
+  createForm,
 }: {
   tx: TransactionType;
   processInstanceId: string;
   existing: ProcessPhaseWithProfile[];
   phases: readonly PhaseInstanceData[];
+  // Creates a new phase's form row; omitted, new phases get none.
+  createForm?: (phase: PhaseInstanceData) => Promise<string | undefined>;
 }): Promise<ProcessPhaseWithProfile[]> => {
   assertPhaseCountFits(phases.length);
   assertPhasesCanBeMinted(phases);
@@ -353,18 +356,20 @@ export const reconcilePhases = async ({
     const name = getPhaseProfileName(phase);
 
     if (!current) {
+      const formSchemaId = await createForm?.(phase);
+      const rowData = formSchemaId ? { ...data, formSchemaId } : data;
       const inserted = await insertPhase({
         tx,
         processInstanceId,
         name,
         sortOrder,
-        data,
+        data: rowData,
       });
       rows.push({
         id: inserted.phase.id,
         profileId: inserted.profile.id,
         sortOrder,
-        data,
+        data: rowData,
         name: inserted.profile.name,
         slug: inserted.profile.slug,
       });
