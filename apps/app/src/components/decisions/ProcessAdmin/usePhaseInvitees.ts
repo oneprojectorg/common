@@ -68,11 +68,7 @@ export function usePhaseInviteOnly({
   };
 }
 
-/**
- * The invitees of a saved phase and the writes to its list. Suspends on the list. `phaseId` is the phase's row id.
- *
- * The list and every write that changes it share realtime channels, which refresh the list after a write.
- */
+/** The invitees of a saved phase and the writes to its list. Suspends on the list. `phaseId` is the phase's row id. */
 export function usePhaseInvitees(phaseId: string) {
   const t = useTranslations('decisions.processAdmin');
   const utils = trpc.useUtils();
@@ -83,10 +79,6 @@ export function usePhaseInvitees(phaseId: string) {
       { phaseId },
       (current) => current && { ...current, items: change(current.items) },
     );
-  const reportFailure = (message: string, error: unknown) => {
-    logger.error(message, { error });
-    toast.error(t('saveError'));
-  };
 
   const add = trpc.decision.addPhaseInvitee.useMutation({
     // Shown before the channel refresh lands, so the picker stops offering the address at once.
@@ -118,10 +110,16 @@ export function usePhaseInvitees(phaseId: string) {
           (invitee) => invitee.profileUserId !== removed.profileUserId,
         ),
       ),
-    onError: (error) => reportFailure('Phase invitee removal failed', error),
+    onError: (error) => {
+      logger.error('Phase invitee removal failed', { error });
+      toast.error(t('saveError'));
+    },
   });
   const copy = trpc.decision.copyPhaseInvitees.useMutation({
-    onError: (error) => reportFailure('Phase invitee copy failed', error),
+    onError: (error) => {
+      logger.error('Phase invitee copy failed', { error });
+      toast.error(t('saveError'));
+    },
   });
 
   return {
@@ -144,7 +142,16 @@ export function usePhaseInvitees(phaseId: string) {
   };
 }
 
-/** How many invitees each phase has, in the order given. Suspends on every list. Takes phase row ids. */
+/** How many invitees a saved phase has. Suspends on the list it shares with {@link usePhaseInvitees}. */
+export function usePhaseInviteeCount(phaseId: string): number {
+  const [{ items }] = trpc.decision.listPhaseInvitees.useSuspenseQuery({
+    phaseId,
+  });
+
+  return items.length;
+}
+
+/** How many invitees each phase has, in the order given. Takes phase row ids. */
 export function usePhaseInviteeCounts(phaseIds: string[]): number[] {
   const [lists] = trpc.useSuspenseQueries((queries) =>
     phaseIds.map((phaseId) => queries.decision.listPhaseInvitees({ phaseId })),
