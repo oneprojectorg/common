@@ -50,6 +50,7 @@ import { ProfileAvatar } from '@/components/ProfileAvatar';
 
 import { AdminEmptyState } from './AdminEmptyState';
 import {
+  FOCUSABLE_DISABLED_CLASS,
   PhaseCopyInviteesDialog,
   PhaseInviteDialog,
 } from './PhaseInviteDialogs';
@@ -294,7 +295,8 @@ function PhaseInviteeActionsSuspense({
           copyFrom({
             sourcePhaseId: source.id,
             onSuccess: ({ addedCount }) => {
-              setDialog(null);
+              // The admin may have closed this dialog and opened the other one since.
+              setDialog((current) => (current === 'copy' ? null : current));
               onStatus(
                 t.rich('inviteesCopiedStatus', {
                   count: addedCount,
@@ -314,10 +316,6 @@ const STATUS_BADGE_VARIANT = {
   invited: 'inactive',
   joined: 'in-progress',
 } as const satisfies Record<PhaseInvitee['status'], string>;
-
-/** How a button looks when it is disabled but can still hold focus. */
-const FOCUSABLE_DISABLED_CLASS =
-  'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
 
 const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
 
