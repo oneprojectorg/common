@@ -411,7 +411,7 @@ describe.concurrent('completeEndedDecisions', () => {
     await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
   });
 
-  it('given a completed decision that loses an earlier phase, then it stays completed', async ({
+  it('given a completed decision, deleting an earlier phase is refused and it stays completed', async ({
     task,
     onTestFinished,
   }) => {
@@ -438,12 +438,16 @@ describe.concurrent('completeEndedDecisions', () => {
     if (!initialRow) {
       throw new Error(`Initial phase row not found on instance ${instanceId}`);
     }
-    await deletePhase({ user: setup.user, phaseId: initialRow.id });
+    // Every phase of a completed decision has started, and started phases
+    // are locked against structure changes.
+    await expect(
+      deletePhase({ user: setup.user, phaseId: initialRow.id }),
+    ).rejects.toThrow(ValidationError);
 
     await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
   });
 
-  it('given a completed decision reordered so another phase is last, then it reverts to published', async ({
+  it('given a completed decision, reordering its phases is refused and it stays completed', async ({
     task,
     onTestFinished,
   }) => {
@@ -471,13 +475,18 @@ describe.concurrent('completeEndedDecisions', () => {
     if (!initialRow || !finalRow) {
       throw new Error(`Phase rows not found on instance ${instanceId}`);
     }
-    await reorderPhases({
-      user: setup.user,
-      processInstanceId: instanceId,
-      phases: [{ phaseId: finalRow.id }, { phaseId: initialRow.id }],
-    });
+    // Every phase of a completed decision has started, and started phases
+    // are locked against structure changes, so the last phase cannot change
+    // this way (an end-date move is the path that reverts completion).
+    await expect(
+      reorderPhases({
+        user: setup.user,
+        processInstanceId: instanceId,
+        phases: [{ phaseId: finalRow.id }, { phaseId: initialRow.id }],
+      }),
+    ).rejects.toThrow(ValidationError);
 
-    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.PUBLISHED);
+    await expect(readStatus(instanceId)).resolves.toBe(ProcessStatus.COMPLETED);
   });
 
   it('given a sweep run with an older now, then the completion stamps updatedAt at write time', async ({
