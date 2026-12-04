@@ -2,16 +2,23 @@ import {
   Channels,
   type PhaseData,
   type ProposalTemplateSchema,
+  buildCategorySchema,
 } from '@op/common';
 import {
   TestDecisionsDataManager,
   dateAdvancementSchema,
 } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
-import { ProcessStatus, ProposalStatus, processPhases } from '@op/db/schema';
+import { db, eq, ilike } from '@op/db/client';
+import {
+  ProcessStatus,
+  ProposalStatus,
+  processPhases,
+  taxonomyTerms,
+} from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
+import { seedProposalTaxonomy } from '../../../test/helpers/categoryTestUtils';
 import {
   entrySchema,
   insertFormSchema,
@@ -237,6 +244,74 @@ describe.concurrent('updatePhase', () => {
       name: PHASE_NAME,
       data: { description: 'Pitch an idea' },
     });
+  });
+
+  it('creates a taxonomy term for each category the phase form offers', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { adminCaller, initial } = await setupDecision(task, onTestFinished);
+    const label = await createCategoryLabel(onTestFinished);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: initial.id,
+      data: { formSchemas: [{ schema: categoryForm(label) }] },
+    });
+
+    expect(await countTerms(label)).toBe(1);
+  });
+
+  it('creates no second term for a category label that already has one', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { adminCaller, initial } = await setupDecision(task, onTestFinished);
+    const label = await createCategoryLabel(onTestFinished);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: initial.id,
+      data: { formSchemas: [{ schema: categoryForm(label) }] },
+    });
+    await adminCaller.decision.updatePhase({
+      phaseId: initial.id,
+      data: {
+        formSchemas: [
+          {
+            id: await loadFormSchemaId(initial.id),
+            schema: categoryForm(` ${label.toUpperCase()} `),
+          },
+        ],
+      },
+    });
+
+    expect(await countTerms(label)).toBe(1);
+  });
+
+  it('creates no term for choices outside a category field', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { adminCaller, initial } = await setupDecision(task, onTestFinished);
+    const label = await createCategoryLabel(onTestFinished);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: initial.id,
+      data: {
+        formSchemas: [
+          {
+            schema: {
+              ...entrySchema,
+              properties: {
+                ...entrySchema.properties,
+                area: buildCategorySchema([label]),
+              },
+            },
+          },
+        ],
+      },
+    });
+
+    expect(await countTerms(label)).toBe(0);
   });
 
   it('rejects a proposal template that is not a valid JSON Schema', async ({
@@ -1451,6 +1526,36 @@ const PROPOSAL_TEMPLATE = {
   type: 'object' as const,
   properties: { budget: { type: 'number' as const, minimum: 0 } },
 };
+
+const categoryForm = (label: string): ProposalTemplateSchema => ({
+  ...entrySchema,
+  properties: {
+    ...entrySchema.properties,
+    category: buildCategorySchema([label]),
+  },
+});
+
+// Terms are global, so each test cleans up the ones its unique label created.
+// The shared taxonomy comes first: concurrent saves would each try to create it.
+const createCategoryLabel = async (
+  onTestFinished: (fn: () => void | Promise<void>) => void,
+) => {
+  await seedProposalTaxonomy([], onTestFinished);
+  const label = `Parks ${randomUUID()}`;
+  onTestFinished(async () => {
+    await db.delete(taxonomyTerms).where(ilike(taxonomyTerms.label, label));
+  });
+  return label;
+};
+
+// Any casing counts, so a duplicate under another slug would show up too.
+const countTerms = async (label: string) =>
+  (
+    await db
+      .select()
+      .from(taxonomyTerms)
+      .where(ilike(taxonomyTerms.label, label))
+  ).length;
 
 // Ajv's meta-schema rejects a negative minLength. A fresh object per call:
 // Ajv caches a schema object before checking it, so a reused one passes.
