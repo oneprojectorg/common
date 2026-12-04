@@ -162,6 +162,39 @@ describe('buildExpectedTransitions', () => {
     });
   });
 
+  describe('with a date phase that has no end date', () => {
+    const phases = [
+      {
+        phaseId: 'phase-a',
+        rules: { advancement: { method: 'date' } },
+        endDate: '2026-06-01T00:00:00.000Z',
+      },
+      { phaseId: 'phase-b', rules: { advancement: { method: 'date' } } },
+      { phaseId: 'phase-c' },
+    ];
+    const build = (currentStateId: string | null) =>
+      buildExpectedTransitions({
+        ...stubInstance({ phases }),
+        currentStateId,
+      });
+
+    it('schedules nothing out of it while it is a later phase', () => {
+      expect(build(null)).toEqual([
+        expect.objectContaining({
+          fromStateId: 'phase-a',
+          toStateId: 'phase-b',
+        }),
+      ]);
+      expect(build('phase-a')).toHaveLength(1);
+    });
+
+    it('throws once it is the current phase', () => {
+      expect(() => build('phase-b')).toThrow(
+        'Phase "phase-b" must have an end date because it advances by date',
+      );
+    });
+  });
+
   it('names the phase by its name in the missing end date error', () => {
     const instance = stubInstance({
       phases: [
