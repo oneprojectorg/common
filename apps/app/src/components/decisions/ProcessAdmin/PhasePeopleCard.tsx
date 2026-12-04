@@ -257,7 +257,10 @@ function PhaseInviteeActionsSuspense({
       <Button
         ref={inviteButtonRef}
         variant="outline"
+        className={FOCUSABLE_DISABLED_CLASS}
         disabled={isInviteOnlySaving}
+        // Not natively disabled: a removal that ends during the save moves focus here.
+        focusableWhenDisabled
         onClick={() => setDialog('invite')}
       >
         <LuUserPlus className="size-4" aria-hidden />
@@ -266,7 +269,9 @@ function PhaseInviteeActionsSuspense({
       {sources.length > 0 ? (
         <Button
           variant="link"
+          className={FOCUSABLE_DISABLED_CLASS}
           disabled={isInviteOnlySaving}
+          focusableWhenDisabled
           onClick={() => setDialog('copy')}
         >
           <LuUsers className="size-4" aria-hidden />
@@ -310,6 +315,10 @@ const STATUS_BADGE_VARIANT = {
   joined: 'in-progress',
 } as const satisfies Record<PhaseInvitee['status'], string>;
 
+/** How a button looks when it is disabled but can still hold focus. */
+const FOCUSABLE_DISABLED_CLASS =
+  'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
+
 const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
 
 function InviteeRow({
@@ -325,6 +334,7 @@ function InviteeRow({
   const since = useRelativeTime(invitee.at, { style: 'long' });
   const [isMenuOpen, setMenuOpen] = useState(false);
   const rowRef = useRef<HTMLLIElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const name = invitee.name || invitee.email;
   const status = {
     invited: t(isDraft ? 'inviteeStatus.added' : 'inviteeStatus.invited'),
@@ -339,9 +349,12 @@ function InviteeRow({
       onStatus(t.rich('inviteeRemovedStatus', { name, bdi }));
       const focused = document.activeElement;
       // Focus inside the row moves to the invite button before the row leaves, and so does focus
-      // that a channel refresh already took along with the row.
+      // that a channel refresh already took along with the row. The menu is in a portal and keeps
+      // focus on its item until it has closed; it then gives focus to the row's trigger, unless
+      // focus has already left it.
       if (
         rowRef.current?.contains(focused) ||
+        menuRef.current?.contains(focused) ||
         !focused ||
         focused === document.body ||
         !focused.isConnected
@@ -386,14 +399,19 @@ function InviteeRow({
                 variant="ghost"
                 size="icon-sm"
                 aria-disabled={isRemoving}
-                className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                className={FOCUSABLE_DISABLED_CLASS}
                 aria-label={t('inviteeActionsLabel', { name })}
               />
             }
           >
             <LuEllipsisVertical className="size-4" aria-hidden />
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="bottom" align="end" className="min-w-44">
+          <DropdownMenuContent
+            ref={menuRef}
+            side="bottom"
+            align="end"
+            className="min-w-44"
+          >
             {!isDraft && invitee.status === 'invited' ? (
               <DropdownMenuItem disabled={isResending} onClick={resend}>
                 {t('resendInviteAction')}
