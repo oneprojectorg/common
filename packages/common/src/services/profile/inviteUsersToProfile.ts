@@ -1,18 +1,17 @@
 import { trackAdminInvitedParticipants } from '@op/analytics';
-import { OPURLConfig } from '@op/core';
+import { GLOBAL_USER_IDS, OPURLConfig } from '@op/core';
 import { db } from '@op/db/client';
 import {
   ProcessStatus,
   type ProfileInviteMetadata,
   allowList,
   profileInvites,
-  users,
 } from '@op/db/schema';
 import { Events, event } from '@op/events';
 import { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
-import { and, inArray, not, sql } from 'drizzle-orm';
+import { and, inArray, sql } from 'drizzle-orm';
 
 import { excludeGlobalUsers } from '../../utils/db';
 import { hasEmail } from '../../utils/email';
@@ -147,7 +146,6 @@ export const inviteUsersToProfile = async ({
 
   // Existence first, so a nonexistent profile is a 404 for every caller.
   await assertProfile(profileId);
-  // Throws on no membership.
   await assertProfileAccess({
     user,
     profileId,
@@ -181,6 +179,7 @@ export const inviteUsersToProfile = async ({
  * @throws ValidationError for an invitation with both or neither of roleId
  *   and permissions, a bitfield that is not a non-negative integer, or a zone
  *   name that does not exist.
+ * @throws CommonError for a role that does not exist or cannot be assigned.
  */
 export const createProfileInvites = async ({
   invitations,
@@ -204,7 +203,7 @@ export const createProfileInvites = async ({
     // The union type cannot stop a caller from passing both or neither.
     if ((inv.roleId === undefined) === (inv.permissions === undefined)) {
       throw new ValidationError(
-        'An invitation needs either a role or permissions, not both',
+        'An invitation needs exactly one of a role or permissions',
       );
     }
     if (inv.roleId !== undefined) {
@@ -282,15 +281,13 @@ export const createProfileInvites = async ({
     }),
     // The global sentinel users (GLOBAL_USER_PUBLIC) among these emails.
     // Public access comes only from making a decision public, never an invite.
-    db
-      .select({ email: users.email })
-      .from(users)
-      .where(
-        and(
-          inArray(users.email, normalizedEmails),
-          not(excludeGlobalUsers(users.authUserId)),
-        ),
-      ),
+    db.query.users.findMany({
+      where: {
+        email: { in: normalizedEmails },
+        authUserId: { in: [...GLOBAL_USER_IDS] },
+      },
+      columns: { email: true },
+    }),
     // Get all existing allowList entries for these emails
     db.query.allowList.findMany({
       where: { email: { in: normalizedEmails } },
