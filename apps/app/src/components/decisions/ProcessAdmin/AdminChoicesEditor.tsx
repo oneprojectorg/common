@@ -23,7 +23,6 @@ export function AdminChoicesEditor({
 }: {
   /** Read once: the rows keep their own ids so a drag can follow them. */
   initialChoices: string[];
-  /** Below this a remove is blocked, with the reason given. */
   minChoices: number;
   onChange: (choices: string[]) => void;
 }) {
@@ -32,7 +31,6 @@ export function AdminChoicesEditor({
   const minimumHintId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
-  // The row to focus once the list has re-rendered; with no such row, Add option.
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
   const [choices, setChoices] = useState<Choice[]>(() =>
     initialChoices.map((value) => ({ id: crypto.randomUUID(), value })),
@@ -60,7 +58,6 @@ export function AdminChoicesEditor({
 
   const remove = (index: number) => {
     update(choices.filter((_, position) => position !== index));
-    // The row that took the removed one's place, else the one before it.
     setFocusIndex(index < choices.length - 1 ? index : index - 1);
   };
 
