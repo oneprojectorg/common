@@ -718,12 +718,6 @@ export const relations = defineRelations(schema, (r) => ({
       alias: 'decisionExternalBallotBatch_issuedBy',
       optional: true,
     }),
-    voidedBy: r.one.profiles({
-      from: r.decisionExternalBallotBatches.voidedByProfileId,
-      to: r.profiles.id,
-      alias: 'decisionExternalBallotBatch_voidedBy',
-      optional: true,
-    }),
   },
 
   decisionsVoteDrafts: {

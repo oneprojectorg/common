@@ -1,7 +1,7 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "17f2bfff-0690-41ed-b92c-a6ca682fb467",
+  "id": "df66aa42-a86f-48f3-a1bb-d018e0ed147b",
   "prevIds": [
     "42c634fd-d66c-4861-b89e-91b65ba435fe"
   ],
@@ -1880,32 +1880,6 @@
       "generated": null,
       "identity": null,
       "name": "issued_by_profile_id",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "decision_external_ballot_batches"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "voided_at",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "decision_external_ballot_batches"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "voided_by_profile_id",
       "entityType": "columns",
       "schema": "public",
       "table": "decision_external_ballot_batches"
@@ -9299,27 +9273,6 @@
       "nameExplicit": true,
       "columns": [
         {
-          "value": "voided_by_profile_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": "voided_by_profile_id IS NOT NULL",
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "decision_external_ballot_batches_voided_by_profile_idx",
-      "entityType": "indexes",
-      "schema": "public",
-      "table": "decision_external_ballot_batches"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
           "value": "process_instance_id",
           "isExpression": false,
           "asc": true,
@@ -14295,23 +14248,6 @@
       "onUpdate": "CASCADE",
       "onDelete": "SET NULL",
       "name": "decision_external_ballot_batches_I7IlhSnNzcKl_fkey",
-      "entityType": "fks",
-      "schema": "public",
-      "table": "decision_external_ballot_batches"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "voided_by_profile_id"
-      ],
-      "schemaTo": "public",
-      "tableTo": "profiles",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "CASCADE",
-      "onDelete": "SET NULL",
-      "name": "decision_external_ballot_batches_sCdcmrKioyvx_fkey",
       "entityType": "fks",
       "schema": "public",
       "table": "decision_external_ballot_batches"
