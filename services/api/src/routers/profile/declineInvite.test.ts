@@ -1,3 +1,5 @@
+import { Channels } from '@op/common';
+import { getPresetRules } from '@op/common/client';
 import { TestProfileUserDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import { EntityType, profileInvites } from '@op/db/schema';
@@ -5,6 +7,13 @@ import { ROLES } from '@op/db/seedData/accessControl';
 import { describe, expect, it } from 'vitest';
 
 import {
+  deletePendingDecisionInvites,
+  loadMemberGrants,
+  loadPendingDecisionInvites,
+  setupInviteePhase,
+} from '../../test/helpers/phaseInviteeTestUtils';
+import {
+  createChannelRecordingCaller,
   createIsolatedSession,
   createTestContextWithSession,
 } from '../../test/supabase-utils';
@@ -198,6 +207,207 @@ describe.concurrent('profile.declineInvite', () => {
     const caller = createCaller(await createTestContextWithSession(session));
 
     await caller.declineInvite({ inviteId: invite.id });
+  });
+});
+
+describe.concurrent('profile.declineInvite on a decision', () => {
+  it('keeps the decision membership, the role and the phase membership of a member who declines a stale invite', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const {
+      phase,
+      adminEmail,
+      adminCaller,
+      decisionProfileId,
+      createMemberEmail,
+    } = await setupInviteePhase(task, onTestFinished);
+    const memberEmail = await createMemberEmail();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: memberEmail,
+    });
+    const [member, admin] = await Promise.all([
+      db.query.users.findFirst({
+        where: { email: memberEmail },
+        columns: { authUserId: true },
+      }),
+      db.query.users.findFirst({
+        where: { email: adminEmail },
+        columns: { profileId: true },
+      }),
+    ]);
+    if (!member || !admin?.profileId) {
+      throw new Error('Expected the member and the admin accounts');
+    }
+    // Inviting an existing member is blocked, so the stale invite is seeded.
+    const [staleInvite] = await db
+      .insert(profileInvites)
+      .values({
+        email: memberEmail,
+        profileId: decisionProfileId,
+        profileEntityType: EntityType.DECISION,
+        invitedBy: admin.profileId,
+      })
+      .returning({ id: profileInvites.id });
+    if (!staleInvite) {
+      throw new Error('Failed to create the stale invite');
+    }
+    onTestFinished(() =>
+      deletePendingDecisionInvites({ decisionProfileId, email: memberEmail }),
+    );
+    const loadGrants = async () => ({
+      decision: await loadMemberGrants({
+        profileId: decisionProfileId,
+        authUserId: member.authUserId,
+      }),
+      phase: await loadMemberGrants({
+        profileId: phase.profileId,
+        authUserId: member.authUserId,
+      }),
+    });
+    const before = await loadGrants();
+    expect(before.decision).toHaveLength(1);
+    expect(before.decision[0]?.roleCount).toBeGreaterThan(0);
+    expect(before.phase).toHaveLength(1);
+    const { caller, mutationChannels } =
+      await createChannelRecordingCaller(memberEmail);
+
+    await caller.profile.declineInvite({ inviteId: staleInvite.id });
+
+    expect(await loadGrants()).toEqual(before);
+    expect(
+      await loadPendingDecisionInvites({
+        decisionProfileId,
+        email: memberEmail,
+      }),
+    ).toEqual([]);
+    expect(mutationChannels).toEqual([
+      Channels.profileMembers(decisionProfileId),
+    ]);
+  });
+
+  it('takes a person who is not a member of the decision off every phase of it, and off no phase of another decision', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const {
+      phase,
+      adminCaller,
+      decisionProfileId,
+      trackProfileForCleanup,
+      createAccount,
+    } = await setupInviteePhase(task, onTestFinished);
+    const secondPhase = await adminCaller.decision.createPhase({
+      instanceId: phase.processInstanceId,
+      name: 'Collect',
+      sortOrder: 1,
+      data: { rules: getPresetRules('submissions') },
+    });
+    trackProfileForCleanup(secondPhase.profileId);
+    const other = await setupInviteePhase(
+      { id: `${task.id}-other` },
+      onTestFinished,
+    );
+    const account = await createAccount();
+    onTestFinished(() =>
+      deletePendingDecisionInvites({
+        decisionProfileId: other.decisionProfileId,
+        email: account.email,
+      }),
+    );
+    for (const phaseId of [phase.id, secondPhase.id]) {
+      await adminCaller.decision.addPhaseInvitee({
+        phaseId,
+        email: account.email,
+      });
+    }
+    await other.adminCaller.decision.addPhaseInvitee({
+      phaseId: other.phase.id,
+      email: account.email,
+    });
+    const [invite] = await loadPendingDecisionInvites({
+      decisionProfileId,
+      email: account.email,
+    });
+    if (!invite) {
+      throw new Error('Expected a pending decision invite');
+    }
+    const loadPhaseGrants = (profileId: string) =>
+      loadMemberGrants({ profileId, authUserId: account.authUserId });
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      account.email,
+    );
+
+    await caller.profile.declineInvite({ inviteId: invite.id });
+
+    expect(await loadPhaseGrants(phase.profileId)).toEqual([]);
+    expect(await loadPhaseGrants(secondPhase.profileId)).toEqual([]);
+    expect(await loadPhaseGrants(other.phase.profileId)).toHaveLength(1);
+    expect(
+      await loadPendingDecisionInvites({
+        decisionProfileId: other.decisionProfileId,
+        email: account.email,
+      }),
+    ).toHaveLength(1);
+    expect(mutationChannels).toHaveLength(3);
+    expect(new Set(mutationChannels)).toEqual(
+      new Set([
+        Channels.profileMembers(decisionProfileId),
+        Channels.profileMembers(phase.profileId),
+        Channels.profileMembers(secondPhase.profileId),
+      ]),
+    );
+  });
+
+  it('removes no membership when the declined invite is to an organization', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, createAccount } = await setupInviteePhase(
+      task,
+      onTestFinished,
+    );
+    const account = await createAccount();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    const testData = new TestProfileUserDataManager(
+      `${task.id}-org`,
+      onTestFinished,
+    );
+    const { profile: organizationProfile, adminUser } =
+      await testData.createProfile({ users: { admin: 1 } });
+    const [organizationInvite] = await db
+      .insert(profileInvites)
+      .values({
+        email: account.email,
+        profileId: organizationProfile.id,
+        profileEntityType: EntityType.ORG,
+        accessRoleId: ROLES.MEMBER.id,
+        invitedBy: adminUser.userProfileId,
+      })
+      .returning({ id: profileInvites.id });
+    if (!organizationInvite) {
+      throw new Error('Failed to create the organization invite');
+    }
+    testData.trackProfileInvite(account.email, organizationProfile.id);
+    const { caller, mutationChannels } = await createChannelRecordingCaller(
+      account.email,
+    );
+
+    await caller.profile.declineInvite({ inviteId: organizationInvite.id });
+
+    expect(
+      await loadMemberGrants({
+        profileId: phase.profileId,
+        authUserId: account.authUserId,
+      }),
+    ).toHaveLength(1);
+    expect(mutationChannels).toEqual([
+      Channels.profileMembers(organizationProfile.id),
+    ]);
   });
 });
 

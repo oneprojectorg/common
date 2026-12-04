@@ -17,7 +17,8 @@ export const declineInviteRouter = router({
       });
 
       // The pending invite is gone from the profile's list, and so is the
-      // person from every phase list that showed them as invited.
+      // person from every phase list that showed them as invited. No
+      // membership of the profile itself is removed, so no roles event.
       ctx.registerMutationChannels(
         [...new Set([profileId, ...removedFromProfileIds])].map((id) =>
           Channels.profileMembers(id),
