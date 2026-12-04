@@ -43,6 +43,11 @@ export {
 export type { ProfileUser } from './tables/profileUsers.sql';
 
 export {
+  profileUserPermissionsOnAccessZones,
+  type ProfileUserPermissionOnAccessZone,
+} from './tables/profileUserPermissions.sql';
+
+export {
   profileInvites,
   profileInvitesRelations,
 } from './tables/profileInvites.sql';
