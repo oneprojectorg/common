@@ -188,6 +188,7 @@ function PhaseEditor({
     processInstanceId,
     phase,
     canEdit,
+    canCreateForm: isDraft,
   });
   const isFormIncomplete =
     draft.dirtyFields.includes('form') &&
@@ -315,6 +316,10 @@ function PhaseEditor({
               form={draft.values.form}
               categorySettings={categorySettings}
               disabled={!canEdit}
+              isFormDisabled={!draft.canEditForm}
+              formNotice={
+                canEdit && !draft.canEditForm ? t('phaseFormLaunched') : null
+              }
               onRulesChange={draft.editRules}
               onFormChange={draft.setForm}
             />

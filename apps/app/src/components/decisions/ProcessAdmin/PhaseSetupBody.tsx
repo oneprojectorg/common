@@ -6,6 +6,7 @@ import {
   type ResultsDisplay,
   getResultsDisplay,
 } from '@op/common/client';
+import { Button } from '@op/sense/Button';
 import {
   Card,
   CardContent,
@@ -19,7 +20,7 @@ import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
-import type { CategorySettings } from '../proposalTemplate';
+import { type CategorySettings, ensureTitleField } from '../proposalTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
 import { PhaseFormEditor } from './PhaseFormEditor';
 import type { AdminPhaseKind } from './adminPhaseKind';
@@ -31,6 +32,8 @@ export function PhaseSetupBody({
   form,
   categorySettings,
   disabled,
+  isFormDisabled,
+  formNotice,
   onRulesChange,
   onFormChange,
 }: {
@@ -40,11 +43,15 @@ export function PhaseSetupBody({
   form: ProposalTemplateSchema | undefined;
   categorySettings: CategorySettings;
   disabled: boolean;
+  isFormDisabled: boolean;
+  /** Why the form cannot be changed, when the rest of the phase still can. */
+  formNotice: string | null;
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const titleId = useId();
+  const noticeId = useId();
 
   return (
     <Card className="shadow-none">
@@ -61,6 +68,9 @@ export function PhaseSetupBody({
           form={form}
           categorySettings={categorySettings}
           disabled={disabled}
+          isFormDisabled={isFormDisabled}
+          formNotice={formNotice}
+          noticeId={noticeId}
           onRulesChange={onRulesChange}
           onFormChange={onFormChange}
         />
@@ -77,6 +87,9 @@ function PhaseSetupContent({
   form,
   categorySettings,
   disabled,
+  isFormDisabled,
+  formNotice,
+  noticeId,
   onRulesChange,
   onFormChange,
 }: {
@@ -87,6 +100,9 @@ function PhaseSetupContent({
   form: ProposalTemplateSchema | undefined;
   categorySettings: CategorySettings;
   disabled: boolean;
+  isFormDisabled: boolean;
+  formNotice: string | null;
+  noticeId: string;
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
 }) {
@@ -105,17 +121,68 @@ function PhaseSetupContent({
       return <PhaseVotingSetup />;
     case 'Collect':
       return (
-        <PhaseFormEditor
-          form={form}
-          categorySettings={categorySettings}
-          disabled={disabled}
-          onFormChange={onFormChange}
-        />
+        <div
+          role="group"
+          aria-labelledby={titleId}
+          aria-describedby={formNotice ? noticeId : undefined}
+          className="flex flex-col gap-3"
+        >
+          <p
+            id={noticeId}
+            aria-live="polite"
+            className={formNotice ? 'text-muted-foreground' : 'sr-only'}
+          >
+            {formNotice}
+          </p>
+          {form ? (
+            <PhaseFormEditor
+              form={form}
+              categorySettings={categorySettings}
+              disabled={isFormDisabled}
+              onFormChange={onFormChange}
+            />
+          ) : (
+            <PhaseFormNotFound
+              onStart={isFormDisabled ? undefined : onFormChange}
+            />
+          )}
+        </div>
       );
     case 'Develop':
     case 'Review':
       return <SetupComingLater />;
   }
+}
+
+function PhaseFormNotFound({
+  onStart,
+}: {
+  onStart?: (form: ProposalTemplateSchema) => void;
+}) {
+  const t = useTranslations();
+
+  return (
+    <AdminEmptyState
+      title={t('decisions.processAdmin.phaseFormNotFound')}
+      action={
+        onStart ? (
+          <Button
+            variant="outline"
+            onClick={() =>
+              onStart(
+                ensureTitleField(
+                  { type: 'object', properties: {} },
+                  t('decisions.processBuilder.proposalTitleLabel'),
+                ),
+              )
+            }
+          >
+            {t('decisions.processAdmin.phaseFormStart')}
+          </Button>
+        ) : null
+      }
+    />
+  );
 }
 
 function PhaseVotingSetup() {

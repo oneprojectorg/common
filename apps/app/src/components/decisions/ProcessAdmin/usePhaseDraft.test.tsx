@@ -59,6 +59,7 @@ const renderDraft = (phase: DecisionPhase = review, canEdit = true) =>
       usePhaseDraft({
         slug: 'community-fund',
         processInstanceId: 'instance-1',
+        canCreateForm: true,
         ...props,
       }),
     { initialProps: { phase, canEdit } },
@@ -291,6 +292,7 @@ describe('usePhaseDraft', () => {
       usePhaseDraft({
         slug: 'community-fund',
         processInstanceId: 'instance-1',
+        canCreateForm: true,
         phase: { ...review, id: 'row-vote', phaseId: 'vote', name: 'Vote' },
         canEdit: true,
       }),
@@ -299,6 +301,7 @@ describe('usePhaseDraft', () => {
       usePhaseDraft({
         slug: 'city-budget',
         processInstanceId: 'instance-2',
+        canCreateForm: true,
         phase: review,
         canEdit: true,
       }),
