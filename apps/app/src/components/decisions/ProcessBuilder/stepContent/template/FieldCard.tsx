@@ -30,7 +30,7 @@ import {
 import type { SortableItemControls } from '@op/sense/Sortable';
 import { Switch } from '@op/sense/Switch';
 import { cn } from '@op/sense/lib/utils';
-import type { Key } from 'react';
+import type { Key, ReactNode } from 'react';
 import { useEffect, useRef, useId } from 'react';
 import { LuTrash2 } from 'react-icons/lu';
 
@@ -68,6 +68,8 @@ interface FieldCardProps {
   fieldTypes?: FieldType[];
   /** Shows the Confidential setting, not yet available. */
   offersConfidential?: boolean;
+  /** More settings for the card's footer, beside Required. */
+  settings?: ReactNode;
   isNew?: boolean;
   onNewComplete?: (fieldId: string) => void;
 }
@@ -99,6 +101,7 @@ export function FieldCard({
   disabledTypes,
   fieldTypes,
   offersConfidential = false,
+  settings,
   isNew,
   onNewComplete,
 }: FieldCardProps) {
@@ -271,7 +274,7 @@ export function FieldCard({
         )}
 
         {/* Footer: Required toggle + Delete button */}
-        <div className="flex items-center justify-between gap-4 border-t pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t pt-4">
           <Field orientation="horizontal" className="w-auto">
             <FieldLabel htmlFor={requiredToggleId}>
               {t('decisions.processBuilder.criterionRequiredQuestion')}
@@ -304,6 +307,7 @@ export function FieldCard({
               </FieldContent>
             </Field>
           )}
+          {settings}
           {onRemove && (
             <Button
               variant="destructive"

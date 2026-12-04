@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import type { ProposalTemplateSchema } from '@op/common/client';
+import type {
+  ProposalTemplateSchema,
+  XFormatPropertySchema,
+} from '@op/common/client';
 import {
   act,
   cleanup,
@@ -92,6 +95,24 @@ const savedForm: ProposalTemplateSchema = {
   required: ['title', 'goal'],
 };
 
+const categoryField: XFormatPropertySchema = {
+  type: ['string', 'null'],
+  title: 'Category',
+  'x-format': 'dropdown',
+  oneOf: [{ const: 'Parks', title: 'Parks' }],
+};
+
+const twoAmounts: ProposalTemplateSchema = {
+  type: 'object',
+  properties: {
+    title: savedForm.properties?.title ?? {},
+    budget: { type: 'object', title: 'Budget', 'x-format': 'money' },
+    match: { type: 'object', title: 'Matching funds', 'x-format': 'money' },
+  },
+  'x-field-order': ['title', 'budget', 'match'],
+  required: ['title'],
+};
+
 afterEach(() => {
   cleanup();
   forms.length = 0;
@@ -166,23 +187,135 @@ describe('PhaseFormEditor', () => {
     expect(screen.queryByText('Goal')).toBeNull();
   });
 
-  it('reorders the fields and keeps the fixed ones first', () => {
-    renderEditor({ initial: savedForm });
+  it('reorders the fields and keeps the unlisted ones first', () => {
+    renderEditor({
+      initial: {
+        ...savedForm,
+        properties: { ...savedForm.properties, category: categoryField },
+        'x-field-order': ['title', 'category', 'budget', 'goal', 'impact'],
+      },
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Reverse fields' }));
 
     expect(lastForm()?.['x-field-order']).toEqual([
       'title',
-      'budget',
+      'category',
       'impact',
       'goal',
+      'budget',
     ]);
   });
 
-  it('leaves fixed fields other than the title out of the list', () => {
-    renderEditor({ initial: savedForm });
+  it('lists the budget but leaves the category out', () => {
+    renderEditor({
+      initial: {
+        ...savedForm,
+        properties: { ...savedForm.properties, category: categoryField },
+      },
+    });
 
-    expect(screen.queryByText('Budget')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Budget/ })).toBeTruthy();
+    expect(screen.queryByText('Category')).toBeNull();
+  });
+
+  it('makes the first amount added the budget, and later ones plain amounts', () => {
+    renderEditor();
+
+    addField('Amount');
+    addField('Amount');
+
+    const order = lastForm()?.['x-field-order'] ?? [];
+    expect(order[1]).toBe('budget');
+    expect(order[2]).not.toBe('budget');
+    const switches = screen.getAllByRole('switch', { name: /^Use as budget/ });
+    expect(switches.map((item) => item.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+    ]);
+  });
+
+  it('moves the budget to another amount and says so', () => {
+    renderEditor({ initial: twoAmounts });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Matching funds/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
+
+    const form = lastForm();
+    expect(form?.properties?.budget?.title).toBe('Matching funds');
+    const former = Object.entries(form?.properties ?? {}).find(
+      ([, schema]) => typeof schema === 'object' && schema.title === 'Budget',
+    );
+    expect(former).toBeDefined();
+    expect(former?.[0]).not.toBe('budget');
+    expect(form?.['x-field-order']).toEqual(['title', former?.[0], 'budget']);
+    expect(form?.required).toEqual(['title']);
+    expect(form?.properties).not.toHaveProperty('match');
+    expect(
+      screen.getByText('Matching funds is now the budget, replacing Budget'),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('switch', { name: /^Use as budget/ }),
+    );
+  });
+
+  it('leaves the form without a budget when the budget is turned off', () => {
+    renderEditor({ initial: twoAmounts });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
+
+    expect(lastForm()?.properties).not.toHaveProperty('budget');
+    expect(lastForm()?.properties).toHaveProperty('match');
+    expect(screen.getByText('Budget is no longer the budget')).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('switch', { name: /^Use as budget/ }),
+    );
+  });
+
+  it('keeps focus on the switch when a just-added budget is turned off and on', () => {
+    renderEditor();
+
+    addField('Amount');
+    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
+
+    expect(lastForm()?.['x-field-order']).toEqual(['title', 'budget']);
+    expect(document.activeElement).toBe(
+      screen.getByRole('switch', { name: /^Use as budget/ }),
+    );
+  });
+
+  it('makes an amount the budget once the budget is gone, and says so', () => {
+    renderEditor({ initial: twoAmounts });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Matching funds/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Use as budget/ }));
+
+    expect(lastForm()?.properties?.budget?.title).toBe('Matching funds');
+    expect(screen.getByText('Matching funds is now the budget')).toBeTruthy();
+  });
+
+  it('makes the next amount added the budget once the budget is gone', () => {
+    renderEditor({ initial: twoAmounts });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    addField('Amount');
+
+    expect(lastForm()?.['x-field-order']).toEqual(['title', 'match', 'budget']);
+  });
+
+  it('promotes nothing when the budget is removed', () => {
+    renderEditor({ initial: twoAmounts });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(lastForm()?.properties).not.toHaveProperty('budget');
+    expect(lastForm()?.properties).toHaveProperty('match');
   });
 
   it('says a field needs a name once focus leaves it empty', () => {

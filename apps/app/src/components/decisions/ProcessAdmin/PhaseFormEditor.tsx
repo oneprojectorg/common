@@ -1,6 +1,5 @@
 'use client';
 
-import { SYSTEM_FIELD_KEYS } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { CollapsibleConfigCard } from '@op/sense/CollapsibleConfigCard';
 import {
@@ -9,8 +8,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+} from '@op/sense/Field';
 import { Sortable } from '@op/sense/Sortable';
-import { useState } from 'react';
+import { Switch } from '@op/sense/Switch';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -28,16 +34,18 @@ import {
   type FieldType,
   type FieldView,
   type ProposalTemplateSchema,
+  BUDGET_FIELD_KEY,
   addField,
   changeFieldType,
   createFieldId,
   ensureTitleField,
   LOCATION_FIELD_KEY,
-  getEditableFields,
   getFieldIdForType,
   getFieldErrors,
   getFieldOrder,
   getFieldSchema,
+  getFormFields,
+  promoteToBudget,
   removeField,
   renameField,
   reorderFields,
@@ -76,13 +84,18 @@ export function PhaseFormEditor({
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(
     () =>
       new Set(
-        getEditableFields(form)
+        getFormFields(form)
           .filter((field) => getFieldErrors(field).length > 0)
           .map((field) => field.id),
       ),
   );
-  const fields = getEditableFields(form);
+  const [budgetAnnouncement, setBudgetAnnouncement] = useState('');
+  // Promoting re-keys cards, which remounts them; focus follows the switch to its new card.
+  const [focusSwitchOf, setFocusSwitchOf] = useState<string | null>(null);
+  const clearFocusSwitch = useCallback(() => setFocusSwitchOf(null), []);
+  const fields = getFormFields(form);
   const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
+  const hasBudget = getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined;
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
   const requiredLabel = t('decisions.processBuilder.requiredLabel');
   const optionalLabel = t('decisions.processBuilder.optionalLabel');
@@ -93,7 +106,10 @@ export function PhaseFormEditor({
   ) => onFormChange(ensureTitleField(update(form), titleLabel));
 
   const add = (type: FieldType) => {
-    const id = getFieldIdForType(createFieldId(), type);
+    const id =
+      type === 'money' && !hasBudget
+        ? BUDGET_FIELD_KEY
+        : getFieldIdForType(createFieldId(), type);
     edit((current) =>
       withLocationRequired(addField(current, id, type, ''), id),
     );
@@ -114,19 +130,65 @@ export function PhaseFormEditor({
         nextId,
       ),
     );
-    if (nextId !== id) {
-      setExpandedIds((current) => withRenamed(current, id, nextId));
-      setCheckedIds((current) => withRenamed(current, id, nextId));
+    rekey([[id, nextId]]);
+  };
+
+  const rekey = (renames: [from: string, to: string][]) => {
+    const apply = (members: ReadonlySet<string>) =>
+      renames.reduce(
+        (next, [from, to]) => withRenamed(next, from, to),
+        members,
+      );
+    setExpandedIds(apply);
+    setCheckedIds(apply);
+  };
+
+  const setBudget = (field: FieldView, isBudget: boolean) => {
+    const label = field.label || untitledLabel;
+    const freshId = createFieldId();
+    const formerBudget = fields.find((item) => item.id === BUDGET_FIELD_KEY);
+    const nextId = isBudget ? BUDGET_FIELD_KEY : freshId;
+    edit((current) =>
+      isBudget
+        ? promoteToBudget(current, field.id, freshId)
+        : renameField(current, BUDGET_FIELD_KEY, freshId),
+    );
+    rekey([
+      [BUDGET_FIELD_KEY, freshId],
+      [field.id, nextId],
+    ]);
+    setFocusSwitchOf(nextId);
+    setNewFieldId(null);
+    if (!isBudget) {
+      setBudgetAnnouncement(
+        t('decisions.processBuilder.budgetDemotedAnnouncement', {
+          field: label,
+        }),
+      );
+    } else if (formerBudget) {
+      setBudgetAnnouncement(
+        t('decisions.processBuilder.budgetMovedAnnouncement', {
+          field: label,
+          former: formerBudget.label || untitledLabel,
+        }),
+      );
+    } else {
+      setBudgetAnnouncement(
+        t('decisions.processBuilder.budgetPromotedAnnouncement', {
+          field: label,
+        }),
+      );
     }
   };
 
   const reorder = (items: FieldView[]) =>
-    edit((current) =>
-      reorderFields(current, [
-        ...getFieldOrder(current).filter((id) => SYSTEM_FIELD_KEYS.has(id)),
+    edit((current) => {
+      const listed = new Set(items.map((item) => item.id));
+      return reorderFields(current, [
+        ...getFieldOrder(current).filter((id) => !listed.has(id)),
         ...items.map((item) => item.id),
-      ]),
-    );
+      ]);
+    });
 
   return (
     <div className="flex flex-col gap-3">
@@ -174,6 +236,16 @@ export function PhaseFormEditor({
                 }
                 // Unhooked: the schema has no confidential flag yet.
                 offersConfidential
+                settings={
+                  field.fieldType === 'money' && (
+                    <BudgetSwitch
+                      fieldId={field.id}
+                      shouldFocus={field.id === focusSwitchOf}
+                      onFocused={clearFocusSwitch}
+                      onCheckedChange={(isBudget) => setBudget(field, isBudget)}
+                    />
+                  )
+                }
                 isExpanded={expandedIds.has(field.id)}
                 onExpandedChange={(isExpanded) =>
                   setExpandedIds((current) =>
@@ -238,9 +310,54 @@ export function PhaseFormEditor({
               })}
             </DropdownMenuContent>
           </DropdownMenu>
+          <p aria-live="polite" className="sr-only">
+            {budgetAnnouncement}
+          </p>
         </>
       )}
     </div>
+  );
+}
+
+function BudgetSwitch({
+  fieldId,
+  shouldFocus,
+  onFocused,
+  onCheckedChange,
+}: {
+  fieldId: string;
+  shouldFocus: boolean;
+  onFocused: () => void;
+  onCheckedChange: (isBudget: boolean) => void;
+}) {
+  const t = useTranslations('decisions.processBuilder');
+  const switchRef = useRef<HTMLElement>(null);
+  const switchId = useId();
+  const hintId = useId();
+
+  useEffect(() => {
+    if (shouldFocus) {
+      switchRef.current?.focus();
+      onFocused();
+    }
+  }, [shouldFocus, onFocused]);
+
+  return (
+    <Field orientation="horizontal" className="w-auto">
+      <Switch
+        ref={switchRef}
+        id={switchId}
+        checked={fieldId === BUDGET_FIELD_KEY}
+        onCheckedChange={onCheckedChange}
+        aria-describedby={hintId}
+      />
+      <FieldContent>
+        <FieldLabel htmlFor={switchId}>{t('useAsBudgetLabel')}</FieldLabel>
+        <FieldDescription id={hintId}>
+          {t('useAsBudgetDescription')}
+        </FieldDescription>
+      </FieldContent>
+    </Field>
   );
 }
 
