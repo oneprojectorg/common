@@ -9,8 +9,14 @@ import { inviteUsersToProfile } from './inviteUsersToProfile';
 // imports would resolve to it. Only the surface this test exercises is wired
 // up — table handles fall through as object identities the query builders
 // can stringify without complaint.
+// The rows the global-sentinel read returns.
+const { globalUsers } = vi.hoisted(() => ({
+  globalUsers: new Array<{ email: string | null }>(),
+}));
+
 vi.mock('@op/db/client', () => ({
   db: {
+    select: () => ({ from: () => ({ where: async () => globalUsers }) }),
     query: {
       accessRoles: { findMany: vi.fn() },
       allowList: { findMany: vi.fn() },
@@ -29,6 +35,7 @@ vi.mock('@op/db/schema', () => ({
   ProcessStatus: { DRAFT: 'draft', PUBLISHED: 'published' },
   allowList: { _: 'allowList' },
   profileInvites: { id: 'profileInvites.id' },
+  users: { email: 'users.email', authUserId: 'users.authUserId' },
 }));
 
 vi.mock('@op/events', () => ({
@@ -42,6 +49,7 @@ vi.mock('@op/analytics', () => ({
 
 vi.mock('@op/core', () => ({
   OPURLConfig: () => ({ ENV_URL: 'https://example.test' }),
+  GLOBAL_USER_IDS: ['global-user-public'],
 }));
 
 vi.mock('@vercel/functions', () => ({
@@ -93,6 +101,7 @@ const invitationInput = {
 };
 
 const setHappyPathPreconditions = () => {
+  globalUsers.length = 0;
   mockAssertProfile.mockImplementation(async (id: string) =>
     id === PROFILE_ID
       ? ({ id, type: 'org', name: 'Org' } as never)
@@ -253,5 +262,22 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
     expect(storedInvites.at(-1)).toEqual([
       expect.objectContaining({ accessRoleId: ROLE_ID, metadata: null }),
     ]);
+  });
+
+  it('refuses an email that resolves to a global sentinel user, and stores nothing', async () => {
+    globalUsers.push({ email: 'invitee@example.test' });
+
+    const result = await inviteUsersToProfile(invitationInput);
+
+    expect(result.success).toBe(false);
+    expect(result.details.successful).toEqual([]);
+    expect(result.details.failed).toEqual([
+      {
+        email: 'invitee@example.test',
+        reason: 'This account cannot be invited',
+      },
+    ]);
+    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(mockEventSend).not.toHaveBeenCalled();
   });
 });

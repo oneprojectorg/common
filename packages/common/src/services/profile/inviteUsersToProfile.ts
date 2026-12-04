@@ -6,13 +6,15 @@ import {
   type ProfileInviteMetadata,
   allowList,
   profileInvites,
+  users,
 } from '@op/db/schema';
 import { Events, event } from '@op/events';
 import { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
-import { sql } from 'drizzle-orm';
+import { and, inArray, not, sql } from 'drizzle-orm';
 
+import { excludeGlobalUsers } from '../../utils/db';
 import { hasEmail } from '../../utils/email';
 import { CommonError, ValidationError } from '../../utils/error';
 import { assignableRoleFilter } from '../access';
@@ -238,6 +240,7 @@ export const createProfileInvites = async ({
     requesterProfile,
     targetRoles,
     existingUsers,
+    globalUsers,
     existingAllowListEntries,
     existingPendingInvites,
     proposalWithDecision,
@@ -266,13 +269,28 @@ export const createProfileInvites = async ({
       : [],
     // Get all users with their profile memberships for this profile
     db._query.users.findMany({
-      where: (table, { inArray }) => inArray(table.email, normalizedEmails),
+      where: (table) =>
+        and(
+          inArray(table.email, normalizedEmails),
+          excludeGlobalUsers(table.authUserId),
+        ),
       with: {
         profileUsers: {
           where: (table, { eq }) => eq(table.profileId, profileId),
         },
       },
     }),
+    // The global sentinel users (GLOBAL_USER_PUBLIC) among these emails.
+    // Public access comes only from making a decision public, never an invite.
+    db
+      .select({ email: users.email })
+      .from(users)
+      .where(
+        and(
+          inArray(users.email, normalizedEmails),
+          not(excludeGlobalUsers(users.authUserId)),
+        ),
+      ),
     // Get all existing allowList entries for these emails
     db.query.allowList.findMany({
       where: { email: { in: normalizedEmails } },
@@ -379,6 +397,10 @@ export const createProfileInvites = async ({
       .map((user) => user.authUserId),
   );
 
+  const globalUserEmailsSet = new Set(
+    globalUsers.filter(hasEmail).map((user) => user.email.toLowerCase()),
+  );
+
   const allowListEmailsSet = new Set(
     existingAllowListEntries.map((entry) => entry.email.toLowerCase()),
   );
@@ -400,6 +422,14 @@ export const createProfileInvites = async ({
   for (const invitation of normalizedInvitations) {
     const { email } = invitation;
     const existingUser = usersByEmail.get(email);
+
+    if (globalUserEmailsSet.has(email)) {
+      results.failed.push({
+        email,
+        reason: 'This account cannot be invited',
+      });
+      continue;
+    }
 
     // Check for pending invite (applies to both existing and new users)
     if (pendingInviteEmailsSet.has(email)) {
