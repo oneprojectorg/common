@@ -3,6 +3,7 @@
 import { getLockedPhaseIds } from '@op/common/client';
 import { type Announcements, DragHandle, Sortable } from '@op/sense/Sortable';
 import { toast } from '@op/sense/Toast';
+import { cn } from '@op/sense/lib/utils';
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -144,7 +145,10 @@ export function ProcessAdminPhaseReorder({
                     aria-label={t('handleLabel', {
                       name: phase.name || t('unnamedPhase'),
                     })}
-                    className="absolute -start-6 top-4 aria-disabled:cursor-not-allowed"
+                    className={cn(
+                      'absolute -start-6 top-4',
+                      isSaving && 'cursor-not-allowed',
+                    )}
                   />
                   {cards.get(phase.phaseId)}
                 </div>
