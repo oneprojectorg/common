@@ -31,6 +31,7 @@ vi.mock('@op/sense/Toast', () => ({
 vi.mock('@op/logging/client', () => ({ logger: { error: vi.fn() } }));
 vi.mock('@op/api/client', () => ({
   trpc: {
+    useSuspenseQueries: () => [[]],
     useUtils: () => ({
       decision: { getDecisionBySlug: { invalidate: async () => {} } },
     }),
@@ -97,6 +98,7 @@ const timeline = (isEditing: boolean) => (
     <ProcessAdminPhaseTimeline
       slug="community-fund"
       phases={[collect, review, vote]}
+      processInstanceId="instance-1"
       currentStateId={null}
       hasStarted={false}
       templates={{}}
