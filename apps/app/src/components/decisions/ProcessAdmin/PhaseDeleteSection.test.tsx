@@ -185,6 +185,9 @@ describe('PhaseDeleteSection', () => {
     });
 
     expect(toast.error).toHaveBeenCalledWith(shown);
+    expect(mutation.invalidate).toHaveBeenCalledWith({
+      slug: 'community-fund',
+    });
     expect(logger.error).toHaveBeenCalledWith('Phase delete failed', {
       error: expect.any(Error),
     });

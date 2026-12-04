@@ -38,6 +38,7 @@ export function useDeletePhase({
     },
     onError: (error) => {
       logger.error('Phase delete failed', { error });
+      void utils.decision.getDecisionBySlug.invalidate({ slug });
       toast.error(
         STARTED_PHASE_ERRORS.has(error.message)
           ? t('deletePhaseBlockedStarted')
