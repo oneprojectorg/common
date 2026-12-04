@@ -11,7 +11,10 @@ import {
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
 import { createUnauthenticatedCaller } from '../../../test/helpers/phaseTestUtils';
-import { createChannelRecordingCaller } from '../../../test/supabase-utils';
+import {
+  createAuthenticatedCaller,
+  createChannelRecordingCaller,
+} from '../../../test/supabase-utils';
 
 describe.concurrent('addPhaseInvitee', () => {
   it('makes the person a member of the phase with read and the action of the phase, and no role', async ({
@@ -182,6 +185,141 @@ describe.concurrent('addPhaseInvitee', () => {
         email: account.email,
       }),
     ).toHaveLength(1);
+  });
+
+  it('keeps the pending decision invite as it is when the person is then added to a second phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const {
+      phase,
+      adminCaller,
+      decisionProfileId,
+      trackProfileForCleanup,
+      createAccount,
+    } = await setupInviteePhase(task, onTestFinished, 'voting');
+    const otherPhase = await adminCaller.decision.createPhase({
+      instanceId: phase.processInstanceId,
+      name: 'Collect',
+      sortOrder: 1,
+      data: { rules: getPresetRules('submissions') },
+    });
+    trackProfileForCleanup(otherPhase.profileId);
+    const account = await createAccount();
+
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    const [firstInvite] = await loadPendingDecisionInvites({
+      decisionProfileId,
+      email: account.email,
+    });
+    const second = await adminCaller.decision.addPhaseInvitee({
+      phaseId: otherPhase.id,
+      email: account.email,
+    });
+
+    // Still the one invite, to the decision, unchanged.
+    expect(second.status).toBe('invited');
+    expect(
+      await loadPendingDecisionInvites({
+        decisionProfileId,
+        email: account.email,
+      }),
+    ).toEqual([firstInvite]);
+    expect(firstInvite).toMatchObject({
+      accessRoleId: null,
+      metadata: {
+        permissions: { profile: permission.READ, decisions: permission.READ },
+      },
+    });
+    // Each phase holds its own grant from the moment the person was added.
+    expect(
+      await loadMemberGrants({
+        profileId: phase.profileId,
+        authUserId: account.authUserId,
+      }),
+    ).toMatchObject([
+      {
+        roleCount: 0,
+        permissions: { decisions: permission.READ | decisionPermission.VOTE },
+      },
+    ]);
+    expect(
+      await loadMemberGrants({
+        profileId: otherPhase.profileId,
+        authUserId: account.authUserId,
+      }),
+    ).toMatchObject([
+      {
+        roleCount: 0,
+        permissions: {
+          decisions: permission.READ | decisionPermission.SUBMIT_PROPOSALS,
+        },
+      },
+    ]);
+  });
+
+  it('adds a person who accepted the decision invite to a second phase without inviting them again', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const {
+      phase,
+      adminCaller,
+      decisionProfileId,
+      trackProfileForCleanup,
+      createAccount,
+    } = await setupInviteePhase(task, onTestFinished, 'voting');
+    const otherPhase = await adminCaller.decision.createPhase({
+      instanceId: phase.processInstanceId,
+      name: 'Collect',
+      sortOrder: 1,
+      data: { rules: getPresetRules('submissions') },
+    });
+    trackProfileForCleanup(otherPhase.profileId);
+    const account = await createAccount();
+
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    const [invite] = await loadPendingDecisionInvites({
+      decisionProfileId,
+      email: account.email,
+    });
+    if (!invite) {
+      throw new Error('Expected a pending decision invite');
+    }
+    const inviteeCaller = await createAuthenticatedCaller(account.email);
+    await inviteeCaller.profile.acceptInvite({ inviteId: invite.id });
+
+    const second = await adminCaller.decision.addPhaseInvitee({
+      phaseId: otherPhase.id,
+      email: account.email,
+    });
+
+    expect(second.status).toBe('joined');
+    expect(
+      await loadPendingDecisionInvites({
+        decisionProfileId,
+        email: account.email,
+      }),
+    ).toEqual([]);
+    expect(
+      await loadMemberGrants({
+        profileId: otherPhase.profileId,
+        authUserId: account.authUserId,
+      }),
+    ).toMatchObject([
+      {
+        roleCount: 0,
+        permissions: {
+          decisions: permission.READ | decisionPermission.SUBMIT_PROPOSALS,
+        },
+      },
+    ]);
   });
 
   it('queues the decision invite of a draft decision and sends no email', async ({
