@@ -27,13 +27,6 @@ const proposalExportFieldKeysSchema = z
   .max(200)
   .optional();
 
-// Mirrors `proposalExportProposalIdsSchema` in `@op/common`; 5_000 is `EXPORT_MAX_ROWS`.
-const proposalExportProposalIdsSchema = z
-  .array(z.uuid())
-  .min(1)
-  .max(5_000)
-  .optional();
-
 export const Events = {
   // Carries only the item ref: the workflow resolves the item's current text
   // and attachments itself at review time. Snapshotting content into the
@@ -71,7 +64,7 @@ export const Events = {
     schema: z.object({
       exportId: z.string().uuid(),
       processInstanceId: z.string().uuid(),
-      proposalIds: proposalExportProposalIdsSchema,
+      proposalIds: z.array(z.uuid()).optional(),
       userId: z.string().uuid(),
       format: z.enum(['csv']),
       reviewFields: z.array(proposalExportReviewFieldSchema).max(50).optional(),
