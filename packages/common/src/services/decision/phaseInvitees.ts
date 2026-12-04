@@ -121,7 +121,7 @@ export const readPhaseInvitees = async ({
     FROM ${profileInvites}
     WHERE ${profileInvites.profileId} = ${decisionProfileId}
       AND ${profileInvites.acceptedOn} IS NULL
-      AND lower(${profileInvites.email}) = lower(${users.email})
+      AND ${profileInvites.email} = lower(${users.email})
   )`;
 
   // db.select: the status needs correlated subqueries, and profile_users

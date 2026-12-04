@@ -1,4 +1,4 @@
-import { db, sql } from '@op/db/client';
+import { db } from '@op/db/client';
 import type { User } from '@op/supabase/lib';
 
 import { ConflictError, NotFoundError } from '../../utils';
@@ -64,8 +64,8 @@ export const resendPhaseInvite = async ({
   const invite = await db.query.profileInvites.findFirst({
     where: {
       profileId: decisionProfileId,
+      email,
       acceptedOn: { isNull: true },
-      RAW: (table) => sql`lower(${table.email}) = ${email}`,
     },
     with: {
       profile: { columns: { name: true } },
