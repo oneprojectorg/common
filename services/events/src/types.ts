@@ -64,6 +64,7 @@ export const Events = {
     schema: z.object({
       exportId: z.string().uuid(),
       processInstanceId: z.string().uuid(),
+      proposalIds: z.array(z.uuid()).optional(),
       userId: z.string().uuid(),
       format: z.enum(['csv']),
       reviewFields: z.array(proposalExportReviewFieldSchema).max(50).optional(),

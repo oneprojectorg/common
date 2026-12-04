@@ -46,9 +46,12 @@ export interface ProposalsForExport {
  */
 export const listProposalsForExport = async ({
   processInstanceId,
+  proposalIds,
   userId,
 }: {
   processInstanceId: string;
+  /** Ids of the instance's proposals to export, from any phase. Absent: the current phase's proposals. */
+  proposalIds?: string[];
   /** Auth-user id of the admin who requested the export. */
   userId: string;
 }): Promise<ProposalsForExport> => {
@@ -64,6 +67,7 @@ export const listProposalsForExport = async ({
         // The filters this deliberately omits are documented at the call site
         // in the export workflow — that set defines what an export covers.
         processInstanceId,
+        proposalIds,
         limit: EXPORT_PAGE_SIZE,
         cursor,
         skipAccessCheck: true,

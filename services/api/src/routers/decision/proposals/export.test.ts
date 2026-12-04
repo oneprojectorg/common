@@ -1,11 +1,13 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { expect } from 'vitest';
+import { ProposalStatus } from '@op/db/schema';
+import { describe, expect, it } from 'vitest';
 
 import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
   expectFailsAccessTierGate,
 } from '../../../test/helpers/gating/decision';
+import { createAuthenticatedCaller } from '../../../test/supabase-utils';
 
 describeDecisionAccessTierGating('export', {
   noJwtNonPublic: accessTierGatingCell(
@@ -94,4 +96,40 @@ describeDecisionAccessTierGating('export', {
       expect(result.exportId).toBeDefined();
     },
   ),
+});
+
+describe.concurrent('export proposalIds', () => {
+  it('starts an export of the listed proposals and rejects an empty list', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const proposal = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId,
+      proposalData: { title: `Picked ${task.id}` },
+      status: ProposalStatus.SUBMITTED,
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const result = await caller.decision.export({
+      processInstanceId,
+      format: 'csv',
+      proposalIds: [proposal.id],
+    });
+    expect(result.exportId).toBeDefined();
+
+    await expect(
+      caller.decision.export({
+        processInstanceId,
+        format: 'csv',
+        proposalIds: [],
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
 });

@@ -28,6 +28,8 @@ type ReviewFieldOfInputAndEvent = [
 
 export interface ExportProposalsInput {
   processInstanceId: string;
+  /** Ids of the instance's proposals to export, from any phase. Absent: the current phase's proposals. */
+  proposalIds?: string[];
   format: 'csv';
   /** Rubric fields the file adds as columns. Absent: every rubric field. */
   reviewFields?: ProposalExportReviewField[];
@@ -102,6 +104,7 @@ export const exportProposals = async ({
     data: {
       exportId,
       processInstanceId: input.processInstanceId,
+      proposalIds: input.proposalIds,
       userId: user.id,
       format: input.format,
       reviewFields: input.reviewFields satisfies
