@@ -4,6 +4,8 @@ import { linkifyText } from '@/utils/linkDetection';
 import {
   DEFAULT_MONEY_CURRENCY,
   ProposalReviewState,
+  type RubricReviewData,
+  type RubricTemplateSchema,
   type SchemaOption,
   type XFormatPropertySchema,
   buildMoneyFieldAnswer,
@@ -219,6 +221,44 @@ function MyReviewForm() {
         ) : null}
       </div>
     </>
+  );
+}
+
+/** The rubric as a reviewer meets it, for an admin to try: answers stay in this component. */
+export function RubricFormPreview({
+  rubricTemplate,
+}: {
+  rubricTemplate: RubricTemplateSchema;
+}) {
+  const t = useTranslations();
+  const [values, setValues] = useState<RubricReviewData['answers']>({});
+  const [rationales, setRationales] = useState<Record<string, string>>({});
+  const fields = compileRubricSchema(rubricTemplate);
+
+  return (
+    <div className="flex flex-col gap-6">
+      {fields.map((field) => (
+        <RubricCriterionSection
+          key={field.key}
+          field={field}
+          maxPoints={getCriterionMaxPoints(rubricTemplate, field.key) ?? 0}
+          value={values[field.key]}
+          onChange={(value) =>
+            setValues((current) => ({ ...current, [field.key]: value }))
+          }
+          rationaleValue={rationales[field.key] ?? ''}
+          onRationaleChange={(value) =>
+            setRationales((current) => ({ ...current, [field.key]: value }))
+          }
+          rationalePlaceholder={
+            isOverallRecommendationField(field.key)
+              ? t('decisions.review.overallNotesPlaceholder')
+              : t('decisions.review.criterionNotesPlaceholder')
+          }
+        />
+      ))}
+      <TotalScoreCard rubricTemplate={rubricTemplate} values={values} />
+    </div>
   );
 }
 

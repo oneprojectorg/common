@@ -1,0 +1,64 @@
+'use client';
+
+import { Button } from '@op/sense/Button';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@op/sense/Dialog';
+import { LuEye } from 'react-icons/lu';
+
+import { useTranslations } from '@/lib/i18n';
+
+import { RubricFormPreview } from '../Review/ReviewRubricForm';
+import { type RubricTemplateSchema, getCriterionOrder } from '../rubricTemplate';
+
+/** Opens the review form as a reviewer will see it, to try before it goes out. */
+export function PhaseRubricPreview({
+  rubric,
+}: {
+  rubric: RubricTemplateSchema;
+}) {
+  const t = useTranslations();
+  const hasFields = getCriterionOrder(rubric).length > 0;
+
+  return (
+    <Dialog>
+      <DialogTrigger
+        render={<Button variant="link" size="inline" className="text-label" />}
+      >
+        <LuEye className="size-3.5" aria-hidden />
+        {t('decisions.processAdmin.rubricPreview')}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>
+            {t('decisions.processAdmin.rubricPreviewTitle')}
+          </DialogTitle>
+          <DialogDescription>
+            {t('decisions.processAdmin.rubricPreviewDescription')}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="px-6 py-4">
+          {hasFields ? (
+            <RubricFormPreview rubricTemplate={rubric} />
+          ) : (
+            <p className="text-muted-foreground">
+              {t('decisions.processAdmin.rubricEmptyDescription')}
+            </p>
+          )}
+        </div>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>
+            {t('Close')}
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

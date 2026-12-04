@@ -2597,6 +2597,40 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(savedRubric()['x-field-order']).toEqual(['clarity', 'impact']);
   });
 
+  it('previews the form as a reviewer sees it, without saving what is tried', () => {
+    query.phases = [{ ...review, rubricTemplate: withRecommendation }];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    const dialog = screen.getByRole('dialog', { name: 'Review form preview' });
+
+    expect(
+      within(dialog)
+        .getAllByRole('heading', { level: 4 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      expect.stringContaining('Clarity'),
+      expect.stringContaining('Impact'),
+      expect.stringContaining('Overall Recommendation'),
+    ]);
+    fireEvent.click(within(dialog).getByRole('switch'));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(saveButton().matches(':disabled')).toBe(true);
+  });
+
+  it('previews an empty form with a note instead of fields', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        'Reviewers have nothing to answer until you add one.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('shows a past phase rubric without letting it change', () => {
     query.status = 'published';
     query.currentStateId = 'vote';
