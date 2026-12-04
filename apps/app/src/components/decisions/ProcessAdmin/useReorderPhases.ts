@@ -10,6 +10,8 @@ import { useTranslations } from '@/lib/i18n';
 import type { StoredPhase } from './phaseReorderPlan';
 
 const SLOW_SAVE_MS = 400;
+// The drag library slides a frozen copy of the dropped card into place for this long.
+const DROP_SETTLE_MS = 250;
 
 export function useReorderPhases({
   slug,
@@ -23,16 +25,8 @@ export function useReorderPhases({
   const utils = trpc.useUtils();
   const [optimistic, setOptimistic] = useState<StoredPhase[] | null>(null);
   const isSaving = optimistic !== null;
-  const [isSlow, setIsSlow] = useState(false);
-
-  useEffect(() => {
-    if (!isSaving) {
-      setIsSlow(false);
-      return;
-    }
-    const timer = setTimeout(() => setIsSlow(true), SLOW_SAVE_MS);
-    return () => clearTimeout(timer);
-  }, [isSaving]);
+  const isSlowSave = useHasLasted(isSaving, SLOW_SAVE_MS);
+  const hasCardLanded = useHasLasted(isSaving, DROP_SETTLE_MS);
 
   const mutation = trpc.decision.reorderPhases.useMutation({
     scope: { id: `process-admin-save:${slug}` },
@@ -66,5 +60,20 @@ export function useReorderPhases({
     mutation.mutate(variables);
   };
 
-  return { optimistic, reorder, isSaving, isSlowSave: isSaving && isSlow };
+  return { optimistic, reorder, isSaving, isSlowSave, hasCardLanded };
+}
+
+function useHasLasted(isActive: boolean, ms: number) {
+  const [hasLasted, setHasLasted] = useState(false);
+
+  useEffect(() => {
+    if (!isActive) {
+      setHasLasted(false);
+      return;
+    }
+    const timer = setTimeout(() => setHasLasted(true), ms);
+    return () => clearTimeout(timer);
+  }, [isActive, ms]);
+
+  return isActive && hasLasted;
 }

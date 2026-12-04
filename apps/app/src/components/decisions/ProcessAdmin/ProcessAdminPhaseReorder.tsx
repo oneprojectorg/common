@@ -23,7 +23,7 @@ export function ProcessAdminPhaseReorder({
   phases,
   currentStateId,
   getCards,
-  saving: { optimistic, reorder, isSaving },
+  saving: { optimistic, reorder, isSaving, hasCardLanded },
 }: {
   phases: StoredPhase[];
   /** Null on a draft, where no phase has started. */
@@ -142,7 +142,7 @@ export function ProcessAdminPhaseReorder({
                 <div
                   className={cn(
                     'relative rounded-lg transition-colors motion-reduce:transition-none',
-                    isSaving ? 'bg-muted' : 'bg-background',
+                    hasCardLanded ? 'bg-muted' : 'bg-background',
                   )}
                 >
                   <DragHandle
@@ -152,7 +152,8 @@ export function ProcessAdminPhaseReorder({
                     })}
                     className={cn(
                       'absolute -start-6 top-4',
-                      isSaving && 'cursor-not-allowed opacity-50',
+                      isSaving && 'cursor-not-allowed',
+                      hasCardLanded && 'opacity-50',
                     )}
                   />
                   {cards.get(phase.phaseId)}
