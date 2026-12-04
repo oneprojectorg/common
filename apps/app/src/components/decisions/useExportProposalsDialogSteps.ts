@@ -8,7 +8,7 @@ import {
   DEFAULT_PROPOSAL_EXPORT_SCOPE,
   type ProposalExportScope,
   type ProposalExportScopeChoice,
-} from './exportPickSelection';
+} from './proposalExportScope';
 import type { ExportProposalsRunState } from './useExportProposalsRun';
 
 type ExportProposalsDialogStep = 'options' | 'fields' | 'pick';

@@ -8,7 +8,7 @@ import en from '../../lib/i18n/dictionaries/en.json';
 import {
   DEFAULT_PROPOSAL_EXPORT_SCOPE,
   type ProposalExportScope,
-} from './exportPickSelection';
+} from './proposalExportScope';
 import { useExportProposalsDialogSteps } from './useExportProposalsDialogSteps';
 import type { ExportProposalsRunState } from './useExportProposalsRun';
 

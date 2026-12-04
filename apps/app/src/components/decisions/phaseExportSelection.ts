@@ -1,13 +1,13 @@
 import {
-  DEFAULT_PROPOSAL_EXPORT_SCOPE,
-  type ProposalExportScope,
-  getProposalScopeInput,
-} from './exportPickSelection';
-import {
   DEFAULT_CHOSEN_PROPOSAL_EXPORT_FIELD_KEYS,
   type ProposalExportFieldsChoice,
   getExportedProposalFieldKeys,
 } from './proposalExportFields';
+import {
+  DEFAULT_PROPOSAL_EXPORT_SCOPE,
+  type ProposalExportScope,
+  getProposalScopeInput,
+} from './proposalExportScope';
 import type { ExportProposalsRunInput } from './useExportProposalsRun';
 
 export interface PhaseExportSelection {
