@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import type { BallotBatchSummary, BallotPrintOptions } from '@op/api/encoders';
+import type {
+  ExternalBallotBatchSummary,
+  ExternalBallotOptions,
+} from '@op/api/encoders';
 import {
   act,
   cleanup,
@@ -77,13 +80,13 @@ vi.mock('@/hooks/useFeatureFlag', () => ({
 vi.mock('@op/api/client', () => ({
   trpc: {
     decision: {
-      getBallotPrintOptions: {
+      getExternalBallotOptions: {
         useSuspenseQuery: (input: unknown) => {
           api.optionsInputs.push(input);
           return [api.options];
         },
       },
-      listBallotBatches: {
+      listExternalBallotBatches: {
         useSuspenseInfiniteQuery: () => [
           { pages: [{ items: api.batches, next: null }] },
           {
@@ -93,7 +96,7 @@ vi.mock('@op/api/client', () => ({
           },
         ],
       },
-      voidBallotBatch: { useMutation: useVoidMutation },
+      voidExternalBallotBatch: { useMutation: useVoidMutation },
     },
   },
 }));
@@ -119,11 +122,11 @@ vi.mock('./PrintBallotsDialog', () => ({
   },
 }));
 
-const voidedBatch: BallotBatchSummary = {
+const voidedBatch: ExternalBallotBatchSummary = {
   ...printedBatch,
   id: 'a7c9e1b3-4d6f-4082-b1c3-8e0a2c4f6d95',
-  firstSheetNumber: 201,
-  lastSheetNumber: 201,
+  firstBallotNumber: 201,
+  lastBallotNumber: 201,
   categoryName: null,
   locale: 'es',
   createdAt: '2026-11-09T09:30:00.000Z',
@@ -150,12 +153,12 @@ const TabState = () => {
 
 const renderPaperBallots = ({
   // Sheets 000001 to 000201 are printed.
-  options = { ...printOptions, nextSheetNumber: 202 },
+  options = { ...printOptions, nextBallotNumber: 202 },
   batches = [voidedBatch, printedBatch],
   children,
 }: {
-  options?: BallotPrintOptions;
-  batches?: BallotBatchSummary[];
+  options?: ExternalBallotOptions;
+  batches?: ExternalBallotBatchSummary[];
   children: ReactNode;
 }) => {
   api.options = options;
@@ -306,7 +309,7 @@ describe('PrintedBallotBatches', () => {
 
   it('counts zero ballots before the first print', () => {
     renderPaperBallots({
-      options: { ...printOptions, nextSheetNumber: 1 },
+      options: { ...printOptions, nextBallotNumber: 1 },
       batches: [],
       children: <PrintedBallotBatches />,
     });

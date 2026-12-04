@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import type { BallotPrintOptions, CreatedBallotBatch } from '@op/api/encoders';
+import type {
+  ExternalBallotOptions,
+  CreatedExternalBallotBatch,
+} from '@op/api/encoders';
 import {
   act,
   cleanup,
@@ -76,14 +79,14 @@ const { api, useCreateMutation, toast, logger, sheets } = vi.hoisted(() => {
 vi.mock('@op/api/client', () => ({
   trpc: {
     decision: {
-      getBallotPrintOptions: { useSuspenseQuery: () => [api.options] },
-      getBallotSheetPreview: {
+      getExternalBallotOptions: { useSuspenseQuery: () => [api.options] },
+      getExternalBallotPreview: {
         useSuspenseQuery: (input: unknown) => {
           api.previewInputs.push(input);
           return [api.snapshot];
         },
       },
-      createBallotBatch: { useMutation: useCreateMutation },
+      createExternalBallotBatch: { useMutation: useCreateMutation },
     },
   },
 }));
@@ -114,14 +117,14 @@ const print = vi.fn();
 const onOpenChange = vi.fn();
 const onPrinted = vi.fn();
 
-const created: CreatedBallotBatch = {
-  batch: { ...printedBatch, firstSheetNumber: 301, lastSheetNumber: 303 },
+const created: CreatedExternalBallotBatch = {
+  batch: { ...printedBatch, firstBallotNumber: 301, lastBallotNumber: 303 },
   snapshot,
   logoUrl: null,
   decisionUrl: printOptions.decisionUrl,
 };
 
-const renderDialog = async (options: BallotPrintOptions = printOptions) => {
+const renderDialog = async (options: ExternalBallotOptions = printOptions) => {
   api.options = options;
   api.snapshot = snapshot;
 
