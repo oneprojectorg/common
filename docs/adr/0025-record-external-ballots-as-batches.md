@@ -40,8 +40,7 @@ reads and counts a returned ballot is a later decision.
   that issued it as a foreign key.
 - An admin can issue ballots only after the selection into the voting phase
   is confirmed.
-- A batch is issued one time. An admin can void a batch, and a count does
-  not accept a ballot from a voided batch.
+- A batch is issued one time. Common cannot void a batch yet.
 - The number on a ballot is its only identity.
 - For the printed form, the browser prints the ballots and Common generates
   and stores no file. The QR code on a sheet is a link to the decision.
@@ -50,7 +49,8 @@ reads and counts a returned ballot is a later decision.
 
 - An external ballot stays readable after its proposals change.
 - An issue that fails, such as a paper jam, uses its ballot numbers. The
-  admin voids the batch and issues a new one, so the numbers have gaps.
+  admin issues a new batch, so the numbers have gaps. Until Common can void
+  a batch, a count accepts the ballots of the failed one.
 - Two copies of one ballot have the same number. A count must accept the
   first copy only.
 - A count must read the number from the ballot, because the QR code does not
