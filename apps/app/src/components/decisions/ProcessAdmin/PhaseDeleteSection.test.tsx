@@ -252,7 +252,7 @@ describe('PhaseDeleteSection', () => {
 
     expect(
       screen.getByText(
-        'Participants submit proposals in this phase, and a later Develop phase needs them. Delete the Develop phase first, or add another phase that collects proposals.',
+        'Participants submit proposals in this phase, and a later Develop phase needs them. Delete the Develop phase first.',
       ),
     ).toBeTruthy();
   });

@@ -2335,7 +2335,7 @@
       "deletePhaseBlockedOnlyPhase": "تحتاج العملية إلى مرحلة واحدة على الأقل، لذلك لا يمكن حذف هذه المرحلة.",
       "deletePhaseBlockedStarted": "وصلت العملية إلى هذه المرحلة بالفعل، لذلك لا يمكن حذفها.",
       "deletePhaseBlockedFinished": "انتهت العملية، لذلك لا يمكن حذف مراحلها.",
-      "deletePhaseBlockedDevelopSource": "يقدّم المشاركون المقترحات في هذه المرحلة، وتحتاج إليها مرحلة تطوير لاحقة. احذف مرحلة التطوير أولًا، أو أضف مرحلة أخرى تجمع المقترحات.",
+      "deletePhaseBlockedDevelopSource": "يقدّم المشاركون المقترحات في هذه المرحلة، وتحتاج إليها مرحلة تطوير لاحقة. احذف مرحلة التطوير أولًا.",
       "phaseDeleted": "تم حذف المرحلة.",
       "deletePhaseError": "لم يتم حذف المرحلة.",
       "previousPhaseEnds": "نهاية «<name>{phaseName}</name>»: {date}.",
