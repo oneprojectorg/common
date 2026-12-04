@@ -148,9 +148,10 @@ export function LocationMapField({
           opening a Columbus-OH proposal from Stockholm still sees Columbus
           places — without hard-restricting to that area. */}
       <LocationSearchField
-        key={searchResetToken}
+        key={`${searchResetToken}:${value?.address ?? ''}`}
         onSelect={handleSelect}
         center={center}
+        value={value}
       />
 
       <div

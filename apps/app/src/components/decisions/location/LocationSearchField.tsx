@@ -42,6 +42,8 @@ interface LocationSearchFieldProps {
    * Columbus places. Omit for an unbiased global search.
    */
   center?: LngLat;
+  /** The current location. Its address shows in the box; omit for an empty box. */
+  value?: LocationData | null;
 }
 
 /**
@@ -49,12 +51,13 @@ interface LocationSearchFieldProps {
  * a result hands a full {@link LocationData} (with `placeId` + `address`) back
  * to the picker, which drops the pin and recenters the map.
  *
- * The picker remounts this (via `key`) to reset it after a direct map
- * placement, so it stays uncontrolled here.
+ * The picker remounts this (via `key`) after a direct map placement and when
+ * the address changes, so it stays uncontrolled here.
  */
 export function LocationSearchField({
   onSelect,
   center,
+  value,
 }: LocationSearchFieldProps) {
   const t = useTranslations();
   const [query, setQuery] = useState('');
@@ -103,6 +106,18 @@ export function LocationSearchField({
     <Combobox
       aria-label={t('decisions.proposals.locationSearchLabel')}
       items={items}
+      // As the selected item, the address stays in the box when the popup
+      // closes without a pick.
+      defaultValue={
+        value?.address
+          ? {
+              id: value.placeId ?? value.address,
+              name: '',
+              address: value.address,
+              location: value,
+            }
+          : null
+      }
       // Server-side search already filters, so disable base-ui's local filter
       // and drive the option list purely off the debounced query result.
       filter={null}
