@@ -355,6 +355,8 @@ export interface CreateDecisionInstanceResult {
   profileId: string;
   slug: string;
   name: string;
+  /** Profile slug of each stored phase, keyed by phase id; empty without `storePhaseRows`. */
+  phaseSlugs: Record<string, string>;
 }
 
 /**
@@ -471,12 +473,12 @@ export async function createDecisionInstance(
     throw new Error('Failed to create process instance');
   }
 
-  if (storePhaseRows) {
-    await insertPhaseRows({
-      processInstanceId: processInstance.id,
-      phases: instanceData.phases,
-    });
-  }
+  const phaseSlugs = storePhaseRows
+    ? await insertPhaseRows({
+        processInstanceId: processInstance.id,
+        phases: instanceData.phases,
+      })
+    : {};
 
   // 3. Grant the user access to the decision profile
   if (grantAdminAccess) {
@@ -493,6 +495,7 @@ export async function createDecisionInstance(
     profileId: instanceProfile.id,
     slug: instanceSlug,
     name,
+    phaseSlugs,
   };
 }
 
@@ -503,7 +506,8 @@ async function insertPhaseRows({
 }: {
   processInstanceId: string;
   phases: { phaseId: string; name: string }[];
-}) {
+}): Promise<Record<string, string>> {
+  const slugs: Record<string, string> = {};
   for (const [sortOrder, { name, ...data }] of phases.entries()) {
     const [phaseProfile] = await db
       .insert(profiles)
@@ -524,7 +528,10 @@ async function insertPhaseRows({
       profileId: phaseProfile.id,
       data,
     });
+    slugs[data.phaseId] = phaseProfile.slug;
   }
+
+  return slugs;
 }
 
 export interface GrantDecisionProfileAccessOptions {
