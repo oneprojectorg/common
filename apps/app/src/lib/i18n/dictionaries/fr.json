@@ -2209,6 +2209,7 @@
       "launchAction": "Lancer le processus",
       "launchBlockedNoPhases": "Ajoutez une phase avant le lancement.",
       "launchBlockedFirstPhase": "Terminez la configuration de la première phase avant le lancement.",
+      "launchCheckError": "Nous n'avons pas pu vérifier si la première phase est prête. Actualisez la page pour réessayer.",
       "launchDialogDescription": "Une fois lancé, le processus est en ligne et chacun peut y participer à mesure que chaque phase s’ouvre. Vous pourrez continuer à le modifier après le lancement.",
       "launchConfirmAction": "Lancer",
       "launchSucceeded": "Votre processus est en ligne.",

@@ -37,7 +37,10 @@ import { ProcessAdminAddPhaseMenu } from './ProcessAdminAddPhaseMenu';
 import { ProcessAdminBanner } from './ProcessAdminBanner';
 import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
-import { ProcessAdminOverviewSkeleton } from './ProcessAdminOverviewSkeleton';
+import {
+  PhaseTimelineSkeleton,
+  ProcessAdminOverviewSkeleton,
+} from './ProcessAdminOverviewSkeleton';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
 import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
 import { ProcessAdminTitle } from './ProcessAdminTitle';
@@ -336,15 +339,24 @@ function ProcessAdminPhaseRail({
         ) : null}
       </div>
       {phases.length > 0 ? (
-        <ProcessAdminPhaseTimeline
-          slug={slug}
-          phases={phases}
-          currentStateId={currentStateId}
-          templates={templates}
-          hasStarted={isOpen}
-          isEditing={isEditing}
-          reorder={{ instanceId, isDraft }}
-        />
+        <APIErrorBoundary
+          fallbacks={{
+            default: () => <ProcessAdminLoadError subject="overview" />,
+          }}
+        >
+          <Suspense fallback={<PhaseTimelineSkeleton />}>
+            <ProcessAdminPhaseTimeline
+              slug={slug}
+              phases={phases}
+              processInstanceId={instanceId}
+              currentStateId={currentStateId}
+              templates={templates}
+              hasStarted={isOpen}
+              isEditing={isEditing}
+              reorder={{ instanceId, isDraft }}
+            />
+          </Suspense>
+        </APIErrorBoundary>
       ) : null}
       {canAddPhase({ status, phases, currentStateId }) &&
       (isEditing || phases.length === 0) ? (

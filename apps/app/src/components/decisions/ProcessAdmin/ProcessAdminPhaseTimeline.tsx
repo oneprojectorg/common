@@ -11,6 +11,7 @@ import { Link, useTranslations } from '@/lib/i18n';
 import { ProcessAdminPhaseReorder } from './ProcessAdminPhaseReorder';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { isEveryPhaseStored } from './phaseReorderPlan';
+import { usePhaseProposalForms } from './usePhaseProposalForms';
 import { useReorderPhases } from './useReorderPhases';
 
 export function ProcessAdminPhaseTimeline({
@@ -18,13 +19,15 @@ export function ProcessAdminPhaseTimeline({
   phases,
   currentStateId,
   hasStarted,
+  processInstanceId,
   templates,
   isEditing = false,
   reorder,
 }: {
   slug: string;
   phases: DecisionPhase[];
-  templates: Pick<InstanceData, 'proposalTemplate' | 'rubricTemplate'>;
+  processInstanceId: string;
+  templates: Pick<InstanceData, 'rubricTemplate'>;
   currentStateId: string | null | undefined;
   /** Before the first phase starts, every phase shows as upcoming. */
   hasStarted: boolean;
@@ -37,6 +40,16 @@ export function ProcessAdminPhaseTimeline({
   // Above the editing branch, so Done during a save keeps the moved order.
   const saving = useReorderPhases({ slug, instanceId: reorder?.instanceId });
   const shown = saving.optimistic ?? phases;
+  const savedCurrentIndex = phases.findIndex(
+    (phase) => phase.phaseId === currentStateId,
+  );
+  const proposalForms = usePhaseProposalForms({
+    processInstanceId,
+    phases:
+      hasStarted && savedCurrentIndex >= 0
+        ? phases.slice(savedCurrentIndex + 1)
+        : phases,
+  });
 
   // A card's state depends on its position, and the rail shows unsaved orders.
   const getCards = (ordered: DecisionPhase[]): Map<string, ReactNode> => {
@@ -49,7 +62,12 @@ export function ProcessAdminPhaseTimeline({
         phase,
         state,
         needsSetup:
-          state === 'upcoming' && !isPhaseReady({ phase, decision: templates }),
+          state === 'upcoming' &&
+          !isPhaseReady({
+            phase,
+            decision: templates,
+            proposalForm: proposalForms.get(phase.phaseId),
+          }),
       };
     });
     const leadIndex = rows.findIndex((row) => row.needsSetup);

@@ -2209,6 +2209,7 @@
       "launchAction": "Lançar processo",
       "launchBlockedNoPhases": "Adicione uma fase antes de lançar.",
       "launchBlockedFirstPhase": "Termine de configurar a primeira fase antes de lançar.",
+      "launchCheckError": "Não foi possível verificar se a primeira fase está pronta. Atualize a página para tentar novamente.",
       "launchDialogDescription": "Depois de lançado, o processo fica no ar e as pessoas poderão participar à medida que cada fase abrir. Você poderá continuar a editá-lo depois do lançamento.",
       "launchConfirmAction": "Lançar",
       "launchSucceeded": "Seu processo está no ar.",

@@ -1,25 +1,27 @@
 import type { PhaseRules } from '../schemas/types';
-import { isDevelopPhase, isReviewPhase, isSubmitPhase } from './phaseSettings';
-
-export const PROPOSAL_TITLE_FIELD = 'title';
+import type { ProposalTemplateSchema } from '../types';
+import { collectsProposals, isReviewPhase } from './phaseSettings';
+import { isProposalFormValid } from './proposalFormValidity';
 
 type FieldsTemplate = { properties?: Record<string, unknown> } | undefined;
 
-interface PhaseTemplates {
-  proposalTemplate?: FieldsTemplate;
-  rubricTemplate?: FieldsTemplate;
-}
-
+/**
+ * `proposalForm` is the form the phase's proposals are written under, its
+ * form row included; read only when the phase collects proposals.
+ */
 export function isPhaseReady({
   phase,
   decision,
+  proposalForm,
 }: {
-  phase: PhaseTemplates & {
+  phase: {
     startDate?: string | null;
     endDate?: string | null;
     rules?: PhaseRules;
+    rubricTemplate?: FieldsTemplate;
   };
-  decision: PhaseTemplates;
+  decision: { rubricTemplate?: FieldsTemplate };
+  proposalForm: ProposalTemplateSchema | null | undefined;
 }): boolean {
   if (!phase.startDate || !phase.endDate) {
     return false;
@@ -32,10 +34,7 @@ export function isPhaseReady({
     return false;
   }
 
-  if (
-    (isSubmitPhase(phase) || isDevelopPhase(phase)) &&
-    !hasQuestions(phase.proposalTemplate ?? decision.proposalTemplate)
-  ) {
+  if (collectsProposals(phase) && !isProposalFormValid(proposalForm)) {
     return false;
   }
 
@@ -44,10 +43,4 @@ export function isPhaseReady({
 
 function hasFields(template: FieldsTemplate): boolean {
   return Object.keys(template?.properties ?? {}).length > 0;
-}
-
-function hasQuestions(template: FieldsTemplate): boolean {
-  return Object.keys(template?.properties ?? {}).some(
-    (key) => key !== PROPOSAL_TITLE_FIELD,
-  );
 }

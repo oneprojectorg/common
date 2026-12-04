@@ -37,6 +37,7 @@ export {
   allowsComments,
   areCommentsAllowed,
   canEditProposals,
+  collectsProposals,
   getPhaseReviewSettings,
   getPreviousReviewPhases,
   getResultsDisplay,
@@ -78,6 +79,11 @@ export {
   resolvePhaseTemplate,
 } from './services/decision/utils/phaseTemplates';
 export { isPhaseReady } from './services/decision/utils/phaseReadiness';
+export {
+  type ProposalFieldIssue,
+  getProposalFieldIssues,
+  isProposalFormValid,
+} from './services/decision/utils/proposalFormValidity';
 export {
   attachmentSchema,
   documentContentSchema,
