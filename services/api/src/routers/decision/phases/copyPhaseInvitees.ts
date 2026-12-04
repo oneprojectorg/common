@@ -9,7 +9,7 @@ export const copyPhaseInviteesRouter = router({
     .input(copyPhaseInviteesInputSchema)
     .output(z.object({ addedCount: z.number() }))
     .mutation(async ({ ctx, input }) => {
-      const { addedCount, phaseProfileId, decisionProfileId } =
+      const { addedCount, invitedCount, phaseProfileId, decisionProfileId } =
         await copyPhaseInvitees({
           user: ctx.user,
           phaseId: input.phaseId,
@@ -17,8 +17,9 @@ export const copyPhaseInviteesRouter = router({
         });
 
       // The decision's channel too: copying can create pending decision
-      // invites, which the decision's invite list and role counts show.
-      if (addedCount > 0) {
+      // invites, which the decision's invite list and role counts show. A
+      // retry can create invites and add nobody.
+      if (addedCount > 0 || invitedCount > 0) {
         ctx.registerMutationChannels([
           Channels.profileMembers(phaseProfileId),
           Channels.profileMembers(decisionProfileId),

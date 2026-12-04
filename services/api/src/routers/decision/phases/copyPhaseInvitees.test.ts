@@ -90,7 +90,7 @@ describe.concurrent('copyPhaseInvitees', () => {
     ).toEqual({ addedCount: 0 });
   });
 
-  it('invites a person it adds to the decision when their decision invite was deleted, and skips a person already on the phase', async ({
+  it('invites to the decision each source invitee whose decision invite was deleted, added now or already on the phase', async ({
     task,
     onTestFinished,
   }) => {
@@ -140,24 +140,79 @@ describe.concurrent('copyPhaseInvitees', () => {
         authUserId: onBoth.authUserId,
       }),
     ).toMatchObject([{ profileUserId: existing.profileUserId }]);
-    const invites = await loadPendingDecisionInvites({
+    for (const account of [onBoth, onSourceOnly]) {
+      const invites = await loadPendingDecisionInvites({
+        decisionProfileId,
+        email: account.email,
+      });
+      expect(invites).toHaveLength(1);
+      expect(invites[0]).toMatchObject({
+        accessRoleId: null,
+        metadata: {
+          permissions: { profile: permission.READ, decisions: permission.READ },
+        },
+      });
+    }
+  });
+
+  it('invites to the decision the people an earlier copy added and did not invite, and adds nobody', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const {
+      phase: source,
+      adminEmail,
+      adminCaller,
       decisionProfileId,
-      email: onSourceOnly.email,
+      trackProfileForCleanup,
+      createAccount,
+    } = await setupInviteePhase(task, onTestFinished);
+    const target = await adminCaller.decision.createPhase({
+      instanceId: source.processInstanceId,
+      name: 'Collect',
+      sortOrder: 1,
+      data: { rules: getPresetRules('submissions') },
     });
-    expect(invites).toHaveLength(1);
-    expect(invites[0]).toMatchObject({
-      accessRoleId: null,
-      metadata: {
-        permissions: { profile: permission.READ, decisions: permission.READ },
-      },
+    trackProfileForCleanup(target.profileId);
+    const account = await createAccount();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: source.id,
+      email: account.email,
     });
-    // The copy did not add this person, so it invites them to nothing.
+    await adminCaller.decision.copyPhaseInvitees({
+      phaseId: target.id,
+      sourcePhaseId: source.id,
+    });
+    // What a copy leaves when its invite step fails: on the phase, not invited.
+    await deletePendingDecisionInvites({
+      decisionProfileId,
+      email: account.email,
+    });
+    const { caller, mutationChannels } =
+      await createChannelRecordingCaller(adminEmail);
+
+    const result = await caller.decision.copyPhaseInvitees({
+      phaseId: target.id,
+      sourcePhaseId: source.id,
+    });
+
+    expect(result).toEqual({ addedCount: 0 });
     expect(
       await loadPendingDecisionInvites({
         decisionProfileId,
-        email: onBoth.email,
+        email: account.email,
       }),
-    ).toEqual([]);
+    ).toHaveLength(1);
+    expect(
+      await loadMemberGrants({
+        profileId: target.profileId,
+        authUserId: account.authUserId,
+      }),
+    ).toHaveLength(1);
+    expect(mutationChannels).toEqual([
+      Channels.profileMembers(target.profileId),
+      Channels.profileMembers(decisionProfileId),
+    ]);
   });
 
   it('refuses a source phase of another decision', async ({
