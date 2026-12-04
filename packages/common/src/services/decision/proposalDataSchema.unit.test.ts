@@ -91,6 +91,14 @@ describe('normalizeLocation', () => {
     ).toEqual({ lat: 1, lng: 2, address: '123 Main St' });
   });
 
+  it('preserves an optional note', () => {
+    expect(normalizeLocation({ lat: 1, lng: 2, note: 'Whole area' })).toEqual({
+      lat: 1,
+      lng: 2,
+      note: 'Whole area',
+    });
+  });
+
   it('rejects out-of-bounds coordinates', () => {
     expect(normalizeLocation({ lat: 91, lng: 0 })).toBeUndefined();
     expect(normalizeLocation({ lat: -91, lng: 0 })).toBeUndefined();

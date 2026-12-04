@@ -1704,6 +1704,8 @@
       "locationSearchLabel": "Helyszín keresése",
       "locationOutOfBoundsError": "Ez a cím a javaslatokhoz engedélyezett területen kívül esik.",
       "useMyLocationAction": "A jelenlegi helyzetem használata",
+      "locationNoteLabel": "Megjegyzés a helyszínhez (nem kötelező)",
+      "locationNotePlaceholder": "Például: az egész környék vagy egy útszakasz",
       "documentUnavailable": "A tartalmat nem sikerült betölteni",
       "slashCommandNoResult": "Nincs találat",
       "likeError": "Nem sikerült kedvelni ezt a javaslatot. Kérjük, próbálja újra.",

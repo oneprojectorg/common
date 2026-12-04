@@ -1704,6 +1704,8 @@
       "locationSearchLabel": "Search for a location",
       "locationOutOfBoundsError": "This address is outside the allowed proposal area.",
       "useMyLocationAction": "Use my location",
+      "locationNoteLabel": "Location note (optional)",
+      "locationNotePlaceholder": "For example: the full neighborhood, or a section of a road",
       "documentUnavailable": "Content could not be loaded",
       "slashCommandNoResult": "No result",
       "likeError": "Couldn't like this proposal. Please try again.",

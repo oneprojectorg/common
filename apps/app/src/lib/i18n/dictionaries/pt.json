@@ -1704,6 +1704,8 @@
       "locationSearchLabel": "Pesquisar uma localização",
       "locationOutOfBoundsError": "Este endereço está fora da área permitida para propostas.",
       "useMyLocationAction": "Usar minha localização",
+      "locationNoteLabel": "Nota sobre a localização (opcional)",
+      "locationNotePlaceholder": "Por exemplo: o bairro inteiro ou um trecho de uma rua",
       "documentUnavailable": "Não foi possível carregar o conteúdo",
       "slashCommandNoResult": "Nenhum resultado",
       "likeError": "Não foi possível curtir esta proposta. Tente novamente.",
