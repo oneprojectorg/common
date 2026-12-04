@@ -363,6 +363,94 @@ describe.concurrent('profile.declineInvite on a decision', () => {
     );
   });
 
+  it('refuses an invite the person accepted, and keeps their phase membership', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, createAccount } =
+      await setupInviteePhase(task, onTestFinished);
+    const account = await createAccount();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    const [invite] = await loadPendingDecisionInvites({
+      decisionProfileId,
+      email: account.email,
+    });
+    if (!invite) {
+      throw new Error('Expected a pending decision invite');
+    }
+    const { caller } = await createChannelRecordingCaller(account.email);
+    await caller.profile.acceptInvite({ inviteId: invite.id });
+
+    await expect(
+      caller.profile.declineInvite({ inviteId: invite.id }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
+
+    expect(
+      await loadMemberGrants({
+        profileId: phase.profileId,
+        authUserId: account.authUserId,
+      }),
+    ).toHaveLength(1);
+    expect(
+      await loadMemberGrants({
+        profileId: decisionProfileId,
+        authUserId: account.authUserId,
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('lets one of an accept and a decline sent together win, and keeps the phase membership only for a person who joined', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, createAccount } =
+      await setupInviteePhase(task, onTestFinished);
+    const account = await createAccount();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    const [invite] = await loadPendingDecisionInvites({
+      decisionProfileId,
+      email: account.email,
+    });
+    if (!invite) {
+      throw new Error('Expected a pending decision invite');
+    }
+    const [{ caller: acceptCaller }, { caller: declineCaller }] =
+      await Promise.all([
+        createChannelRecordingCaller(account.email),
+        createChannelRecordingCaller(account.email),
+      ]);
+
+    const [accepted, declined] = await Promise.allSettled([
+      acceptCaller.profile.acceptInvite({ inviteId: invite.id }),
+      declineCaller.profile.declineInvite({ inviteId: invite.id }),
+    ]);
+
+    expect(
+      [accepted.status, declined.status].filter(
+        (status) => status === 'fulfilled',
+      ),
+    ).toHaveLength(1);
+    const [decisionGrants, phaseGrants] = await Promise.all([
+      loadMemberGrants({
+        profileId: decisionProfileId,
+        authUserId: account.authUserId,
+      }),
+      loadMemberGrants({
+        profileId: phase.profileId,
+        authUserId: account.authUserId,
+      }),
+    ]);
+    const joinedCount = accepted.status === 'fulfilled' ? 1 : 0;
+    expect(decisionGrants).toHaveLength(joinedCount);
+    expect(phaseGrants).toHaveLength(joinedCount);
+  });
+
   it('removes no membership when the declined invite is to an organization', async ({
     task,
     onTestFinished,

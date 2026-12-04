@@ -9,7 +9,7 @@ import {
 import type { User } from '@op/supabase/lib';
 
 import {
-  CommonError,
+  ConflictError,
   NotFoundError,
   UnauthorizedError,
 } from '../../utils/error';
@@ -49,6 +49,8 @@ export const declineProfileInvite = async ({
   }
 
   const removed = await db.transaction(async (tx) => {
+    // The invite row is the lock shared with the accept paths: deleting it
+    // first makes a concurrent accept fail, or fails here when it won.
     const [deleted] = await tx
       .delete(profileInvites)
       .where(
@@ -57,7 +59,7 @@ export const declineProfileInvite = async ({
       .returning({ id: profileInvites.id });
 
     if (!deleted) {
-      throw new CommonError('Failed to decline invite');
+      throw new ConflictError('This invite is no longer pending');
     }
 
     if (invite.profileEntityType !== EntityType.DECISION) {

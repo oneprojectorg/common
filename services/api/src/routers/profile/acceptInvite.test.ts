@@ -523,6 +523,44 @@ describe.concurrent('profile.acceptInvite', () => {
     expect(profileUserWithRoles?.roles).toHaveLength(1);
     expect(profileUserWithRoles?.roles[0]?.accessRole.id).toBe(ROLES.ADMIN.id);
   });
+
+  it('refuses an invite the person declined, and creates no membership', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser } = await testData.createProfile({
+      users: { admin: 1 },
+    });
+    const invitee = await testData.createStandaloneUser();
+    const [invite] = await db
+      .insert(profileInvites)
+      .values({
+        email: invitee.email,
+        profileId: profile.id,
+        profileEntityType: EntityType.ORG,
+        accessRoleId: ROLES.MEMBER.id,
+        invitedBy: adminUser.userProfileId,
+      })
+      .returning();
+    if (!invite) {
+      throw new Error('Failed to create invite');
+    }
+    testData.trackProfileInvite(invitee.email, profile.id);
+    const { session } = await createIsolatedSession(invitee.email);
+    const caller = createCaller(await createTestContextWithSession(session));
+    await caller.declineInvite({ inviteId: invite.id });
+
+    await expect(
+      caller.acceptInvite({ inviteId: invite.id }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
+
+    expect(
+      await db.query.profileUsers.findFirst({
+        where: { profileId: profile.id, authUserId: invitee.authUserId },
+      }),
+    ).toBeUndefined();
+  });
 });
 
 import {
