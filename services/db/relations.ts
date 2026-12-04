@@ -407,9 +407,9 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.processInstances.id,
       to: r.decisionsVoteDrafts.processInstanceId,
     }),
-    ballotBatches: r.many.decisionBallotBatches({
+    externalBallotBatches: r.many.decisionExternalBallotBatches({
       from: r.processInstances.id,
-      to: r.decisionBallotBatches.processInstanceId,
+      to: r.decisionExternalBallotBatches.processInstanceId,
     }),
     chatSessions: r.many.decisionChatSessions({
       from: r.processInstances.id,
@@ -699,29 +699,29 @@ export const relations = defineRelations(schema, (r) => ({
     }),
   },
 
-  decisionBallotBatches: {
+  decisionExternalBallotBatches: {
     processInstance: r.one.processInstances({
-      from: r.decisionBallotBatches.processInstanceId,
+      from: r.decisionExternalBallotBatches.processInstanceId,
       to: r.processInstances.id,
       optional: false,
     }),
     // @ts-expect-error - taxonomyTerms self-referential parentId breaks inference
     taxonomyTerm: r.one.taxonomyTerms({
-      from: r.decisionBallotBatches.taxonomyTermId,
+      from: r.decisionExternalBallotBatches.taxonomyTermId,
       // @ts-expect-error - see above
       to: r.taxonomyTerms.id,
       optional: true,
     }),
-    printedBy: r.one.profiles({
-      from: r.decisionBallotBatches.printedByProfileId,
+    issuedBy: r.one.profiles({
+      from: r.decisionExternalBallotBatches.issuedByProfileId,
       to: r.profiles.id,
-      alias: 'decisionBallotBatch_printedBy',
+      alias: 'decisionExternalBallotBatch_issuedBy',
       optional: true,
     }),
     voidedBy: r.one.profiles({
-      from: r.decisionBallotBatches.voidedByProfileId,
+      from: r.decisionExternalBallotBatches.voidedByProfileId,
       to: r.profiles.id,
-      alias: 'decisionBallotBatch_voidedBy',
+      alias: 'decisionExternalBallotBatch_voidedBy',
       optional: true,
     }),
   },
