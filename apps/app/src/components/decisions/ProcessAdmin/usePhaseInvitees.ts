@@ -45,20 +45,19 @@ export function usePhaseInviteOnly({
       toast.error(t('saveError'));
     },
   });
-  // A phase not saved yet has no row to hold the flag or any invitees.
-  const rowId = phase.id;
 
   return {
-    isInviteOnly: rowId !== null && (requested ?? phase.inviteOnly ?? false),
+    // A phase not saved yet has no row to hold the flag or any invitees.
+    isInviteOnly: phase.id !== null && (requested ?? phase.inviteOnly ?? false),
     /** A switch is waiting for the server, so the flag shown is not confirmed yet. */
     isSaving: requested !== null,
     setInviteOnly: (inviteOnly: boolean) => {
-      if (rowId === null) {
+      if (phase.id === null) {
         return;
       }
       setRequested(inviteOnly);
       save.mutate(
-        { phaseId: rowId, data: { inviteOnly } },
+        { phaseId: phase.id, data: { inviteOnly } },
         // Only the latest switch runs this, so an earlier save cannot end the wait of a later one.
         { onSettled: () => setRequested(null) },
       );
@@ -172,11 +171,6 @@ export function usePhaseInviteeList(phaseId: string): PhaseInvitee[] {
   });
 
   return items;
-}
-
-/** How many invitees a saved phase has. Suspends on the list it shares with {@link usePhaseInvitees}. */
-export function usePhaseInviteeCount(phaseId: string): number {
-  return usePhaseInviteeList(phaseId).length;
 }
 
 /** How many invitees each phase has, in the order given. Takes phase row ids. */
