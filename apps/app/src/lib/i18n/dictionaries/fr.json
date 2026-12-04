@@ -2255,7 +2255,7 @@
       "deletePhaseBlockedOnlyPhase": "Un processus a besoin d'au moins une phase, celle-ci ne peut donc pas être supprimée.",
       "deletePhaseBlockedStarted": "Le processus a déjà atteint cette phase, elle ne peut donc pas être supprimée.",
       "deletePhaseBlockedFinished": "Le processus est terminé, ses phases ne peuvent donc pas être supprimées.",
-      "deletePhaseBlockedDevelopSource": "Les participants soumettent des propositions dans cette phase, et une phase de développement ultérieure en a besoin. Supprimez d'abord la phase de développement, ou ajoutez une autre phase qui recueille des propositions.",
+      "deletePhaseBlockedDevelopSource": "Les participants soumettent des propositions dans cette phase, et une phase de développement ultérieure en a besoin. Supprimez d'abord la phase de développement.",
       "phaseDeleted": "Phase supprimée.",
       "deletePhaseError": "La phase n'a pas été supprimée.",
       "previousPhaseEnds": "Fin de « <name>{phaseName}</name> » : {date}.",

@@ -330,6 +330,12 @@ describe('getPhaseDeleteBlock', () => {
     ).toEqual([null, null, 'results']);
   });
 
+  it('lets a submission phase after the only Develop phase go', () => {
+    expect(
+      blocksOf('draft', null, phasesOf('Develop', 'Collect', 'Results')),
+    ).toEqual([null, null, 'results']);
+  });
+
   it('reports a reached phase as started before its Develop dependency', () => {
     expect(
       blocksOf('live', 'phase-0', phasesOf('Collect', 'Develop', 'Results')),

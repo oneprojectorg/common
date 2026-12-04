@@ -133,7 +133,7 @@ export function getPhaseDeleteBlock({
     return 'started';
   }
   const unsourced = getUnsourcedDevelopPhaseIds(phases);
-  const remaining = phases.filter((_, other) => other !== index);
+  const remaining = phases.filter((_, phaseIndex) => phaseIndex !== index);
 
   return getUnsourcedDevelopPhaseIds(remaining).some(
     (phaseId) => !unsourced.includes(phaseId),
