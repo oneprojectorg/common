@@ -1,107 +1,151 @@
 'use client';
 
-import type { ComponentProps } from 'react';
-import { create } from 'zustand';
+import { trpc } from '@op/api/client';
+import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
+import { logger } from '@op/logging/client';
+import { toast } from '@op/sense/Toast';
+import { useState } from 'react';
 
-import type { ProfileAvatar } from '@/components/ProfileAvatar';
+import { useTranslations } from '@/lib/i18n';
 
-export type InviteeStatus = 'invited' | 'joined' | 'done';
+import { getHttpStatus } from '../DevelopProposals/getHttpStatus';
+import { getPhaseSaveScope, useStoreSavedPhase } from './useSavePhase';
 
-export interface PhaseInvitee {
-  /** Lowercased; one row per address. */
-  email: string;
-  name?: string;
-  profile?: ComponentProps<typeof ProfileAvatar>['profile'];
-  status: InviteeStatus;
-  /** When the current status was reached, as an ISO string. */
-  at: string;
-}
-
-interface PhasePeople {
-  isInviteOnly: boolean;
-  invitees: PhaseInvitee[];
-}
-
-const NO_PEOPLE: PhasePeople = { isInviteOnly: false, invitees: [] };
-
-// Unhooked: phase invitees have no server storage yet (ADR 0021), so this in-memory store stands in until one is ruled.
-export const usePhaseInviteesStore = create<{
-  phases: Record<string, PhasePeople>;
-  update: (key: string, change: (people: PhasePeople) => PhasePeople) => void;
-}>()((set) => ({
-  phases: {},
-  update: (key, change) =>
-    set((state) => ({
-      phases: {
-        ...state.phases,
-        [key]: change(state.phases[key] ?? NO_PEOPLE),
-      },
-    })),
-}));
+export type PhaseInviteOnlyState = ReturnType<typeof usePhaseInviteOnly>;
 
 export type PhaseInviteesState = ReturnType<typeof usePhaseInvitees>;
 
-export function usePhaseInvitees({
-  processInstanceId,
-  phaseId,
-}: {
-  processInstanceId: string;
-  phaseId: string;
-}) {
-  const keyOf = (id: string) => `${processInstanceId}:${id}`;
-  const key = keyOf(phaseId);
-  const phases = usePhaseInviteesStore((state) => state.phases);
-  const update = usePhaseInviteesStore((state) => state.update);
-  const people = phases[key] ?? NO_PEOPLE;
-  const getPeople = (id: string) => phases[keyOf(id)] ?? NO_PEOPLE;
+interface WriteCallbacks {
+  onSuccess: () => void;
+}
 
-  const add = (
-    newcomers: Pick<PhaseInvitee, 'email' | 'name' | 'profile'>[],
-  ): number => {
-    const at = new Date().toISOString();
-    let addedCount = 0;
-    update(key, (current) => {
-      const known = new Set(current.invitees.map((invitee) => invitee.email));
-      const added = newcomers.flatMap((person) => {
-        const email = person.email.toLowerCase();
-        if (known.has(email)) {
-          return [];
-        }
-        known.add(email);
-        return [{ ...person, email, status: 'invited' as const, at }];
-      });
-      addedCount = added.length;
-      return { ...current, invitees: [...current.invitees, ...added] };
-    });
-    return addedCount;
-  };
+/** The server answers 400 when no account uses the address. */
+export const isNoAccountError = (error: unknown) =>
+  getHttpStatus(error) === 400;
+
+/**
+ * Whether only a phase's invitees take part in it. A switch saves at once and on its own, outside the
+ * buffered phase draft: it never marks the page unsaved, and unsaved edits stay as they are.
+ */
+export function usePhaseInviteOnly({
+  slug,
+  phase,
+}: {
+  slug: string;
+  phase: DecisionPhase;
+}) {
+  const t = useTranslations('decisions.processAdmin');
+  const storeSavedPhase = useStoreSavedPhase(slug);
+  // What the last switch asked for, shown until its save settles. A failed save falls back to the saved flag.
+  const [requested, setRequested] = useState<boolean | null>(null);
+  const save = trpc.decision.updatePhase.useMutation({
+    scope: { id: getPhaseSaveScope(slug) },
+    onSuccess: storeSavedPhase,
+    onError: (error) => {
+      logger.error('Phase invite-only save failed', { error });
+      toast.error(t('saveError'));
+    },
+  });
+  // A phase not saved yet has no row to hold the flag or any invitees.
+  const rowId = phase.id;
 
   return {
-    ...people,
-    getPeople,
-    setInviteOnly: (isInviteOnly: boolean) =>
-      update(key, (current) => ({ ...current, isInviteOnly })),
-    invite: (person: Pick<PhaseInvitee, 'email' | 'name' | 'profile'>) => {
-      add([person]);
+    isInviteOnly: rowId !== null && (requested ?? phase.inviteOnly ?? false),
+    setInviteOnly: (inviteOnly: boolean) => {
+      if (rowId === null) {
+        return;
+      }
+      setRequested(inviteOnly);
+      save.mutate(
+        { phaseId: rowId, data: { inviteOnly } },
+        // Only the latest switch runs this, so an earlier save cannot end the wait of a later one.
+        { onSettled: () => setRequested(null) },
+      );
     },
-    copyFrom: (sourcePhaseId: string) =>
-      add(
-        usePhaseInviteesStore.getState().phases[keyOf(sourcePhaseId)]
-          ?.invitees ?? [],
-      ),
-    resend: (email: string) =>
-      update(key, (current) => ({
-        ...current,
-        invitees: current.invitees.map((invitee) =>
-          invitee.email === email
-            ? { ...invitee, at: new Date().toISOString() }
-            : invitee,
-        ),
-      })),
-    remove: (email: string) =>
-      update(key, (current) => ({
-        ...current,
-        invitees: current.invitees.filter((invitee) => invitee.email !== email),
-      })),
   };
+}
+
+/**
+ * The invitees of a saved phase and the writes to its list. Suspends on the list. `phaseId` is the phase's row id.
+ *
+ * The list and every write that changes it share realtime channels, which refresh the list after a write.
+ */
+export function usePhaseInvitees(phaseId: string) {
+  const t = useTranslations('decisions.processAdmin');
+  const utils = trpc.useUtils();
+  const [{ items: invitees }] =
+    trpc.decision.listPhaseInvitees.useSuspenseQuery({ phaseId });
+  const setInvitees = (change: (current: PhaseInvitee[]) => PhaseInvitee[]) =>
+    utils.decision.listPhaseInvitees.setData(
+      { phaseId },
+      (current) => current && { ...current, items: change(current.items) },
+    );
+  const reportFailure = (message: string, error: unknown) => {
+    logger.error(message, { error });
+    toast.error(t('saveError'));
+  };
+
+  const add = trpc.decision.addPhaseInvitee.useMutation({
+    // Shown before the channel refresh lands, so the picker stops offering the address at once.
+    onSuccess: (added) =>
+      setInvitees((current) => [
+        ...current.filter(
+          (invitee) => invitee.profileUserId !== added.profileUserId,
+        ),
+        added,
+      ]),
+    // The invite dialog shows the failure. An address with no account is the admin's to correct.
+    onError: (error) => {
+      if (!isNoAccountError(error)) {
+        logger.error('Phase invitee add failed', { error });
+      }
+    },
+  });
+  const resendInvite = trpc.decision.resendPhaseInvite.useMutation({
+    onError: (error) => {
+      logger.error('Phase invite resend failed', { error });
+      toast.error(t('resendInviteError'));
+    },
+  });
+  const removeInvitee = trpc.decision.removePhaseInvitee.useMutation({
+    // Gone before the channel refresh lands, so focus can move off the row at once.
+    onSuccess: (_, removed) =>
+      setInvitees((current) =>
+        current.filter(
+          (invitee) => invitee.profileUserId !== removed.profileUserId,
+        ),
+      ),
+    onError: (error) => reportFailure('Phase invitee removal failed', error),
+  });
+  const copy = trpc.decision.copyPhaseInvitees.useMutation({
+    onError: (error) => reportFailure('Phase invitee copy failed', error),
+  });
+
+  return {
+    invitees,
+    /** Rejects with the server's error. */
+    invite: (email: string) => add.mutateAsync({ phaseId, email }),
+    resend: (profileUserId: string, callbacks: WriteCallbacks) =>
+      resendInvite.mutate({ phaseId, profileUserId }, callbacks),
+    remove: (profileUserId: string, callbacks: WriteCallbacks) =>
+      removeInvitee.mutate({ phaseId, profileUserId }, callbacks),
+    /** The invitee a removal in flight is taking off the list. */
+    removingId: removeInvitee.isPending
+      ? removeInvitee.variables.profileUserId
+      : null,
+    copyFrom: (
+      sourcePhaseId: string,
+      callbacks: { onSuccess: (copied: { addedCount: number }) => void },
+    ) => copy.mutate({ phaseId, sourcePhaseId }, callbacks),
+    isCopying: copy.isPending,
+  };
+}
+
+/** How many invitees each phase has, in the order given. Suspends on every list. Takes phase row ids. */
+export function usePhaseInviteeCounts(phaseIds: string[]): number[] {
+  const [lists] = trpc.useSuspenseQueries((queries) =>
+    phaseIds.map((phaseId) => queries.decision.listPhaseInvitees({ phaseId })),
+  );
+
+  return lists.map((list) => list.items.length);
 }

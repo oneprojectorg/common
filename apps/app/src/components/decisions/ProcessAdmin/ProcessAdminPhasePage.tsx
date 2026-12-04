@@ -34,7 +34,7 @@ import { getAdminPhaseKind } from './adminPhaseKind';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
-import { usePhaseInvitees } from './usePhaseInvitees';
+import { usePhaseInviteOnly, usePhaseInvitees } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 
 export function ProcessAdminPhasePage({
@@ -172,10 +172,7 @@ function PhaseEditor({
   const kind = getAdminPhaseKind(phase);
   const canEdit = !isLocked && phase.id !== null;
   const draft = usePhaseDraft({ slug, phase, canEdit });
-  const people = usePhaseInvitees({
-    processInstanceId,
-    phaseId: phase.phaseId,
-  });
+  const inviteOnly = usePhaseInviteOnly({ slug, phase });
   const posthog = usePostHog();
   const save = () => {
     const openReviews = hasOpenReviews({ rules: draft.values.rules });
@@ -263,23 +260,16 @@ function PhaseEditor({
           <TabsTrigger value="setup">{t(`phaseSetupTab${kind}`)}</TabsTrigger>
           <TabsTrigger value="people">
             {t(`phasePeopleTab${kind}`)}
-            {people.isInviteOnly && !isManualReview ? (
-              <>
-                <BadgeNumber
-                  variant={
-                    people.invitees.length === 0 && canEdit
-                      ? 'destructive'
-                      : 'secondary'
-                  }
-                  className="ms-1"
-                  aria-hidden
-                >
-                  {people.invitees.length}
-                </BadgeNumber>
-                <span className="sr-only">
-                  {t('phaseInviteeCount', { count: people.invitees.length })}
-                </span>
-              </>
+            {inviteOnly.isInviteOnly && !isManualReview && phase.id ? (
+              // Its own boundary: the page does not wait for the list, and a failed list costs only the count.
+              <APIErrorBoundary fallbacks={{ default: () => null }}>
+                <Suspense fallback={null}>
+                  <PhaseInviteeCountSuspense
+                    phaseId={phase.id}
+                    canEdit={canEdit}
+                  />
+                </Suspense>
+              </APIErrorBoundary>
             ) : null}
           </TabsTrigger>
         </TabsList>
@@ -304,7 +294,8 @@ function PhaseEditor({
               <PhasePeopleCard
                 kind={kind}
                 isDraft={isDraft}
-                people={people}
+                phase={phase}
+                inviteOnly={inviteOnly}
                 otherPhases={otherPhases}
                 disabled={!canEdit}
               />
@@ -337,13 +328,38 @@ function PhaseEditor({
               reviewsConfig={reviewsConfig}
               disabled={!canEdit}
               onChange={draft.editRules}
-              isInviteOnly={people.isInviteOnly}
-              onInviteOnlyChange={people.setInviteOnly}
+              isInviteOnly={inviteOnly.isInviteOnly}
+              onInviteOnlyChange={inviteOnly.setInviteOnly}
             />
           </PhaseSettingsColumn>
         </PhaseColumns>
       </Tabs>
     </PhasePageFrame>
+  );
+}
+
+function PhaseInviteeCountSuspense({
+  phaseId,
+  canEdit,
+}: {
+  /** The phase's row id. */
+  phaseId: string;
+  canEdit: boolean;
+}) {
+  const t = useTranslations('decisions.processAdmin');
+  const count = usePhaseInvitees(phaseId).invitees.length;
+
+  return (
+    <>
+      <BadgeNumber
+        variant={count === 0 && canEdit ? 'destructive' : 'secondary'}
+        className="ms-1"
+        aria-hidden
+      >
+        {count}
+      </BadgeNumber>
+      <span className="sr-only">{t('phaseInviteeCount', { count })}</span>
+    </>
   );
 }
 
