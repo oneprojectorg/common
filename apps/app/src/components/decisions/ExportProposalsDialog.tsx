@@ -37,6 +37,10 @@ import { useTranslations } from '@/lib/i18n';
 import { DialogCloseButton } from '@/components/DialogCloseButton';
 
 import { ExportTruncationNotice } from './ExportProposalsRunAction';
+import type {
+  ProposalExportScope,
+  ProposalExportScopeChoice,
+} from './exportPickSelection';
 import {
   type ExportProposalsRunState,
   isExportRunInProgress,
@@ -59,6 +63,8 @@ interface ExportProposalsOptionsStepProps {
   description: string;
   /** Proposals in this phase. Omit while unknown for no count. */
   proposalCount?: number;
+  proposalScope: ProposalExportScope;
+  onProposalScopeChoiceChange: (choice: ProposalExportScopeChoice) => void;
   /** The footer's primary control: the run's action, or a step forward. */
   primaryAction: ReactNode;
   children: ReactNode;
@@ -99,6 +105,8 @@ export const ExportProposalsOptionsStep = ({
   run,
   description,
   proposalCount,
+  proposalScope,
+  onProposalScopeChoiceChange,
   primaryAction,
   children,
 }: ExportProposalsOptionsStepProps) => {
@@ -117,7 +125,12 @@ export const ExportProposalsOptionsStep = ({
         </DialogTitle>
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
-      <ExportScopeField proposalCount={proposalCount} disabled={isInProgress} />
+      <ExportScopeField
+        proposalCount={proposalCount}
+        proposalScope={proposalScope}
+        onChoiceChange={onProposalScopeChoiceChange}
+        disabled={isInProgress}
+      />
       <ExportFormatField disabled={isInProgress} />
       {children}
       <ExportRunTruncationNotice run={run} />
@@ -202,18 +215,23 @@ export function focusIfFocusWasLost(node: HTMLElement | null) {
   }
 }
 
-/** Which proposals the file holds. One option until the export takes a selection. */
 const ExportScopeField = ({
   proposalCount,
+  proposalScope,
+  onChoiceChange,
   disabled,
 }: {
   proposalCount?: number;
+  proposalScope: ProposalExportScope;
+  onChoiceChange: (choice: ProposalExportScopeChoice) => void;
   disabled: boolean;
 }) => {
   const t = useTranslations();
   const id = useId();
   const legendId = `${id}-legend`;
   const allOptionId = `${id}-all`;
+  const selectedOptionId = `${id}-selected`;
+  const pickedCount = proposalScope.pickedIds.size;
 
   return (
     <FieldSet className="gap-0">
@@ -222,7 +240,12 @@ const ExportScopeField = ({
       </FieldLegend>
       <RadioGroup
         aria-labelledby={legendId}
-        defaultValue="all"
+        value={proposalScope.choice}
+        onValueChange={(next) => {
+          if (next === 'all' || next === 'selected') {
+            onChoiceChange(next);
+          }
+        }}
         disabled={disabled}
         className="gap-2.5"
       >
@@ -236,6 +259,18 @@ const ExportScopeField = ({
               : t('decisions.proposals.exportPhaseProposalsCount', {
                   count: proposalCount,
                 })
+          }
+        />
+        <OptionBox
+          htmlFor={selectedOptionId}
+          control={<RadioGroupItem id={selectedOptionId} value="selected" />}
+          label={t('decisions.proposals.exportSelectedProposalsOption')}
+          description={
+            pickedCount > 0
+              ? t('decisions.proposals.exportPickedProposalsCount', {
+                  count: pickedCount,
+                })
+              : t('decisions.proposals.exportSelectedProposalsHint')
           }
         />
       </RadioGroup>

@@ -2,7 +2,7 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { Button } from '@op/sense/Button';
-import { type ReactNode, Suspense, useState } from 'react';
+import { type ReactNode, Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -13,20 +13,29 @@ import {
   ExportProposalsStepSkeleton,
 } from './ExportProposalsDialog';
 import { ExportProposalsFieldsStepSuspense } from './ExportProposalsFieldsStepSuspense';
+import { ExportProposalsPickStepSuspense } from './ExportProposalsPickStepSuspense';
 import { ExportProposalsRunAction } from './ExportProposalsRunAction';
-import type { ExportProposalsRunState } from './useExportProposalsRun';
+import type { ProposalExportScope } from './exportPickSelection';
+import { useExportProposalsDialogSteps } from './useExportProposalsDialogSteps';
+import {
+  type ExportProposalsRunState,
+  isExportRunInProgress,
+} from './useExportProposalsRun';
 
 interface ExportProposalsDialogFlowProps {
   processInstanceId: string;
   /** The phase whose template lists the fields. */
   phaseId: string;
-  triggerLabel: string;
   isTriggerDisabled?: boolean;
   /** Held by the caller, so the run survives a close of the dialog. */
   run: ExportProposalsRunState;
   description: string;
   /** Proposals in this phase. Omit while unknown for no count. */
   proposalCount?: number;
+  /** The category the "Pick proposals" step opens on, or `ALL_CATEGORIES`. */
+  initialCategoryId: string;
+  proposalScope: ProposalExportScope;
+  onProposalScopeChange: (proposalScope: ProposalExportScope) => void;
   chosenFieldKeys: ReadonlySet<string>;
   onChosenFieldKeysChange: (chosenFieldKeys: ReadonlySet<string>) => void;
   /** The options step leads to the "Choose fields" step instead of starting the run. */
@@ -35,75 +44,91 @@ interface ExportProposalsDialogFlowProps {
   children: ReactNode;
 }
 
-type ExportDialogStep = 'options' | 'fields';
-
 export const ExportProposalsDialogFlow = ({
   processInstanceId,
   phaseId,
-  triggerLabel,
   isTriggerDisabled,
   run,
   description,
   proposalCount,
+  initialCategoryId,
+  proposalScope,
+  onProposalScopeChange,
   chosenFieldKeys,
   onChosenFieldKeysChange,
   isChoosingFields,
   children,
 }: ExportProposalsDialogFlowProps) => {
   const t = useTranslations();
-  const [isOpen, setIsOpen] = useState(false);
-  const [step, setStep] = useState<ExportDialogStep>('options');
+  const steps = useExportProposalsDialogSteps({
+    isChoosingFields,
+    proposalScope,
+    onProposalScopeChange,
+    run,
+  });
 
-  const handleDialogOpenChange = (open: boolean) => {
-    // Reset on open, not on close, so the closing dialog does not change step.
-    if (open) {
-      setStep('options');
-    }
-    setIsOpen(open);
-  };
-
-  const runAction = <ExportProposalsRunAction run={run} label={t('Export')} />;
-  // A run under way or finished keeps its action, so its progress and its file
-  // stay in sight.
-  const isRunIdle = run.status === 'idle' && !run.isStarting;
+  const primaryAction =
+    steps.primaryAction.kind === 'next' ? (
+      <Button onClick={steps.goNext}>{t('Next')}</Button>
+    ) : (
+      <ExportProposalsRunAction
+        run={steps.primaryAction.run}
+        label={steps.primaryAction.label}
+      />
+    );
 
   return (
     <ExportProposalsDialog
-      open={isOpen}
-      onOpenChange={handleDialogOpenChange}
-      triggerLabel={triggerLabel}
+      open={steps.isOpen}
+      onOpenChange={steps.handleOpenChange}
+      triggerLabel={t('Export')}
       isTriggerDisabled={isTriggerDisabled}
+      size={steps.step === 'pick' ? 'wide' : 'default'}
     >
       <APIErrorBoundary
         fallbacks={{ default: () => <ExportProposalsStepError /> }}
       >
         <Suspense fallback={<ExportProposalsStepSkeleton />}>
-          {step === 'fields' ? (
+          {steps.step === 'options' ? (
+            <ExportProposalsOptionsStep
+              run={run}
+              description={description}
+              proposalCount={proposalCount}
+              proposalScope={proposalScope}
+              onProposalScopeChoiceChange={steps.handleScopeChoiceChange}
+              primaryAction={primaryAction}
+            >
+              {children}
+            </ExportProposalsOptionsStep>
+          ) : null}
+          {steps.step === 'fields' ? (
             <ExportProposalsFieldsStepSuspense
               processInstanceId={processInstanceId}
               phaseId={phaseId}
               run={run}
               chosenKeys={chosenFieldKeys}
               onChosenKeysChange={onChosenFieldKeysChange}
-              onBack={() => setStep('options')}
-              primaryAction={runAction}
+              onBack={steps.goBack}
+              primaryAction={primaryAction}
             />
-          ) : (
-            <ExportProposalsOptionsStep
-              run={run}
-              description={description}
+          ) : null}
+          {steps.step === 'pick' && proposalCount != null ? (
+            <ExportProposalsPickStepSuspense
+              processInstanceId={processInstanceId}
+              initialCategoryId={initialCategoryId}
               proposalCount={proposalCount}
-              primaryAction={
-                isChoosingFields && isRunIdle ? (
-                  <Button onClick={() => setStep('fields')}>{t('Next')}</Button>
-                ) : (
-                  runAction
-                )
-              }
-            >
-              {children}
-            </ExportProposalsOptionsStep>
-          )}
+              pickedIds={proposalScope.pickedIds}
+              onPickedIdsChange={steps.handlePickedIdsChange}
+              disabled={isExportRunInProgress(run)}
+              hasPickError={steps.hasPickError}
+              onFilterChange={steps.clearPickError}
+              onBack={steps.goBack}
+              primaryAction={primaryAction}
+            />
+          ) : null}
+          {steps.step === 'pick' && proposalCount == null ? (
+            <ExportProposalsStepSkeleton />
+          ) : null}
         </Suspense>
       </APIErrorBoundary>
     </ExportProposalsDialog>

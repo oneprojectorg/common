@@ -83,6 +83,7 @@ export function DevelopAdminEntriesPanel({
               <DevelopAdminExportAction
                 processInstanceId={processInstanceId}
                 phaseId={phaseId}
+                categoryId={categoryParam}
               />
             ) : null}
           </FilterBarEnd>

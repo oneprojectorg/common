@@ -1,4 +1,9 @@
 import {
+  DEFAULT_PROPOSAL_EXPORT_SCOPE,
+  type ProposalExportScope,
+  getProposalScopeInput,
+} from './exportPickSelection';
+import {
   DEFAULT_CHOSEN_PROPOSAL_EXPORT_FIELD_KEYS,
   type ProposalExportFieldsChoice,
   getExportedProposalFieldKeys,
@@ -6,6 +11,7 @@ import {
 import type { ExportProposalsRunInput } from './useExportProposalsRun';
 
 export interface PhaseExportSelection {
+  proposalScope: ProposalExportScope;
   proposalFieldsChoice: ProposalExportFieldsChoice;
   /** Kept while the choice is `all`, so choosing fields again restores them. */
   chosenProposalFieldKeys: ReadonlySet<string>;
@@ -16,6 +22,7 @@ export interface ReviewPhaseExportSelection extends PhaseExportSelection {
 }
 
 export const DEFAULT_PHASE_EXPORT_SELECTION: PhaseExportSelection = {
+  proposalScope: DEFAULT_PROPOSAL_EXPORT_SCOPE,
   proposalFieldsChoice: 'all',
   chosenProposalFieldKeys: DEFAULT_CHOSEN_PROPOSAL_EXPORT_FIELD_KEYS,
 };
@@ -30,6 +37,7 @@ export function getPhaseExportInput({
   selection: PhaseExportSelection;
 }): ExportProposalsRunInput {
   return {
+    ...getProposalScopeInput(selection.proposalScope),
     proposalFields: getChosenProposalFields(selection),
     reviewFields: [],
   };
@@ -40,12 +48,15 @@ export function getReviewPhaseExportInput({
 }: {
   selection: ReviewPhaseExportSelection;
 }): ExportProposalsRunInput {
-  const proposalFields = getChosenProposalFields(selection);
+  const input = {
+    ...getProposalScopeInput(selection.proposalScope),
+    proposalFields: getChosenProposalFields(selection),
+  };
 
   if (selection.includeReviews) {
-    return { proposalFields, includeReviews: true };
+    return { ...input, includeReviews: true };
   }
-  return { proposalFields, reviewFields: [] };
+  return { ...input, reviewFields: [] };
 }
 
 function getChosenProposalFields(selection: PhaseExportSelection) {
