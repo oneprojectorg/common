@@ -144,7 +144,10 @@ export function RubricFieldItem({
       </AccordionContent>
       <div
         aria-live="polite"
-        className="flex flex-col gap-1 ps-13 pe-4 pb-3 empty:hidden"
+        className={cn(
+          'flex flex-col gap-1 ps-13 pe-4',
+          errors.length > 0 && 'pb-3',
+        )}
       >
         {errors.map((error) => (
           <p key={error} className="text-destructive">

@@ -3,7 +3,7 @@
 import type { XFormatPropertySchema } from '@op/common/client';
 import { Accordion } from '@op/sense/Accordion';
 import { Sortable } from '@op/sense/Sortable';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -33,7 +33,7 @@ import {
 } from '../rubricTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
 import { RubricAddFieldMenu } from './RubricAddFieldMenu';
-import { RubricFieldBasics } from './RubricFieldBasics';
+import { RubricFieldBasics, type RubricFieldType } from './RubricFieldBasics';
 import {
   RubricFieldDragPreview,
   RubricFieldItem,
@@ -66,11 +66,13 @@ export function PhaseRubricEditor({
   // What a field had before its type changed, so switching back restores it.
   const stashedSettings = useRef(new Map<string, TypeSettings>());
   const addRef = useRef<HTMLButtonElement>(null);
+  // Set on delete and taken after the render, which may swap the list's button for the empty state's.
+  const [shouldFocusAdd, setShouldFocusAdd] = useState(false);
   const criteria = getCriteria(rubric);
   const untitled = t('decisions.processBuilder.untitledField');
   const choiceLabels = [t('Yes'), t('Maybe'), t('No')];
 
-  const add = (type: RubricCriterionType) => {
+  const add = (type: RubricFieldType) => {
     const id = crypto.randomUUID().slice(0, 8);
     onChange((current) =>
       ensureOverallRecommendationLast(
@@ -89,15 +91,25 @@ export function PhaseRubricEditor({
     onChange((current) => removeCriterion(current, id));
     setCheckedIds((current) => withMember(current, id, false));
     stashedSettings.current.delete(id);
-    addRef.current?.focus();
+    setShouldFocusAdd(true);
   };
+
+  useEffect(() => {
+    if (shouldFocusAdd) {
+      addRef.current?.focus();
+      setShouldFocusAdd(false);
+    }
+  }, [shouldFocusAdd]);
 
   const changeType = (id: string, type: RubricCriterionType) => {
     const from = getCriterionType(rubric, id);
     const schema = getCriterionSchema(rubric, id);
     const stash = stashedSettings.current.get(id) ?? {};
     if (schema && (from === 'scored' || from === 'single_select')) {
-      stash[from] = { maximum: schema.maximum, oneOf: schema.oneOf };
+      stash[from] =
+        from === 'scored'
+          ? { maximum: schema.maximum, oneOf: schema.oneOf }
+          : { oneOf: schema.oneOf };
       stashedSettings.current.set(id, stash);
     }
     const stashed = stash[type];

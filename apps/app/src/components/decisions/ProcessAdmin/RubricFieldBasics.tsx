@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@op/sense/Select';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
@@ -27,24 +27,30 @@ const NAME_MAX_LENGTH = 50;
 const DESCRIPTION_MAX_LENGTH = 250;
 
 /** The types an admin can pick, in the order the menu offers them. */
-export const RUBRIC_TYPES: RubricCriterionType[] = [
+export const RUBRIC_TYPES = [
   'scored',
   'yes_no',
   'single_select',
   'long_text',
-];
+] as const satisfies RubricCriterionType[];
+
+export type RubricFieldType = (typeof RUBRIC_TYPES)[number];
+
+export function isRubricFieldType(
+  type: RubricCriterionType,
+): type is RubricFieldType {
+  return RUBRIC_TYPES.some((option) => option === type);
+}
 
 /** The review form's names for those types. */
-export const RUBRIC_TYPE_LABEL: Partial<
-  Record<RubricCriterionType, TranslationKey>
-> = {
+export const RUBRIC_TYPE_LABEL: Record<RubricFieldType, TranslationKey> = {
   scored: 'decisions.processAdmin.rubricTypeScored',
   yes_no: 'decisions.processAdmin.rubricTypeYesNo',
   single_select: 'decisions.processAdmin.rubricTypeSingleSelect',
   long_text: 'decisions.processAdmin.rubricTypeLongText',
 };
 
-const NAME_PLACEHOLDER: Partial<Record<RubricCriterionType, TranslationKey>> = {
+const NAME_PLACEHOLDER: Record<RubricFieldType, TranslationKey> = {
   scored: 'decisions.processAdmin.rubricNamePlaceholderScored',
   yes_no: 'decisions.processAdmin.rubricNamePlaceholderYesNo',
   single_select: 'decisions.processAdmin.rubricNamePlaceholderSingleSelect',
@@ -65,30 +71,28 @@ export function RubricFieldBasics({
 }) {
   const t = useTranslations();
   const id = useId();
-  const descriptionRef = useRef<HTMLInputElement>(null);
   const [showsDescription, setShowsDescription] = useState(
     Boolean(criterion.description),
   );
-  const [focusDescription, setFocusDescription] = useState(false);
+  const [isDescriptionAdded, setIsDescriptionAdded] = useState(false);
   const type = criterion.criterionType;
   // A saved type the menu doesn't offer stays listed, so the picker can still name it.
   const typeOptions = [
     ...new Set<RubricCriterionType>([...RUBRIC_TYPES, type]),
   ];
-  const namePlaceholder = NAME_PLACEHOLDER[type];
+  const namePlaceholder = isRubricFieldType(type)
+    ? NAME_PLACEHOLDER[type]
+    : undefined;
   const typeNames = Object.fromEntries(
     typeOptions.map((option) => [
       option,
-      t(RUBRIC_TYPE_LABEL[option] ?? CRITERION_TYPE_REGISTRY[option].labelKey),
+      t(
+        isRubricFieldType(option)
+          ? RUBRIC_TYPE_LABEL[option]
+          : CRITERION_TYPE_REGISTRY[option].labelKey,
+      ),
     ]),
   );
-
-  useEffect(() => {
-    if (focusDescription) {
-      descriptionRef.current?.focus();
-      setFocusDescription(false);
-    }
-  }, [focusDescription]);
 
   return (
     <>
@@ -142,7 +146,7 @@ export function RubricFieldBasics({
           </FieldLabel>
           <InputGroup className="bg-background">
             <InputGroupInput
-              ref={descriptionRef}
+              autoFocus={isDescriptionAdded}
               id={`${id}-description`}
               value={criterion.description ?? ''}
               maxLength={DESCRIPTION_MAX_LENGTH}
@@ -164,7 +168,7 @@ export function RubricFieldBasics({
           className="h-11 w-fit"
           onClick={() => {
             setShowsDescription(true);
-            setFocusDescription(true);
+            setIsDescriptionAdded(true);
           }}
         >
           <LuPlus className="size-4" aria-hidden />

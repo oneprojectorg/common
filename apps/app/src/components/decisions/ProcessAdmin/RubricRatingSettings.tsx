@@ -4,7 +4,7 @@ import { Field, FieldLabel, FieldLegend, FieldSet } from '@op/sense/Field';
 import { Input } from '@op/sense/Input';
 import { OptionBox } from '@op/sense/OptionBox';
 import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -26,10 +26,11 @@ export function RubricRatingSettings({
   const t = useTranslations('decisions.processAdmin');
   const id = useId();
   const maximum = criterion.maxPoints ?? criterion.scoreLabels.length;
-  // A saved maximum outside the offered ones stays listed, so it can still be read and kept.
-  const maximums = [...new Set([...RATING_MAXIMUMS, maximum])].sort(
-    (a, b) => a - b,
-  );
+  // A saved maximum outside the offered ones stays listed, so it can be chosen again.
+  const [savedMaximum] = useState(maximum);
+  const maximums = [
+    ...new Set([...RATING_MAXIMUMS, savedMaximum, maximum]),
+  ].sort((a, b) => a - b);
 
   return (
     <FieldSet className="mt-3 gap-3">

@@ -26,6 +26,7 @@ import {
   enableOverallRecommendation,
   getCriteria,
   getCriterion,
+  setRatingMaximum,
   updateScoreLabel,
 } from '../rubricTemplate';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
@@ -2405,6 +2406,62 @@ describe('ProcessAdminPhasePage rubric', () => {
       maxPoints: 7,
       scoreLabels: ['Unclear', '', '', '', '', '', 'Crystal clear'],
     });
+  });
+
+  it('brings back a rating scale when a field switches away and back', async () => {
+    query.phases = [
+      {
+        ...review,
+        rubricTemplate: updateScoreLabel(
+          setRatingMaximum(clarityRubric, 'clarity', 7),
+          'clarity',
+          7,
+          'Crystal clear',
+        ),
+      },
+    ];
+    renderPage('a1b2c3d4');
+    const user = userEvent.setup();
+    const scoreWith = async (type: string) => {
+      await user.click(screen.getByRole('combobox', { name: 'Scored by' }));
+      await user.click(await screen.findByRole('option', { name: type }));
+    };
+
+    expandField('Clarity');
+    await scoreWith('Yes / No');
+    expect(screen.queryByRole('radio', { name: '1–7' })).toBeNull();
+
+    await scoreWith('Rating scale');
+    expect(
+      screen.getByRole('radio', { name: '1–7' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.getByRole('textbox', { name: '7 means' })).toHaveProperty(
+      'value',
+      'Crystal clear',
+    );
+  });
+
+  it("moves focus to the empty form's Add a field after the only field is deleted", () => {
+    query.phases = [
+      {
+        ...review,
+        rubricTemplate: addCriterion(
+          createEmptyRubricTemplate(),
+          'clarity',
+          'scored',
+          'Clarity',
+        ),
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    expandField('Clarity');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Clarity' }));
+
+    expect(screen.getByText('No fields yet')).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add a field' }),
+    );
   });
 
   it('saves a field marked required in its settings', () => {
