@@ -15,7 +15,7 @@ import { invalidateProfileUserAccessCache } from '../access';
 import { assertUserByAuthId } from '../assert';
 import { createDefaultDecisionRoles } from './decisionRoles';
 import { getTemplate } from './getTemplate';
-import { insertPhaseFormSchemas } from './phaseFormSchemas';
+import { attachPhaseForms } from './phaseFormSchemas';
 import { reconcilePhases } from './phaseHelpers';
 import { resolveInstanceTemplate } from './resolveProposalTemplate';
 import type { DecisionInstanceData } from './schemas/instanceData';
@@ -38,7 +38,7 @@ export type CreateDecisionInstanceOptions = {
 };
 
 export type PhaseFormOptions = Pick<
-  Parameters<typeof insertPhaseFormSchemas>[0],
+  Parameters<typeof attachPhaseForms>[0],
   'phaseIds' | 'formByPhaseId'
 >;
 
@@ -101,7 +101,7 @@ export const createDecisionInstance = async ({
       processInstanceId: newInstance.id,
       existing: [],
       phases: phaseForms
-        ? await insertPhaseFormSchemas({
+        ? await attachPhaseForms({
             tx,
             processInstanceId: newInstance.id,
             phases: instanceData.phases,

@@ -56,18 +56,16 @@ export const insertFormSchema = async ({
  * the phase resolves to: its own template, else `template`, else the default.
  * Returns undefined when the phase gets no row.
  */
-export const insertPhaseFormSchema = async ({
+export const insertCollectingPhaseForm = async ({
   tx,
   processInstanceId,
   phase,
   template,
-  name,
 }: {
   tx: TransactionType;
   processInstanceId: string;
   phase: Pick<PhaseInstanceData, 'rules' | 'proposalTemplate' | 'formSchemaId'>;
   template: ProposalTemplateSchema | null;
-  name?: string;
 }): Promise<string | undefined> => {
   if (
     phase.formSchemaId !== undefined ||
@@ -79,7 +77,6 @@ export const insertPhaseFormSchema = async ({
   return insertFormSchema({
     tx,
     processInstanceId,
-    name,
     schema: phase.proposalTemplate ?? template ?? DEFAULT_PROPOSAL_FORM,
   });
 };
@@ -89,7 +86,7 @@ export const insertPhaseFormSchema = async ({
  * form in `formByPhaseId` gets that form whatever its rules, so a copy that
  * drops the phase's rules keeps its questions.
  */
-export const insertPhaseFormSchemas = async ({
+export const attachPhaseForms = async ({
   tx,
   processInstanceId,
   phases,
@@ -108,52 +105,27 @@ export const insertPhaseFormSchemas = async ({
 }): Promise<PhaseInstanceData[]> => {
   const withForms: PhaseInstanceData[] = [];
   for (const phase of phases) {
-    withForms.push(
-      await withPhaseFormSchema({
-        tx,
-        processInstanceId,
-        phase,
-        listed: phaseIds?.has(phase.phaseId) ?? true,
-        form: formByPhaseId?.get(phase.phaseId),
-        instanceTemplate,
-      }),
-    );
+    const listed = phaseIds?.has(phase.phaseId) ?? true;
+    if (!listed || phase.formSchemaId !== undefined) {
+      withForms.push(phase);
+      continue;
+    }
+
+    const form = formByPhaseId?.get(phase.phaseId);
+    const formSchemaId = form
+      ? await insertFormSchema({
+          tx,
+          processInstanceId,
+          name: form.name,
+          schema: form.schema,
+        })
+      : await insertCollectingPhaseForm({
+          tx,
+          processInstanceId,
+          phase,
+          template: instanceTemplate,
+        });
+    withForms.push(formSchemaId ? { ...phase, formSchemaId } : phase);
   }
   return withForms;
-};
-
-const withPhaseFormSchema = async ({
-  tx,
-  processInstanceId,
-  phase,
-  listed,
-  form,
-  instanceTemplate,
-}: {
-  tx: TransactionType;
-  processInstanceId: string;
-  phase: PhaseInstanceData;
-  listed: boolean;
-  form: CopiedForm | undefined;
-  instanceTemplate: ProposalTemplateSchema | null;
-}): Promise<PhaseInstanceData> => {
-  if (!listed || phase.formSchemaId !== undefined) {
-    return phase;
-  }
-
-  const formSchemaId = form
-    ? await insertFormSchema({
-        tx,
-        processInstanceId,
-        name: form.name,
-        schema: form.schema,
-      })
-    : await insertPhaseFormSchema({
-        tx,
-        processInstanceId,
-        phase,
-        template: instanceTemplate,
-      });
-
-  return formSchemaId ? { ...phase, formSchemaId } : phase;
 };

@@ -3,7 +3,7 @@ import type { ProcessPhase, Profile } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import { CommonError, NotFoundError } from '../../utils';
-import { insertPhaseFormSchema } from './phaseFormSchemas';
+import { insertCollectingPhaseForm } from './phaseFormSchemas';
 import {
   type PhaseData,
   assertDecisionAdmin,
@@ -47,7 +47,7 @@ export const createPhase = async ({
   const { result: created, phases } = await writePhasesWithLock({
     processInstanceId,
     write: async (tx) => {
-      const formSchemaId = await insertPhaseFormSchema({
+      const formSchemaId = await insertCollectingPhaseForm({
         tx,
         processInstanceId,
         phase: phaseData,
