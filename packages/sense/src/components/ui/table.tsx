@@ -9,11 +9,19 @@ import { cn } from '../../lib/utils';
 const tableCellClassName =
   'p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pe-0';
 
-function Table({ className, ...props }: React.ComponentProps<'table'>) {
+/**
+ * Deviation: `containerClassName` styles the scrolling container. Give it a
+ * height to scroll the rows under a `sticky` `TableHeader`.
+ */
+function Table({
+  className,
+  containerClassName,
+  ...props
+}: React.ComponentProps<'table'> & { containerClassName?: string }) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className={cn('relative w-full overflow-x-auto', containerClassName)}
     >
       <table
         data-slot="table"

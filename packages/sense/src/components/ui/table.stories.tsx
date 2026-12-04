@@ -179,3 +179,33 @@ export const WithActions: Story = {
     </Table>
   ),
 };
+
+const manyInvoices = Array.from({ length: 4 }, (_, round) =>
+  invoices.map((invoice) => ({
+    ...invoice,
+    id: `${invoice.id}-${round + 1}`,
+  })),
+).flat();
+
+export const ScrollingWithStickyHeader: Story = {
+  render: () => (
+    <Table className="max-w-2xl" containerClassName="h-72 overflow-y-auto">
+      <TableHeader className="sticky top-0 z-10 bg-background">
+        <TableRow>
+          <TableHead>Invoice</TableHead>
+          <TableHead>Method</TableHead>
+          <TableHead className="text-end">Amount</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {manyInvoices.map((invoice) => (
+          <TableRow key={invoice.id}>
+            <TableCell className="font-strong">{invoice.id}</TableCell>
+            <TableCell>{invoice.method}</TableCell>
+            <TableCell className="text-end">{invoice.amount}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  ),
+};
