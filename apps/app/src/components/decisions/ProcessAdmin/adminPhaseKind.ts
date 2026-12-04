@@ -142,14 +142,21 @@ export function getPhasesLosingSource(
   phases: DecisionPhase[],
   index: number,
 ): DecisionPhase[] {
-  const unsourced = getUnsourcedDevelopPhases(phases).map(
-    (phase) => phase.phaseId,
-  );
+  const deleted = phases[index];
+  if (!deleted || !isSubmitPhase(deleted)) {
+    return [];
+  }
   const remaining = phases.filter((_, phaseIndex) => phaseIndex !== index);
 
-  return getUnsourcedDevelopPhases(remaining).filter(
-    (phase) => !unsourced.includes(phase.phaseId),
-  );
+  return phases
+    .slice(index + 1)
+    .filter(
+      (phase) =>
+        isDevelopPhase(phase) &&
+        !getPreviousPhases({ phases: remaining }, phase.phaseId).some(
+          isSubmitPhase,
+        ),
+    );
 }
 
 export function isPastPhase({
@@ -182,12 +189,4 @@ function getCurrentPhaseIndex({
   const currentIndex = getPhaseIndex({ phases }, currentStateId);
 
   return currentIndex === -1 ? phases.length : currentIndex;
-}
-
-function getUnsourcedDevelopPhases(phases: DecisionPhase[]): DecisionPhase[] {
-  return phases.filter(
-    (phase) =>
-      isDevelopPhase(phase) &&
-      !getPreviousPhases({ phases }, phase.phaseId).some(isSubmitPhase),
-  );
 }
