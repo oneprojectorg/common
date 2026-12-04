@@ -294,6 +294,7 @@ function PhaseEditor({
         <PhaseColumns>
           <TabsContent value="setup" className="min-w-0 flex-1">
             <PhaseSetupBody
+              processInstanceId={processInstanceId}
               kind={kind}
               rules={draft.values.rules}
               savedRules={draft.savedRules}

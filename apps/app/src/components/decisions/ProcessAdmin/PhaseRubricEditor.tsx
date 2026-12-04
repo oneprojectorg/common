@@ -37,6 +37,7 @@ import {
   updateCriterionLabel,
 } from '../rubricTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
+import { PhaseRubricReuseDialog } from './PhaseRubricReuseDialog';
 import { RubricAddFieldMenu } from './RubricAddFieldMenu';
 import { RubricFieldBasics, type RubricFieldType } from './RubricFieldBasics';
 import {
@@ -52,10 +53,12 @@ type TypeSettings = Partial<
 
 /** The review form of a phase: the fields a reviewer answers, in order. */
 export function PhaseRubricEditor({
+  processInstanceId,
   rubric,
   disabled,
   onChange,
 }: {
+  processInstanceId: string;
   rubric: RubricTemplateSchema;
   disabled: boolean;
   onChange: (update: RubricUpdate) => void;
@@ -163,7 +166,20 @@ export function PhaseRubricEditor({
             ? 'decisions.processAdmin.rubricEmptyLockedDescription'
             : 'decisions.processAdmin.rubricEmptyDescription',
         )}
-        action={disabled ? null : addMenu(true)}
+        action={
+          disabled ? null : (
+            <>
+              {addMenu(true)}
+              <PhaseRubricReuseDialog
+                processInstanceId={processInstanceId}
+                onChoose={(source) => {
+                  onChange(() => source);
+                  setShouldFocusAdd(true);
+                }}
+              />
+            </>
+          )
+        }
       />
     );
   }
