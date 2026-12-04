@@ -32,8 +32,6 @@ export const createInstance = async ({
     processId: null,
     instanceData,
     name: draft.name,
-    phaseForms: {
-      phaseIds: new Set(instanceData.phases.map(({ phaseId }) => phaseId)),
-    },
+    phaseForms: {},
   });
 };

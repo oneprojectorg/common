@@ -96,7 +96,8 @@ export const insertPhaseFormSchemas = async ({
   tx: TransactionType;
   processInstanceId: string;
   phases: readonly PhaseInstanceData[];
-  phaseIds: ReadonlySet<string>;
+  // Omitted, every phase is considered.
+  phaseIds?: ReadonlySet<string>;
   // A form a phase starts with in place of the instance's.
   formByPhaseId?: ReadonlyMap<string, CopiedForm>;
   instanceTemplate: ProposalTemplateSchema | null;
@@ -104,15 +105,16 @@ export const insertPhaseFormSchemas = async ({
   const withForms: PhaseInstanceData[] = [];
   for (const phase of phases) {
     const form = formByPhaseId?.get(phase.phaseId);
-    const formSchemaId = phaseIds.has(phase.phaseId)
-      ? await insertPhaseFormSchema({
-          tx,
-          processInstanceId,
-          phase,
-          template: form?.schema ?? instanceTemplate,
-          name: form?.name,
-        })
-      : undefined;
+    const formSchemaId =
+      (phaseIds?.has(phase.phaseId) ?? true)
+        ? await insertPhaseFormSchema({
+            tx,
+            processInstanceId,
+            phase,
+            template: form?.schema ?? instanceTemplate,
+            name: form?.name,
+          })
+        : undefined;
     withForms.push(formSchemaId ? { ...phase, formSchemaId } : phase);
   }
   return withForms;
