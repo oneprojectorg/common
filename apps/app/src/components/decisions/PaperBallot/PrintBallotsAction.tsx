@@ -41,7 +41,7 @@ const PrintBallotsActionSuspense = ({
   onOpen: () => void;
 }) => {
   const t = useTranslations('paperBallot');
-  const [options] = trpc.decision.getBallotPrintOptions.useSuspenseQuery({
+  const [options] = trpc.decision.getExternalBallotOptions.useSuspenseQuery({
     processInstanceId,
   });
 

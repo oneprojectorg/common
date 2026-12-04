@@ -3,7 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { formatDate } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
-import type { BallotBatchSummary } from '@op/api/encoders';
+import type { ExternalBallotBatchSummary } from '@op/api/encoders';
 import { nextCursor } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import { useInfiniteScroll } from '@op/hooks';
@@ -73,11 +73,11 @@ const PrintedBallotBatchesSuspense = ({
 }) => {
   const t = useTranslations('paperBallot');
   const headingId = useId();
-  const [options] = trpc.decision.getBallotPrintOptions.useSuspenseQuery({
+  const [options] = trpc.decision.getExternalBallotOptions.useSuspenseQuery({
     processInstanceId,
   });
   const [data, { fetchNextPage, hasNextPage, isFetchingNextPage }] =
-    trpc.decision.listBallotBatches.useSuspenseInfiniteQuery(
+    trpc.decision.listExternalBallotBatches.useSuspenseInfiniteQuery(
       { processInstanceId },
       { getNextPageParam: nextCursor },
     );
@@ -90,7 +90,7 @@ const PrintedBallotBatchesSuspense = ({
       isFetchingNextPage,
     });
   // A batch numbered from here on was printed while this list was open.
-  const [firstNewSheetNumber] = useState(options.nextSheetNumber);
+  const [firstNewSheetNumber] = useState(options.nextBallotNumber);
   const [voidBatchId, setVoidBatchId] = useState<string | null>(null);
   const [isVoidDialogOpen, setIsVoidDialogOpen] = useState(false);
 
@@ -104,7 +104,7 @@ const PrintedBallotBatchesSuspense = ({
       <div className="flex min-h-11 items-center justify-between gap-3">
         {/* Every sheet number below the next one belongs to a printed batch. */}
         <Header2 id={headingId} className="text-label font-normal">
-          {t('printedCountHeading', { count: options.nextSheetNumber - 1 })}
+          {t('printedCountHeading', { count: options.nextBallotNumber - 1 })}
         </Header2>
         {canPrintBallots(options) ? (
           <Button variant="outline" size="sm" onClick={onPrint}>
@@ -117,7 +117,7 @@ const PrintedBallotBatchesSuspense = ({
           <BallotBatchRow
             key={batch.id}
             batch={batch}
-            isNew={batch.firstSheetNumber >= firstNewSheetNumber}
+            isNew={batch.firstBallotNumber >= firstNewSheetNumber}
             onVoid={() => {
               setVoidBatchId(batch.id);
               setIsVoidDialogOpen(true);
@@ -140,7 +140,7 @@ const BallotBatchRow = ({
   isNew,
   onVoid,
 }: {
-  batch: BallotBatchSummary;
+  batch: ExternalBallotBatchSummary;
   isNew: boolean;
   onVoid: () => void;
 }) => {
@@ -163,8 +163,8 @@ const BallotBatchRow = ({
         <p className="tabular-nums">
           {t('sheetRange', {
             count: sheetCount,
-            first: formatBallotSheetNumber(batch.firstSheetNumber),
-            last: formatBallotSheetNumber(batch.lastSheetNumber),
+            first: formatBallotSheetNumber(batch.firstBallotNumber),
+            last: formatBallotSheetNumber(batch.lastBallotNumber),
           })}
         </p>
         <p className="truncate text-sm text-muted-foreground">
@@ -198,14 +198,14 @@ const VoidBallotBatchDialog = ({
   onOpenChange,
 }: {
   /** Undefined when no batch is chosen, or the chosen one is voided or gone. */
-  batch: BallotBatchSummary | undefined;
+  batch: ExternalBallotBatchSummary | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) => {
   const t = useTranslations('paperBallot');
   const tShared = useTranslations();
   const popupRef = useRef<HTMLDivElement>(null);
-  const voidBatch = trpc.decision.voidBallotBatch.useMutation({
+  const voidBatch = trpc.decision.voidExternalBallotBatch.useMutation({
     onSuccess: (voided) => {
       onOpenChange(false);
       toast.success(t('voidedSuccess', { count: getSheetCount(voided) }));
@@ -234,8 +234,8 @@ const VoidBallotBatchDialog = ({
                 {t('voidDialogDescription', {
                   appName: APP_NAME,
                   count: getSheetCount(batch),
-                  first: formatBallotSheetNumber(batch.firstSheetNumber),
-                  last: formatBallotSheetNumber(batch.lastSheetNumber),
+                  first: formatBallotSheetNumber(batch.firstBallotNumber),
+                  last: formatBallotSheetNumber(batch.lastBallotNumber),
                 })}
               </DialogDescription>
             </DialogHeader>
@@ -270,7 +270,9 @@ const displayNameByLocale: Partial<Record<string, string>> = localeDisplayNames;
 const isolate = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
 
 const getSheetCount = ({
-  firstSheetNumber,
-  lastSheetNumber,
-}: Pick<BallotBatchSummary, 'firstSheetNumber' | 'lastSheetNumber'>) =>
-  lastSheetNumber - firstSheetNumber + 1;
+  firstBallotNumber,
+  lastBallotNumber,
+}: Pick<
+  ExternalBallotBatchSummary,
+  'firstBallotNumber' | 'lastBallotNumber'
+>) => lastBallotNumber - firstBallotNumber + 1;
