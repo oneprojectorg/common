@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "df66aa42-a86f-48f3-a1bb-d018e0ed147b",
+  "id": "61ff5915-83e6-4b40-9afb-f746cd0a33b8",
   "prevIds": [
-    "42c634fd-d66c-4861-b89e-91b65ba435fe"
+    "dcad998f-c316-4f4b-8172-ba8ed4ce6486"
   ],
   "ddl": [
     {
@@ -5200,19 +5200,6 @@
       "table": "decision_process_instances"
     },
     {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "1",
-      "generated": null,
-      "identity": null,
-      "name": "next_external_ballot_number",
-      "entityType": "columns",
-      "schema": "public",
-      "table": "decision_process_instances"
-    },
-    {
       "type": "tsvector",
       "typeSchema": null,
       "notNull": false,
@@ -5426,12 +5413,25 @@
     {
       "type": "uuid",
       "typeSchema": null,
-      "notNull": true,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
       "identity": null,
       "name": "access_role_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_invites"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "metadata",
       "entityType": "columns",
       "schema": "public",
       "table": "profile_invites"

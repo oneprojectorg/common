@@ -15,7 +15,6 @@ CREATE TABLE "decision_external_ballot_batches" (
 );
 --> statement-breakpoint
 ALTER TABLE "decision_external_ballot_batches" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
-ALTER TABLE "decision_process_instances" ADD COLUMN "next_external_ballot_number" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "decision_external_ballot_batches_instance_first_ballot_uniq" ON "decision_external_ballot_batches" ("process_instance_id","first_ballot_number");--> statement-breakpoint
 CREATE INDEX "decision_external_ballot_batches_taxonomy_term_idx" ON "decision_external_ballot_batches" ("taxonomy_term_id") WHERE taxonomy_term_id IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "decision_external_ballot_batches_issued_by_profile_idx" ON "decision_external_ballot_batches" ("issued_by_profile_id") WHERE issued_by_profile_id IS NOT NULL;--> statement-breakpoint
