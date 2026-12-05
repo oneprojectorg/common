@@ -17,7 +17,9 @@ export async function getNextExternalBallotNumber({
   // Ballot numbers only grow, so the batch with the highest first number
   // holds the highest last number. The unique index serves this read.
   const [newest] = await db
-    .select({ lastBallotNumber: decisionExternalBallotBatches.lastBallotNumber })
+    .select({
+      lastBallotNumber: decisionExternalBallotBatches.lastBallotNumber,
+    })
     .from(decisionExternalBallotBatches)
     .where(
       eq(decisionExternalBallotBatches.processInstanceId, processInstanceId),
