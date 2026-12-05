@@ -236,6 +236,40 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
     ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
   });
 
+  it('redacts the author when they chose anonymity on the process', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const created = await testData.createReviewAssignment({
+      title: 'Anonymous Author',
+    });
+
+    // The author chose "stay anonymous" on this process after submitting.
+    const authorCaller = await createAuthenticatedCaller(created.author.email);
+    await authorCaller.decision.setProcessVisibility({
+      processInstanceId: created.context.instance.instance.id,
+      isAnonymous: true,
+    });
+
+    const adminCaller = await createAuthenticatedCaller(
+      created.context.defaultReviewer.email,
+    );
+    const result = await adminCaller.decision.getProposalWithReviewAggregates({
+      processInstanceId: created.context.instance.instance.id,
+      proposalId: created.proposal.id,
+    });
+
+    // The admin gets the pseudonym, never the real profile: no name, no
+    // profile link, no avatar.
+    expect(result.proposal.submittedBy).toMatchObject({
+      isAnonymous: true,
+      slug: '',
+      name: expect.stringMatching(/^Participant \d+$/),
+    });
+    expect(result.proposal.submittedBy?.avatarImage ?? null).toBe(null);
+  });
+
   it('returns aggregates and submitted-only reviews[] for a proposal with mixed states', async ({
     task,
     onTestFinished,

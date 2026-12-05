@@ -72,11 +72,23 @@ export const PromoteOnboardingFlow = ({
 
   // Anonymity is a per-process choice, so the visibility step appears only
   // when the claim flow carries a decision to return to: the redirect path is
-  // that context. An ordinary signup keeps the personal-details step.
-  const decisionSlug = useMemo(
-    () => promoteRedirect.match(/\/decisions\/([^/?#]+)/)?.[1] ?? null,
-    [promoteRedirect],
-  );
+  // that context. An ordinary signup keeps the personal-details step. Two
+  // route shapes carry a decision: `/decisions/[slug]/…` names the decision's
+  // profile slug, while the legacy `/profile/[slug]/decisions/[id]/…` names
+  // the process instance id directly.
+  const decisionRef = useMemo((): {
+    kind: 'slug' | 'instanceId';
+    value: string;
+  } | null => {
+    const legacyId = promoteRedirect.match(
+      /\/profile\/[^/?#]+\/decisions\/([^/?#]+)/,
+    )?.[1];
+    if (legacyId) {
+      return { kind: 'instanceId', value: legacyId };
+    }
+    const slug = promoteRedirect.match(/\/decisions\/([^/?#]+)/)?.[1];
+    return slug ? { kind: 'slug', value: slug } : null;
+  }, [promoteRedirect]);
 
   const getStepValues = useCallback(() => {
     return [personalDetails, {}];
@@ -93,8 +105,21 @@ export const PromoteOnboardingFlow = ({
     setIsSubmitting(true);
 
     try {
+      const resolveProcessInstanceId = async () => {
+        if (!decisionRef) {
+          return null;
+        }
+        if (decisionRef.kind === 'instanceId') {
+          return decisionRef.value;
+        }
+        const decision = await trpcUtils.decision.getDecisionBySlug.fetch({
+          slug: decisionRef.value,
+        });
+        return decision.processInstance.id;
+      };
+
       if (
-        decisionSlug &&
+        decisionRef &&
         personalDetails?.mode === 'name' &&
         personalDetails.fullName
       ) {
@@ -104,25 +129,25 @@ export const PromoteOnboardingFlow = ({
         // "Show my name" must also clear a membership row the backfill or a
         // retried earlier attempt left anonymous, or the proposal they just
         // submitted would keep the saved pseudonym.
-        const decision = await trpcUtils.decision.getDecisionBySlug.fetch({
-          slug: decisionSlug,
-        });
-        await setProcessVisibility({
-          processInstanceId: decision.processInstance.id,
-          isAnonymous: false,
-        });
+        const processInstanceId = await resolveProcessInstanceId();
+        if (processInstanceId) {
+          await setProcessVisibility({
+            processInstanceId,
+            isAnonymous: false,
+          });
+        }
       }
-      if (decisionSlug && personalDetails?.mode === 'anonymous') {
+      if (decisionRef && personalDetails?.mode === 'anonymous') {
         // "Stay anonymous" is a promise about this process: write the
         // membership row before leaving, or the proposal they just submitted
         // would come back under their claimed name.
-        const decision = await trpcUtils.decision.getDecisionBySlug.fetch({
-          slug: decisionSlug,
-        });
-        await setProcessVisibility({
-          processInstanceId: decision.processInstance.id,
-          isAnonymous: true,
-        });
+        const processInstanceId = await resolveProcessInstanceId();
+        if (processInstanceId) {
+          await setProcessVisibility({
+            processInstanceId,
+            isAnonymous: true,
+          });
+        }
       }
       await completeOnboarding();
       await trpcUtils.account.getMyAccount.invalidate();
@@ -154,7 +179,7 @@ export const PromoteOnboardingFlow = ({
     completeOnboarding,
     renameProfile,
     setProcessVisibility,
-    decisionSlug,
+    decisionRef,
     personalDetails,
     trpcUtils,
     promoteRedirect,
@@ -181,9 +206,9 @@ export const PromoteOnboardingFlow = ({
 
   return (
     <MultiStepForm
-      steps={[decisionSlug ? VisibilityStep : PersonalDetailsForm, ToSStep]}
+      steps={[decisionRef ? VisibilityStep : PersonalDetailsForm, ToSStep]}
       schemas={[
-        decisionSlug ? VisibilityStepValidator : PersonalDetailsFormValidator,
+        decisionRef ? VisibilityStepValidator : PersonalDetailsFormValidator,
         ToSStepValidator,
       ]}
       ProgressComponent={ProgressInPortal}

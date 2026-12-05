@@ -26,9 +26,11 @@ import {
 import { assertProfileAccess, assertUserByAuthId } from '../assert';
 import { generateProposalHtml } from './generateProposalHtml';
 import { getInstance } from './getInstance';
+import { getProcessMembershipIndex } from './getProcessMembershipIndex';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { decisionPermission } from './permissions';
 import { getCurrentProposalHistoryIds } from './proposal/history';
+import { encodeProposalAuthor } from './proposalAuthor';
 import { resolveProposalTemplates } from './resolveProposalTemplate';
 import { isReviewOutOfDate } from './review/staleness';
 import {
@@ -368,17 +370,24 @@ export async function listAssignmentsForReviewer({
     });
   }
 
-  const [documentContentMap, currentHistoryIdByProposal] = await Promise.all([
-    getProposalDocumentsContent(
-      docContentInputs,
-      // A single unavailable document must not break the whole list.
-      { onFetchError: 'omit' },
-    ),
-    getCurrentProposalHistoryIds({
-      proposalIds: Array.from(new Set(assignments.map((a) => a.proposalId))),
-      db,
-    }),
-  ]);
+  const [documentContentMap, currentHistoryIdByProposal, authorMemberships] =
+    await Promise.all([
+      getProposalDocumentsContent(
+        docContentInputs,
+        // A single unavailable document must not break the whole list.
+        { onFetchError: 'omit' },
+      ),
+      getCurrentProposalHistoryIds({
+        proposalIds: Array.from(new Set(assignments.map((a) => a.proposalId))),
+        db,
+      }),
+      // A reviewer sees the author on every card, so the per-process anonymity
+      // choice must be folded here too — the raw row carries the real profile.
+      getProcessMembershipIndex({
+        instanceProfileId: instance.profileId,
+        authors: assignments.map((a) => a.proposal.submittedBy),
+      }),
+    ]);
 
   const assignmentList = assignments.map((assignment) => {
     const proposalSnapshot = resolveAssignmentProposal(assignment);
@@ -399,6 +408,12 @@ export async function listAssignmentsForReviewer({
         ...assignment,
         proposal: {
           ...proposalSnapshot,
+          submittedBy: assignment.proposal.submittedBy
+            ? encodeProposalAuthor(
+                assignment.proposal.submittedBy,
+                authorMemberships,
+              )
+            : assignment.proposal.submittedBy,
           proposalTemplate: templateFor(proposalSnapshot.id),
           documentContent,
           htmlContent,
