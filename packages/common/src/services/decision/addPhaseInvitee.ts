@@ -11,6 +11,7 @@ import {
 import { invalidateProfileUserAccessCache } from '../access';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 import { ensureReadOnlyDecisionInvites } from './decisionInvites';
+import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import {
   assertPhaseInviteeAdmin,
   lockPhaseInvitees,
@@ -39,11 +40,10 @@ export const addPhaseInvitee = async ({
   invitee: PhaseInvitee;
   phaseProfileId: string;
   decisionProfileId: string;
+  processInstanceId: string;
 }> => {
-  const { phaseProfileId, decisionProfileId } = await assertPhaseInviteeAdmin({
-    user,
-    phaseId,
-  });
+  const { phaseProfileId, decisionProfileId, processInstanceId } =
+    await assertPhaseInviteeAdmin({ user, phaseId });
 
   const normalizedEmail = email.toLowerCase();
   const account = await db.query.users.findFirst({
@@ -100,6 +100,14 @@ export const addPhaseInvitee = async ({
     profileId: phaseProfileId,
   });
 
+  // On the invite list, a member of the decision may now review in this phase.
+  emitDecisionMemberRolesChanged({
+    decisionProfileId,
+    authUserId,
+    addedRoleIds: [],
+    removedRoleIds: [],
+  });
+
   // After the phase write, outside its transaction: this sends an event. If
   // it fails, adding the person again retries it.
   await ensureReadOnlyDecisionInvites({
@@ -118,5 +126,5 @@ export const addPhaseInvitee = async ({
     throw new NotFoundError('Phase invitee', profileUserId);
   }
 
-  return { invitee, phaseProfileId, decisionProfileId };
+  return { invitee, phaseProfileId, decisionProfileId, processInstanceId };
 };

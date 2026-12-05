@@ -238,16 +238,16 @@ export const getProfileAccessRoles = async ({
   const profileUser = await getProfileAccessUser({ user, profileId });
   const roles = profileUser?.roles ?? [];
 
-  // Only a decision has phases. With no grant row the type is unknown, and
-  // the phase lookup answers for it.
-  if (profileUser && profileUser.profile.type !== EntityType.DECISION) {
+  // Only a decision has phases, and with no grant there is nothing for a
+  // phase to add to or take from.
+  if (!profileUser || profileUser.profile.type !== EntityType.DECISION) {
     return roles;
   }
 
   return applyCurrentPhaseAccess({
     roles,
     phaseAccess: await getCurrentPhaseAccess({ user, profileId }),
-    isMember: user !== undefined && profileUser?.authUserId === user.id,
+    isMember: user !== undefined && profileUser.authUserId === user.id,
   });
 };
 

@@ -9,12 +9,16 @@ export const removePhaseInviteeRouter = router({
     .input(phaseInviteeRefInputSchema)
     .output(z.void())
     .mutation(async ({ ctx, input }) => {
-      const { phaseProfileId } = await removePhaseInvitee({
+      const { phaseProfileId, processInstanceId } = await removePhaseInvitee({
         user: ctx.user,
         phaseId: input.phaseId,
         profileUserId: input.profileUserId,
       });
 
-      ctx.registerMutationChannels([Channels.profileMembers(phaseProfileId)]);
+      // The instance's channel: the invite list decides what the person may do.
+      ctx.registerMutationChannels([
+        Channels.profileMembers(phaseProfileId),
+        Channels.decisionInstance(processInstanceId),
+      ]);
     }),
 });
