@@ -12,7 +12,6 @@ export interface ExternalBallotBatchDecision {
     instanceData: unknown;
     currentStateId: string | null;
     processId: string | null;
-    nextExternalBallotNumber: number;
   };
   profileId: string;
   decisionName: string;
@@ -38,7 +37,6 @@ export async function assertExternalBallotBatchAccess({
       instanceData: true,
       currentStateId: true,
       processId: true,
-      nextExternalBallotNumber: true,
     },
     with: {
       profile: { columns: { name: true, slug: true } },

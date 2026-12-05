@@ -32,14 +32,6 @@ const readBatches = (instanceId: string) =>
     orderBy: { firstBallotNumber: 'asc' },
   });
 
-const readNextBallotNumber = async (instanceId: string) => {
-  const instance = await db.query.processInstances.findFirst({
-    where: { id: instanceId },
-    columns: { nextExternalBallotNumber: true },
-  });
-  return instance?.nextExternalBallotNumber;
-};
-
 describeDecisionAccessTierGating(
   'createExternalBallotBatch',
   externalBallotBatchGatingCells((caller, { instanceId }) =>
@@ -71,7 +63,6 @@ describe.concurrent('createExternalBallotBatch', () => {
     ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
 
     expect(await readBatches(decision.instanceId)).toEqual([]);
-    expect(await readNextBallotNumber(decision.instanceId)).toBe(1);
   });
 
   it('numbers the ballots of each batch after the last batch and stores what they show', async ({
@@ -108,7 +99,6 @@ describe.concurrent('createExternalBallotBatch', () => {
       lastBallotNumber: 51,
       locale: 'en',
     });
-    expect(await readNextBallotNumber(instanceId)).toBe(52);
 
     const decisionProfile = await db.query.profiles.findFirst({
       where: { id: setup.instance.profileId },
@@ -202,7 +192,6 @@ describe.concurrent('createExternalBallotBatch', () => {
     expect(new Set(numbers).size).toBe(total);
     expect(Math.min(...numbers)).toBe(1);
     expect(Math.max(...numbers)).toBe(total);
-    expect(await readNextBallotNumber(instanceId)).toBe(total + 1);
   });
 
   it('keeps the issued list when a proposal is edited after the issue', async ({
@@ -278,7 +267,6 @@ describe.concurrent('createExternalBallotBatch', () => {
     });
 
     expect(await readBatches(instanceId)).toEqual([]);
-    expect(await readNextBallotNumber(instanceId)).toBe(1);
   });
 
   it.for([
@@ -348,7 +336,6 @@ describe.concurrent('createExternalBallotBatch', () => {
         error: { cause },
       });
       expect(await readBatches(instanceId)).toEqual([]);
-      expect(await readNextBallotNumber(instanceId)).toBe(1);
     },
   );
 
@@ -506,7 +493,7 @@ describe.concurrent('createExternalBallotBatch', () => {
         }),
       ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     }
-    expect(await readNextBallotNumber(instanceId)).toBe(1);
+    expect(await readBatches(instanceId)).toEqual([]);
 
     const created = await adminCaller.decision.createExternalBallotBatch({
       processInstanceId: instanceId,
@@ -518,6 +505,5 @@ describe.concurrent('createExternalBallotBatch', () => {
       firstBallotNumber: 1,
       lastBallotNumber: 500,
     });
-    expect(await readNextBallotNumber(instanceId)).toBe(501);
   });
 });

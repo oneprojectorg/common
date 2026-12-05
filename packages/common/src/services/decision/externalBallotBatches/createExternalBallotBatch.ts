@@ -1,5 +1,5 @@
-import { db, eq, sql } from '@op/db/client';
-import { decisionExternalBallotBatches, processInstances } from '@op/db/schema';
+import { db } from '@op/db/client';
+import { decisionExternalBallotBatches } from '@op/db/schema';
 import { externalBallotBatchSnapshotSchema } from '@op/types/externalBallotBatch';
 
 import { ConflictError, ValidationError } from '../../../utils/error';
@@ -13,6 +13,7 @@ import {
   getExternalBallot,
 } from './externalBallot';
 import { assertExternalBallotBatchAccess } from './externalBallotBatchAuth';
+import { getNextExternalBallotNumber } from './getNextExternalBallotNumber';
 import type {
   CreateExternalBallotBatchInput,
   CreatedExternalBallotBatch,
@@ -20,8 +21,8 @@ import type {
 import { toExternalBallotBatchSummary } from './utils';
 
 /**
- * Records one issue of `count` ballots and takes their numbers from the
- * decision's counter. The result is the only copy of the ballots handed out:
+ * Records one issue of `count` ballots and gives them the numbers after the
+ * decision's last batch. The result is the only copy of the ballots handed out:
  * no operation returns them again.
  */
 export const createExternalBallotBatch = async ({
@@ -97,7 +98,11 @@ export const createExternalBallotBatch = async ({
       );
     }
 
-    const firstBallotNumber = locked.nextExternalBallotNumber;
+    // Read under the lock, so two issues cannot take the same numbers.
+    const firstBallotNumber = await getNextExternalBallotNumber({
+      processInstanceId,
+      db: tx,
+    });
     const lastBallotNumber = firstBallotNumber + count - 1;
 
     const [inserted] = await tx
@@ -119,15 +124,6 @@ export const createExternalBallotBatch = async ({
         'The ballot batch was not created. Issue it again.',
       );
     }
-
-    await tx
-      .update(processInstances)
-      .set({
-        nextExternalBallotNumber: lastBallotNumber + 1,
-        // Handing out ballot numbers is not an edit of the decision.
-        updatedAt: sql`${processInstances.updatedAt}`,
-      })
-      .where(eq(processInstances.id, processInstanceId));
 
     return inserted;
   });
