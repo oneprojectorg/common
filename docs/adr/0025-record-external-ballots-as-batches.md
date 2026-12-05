@@ -30,9 +30,9 @@ reads and counts a returned ballot is a later decision.
 - A **batch** is one issue of one or more external ballots.
   `decision_external_ballot_batches` holds one row for each batch, with the
   first and the last ballot number. A ballot has no row of its own.
-- A ballot number is unique inside one decision and is never used again.
-  `decision_process_instances.next_external_ballot_number` is the counter.
-  The create operation advances it under the lock on the decision row.
+- A ballot number is unique inside one decision and is never used again. A
+  new batch starts at the number after the last number of the newest batch.
+  The create operation reads that number under the lock on the decision row.
 - The batch stores a snapshot of what its ballots show: the proposals with
   their short codes, titles and costs, and the ballot rules. A count reads a
   ballot against the snapshot of its batch.
@@ -51,6 +51,8 @@ reads and counts a returned ballot is a later decision.
 - An issue that fails, such as a paper jam, uses its ballot numbers. The
   admin issues a new batch, so the numbers have gaps. Until Common can void
   a batch, a count accepts the ballots of the failed one.
+- Common stores no counter. A delete of a batch row lets a later batch use
+  its numbers again, so Common must keep each batch row.
 - Two copies of one ballot have the same number. A count must accept the
   first copy only.
 - A count must read the number from the ballot, because the QR code does not
