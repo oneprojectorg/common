@@ -1,5 +1,8 @@
 import { parsePhoneNumber } from '@op/common';
-import { NETWORK_TEST_EMAIL_DOMAIN } from '@op/common/testing';
+import {
+  NETWORK_TEST_EMAIL_DOMAIN,
+  deleteTestAuthUser,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import { profiles, users } from '@op/db/schema';
 import { inArray } from 'drizzle-orm';
@@ -59,9 +62,7 @@ export const createGatingCallers = (
         .delete(users)
         .where(inArray(users.authUserId, createdAuthUserIds));
       const results = await Promise.allSettled(
-        createdAuthUserIds.map((id) =>
-          supabaseTestAdminClient.auth.admin.deleteUser(id),
-        ),
+        createdAuthUserIds.map((id) => deleteTestAuthUser(id)),
       );
       const failures = results.filter((r) => r.status === 'rejected');
       if (failures.length > 0) {
