@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "80013d22-bd52-4fda-8c01-c4db7fac82a3",
+  "id": "89bfb7d9-f30b-4d3c-83f3-e43861416777",
   "prevIds": [
-    "3a37194d-b88c-4030-881b-7e92698ecd91"
+    "dcad998f-c316-4f4b-8172-ba8ed4ce6486"
   ],
   "ddl": [
     {
@@ -469,6 +469,12 @@
     {
       "isRlsEnabled": true,
       "name": "profile_relationships",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": true,
+      "name": "profile_user_permissions_on_access_zones",
       "entityType": "tables",
       "schema": "public"
     },
@@ -5245,12 +5251,25 @@
     {
       "type": "uuid",
       "typeSchema": null,
-      "notNull": true,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
       "identity": null,
       "name": "access_role_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_invites"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "metadata",
       "entityType": "columns",
       "schema": "public",
       "table": "profile_invites"
@@ -5579,6 +5598,97 @@
       "entityType": "columns",
       "schema": "public",
       "table": "profile_relationships"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "profile_user_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones"
+    },
+    {
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "access_zone_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "permission",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": "(now() AT TIME ZONE 'utc'::text)",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": "(now() AT TIME ZONE 'utc'::text)",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "deleted_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones"
     },
     {
       "type": "uuid",
@@ -8247,6 +8357,19 @@
       "generated": null,
       "identity": null,
       "name": "notification_preferences",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "users"
+    },
+    {
+      "type": "varchar(35)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "locale",
       "entityType": "columns",
       "schema": "public",
       "table": "users"
@@ -11710,6 +11833,27 @@
       "nameExplicit": true,
       "columns": [
         {
+          "value": "access_zone_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "pupoaz_access_zone_id_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
           "value": "profile_user_id",
           "isExpression": false,
           "asc": true,
@@ -15065,6 +15209,40 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
+      "name": "profile_user_permissions_on_access_zones_L8LleRHyCWRc_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "access_zone_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "access_zones",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "profile_user_permissions_on_access_zones_k397SoWXk8Um_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "profile_user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "profile_users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
       "name": "profileUser_to_access_roles_profile_user_id_profile_users_id_fk",
       "entityType": "fks",
       "schema": "public",
@@ -16551,6 +16729,16 @@
         "id"
       ],
       "nameExplicit": false,
+      "name": "profile_user_permissions_on_access_zones_pkey",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
       "name": "profile_users_pkey",
       "schema": "public",
       "table": "profile_users",
@@ -16786,6 +16974,18 @@
       "entityType": "uniques",
       "schema": "public",
       "table": "decisions_vote_submissions"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "profile_user_id",
+        "access_zone_id"
+      ],
+      "nullsNotDistinct": false,
+      "name": "pupoaz_profile_user_zone_unique",
+      "entityType": "uniques",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones"
     },
     {
       "nameExplicit": true,
@@ -17614,6 +17814,19 @@
       "entityType": "policies",
       "schema": "public",
       "table": "profile_relationships"
+    },
+    {
+      "as": "PERMISSIVE",
+      "for": "ALL",
+      "roles": [
+        "service_role"
+      ],
+      "using": null,
+      "withCheck": null,
+      "name": "service-role",
+      "entityType": "policies",
+      "schema": "public",
+      "table": "profile_user_permissions_on_access_zones"
     },
     {
       "as": "PERMISSIVE",
