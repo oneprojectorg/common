@@ -30,6 +30,10 @@ export const profileUsers = pgTable(
     email: varchar(),
     about: text(),
     isOwner: boolean().default(false).notNull(),
+    // The member chose to appear anonymous inside this profile's context (a
+    // decision process). When true, `name` holds a per-process pseudonym and
+    // `email` must stay NULL: member listings read both.
+    isAnonymous: boolean().default(false).notNull(),
     profileId: uuid()
       .references(() => profiles.id, {
         onDelete: 'cascade',
