@@ -7,6 +7,7 @@ import { viewerProseStyles } from '@op/sense/RichTextEditor/viewerStyles';
 import { useMemo } from 'react';
 
 import { LinkPreview } from '../LinkPreview';
+import { useIsPrintLayout } from './PrintLayoutProvider';
 
 /**
  * Renders pre-generated HTML content for a proposal, replacing the read-only
@@ -20,6 +21,7 @@ import { LinkPreview } from '../LinkPreview';
  */
 export function ProposalHtmlContent({ html }: { html: string }) {
   const segments = useMemo(() => splitHtmlSegments(html), [html]);
+  const isPrintLayout = useIsPrintLayout();
 
   const hasEmbeds = segments.some((s) => s.type === 'embed');
 
@@ -37,7 +39,14 @@ export function ProposalHtmlContent({ html }: { html: string }) {
     <div dir="auto" className={viewerProseStyles}>
       {segments.map((segment, i) => {
         if (segment.type === 'embed') {
-          return <LinkPreview key={i} url={segment.url} className="my-4" />;
+          // A printed page gets the address: an embedded player does not print.
+          return isPrintLayout ? (
+            <p key={i} dir="ltr">
+              {segment.url}
+            </p>
+          ) : (
+            <LinkPreview key={i} url={segment.url} className="my-4" />
+          );
         }
         return (
           <div key={i} dangerouslySetInnerHTML={{ __html: segment.content }} />
