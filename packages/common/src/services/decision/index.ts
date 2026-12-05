@@ -121,6 +121,7 @@ export * from './listProposalMergeRecipients';
 
 export * from './getLatestSelectionForProposal';
 export * from './listProposals';
+export * from './listProposalsWithContent';
 export * from './listPhaseProposals';
 export * from './listDevelopSources';
 export * from './proposalAuthor';
