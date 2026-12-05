@@ -5,11 +5,7 @@ import { NotFoundError } from '../../utils';
 
 export type LockedProcessInstance = Pick<
   typeof processInstances.$inferSelect,
-  | 'currentStateId'
-  | 'status'
-  | 'instanceData'
-  | 'nextShortCode'
-  | 'nextExternalBallotNumber'
+  'currentStateId' | 'status' | 'instanceData' | 'nextShortCode'
 >;
 
 /**
@@ -34,7 +30,6 @@ export async function lockProcessInstance({
       status: processInstances.status,
       instanceData: processInstances.instanceData,
       nextShortCode: processInstances.nextShortCode,
-      nextExternalBallotNumber: processInstances.nextExternalBallotNumber,
     })
     .from(processInstances)
     .where(eq(processInstances.id, instanceId))
