@@ -32,6 +32,10 @@ export default defineConfig({
         test: {
           ...integration.test,
           name: 'integration',
+          setupFiles: [
+            ...integration.test.setupFiles,
+            './testing/sqlTestUsers.ts',
+          ],
           include: ['src/**/*.test.{ts,tsx}'],
           exclude: [...configDefaults.exclude, '**/*.unit.test.{ts,tsx}'],
           // Vitest rejects projects with different `maxWorkers` in one group, and
