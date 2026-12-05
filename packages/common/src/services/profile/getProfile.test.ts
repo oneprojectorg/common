@@ -8,7 +8,13 @@ import { NotFoundError } from '../../utils';
 import { getProfile } from './getProfile';
 import { updateUserProfile } from './updateUserProfile';
 
-const asAuthUser = (authUserId: string) => ({ id: authUserId }) as User;
+const asAuthUser = (authUserId: string): User => ({
+  id: authUserId,
+  app_metadata: {},
+  user_metadata: {},
+  aud: 'authenticated',
+  created_at: new Date().toISOString(),
+});
 
 // An unclaimed visitor exists only through Supabase's anonymous sign-in, so
 // the test sets the auth flag directly.
