@@ -13,7 +13,7 @@ import { confirmCategoryDevelopment } from './confirmCategoryDevelopment';
 import { unconfirmCategoryDevelopment } from './unconfirmCategoryDevelopment';
 
 // Each case reads the shared `event.send` spy, so the cases run in sequence.
-describe.sequential('unconfirmCategoryDevelopment', () => {
+describe('unconfirmCategoryDevelopment', { concurrent: false }, () => {
   it('sends one event for the assignment of a reviewer who unconfirms it', async ({
     task,
     onTestFinished,

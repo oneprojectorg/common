@@ -7,7 +7,7 @@ import {
   parsePhoneNumber,
   summarizeSmsBallot,
 } from '@op/common';
-import { afterAll, beforeAll, bench, describe } from 'vitest';
+import { afterAll, beforeAll, test } from 'vitest';
 
 import { SmsCommandFixture } from '../../../testing/smsCommandFixture';
 
@@ -47,42 +47,40 @@ afterAll(async () => {
   }
 });
 
-describe('preamble reads behind resolve-context', () => {
-  bench('getPhoneSignupState (resolve-account)', async () => {
-    await getPhoneSignupState({ phone: MEMBER });
-  });
-
-  bench('findDecisionPhoneNumber (resolve-line)', async () => {
-    await findDecisionPhoneNumber({ phone: LINE });
-  });
-
-  bench('old shape: account then line, two steps', async () => {
-    await getPhoneSignupState({ phone: MEMBER });
-    await findDecisionPhoneNumber({ phone: LINE });
-  });
-
-  bench('new shape: account and line in parallel, one step', async () => {
-    await Promise.all([
-      getPhoneSignupState({ phone: MEMBER }),
-      findDecisionPhoneNumber({ phone: LINE }),
-    ]);
-  });
+test('preamble reads behind resolve-context', async ({ bench }) => {
+  await bench.compare(
+    bench('getPhoneSignupState (resolve-account)', async () => {
+      await getPhoneSignupState({ phone: MEMBER });
+    }),
+    bench('findDecisionPhoneNumber (resolve-line)', async () => {
+      await findDecisionPhoneNumber({ phone: LINE });
+    }),
+    bench('old shape: account then line, two steps', async () => {
+      await getPhoneSignupState({ phone: MEMBER });
+      await findDecisionPhoneNumber({ phone: LINE });
+    }),
+    bench('new shape: account and line in parallel, one step', async () => {
+      await Promise.all([
+        getPhoneSignupState({ phone: MEMBER }),
+        findDecisionPhoneNumber({ phone: LINE }),
+      ]);
+    }),
+  );
 });
 
-describe('handler reads behind command steps', () => {
-  bench('listSmsDecisions (SHOW, free text)', async () => {
-    await listSmsDecisions({ authUserId });
-  });
-
-  bench('findPendingVoterEnrolment (free text)', async () => {
-    await findPendingVoterEnrolment({ authUserId });
-  });
-
-  bench('describeEnrolmentDecision (VOTE, AGREE, free text)', async () => {
-    await describeEnrolmentDecision({ instanceId, authUserId });
-  });
-
-  bench('summarizeSmsBallot (LIST, DONE)', async () => {
-    await summarizeSmsBallot({ instanceId, authUserId });
-  });
+test('handler reads behind command steps', async ({ bench }) => {
+  await bench.compare(
+    bench('listSmsDecisions (SHOW, free text)', async () => {
+      await listSmsDecisions({ authUserId });
+    }),
+    bench('findPendingVoterEnrolment (free text)', async () => {
+      await findPendingVoterEnrolment({ authUserId });
+    }),
+    bench('describeEnrolmentDecision (VOTE, AGREE, free text)', async () => {
+      await describeEnrolmentDecision({ instanceId, authUserId });
+    }),
+    bench('summarizeSmsBallot (LIST, DONE)', async () => {
+      await summarizeSmsBallot({ instanceId, authUserId });
+    }),
+  );
 });

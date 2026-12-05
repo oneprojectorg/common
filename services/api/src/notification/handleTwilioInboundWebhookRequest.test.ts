@@ -218,52 +218,54 @@ describe('handleTwilioInboundWebhookRequest', () => {
     expect(response).toEqual({ status: 200, body: '<Response></Response>' });
   });
 
-  it.sequential('given the sms-commands flag is off, when a confirmed number texts a command, then the reply stays empty', async ({
-    task,
-    onTestFinished,
-  }) => {
-    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
-    vi.stubEnv('NEXT_PUBLIC_E2E', 'false');
-    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
-    const phone = parsePhoneNumber('+15005550774');
-    testData.cleanupByPhoneOnFinish(phone);
-    await testData.createUser({ phone, confirmed: true });
-    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'VOTE' };
-    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+  it(
+    'given the sms-commands flag is off, when a confirmed number texts a command, then the reply stays empty',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+      vi.stubEnv('NEXT_PUBLIC_E2E', 'false');
+      const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+      const phone = parsePhoneNumber('+15005550774');
+      testData.cleanupByPhoneOnFinish(phone);
+      await testData.createUser({ phone, confirmed: true });
+      const params = { ...MESSAGE_PARAMS, From: phone, Body: 'VOTE' };
+      const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
 
-    const response = await handleTwilioInboundWebhookRequest({
-      rawBody: rawBodyOf(params),
-      signature,
-      url: URL,
-    });
+      const response = await handleTwilioInboundWebhookRequest({
+        rawBody: rawBodyOf(params),
+        signature,
+        url: URL,
+      });
 
-    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
-    expect(mockGetAllFlags).toHaveBeenCalled();
-  });
+      expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+      expect(mockGetAllFlags).toHaveBeenCalled();
+    },
+  );
 
-  it.sequential('given the flag lookup fails, when a confirmed number texts a command, then no ack promises a reply', async ({
-    task,
-    onTestFinished,
-  }) => {
-    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
-    vi.stubEnv('NEXT_PUBLIC_E2E', 'false');
-    mockGetAllFlags.mockRejectedValueOnce(new Error('posthog down'));
-    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
-    const phone = parsePhoneNumber('+15005550775');
-    testData.cleanupByPhoneOnFinish(phone);
-    await testData.createUser({ phone, confirmed: true });
-    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'VOTE' };
-    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+  it(
+    'given the flag lookup fails, when a confirmed number texts a command, then no ack promises a reply',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+      vi.stubEnv('NEXT_PUBLIC_E2E', 'false');
+      mockGetAllFlags.mockRejectedValueOnce(new Error('posthog down'));
+      const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+      const phone = parsePhoneNumber('+15005550775');
+      testData.cleanupByPhoneOnFinish(phone);
+      await testData.createUser({ phone, confirmed: true });
+      const params = { ...MESSAGE_PARAMS, From: phone, Body: 'VOTE' };
+      const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
 
-    const response = await handleTwilioInboundWebhookRequest({
-      rawBody: rawBodyOf(params),
-      signature,
-      url: URL,
-    });
+      const response = await handleTwilioInboundWebhookRequest({
+        rawBody: rawBodyOf(params),
+        signature,
+        url: URL,
+      });
 
-    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
-    expect(mockGetAllFlags).toHaveBeenCalledTimes(1);
-  });
+      expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+      expect(mockGetAllFlags).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('given the quick help keyword from a confirmed number, when handled, then the webhook returns the command list itself', async ({
     task,
