@@ -79,32 +79,38 @@ export const setProcessVisibility = async ({
         eq(profileUsers.profileId, instanceProfileId),
         eq(profileUsers.authUserId, user.id),
       )!;
-      const existingRows = await tx.query.profileUsers.findMany({
-        where: { profileId: instanceProfileId, authUserId: user.id },
-        columns: { id: true, isAnonymous: true, name: true },
-      });
-      const anonymousRow = existingRows.find((row) => row.isAnonymous);
 
       if (isAnonymous) {
+        // The instance's row lock serializes concurrent anonymous choices,
+        // and it must come before the membership read: two first-time
+        // requests reading first would both see no rows and insert two
+        // pseudonymous rows for the same member.
+        const [locked] = await tx
+          .select({ id: processInstances.id })
+          .from(processInstances)
+          .where(eq(processInstances.id, processInstanceId))
+          .for('update');
+        if (!locked) {
+          throw new NotFoundError('Decision instance', processInstanceId);
+        }
+
+        const existingRows = await tx.query.profileUsers.findMany({
+          where: { profileId: instanceProfileId, authUserId: user.id },
+          columns: { id: true, isAnonymous: true, name: true },
+        });
+        const anonymousRow = existingRows.find((row) => row.isAnonymous);
+
         if (anonymousRow && existingRows.every((row) => row.isAnonymous)) {
           return { isAnonymous: true, name: anonymousRow.name };
         }
 
         // Keep an already-minted pseudonym; otherwise mint one above the
-        // highest number the profile's anonymous rows carry, under the
-        // instance's row lock so two concurrent choices never share a number.
-        // The number is a display label, not a stable identifier: one freed
-        // by "Show my name" can be minted again later.
+        // highest number the profile's anonymous rows carry — still under the
+        // lock, so two concurrent choices never share a number. The number is
+        // a display label, not a stable identifier: one freed by "Show my
+        // name" can be minted again later.
         let pseudonym = anonymousRow?.name ?? null;
         if (!pseudonym) {
-          const [locked] = await tx
-            .select({ id: processInstances.id })
-            .from(processInstances)
-            .where(eq(processInstances.id, processInstanceId))
-            .for('update');
-          if (!locked) {
-            throw new NotFoundError('Decision instance', processInstanceId);
-          }
           // The bounded \d{1,9} keeps a user-written name that merely looks
           // like a pseudonym from overflowing the int cast.
           const [taken] = await tx
@@ -141,25 +147,35 @@ export const setProcessVisibility = async ({
         return { isAnonymous: true, name: pseudonym };
       }
 
+      const existingRows = await tx.query.profileUsers.findMany({
+        where: { profileId: instanceProfileId, authUserId: user.id },
+        columns: { id: true, isAnonymous: true, name: true },
+      });
+      const anonymousRow = existingRows.find((row) => row.isAnonymous);
+
       if (!anonymousRow) {
         // Absence means named: nothing to write.
         return { isAnonymous: false, name: existingRows[0]?.name ?? null };
       }
 
-      // Restore the identity snapshot the anonymous flip hid.
+      // Restore the identity the anonymous flip hid. The profile's name is
+      // the one the user edits (updateUserProfile writes profiles.name, not
+      // users.name), so prefer it — the users row can hold a stale snapshot.
       const account = await tx.query.users.findFirst({
         where: { authUserId: user.id },
         columns: { name: true, email: true },
+        with: { profile: { columns: { name: true } } },
       });
+      const restoredName = account?.profile?.name ?? account?.name ?? null;
       await tx
         .update(profileUsers)
         .set({
           isAnonymous: false,
-          name: account?.name ?? null,
+          name: restoredName,
           email: account?.email ?? null,
         })
         .where(pairFilter);
-      return { isAnonymous: false, name: account?.name ?? null };
+      return { isAnonymous: false, name: restoredName };
     },
   );
 

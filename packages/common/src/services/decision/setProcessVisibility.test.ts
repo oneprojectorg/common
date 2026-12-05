@@ -1,6 +1,6 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { db } from '@op/db/client';
-import { ProposalStatus } from '@op/db/schema';
+import { db, eq } from '@op/db/client';
+import { ProposalStatus, profiles } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { ValidationError } from '../../utils';
@@ -227,6 +227,51 @@ describe.concurrent('setProcessVisibility', () => {
       user: setup.user,
     });
     expect(reAnonymous.name).toBe(anonymous.name);
+  });
+
+  it('restores the name the user edits on their profile, not a stale account snapshot', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance.instance;
+
+    await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: setup.user,
+    });
+
+    // A rename (updateUserProfile) writes profiles.name only; users.name
+    // keeps the signup snapshot. "Show my name" must restore the edited name.
+    const account = await db.query.users.findFirst({
+      where: { authUserId: setup.user.id },
+      columns: { profileId: true },
+    });
+    if (!account?.profileId) {
+      throw new Error('Test user has no profile');
+    }
+    await db
+      .update(profiles)
+      .set({ name: 'Edited Display Name' })
+      .where(eq(profiles.id, account.profileId));
+
+    const named = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: false },
+      user: setup.user,
+    });
+    expect(named.name).toBe('Edited Display Name');
+
+    const rows = await readMembershipRows({
+      instanceProfileId: requireProfileId(instance),
+      authUserId: setup.user.id,
+    });
+    for (const row of rows) {
+      expect(row.name).toBe('Edited Display Name');
+    }
   });
 
   it('refuses the named choice for an unclaimed account', async ({
