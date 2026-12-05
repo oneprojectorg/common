@@ -2522,6 +2522,24 @@
     "saveErrorStatus": "Nem sikerült menteni a módosítást. Próbáld újra.",
     "smsComingSoon": "Az SMS-értesítések hamarosan érkeznek."
   },
+  "paperBallot": {
+    "howToVoteHeading": "Hogyan szavazzon",
+    "fillCircleHint": "Így töltse ki a kört",
+    "rankInstruction": "{count, plural, one {Válasszon # javaslatot. Töltse ki a kört a sorában.} other {Rangsoroljon legfeljebb # javaslatot. Az 1. oszlopban az első helyre szánt javaslat körét töltse ki, a 2. oszlopban a következőét, és így tovább.}}",
+    "circleRule": "{count, plural, one {Csak egy kört töltsön ki. Sötét tollat használjon.} other {Oszloponként egy és soronként egy kört töltsön ki. Nem kell mind a # helyet kiosztania. Sötét tollat használjon.}}",
+    "rankOrdinal": "{rank}.",
+    "firstChoicePoints": "{rank}. hely: {points} pont",
+    "nextChoicePoints": "{rank}. hely: {points} pont",
+    "pointsSentence": "Pontozás: {choices}.",
+    "fundedUntilCategoryBudget": "A legtöbb pontot kapott javaslatok kapnak először támogatást, amíg el nem fogy a(z) <bdi>{category}</bdi> <bdi>{budget}</bdi> összegű kerete.",
+    "fundedUntilBudget": "A legtöbb pontot kapott javaslatok kapnak először támogatást, amíg el nem fogy a(z) <bdi>{budget}</bdi> összegű keret.",
+    "numberColumnHeading": "#",
+    "proposalColumnHeading": "Javaslat",
+    "costColumnHeading": "Költség",
+    "footerWithCategory": "<bdi>{decision}</bdi> költségvetés, <bdi>{category}</bdi> – szavazólap",
+    "footer": "<bdi>{decision}</bdi> – szavazólap",
+    "sheetNumber": "<label>Sorszám:</label> <digits>{number}</digits>"
+  },
   "Alpha": "Alfa",
   "Exit": "Kilépés",
   "Change": "Módosítás"

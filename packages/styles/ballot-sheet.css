@@ -1,0 +1,225 @@
+/* ============================================
+ * Paper ballot sheet (apps/app `PaperBallot`)
+ * Lengths are print pixels, 96 to the inch. Every position comes inline from
+ * `ballotSheetGeometry.ts`; this file holds type, colour and the print rules.
+ * `BallotSheets` adds the `@page` rule while it is mounted, so no other page
+ * of the app loses its print margins.
+ * ============================================ */
+@layer components {
+  .ballot-sheets {
+    display: none;
+  }
+
+  .ballot-sheet {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-white);
+    color: var(--color-gray-900);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: normal;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .ballot-sheet:not(:last-child) {
+    break-after: page;
+  }
+
+  .ballot-sheet-mark,
+  .ballot-sheet-logo,
+  .ballot-sheet-overline,
+  .ballot-sheet-title,
+  .ballot-sheet-qr-code,
+  .ballot-sheet-instructions,
+  .ballot-sheet-table,
+  .ballot-sheet-footer,
+  .ballot-sheet-sheet-number {
+    position: absolute;
+  }
+
+  /* A title is `dir="auto"`, so its ellipsis follows its own script. Its
+   * alignment follows the sheet, not the title and not the page around it. */
+  .ballot-sheet[dir='ltr']
+    :is(.ballot-sheet-overline, .ballot-sheet-title, .ballot-sheet-proposal) {
+    text-align: left;
+  }
+  .ballot-sheet[dir='rtl']
+    :is(.ballot-sheet-overline, .ballot-sheet-title, .ballot-sheet-proposal) {
+    text-align: right;
+  }
+
+  .ballot-sheet-mark {
+    background-color: var(--color-black);
+  }
+  .ballot-sheet-logo {
+    width: auto;
+    object-fit: contain;
+  }
+  .ballot-sheet-overline,
+  .ballot-sheet-title {
+    overflow: hidden;
+    font-family: var(--font-serif);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ballot-sheet-overline {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .ballot-sheet-title {
+    font-size: 30px;
+    line-height: 36px;
+    letter-spacing: -0.02em;
+  }
+
+  .ballot-sheet-instructions {
+    border-style: solid;
+    border-color: var(--color-gray-100);
+    background-color: var(--muted);
+  }
+  .ballot-sheet-instructions-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .ballot-sheet-instructions-heading {
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .ballot-sheet-sample {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .ballot-sheet-sample-circle {
+    flex: none;
+    border-radius: 50%;
+    background-color: var(--color-gray-900);
+  }
+  .ballot-sheet-rules {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 22px;
+  }
+  .ballot-sheet-rules li {
+    position: relative;
+    padding-inline-start: 18px;
+  }
+  .ballot-sheet-rules li::before {
+    position: absolute;
+    top: 10px;
+    inset-inline-start: 6px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background-color: currentColor;
+    content: '';
+  }
+  .ballot-sheet-scoring {
+    margin-top: 8px;
+    border-top: 1px solid var(--color-gray-100);
+    padding-top: 9px;
+    font-size: 13.12px;
+    font-style: italic;
+    line-height: 1.35;
+  }
+
+  .ballot-sheet-table,
+  .ballot-sheet-table thead,
+  .ballot-sheet-table tbody {
+    display: block;
+  }
+  .ballot-sheet-header-row,
+  .ballot-sheet-row {
+    display: grid;
+    align-items: center;
+    border-bottom-style: solid;
+  }
+  .ballot-sheet-header-row {
+    border-bottom-color: var(--color-gray-900);
+    font-weight: 500;
+  }
+  .ballot-sheet-row {
+    border-bottom-color: var(--color-gray-300);
+  }
+  .ballot-sheet-table th,
+  .ballot-sheet-table td {
+    padding: 0;
+    font-weight: inherit;
+    text-align: start;
+  }
+  .ballot-sheet-table .ballot-sheet-number {
+    color: var(--color-gray-600);
+    font-weight: 400;
+  }
+  .ballot-sheet-header-row .ballot-sheet-number {
+    position: relative;
+    top: -1px;
+  }
+  .ballot-sheet-proposal {
+    display: -webkit-box;
+    overflow: hidden;
+    padding-inline-end: 16px;
+    font-size: 15px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+  .ballot-sheet-table .ballot-sheet-cost {
+    text-align: end;
+  }
+  .ballot-sheet-table .ballot-sheet-rank {
+    text-align: center;
+  }
+  .ballot-sheet-circle {
+    display: block;
+    margin-inline: auto;
+    box-sizing: border-box;
+    border-style: solid;
+    border-color: var(--color-gray-800);
+    border-radius: 50%;
+  }
+
+  .ballot-sheet-footer {
+    border-top: 1px solid var(--color-gray-100);
+    color: var(--color-gray-600);
+    font-size: 12px;
+  }
+  .ballot-sheet-footer p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The line is set in the E-13B face so that its box is the digit box: the
+   * face has no descent and the line is as high as a digit. The label has no
+   * line height of its own, so its font cannot move the baseline. */
+  .ballot-sheet-sheet-number {
+    color: var(--color-black);
+    font-family: var(--font-ballot-sheet-micr), monospace;
+    white-space: nowrap;
+  }
+  .ballot-sheet-sheet-number-label {
+    color: var(--color-gray-600);
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 0;
+  }
+}
+
+/* Unlayered so they win over the layout utilities on html and body. */
+@media print {
+  html:has(> body > .ballot-sheets),
+  body:has(> .ballot-sheets) {
+    height: auto;
+    overflow: visible;
+  }
+  body:has(> .ballot-sheets) > :not(.ballot-sheets) {
+    display: none !important;
+  }
+  .ballot-sheets {
+    display: block;
+  }
+}
