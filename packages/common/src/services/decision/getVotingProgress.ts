@@ -3,14 +3,16 @@ import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
 import { NotFoundError } from '../../utils';
+import { toInviteOnlyPhase } from '../access';
 import { getCachedInstance } from './getCachedInstance';
 import { computeDaysLeft } from './getPhaseReviewProgress';
 import { getProfileIdsWithDecisionPermission } from './getProfileIdsWithDecisionPermission';
 import { getPhases } from './instancePhases';
 import { isDecisionPublic } from './isDecisionPublic';
 import { decisionPermission } from './permissions';
-import { assertDecisionAdmin } from './phaseHelpers';
+import { assertDecisionAdmin, listPhases, phaseIdOf } from './phaseHelpers';
 import type { VotingProgress } from './schemas/votingProgress';
+import { isVotingPhase } from './utils/phaseSettings';
 
 // The permissions submitVote admits.
 const VOTE_PERMISSIONS = [
@@ -31,26 +33,23 @@ export async function getVotingProgress({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
+  const { profileId: decisionProfileId } = instance;
+
   // The reads run beside the assert; a denied caller gets its rejection and
   // never sees their results.
-  const [, memberProfileIds, isPublicVoting, voterProfileIds, phases] =
-    await Promise.all([
-      assertDecisionAdmin({ user, decisionProfileId: instance.profileId }),
-      instance.profileId
-        ? getProfileIdsWithDecisionPermission({
-            decisionProfileId: instance.profileId,
-            permission: permission.ADMIN | decisionPermission.VOTE,
-          })
-        : [],
-      instance.profileId
-        ? isDecisionPublic({
-            profileId: instance.profileId,
-            permissions: VOTE_PERMISSIONS,
-          })
-        : false,
-      getVoterProfileIds({ processInstanceId }),
-      getPhases({ instance }),
-    ]);
+  const [, eligibility, voterProfileIds, phases] = await Promise.all([
+    assertDecisionAdmin({ user, decisionProfileId }),
+    decisionProfileId
+      ? getVotingEligibility({
+          decisionProfileId,
+          processInstanceId,
+          currentStateId: instance.currentStateId,
+        })
+      : { memberProfileIds: [], isPublicVoting: false },
+    getVoterProfileIds({ processInstanceId }),
+    getPhases({ instance }),
+  ]);
+  const { memberProfileIds, isPublicVoting } = eligibility;
 
   // Public voting admits every voter; otherwise a voter who lost the vote
   // permission is not counted, so turnout stays at most 100%.
@@ -76,6 +75,54 @@ export async function getVotingProgress({
       ? computeDaysLeft({ phaseId: instance.currentStateId, phases })
       : null,
   };
+}
+
+/**
+ * Who may vote, judged by the voting phase the decision is in or has last
+ * passed. Its invite list still decides who was eligible after the decision
+ * has moved on, so turnout does not change at the next transition.
+ */
+async function getVotingEligibility({
+  decisionProfileId,
+  processInstanceId,
+  currentStateId,
+}: {
+  decisionProfileId: string;
+  processInstanceId: string;
+  currentStateId: string | null;
+}): Promise<{ memberProfileIds: string[]; isPublicVoting: boolean }> {
+  const phaseRows = await listPhases({ db, processInstanceId });
+  const currentIndex = phaseRows.findIndex(
+    (phase) => phaseIdOf(phase) === currentStateId,
+  );
+  const votingPhase = phaseRows
+    .slice(0, currentIndex + 1)
+    .reverse()
+    .find((phase) => isVotingPhase(phase.data));
+  const inviteOnlyPhase = votingPhase?.data.inviteOnly
+    ? toInviteOnlyPhase({
+        phaseProfileId: votingPhase.profileId,
+        data: votingPhase.data,
+      })
+    : null;
+
+  const [memberProfileIds, isPublicVoting] = await Promise.all([
+    getProfileIdsWithDecisionPermission({
+      decisionProfileId,
+      permission: permission.ADMIN | decisionPermission.VOTE,
+      // With no voting phase yet, the current phase decides.
+      inviteOnlyPhase: votingPhase ? inviteOnlyPhase : undefined,
+    }),
+    // The public is never on an invite list.
+    inviteOnlyPhase
+      ? false
+      : isDecisionPublic({
+          profileId: decisionProfileId,
+          permissions: VOTE_PERMISSIONS,
+        }),
+  ]);
+
+  return { memberProfileIds, isPublicVoting };
 }
 
 // One row per voter: submissions are unique per instance and profile.

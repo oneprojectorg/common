@@ -14,6 +14,7 @@ import { ensureReadOnlyDecisionInvites } from './decisionInvites';
 import {
   assertPhaseInviteeAdmin,
   lockPhaseInvitees,
+  readPhaseInviteePermissions,
   readPhaseInvitees,
 } from './phaseInvitees';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
@@ -39,8 +40,10 @@ export const addPhaseInvitee = async ({
   phaseProfileId: string;
   decisionProfileId: string;
 }> => {
-  const { phaseProfileId, decisionProfileId, permissions } =
-    await assertPhaseInviteeAdmin({ user, phaseId });
+  const { phaseProfileId, decisionProfileId } = await assertPhaseInviteeAdmin({
+    user,
+    phaseId,
+  });
 
   const normalizedEmail = email.toLowerCase();
   const account = await db.query.users.findFirst({
@@ -86,7 +89,7 @@ export const addPhaseInvitee = async ({
     await setProfileUserPermissions({
       tx,
       profileUserId: member.id,
-      permissions,
+      permissions: await readPhaseInviteePermissions({ tx, phaseProfileId }),
     });
 
     return member.id;

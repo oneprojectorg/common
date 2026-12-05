@@ -1,6 +1,6 @@
 import { cache, invalidate } from '@op/cache';
 import { db, eq } from '@op/db/client';
-import { organizations, users } from '@op/db/schema';
+import { EntityType, organizations, users } from '@op/db/schema';
 import { logger } from '@op/logging';
 import type { AccessZonePermissionInput, NormalizedRole } from 'access-zones';
 import { checkPermission } from 'access-zones';
@@ -10,12 +10,14 @@ import { UnauthorizedError } from '../../utils/error';
 import type { OrganizationUserBase } from '../organization/schemas/organizationUser';
 import type { ProfileMinimal } from '../profile/schemas/profileMinimal';
 import type { ProfileUserBase } from '../profile/schemas/profileUser';
+import { applyCurrentPhaseAccess } from './applyCurrentPhaseAccess';
 import {
   type AccessUser,
   orgUserCacheKey,
   profileUserCacheKey,
   resolveAccessUserIds,
 } from './cacheKeys';
+import { getCurrentPhaseAccess } from './currentPhaseAccess';
 import { memoize } from './requestCache';
 import {
   getNormalizedDirectPermissions,
@@ -28,6 +30,7 @@ export type OrgUserWithNormalizedRoles = OrganizationUserBase & {
 };
 
 export type ProfileUserWithNormalizedRoles = ProfileUserBase & {
+  authUserId: string;
   roles: NormalizedRole[];
   profile: ProfileMinimal;
 };
@@ -219,6 +222,10 @@ export const getProfileAccessUser = memoize(
  * tighter than the old presence check, which also held for a row with zero
  * effective roles.
  *
+ * On a decision's profile the roles are the ones in effect in the current
+ * phase (see {@link applyCurrentPhaseAccess}), so every assert built on them
+ * enforces an invite-only phase.
+ *
  * No org fallback — see {@link getProfileAccessRolesWithOrgFallback} for that.
  */
 export const getProfileAccessRoles = async ({
@@ -227,8 +234,22 @@ export const getProfileAccessRoles = async ({
 }: {
   user?: AccessUser;
   profileId: string;
-}): Promise<NormalizedRole[]> =>
-  (await getProfileAccessUser({ user, profileId }))?.roles ?? [];
+}): Promise<NormalizedRole[]> => {
+  const profileUser = await getProfileAccessUser({ user, profileId });
+  const roles = profileUser?.roles ?? [];
+
+  // Only a decision has phases. With no grant row the type is unknown, and
+  // the phase lookup answers for it.
+  if (profileUser && profileUser.profile.type !== EntityType.DECISION) {
+    return roles;
+  }
+
+  return applyCurrentPhaseAccess({
+    roles,
+    phaseAccess: await getCurrentPhaseAccess({ user, profileId }),
+    isMember: user !== undefined && profileUser?.authUserId === user.id,
+  });
+};
 
 /**
  * Resolve the caller's normalized roles on a profile, falling back to their
@@ -315,7 +336,17 @@ export const assertInstanceProfileAccess = async ({
       organizationId: org[0].id,
     });
 
-    if (!checkPermission(orgFallbackPermissions, orgUser?.roles ?? [])) {
+    // An organization role does not open an invite-only phase either.
+    const orgRoles = applyCurrentPhaseAccess({
+      roles: orgUser?.roles ?? [],
+      phaseAccess: await getCurrentPhaseAccess({
+        user,
+        profileId: instance.profileId,
+      }),
+      isMember: false,
+    });
+
+    if (!checkPermission(orgFallbackPermissions, orgRoles)) {
       throw new UnauthorizedError("You don't have access to do this");
     }
   }
@@ -532,6 +563,8 @@ export const invalidateProfileUserAccessCache = async ({
 };
 
 export * from './assertProfileTypeAccess';
+export * from './applyCurrentPhaseAccess';
+export * from './currentPhaseAccess';
 export * from './getRoles';
 export * from './permissions';
 export * from './requestCache';

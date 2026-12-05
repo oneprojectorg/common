@@ -5,6 +5,8 @@ import { assertAccess, permission } from 'access-zones';
 import { inArray } from 'drizzle-orm';
 
 import { UnauthorizedError, ValidationError } from '../../utils/error';
+import { applyCurrentPhaseAccess } from './applyCurrentPhaseAccess';
+import { listCurrentPhaseAccess } from './currentPhaseAccess';
 import { type AccessUser, resolveAccessUserIds } from './index';
 import {
   getNormalizedDirectPermissions,
@@ -58,7 +60,7 @@ export const assertProfileTypeAccess = async ({
       throw new UnauthorizedError('You do not have access to this profile');
     }
     const requiredPermission = policies[type];
-    return requiredPermission ? [{ id: row.id, requiredPermission }] : [];
+    return requiredPermission ? [{ id: row.id, type, requiredPermission }] : [];
   });
   if (gatedRows.length === 0) {
     return;
@@ -95,7 +97,11 @@ export const assertProfileTypeAccess = async ({
 
   // Merge roles across the caller's own and public grants per profile.
   const rolesByProfileId = new Map<string, NormalizedRole[]>();
+  const memberProfileIds = new Set<string>();
   for (const profileUser of profileUsers) {
+    if (profileUser.authUserId === user?.id) {
+      memberProfileIds.add(profileUser.profileId);
+    }
     const existing = rolesByProfileId.get(profileUser.profileId) ?? [];
     rolesByProfileId.set(profileUser.profileId, [
       ...existing,
@@ -106,10 +112,22 @@ export const assertProfileTypeAccess = async ({
     ]);
   }
 
+  // A decision's roles are the ones in effect in its current phase.
+  const phaseAccessByProfileId = await listCurrentPhaseAccess({
+    user,
+    profileIds: gatedRows
+      .filter((row) => row.type === EntityType.DECISION)
+      .map((row) => row.id),
+  });
+
   for (const row of gatedRows) {
     assertAccess(
       [{ profile: permission.ADMIN }, row.requiredPermission],
-      rolesByProfileId.get(row.id) ?? [],
+      applyCurrentPhaseAccess({
+        roles: rolesByProfileId.get(row.id) ?? [],
+        phaseAccess: phaseAccessByProfileId.get(row.id),
+        isMember: memberProfileIds.has(row.id),
+      }),
     );
   }
 };

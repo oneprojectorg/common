@@ -4,7 +4,12 @@ import { checkPermission, collapseRoles, permission } from 'access-zones';
 import type { NormalizedRole } from 'access-zones';
 
 import { UnauthorizedError } from '../../utils';
-import { type AccessUser, getOrgAccessUser } from '../access';
+import {
+  type AccessUser,
+  applyCurrentPhaseAccess,
+  getCurrentPhaseAccess,
+  getOrgAccessUser,
+} from '../access';
 import type { DecisionRolePermissions } from './permissions';
 import { fromDecisionBitField } from './permissions';
 
@@ -55,7 +60,16 @@ export const resolveInstanceAccess = async ({
     if (org?.id) {
       const orgUser = await getOrgAccessUser({ user, organizationId: org.id });
       if (orgUser) {
-        return fromDecisionBitField(getRolesDecisionBits(orgUser.roles));
+        // An organization role does not open an invite-only phase either.
+        const orgRoles = applyCurrentPhaseAccess({
+          roles: orgUser.roles,
+          phaseAccess: await getCurrentPhaseAccess({
+            user,
+            profileId: instance.profileId,
+          }),
+          isMember: false,
+        });
+        return fromDecisionBitField(getRolesDecisionBits(orgRoles));
       }
     }
   }

@@ -7,7 +7,11 @@ import { NotFoundError, excludeGlobalUsers } from '../../utils';
 import { invalidateProfileUserAccessCache } from '../access';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 import { ensureReadOnlyDecisionInvites } from './decisionInvites';
-import { assertPhaseInviteeAdmin, lockPhaseInvitees } from './phaseInvitees';
+import {
+  assertPhaseInviteeAdmin,
+  lockPhaseInvitees,
+  readPhaseInviteePermissions,
+} from './phaseInvitees';
 
 /**
  * Adds every invitee of another phase of the same decision to this phase,
@@ -35,7 +39,7 @@ export const copyPhaseInvitees = async ({
   phaseProfileId: string;
   decisionProfileId: string;
 }> => {
-  const { phaseProfileId, decisionProfileId, processInstanceId, permissions } =
+  const { phaseProfileId, decisionProfileId, processInstanceId } =
     await assertPhaseInviteeAdmin({ user, phaseId });
 
   const source = await db.query.processPhases.findFirst({
@@ -109,6 +113,10 @@ export const copyPhaseInvitees = async ({
       authUserId: profileUsers.authUserId,
     });
 
+    const permissions = await readPhaseInviteePermissions({
+      tx,
+      phaseProfileId,
+    });
     for (const member of members) {
       await setProfileUserPermissions({
         tx,
