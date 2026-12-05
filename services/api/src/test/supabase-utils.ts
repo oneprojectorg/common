@@ -1,7 +1,12 @@
 import type { ChannelName } from '@op/common/realtime';
 import { createIsolatedSession } from '@op/common/testing';
-import { createServerClient } from '@supabase/ssr';
+import {
+  createChunks,
+  stringFromBase64URL,
+  stringToBase64URL,
+} from '@supabase/ssr';
 import type { Session } from '@supabase/supabase-js';
+import { z } from 'zod';
 
 import { appRouter } from '../routers';
 import { createCallerFactory } from '../trpcFactory';
@@ -22,9 +27,12 @@ export {
   TEST_USER_DEFAULT_PASSWORD,
 } from '@op/common/testing';
 
+const jwtExpirySchema = z.object({ exp: z.number() });
+
 /**
- * Converts a Supabase session into cookies using the actual Supabase SSR logic
- * This creates a server client, sets the session, and captures the resulting cookies
+ * Writes a session into the auth cookies the way `@supabase/ssr` does. A
+ * `setSession` call would do the same, but it first fetches the user from
+ * GoTrue, once for each test caller.
  */
 export async function sessionToCookies(
   session: Session,
@@ -33,33 +41,35 @@ export async function sessionToCookies(
     return {};
   }
 
-  const cookies: Record<string, string> = {};
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!supabaseUrl) {
+    throw new Error('NEXT_PUBLIC_SUPABASE_URL is not set');
+  }
 
-  // Create a temporary server client that will store cookies
-  const tempClient = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE!,
-    {
-      cookies: {
-        getAll: async () => {
-          return Object.entries(cookies).map(([name, value]) => ({
-            name,
-            value,
-          }));
-        },
-        setAll: async (cookiesToSet) => {
-          cookiesToSet.forEach(({ name, value }) => {
-            cookies[name] = value;
-          });
-        },
-      },
-    },
+  // The default storage key that `@supabase/supabase-js` derives from the URL.
+  const storageKey = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`;
+
+  const [, encodedPayload = ''] = session.access_token.split('.');
+  const { exp } = jwtExpirySchema.parse(
+    JSON.parse(stringFromBase64URL(encodedPayload)),
   );
 
-  // Set the session - this will trigger the cookie storage
-  await tempClient.auth.setSession(session);
+  // Same keys, in the same order, as `_setSession` in `@supabase/auth-js`.
+  const storedSession = {
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+    user: session.user,
+    token_type: 'bearer',
+    expires_in: exp - Date.now() / 1000,
+    expires_at: exp,
+  };
 
-  return cookies;
+  const chunks = createChunks(
+    storageKey,
+    `base64-${stringToBase64URL(JSON.stringify(storedSession))}`,
+  );
+
+  return Object.fromEntries(chunks.map(({ name, value }) => [name, value]));
 }
 
 /**
