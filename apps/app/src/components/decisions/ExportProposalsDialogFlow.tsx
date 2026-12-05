@@ -16,6 +16,7 @@ import { ExportProposalsFieldsStepSuspense } from './ExportProposalsFieldsStepSu
 import { ExportProposalsPickStepSuspense } from './ExportProposalsPickStepSuspense';
 import { ExportProposalsReviewStepSuspense } from './ExportProposalsReviewStepSuspense';
 import { ExportProposalsRunAction } from './ExportProposalsRunAction';
+import type { ProposalExportFormat } from './proposalExportFormat';
 import type {
   ProposalExportAllScope,
   ProposalExportScope,
@@ -47,6 +48,11 @@ interface ExportProposalsDialogFlowProps {
   isChoosingFields: boolean;
   /** Translated names of the extras the file carries. Omit when the dialog offers none. */
   includedExtraLabels?: readonly string[];
+  format?: ProposalExportFormat;
+  /** Omit to offer CSV only. */
+  onFormatChange?: (format: ProposalExportFormat) => void;
+  /** Shown above the footer of the options and review steps. Omit for none. */
+  notice?: ReactNode;
   /** The options step's controls. They may suspend. */
   children: ReactNode;
 }
@@ -66,6 +72,9 @@ export const ExportProposalsDialogFlow = ({
   onChosenFieldKeysChange,
   isChoosingFields,
   includedExtraLabels,
+  format,
+  onFormatChange,
+  notice,
   children,
 }: ExportProposalsDialogFlowProps) => {
   const t = useTranslations();
@@ -106,6 +115,9 @@ export const ExportProposalsDialogFlow = ({
               proposalCount={proposalCount}
               proposalScope={proposalScope}
               onProposalScopeChoiceChange={steps.handleScopeChoiceChange}
+              format={format}
+              onFormatChange={onFormatChange}
+              notice={notice}
               primaryAction={primaryAction}
             >
               {children}
@@ -149,6 +161,7 @@ export const ExportProposalsDialogFlow = ({
               isChoosingFields={isChoosingFields}
               chosenFieldKeys={chosenFieldKeys}
               includedExtraLabels={includedExtraLabels}
+              notice={notice}
               onBack={steps.goBack}
               primaryAction={primaryAction}
             />

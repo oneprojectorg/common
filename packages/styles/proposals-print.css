@@ -1,0 +1,30 @@
+/* ============================================
+ * Printed proposals (apps/app `ProposalsPrint`)
+ * `ProposalsPrint` adds the `@page` rule while it is mounted, so no other page
+ * of the app loses its print margins.
+ * ============================================ */
+@layer components {
+  .proposals-print {
+    display: none;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .proposals-print-page:not(:last-child) {
+    break-after: page;
+  }
+}
+
+/* Unlayered so they win over the layout utilities on html and body. */
+@media print {
+  html:has(> body > .proposals-print),
+  body:has(> .proposals-print) {
+    height: auto;
+    overflow: visible;
+  }
+  body:has(> .proposals-print) > :not(.proposals-print) {
+    display: none !important;
+  }
+  .proposals-print {
+    display: block;
+  }
+}
