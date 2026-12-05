@@ -2,29 +2,28 @@ import { and, db, eq, inArray, sql } from '@op/db/client';
 import { processInstances, processPhases, profiles } from '@op/db/schema';
 import type { NormalizedRole } from 'access-zones';
 
-import type { PhaseRules } from '../decision/schemas/types';
-import { getPhaseActionBit } from '../decision/utils/phaseInviteePermissions';
-import {
-  type CurrentPhaseAccess,
-  type InviteOnlyPhase,
-  PHASE_PERMISSIONS_ROLE_ID,
-  PHASE_PERMISSIONS_ROLE_NAME,
-} from './applyCurrentPhaseAccess';
 import { type AccessUser, resolveAccountUserId } from './cacheKeys';
 import { memoize } from './requestCache';
 import { getNormalizedDirectPermissions } from './utils';
 
 /**
- * The current phase of each given decision profile, for the decisions whose
- * current phase is invite-only. A profile that is not a decision, a decision
- * whose current phase is open, and a legacy decision with no phase rows have
- * no entry.
+ * Id of the synthetic {@link NormalizedRole} that carries what a caller holds
+ * on the current phase's profile. It is not an `access_roles.id` and never a
+ * UUID.
  */
-export const listCurrentInviteOnlyPhases = async ({
+export const PHASE_PERMISSIONS_ROLE_ID = 'phase-permissions';
+export const PHASE_PERMISSIONS_ROLE_NAME = 'Phase permissions';
+
+/**
+ * The profile of the current phase of each given decision profile. A profile
+ * that is not a decision, and a legacy decision with no phase rows, have no
+ * entry.
+ */
+export const listCurrentPhaseProfileIds = async ({
   profileIds,
 }: {
   profileIds: string[];
-}): Promise<Map<string, InviteOnlyPhase>> => {
+}): Promise<Map<string, string>> => {
   if (profileIds.length === 0) {
     return new Map();
   }
@@ -35,7 +34,6 @@ export const listCurrentInviteOnlyPhases = async ({
     .select({
       decisionProfileId: processInstances.profileId,
       phaseProfileId: processPhases.profileId,
-      data: processPhases.data,
     })
     .from(processInstances)
     .innerJoin(
@@ -47,57 +45,52 @@ export const listCurrentInviteOnlyPhases = async ({
       and(
         inArray(processInstances.profileId, profileIds),
         sql`coalesce(${processPhases.data}->>'phaseId', ${profiles.slug}) = ${processInstances.currentStateId}`,
-        sql`${processPhases.data} @> '{"inviteOnly": true}'::jsonb`,
       ),
     );
 
-  const phases = new Map<string, InviteOnlyPhase>();
+  const phaseProfileIds = new Map<string, string>();
   for (const row of rows) {
     if (row.decisionProfileId) {
-      phases.set(row.decisionProfileId, toInviteOnlyPhase(row));
+      phaseProfileIds.set(row.decisionProfileId, row.phaseProfileId);
     }
   }
-  return phases;
+  return phaseProfileIds;
 };
 
-/** Reads a phase row as an invite-only phase. The caller checks `inviteOnly`. */
-export const toInviteOnlyPhase = ({
-  phaseProfileId,
-  data,
-}: {
-  phaseProfileId: string;
-  data: unknown;
-}): InviteOnlyPhase => ({
-  phaseProfileId,
-  actionBit: getPhaseActionBit(hasPhaseRules(data) ? data : {}),
-});
-
 /**
- * What the current phase changes about the caller's access to each given
- * decision profile. See {@link listCurrentInviteOnlyPhases} for the profiles
- * that have no entry.
+ * What the caller holds on the profile of the current phase of each given
+ * decision profile, as roles to add to their roles on the decision. Only an
+ * invitee of the current phase has an entry.
+ *
+ * The roles only add: a phase takes nothing from anyone, whether or not it is
+ * invite-only, and a phase that is not current grants nothing. Add them only
+ * for a caller who is a member of the decision, so an invitee who has not
+ * accepted the decision invite gets nothing.
  *
  * Read from the database on every request: the current phase moves with each
  * transition, so the result is never put in the durable access cache.
  */
-export const listCurrentPhaseAccess = async ({
+export const listCurrentPhaseRoles = async ({
   user,
   profileIds,
 }: {
   user?: AccessUser;
   profileIds: string[];
-}): Promise<Map<string, CurrentPhaseAccess>> => {
-  const phases = await listCurrentInviteOnlyPhases({ profileIds });
+}): Promise<Map<string, NormalizedRole[]>> => {
+  // The public is never an invitee.
   const accountUserId = resolveAccountUserId(user);
-  if (phases.size === 0 || !accountUserId) {
-    return phases;
+  if (!accountUserId) {
+    return new Map();
+  }
+
+  const phaseProfileIds = await listCurrentPhaseProfileIds({ profileIds });
+  if (phaseProfileIds.size === 0) {
+    return new Map();
   }
 
   const memberships = await db.query.profileUsers.findMany({
     where: {
-      profileId: {
-        in: [...phases.values()].map((phase) => phase.phaseProfileId),
-      },
+      profileId: { in: [...phaseProfileIds.values()] },
       authUserId: accountUserId,
     },
     columns: { profileId: true },
@@ -109,10 +102,10 @@ export const listCurrentPhaseAccess = async ({
     },
   });
 
-  const inviteeRolesByPhaseProfileId = new Map<string, NormalizedRole[]>();
+  const rolesByPhaseProfileId = new Map<string, NormalizedRole[]>();
   for (const membership of memberships) {
-    inviteeRolesByPhaseProfileId.set(membership.profileId, [
-      ...(inviteeRolesByPhaseProfileId.get(membership.profileId) ?? []),
+    rolesByPhaseProfileId.set(membership.profileId, [
+      ...(rolesByPhaseProfileId.get(membership.profileId) ?? []),
       ...getNormalizedDirectPermissions(membership.zonePermissions).map(
         (role) => ({
           ...role,
@@ -123,31 +116,27 @@ export const listCurrentPhaseAccess = async ({
     ]);
   }
 
-  return new Map(
-    [...phases].map(([decisionProfileId, phase]) => [
-      decisionProfileId,
-      {
-        ...phase,
-        inviteeRoles: inviteeRolesByPhaseProfileId.get(phase.phaseProfileId),
-      },
-    ]),
-  );
+  const rolesByDecisionProfileId = new Map<string, NormalizedRole[]>();
+  for (const [decisionProfileId, phaseProfileId] of phaseProfileIds) {
+    const roles = rolesByPhaseProfileId.get(phaseProfileId);
+    if (roles) {
+      rolesByDecisionProfileId.set(decisionProfileId, roles);
+    }
+  }
+  return rolesByDecisionProfileId;
 };
 
-/** {@link listCurrentPhaseAccess} for one profile, memoized per request. */
-export const getCurrentPhaseAccess = memoize(
+/** {@link listCurrentPhaseRoles} for one profile, memoized per request. */
+export const getCurrentPhaseRoles = memoize(
   async ({
     user,
     profileId,
   }: {
     user?: AccessUser;
     profileId: string;
-  }): Promise<CurrentPhaseAccess | undefined> =>
-    (await listCurrentPhaseAccess({ user, profileIds: [profileId] })).get(
+  }): Promise<NormalizedRole[]> =>
+    (await listCurrentPhaseRoles({ user, profileIds: [profileId] })).get(
       profileId,
-    ),
+    ) ?? [],
   ({ user, profileId }) => `${profileId}:${resolveAccountUserId(user) ?? ''}`,
 );
-
-const hasPhaseRules = (value: unknown): value is { rules?: PhaseRules } =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);

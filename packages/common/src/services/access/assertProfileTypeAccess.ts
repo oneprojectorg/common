@@ -5,8 +5,7 @@ import { assertAccess, permission } from 'access-zones';
 import { inArray } from 'drizzle-orm';
 
 import { UnauthorizedError, ValidationError } from '../../utils/error';
-import { applyCurrentPhaseAccess } from './applyCurrentPhaseAccess';
-import { listCurrentPhaseAccess } from './currentPhaseAccess';
+import { listCurrentPhaseRoles } from './currentPhaseAccess';
 import { type AccessUser, resolveAccessUserIds } from './index';
 import {
   getNormalizedDirectPermissions,
@@ -112,22 +111,24 @@ export const assertProfileTypeAccess = async ({
     ]);
   }
 
-  // A decision's roles are the ones in effect in its current phase.
-  const phaseAccessByProfileId = await listCurrentPhaseAccess({
+  // A member of a decision also holds what the current phase grants them.
+  const phaseRolesByProfileId = await listCurrentPhaseRoles({
     user,
     profileIds: gatedRows
-      .filter((row) => row.type === EntityType.DECISION)
+      .filter(
+        (row) =>
+          row.type === EntityType.DECISION && memberProfileIds.has(row.id),
+      )
       .map((row) => row.id),
   });
 
   for (const row of gatedRows) {
     assertAccess(
       [{ profile: permission.ADMIN }, row.requiredPermission],
-      applyCurrentPhaseAccess({
-        roles: rolesByProfileId.get(row.id) ?? [],
-        phaseAccess: phaseAccessByProfileId.get(row.id),
-        isMember: memberProfileIds.has(row.id),
-      }),
+      [
+        ...(rolesByProfileId.get(row.id) ?? []),
+        ...(phaseRolesByProfileId.get(row.id) ?? []),
+      ],
     );
   }
 };

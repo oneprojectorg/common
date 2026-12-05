@@ -97,9 +97,9 @@ export interface PhaseInstanceData {
    */
   developPrefillMappings?: SchemaMapping[];
   /**
-   * Only the phase's invitees and the decision's admins take part in it while
-   * it is the current phase. Absent means open to every participant. Enforced
-   * by `applyCurrentPhaseAccess`.
+   * The process admin manages an invite list for the phase. It restricts
+   * nobody: an invitee gains the phase's action while the phase is current
+   * (see `listCurrentPhaseRoles`), and every other member keeps their access.
    */
   inviteOnly?: boolean;
 }

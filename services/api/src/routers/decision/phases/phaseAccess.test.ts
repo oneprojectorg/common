@@ -9,21 +9,7 @@ import {
   loadPendingDecisionInvites,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
-import type { OnTestFinished } from '../../../test/helpers/phaseTestUtils';
 import { createAuthenticatedCaller } from '../../../test/supabase-utils';
-
-/** A draft decision whose current and only phase is an invite-only voting phase. */
-const setupInviteOnlyVotingPhase = async (
-  task: { id: string },
-  onTestFinished: OnTestFinished,
-) => {
-  const setup = await setupInviteePhase(task, onTestFinished, 'voting');
-  await setup.adminCaller.decision.updatePhase({
-    phaseId: setup.phase.id,
-    data: { inviteOnly: true },
-  });
-  return setup;
-};
 
 const loadAuthUserId = async (email: string) => {
   const account = await db.query.users.findFirst({
@@ -54,34 +40,59 @@ const holdsOnDecision = async ({
     }),
   );
 
-describe.concurrent('access in an invite-only phase', () => {
-  it('lets an invitee who accepted the decision invite do the action of the current phase', async ({
+/** Adds the account to the phase and accepts the decision invite that sends. */
+const addAndJoin = async ({
+  adminCaller,
+  phaseId,
+  decisionProfileId,
+  email,
+}: {
+  adminCaller: Awaited<ReturnType<typeof setupInviteePhase>>['adminCaller'];
+  phaseId: string;
+  decisionProfileId: string;
+  email: string;
+}) => {
+  const invitee = await adminCaller.decision.addPhaseInvitee({
+    phaseId,
+    email,
+  });
+  const [invite] = await loadPendingDecisionInvites({
+    decisionProfileId,
+    email,
+  });
+  if (!invite) {
+    throw new Error('Expected a pending decision invite');
+  }
+  const inviteeCaller = await createAuthenticatedCaller(email);
+  await inviteeCaller.profile.acceptInvite({ inviteId: invite.id });
+  return invitee;
+};
+
+describe.concurrent('access of a phase invitee', () => {
+  it('lets an invitee do the action of the current phase once they accepted the decision invite', async ({
     task,
     onTestFinished,
   }) => {
     const { phase, adminCaller, decisionProfileId, createAccount } =
-      await setupInviteOnlyVotingPhase(task, onTestFinished);
+      await setupInviteePhase(task, onTestFinished, 'voting');
     const account = await createAccount();
+    const invitee = { decisionProfileId, authUserId: account.authUserId };
+
     await adminCaller.decision.addPhaseInvitee({
       phaseId: phase.id,
       email: account.email,
     });
-    const invitee = { decisionProfileId, authUserId: account.authUserId };
-
     // Not a member of the decision until the invite is accepted.
     expect(
       await holdsOnDecision({ ...invitee, bit: decisionPermission.VOTE }),
     ).toBe(false);
 
-    const [invite] = await loadPendingDecisionInvites({
+    await addAndJoin({
+      adminCaller,
+      phaseId: phase.id,
       decisionProfileId,
       email: account.email,
     });
-    if (!invite) {
-      throw new Error('Expected a pending decision invite');
-    }
-    const inviteeCaller = await createAuthenticatedCaller(account.email);
-    await inviteeCaller.profile.acceptInvite({ inviteId: invite.id });
 
     expect(
       await holdsOnDecision({ ...invitee, bit: decisionPermission.VOTE }),
@@ -98,50 +109,7 @@ describe.concurrent('access in an invite-only phase', () => {
     ).toBe(false);
   });
 
-  it('takes the action of the phase from a member who is not invited, and nothing else', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { decisionProfileId, createMemberEmail } =
-      await setupInviteOnlyVotingPhase(task, onTestFinished);
-    const member = {
-      decisionProfileId,
-      authUserId: await loadAuthUserId(await createMemberEmail()),
-    };
-
-    expect(
-      await holdsOnDecision({ ...member, bit: decisionPermission.VOTE }),
-    ).toBe(false);
-    expect(
-      await holdsOnDecision({
-        ...member,
-        bit: decisionPermission.SUBMIT_PROPOSALS,
-      }),
-    ).toBe(true);
-    expect(await holdsOnDecision({ ...member, bit: permission.READ })).toBe(
-      true,
-    );
-  });
-
-  it('keeps every permission of an admin of the decision', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { decisionProfileId, adminEmail } = await setupInviteOnlyVotingPhase(
-      task,
-      onTestFinished,
-    );
-
-    expect(
-      await holdsOnDecision({
-        decisionProfileId,
-        authUserId: await loadAuthUserId(adminEmail),
-        bit: decisionPermission.VOTE,
-      }),
-    ).toBe(true);
-  });
-
-  it('changes nothing while the current phase is open to anyone', async ({
+  it('takes nothing from a member who is not invited, also when the phase is invite-only', async ({
     task,
     onTestFinished,
   }) => {
@@ -152,40 +120,31 @@ describe.concurrent('access in an invite-only phase', () => {
       createAccount,
       createMemberEmail,
     } = await setupInviteePhase(task, onTestFinished, 'voting');
-    const account = await createAccount();
+    const member = {
+      decisionProfileId,
+      authUserId: await loadAuthUserId(await createMemberEmail()),
+    };
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { inviteOnly: true },
+    });
     await adminCaller.decision.addPhaseInvitee({
       phaseId: phase.id,
-      email: account.email,
+      email: (await createAccount()).email,
     });
-    const [invite] = await loadPendingDecisionInvites({
-      decisionProfileId,
-      email: account.email,
-    });
-    if (!invite) {
-      throw new Error('Expected a pending decision invite');
-    }
-    const inviteeCaller = await createAuthenticatedCaller(account.email);
-    await inviteeCaller.profile.acceptInvite({ inviteId: invite.id });
-    const memberAuthUserId = await loadAuthUserId(await createMemberEmail());
 
-    // The invite list is in effect only while the phase is invite-only.
+    expect(
+      await holdsOnDecision({ ...member, bit: decisionPermission.VOTE }),
+    ).toBe(true);
     expect(
       await holdsOnDecision({
-        decisionProfileId,
-        authUserId: account.authUserId,
-        bit: decisionPermission.VOTE,
-      }),
-    ).toBe(false);
-    expect(
-      await holdsOnDecision({
-        decisionProfileId,
-        authUserId: memberAuthUserId,
-        bit: decisionPermission.VOTE,
+        ...member,
+        bit: decisionPermission.SUBMIT_PROPOSALS,
       }),
     ).toBe(true);
   });
 
-  it('grants and removes nothing for an invite-only phase that is not the current one', async ({
+  it('grants nothing for a phase that is not the current one', async ({
     task,
     onTestFinished,
   }) => {
@@ -195,7 +154,6 @@ describe.concurrent('access in an invite-only phase', () => {
       decisionProfileId,
       trackProfileForCleanup,
       createAccount,
-      createMemberEmail,
     } = await setupInviteePhase(task, onTestFinished, 'submissions');
     const laterPhase = await adminCaller.decision.createPhase({
       instanceId: phase.processInstanceId,
@@ -204,25 +162,13 @@ describe.concurrent('access in an invite-only phase', () => {
       data: { rules: getPresetRules('voting') },
     });
     trackProfileForCleanup(laterPhase.profileId);
-    await adminCaller.decision.updatePhase({
-      phaseId: laterPhase.id,
-      data: { inviteOnly: true },
-    });
     const account = await createAccount();
-    await adminCaller.decision.addPhaseInvitee({
+    await addAndJoin({
+      adminCaller,
       phaseId: laterPhase.id,
-      email: account.email,
-    });
-    const [invite] = await loadPendingDecisionInvites({
       decisionProfileId,
       email: account.email,
     });
-    if (!invite) {
-      throw new Error('Expected a pending decision invite');
-    }
-    const inviteeCaller = await createAuthenticatedCaller(account.email);
-    await inviteeCaller.profile.acceptInvite({ inviteId: invite.id });
-    const memberAuthUserId = await loadAuthUserId(await createMemberEmail());
 
     expect(
       await holdsOnDecision({
@@ -231,16 +177,9 @@ describe.concurrent('access in an invite-only phase', () => {
         bit: decisionPermission.VOTE,
       }),
     ).toBe(false);
-    expect(
-      await holdsOnDecision({
-        decisionProfileId,
-        authUserId: memberAuthUserId,
-        bit: decisionPermission.VOTE,
-      }),
-    ).toBe(true);
   });
 
-  it('counts the invitees who joined, and not the other members, as eligible voters', async ({
+  it('counts an invitee who joined as an eligible voter beside the members', async ({
     task,
     onTestFinished,
   }) => {
@@ -258,14 +197,7 @@ describe.concurrent('access in an invite-only phase', () => {
           processInstanceId: phase.processInstanceId,
         })
       ).participantsEligibleCount;
-    const openCount = await loadEligibleCount();
-
-    await adminCaller.decision.updatePhase({
-      phaseId: phase.id,
-      data: { inviteOnly: true },
-    });
-    // The member who is not invited no longer counts.
-    expect(await loadEligibleCount()).toBe(openCount - 1);
+    const memberCount = await loadEligibleCount();
 
     const account = await createAccount();
     await adminCaller.decision.addPhaseInvitee({
@@ -273,27 +205,33 @@ describe.concurrent('access in an invite-only phase', () => {
       email: account.email,
     });
     // Invited, but not yet a member of the decision.
-    expect(await loadEligibleCount()).toBe(openCount - 1);
+    expect(await loadEligibleCount()).toBe(memberCount);
 
-    const [invite] = await loadPendingDecisionInvites({
+    await addAndJoin({
+      adminCaller,
+      phaseId: phase.id,
       decisionProfileId,
       email: account.email,
     });
-    if (!invite) {
-      throw new Error('Expected a pending decision invite');
-    }
-    const inviteeCaller = await createAuthenticatedCaller(account.email);
-    await inviteeCaller.profile.acceptInvite({ inviteId: invite.id });
+    expect(await loadEligibleCount()).toBe(memberCount + 1);
 
-    expect(await loadEligibleCount()).toBe(openCount);
+    // Invite-only takes no member off the count.
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { inviteOnly: true },
+    });
+    expect(await loadEligibleCount()).toBe(memberCount + 1);
   });
 
   it('rewrites what the invitees hold when the rules of the phase name another action', async ({
     task,
     onTestFinished,
   }) => {
-    const { phase, adminCaller, createAccount } =
-      await setupInviteOnlyVotingPhase(task, onTestFinished);
+    const { phase, adminCaller, createAccount } = await setupInviteePhase(
+      task,
+      onTestFinished,
+      'voting',
+    );
     const account = await createAccount();
     const invitee = await adminCaller.decision.addPhaseInvitee({
       phaseId: phase.id,

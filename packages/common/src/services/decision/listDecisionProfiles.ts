@@ -18,10 +18,9 @@ import {
   getCursorCondition,
 } from '../../utils';
 import {
-  applyCurrentPhaseAccess,
   getNormalizedDirectPermissions,
   getNormalizedRoles,
-  listCurrentPhaseAccess,
+  listCurrentPhaseRoles,
 } from '../access';
 import { resolveProfilePhasesForAll } from './instancePhases';
 import {
@@ -184,7 +183,8 @@ export const listDecisionProfiles = async ({
     profiles: profileList,
   });
 
-  const phaseAccessByProfileId = await listCurrentPhaseAccess({
+  // The list holds only decisions the caller is a member of.
+  const phaseRolesByProfileId = await listCurrentPhaseRoles({
     user,
     profileIds: profileList.map((profile) => profile.id),
   });
@@ -211,16 +211,10 @@ export const listDecisionProfiles = async ({
         ? [
             ...getNormalizedRoles(profileUser.roles, { profileId: profile.id }),
             ...getNormalizedDirectPermissions(profileUser.zonePermissions),
+            ...(phaseRolesByProfileId.get(profile.id) ?? []),
           ]
         : [];
-      // The list holds only decisions the caller is a member of.
-      const collapsed = collapseRoles(
-        applyCurrentPhaseAccess({
-          roles,
-          phaseAccess: phaseAccessByProfileId.get(profile.id),
-          isMember: profileUser !== undefined,
-        }),
-      );
+      const collapsed = collapseRoles(roles);
       const access = fromDecisionBitField(collapsed.decisions ?? 0);
 
       return {

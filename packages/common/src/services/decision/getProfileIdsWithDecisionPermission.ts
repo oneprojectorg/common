@@ -7,11 +7,9 @@ import {
   profileUsers,
   users,
 } from '@op/db/schema';
-import { permission } from 'access-zones';
 import { alias } from 'drizzle-orm/pg-core';
 
-import type { InviteOnlyPhase } from '../access/applyCurrentPhaseAccess';
-import { listCurrentInviteOnlyPhases } from '../access/currentPhaseAccess';
+import { listCurrentPhaseProfileIds } from '../access/currentPhaseAccess';
 import {
   pickEffectivePermissionRows,
   zonePermissionsWhere,
@@ -29,24 +27,30 @@ const phaseMembers = alias(profileUsers, 'phase_members');
  * the baseline, and a row scoped to the decision profile overrides them.
  * Direct rows have no scope and no override.
  *
- * The holders are the ones `applyCurrentPhaseAccess` admits. While
- * `inviteOnlyPhase` is in effect its action bit is held only by the phase's
- * invitees and by the members who are admins of the decision. Omit `inviteOnlyPhase`
- * to judge by the decision's current phase; pass `null` for no phase.
+ * A member also holds what they were granted on the profile of a phase, as
+ * `getProfileAccessRoles` reads it. Omit `phaseProfileId` to count the
+ * invitees of the decision's current phase; pass `null` to count none.
  */
 export async function getProfileIdsWithDecisionPermission({
   decisionProfileId,
-  permission: requested,
-  inviteOnlyPhase,
+  permission,
+  phaseProfileId,
 }: {
   decisionProfileId: string;
   permission: number;
-  inviteOnlyPhase?: InviteOnlyPhase | null;
+  phaseProfileId?: string | null;
 }): Promise<string[]> {
-  const [zonePermissionRows, phase] = await Promise.all([
-    db.query.accessRolePermissionsOnAccessZones.findMany({
+  const countedPhaseProfileId =
+    phaseProfileId === undefined
+      ? (
+          await listCurrentPhaseProfileIds({ profileIds: [decisionProfileId] })
+        ).get(decisionProfileId)
+      : phaseProfileId;
+
+  const zonePermissionRows =
+    await db.query.accessRolePermissionsOnAccessZones.findMany({
       where: {
-        accessZone: { name: { in: ['decisions', 'profile'] } },
+        accessZone: { name: 'decisions' },
         ...zonePermissionsWhere(decisionProfileId),
         accessRole: {
           OR: [
@@ -56,108 +60,83 @@ export async function getProfileIdsWithDecisionPermission({
         },
       },
       columns: { accessRoleId: true, permission: true, profileId: true },
-      with: { accessZone: { columns: { name: true } } },
-    }),
-    inviteOnlyPhase === undefined
-      ? listCurrentInviteOnlyPhases({ profileIds: [decisionProfileId] }).then(
-          (phases) => phases.get(decisionProfileId) ?? null,
-        )
-      : inviteOnlyPhase,
-  ]);
+    });
 
-  const effectiveRows = pickEffectivePermissionRows(
+  const roleIds = pickEffectivePermissionRows(
     zonePermissionRows,
-    (row) => `${row.accessRoleId}:${row.accessZone.name}`,
+    (row) => row.accessRoleId,
     decisionProfileId,
+  )
+    .filter((row) => (row.permission & permission) !== 0)
+    .map((row) => row.accessRoleId);
+
+  const holdsDirectPermission = exists(
+    db
+      .select({ holds: sql`1` })
+      .from(profileUserPermissionsOnAccessZones)
+      .innerJoin(
+        accessZones,
+        eq(accessZones.id, profileUserPermissionsOnAccessZones.accessZoneId),
+      )
+      .where(
+        and(
+          eq(
+            profileUserPermissionsOnAccessZones.profileUserId,
+            profileUsers.id,
+          ),
+          eq(accessZones.name, 'decisions'),
+          sql`(${profileUserPermissionsOnAccessZones.permission} & ${permission}) <> 0`,
+        ),
+      ),
   );
 
-  // Whether a `profile_users` row holds any bit of `mask` in the zone,
-  // directly or through a role.
-  const holdsAny = (
-    mask: number,
-    ofProfileUser: typeof profileUsers | typeof phaseMembers = profileUsers,
-    zoneName: 'decisions' | 'profile' = 'decisions',
-  ) => {
-    if (mask === 0) {
-      return sql`false`;
-    }
-
-    const roleIds = effectiveRows
-      .filter(
-        (row) =>
-          row.accessZone.name === zoneName && (row.permission & mask) !== 0,
-      )
-      .map((row) => row.accessRoleId);
-
-    const holdsDirectPermission = exists(
-      db
-        .select({ holds: sql`1` })
-        .from(profileUserPermissionsOnAccessZones)
-        .innerJoin(
-          accessZones,
-          eq(accessZones.id, profileUserPermissionsOnAccessZones.accessZoneId),
-        )
-        .where(
-          and(
-            eq(
-              profileUserPermissionsOnAccessZones.profileUserId,
-              ofProfileUser.id,
-            ),
-            eq(accessZones.name, zoneName),
-            sql`(${profileUserPermissionsOnAccessZones.permission} & ${mask}) <> 0`,
-          ),
-        ),
-    );
-
-    // Roles are granted on the decision; a phase's profile holds direct rows only.
-    const holdsRolePermission =
-      roleIds.length > 0 && ofProfileUser === profileUsers
-        ? exists(
-            db
-              .select({ holds: sql`1` })
-              .from(profileUserToAccessRoles)
-              .where(
-                and(
-                  eq(profileUserToAccessRoles.profileUserId, profileUsers.id),
-                  inArray(profileUserToAccessRoles.accessRoleId, roleIds),
-                ),
-              ),
-          )
-        : undefined;
-
-    return or(holdsRolePermission, holdsDirectPermission);
-  };
-
-  const restricted = phase ? requested & phase.actionBit : 0;
-
-  const holdsRequested = phase
-    ? or(
-        holdsAny(requested & ~restricted),
-        // The admins `applyCurrentPhaseAccess` leaves untouched.
-        and(
-          holdsAny(restricted),
-          or(
-            holdsAny(permission.ADMIN),
-            holdsAny(permission.ADMIN, profileUsers, 'profile'),
-          ),
-        ),
-        exists(
+  const holdsRolePermission =
+    roleIds.length > 0
+      ? exists(
           db
             .select({ holds: sql`1` })
-            .from(phaseMembers)
+            .from(profileUserToAccessRoles)
             .where(
               and(
-                eq(phaseMembers.profileId, phase.phaseProfileId),
-                eq(phaseMembers.authUserId, profileUsers.authUserId),
-                holdsAny(requested, phaseMembers),
+                eq(profileUserToAccessRoles.profileUserId, profileUsers.id),
+                inArray(profileUserToAccessRoles.accessRoleId, roleIds),
               ),
             ),
-        ),
+        )
+      : undefined;
+
+  const holdsPhasePermission = countedPhaseProfileId
+    ? exists(
+        db
+          .select({ holds: sql`1` })
+          .from(phaseMembers)
+          .innerJoin(
+            profileUserPermissionsOnAccessZones,
+            eq(
+              profileUserPermissionsOnAccessZones.profileUserId,
+              phaseMembers.id,
+            ),
+          )
+          .innerJoin(
+            accessZones,
+            eq(
+              accessZones.id,
+              profileUserPermissionsOnAccessZones.accessZoneId,
+            ),
+          )
+          .where(
+            and(
+              eq(phaseMembers.profileId, countedPhaseProfileId),
+              eq(phaseMembers.authUserId, profileUsers.authUserId),
+              eq(accessZones.name, 'decisions'),
+              sql`(${profileUserPermissionsOnAccessZones.permission} & ${permission}) <> 0`,
+            ),
+          ),
       )
-    : holdsAny(requested);
+    : undefined;
 
   // profileUsers (decision membership) → users (personal profileId), kept when
-  // the member holds one of the bits.
+  // a role assignment or a direct permission row grants one of the bits.
   const rows = await db
     .selectDistinct({ profileId: users.profileId })
     .from(profileUsers)
@@ -166,7 +145,7 @@ export async function getProfileIdsWithDecisionPermission({
       and(
         eq(profileUsers.profileId, decisionProfileId),
         ne(profileUsers.authUserId, GLOBAL_USER_PUBLIC),
-        holdsRequested,
+        or(holdsRolePermission, holdsDirectPermission, holdsPhasePermission),
       ),
     );
 

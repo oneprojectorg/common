@@ -22,8 +22,7 @@ export const getPhaseInviteePermissions = (phase: {
   decisions: permission.READ | getPhaseActionBit(phase),
 });
 
-/** The decisions bit the action of a phase needs; 0 for a phase with no action. */
-export const getPhaseActionBit = (phase: { rules?: PhaseRules }): number => {
+const getPhaseActionBit = (phase: { rules?: PhaseRules }): number => {
   if (isReviewPhase(phase)) {
     return decisionPermission.REVIEW;
   }
