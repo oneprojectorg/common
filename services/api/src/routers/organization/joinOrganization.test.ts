@@ -1,4 +1,7 @@
-import { TestOrganizationDataManager } from '@op/common/testing';
+import {
+  TestOrganizationDataManager,
+  deleteTestAuthUser,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
   accessRoles,
@@ -22,7 +25,6 @@ import {
   createIsolatedSession,
   createTestContextWithSession,
   createTestUser,
-  supabaseTestAdminClient,
 } from '../../test/supabase-utils';
 import { createCallerFactory } from '../../trpcFactory';
 
@@ -45,7 +47,7 @@ describe.concurrent('organization.join', () => {
       await db.delete(profiles).where(eq(profiles.id, userRecord.profileId));
     }
 
-    await supabaseTestAdminClient?.auth.admin.deleteUser(authUserId);
+    await deleteTestAuthUser(authUserId);
   };
 
   it('joins an organization via email domain match and assigns the Member role', async ({

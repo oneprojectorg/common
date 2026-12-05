@@ -1,6 +1,7 @@
 import {
   TestJoinProfileRequestDataManager,
   TestOrganizationDataManager,
+  deleteTestAuthUser,
 } from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
@@ -19,7 +20,6 @@ import {
   createIsolatedSession,
   createTestContextWithSession,
   createTestUser,
-  supabaseTestAdminClient,
 } from '../../test/supabase-utils';
 import { createCallerFactory } from '../../trpcFactory';
 import { organizationRouter } from '../organization';
@@ -53,7 +53,7 @@ describe.concurrent('Onboarding Organization Search', () => {
       await db.delete(profiles).where(eq(profiles.id, userRecord.profileId));
     }
 
-    await supabaseTestAdminClient?.auth.admin.deleteUser(authUserId);
+    await deleteTestAuthUser(authUserId);
   };
 
   describe.concurrent('US-009: individual user without org can skip to app', () => {

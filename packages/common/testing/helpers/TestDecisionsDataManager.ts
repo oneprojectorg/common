@@ -41,7 +41,11 @@ import {
   testMinimalSchema,
 } from '../data/decision-data';
 import { readProfileIdForAuthUser } from '../data/test-data';
-import { createTestUser, supabaseTestAdminClient } from '../supabase';
+import {
+  createTestUser,
+  deleteTestAuthUser,
+  supabaseTestAdminClient,
+} from '../supabase';
 import { advanceInstancePhase } from './advanceInstancePhase';
 import { emptyBlobPhases, syncPhaseRows } from './phaseRowFixtures';
 
@@ -931,9 +935,7 @@ export class TestDecisionsDataManager {
     // 3. Delete auth users by exact IDs
     if (this.createdAuthUserIds.length > 0) {
       const deleteResults = await Promise.allSettled(
-        this.createdAuthUserIds.map((userId) =>
-          supabaseTestAdminClient.auth.admin.deleteUser(userId),
-        ),
+        this.createdAuthUserIds.map((userId) => deleteTestAuthUser(userId)),
       );
 
       const failures = deleteResults.filter((r) => r.status === 'rejected');
