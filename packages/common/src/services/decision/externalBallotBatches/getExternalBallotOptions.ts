@@ -7,6 +7,7 @@ import {
   getExternalBallotRules,
 } from './externalBallot';
 import { assertExternalBallotBatchAccess } from './externalBallotBatchAuth';
+import { getNextExternalBallotNumber } from './getNextExternalBallotNumber';
 import type { ExternalBallotOptions } from './schemas';
 
 /** What a decision offers for an issue of external ballots, and why it cannot issue when it cannot. */
@@ -24,12 +25,13 @@ export const getExternalBallotOptions = async ({
   const instance = await resolvePhases({ instance: decision.instance });
   const phase = getInstanceCurrentPhase(instance);
 
-  const [rules, scope, proposalCount] = await Promise.all([
+  const [rules, scope, proposalCount, nextBallotNumber] = await Promise.all([
     getExternalBallotRules({ instance }),
     phase
       ? getBallotCategoryScope({ profileId: decision.profileId, phase })
       : { categories: [], isCategoryRequired: false },
     countBallotProposals({ instance }),
+    getNextExternalBallotNumber({ processInstanceId }),
   ]);
   const categories = await Promise.all(
     scope.categories.map(async (category) => ({
@@ -46,7 +48,7 @@ export const getExternalBallotOptions = async ({
       rules.blocker ?? (proposalCount === 0 ? ('no_proposals' as const) : null),
     categories,
     isCategoryRequired: scope.isCategoryRequired,
-    nextBallotNumber: decision.instance.nextExternalBallotNumber,
+    nextBallotNumber,
     maxBallotCount: MAX_EXTERNAL_BALLOTS_PER_BATCH,
     logoUrl: decision.logoUrl,
     decisionUrl: decision.decisionUrl,

@@ -76,10 +76,9 @@ describe.concurrent('getExternalBallotPreview', () => {
 
     const instance = await db.query.processInstances.findFirst({
       where: { id: instanceId },
-      columns: { nextExternalBallotNumber: true },
+      columns: {},
       with: { externalBallotBatches: { columns: { id: true } } },
     });
-    expect(instance?.nextExternalBallotNumber).toBe(1);
     expect(instance?.externalBallotBatches).toEqual([]);
   });
 

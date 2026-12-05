@@ -35,8 +35,12 @@ const ballotWith = (rankPoints: number[]) => ({
 const readInstance = (instanceId: string) =>
   db.query.processInstances.findFirst({
     where: { id: instanceId },
-    columns: { nextExternalBallotNumber: true },
-    with: { externalBallotBatches: { columns: { firstBallotNumber: true } } },
+    columns: {},
+    with: {
+      externalBallotBatches: {
+        columns: { firstBallotNumber: true, lastBallotNumber: true },
+      },
+    },
   });
 
 // The ballot builder and the checks under the lock are replaced, so only the
@@ -66,7 +70,6 @@ describe('createExternalBallotBatch', () => {
     ).rejects.toMatchObject({ name: 'ValidationError' });
 
     expect(await readInstance(instanceId)).toEqual({
-      nextExternalBallotNumber: 1,
       externalBallotBatches: [],
     });
 
@@ -80,8 +83,7 @@ describe('createExternalBallotBatch', () => {
     });
 
     expect(await readInstance(instanceId)).toEqual({
-      nextExternalBallotNumber: 11,
-      externalBallotBatches: [{ firstBallotNumber: 1 }],
+      externalBallotBatches: [{ firstBallotNumber: 1, lastBallotNumber: 10 }],
     });
   });
 });
