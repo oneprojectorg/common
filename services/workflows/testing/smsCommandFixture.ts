@@ -22,7 +22,7 @@ import {
   advanceInstancePhase,
 } from '@op/common/testing/helpers';
 import { mockCollab } from '@op/common/testing/mocks/collab';
-import { db, eq, inArray, or } from '@op/db/client';
+import { db, eq, inArray } from '@op/db/client';
 import {
   ProcessStatus,
   ProposalStatus,
@@ -125,11 +125,13 @@ const withVotingRules = (
 
 export class SmsCommandFixture {
   private readonly phoneAuth: TestPhoneAuthDataManager;
+  private readonly onTestFinished: RegisterCleanup;
   private readonly profileIds: string[] = [];
   private readonly termIds: string[] = [];
 
   constructor(testId: string, onTestFinished: RegisterCleanup) {
     this.phoneAuth = new TestPhoneAuthDataManager(testId, onTestFinished);
+    this.onTestFinished = onTestFinished;
     onTestFinished(() => this.cleanup());
   }
 
@@ -182,6 +184,9 @@ export class SmsCommandFixture {
       grantAdminAccess: ownerIsAdmin,
     });
     this.profileIds.push(profileId);
+    // Cleanups run last-registered first, so this runs before the owner's account
+    // cleanup, whose cascade deletes the phase rows that lead to these profiles.
+    this.onTestFinished(() => deletePhaseProfiles(instance.id));
 
     for (const entry of proposalTitles) {
       const { title, budget } =
@@ -388,25 +393,7 @@ export class SmsCommandFixture {
 
   private async cleanup() {
     if (this.profileIds.length > 0) {
-      // An instance's phase profiles outlive it unless deleted with it.
-      await db
-        .delete(profiles)
-        .where(
-          or(
-            inArray(profiles.id, this.profileIds),
-            inArray(
-              profiles.id,
-              db
-                .select({ id: processPhases.profileId })
-                .from(processPhases)
-                .innerJoin(
-                  processInstances,
-                  eq(processInstances.id, processPhases.processInstanceId),
-                )
-                .where(inArray(processInstances.profileId, this.profileIds)),
-            ),
-          ),
-        );
+      await db.delete(profiles).where(inArray(profiles.id, this.profileIds));
     }
     if (this.termIds.length > 0) {
       await db
@@ -415,3 +402,18 @@ export class SmsCommandFixture {
     }
   }
 }
+
+// An instance's phase profiles outlive it unless deleted with it.
+const deletePhaseProfiles = async (processInstanceId: string) => {
+  await db
+    .delete(profiles)
+    .where(
+      inArray(
+        profiles.id,
+        db
+          .select({ id: processPhases.profileId })
+          .from(processPhases)
+          .where(eq(processPhases.processInstanceId, processInstanceId)),
+      ),
+    );
+};
