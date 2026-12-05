@@ -1,6 +1,6 @@
 import { cache, invalidate } from '@op/cache';
 import { db, eq } from '@op/db/client';
-import { organizations, users } from '@op/db/schema';
+import { EntityType, organizations, users } from '@op/db/schema';
 import { logger } from '@op/logging';
 import type { AccessZonePermissionInput, NormalizedRole } from 'access-zones';
 import { checkPermission } from 'access-zones';
@@ -16,6 +16,7 @@ import {
   profileUserCacheKey,
   resolveAccessUserIds,
 } from './cacheKeys';
+import { getCurrentPhaseRoles } from './currentPhaseAccess';
 import { memoize } from './requestCache';
 import {
   getNormalizedDirectPermissions,
@@ -28,6 +29,7 @@ export type OrgUserWithNormalizedRoles = OrganizationUserBase & {
 };
 
 export type ProfileUserWithNormalizedRoles = ProfileUserBase & {
+  authUserId: string;
   roles: NormalizedRole[];
   profile: ProfileMinimal;
 };
@@ -219,6 +221,10 @@ export const getProfileAccessUser = memoize(
  * tighter than the old presence check, which also held for a row with zero
  * effective roles.
  *
+ * A member of a decision also gets what they hold on the profile of its
+ * current phase (see {@link listCurrentPhaseRoles}), so every assert built on
+ * these roles admits a phase invitee.
+ *
  * No org fallback — see {@link getProfileAccessRolesWithOrgFallback} for that.
  */
 export const getProfileAccessRoles = async ({
@@ -227,8 +233,26 @@ export const getProfileAccessRoles = async ({
 }: {
   user?: AccessUser;
   profileId: string;
-}): Promise<NormalizedRole[]> =>
-  (await getProfileAccessUser({ user, profileId }))?.roles ?? [];
+}): Promise<NormalizedRole[]> => {
+  const profileUser = await getProfileAccessUser({ user, profileId });
+  if (!profileUser) {
+    return [];
+  }
+
+  // Only a decision has phases, and only the caller's own membership counts:
+  // the public grant makes nobody a member.
+  if (
+    profileUser.profile.type !== EntityType.DECISION ||
+    profileUser.authUserId !== user?.id
+  ) {
+    return profileUser.roles;
+  }
+
+  return [
+    ...profileUser.roles,
+    ...(await getCurrentPhaseRoles({ user, profileId })),
+  ];
+};
 
 /**
  * Resolve the caller's normalized roles on a profile, falling back to their
@@ -532,6 +556,7 @@ export const invalidateProfileUserAccessCache = async ({
 };
 
 export * from './assertProfileTypeAccess';
+export * from './currentPhaseAccess';
 export * from './getRoles';
 export * from './permissions';
 export * from './requestCache';

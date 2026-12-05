@@ -33,6 +33,7 @@ describe.concurrent('removePhaseInvitee', () => {
 
     expect(mutationChannels).toEqual([
       Channels.profileMembers(phase.profileId),
+      Channels.decisionInstance(phase.processInstanceId),
     ]);
     expect(
       await loadMemberGrants({

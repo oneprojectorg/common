@@ -14,8 +14,10 @@ import {
   phaseIdOf,
   reconcilePhases,
 } from './phaseHelpers';
+import { syncPhaseInviteePermissions } from './phaseInvitees';
 import { getInstancePhases } from './schemas/instanceData';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
+import { getPhaseInviteePermissions } from './utils/phaseInviteePermissions';
 
 type StoredPhases = Pick<LockedProcessInstance, 'status' | 'currentStateId'> & {
   phases: ProcessPhaseWithProfile[];
@@ -92,6 +94,7 @@ export const writePhasesInTx = async <T>({
     previousRowIds: new Set(before.map(({ id }) => id)),
   });
   await keepDraftOnFirstPhase({ tx, processInstanceId, locked, phases });
+  await syncChangedInviteePermissions({ tx, before, phases });
 
   if (storedStatus !== ProcessStatus.DRAFT) {
     assertStartedPhasesKept({
@@ -114,6 +117,36 @@ export const writePhasesInTx = async <T>({
   }
 
   return { result, phases };
+};
+
+// An invitee holds the bit of their phase's action, so a phase whose rules
+// now name another action rewrites what its invitees hold.
+const syncChangedInviteePermissions = async ({
+  tx,
+  before,
+  phases,
+}: {
+  tx: TransactionType;
+  before: ProcessPhaseWithProfile[];
+  phases: ProcessPhaseWithProfile[];
+}) => {
+  const previousById = new Map(before.map((phase) => [phase.id, phase]));
+
+  for (const phase of phases) {
+    const previous = previousById.get(phase.id);
+    const permissions = getPhaseInviteePermissions(phase.data);
+    if (
+      previous &&
+      getPhaseInviteePermissions(previous.data).decisions !==
+        permissions.decisions
+    ) {
+      await syncPhaseInviteePermissions({
+        tx,
+        phaseProfileId: phase.profileId,
+        permissions,
+      });
+    }
+  }
 };
 
 // A draft has not started, so its current phase is whichever phase is first.

@@ -7,11 +7,15 @@ import {
   profileUsers,
   users,
 } from '@op/db/schema';
+import { alias } from 'drizzle-orm/pg-core';
 
+import { listCurrentPhaseProfileIds } from '../access/currentPhaseAccess';
 import {
   pickEffectivePermissionRows,
   zonePermissionsWhere,
 } from '../access/utils';
+
+const phaseMembers = alias(profileUsers, 'phase_members');
 
 /**
  * Personal profile ids of every member of the decision profile holding any of
@@ -22,14 +26,27 @@ import {
  * Role permission rows are profile-scoped: global rows (profileId IS NULL) are
  * the baseline, and a row scoped to the decision profile overrides them.
  * Direct rows have no scope and no override.
+ *
+ * A member also holds what they were granted on the profile of a phase, as
+ * `getProfileAccessRoles` reads it. Omit `phaseProfileId` to count the
+ * invitees of the decision's current phase; pass `null` to count none.
  */
 export async function getProfileIdsWithDecisionPermission({
   decisionProfileId,
   permission,
+  phaseProfileId,
 }: {
   decisionProfileId: string;
   permission: number;
+  phaseProfileId?: string | null;
 }): Promise<string[]> {
+  const countedPhaseProfileId =
+    phaseProfileId === undefined
+      ? (
+          await listCurrentPhaseProfileIds({ profileIds: [decisionProfileId] })
+        ).get(decisionProfileId)
+      : phaseProfileId;
+
   const zonePermissionRows =
     await db.query.accessRolePermissionsOnAccessZones.findMany({
       where: {
@@ -88,6 +105,36 @@ export async function getProfileIdsWithDecisionPermission({
         )
       : undefined;
 
+  const holdsPhasePermission = countedPhaseProfileId
+    ? exists(
+        db
+          .select({ holds: sql`1` })
+          .from(phaseMembers)
+          .innerJoin(
+            profileUserPermissionsOnAccessZones,
+            eq(
+              profileUserPermissionsOnAccessZones.profileUserId,
+              phaseMembers.id,
+            ),
+          )
+          .innerJoin(
+            accessZones,
+            eq(
+              accessZones.id,
+              profileUserPermissionsOnAccessZones.accessZoneId,
+            ),
+          )
+          .where(
+            and(
+              eq(phaseMembers.profileId, countedPhaseProfileId),
+              eq(phaseMembers.authUserId, profileUsers.authUserId),
+              eq(accessZones.name, 'decisions'),
+              sql`(${profileUserPermissionsOnAccessZones.permission} & ${permission}) <> 0`,
+            ),
+          ),
+      )
+    : undefined;
+
   // profileUsers (decision membership) → users (personal profileId), kept when
   // a role assignment or a direct permission row grants one of the bits.
   const rows = await db
@@ -98,7 +145,7 @@ export async function getProfileIdsWithDecisionPermission({
       and(
         eq(profileUsers.profileId, decisionProfileId),
         ne(profileUsers.authUserId, GLOBAL_USER_PUBLIC),
-        or(holdsRolePermission, holdsDirectPermission),
+        or(holdsRolePermission, holdsDirectPermission, holdsPhasePermission),
       ),
     );
 

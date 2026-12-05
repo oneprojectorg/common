@@ -7,7 +7,12 @@ import { NotFoundError, excludeGlobalUsers } from '../../utils';
 import { invalidateProfileUserAccessCache } from '../access';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 import { ensureReadOnlyDecisionInvites } from './decisionInvites';
-import { assertPhaseInviteeAdmin, lockPhaseInvitees } from './phaseInvitees';
+import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
+import {
+  assertPhaseInviteeAdmin,
+  lockPhaseInvitees,
+  readPhaseInviteePermissions,
+} from './phaseInvitees';
 
 /**
  * Adds every invitee of another phase of the same decision to this phase,
@@ -34,8 +39,9 @@ export const copyPhaseInvitees = async ({
   invitedCount: number;
   phaseProfileId: string;
   decisionProfileId: string;
+  processInstanceId: string;
 }> => {
-  const { phaseProfileId, decisionProfileId, processInstanceId, permissions } =
+  const { phaseProfileId, decisionProfileId, processInstanceId } =
     await assertPhaseInviteeAdmin({ user, phaseId });
 
   const source = await db.query.processPhases.findFirst({
@@ -51,6 +57,7 @@ export const copyPhaseInvitees = async ({
       invitedCount: 0,
       phaseProfileId,
       decisionProfileId,
+      processInstanceId,
     };
   }
 
@@ -109,6 +116,10 @@ export const copyPhaseInvitees = async ({
       authUserId: profileUsers.authUserId,
     });
 
+    const permissions = await readPhaseInviteePermissions({
+      tx,
+      phaseProfileId,
+    });
     for (const member of members) {
       await setProfileUserPermissions({
         tx,
@@ -129,6 +140,16 @@ export const copyPhaseInvitees = async ({
     ),
   );
 
+  // On the invite list, a member of the decision may now review in this phase.
+  for (const { authUserId } of added) {
+    emitDecisionMemberRolesChanged({
+      decisionProfileId,
+      authUserId,
+      addedRoleIds: [],
+      removedRoleIds: [],
+    });
+  }
+
   // After the phase write, outside its transaction: this sends an event. It
   // takes every source invitee, so a copy that failed here is retried whole.
   const invitedEmails = await ensureReadOnlyDecisionInvites({
@@ -142,5 +163,6 @@ export const copyPhaseInvitees = async ({
     invitedCount: invitedEmails.length,
     phaseProfileId,
     decisionProfileId,
+    processInstanceId,
   };
 };

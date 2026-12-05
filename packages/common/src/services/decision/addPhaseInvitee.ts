@@ -11,9 +11,11 @@ import {
 import { invalidateProfileUserAccessCache } from '../access';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 import { ensureReadOnlyDecisionInvites } from './decisionInvites';
+import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import {
   assertPhaseInviteeAdmin,
   lockPhaseInvitees,
+  readPhaseInviteePermissions,
   readPhaseInvitees,
 } from './phaseInvitees';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
@@ -38,8 +40,9 @@ export const addPhaseInvitee = async ({
   invitee: PhaseInvitee;
   phaseProfileId: string;
   decisionProfileId: string;
+  processInstanceId: string;
 }> => {
-  const { phaseProfileId, decisionProfileId, permissions } =
+  const { phaseProfileId, decisionProfileId, processInstanceId } =
     await assertPhaseInviteeAdmin({ user, phaseId });
 
   const normalizedEmail = email.toLowerCase();
@@ -86,7 +89,7 @@ export const addPhaseInvitee = async ({
     await setProfileUserPermissions({
       tx,
       profileUserId: member.id,
-      permissions,
+      permissions: await readPhaseInviteePermissions({ tx, phaseProfileId }),
     });
 
     return member.id;
@@ -95,6 +98,14 @@ export const addPhaseInvitee = async ({
   await invalidateProfileUserAccessCache({
     authUserId,
     profileId: phaseProfileId,
+  });
+
+  // On the invite list, a member of the decision may now review in this phase.
+  emitDecisionMemberRolesChanged({
+    decisionProfileId,
+    authUserId,
+    addedRoleIds: [],
+    removedRoleIds: [],
   });
 
   // After the phase write, outside its transaction: this sends an event. If
@@ -115,5 +126,5 @@ export const addPhaseInvitee = async ({
     throw new NotFoundError('Phase invitee', profileUserId);
   }
 
-  return { invitee, phaseProfileId, decisionProfileId };
+  return { invitee, phaseProfileId, decisionProfileId, processInstanceId };
 };

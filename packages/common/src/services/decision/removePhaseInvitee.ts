@@ -4,6 +4,7 @@ import type { User } from '@op/supabase/lib';
 
 import { NotFoundError } from '../../utils';
 import { invalidateProfileUserAccessCache } from '../access';
+import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import { assertPhaseInviteeAdmin } from './phaseInvitees';
 
 /**
@@ -19,8 +20,9 @@ export const removePhaseInvitee = async ({
   user: User;
   phaseId: string;
   profileUserId: string;
-}): Promise<{ phaseProfileId: string }> => {
-  const { phaseProfileId } = await assertPhaseInviteeAdmin({ user, phaseId });
+}): Promise<{ phaseProfileId: string; processInstanceId: string }> => {
+  const { phaseProfileId, decisionProfileId, processInstanceId } =
+    await assertPhaseInviteeAdmin({ user, phaseId });
 
   // The decision membership and any pending decision invite stay as they are.
   // The member's direct permission rows go with the row (ON DELETE CASCADE).
@@ -42,5 +44,13 @@ export const removePhaseInvitee = async ({
     profileId: phaseProfileId,
   });
 
-  return { phaseProfileId };
+  // Off the invite list, the person may no longer review in this phase.
+  emitDecisionMemberRolesChanged({
+    decisionProfileId,
+    authUserId: removed.authUserId,
+    addedRoleIds: [],
+    removedRoleIds: [],
+  });
+
+  return { phaseProfileId, processInstanceId };
 };

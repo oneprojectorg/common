@@ -6,7 +6,11 @@ import {
 import { type NormalizedRole, collapseRoles, permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError } from '../../utils';
-import { DIRECT_PERMISSIONS_ROLE_ID, getIndividualProfileId } from '../access';
+import {
+  DIRECT_PERMISSIONS_ROLE_ID,
+  PHASE_PERMISSIONS_ROLE_ID,
+  getIndividualProfileId,
+} from '../access';
 import { assertProfileAccess } from '../assert';
 import { fromDecisionBitField } from './permissions';
 
@@ -89,9 +93,14 @@ function getSurveyMeta({
   roles: NormalizedRole[];
   locale: string;
 }) {
-  // Direct permissions are not a role; they still count in `capabilities`.
+  // Direct and phase permissions are not a role; they still count in
+  // `capabilities`.
   const roles = profileRoles
-    .filter((role) => role.id !== DIRECT_PERMISSIONS_ROLE_ID)
+    .filter(
+      (role) =>
+        role.id !== DIRECT_PERMISSIONS_ROLE_ID &&
+        role.id !== PHASE_PERMISSIONS_ROLE_ID,
+    )
     .map((role) => ({
       id: role.id,
       name: role.name,

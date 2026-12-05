@@ -17,7 +17,11 @@ import {
   encodeCursor,
   getCursorCondition,
 } from '../../utils';
-import { getNormalizedDirectPermissions, getNormalizedRoles } from '../access';
+import {
+  getNormalizedDirectPermissions,
+  getNormalizedRoles,
+  listCurrentPhaseRoles,
+} from '../access';
 import { resolveProfilePhasesForAll } from './instancePhases';
 import {
   type DecisionRolePermissions,
@@ -179,6 +183,12 @@ export const listDecisionProfiles = async ({
     profiles: profileList,
   });
 
+  // The list holds only decisions the caller is a member of.
+  const phaseRolesByProfileId = await listCurrentPhaseRoles({
+    user,
+    profileIds: profileList.map((profile) => profile.id),
+  });
+
   // Transform profiles to include proposal/participant counts and access permissions
   const profilesWithCounts = profilesWithPhases.map((profile) => {
     const { profileUsers: _, ...profileWithoutUsers } = profile;
@@ -201,6 +211,7 @@ export const listDecisionProfiles = async ({
         ? [
             ...getNormalizedRoles(profileUser.roles, { profileId: profile.id }),
             ...getNormalizedDirectPermissions(profileUser.zonePermissions),
+            ...(phaseRolesByProfileId.get(profile.id) ?? []),
           ]
         : [];
       const collapsed = collapseRoles(roles);

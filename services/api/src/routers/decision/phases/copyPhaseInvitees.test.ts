@@ -58,6 +58,7 @@ describe.concurrent('copyPhaseInvitees', () => {
     expect(mutationChannels).toEqual([
       Channels.profileMembers(target.profileId),
       Channels.profileMembers(decisionProfileId),
+      Channels.decisionInstance(target.processInstanceId),
     ]);
     // The person already on the phase keeps their one row.
     expect(
@@ -212,6 +213,7 @@ describe.concurrent('copyPhaseInvitees', () => {
     expect(mutationChannels).toEqual([
       Channels.profileMembers(target.profileId),
       Channels.profileMembers(decisionProfileId),
+      Channels.decisionInstance(target.processInstanceId),
     ]);
   });
 

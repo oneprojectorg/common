@@ -418,6 +418,7 @@ describe.concurrent('addPhaseInvitee', () => {
     expect(mutationChannels).toEqual([
       Channels.profileMembers(phase.profileId),
       Channels.profileMembers(decisionProfileId),
+      Channels.decisionInstance(phase.processInstanceId),
     ]);
   });
 

@@ -9,8 +9,9 @@ import { getProfileIdsWithDecisionPermission } from './getProfileIdsWithDecision
 import { getPhases } from './instancePhases';
 import { isDecisionPublic } from './isDecisionPublic';
 import { decisionPermission } from './permissions';
-import { assertDecisionAdmin } from './phaseHelpers';
+import { assertDecisionAdmin, listPhases, phaseIdOf } from './phaseHelpers';
 import type { VotingProgress } from './schemas/votingProgress';
+import { isVotingPhase } from './utils/phaseSettings';
 
 // The permissions submitVote admits.
 const VOTE_PERMISSIONS = [
@@ -37,9 +38,10 @@ export async function getVotingProgress({
     await Promise.all([
       assertDecisionAdmin({ user, decisionProfileId: instance.profileId }),
       instance.profileId
-        ? getProfileIdsWithDecisionPermission({
+        ? getEligibleVoterProfileIds({
             decisionProfileId: instance.profileId,
-            permission: permission.ADMIN | decisionPermission.VOTE,
+            processInstanceId,
+            currentStateId: instance.currentStateId,
           })
         : [],
       instance.profileId
@@ -76,6 +78,37 @@ export async function getVotingProgress({
       ? computeDaysLeft({ phaseId: instance.currentStateId, phases })
       : null,
   };
+}
+
+/**
+ * The members who may vote, with the invitees of the voting phase the decision
+ * is in or has last passed. That phase's invite list still counts after the
+ * decision has moved on, so turnout does not drop at the next transition.
+ */
+async function getEligibleVoterProfileIds({
+  decisionProfileId,
+  processInstanceId,
+  currentStateId,
+}: {
+  decisionProfileId: string;
+  processInstanceId: string;
+  currentStateId: string | null;
+}): Promise<string[]> {
+  const phaseRows = await listPhases({ db, processInstanceId });
+  const currentIndex = phaseRows.findIndex(
+    (phase) => phaseIdOf(phase) === currentStateId,
+  );
+  const votingPhase = phaseRows
+    .slice(0, currentIndex + 1)
+    .reverse()
+    .find((phase) => isVotingPhase(phase.data));
+
+  return getProfileIdsWithDecisionPermission({
+    decisionProfileId,
+    permission: permission.ADMIN | decisionPermission.VOTE,
+    // With no voting phase yet, the current phase's invitees count.
+    phaseProfileId: votingPhase?.profileId,
+  });
 }
 
 // One row per voter: submissions are unique per instance and profile.

@@ -4,13 +4,16 @@ import {
   asc,
   db,
   eq,
+  inArray,
   isNotNull,
   sql,
 } from '@op/db/client';
 import {
   ProcessStatus,
+  accessZones,
   objectsInStorage,
   profileInvites,
+  profileUserPermissionsOnAccessZones,
   profileUsers,
   profiles,
   users,
@@ -29,8 +32,6 @@ type PhaseInviteeContext = {
   decisionProfileId: string;
   processInstanceId: string;
   isDraft: boolean;
-  /** What an invitee of this phase holds on the phase's profile. */
-  permissions: ProfileUserPermissions;
 };
 
 /**
@@ -50,7 +51,7 @@ export const assertPhaseInviteeAdmin = async ({
 }): Promise<PhaseInviteeContext> => {
   const phase = await db.query.processPhases.findFirst({
     where: { id: phaseId },
-    columns: { profileId: true, processInstanceId: true, data: true },
+    columns: { profileId: true, processInstanceId: true },
     with: { processInstance: { columns: { profileId: true, status: true } } },
   });
 
@@ -71,7 +72,6 @@ export const assertPhaseInviteeAdmin = async ({
     decisionProfileId,
     processInstanceId: phase.processInstanceId,
     isDraft: phase.processInstance.status === ProcessStatus.DRAFT,
-    permissions: getPhaseInviteePermissions(toPhaseRowData(phase.data)),
   };
 };
 
@@ -90,6 +90,30 @@ export const lockPhaseInvitees = async ({
   await tx.execute(
     sql`SELECT pg_advisory_xact_lock(hashtext(${'phase_invitees:' + phaseProfileId}))`,
   );
+};
+
+/**
+ * What an invitee of the phase holds on the phase's profile. Call it under
+ * {@link lockPhaseInvitees}: a concurrent change of the phase's rules rewrites
+ * the invitees under the same lock, so a new invitee never keeps the action
+ * the phase had before.
+ */
+export const readPhaseInviteePermissions = async ({
+  tx,
+  phaseProfileId,
+}: {
+  tx: TransactionType;
+  phaseProfileId: string;
+}): Promise<ProfileUserPermissions> => {
+  const phase = await tx.query.processPhases.findFirst({
+    where: { profileId: phaseProfileId },
+    columns: { data: true },
+  });
+  if (!phase) {
+    throw new NotFoundError('Phase');
+  }
+
+  return getPhaseInviteePermissions(toPhaseRowData(phase.data));
 };
 
 /**
@@ -173,4 +197,46 @@ export const readPhaseInvitees = async ({
     status: row.isJoined ? 'joined' : 'invited',
     at: row.at,
   }));
+};
+
+/**
+ * Rewrites what every invitee of a phase holds on the phase's profile, after
+ * the phase's rules changed the action it is for. Makes NO access check.
+ *
+ * Every invitee holds a decisions row, because each is granted READ. The
+ * current-phase resolver reads these rows from the database on every request,
+ * so no access cache holds them.
+ */
+export const syncPhaseInviteePermissions = async ({
+  tx,
+  phaseProfileId,
+  permissions,
+}: {
+  tx: TransactionType;
+  phaseProfileId: string;
+  permissions: ProfileUserPermissions;
+}): Promise<void> => {
+  await lockPhaseInvitees({ tx, phaseProfileId });
+
+  await tx
+    .update(profileUserPermissionsOnAccessZones)
+    .set({ permission: permissions.decisions ?? 0 })
+    .where(
+      and(
+        inArray(
+          profileUserPermissionsOnAccessZones.profileUserId,
+          tx
+            .select({ id: profileUsers.id })
+            .from(profileUsers)
+            .where(eq(profileUsers.profileId, phaseProfileId)),
+        ),
+        inArray(
+          profileUserPermissionsOnAccessZones.accessZoneId,
+          tx
+            .select({ id: accessZones.id })
+            .from(accessZones)
+            .where(eq(accessZones.name, 'decisions')),
+        ),
+      ),
+    );
 };
