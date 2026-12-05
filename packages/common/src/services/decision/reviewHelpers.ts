@@ -58,17 +58,16 @@ export function proposalWithRevisionRequestsConfig(
   const assignmentsWhere = phaseId != null ? { phaseId } : undefined;
 
   return {
-    submittedBy: {
-      with: {
-        avatarImage: true,
-      },
-    },
+    // Carries the author's profileUsers join so readers can fold the
+    // per-process anonymity choice with encodeProposalAuthor.
+    submittedBy: proposalAuthorRelation,
     profile: true,
     processInstance: {
       columns: {},
       with: {
         profile: {
-          columns: { slug: true as const },
+          // `id` feeds getProcessMembershipIndex in the revision-request read.
+          columns: { id: true as const, slug: true as const },
         },
       },
     },
