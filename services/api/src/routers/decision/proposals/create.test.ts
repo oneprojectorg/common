@@ -106,6 +106,11 @@ describe.concurrent('createProposal', () => {
     if (!knownTerm) {
       throw new Error('Failed to seed a proposal category term');
     }
+    onTestFinished(async () => {
+      await db
+        .delete(taxonomyTerms)
+        .where(eq(taxonomyTerms.id, knownTerm.taxonomyTermId));
+    });
     const { caller } = await createAuthenticatedCaller(setup.userEmail);
 
     const proposal = await caller.decision.createProposal({

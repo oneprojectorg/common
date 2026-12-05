@@ -3,8 +3,8 @@ import {
   createDecisionBoundary,
   ensureProposalCategoryTerms,
 } from '@op/common/testing/data';
-import { db } from '@op/db/client';
-import { ProcessStatus } from '@op/db/schema';
+import { db, eq } from '@op/db/client';
+import { ProcessStatus, taxonomyTerms } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import type { DecisionSchemaDefinition } from './schemas/types';
@@ -60,7 +60,13 @@ const seedVotingDecision = async (
     boundary,
     withBoundaries,
     label,
-  }: { boundary: boolean; withBoundaries: boolean; label: string },
+    onTestFinished,
+  }: {
+    boundary: boolean;
+    withBoundaries: boolean;
+    label: string;
+    onTestFinished: (fn: () => Promise<void>) => void;
+  },
 ) => {
   const setup = await testData.createDecisionSetup({
     instanceCount: 1,
@@ -78,6 +84,11 @@ const seedVotingDecision = async (
   > | null = null;
   if (withBoundaries) {
     const [term] = await ensureProposalCategoryTerms([`District 5 ${label}`]);
+    onTestFinished(async () => {
+      await db
+        .delete(taxonomyTerms)
+        .where(eq(taxonomyTerms.id, term!.taxonomyTermId));
+    });
     seededBoundary = await createDecisionBoundary({
       profileId: instanceProfileId,
       name: `District 5 ${label}`,
@@ -100,7 +111,7 @@ describe.concurrent('resolveVoterAddress', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const { instanceId, authUserId, seededBoundary } = await seedVotingDecision(
       testData,
-      { boundary: true, withBoundaries: true, label: task.id },
+      { boundary: true, withBoundaries: true, label: task.id, onTestFinished },
     );
 
     const result = await resolveVoterAddress({
@@ -134,6 +145,7 @@ describe.concurrent('resolveVoterAddress', () => {
       boundary: true,
       withBoundaries: true,
       label: task.id,
+      onTestFinished,
     });
 
     const result = await resolveVoterAddress({
@@ -158,6 +170,7 @@ describe.concurrent('resolveVoterAddress', () => {
       boundary: true,
       withBoundaries: true,
       label: task.id,
+      onTestFinished,
     });
 
     const result = await resolveVoterAddress({
@@ -182,6 +195,7 @@ describe.concurrent('resolveVoterAddress', () => {
       boundary: true,
       withBoundaries: true,
       label: task.id,
+      onTestFinished,
     });
 
     const result = await resolveVoterAddress({
@@ -206,6 +220,7 @@ describe.concurrent('resolveVoterAddress', () => {
       boundary: true,
       withBoundaries: false,
       label: task.id,
+      onTestFinished,
     });
 
     const result = await resolveVoterAddress({
@@ -233,6 +248,7 @@ describe.concurrent('resolveVoterAddress', () => {
       boundary: false,
       withBoundaries: true,
       label: task.id,
+      onTestFinished,
     });
 
     const result = await resolveVoterAddress({
@@ -256,6 +272,7 @@ describe.concurrent('affirmVoterAttestation', () => {
       boundary: false,
       withBoundaries: false,
       label: task.id,
+      onTestFinished,
     });
     const key = { processInstanceId: instanceId, authUserId };
     await resolveVoterAddress({
@@ -282,6 +299,7 @@ describe.concurrent('affirmVoterAttestation', () => {
       boundary: false,
       withBoundaries: false,
       label: task.id,
+      onTestFinished,
     });
 
     await expect(
@@ -301,6 +319,7 @@ describe.concurrent('affirmVoterAttestation', () => {
       boundary: true,
       withBoundaries: true,
       label: task.id,
+      onTestFinished,
     });
     const key = { processInstanceId: instanceId, authUserId };
     await startVoterEnrolment(key);
@@ -349,7 +368,12 @@ describe.concurrent('a rewritten attestation', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const { setup, instanceId, authUserId } = await seedVotingDecision(
       testData,
-      { boundary: false, withBoundaries: false, label: task.id },
+      {
+        boundary: false,
+        withBoundaries: false,
+        label: task.id,
+        onTestFinished,
+      },
     );
     const key = { processInstanceId: instanceId, authUserId };
     await resolveVoterAddress({
@@ -394,11 +418,13 @@ describe.concurrent('which pending registration a reply belongs to', () => {
       boundary: false,
       withBoundaries: false,
       label: `older ${task.id}`,
+      onTestFinished,
     });
     const newer = await seedVotingDecision(testData, {
       boundary: false,
       withBoundaries: false,
       label: `newer ${task.id}`,
+      onTestFinished,
     });
     const authUserId = older.authUserId;
     await startVoterEnrolment({
@@ -473,6 +499,7 @@ describe.concurrent('district gating follows linked boundaries', () => {
       boundary: true,
       withBoundaries: true,
       label: task.id,
+      onTestFinished,
     });
     const instanceProfileId = await db.query.processInstances
       .findFirst({ where: { id: instanceId }, columns: { profileId: true } })
