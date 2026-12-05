@@ -1,13 +1,13 @@
 'use client';
 
 import { logger } from '@op/logging/client';
-import { NextIntlClientProvider } from 'next-intl';
-import { Suspense, use, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { APP_TIME_ZONE, type Locale, getLocaleDirection } from '@/lib/i18n';
+import { type Locale, getLocaleDirection } from '@/lib/i18n';
 
 import { BallotSheet, type BallotSheetContent } from './BallotSheet';
+import { BallotSheetLocaleProvider } from './BallotSheetLocaleProvider';
 import {
   BALLOT_SHEET_PAGE,
   BALLOT_SHEET_UNITS_PER_INCH,
@@ -64,11 +64,6 @@ export const BallotSheets = (props: BallotSheetsProps) => {
 
 const PAGE_RULE = `@page { size: ${BALLOT_SHEET_PAGE.width / BALLOT_SHEET_UNITS_PER_INCH}in ${BALLOT_SHEET_PAGE.height / BALLOT_SHEET_UNITS_PER_INCH}in; margin: 0; }`;
 
-type PaperBallotMessages = Pick<
-  typeof import('@/lib/i18n/dictionaries/en.json'),
-  'paperBallot'
->;
-
 const BallotSheetsInLocale = ({
   content,
   firstSheetNumber,
@@ -78,7 +73,6 @@ const BallotSheetsInLocale = ({
   locale,
   onReady,
 }: BallotSheetsProps) => {
-  const messages = use(getPaperBallotMessages(locale));
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const onReadyRef = useRef(onReady);
 
@@ -105,14 +99,7 @@ const BallotSheetsInLocale = ({
   }, [container]);
 
   return (
-    <NextIntlClientProvider
-      locale={locale}
-      messages={messages}
-      timeZone={APP_TIME_ZONE}
-      onError={(error) => {
-        logger.error('Paper ballot message error', { error });
-      }}
-    >
+    <BallotSheetLocaleProvider locale={locale}>
       <div
         ref={setContainer}
         className="ballot-sheets"
@@ -129,31 +116,8 @@ const BallotSheetsInLocale = ({
           />
         ))}
       </div>
-    </NextIntlClientProvider>
+    </BallotSheetLocaleProvider>
   );
-};
-
-const messagesByLocale = new Map<Locale, Promise<PaperBallotMessages>>();
-
-/** One cached promise for each locale, so `use` gets a stable value. */
-const getPaperBallotMessages = (
-  locale: Locale,
-): Promise<PaperBallotMessages> => {
-  const cached = messagesByLocale.get(locale);
-
-  if (cached) {
-    return cached;
-  }
-
-  const loading: Promise<PaperBallotMessages> = import(
-    `../../../lib/i18n/dictionaries/${locale}.json`
-  ).then((dictionary: { default: PaperBallotMessages }) => ({
-    paperBallot: dictionary.default.paperBallot,
-  }));
-
-  messagesByLocale.set(locale, loading);
-
-  return loading;
 };
 
 /**
