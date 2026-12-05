@@ -131,6 +131,26 @@ describe('PersonalDetailsForm step', () => {
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
+  it('given a claimed anonymous visitor types their name, when they continue, then the request leaves anonymity', async () => {
+    const user = userEvent.setup();
+    renderStep();
+
+    // The onboarding store is module-global, so the previous test's values
+    // hydrate this render; clear before typing.
+    const fullName = screen.getByRole('textbox', { name: 'Full name' });
+    const email = screen.getByRole('textbox', { name: 'Email' });
+    await user.clear(fullName);
+    await user.type(fullName, 'Named Member');
+    await user.clear(email);
+    await user.type(email, 'member@example.org');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
+    expect(mutateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Named Member' }),
+    );
+  });
+
   it('refuses to continue when the user clears the name', async () => {
     const user = userEvent.setup();
     renderStep();

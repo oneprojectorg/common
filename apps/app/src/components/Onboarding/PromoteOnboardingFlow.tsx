@@ -27,6 +27,10 @@ import {
   ToSAcceptanceScreen,
   validator as ToSStepValidator,
 } from './ToSAcceptanceScreen';
+import {
+  VisibilityStep,
+  validator as VisibilityStepValidator,
+} from './VisibilityStep';
 import { useOnboardingFormStore } from './useOnboardingFormStore';
 
 const ProgressInPortal = (props: ProgressComponentProps) => (
@@ -37,9 +41,9 @@ const ProgressInPortal = (props: ProgressComponentProps) => (
 
 /**
  * Onboarding for an anonymous visitor who just upgraded (see LinkAccountPanel /
- * PromoteAccountModal), reached at `/start?promote=1`. Skips org joining:
- * personal details, accept ToS, then hard-navigate back to the decision with a
- * fresh cache.
+ * PromoteAccountModal), reached at `/start?promote=1`. Skips org joining: the
+ * visibility choice (show my name / stay anonymous), accept ToS, then
+ * hard-navigate back to the decision with a fresh cache.
  */
 export const PromoteOnboardingFlow = ({
   hasHydrated,
@@ -53,6 +57,10 @@ export const PromoteOnboardingFlow = ({
   const { personalDetails } = useOnboardingFormStore();
   const trpcUtils = trpc.useUtils();
   const completeOnboarding = useCompleteOnboarding();
+  const { mutateAsync: renameProfile } =
+    trpc.account.updateUserProfile.useMutation();
+  const { mutateAsync: setProcessVisibility } =
+    trpc.decision.setProcessVisibility.useMutation();
 
   const searchParams = useSearchParams();
   const redirectParam = searchParams.get('redirect');
@@ -61,6 +69,26 @@ export const PromoteOnboardingFlow = ({
   const promoteRedirect = isSafeRedirectPath(redirectParam)
     ? redirectParam
     : '/';
+
+  // Anonymity is a per-process choice, so the visibility step appears only
+  // when the claim flow carries a decision to return to: the redirect path is
+  // that context. An ordinary signup keeps the personal-details step. Two
+  // route shapes carry a decision: `/decisions/[slug]/…` names the decision's
+  // profile slug, while the legacy `/profile/[slug]/decisions/[id]/…` names
+  // the process instance id directly.
+  const decisionRef = useMemo((): {
+    kind: 'slug' | 'instanceId';
+    value: string;
+  } | null => {
+    const legacyId = promoteRedirect.match(
+      /\/profile\/[^/?#]+\/decisions\/([^/?#]+)/,
+    )?.[1];
+    if (legacyId) {
+      return { kind: 'instanceId', value: legacyId };
+    }
+    const slug = promoteRedirect.match(/\/decisions\/([^/?#]+)/)?.[1];
+    return slug ? { kind: 'slug', value: slug } : null;
+  }, [promoteRedirect]);
 
   const getStepValues = useCallback(() => {
     return [personalDetails, {}];
@@ -77,6 +105,50 @@ export const PromoteOnboardingFlow = ({
     setIsSubmitting(true);
 
     try {
+      const resolveProcessInstanceId = async () => {
+        if (!decisionRef) {
+          return null;
+        }
+        if (decisionRef.kind === 'instanceId') {
+          return decisionRef.value;
+        }
+        const decision = await trpcUtils.decision.getDecisionBySlug.fetch({
+          slug: decisionRef.value,
+        });
+        return decision.processInstance.id;
+      };
+
+      if (
+        decisionRef &&
+        personalDetails?.mode === 'name' &&
+        personalDetails.fullName
+      ) {
+        await renameProfile({
+          name: personalDetails.fullName,
+        });
+        // "Show my name" must also clear a membership row the backfill or a
+        // retried earlier attempt left anonymous, or the proposal they just
+        // submitted would keep the saved pseudonym.
+        const processInstanceId = await resolveProcessInstanceId();
+        if (processInstanceId) {
+          await setProcessVisibility({
+            processInstanceId,
+            isAnonymous: false,
+          });
+        }
+      }
+      if (decisionRef && personalDetails?.mode === 'anonymous') {
+        // "Stay anonymous" is a promise about this process: write the
+        // membership row before leaving, or the proposal they just submitted
+        // would come back under their claimed name.
+        const processInstanceId = await resolveProcessInstanceId();
+        if (processInstanceId) {
+          await setProcessVisibility({
+            processInstanceId,
+            isAnonymous: true,
+          });
+        }
+      }
       await completeOnboarding();
       await trpcUtils.account.getMyAccount.invalidate();
       if (!isSafeRedirectPath(redirectParam)) {
@@ -105,6 +177,10 @@ export const PromoteOnboardingFlow = ({
   }, [
     isOnline,
     completeOnboarding,
+    renameProfile,
+    setProcessVisibility,
+    decisionRef,
+    personalDetails,
     trpcUtils,
     promoteRedirect,
     redirectParam,
@@ -130,8 +206,11 @@ export const PromoteOnboardingFlow = ({
 
   return (
     <MultiStepForm
-      steps={[PersonalDetailsForm, ToSStep]}
-      schemas={[PersonalDetailsFormValidator, ToSStepValidator]}
+      steps={[decisionRef ? VisibilityStep : PersonalDetailsForm, ToSStep]}
+      schemas={[
+        decisionRef ? VisibilityStepValidator : PersonalDetailsFormValidator,
+        ToSStepValidator,
+      ]}
       ProgressComponent={ProgressInPortal}
       getStepValues={getStepValues}
       hasHydrated={hasHydrated}

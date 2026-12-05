@@ -115,6 +115,46 @@ describe.concurrent('getReviewAssignment', () => {
     });
   });
 
+  it('redacts the author when they chose anonymity on the process', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const created = await testData.createReviewAssignment({
+      title: 'Anonymous Author Review',
+    });
+
+    const { collaborationDocId } = created.proposal.proposalData as {
+      collaborationDocId: string;
+    };
+    seedMockCollab(collaborationDocId);
+
+    // The author chose "stay anonymous" on this process after submitting.
+    const authorCaller = await createAuthenticatedCaller(created.author.email);
+    await authorCaller.decision.setProcessVisibility({
+      processInstanceId: created.instance.instance.id,
+      isAnonymous: true,
+    });
+
+    const reviewerCaller = await createAuthenticatedCaller(
+      created.reviewer.email,
+    );
+    const result = await reviewerCaller.decision.getReviewAssignment({
+      assignmentId: created.assignment.id,
+    });
+
+    // The reviewer gets the pseudonym, never the real profile: no name, no
+    // profile link, no avatar.
+    expect(result.assignment.proposal.submittedBy).toMatchObject({
+      isAnonymous: true,
+      slug: '',
+      name: expect.stringMatching(/^Participant \d+$/),
+    });
+    expect(result.assignment.proposal.submittedBy?.avatarImage ?? null).toBe(
+      null,
+    );
+  });
+
   it('flags a submitted review as out of date once the proposal moves on, and serves the live content', async ({
     task,
     onTestFinished,

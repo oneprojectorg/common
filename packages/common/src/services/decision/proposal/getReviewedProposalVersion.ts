@@ -7,12 +7,13 @@ import { NotFoundError } from '../../../utils';
 import { getProfileAccessRoles } from '../../access';
 import { generateProposalHtml } from '../generateProposalHtml';
 import { getInstance } from '../getInstance';
+import { getProcessMembershipIndex } from '../getProcessMembershipIndex';
 import { getProposalAttachmentsWithSignedUrls } from '../getProposalAttachmentsWithSignedUrls';
 import {
   type ProposalDocumentContent,
   getProposalDocumentsContent,
 } from '../getProposalDocumentsContent';
-import { isAnonymousAuthor } from '../proposalAuthor';
+import { encodeProposalAuthor } from '../proposalAuthor';
 import { parseProposalData } from '../proposalDataSchema';
 import {
   getProposalReadContext,
@@ -116,8 +117,10 @@ export async function getReviewedProposalVersion({
             with: {
               avatarImage: true,
               profileUsers: {
-                columns: {},
-                with: { authUser: { columns: { isAnonymous: true } } },
+                columns: { authUserId: true },
+                with: {
+                  authUser: { columns: { isAnonymous: true } },
+                },
               },
             },
           },
@@ -172,24 +175,31 @@ export async function getReviewedProposalVersion({
     proposal.formSchemaId,
   );
 
-  const [documentContentMap, attachments] = await Promise.all([
-    documentUnstamped
-      ? Promise.resolve(new Map<string, ProposalDocumentContent>())
-      : getProposalDocumentsContent(
-          [
-            {
-              id: proposal.id,
-              proposalData,
-              proposalTemplate,
-              collaborationDocVersionId: proposalData.collaborationDocVersionId,
-            },
-          ],
-          { onFetchError: 'unavailable' },
-        ),
-    // Attachments are not versioned — the history row carries proposal columns
-    // only — so they always come from the current proposal.
-    getProposalAttachmentsWithSignedUrls(proposal.id),
-  ]);
+  const [documentContentMap, attachments, authorMemberships] =
+    await Promise.all([
+      documentUnstamped
+        ? Promise.resolve(new Map<string, ProposalDocumentContent>())
+        : getProposalDocumentsContent(
+            [
+              {
+                id: proposal.id,
+                proposalData,
+                proposalTemplate,
+                collaborationDocVersionId:
+                  proposalData.collaborationDocVersionId,
+              },
+            ],
+            { onFetchError: 'unavailable' },
+          ),
+      // Attachments are not versioned — the history row carries proposal columns
+      // only — so they always come from the current proposal.
+      getProposalAttachmentsWithSignedUrls(proposal.id),
+
+      getProcessMembershipIndex({
+        instanceProfileId: instance.profileId,
+        authors: [proposal.submittedBy],
+      }),
+    ]);
 
   const documentContent: ProposalDocumentContent | undefined = documentUnstamped
     ? { type: 'unavailable' }
@@ -202,18 +212,16 @@ export async function getReviewedProposalVersion({
     htmlContent = { default: documentContent.content };
   }
 
-  const { profileUsers, ...submittedBy } = proposal.submittedBy;
-
   return reviewedProposalVersionSchema.parse({
     proposal: {
       ...versionRow,
       id: proposal.id,
       profileId: proposal.profileId,
       proposalData,
-      submittedBy: {
-        ...submittedBy,
-        isAnonymous: isAnonymousAuthor(profileUsers),
-      },
+      submittedBy: encodeProposalAuthor(
+        proposal.submittedBy,
+        authorMemberships,
+      ),
       profile: proposal.profile,
       attachments,
       proposalTemplate,

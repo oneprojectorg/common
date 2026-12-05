@@ -7,10 +7,11 @@ import { NotFoundError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { getActivelyFlaggedItemIds } from '../moderation/moderationVisibility';
 import { getCachedInstance } from './getCachedInstance';
+import { getProcessMembershipIndex } from './getProcessMembershipIndex';
 import { getProposalAccessContext } from './getProposalAccessContext';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import {
-  isAnonymousAuthor,
+  encodeProposalAuthor,
   proposalAuthorRelation,
   proposalProfileColumns,
 } from './proposalAuthor';
@@ -112,29 +113,38 @@ export async function listContributingProposals({
     instance,
   });
 
-  const [documentContentMap, flaggedIds] = await Promise.all([
-    getProposalDocumentsContent(
-      rows.map((row) => {
-        const parsed = parseProposalData(row.proposalData);
-        return {
-          id: row.id,
-          proposalData: row.proposalData,
-          proposalTemplate: templateFor(row.id),
-          collaborationDocVersionId:
-            row.status === ProposalStatus.DRAFT
-              ? undefined
-              : parsed.collaborationDocVersionId,
-        };
+  const [documentContentMap, flaggedIds, authorMemberships] = await Promise.all(
+    [
+      getProposalDocumentsContent(
+        rows.map((row) => {
+          const parsed = parseProposalData(row.proposalData);
+          return {
+            id: row.id,
+            proposalData: row.proposalData,
+            proposalTemplate: templateFor(row.id),
+            collaborationDocVersionId:
+              row.status === ProposalStatus.DRAFT
+                ? undefined
+                : parsed.collaborationDocVersionId,
+          };
+        }),
+        // A single unavailable document must not empty the whole section.
+        { onFetchError: 'omit' },
+      ),
+      // Only its authors or an admin get this far, so the card can mark it.
+      getActivelyFlaggedItemIds(
+        'proposal',
+        rows.map((row) => row.id),
+      ),
+
+      getProcessMembershipIndex({
+        instanceProfileId: instance.profileId,
+        authors: rows.map((row) =>
+          Array.isArray(row.submittedBy) ? row.submittedBy[0] : row.submittedBy,
+        ),
       }),
-      // A single unavailable document must not empty the whole section.
-      { onFetchError: 'omit' },
-    ),
-    // Only its authors or an admin get this far, so the card can mark it.
-    getActivelyFlaggedItemIds(
-      'proposal',
-      rows.map((row) => row.id),
-    ),
-  ]);
+    ],
+  );
 
   const byId = new Map(
     rows.map((row) => {
@@ -142,10 +152,7 @@ export async function listContributingProposals({
         ? row.submittedBy[0]
         : row.submittedBy;
       const submittedBy = rawSubmittedBy
-        ? (() => {
-            const { profileUsers, ...author } = rawSubmittedBy;
-            return { ...author, isAnonymous: isAnonymousAuthor(profileUsers) };
-          })()
+        ? encodeProposalAuthor(rawSubmittedBy, authorMemberships)
         : rawSubmittedBy;
       const profile = Array.isArray(row.profile) ? row.profile[0] : row.profile;
 

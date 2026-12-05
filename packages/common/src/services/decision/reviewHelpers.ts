@@ -14,6 +14,7 @@ import { assertProfileAccess, assertUserByAuthId } from '../assert';
 import { getInstance } from './getInstance';
 import { decisionPermission } from './permissions';
 import { getCurrentProposalHistoryIdForAssignment } from './proposal/history';
+import { proposalAuthorRelation } from './proposalAuthor';
 import { type ProposalData, parseProposalData } from './proposalDataSchema';
 import { isReviewOutOfDate } from './review/staleness';
 import type {
@@ -29,11 +30,9 @@ import { getPhaseRubricTemplate } from './utils/phaseTemplates';
 export const reviewAssignmentWithConfig = {
   proposal: {
     with: {
-      submittedBy: {
-        with: {
-          avatarImage: true,
-        },
-      },
+      // Carries the author's profileUsers join so every review reader can
+      // fold the per-process anonymity choice with encodeProposalAuthor.
+      submittedBy: proposalAuthorRelation,
       profile: true,
     },
   },
@@ -59,17 +58,16 @@ export function proposalWithRevisionRequestsConfig(
   const assignmentsWhere = phaseId != null ? { phaseId } : undefined;
 
   return {
-    submittedBy: {
-      with: {
-        avatarImage: true,
-      },
-    },
+    // Carries the author's profileUsers join so readers can fold the
+    // per-process anonymity choice with encodeProposalAuthor.
+    submittedBy: proposalAuthorRelation,
     profile: true,
     processInstance: {
       columns: {},
       with: {
         profile: {
-          columns: { slug: true as const },
+          // `id` feeds getProcessMembershipIndex in the revision-request read.
+          columns: { id: true as const, slug: true as const },
         },
       },
     },

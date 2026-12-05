@@ -54,25 +54,66 @@ export const acceptProfileInvite = async ({
   // fresh accept), so the stamp has a single definition.
   const acceptedOn = new Date().toISOString();
 
-  // 3. Check user isn't already a member
-  const existingMembership = await db.query.profileUsers.findFirst({
+  // 3. Check user isn't already a member. The user can hold several rows on
+  // the profile, so read the whole set with its roles.
+  const existingRows = await db.query.profileUsers.findMany({
     where: {
       profileId: invite.profileId,
       authUserId: user.id,
     },
+    with: { roles: true },
   });
+  const existingMembership = existingRows[0];
 
   if (existingMembership) {
-    // Accepting is idempotent: a stale pending invite for an existing
-    // member (left behind by the proposal-invite flow, a template copy,
-    // or a failed accept) is resolved so it stops showing, and the
-    // existing membership is returned. The invite's role is not applied
-    // — the membership already exists, and inviting an existing member
-    // is blocked when the invite is created.
-    await db
-      .update(profileInvites)
-      .set({ acceptedOn })
-      .where(eq(profileInvites.id, inviteId));
+    if (existingRows.some((row) => row.roles.length > 0)) {
+      // Accepting is idempotent: a stale pending invite for an existing
+      // member (left behind by the proposal-invite flow, a template copy,
+      // or a failed accept) is resolved so it stops showing, and the
+      // existing membership is returned. The invite's role is not applied
+      // — the membership already exists, and inviting an existing member
+      // is blocked when the invite is created.
+      await db
+        .update(profileInvites)
+        .set({ acceptedOn })
+        .where(eq(profileInvites.id, inviteId));
+
+      return { profileUser: existingMembership };
+    }
+
+    // Every row is role-free: a visibility-only membership (the per-process
+    // anonymity choice) that grants no access. The invite's role lands on the
+    // existing row — a fresh row with the account's name and email would
+    // stand beside the pseudonym in the member listing and leak the identity.
+    // An invite without a role grants no role.
+    await db.transaction(async (tx) => {
+      await Promise.all([
+        invite.accessRoleId
+          ? tx.insert(profileUserToAccessRoles).values({
+              profileUserId: existingMembership.id,
+              accessRoleId: invite.accessRoleId,
+            })
+          : null,
+        tx
+          .update(profileInvites)
+          .set({ acceptedOn })
+          .where(eq(profileInvites.id, inviteId)),
+      ]);
+    });
+
+    await invalidateProfileUserAccessCache({
+      authUserId: user.id,
+      profileId: invite.profileId,
+    });
+
+    if (invite.profile.type === EntityType.DECISION) {
+      emitDecisionMemberRolesChanged({
+        decisionProfileId: invite.profileId,
+        authUserId: user.id,
+        addedRoleIds: invite.accessRoleId ? [invite.accessRoleId] : [],
+        removedRoleIds: [],
+      });
+    }
 
     return { profileUser: existingMembership };
   }

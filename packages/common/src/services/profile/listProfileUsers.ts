@@ -1,4 +1,14 @@
-import { and, db, eq, gt, inArray, lt, or, sql } from '@op/db/client';
+import {
+  type SQLWrapper,
+  and,
+  db,
+  eq,
+  gt,
+  inArray,
+  lt,
+  or,
+  sql,
+} from '@op/db/client';
 import {
   profileUserToAccessRoles,
   profileUsers,
@@ -15,9 +25,10 @@ import {
 } from '../../utils/db';
 import { type Paginated } from '../../utils/pagination';
 import { assertProfile, assertProfileAdmin } from '../assert';
-import type {
-  ProfileUserQueryResult,
-  ProfileUserWithRelations,
+import {
+  type ProfileUserQueryResult,
+  type ProfileUserWithRelations,
+  toProfileUserWithRelations,
 } from './getProfileUserWithRelations';
 
 export type ProfileUserOrderBy = 'name' | 'email' | 'role';
@@ -81,52 +92,79 @@ export const listProfileUsers = async ({
             emailMatch,
             // Check profileUsers.name directly (for users without a linked profile)
             sql`${profileUsers.name} ILIKE ${ilikePattern}`,
-            // Check via users → profiles join for users with a full profile
-            sql`${profileUsers.authUserId} IN (
+            // Check via users → profiles join for users with a full profile.
+            // Never for an anonymous row: matching the account's real name
+            // would link the pseudonym back to the person.
+            sql`(${profileUsers.isAnonymous} IS NOT TRUE AND ${profileUsers.authUserId} IN (
               SELECT u.auth_user_id FROM ${users} u
               INNER JOIN ${profiles} p ON p.id = u.profile_id
               WHERE p.name ILIKE ${ilikePattern} OR ${query} <% p.name
-            )`,
+            ))`,
           );
         })()
       : undefined;
 
   // Build cursor condition for pagination
-  // The cursor must match the ORDER BY columns for correct pagination
-  type ProfileUserCursor = { value: string; tiebreaker?: string };
+  // The cursor must match the ORDER BY columns for correct pagination. An
+  // anonymous row's email is NULL (and a row's name can be), so the cursor
+  // carries exact values, null included — a bare `email > cursor` is NULL for
+  // such a row and silently drops it from every page after the first. The id
+  // breaks ties because neither names nor emails are unique or required.
+  type ProfileUserCursor = {
+    value: string | null;
+    email?: string | null;
+    id?: string;
+  };
   const decodedCursor = cursor
     ? decodeCursor<ProfileUserCursor>(cursor)
     : undefined;
 
   const compareFn = dir === 'asc' ? gt : lt;
 
+  // "Comes strictly after v" and "ties with v" for a nullable key, matching
+  // Postgres's default ordering (asc puts NULLs last, desc puts them first).
+  const afterKey = (col: SQLWrapper, value: string | null) => {
+    if (dir === 'asc') {
+      return value === null
+        ? sql`false`
+        : sql`(${col} > ${value} OR ${col} IS NULL)`;
+    }
+    return value === null ? sql`${col} IS NOT NULL` : sql`${col} < ${value}`;
+  };
+  const sameKey = (col: SQLWrapper, value: string | null) =>
+    value === null ? sql`${col} IS NULL` : sql`${col} = ${value}`;
+
   const buildCursorCondition = () => {
-    if (!decodedCursor) {
+    if (!decodedCursor || !decodedCursor.id) {
       return undefined;
     }
+    const idAfter = compareFn(profileUsers.id, decodedCursor.id);
+    const emailThenId = or(
+      afterKey(profileUsers.email, decodedCursor.email ?? null),
+      and(sameKey(profileUsers.email, decodedCursor.email ?? null), idAfter),
+    );
 
     if (orderBy === 'email') {
-      // Email is unique, no tiebreaker needed
-      return compareFn(profileUsers.email, decodedCursor.value);
-    }
-
-    if (orderBy === 'name') {
-      // ORDER BY name, email - compound condition
       return or(
-        compareFn(profileUsers.name, decodedCursor.value),
-        and(
-          eq(profileUsers.name, decodedCursor.value),
-          compareFn(profileUsers.email, decodedCursor.tiebreaker ?? ''),
-        ),
+        afterKey(profileUsers.email, decodedCursor.value),
+        and(sameKey(profileUsers.email, decodedCursor.value), idAfter),
       );
     }
 
-    // orderBy === 'role' - uses shared subquery helper
+    if (orderBy === 'name') {
+      return or(
+        afterKey(profileUsers.name, decodedCursor.value),
+        and(sameKey(profileUsers.name, decodedCursor.value), emailThenId),
+      );
+    }
+
+    // orderBy === 'role' — the COALESCEd subquery never yields NULL, so a
+    // plain comparison is safe.
     const roleSubquery = buildRoleNameSubquery(profileUsers.id);
     const compareOp = dir === 'asc' ? sql`>` : sql`<`;
     return sql`(
-      ${roleSubquery} ${compareOp} ${decodedCursor.value}
-      OR (${roleSubquery} = ${decodedCursor.value} AND ${profileUsers.email} ${compareOp} ${decodedCursor.tiebreaker ?? ''})
+      ${roleSubquery} ${compareOp} ${decodedCursor.value ?? ''}
+      OR (${roleSubquery} = ${decodedCursor.value ?? ''} AND (${emailThenId}))
     )`;
   };
 
@@ -185,16 +223,20 @@ export const listProfileUsers = async ({
       if (orderBy === 'role') {
         // Use shared subquery helper for consistency with cursor condition
         const roleNameSubquery = buildRoleNameSubquery(table.id);
-        // Add email as secondary sort for consistent cursor pagination
-        return [orderFn(roleNameSubquery), orderFn(table.email)];
+        return [
+          orderFn(roleNameSubquery),
+          orderFn(table.email),
+          orderFn(table.id),
+        ];
       }
 
       if (orderBy === 'email') {
-        return [orderFn(table.email)];
+        return [orderFn(table.email), orderFn(table.id)];
       }
 
-      // Default to name, with email as secondary for consistent ordering
-      return [orderFn(table.name), orderFn(table.email)];
+      // Default to name, with email then id so the order is total and the
+      // keyset cursor can resume exactly.
+      return [orderFn(table.name), orderFn(table.email), orderFn(table.id)];
     },
     limit: limit + 1,
   });
@@ -204,19 +246,9 @@ export const listProfileUsers = async ({
   const resultItems = profileUserResults.slice(0, limit);
 
   // Transform results
-  const items: ProfileUserWithRelations[] = resultItems.map((result) => {
-    const { serviceUser, roles, ...baseProfileUser } =
-      result as ProfileUserQueryResult;
-    const userProfile = serviceUser?.profile;
-
-    return {
-      ...baseProfileUser,
-      name: userProfile?.name || baseProfileUser.name,
-      about: userProfile?.bio || baseProfileUser.about,
-      profile: userProfile ?? null,
-      roles: roles.map((roleJunction) => roleJunction.accessRole),
-    };
-  });
+  const items: ProfileUserWithRelations[] = resultItems.map((result) =>
+    toProfileUserWithRelations(result as ProfileUserQueryResult),
+  );
 
   const lastResult = resultItems[resultItems.length - 1];
   const buildNextCursor = (): string | null => {
@@ -226,14 +258,16 @@ export const listProfileUsers = async ({
 
     if (orderBy === 'email') {
       return encodeCursor<ProfileUserCursor>({
-        value: lastResult.email ?? '',
+        value: lastResult.email ?? null,
+        id: lastResult.id,
       });
     }
 
     if (orderBy === 'name') {
       return encodeCursor<ProfileUserCursor>({
-        value: lastResult.name ?? '',
-        tiebreaker: lastResult.email ?? '',
+        value: lastResult.name ?? null,
+        email: lastResult.email ?? null,
+        id: lastResult.id,
       });
     }
 
@@ -253,7 +287,8 @@ export const listProfileUsers = async ({
     const firstRoleName = sortedRoles[0]?.accessRole.name ?? '';
     return encodeCursor<ProfileUserCursor>({
       value: firstRoleName,
-      tiebreaker: lastResult.email ?? '',
+      email: lastResult.email ?? null,
+      id: lastResult.id,
     });
   };
 

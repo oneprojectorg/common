@@ -1,6 +1,7 @@
 import { aliasedTable, db, eq, getTableColumns, sql } from '@op/db/client';
 import {
   EntityType,
+  authUsers,
   objectsInStorage,
   organizations,
   profiles,
@@ -52,6 +53,10 @@ export const searchProfiles = async ({
     'avatarObjectsInStorage',
   );
 
+  // auth.users and public.users share the SQL name "users", so the auth table
+  // needs its own alias inside this query.
+  const authAccounts = aliasedTable(authUsers, 'authAccounts');
+
   const searchByType = async (type: EntityType) =>
     await db
       .with(searchQueries)
@@ -77,8 +82,14 @@ export const searchProfiles = async ({
       )
       .leftJoin(organizations, eq(organizations.profileId, profiles.id))
       .leftJoin(users, eq(users.profileId, profiles.id))
+      .leftJoin(authAccounts, eq(authAccounts.id, users.authUserId))
       .where(
-        sql`(${profiles.search} @@ ${searchQueries.englishQuery} OR ${profiles.search} @@ ${searchQueries.simpleQuery} OR ${users.email} ILIKE ${'%' + query + '%'}) AND ${eq(profiles.type, type)}${type === EntityType.INDIVIDUAL ? sql` AND ${users.email} IS NOT NULL` : sql``}`,
+        // `IS NOT TRUE`: search has no access check, and an unclaimed
+        // visitor's placeholder profile must not surface by name or email.
+        // Anonymity inside a process is per membership row and does not hide
+        // a claimed account's profile. Org profiles left-join to NULL, which
+        // must pass.
+        sql`(${profiles.search} @@ ${searchQueries.englishQuery} OR ${profiles.search} @@ ${searchQueries.simpleQuery} OR ${users.email} ILIKE ${'%' + query + '%'}) AND ${eq(profiles.type, type)} AND ${authAccounts.isAnonymous} IS NOT TRUE${type === EntityType.INDIVIDUAL ? sql` AND ${users.email} IS NOT NULL` : sql``}`,
       )
       .limit(limit)
       .orderBy(sql`rank DESC`);

@@ -1,12 +1,23 @@
 import { match } from '@op/core';
-import { and, db, eq, inArray, ne, sql } from '@op/db/client';
+import {
+  aliasedTable,
+  and,
+  db,
+  eq,
+  inArray,
+  ne,
+  notExists,
+  sql,
+} from '@op/db/client';
 import {
   EntityType,
+  authUsers,
   locations,
   organizations,
   organizationsStrategies,
   organizationsTerms,
   profiles,
+  users,
 } from '@op/db/schema';
 import { logger } from '@op/logging';
 
@@ -84,13 +95,33 @@ export const listProfiles = async ({
         )
       : undefined;
 
-    // Listing has no access check, so phase names would leak across decisions.
+    // auth.users and public.users share the SQL name "users", so the auth
+    // table needs its own alias inside this query.
+    const authAccounts = aliasedTable(authUsers, 'authAccounts');
+
+    // Listing has no access check, so phase names would leak across decisions,
+    // and an anonymous member's identifying fields would leak to the network.
     const whereClause = and(
       cursorCondition,
       typeCondition,
       focusAreaCondition,
       strategyCondition,
       ne(profiles.type, EntityType.PHASE),
+      // An unclaimed visitor's placeholder profile stays out of the network
+      // listing. A claimed account's profile is public even when the account
+      // is anonymous inside some processes — that is per membership row.
+      notExists(
+        db
+          .select({ id: users.id })
+          .from(users)
+          .innerJoin(authAccounts, eq(authAccounts.id, users.authUserId))
+          .where(
+            and(
+              eq(users.profileId, profiles.id),
+              eq(authAccounts.isAnonymous, true),
+            ),
+          ),
+      ),
     );
 
     const result = await db._query.profiles.findMany({

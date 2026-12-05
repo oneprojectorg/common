@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { UnauthorizedError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { getInstance } from './getInstance';
+import { getProcessMembershipIndex } from './getProcessMembershipIndex';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import {
@@ -20,6 +21,7 @@ import {
   getRubricScoringInfo,
 } from './getRubricScoringInfo';
 import { getCurrentProposalHistoryIds } from './proposal/history';
+import { encodeProposalAuthor, proposalAuthorRelation } from './proposalAuthor';
 import { parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
 import {
@@ -158,7 +160,7 @@ async function listProposalsFiltered({
   phaseId: string | undefined;
   scoredCriterionKeys: string[];
   rubricTemplate: RubricTemplateSchema | null;
-  instance: ProposalTemplateInstance;
+  instance: ProposalTemplateInstance & { profileId: string | null };
 }): Promise<ProposalsWithReviewAggregatesList> {
   const phaseProposalIdSet = new Set(phaseProposalIds);
   const filteredProposalIds = proposalIds.filter((id) =>
@@ -187,13 +189,26 @@ async function listProposalsFiltered({
       getCategoriesByProposalIds(filteredProposalIds),
       getCurrentProposalHistoryIds({ proposalIds: filteredProposalIds }),
     ]);
-  const proposalsFull = await withSubmittedSystemFields({
-    proposals: storedProposals,
-    instance,
-  });
+  const [proposalsFull, authorMemberships] = await Promise.all([
+    withSubmittedSystemFields({
+      proposals: storedProposals,
+      instance,
+    }),
+    // Review surfaces show the author, so the per-process anonymity choice
+    // must be folded here — the raw row carries the real profile.
+    getProcessMembershipIndex({
+      instanceProfileId: instance.profileId,
+      authors: storedProposals.map((proposal) => proposal.submittedBy),
+    }),
+  ]);
 
   const items = proposalsFull.map((proposal) => ({
-    proposal,
+    proposal: {
+      ...proposal,
+      submittedBy: proposal.submittedBy
+        ? encodeProposalAuthor(proposal.submittedBy, authorMemberships)
+        : proposal.submittedBy,
+    },
     aggregates: getComputedReviewAggregates({
       reviewAssignments: proposal.reviewAssignments,
       scoredCriterionKeys,
@@ -226,7 +241,7 @@ async function listPhaseProposalsWithAggregates({
   phaseProposalIds: string[];
   scoredCriterionKeys: string[];
   rubricTemplate: RubricTemplateSchema | null;
-  instance: ProposalTemplateInstance;
+  instance: ProposalTemplateInstance & { profileId: string | null };
 }): Promise<ProposalsWithReviewAggregatesList> {
   if (phaseProposalIds.length === 0) {
     return { items: [], rubricTemplate };
@@ -252,15 +267,31 @@ async function listPhaseProposalsWithAggregates({
   }
 
   const rowProposalIds = storedRows.map((p) => p.id);
-  const [rows, categoriesByProposalId, currentHistoryIdByProposal] =
-    await Promise.all([
-      withSubmittedSystemFields({ proposals: storedRows, instance }),
-      getCategoriesByProposalIds(rowProposalIds),
-      getCurrentProposalHistoryIds({ proposalIds: rowProposalIds }),
-    ]);
+  const [
+    rows,
+    categoriesByProposalId,
+    currentHistoryIdByProposal,
+    memberships,
+  ] = await Promise.all([
+    withSubmittedSystemFields({ proposals: storedRows, instance }),
+    getCategoriesByProposalIds(rowProposalIds),
+    getCurrentProposalHistoryIds({ proposalIds: rowProposalIds }),
+    // Review surfaces show the author, so the per-process anonymity choice
+    // must be folded here — the raw row carries the real profile.
+    getProcessMembershipIndex({
+      instanceProfileId: instance.profileId,
+      authors: storedRows.map((proposal) => proposal.submittedBy),
+    }),
+  ]);
 
   const items = rows.map((proposal) => ({
-    proposal: { ...proposal, isEditable },
+    proposal: {
+      ...proposal,
+      submittedBy: proposal.submittedBy
+        ? encodeProposalAuthor(proposal.submittedBy, memberships)
+        : proposal.submittedBy,
+      isEditable,
+    },
     aggregates: getComputedReviewAggregates({
       reviewAssignments: proposal.reviewAssignments,
       scoredCriterionKeys,
@@ -347,7 +378,9 @@ export function proposalRelations({
   }
   return {
     profile: { with: { avatarImage: true } },
-    submittedBy: { with: { avatarImage: true } },
+    // Carries the author's profileUsers join so readers can fold the
+    // per-process anonymity choice with encodeProposalAuthor.
+    submittedBy: proposalAuthorRelation,
     reviewAssignments: {
       where: assignmentWhere,
       with: {

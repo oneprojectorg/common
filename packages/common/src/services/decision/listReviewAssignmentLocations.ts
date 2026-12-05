@@ -6,6 +6,7 @@ import { permission } from 'access-zones';
 import { CommonError, UnauthorizedError } from '../../utils';
 import { assertProfileAccess, assertUserByAuthId } from '../assert';
 import { getInstance } from './getInstance';
+import { getProcessMembershipIndex } from './getProcessMembershipIndex';
 import { decisionPermission } from './permissions';
 import {
   projectProposalLocation,
@@ -85,9 +86,18 @@ export const listReviewAssignmentLocations = async ({
     },
   });
 
+  const authorMemberships = await getProcessMembershipIndex({
+    instanceProfileId: instance.profileId,
+    authors: rows.map((row) =>
+      Array.isArray(row.proposal.submittedBy)
+        ? row.proposal.submittedBy[0]
+        : row.proposal.submittedBy,
+    ),
+  });
+
   // (instance, proposal, reviewer, phase) is unique, so no de-duplication.
   const proposals = rows.flatMap((row) =>
-    projectProposalLocation(row.proposal),
+    projectProposalLocation(row.proposal, authorMemberships),
   );
 
   return proposalLocationsSchema.parse({ items: proposals });

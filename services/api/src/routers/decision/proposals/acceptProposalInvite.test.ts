@@ -406,6 +406,76 @@ describe.concurrent('decision.acceptProposalInvite', () => {
       cause: { name: 'NotFoundError' },
     });
   });
+
+  it('grants the decision role onto an anonymous visibility row instead of a named sibling', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const profileData = new TestProfileUserDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance;
+    await testData.makeDecisionPublic(instance.profileId);
+
+    const proposal = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instance.instance.id,
+      proposalData: { title: 'Visibility invite' },
+    });
+
+    const invitee = await profileData.createStandaloneUser();
+    const inviteeCaller = await createAuthenticatedCaller(invitee.email);
+
+    // The invitee chose anonymity on the decision first: a role-free
+    // visibility row with the pseudonym and no email.
+    const visibility = await inviteeCaller.decision.setProcessVisibility({
+      processInstanceId: instance.instance.id,
+      isAnonymous: true,
+    });
+
+    const [invite] = await db
+      .insert(profileInvites)
+      .values({
+        email: invitee.email,
+        profileId: proposal.profileId,
+        profileEntityType: EntityType.PROPOSAL,
+        accessRoleId: ROLES.MEMBER.id,
+        invitedBy: setup.organization.profileId,
+      })
+      .returning();
+
+    if (!invite) {
+      throw new Error('Failed to create invite');
+    }
+
+    profileData.trackProfileInvite(invitee.email, proposal.profileId);
+
+    await inviteeCaller.decision.acceptProposalInvite({
+      profileId: proposal.profileId,
+    });
+
+    // The role landed on the visibility row itself. A second row carrying
+    // the account's name or email would stand beside the pseudonym in the
+    // member listing and link them.
+    const decisionRows = await db.query.profileUsers.findMany({
+      where: {
+        profileId: instance.profileId,
+        authUserId: invitee.authUserId,
+      },
+      with: { roles: true },
+    });
+    expect(decisionRows).toHaveLength(1);
+    expect(decisionRows[0]).toMatchObject({
+      isAnonymous: true,
+      name: visibility.name,
+      email: null,
+    });
+    expect(decisionRows[0]?.roles.length).toBeGreaterThan(0);
+  });
 });
 
 describeDecisionAccessTierGating('acceptProposalInvite', {

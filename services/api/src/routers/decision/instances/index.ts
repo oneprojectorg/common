@@ -13,6 +13,7 @@ import { listLegacyInstancesRouter } from './listLegacyInstances';
 import { listProposalSubmittersRouter } from './listProposalSubmitters';
 import { listSelectionCandidatesRouter } from './listSelectionCandidates';
 import { removeOverviewHeroImageRouter } from './removeOverviewHeroImage';
+import { setProcessVisibilityRouter } from './setProcessVisibility';
 import { signOverviewHeroImageUploadUrlRouter } from './signOverviewHeroImageUploadUrl';
 import { submitManualSelectionRouter } from './submitManualSelection';
 import { transitionFromPhaseRouter } from './transitionFromPhase';
@@ -40,4 +41,5 @@ export const instancesRouter = mergeRouters(
   listDecisionProfilesRouter,
   getDecisionBySlugRouter,
   listProposalSubmittersRouter,
+  setProcessVisibilityRouter,
 );
