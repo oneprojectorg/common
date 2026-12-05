@@ -15,7 +15,13 @@ import { describe, expect, it } from 'vitest';
 
 import { updateUserProfile } from './updateUserProfile';
 
-const asAuthUser = (authUserId: string) => ({ id: authUserId }) as User;
+const asAuthUser = (authUserId: string): User => ({
+  id: authUserId,
+  app_metadata: {},
+  user_metadata: {},
+  aud: 'authenticated',
+  created_at: new Date().toISOString(),
+});
 
 // taxonomyTerms has no delete cascade from taxonomies, so cleanup removes the
 // terms first; individuals_terms rows cascade away with the terms.
