@@ -15,28 +15,23 @@ import type {
   ScoringCriteria,
 } from '../types';
 
+type NormalizeValue = (
+  value: number,
+  field: string | Expression | undefined,
+) => number;
+
 export class ScoreBlock implements BlockExecutor<ScoreBlockType> {
   execute(
     block: ScoreBlockType,
     context: ExecutionContext,
   ): BlockExecutionResult {
     const scoredProposals = context.proposals.map((proposal) => {
-      const proposalContext = proposalExpressionContext(context, proposal);
-
-      let score: number;
-
-      if (Array.isArray(block.formula)) {
-        // Composite score from multiple criteria
-        score = this.calculateCompositeScore(
-          block.formula,
-          proposalContext,
-          context,
-        );
-      } else {
-        // Direct expression evaluation
-        const result = evaluateExpression(block.formula, proposalContext);
-        score = typeof result === 'number' ? result : 0;
-      }
+      const score = evaluateScoreFormula({
+        formula: block.formula,
+        recordContext: proposalExpressionContext(context, proposal),
+        normalizeValue: (value, field) =>
+          this.normalizeValue(value, field, context),
+      });
 
       // Create a deep copy and set the score
       // structuredClone is available in Node 17+ and modern browsers
@@ -49,51 +44,6 @@ export class ScoreBlock implements BlockExecutor<ScoreBlockType> {
     return {
       proposals: scoredProposals,
     };
-  }
-
-  private calculateCompositeScore(
-    criteria: ScoringCriteria[],
-    proposalContext: ExpressionContext,
-    context: ExecutionContext,
-  ): number {
-    let totalScore = 0;
-
-    for (const criterion of criteria) {
-      let value: number;
-
-      // Get the raw value
-      if (criterion.field) {
-        const fieldExpr =
-          typeof criterion.field === 'string'
-            ? { field: criterion.field }
-            : criterion.field;
-        const result = evaluateExpression(fieldExpr, proposalContext);
-        value = typeof result === 'number' ? result : 0;
-      } else if (criterion.expression) {
-        const result = evaluateExpression(
-          criterion.expression,
-          proposalContext,
-        );
-        value = typeof result === 'number' ? result : 0;
-      } else {
-        continue;
-      }
-
-      // Normalize if requested
-      if (criterion.normalize) {
-        value = this.normalizeValue(value, criterion.field, context);
-      }
-
-      // Invert if requested
-      if (criterion.invert) {
-        value = 1 - value;
-      }
-
-      // Apply weight
-      totalScore += value * criterion.weight;
-    }
-
-    return totalScore;
   }
 
   private normalizeValue(
@@ -132,4 +82,75 @@ export class ScoreBlock implements BlockExecutor<ScoreBlockType> {
     // Normalize to 0-1
     return (value - min) / (max - min);
   }
+}
+
+/**
+ * The score a formula gives one record. `normalizeValue` scales a criterion
+ * that sets `normalize` against the other records.
+ */
+export function evaluateScoreFormula({
+  formula,
+  recordContext,
+  normalizeValue,
+}: {
+  formula: ScoreBlockType['formula'];
+  recordContext: ExpressionContext;
+  normalizeValue: NormalizeValue;
+}): number {
+  if (Array.isArray(formula)) {
+    return calculateCompositeScore({
+      criteria: formula,
+      recordContext,
+      normalizeValue,
+    });
+  }
+
+  const result = evaluateExpression(formula, recordContext);
+  return typeof result === 'number' ? result : 0;
+}
+
+function calculateCompositeScore({
+  criteria,
+  recordContext,
+  normalizeValue,
+}: {
+  criteria: ScoringCriteria[];
+  recordContext: ExpressionContext;
+  normalizeValue: NormalizeValue;
+}): number {
+  let totalScore = 0;
+
+  for (const criterion of criteria) {
+    let value: number;
+
+    // Get the raw value
+    if (criterion.field) {
+      const fieldExpr =
+        typeof criterion.field === 'string'
+          ? { field: criterion.field }
+          : criterion.field;
+      const result = evaluateExpression(fieldExpr, recordContext);
+      value = typeof result === 'number' ? result : 0;
+    } else if (criterion.expression) {
+      const result = evaluateExpression(criterion.expression, recordContext);
+      value = typeof result === 'number' ? result : 0;
+    } else {
+      continue;
+    }
+
+    // Normalize if requested
+    if (criterion.normalize) {
+      value = normalizeValue(value, criterion.field);
+    }
+
+    // Invert if requested
+    if (criterion.invert) {
+      value = 1 - value;
+    }
+
+    // Apply weight
+    totalScore += value * criterion.weight;
+  }
+
+  return totalScore;
 }

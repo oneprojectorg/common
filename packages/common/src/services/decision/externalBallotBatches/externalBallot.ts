@@ -1,0 +1,303 @@
+import {
+  type DbClient,
+  and,
+  asc,
+  db as defaultDb,
+  eq,
+  isNotNull,
+} from '@op/db/client';
+import {
+  type ExternalBallotBatchSnapshot,
+  decisionBoundaries,
+  taxonomyTerms,
+} from '@op/db/schema';
+
+import { ValidationError } from '../../../utils/error';
+import {
+  type BallotInstance,
+  formatBallotAmount,
+} from '../ballotProposalCosts';
+import { getInboundSelection } from '../getInboundSelection';
+import {
+  type BallotProposalListItem,
+  listBallotProposals,
+} from '../listBallotProposals';
+import type { PhaseInstanceData } from '../schemas/instanceData';
+import { getRankPoints } from '../selectionPipeline/getRankPoints';
+import { getSelectionBudget } from '../selectionPipeline/getSelectionBudget';
+import { getInstanceCurrentPhase } from '../utils/instance';
+import {
+  getMaxVotesPerMember,
+  getVoterEnrolment,
+  isRankedVoting,
+  isVotingPhase,
+} from '../utils/phaseSettings';
+import { EXTERNAL_BALLOT_PROPOSAL_PAGE_SIZE } from './constants';
+import { ExternalBallotUnavailableError } from './errors';
+import type { ExternalBallotBlocker } from './schemas';
+
+export type ExternalBallotRules =
+  | { blocker: ExternalBallotBlocker }
+  | {
+      blocker: null;
+      phase: PhaseInstanceData;
+      /** `voting.maxVotesPerMember`: the most proposals one voter ranks. */
+      rankLimit: number;
+    };
+
+export interface BallotCategoryTerm {
+  id: string;
+  name: string;
+}
+
+export interface BallotCategoryScope {
+  /** Empty when the phase has one ballot for the whole decision. */
+  categories: BallotCategoryTerm[];
+  isCategoryRequired: boolean;
+}
+
+/** What the phase needs before a ballot can be issued; proposals are counted apart. */
+export async function getExternalBallotRules({
+  instance,
+  db = defaultDb,
+}: {
+  instance: Pick<BallotInstance, 'id' | 'currentStateId' | 'phases'>;
+  db?: DbClient;
+}): Promise<ExternalBallotRules> {
+  const phase = getInstanceCurrentPhase(instance);
+
+  if (!phase || !isVotingPhase(phase)) {
+    return { blocker: 'not_voting_phase' };
+  }
+
+  // A phase no transition entered has no selection to confirm.
+  const inbound = await getInboundSelection({
+    processInstanceId: instance.id,
+    phaseId: phase.phaseId,
+    db,
+  });
+
+  if (inbound && !inbound.isConfirmed) {
+    return { blocker: 'selection_unconfirmed' };
+  }
+
+  if (!isRankedVoting(phase)) {
+    return { blocker: 'not_ranked' };
+  }
+
+  const rankLimit = getMaxVotesPerMember(phase);
+
+  if (rankLimit === undefined) {
+    return { blocker: 'rank_limit_missing' };
+  }
+
+  return { blocker: null, phase, rankLimit };
+}
+
+/**
+ * The categories a voter's ballot can be scoped to: the terms the decision's
+ * boundaries link to, which enrolment stores on the voter. A phase with no
+ * enrolment step scopes no ballot.
+ */
+export async function getBallotCategoryScope({
+  profileId,
+  phase,
+}: {
+  profileId: string;
+  phase: PhaseInstanceData;
+}): Promise<BallotCategoryScope> {
+  const enrolment = getVoterEnrolment(phase);
+
+  if (!enrolment) {
+    return { categories: [], isCategoryRequired: false };
+  }
+
+  // db.select: DISTINCT over a join, which db.query cannot express.
+  const categories = await defaultDb
+    .selectDistinct({ id: taxonomyTerms.id, name: taxonomyTerms.label })
+    .from(decisionBoundaries)
+    .innerJoin(
+      taxonomyTerms,
+      eq(taxonomyTerms.id, decisionBoundaries.taxonomyTermId),
+    )
+    .where(
+      and(
+        eq(decisionBoundaries.profileId, profileId),
+        isNotNull(decisionBoundaries.taxonomyTermId),
+      ),
+    )
+    .orderBy(asc(taxonomyTerms.label), asc(taxonomyTerms.id));
+
+  return {
+    categories,
+    // Without the boundary rule a voter outside every boundary still votes,
+    // on the ballot of the whole decision.
+    isCategoryRequired: enrolment.boundary && categories.length > 0,
+  };
+}
+
+/**
+ * What a ballot issued now shows. Throws when the decision cannot issue one, or
+ * when `taxonomyTermId` is not a ballot of this phase.
+ */
+export async function getExternalBallot({
+  instance,
+  profileId,
+  decisionName,
+  taxonomyTermId,
+}: {
+  instance: BallotInstance;
+  profileId: string;
+  decisionName: string;
+  taxonomyTermId?: string;
+}): Promise<{
+  phaseId: string;
+  snapshot: ExternalBallotBatchSnapshot;
+  /** {@link getBallotSelectionMark} as it was before the proposals were read. */
+  selectionMark: string;
+}> {
+  const rules = await getExternalBallotRules({ instance });
+
+  if (rules.blocker !== null) {
+    throw new ExternalBallotUnavailableError(rules.blocker);
+  }
+
+  const { phase, rankLimit } = rules;
+  const selectionMark = await getBallotSelectionMark({
+    instanceId: instance.id,
+    phaseId: phase.phaseId,
+  });
+  const category = await assertBallotCategory({
+    profileId,
+    phase,
+    taxonomyTermId,
+  });
+  const proposals = await listEveryBallotProposal({ instance, taxonomyTermId });
+
+  if (proposals.length === 0) {
+    throw new ExternalBallotUnavailableError('no_proposals');
+  }
+
+  const settings = phase.settings ?? {};
+  const rankCount = Math.min(rankLimit, proposals.length);
+  // The pipeline spends one budget over the whole decision; a ballot for one
+  // category states that same total.
+  const budgetAmount = getSelectionBudget({
+    pipeline: phase.selectionPipeline,
+    settings,
+  });
+
+  return {
+    phaseId: phase.phaseId,
+    selectionMark,
+    snapshot: {
+      decisionName,
+      categoryName: category?.name ?? null,
+      rankCount,
+      rankPoints: getRankPoints({
+        pipeline: phase.selectionPipeline,
+        settings,
+        rankCount,
+      }),
+      budget:
+        budgetAmount === null
+          ? null
+          : await formatBallotAmount({ instance, amount: budgetAmount }),
+      proposals: proposals.map(({ id, code, title, cost }) => ({
+        id,
+        shortCode: code,
+        title,
+        cost,
+      })),
+    },
+  };
+}
+
+/**
+ * Names the selection a phase's ballot is drawn from: the latest transition
+ * into the phase, when it was confirmed, and how many proposals it attached.
+ * Two equal marks mean that no writer changed the selection in between.
+ */
+export async function getBallotSelectionMark({
+  instanceId,
+  phaseId,
+  db = defaultDb,
+}: {
+  instanceId: string;
+  phaseId: string;
+  db?: DbClient;
+}): Promise<string> {
+  const inbound = await db.query.stateTransitionHistory.findFirst({
+    where: { processInstanceId: instanceId, toStateId: phaseId },
+    orderBy: { transitionedAt: 'desc' },
+    columns: { id: true, selectionConfirmedAt: true },
+    with: { transitionProposals: { columns: { proposalId: true } } },
+  });
+
+  return inbound
+    ? [
+        inbound.id,
+        inbound.selectionConfirmedAt?.toISOString() ?? 'unconfirmed',
+        inbound.transitionProposals.length,
+      ].join(':')
+    : 'no-transition';
+}
+
+async function assertBallotCategory({
+  profileId,
+  phase,
+  taxonomyTermId,
+}: {
+  profileId: string;
+  phase: PhaseInstanceData;
+  taxonomyTermId: string | undefined;
+}): Promise<BallotCategoryTerm | null> {
+  const { categories, isCategoryRequired } = await getBallotCategoryScope({
+    profileId,
+    phase,
+  });
+
+  if (!taxonomyTermId) {
+    if (isCategoryRequired) {
+      throw new ValidationError(
+        'This voting phase has one ballot for each category. Choose the category to issue.',
+      );
+    }
+
+    return null;
+  }
+
+  const category = categories.find(({ id }) => id === taxonomyTermId);
+
+  if (!category) {
+    throw new ValidationError(
+      'taxonomyTermId is not a category this voting phase has a ballot for.',
+    );
+  }
+
+  return category;
+}
+
+async function listEveryBallotProposal({
+  instance,
+  taxonomyTermId,
+}: {
+  instance: BallotInstance;
+  taxonomyTermId: string | undefined;
+}): Promise<BallotProposalListItem[]> {
+  const proposals: BallotProposalListItem[] = [];
+  let after: number | undefined;
+
+  do {
+    const page = await listBallotProposals({
+      instance,
+      taxonomyTermId,
+      after,
+      limit: EXTERNAL_BALLOT_PROPOSAL_PAGE_SIZE,
+    });
+    proposals.push(...page.items);
+    after = page.nextCursor ?? undefined;
+  } while (after !== undefined);
+
+  return proposals;
+}
