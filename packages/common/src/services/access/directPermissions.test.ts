@@ -123,11 +123,12 @@ describe.concurrent('direct permissions', () => {
 
     // A request that names an unknown zone, or bits that are not a bitfield,
     // changes nothing.
-    for (const permissions of [
+    const refused: Record<string, number>[] = [
       { 'no-such-zone': permission.READ },
       { decisions: -1 },
       { decisions: 1.5 },
-    ]) {
+    ];
+    for (const permissions of refused) {
       await expect(
         updateProfileUserPermissions({
           user: admin,
