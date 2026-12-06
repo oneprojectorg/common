@@ -276,6 +276,27 @@ The sender must be a confirmed account (sign one in through the app with a
 through Twilio Verify itself, so that one flow still needs the ngrok setup
 below.
 
+### Many phones at once
+
+`pnpm sms:swarm` drives N phones through the same scripted conversation
+concurrently, against the same setup as the client, so the pipeline's
+per-sender queues run against each other instead of one at a time:
+
+```sh
+pnpm sms:swarm --senders 8 --from-start +16147300001 \
+  --to +16145550130 --script 'SHOW|101 102|LIST|SUBMIT'
+```
+
+The script is pipe-separated, one text per part, sent in order with
+`--gap` milliseconds between (room for each Inngest run) while all phones
+run at once. With `TWILIO_FAKE_SMS_OUTBOX` set, the summary counts the
+replies each phone received, so a lost or crossed reply shows up as a
+wrong count. Every number from `--from-start` upward must already be a
+confirmed, enrolled voter; the signup flow cannot run here, so seed them
+(for the `sms-voting-test` decision, `seed-sms-decision.ts` plus one
+`auth.users` insert per phone and one enrolment row — see the seed
+script's header).
+
 ### Manual test through ngrok
 
 A text conversation against a local checkout needs a Twilio account with a
