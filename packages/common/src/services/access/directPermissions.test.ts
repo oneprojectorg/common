@@ -121,14 +121,21 @@ describe.concurrent('direct permissions', () => {
     });
     expect(voters).toEqual([member.userProfileId]);
 
-    // A request that names an unknown zone changes nothing.
-    await expect(
-      updateProfileUserPermissions({
-        user: admin,
-        profileUserId: newcomer.profileUserId,
-        permissions: { 'no-such-zone': permission.READ },
-      }),
-    ).rejects.toThrow(ValidationError);
+    // A request that names an unknown zone, or bits that are not a bitfield,
+    // changes nothing.
+    for (const permissions of [
+      { 'no-such-zone': permission.READ },
+      { decisions: -1 },
+      { decisions: 1.5 },
+    ]) {
+      await expect(
+        updateProfileUserPermissions({
+          user: admin,
+          profileUserId: newcomer.profileUserId,
+          permissions,
+        }),
+      ).rejects.toThrow(ValidationError);
+    }
     expect(await getStoredDirectPermissions(newcomer.profileUserId)).toEqual(
       review,
     );
