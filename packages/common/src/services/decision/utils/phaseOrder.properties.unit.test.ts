@@ -105,7 +105,10 @@ describe('phase order properties', () => {
         );
 
         // Once true it stays true: no `true` is ever followed by a `false`.
-        expect(endedAtEachStep).toEqual([...endedAtEachStep].sort());
+        const firstEnded = endedAtEachStep.indexOf(true);
+        const fromFirstEnded =
+          firstEnded === -1 ? [] : endedAtEachStep.slice(firstEnded);
+        expect(fromFirstEnded).not.toContain(false);
       }),
     );
   });
@@ -121,7 +124,10 @@ describe('phase order properties', () => {
             hasPhaseEnded(source, phase.phaseId, currentId),
           ),
         );
-        expect(getPreviousPhases(source, currentId)).toHaveLength(current);
+        // Stated without the helpers too, so a bug they share cannot hide.
+        expect(getPreviousPhases(source, currentId)).toEqual(
+          phases.slice(0, current),
+        );
       }),
     );
   });

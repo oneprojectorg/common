@@ -168,32 +168,97 @@ const commandsArb = fc.commands(
   { maxCommands: 12 },
 );
 
+/**
+ * Every command from every phase it is allowed on, in an order that walks the
+ * instance forward to the last phase and back. Generated sequences reach most
+ * of these pairs on a given run but not reliably all of them.
+ */
+const EVERY_COMMAND_FROM_EVERY_PHASE: readonly PhaseCommand[] = [
+  // On submission
+  new RevertWithNothingToUndoCommand(),
+  new StaleAdvanceCommand(1),
+  new StaleRevertCommand(1),
+  new StaleRevertCommand(2),
+  new AdvanceCommand(),
+  // On review
+  new StaleAdvanceCommand(0),
+  new StaleRevertCommand(0),
+  new StaleRevertCommand(2),
+  new AdvanceCommand(),
+  // On final
+  new StaleAdvanceCommand(0),
+  new StaleAdvanceCommand(1),
+  new StaleRevertCommand(0),
+  new StaleRevertCommand(1),
+  new RevertCommand(),
+  // Back on review
+  new RevertCommand(),
+];
+
+async function seedPublishedInstance(
+  testData: TestDecisionsDataManager,
+): Promise<Real> {
+  const setup = await testData.createDecisionSetup({
+    processSchema: schemaWithThreePhases,
+    instanceCount: 1,
+    grantAccess: true,
+    status: ProcessStatus.PUBLISHED,
+  });
+  return { instanceId: setup.instance.instance.id, testData };
+}
+
+/** Undoes every advance, so one seeded instance can serve many runs. */
+async function revertToFirstPhase(real: Real) {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: real.instanceId },
+    columns: { currentStateId: true },
+  });
+  const advances = PHASE_IDS.findIndex(
+    (phaseId) => phaseId === instance?.currentStateId,
+  );
+  if (advances === -1) {
+    throw new Error(`Instance is on an unknown phase`);
+  }
+  for (let undone = 0; undone < advances; undone += 1) {
+    await revertPhase({ instanceId: real.instanceId });
+  }
+}
+
 describe('advancePhase and revertPhase', () => {
-  // Each run seeds its own published instance, so keep the run count low.
+  it('handle every command from every phase it is allowed on', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const real = await seedPublishedInstance(testData);
+    const model: Model = { currentIndex: 0 };
+    await expectDatabaseToMatch(model, real);
+
+    for (const command of EVERY_COMMAND_FROM_EVERY_PHASE) {
+      // A command that is not allowed here means the walk itself is wrong.
+      expect(command.check(model)).toBe(true);
+      await command.run(model, real);
+    }
+  });
+
   it('keep the instance on the modelled phase through any sequence of advances, reverts and stale requests', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const real = await seedPublishedInstance(testData);
 
     await fc.assert(
       fc.asyncProperty(commandsArb, async (commands) => {
-        const setup = await testData.createDecisionSetup({
-          processSchema: schemaWithThreePhases,
-          instanceCount: 1,
-          grantAccess: true,
-          status: ProcessStatus.PUBLISHED,
-        });
-        const real: Real = {
-          instanceId: setup.instance.instance.id,
-          testData,
-        };
+        // Reset from the database, not the model: a failed run or a shrink
+        // attempt leaves the instance wherever it stopped.
+        await revertToFirstPhase(real);
         const model: Model = { currentIndex: 0 };
         await expectDatabaseToMatch(model, real);
 
         await fc.asyncModelRun(() => ({ model, real }), commands);
       }),
-      { numRuns: 15 },
+      { numRuns: 100 },
     );
   }, 300_000);
 });
