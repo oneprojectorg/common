@@ -58,7 +58,16 @@ describe('grantInviteAccess', () => {
         );
         expect(vi.mocked(setProfileUserPermissions).mock.calls).toEqual(
           grantsPermissions
-            ? [[{ tx: db, profileUserId: PROFILE_USER_ID, permissions }]]
+            ? [
+                [
+                  {
+                    tx: db,
+                    profileUserId: PROFILE_USER_ID,
+                    // As parsed: Zod drops a `__proto__` key.
+                    permissions: parsed.data,
+                  },
+                ],
+              ]
             : [],
         );
         // Stored permissions that are not bitfields grant nothing, with a warning.
