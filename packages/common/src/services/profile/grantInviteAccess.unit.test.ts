@@ -1,50 +1,73 @@
 import { db } from '@op/db/client';
 import { logger } from '@op/logging';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import fc from 'fast-check';
+import { describe, expect, it, vi } from 'vitest';
 
+import { profileUserPermissionsSchema } from '../access/schemas/profileUserPermissions';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 import { grantInviteAccess } from './grantInviteAccess';
 
-vi.mock('@op/db/client', () => ({ db: {} }));
+const { insertRole } = vi.hoisted(() => ({ insertRole: vi.fn() }));
+
+vi.mock('@op/db/client', () => ({
+  db: { insert: () => ({ values: insertRole }) },
+}));
 vi.mock('@op/db/schema', () => ({ profileUserToAccessRoles: {} }));
 vi.mock('@op/logging', () => ({ logger: { warn: vi.fn() } }));
 vi.mock('../access/setProfileUserPermissions', () => ({
   setProfileUserPermissions: vi.fn(),
 }));
 
-describe('grantInviteAccess, for an invite without a role', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+const PROFILE_USER_ID = 'profile-user-1';
 
-  it('grants the stored permissions', async () => {
-    await grantInviteAccess({
-      tx: db,
-      profileUserId: 'profile-user-1',
-      invite: {
-        accessRoleId: null,
-        metadata: { permissions: { decisions: 2 } },
-      },
-    });
+// Stored JSON: nothing holds the values to bitfields.
+const storedPermissions = fc.dictionary(
+  fc.string({ minLength: 1 }),
+  fc.oneof(fc.nat(), fc.integer(), fc.double()),
+);
+const invite = fc.record({
+  accessRoleId: fc.option(fc.uuid(), { nil: null }),
+  metadata: fc.option(
+    fc.record({ permissions: storedPermissions }, { requiredKeys: [] }),
+    { nil: null },
+  ),
+});
 
-    expect(setProfileUserPermissions).toHaveBeenCalledWith({
-      tx: db,
-      profileUserId: 'profile-user-1',
-      permissions: { decisions: 2 },
-    });
-  });
+describe('grantInviteAccess', () => {
+  it('grants the role of the invite, or else its permissions when they are bitfields, and never both', async () => {
+    await fc.assert(
+      fc.asyncProperty(invite, async (generatedInvite) => {
+        vi.clearAllMocks();
 
-  it('grants nothing and warns when the stored permissions are not bitfields', async () => {
-    await grantInviteAccess({
-      tx: db,
-      profileUserId: 'profile-user-1',
-      invite: {
-        accessRoleId: null,
-        metadata: { permissions: { decisions: -1 } },
-      },
-    });
+        await grantInviteAccess({
+          tx: db,
+          profileUserId: PROFILE_USER_ID,
+          invite: generatedInvite,
+        });
 
-    expect(setProfileUserPermissions).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalledTimes(1);
+        const { accessRoleId, metadata } = generatedInvite;
+        const permissions = metadata?.permissions;
+        const parsed = profileUserPermissionsSchema.safeParse(permissions);
+        const grantsPermissions =
+          accessRoleId === null && permissions !== undefined && parsed.success;
+
+        expect(insertRole.mock.calls).toEqual(
+          accessRoleId === null
+            ? []
+            : [[{ profileUserId: PROFILE_USER_ID, accessRoleId }]],
+        );
+        expect(vi.mocked(setProfileUserPermissions).mock.calls).toEqual(
+          grantsPermissions
+            ? [[{ tx: db, profileUserId: PROFILE_USER_ID, permissions }]]
+            : [],
+        );
+        // Stored permissions that are not bitfields grant nothing, with a warning.
+        expect(logger.warn).toHaveBeenCalledTimes(
+          accessRoleId === null && permissions !== undefined && !parsed.success
+            ? 1
+            : 0,
+        );
+      }),
+    );
   });
 });
