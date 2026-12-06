@@ -6,7 +6,10 @@ import { profileUserPermissionsSchema } from './profileUserPermissions';
 // A Postgres `integer` holds the bitfield.
 const MAX_BITFIELD = 2 ** 31 - 1;
 
-const zoneName = fc.string({ minLength: 1 });
+// Zod drops a `__proto__` key from a record, so the schema never sees its value.
+const zoneName = fc
+  .string({ minLength: 1 })
+  .filter((name) => name !== '__proto__');
 const bitfield = fc.integer({ min: 0, max: MAX_BITFIELD });
 const notABitfield = fc.oneof(
   fc.integer({ max: -1 }),
