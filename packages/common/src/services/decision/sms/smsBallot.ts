@@ -143,6 +143,12 @@ const getPickRows = async (ids: string[]): Promise<PickRow[]> => {
   });
 };
 
+// Every draft mutation in this file is read-modify-write with no lock or
+// version check. That is sound only while the SMS pipeline is the sole
+// writer and serializes per sender: the Inngest concurrency key on `from`,
+// and one phone per account. A second writer — web draft editing, a second
+// phone per account, another Inngest environment on this database — needs
+// a version column or an advisory lock on the draft first.
 const savePicks = async (draftId: string, picks: string[]): Promise<void> => {
   if (picks.length === 0) {
     await db
