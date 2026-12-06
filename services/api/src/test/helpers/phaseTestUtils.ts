@@ -77,6 +77,7 @@ export async function setupPhase(
 
   return {
     phase,
+    decisionProfileId: setup.instance.profileId,
     adminEmail: setup.userEmail,
     adminCaller,
     trackProfileForCleanup: (profileId: string) =>

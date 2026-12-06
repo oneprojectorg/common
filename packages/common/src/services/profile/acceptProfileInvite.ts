@@ -1,4 +1,4 @@
-import { and, db, eq, isNull } from '@op/db/client';
+import { db, eq } from '@op/db/client';
 import { EntityType, profileInvites, profileUsers } from '@op/db/schema';
 import { User } from '@op/supabase/lib';
 
@@ -10,6 +10,7 @@ import {
 } from '../../utils/error';
 import { invalidateProfileUserAccessCache } from '../access';
 import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionMemberRolesChanged';
+import { claimPendingInvites } from './claimPendingInvites';
 import { grantInviteAccess } from './grantInviteAccess';
 
 /**
@@ -75,19 +76,7 @@ export const acceptProfileInvite = async ({
 
   // 4. Transaction: claim the invite, create profileUser, assign the grant
   const result = await db.transaction(async (tx) => {
-    // The invite row is the lock shared with declineProfileInvite: claiming it
-    // first makes a concurrent decline fail, or fails here when it won.
-    const [claimedInvite] = await tx
-      .update(profileInvites)
-      .set({ acceptedOn })
-      .where(
-        and(eq(profileInvites.id, inviteId), isNull(profileInvites.acceptedOn)),
-      )
-      .returning({ id: profileInvites.id });
-
-    if (!claimedInvite) {
-      throw new ConflictError('This invite is no longer pending');
-    }
+    await claimPendingInvites({ tx, inviteIds: [inviteId], acceptedOn });
 
     const [profileUser] = await tx
       .insert(profileUsers)

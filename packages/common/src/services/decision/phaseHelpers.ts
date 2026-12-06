@@ -248,18 +248,24 @@ export const getPhaseAsDecisionAdmin = async ({
 }: {
   user: User;
   phaseId: string;
-}): Promise<{ profileId: string; processInstanceId: string }> => {
+}): Promise<{
+  profileId: string;
+  processInstanceId: string;
+  decisionProfileId: string;
+  isDraft: boolean;
+  data: PhaseRowData;
+}> => {
   const phase = await db.query.processPhases.findFirst({
     where: { id: phaseId },
-    columns: { profileId: true, processInstanceId: true },
-    with: { processInstance: { columns: { profileId: true } } },
+    columns: { profileId: true, processInstanceId: true, data: true },
+    with: { processInstance: { columns: { profileId: true, status: true } } },
   });
 
   if (!phase) {
     throw new NotFoundError('Phase', phaseId);
   }
 
-  await assertDecisionAdmin({
+  const decisionProfileId = await assertDecisionAdmin({
     user,
     decisionProfileId: phase.processInstance.profileId,
   });
@@ -267,6 +273,9 @@ export const getPhaseAsDecisionAdmin = async ({
   return {
     profileId: phase.profileId,
     processInstanceId: phase.processInstanceId,
+    decisionProfileId,
+    isDraft: phase.processInstance.status === ProcessStatus.DRAFT,
+    data: toPhaseRowData(phase.data),
   };
 };
 
@@ -276,7 +285,7 @@ export const assertDecisionAdmin = async ({
 }: {
   user: User;
   decisionProfileId: string | null;
-}): Promise<void> => {
+}): Promise<string> => {
   // Legacy instances can lack a profile.
   if (!decisionProfileId) {
     throw new CommonError('Decision profile not found');
@@ -287,6 +296,8 @@ export const assertDecisionAdmin = async ({
     profileId: decisionProfileId,
     permissions: { decisions: permission.ADMIN },
   });
+
+  return decisionProfileId;
 };
 
 // Callers authorize first. Settings are unchecked: legacy instance data can

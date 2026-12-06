@@ -1,5 +1,5 @@
 import { decisionPermission } from '@op/common';
-import { type PhaseRulesPreset, getPresetRules } from '@op/common/client';
+import type { PhaseRulesPreset } from '@op/common/client';
 import { db, inArray } from '@op/db/client';
 import { profileUsers } from '@op/db/schema';
 import { permission } from 'access-zones';
@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   loadMemberGrants,
+  loadPendingDecisionInvite,
   loadPendingDecisionInvites,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
@@ -88,22 +89,12 @@ describe('phase invitees, against a model', () => {
         phase: firstPhase,
         adminCaller,
         decisionProfileId,
-        trackProfileForCleanup,
+        addPhase,
         createAccount,
       } = await setupInviteePhase(task, onTestFinished, PHASES[0].preset);
       const phases = [firstPhase];
-      for (const [index, { preset }] of PHASES.entries()) {
-        if (index === 0) {
-          continue;
-        }
-        const created = await adminCaller.decision.createPhase({
-          instanceId: firstPhase.processInstanceId,
-          name: preset,
-          sortOrder: index,
-          data: { rules: getPresetRules(preset) },
-        });
-        trackProfileForCleanup(created.profileId);
-        phases.push(created);
+      for (const [offset, { preset }] of PHASES.slice(1).entries()) {
+        phases.push(await addPhase(preset, offset + 1));
       }
       const phaseAt = (index: number) => {
         const found = phases[index];
@@ -140,17 +131,6 @@ describe('phase invitees, against a model', () => {
               }
               return { account, state };
             };
-            const loadInvite = async (email: string) => {
-              const [invite] = await loadPendingDecisionInvites({
-                decisionProfileId,
-                email,
-              });
-              if (!invite) {
-                throw new Error('Expected a pending decision invite');
-              }
-              return invite;
-            };
-
             /** Runs the command on the decision and on the model. False when the model rules it out. */
             const run = async (step: Command): Promise<boolean> => {
               if (step.type === 'add') {
@@ -223,7 +203,10 @@ describe('phase invitees, against a model', () => {
                 return false;
               }
               const { account, state } = at(index);
-              const { id: inviteId } = await loadInvite(account.email);
+              const { id: inviteId } = await loadPendingDecisionInvite({
+                decisionProfileId,
+                email: account.email,
+              });
               const caller = await createAuthenticatedCaller(account.email);
               if (step.type === 'accept') {
                 await caller.profile.acceptInvite({ inviteId });

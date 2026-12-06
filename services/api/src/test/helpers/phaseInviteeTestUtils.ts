@@ -17,14 +17,22 @@ export async function setupInviteePhase(
     data: { rules: getPresetRules(preset) },
   });
 
-  const instance = await db.query.processInstances.findFirst({
-    where: { id: setup.phase.processInstanceId },
-    columns: { profileId: true },
-  });
-  if (!instance?.profileId) {
-    throw new Error('Fixture decision has no profile');
-  }
-  const decisionProfileId = instance.profileId;
+  const { decisionProfileId } = setup;
+
+  /** A further phase of the decision, of the given kind. */
+  const addPhase = async (
+    preset: PhaseRulesPreset = 'submissions',
+    sortOrder = 1,
+  ) => {
+    const created = await setup.adminCaller.decision.createPhase({
+      instanceId: setup.phase.processInstanceId,
+      name: preset,
+      sortOrder,
+      data: { rules: getPresetRules(preset) },
+    });
+    setup.trackProfileForCleanup(created.profileId);
+    return created;
+  };
 
   const accounts = new TestProfileUserDataManager(task.id, onTestFinished);
   const createAccount = async () => {
@@ -34,7 +42,7 @@ export async function setupInviteePhase(
     return account;
   };
 
-  return { ...setup, decisionProfileId, createAccount };
+  return { ...setup, addPhase, createAccount };
 }
 
 /** A member's roles and direct permissions (zone name → bits) on a profile. */
@@ -79,6 +87,18 @@ export const loadPendingDecisionInvites = async ({
       acceptedOn: { isNull: true },
     },
   });
+
+/** The one pending decision invite of the person. Throws when there is none. */
+export const loadPendingDecisionInvite = async (person: {
+  decisionProfileId: string;
+  email: string;
+}) => {
+  const [invite] = await loadPendingDecisionInvites(person);
+  if (!invite) {
+    throw new Error('Expected a pending decision invite');
+  }
+  return invite;
+};
 
 /** What declining or deleting the invite leaves: no pending decision invite. */
 export const deletePendingDecisionInvites = async ({

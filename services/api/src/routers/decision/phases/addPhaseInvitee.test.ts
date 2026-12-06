@@ -1,5 +1,4 @@
 import { Channels } from '@op/common';
-import { getPresetRules } from '@op/common/client';
 import { event } from '@op/events';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -37,20 +36,9 @@ describe.concurrent('addPhaseInvitee', () => {
     task,
     onTestFinished,
   }) => {
-    const {
-      phase,
-      adminCaller,
-      decisionProfileId,
-      trackProfileForCleanup,
-      createAccount,
-    } = await setupInviteePhase(task, onTestFinished);
-    const otherPhase = await adminCaller.decision.createPhase({
-      instanceId: phase.processInstanceId,
-      name: 'Collect',
-      sortOrder: 1,
-      data: { rules: getPresetRules('submissions') },
-    });
-    trackProfileForCleanup(otherPhase.profileId);
+    const { phase, adminCaller, decisionProfileId, addPhase, createAccount } =
+      await setupInviteePhase(task, onTestFinished);
+    const otherPhase = await addPhase();
     const account = await createAccount();
 
     const invitees = await Promise.all(

@@ -1,5 +1,4 @@
 import { Channels, decisionPermission } from '@op/common';
-import { getPresetRules } from '@op/common/client';
 import { permission } from 'access-zones';
 import { describe, expect, it } from 'vitest';
 
@@ -21,16 +20,10 @@ describe.concurrent('copyPhaseInvitees', () => {
       adminEmail,
       adminCaller,
       decisionProfileId,
-      trackProfileForCleanup,
+      addPhase,
       createAccount,
     } = await setupInviteePhase(task, onTestFinished, 'voting');
-    const target = await adminCaller.decision.createPhase({
-      instanceId: source.processInstanceId,
-      name: 'Collect',
-      sortOrder: 1,
-      data: { rules: getPresetRules('submissions') },
-    });
-    trackProfileForCleanup(target.profileId);
+    const target = await addPhase();
 
     const onBoth = await createAccount();
     const onSourceOnly = await createAccount();
@@ -96,16 +89,10 @@ describe.concurrent('copyPhaseInvitees', () => {
       phase: source,
       adminCaller,
       decisionProfileId,
-      trackProfileForCleanup,
+      addPhase,
       createAccount,
     } = await setupInviteePhase(task, onTestFinished);
-    const target = await adminCaller.decision.createPhase({
-      instanceId: source.processInstanceId,
-      name: 'Collect',
-      sortOrder: 1,
-      data: { rules: getPresetRules('submissions') },
-    });
-    trackProfileForCleanup(target.profileId);
+    const target = await addPhase();
 
     const onBoth = await createAccount();
     const onSourceOnly = await createAccount();
@@ -162,16 +149,10 @@ describe.concurrent('copyPhaseInvitees', () => {
       adminEmail,
       adminCaller,
       decisionProfileId,
-      trackProfileForCleanup,
+      addPhase,
       createAccount,
     } = await setupInviteePhase(task, onTestFinished);
-    const target = await adminCaller.decision.createPhase({
-      instanceId: source.processInstanceId,
-      name: 'Collect',
-      sortOrder: 1,
-      data: { rules: getPresetRules('submissions') },
-    });
-    trackProfileForCleanup(target.profileId);
+    const target = await addPhase();
     const account = await createAccount();
     await adminCaller.decision.addPhaseInvitee({
       phaseId: source.id,

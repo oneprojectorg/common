@@ -4,12 +4,15 @@ import {
   asc,
   db,
   eq,
+  inArray,
   isNotNull,
+  notExists,
   sql,
 } from '@op/db/client';
 import {
-  ProcessStatus,
   objectsInStorage,
+  processInstances,
+  processPhases,
   profileInvites,
   profileUsers,
   profiles,
@@ -18,9 +21,9 @@ import {
 import type { User } from '@op/supabase/lib';
 import { alias } from 'drizzle-orm/pg-core';
 
-import { NotFoundError, excludeGlobalUsers } from '../../utils';
+import { excludeGlobalUsers } from '../../utils';
 import type { ProfileUserPermissions } from '../access/schemas/profileUserPermissions';
-import { assertDecisionAdmin, toPhaseRowData } from './phaseHelpers';
+import { getPhaseAsDecisionAdmin } from './phaseHelpers';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
 import { getPhaseInviteePermissions } from './utils/phaseInviteePermissions';
 
@@ -48,30 +51,14 @@ export const assertPhaseInviteeAdmin = async ({
   user: User;
   phaseId: string;
 }): Promise<PhaseInviteeContext> => {
-  const phase = await db.query.processPhases.findFirst({
-    where: { id: phaseId },
-    columns: { profileId: true, processInstanceId: true, data: true },
-    with: { processInstance: { columns: { profileId: true, status: true } } },
-  });
-
-  if (!phase) {
-    throw new NotFoundError('Phase', phaseId);
-  }
-
-  const decisionProfileId = phase.processInstance.profileId;
-  // Legacy instances can lack a profile.
-  if (!decisionProfileId) {
-    throw new NotFoundError('Decision profile');
-  }
-
-  await assertDecisionAdmin({ user, decisionProfileId });
+  const phase = await getPhaseAsDecisionAdmin({ user, phaseId });
 
   return {
     phaseProfileId: phase.profileId,
-    decisionProfileId,
+    decisionProfileId: phase.decisionProfileId,
     processInstanceId: phase.processInstanceId,
-    isDraft: phase.processInstance.status === ProcessStatus.DRAFT,
-    permissions: getPhaseInviteePermissions(toPhaseRowData(phase.data)),
+    isDraft: phase.isDraft,
+    permissions: getPhaseInviteePermissions(phase.data),
   };
 };
 
@@ -90,6 +77,64 @@ export const lockPhaseInvitees = async ({
   await tx.execute(
     sql`SELECT pg_advisory_xact_lock(hashtext(${'phase_invitees:' + phaseProfileId}))`,
   );
+};
+
+/**
+ * The members of a phase's profile an invite list holds: an account with an
+ * email that is not a global sentinel user. For a query that joins `users` to
+ * `profileUsers`.
+ */
+export const isPhaseInviteeAccount = () =>
+  and(isNotNull(users.email), excludeGlobalUsers(profileUsers.authUserId));
+
+/**
+ * Takes a person who is not a member of the decision off every phase of it.
+ * Returns the phase profiles the person was removed from. Makes NO access
+ * check.
+ */
+export const removeNonMemberFromDecisionPhases = async ({
+  tx,
+  decisionProfileId,
+  authUserId,
+}: {
+  tx: TransactionType;
+  decisionProfileId: string;
+  authUserId: string;
+}): Promise<string[]> => {
+  const decisionMembers = alias(profileUsers, 'decision_members');
+
+  const removed = await tx
+    .delete(profileUsers)
+    .where(
+      and(
+        eq(profileUsers.authUserId, authUserId),
+        inArray(
+          profileUsers.profileId,
+          tx
+            .select({ profileId: processPhases.profileId })
+            .from(processPhases)
+            .innerJoin(
+              processInstances,
+              eq(processInstances.id, processPhases.processInstanceId),
+            )
+            .where(eq(processInstances.profileId, decisionProfileId)),
+        ),
+        notExists(
+          tx
+            .select({ id: decisionMembers.id })
+            .from(decisionMembers)
+            .where(
+              and(
+                eq(decisionMembers.profileId, decisionProfileId),
+                eq(decisionMembers.authUserId, authUserId),
+              ),
+            ),
+        ),
+      ),
+    )
+    .returning({ profileId: profileUsers.profileId });
+
+  return removed.map((row) => row.profileId);
 };
 
 /**
@@ -156,8 +201,7 @@ export const readPhaseInvitees = async ({
     .where(
       and(
         eq(profileUsers.profileId, phaseProfileId),
-        isNotNull(users.email),
-        excludeGlobalUsers(profileUsers.authUserId),
+        isPhaseInviteeAccount(),
         profileUserId !== undefined
           ? eq(profileUsers.id, profileUserId)
           : undefined,

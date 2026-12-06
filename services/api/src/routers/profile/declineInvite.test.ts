@@ -1,5 +1,4 @@
 import { Channels } from '@op/common';
-import { getPresetRules } from '@op/common/client';
 import {
   TestDecisionsDataManager,
   TestProfileUserDataManager,
@@ -12,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import {
   deletePendingDecisionInvites,
   loadMemberGrants,
+  loadPendingDecisionInvite,
   loadPendingDecisionInvites,
   setupInviteePhase,
 } from '../../test/helpers/phaseInviteeTestUtils';
@@ -294,20 +294,9 @@ describe.concurrent('profile.declineInvite on a decision', () => {
     task,
     onTestFinished,
   }) => {
-    const {
-      phase,
-      adminCaller,
-      decisionProfileId,
-      trackProfileForCleanup,
-      createAccount,
-    } = await setupInviteePhase(task, onTestFinished);
-    const secondPhase = await adminCaller.decision.createPhase({
-      instanceId: phase.processInstanceId,
-      name: 'Collect',
-      sortOrder: 1,
-      data: { rules: getPresetRules('submissions') },
-    });
-    trackProfileForCleanup(secondPhase.profileId);
+    const { phase, adminCaller, decisionProfileId, addPhase, createAccount } =
+      await setupInviteePhase(task, onTestFinished);
+    const secondPhase = await addPhase();
     const other = await setupInviteePhase(
       { id: `${task.id}-other` },
       onTestFinished,
@@ -329,13 +318,10 @@ describe.concurrent('profile.declineInvite on a decision', () => {
       phaseId: other.phase.id,
       email: account.email,
     });
-    const [invite] = await loadPendingDecisionInvites({
+    const invite = await loadPendingDecisionInvite({
       decisionProfileId,
       email: account.email,
     });
-    if (!invite) {
-      throw new Error('Expected a pending decision invite');
-    }
     const loadPhaseGrants = (profileId: string) =>
       loadMemberGrants({ profileId, authUserId: account.authUserId });
     const { caller, mutationChannels } = await createChannelRecordingCaller(
@@ -374,13 +360,10 @@ describe.concurrent('profile.declineInvite on a decision', () => {
       phaseId: phase.id,
       email: account.email,
     });
-    const [invite] = await loadPendingDecisionInvites({
+    const invite = await loadPendingDecisionInvite({
       decisionProfileId,
       email: account.email,
     });
-    if (!invite) {
-      throw new Error('Expected a pending decision invite');
-    }
     const { caller } = await createChannelRecordingCaller(account.email);
     await caller.profile.acceptInvite({ inviteId: invite.id });
 
@@ -413,13 +396,10 @@ describe.concurrent('profile.declineInvite on a decision', () => {
       phaseId: phase.id,
       email: account.email,
     });
-    const [invite] = await loadPendingDecisionInvites({
+    const invite = await loadPendingDecisionInvite({
       decisionProfileId,
       email: account.email,
     });
-    if (!invite) {
-      throw new Error('Expected a pending decision invite');
-    }
     const [{ caller: acceptCaller }, { caller: declineCaller }] =
       await Promise.all([
         createChannelRecordingCaller(account.email),

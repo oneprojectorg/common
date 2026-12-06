@@ -20,7 +20,7 @@ import type { PhaseInvitee } from './schemas/phaseInvitees';
 
 /**
  * Invites a person to a phase: makes them a member of the phase's profile with
- * the permissions the phase's kind gives, and invites them to the decision
+ * the permissions the rules of the phase give, and invites them to the decision
  * with read-only access unless they are a member or already invited. Adding a
  * person who is already on the phase re-applies the permissions.
  *

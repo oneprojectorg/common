@@ -38,18 +38,18 @@ describe('getPhaseInviteePermissions', () => {
   });
 
   it('grants every action the rules turn on, and read with any of them', () => {
-    const ACTIONS = [
+    const ACTIONS: {
+      turnOn: PhaseRules;
+      bit: keyof typeof decisionPermission;
+    }[] = [
       { turnOn: { proposals: { submit: true } }, bit: 'SUBMIT_PROPOSALS' },
       { turnOn: { proposals: { develop: true } }, bit: 'DEVELOP_PROPOSALS' },
       { turnOn: { reviews: { submit: true } }, bit: 'REVIEW' },
       { turnOn: { voting: { submit: true } }, bit: 'VOTE' },
-    ] as const satisfies readonly {
-      turnOn: PhaseRules;
-      bit: keyof typeof decisionPermission;
-    }[];
+    ];
 
     fc.assert(
-      fc.property(fc.subarray([...ACTIONS]), (turnedOn) => {
+      fc.property(fc.subarray(ACTIONS), (turnedOn) => {
         const rules: PhaseRules = {};
         for (const { turnOn } of turnedOn) {
           rules.proposals = { ...rules.proposals, ...turnOn.proposals };
@@ -58,7 +58,7 @@ describe('getPhaseInviteePermissions', () => {
         }
 
         expect(getPhaseInviteePermissions({ rules })).toEqual({
-          decisions: turnedOn.reduce(
+          decisions: turnedOn.reduce<number>(
             (bits, { bit }) => bits | decisionPermission[bit],
             permission.READ,
           ),

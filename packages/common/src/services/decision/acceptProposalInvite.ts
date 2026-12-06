@@ -1,5 +1,5 @@
-import { and, db, inArray, isNull } from '@op/db/client';
-import { profileInvites, profileUsers } from '@op/db/schema';
+import { db } from '@op/db/client';
+import { profileUsers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import {
@@ -10,6 +10,7 @@ import {
 } from '../../utils/error';
 import { invalidateProfileUserAccessCache } from '../access';
 import { assertGlobalRole } from '../assert';
+import { claimPendingInvites } from '../profile/claimPendingInvites';
 import { grantInviteAccess } from '../profile/grantInviteAccess';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 
@@ -110,25 +111,13 @@ export const acceptProposalInvite = async ({
       email,
     };
 
-    // The invite rows are the lock shared with declineProfileInvite: claiming
-    // them first makes a concurrent decline fail, or fails here when it won.
-    const inviteIds = pendingDecisionInvite
-      ? [invite.id, pendingDecisionInvite.id]
-      : [invite.id];
-    const claimedInvites = await tx
-      .update(profileInvites)
-      .set({ acceptedOn: now })
-      .where(
-        and(
-          inArray(profileInvites.id, inviteIds),
-          isNull(profileInvites.acceptedOn),
-        ),
-      )
-      .returning({ id: profileInvites.id });
-
-    if (claimedInvites.length !== inviteIds.length) {
-      throw new ConflictError('This invite is no longer pending');
-    }
+    await claimPendingInvites({
+      tx,
+      inviteIds: pendingDecisionInvite
+        ? [invite.id, pendingDecisionInvite.id]
+        : [invite.id],
+      acceptedOn: now,
+    });
 
     // Insert new profileUsers
     const [proposalUser, decisionUser] = await Promise.all([

@@ -1,11 +1,11 @@
 import { Channels } from '@op/common';
-import { getPresetRules } from '@op/common/client';
 import { ProcessStatus } from '@op/db/schema';
 import { event } from '@op/events';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   deletePendingDecisionInvites,
+  loadPendingDecisionInvite,
   loadPendingDecisionInvites,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
@@ -25,13 +25,10 @@ describe.concurrent('resendPhaseInvite', () => {
       phaseId: phase.id,
       email: account.email,
     });
-    const [invite] = await loadPendingDecisionInvites({
+    const invite = await loadPendingDecisionInvite({
       decisionProfileId,
       email: account.email,
     });
-    if (!invite) {
-      throw new Error('Expected a pending decision invite');
-    }
 
     // A draft sends its invites on publish, so there is nothing to resend.
     await expect(
@@ -179,15 +176,9 @@ describe.concurrent('resendPhaseInvite', () => {
     task,
     onTestFinished,
   }) => {
-    const { phase, adminCaller, trackProfileForCleanup, createAccount } =
+    const { phase, adminCaller, addPhase, createAccount } =
       await setupInviteePhase(task, onTestFinished);
-    const otherPhase = await adminCaller.decision.createPhase({
-      instanceId: phase.processInstanceId,
-      name: 'Collect',
-      sortOrder: 1,
-      data: { rules: getPresetRules('submissions') },
-    });
-    trackProfileForCleanup(otherPhase.profileId);
+    const otherPhase = await addPhase();
     const otherPhaseInvitee = await adminCaller.decision.addPhaseInvitee({
       phaseId: otherPhase.id,
       email: (await createAccount()).email,

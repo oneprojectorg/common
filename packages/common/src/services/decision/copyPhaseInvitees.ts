@@ -1,13 +1,17 @@
-import { and, db, eq, exists, isNotNull, sql } from '@op/db/client';
+import { and, db, eq, exists, sql } from '@op/db/client';
 import { profileUsers, users } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { alias } from 'drizzle-orm/pg-core';
 
-import { NotFoundError, excludeGlobalUsers } from '../../utils';
+import { NotFoundError } from '../../utils';
 import { invalidateProfileUserAccessCache } from '../access';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 import { ensureReadOnlyDecisionInvites } from './decisionInvites';
-import { assertPhaseInviteeAdmin, lockPhaseInvitees } from './phaseInvitees';
+import {
+  assertPhaseInviteeAdmin,
+  isPhaseInviteeAccount,
+  lockPhaseInvitees,
+} from './phaseInvitees';
 
 /**
  * Adds every invitee of another phase of the same decision to this phase,
@@ -63,7 +67,8 @@ export const copyPhaseInvitees = async ({
     const sourceMembers = await tx
       .select({
         authUserId: profileUsers.authUserId,
-        email: users.email,
+        // Not null: the WHERE keeps only accounts with an email.
+        email: sql<string>`${users.email}`,
         name: users.name,
         isOnTarget: sql<boolean>`${exists(
           tx
@@ -82,16 +87,11 @@ export const copyPhaseInvitees = async ({
       .where(
         and(
           eq(profileUsers.profileId, source.profileId),
-          // The invitee list shows no account without an email, and no
-          // global sentinel user.
-          isNotNull(users.email),
-          excludeGlobalUsers(profileUsers.authUserId),
+          isPhaseInviteeAccount(),
         ),
       );
 
-    const sourceEmails = sourceMembers.flatMap(({ email }) =>
-      email ? [email.toLowerCase()] : [],
-    );
+    const sourceEmails = sourceMembers.map(({ email }) => email.toLowerCase());
     const missing = sourceMembers
       .filter((member) => !member.isOnTarget)
       .map(({ authUserId, email, name }) => ({
