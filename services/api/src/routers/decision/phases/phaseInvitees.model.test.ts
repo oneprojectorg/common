@@ -323,6 +323,7 @@ describe('phase invitees, against a model', () => {
             }
           },
         ),
+        // A run takes about half a second, so 40 keep the test near 20 s.
         { numRuns: 40, examples: PINNED_ORDERS },
       );
     },

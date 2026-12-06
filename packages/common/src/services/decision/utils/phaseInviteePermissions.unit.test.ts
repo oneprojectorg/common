@@ -48,23 +48,25 @@ describe('getPhaseInviteePermissions', () => {
       { turnOn: { voting: { submit: true } }, bit: 'VOTE' },
     ];
 
-    fc.assert(
-      fc.property(fc.subarray(ACTIONS), (turnedOn) => {
-        const rules: PhaseRules = {};
-        for (const { turnOn } of turnedOn) {
-          rules.proposals = { ...rules.proposals, ...turnOn.proposals };
-          rules.reviews = { ...rules.reviews, ...turnOn.reviews };
-          rules.voting = { ...rules.voting, ...turnOn.voting };
-        }
+    // Sixteen combinations: each one is checked, none is sampled.
+    for (let chosen = 0; chosen < 2 ** ACTIONS.length; chosen++) {
+      const turnedOn = ACTIONS.filter(
+        (_, index) => (chosen & (1 << index)) !== 0,
+      );
+      const rules: PhaseRules = {};
+      for (const { turnOn } of turnedOn) {
+        rules.proposals = { ...rules.proposals, ...turnOn.proposals };
+        rules.reviews = { ...rules.reviews, ...turnOn.reviews };
+        rules.voting = { ...rules.voting, ...turnOn.voting };
+      }
 
-        expect(getPhaseInviteePermissions({ rules })).toEqual({
-          decisions: turnedOn.reduce<number>(
-            (bits, { bit }) => bits | decisionPermission[bit],
-            permission.READ,
-          ),
-        });
-      }),
-    );
+      expect(getPhaseInviteePermissions({ rules })).toEqual({
+        decisions: turnedOn.reduce<number>(
+          (bits, { bit }) => bits | decisionPermission[bit],
+          permission.READ,
+        ),
+      });
+    }
   });
 
   it('grants read and nothing but phase actions, on the decisions zone only, whatever the rules', () => {
@@ -98,6 +100,8 @@ describe('getPhaseInviteePermissions', () => {
           permission.READ,
         );
       }),
+      // The rules take a few thousand shapes, and a run costs microseconds.
+      { numRuns: 1000 },
     );
   });
 });
