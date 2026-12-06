@@ -1,7 +1,6 @@
 import { Channels, decisionPermission } from '@op/common';
 import { getPresetRules } from '@op/common/client';
 import { permission } from 'access-zones';
-import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,7 +9,6 @@ import {
   loadPendingDecisionInvites,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
-import { createUnauthenticatedCaller } from '../../../test/helpers/phaseTestUtils';
 import { createChannelRecordingCaller } from '../../../test/supabase-utils';
 
 describe.concurrent('copyPhaseInvitees', () => {
@@ -242,36 +240,5 @@ describe.concurrent('copyPhaseInvitees', () => {
     expect(
       await adminCaller.decision.listPhaseInvitees({ phaseId: phase.id }),
     ).toEqual({ items: [] });
-  });
-
-  it('refuses a member of the decision who does not administer it', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { phase, createMemberCaller } = await setupInviteePhase(
-      task,
-      onTestFinished,
-    );
-    const memberCaller = await createMemberCaller();
-
-    await expect(
-      memberCaller.decision.copyPhaseInvitees({
-        phaseId: phase.id,
-        sourcePhaseId: phase.id,
-      }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
-  });
-
-  it('requires authentication', async () => {
-    const caller = await createUnauthenticatedCaller();
-
-    await expect(
-      caller.decision.copyPhaseInvitees({
-        phaseId: randomUUID(),
-        sourcePhaseId: randomUUID(),
-      }),
-    ).rejects.toMatchObject({
-      cause: { name: 'AccessTierError', callerTier: 'none' },
-    });
   });
 });

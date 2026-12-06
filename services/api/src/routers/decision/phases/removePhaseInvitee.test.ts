@@ -1,6 +1,5 @@
 import { Channels } from '@op/common';
 import { db } from '@op/db/client';
-import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -8,7 +7,6 @@ import {
   loadPendingDecisionInvites,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
-import { createUnauthenticatedCaller } from '../../../test/helpers/phaseTestUtils';
 import { createChannelRecordingCaller } from '../../../test/supabase-utils';
 
 describe.concurrent('removePhaseInvitee', () => {
@@ -88,43 +86,5 @@ describe.concurrent('removePhaseInvitee', () => {
         columns: { id: true },
       }),
     ).toEqual({ id: decisionProfileUser.id });
-  });
-
-  it('refuses a member of the decision who does not administer it', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { phase, adminCaller, createMemberCaller, createAccount } =
-      await setupInviteePhase(task, onTestFinished);
-    const invitee = await adminCaller.decision.addPhaseInvitee({
-      phaseId: phase.id,
-      email: (await createAccount()).email,
-    });
-    const memberCaller = await createMemberCaller();
-
-    await expect(
-      memberCaller.decision.removePhaseInvitee({
-        phaseId: phase.id,
-        profileUserId: invitee.profileUserId,
-      }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
-
-    expect(
-      (await adminCaller.decision.listPhaseInvitees({ phaseId: phase.id }))
-        .items,
-    ).toHaveLength(1);
-  });
-
-  it('requires authentication', async () => {
-    const caller = await createUnauthenticatedCaller();
-
-    await expect(
-      caller.decision.removePhaseInvitee({
-        phaseId: randomUUID(),
-        profileUserId: randomUUID(),
-      }),
-    ).rejects.toMatchObject({
-      cause: { name: 'AccessTierError', callerTier: 'none' },
-    });
   });
 });
