@@ -88,6 +88,7 @@
     "@types/json-schema": "^7.0.15",
     "@vitest/coverage-istanbul": "catalog:",
     "csv-parse": "^7.0.2",
+    "fast-check": "^4.11.0",
     "vitest": "catalog:"
   }
 }

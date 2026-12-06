@@ -1,4 +1,9 @@
-import { checkPermission, collapseRoles } from 'access-zones';
+import {
+  type NormalizedRole,
+  checkPermission,
+  collapseRoles,
+} from 'access-zones';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -187,27 +192,51 @@ describe('getNormalizedRoles', () => {
 });
 
 describe('getNormalizedDirectPermissions', () => {
-  const directRow = (zoneName: string, permission: number) => ({
-    permission,
-    accessZone: { name: zoneName },
-  });
+  const zoneName = fc.constantFrom('profile', 'decisions', 'admin');
+  const bitfield = fc.integer({ min: 0, max: 2 ** 31 - 1 });
+  const directRows = fc.array(
+    fc.record({
+      permission: bitfield,
+      accessZone: fc.record({ name: zoneName }),
+    }),
+  );
+  const roles = fc.array(
+    fc.record({
+      id: fc.uuid(),
+      name: fc.string(),
+      access: fc.dictionary(zoneName, bitfield),
+    }),
+  );
 
-  it('returns no entry when the member has no direct rows', () => {
-    expect(getNormalizedDirectPermissions([])).toEqual([]);
-  });
+  /** The bits a member holds per zone: the union over every role and row. */
+  const unionOfBits = (
+    memberRoles: NormalizedRole[],
+    rows: Array<{ permission: number; accessZone: { name: string } }>,
+  ): Record<string, number> => {
+    const bits: Record<string, number> = {};
+    for (const role of memberRoles) {
+      for (const [zone, permission] of Object.entries(role.access)) {
+        bits[zone] = (bits[zone] ?? 0) | permission;
+      }
+    }
+    for (const row of rows) {
+      bits[row.accessZone.name] =
+        (bits[row.accessZone.name] ?? 0) | row.permission;
+    }
+    return bits;
+  };
 
-  it('returns no entry when every direct row grants no bit', () => {
-    expect(getNormalizedDirectPermissions([directRow('decisions', 0)])).toEqual(
-      [],
+  const withoutEmptyZones = (bits: Record<string, number>) =>
+    Object.fromEntries(
+      Object.entries(bits).filter(([, permission]) => permission !== 0),
     );
-  });
 
   it('folds rows for several zones into one entry that is not a role', () => {
     expect(
       getNormalizedDirectPermissions([
-        directRow('decisions', 64),
-        directRow('profile', 2),
-        directRow('admin', 0),
+        { permission: 64, accessZone: { name: 'decisions' } },
+        { permission: 2, accessZone: { name: 'profile' } },
+        { permission: 0, accessZone: { name: 'admin' } },
       ]),
     ).toEqual([
       {
@@ -218,37 +247,69 @@ describe('getNormalizedDirectPermissions', () => {
     ]);
   });
 
-  it('unions the direct bits with the bits of the roles for each zone', () => {
-    const roles = [
-      ...getNormalizedRoles([
-        {
-          accessRole: {
-            id: 'role-1',
-            name: 'Member',
-            zonePermissions: [
-              {
-                accessRoleId: 'role-1',
-                accessZoneId: 'zoneA',
-                permission: 0b0110,
-                profileId: null,
-                accessZone: { id: 'zoneA', name: 'decisions' },
-              },
-            ],
-          },
-        },
-      ]),
-      ...getNormalizedDirectPermissions([
-        directRow('decisions', 0b1000100),
-        directRow('profile', 0b0010),
-      ]),
-    ];
+  it('returns one entry holding the union of the bits per zone, and none when no row grants a bit', () => {
+    fc.assert(
+      fc.property(directRows, (rows) => {
+        const granted = withoutEmptyZones(unionOfBits([], rows));
+        const entries = getNormalizedDirectPermissions(rows);
 
-    expect(collapseRoles(roles)).toEqual({
-      decisions: 0b1000110,
-      profile: 0b0010,
-    });
-    expect(checkPermission({ decisions: 0b1000000 }, roles)).toBe(true);
-    expect(checkPermission({ decisions: 0b0010 }, roles)).toBe(true);
-    expect(checkPermission({ decisions: 0b0001 }, roles)).toBe(false);
+        expect(entries).toHaveLength(Object.keys(granted).length > 0 ? 1 : 0);
+        expect(
+          entries.every(({ id }) => id === DIRECT_PERMISSIONS_ROLE_ID),
+        ).toBe(true);
+        expect(collapseRoles(entries)).toEqual(granted);
+      }),
+    );
+  });
+
+  it('lets a member do exactly what the bits of their roles and direct rows cover', () => {
+    fc.assert(
+      fc.property(
+        roles,
+        directRows,
+        fc.dictionary(zoneName, bitfield),
+        (memberRoles, rows, needed) => {
+          const held = unionOfBits(memberRoles, rows);
+          const isCovered = Object.entries(needed).every(
+            ([zone, bits]) => ((held[zone] ?? 0) & bits) === bits,
+          );
+
+          expect(
+            checkPermission(needed, [
+              ...memberRoles,
+              ...getNormalizedDirectPermissions(rows),
+            ]),
+          ).toBe(isCovered);
+        },
+      ),
+    );
+  });
+
+  it('never takes away what the roles of the member grant', () => {
+    fc.assert(
+      fc.property(
+        roles,
+        directRows,
+        fc.dictionary(zoneName, bitfield),
+        (memberRoles, rows, mask) => {
+          // Any subset of the role bits passes before the direct rows are added.
+          const roleBits = unionOfBits(memberRoles, []);
+          const needed = Object.fromEntries(
+            Object.entries(roleBits).map(([zone, bits]) => [
+              zone,
+              bits & (mask[zone] ?? bits),
+            ]),
+          );
+
+          expect(checkPermission(needed, memberRoles)).toBe(true);
+          expect(
+            checkPermission(needed, [
+              ...memberRoles,
+              ...getNormalizedDirectPermissions(rows),
+            ]),
+          ).toBe(true);
+        },
+      ),
+    );
   });
 });
