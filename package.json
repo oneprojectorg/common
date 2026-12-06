@@ -10,6 +10,7 @@
     "check": "pnpm check-migrations",
     "check-migrations": "tsx scripts/migrationsCheck.ts",
     "sms:client": "tsx scripts/sms-client.ts",
+    "sms:swarm": "tsx scripts/sms-swarm.ts",
     "clean": "find . \\( -name \"node_modules\" -o -name \"build\" -o -name \"dist\" -o -name \".next\" -o -name \".turbo\" \\)  -type d -prune -exec rm -rf '{}' +",
     "clean:next": "find . \\( -name \".next\" \\)  -type d -prune -exec rm -rf '{}' +",
     "cloc": "pnpx cloc . --exclude-ext=yaml,svg,json,md,txt,mdx --exclude-dir=.turbo,.next,node_modules,.storybook,.git,.vscode  --vcs=git",
