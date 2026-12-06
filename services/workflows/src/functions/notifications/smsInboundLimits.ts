@@ -1,4 +1,4 @@
-import { SMS_RATE_LIMIT_PER_NUMBER } from '@op/core/sms';
+import { SMS_PIPELINE_RATE_LIMIT_PER_NUMBER } from '@op/core/sms';
 
 // The Inngest spelling of SMS_RATE_LIMIT_WINDOW_SECONDS.
 const SMS_RATE_LIMIT_PERIOD = '1h';
@@ -13,7 +13,7 @@ const SMS_THROTTLE_BURST = 10;
 export const smsNumberRateLimit = (numberKey: string) =>
   ({
     key: numberKey,
-    limit: SMS_RATE_LIMIT_PER_NUMBER,
+    limit: SMS_PIPELINE_RATE_LIMIT_PER_NUMBER,
     period: SMS_RATE_LIMIT_PERIOD,
   }) as const;
 
