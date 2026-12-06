@@ -191,7 +191,12 @@ describe('getNormalizedRoles', () => {
 
 describe('getNormalizedDirectPermissions', () => {
   const zoneName = fc.constantFrom('profile', 'decisions', 'admin');
-  const bitfield = fc.integer({ min: 0, max: 2 ** 31 - 1 });
+  // Zero one time in five: a row or a zone that grants no bit is its own case,
+  // and a plain integer is almost never 0.
+  const bitfield = fc.oneof(
+    { weight: 1, arbitrary: fc.constant(0) },
+    { weight: 4, arbitrary: fc.integer({ min: 0, max: 0x7fff_ffff }) },
+  );
   const directRows = fc.array(
     fc.record({
       permission: bitfield,
@@ -250,6 +255,8 @@ describe('getNormalizedDirectPermissions', () => {
         expect(entries.every((entry) => !('id' in entry))).toBe(true);
         expect(collapseRoles(entries)).toEqual(granted);
       }),
+      // Rows that all grant nothing come up in about 1 run in 40.
+      { numRuns: 300 },
     );
   });
 

@@ -253,7 +253,8 @@ describe.concurrent('direct permissions', () => {
           );
         },
       ),
-      { numRuns: 15 },
+      // A run takes under 20 ms.
+      { numRuns: 100 },
     );
   });
 });
