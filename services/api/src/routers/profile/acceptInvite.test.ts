@@ -87,7 +87,7 @@ describe.concurrent('profile.acceptInvite', () => {
     expect(updatedInvite?.acceptedOn).not.toBeNull();
   });
 
-  it('makes the invitee of an invite without a role a member who holds exactly the bits the invite names', async ({
+  it('makes the invitee of an invite without a role a member who holds exactly the bits the invite names, and none when it names none', async ({
     task,
     onTestFinished,
   }) => {
@@ -98,68 +98,76 @@ describe.concurrent('profile.acceptInvite', () => {
     const zoneName = fc.constantFrom('profile', 'decisions', 'admin');
     const bits = fc.integer({ min: 0, max: 0b11_1111_1111 });
     const permissions = fc.dictionary(zoneName, bits);
+    // An invite may carry no permissions at all.
+    const invitePermissions = fc.option(permissions, { nil: null });
 
     await fc.assert(
-      fc.asyncProperty(permissions, permissions, async (granted, needed) => {
-        const invitee = await testData.createStandaloneUser();
-        testData.trackProfileInvite(invitee.email, profile.id);
+      fc.asyncProperty(
+        invitePermissions,
+        permissions,
+        async (named, needed) => {
+          const granted = named ?? {};
+          const invitee = await testData.createStandaloneUser();
+          testData.trackProfileInvite(invitee.email, profile.id);
 
-        const [invite] = await db
-          .insert(profileInvites)
-          .values({
-            email: invitee.email,
-            profileId: profile.id,
-            profileEntityType: EntityType.ORG,
-            accessRoleId: null,
-            metadata: { permissions: granted },
-            invitedBy: adminUser.userProfileId,
-          })
-          .returning();
-        if (!invite) {
-          throw new Error('Failed to create invite');
-        }
+          const [invite] = await db
+            .insert(profileInvites)
+            .values({
+              email: invitee.email,
+              profileId: profile.id,
+              profileEntityType: EntityType.ORG,
+              accessRoleId: null,
+              metadata: named && { permissions: named },
+              invitedBy: adminUser.userProfileId,
+            })
+            .returning();
+          if (!invite) {
+            throw new Error('Failed to create invite');
+          }
 
-        const { session } = await createIsolatedSession(invitee.email);
-        const caller = createCaller(
-          await createTestContextWithSession(session),
-        );
-        const member = await caller.acceptInvite({ inviteId: invite.id });
+          const { session } = await createIsolatedSession(invitee.email);
+          const caller = createCaller(
+            await createTestContextWithSession(session),
+          );
+          const member = await caller.acceptInvite({ inviteId: invite.id });
 
-        const stored = await db.query.profileUsers.findFirst({
-          where: { id: member.id },
-          with: {
-            roles: true,
-            zonePermissions: {
-              with: { accessZone: { columns: { name: true } } },
+          const stored = await db.query.profileUsers.findFirst({
+            where: { id: member.id },
+            with: {
+              roles: true,
+              zonePermissions: {
+                with: { accessZone: { columns: { name: true } } },
+              },
             },
-          },
-        });
-        expect(stored?.roles).toHaveLength(0);
-        expect(
-          Object.fromEntries(
-            (stored?.zonePermissions ?? []).map((row) => [
-              row.accessZone.name,
-              row.permission,
-            ]),
-          ),
-        ).toEqual(
-          Object.fromEntries(
-            Object.entries(granted).filter(([, held]) => held !== 0),
-          ),
-        );
+          });
+          expect(stored?.roles).toHaveLength(0);
+          expect(
+            Object.fromEntries(
+              (stored?.zonePermissions ?? []).map((row) => [
+                row.accessZone.name,
+                row.permission,
+              ]),
+            ),
+          ).toEqual(
+            Object.fromEntries(
+              Object.entries(granted).filter(([, held]) => held !== 0),
+            ),
+          );
 
-        // The member can do a thing exactly when the granted bits cover it.
-        const roles = await getProfileAccessRoles({
-          user: { id: invitee.authUserId },
-          profileId: profile.id,
-        });
-        expect(checkPermission(needed, roles)).toBe(
-          Object.entries(needed).every(
-            ([zone, wanted]) => ((granted[zone] ?? 0) & wanted) === wanted,
-          ),
-        );
-      }),
-      { numRuns: 8 },
+          // The member can do a thing exactly when the granted bits cover it.
+          const roles = await getProfileAccessRoles({
+            user: { id: invitee.authUserId },
+            profileId: profile.id,
+          });
+          expect(checkPermission(needed, roles)).toBe(
+            Object.entries(needed).every(
+              ([zone, wanted]) => ((granted[zone] ?? 0) & wanted) === wanted,
+            ),
+          );
+        },
+      ),
+      // The invite with no permissions runs first, every time.
+      { numRuns: 20, examples: [[null, { profile: 1 }]] },
     );
   });
 
