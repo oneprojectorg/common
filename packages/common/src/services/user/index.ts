@@ -265,16 +265,9 @@ export const getUserByAuthId = async ({
           ),
         ];
 
-        const userForTransformation: UserWithRoles = {
-          id: profileUser.id,
-          roles: normalizedRoles,
-        };
-
-        const globalPermissions = getGlobalPermissions(userForTransformation);
-
         return {
           ...profileUser,
-          permissions: globalPermissions,
+          permissions: getGlobalPermissions({ roles: normalizedRoles }),
         };
       },
     );

@@ -6,7 +6,7 @@ import {
 import { type RoleOrGrant, collapseRoles, permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError } from '../../utils';
-import { DIRECT_PERMISSIONS_ROLE_ID, getIndividualProfileId } from '../access';
+import { getIndividualProfileId } from '../access';
 import { assertProfileAccess } from '../assert';
 import { fromDecisionBitField } from './permissions';
 

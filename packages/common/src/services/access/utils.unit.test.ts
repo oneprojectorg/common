@@ -7,8 +7,6 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
-  DIRECT_PERMISSIONS_ROLE_ID,
-  DIRECT_PERMISSIONS_ROLE_NAME,
   getNormalizedDirectPermissions,
   getNormalizedRoles,
   pickEffectivePermissionRows,
@@ -231,20 +229,14 @@ describe('getNormalizedDirectPermissions', () => {
       Object.entries(bits).filter(([, permission]) => permission !== 0),
     );
 
-  it('folds rows for several zones into one entry that is not a role', () => {
+  it('folds rows for several zones into one grant with no id or name', () => {
     expect(
       getNormalizedDirectPermissions([
         { permission: 64, accessZone: { name: 'decisions' } },
         { permission: 2, accessZone: { name: 'profile' } },
         { permission: 0, accessZone: { name: 'admin' } },
       ]),
-    ).toEqual([
-      {
-        id: DIRECT_PERMISSIONS_ROLE_ID,
-        name: DIRECT_PERMISSIONS_ROLE_NAME,
-        access: { decisions: 64, profile: 2 },
-      },
-    ]);
+    ).toEqual([{ access: { decisions: 64, profile: 2 } }]);
   });
 
   it('returns one entry holding the union of the bits per zone, and none when no row grants a bit', () => {
@@ -254,9 +246,8 @@ describe('getNormalizedDirectPermissions', () => {
         const entries = getNormalizedDirectPermissions(rows);
 
         expect(entries).toHaveLength(Object.keys(granted).length > 0 ? 1 : 0);
-        expect(
-          entries.every(({ id }) => id === DIRECT_PERMISSIONS_ROLE_ID),
-        ).toBe(true);
+        // A grant, not a role: it carries no id and no name.
+        expect(entries.every((entry) => !('id' in entry))).toBe(true);
         expect(collapseRoles(entries)).toEqual(granted);
       }),
     );

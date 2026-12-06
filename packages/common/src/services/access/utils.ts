@@ -1,4 +1,4 @@
-import { NormalizedRole } from 'access-zones';
+import type { AccessGrant, NormalizedRole } from 'access-zones';
 
 // Manual type definitions to work around Zod 3->4 upgrade incompatibility
 type AccessZone = {
@@ -138,23 +138,16 @@ export const getNormalizedRoles = (
     };
   });
 
-/**
- * Id of the synthetic {@link NormalizedRole} that carries a member's direct
- * permissions. It is not an `access_roles.id` and never a UUID.
- */
-export const DIRECT_PERMISSIONS_ROLE_ID = 'direct-permissions';
-export const DIRECT_PERMISSIONS_ROLE_NAME = 'Direct permissions';
-
 type DirectZonePermission = {
   permission: number;
   accessZone: Pick<AccessZone, 'name'>;
 };
 
 /**
- * Normalizes the permissions granted to a profile member directly into at most
- * one extra `NormalizedRole`, so that `checkPermission` and `collapseRoles`
- * union them with the member's role bits. Returns no entry when no row grants a
- * bit.
+ * Folds the permissions granted to a profile member directly into at most one
+ * grant, so that `checkPermission` and `collapseRoles` union them with the
+ * member's role bits. A grant is not a role: it has no id and no name. Returns
+ * no entry when no row grants a bit.
  *
  * Direct rows have no `profileId` and always apply to the member's own
  * profile, so the per-profile override rules of
@@ -162,7 +155,7 @@ type DirectZonePermission = {
  */
 export const getNormalizedDirectPermissions = (
   zonePermissions: DirectZonePermission[],
-): NormalizedRole[] => {
+): AccessGrant[] => {
   const access: Record<string, number> = {};
 
   for (const zonePermission of zonePermissions) {
@@ -173,15 +166,5 @@ export const getNormalizedDirectPermissions = (
     access[zoneName] = (access[zoneName] ?? 0) | zonePermission.permission;
   }
 
-  if (Object.keys(access).length === 0) {
-    return [];
-  }
-
-  return [
-    {
-      id: DIRECT_PERMISSIONS_ROLE_ID,
-      name: DIRECT_PERMISSIONS_ROLE_NAME,
-      access,
-    },
-  ];
+  return Object.keys(access).length === 0 ? [] : [{ access }];
 };

@@ -3,6 +3,7 @@ import { db, eq } from '@op/db/client';
 import { organizations, users } from '@op/db/schema';
 import { logger } from '@op/logging';
 import type {
+  AccessGrant,
   AccessZonePermissionInput,
   NormalizedRole,
   RoleOrGrant,
@@ -32,7 +33,8 @@ export type OrgUserWithNormalizedRoles = OrganizationUserBase & {
 };
 
 export type ProfileUserWithNormalizedRoles = ProfileUserBase & {
-  roles: NormalizedRole[];
+  /** The member's roles, and a grant for permissions held directly. */
+  roles: RoleOrGrant[];
   profile: ProfileMinimal;
 };
 
@@ -61,14 +63,20 @@ const mergeGrantRows = <
   rows: TRow[],
   user?: AccessUser,
   profileId?: string,
-): { baseRow: TRow; normalizedRoles: NormalizedRole[] } => {
+): {
+  baseRow: TRow;
+  normalizedRoles: NormalizedRole[];
+  directGrants: AccessGrant[];
+} => {
   const ownRow = rows.find((row) => row.authUserId === user?.id);
   return {
     baseRow: ownRow ?? rows[0]!,
-    normalizedRoles: rows.flatMap((row) => [
-      ...getNormalizedRoles(row.roles, { profileId }),
-      ...getNormalizedDirectPermissions(row.zonePermissions ?? []),
-    ]),
+    normalizedRoles: rows.flatMap((row) =>
+      getNormalizedRoles(row.roles, { profileId }),
+    ),
+    directGrants: rows.flatMap((row) =>
+      getNormalizedDirectPermissions(row.zonePermissions ?? []),
+    ),
   };
 };
 
@@ -185,7 +193,7 @@ export const getProfileAccessUser = memoize(
         return undefined;
       }
 
-      const { baseRow, normalizedRoles } = mergeGrantRows(
+      const { baseRow, normalizedRoles, directGrants } = mergeGrantRows(
         profileUserRows,
         user,
         profileId,
@@ -199,7 +207,7 @@ export const getProfileAccessUser = memoize(
       return {
         ...profileUserWithoutRoles,
         profile: baseRow.profile,
-        roles: normalizedRoles,
+        roles: [...normalizedRoles, ...directGrants],
       };
     };
 
@@ -217,8 +225,8 @@ export const getProfileAccessUser = memoize(
 
 /**
  * The caller's effective roles on a profile (own grant ∪ public grant), without
- * the join-table identity row. Direct permissions arrive as one synthetic role
- * (see {@link getNormalizedDirectPermissions}). Empty when no grant matched —
+ * the join-table identity row. Direct permissions arrive as one grant with no
+ * id or name (see {@link getNormalizedDirectPermissions}). Empty when no grant matched —
  * so `roles.length > 0` means "has at least one effective role", slightly
  * tighter than the old presence check, which also held for a row with zero
  * effective roles.
