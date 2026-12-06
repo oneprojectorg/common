@@ -80,6 +80,11 @@ export const sanitizeEmbedHtml = (
     RETURN_DOM_FRAGMENT: true,
   });
 
+  // Markup DOMPurify cannot parse has no embed to offer.
+  if (!fragment) {
+    return null;
+  }
+
   // One embed: the card is a single box, so a second iframe would stack
   // inside it, overflow, and load for nothing.
   const embed = [...fragment.querySelectorAll('iframe')].find(
