@@ -31,11 +31,7 @@ import {
   submit,
   vote,
 } from './smsCommandHandlers';
-import {
-  SMS_THROTTLE_LIMIT,
-  SMS_THROTTLE_PERIOD,
-  smsNumberRateLimit,
-} from './smsInboundLimits';
+import { smsNumberRateLimit, smsNumberThrottle } from './smsInboundLimits';
 import {
   INVALID_PHONE_RESULT,
   SMS_UNAVAILABLE_RESULT,
@@ -49,10 +45,7 @@ export const handleSMSCommand = inngest.createFunction(
   {
     id: 'handleSMSCommand',
     rateLimit: smsNumberRateLimit('event.data.from'),
-    throttle: {
-      limit: SMS_THROTTLE_LIMIT,
-      period: SMS_THROTTLE_PERIOD,
-    },
+    throttle: smsNumberThrottle('event.data.from'),
     concurrency: { key: 'event.data.from', limit: 1 },
   },
   { event: smsInboundReceived.name },
