@@ -1917,6 +1917,7 @@ describe('ProcessAdminPhasePage', () => {
 
       requireGoal();
       fireEvent.click(updateButton());
+      expect(screen.getByRole('alertdialog')).toBeTruthy();
       query.currentStateId = 'vote';
       rerender(page('a1b2c3d4'));
 
@@ -1925,6 +1926,21 @@ describe('ProcessAdminPhasePage', () => {
       await waitFor(() => expect(document.activeElement).toBe(updateButton()));
       expect(updateButton().hasAttribute('disabled')).toBe(false);
       expect(updateButton().matches('[aria-disabled="true"]')).toBe(true);
+    });
+
+    it('closes the question once a refresh lands the same form change', async () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      const { rerender } = renderPage('a1b2c3d4');
+
+      requireGoal();
+      fireEvent.click(updateButton());
+      expect(screen.getByRole('alertdialog')).toBeTruthy();
+      query.phaseForm = { ...form, required: ['title', 'goal'] };
+      rerender(page('a1b2c3d4'));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(query.saves).toEqual([]);
     });
 
     it('keeps the edit unsaved and returns to Update on cancel', async () => {
@@ -1939,10 +1955,41 @@ describe('ProcessAdminPhasePage', () => {
       await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
       expect(query.saves).toEqual([]);
       await waitFor(() => expect(document.activeElement).toBe(updateButton()));
+      expect(screen.getByText('Unsaved changes')).toBeTruthy();
 
       fireEvent.click(updateButton());
       fireEvent.click(screen.getByRole('button', { name: 'Update form' }));
       expect(query.saves.map((call) => call.input)).toEqual([savedForm]);
+    });
+
+    it('keeps the edit unsaved and returns to Update on Escape', async () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      requireGoal();
+      fireEvent.click(updateButton());
+      fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(query.saves).toEqual([]);
+      await waitFor(() => expect(document.activeElement).toBe(updateButton()));
+      expect(screen.getByText('Unsaved changes')).toBeTruthy();
+    });
+
+    it('saves a rename made with the form change on confirm', () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      rename('Submissions', 'Applications');
+      requireGoal();
+      fireEvent.click(updateButton());
+      fireEvent.click(screen.getByRole('button', { name: 'Update form' }));
+
+      expect(query.saves.map((call) => call.input)).toEqual([
+        { ...savedForm, name: 'Applications' },
+      ]);
     });
 
     it('saves a draft decision without asking', () => {
