@@ -4107,6 +4107,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     expandField('Overall Recommendation');
     fireEvent.change(fieldName(), { target: { value: ' ' } });
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
+    expect(fieldName().getAttribute('placeholder')).toBeNull();
 
     fireEvent.change(fieldName(), { target: { value: 'Fund it?' } });
     fireEvent.click(saveButton());

@@ -307,7 +307,11 @@ export function PhaseRubricEditor({
                   onChange: (type) => changeType(criterion.id, type),
                 }
           }
-          namePlaceholder={getNamePlaceholder(criterion.criterionType)}
+          namePlaceholder={
+            isRecommendation
+              ? undefined
+              : getNamePlaceholder(criterion.criterionType)
+          }
           onLabelChange={(label) =>
             onChange((current) =>
               ensureOverallRecommendationLast(
