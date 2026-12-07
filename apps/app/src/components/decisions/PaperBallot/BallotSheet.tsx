@@ -84,14 +84,19 @@ export const BallotSheet = ({
         />
       ) : null}
 
+      {/* The box takes its edge from the sheet. A `dir="auto"` box would take it from its text. */}
       {categoryName === null ? null : (
-        <p className="ballot-sheet-overline" style={OVERLINE_STYLE} dir="auto">
-          {decisionName}
-        </p>
+        <div className="ballot-sheet-heading-line" style={OVERLINE_STYLE}>
+          <p className="ballot-sheet-overline" dir="auto">
+            {decisionName}
+          </p>
+        </div>
       )}
-      <h1 className="ballot-sheet-title" style={TITLE_STYLE} dir="auto">
-        {categoryName ?? decisionName}
-      </h1>
+      <div className="ballot-sheet-heading-line" style={TITLE_STYLE}>
+        <h1 className="ballot-sheet-title" dir="auto">
+          {categoryName ?? decisionName}
+        </h1>
+      </div>
 
       <div className="ballot-sheet-qr-code" style={QR_CODE_STYLE}>
         <QRCodeSVG
