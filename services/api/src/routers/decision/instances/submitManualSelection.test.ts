@@ -540,223 +540,225 @@ describe.concurrent('submitManualSelection', () => {
     }
   });
 
-  it.sequential('appends a new decision_process_results row when manual selection lands on the final phase', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    // submission carries an explicit pass-all pipeline so every submitted
-    // proposal flows into review's inbound attachment snapshot. review's
-    // zero-limit pipeline then strands all proposals, leaving 'final'
-    // awaiting manual selection.
-    const schemaWithZeroSelectingReview = {
-      ...schemaWithoutPipeline,
-      phases: [
-        {
-          id: 'submission',
-          name: 'Submission',
-          rules: {
-            advancement: { method: 'manual' as const, needsApproval: false },
+  it(
+    'appends a new decision_process_results row when manual selection lands on the final phase',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      // submission carries an explicit pass-all pipeline so every submitted
+      // proposal flows into review's inbound attachment snapshot. review's
+      // zero-limit pipeline then strands all proposals, leaving 'final'
+      // awaiting manual selection.
+      const schemaWithZeroSelectingReview = {
+        ...schemaWithoutPipeline,
+        phases: [
+          {
+            id: 'submission',
+            name: 'Submission',
+            rules: {
+              advancement: { method: 'manual' as const, needsApproval: false },
+            },
+            selectionPipeline: { version: '1.0.0', blocks: [] },
           },
-          selectionPipeline: { version: '1.0.0', blocks: [] },
-        },
-        {
-          id: 'review',
-          name: 'Review',
-          rules: { advancement: { method: 'manual' as const } },
-          selectionPipeline: {
-            version: '1.0.0',
-            blocks: [{ id: 'zero', type: 'limit', count: 0 }],
+          {
+            id: 'review',
+            name: 'Review',
+            rules: { advancement: { method: 'manual' as const } },
+            selectionPipeline: {
+              version: '1.0.0',
+              blocks: [{ id: 'zero', type: 'limit', count: 0 }],
+            },
           },
-        },
-        { id: 'final', name: 'Final', rules: {} },
-      ],
-    };
-    const { instanceId, userEmail, caller } = await seedInstance(
-      testData,
-      schemaWithZeroSelectingReview,
-    );
-
-    // Submit proposals sequentially, mirroring real users (one at a time).
-    // Concurrent Promise.all here was racy in CI: the helper's INSERT(DRAFT)
-    // and UPDATE(APPROVED) run in separate transactions, and overlapping
-    // checkouts could leave the sub→review pass-all read seeing only one.
-    const p1 = await testData.createProposal({
-      userEmail,
-      processInstanceId: instanceId,
-      proposalData: { title: `Proposal 1 ${task.id}` },
-      status: ProposalStatus.APPROVED,
-    });
-    const p2 = await testData.createProposal({
-      userEmail,
-      processInstanceId: instanceId,
-      proposalData: { title: `Proposal 2 ${task.id}` },
-      status: ProposalStatus.APPROVED,
-    });
-
-    // sub → review: the submission phase's pass-all pipeline attaches both
-    // proposals to the inbound transition snapshot.
-    await caller.decision.transitionFromPhase({ instanceId });
-
-    // review → final: review's limit:0 pipeline strands every proposal,
-    // leaving final awaiting manual selection. processResults fires via the
-    // post-advance hook, writing an initial row with selectedCount = 0.
-    await caller.decision.transitionFromPhase({ instanceId });
-
-    const initialResults = await db
-      .select()
-      .from(decisionProcessResults)
-      .where(eq(decisionProcessResults.processInstanceId, instanceId));
-    expect(initialResults).toHaveLength(1);
-    const initialResult = initialResults[0];
-    if (!initialResult) {
-      throw new Error('Expected an initial decision_process_results row');
-    }
-    expect(initialResult.selectedCount).toBe(0);
-
-    const mockSend = event.send as unknown as MockInstance;
-
-    const resultNotifications = {
-      selected: `Selected copy ${task.id}`,
-      notSelected: `Not selected copy ${task.id}`,
-    };
-
-    await caller.decision.submitManualSelection({
-      processInstanceId: instanceId,
-      proposalIds: [p1.id, p2.id],
-      resultNotifications,
-    });
-
-    const allResults = await db
-      .select()
-      .from(decisionProcessResults)
-      .where(eq(decisionProcessResults.processInstanceId, instanceId))
-      .orderBy(desc(decisionProcessResults.executedAt));
-    expect(allResults).toHaveLength(2);
-    const latestResult = allResults[0];
-    const earlierResult = allResults[1];
-    if (!latestResult || !earlierResult) {
-      throw new Error('Expected two decision_process_results rows');
-    }
-    expect(earlierResult.id).toBe(initialResult.id);
-    expect(earlierResult.selectedCount).toBe(0);
-    expect(latestResult.id).not.toBe(initialResult.id);
-    expect(latestResult.selectedCount).toBe(2);
-    expect(latestResult.success).toBe(true);
-
-    const selections = await db
-      .select({ proposalId: decisionProcessResultSelections.proposalId })
-      .from(decisionProcessResultSelections)
-      .where(
-        eq(decisionProcessResultSelections.processResultId, latestResult.id),
+          { id: 'final', name: 'Final', rules: {} },
+        ],
+      };
+      const { instanceId, userEmail, caller } = await seedInstance(
+        testData,
+        schemaWithZeroSelectingReview,
       );
-    expect(new Set(selections.map((s) => s.proposalId))).toEqual(
-      new Set([p1.id, p2.id]),
-    );
 
-    // Regression: processResults must not mutate proposals.status — the
-    // selections table is the source of truth for advancement.
-    const proposalRows = await db
-      .select({ id: proposals.id, status: proposals.status })
-      .from(proposals)
-      .where(inArray(proposals.id, [p1.id, p2.id]));
-    expect(proposalRows).toHaveLength(2);
-    for (const row of proposalRows) {
-      expect(row.status).toBe(ProposalStatus.APPROVED);
-    }
-
-    const [latestTransition] = await db
-      .select({
-        id: stateTransitionHistory.id,
-        transitionData: stateTransitionHistory.transitionData,
-      })
-      .from(stateTransitionHistory)
-      .where(eq(stateTransitionHistory.processInstanceId, instanceId))
-      .orderBy(desc(stateTransitionHistory.transitionedAt))
-      .limit(1);
-    expect(latestTransition?.transitionData).toMatchObject({
-      manualSelection: { resultNotifications },
-    });
-
-    // The announcement addresses both rows by id, and both ids resolve.
-    // Filtered by instance: the mock is shared across this concurrent file.
-    const notifiedCalls = mockSend.mock.calls.filter(
-      (call: unknown[]) =>
-        (call[0] as { name: string; data: { processInstanceId: string } })
-          .name === 'decision/results-notified' &&
-        (call[0] as { data: { processInstanceId: string } }).data
-          .processInstanceId === instanceId,
-    );
-    expect(notifiedCalls).toHaveLength(1);
-    expect(notifiedCalls[0]![0]).toMatchObject({
-      name: 'decision/results-notified',
-      data: {
+      // Submit proposals sequentially, mirroring real users (one at a time).
+      // Concurrent Promise.all here was racy in CI: the helper's INSERT(DRAFT)
+      // and UPDATE(APPROVED) run in separate transactions, and overlapping
+      // checkouts could leave the sub→review pass-all read seeing only one.
+      const p1 = await testData.createProposal({
+        userEmail,
         processInstanceId: instanceId,
-        processResultId: latestResult.id,
-        transitionHistoryId: latestTransition?.id,
-        previousPhaseId: 'review',
-      },
-    });
-  });
+        proposalData: { title: `Proposal 1 ${task.id}` },
+        status: ProposalStatus.APPROVED,
+      });
+      const p2 = await testData.createProposal({
+        userEmail,
+        processInstanceId: instanceId,
+        proposalData: { title: `Proposal 2 ${task.id}` },
+        status: ProposalStatus.APPROVED,
+      });
 
-  it.sequential('publishes without announcing when no author copy is composed', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { instanceId, userEmail, caller } = await seedInstance(testData);
+      // sub → review: the submission phase's pass-all pipeline attaches both
+      // proposals to the inbound transition snapshot.
+      await caller.decision.transitionFromPhase({ instanceId });
 
-    const proposal = await testData.createProposal({
-      userEmail,
-      processInstanceId: instanceId,
-      proposalData: { title: `Proposal ${task.id}` },
-      status: ProposalStatus.SUBMITTED,
-    });
+      // review → final: review's limit:0 pipeline strands every proposal,
+      // leaving final awaiting manual selection. processResults fires via the
+      // post-advance hook, writing an initial row with selectedCount = 0.
+      await caller.decision.transitionFromPhase({ instanceId });
 
-    await testData.advancePhase({
-      instanceId,
-      fromPhaseId: 'submission',
-      toPhaseId: 'review',
-    });
-    await db
-      .delete(decisionTransitionProposals)
-      .where(eq(decisionTransitionProposals.processInstanceId, instanceId));
-    await db
-      .update(stateTransitionHistory)
-      .set({ selectionConfirmedAt: null })
-      .where(eq(stateTransitionHistory.processInstanceId, instanceId));
+      const initialResults = await db
+        .select()
+        .from(decisionProcessResults)
+        .where(eq(decisionProcessResults.processInstanceId, instanceId));
+      expect(initialResults).toHaveLength(1);
+      const initialResult = initialResults[0];
+      if (!initialResult) {
+        throw new Error('Expected an initial decision_process_results row');
+      }
+      expect(initialResult.selectedCount).toBe(0);
 
-    const mockSend = event.send as unknown as MockInstance;
+      const mockSend = event.send as unknown as MockInstance;
 
-    // `review` is the last phase of the default schema, so this publishes
-    // results — the review-selection flow reaches the same code path without
-    // composing any copy, and must stay able to.
-    await caller.decision.submitManualSelection({
-      processInstanceId: instanceId,
-      proposalIds: [proposal.id],
-    });
+      const resultNotifications = {
+        selected: `Selected copy ${task.id}`,
+        notSelected: `Not selected copy ${task.id}`,
+      };
 
-    // Both halves of the name: it published...
-    const resultRows = await db
-      .select()
-      .from(decisionProcessResults)
-      .where(eq(decisionProcessResults.processInstanceId, instanceId));
-    expect(resultRows).toHaveLength(1);
-    expect(resultRows[0]?.selectedCount).toBe(1);
-    expect(resultRows[0]?.success).toBe(true);
+      await caller.decision.submitManualSelection({
+        processInstanceId: instanceId,
+        proposalIds: [p1.id, p2.id],
+        resultNotifications,
+      });
 
-    // ...and announced nothing. Filtered by instance, not cleared: the mock is
-    // shared across this concurrent file, so another test's event must not be
-    // able to falsify this and a `mockClear` here must not eat theirs.
-    const notifiedCalls = mockSend.mock.calls.filter(
-      (call: unknown[]) =>
-        (call[0] as { name: string; data: { processInstanceId: string } })
-          .name === 'decision/results-notified' &&
-        (call[0] as { data: { processInstanceId: string } }).data
-          .processInstanceId === instanceId,
-    );
-    expect(notifiedCalls).toHaveLength(0);
-  });
+      const allResults = await db
+        .select()
+        .from(decisionProcessResults)
+        .where(eq(decisionProcessResults.processInstanceId, instanceId))
+        .orderBy(desc(decisionProcessResults.executedAt));
+      expect(allResults).toHaveLength(2);
+      const latestResult = allResults[0];
+      const earlierResult = allResults[1];
+      if (!latestResult || !earlierResult) {
+        throw new Error('Expected two decision_process_results rows');
+      }
+      expect(earlierResult.id).toBe(initialResult.id);
+      expect(earlierResult.selectedCount).toBe(0);
+      expect(latestResult.id).not.toBe(initialResult.id);
+      expect(latestResult.selectedCount).toBe(2);
+      expect(latestResult.success).toBe(true);
+
+      const selections = await db
+        .select({ proposalId: decisionProcessResultSelections.proposalId })
+        .from(decisionProcessResultSelections)
+        .where(
+          eq(decisionProcessResultSelections.processResultId, latestResult.id),
+        );
+      expect(new Set(selections.map((s) => s.proposalId))).toEqual(
+        new Set([p1.id, p2.id]),
+      );
+
+      // Regression: processResults must not mutate proposals.status — the
+      // selections table is the source of truth for advancement.
+      const proposalRows = await db
+        .select({ id: proposals.id, status: proposals.status })
+        .from(proposals)
+        .where(inArray(proposals.id, [p1.id, p2.id]));
+      expect(proposalRows).toHaveLength(2);
+      for (const row of proposalRows) {
+        expect(row.status).toBe(ProposalStatus.APPROVED);
+      }
+
+      const [latestTransition] = await db
+        .select({
+          id: stateTransitionHistory.id,
+          transitionData: stateTransitionHistory.transitionData,
+        })
+        .from(stateTransitionHistory)
+        .where(eq(stateTransitionHistory.processInstanceId, instanceId))
+        .orderBy(desc(stateTransitionHistory.transitionedAt))
+        .limit(1);
+      expect(latestTransition?.transitionData).toMatchObject({
+        manualSelection: { resultNotifications },
+      });
+
+      // The announcement addresses both rows by id, and both ids resolve.
+      // Filtered by instance: the mock is shared across this concurrent file.
+      const notifiedCalls = mockSend.mock.calls.filter(
+        (call: unknown[]) =>
+          (call[0] as { name: string; data: { processInstanceId: string } })
+            .name === 'decision/results-notified' &&
+          (call[0] as { data: { processInstanceId: string } }).data
+            .processInstanceId === instanceId,
+      );
+      expect(notifiedCalls).toHaveLength(1);
+      expect(notifiedCalls[0]![0]).toMatchObject({
+        name: 'decision/results-notified',
+        data: {
+          processInstanceId: instanceId,
+          processResultId: latestResult.id,
+          transitionHistoryId: latestTransition?.id,
+          previousPhaseId: 'review',
+        },
+      });
+    },
+  );
+
+  it(
+    'publishes without announcing when no author copy is composed',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const { instanceId, userEmail, caller } = await seedInstance(testData);
+
+      const proposal = await testData.createProposal({
+        userEmail,
+        processInstanceId: instanceId,
+        proposalData: { title: `Proposal ${task.id}` },
+        status: ProposalStatus.SUBMITTED,
+      });
+
+      await testData.advancePhase({
+        instanceId,
+        fromPhaseId: 'submission',
+        toPhaseId: 'review',
+      });
+      await db
+        .delete(decisionTransitionProposals)
+        .where(eq(decisionTransitionProposals.processInstanceId, instanceId));
+      await db
+        .update(stateTransitionHistory)
+        .set({ selectionConfirmedAt: null })
+        .where(eq(stateTransitionHistory.processInstanceId, instanceId));
+
+      const mockSend = event.send as unknown as MockInstance;
+
+      // `review` is the last phase of the default schema, so this publishes
+      // results — the review-selection flow reaches the same code path without
+      // composing any copy, and must stay able to.
+      await caller.decision.submitManualSelection({
+        processInstanceId: instanceId,
+        proposalIds: [proposal.id],
+      });
+
+      // Both halves of the name: it published...
+      const resultRows = await db
+        .select()
+        .from(decisionProcessResults)
+        .where(eq(decisionProcessResults.processInstanceId, instanceId));
+      expect(resultRows).toHaveLength(1);
+      expect(resultRows[0]?.selectedCount).toBe(1);
+      expect(resultRows[0]?.success).toBe(true);
+
+      // ...and announced nothing. Filtered by instance, not cleared: the mock is
+      // shared across this concurrent file, so another test's event must not be
+      // able to falsify this and a `mockClear` here must not eat theirs.
+      const notifiedCalls = mockSend.mock.calls.filter(
+        (call: unknown[]) =>
+          (call[0] as { name: string; data: { processInstanceId: string } })
+            .name === 'decision/results-notified' &&
+          (call[0] as { data: { processInstanceId: string } }).data
+            .processInstanceId === instanceId,
+      );
+      expect(notifiedCalls).toHaveLength(0);
+    },
+  );
 
   it('stores the awarded amount on each selection row', async ({
     task,
@@ -973,69 +975,70 @@ describe.concurrent('submitManualSelection', () => {
     },
   );
 
-  it.sequential('dispatches a manualSelectionsConfirmed event after a successful manual selection', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { instanceId, userEmail, caller } = await seedInstance(testData);
+  it(
+    'dispatches a manualSelectionsConfirmed event after a successful manual selection',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const { instanceId, userEmail, caller } = await seedInstance(testData);
 
-    const proposal = await testData.createProposal({
-      userEmail,
-      processInstanceId: instanceId,
-      proposalData: { title: `Proposal ${task.id}` },
-      status: ProposalStatus.SUBMITTED,
-    });
-
-    // Put the instance in the "awaiting manual selection" state: the inbound
-    // transition into `review` exists but has zero attached proposals.
-    await testData.advancePhase({
-      instanceId,
-      fromPhaseId: 'submission',
-      toPhaseId: 'review',
-    });
-    await db
-      .delete(decisionTransitionProposals)
-      .where(eq(decisionTransitionProposals.processInstanceId, instanceId));
-    await db
-      .update(stateTransitionHistory)
-      .set({ selectionConfirmedAt: null })
-      .where(eq(stateTransitionHistory.processInstanceId, instanceId));
-
-    const mockSend = event.send as unknown as MockInstance;
-
-    await caller.decision.submitManualSelection({
-      processInstanceId: instanceId,
-      proposalIds: [proposal.id],
-    });
-
-    const selectionsCalls = mockSend.mock.calls.filter(
-      (call: unknown[]) =>
-        (call[0] as { name: string; data: { processInstanceId: string } })
-          .name === 'decision/manual-selections-confirmed' &&
-        (call[0] as { data: { processInstanceId: string } }).data
-          .processInstanceId === instanceId,
-    );
-    expect(selectionsCalls).toHaveLength(1);
-    expect(selectionsCalls[0]![0]).toMatchObject({
-      name: 'decision/manual-selections-confirmed',
-      data: {
+      const proposal = await testData.createProposal({
+        userEmail,
         processInstanceId: instanceId,
+        proposalData: { title: `Proposal ${task.id}` },
+        status: ProposalStatus.SUBMITTED,
+      });
+
+      // Put the instance in the "awaiting manual selection" state: the inbound
+      // transition into `review` exists but has zero attached proposals.
+      await testData.advancePhase({
+        instanceId,
         fromPhaseId: 'submission',
         toPhaseId: 'review',
-      },
-    });
+      });
+      await db
+        .delete(decisionTransitionProposals)
+        .where(eq(decisionTransitionProposals.processInstanceId, instanceId));
+      await db
+        .update(stateTransitionHistory)
+        .set({ selectionConfirmedAt: null })
+        .where(eq(stateTransitionHistory.processInstanceId, instanceId));
 
-    // Only `onPhaseAdvanced` emits this, and nothing here calls it.
-    const transitionCalls = mockSend.mock.calls.filter(
-      (call: unknown[]) =>
-        (call[0] as { name: string; data: { processInstanceId: string } })
-          .name === 'decision/phase-transitioned' &&
-        (call[0] as { data: { processInstanceId: string } }).data
-          .processInstanceId === instanceId,
-    );
-    expect(transitionCalls).toHaveLength(0);
-  });
+      const mockSend = event.send as unknown as MockInstance;
+
+      await caller.decision.submitManualSelection({
+        processInstanceId: instanceId,
+        proposalIds: [proposal.id],
+      });
+
+      const selectionsCalls = mockSend.mock.calls.filter(
+        (call: unknown[]) =>
+          (call[0] as { name: string; data: { processInstanceId: string } })
+            .name === 'decision/manual-selections-confirmed' &&
+          (call[0] as { data: { processInstanceId: string } }).data
+            .processInstanceId === instanceId,
+      );
+      expect(selectionsCalls).toHaveLength(1);
+      expect(selectionsCalls[0]![0]).toMatchObject({
+        name: 'decision/manual-selections-confirmed',
+        data: {
+          processInstanceId: instanceId,
+          fromPhaseId: 'submission',
+          toPhaseId: 'review',
+        },
+      });
+
+      // Only `onPhaseAdvanced` emits this, and nothing here calls it.
+      const transitionCalls = mockSend.mock.calls.filter(
+        (call: unknown[]) =>
+          (call[0] as { name: string; data: { processInstanceId: string } })
+            .name === 'decision/phase-transitioned' &&
+          (call[0] as { data: { processInstanceId: string } }).data
+            .processInstanceId === instanceId,
+      );
+      expect(transitionCalls).toHaveLength(0);
+    },
+  );
 });
 
 describeDecisionAccessTierGating('submitManualSelection', {

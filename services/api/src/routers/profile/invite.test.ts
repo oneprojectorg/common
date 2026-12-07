@@ -590,48 +590,49 @@ describe.concurrent('Profile Invite Integration Tests', () => {
 
   // This test clears the global event.send mock, so it must run sequentially
   // to avoid race conditions with other tests
-  it.sequential('should pass personalMessage to the event', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
-    const { profile, adminUser } = await testData.createProfile({
-      users: { admin: 1 },
-    });
+  it(
+    'should pass personalMessage to the event',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+      const { profile, adminUser } = await testData.createProfile({
+        users: { admin: 1 },
+      });
 
-    const standaloneUser = await testData.createStandaloneUser();
-    testData.trackProfileInvite(standaloneUser.email, profile.id);
+      const standaloneUser = await testData.createStandaloneUser();
+      testData.trackProfileInvite(standaloneUser.email, profile.id);
 
-    const { session } = await createIsolatedSession(adminUser.email);
-    const caller = createCaller(await createTestContextWithSession(session));
+      const { session } = await createIsolatedSession(adminUser.email);
+      const caller = createCaller(await createTestContextWithSession(session));
 
-    const personalMessage = 'Welcome to our team!';
+      const personalMessage = 'Welcome to our team!';
 
-    // Clear previous mock calls
-    vi.mocked(event.send).mockClear();
+      // Clear previous mock calls
+      vi.mocked(event.send).mockClear();
 
-    const result = await caller.invite({
-      invitations: [{ email: standaloneUser.email, roleId: ROLES.MEMBER.id }],
-      profileId: profile.id,
-      personalMessage,
-    });
+      const result = await caller.invite({
+        invitations: [{ email: standaloneUser.email, roleId: ROLES.MEMBER.id }],
+        profileId: profile.id,
+        personalMessage,
+      });
 
-    expect(result.success).toBe(true);
+      expect(result.success).toBe(true);
 
-    // Verify event.send was called with the personalMessage
-    expect(event.send).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          invitations: expect.arrayContaining([
-            expect.objectContaining({
-              email: standaloneUser.email.toLowerCase(),
-              personalMessage,
-            }),
-          ]),
+      // Verify event.send was called with the personalMessage
+      expect(event.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            invitations: expect.arrayContaining([
+              expect.objectContaining({
+                email: standaloneUser.email.toLowerCase(),
+                personalMessage,
+              }),
+            ]),
+          }),
         }),
-      }),
-    );
-  });
+      );
+    },
+  );
 
   it('should fail with invalid profileId', async ({ task, onTestFinished }) => {
     const testData = new TestProfileUserDataManager(task.id, onTestFinished);
@@ -737,62 +738,63 @@ describe.concurrent('Profile Invite Integration Tests', () => {
 
   // This test modifies the global event.send mock, so it must run sequentially
   // to avoid race conditions with other tests
-  it.sequential('should commit invite rows when event.send fails (no rollback)', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
-    const { profile, adminUser } = await testData.createProfile({
-      users: { admin: 1 },
-    });
+  it(
+    'should commit invite rows when event.send fails (no rollback)',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+      const { profile, adminUser } = await testData.createProfile({
+        users: { admin: 1 },
+      });
 
-    // Create a new email that doesn't exist in the system
-    const newEmail = `rollback-test-${task.id}@oneproject.org`;
-    testData.trackAllowListEmail(newEmail);
-    testData.trackProfileInvite(newEmail, profile.id);
+      // Create a new email that doesn't exist in the system
+      const newEmail = `rollback-test-${task.id}@oneproject.org`;
+      testData.trackAllowListEmail(newEmail);
+      testData.trackProfileInvite(newEmail, profile.id);
 
-    const { session } = await createIsolatedSession(adminUser.email);
-    const caller = createCaller(await createTestContextWithSession(session));
+      const { session } = await createIsolatedSession(adminUser.email);
+      const caller = createCaller(await createTestContextWithSession(session));
 
-    // Mock event.send to throw an error for this test only. event.send runs
-    // OUTSIDE the db.transaction (the bug-fix from ONE-40 finding #28 — see
-    // inviteUsersToProfile.ts), so the inserts are already committed when
-    // this throws.
-    vi.mocked(event.send).mockImplementationOnce(() => {
-      throw new Error('Event send failed');
-    });
+      // Mock event.send to throw an error for this test only. event.send runs
+      // OUTSIDE the db.transaction (the bug-fix from ONE-40 finding #28 — see
+      // inviteUsersToProfile.ts), so the inserts are already committed when
+      // this throws.
+      vi.mocked(event.send).mockImplementationOnce(() => {
+        throw new Error('Event send failed');
+      });
 
-    await expect(
-      caller.invite({
-        invitations: [{ email: newEmail, roleId: ROLES.MEMBER.id }],
-        profileId: profile.id,
-      }),
-    ).rejects.toThrow('Event send failed');
+      await expect(
+        caller.invite({
+          invitations: [{ email: newEmail, roleId: ROLES.MEMBER.id }],
+          profileId: profile.id,
+        }),
+      ).rejects.toThrow('Event send failed');
 
-    // Restore the mock to default behavior
-    vi.mocked(event.send).mockResolvedValue({ ids: ['mock-event-id'] });
+      // Restore the mock to default behavior
+      vi.mocked(event.send).mockResolvedValue({ ids: ['mock-event-id'] });
 
-    // The invite row was committed before event.send ran. notifiedAt stays
-    // null until the Inngest workflow delivers (the existing idempotency
-    // gate), so a retried event.send won't re-send to already-notified rows.
-    const invite = await db.query.profileInvites.findFirst({
-      where: {
-        profileId: profile.id,
-        email: newEmail.toLowerCase(),
-      },
-    });
+      // The invite row was committed before event.send ran. notifiedAt stays
+      // null until the Inngest workflow delivers (the existing idempotency
+      // gate), so a retried event.send won't re-send to already-notified rows.
+      const invite = await db.query.profileInvites.findFirst({
+        where: {
+          profileId: profile.id,
+          email: newEmail.toLowerCase(),
+        },
+      });
 
-    expect(invite).toBeDefined();
-    expect(invite?.notifiedAt).toBeNull();
+      expect(invite).toBeDefined();
+      expect(invite?.notifiedAt).toBeNull();
 
-    // The allowList entry was committed in the same transaction as the
-    // invite row, so it also persists.
-    const allowListEntry = await db.query.allowList.findFirst({
-      where: { email: newEmail.toLowerCase() },
-    });
+      // The allowList entry was committed in the same transaction as the
+      // invite row, so it also persists.
+      const allowListEntry = await db.query.allowList.findFirst({
+        where: { email: newEmail.toLowerCase() },
+      });
 
-    expect(allowListEntry).toBeDefined();
-  });
+      expect(allowListEntry).toBeDefined();
+    },
+  );
 
   it('should reject duplicate emails in same batch via database constraint', async ({
     task,
@@ -908,63 +910,67 @@ describe.concurrent('Profile Invite Integration Tests', () => {
 
   // This test asserts on the global event.send mock, so it must run
   // sequentially to avoid race conditions with other tests
-  it.sequential('should queue non-admin invites while the process is a draft', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const decisionData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+  it(
+    'should queue non-admin invites while the process is a draft',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const decisionData = new TestDecisionsDataManager(
+        task.id,
+        onTestFinished,
+      );
+      const testData = new TestProfileUserDataManager(task.id, onTestFinished);
 
-    const setup = await decisionData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
-      status: ProcessStatus.DRAFT,
-    });
-    const profileId = setup.instance.profileId;
+      const setup = await decisionData.createDecisionSetup({
+        instanceCount: 1,
+        grantAccess: true,
+        status: ProcessStatus.DRAFT,
+      });
+      const profileId = setup.instance.profileId;
 
-    const memberInvitee = await testData.createStandaloneUser();
-    const adminInvitee = await testData.createStandaloneUser();
-    testData.trackProfileInvite(memberInvitee.email, profileId);
-    testData.trackProfileInvite(adminInvitee.email, profileId);
+      const memberInvitee = await testData.createStandaloneUser();
+      const adminInvitee = await testData.createStandaloneUser();
+      testData.trackProfileInvite(memberInvitee.email, profileId);
+      testData.trackProfileInvite(adminInvitee.email, profileId);
 
-    const { session } = await createIsolatedSession(setup.userEmail);
-    const caller = createCaller(await createTestContextWithSession(session));
+      const { session } = await createIsolatedSession(setup.userEmail);
+      const caller = createCaller(await createTestContextWithSession(session));
 
-    vi.mocked(event.send).mockClear();
+      vi.mocked(event.send).mockClear();
 
-    const result = await caller.invite({
-      invitations: [
-        { email: memberInvitee.email, roleId: ROLES.MEMBER.id },
-        { email: adminInvitee.email, roleId: ROLES.ADMIN.id },
-      ],
-      profileId,
-    });
+      const result = await caller.invite({
+        invitations: [
+          { email: memberInvitee.email, roleId: ROLES.MEMBER.id },
+          { email: adminInvitee.email, roleId: ROLES.ADMIN.id },
+        ],
+        profileId,
+      });
 
-    expect(result.success).toBe(true);
+      expect(result.success).toBe(true);
 
-    // Only the decisions-admin invite is emailed during draft; the member
-    // invite waits for publish.
-    expect(event.send).toHaveBeenCalledTimes(1);
-    expect(event.send).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          invitations: [
-            expect.objectContaining({
-              email: adminInvitee.email.toLowerCase(),
-            }),
-          ],
+      // Only the decisions-admin invite is emailed during draft; the member
+      // invite waits for publish.
+      expect(event.send).toHaveBeenCalledTimes(1);
+      expect(event.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            invitations: [
+              expect.objectContaining({
+                email: adminInvitee.email.toLowerCase(),
+              }),
+            ],
+          }),
         }),
-      }),
-    );
+      );
 
-    // The workflow stamps notifiedAt only after Resend accepts the send.
-    const invites = await db.query.profileInvites.findMany({
-      where: { profileId },
-    });
+      // The workflow stamps notifiedAt only after Resend accepts the send.
+      const invites = await db.query.profileInvites.findMany({
+        where: { profileId },
+      });
 
-    expect(invites).toHaveLength(2);
-    expect(invites.every((invite) => invite.notifiedAt === null)).toBe(true);
-  });
+      expect(invites).toHaveLength(2);
+      expect(invites.every((invite) => invite.notifiedAt === null)).toBe(true);
+    },
+  );
 });
 
 import {

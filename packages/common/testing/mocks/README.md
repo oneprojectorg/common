@@ -7,7 +7,7 @@ cached once per worker, and `setup.ts` only points `vi.mock` at them.
 
 - Never re-mock these modules in a test file. It splits the spy the test sees
   from the one cached consumers call.
-- A test that reads `mock.calls` must be `it.sequential`. A concurrent
+- A test that reads `mock.calls` must pass `{ concurrent: false }`. A concurrent
   sibling's `beforeEach` runs `vi.clearAllMocks()` mid-test and erases the
   history; filtering by an owned id guards contamination, not erasure.
 - `posthog.ts` holds `mockGetAllFlags`, which the `@op/analytics/client` stub
