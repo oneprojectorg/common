@@ -19,8 +19,9 @@ export const listPhaseInvitees = async ({
   items: PhaseInvitee[];
   phaseProfileId: string;
   decisionProfileId: string;
+  processInstanceId: string;
 }> => {
-  const { phaseProfileId, decisionProfileId, permissions } =
+  const { phaseProfileId, decisionProfileId, processInstanceId, permissions } =
     await assertPhaseInviteeAdmin({ user, phaseId });
   const actionBits = (permissions.decisions ?? 0) & ~permission.READ;
 
@@ -41,5 +42,6 @@ export const listPhaseInvitees = async ({
     ],
     phaseProfileId,
     decisionProfileId,
+    processInstanceId,
   };
 };
