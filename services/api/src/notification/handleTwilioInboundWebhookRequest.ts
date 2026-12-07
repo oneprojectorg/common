@@ -145,68 +145,68 @@ export const handleTwilioInboundWebhookRequest = async ({
     dedupeKey: `${message.messageSid}:sms_inbound_received`,
   });
 
-  // Every TwiML the webhook sends is an outbound message Twilio bills, so
-  // one budget covers the synchronous replies and the acknowledgments. Over
-  // budget the webhook goes quiet; the event still goes to the pipeline,
-  // whose own limiter drops the excess.
-  const withinBudget =
-    typeof authUserId === 'string' && (await allowWebhookReply(message.from));
-
-  // A read-only command is answered here, from the webhook, as TwiML:
-  // the reply reaches the member in one HTTP exchange instead of a
-  // chain of Inngest invocations. The pipeline still answers every
-  // mutation, every message this path returns null for, and every
-  // message whose line lookup failed — a failure must not read as an
-  // unassigned number, or SHOW would answer with the wrong decision.
-  const syncReply =
-    typeof authUserId === 'string' && withinBudget && line !== undefined
-      ? await answerReadCommand({
-          keyword,
-          argument,
-          body: message.body,
-          line,
-          authUserId,
-        })
-      : null;
-
-  if (syncReply !== null) {
-    logger.info('Twilio inbound message answered from the webhook', {
-      messageSid: message.messageSid,
-      keyword,
-    });
-    // The pipeline never runs for this message, so its parse and reply
-    // captures happen here. The reply status says TwiML was returned, not
-    // that Twilio delivered it; the dedupe uuid absorbs Twilio retries.
-    captureSmsEvent({
-      distinctId: typeof authUserId === 'string' ? authUserId : null,
-      event: 'sms_command_parsed',
-      properties: {
-        keyword: keyword ?? 'free_text',
-        has_argument: argument !== null,
-        decision,
-      },
-      dedupeKey: `${message.messageSid}:sms_command_parsed`,
-    });
-    captureSmsEvent({
-      distinctId: typeof authUserId === 'string' ? authUserId : null,
-      event: 'sms_reply_sent',
-      properties: {
-        purpose: 'answer an SMS command',
-        status: 'twiml_returned',
-        retryable: null,
-        reason: null,
-        provider_message_id: null,
-      },
-      dedupeKey: `${message.messageSid}:sms_reply_sent`,
-    });
-    scheduleSmsAnalyticsFlush();
-    return { status: 200, body: syncReply };
-  }
-
-  // The flush runs in `finally`: when the send rejects and the route
-  // answers 500, the captures above still reach PostHog before a frozen
-  // instance can drop the batch timer.
+  // The flush runs in `finally`: whatever rejects between here and the
+  // response — the budget read, the synchronous answer, the Inngest send —
+  // the captures above still reach PostHog before a frozen instance can
+  // drop the batch timer.
   try {
+    // Every TwiML the webhook sends is an outbound message Twilio bills, so
+    // one budget covers the synchronous replies and the acknowledgments. Over
+    // budget the webhook goes quiet; the event still goes to the pipeline,
+    // whose own limiter drops the excess.
+    const withinBudget =
+      typeof authUserId === 'string' && (await allowWebhookReply(message.from));
+
+    // A read-only command is answered here, from the webhook, as TwiML:
+    // the reply reaches the member in one HTTP exchange instead of a
+    // chain of Inngest invocations. The pipeline still answers every
+    // mutation, every message this path returns null for, and every
+    // message whose line lookup failed — a failure must not read as an
+    // unassigned number, or SHOW would answer with the wrong decision.
+    const syncReply =
+      typeof authUserId === 'string' && withinBudget && line !== undefined
+        ? await answerReadCommand({
+            keyword,
+            argument,
+            body: message.body,
+            line,
+            authUserId,
+          })
+        : null;
+
+    if (syncReply !== null) {
+      logger.info('Twilio inbound message answered from the webhook', {
+        messageSid: message.messageSid,
+        keyword,
+      });
+      // The pipeline never runs for this message, so its parse and reply
+      // captures happen here. The reply status says TwiML was returned, not
+      // that Twilio delivered it; the dedupe uuid absorbs Twilio retries.
+      captureSmsEvent({
+        distinctId: typeof authUserId === 'string' ? authUserId : null,
+        event: 'sms_command_parsed',
+        properties: {
+          keyword: keyword ?? 'free_text',
+          has_argument: argument !== null,
+          decision,
+        },
+        dedupeKey: `${message.messageSid}:sms_command_parsed`,
+      });
+      captureSmsEvent({
+        distinctId: typeof authUserId === 'string' ? authUserId : null,
+        event: 'sms_reply_sent',
+        properties: {
+          purpose: 'answer an SMS command',
+          status: 'twiml_returned',
+          retryable: null,
+          reason: null,
+          provider_message_id: null,
+        },
+        dedupeKey: `${message.messageSid}:sms_reply_sent`,
+      });
+      return { status: 200, body: syncReply };
+    }
+
     await inngest.send({
       id: `sms-inbound-${message.messageSid}`,
       name: Events.smsInboundReceived.name,
