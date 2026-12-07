@@ -1897,6 +1897,11 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.getByText('Goal')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Goal/ })).toBeNull();
+    expect(
+      screen.queryByText(
+        "This form can't be changed after the process launches.",
+      ),
+    ).toBeNull();
   });
 
   it('lists a launched decision’s fallback form read-only and says why', () => {
@@ -1911,9 +1916,11 @@ describe('ProcessAdminPhasePage', () => {
     expect(group.getAttribute('aria-describedby')).toBe(
       screen.getByText(reason).id,
     );
+    expect(screen.getByText(reason).getAttribute('aria-live')).toBe('polite');
     expect(within(group).getByText('Goal')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Goal/ })).toBeNull();
+    expect(within(group).queryAllByRole('button')).toHaveLength(0);
+    expect(within(group).queryAllByRole('textbox')).toHaveLength(0);
+    expect(within(group).queryAllByRole('switch')).toHaveLength(0);
 
     rename('Submissions', 'Applications');
     fireEvent.click(screen.getByRole('button', { name: 'Update' }));
@@ -1931,12 +1938,11 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');
 
-    expect(screen.getByRole('button', { name: 'Add field' })).toBeTruthy();
-    expect(
-      screen.queryByText(
-        "This form can't be changed after the process launches.",
-      ),
-    ).toBeNull();
+    const group = screen.getByRole('group', { name: 'Proposal form' });
+    expect(within(group).getByRole('button', { name: 'Add field' })).toBeTruthy();
+    expect(within(group).getByRole('button', { name: /^Goal/ })).toBeTruthy();
+    expect(group.hasAttribute('aria-describedby')).toBe(false);
+    expect(group.querySelector('[aria-live="polite"]')?.textContent).toBe('');
   });
 
   it('says no form was found, with no way to start one once launched', () => {

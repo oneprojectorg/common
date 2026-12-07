@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { usePhaseDraft, usePhaseDraftStore } from './usePhaseDraft';
 
-const { mutation } = vi.hoisted(() => {
+const { mutation, formRows } = vi.hoisted(() => {
   const mutation: {
     isPending: boolean;
     calls: {
@@ -14,8 +14,9 @@ const { mutation } = vi.hoisted(() => {
       fail: () => void;
     }[];
   } = { isPending: false, calls: [] };
+  const formRows: { id?: string; schema: unknown }[] = [];
 
-  return { mutation };
+  return { mutation, formRows };
 });
 
 vi.mock('@op/api/client', () => ({
@@ -23,7 +24,7 @@ vi.mock('@op/api/client', () => ({
     useUtils: () => ({}),
     decision: {
       getPhaseFormSchemas: {
-        useSuspenseQuery: () => [{ formSchemas: [] }],
+        useSuspenseQuery: () => [{ formSchemas: formRows }],
       },
     },
   },
@@ -53,22 +54,41 @@ const review: DecisionPhase = {
   rules: { reviews: { submit: true }, proposals: { submit: false } },
 };
 
-const renderDraft = (phase: DecisionPhase = review, canEdit = true) =>
+const form = {
+  type: 'object' as const,
+  properties: {
+    title: { type: 'string' as const, title: 'Title', 'x-format': 'short-text' },
+  },
+  'x-field-order': ['title'],
+  required: ['title'],
+};
+
+const editedForm = { ...form, required: [] };
+
+const renderDraft = (
+  phase: DecisionPhase = review,
+  canEdit = true,
+  canCreateForm = true,
+) =>
   renderHook(
-    (props: { phase: DecisionPhase; canEdit: boolean }) =>
+    (props: {
+      phase: DecisionPhase;
+      canEdit: boolean;
+      canCreateForm: boolean;
+    }) =>
       usePhaseDraft({
         slug: 'community-fund',
         processInstanceId: 'instance-1',
-        canCreateForm: true,
         ...props,
       }),
-    { initialProps: { phase, canEdit } },
+    { initialProps: { phase, canEdit, canCreateForm } },
   );
 
 afterEach(() => {
   usePhaseDraftStore.setState({ drafts: {}, sent: {} });
   mutation.isPending = false;
   mutation.calls = [];
+  formRows.length = 0;
 });
 
 describe('usePhaseDraft', () => {
@@ -281,6 +301,38 @@ describe('usePhaseDraft', () => {
         },
       },
     ]);
+  });
+
+  it('drops a form draft once the phase’s missing form can no longer be created', () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.setForm(editedForm));
+    expect(result.current.isDirty).toBe(true);
+
+    rerender({ phase: review, canEdit: true, canCreateForm: false });
+
+    expect(result.current.canEditForm).toBe(false);
+    expect(result.current.isDirty).toBe(false);
+    expect(
+      usePhaseDraftStore.getState().drafts['community-fund:row-review'] ?? {},
+    ).not.toHaveProperty('form');
+  });
+
+  it('keeps the form editable after launch when the phase has a form row', () => {
+    formRows.push({ id: 'form-1', schema: form });
+    const { result } = renderDraft(review, true, false);
+
+    act(() => result.current.setForm(editedForm));
+
+    expect(result.current.canEditForm).toBe(true);
+    expect(result.current.isDirty).toBe(true);
+  });
+
+  it('locks the form of a phase that cannot be edited, even with a form row', () => {
+    formRows.push({ id: 'form-1', schema: form });
+    const { result } = renderDraft(review, false, true);
+
+    expect(result.current.canEditForm).toBe(false);
   });
 
   it('keeps each phase’s unsaved draft apart from other phases and decisions', () => {
