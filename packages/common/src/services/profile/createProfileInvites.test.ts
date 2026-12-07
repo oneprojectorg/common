@@ -105,47 +105,48 @@ describe.concurrent('createProfileInvites, for an invitation without a role', ()
   });
 
   // Asserts on the global event.send mock, so it must not run beside a sender.
-  it('queues the invite during a draft unless it grants decisions admin', { concurrent: false }, async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { profileId, requester, createInvitee } = await setUpDecision({
-      taskId: task.id,
-      onTestFinished,
-      status: ProcessStatus.DRAFT,
-    });
+  it(
+    'queues the invite during a draft unless it grants decisions admin',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const { profileId, requester, createInvitee } = await setUpDecision({
+        taskId: task.id,
+        onTestFinished,
+        status: ProcessStatus.DRAFT,
+      });
 
-    const readerInvitee = await createInvitee();
-    const adminInvitee = await createInvitee();
+      const readerInvitee = await createInvitee();
+      const adminInvitee = await createInvitee();
 
-    vi.mocked(event.send).mockClear();
+      vi.mocked(event.send).mockClear();
 
-    await createProfileInvites({
-      invitations: [
-        {
-          email: readerInvitee.email,
-          permissions: { decisions: permission.READ },
-        },
-        {
-          email: adminInvitee.email,
-          permissions: { decisions: permission.READ | permission.ADMIN },
-        },
-      ],
-      profileId,
-      ...requester,
-    });
+      await createProfileInvites({
+        invitations: [
+          {
+            email: readerInvitee.email,
+            permissions: { decisions: permission.READ },
+          },
+          {
+            email: adminInvitee.email,
+            permissions: { decisions: permission.READ | permission.ADMIN },
+          },
+        ],
+        profileId,
+        ...requester,
+      });
 
-    expect(event.send).toHaveBeenCalledTimes(1);
-    expect(event.send).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          invitations: [
-            expect.objectContaining({
-              email: adminInvitee.email.toLowerCase(),
-            }),
-          ],
+      expect(event.send).toHaveBeenCalledTimes(1);
+      expect(event.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            invitations: [
+              expect.objectContaining({
+                email: adminInvitee.email.toLowerCase(),
+              }),
+            ],
+          }),
         }),
-      }),
-    );
-  });
+      );
+    },
+  );
 });
