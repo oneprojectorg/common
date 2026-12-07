@@ -823,6 +823,21 @@ describe('ProcessAdminOverview', () => {
     );
   });
 
+  it('confirms a draft add that lands after the rail unmounts', async () => {
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    const { unmount } = renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Review input' }),
+    );
+    unmount();
+    await act(() => createPhase.succeed({ id: 'row-review' }));
+
+    expect(toast.success).toHaveBeenCalledWith('Phase added.');
+  });
+
   it('drops the unsaved phases on Discard and stops editing', async () => {
     const user = userEvent.setup();
     await addToLiveRail(user, 'Review input');

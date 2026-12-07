@@ -395,7 +395,7 @@ function ProcessAdminPhaseRail({
           onAdd={(phase) => {
             setIsEditingLaunched(true);
             if (isDraft) {
-              unsavedPhases.create(phase);
+              void unsavedPhases.create(phase);
             } else {
               unsavedPhases.stage(phase);
             }

@@ -49,10 +49,15 @@ export function useUnsavedPhases({
     phases: withUnsavedPhases(phases, unsaved),
     unsavedCount: unsaved.length,
     isSaving: createPhase.isPending,
-    create: (phase: NewPhase) =>
-      createPhase.mutate(toInput(phase, getNewPhaseIndex(phases)), {
-        onSuccess: () => toast.success(t('phaseAdded')),
-      }),
+    create: async (phase: NewPhase) => {
+      try {
+        await createPhase.mutateAsync(toInput(phase, getNewPhaseIndex(phases)));
+      } catch {
+        // useCreatePhase reports the failure.
+        return;
+      }
+      toast.success(t('phaseAdded'));
+    },
     stage: (phase: NewPhase) =>
       setUnsaved((current) => addUnsavedPhase(current, phase)),
     discard: () => setUnsaved([]),
