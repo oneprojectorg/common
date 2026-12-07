@@ -1,26 +1,50 @@
 'use client';
 
 import { ProposalTemplateSchema } from '@op/common';
-import {
-  DEFAULT_MONEY_CURRENCY,
-  getCurrencySymbol,
-  getMoneyFieldCurrency,
-} from '@op/common/client';
+import { DEFAULT_MONEY_CURRENCY, getCurrencySymbol } from '@op/common/client';
 import { CollapsibleConfigCard } from '@op/sense/CollapsibleConfigCard';
 import { Field, FieldLabel } from '@op/sense/Field';
 import { NumberField } from '@op/sense/NumberField';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@op/sense/Select';
 import { Switch } from '@op/sense/Switch';
-import { useCallback, useId } from 'react';
+import { useLocale } from 'next-intl';
+import type { Key } from 'react';
+import { useCallback, useId, useMemo } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
 import {
-  createFieldJsonSchema,
   getFieldSchema,
   isFieldRequired,
   setFieldRequired,
 } from '../../../proposalTemplate';
-import { CurrencySelect } from './CurrencySelect';
+
+// The picker's curated option list, not a validation registry — symbols are
+// derived per-viewer via the shared getCurrencySymbol.
+const CURRENCIES = [
+  'USD',
+  'EUR',
+  'GBP',
+  'JPY',
+  'CAD',
+  'AUD',
+  'CHF',
+  'CNY',
+  'INR',
+  'BRL',
+  'KRW',
+  'SGD',
+  'MXN',
+  'AED',
+  'SAR',
+] as const;
 
 export function BudgetFieldConfig({
   template,
@@ -32,14 +56,31 @@ export function BudgetFieldConfig({
   >;
 }) {
   const t = useTranslations('decisions');
+  const locale = useLocale();
   const showInTemplateId = useId();
   const requiredId = useId();
+
+  // Localized currency display name, e.g. "US Dollar (USD $)".
+  const currencyName = useMemo(
+    () => new Intl.DisplayNames([locale], { type: 'currency' }),
+    [locale],
+  );
+  const currencyLabel = useCallback(
+    (code: string) =>
+      `${currencyName.of(code) ?? code} (${code} ${getCurrencySymbol(code)})`,
+    [currencyName],
+  );
+  const currencyItems = useMemo(
+    () =>
+      Object.fromEntries(CURRENCIES.map((code) => [code, currencyLabel(code)])),
+    [currencyLabel],
+  );
 
   const budgetSchema = getFieldSchema(template, 'budget');
   const showBudget = !!budgetSchema;
   const budgetCurrency =
-    (budgetSchema && getMoneyFieldCurrency(budgetSchema)) ??
-    DEFAULT_MONEY_CURRENCY;
+    (budgetSchema?.properties?.currency as { default?: string } | undefined)
+      ?.default ?? DEFAULT_MONEY_CURRENCY;
   const budgetCurrencySymbol = getCurrencySymbol(budgetCurrency);
   const budgetMaxAmount = budgetSchema?.maximum as number | undefined;
   const budgetRequired = isFieldRequired(template, 'budget');
@@ -58,8 +99,13 @@ export function BudgetFieldConfig({
           properties: {
             ...prev.properties,
             budget: {
-              ...createFieldJsonSchema('money'),
+              type: 'object',
               title: t('budgetLabel'),
+              'x-format': 'money',
+              properties: {
+                amount: { type: 'number' },
+                currency: { type: 'string', default: DEFAULT_MONEY_CURRENCY },
+              },
             },
           },
         }));
@@ -81,7 +127,10 @@ export function BudgetFieldConfig({
   );
 
   const handleBudgetCurrencyChange = useCallback(
-    (currency: string) => {
+    (key: Key | null) => {
+      if (key === null) {
+        return;
+      }
       onTemplateChange((prev) => {
         const existing = getFieldSchema(prev, 'budget');
         if (!existing) {
@@ -101,7 +150,7 @@ export function BudgetFieldConfig({
                 ...existingProps,
                 currency: {
                   ...(existingProps.currency ?? { type: 'string' }),
-                  default: currency,
+                  default: String(key),
                 },
               },
             },
@@ -155,11 +204,26 @@ export function BudgetFieldConfig({
               <FieldLabel htmlFor="budget-currency">
                 {t('processBuilder.currencyLabel')}
               </FieldLabel>
-              <CurrencySelect
-                id="budget-currency"
+              <Select
                 value={budgetCurrency}
-                onChange={handleBudgetCurrencyChange}
-              />
+                onValueChange={(currency) =>
+                  handleBudgetCurrencyChange(currency)
+                }
+                items={currencyItems}
+              >
+                <SelectTrigger id="budget-currency" className="w-full bg-white">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {CURRENCIES.map((code) => (
+                      <SelectItem key={code} value={code}>
+                        {currencyLabel(code)}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
             </Field>
             <NumberField
               id="budget-max"
