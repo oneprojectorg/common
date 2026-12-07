@@ -4,6 +4,7 @@ import type { User } from '@op/supabase/lib';
 
 import { NotFoundError, ValidationError } from '../../utils';
 import { invalidateProfileUserAccessCache } from '../access';
+import { assertDecisionOpen } from './assertDecisionOpen';
 import { assertDevelopSources } from './assertDevelopSources';
 import { assertProposalDevelopAccess } from './assertProposalDevelopAccess';
 import { assertDevelopUnlocked } from './developLock';
@@ -65,6 +66,8 @@ export const createDevelopedProposal = async ({
     instance: { ...instance, phases },
     user: { id: authUserId },
   });
+
+  assertDecisionOpen({ status: instance.status });
 
   const sourceProposalIds = [...new Set(data.sourceProposalIds)];
 

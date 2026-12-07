@@ -7,6 +7,7 @@ import {
   assertInstanceProfileAccess,
   invalidateProfileUserAccessCache,
 } from '../access';
+import { assertDecisionOpen } from './assertDecisionOpen';
 import { assertProposalsAllowed } from './assertProposalsAllowed';
 import { insertProposalDraft } from './insertProposalDraft';
 import { getPhases } from './instancePhases';
@@ -51,6 +52,8 @@ export const createProposal = async ({
       orgFallbackPermissions: { profile: permission.ADMIN },
     }),
   ]);
+
+  assertDecisionOpen({ status: instance.status });
 
   const currentPhaseId = instance.currentStateId;
 
