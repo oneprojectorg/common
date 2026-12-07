@@ -1,9 +1,6 @@
 'use client';
 
-import {
-  SYSTEM_FIELD_KEYS,
-  type XFormatPropertySchema,
-} from '@op/common/client';
+import type { XFormatPropertySchema } from '@op/common/client';
 import { Accordion } from '@op/sense/Accordion';
 import { Button } from '@op/sense/Button';
 import {
@@ -28,15 +25,17 @@ import {
   type FieldType,
   type FieldView,
   type ProposalTemplateSchema,
+  BUDGET_FIELD_KEY,
   addField,
   changeFieldType,
   createFieldId,
   ensureTitleField,
-  getEditableFields,
+  LOCATION_FIELD_KEY,
   getFieldIdForType,
   getFieldErrors,
   getFieldOrder,
   getFieldSchema,
+  getFormFields,
   removeField,
   renameField,
   reorderFields,
@@ -54,7 +53,13 @@ import {
 } from './AdminFieldCard';
 import { AdminFieldSettings } from './AdminFieldSettings';
 
-const FORM_FIELD_TYPES: FieldType[] = ['short_text', 'long_text', 'dropdown'];
+const FORM_FIELD_TYPES: FieldType[] = [
+  'short_text',
+  'long_text',
+  'dropdown',
+  'money',
+  'location',
+];
 
 const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
@@ -79,12 +84,18 @@ export function PhaseFormEditor({
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(
     () =>
       new Set(
-        getEditableFields(form)
+        getFormFields(form)
           .filter((field) => getFieldErrors(field).length > 0)
           .map((field) => field.id),
       ),
   );
-  const fields = getEditableFields(form);
+  const fields = getFormFields(form);
+  const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
+  const hasBudget = getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined;
+  const takenTypes = FORM_FIELD_TYPES.filter(
+    (type) =>
+      (type === 'location' && hasLocation) || (type === 'money' && hasBudget),
+  );
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
   const untitledLabel = t('decisions.processBuilder.untitledField');
 
@@ -93,8 +104,10 @@ export function PhaseFormEditor({
   ) => onFormChange(ensureTitleField(update(form), titleLabel));
 
   const add = (type: FieldType) => {
-    const id = createFieldId();
-    edit((current) => addField(current, id, type, ''));
+    const id = getAdminFieldId(createFieldId(), type);
+    edit((current) =>
+      withLocationRequired(addField(current, id, type, ''), id),
+    );
     setExpandedIds((current) => withMember(current, id, true));
     setNewFieldId(id);
   };
@@ -106,9 +119,12 @@ export function PhaseFormEditor({
   };
 
   const retype = (id: string, type: FieldType) => {
-    const nextId = getFieldIdForType(id, type);
+    const nextId = getAdminFieldId(id, type);
     edit((current) =>
-      changeFieldType(renameField(current, id, nextId), nextId, type),
+      withLocationRequired(
+        changeFieldType(renameField(current, id, nextId), nextId, type),
+        nextId,
+      ),
     );
     rekey([[id, nextId]]);
     setRetypedId(nextId === id ? null : nextId);
@@ -125,12 +141,13 @@ export function PhaseFormEditor({
   };
 
   const reorder = (items: FieldView[]) =>
-    edit((current) =>
-      reorderFields(current, [
-        ...getFieldOrder(current).filter((id) => SYSTEM_FIELD_KEYS.has(id)),
+    edit((current) => {
+      const listed = new Set(items.map((item) => item.id));
+      return reorderFields(current, [
+        ...getFieldOrder(current).filter((id) => !listed.has(id)),
         ...items.map((item) => item.id),
-      ]),
-    );
+      ]);
+    });
 
   return (
     <div className="flex flex-col gap-3">
@@ -202,6 +219,7 @@ export function PhaseFormEditor({
                     settings={
                       <AdminFieldSettings
                         isRequired={field.required}
+                        isRequiredFixed={field.id === LOCATION_FIELD_KEY}
                         onRequiredChange={(isRequired) =>
                           edit((current) =>
                             setFieldRequired(current, field.id, isRequired),
@@ -214,6 +232,7 @@ export function PhaseFormEditor({
                     <AdminFieldBasics
                       field={field}
                       types={FORM_FIELD_TYPES}
+                      takenTypes={takenTypes}
                       focusesType={field.id === retypedId}
                       onTypeFocused={() => setRetypedId(null)}
                       onLabelChange={(next) =>
@@ -254,6 +273,11 @@ export function PhaseFormEditor({
                         onUpdateJsonSchema={updateSchema}
                       />
                     ) : null}
+                    {field.id === BUDGET_FIELD_KEY ? (
+                      <p className="text-muted-foreground">
+                        {t('decisions.processBuilder.budgetFieldDescription')}
+                      </p>
+                    ) : null}
                   </AdminFieldCard>
                 );
               }}
@@ -271,10 +295,16 @@ export function PhaseFormEditor({
             <DropdownMenuContent>
               {FORM_FIELD_TYPES.map((type) => {
                 const Icon = getFieldIcon(type);
+                const isTaken = takenTypes.includes(type);
                 return (
-                  <DropdownMenuItem key={type} onClick={() => add(type)}>
+                  <DropdownMenuItem
+                    key={type}
+                    disabled={isTaken}
+                    onClick={() => add(type)}
+                  >
                     <Icon aria-hidden />
                     {t(getFieldLabelKey(type))}
+                    {isTaken && <AlreadyAddedHint />}
                   </DropdownMenuItem>
                 );
               })}
@@ -284,6 +314,28 @@ export function PhaseFormEditor({
       )}
     </div>
   );
+}
+
+function AlreadyAddedHint() {
+  const t = useTranslations('decisions.processBuilder');
+
+  return (
+    <span className="ms-auto text-muted-foreground">
+      {t('fieldAlreadyAddedHint')}
+    </span>
+  );
+}
+
+/** A form has one location and one amount, each at its fixed key. */
+function getAdminFieldId(fieldId: string, type: FieldType): string {
+  return type === 'money' ? BUDGET_FIELD_KEY : getFieldIdForType(fieldId, type);
+}
+
+function withLocationRequired(
+  form: ProposalTemplateSchema,
+  id: string,
+): ProposalTemplateSchema {
+  return id === LOCATION_FIELD_KEY ? setFieldRequired(form, id, true) : form;
 }
 
 function withRenamed(

@@ -30,6 +30,7 @@ const DESCRIPTION_MAX_LENGTH = 250;
 export function AdminFieldBasics({
   field,
   types,
+  takenTypes,
   focusesType,
   onTypeFocused,
   onLabelChange,
@@ -38,6 +39,8 @@ export function AdminFieldBasics({
 }: {
   field: FieldView;
   types: FieldType[];
+  /** Types a form has one of, offered only to the field that already is one. */
+  takenTypes: FieldType[];
   /** A type change moved the field to a new key, which remounts its card. */
   focusesType: boolean;
   onTypeFocused: () => void;
@@ -97,7 +100,13 @@ export function AdminFieldBasics({
             </SelectTrigger>
             <SelectContent>
               {typeOptions.map((type) => (
-                <SelectItem key={type} value={type}>
+                <SelectItem
+                  key={type}
+                  value={type}
+                  disabled={
+                    type !== field.fieldType && takenTypes.includes(type)
+                  }
+                >
                   {typeNames[type]}
                 </SelectItem>
               ))}
