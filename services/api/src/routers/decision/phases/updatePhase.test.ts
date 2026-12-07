@@ -919,48 +919,64 @@ describe.concurrent('updatePhase', () => {
   });
 
   describe('voter budget', () => {
-    const setupVotingPhase = async (
-      task: { id: string },
-      onTestFinished: Parameters<typeof setupPhase>[1],
-      proposalTemplate: ProposalTemplateSchema,
-    ) => {
+    const titleOnly: ProposalTemplateSchema = {
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    };
+    const pricedBudget: ProposalTemplateSchema = {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        budget: { type: 'object', 'x-format': 'money' },
+      },
+    };
+
+    const setupVotingPhases = async ({
+      task,
+      onTestFinished,
+      proposalTemplate,
+    }: {
+      task: { id: string };
+      onTestFinished: Parameters<typeof setupPhase>[1];
+      proposalTemplate: ProposalTemplateSchema;
+    }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const setup = await testData.createDecisionSetup({
         instanceCount: 1,
         grantAccess: true,
         proposalTemplate,
       });
-      const [phase] = await loadPhaseRows(setup.instance.instance.id);
-      if (!phase) {
-        throw new Error('The fixture minted no phase rows');
+      const instanceId = setup.instance.instance.id;
+      const [phase, sibling] = await loadPhaseRows(instanceId);
+      if (!phase || !sibling) {
+        throw new Error('The fixture minted fewer than two phase rows');
       }
 
       return {
         phase,
-        instanceId: setup.instance.instance.id,
+        sibling,
+        instanceId,
         adminCaller: await createAuthenticatedCaller(setup.userEmail),
       };
+    };
+
+    const budgetRules = {
+      rules: { voting: { submit: true, voterBudget: 5000 } },
     };
 
     it('saves a voter budget the proposal template prices', async ({
       task,
       onTestFinished,
     }) => {
-      const { phase, adminCaller } = await setupVotingPhase(
+      const { phase, adminCaller } = await setupVotingPhases({
         task,
         onTestFinished,
-        {
-          type: 'object',
-          properties: {
-            title: { type: 'string' },
-            budget: { type: 'object', 'x-format': 'money' },
-          },
-        },
-      );
+        proposalTemplate: pricedBudget,
+      });
 
       const result = await adminCaller.decision.updatePhase({
         phaseId: phase.id,
-        data: { rules: { voting: { submit: true, voterBudget: 5000 } } },
+        data: budgetRules,
       });
 
       expect(result.data.rules?.voting).toEqual({
@@ -969,20 +985,47 @@ describe.concurrent('updatePhase', () => {
       });
     });
 
+    it("saves a voter budget the phase's own form prices", async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { phase, instanceId, adminCaller } = await setupVotingPhases({
+        task,
+        onTestFinished,
+        proposalTemplate: titleOnly,
+      });
+      const form = await insertFormSchema({
+        processInstanceId: instanceId,
+        name: 'Priced form',
+        schema: pricedBudget,
+      });
+      await db
+        .update(processPhases)
+        .set({ data: { ...phase.data, formSchemaId: form.id } })
+        .where(eq(processPhases.id, phase.id));
+
+      const result = await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: budgetRules,
+      });
+
+      expect(result.data.rules?.voting?.voterBudget).toBe(5000);
+    });
+
     it('refuses a voter budget no priced budget field backs and stores nothing', async ({
       task,
       onTestFinished,
     }) => {
-      const { phase, instanceId, adminCaller } = await setupVotingPhase(
+      const { phase, instanceId, adminCaller } = await setupVotingPhases({
         task,
         onTestFinished,
-        { type: 'object', properties: { title: { type: 'string' } } },
-      );
+        proposalTemplate: titleOnly,
+      });
 
       await expect(
         adminCaller.decision.updatePhase({
           phaseId: phase.id,
-          data: { rules: { voting: { submit: true, voterBudget: 5000 } } },
+          data: budgetRules,
         }),
       ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
 
@@ -992,24 +1035,62 @@ describe.concurrent('updatePhase', () => {
       expect(stored?.data.rules).toEqual(phase.data.rules);
     });
 
-    it('saves voting rules without a budget on a template with no budget field', async ({
+    it("saves a priced budget while another phase's budget is unpriced", async ({
       task,
       onTestFinished,
     }) => {
-      const { phase, adminCaller } = await setupVotingPhase(
+      const { phase, sibling, adminCaller } = await setupVotingPhases({
         task,
         onTestFinished,
-        { type: 'object', properties: { title: { type: 'string' } } },
-      );
+        proposalTemplate: pricedBudget,
+      });
+      await db
+        .update(processPhases)
+        .set({
+          data: {
+            ...sibling.data,
+            rules: {
+              voting: { submit: true, voterBudget: 10, voterCostField: 'cost' },
+            },
+          },
+        })
+        .where(eq(processPhases.id, sibling.id));
 
       const result = await adminCaller.decision.updatePhase({
         phaseId: phase.id,
-        data: { rules: { voting: { submit: true, maxVotesPerMember: 3 } } },
+        data: budgetRules,
+      });
+
+      expect(result.data.rules?.voting?.voterBudget).toBe(5000);
+    });
+
+    it('saves a cost field with no budget, as a knapsack phase with its budget cleared', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { phase, adminCaller } = await setupVotingPhases({
+        task,
+        onTestFinished,
+        proposalTemplate: titleOnly,
+      });
+
+      const result = await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: {
+          rules: {
+            voting: {
+              submit: true,
+              maxVotesPerMember: 3,
+              voterCostField: 'budget',
+            },
+          },
+        },
       });
 
       expect(result.data.rules?.voting).toEqual({
         submit: true,
         maxVotesPerMember: 3,
+        voterCostField: 'budget',
       });
     });
   });

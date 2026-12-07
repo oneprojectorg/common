@@ -10,7 +10,7 @@ import {
 import type { User } from '@op/supabase/lib';
 
 import { ConflictError, NotFoundError, ValidationError } from '../../utils';
-import { assertVoterCostField } from './assertVoterCostField';
+import { assertPhaseVoterCostField } from './assertVoterCostField';
 import { insertFormSchema } from './phaseFormSchemas';
 import {
   type PhaseData,
@@ -156,18 +156,28 @@ export const updatePhase = async ({
       }
 
       if (patch?.set.rules?.voting?.voterBudget !== undefined) {
+        const updated: ProcessPhaseWithProfile = {
+          id: phase.id,
+          profileId: phase.profileId,
+          sortOrder: phase.sortOrder,
+          data: toPhaseRowData(phase.data),
+          name: profile.name,
+          slug: profile.slug,
+        };
+        const phases = stored.phases.map((row) =>
+          row.id === phaseId ? updated : row,
+        );
+
         await assertPhaseVoterCostField({
-          tx,
-          processInstanceId,
-          phaseId,
-          phases: stored.phases.map((row) =>
-            row.id === phaseId
-              ? { ...row, data: toPhaseRowData(phase.data) }
-              : row,
-          ),
+          instanceData: {
+            proposalTemplate:
+              readProposalTemplate(stored.instanceData) ?? undefined,
+            phases: phases.map(toInstanceDataPhase),
+          },
+          processId: stored.processId,
+          phaseId: phaseIdOf(updated),
         });
       }
-
       return { phase, profile };
     },
   });
@@ -196,41 +206,6 @@ const toPhaseDataPatch = (
   assertPhaseSchemasCompile(set);
 
   return { set, clear };
-};
-
-const assertPhaseVoterCostField = async ({
-  tx,
-  processInstanceId,
-  phaseId,
-  phases,
-}: {
-  tx: TransactionType;
-  processInstanceId: string;
-  phaseId: string;
-  phases: ProcessPhaseWithProfile[];
-}): Promise<void> => {
-  const instance = await tx.query.processInstances.findFirst({
-    where: { id: processInstanceId },
-    columns: { instanceData: true, processId: true },
-  });
-  if (!instance) {
-    throw new NotFoundError('Process instance', processInstanceId);
-  }
-
-  const saved = phases.find(({ id }) => id === phaseId);
-  if (!saved) {
-    throw new NotFoundError('Phase', phaseId);
-  }
-
-  await assertVoterCostField({
-    instanceData: {
-      proposalTemplate:
-        readProposalTemplate(instance.instanceData) ?? undefined,
-      phases: phases.map(toInstanceDataPhase),
-    },
-    processId: instance.processId,
-    phaseId: phaseIdOf(saved),
-  });
 };
 
 const assertSingleValidFormSchema = (

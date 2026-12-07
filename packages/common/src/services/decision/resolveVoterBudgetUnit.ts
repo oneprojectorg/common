@@ -1,6 +1,6 @@
 import type { AmountUnit } from '@op/types/amountUnit';
 
-import { findVoterBudgetUnit } from './fieldUnit';
+import { getVoterBudgetUnit } from './fieldUnit';
 import {
   type ProposalTemplateInstance,
   getFormSchemaTemplates,
@@ -28,7 +28,7 @@ export async function resolveVoterBudgetUnit({
     ...new Set(searched.flatMap(({ formSchemaId }) => formSchemaId ?? [])),
   ]);
 
-  const fromPhases = findVoterBudgetUnit({
+  const fromPhases = getVoterBudgetUnit({
     templates: searched.map(({ formSchemaId, proposalTemplate }) =>
       formSchemaId ? forms.get(formSchemaId) : proposalTemplate,
     ),
@@ -45,5 +45,5 @@ export async function resolveVoterBudgetUnit({
     null,
   );
 
-  return findVoterBudgetUnit({ templates: [instanceTemplate], voterCostField });
+  return getVoterBudgetUnit({ templates: [instanceTemplate], voterCostField });
 }

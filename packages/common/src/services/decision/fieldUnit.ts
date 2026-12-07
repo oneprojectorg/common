@@ -128,7 +128,7 @@ export function getFieldAmount({
 }
 
 /** The unit of `voterCostField` on the first template that prices it; pass templates nearest first. */
-export function findVoterBudgetUnit({
+export function getVoterBudgetUnit({
   templates,
   voterCostField,
 }: {
