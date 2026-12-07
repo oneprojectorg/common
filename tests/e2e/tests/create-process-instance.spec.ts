@@ -249,26 +249,21 @@ test.describe('Create process wizard', () => {
     await page.getByLabel('Process name').fill('E2E Wizard Process');
     await page.getByRole('button', { name: 'Set up my process' }).click();
 
-    await page.waitForURL(/\/decisions\/[^/]+\/edit/, { timeout: 12_000 });
-    await expect(
-      page.getByRole('heading', { name: 'Process Settings' }),
-    ).toBeVisible({ timeout: 36_000 });
+    await page.waitForURL(/\/decisions\/[^/]+\/manage/, { timeout: 12_000 });
 
     // The draft opens with the name typed and the single-application phases.
-    await expect(page.getByLabel('Process Name')).toHaveValue(
-      'E2E Wizard Process',
-    );
-    const sidebarNav = page.getByRole('navigation', {
-      name: 'Section navigation',
-    });
+    await expect(
+      page.getByRole('heading', { name: 'E2E Wizard Process', level: 1 }),
+    ).toBeVisible({ timeout: 36_000 });
+    await expect(page.getByText('Draft process')).toBeVisible();
     for (const phase of [
       'Send in your application',
       'Review and decide',
       'See the awards',
     ]) {
-      await expect(sidebarNav.getByRole('button', { name: phase })).toBeVisible(
-        { timeout: 18_000 },
-      );
+      await expect(page.getByText(phase, { exact: true })).toBeVisible({
+        timeout: 18_000,
+      });
     }
   });
 
