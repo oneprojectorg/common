@@ -45,6 +45,7 @@ import {
   updateFieldLabel,
 } from '../proposalTemplate';
 import { updateProperty } from '../templateUtils';
+import { AdminChoicesEditor } from './AdminChoicesEditor';
 import { AdminFieldBasics } from './AdminFieldBasics';
 import {
   AdminFieldDragPreview,
@@ -231,7 +232,22 @@ export function PhaseFormEditor({
                         )
                       }
                     />
-                    {ConfigComponent ? (
+                    {field.fieldType === 'dropdown' ? (
+                      <AdminChoicesEditor
+                        initialChoices={field.options.map(
+                          (option) => option.value,
+                        )}
+                        minChoices={2}
+                        onChange={(choices) =>
+                          updateSchema({
+                            oneOf: choices.map((choice) => ({
+                              const: choice,
+                              title: choice,
+                            })),
+                          })
+                        }
+                      />
+                    ) : ConfigComponent ? (
                       <ConfigComponent
                         field={field}
                         fieldSchema={getFieldSchema(form, field.id) ?? {}}
