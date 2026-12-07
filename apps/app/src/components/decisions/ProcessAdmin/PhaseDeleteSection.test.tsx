@@ -10,6 +10,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -172,7 +173,7 @@ describe('PhaseDeleteSection', () => {
   it.each<[string, string]>([
     [STARTED_PHASES_LOCKED, STARTED_MESSAGE],
     [CURRENT_PHASE_UNDELETABLE, STARTED_MESSAGE],
-    [CURRENT_PHASE_MISSING, STARTED_MESSAGE],
+    [CURRENT_PHASE_MISSING, 'The phase was not deleted.'],
     ['Network down', 'The phase was not deleted.'],
   ])('stays on the phase when the delete fails with %s', (message, shown) => {
     renderSection();
@@ -213,10 +214,10 @@ describe('PhaseDeleteSection', () => {
     renderSection({ disabled: true });
 
     expect(
-      screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Delete this phase',
-      }).disabled,
-    ).toBe(true);
+      screen
+        .getByRole('button', { name: 'Delete this phase' })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
   });
 
   it('says why in the open dialog when the phase becomes blocked', () => {
@@ -224,10 +225,10 @@ describe('PhaseDeleteSection', () => {
     openDialog();
     rerender(section({ block: 'started' }));
 
-    const dialog = screen.getByRole('alertdialog');
-    expect(dialog.textContent).toContain(
-      "The process has already reached this phase, so it can't be deleted.",
+    const reason = within(screen.getByRole('alertdialog')).getByText(
+      STARTED_MESSAGE,
     );
+    expect(reason.closest('[aria-live="polite"]')).not.toBeNull();
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Delete phase' })
         .disabled,
@@ -246,17 +247,21 @@ describe('PhaseDeleteSection', () => {
     expect(region?.textContent).toBe(STARTED_MESSAGE);
   });
 
-  it('says why a blocked phase cannot be deleted', () => {
-    renderSection({ block: 'onlyPhase' });
+  it.each<[PhaseDeleteBlock, string]>([
+    [
+      'onlyPhase',
+      "A process needs at least one phase, so this one can't be deleted.",
+    ],
+    ['finished', "The process has ended, so its phases can't be deleted."],
+  ])('says why a %s phase cannot be deleted', (reason, message) => {
+    renderSection({ block: reason });
 
-    const button = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Delete this phase',
-    });
-    expect(button.disabled).toBe(true);
+    const button = screen.getByRole('button', { name: 'Delete this phase' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.focus();
+    expect(document.activeElement).toBe(button);
     expect(button.getAttribute('aria-describedby')).toBe(
-      screen.getByText(
-        "A process needs at least one phase, so this one can't be deleted.",
-      ).id,
+      screen.getByText(message).id,
     );
   });
 });

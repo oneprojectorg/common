@@ -2,7 +2,6 @@
 
 import { trpc } from '@op/api/client';
 import {
-  CURRENT_PHASE_MISSING,
   CURRENT_PHASE_UNDELETABLE,
   STARTED_PHASES_LOCKED,
 } from '@op/common/client';
@@ -14,7 +13,6 @@ import { useTranslations } from '@/lib/i18n';
 const STARTED_PHASE_ERRORS = new Set([
   STARTED_PHASES_LOCKED,
   CURRENT_PHASE_UNDELETABLE,
-  CURRENT_PHASE_MISSING,
 ]);
 
 export function useDeletePhase({

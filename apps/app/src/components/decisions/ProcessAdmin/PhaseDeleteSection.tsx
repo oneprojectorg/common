@@ -67,8 +67,9 @@ export function PhaseDeleteSection({
       <div className="flex flex-col items-start">
         <Button
           variant="ghost"
-          className="text-destructive"
+          className="text-destructive aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
           disabled={cannotDelete}
+          focusableWhenDisabled
           aria-describedby={blockMessage ? blockId : undefined}
           onClick={() => setIsConfirming(true)}
         >
