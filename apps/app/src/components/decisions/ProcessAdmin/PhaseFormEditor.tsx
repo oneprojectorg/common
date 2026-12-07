@@ -50,7 +50,6 @@ const FORM_FIELD_TYPES: FieldType[] = ['short_text', 'long_text', 'dropdown'];
 
 const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
-/** The title is always present and locked. */
 export function PhaseFormEditor({
   form = EMPTY_FORM,
   disabled,
