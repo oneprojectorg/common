@@ -292,24 +292,33 @@ describe('PhaseFormEditor', () => {
     expect(screen.queryByText('Category')).toBeNull();
   });
 
-  it('adds one amount, at the budget key, and says it is the budget', () => {
+  it('adds the budget from its own item, and says it is the budget', () => {
     renderEditor();
 
-    addField('Amount');
+    addField('Budget');
 
     expect(lastForm()?.['x-field-order']).toEqual(['title', 'budget']);
+    expect(lastForm()?.properties?.budget).toEqual({
+      type: 'object',
+      title: 'Budget',
+      'x-format': 'money',
+      properties: {
+        amount: { type: 'number' },
+        currency: { type: 'string', default: 'USD' },
+      },
+    });
     expect(
       screen.getByText(
         'Totals, sorting and voting costs use this amount. A form has one budget field.',
       ),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-    const amount = screen.getByRole('menuitem', { name: /^Amount/ });
-    expect(amount.getAttribute('aria-disabled')).toBe('true');
-    expect(amount.textContent).toContain('Already in the form');
+    const budget = screen.getByRole('menuitem', { name: /^Budget/ });
+    expect(budget.getAttribute('aria-disabled')).toBe('true');
+    expect(budget.textContent).toContain('Already in the form');
   });
 
-  it('keeps Amount out of reach while a budget is saved outside the field order', () => {
+  it('keeps Budget out of reach while a budget is saved outside the field order', () => {
     renderEditor({
       initial: { ...savedForm, 'x-field-order': ['title', 'goal'] },
     });
@@ -318,85 +327,49 @@ describe('PhaseFormEditor', () => {
 
     expect(
       screen
-        .getByRole('menuitem', { name: /^Amount/ })
+        .getByRole('menuitem', { name: /^Budget/ })
         .getAttribute('aria-disabled'),
     ).toBe('true');
   });
 
-  it('offers Amount as a type only to the budget while there is one', async () => {
-    renderEditor({ initial: savedForm });
-
-    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
-    fireEvent.click(screen.getByRole('combobox', { name: 'Type' }));
-
-    expect(
-      (await screen.findByRole('option', { name: 'Amount' })).getAttribute(
-        'aria-disabled',
-      ),
-    ).toBe('true');
-  });
-
-  it('moves a field to the budget key when its type becomes Amount', async () => {
-    const { budget: _budget, ...withoutBudget } = savedForm.properties ?? {};
-    renderEditor({
-      initial: {
-        ...savedForm,
-        properties: withoutBudget,
-        'x-field-order': ['title', 'goal', 'impact'],
-      },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('combobox', { name: 'Type' }));
-    await user.click(await screen.findByRole('option', { name: 'Amount' }));
-
-    expect(lastForm()?.['x-field-order']).toEqual([
-      'title',
-      'budget',
-      'impact',
-    ]);
-    expect(lastForm()?.properties?.budget).toMatchObject({
-      title: 'Goal',
-      'x-format': 'money',
-    });
-    expect(document.activeElement).toBe(
-      screen.getByRole('combobox', { name: 'Type' }),
-    );
-  });
-
-  it('moves the budget off its key when its type changes, and offers Amount again', async () => {
+  it('offers no type for the budget, and no amount type for other fields', async () => {
     renderEditor({ initial: savedForm });
 
     fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+    expect(screen.queryAllByRole('combobox', { name: 'Type' })).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Type' }));
-    await user.click(await screen.findByRole('option', { name: 'Short text' }));
 
-    const order = lastForm()?.['x-field-order'] ?? [];
-    const movedId = order[1] ?? '';
-    expect(order).toHaveLength(4);
-    expect(movedId).not.toBe('budget');
-    expect(lastForm()?.properties?.budget).toBeUndefined();
-    expect(lastForm()?.properties?.[movedId]).toMatchObject({
-      title: 'Budget',
-      'x-format': 'short-text',
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
     expect(
-      screen
-        .getByRole('menuitem', { name: /^Amount/ })
-        .getAttribute('aria-disabled'),
-    ).not.toBe('true');
+      await screen.findByRole('option', { name: 'Short text' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('option', { name: 'Amount' })).toBeNull();
   });
 
-  it('offers an amount again once the budget is removed', () => {
+  it('renames the budget and makes it required from its settings', () => {
+    renderEditor({ initial: savedForm });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
+      target: { value: 'Funding' },
+    });
+    openSettings('Funding');
+    fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+
+    expect(lastForm()?.properties?.budget?.title).toBe('Funding');
+    expect(lastForm()?.required).toContain('budget');
+  });
+
+  it('removes the budget and offers it again', () => {
     renderEditor({ initial: savedForm });
 
     fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
-    addField('Amount');
 
+    expect(lastForm()?.properties).not.toHaveProperty('budget');
+    expect(lastForm()?.['x-field-order']).toEqual(['title', 'goal', 'impact']);
+    addField('Budget');
     expect(lastForm()?.['x-field-order']).toEqual([
       'title',
       'goal',
@@ -483,24 +456,24 @@ describe('PhaseFormEditor', () => {
     ).toContain('Location');
   });
 
-  it('adds an amount asked in the default currency, with a maximum', () => {
+  it('saves the budget’s currency and maximum', async () => {
     renderEditor();
 
-    addField('Amount');
-    fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
-      target: { value: 'Funding' },
-    });
+    addField('Budget');
     const max = screen.getByRole('textbox', { name: 'Max amount' });
     fireEvent.change(max, { target: { value: '5000' } });
     fireEvent.blur(max);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Currency' }));
+    await user.click(await screen.findByRole('option', { name: /^Euro/ }));
 
-    const form = lastForm();
-    expect(form?.['x-field-order']).toEqual(['title', 'budget']);
-    expect(form?.properties?.budget).toMatchObject({
-      title: 'Funding',
+    expect(lastForm()?.properties?.budget).toMatchObject({
       'x-format': 'money',
       maximum: 5000,
-      properties: { currency: { default: 'USD' } },
+      properties: {
+        amount: { type: 'number' },
+        currency: { type: 'string', default: 'EUR' },
+      },
     });
   });
 

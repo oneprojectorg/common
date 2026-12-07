@@ -3,7 +3,6 @@ import type { ComponentType } from 'react';
 import type { IconType } from 'react-icons';
 import {
   LuAlignLeft,
-  LuBanknote,
   LuChevronDown,
   LuLetterText,
   LuMapPin,
@@ -12,7 +11,6 @@ import {
 import type { TranslationKey } from '@/lib/i18n';
 
 import type { FieldType, FieldView } from '../../../proposalTemplate';
-import { FieldConfigAmount } from './FieldConfigAmount';
 import { FieldConfigDropdown } from './FieldConfigDropdown';
 import { FieldConfigLocation } from './FieldConfigLocation';
 import { FieldConfigText } from './FieldConfigText';
@@ -63,12 +61,6 @@ export const FIELD_TYPE_REGISTRY: Record<FieldType, FieldTypeRegistryEntry> = {
     labelKey: 'decisions.proposals.locationLabel',
     placeholderKey: 'decisions.proposals.locationLabel',
     ConfigComponent: FieldConfigLocation,
-  },
-  money: {
-    icon: LuBanknote,
-    labelKey: 'Amount',
-    placeholderKey: 'Amount',
-    ConfigComponent: FieldConfigAmount,
   },
 };
 

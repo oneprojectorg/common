@@ -17,6 +17,7 @@ import {
   type ProposalTemplateSchema,
   SYSTEM_FIELD_KEYS,
   buildCategorySchema,
+  getMoneyFieldCurrency,
   parseSchemaOptions,
   schemaHasOptions,
 } from '@op/common/client';
@@ -40,12 +41,7 @@ import {
 
 export type { ProposalTemplateSchema };
 
-export type FieldType =
-  | 'short_text'
-  | 'long_text'
-  | 'dropdown'
-  | 'location'
-  | 'money';
+export type FieldType = 'short_text' | 'long_text' | 'dropdown' | 'location';
 
 /**
  * The fixed property key used for the single location field. Unlike other
@@ -82,6 +78,19 @@ export interface FieldView {
   isCurrency: boolean;
 }
 
+/** The budget is an amount at a fixed key, not a field type an admin can pick. */
+export interface BudgetFieldView {
+  id: typeof BUDGET_FIELD_KEY;
+  fieldType: 'budget';
+  label: string;
+  description?: string;
+  required: boolean;
+  currency: string;
+  max?: number;
+}
+
+export type FormFieldView = FieldView | BudgetFieldView;
+
 // ---------------------------------------------------------------------------
 // x-format ↔ FieldType mapping
 // ---------------------------------------------------------------------------
@@ -91,7 +100,6 @@ const X_FORMAT_TO_FIELD_TYPE: Record<string, FieldType> = {
   'long-text': 'long_text',
   dropdown: 'dropdown',
   location: 'location',
-  money: 'money',
 };
 
 // ---------------------------------------------------------------------------
@@ -133,17 +141,6 @@ export function createFieldJsonSchema(type: FieldType): ProposalTemplateSchema {
           ],
         },
         'dropdown',
-      );
-    case 'money':
-      return withXFormat(
-        {
-          type: 'object',
-          properties: {
-            amount: { type: 'number' },
-            currency: { type: 'string', default: DEFAULT_MONEY_CURRENCY },
-          },
-        },
-        'money',
       );
     case 'location':
       // `additionalProperties` is intentionally left unset so an `address`
@@ -306,11 +303,37 @@ export function getEditableFields(
 }
 
 /** The fields the phase form editor lists: the editable ones and the budget. */
-export function getFormFields(template: ProposalTemplateSchema): FieldView[] {
-  return getFields(template).filter(
-    (field) =>
-      !SYSTEM_FIELD_KEYS.has(field.id) || field.id === BUDGET_FIELD_KEY,
-  );
+export function getFormFields(
+  template: ProposalTemplateSchema,
+): FormFieldView[] {
+  return getFieldOrder(template).flatMap((id): FormFieldView[] => {
+    const field =
+      id === BUDGET_FIELD_KEY
+        ? getBudgetField(template)
+        : SYSTEM_FIELD_KEYS.has(id)
+          ? undefined
+          : getField(template, id);
+    return field ? [field] : [];
+  });
+}
+
+/** Reads the budget's money schema directly, as `getField` maps no type to `x-format: money`. */
+export function getBudgetField(
+  template: ProposalTemplateSchema,
+): BudgetFieldView | undefined {
+  const schema = getFieldSchema(template, BUDGET_FIELD_KEY);
+  if (schema?.['x-format'] !== 'money') {
+    return undefined;
+  }
+  return {
+    id: BUDGET_FIELD_KEY,
+    fieldType: 'budget',
+    label: getFieldLabel(template, BUDGET_FIELD_KEY),
+    description: getFieldDescription(template, BUDGET_FIELD_KEY),
+    required: isFieldRequired(template, BUDGET_FIELD_KEY),
+    currency: getMoneyFieldCurrency(schema) ?? DEFAULT_MONEY_CURRENCY,
+    max: schema.maximum,
+  };
 }
 
 export function getFields(template: ProposalTemplateSchema): FieldView[] {
@@ -333,13 +356,17 @@ export function getFields(template: ProposalTemplateSchema): FieldView[] {
  * Returns translation keys for validation errors on a field.
  * Pass each key through `t()` in the UI layer.
  */
-export function getFieldErrors(field: FieldView): TranslationKey[] {
+export function getFieldErrors(field: FormFieldView): TranslationKey[] {
   // Typed, not `string[]`: these keys are pushed rather than passed to `t()`,
   // so the compiler is the only thing that notices when one is renamed.
   const errors: TranslationKey[] = [];
 
   if (!field.label.trim()) {
     errors.push('decisions.processBuilder.fieldLabelRequiredError');
+  }
+
+  if (field.fieldType === 'budget') {
+    return errors;
   }
 
   if (field.fieldType === 'dropdown') {
@@ -376,17 +403,12 @@ export function createFieldId(): string {
  * type hands it back and gets a fresh id. The CSV export addresses the
  * location field by that literal key rather than by its x-format — see
  * `renameField` for what breaks in each direction if the key doesn't follow.
- * The budget leaving the amount type gets a fresh id too, so the budget key
- * never holds anything but an amount.
  */
 export function getFieldIdForType(fieldId: string, type: FieldType): string {
   if (type === 'location') {
     return LOCATION_FIELD_KEY;
   }
-  if (
-    fieldId === LOCATION_FIELD_KEY ||
-    (fieldId === BUDGET_FIELD_KEY && type !== 'money')
-  ) {
+  if (fieldId === LOCATION_FIELD_KEY) {
     return createFieldId();
   }
   return fieldId;
@@ -400,6 +422,53 @@ export function addField(
 ): ProposalTemplateSchema {
   const jsonSchema = { ...createFieldJsonSchema(type), title: label };
   return addProperty(template, fieldId, jsonSchema);
+}
+
+/** Adds the budget the way the old builder does: an amount in the default currency. */
+export function addBudgetField(
+  template: ProposalTemplateSchema,
+  title: string,
+): ProposalTemplateSchema {
+  return addProperty(template, BUDGET_FIELD_KEY, {
+    type: 'object',
+    title,
+    'x-format': 'money',
+    properties: {
+      amount: { type: 'number' },
+      currency: { type: 'string', default: DEFAULT_MONEY_CURRENCY },
+    },
+  });
+}
+
+/** Keeps the currency as its schema's default, which participants' answers start from. */
+export function setBudgetCurrency(
+  template: ProposalTemplateSchema,
+  currency: string,
+): ProposalTemplateSchema {
+  return updateProperty(template, BUDGET_FIELD_KEY, (schema) => {
+    const properties = schema.properties ?? {};
+    const existing = properties.currency;
+    return {
+      ...schema,
+      properties: {
+        ...properties,
+        currency: {
+          ...(typeof existing === 'object' ? existing : {}),
+          type: 'string',
+          default: currency,
+        },
+      },
+    };
+  });
+}
+
+export function setBudgetMaximum(
+  template: ProposalTemplateSchema,
+  max: number | undefined,
+): ProposalTemplateSchema {
+  return updateProperty(template, BUDGET_FIELD_KEY, ({ maximum: _, ...rest }) =>
+    max === undefined ? rest : { ...rest, maximum: max },
+  );
 }
 
 export function removeField(
