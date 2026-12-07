@@ -13,7 +13,11 @@ import { randomUUID } from 'crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 
 import { NETWORK_TEST_EMAIL_DOMAIN } from '../constants';
-import { createTestUser, supabaseTestAdminClient } from '../supabase';
+import {
+  createTestUser,
+  deleteTestAuthUser,
+  supabaseTestAdminClient,
+} from '../supabase';
 
 interface GenerateTestProfileOptions {
   users?: {
@@ -366,9 +370,7 @@ export class TestProfileUserDataManager {
     // 5. Delete auth users by exact IDs (cascades to users table)
     if (this.createdAuthUserIds.length > 0) {
       const deleteResults = await Promise.allSettled(
-        this.createdAuthUserIds.map((userId) =>
-          supabaseTestAdminClient.auth.admin.deleteUser(userId),
-        ),
+        this.createdAuthUserIds.map((userId) => deleteTestAuthUser(userId)),
       );
 
       const failures = deleteResults.filter((r) => r.status === 'rejected');

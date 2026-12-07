@@ -6,6 +6,7 @@ export {
   createIsolatedSession,
   createIsolatedTestClient,
   createTestUser,
+  deleteTestAuthUser,
   getCurrentTestSession,
   insertTestData,
   signInTestUser,
