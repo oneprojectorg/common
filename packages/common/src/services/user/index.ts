@@ -11,7 +11,11 @@ import {
 import { type UserWithRoles, getGlobalPermissions } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError } from '../../utils/error';
-import { getNormalizedRoles, getOrgAccessUser } from '../access';
+import {
+  getNormalizedDirectPermissions,
+  getNormalizedRoles,
+  getOrgAccessUser,
+} from '../access';
 import { policyAcceptanceSet } from './policyAcceptance';
 import { AllowListUser, allowListMetadataSchema } from './validators';
 
@@ -216,26 +220,53 @@ export const getUserByAuthId = async ({
   }
 
   if (userWithPermissions.profileUsers) {
+    // A separate read: the v1 relations here lack the direct-permission relation.
+    const directPermissionRows =
+      userWithPermissions.profileUsers.length > 0
+        ? await db.query.profileUserPermissionsOnAccessZones.findMany({
+            where: {
+              profileUserId: {
+                in: userWithPermissions.profileUsers.map(
+                  (profileUser) => profileUser.id,
+                ),
+              },
+            },
+            columns: { profileUserId: true, permission: true },
+            with: { accessZone: { columns: { name: true } } },
+          })
+        : [];
+    const directPermissionsByProfileUserId = new Map<
+      string,
+      typeof directPermissionRows
+    >();
+    for (const row of directPermissionRows) {
+      const rowsOfProfileUser =
+        directPermissionsByProfileUserId.get(row.profileUserId) ?? [];
+      rowsOfProfileUser.push(row);
+      directPermissionsByProfileUserId.set(
+        row.profileUserId,
+        rowsOfProfileUser,
+      );
+    }
+
     userWithPermissions.profileUsers = userWithPermissions.profileUsers.map(
       (profileUser) => {
         if (!profileUser.roles) {
           return profileUser;
         }
 
-        const normalizedRoles = getNormalizedRoles(profileUser.roles, {
-          profileId: profileUser.profileId,
-        });
-
-        const userForTransformation: UserWithRoles = {
-          id: profileUser.id,
-          roles: normalizedRoles,
-        };
-
-        const globalPermissions = getGlobalPermissions(userForTransformation);
+        const normalizedRoles = [
+          ...getNormalizedRoles(profileUser.roles, {
+            profileId: profileUser.profileId,
+          }),
+          ...getNormalizedDirectPermissions(
+            directPermissionsByProfileUserId.get(profileUser.id) ?? [],
+          ),
+        ];
 
         return {
           ...profileUser,
-          permissions: globalPermissions,
+          permissions: getGlobalPermissions({ roles: normalizedRoles }),
         };
       },
     );

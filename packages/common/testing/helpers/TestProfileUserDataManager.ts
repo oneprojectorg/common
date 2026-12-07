@@ -272,6 +272,35 @@ export class TestProfileUserDataManager {
     };
   }
 
+  /** Adds a new auth user to the profile as a member that holds no role. */
+  async createMemberWithoutRole({
+    profileId,
+  }: {
+    profileId: string;
+  }): Promise<Omit<GeneratedProfileUser, 'role'>> {
+    const standaloneUser = await this.createStandaloneUser();
+
+    const [profileUser] = await db
+      .insert(profileUsers)
+      .values({
+        authUserId: standaloneUser.authUserId,
+        profileId,
+        email: standaloneUser.email,
+        name: 'Test User Without Role',
+      })
+      .returning();
+
+    if (!profileUser) {
+      throw new Error(
+        `Failed to create profile user for ${standaloneUser.email}`,
+      );
+    }
+
+    this.createdProfileUserIds.push(profileUser.id);
+
+    return { ...standaloneUser, profileUserId: profileUser.id };
+  }
+
   /**
    * Tracks an allowList entry for cleanup.
    * Call this when testing addUser with a new email that will be added to the allowList.
