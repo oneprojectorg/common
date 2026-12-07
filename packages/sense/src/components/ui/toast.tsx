@@ -157,7 +157,7 @@ function ToastAction({
 function ToastClose({
   className,
   children,
-  render = <Button variant="outline" size="icon-xs" />,
+  render = <Button variant="ghost" size="icon-sm" />,
   ...props
 }: ToastPrimitive.Close.Props) {
   return (
@@ -165,12 +165,12 @@ function ToastClose({
       data-slot="toast-close"
       render={render}
       className={cn(
-        "absolute start-0 top-0 z-1 size-5 -translate-x-1/3 -translate-y-1/3 rounded-full bg-popover text-foreground after:absolute after:-inset-1 after:content-[''] rtl:translate-x-1/3",
+        '-me-1.5 shrink-0 text-muted-foreground hover:text-foreground',
         className,
       )}
       {...props}
     >
-      {children ?? <LuX className="size-3" aria-hidden="true" />}
+      {children ?? <LuX className="size-5" aria-hidden="true" />}
     </ToastPrimitive.Close>
   );
 }
@@ -223,13 +223,13 @@ function ToastList({
       swipeDirection={['down', direction === 'rtl' ? 'left' : 'right']}
     >
       <ToastContent>
-        <ToastClose aria-label={closeLabel} />
         <ToastIcon type={toastItem.type} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <ToastTitle />
           <ToastDescription />
         </div>
         {toastItem.actionProps ? <ToastAction /> : null}
+        <ToastClose aria-label={closeLabel} />
       </ToastContent>
     </ToastRoot>
   ));
