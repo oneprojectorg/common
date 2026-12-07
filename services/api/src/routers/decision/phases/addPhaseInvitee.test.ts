@@ -1,5 +1,5 @@
 import { Channels, decisionPermission } from '@op/common';
-import { ProcessStatus } from '@op/db/schema';
+import { EntityType, ProcessStatus } from '@op/db/schema';
 import { event } from '@op/events';
 import { permission } from 'access-zones';
 import { describe, expect, it } from 'vitest';
@@ -218,5 +218,33 @@ describe.concurrent('addPhaseInvitee', () => {
     expect(
       await loadMemberGrants({ profileId: phase.profileId, authUserId }),
     ).toEqual([]);
+  });
+
+  it('shows the person no place held on a phase, asked for by entity type or not', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, createNewcomer } =
+      await setupInviteePhase(task, onTestFinished);
+    const newcomer = createNewcomer();
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: phase.processInstanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: newcomer.email,
+    });
+    await newcomer.signUp();
+    const caller = await createAuthenticatedCaller(newcomer.email);
+
+    expect(
+      await caller.account.listUserInvites({ entityType: EntityType.PHASE }),
+    ).toEqual([]);
+    expect(
+      (await caller.account.listUserInvites({})).map(
+        (invite) => invite.profileId,
+      ),
+    ).toEqual([decisionProfileId]);
   });
 });

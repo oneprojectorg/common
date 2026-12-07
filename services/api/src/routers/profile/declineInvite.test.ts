@@ -431,6 +431,42 @@ describe.concurrent('profile.declineInvite on a decision', () => {
     expect(phaseGrants).toHaveLength(joinedCount);
   });
 
+  it('refuses the place held on a phase, and leaves it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, createNewcomer } =
+      await setupInviteePhase(task, onTestFinished);
+    const newcomer = createNewcomer();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: newcomer.email,
+    });
+    await newcomer.signUp();
+    const held = await loadPendingDecisionInvite({
+      decisionProfileId: phase.profileId,
+      email: newcomer.email,
+    });
+    const { caller } = await createChannelRecordingCaller(newcomer.email);
+
+    await expect(
+      caller.profile.declineInvite({ inviteId: held.id }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
+
+    expect(
+      await loadPendingDecisionInvites({
+        decisionProfileId: phase.profileId,
+        email: newcomer.email,
+      }),
+    ).toMatchObject([{ id: held.id }]);
+    expect(
+      await loadPendingDecisionInvites({
+        decisionProfileId,
+        email: newcomer.email,
+      }),
+    ).toHaveLength(1);
+  });
+
   it('removes no membership when the declined invite is to an organization', async ({
     task,
     onTestFinished,

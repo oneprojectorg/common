@@ -31,7 +31,10 @@ export const listUserInvites = async ({
       ...(pending === false && { acceptedOn: { isNotNull: true } }),
       // A phase invite holds a place on a phase; the person accepts the
       // decision's invite, never this one.
-      profileEntityType: entityType ?? { ne: EntityType.PHASE },
+      profileEntityType: {
+        ne: EntityType.PHASE,
+        ...(entityType !== undefined && { eq: entityType }),
+      },
       // Draft processes hide their invites until publish. notifiedAt only
       // ever reveals an invite (decisions admins are emailed during draft) —
       // it never hides one, so a failed send cannot suppress a released one.
