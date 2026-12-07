@@ -214,7 +214,7 @@ function PhaseEditor({
   let saveState: string | null = null;
   if (draft.isSaving) {
     saveState = t('phaseSaving');
-  } else if (draft.isDirty && isFormIncomplete) {
+  } else if (isFormIncomplete) {
     saveState = t('phaseFormIncomplete');
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
