@@ -2227,6 +2227,8 @@
       "fieldSettings": "সেটিংস",
       "fieldSettingsFor": "{field}-এর সেটিংস",
       "fieldDeleteFor": "{field} মুছুন",
+      "fieldChoices": "বিকল্পসমূহ",
+      "fieldRemoveChoice": "বিকল্প {number} সরান",
       "fieldLocked": "পরিবর্তন করা যায় না",
       "titleField": "শিরোনাম",
       "discardPhaseChangesTitle": "আপনার পরিবর্তনগুলো বাতিল করবেন?",

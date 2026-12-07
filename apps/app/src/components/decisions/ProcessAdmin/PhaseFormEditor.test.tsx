@@ -151,6 +151,49 @@ describe('PhaseFormEditor', () => {
     ]);
   });
 
+  it('keeps a dropdown at two choices, and moves focus as choices come and go', () => {
+    renderEditor();
+
+    addField('Dropdown');
+    const id = lastForm()?.['x-field-order']?.[1] ?? '';
+    const removeFirst = screen.getByRole('button', { name: 'Remove option 1' });
+    fireEvent.click(removeFirst);
+    expect(lastForm()?.properties?.[id]?.oneOf).toHaveLength(2);
+    expect(removeFirst.getAttribute('aria-disabled')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add option' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: 'Option 3' }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove option 2' }));
+    expect(lastForm()?.properties?.[id]?.oneOf).toHaveLength(2);
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: 'Option 2' }),
+    );
+  });
+
+  it('adds a choice when Enter is pressed in the last filled one', () => {
+    renderEditor();
+
+    addField('Dropdown');
+    const id = lastForm()?.['x-field-order']?.[1] ?? '';
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Option 1' }), {
+      key: 'Enter',
+    });
+    expect(lastForm()?.properties?.[id]?.oneOf).toHaveLength(2);
+
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Option 2' }), {
+      key: 'Enter',
+    });
+    const third = screen.getByRole('textbox', { name: 'Option 3' });
+    expect(document.activeElement).toBe(third);
+
+    fireEvent.keyDown(third, { key: 'Enter' });
+    expect(screen.queryByRole('textbox', { name: 'Option 4' })).toBeNull();
+    expect(lastForm()?.properties?.[id]?.oneOf).toHaveLength(3);
+  });
+
   it('returns focus to Add field after a field is deleted', () => {
     renderEditor({ initial: savedForm });
 
