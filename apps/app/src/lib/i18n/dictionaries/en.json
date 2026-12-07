@@ -2677,6 +2677,7 @@
     "printSetupTitle": "Print ballots",
     "printSetupDescription": "{appName} puts a new sheet number on every ballot. That number lets {appName} count each paper ballot once.",
     "categoryLabel": "Category",
+    "allCategoriesOption": "All categories",
     "languageLabel": "Language",
     "sheetCountLabel": "Number of ballots",
     "sheetCountLimitHint": "Up to {max} at a time",

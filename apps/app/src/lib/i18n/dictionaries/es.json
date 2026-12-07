@@ -2677,6 +2677,7 @@
     "printSetupTitle": "Imprimir boletas",
     "printSetupDescription": "{appName} pone un número de hoja nuevo en cada boleta. Con ese número, {appName} cuenta cada boleta en papel una sola vez.",
     "categoryLabel": "Categoría",
+    "allCategoriesOption": "Todas las categorías",
     "languageLabel": "Idioma",
     "sheetCountLabel": "Número de boletas",
     "sheetCountLimitHint": "Hasta {max} a la vez",

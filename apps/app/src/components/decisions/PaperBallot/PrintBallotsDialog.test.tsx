@@ -193,7 +193,11 @@ describe('PrintBallotsDialog setup', () => {
   });
 
   it('shows no category field when the phase has one ballot for the whole decision', async () => {
-    await renderDialog({ ...printOptions, categories: [] });
+    await renderDialog({
+      ...printOptions,
+      categories: [],
+      isCategoryRequired: false,
+    });
 
     expect(screen.queryByLabelText('Category')).toBeNull();
     expect(screen.getByLabelText('Language')).toBeTruthy();
@@ -316,7 +320,11 @@ describe('PrintBallotsDialog preview', () => {
   });
 
   it('titles a print of one ballot in the singular', async () => {
-    await renderDialog({ ...printOptions, categories: [] });
+    await renderDialog({
+      ...printOptions,
+      categories: [],
+      isCategoryRequired: false,
+    });
 
     typeQuantity('1');
     await showPreview();
@@ -391,7 +399,11 @@ describe('PrintBallotsDialog print', () => {
   });
 
   it('prints the ballot of the whole decision with no category', async () => {
-    await renderDialog({ ...printOptions, categories: [] });
+    await renderDialog({
+      ...printOptions,
+      categories: [],
+      isCategoryRequired: false,
+    });
 
     await showPreview();
     fireEvent.click(screen.getByRole('button', { name: 'Print 50 ballots' }));
@@ -404,6 +416,74 @@ describe('PrintBallotsDialog print', () => {
         count: 50,
       },
     ]);
+  });
+
+  it('offers the ballot of the whole decision first when a voter needs no category', async () => {
+    await renderDialog({ ...printOptions, isCategoryRequired: false });
+
+    const category = screen.getByLabelText('Category');
+
+    expect(optionsOf(category).map((option) => option.text)).toEqual([
+      'All categories',
+      'District 5',
+      'District 6',
+    ]);
+
+    await showPreview();
+    fireEvent.click(screen.getByRole('button', { name: 'Print 50 ballots' }));
+
+    expect(api.createInputs).toEqual([
+      {
+        processInstanceId: PROCESS_INSTANCE_ID,
+        taxonomyTermId: undefined,
+        locale: 'en',
+        count: 50,
+      },
+    ]);
+  });
+
+  it('offers no ballot of the whole decision when every voter needs a category', async () => {
+    await renderDialog();
+
+    expect(
+      optionsOf(screen.getByLabelText('Category')).map((option) => option.text),
+    ).toEqual(['District 5', 'District 6']);
+  });
+
+  it('stays open from the print action until the print dialog returns', async () => {
+    await renderDialog();
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    onOpenChange.mockClear();
+
+    await showPreview();
+    fireEvent.click(screen.getByRole('button', { name: 'Print 50 ballots' }));
+
+    // The batch is being created.
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    // The batch exists and its sheets are loading.
+    act(() => api.settleCreate({ created }));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(print).not.toHaveBeenCalled();
+
+    act(() => sheets.mounted.at(-1)?.onReady());
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('can close again after a print that failed', async () => {
+    await renderDialog();
+
+    await showPreview();
+    fireEvent.click(screen.getByRole('button', { name: 'Print 50 ballots' }));
+    act(() => api.settleCreate({ error: new Error('conflict') }));
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it('reports a failed print with the generic error and mounts no sheets', async () => {

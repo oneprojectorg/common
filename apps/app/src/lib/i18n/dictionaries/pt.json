@@ -2677,6 +2677,7 @@
     "printSetupTitle": "Imprimir cédulas",
     "printSetupDescription": "{appName} coloca um novo número de folha em cada cédula. Com esse número, {appName} conta cada cédula em papel uma única vez.",
     "categoryLabel": "Categoria",
+    "allCategoriesOption": "Todas as categorias",
     "languageLabel": "Idioma",
     "sheetCountLabel": "Número de cédulas",
     "sheetCountLimitHint": "Até {max} de cada vez",

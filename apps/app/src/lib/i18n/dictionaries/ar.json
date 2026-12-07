@@ -2677,6 +2677,7 @@
     "printSetupTitle": "طباعة بطاقات الاقتراع",
     "printSetupDescription": "يضع {appName} رقم ورقة جديدًا على كل بطاقة اقتراع. يتيح هذا الرقم لـ{appName} أن يعدّ كل بطاقة اقتراع ورقية مرة واحدة.",
     "categoryLabel": "الفئة",
+    "allCategoriesOption": "كل الفئات",
     "languageLabel": "اللغة",
     "sheetCountLabel": "عدد بطاقات الاقتراع",
     "sheetCountLimitHint": "حتى {max} في المرة الواحدة",

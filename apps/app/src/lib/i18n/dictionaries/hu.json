@@ -2677,6 +2677,7 @@
     "printSetupTitle": "Szavazólapok nyomtatása",
     "printSetupDescription": "A {appName} minden szavazólapra új lapszámot nyomtat. A {appName} ennek a számnak a segítségével számol meg minden papír szavazólapot pontosan egyszer.",
     "categoryLabel": "Kategória",
+    "allCategoriesOption": "Minden kategória",
     "languageLabel": "Nyelv",
     "sheetCountLabel": "Szavazólapok száma",
     "sheetCountLimitHint": "Egyszerre legfeljebb {max}",

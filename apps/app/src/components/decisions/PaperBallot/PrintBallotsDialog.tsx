@@ -80,8 +80,18 @@ export const PrintBallotsDialog = ({
 }: PrintBallotsDialogProps) => {
   const t = useTranslations('paperBallot');
   const [step, setStep] = useState<PrintStep>('setup');
+  const [isCreating, setIsCreating] = useState(false);
   const [printedBatch, setPrintedBatch] = useState<PrintedBatch | null>(null);
   const popupRef = useRef<HTMLDivElement>(null);
+  const isPrinting = isCreating || printedBatch !== null;
+
+  // A batch that exists has used its sheet numbers, so the dialog stays open
+  // until the browser's print dialog returns.
+  const handleOpenChange = (isOpen: boolean) => {
+    if (isOpen || !isPrinting) {
+      onOpenChange(isOpen);
+    }
+  };
 
   const handleSheetsReady = ({ batch }: CreatedExternalBallotBatch) => {
     window.print();
@@ -98,7 +108,7 @@ export const PrintBallotsDialog = ({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent
           ref={popupRef}
           // The dialog takes focus, not its first field.
@@ -128,9 +138,10 @@ export const PrintBallotsDialog = ({
                 processInstanceId={processInstanceId}
                 step={step}
                 onStepChange={setStep}
-                isPrinting={printedBatch !== null}
+                isPrinting={isPrinting}
+                onCreatingChange={setIsCreating}
                 onCreated={setPrintedBatch}
-                onCancel={() => onOpenChange(false)}
+                onCancel={() => handleOpenChange(false)}
               />
             </Suspense>
           </APIErrorBoundary>
@@ -174,14 +185,16 @@ const PrintBallotsStepsSuspense = ({
   step,
   onStepChange,
   isPrinting,
+  onCreatingChange,
   onCreated,
   onCancel,
 }: {
   processInstanceId: string;
   step: PrintStep;
   onStepChange: (step: PrintStep) => void;
-  /** A batch exists and its sheets are loading for the printer. */
+  /** A batch is being created, or exists and its sheets are loading for the printer. */
   isPrinting: boolean;
+  onCreatingChange: (isCreating: boolean) => void;
   onCreated: (printedBatch: PrintedBatch) => void;
   onCancel: () => void;
 }) => {
@@ -191,8 +204,11 @@ const PrintBallotsStepsSuspense = ({
   const [options] = trpc.decision.getExternalBallotOptions.useSuspenseQuery({
     processInstanceId,
   });
-  const [categoryId, setCategoryId] = useState(
-    () => getPrintableCategories(options)[0]?.id,
+  // Undefined is the ballot of the whole decision.
+  const [categoryId, setCategoryId] = useState(() =>
+    options.isCategoryRequired
+      ? getPrintableCategories(options)[0]?.id
+      : undefined,
   );
   const [locale, setLocale] = useState<Locale>(
     () => getLocale(pageLocale) ?? i18nConfig.defaultLocale,
@@ -208,6 +224,7 @@ const PrintBallotsStepsSuspense = ({
   const createBatch = trpc.decision.createExternalBallotBatch.useMutation({
     onSuccess: (created, input) => onCreated({ created, locale: input.locale }),
     onError: (error) => {
+      onCreatingChange(false);
       logger.error('Could not create the paper ballot batch', { error });
       toast.error(tShared('Something went wrong'));
     },
@@ -241,16 +258,17 @@ const PrintBallotsStepsSuspense = ({
         firstSheetNumber={options.nextBallotNumber}
         logoUrl={options.logoUrl}
         decisionUrl={options.decisionUrl}
-        isPrinting={createBatch.isPending || isPrinting}
+        isPrinting={isPrinting}
         onBack={() => onStepChange('setup')}
-        onPrint={() =>
+        onPrint={() => {
+          onCreatingChange(true);
           createBatch.mutate({
             processInstanceId,
             taxonomyTermId: categoryId,
             locale,
             count: sheetCount,
-          })
-        }
+          });
+        }}
       />
     );
   }
@@ -284,9 +302,16 @@ const PrintBallotsStepsSuspense = ({
               <NativeSelect
                 id={categoryFieldId}
                 className="w-full"
-                value={categoryId}
-                onChange={(event) => setCategoryId(event.target.value)}
+                value={categoryId ?? ''}
+                onChange={(event) =>
+                  setCategoryId(event.target.value || undefined)
+                }
               >
+                {options.isCategoryRequired ? null : (
+                  <NativeSelectOption value="">
+                    {t('allCategoriesOption')}
+                  </NativeSelectOption>
+                )}
                 {options.categories.map(({ id, name, proposalCount }) => (
                   <NativeSelectOption
                     key={id}

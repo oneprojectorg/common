@@ -2677,6 +2677,7 @@
     "printSetupTitle": "Imprimer les bulletins",
     "printSetupDescription": "{appName} inscrit un nouveau numéro de feuille sur chaque bulletin. Ce numéro permet à {appName} de compter chaque bulletin papier une seule fois.",
     "categoryLabel": "Catégorie",
+    "allCategoriesOption": "Toutes les catégories",
     "languageLabel": "Langue",
     "sheetCountLabel": "Nombre de bulletins",
     "sheetCountLimitHint": "Jusqu’à {max} à la fois",

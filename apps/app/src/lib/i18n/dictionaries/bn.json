@@ -2677,6 +2677,7 @@
     "printSetupTitle": "ব্যালট প্রিন্ট করুন",
     "printSetupDescription": "{appName} প্রতিটি ব্যালটে একটি নতুন শিট নম্বর বসায়। এই নম্বরের সাহায্যে {appName} প্রতিটি কাগজের ব্যালট একবারই গণনা করে।",
     "categoryLabel": "বিভাগ",
+    "allCategoriesOption": "সব বিভাগ",
     "languageLabel": "ভাষা",
     "sheetCountLabel": "ব্যালটের সংখ্যা",
     "sheetCountLimitHint": "একবারে সর্বোচ্চ {max}টি",

@@ -2677,6 +2677,7 @@
     "printSetupTitle": "Daabac warqadaha codbixinta",
     "printSetupDescription": "{appName} wuxuu warqad kasta oo codbixin ah ku qoraa lambar xaashi oo cusub. Lambarkaas ayuu {appName} ku tiriyaa warqad kasta oo codbixin ah hal mar oo keliya.",
     "categoryLabel": "Qayb",
+    "allCategoriesOption": "Dhammaan qaybaha",
     "languageLabel": "Luqad",
     "sheetCountLabel": "Tirada warqadaha codbixinta",
     "sheetCountLimitHint": "Ilaa {max} halkii mar",
