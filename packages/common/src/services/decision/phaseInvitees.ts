@@ -286,11 +286,10 @@ export const insertPendingPhaseInvites = async ({
 };
 
 /**
- * The members of the decision who may take part in a phase through what they
- * hold on the decision, a role or a grant, longest a member first. `actionBits`
- * are the actions of the phase. Makes NO access check.
+ * The people who hold an action of the phase on the decision itself, longest
+ * joined first. Makes NO access check.
  */
-export const readDecisionMembersWithAction = async ({
+export const readPhaseParticipants = async ({
   decisionProfileId,
   actionBits,
 }: {
@@ -360,7 +359,7 @@ export const readDecisionMembersWithAction = async ({
           avatarImage: row.avatarImage,
         },
         status: 'joined' as const,
-        source: 'member' as const,
+        source: 'participant' as const,
         at: row.at,
       },
     ];

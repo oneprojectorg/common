@@ -555,7 +555,7 @@ vi.mock('@op/api/client', async () => {
                     ...missing,
                     ...current.filter(
                       (person) =>
-                        person.source === 'member' &&
+                        person.source === 'participant' &&
                         !missing.some(
                           (invitee) => invitee.email === person.email,
                         ),
@@ -3113,10 +3113,13 @@ describe('ProcessAdminPhasePage people tab', () => {
     at: new Date().toISOString(),
   });
 
-  /** Someone who is not on the list and may take part through what they hold on the decision. */
-  const member = (email: string, name: string | null = null): PhaseInvitee => ({
+  /** Takes part through what they hold on the decision, not the invite list. */
+  const participant = (
+    email: string,
+    name: string | null = null,
+  ): PhaseInvitee => ({
     ...invitee(email, 'joined', name),
-    source: 'member',
+    source: 'participant',
   });
 
   /** Puts three people on a phase's list on the server. Takes the phase's row id. */
@@ -3329,10 +3332,10 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(row(2).getByText('Added')).toBeTruthy();
   });
 
-  it('lists the members who can take part through their role in the same list as the invitees, with no row menu', () => {
+  it('lists the participants in the same list as the invitees, with no row menu', () => {
     query.invitees['row-vote'] = [
       invitee('alan@example.org', 'invited'),
-      member('ada@example.org', 'Ada Lovelace'),
+      participant('ada@example.org', 'Ada Lovelace'),
     ];
     query.status = 'published';
     query.currentStateId = 'vote';
@@ -3351,11 +3354,11 @@ describe('ProcessAdminPhasePage people tab', () => {
     ).toHaveLength(1);
   });
 
-  it('counts the invitees and the members on the tab', () => {
+  it('counts the invitees and the participants on the tab', () => {
     query.invitees['row-vote'] = [
       invitee('alan@example.org', 'invited'),
-      member('ada@example.org', 'Ada Lovelace'),
-      member('grace@example.org'),
+      participant('ada@example.org', 'Ada Lovelace'),
+      participant('grace@example.org'),
     ];
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
@@ -3363,8 +3366,10 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
   });
 
-  it('shows the members and keeps the add action when nobody is on the list', () => {
-    query.invitees['row-vote'] = [member('ada@example.org', 'Ada Lovelace')];
+  it('shows the participants and keeps the add action when nobody is on the list', () => {
+    query.invitees['row-vote'] = [
+      participant('ada@example.org', 'Ada Lovelace'),
+    ];
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
@@ -3376,11 +3381,11 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
   });
 
-  it('moves a member who is added to the invite list, ahead of the other members', async () => {
+  it('moves a participant who is added to the invite list, ahead of the other participants', async () => {
     query.invitees['row-vote'] = [
       invitee('alan@example.org', 'invited'),
-      member('ada@example.org', 'Ada Lovelace'),
-      member('grace@example.org'),
+      participant('ada@example.org', 'Ada Lovelace'),
+      participant('grace@example.org'),
     ];
     query.accounts = { 'ada@example.org': 'Ada Lovelace' };
     query.phases = [inviteOnlyVote];
@@ -3399,7 +3404,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(query.invitees['row-vote']).toMatchObject([
       { email: 'alan@example.org', source: 'invited' },
       { email: 'ada@example.org', source: 'invited' },
-      { email: 'grace@example.org', source: 'member' },
+      { email: 'grace@example.org', source: 'participant' },
     ]);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(row(1).getByText('Ada Lovelace')).toBeTruthy();
@@ -3412,10 +3417,10 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
   });
 
-  it('keeps a member listed when an invitee is removed', async () => {
+  it('keeps a participant listed when an invitee is removed', async () => {
     query.invitees['row-vote'] = [
       invitee('alan@example.org', 'invited'),
-      member('ada@example.org', 'Ada Lovelace'),
+      participant('ada@example.org', 'Ada Lovelace'),
     ];
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
@@ -4174,11 +4179,11 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(document.activeElement).toBe(source());
   });
 
-  it('counts only the invite list of a phase to copy from, not its members', () => {
+  it('counts only the invite list of a phase to copy from, not its participants', () => {
     query.invitees['row-review'] = [
       invitee('alan@example.org', 'invited'),
-      member('ada@example.org', 'Ada Lovelace'),
-      member('grace@example.org'),
+      participant('ada@example.org', 'Ada Lovelace'),
+      participant('grace@example.org'),
     ];
     query.phases = [inviteOnlyReview, inviteOnlyVote];
     renderPage('e5f6a7b8');
@@ -4194,8 +4199,10 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(within(source).getByText('1 person')).toBeTruthy();
   });
 
-  it('offers nothing to copy from a phase that has members and nobody on its list', () => {
-    query.invitees['row-review'] = [member('ada@example.org', 'Ada Lovelace')];
+  it('offers nothing to copy from a phase that has participants and nobody on its list', () => {
+    query.invitees['row-review'] = [
+      participant('ada@example.org', 'Ada Lovelace'),
+    ];
     query.phases = [inviteOnlyReview, inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');

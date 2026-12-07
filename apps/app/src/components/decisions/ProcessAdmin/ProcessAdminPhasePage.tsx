@@ -535,7 +535,6 @@ function PhaseInviteeCountSuspense({
   canEdit: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  // Everyone who can take part: the invitees and the members who can through their role.
   const count = usePhaseInviteeList(phaseId).length;
 
   return (
