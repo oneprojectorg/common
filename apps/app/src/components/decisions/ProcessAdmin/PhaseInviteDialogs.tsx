@@ -118,7 +118,7 @@ export function PhaseCopyInviteesDialog({
           <APIErrorBoundary
             fallbacks={{
               default: () => (
-                <p className="text-muted-foreground">
+                <p role="alert" className="text-muted-foreground">
                   {t('inviteesLoadError')}
                 </p>
               ),
