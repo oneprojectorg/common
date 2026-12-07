@@ -108,7 +108,7 @@ function ToastContent({ className, ...props }: ToastPrimitive.Content.Props) {
     <ToastPrimitive.Content
       data-slot="toast-content"
       className={cn(
-        'flex h-full items-center gap-1.5 p-4 transition-opacity duration-400 data-behind:opacity-0 data-behind:not-data-expanded:pointer-events-none data-expanded:opacity-100',
+        'flex h-full items-center gap-3 py-3.5 ps-4 pe-3.5 transition-opacity duration-400 data-behind:opacity-0 data-behind:not-data-expanded:pointer-events-none data-expanded:opacity-100',
         className,
       )}
       {...props}
@@ -165,7 +165,7 @@ function ToastClose({
       data-slot="toast-close"
       render={render}
       className={cn(
-        '-me-1.5 shrink-0 text-muted-foreground hover:text-foreground',
+        'shrink-0 text-muted-foreground hover:text-foreground',
         className,
       )}
       {...props}
@@ -200,7 +200,7 @@ function ToastIcon({ type }: { type: string | undefined }) {
   return (
     <span
       data-slot="toast-icon"
-      className="-ms-0.75 me-1 flex size-4 shrink-0 items-center [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
+      className="flex size-4 shrink-0 items-center [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4"
     >
       {icon}
     </span>
