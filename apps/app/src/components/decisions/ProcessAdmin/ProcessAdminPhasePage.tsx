@@ -48,6 +48,7 @@ import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
 import { usePhaseInviteOnly, usePhaseInviteeList } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
+import { hasVotingSetupErrors } from './votingMethod';
 
 export function ProcessAdminPhasePage({
   slug,
@@ -230,6 +231,8 @@ function PhaseEditor({
     draft.dirtyFields.includes('form') &&
     draft.values.form !== undefined &&
     hasFieldErrors(draft.values.form);
+  const isVotingIncomplete =
+    kind === 'Vote' && hasVotingSetupErrors(draft.values.rules);
   const inviteOnly = usePhaseInviteOnly({ slug, phase });
   const posthog = usePostHog();
   const save = () => {
@@ -299,6 +302,8 @@ function PhaseEditor({
     saveState = t('phaseFormIncomplete');
   } else if (isRubricInvalid) {
     saveState = t('phaseRubricInvalid');
+  } else if (isVotingIncomplete) {
+    saveState = t('phaseVotingIncomplete');
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
   }
@@ -319,7 +324,12 @@ function PhaseEditor({
           </p>
           <Button
             ref={updateButtonRef}
-            disabled={!draft.isDirty || isFormIncomplete || isRubricInvalid}
+            disabled={
+              !draft.isDirty ||
+              isFormIncomplete ||
+              isRubricInvalid ||
+              isVotingIncomplete
+            }
             focusableWhenDisabled
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             loading={draft.isSaving}
@@ -388,6 +398,9 @@ function PhaseEditor({
             <PhaseSetupBody
               processInstanceId={processInstanceId}
               kind={kind}
+              processInstanceId={processInstanceId}
+              budgetSourcePhases={[...earlierPhases, phase]}
+              isCurrentPhase={isCurrentPhase}
               rules={draft.values.rules}
               savedRules={draft.savedRules}
               form={draft.values.form}

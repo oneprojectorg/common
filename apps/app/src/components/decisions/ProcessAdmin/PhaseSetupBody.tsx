@@ -1,6 +1,6 @@
 'use client';
 
-import type { PhaseRules } from '@op/api/encoders';
+import type { DecisionPhase, PhaseRules } from '@op/api/encoders';
 import {
   type ProposalTemplateSchema,
   type ResultsDisplay,
@@ -28,11 +28,15 @@ import { PhaseFormEditor } from './PhaseFormEditor';
 import type { ReviewsConfig } from './PhaseOptionsCard';
 import { PhaseRubricEditor } from './PhaseRubricEditor';
 import { PhaseRubricPreview } from './PhaseRubricPreview';
+import { PhaseVotingSetup } from './PhaseVotingSetup';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
   processInstanceId,
   kind,
+  processInstanceId,
+  budgetSourcePhases,
+  isCurrentPhase,
   rules,
   savedRules,
   form,
@@ -47,6 +51,9 @@ export function PhaseSetupBody({
 }: {
   processInstanceId: string;
   kind: AdminPhaseKind;
+  processInstanceId: string;
+  budgetSourcePhases: Pick<DecisionPhase, 'phaseId' | 'rules'>[];
+  isCurrentPhase: boolean;
   rules: PhaseRules;
   savedRules: PhaseRules;
   form: ProposalTemplateSchema | undefined;
@@ -90,6 +97,9 @@ export function PhaseSetupBody({
           processInstanceId={processInstanceId}
           kind={kind}
           titleId={titleId}
+          processInstanceId={processInstanceId}
+          budgetSourcePhases={budgetSourcePhases}
+          isCurrentPhase={isCurrentPhase}
           rules={rules}
           savedRules={savedRules}
           form={form}
@@ -110,6 +120,9 @@ function PhaseSetupContent({
   processInstanceId,
   kind,
   titleId,
+  processInstanceId,
+  budgetSourcePhases,
+  isCurrentPhase,
   rules,
   savedRules,
   form,
@@ -124,6 +137,9 @@ function PhaseSetupContent({
   processInstanceId: string;
   kind: AdminPhaseKind;
   titleId: string;
+  processInstanceId: string;
+  budgetSourcePhases: Pick<DecisionPhase, 'phaseId' | 'rules'>[];
+  isCurrentPhase: boolean;
   rules: PhaseRules;
   savedRules: PhaseRules;
   form: ProposalTemplateSchema | undefined;
@@ -147,7 +163,18 @@ function PhaseSetupContent({
         />
       );
     case 'Vote':
-      return <PhaseVotingSetup />;
+      return (
+        <PhaseVotingSetup
+          labelledBy={titleId}
+          processInstanceId={processInstanceId}
+          budgetSourcePhases={budgetSourcePhases}
+          rules={rules}
+          savedRules={savedRules}
+          isUnderWay={isCurrentPhase}
+          disabled={disabled}
+          onRulesChange={onRulesChange}
+        />
+      );
     case 'Review':
       return (
         <PhaseRubricEditor
@@ -170,10 +197,6 @@ function PhaseSetupContent({
     case 'Develop':
       return <SetupComingLater />;
   }
-}
-
-function PhaseVotingSetup() {
-  return <SetupComingLater />;
 }
 
 function SetupComingLater() {

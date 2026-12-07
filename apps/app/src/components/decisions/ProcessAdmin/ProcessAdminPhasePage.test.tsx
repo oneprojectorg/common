@@ -293,8 +293,11 @@ vi.mock('@op/api/client', async () => {
         build: (queries: {
           decision: {
             listPhaseInvitees: (input: { phaseId: string }) => InviteeList;
+            getPhaseFormSchemas: (input: { phaseId: string }) => {
+              formSchemas: { schema: ProposalTemplateSchema }[];
+            };
           };
-        }) => InviteeList[],
+        }) => unknown[],
       ) => {
         useServerData();
         return [
@@ -304,6 +307,11 @@ vi.mock('@op/api/client', async () => {
                 query.countReads.push(phaseId);
                 return readInvitees(phaseId);
               },
+              getPhaseFormSchemas: () => ({
+                formSchemas: query.phaseForm
+                  ? [{ schema: query.phaseForm }]
+                  : [],
+              }),
             },
           }),
         ];
@@ -861,11 +869,178 @@ describe('ProcessAdminPhasePage', () => {
 
   it('shows the setup of other phases as still to come', () => {
     query.phases = [review, vote];
-    renderPage('e5f6a7b8');
+    renderPage('a1b2c3d4');
 
-    expect(screen.getByText('How voting works')).toBeTruthy();
     expect(screen.getByText('Not ready to set up yet')).toBeTruthy();
     expect(screen.queryAllByRole('radio')).toEqual([]);
+  });
+
+  describe('voting setup', () => {
+    const votingOption = (name: RegExp) => screen.getByRole('radio', { name });
+    const votesField = () =>
+      screen.getByRole('textbox', { name: 'Votes per person' });
+    const budgetField = () =>
+      screen.findByRole('textbox', { name: 'Budget to spend' });
+    const isSaveBlocked = () => saveButton().matches('[aria-disabled="true"]');
+    const pricedForm: ProposalTemplateSchema = {
+      ...form,
+      properties: {
+        ...form.properties,
+        budget: { type: 'object', 'x-format': 'money' },
+      },
+    };
+
+    it('reads a phase with no voting settings as simple voting with no limit', () => {
+      query.phases = [review, vote];
+      renderPage('e5f6a7b8');
+
+      expect(screen.getByText('How voting works')).toBeTruthy();
+      expect(
+        screen.getByRole('radiogroup', { name: 'How voting works' }),
+      ).toBeTruthy();
+      expect(votingOption(/^Simple voting/).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+      expect((votesField() as HTMLInputElement).value).toBe('');
+    });
+
+    it('saves the votes per person typed for simple voting', () => {
+      query.phases = [review, vote];
+      renderPage('e5f6a7b8');
+
+      fireEvent.change(votesField(), { target: { value: '3' } });
+      fireEvent.click(saveButton());
+
+      expect(query.saves.map((call) => call.input)).toEqual([
+        {
+          phaseId: 'row-vote',
+          data: { rules: { voting: { submit: true, maxVotesPerMember: 3 } } },
+        },
+      ]);
+    });
+
+    it('holds the save and says why while the votes per person are not a whole number', () => {
+      query.phases = [review, vote];
+      renderPage('e5f6a7b8');
+
+      fireEvent.change(votesField(), { target: { value: '2.5' } });
+
+      expect(isSaveBlocked()).toBe(true);
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Enter a whole number of at least 1, or leave it blank.',
+      );
+      expect(screen.getByText('Finish the voting settings')).toBeTruthy();
+    });
+
+    it('saves knapsack with its budget and drops the votes per person', async () => {
+      query.phaseForm = pricedForm;
+      query.phases = [
+        collect,
+        { ...vote, rules: { voting: { submit: true, maxVotesPerMember: 2 } } },
+      ];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(votingOption(/^Knapsack/));
+      expect(isSaveBlocked()).toBe(true);
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Enter a budget greater than 0.',
+      );
+
+      fireEvent.change(await budgetField(), { target: { value: '250000' } });
+      fireEvent.click(saveButton());
+
+      expect(query.saves.map((call) => call.input)).toEqual([
+        {
+          phaseId: 'row-vote',
+          data: {
+            rules: {
+              voting: {
+                submit: true,
+                voterBudget: 250000,
+                voterCostField: 'budget',
+              },
+            },
+          },
+        },
+      ]);
+    });
+
+    it('shows the budget in the currency of the budget field', async () => {
+      query.phaseForm = pricedForm;
+      query.phases = [
+        collect,
+        {
+          ...vote,
+          rules: { voting: { submit: true, voterBudget: 500 } },
+        },
+      ];
+      renderPage('e5f6a7b8');
+
+      expect(votingOption(/^Knapsack/).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+      expect(((await budgetField()) as HTMLInputElement).value).toBe('500');
+      expect(screen.getByText('$')).toBeTruthy();
+      expect(
+        screen.queryByText(/No proposal form up to this phase/),
+      ).toBeNull();
+    });
+
+    it('warns that a budget cannot be saved when no form has a budget field', async () => {
+      query.phaseForm = form;
+      query.phases = [collect, vote];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(votingOption(/^Knapsack/));
+
+      expect(
+        await screen.findByText(/^No proposal form up to this phase/),
+      ).toBeTruthy();
+    });
+
+    it('is clean again once the saved method is picked back', async () => {
+      query.phases = [
+        review,
+        { ...vote, rules: { voting: { submit: true, maxVotesPerMember: 2 } } },
+      ];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(votingOption(/^Knapsack/));
+      await budgetField();
+      fireEvent.click(votingOption(/^Simple voting/));
+
+      expect((votesField() as HTMLInputElement).value).toBe('2');
+      expect(screen.queryByText('Finish the voting settings')).toBeNull();
+      expect(isSaveBlocked()).toBe(true);
+    });
+
+    it('offers stack rank as coming later', () => {
+      query.phases = [review, vote];
+      renderPage('e5f6a7b8');
+
+      const rank = votingOption(/^Stack rank/);
+      expect(rank.getAttribute('aria-disabled')).toBe('true');
+
+      fireEvent.click(rank);
+
+      expect(rank.getAttribute('aria-checked')).toBe('false');
+      expect(query.saves).toEqual([]);
+    });
+
+    it('locks how voting works while the vote is under way', () => {
+      query.status = 'published';
+      query.currentStateId = 'vote';
+      query.phases = [review, vote];
+      renderPage('e5f6a7b8');
+
+      expect(
+        screen.getByText("Voting is under way, so how it works can't change."),
+      ).toBeTruthy();
+      expect(votingOption(/^Knapsack/).getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      expect((votesField() as HTMLInputElement).disabled).toBe(true);
+    });
   });
 
   it('says nothing about an earlier phase on the first one', () => {
