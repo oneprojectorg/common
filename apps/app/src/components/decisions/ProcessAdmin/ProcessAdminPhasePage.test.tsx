@@ -98,6 +98,8 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       pending: boolean;
       submittedCounts: number[];
       isSubmittedCountUnknown: boolean;
+      /** A refresh of the cached count in flight, or one that failed. */
+      submittedCountRefresh: 'none' | 'fetching' | 'error';
       saveHook: SaveHook;
       saves: Save[];
       searchResults: {
@@ -128,6 +130,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       pending: false,
       submittedCounts: [],
       isSubmittedCountUnknown: false,
+      submittedCountRefresh: 'none',
       saveHook: {},
       saves: [],
       searchResults: [],
@@ -382,6 +385,8 @@ vi.mock('@op/api/client', async () => {
                     proposals: [],
                   })
                 : undefined,
+            isFetching: query.submittedCountRefresh === 'fetching',
+            isError: query.submittedCountRefresh === 'error',
           }),
         },
         deletePhase: {
@@ -611,6 +616,7 @@ afterEach(() => {
   query.pending = false;
   query.submittedCounts = [];
   query.isSubmittedCountUnknown = false;
+  query.submittedCountRefresh = 'none';
   query.saves = [];
   query.searchResults = [];
   linkStatus.pending = false;
@@ -4497,6 +4503,42 @@ describe('ProcessAdminPhasePage rubric', () => {
       await waitFor(() => expect(document.activeElement).toBe(updateButton()));
       expect(screen.getByText('Unsaved changes')).toBeTruthy();
       expect(fieldName()).toHaveProperty('value', 'Is it clear?');
+    });
+
+    it.each(['fetching', 'error'] as const)(
+      'asks while a cached count of none is %s on refresh',
+      (refresh) => {
+        launchWithReviews([0]);
+        query.submittedCountRefresh = refresh;
+        renderPage('a1b2c3d4');
+
+        renameClarity();
+        fireEvent.click(updateButton());
+
+        expect(screen.getByRole('alertdialog')).toBeTruthy();
+        expect(query.saves).toEqual([]);
+      },
+    );
+
+    it('keeps the dialog open when the count settles on none, and saves on confirm', () => {
+      launchWithReviews([0]);
+      query.isSubmittedCountUnknown = true;
+      renderPage('a1b2c3d4');
+
+      renameClarity();
+      fireEvent.click(updateButton());
+      query.isSubmittedCountUnknown = false;
+      act(() => server.changed());
+
+      expect(
+        screen.getByRole('alertdialog', {
+          name: "Update this phase's review form?",
+        }),
+      ).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Update review form' }),
+      );
+      expect(savedLabels()).toEqual(['Is it clear?', 'Impact']);
     });
 
     it('saves without asking while no review has been submitted', () => {

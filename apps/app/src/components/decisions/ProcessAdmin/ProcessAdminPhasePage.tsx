@@ -255,24 +255,28 @@ function PhaseEditor({
   const updateButtonRef = useRef<HTMLButtonElement>(null);
   const [isConfirmingForm, setIsConfirmingForm] = useState(false);
   const isReviewing = isFormInUse && kind === 'Review';
-  const { data: hasSubmittedReviews } =
-    trpc.decision.listPhaseReviewAssignments.useQuery(
-      { processInstanceId, phaseId: phase.phaseId },
-      {
-        enabled: isReviewing,
-        select: (assignments) =>
-          assignments.reviewers.some((reviewer) => reviewer.submittedCount > 0),
-      },
-    );
-  // Until the count loads, or when it fails, ask anyway: a submitted review must not change form unnoticed.
-  const isRubricInUse = isReviewing && hasSubmittedReviews !== false;
+  const submittedReviews = trpc.decision.listPhaseReviewAssignments.useQuery(
+    { processInstanceId, phaseId: phase.phaseId },
+    {
+      enabled: isReviewing,
+      select: (assignments) =>
+        assignments.reviewers.some((reviewer) => reviewer.submittedCount > 0),
+    },
+  );
+  // Unless a settled count says none, ask: a submitted review must not change form unnoticed.
+  const isRubricInUse =
+    isReviewing &&
+    (submittedReviews.data !== false ||
+      submittedReviews.isFetching ||
+      submittedReviews.isError);
+  const isRubricChanged = isReviewing && draft.dirtyFields.includes('rubric');
   const formChanges = {
     proposalForm: isFormInUse && draft.dirtyFields.includes('form'),
-    reviewForm: isRubricInUse && draft.dirtyFields.includes('rubric'),
+    reviewForm: isRubricChanged && (isRubricInUse || isConfirmingForm),
   };
   const needsFormConfirm = formChanges.proposalForm || formChanges.reviewForm;
-  // A refresh can lock the phase or land the change while the dialog is open.
-  if (isConfirmingForm && !needsFormConfirm) {
+  // A refresh can lock the phase or land the change while the dialog is open; a count that settles on none keeps it open.
+  if (isConfirmingForm && !formChanges.proposalForm && !isRubricChanged) {
     setIsConfirmingForm(false);
   }
   const requestSave = () => {
