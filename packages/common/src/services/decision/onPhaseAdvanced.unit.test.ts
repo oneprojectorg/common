@@ -43,6 +43,7 @@ function buildInput(
       conflict: false,
       transitionHistoryId: 'transition-1',
       selectedProposalIds: [],
+      selectionAwaitingApproval: false,
     },
     ...overrides,
   };
@@ -107,5 +108,21 @@ describe('onPhaseAdvanced analytics', () => {
       instanceId,
       expectedProperties,
     );
+  });
+
+  it('reports the advance when the selection waits for admin approval', async () => {
+    await onPhaseAdvanced(
+      buildInput({
+        triggeredByUserId: userId,
+        advanceResult: {
+          conflict: false,
+          transitionHistoryId: 'transition-1',
+          selectedProposalIds: [],
+          selectionAwaitingApproval: true,
+        },
+      }),
+    );
+
+    expect(trackPhaseTransitionConfirmed).toHaveBeenCalledOnce();
   });
 });
