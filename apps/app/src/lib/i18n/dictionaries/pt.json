@@ -2228,6 +2228,7 @@
       "fieldSettingsFor": "Configurações de {field}",
       "fieldDeleteFor": "Excluir {field}",
       "fieldLocked": "Não pode ser alterado",
+      "titleField": "Título",
       "discardPhaseChangesTitle": "Descartar suas alterações?",
       "discardPhaseChangesDescription": "Esta fase tem alterações que você não salvou. Se sair agora, elas serão perdidas.",
       "phaseNameLabel": "Nome da fase",

@@ -2228,6 +2228,7 @@
       "fieldSettingsFor": "{field} beállításai",
       "fieldDeleteFor": "{field} törlése",
       "fieldLocked": "Nem módosítható",
+      "titleField": "Cím",
       "discardPhaseChangesTitle": "Elveti a módosításait?",
       "discardPhaseChangesDescription": "Ebben a szakaszban nem mentett módosítások vannak. Ha most kilép, elvesznek.",
       "phaseNameLabel": "Fázis neve",

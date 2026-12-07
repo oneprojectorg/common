@@ -2228,6 +2228,7 @@
       "fieldSettingsFor": "Dejinta {field}",
       "fieldDeleteFor": "Tirtir {field}",
       "fieldLocked": "Lama beddeli karo",
+      "titleField": "Cinwaan",
       "discardPhaseChangesTitle": "Ma iska tuuraysaa isbeddelladaada?",
       "discardPhaseChangesDescription": "Wejigan waxaa ku jira isbeddello aadan keydin. Haddii aad hadda ka baxdo, way lumayaan.",
       "phaseNameLabel": "Magaca wejiga",

@@ -2228,6 +2228,7 @@
       "fieldSettingsFor": "Settings for {field}",
       "fieldDeleteFor": "Delete {field}",
       "fieldLocked": "Can't be changed",
+      "titleField": "Title",
       "discardPhaseChangesTitle": "Discard your changes?",
       "discardPhaseChangesDescription": "This phase has edits you haven’t saved. Leaving now throws them away.",
       "phaseNameLabel": "Phase name",
