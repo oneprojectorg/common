@@ -1,10 +1,14 @@
-import type { XFormatPropertySchema } from '@op/common/client';
+import {
+  type XFormatPropertySchema,
+  parseSchemaOptions,
+} from '@op/common/client';
 import { describe, expect, it } from 'vitest';
 
 import {
   type ProposalTemplateSchema,
   LOCATION_FIELD_KEY,
   addBudgetField,
+  addCategoryField,
   ensureTitleField,
   getEditableFields,
   getFieldIdForType,
@@ -242,4 +246,27 @@ describe('the budget', () => {
 
     expect(hasFieldErrors(form)).toBe(true);
   });
+});
+
+describe('category options', () => {
+  it.each([false, true])(
+    'saves choices without the spaces around them (several answers: %s)',
+    (allowMultiple) => {
+      const form = addCategoryField(
+        template({ title }),
+        {
+          labels: [' Parks ', 'Housing  '],
+          allowMultiple,
+          requireSelection: false,
+        },
+        'Category',
+      );
+
+      expect(
+        parseSchemaOptions(form.properties?.category).map(
+          (option) => option.value,
+        ),
+      ).toEqual(['Parks', 'Housing']);
+    },
+  );
 });

@@ -603,11 +603,14 @@ export function setCategoryOptions(
   allowMultiple?: boolean,
 ): ProposalTemplateSchema {
   return updateProperty(template, CATEGORY_FIELD_KEY, (schema) =>
-    buildCategorySchema(labels, {
-      allowMultipleCategories: allowMultiple ?? schema.type === 'array',
-      requireCategorySelection: isFieldRequired(template, CATEGORY_FIELD_KEY),
-      existing: { ...schema },
-    }),
+    buildCategorySchema(
+      labels.map((label) => label.trim()),
+      {
+        allowMultipleCategories: allowMultiple ?? schema.type === 'array',
+        requireCategorySelection: isFieldRequired(template, CATEGORY_FIELD_KEY),
+        existing: { ...schema },
+      },
+    ),
   );
 }
 
