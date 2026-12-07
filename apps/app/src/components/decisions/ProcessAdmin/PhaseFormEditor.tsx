@@ -11,7 +11,7 @@ import {
 } from '@op/sense/DropdownMenu';
 import { Sortable } from '@op/sense/Sortable';
 import { useCallback, useRef, useState } from 'react';
-import { LuBanknote, LuPlus } from 'react-icons/lu';
+import { LuBanknote, LuPlus, LuTags } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -24,9 +24,12 @@ import {
 import {
   type FieldType,
   type FormFieldView,
+  type CategorySettings,
   type ProposalTemplateSchema,
   BUDGET_FIELD_KEY,
+  CATEGORY_FIELD_KEY,
   addBudgetField,
+  addCategoryField,
   addField,
   changeFieldType,
   createFieldId,
@@ -42,6 +45,7 @@ import {
   reorderFields,
   setBudgetCurrency,
   setBudgetMaximum,
+  setCategoryOptions,
   setFieldRequired,
   updateFieldDescription,
   updateFieldLabel,
@@ -56,6 +60,7 @@ import {
 } from './AdminFieldCard';
 import { AdminFieldSettings } from './AdminFieldSettings';
 import { BudgetFieldCard } from './BudgetFieldCard';
+import { CategoryFieldCard } from './CategoryFieldCard';
 
 const FORM_FIELD_TYPES: FieldType[] = [
   'short_text',
@@ -68,10 +73,12 @@ const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
 export function PhaseFormEditor({
   form = EMPTY_FORM,
+  categorySettings,
   disabled,
   onFormChange,
 }: {
   form?: ProposalTemplateSchema;
+  categorySettings: CategorySettings;
   disabled: boolean;
   onFormChange: (form: ProposalTemplateSchema) => void;
 }) {
@@ -95,6 +102,7 @@ export function PhaseFormEditor({
   const fields = getFormFields(form);
   const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
   const hasBudget = getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined;
+  const hasCategory = getFieldSchema(form, CATEGORY_FIELD_KEY) !== undefined;
   const takenTypes = FORM_FIELD_TYPES.filter(
     (type) => type === 'location' && hasLocation,
   );
@@ -118,6 +126,14 @@ export function PhaseFormEditor({
     edit((current) => addBudgetField(current, t('decisions.budgetLabel')));
     setExpandedIds((current) => withMember(current, BUDGET_FIELD_KEY, true));
     setNewFieldId(BUDGET_FIELD_KEY);
+  };
+
+  const addCategory = () => {
+    edit((current) =>
+      addCategoryField(current, categorySettings, t('decisions.categoryLabel')),
+    );
+    setExpandedIds((current) => withMember(current, CATEGORY_FIELD_KEY, true));
+    setNewFieldId(CATEGORY_FIELD_KEY);
   };
 
   const remove = (id: string) => {
@@ -239,6 +255,22 @@ export function PhaseFormEditor({
                     />
                   );
                 }
+                if (field.id === CATEGORY_FIELD_KEY) {
+                  return (
+                    <CategoryFieldCard
+                      field={field}
+                      errors={errors}
+                      controls={controls}
+                      isNew={field.id === newFieldId}
+                      onNewComplete={clearNewField}
+                      onBlur={markChecked}
+                      onOptionsChange={(labels) =>
+                        edit((current) => setCategoryOptions(current, labels))
+                      }
+                      onRemove={() => remove(field.id)}
+                    />
+                  );
+                }
                 const label = field.label || untitledLabel;
                 const ConfigComponent = getFieldConfigComponent(
                   field.fieldType,
@@ -337,6 +369,11 @@ export function PhaseFormEditor({
               }
             />
             <DropdownMenuContent>
+              <DropdownMenuItem disabled={hasCategory} onClick={addCategory}>
+                <LuTags aria-hidden />
+                {t('decisions.categoryLabel')}
+                {hasCategory && <AlreadyAddedHint />}
+              </DropdownMenuItem>
               <DropdownMenuItem disabled={hasBudget} onClick={addBudget}>
                 <LuBanknote aria-hidden />
                 {t('decisions.budgetLabel')}

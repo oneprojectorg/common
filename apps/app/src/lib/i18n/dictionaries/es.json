@@ -1011,6 +1011,8 @@
       "confidentialDescription": "Próximamente: solo quienes administran el proceso y quienes revisan verán las respuestas",
       "budgetFieldDescription": "Los totales, el orden y los costos de votación usan este monto. Un formulario tiene un solo campo de presupuesto.",
       "fieldAlreadyAddedHint": "Ya está en el formulario",
+      "categoryOptionsRequiredError": "Agrega al menos una categoría",
+      "categoryOptionsDuplicateError": "Dale a cada categoría un nombre distinto",
       "criterionScoringQuestion": "¿Cómo deben puntuar esto los revisores?",
       "maxPointsLabel": "Puntos máximos",
       "minimumIsTwoError": "El mínimo es 2",

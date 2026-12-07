@@ -1,10 +1,14 @@
-import type { XFormatPropertySchema } from '@op/common/client';
+import {
+  type XFormatPropertySchema,
+  parseSchemaOptions,
+} from '@op/common/client';
 import { describe, expect, it } from 'vitest';
 
 import {
   type ProposalTemplateSchema,
   LOCATION_FIELD_KEY,
   addBudgetField,
+  addCategoryField,
   ensureTitleField,
   getEditableFields,
   getFieldIdForType,
@@ -76,6 +80,59 @@ describe('hasFieldErrors', () => {
     expect(hasFieldErrors(template({ title, area: choice(options) }))).toBe(
       true,
     );
+  });
+
+  it('fails a category with no options, and passes one with a single option', () => {
+    const category = (options: string[]): XFormatPropertySchema => ({
+      ...choice(options),
+      title: 'Category',
+    });
+
+    expect(hasFieldErrors(template({ title, category: category([]) }))).toBe(
+      true,
+    );
+    expect(
+      hasFieldErrors(template({ title, category: category(['Parks']) })),
+    ).toBe(false);
+    expect(hasFieldErrors(template({ title, area: choice(['Parks']) }))).toBe(
+      true,
+    );
+  });
+
+  it.each([[''], ['  ']])(
+    'fails a category with an empty option %j',
+    (value) => {
+      expect(
+        hasFieldErrors(
+          template({
+            title,
+            category: { ...choice([value]), title: 'Category' },
+          }),
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it('fails a category with two choices of the same name in any casing', () => {
+    expect(
+      hasFieldErrors(
+        template({
+          title,
+          category: { ...choice(['Parks', ' parks']), title: 'Category' },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it('reads the options of a category that takes several answers', () => {
+    const several: XFormatPropertySchema = {
+      type: 'array',
+      title: 'Category',
+      'x-format': 'dropdown',
+      items: { type: 'string', oneOf: [] },
+    };
+
+    expect(hasFieldErrors(template({ title, category: several }))).toBe(true);
   });
 
   it('ignores the fixed fields', () => {
@@ -189,4 +246,27 @@ describe('the budget', () => {
 
     expect(hasFieldErrors(form)).toBe(true);
   });
+});
+
+describe('category options', () => {
+  it.each([false, true])(
+    'saves choices without the spaces around them (several answers: %s)',
+    (allowMultiple) => {
+      const form = addCategoryField(
+        template({ title }),
+        {
+          labels: [' Parks ', 'Housing  '],
+          allowMultiple,
+          requireSelection: false,
+        },
+        'Category',
+      );
+
+      expect(
+        parseSchemaOptions(form.properties?.category).map(
+          (option) => option.value,
+        ),
+      ).toEqual(['Parks', 'Housing']);
+    },
+  );
 });

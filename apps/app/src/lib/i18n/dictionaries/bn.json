@@ -1011,6 +1011,8 @@
       "confidentialDescription": "শিগগিরই আসছে: শুধু প্রক্রিয়ার অ্যাডমিন ও পর্যালোচকরা উত্তরগুলো দেখতে পাবেন",
       "budgetFieldDescription": "মোট, সাজানো এবং ভোটের খরচ এই পরিমাণ ব্যবহার করে। একটি ফর্মে একটিই বাজেট ফিল্ড থাকে।",
       "fieldAlreadyAddedHint": "ইতিমধ্যে ফর্মে আছে",
+      "categoryOptionsRequiredError": "অন্তত একটি বিভাগ যোগ করুন",
+      "categoryOptionsDuplicateError": "প্রতিটি বিভাগকে আলাদা নাম দিন",
       "criterionScoringQuestion": "পর্যালোচকরা কীভাবে এটি স্কোর করবেন?",
       "maxPointsLabel": "সর্বোচ্চ পয়েন্ট",
       "minimumIsTwoError": "সর্বনিম্ন 2",

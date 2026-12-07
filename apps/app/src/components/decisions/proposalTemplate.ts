@@ -53,6 +53,15 @@ export const LOCATION_FIELD_KEY = 'location';
 /** Budget totals, sorting, exports and voting costs all read the amount stored at this key. */
 export const BUDGET_FIELD_KEY = 'budget';
 
+/** Category filters, category review and proposal links all read the field at this key. */
+export const CATEGORY_FIELD_KEY = 'category';
+
+export interface CategorySettings {
+  labels: string[];
+  allowMultiple: boolean;
+  requireSelection: boolean;
+}
+
 export const DEFAULT_TEXT_FIELD_MAX_LENGTH: Record<
   Extract<FieldType, 'short_text' | 'long_text'>,
   number
@@ -302,7 +311,7 @@ export function getEditableFields(
   );
 }
 
-/** The fields the phase form editor lists: the editable ones and the budget. */
+/** The fields the phase form editor lists: the editable ones, the budget and the category. */
 export function getFormFields(
   template: ProposalTemplateSchema,
 ): FormFieldView[] {
@@ -311,7 +320,7 @@ export function getFormFields(
       const budget = getBudgetField(template);
       return budget ? [budget] : [];
     }
-    if (SYSTEM_FIELD_KEYS.has(id)) {
+    if (SYSTEM_FIELD_KEYS.has(id) && id !== CATEGORY_FIELD_KEY) {
       return [];
     }
     const field = getField(template, id);
@@ -363,7 +372,8 @@ export function getFieldErrors(field: FormFieldView): TranslationKey[] {
   // so the compiler is the only thing that notices when one is renamed.
   const errors: TranslationKey[] = [];
 
-  if (!field.label.trim()) {
+  // The category's name isn't edited in the form, so a blank one can't be fixed there.
+  if (!field.label.trim() && field.id !== CATEGORY_FIELD_KEY) {
     errors.push('decisions.processBuilder.fieldLabelRequiredError');
   }
 
@@ -371,10 +381,22 @@ export function getFieldErrors(field: FormFieldView): TranslationKey[] {
     return errors;
   }
 
-  if (field.fieldType === 'dropdown') {
-    if (field.options.length < 2) {
-      errors.push('decisions.processBuilder.optionsMinimumError');
+  if (field.id === CATEGORY_FIELD_KEY) {
+    if (field.options.length === 0) {
+      errors.push('decisions.processBuilder.categoryOptionsRequiredError');
     }
+    // Submissions match one choice exactly, so two with the same name make both unpickable.
+    const names = field.options
+      .map((o) => o.value.trim().toLowerCase())
+      .filter(Boolean);
+    if (new Set(names).size < names.length) {
+      errors.push('decisions.processBuilder.categoryOptionsDuplicateError');
+    }
+  } else if (field.fieldType === 'dropdown' && field.options.length < 2) {
+    errors.push('decisions.processBuilder.optionsMinimumError');
+  }
+
+  if (field.fieldType === 'dropdown') {
     if (field.options.some((o) => !o.value.trim())) {
       errors.push('decisions.processBuilder.optionsEmptyError');
     }
@@ -560,6 +582,38 @@ export function renameField(
   return renameProperty(template, fromId, toId);
 }
 
+/** Adds the category with the process's choices, or one empty choice to fill in when it has none. */
+export function addCategoryField(
+  template: ProposalTemplateSchema,
+  settings: CategorySettings,
+  title: string,
+): ProposalTemplateSchema {
+  const added = addProperty(template, CATEGORY_FIELD_KEY, { title });
+  return setCategoryOptions(
+    setPropertyRequired(added, CATEGORY_FIELD_KEY, settings.requireSelection),
+    settings.labels.length > 0 ? settings.labels : [''],
+    settings.allowMultiple,
+  );
+}
+
+/** Keeps whether the category takes one answer or several unless told otherwise. */
+export function setCategoryOptions(
+  template: ProposalTemplateSchema,
+  labels: string[],
+  allowMultiple?: boolean,
+): ProposalTemplateSchema {
+  return updateProperty(template, CATEGORY_FIELD_KEY, (schema) =>
+    buildCategorySchema(
+      labels.map((label) => label.trim()),
+      {
+        allowMultipleCategories: allowMultiple ?? schema.type === 'array',
+        requireCategorySelection: isFieldRequired(template, CATEGORY_FIELD_KEY),
+        existing: { ...schema },
+      },
+    ),
+  );
+}
+
 export function setFieldRequired(
   template: ProposalTemplateSchema,
   fieldId: string,
@@ -671,7 +725,7 @@ export function ensureLockedFields(
   const hasCategories = (options.categories ?? []).length > 0;
   if (hasCategories) {
     const categoryLabels = (options.categories ?? []).map((c) => c.label);
-    const existing = getFieldSchema(result, 'category');
+    const existing = getFieldSchema(result, CATEGORY_FIELD_KEY);
     const categorySchema = buildCategorySchema(categoryLabels, {
       allowMultipleCategories: options.allowMultipleCategories,
       requireCategorySelection: options.requireCategorySelection,
@@ -688,7 +742,7 @@ export function ensureLockedFields(
         category: categorySchema,
       },
     };
-  } else if (getFieldSchema(result, 'category')) {
+  } else if (getFieldSchema(result, CATEGORY_FIELD_KEY)) {
     const { category: _, ...restProps } = result.properties ?? {};
     result = { ...result, properties: restProps };
   }
@@ -725,9 +779,9 @@ export function ensureLockedFields(
   const currentRequired = new Set(result.required ?? []);
   currentRequired.add('title');
   if (properties.category && options.requireCategorySelection) {
-    currentRequired.add('category');
+    currentRequired.add(CATEGORY_FIELD_KEY);
   } else {
-    currentRequired.delete('category');
+    currentRequired.delete(CATEGORY_FIELD_KEY);
   }
   // The location field is always required when present
   if (properties[LOCATION_FIELD_KEY]) {
