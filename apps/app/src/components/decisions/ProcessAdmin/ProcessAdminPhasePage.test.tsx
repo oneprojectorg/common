@@ -1908,7 +1908,9 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       { phaseId: 'row-review', name: 'Applications' },
     ]);
-    expect(utils.decision.getPhaseFormSchemas.invalidate).not.toHaveBeenCalled();
+    expect(
+      utils.decision.getPhaseFormSchemas.invalidate,
+    ).not.toHaveBeenCalled();
   });
 
   it('only lists the form of a phase the live process has left', () => {
