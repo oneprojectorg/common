@@ -126,7 +126,8 @@ export const removeNonMemberFromDecisionPhases = async ({
   tx: TransactionType;
   decisionProfileId: string;
   authUserId: string;
-  email: string;
+  /** Absent for an account with no email, which no invite can wait for. */
+  email: string | null | undefined;
 }): Promise<string[]> => {
   const decisionMembers = alias(profileUsers, 'decision_members');
   const isNotDecisionMember = notExists(
@@ -153,15 +154,17 @@ export const removeNonMemberFromDecisionPhases = async ({
       ),
     )
     .returning({ profileId: profileUsers.profileId });
-  const removedInvites = await tx
-    .delete(profileInvites)
-    .where(
-      and(
-        isPendingPhaseInvite({ tx, decisionProfileId, email }),
-        isNotDecisionMember,
-      ),
-    )
-    .returning({ profileId: profileInvites.profileId });
+  const removedInvites = email
+    ? await tx
+        .delete(profileInvites)
+        .where(
+          and(
+            isPendingPhaseInvite({ tx, decisionProfileId, email }),
+            isNotDecisionMember,
+          ),
+        )
+        .returning({ profileId: profileInvites.profileId })
+    : [];
 
   return [...removedMembers, ...removedInvites].map((row) => row.profileId);
 };
