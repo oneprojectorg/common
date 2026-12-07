@@ -276,6 +276,15 @@ export function getField(
   };
 }
 
+/** The fields an admin edits: every field except the fixed title, category and budget. */
+export function getEditableFields(
+  template: ProposalTemplateSchema,
+): FieldView[] {
+  return getFields(template).filter(
+    (field) => !SYSTEM_FIELD_KEYS.has(field.id),
+  );
+}
+
 export function getFields(template: ProposalTemplateSchema): FieldView[] {
   const order = getFieldOrder(template);
   const fields: FieldView[] = [];
@@ -317,9 +326,38 @@ export function getFieldErrors(field: FieldView): TranslationKey[] {
   return errors;
 }
 
+/** True when an editable field lacks a name or usable choices. */
+export function hasFieldErrors(template: ProposalTemplateSchema): boolean {
+  return getEditableFields(template).some(
+    (field) => getFieldErrors(field).length > 0,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Immutable mutators — each returns a new template
 // ---------------------------------------------------------------------------
+
+export function createFieldId(): string {
+  return crypto.randomUUID().slice(0, 8);
+}
+
+/**
+ * The property key a field must use once it is a given type.
+ *
+ * A field becoming a location takes `LOCATION_FIELD_KEY`, and one leaving the
+ * type hands it back and gets a fresh id. The CSV export addresses the
+ * location field by that literal key rather than by its x-format — see
+ * `renameField` for what breaks in each direction if the key doesn't follow.
+ */
+export function getFieldIdForType(fieldId: string, type: FieldType): string {
+  if (type === 'location') {
+    return LOCATION_FIELD_KEY;
+  }
+  if (fieldId === LOCATION_FIELD_KEY) {
+    return createFieldId();
+  }
+  return fieldId;
+}
 
 export function addField(
   template: ProposalTemplateSchema,
@@ -432,6 +470,33 @@ function createLockedFieldSchema(
   title: string,
 ): ProposalTemplateSchema {
   return withXFormat({ type: 'string', title }, xFormat);
+}
+
+/** Adds the locked title field first when the template has none, and keeps it required. */
+export function ensureTitleField(
+  template: ProposalTemplateSchema,
+  titleLabel: string,
+): ProposalTemplateSchema {
+  if (getFieldSchema(template, 'title')) {
+    return isFieldRequired(template, 'title')
+      ? template
+      : setFieldRequired(template, 'title', true);
+  }
+  return {
+    ...template,
+    properties: {
+      title: createLockedFieldSchema('short-text', titleLabel),
+      ...template.properties,
+    },
+    'x-field-order': [
+      'title',
+      ...getFieldOrder(template).filter((id) => id !== 'title'),
+    ],
+    required: [
+      'title',
+      ...(template.required ?? []).filter((id) => id !== 'title'),
+    ],
+  };
 }
 
 // ---------------------------------------------------------------------------

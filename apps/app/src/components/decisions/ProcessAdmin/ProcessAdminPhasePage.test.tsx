@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { DecisionPhase } from '@op/api/encoders';
+import type { ProposalTemplateSchema } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import {
   act,
@@ -30,8 +31,8 @@ interface Save {
   onFailure: () => void;
 }
 
-const { query, toast, logger, navigation, posthog, linkStatus } = vi.hoisted(
-  () => {
+const { query, utils, toast, logger, navigation, posthog, linkStatus } =
+  vi.hoisted(() => {
     const query: {
       phases: DecisionPhase[];
       status: string;
@@ -42,6 +43,8 @@ const { query, toast, logger, navigation, posthog, linkStatus } = vi.hoisted(
             reviewsPolicy?: 'full_coverage' | 'single_reviewer' | 'none';
           }
         | undefined;
+      phaseForm: ProposalTemplateSchema | undefined;
+      phaseFormId: string | null;
       error: Error | null;
       pending: boolean;
       submittedCounts: number[];
@@ -55,6 +58,8 @@ const { query, toast, logger, navigation, posthog, linkStatus } = vi.hoisted(
       status: 'draft',
       currentStateId: null,
       config: undefined,
+      phaseForm: undefined,
+      phaseFormId: null,
       error: null,
       pending: false,
       submittedCounts: [],
@@ -65,14 +70,22 @@ const { query, toast, logger, navigation, posthog, linkStatus } = vi.hoisted(
 
     return {
       query,
+      utils: {
+        decision: {
+          getPhaseFormSchemas: {
+            invalidate: vi.fn((_input: unknown, _options?: unknown) =>
+              Promise.resolve(),
+            ),
+          },
+        },
+      },
       toast: { success: vi.fn(), error: vi.fn() },
       logger: { error: vi.fn() },
       navigation: { push: vi.fn() },
       posthog: { capture: vi.fn() },
       linkStatus: { pending: false },
     };
-  },
-);
+  });
 
 type AssignmentsData = {
   reviewers: { submittedCount: number }[];
@@ -82,7 +95,7 @@ type AssignmentsData = {
 
 vi.mock('@op/api/client', () => ({
   trpc: {
-    useUtils: () => ({}),
+    useUtils: () => utils,
     profile: {
       search: {
         useQuery: () => ({
@@ -111,6 +124,22 @@ vi.mock('@op/api/client', () => ({
             },
           ];
         },
+      },
+      getPhaseFormSchemas: {
+        useSuspenseQuery: () => [
+          {
+            formSchemas: query.phaseForm
+              ? [
+                  {
+                    id: query.phaseFormId,
+                    name: null,
+                    type: 'proposal',
+                    schema: query.phaseForm,
+                  },
+                ]
+              : [],
+          },
+        ],
       },
       listPhaseReviewAssignments: {
         useSuspenseQuery: (
@@ -190,6 +219,9 @@ const page = (phaseSlug: string) => (
 
 const renderPage = (phaseSlug: string) => render(page(phaseSlug));
 
+// A new form field scrolls itself into view, which jsdom has no layout for.
+Element.prototype.scrollIntoView = () => {};
+
 afterEach(() => {
   cleanup();
   usePhaseDraftStore.setState({ drafts: {}, sent: {} });
@@ -198,6 +230,8 @@ afterEach(() => {
   query.status = 'draft';
   query.currentStateId = null;
   query.config = undefined;
+  query.phaseForm = undefined;
+  query.phaseFormId = null;
   query.error = null;
   query.pending = false;
   query.submittedCounts = [];
@@ -261,6 +295,26 @@ const results = {
   rules: {},
   startDate: '2026-04-02T12:00:00.000Z',
   endDate: undefined,
+};
+
+const collect = {
+  ...review,
+  name: 'Submissions',
+  rules: { proposals: { submit: true } },
+};
+
+const form: ProposalTemplateSchema = {
+  type: 'object',
+  properties: {
+    title: {
+      type: 'string',
+      title: 'Proposal title',
+      'x-format': 'short-text',
+    },
+    goal: { type: 'string', title: 'Goal', 'x-format': 'short-text' },
+  },
+  'x-field-order': ['title', 'goal'],
+  required: ['title'],
 };
 
 const resultsOption = (name: RegExp) => screen.getByRole('radio', { name });
@@ -1734,6 +1788,146 @@ describe('ProcessAdminPhasePage', () => {
       expect(screen.getByText('Open to anyone with the link')).toBeTruthy();
     },
   );
+
+  it('creates the phase’s form row from the form it falls back to', () => {
+    query.phaseForm = form;
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings for Goal' }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          formSchemas: [{ schema: { ...form, required: ['title', 'goal'] } }],
+        },
+      },
+    ]);
+  });
+
+  it('edits the phase’s form row in place', () => {
+    query.phaseForm = form;
+    query.phaseFormId = 'form-1';
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings for Goal' }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          formSchemas: [
+            { id: 'form-1', schema: { ...form, required: ['title', 'goal'] } },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it('holds the next save until the new form row’s id is loaded', async () => {
+    let loadForm = () => {};
+    utils.decision.getPhaseFormSchemas.invalidate.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        loadForm = resolve;
+      }),
+    );
+    query.phaseForm = form;
+    query.phases = [collect];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Settings for Goal' }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+    fireEvent.click(saveButton());
+    const savedForm = { ...form, required: ['title', 'goal'] };
+    await act(async () => query.saves[0]?.onSuccess());
+    rename('Submissions', 'Applications');
+
+    expect(screen.getByRole('status', { name: 'Loading' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(utils.decision.getPhaseFormSchemas.invalidate).toHaveBeenCalledWith(
+      { processInstanceId: 'instance-1', phaseId: 'review', type: 'proposal' },
+      { refetchType: 'all' },
+    );
+
+    query.phaseForm = savedForm;
+    query.phaseFormId = 'form-1';
+    rerender(page('a1b2c3d4'));
+    await act(async () => loadForm());
+    fireEvent.click(screen.getByRole('button', { name: 'Settings for Goal' }));
+    fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.at(-1)?.input).toEqual({
+      phaseId: 'row-review',
+      name: 'Applications',
+      data: { formSchemas: [{ id: 'form-1', schema: form }] },
+    });
+  });
+
+  it('holds the save until every new field has a name', () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
+
+    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(
+      screen.getByText(
+        'Name every field and give each choice list two filled-in choices',
+      ),
+    ).toBeTruthy();
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
+      target: { value: 'Goal' },
+    });
+
+    expect(saveButton().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('saves other changes without the form, even when the inherited form has a broken field', async () => {
+    query.phaseForm = {
+      ...form,
+      properties: {
+        ...form.properties,
+        goal: { type: 'string', title: '', 'x-format': 'short-text' },
+      },
+    };
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    rename('Submissions', 'Applications');
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[0]?.onSuccess());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      { phaseId: 'row-review', name: 'Applications' },
+    ]);
+    expect(
+      utils.decision.getPhaseFormSchemas.invalidate,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('only lists the form of a phase the live process has left', () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phaseForm = form;
+    query.phases = [collect, vote];
+    renderPage('a1b2c3d4');
+
+    expect(screen.getByText('Goal')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Goal/ })).toBeNull();
+  });
 
   it('says a phase the live process has left is view-only', () => {
     query.status = 'published';
