@@ -416,10 +416,10 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('f0e1d2c3');
 
     fireEvent.click(resultsOption(/^Just the titles/));
-    expect(saveButton().hasAttribute('disabled')).toBe(false);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
 
     fireEvent.click(resultsOption(/^The full entries/));
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('locks the results display of a phase the live process has left', () => {
@@ -435,7 +435,9 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(titles.getAttribute('aria-checked')).toBe('false');
     expect(
-      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Update' })
+        .matches('[aria-disabled="true"]'),
     ).toBe(true);
     expect(query.saves).toEqual([]);
   });
@@ -450,7 +452,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(resultsOption(/^Just the titles/).getAttribute('aria-checked')).toBe(
       'true',
     );
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('shows the setup of other phases as still to come', () => {
@@ -551,11 +553,11 @@ describe('ProcessAdminPhasePage', () => {
     const { rerender } = renderPage('a1b2c3d4');
 
     const save = screen.getByRole('button', { name: 'Save' });
-    expect(save.hasAttribute('disabled')).toBe(true);
+    expect(save.matches('[aria-disabled="true"]')).toBe(true);
 
     rename('Review', 'Shortlisting');
     expect(heading()).toBe('Shortlisting');
-    expect(save.hasAttribute('disabled')).toBe(false);
+    expect(save.matches('[aria-disabled="true"]')).toBe(false);
 
     fireEvent.click(save);
     expect(query.saves.map((call) => call.input)).toEqual([
@@ -565,7 +567,7 @@ describe('ProcessAdminPhasePage', () => {
     await settle(rerender, 'Shortlisting');
 
     expect(heading()).toBe('Shortlisting');
-    expect(save.hasAttribute('disabled')).toBe(true);
+    expect(save.matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('keeps a rename made while an earlier save was in flight', async () => {
@@ -579,7 +581,7 @@ describe('ProcessAdminPhasePage', () => {
     await act(async () => query.saves[0]?.onSuccess());
 
     expect(heading()).toBe('Final shortlist');
-    expect(saveButton().hasAttribute('disabled')).toBe(false);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
   });
 
   it('keeps the rename and says so when the save fails', async () => {
@@ -594,7 +596,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
     expect(logger.error).toHaveBeenCalled();
     expect(heading()).toBe('Shortlisting');
-    expect(saveButton().hasAttribute('disabled')).toBe(false);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
   });
 
   it('keeps a rename made while a failing save was in flight', async () => {
@@ -607,7 +609,7 @@ describe('ProcessAdminPhasePage', () => {
     await settle(rerender);
 
     expect(heading()).toBe('Final shortlist');
-    expect(saveButton().hasAttribute('disabled')).toBe(false);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
   });
 
   it('drops a rename that is undone, so a later rename elsewhere shows', async () => {
@@ -616,12 +618,12 @@ describe('ProcessAdminPhasePage', () => {
 
     rename('Review', 'Shortlisting');
     rename('Shortlisting', 'Review');
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
 
     await settle(rerender, 'Panel review');
 
     expect(heading()).toBe('Panel review');
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('drops an unsaved rename once someone else saves it, so their next rename shows', async () => {
@@ -633,7 +635,7 @@ describe('ProcessAdminPhasePage', () => {
     await settle(rerender, 'Panel review');
 
     expect(heading()).toBe('Panel review');
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('keeps a rename undone while its save was in flight', async () => {
@@ -647,7 +649,7 @@ describe('ProcessAdminPhasePage', () => {
     await act(async () => query.saves[0]?.onSuccess());
 
     expect(heading()).toBe('Review');
-    expect(saveButton().hasAttribute('disabled')).toBe(false);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
   });
 
   it('drops a rename undone during a save that fails, so a later rename elsewhere shows', async () => {
@@ -661,7 +663,7 @@ describe('ProcessAdminPhasePage', () => {
     await settle(rerender, 'Panel review');
 
     expect(heading()).toBe('Panel review');
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('keeps an old name typed during a failing save after a rename elsewhere', async () => {
@@ -676,7 +678,7 @@ describe('ProcessAdminPhasePage', () => {
     await settle(rerender);
 
     expect(heading()).toBe('Review');
-    expect(saveButton().hasAttribute('disabled')).toBe(false);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
   });
 
   it('drops a name typed during a failing save once it matches a rename elsewhere', async () => {
@@ -692,7 +694,7 @@ describe('ProcessAdminPhasePage', () => {
     await settle(rerender, 'Final review');
 
     expect(heading()).toBe('Final review');
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('drops a saved rename once a newer rename elsewhere lands during the save', async () => {
@@ -707,7 +709,7 @@ describe('ProcessAdminPhasePage', () => {
     await act(async () => query.saves[0]?.onSuccess());
 
     expect(heading()).toBe('Panel review');
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('shows the saved name once an unsaved rename gets locked', () => {
@@ -724,7 +726,9 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(heading()).toBe('Review');
     expect(
-      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Update' })
+        .matches('[aria-disabled="true"]'),
     ).toBe(true);
   });
 
@@ -743,7 +747,9 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(heading()).toBe('Panel review');
     expect(
-      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Update' })
+        .matches('[aria-disabled="true"]'),
     ).toBe(true);
   });
 
@@ -756,7 +762,9 @@ describe('ProcessAdminPhasePage', () => {
     expect(heading()).toBe('Review');
     expect(screen.queryByRole('button', { name: 'Edit Review' })).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Update' })
+        .matches('[aria-disabled="true"]'),
     ).toBe(true);
   });
 
@@ -806,7 +814,9 @@ describe('ProcessAdminPhasePage', () => {
     expect(heading()).toBe('Review');
     expect(screen.queryByRole('button', { name: 'Edit Review' })).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Save' })
+        .matches('[aria-disabled="true"]'),
     ).toBe(true);
   });
 
@@ -872,7 +882,7 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     expect(heading()).toBe('Shortlisting');
-    expect(saveButton().hasAttribute('disabled')).toBe(false);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
   });
 
   it('forgets the changes it was told to discard', () => {
@@ -1079,7 +1089,7 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(day('2026-04-25'));
     fireEvent.click(day('2026-04-30'));
     expect(screen.queryByRole('grid')).toBeNull();
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('leaves every day open on the first phase', () => {
@@ -1124,7 +1134,7 @@ describe('ProcessAdminPhasePage', () => {
       fireEvent.click(day(first));
       fireEvent.click(day(second));
 
-      expect(saveButton().hasAttribute('disabled')).toBe(true);
+      expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
     },
   );
 
@@ -1135,13 +1145,13 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(dateButton('Review period'));
     fireEvent.click(day('2026-03-01'));
     fireEvent.click(day('2026-03-12'));
-    expect(saveButton().hasAttribute('disabled')).toBe(false);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
 
     fireEvent.click(dateButton('Review period'));
     fireEvent.click(day('2026-03-01'));
     fireEvent.click(day('2026-03-20'));
 
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('gives a results phase saved with only its sharing day a closing day', () => {
@@ -1299,7 +1309,7 @@ describe('ProcessAdminPhasePage', () => {
     );
 
     expect(blind.getAttribute('aria-checked')).toBe('true');
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('reports opening reviews only once a save of it succeeds, not when it fails', async () => {
@@ -1343,10 +1353,10 @@ describe('ProcessAdminPhasePage', () => {
       name: 'Hide proposals by default',
     });
     fireEvent.click(hidden);
-    expect(saveButton().hasAttribute('disabled')).toBe(false);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
 
     fireEvent.click(hidden);
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('is clean again once a switch saved as off by the old builder is set back', () => {
@@ -1360,7 +1370,7 @@ describe('ProcessAdminPhasePage', () => {
     });
     fireEvent.click(editAfter);
     fireEvent.click(editAfter);
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it.each([
@@ -1388,7 +1398,7 @@ describe('ProcessAdminPhasePage', () => {
         );
       }
       fireEvent.click(option);
-      expect(saveButton().hasAttribute('disabled')).toBe(true);
+      expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
     },
   );
 
@@ -1400,7 +1410,7 @@ describe('ProcessAdminPhasePage', () => {
     const revisions = screen.getByRole('switch', { name: 'Revision requests' });
     fireEvent.click(revisions);
     fireEvent.click(revisions);
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
   it('removes a collecting option’s rule when it is switched off', () => {
@@ -1601,7 +1611,9 @@ describe('ProcessAdminPhasePage', () => {
     }
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(
-      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Update' })
+        .matches('[aria-disabled="true"]'),
     ).toBe(true);
   });
 
@@ -1832,6 +1844,203 @@ describe('ProcessAdminPhasePage', () => {
     ]);
   });
 
+  describe('confirming a form change on the current phase', () => {
+    const requireGoal = () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Settings for Goal' }),
+      );
+      fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+    };
+    const updateButton = () => screen.getByRole('button', { name: 'Update' });
+    const launchWithForm = () => {
+      query.status = 'published';
+      query.currentStateId = 'review';
+      query.phaseForm = form;
+      query.phaseFormId = 'form-1';
+    };
+    const savedForm = {
+      phaseId: 'row-review',
+      data: {
+        formSchemas: [
+          { id: 'form-1', schema: { ...form, required: ['title', 'goal'] } },
+        ],
+      },
+    };
+
+    it('asks before the form changes, then saves on confirm', async () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      requireGoal();
+      const update = updateButton();
+      fireEvent.click(update);
+
+      const dialog = screen.getByRole('alertdialog', {
+        name: "Update this phase's form?",
+      });
+      expect(dialog.textContent).toContain(
+        'Any proposals already started in this phase will use the changed form.',
+      );
+      expect(query.saves).toEqual([]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Update form' }));
+
+      expect(query.saves.map((call) => call.input)).toEqual([savedForm]);
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(update));
+      expect(update.hasAttribute('disabled')).toBe(false);
+      expect(update.matches('[aria-disabled="true"]')).toBe(true);
+    });
+
+    it.each(['completed', 'cancelled'])(
+      'asks on the current phase of a %s decision too',
+      (status) => {
+        launchWithForm();
+        query.status = status;
+        query.phases = [collect, vote];
+        renderPage('a1b2c3d4');
+
+        requireGoal();
+        fireEvent.click(updateButton());
+
+        expect(screen.getByRole('alertdialog')).toBeTruthy();
+        expect(query.saves).toEqual([]);
+      },
+    );
+
+    it('closes the question once the phase locks under it', async () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      const { rerender } = renderPage('a1b2c3d4');
+
+      requireGoal();
+      fireEvent.click(updateButton());
+      expect(screen.getByRole('alertdialog')).toBeTruthy();
+      query.currentStateId = 'vote';
+      rerender(page('a1b2c3d4'));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(query.saves).toEqual([]);
+      await waitFor(() => expect(document.activeElement).toBe(updateButton()));
+      expect(updateButton().hasAttribute('disabled')).toBe(false);
+      expect(updateButton().matches('[aria-disabled="true"]')).toBe(true);
+    });
+
+    it('closes the question once a refresh lands the same form change', async () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      const { rerender } = renderPage('a1b2c3d4');
+
+      requireGoal();
+      fireEvent.click(updateButton());
+      expect(screen.getByRole('alertdialog')).toBeTruthy();
+      query.phaseForm = { ...form, required: ['title', 'goal'] };
+      rerender(page('a1b2c3d4'));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(query.saves).toEqual([]);
+    });
+
+    it('keeps the edit unsaved and returns to Update on cancel', async () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      requireGoal();
+      fireEvent.click(updateButton());
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(query.saves).toEqual([]);
+      await waitFor(() => expect(document.activeElement).toBe(updateButton()));
+      expect(screen.getByText('Unsaved changes')).toBeTruthy();
+
+      fireEvent.click(updateButton());
+      fireEvent.click(screen.getByRole('button', { name: 'Update form' }));
+      expect(query.saves.map((call) => call.input)).toEqual([savedForm]);
+    });
+
+    it('keeps the edit unsaved and returns to Update on Escape', async () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      requireGoal();
+      fireEvent.click(updateButton());
+      fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(query.saves).toEqual([]);
+      await waitFor(() => expect(document.activeElement).toBe(updateButton()));
+      expect(screen.getByText('Unsaved changes')).toBeTruthy();
+    });
+
+    it('saves a rename made with the form change on confirm', () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      rename('Submissions', 'Applications');
+      requireGoal();
+      fireEvent.click(updateButton());
+      fireEvent.click(screen.getByRole('button', { name: 'Update form' }));
+
+      expect(query.saves.map((call) => call.input)).toEqual([
+        { ...savedForm, name: 'Applications' },
+      ]);
+    });
+
+    it('saves a draft decision without asking', () => {
+      query.currentStateId = 'review';
+      query.phaseForm = form;
+      query.phaseFormId = 'form-1';
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      requireGoal();
+      fireEvent.click(saveButton());
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(query.saves.map((call) => call.input)).toEqual([savedForm]);
+    });
+
+    it('saves an upcoming phase without asking', () => {
+      launchWithForm();
+      const upcoming = {
+        ...collect,
+        id: 'row-next',
+        slug: 'c9d8e7f6',
+        phaseId: 'next',
+      };
+      query.phases = [collect, upcoming];
+      renderPage('c9d8e7f6');
+
+      requireGoal();
+      fireEvent.click(updateButton());
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(query.saves.map((call) => call.input)).toEqual([
+        { ...savedForm, phaseId: 'row-next' },
+      ]);
+    });
+
+    it('saves other changes to the current phase without asking', () => {
+      launchWithForm();
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      rename('Submissions', 'Applications');
+      fireEvent.click(updateButton());
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(query.saves.map((call) => call.input)).toEqual([
+        { phaseId: 'row-review', name: 'Applications' },
+      ]);
+    });
+  });
+
   it('holds the next save until the new form row’s id is loaded', async () => {
     let loadForm = () => {};
     utils.decision.getPhaseFormSchemas.invalidate.mockReturnValueOnce(
@@ -1880,7 +2089,7 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
 
-    expect(saveButton().hasAttribute('disabled')).toBe(true);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
     expect(
       screen.getByText(
         'Name every field and give each choice list two filled-in choices',
@@ -1891,7 +2100,7 @@ describe('ProcessAdminPhasePage', () => {
       target: { value: 'Goal' },
     });
 
-    expect(saveButton().hasAttribute('disabled')).toBe(false);
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
   });
 
   it('saves other changes without the form, even when the inherited form has a broken field', async () => {
@@ -2047,7 +2256,9 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(screen.getByText('No one invited yet')).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Update' }).hasAttribute('disabled'),
+      screen
+        .getByRole('button', { name: 'Update' })
+        .matches('[aria-disabled="true"]'),
     ).toBe(true);
   });
 
