@@ -290,8 +290,11 @@ pnpm sms:swarm --senders 8 --from-start +16147300001 \
 The script is pipe-separated, one text per part, sent in order with
 `--gap` milliseconds between (room for each Inngest run) while all phones
 run at once. With `TWILIO_FAKE_SMS_OUTBOX` set, the summary counts the
-replies each phone received, so a lost or crossed reply shows up as a
-wrong count. Every number from `--from-start` upward must already be a
+replies each phone received, so a lost or duplicated reply shows up as a
+wrong count. Counts alone cannot show two phones receiving each other's
+replies; to rule that out, check what each phone's run produced (for a
+voting script, each sender's saved ballot).
+Every number from `--from-start` upward must already be a
 confirmed, enrolled voter; the signup flow cannot run here, so seed them
 (for the `sms-voting-test` decision, `seed-sms-decision.ts` plus one
 `auth.users` insert per phone and one enrolment row — see the seed

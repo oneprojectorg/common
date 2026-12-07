@@ -1,3 +1,4 @@
+import { parse } from 'dotenv';
 /**
  * A local phone for the Twilio inbound webhook.
  *
@@ -20,7 +21,7 @@
  * signup codes (the JOIN flow) still need real Twilio Verify.
  */
 import { createHmac, randomBytes } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 
@@ -35,20 +36,10 @@ interface OutboxLine {
   body: string;
 }
 
-const readEnvLocal = (): Record<string, string> => {
-  if (!existsSync('.env.local')) {
-    return {};
-  }
-  const values: Record<string, string> = {};
-  for (const line of readFileSync('.env.local', 'utf8').split('\n')) {
-    const match = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-    if (!match || !match[1] || match[2] === undefined) {
-      continue;
-    }
-    values[match[1]] = match[2].replace(/^["']|["']$/g, '');
-  }
-  return values;
-};
+// The same parser the server uses, so one .env.local reads identically
+// in both places (comments, quoting, line endings).
+const readEnvLocal = (): Record<string, string> =>
+  existsSync('.env.local') ? parse(readFileSync('.env.local')) : {};
 
 const envLocal = readEnvLocal();
 const env = (key: string): string | undefined =>
@@ -135,17 +126,18 @@ const sendInbound = async ({
 };
 
 const watchOutbox = (path: string, forNumber: string): (() => void) => {
-  let offset = 0;
+  // Start at the file's current end, before anything is sent; a file that
+  // does not exist yet is empty, so the reply that creates it is not lost.
+  let offset = existsSync(path) ? statSync(path).size : 0;
   let carry = '';
-  let initialized = false;
 
   const poll = async () => {
     try {
       const { size } = await stat(path);
-      if (!initialized) {
-        offset = size;
-        initialized = true;
-        return;
+      if (size < offset) {
+        // Truncated or replaced; read it from the start.
+        offset = 0;
+        carry = '';
       }
       if (size <= offset) {
         return;
@@ -180,7 +172,7 @@ const watchOutbox = (path: string, forNumber: string): (() => void) => {
         }
       }
     } catch {
-      initialized = false;
+      // Not created yet; keep waiting.
     }
   };
 
@@ -211,9 +203,7 @@ const main = async () => {
     );
   }
 
-  console.log(
-    `texting as ${from}${to ? ` to line ${to}` : ''} -> ${url}`,
-  );
+  console.log(`texting as ${from}${to ? ` to line ${to}` : ''} -> ${url}`);
 
   if (message) {
     await sendInbound({ url, authToken, from, to, body: message });
@@ -224,7 +214,10 @@ const main = async () => {
     return;
   }
 
-  const repl = createInterface({ input: process.stdin, output: process.stdout });
+  const repl = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
   repl.setPrompt('you> ');
   repl.prompt();
   repl.on('line', (line) => {
