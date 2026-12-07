@@ -1,16 +1,31 @@
-import { TestProfileUserDataManager } from '@op/common/testing';
+import * as cacheModule from '@op/cache';
+import {
+  TestProfileUserDataManager,
+  makeDecisionPublic,
+} from '@op/common/testing';
 import { GLOBAL_USER_PUBLIC } from '@op/core';
-import { db } from '@op/db/client';
-import { EntityType, profileUsers } from '@op/db/schema';
+import { db, inArray } from '@op/db/client';
+import {
+  EntityType,
+  profileUserToAccessRoles,
+  profileUsers,
+} from '@op/db/schema';
+import { ROLES } from '@op/db/seedData/accessControl';
 import { checkPermission, permission } from 'access-zones';
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { UnauthorizedError, ValidationError } from '../../utils/error';
 import { assertProfileAccess } from '../assert';
+import { createDecisionRole } from '../decision/decisionRoles';
 import { getProfileIdsWithDecisionPermission } from '../decision/getProfileIdsWithDecisionPermission';
-import { decisionPermission } from '../decision/permissions';
+import {
+  decisionPermission,
+  fromDecisionBitField,
+} from '../decision/permissions';
+import { type AccessUser, profileUserCacheKey } from './cacheKeys';
 import { getProfileAccessRoles, getProfileAccessUser } from './index';
+import { createRole, updateRolePermissions } from './permissions';
 import { runWithRequestCache } from './requestCache';
 import { updateProfileUserPermissions } from './updateProfileUserPermissions';
 
@@ -19,6 +34,23 @@ const DECISION_BITS = [
   permission.UPDATE,
   ...Object.values(decisionPermission),
 ];
+
+const EVERY_BIT = [
+  permission.CREATE,
+  permission.READ,
+  permission.UPDATE,
+  permission.DELETE,
+  permission.ADMIN,
+  ...Object.values(decisionPermission),
+];
+
+const NO_ACCESS = {
+  admin: false,
+  create: false,
+  read: false,
+  update: false,
+  delete: false,
+};
 
 const getStoredDirectPermissions = async (
   profileUserId: string,
@@ -255,6 +287,243 @@ describe.concurrent('direct permissions', () => {
         },
       ),
       { numRuns: 100 },
+    );
+  });
+
+  it(
+    'reads an entry cached before grants existed as the roles it holds',
+    // The test swaps the shared cache read.
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+      const { profile, memberUsers } = await testData.createProfile({
+        users: { admin: 1, member: 1 },
+        type: EntityType.DECISION,
+      });
+      const [member] = memberUsers;
+      if (!member) {
+        throw new Error('Expected one member');
+      }
+      await makeDecisionPublic({ profileId: profile.id });
+
+      const probes = [
+        { decisions: decisionPermission.VOTE },
+        { decisions: permission.UPDATE },
+        { decisions: decisionPermission.REVIEW },
+        { profile: permission.READ },
+        { profile: permission.ADMIN },
+      ];
+      const callers: Array<{
+        user: AccessUser | undefined;
+        roleNames: string[];
+        allowed: boolean[];
+      }> = [
+        {
+          user: { id: member.authUserId },
+          roleNames: ['Member', 'Public'],
+          allowed: [true, true, false, true, false],
+        },
+        {
+          user: undefined,
+          roleNames: ['Public'],
+          allowed: [true, false, false, false, false],
+        },
+      ];
+
+      const getAllowed = async (user: AccessUser | undefined) => {
+        const allowed: boolean[] = [];
+        for (const permissions of probes) {
+          allowed.push(
+            await assertProfileAccess({
+              user,
+              profileId: profile.id,
+              permissions,
+            }).then(
+              () => true,
+              (error: unknown) => {
+                if (error instanceof UnauthorizedError) {
+                  return false;
+                }
+                throw error;
+              },
+            ),
+          );
+        }
+        return allowed;
+      };
+
+      // Redis returns parsed JSON, so each entry is kept as JSON.
+      const legacyEntries = new Map<string, string>();
+      const freshRoles = new Map<AccessUser | undefined, unknown>();
+      for (const { user, roleNames, allowed } of callers) {
+        const entry = await getProfileAccessUser({
+          user,
+          profileId: profile.id,
+        });
+        if (!entry) {
+          throw new Error('Expected an access record');
+        }
+        expect(entry.roles.map((role) => role.name).sort()).toEqual(roleNames);
+        expect(entry.grants).toEqual([]);
+        expect(await getAllowed(user)).toEqual(allowed);
+
+        const { grants: _, ...entryWithoutGrants } = entry;
+        legacyEntries.set(
+          profileUserCacheKey({ user, profileId: profile.id }).join(':'),
+          JSON.stringify(entryWithoutGrants),
+        );
+        freshRoles.set(user, entry.roles);
+      }
+
+      // The harness has no Redis and this read skips the in-process layer, so
+      // the real cache never answers. This stands in for a Redis hit.
+      const readCache = cacheModule.cache;
+      let legacyReads = 0;
+      const cacheSpy = vi
+        .spyOn(cacheModule, 'cache')
+        .mockImplementation(async (args) => {
+          const legacyEntry =
+            args.type === 'profileUser'
+              ? legacyEntries.get((args.params ?? []).join(':'))
+              : undefined;
+          if (legacyEntry === undefined) {
+            return readCache(args);
+          }
+          legacyReads += 1;
+          const parsed: unknown = JSON.parse(legacyEntry);
+          return parsed;
+        });
+      onTestFinished(() => cacheSpy.mockRestore());
+
+      for (const { user, allowed } of callers) {
+        expect(
+          await getProfileAccessUser({ user, profileId: profile.id }),
+        ).not.toHaveProperty('grants');
+        expect(
+          await getProfileAccessRoles({ user, profileId: profile.id }),
+        ).toEqual(freshRoles.get(user));
+        expect(await getAllowed(user)).toEqual(allowed);
+      }
+      // Each caller: one direct read, one roles read, one read per probe.
+      expect(legacyReads).toBe(callers.length * (2 + probes.length));
+    },
+  );
+
+  it('lists as holders of a permission exactly the members whose roles hold it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const {
+      profile,
+      adminUser,
+      allUsers: people,
+    } = await testData.createProfile({
+      users: { admin: 1, member: 3 },
+      type: EntityType.DECISION,
+    });
+    const admin = { id: adminUser.authUserId };
+
+    const reviewer = await createDecisionRole({
+      name: 'Reviewer',
+      profileId: profile.id,
+      permissions: {
+        decisions: {
+          type: 'decision',
+          value: fromDecisionBitField(decisionPermission.REVIEW),
+        },
+      },
+    });
+    const observer = await createRole({
+      name: 'Observer',
+      zoneName: 'profile',
+      permissions: { ...NO_ACCESS, read: true },
+      profileId: profile.id,
+      user: admin,
+    });
+    await updateRolePermissions({
+      roleId: observer.id,
+      zoneName: 'decisions',
+      permissions: NO_ACCESS,
+      user: admin,
+    });
+    // A row scoped to this profile: Member keeps its global bits elsewhere.
+    await updateRolePermissions({
+      roleId: ROLES.MEMBER.id,
+      zoneName: 'decisions',
+      permissions: { ...NO_ACCESS, update: true },
+      user: admin,
+      profileId: profile.id,
+    });
+
+    // No role holds INVITE_MEMBERS, SUBMIT_PROPOSALS, VOTE or
+    // DEVELOP_PROPOSALS here: the scoped row takes them from Member.
+    const decisionBitsByRole = new Map<string, number>([
+      [
+        ROLES.ADMIN.id,
+        permission.ADMIN |
+          permission.CREATE |
+          permission.READ |
+          permission.UPDATE |
+          permission.DELETE,
+      ],
+      [ROLES.MEMBER.id, permission.UPDATE],
+      // A decision role always holds READ.
+      [reviewer.id, permission.READ | decisionPermission.REVIEW],
+      [observer.id, 0],
+    ]);
+    const roleIds = [...decisionBitsByRole.keys()];
+
+    await fc.assert(
+      fc.asyncProperty(
+        fc.tuple(...people.map(() => fc.subarray(roleIds))),
+        fc.subarray(EVERY_BIT, { minLength: 2 }),
+        async (heldRoleIds, severalBits) => {
+          const assignments = people.flatMap((person, index) =>
+            (heldRoleIds[index] ?? []).map((accessRoleId) => ({
+              profileUserId: person.profileUserId,
+              accessRoleId,
+            })),
+          );
+          await db.transaction(async (tx) => {
+            await tx.delete(profileUserToAccessRoles).where(
+              inArray(
+                profileUserToAccessRoles.profileUserId,
+                people.map((person) => person.profileUserId),
+              ),
+            );
+            if (assignments.length > 0) {
+              await tx.insert(profileUserToAccessRoles).values(assignments);
+            }
+          });
+
+          const requests = [
+            ...EVERY_BIT,
+            severalBits.reduce((all, bit) => all | bit, 0),
+          ];
+          for (const requested of requests) {
+            const expected = people
+              .filter((_, index) => {
+                const held = (heldRoleIds[index] ?? []).reduce(
+                  (bits, roleId) =>
+                    bits | (decisionBitsByRole.get(roleId) ?? 0),
+                  0,
+                );
+                return (held & requested) !== 0;
+              })
+              .map((person) => person.userProfileId);
+
+            const holders = await getProfileIdsWithDecisionPermission({
+              decisionProfileId: profile.id,
+              permission: requested,
+            });
+
+            expect(holders.sort()).toEqual(expected.sort());
+          }
+        },
+      ),
+      // Each run writes the assignments and reads eleven lists.
+      { numRuns: 20 },
     );
   });
 });
