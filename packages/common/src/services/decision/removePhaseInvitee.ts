@@ -49,7 +49,7 @@ export const removePhaseInvitee = async ({
     }),
   );
   if (removedMembers.length + removedInvites.length === 0) {
-    throw new NotFoundError('Phase invitee', normalizedEmail);
+    throw new NotFoundError('Phase invitee');
   }
 
   await Promise.all(

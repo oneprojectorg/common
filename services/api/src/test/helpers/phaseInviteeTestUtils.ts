@@ -125,3 +125,13 @@ export const deletePendingDecisionInvites = async ({
       ),
     );
 };
+
+/** Every message and own field of an error and of its causes, as logged. */
+export const serializeError = (error: unknown): unknown =>
+  error instanceof Error
+    ? {
+        ...error,
+        message: error.message,
+        cause: serializeError(error.cause),
+      }
+    : error;

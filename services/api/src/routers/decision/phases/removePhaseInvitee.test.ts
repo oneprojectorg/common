@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   loadMemberGrants,
   loadPendingDecisionInvites,
+  serializeError,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
 import { createChannelRecordingCaller } from '../../../test/supabase-utils';
@@ -77,5 +78,25 @@ describe.concurrent('removePhaseInvitee', () => {
         columns: { id: true },
       }),
     ).toHaveLength(1);
+  });
+
+  it('names no email in the error for a person who is not on the phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, createAccount } = await setupInviteePhase(
+      task,
+      onTestFinished,
+    );
+    const { email } = await createAccount();
+
+    const error = await adminCaller.decision
+      .removePhaseInvitee({ phaseId: phase.id, email })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ cause: { name: 'NotFoundError' } });
+    expect(JSON.stringify(serializeError(error)).toLowerCase()).not.toContain(
+      email.toLowerCase(),
+    );
   });
 });

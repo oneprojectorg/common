@@ -7,6 +7,7 @@ import {
   deletePendingDecisionInvites,
   loadPendingDecisionInvite,
   loadPendingDecisionInvites,
+  serializeError,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
 import { createChannelRecordingCaller } from '../../../test/supabase-utils';
@@ -193,5 +194,29 @@ describe.concurrent('resendPhaseInvite', () => {
         email: otherPhaseInvitee.email,
       }),
     ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
+  });
+
+  it('names no email in the error for a person who is not on the phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, createAccount } = await setupInviteePhase(
+      task,
+      onTestFinished,
+    );
+    const { email } = await createAccount();
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: phase.processInstanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    const error = await adminCaller.decision
+      .resendPhaseInvite({ phaseId: phase.id, email })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({ cause: { name: 'NotFoundError' } });
+    expect(JSON.stringify(serializeError(error)).toLowerCase()).not.toContain(
+      email.toLowerCase(),
+    );
   });
 });

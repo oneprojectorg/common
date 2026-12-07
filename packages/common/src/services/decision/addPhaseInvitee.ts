@@ -130,7 +130,7 @@ export const addPhaseInvitee = async ({
   });
   // Removed by a concurrent call.
   if (!invitee) {
-    throw new NotFoundError('Phase invitee', normalizedEmail);
+    throw new NotFoundError('Phase invitee');
   }
 
   return { invitee, phaseProfileId, decisionProfileId };

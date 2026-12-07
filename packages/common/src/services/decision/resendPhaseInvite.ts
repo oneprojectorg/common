@@ -31,7 +31,7 @@ export const resendPhaseInvite = async ({
     email: inviteeEmail,
   });
   if (!invitee) {
-    throw new NotFoundError('Phase invitee', inviteeEmail);
+    throw new NotFoundError('Phase invitee');
   }
   if (invitee.status === 'joined') {
     throw new ConflictError('This person has already joined the decision');
