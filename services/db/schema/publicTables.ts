@@ -168,6 +168,12 @@ export type { Proposal, ProposalCategory } from './tables/proposals.sql';
 
 export { formSchemas } from './tables/formSchemas.sql';
 export type { FormSchema } from './tables/formSchemas.sql';
+export {
+  ProcessPhaseFormSchemaType,
+  processPhaseFormSchemaTypeEnum,
+  processPhaseFormSchemas,
+} from './tables/processPhaseFormSchemas.sql';
+export type { ProcessPhaseFormSchema } from './tables/processPhaseFormSchemas.sql';
 
 export {
   proposalRelationships,
