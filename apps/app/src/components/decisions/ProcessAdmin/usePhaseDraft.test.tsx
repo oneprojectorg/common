@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { DecisionPhase } from '@op/api/encoders';
+import type { ProposalTemplateSchema } from '@op/common/client';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -54,31 +55,34 @@ const review: DecisionPhase = {
   rules: { reviews: { submit: true }, proposals: { submit: false } },
 };
 
-const form = {
-  type: 'object' as const,
+const form: ProposalTemplateSchema = {
+  type: 'object',
   properties: {
-    title: { type: 'string' as const, title: 'Title', 'x-format': 'short-text' },
+    title: { type: 'string', title: 'Title', 'x-format': 'short-text' },
   },
   'x-field-order': ['title'],
   required: ['title'],
 };
 
-const editedForm = { ...form, required: [] };
+const editedForm: ProposalTemplateSchema = { ...form, required: [] };
+
+type DraftProps = {
+  phase: DecisionPhase;
+  canEdit: boolean;
+  canCreateForm?: boolean;
+};
 
 const renderDraft = (
   phase: DecisionPhase = review,
   canEdit = true,
   canCreateForm = true,
 ) =>
-  renderHook(
-    (props: {
-      phase: DecisionPhase;
-      canEdit: boolean;
-      canCreateForm: boolean;
-    }) =>
+  renderHook<ReturnType<typeof usePhaseDraft>, DraftProps>(
+    (props) =>
       usePhaseDraft({
         slug: 'community-fund',
         processInstanceId: 'instance-1',
+        canCreateForm: true,
         ...props,
       }),
     { initialProps: { phase, canEdit, canCreateForm } },
