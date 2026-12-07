@@ -2351,6 +2351,7 @@
       "keepPhaseChangesDescription": "Você alterou as fases sem salvar. Manter as alterações as coloca na página que os participantes leem.",
       "unsavedPhases": "{count, plural, one {# fase ainda não salva} other {# fases ainda não salvas}}",
       "savingPhases": "Salvando fases…",
+      "phasesSaved": "{count, plural, one {Fase salva.} other {# fases salvas.}}",
       "discardAction": "Descartar",
       "keepEditingAction": "Continuar editando",
       "savingStatus": "Salvando…",

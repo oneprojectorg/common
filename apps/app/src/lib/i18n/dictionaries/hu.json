@@ -2351,6 +2351,7 @@
       "keepPhaseChangesDescription": "Mentés nélkül módosította a fázisokat. Ha megtartja a módosításokat, azok megjelennek a résztvevők által olvasott oldalon.",
       "unsavedPhases": "{count, plural, other {# fázis még nincs mentve}}",
       "savingPhases": "Fázisok mentése…",
+      "phasesSaved": "{count, plural, other {# fázis mentve.}}",
       "discardAction": "Elvetés",
       "keepEditingAction": "Szerkesztés folytatása",
       "savingStatus": "Mentés…",

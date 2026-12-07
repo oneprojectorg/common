@@ -13,7 +13,6 @@ export function useCreatePhase(slug: string) {
   return trpc.decision.createPhase.useMutation({
     scope: { id: `process-admin-save:${slug}` },
     onSuccess: async () => {
-      toast.success(t('phaseAdded'));
       await utils.decision.getDecisionBySlug.invalidate({ slug }, undefined, {
         cancelRefetch: false,
       });

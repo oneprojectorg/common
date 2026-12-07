@@ -2350,6 +2350,7 @@
       "keepPhaseChangesDescription": "Waxaad beddeshay wejiyada adigoon kaydin. Haddii aad hayso isbeddellada, waxay ka muuqan doonaan bogga ay ka qayb-qaatayaashu akhriyaan.",
       "unsavedPhases": "{count, plural, one {# weji weli lama kaydin} other {# weji weli lama kaydin}}",
       "savingPhases": "Wejiyada waa la kaydinayaa…",
+      "phasesSaved": "{count, plural, one {Wejiga waa la kaydiyay.} other {# weji ayaa la kaydiyay.}}",
       "discardAction": "Tuur",
       "keepEditingAction": "Sii wad tafatirka",
       "savingStatus": "Waa la kaydinayaa…",

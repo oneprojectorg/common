@@ -2351,6 +2351,7 @@
       "keepPhaseChangesDescription": "لقد غيّرت المراحل دون حفظ. الاحتفاظ بالتغييرات يضعها على الصفحة التي يقرؤها المشاركون.",
       "unsavedPhases": "{count, plural, one {مرحلة واحدة لم تُحفظ بعد} two {مرحلتان لم تُحفظا بعد} few {# مراحل لم تُحفظ بعد} other {# مرحلة لم تُحفظ بعد}}",
       "savingPhases": "جارٍ حفظ المراحل…",
+      "phasesSaved": "{count, plural, one {تم حفظ المرحلة.} two {تم حفظ المرحلتين.} few {تم حفظ # مراحل.} other {تم حفظ # مرحلة.}}",
       "discardAction": "تجاهل",
       "keepEditingAction": "متابعة التحرير",
       "savingStatus": "جارٍ الحفظ…",

@@ -309,14 +309,14 @@ function ProcessAdminPhaseRail({
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
   const [isConfirmingDone, setIsConfirmingDone] = useState(false);
   const isEditing = isDraft || isEditingLaunched;
-  const edits = useUnsavedPhases({ slug, instanceId, phases, isDraft });
-  const { phases: shownPhases } = edits;
+  const unsavedPhases = useUnsavedPhases({ slug, instanceId, phases });
+  const { phases: shownPhases } = unsavedPhases;
   const stopEditing = () => setIsEditingLaunched(false);
   let unsavedStatus: string | null = null;
-  if (edits.unsavedCount > 0) {
-    unsavedStatus = edits.isSaving
+  if (unsavedPhases.unsavedCount > 0) {
+    unsavedStatus = unsavedPhases.isSaving
       ? t('processAdmin.savingPhases')
-      : t('processAdmin.unsavedPhases', { count: edits.unsavedCount });
+      : t('processAdmin.unsavedPhases', { count: unsavedPhases.unsavedCount });
   }
 
   return (
@@ -328,12 +328,12 @@ function ProcessAdminPhaseRail({
             variant="link"
             size="inline"
             className="text-label"
-            disabled={edits.isSaving}
+            disabled={unsavedPhases.isSaving}
             focusableWhenDisabled
             onClick={() => {
               if (!isEditingLaunched) {
                 setIsEditingLaunched(true);
-              } else if (edits.unsavedCount > 0) {
+              } else if (unsavedPhases.unsavedCount > 0) {
                 setIsConfirmingDone(true);
               } else {
                 stopEditing();
@@ -373,7 +373,7 @@ function ProcessAdminPhaseRail({
               templates={templates}
               hasStarted={isOpen}
               isEditing={isEditing}
-              hasLinks={edits.unsavedCount === 0}
+              hasLinks={unsavedPhases.unsavedCount === 0}
               reorder={{ instanceId, isDraft }}
             />
           </Suspense>
@@ -391,10 +391,14 @@ function ProcessAdminPhaseRail({
       (isEditing || shownPhases.length === 0) ? (
         <ProcessAdminAddPhaseMenu
           phases={shownPhases}
-          isAdding={edits.isSaving}
+          isAdding={unsavedPhases.isSaving}
           onAdd={(phase) => {
             setIsEditingLaunched(true);
-            edits.add(phase);
+            if (isDraft) {
+              unsavedPhases.create(phase);
+            } else {
+              unsavedPhases.stage(phase);
+            }
           }}
         />
       ) : null}
@@ -403,10 +407,10 @@ function ProcessAdminPhaseRail({
         open={isConfirmingDone}
         onOpenChange={setIsConfirmingDone}
         onDiscard={() => {
-          edits.discard();
+          unsavedPhases.discard();
           stopEditing();
         }}
-        onSave={() => void edits.save(stopEditing)}
+        onSave={() => void unsavedPhases.save(stopEditing)}
       />
     </section>
   );

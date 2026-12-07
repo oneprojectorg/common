@@ -2351,6 +2351,7 @@
       "keepPhaseChangesDescription": "You have changed the phases without saving. Keeping the changes puts them on the page participants read.",
       "unsavedPhases": "{count, plural, one {# phase not saved yet} other {# phases not saved yet}}",
       "savingPhases": "Saving phases…",
+      "phasesSaved": "{count, plural, one {Phase saved.} other {# phases saved.}}",
       "discardAction": "Discard",
       "keepEditingAction": "Keep editing",
       "savingStatus": "Saving…",

@@ -2351,6 +2351,7 @@
       "keepPhaseChangesDescription": "আপনি সংরক্ষণ না করেই পর্যায়গুলো পরিবর্তন করেছেন। পরিবর্তনগুলো রাখলে সেগুলো অংশগ্রহণকারীদের পড়া পাতায় দেখা যাবে।",
       "unsavedPhases": "{count, plural, other {#টি পর্যায় এখনও সংরক্ষিত হয়নি}}",
       "savingPhases": "পর্যায়গুলো সংরক্ষণ করা হচ্ছে…",
+      "phasesSaved": "{count, plural, other {#টি পর্যায় সংরক্ষিত হয়েছে।}}",
       "discardAction": "বাতিল করুন",
       "keepEditingAction": "সম্পাদনা চালিয়ে যান",
       "savingStatus": "সংরক্ষণ হচ্ছে…",

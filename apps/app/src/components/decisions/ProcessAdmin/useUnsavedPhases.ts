@@ -1,7 +1,10 @@
 'use client';
 
 import type { DecisionPhase } from '@op/api/encoders';
+import { toast } from '@op/sense/Toast';
 import { useEffect, useState } from 'react';
+
+import { useTranslations } from '@/lib/i18n';
 
 import {
   type NewPhase,
@@ -12,18 +15,16 @@ import {
 } from './adminPhaseKind';
 import { useCreatePhase } from './useCreatePhase';
 
-/** A draft adds phases as they are picked; a launched process holds them until the admin saves the phase list. */
 export function useUnsavedPhases({
   slug,
   instanceId,
   phases,
-  isDraft,
 }: {
   slug: string;
   instanceId: string;
   phases: DecisionPhase[];
-  isDraft: boolean;
 }) {
+  const t = useTranslations('decisions.processAdmin');
   const createPhase = useCreatePhase(slug);
   const [unsaved, setUnsaved] = useState<NewPhase[]>([]);
   const hasUnsaved = unsaved.length > 0;
@@ -48,12 +49,13 @@ export function useUnsavedPhases({
     phases: withUnsavedPhases(phases, unsaved),
     unsavedCount: unsaved.length,
     isSaving: createPhase.isPending,
-    add: (phase: NewPhase) =>
-      isDraft
-        ? createPhase.mutate(toInput(phase, getNewPhaseIndex(phases)))
-        : setUnsaved((current) => addUnsavedPhase(current, phase)),
+    create: (phase: NewPhase) =>
+      createPhase.mutate(toInput(phase, getNewPhaseIndex(phases)), {
+        onSuccess: () => toast.success(t('phaseAdded')),
+      }),
+    stage: (phase: NewPhase) =>
+      setUnsaved((current) => addUnsavedPhase(current, phase)),
     discard: () => setUnsaved([]),
-    /** Creates them one at a time, in order, and goes on after the rail unmounts; a failure keeps the rest for another try. */
     save: async (onSaved: () => void) => {
       const firstIndex = getNewPhaseIndex(phases);
       for (const [offset, phase] of unsaved.entries()) {
@@ -65,6 +67,7 @@ export function useUnsavedPhases({
         }
         setUnsaved((current) => current.slice(1));
       }
+      toast.success(t('phasesSaved', { count: unsaved.length }));
       onSaved();
     },
   };

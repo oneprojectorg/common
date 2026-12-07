@@ -2351,6 +2351,7 @@
       "keepPhaseChangesDescription": "Cambiaste las fases sin guardar. Si conservas los cambios, aparecerán en la página que leen los participantes.",
       "unsavedPhases": "{count, plural, one {# fase sin guardar} other {# fases sin guardar}}",
       "savingPhases": "Guardando fases…",
+      "phasesSaved": "{count, plural, one {Fase guardada.} other {# fases guardadas.}}",
       "discardAction": "Descartar",
       "keepEditingAction": "Seguir editando",
       "savingStatus": "Guardando…",

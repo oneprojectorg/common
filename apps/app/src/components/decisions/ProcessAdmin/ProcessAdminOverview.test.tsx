@@ -666,7 +666,7 @@ describe('ProcessAdminOverview', () => {
           },
         },
       },
-      {},
+      expect.anything(),
     );
 
     await act(() => createPhase.succeed({ id: 'row-new' }));
@@ -702,7 +702,7 @@ describe('ProcessAdminOverview', () => {
           },
         },
       },
-      {},
+      expect.anything(),
     );
   });
 
@@ -831,6 +831,8 @@ describe('ProcessAdminOverview', () => {
     );
     expect(createPhase.mutate).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(/not saved yet/)).toBeNull();
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(toast.success).toHaveBeenCalledWith('2 phases saved.');
   });
 
   it('keeps editing with the unsaved phases when a save fails', async () => {
@@ -896,7 +898,7 @@ describe('ProcessAdminOverview', () => {
 
     expect(createPhase.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ sortOrder: 1 }),
-      {},
+      expect.anything(),
     );
   });
 

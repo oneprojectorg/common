@@ -128,7 +128,6 @@ export function withUnsavedPhases(
   ];
 }
 
-/** Adds an unsaved phase before an unsaved results phase, which stays last. */
 export function addUnsavedPhase(
   unsaved: NewPhase[],
   phase: NewPhase,

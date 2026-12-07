@@ -2351,6 +2351,7 @@
       "keepPhaseChangesDescription": "Vous avez modifié les phases sans enregistrer. Conserver les modifications les affiche sur la page que lisent les participants.",
       "unsavedPhases": "{count, plural, one {# phase pas encore enregistrée} other {# phases pas encore enregistrées}}",
       "savingPhases": "Enregistrement des phases…",
+      "phasesSaved": "{count, plural, one {Phase enregistrée.} other {# phases enregistrées.}}",
       "discardAction": "Annuler les modifications",
       "keepEditingAction": "Continuer la modification",
       "savingStatus": "Enregistrement…",
