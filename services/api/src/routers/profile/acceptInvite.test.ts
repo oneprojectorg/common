@@ -1,11 +1,15 @@
 import { getProfileAccessRoles } from '@op/common';
-import { TestProfileUserDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  TestProfileUserDataManager,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import { EntityType, profileInvites } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
+import { Events, event } from '@op/events';
 import { checkPermission } from 'access-zones';
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   createIsolatedSession,
@@ -576,4 +580,77 @@ describeAccessTierGating('profile.acceptInvite', {
       );
     },
   ),
+});
+
+// Not concurrent: a concurrent suite beside this one would send events too.
+describe('profile.acceptInvite role invites', () => {
+  const createCaller = createCallerFactory(profileRouter);
+
+  it(
+    'emits the role change for a decision invite and not for an organisation invite',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+      const decisionData = new TestDecisionsDataManager(
+        task.id,
+        onTestFinished,
+      );
+      const setup = await decisionData.createDecisionSetup({
+        instanceCount: 1,
+        grantAccess: true,
+      });
+      const decisionProfileId = setup.instance.profileId;
+      const { profile, adminUser } = await testData.createProfile({
+        users: { admin: 1 },
+        type: EntityType.ORG,
+      });
+      const invitee = await testData.createStandaloneUser();
+      testData.trackProfileInvite(invitee.email, decisionProfileId);
+      testData.trackProfileInvite(invitee.email, profile.id);
+      const [decisionInvite, organizationInvite] = await db
+        .insert(profileInvites)
+        .values([
+          {
+            email: invitee.email,
+            profileId: decisionProfileId,
+            profileEntityType: EntityType.DECISION,
+            accessRoleId: ROLES.ADMIN.id,
+            invitedBy: setup.organization.profileId,
+          },
+          {
+            email: invitee.email,
+            profileId: profile.id,
+            profileEntityType: EntityType.ORG,
+            accessRoleId: ROLES.ADMIN.id,
+            invitedBy: adminUser.userProfileId,
+          },
+        ])
+        .returning();
+      if (!decisionInvite || !organizationInvite) {
+        throw new Error('Failed to create invites');
+      }
+
+      const { session } = await createIsolatedSession(invitee.email);
+      const caller = createCaller(await createTestContextWithSession(session));
+
+      vi.mocked(event.send).mockClear();
+      await caller.acceptInvite({ inviteId: organizationInvite.id });
+      expect(vi.mocked(event.send).mock.calls).toEqual([]);
+
+      await caller.acceptInvite({ inviteId: decisionInvite.id });
+      expect(vi.mocked(event.send).mock.calls).toEqual([
+        [
+          {
+            name: Events.decisionMemberRolesChanged.name,
+            data: {
+              decisionProfileId,
+              authUserId: invitee.authUserId,
+              addedRoleIds: [ROLES.ADMIN.id],
+              removedRoleIds: [],
+            },
+          },
+        ],
+      ]);
+    },
+  );
 });
