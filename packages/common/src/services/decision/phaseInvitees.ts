@@ -21,7 +21,6 @@ import {
   users,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { excludeGlobalUsers } from '../../utils';
@@ -33,6 +32,9 @@ import { getProfileIdsWithDecisionPermission } from './getProfileIdsWithDecision
 import { getPhaseAsDecisionAdmin } from './phaseHelpers';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
 import { getPhaseInviteePermissions } from './utils/phaseInviteePermissions';
+
+const toIsoString = (timestamp: unknown) =>
+  sql<string>`to_char(${timestamp} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
 type PhaseInviteeContext = {
   phaseProfileId: string;
@@ -316,7 +318,7 @@ export const readPhaseParticipants = async ({
       // Not null: the WHERE keeps only accounts with an email.
       email: sql<string>`${users.email}`,
       name: users.name,
-      at: sql<string>`to_char(${profileUsers.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+      at: toIsoString(profileUsers.createdAt),
       profile: {
         id: profiles.id,
         name: profiles.name,
@@ -395,8 +397,6 @@ export const readPhaseInvitees = async ({
       AND ${profileInvites.acceptedOn} IS NULL
       AND ${profileInvites.email} = lower(${users.email})
   )`;
-  const toIsoString = (timestamp: unknown) =>
-    sql<string>`to_char(${timestamp} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
   const [members, pending] = await Promise.all([
     // db.select: the status needs correlated subqueries, and profile_users
