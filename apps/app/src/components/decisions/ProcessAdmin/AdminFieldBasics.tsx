@@ -156,17 +156,27 @@ function AdminFieldType({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {typeOptions.map((type) => (
-            <SelectItem
-              key={type}
-              value={type}
-              disabled={type !== value && taken.includes(type)}
-            >
-              {typeNames[type]}
-            </SelectItem>
-          ))}
+          {typeOptions.map((type) => {
+            const isTaken = type !== value && taken.includes(type);
+            return (
+              <SelectItem key={type} value={type} disabled={isTaken}>
+                {typeNames[type]}
+                {isTaken && <AlreadyAddedHint />}
+              </SelectItem>
+            );
+          })}
         </SelectContent>
       </Select>
     </Field>
+  );
+}
+
+export function AlreadyAddedHint() {
+  const t = useTranslations('decisions.processBuilder');
+
+  return (
+    <span className="ms-auto text-muted-foreground">
+      {t('fieldAlreadyAddedHint')}
+    </span>
   );
 }

@@ -338,6 +338,9 @@ describe('PhaseFormEditor', () => {
 
     expect(lastForm()?.properties?.budget?.title).toBe('Funding');
     expect(lastForm()?.required).toContain('budget');
+
+    fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+    expect(lastForm()?.required).not.toContain('budget');
   });
 
   it('removes the budget and offers it again', () => {
@@ -470,6 +473,57 @@ describe('PhaseFormEditor', () => {
         .getByRole('menuitem', { name: /^Location/ })
         .getAttribute('aria-disabled'),
     ).toBe('true');
+  });
+
+  it('moves a field retyped to location to its fixed key, required', async () => {
+    renderEditor({ initial: savedForm });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Type' }));
+    await user.click(await screen.findByRole('option', { name: 'Location' }));
+
+    expect(lastForm()?.['x-field-order']).toEqual([
+      'title',
+      'budget',
+      'location',
+      'impact',
+    ]);
+    expect(lastForm()?.properties).not.toHaveProperty('goal');
+    expect(lastForm()?.required).toContain('location');
+  });
+
+  it('shows an inherited location as required, and says why other fields cannot become one', async () => {
+    renderEditor({
+      initial: {
+        ...savedForm,
+        properties: {
+          ...savedForm.properties,
+          location: { type: 'object', title: 'Where', 'x-format': 'location' },
+        },
+        'x-field-order': ['title', 'location', 'goal'],
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Where/ }));
+    openSettings('Where');
+    const required = screen.getByRole('switch', { name: /^Required/ });
+    expect(required.getAttribute('aria-checked')).toBe('true');
+    expect(required.hasAttribute('data-disabled')).toBe(true);
+
+    fireEvent.keyDown(required, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: /^Where/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Type' }));
+    expect(
+      (await screen.findByRole('option', { name: /^Location/ })).getAttribute(
+        'aria-disabled',
+      ),
+    ).toBe('true');
+    expect(
+      screen.getByRole('option', { name: /^Location/ }).textContent,
+    ).toContain('Already in the form');
   });
 
   it('shows the confidential setting as coming soon, so it promises nothing', () => {

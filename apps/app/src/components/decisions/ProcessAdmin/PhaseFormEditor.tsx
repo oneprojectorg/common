@@ -48,7 +48,7 @@ import {
 } from '../proposalTemplate';
 import { updateProperty } from '../templateUtils';
 import { AdminChoicesEditor } from './AdminChoicesEditor';
-import { AdminFieldBasics } from './AdminFieldBasics';
+import { AdminFieldBasics, AlreadyAddedHint } from './AdminFieldBasics';
 import {
   AdminFieldDragPreview,
   AdminFieldCard,
@@ -362,16 +362,6 @@ export function PhaseFormEditor({
         </>
       )}
     </div>
-  );
-}
-
-function AlreadyAddedHint() {
-  const t = useTranslations('decisions.processBuilder');
-
-  return (
-    <span className="ms-auto text-muted-foreground">
-      {t('fieldAlreadyAddedHint')}
-    </span>
   );
 }
 
