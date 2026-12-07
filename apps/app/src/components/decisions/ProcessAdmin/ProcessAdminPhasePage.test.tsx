@@ -1859,7 +1859,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(saveButton().hasAttribute('disabled')).toBe(false);
   });
 
-  it('saves other changes without the form, even when the inherited form has a broken field', () => {
+  it('saves other changes without the form, even when the inherited form has a broken field', async () => {
     query.phaseForm = {
       ...form,
       properties: {
@@ -1872,10 +1872,12 @@ describe('ProcessAdminPhasePage', () => {
 
     rename('Submissions', 'Applications');
     fireEvent.click(saveButton());
+    await act(async () => query.saves[0]?.onSuccess());
 
     expect(query.saves.map((call) => call.input)).toEqual([
       { phaseId: 'row-review', name: 'Applications' },
     ]);
+    expect(utils.decision.getPhaseFormSchemas.invalidate).not.toHaveBeenCalled();
   });
 
   it('only lists the form of a phase the live process has left', () => {
