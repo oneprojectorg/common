@@ -80,7 +80,11 @@ const PrintedBallotBatchesSuspense = ({
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <div className="flex min-h-11 items-center justify-between gap-3">
         {/* Every sheet number below the next one belongs to a printed batch. */}
-        <Header2 id={headingId} className="text-label font-normal">
+        <Header2
+          id={headingId}
+          className="text-label font-normal"
+          aria-live="polite"
+        >
           {t('printedCountHeading', { count: options.nextBallotNumber - 1 })}
         </Header2>
         {canPrintBallots(options) ? (

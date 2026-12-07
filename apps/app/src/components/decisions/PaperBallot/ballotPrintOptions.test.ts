@@ -9,7 +9,26 @@ describe('canPrintBallots', () => {
   });
 
   it('allows a print of the whole decision when the phase has no categories', () => {
-    expect(canPrintBallots({ ...printOptions, categories: [] })).toBe(true);
+    expect(
+      canPrintBallots({
+        ...printOptions,
+        categories: [],
+        isCategoryRequired: false,
+      }),
+    ).toBe(true);
+  });
+
+  it('allows a print of the whole decision when a voter needs no category, with every category empty', () => {
+    expect(
+      canPrintBallots({
+        ...printOptions,
+        categories: printOptions.categories.map((category) => ({
+          ...category,
+          proposalCount: 0,
+        })),
+        isCategoryRequired: false,
+      }),
+    ).toBe(true);
   });
 
   it('refuses a print while a blocker applies', () => {
