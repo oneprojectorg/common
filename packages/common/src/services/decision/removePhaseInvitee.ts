@@ -4,7 +4,7 @@ import type { User } from '@op/supabase/lib';
 
 import { NotFoundError } from '../../utils';
 import { invalidateProfileUserAccessCache } from '../access';
-import { assertPhaseInviteeAdmin } from './phaseInvitees';
+import { assertPhaseInviteeAdmin, lockPhaseInvitees } from './phaseInvitees';
 
 export const removePhaseInvitee = async ({
   user,
@@ -20,8 +20,11 @@ export const removePhaseInvitee = async ({
 
   // The decision membership and any pending decision invite stay.
   const { removedMembers, removedInvites } = await db.transaction(
-    async (tx) => ({
-      removedMembers: await tx
+    async (tx) => {
+      // An accept that is still running would add the person after this read.
+      await lockPhaseInvitees({ tx, phaseProfileId });
+
+      const removedMembers = await tx
         .delete(profileUsers)
         .where(
           and(
@@ -35,8 +38,8 @@ export const removePhaseInvitee = async ({
             ),
           ),
         )
-        .returning({ authUserId: profileUsers.authUserId }),
-      removedInvites: await tx
+        .returning({ authUserId: profileUsers.authUserId });
+      const removedInvites = await tx
         .delete(profileInvites)
         .where(
           and(
@@ -45,8 +48,10 @@ export const removePhaseInvitee = async ({
             isNull(profileInvites.acceptedOn),
           ),
         )
-        .returning({ id: profileInvites.id }),
-    }),
+        .returning({ id: profileInvites.id });
+
+      return { removedMembers, removedInvites };
+    },
   );
   if (removedMembers.length + removedInvites.length === 0) {
     throw new NotFoundError('Phase invitee');

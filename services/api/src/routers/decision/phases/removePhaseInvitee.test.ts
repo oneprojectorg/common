@@ -1,14 +1,23 @@
 import { Channels } from '@op/common';
-import { db } from '@op/db/client';
+import { db, eq } from '@op/db/client';
+import { profileInvites } from '@op/db/schema';
+import { setTimeout } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 
 import {
   loadMemberGrants,
+  loadPendingDecisionInvite,
   loadPendingDecisionInvites,
   serializeError,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
-import { createChannelRecordingCaller } from '../../../test/supabase-utils';
+import {
+  createAuthenticatedCaller,
+  createChannelRecordingCaller,
+} from '../../../test/supabase-utils';
+
+// Long enough for a call to reach the lock it waits on.
+const STEP_MS = 500;
 
 describe.concurrent('removePhaseInvitee', () => {
   it('takes the person off the phase and leaves their decision invite', async ({
@@ -98,5 +107,65 @@ describe.concurrent('removePhaseInvitee', () => {
     expect(JSON.stringify(serializeError(error)).toLowerCase()).not.toContain(
       email.toLowerCase(),
     );
+  });
+
+  it('takes a newcomer off the phase when the remove runs while their accept of the decision invite is under way', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, createNewcomer } =
+      await setupInviteePhase(task, onTestFinished);
+    const newcomer = createNewcomer();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: newcomer.email,
+    });
+    const { authUserId } = await newcomer.signUp();
+    const [invite, held] = await Promise.all([
+      loadPendingDecisionInvite({ decisionProfileId, email: newcomer.email }),
+      loadPendingDecisionInvite({
+        decisionProfileId: phase.profileId,
+        email: newcomer.email,
+      }),
+    ]);
+    const caller = await createAuthenticatedCaller(newcomer.email);
+
+    // The place held on the phase is locked, so the accept stops at it and the
+    // remove starts in the middle of the accept.
+    const { settled } = await db.transaction(async (tx) => {
+      await tx
+        .select({ id: profileInvites.id })
+        .from(profileInvites)
+        .where(eq(profileInvites.id, held.id))
+        .for('update');
+      const accept = caller.profile.acceptInvite({ inviteId: invite.id });
+      await setTimeout(STEP_MS);
+      const remove = adminCaller.decision.removePhaseInvitee({
+        phaseId: phase.id,
+        email: newcomer.email,
+      });
+      const settled = Promise.allSettled([remove, accept]);
+      await setTimeout(STEP_MS);
+      // Wrapped: a returned promise would be awaited before the commit.
+      return { settled };
+    });
+    const [removed, accepted] = await settled;
+
+    expect([removed.status, accepted.status]).toEqual([
+      'fulfilled',
+      'fulfilled',
+    ]);
+    expect(
+      await loadMemberGrants({ profileId: phase.profileId, authUserId }),
+    ).toEqual([]);
+    expect(
+      await loadPendingDecisionInvites({
+        decisionProfileId: phase.profileId,
+        email: newcomer.email,
+      }),
+    ).toEqual([]);
+    expect(
+      await loadMemberGrants({ profileId: decisionProfileId, authUserId }),
+    ).toHaveLength(1);
   });
 });
