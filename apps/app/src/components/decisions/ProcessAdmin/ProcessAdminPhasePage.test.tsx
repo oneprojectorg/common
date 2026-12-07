@@ -17,6 +17,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppCalendarLocaleProvider } from '../../../lib/i18n/AppCalendarLocaleProvider';
 import en from '../../../lib/i18n/dictionaries/en.json';
+import {
+  addCriterion,
+  createEmptyRubricTemplate,
+  updateCriterionLabel,
+} from '../rubricTemplate';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
 import { usePhaseDraftStore } from './usePhaseDraft';
 
@@ -1146,6 +1151,37 @@ describe('ProcessAdminPhasePage', () => {
 
     await settle(rerender, 'Shortlisting');
     expect(note()?.textContent).toBe('');
+  });
+
+  it('holds Update while an edited review form has a field with no name, and says why', () => {
+    query.phases = [review];
+    const unnamed = addCriterion(
+      createEmptyRubricTemplate(),
+      'clarity',
+      'yes_no',
+      '',
+    );
+    usePhaseDraftStore.setState({
+      drafts: { [`${SLUG}:row-review`]: { rubric: unnamed } },
+    });
+    renderPage('a1b2c3d4');
+    const note = () => document.querySelector('[aria-live="polite"]');
+
+    expect(note()?.textContent).toBe('Fix the review form to save');
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
+
+    cleanup();
+    usePhaseDraftStore.setState({
+      drafts: {
+        [`${SLUG}:row-review`]: {
+          rubric: updateCriterionLabel(unnamed, 'clarity', 'Clarity'),
+        },
+      },
+    });
+    renderPage('a1b2c3d4');
+
+    expect(note()?.textContent).toBe('Unsaved changes');
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
   });
 
   it('asks before Back throws away unsaved changes', () => {

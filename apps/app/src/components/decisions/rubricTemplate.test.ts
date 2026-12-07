@@ -21,6 +21,7 @@ import {
   getCriterionType,
   getSelectedOptionValues,
   inferCriterionType,
+  isRubricValid,
   reorderCriteria,
   setCriterionRequired,
   setRatingMaximum,
@@ -536,6 +537,43 @@ describe('multi_select', () => {
     expect(getSelectedOptionValues(undefined)).toEqual([]);
     expect(getSelectedOptionValues('parks')).toEqual([]);
     expect(getSelectedOptionValues([1, null, 'parks'])).toEqual(['parks']);
+  });
+});
+
+describe('isRubricValid', () => {
+  it('accepts a rubric whose every field is named', () => {
+    const template = addCriterion(
+      addCriterion(createEmptyRubricTemplate(), 'a', 'scored', 'Feasibility'),
+      'b',
+      'single_select',
+      'Fit',
+      ['Strong', 'Weak'],
+    );
+
+    expect(isRubricValid(template)).toBe(true);
+  });
+
+  it('refuses a rubric with a field that has no name', () => {
+    const template = addCriterion(
+      addCriterion(createEmptyRubricTemplate(), 'a', 'scored', 'Feasibility'),
+      'b',
+      'yes_no',
+      '  ',
+    );
+
+    expect(isRubricValid(template)).toBe(false);
+  });
+
+  it('refuses a rubric with a choice list of fewer than two choices', () => {
+    const template = addCriterion(
+      createEmptyRubricTemplate(),
+      'a',
+      'single_select',
+      'Fit',
+      ['Strong'],
+    );
+
+    expect(isRubricValid(template)).toBe(false);
   });
 });
 

@@ -550,6 +550,33 @@ describe('usePhaseDraft', () => {
     ]);
   });
 
+  it('reads a phase’s own rubric over the process rubric', () => {
+    const phaseRubric = addCriterion(
+      createEmptyRubricTemplate(),
+      'clarity',
+      'scored',
+      'Is the plan clear?',
+    );
+    const processRubric = addCriterion(
+      createEmptyRubricTemplate(),
+      'clarity',
+      'scored',
+      'Process-wide clarity',
+    );
+    const { result } = renderHook(() =>
+      usePhaseDraft({
+        slug: 'community-fund',
+        processInstanceId: 'instance-1',
+        phase: { ...review, rubricTemplate: phaseRubric },
+        processRubric,
+        canEdit: true,
+      }),
+    );
+
+    expect(result.current.values.rubric).toEqual(phaseRubric);
+    expect(result.current.isDirty).toBe(false);
+  });
+
   it('sends a rubric edit and a rules edit in one data object', () => {
     const { result } = renderDraft();
 
