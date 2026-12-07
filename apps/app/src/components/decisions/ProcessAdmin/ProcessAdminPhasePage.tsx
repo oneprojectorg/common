@@ -274,6 +274,8 @@ function PhaseEditor({
           <Button
             ref={updateButtonRef}
             disabled={!draft.isDirty || isFormIncomplete}
+            focusableWhenDisabled
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             loading={draft.isSaving}
             onClick={requestSave}
           >
