@@ -1,9 +1,6 @@
 'use client';
 
-import {
-  SYSTEM_FIELD_KEYS,
-  type XFormatPropertySchema,
-} from '@op/common/client';
+import type { XFormatPropertySchema } from '@op/common/client';
 import { Accordion } from '@op/sense/Accordion';
 import { Button } from '@op/sense/Button';
 import {
@@ -14,7 +11,7 @@ import {
 } from '@op/sense/DropdownMenu';
 import { Sortable } from '@op/sense/Sortable';
 import { useCallback, useRef, useState } from 'react';
-import { LuPlus } from 'react-icons/lu';
+import { LuBanknote, LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -26,35 +23,46 @@ import {
 } from '../ProcessBuilder/stepContent/template/fieldRegistry';
 import {
   type FieldType,
-  type FieldView,
+  type FormFieldView,
   type ProposalTemplateSchema,
+  BUDGET_FIELD_KEY,
+  addBudgetField,
   addField,
   changeFieldType,
   createFieldId,
   ensureTitleField,
-  getEditableFields,
+  LOCATION_FIELD_KEY,
   getFieldIdForType,
   getFieldErrors,
   getFieldOrder,
   getFieldSchema,
+  getFormFields,
   removeField,
   renameField,
   reorderFields,
+  setBudgetCurrency,
+  setBudgetMaximum,
   setFieldRequired,
   updateFieldDescription,
   updateFieldLabel,
 } from '../proposalTemplate';
 import { updateProperty } from '../templateUtils';
 import { AdminChoicesEditor } from './AdminChoicesEditor';
-import { AdminFieldBasics } from './AdminFieldBasics';
+import { AdminFieldBasics, AlreadyAddedHint } from './AdminFieldBasics';
 import {
   AdminFieldDragPreview,
   AdminFieldCard,
   AdminLockedField,
 } from './AdminFieldCard';
 import { AdminFieldSettings } from './AdminFieldSettings';
+import { BudgetFieldCard } from './BudgetFieldCard';
 
-const FORM_FIELD_TYPES: FieldType[] = ['short_text', 'long_text', 'dropdown'];
+const FORM_FIELD_TYPES: FieldType[] = [
+  'short_text',
+  'long_text',
+  'dropdown',
+  'location',
+];
 
 const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
@@ -79,12 +87,17 @@ export function PhaseFormEditor({
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(
     () =>
       new Set(
-        getEditableFields(form)
+        getFormFields(form)
           .filter((field) => getFieldErrors(field).length > 0)
           .map((field) => field.id),
       ),
   );
-  const fields = getEditableFields(form);
+  const fields = getFormFields(form);
+  const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
+  const hasBudget = getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined;
+  const takenTypes = FORM_FIELD_TYPES.filter(
+    (type) => type === 'location' && hasLocation,
+  );
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
   const untitledLabel = t('decisions.processBuilder.untitledField');
 
@@ -93,10 +106,18 @@ export function PhaseFormEditor({
   ) => onFormChange(ensureTitleField(update(form), titleLabel));
 
   const add = (type: FieldType) => {
-    const id = createFieldId();
-    edit((current) => addField(current, id, type, ''));
+    const id = getFieldIdForType(createFieldId(), type);
+    edit((current) =>
+      withLocationRequired(addField(current, id, type, ''), id),
+    );
     setExpandedIds((current) => withMember(current, id, true));
     setNewFieldId(id);
+  };
+
+  const addBudget = () => {
+    edit((current) => addBudgetField(current, t('decisions.budgetLabel')));
+    setExpandedIds((current) => withMember(current, BUDGET_FIELD_KEY, true));
+    setNewFieldId(BUDGET_FIELD_KEY);
   };
 
   const remove = (id: string) => {
@@ -108,7 +129,10 @@ export function PhaseFormEditor({
   const retype = (id: string, type: FieldType) => {
     const nextId = getFieldIdForType(id, type);
     edit((current) =>
-      changeFieldType(renameField(current, id, nextId), nextId, type),
+      withLocationRequired(
+        changeFieldType(renameField(current, id, nextId), nextId, type),
+        nextId,
+      ),
     );
     rekey([[id, nextId]]);
     setRetypedId(nextId === id ? null : nextId);
@@ -124,13 +148,14 @@ export function PhaseFormEditor({
     setCheckedIds(apply);
   };
 
-  const reorder = (items: FieldView[]) =>
-    edit((current) =>
-      reorderFields(current, [
-        ...getFieldOrder(current).filter((id) => SYSTEM_FIELD_KEYS.has(id)),
+  const reorder = (items: FormFieldView[]) =>
+    edit((current) => {
+      const listed = new Set(items.map((item) => item.id));
+      return reorderFields(current, [
+        ...getFieldOrder(current).filter((id) => !listed.has(id)),
         ...items.map((item) => item.id),
-      ]),
-    );
+      ]);
+    });
 
   return (
     <div className="flex flex-col gap-3">
@@ -176,6 +201,44 @@ export function PhaseFormEditor({
                   setCheckedIds((current) =>
                     withMember(current, field.id, true),
                   );
+                if (field.fieldType === 'budget') {
+                  return (
+                    <BudgetFieldCard
+                      field={field}
+                      errors={errors}
+                      controls={controls}
+                      isNew={field.id === newFieldId}
+                      onNewComplete={clearNewField}
+                      onBlur={markChecked}
+                      onLabelChange={(next) =>
+                        edit((current) =>
+                          updateFieldLabel(current, field.id, next),
+                        )
+                      }
+                      onDescriptionChange={(description) =>
+                        edit((current) =>
+                          updateFieldDescription(
+                            current,
+                            field.id,
+                            description || undefined,
+                          ),
+                        )
+                      }
+                      onRequiredChange={(isRequired) =>
+                        edit((current) =>
+                          setFieldRequired(current, field.id, isRequired),
+                        )
+                      }
+                      onCurrencyChange={(currency) =>
+                        edit((current) => setBudgetCurrency(current, currency))
+                      }
+                      onMaxChange={(max) =>
+                        edit((current) => setBudgetMaximum(current, max))
+                      }
+                      onRemove={() => remove(field.id)}
+                    />
+                  );
+                }
                 const label = field.label || untitledLabel;
                 const ConfigComponent = getFieldConfigComponent(
                   field.fieldType,
@@ -202,6 +265,7 @@ export function PhaseFormEditor({
                     settings={
                       <AdminFieldSettings
                         isRequired={field.required}
+                        isRequiredFixed={field.id === LOCATION_FIELD_KEY}
                         onRequiredChange={(isRequired) =>
                           edit((current) =>
                             setFieldRequired(current, field.id, isRequired),
@@ -213,15 +277,19 @@ export function PhaseFormEditor({
                   >
                     <AdminFieldBasics
                       field={field}
-                      types={FORM_FIELD_TYPES}
-                      focusesType={field.id === retypedId}
-                      onTypeFocused={() => setRetypedId(null)}
+                      type={{
+                        value: field.fieldType,
+                        options: FORM_FIELD_TYPES,
+                        taken: takenTypes,
+                        focuses: field.id === retypedId,
+                        onFocused: () => setRetypedId(null),
+                        onChange: (type) => retype(field.id, type),
+                      }}
                       onLabelChange={(next) =>
                         edit((current) =>
                           updateFieldLabel(current, field.id, next),
                         )
                       }
-                      onTypeChange={(type) => retype(field.id, type)}
                       onDescriptionChange={(description) =>
                         edit((current) =>
                           updateFieldDescription(
@@ -269,12 +337,23 @@ export function PhaseFormEditor({
               }
             />
             <DropdownMenuContent>
+              <DropdownMenuItem disabled={hasBudget} onClick={addBudget}>
+                <LuBanknote aria-hidden />
+                {t('decisions.budgetLabel')}
+                {hasBudget && <AlreadyAddedHint />}
+              </DropdownMenuItem>
               {FORM_FIELD_TYPES.map((type) => {
                 const Icon = getFieldIcon(type);
+                const isTaken = takenTypes.includes(type);
                 return (
-                  <DropdownMenuItem key={type} onClick={() => add(type)}>
+                  <DropdownMenuItem
+                    key={type}
+                    disabled={isTaken}
+                    onClick={() => add(type)}
+                  >
                     <Icon aria-hidden />
                     {t(getFieldLabelKey(type))}
+                    {isTaken && <AlreadyAddedHint />}
                   </DropdownMenuItem>
                 );
               })}
@@ -284,6 +363,13 @@ export function PhaseFormEditor({
       )}
     </div>
   );
+}
+
+function withLocationRequired(
+  form: ProposalTemplateSchema,
+  id: string,
+): ProposalTemplateSchema {
+  return id === LOCATION_FIELD_KEY ? setFieldRequired(form, id, true) : form;
 }
 
 function withRenamed(
