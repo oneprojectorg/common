@@ -1,32 +1,18 @@
 /* ============================================
  * Paper ballot sheet (apps/app `PaperBallot`)
- * Lengths are print pixels, 96 to the inch. Every position comes inline from
- * `ballotSheetGeometry.ts`; this file holds type, colour and the print rules.
- * `BallotSheets` adds the `@page` rule while it is mounted, so no other page
- * of the app loses its print margins.
+ * The sheet is built from the print components of `print.css`. Lengths are
+ * print pixels, 96 to the inch. Every position comes inline from
+ * `ballotSheetGeometry.ts`; this file holds the type and colour of the sheet.
  * ============================================ */
 @layer components {
-  .ballot-sheets {
-    display: none;
-  }
-
   .ballot-sheet {
-    position: relative;
-    overflow: hidden;
-    background-color: var(--color-white);
     color: var(--color-gray-900);
     font-family: var(--font-sans);
     font-size: 13px;
     font-weight: 400;
     line-height: normal;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-  .ballot-sheet:not(:last-child) {
-    break-after: page;
   }
 
-  .ballot-sheet-mark,
   .ballot-sheet-logo,
   .ballot-sheet-overline,
   .ballot-sheet-title,
@@ -49,9 +35,6 @@
     text-align: right;
   }
 
-  .ballot-sheet-mark {
-    background-color: var(--color-black);
-  }
   .ballot-sheet-logo {
     width: auto;
     object-fit: contain;
@@ -92,11 +75,6 @@
     display: flex;
     align-items: center;
     gap: 8px;
-  }
-  .ballot-sheet-sample-circle {
-    flex: none;
-    border-radius: 50%;
-    background-color: var(--color-gray-900);
   }
   .ballot-sheet-rules {
     margin-top: 6px;
@@ -174,12 +152,7 @@
     text-align: center;
   }
   .ballot-sheet-circle {
-    display: block;
     margin-inline: auto;
-    box-sizing: border-box;
-    border-style: solid;
-    border-color: var(--color-gray-800);
-    border-radius: 50%;
   }
 
   .ballot-sheet-footer {
@@ -191,35 +164,5 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  /* The line is set in the E-13B face so that its box is the digit box: the
-   * face has no descent and the line is as high as a digit. The label has no
-   * line height of its own, so its font cannot move the baseline. */
-  .ballot-sheet-sheet-number {
-    color: var(--color-black);
-    font-family: var(--font-ballot-sheet-micr), monospace;
-    white-space: nowrap;
-  }
-  .ballot-sheet-sheet-number-label {
-    color: var(--color-gray-600);
-    font-family: var(--font-sans);
-    font-size: 12px;
-    line-height: 0;
-  }
-}
-
-/* Unlayered so they win over the layout utilities on html and body. */
-@media print {
-  html:has(> body > .ballot-sheets),
-  body:has(> .ballot-sheets) {
-    height: auto;
-    overflow: visible;
-  }
-  body:has(> .ballot-sheets) > :not(.ballot-sheets) {
-    display: none !important;
-  }
-  .ballot-sheets {
-    display: block;
   }
 }

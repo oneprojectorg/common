@@ -56,7 +56,7 @@ describe('BallotSheets', () => {
 
     await waitFor(() => expect(onReady).toHaveBeenCalledTimes(1));
 
-    const container = document.body.querySelector(':scope > .ballot-sheets');
+    const container = document.body.querySelector(':scope > .print-document');
 
     expect(container?.getAttribute('lang')).toBe('fr');
     expect(container?.getAttribute('dir')).toBe('ltr');
@@ -92,7 +92,7 @@ describe('BallotSheets', () => {
 
     expect(
       document.body
-        .querySelector(':scope > .ballot-sheets')
+        .querySelector(':scope > .print-document')
         ?.getAttribute('dir'),
     ).toBe('rtl');
   });
@@ -122,6 +122,6 @@ describe('BallotSheets', () => {
     cleanup();
 
     expect(getPageRules()).toEqual([]);
-    expect(document.body.querySelector('.ballot-sheets')).toBeNull();
+    expect(document.body.querySelector('.print-document')).toBeNull();
   });
 });
