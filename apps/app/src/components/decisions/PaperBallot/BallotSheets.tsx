@@ -1,17 +1,14 @@
 'use client';
 
 import { logger } from '@op/logging/client';
+import { PrintDocument } from '@op/sense/Print';
 import { NextIntlClientProvider } from 'next-intl';
-import { Suspense, use, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { Suspense, use } from 'react';
 
 import { APP_TIME_ZONE, type Locale, getLocaleDirection } from '@/lib/i18n';
 
 import { BallotSheet, type BallotSheetContent } from './BallotSheet';
-import {
-  BALLOT_SHEET_PAGE,
-  BALLOT_SHEET_UNITS_PER_INCH,
-} from './ballotSheetGeometry';
+import { BALLOT_SHEET_PAGE } from './ballotSheetGeometry';
 
 export interface BallotSheetsProps {
   content: BallotSheetContent;
@@ -32,37 +29,12 @@ export interface BallotSheetsProps {
  * The sheets of one print: hidden on screen, and the only content of the page
  * in print. It does not open the print dialog; the caller does, after `onReady`.
  */
-export const BallotSheets = (props: BallotSheetsProps) => {
-  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
-
-  useEffect(() => {
-    setPortalTarget(document.body);
-
-    // An unnamed @page rule applies to the whole document, so it exists only
-    // while the sheets do. Safari does not support a named page.
-    const pageRule = document.createElement('style');
-    pageRule.dataset.ballotSheetPage = '';
-    pageRule.textContent = PAGE_RULE;
-    document.head.append(pageRule);
-
-    return () => {
-      pageRule.remove();
-    };
-  }, []);
-
-  if (portalTarget === null) {
-    return null;
-  }
-
-  return createPortal(
-    <Suspense fallback={null}>
-      <BallotSheetsInLocale {...props} />
-    </Suspense>,
-    portalTarget,
-  );
-};
-
-const PAGE_RULE = `@page { size: ${BALLOT_SHEET_PAGE.width / BALLOT_SHEET_UNITS_PER_INCH}in ${BALLOT_SHEET_PAGE.height / BALLOT_SHEET_UNITS_PER_INCH}in; margin: 0; }`;
+export const BallotSheets = (props: BallotSheetsProps) => (
+  // Outside the document: it reports ready for the content it mounts with.
+  <Suspense fallback={null}>
+    <BallotSheetsInLocale {...props} />
+  </Suspense>
+);
 
 type PaperBallotMessages = Pick<
   typeof import('@/lib/i18n/dictionaries/en.json'),
@@ -79,30 +51,6 @@ const BallotSheetsInLocale = ({
   onReady,
 }: BallotSheetsProps) => {
   const messages = use(getPaperBallotMessages(locale));
-  const [container, setContainer] = useState<HTMLDivElement | null>(null);
-  const onReadyRef = useRef(onReady);
-
-  useEffect(() => {
-    onReadyRef.current = onReady;
-  });
-
-  useEffect(() => {
-    if (container === null) {
-      return;
-    }
-
-    let isCurrent = true;
-
-    void waitForBallotSheetAssets(container).then(() => {
-      if (isCurrent) {
-        onReadyRef.current();
-      }
-    });
-
-    return () => {
-      isCurrent = false;
-    };
-  }, [container]);
 
   return (
     <NextIntlClientProvider
@@ -113,11 +61,14 @@ const BallotSheetsInLocale = ({
         logger.error('Paper ballot message error', { error });
       }}
     >
-      <div
-        ref={setContainer}
-        className="ballot-sheets"
+      <PrintDocument
+        pageSize={BALLOT_SHEET_PAGE}
         lang={locale}
         dir={getLocaleDirection(locale)}
+        onReady={onReady}
+        onAssetError={(error) => {
+          logger.warn('A paper ballot font or logo did not load', { error });
+        }}
       >
         {Array.from({ length: count }, (_, index) => (
           <BallotSheet
@@ -128,7 +79,7 @@ const BallotSheetsInLocale = ({
             decisionUrl={decisionUrl}
           />
         ))}
-      </div>
+      </PrintDocument>
     </NextIntlClientProvider>
   );
 };
@@ -154,42 +105,4 @@ const getPaperBallotMessages = (
   messagesByLocale.set(locale, loading);
 
   return loading;
-};
-
-/**
- * The sheets are not laid out on screen, so the browser has not fetched the
- * faces they use. This requests each face for the text that is set in it.
- */
-const waitForBallotSheetAssets = async (container: HTMLElement) => {
-  const textByFont = new Map<string, string>();
-
-  for (const element of container.querySelectorAll<HTMLElement>('*')) {
-    const text = [...element.childNodes]
-      .filter((node) => node.nodeType === Node.TEXT_NODE)
-      .map((node) => node.textContent ?? '')
-      .join('');
-
-    if (text.trim() !== '') {
-      const { fontStyle, fontWeight, fontSize, fontFamily } =
-        getComputedStyle(element);
-      const font = `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
-
-      textByFont.set(font, (textByFont.get(font) ?? '') + text);
-    }
-  }
-
-  const results = await Promise.allSettled([
-    ...[...textByFont].map(([font, text]) => document.fonts.load(font, text)),
-    ...[...container.querySelectorAll('img')].map((image) => image.decode()),
-  ]);
-
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      logger.warn('A paper ballot font or logo did not load', {
-        error: result.reason,
-      });
-    }
-  }
-
-  await document.fonts.ready;
 };

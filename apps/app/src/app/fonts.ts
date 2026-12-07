@@ -35,10 +35,10 @@ export const rubik = Rubik({
   display: 'swap',
 });
 
-// E-13B digits for the paper ballot sheet number; see ./fonts/gnumicr/README.md.
+// E-13B digits for `PrintMachineNumber`, which sets the paper ballot sheet number; see ./fonts/gnumicr/README.md.
 export const gnuMicr = localFont({
   src: './fonts/gnumicr/GnuMICR.ttf',
-  variable: '--font-ballot-sheet-micr',
+  variable: '--font-print-machine-number',
   weight: '400',
   style: 'normal',
   // Not preloaded so only a printed ballot sheet downloads it.

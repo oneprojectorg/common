@@ -106,7 +106,9 @@ describe('BallotSheet', () => {
     expect(container.querySelector('img')?.getAttribute('src')).toBe(
       'https://assets.example/logo.png',
     );
-    expect(container.querySelectorAll('.ballot-sheet-mark')).toHaveLength(4);
+    expect(container.querySelectorAll('.print-registration-mark')).toHaveLength(
+      4,
+    );
     expect(container.querySelector('.ballot-sheet-qr-code svg')).not.toBeNull();
   });
 

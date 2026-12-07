@@ -1,3 +1,10 @@
+import {
+  PrintFillCircle,
+  PrintMachineNumber,
+  PrintMachineNumberCaption,
+  PrintPage,
+  PrintRegistrationMarks,
+} from '@op/sense/Print';
 import { useLocale } from 'next-intl';
 import { QRCodeSVG } from 'qrcode.react';
 import type { CSSProperties, ReactNode } from 'react';
@@ -57,18 +64,15 @@ export const BallotSheet = ({
   const rowStyle = getRowStyle(rankCount);
 
   return (
-    <article
+    <PrintPage
+      size={BALLOT_SHEET_PAGE}
       className="ballot-sheet"
-      style={PAGE_STYLE}
       dir={getLocaleDirection(locale)}
     >
-      {REGISTRATION_MARK_CORNERS.map(({ id, style }) => (
-        <span
-          key={id}
-          className="ballot-sheet-mark"
-          style={{ ...REGISTRATION_MARK_SIZE, ...style }}
-        />
-      ))}
+      <PrintRegistrationMarks
+        size={BALLOT_SHEET_REGISTRATION_MARK.size}
+        inset={BALLOT_SHEET_REGISTRATION_MARK.inset}
+      />
 
       {logoUrl ? (
         // A plain image: print needs the source file, not a copy resized for the screen.
@@ -105,9 +109,9 @@ export const BallotSheet = ({
           </h2>
           <p className="ballot-sheet-sample">
             {t('fillCircleHint')}
-            <span
-              className="ballot-sheet-sample-circle"
-              style={SAMPLE_CIRCLE_STYLE}
+            <PrintFillCircle
+              diameter={BALLOT_SHEET_INSTRUCTIONS.sampleCircleDiameter}
+              filled
             />
           </p>
         </div>
@@ -149,7 +153,11 @@ export const BallotSheet = ({
               </td>
               {ranks.map((rank) => (
                 <td key={rank} className="ballot-sheet-rank">
-                  <span className="ballot-sheet-circle" style={CIRCLE_STYLE} />
+                  <PrintFillCircle
+                    className="ballot-sheet-circle"
+                    diameter={BALLOT_SHEET_TABLE.circleDiameter}
+                    strokeWidth={BALLOT_SHEET_TABLE.circleStrokeWidth}
+                  />
                 </td>
               ))}
             </tr>
@@ -169,14 +177,21 @@ export const BallotSheet = ({
         </p>
       </footer>
 
-      <p className="ballot-sheet-sheet-number" style={SHEET_NUMBER_STYLE}>
+      <PrintMachineNumber
+        className="ballot-sheet-sheet-number"
+        style={SHEET_NUMBER_STYLE}
+        fontSize={BALLOT_SHEET_NUMBER.fontSize}
+        height={BALLOT_SHEET_NUMBER.height}
+      >
         {t.rich('sheetNumber', {
           number: String(sheetNumber).padStart(
             BALLOT_SHEET_NUMBER.digitCount,
             '0',
           ),
           label: (chunks) => (
-            <span className="ballot-sheet-sheet-number-label">{chunks}</span>
+            <PrintMachineNumberCaption className="ballot-sheet-sheet-number-label">
+              {chunks}
+            </PrintMachineNumberCaption>
           ),
           digits: (chunks) => (
             <span className="ballot-sheet-sheet-number-digits" dir="ltr">
@@ -184,8 +199,8 @@ export const BallotSheet = ({
             </span>
           ),
         })}
-      </p>
-    </article>
+      </PrintMachineNumber>
+    </PrintPage>
   );
 };
 
@@ -246,47 +261,6 @@ const BallotSheetBudgetSentence = ({
 
 const isolate = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
 
-const PAGE_STYLE: CSSProperties = {
-  width: BALLOT_SHEET_PAGE.width,
-  height: BALLOT_SHEET_PAGE.height,
-};
-
-const REGISTRATION_MARK_SIZE: CSSProperties = {
-  width: BALLOT_SHEET_REGISTRATION_MARK.size,
-  height: BALLOT_SHEET_REGISTRATION_MARK.size,
-};
-
-const REGISTRATION_MARK_CORNERS: { id: string; style: CSSProperties }[] = [
-  {
-    id: 'top-start',
-    style: {
-      top: BALLOT_SHEET_REGISTRATION_MARK.inset,
-      insetInlineStart: BALLOT_SHEET_REGISTRATION_MARK.inset,
-    },
-  },
-  {
-    id: 'top-end',
-    style: {
-      top: BALLOT_SHEET_REGISTRATION_MARK.inset,
-      insetInlineEnd: BALLOT_SHEET_REGISTRATION_MARK.inset,
-    },
-  },
-  {
-    id: 'bottom-start',
-    style: {
-      bottom: BALLOT_SHEET_REGISTRATION_MARK.inset,
-      insetInlineStart: BALLOT_SHEET_REGISTRATION_MARK.inset,
-    },
-  },
-  {
-    id: 'bottom-end',
-    style: {
-      bottom: BALLOT_SHEET_REGISTRATION_MARK.inset,
-      insetInlineEnd: BALLOT_SHEET_REGISTRATION_MARK.inset,
-    },
-  },
-];
-
 const LOGO_STYLE: CSSProperties = {
   top: BALLOT_SHEET_LOGO.top,
   insetInlineStart: BALLOT_SHEET_CONTENT.inlineStart,
@@ -328,11 +302,6 @@ const INSTRUCTIONS_STYLE: CSSProperties = {
   borderRadius: BALLOT_SHEET_INSTRUCTIONS.radius,
 };
 
-const SAMPLE_CIRCLE_STYLE: CSSProperties = {
-  width: BALLOT_SHEET_INSTRUCTIONS.sampleCircleDiameter,
-  height: BALLOT_SHEET_INSTRUCTIONS.sampleCircleDiameter,
-};
-
 const TABLE_STYLE: CSSProperties = {
   top: BALLOT_SHEET_TABLE.headerTop,
   insetInlineStart: BALLOT_SHEET_CONTENT.inlineStart,
@@ -343,12 +312,6 @@ const COST_TO_RANK_COLUMN =
   BALLOT_SHEET_TABLE.costToFirstCircle - BALLOT_SHEET_TABLE.rankColumnPitch / 2;
 
 const COST_STYLE: CSSProperties = { paddingInlineEnd: COST_TO_RANK_COLUMN };
-
-const CIRCLE_STYLE: CSSProperties = {
-  width: BALLOT_SHEET_TABLE.circleDiameter,
-  height: BALLOT_SHEET_TABLE.circleDiameter,
-  borderWidth: BALLOT_SHEET_TABLE.circleStrokeWidth,
-};
 
 const FOOTER_STYLE: CSSProperties = {
   top: BALLOT_SHEET_FOOTER.ruleTop,
@@ -363,9 +326,6 @@ const FOOTER_STYLE: CSSProperties = {
 const SHEET_NUMBER_STYLE: CSSProperties = {
   top: BALLOT_SHEET_NUMBER.top,
   insetInlineEnd: BALLOT_SHEET_PAGE.width - BALLOT_SHEET_CONTENT.inlineEnd,
-  height: BALLOT_SHEET_NUMBER.height,
-  fontSize: BALLOT_SHEET_NUMBER.fontSize,
-  lineHeight: `${BALLOT_SHEET_NUMBER.height}px`,
 };
 
 const getRowStyle = (
