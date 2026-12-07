@@ -2379,7 +2379,7 @@
       "rubricRatingLowPlaceholder": "ex.: Inviável",
       "rubricRatingHighPlaceholder": "ex.: Pronto para executar",
       "voteMethodSimple": "Votação simples",
-      "voteMethodSimpleDescription": "Os eleitores escolhem as que apoiam, até um número definido de votos.",
+      "voteMethodSimpleDescription": "Os eleitores escolhem as propostas que apoiam, até um número definido de votos.",
       "voteMethodKnapsack": "Mochila",
       "voteMethodKnapsackDescription": "Os eleitores montam um conjunto que cabe dentro de um orçamento.",
       "voteMethodRank": "Classificação por ordem",

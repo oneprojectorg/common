@@ -2379,7 +2379,7 @@
       "rubricRatingLowPlaceholder": "ex. Irréalisable",
       "rubricRatingHighPlaceholder": "ex. Prêt à réaliser",
       "voteMethodSimple": "Vote simple",
-      "voteMethodSimpleDescription": "Les votants choisissent celles qu’ils soutiennent, dans la limite d’un nombre de votes fixé.",
+      "voteMethodSimpleDescription": "Les votants choisissent les propositions qu’ils soutiennent, dans la limite d’un nombre de votes fixé.",
       "voteMethodKnapsack": "Sac à dos",
       "voteMethodKnapsackDescription": "Les votants composent un ensemble qui tient dans un budget.",
       "voteMethodRank": "Classement par ordre",

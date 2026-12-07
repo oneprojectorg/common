@@ -2379,7 +2379,7 @@
       "rubricRatingLowPlaceholder": "e.g. Not feasible",
       "rubricRatingHighPlaceholder": "e.g. Ready to build",
       "voteMethodSimple": "Simple voting",
-      "voteMethodSimpleDescription": "Voters pick the ones they support, up to a set number of votes.",
+      "voteMethodSimpleDescription": "Voters pick the proposals they support, up to a set number of votes.",
       "voteMethodKnapsack": "Knapsack",
       "voteMethodKnapsackDescription": "Voters build a bundle that fits within a budget.",
       "voteMethodRank": "Stack rank",

@@ -64,6 +64,7 @@ interface CachedDecision {
       config: unknown;
       rubricTemplate?: RubricTemplateSchema;
       phases?: undefined;
+      proposalTemplate?: ProposalTemplateSchema;
     };
   };
 }
@@ -94,6 +95,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       phaseForm: ProposalTemplateSchema | undefined;
       phaseFormId: string | null;
       rubricTemplate: RubricTemplateSchema | undefined;
+      instanceTemplate: ProposalTemplateSchema | undefined;
       error: Error | null;
       pending: boolean;
       submittedCounts: number[];
@@ -126,6 +128,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       phaseForm: undefined,
       phaseFormId: null,
       rubricTemplate: undefined,
+      instanceTemplate: undefined,
       error: null,
       pending: false,
       submittedCounts: [],
@@ -189,6 +192,9 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
           instanceData: {
             config: query.config,
             rubricTemplate: query.rubricTemplate,
+            ...(query.instanceTemplate && {
+              proposalTemplate: query.instanceTemplate,
+            }),
           },
         },
       }),
@@ -620,6 +626,7 @@ afterEach(() => {
   query.phaseForm = undefined;
   query.phaseFormId = null;
   query.rubricTemplate = undefined;
+  query.instanceTemplate = undefined;
   query.error = null;
   query.pending = false;
   query.submittedCounts = [];
@@ -942,6 +949,9 @@ describe('ProcessAdminPhasePage', () => {
 
       fireEvent.click(votingOption(/^Knapsack/));
       expect(isSaveBlocked()).toBe(true);
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      fireEvent.blur(await budgetField());
       expect(screen.getByRole('alert').textContent).toBe(
         'Enter a budget greater than 0.',
       );
@@ -993,9 +1003,49 @@ describe('ProcessAdminPhasePage', () => {
 
       fireEvent.click(votingOption(/^Knapsack/));
 
-      expect(
-        await screen.findByText(/^No proposal form up to this phase/),
-      ).toBeTruthy();
+      expect((await screen.findByRole('alert')).textContent).toMatch(
+        /^No proposal form up to this phase/,
+      );
+      expect((await budgetField()).getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('prices the budget from the decision’s own template when no phase form has the field', async () => {
+      query.phaseForm = form;
+      query.instanceTemplate = {
+        ...form,
+        properties: {
+          ...form.properties,
+          budget: { type: 'object', 'x-format': 'money' },
+        },
+      };
+      query.phases = [
+        collect,
+        { ...vote, rules: { voting: { submit: true, voterBudget: 500 } } },
+      ];
+      renderPage('e5f6a7b8');
+
+      await budgetField();
+      expect(screen.getByText('$')).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('keeps knapsack when the budget is cleared', async () => {
+      query.phaseForm = pricedForm;
+      query.phases = [
+        collect,
+        { ...vote, rules: { voting: { submit: true, voterBudget: 500 } } },
+      ];
+      renderPage('e5f6a7b8');
+
+      fireEvent.change(await budgetField(), { target: { value: '' } });
+
+      expect(votingOption(/^Knapsack/).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+      expect(isSaveBlocked()).toBe(true);
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Enter a budget greater than 0.',
+      );
     });
 
     it('is clean again once the saved method is picked back', async () => {
@@ -1027,19 +1077,45 @@ describe('ProcessAdminPhasePage', () => {
       expect(query.saves).toEqual([]);
     });
 
+    it('lets a saved stack rank be picked back after another method', () => {
+      query.phases = [
+        review,
+        { ...vote, rules: { voting: { submit: true, ranked: true } } },
+      ];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(votingOption(/^Simple voting/));
+      const rank = votingOption(/^Stack rank/);
+      expect(rank.getAttribute('aria-disabled')).toBeNull();
+
+      fireEvent.click(rank);
+
+      expect(rank.getAttribute('aria-checked')).toBe('true');
+      expect(screen.queryByText('Finish the voting settings')).toBeNull();
+    });
+
     it('locks how voting works while the vote is under way', () => {
       query.status = 'published';
       query.currentStateId = 'vote';
       query.phases = [review, vote];
       renderPage('e5f6a7b8');
 
-      expect(
-        screen.getByText("Voting is under way, so how it works can't change."),
-      ).toBeTruthy();
-      expect(votingOption(/^Knapsack/).getAttribute('aria-disabled')).toBe(
+      const note = screen.getByText(
+        "Voting is under way, so how it works can't change.",
+      );
+      const group = screen.getByRole('radiogroup', {
+        name: 'How voting works',
+      });
+      expect(group.getAttribute('aria-readonly')).toBe('true');
+      expect(group.getAttribute('aria-describedby')).toBe(note.id);
+      expect((votesField() as HTMLInputElement).readOnly).toBe(true);
+      expect(votesField().getAttribute('aria-describedby')).toBe(note.id);
+
+      fireEvent.click(votingOption(/^Knapsack/));
+
+      expect(votingOption(/^Simple voting/).getAttribute('aria-checked')).toBe(
         'true',
       );
-      expect((votesField() as HTMLInputElement).disabled).toBe(true);
     });
   });
 

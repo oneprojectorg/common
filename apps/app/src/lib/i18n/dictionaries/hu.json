@@ -2379,7 +2379,7 @@
       "rubricRatingLowPlaceholder": "pl. Nem megvalósítható",
       "rubricRatingHighPlaceholder": "pl. Megvalósításra kész",
       "voteMethodSimple": "Egyszerű szavazás",
-      "voteMethodSimpleDescription": "A szavazók kiválasztják, amelyeket támogatnak, egy megadott számú szavazatig.",
+      "voteMethodSimpleDescription": "A szavazók kiválasztják a támogatott javaslatokat, egy megadott számú szavazatig.",
       "voteMethodKnapsack": "Hátizsák",
       "voteMethodKnapsackDescription": "A szavazók egy keretbe beleférő csomagot állítanak össze.",
       "voteMethodRank": "Rangsorolás",

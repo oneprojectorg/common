@@ -2379,7 +2379,7 @@
       "rubricRatingLowPlaceholder": "যেমন: বাস্তবায়নযোগ্য নয়",
       "rubricRatingHighPlaceholder": "যেমন: বাস্তবায়নের জন্য প্রস্তুত",
       "voteMethodSimple": "সাধারণ ভোট",
-      "voteMethodSimpleDescription": "ভোটাররা নির্দিষ্ট সংখ্যক ভোট পর্যন্ত যেগুলো সমর্থন করেন সেগুলো বেছে নেন।",
+      "voteMethodSimpleDescription": "ভোটাররা নির্দিষ্ট সংখ্যক ভোট পর্যন্ত যে প্রস্তাবগুলো সমর্থন করেন সেগুলো বেছে নেন।",
       "voteMethodKnapsack": "ন্যাপস্যাক",
       "voteMethodKnapsackDescription": "ভোটাররা একটি বাজেটের মধ্যে আঁটে এমন একটি গুচ্ছ তৈরি করেন।",
       "voteMethodRank": "ক্রম অনুযায়ী র‍্যাঙ্ক",

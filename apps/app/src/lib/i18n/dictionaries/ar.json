@@ -2379,7 +2379,7 @@
       "rubricRatingLowPlaceholder": "مثلًا: غير قابل للتنفيذ",
       "rubricRatingHighPlaceholder": "مثلًا: جاهز للتنفيذ",
       "voteMethodSimple": "تصويت بسيط",
-      "voteMethodSimpleDescription": "يختار المصوّتون ما يدعمونه، حتى عدد محدد من الأصوات.",
+      "voteMethodSimpleDescription": "يختار المصوّتون المقترحات التي يدعمونها، حتى عدد محدد من الأصوات.",
       "voteMethodKnapsack": "الحقيبة",
       "voteMethodKnapsackDescription": "يكوّن المصوّتون مجموعة تتسع لها ميزانية محددة.",
       "voteMethodRank": "الترتيب حسب الأفضلية",
