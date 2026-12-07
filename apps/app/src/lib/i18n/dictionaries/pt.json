@@ -2319,7 +2319,7 @@
       "rubricEmptyLockedDescription": "Os avaliadores desta fase não tinham campos para responder.",
       "rubricAddField": "Adicionar um campo",
       "rubricFieldsLabel": "Campos do formulário de avaliação",
-      "rubricScoredBy": "Pontuado por",
+      "rubricScoredBy": "Forma de pontuação",
       "rubricTypeScored": "Escala de avaliação",
       "rubricTypeYesNo": "Sim / Não",
       "rubricTypeSingleSelect": "Múltipla escolha",

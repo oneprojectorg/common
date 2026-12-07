@@ -2319,7 +2319,7 @@
       "rubricEmptyLockedDescription": "Les évaluateurs de cette phase n’avaient aucun champ à remplir.",
       "rubricAddField": "Ajouter un champ",
       "rubricFieldsLabel": "Champs du formulaire d’évaluation",
-      "rubricScoredBy": "Noté par",
+      "rubricScoredBy": "Mode de notation",
       "rubricTypeScored": "Échelle de notation",
       "rubricTypeYesNo": "Oui / Non",
       "rubricTypeSingleSelect": "Choix multiple",

@@ -2319,7 +2319,7 @@
       "rubricEmptyLockedDescription": "لم تكن لدى المراجعين في هذه المرحلة حقول للإجابة عنها.",
       "rubricAddField": "إضافة حقل",
       "rubricFieldsLabel": "حقول نموذج المراجعة",
-      "rubricScoredBy": "يُقيَّم بواسطة",
+      "rubricScoredBy": "طريقة التقييم",
       "rubricTypeScored": "مقياس تقييم",
       "rubricTypeYesNo": "نعم / لا",
       "rubricTypeSingleSelect": "اختيار من متعدد",
