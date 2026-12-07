@@ -1010,6 +1010,7 @@
       "confidentialLabel": "Confidential",
       "confidentialDescription": "Coming soon: only process admins and reviewers will see the answers",
       "budgetFieldDescription": "Totals, sorting and voting costs use this amount. A form has one budget field.",
+      "fieldAlreadyAddedHint": "Already in the form",
       "criterionScoringQuestion": "How should reviewers score this?",
       "maxPointsLabel": "Max points",
       "minimumIsTwoError": "Minimum is 2",
