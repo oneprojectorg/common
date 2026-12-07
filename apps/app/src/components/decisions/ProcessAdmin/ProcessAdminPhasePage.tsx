@@ -34,7 +34,7 @@ import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import { PhaseWindowCard } from './ProcessAdminPhaseSettings';
 import { ReviewAllocationCard } from './ReviewAllocationCard';
 import { getAdminPhaseKind } from './adminPhaseKind';
-import { formMayHaveProposals } from './formMayHaveProposals';
+import { isPhaseFormInUse } from './isPhaseFormInUse';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
@@ -146,9 +146,9 @@ function ProcessAdminPhasePageSuspense({
             phase.phaseId === currentStateId
           }
           isLocked={isPastPhase({ isDraft, currentStateId, phases, index })}
-          isFormInUse={formMayHaveProposals({
+          isFormInUse={isPhaseFormInUse({
             isDraft,
-            isCurrentPhase: phase.phaseId === currentStateId,
+            isCurrentState: phase.phaseId === currentStateId,
           })}
         />
       ) : (
