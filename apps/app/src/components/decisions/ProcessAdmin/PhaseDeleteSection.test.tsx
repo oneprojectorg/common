@@ -79,12 +79,10 @@ const onDeleted = vi.fn();
 
 const section = ({
   block = null,
-  developPhaseNames = [],
   phaseName = 'Vote',
   disabled = false,
 }: {
   block?: PhaseDeleteBlock | null;
-  developPhaseNames?: string[];
   phaseName?: string;
   disabled?: boolean;
 } = {}) => (
@@ -94,7 +92,6 @@ const section = ({
       phaseRowId="row-vote"
       phaseName={phaseName}
       block={block}
-      developPhaseNames={developPhaseNames}
       disabled={disabled}
       onDeleted={onDeleted}
     />
@@ -226,7 +223,7 @@ describe('PhaseDeleteSection', () => {
   it('says why in the open dialog when the phase becomes blocked', () => {
     const { rerender } = renderSection();
     openDialog();
-    rerender(section({ block: 'started' }));
+    rerender(section({ block: { reason: 'started' } }));
 
     const reason = within(screen.getByRole('alertdialog')).getByText(
       STARTED_MESSAGE,
@@ -245,7 +242,7 @@ describe('PhaseDeleteSection', () => {
     }).nextElementSibling;
     expect(region?.getAttribute('aria-live')).toBe('polite');
 
-    rerender(section({ block: 'started' }));
+    rerender(section({ block: { reason: 'started' } }));
 
     expect(region?.textContent).toBe(STARTED_MESSAGE);
   });
@@ -261,21 +258,31 @@ describe('PhaseDeleteSection', () => {
     ],
   ])(
     'names the phases that would lose their proposals: %j',
-    (developPhaseNames, message) => {
-      renderSection({ block: 'developSource', developPhaseNames });
+    (names, message) => {
+      renderSection({
+        block: {
+          reason: 'developSource',
+          dependents: names.map((name, index) => ({
+            id: `row-${index}`,
+            slug: `slug-${index}`,
+            phaseId: `phase-${index}`,
+            name,
+          })),
+        },
+      });
 
       expect(screen.getByText(message)).toBeTruthy();
     },
   );
 
-  it.each<[PhaseDeleteBlock, string]>([
+  it.each<[Exclude<PhaseDeleteBlock['reason'], 'developSource'>, string]>([
     [
       'onlyPhase',
       "A process needs at least one phase, so this one can't be deleted.",
     ],
     ['finished', "The process has ended, so its phases can't be deleted."],
   ])('says why a %s phase cannot be deleted', (reason, message) => {
-    renderSection({ block: reason });
+    renderSection({ block: { reason } });
 
     const button = screen.getByRole('button', { name: 'Delete this phase' });
     expect(button.getAttribute('aria-disabled')).toBe('true');

@@ -27,14 +27,16 @@ const BLOCK_MESSAGE_KEY = {
   onlyPhase: 'deletePhaseBlockedOnlyPhase',
   started: 'deletePhaseBlockedStarted',
   finished: 'deletePhaseBlockedFinished',
-} as const satisfies Record<Exclude<PhaseDeleteBlock, 'developSource'>, string>;
+} as const satisfies Record<
+  Exclude<PhaseDeleteBlock['reason'], 'developSource'>,
+  string
+>;
 
 export function PhaseDeleteSection({
   slug,
   phaseRowId,
   phaseName,
   block,
-  developPhaseNames,
   disabled,
   onDeleted,
 }: {
@@ -42,7 +44,6 @@ export function PhaseDeleteSection({
   phaseRowId: string;
   phaseName: string;
   block: PhaseDeleteBlock | null;
-  developPhaseNames: string[];
   disabled: boolean;
   onDeleted: () => void;
 }) {
@@ -53,19 +54,20 @@ export function PhaseDeleteSection({
   const deletePhase = useDeletePhase({ slug, onDeleted });
   const [isConfirming, setIsConfirming] = useState(false);
   const blockId = useId();
-  const getBlockMessage = (reason: PhaseDeleteBlock) =>
-    reason === 'developSource'
+  const getBlockMessage = (blocked: PhaseDeleteBlock) =>
+    blocked.reason === 'developSource'
       ? t('deletePhaseBlockedDevelopSource', {
-          count: developPhaseNames.length,
+          count: blocked.dependents.length,
           names: format.list(
-            developPhaseNames.map((name) =>
+            blocked.dependents.map((dependent) =>
               isolateBidi(
-                name || tShared('decisions.processBuilder.untitledPhase'),
+                dependent.name ||
+                  tShared('decisions.processBuilder.untitledPhase'),
               ),
             ),
           ),
         })
-      : t(BLOCK_MESSAGE_KEY[reason]);
+      : t(BLOCK_MESSAGE_KEY[blocked.reason]);
   const blockMessage = block ? getBlockMessage(block) : null;
   const cannotDelete = block !== null || disabled;
 

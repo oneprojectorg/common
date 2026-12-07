@@ -244,8 +244,10 @@ describe('getPhaseDeleteBlock', () => {
     currentStateId: string | null,
     list = phases,
   ) =>
-    list.map((_, index) =>
-      getPhaseDeleteBlock({ status, phases: list, index, currentStateId }),
+    list.map(
+      (_, index) =>
+        getPhaseDeleteBlock({ status, phases: list, index, currentStateId })
+          ?.reason ?? null,
     );
 
   it('lets a draft delete any phase but its results phase', () => {
@@ -356,6 +358,19 @@ describe('getPhasesLosingSource', () => {
       getPhasesLosingSource(phases, 0).map((dependent) => dependent.phaseId),
     ).toEqual(['phase-1', 'phase-2']);
     expect(getPhasesLosingSource(phases, 1)).toEqual([]);
+  });
+
+  it('hands the delete block the Develop phases it protects', () => {
+    const phases = phasesOf('Collect', 'Develop', 'Results');
+
+    expect(
+      getPhaseDeleteBlock({
+        status: 'draft',
+        phases,
+        index: 0,
+        currentStateId: null,
+      }),
+    ).toEqual({ reason: 'developSource', dependents: [phases[1]] });
   });
 });
 

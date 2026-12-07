@@ -3,7 +3,6 @@ import {
   type PhaseRulesPreset,
   getPhaseIndex,
   getPresetRules,
-  getPreviousPhases,
   isDevelopPhase,
   isReviewPhase,
   isSubmitPhase,
@@ -89,7 +88,10 @@ export function isPhaseKindBlocked(
   phases: DecisionPhase[],
   kind: AdminPhaseKind,
 ): boolean {
-  return kind === 'Develop' && !phases.some(isSubmitPhase);
+  return (
+    kind === 'Develop' &&
+    !hasSubmitPhaseBefore(phases, getNewPhaseIndex(phases))
+  );
 }
 
 export function getPhaseKindRules(kind: AdminPhaseKind): PhaseRules {
@@ -103,11 +105,8 @@ export function endsWithResults(phases: DecisionPhase[]): boolean {
 }
 
 export type PhaseDeleteBlock =
-  | 'results'
-  | 'onlyPhase'
-  | 'started'
-  | 'finished'
-  | 'developSource';
+  | { reason: 'results' | 'onlyPhase' | 'started' | 'finished' }
+  | { reason: 'developSource'; dependents: DecisionPhase[] };
 
 export function getPhaseDeleteBlock({
   status,
@@ -121,21 +120,20 @@ export function getPhaseDeleteBlock({
   currentStateId: string | null | undefined;
 }): PhaseDeleteBlock | null {
   if (status !== 'draft' && status !== 'live') {
-    return 'finished';
+    return { reason: 'finished' };
   }
   if (index === phases.length - 1 && endsWithResults(phases)) {
-    return 'results';
+    return { reason: 'results' };
   }
   if (phases.length <= 1) {
-    return 'onlyPhase';
+    return { reason: 'onlyPhase' };
   }
   if (index <= getCurrentPhaseIndex({ status, phases, currentStateId })) {
-    return 'started';
+    return { reason: 'started' };
   }
+  const dependents = getPhasesLosingSource(phases, index);
 
-  return getPhasesLosingSource(phases, index).length > 0
-    ? 'developSource'
-    : null;
+  return dependents.length > 0 ? { reason: 'developSource', dependents } : null;
 }
 
 export function getPhasesLosingSource(
@@ -148,15 +146,16 @@ export function getPhasesLosingSource(
   }
   const remaining = phases.filter((_, phaseIndex) => phaseIndex !== index);
 
-  return phases
-    .slice(index + 1)
-    .filter(
-      (phase) =>
-        isDevelopPhase(phase) &&
-        !getPreviousPhases({ phases: remaining }, phase.phaseId).some(
-          isSubmitPhase,
-        ),
-    );
+  return remaining.filter(
+    (phase, position) =>
+      position >= index &&
+      isDevelopPhase(phase) &&
+      !hasSubmitPhaseBefore(remaining, position),
+  );
+}
+
+function hasSubmitPhaseBefore(phases: DecisionPhase[], index: number): boolean {
+  return phases.slice(0, index).some(isSubmitPhase);
 }
 
 export function isPastPhase({
