@@ -106,26 +106,38 @@ export interface NewPhase {
   name: string;
 }
 
+const UNSAVED_PHASE_ID_PREFIX = 'unsaved-';
+
+export function isUnsavedPhase(phase: Pick<DecisionPhase, 'phaseId'>): boolean {
+  return phase.phaseId.startsWith(UNSAVED_PHASE_ID_PREFIX);
+}
+
 export function withUnsavedPhases(
   phases: DecisionPhase[],
   unsaved: NewPhase[],
 ): DecisionPhase[] {
-  if (unsaved.length === 0) {
+  return insertNewPhases(
+    phases,
+    unsaved.map(({ kind, name }, offset) => ({
+      id: null,
+      slug: null,
+      phaseId: `${UNSAVED_PHASE_ID_PREFIX}${offset}`,
+      name,
+      rules: getPhaseKindRules(kind),
+    })),
+  );
+}
+
+export function insertNewPhases(
+  phases: DecisionPhase[],
+  added: DecisionPhase[],
+): DecisionPhase[] {
+  if (added.length === 0) {
     return phases;
   }
   const index = getNewPhaseIndex(phases);
 
-  return [
-    ...phases.slice(0, index),
-    ...unsaved.map(({ kind, name }, offset) => ({
-      id: null,
-      slug: null,
-      phaseId: `unsaved-${offset}`,
-      name,
-      rules: getPhaseKindRules(kind),
-    })),
-    ...phases.slice(index),
-  ];
+  return [...phases.slice(0, index), ...added, ...phases.slice(index)];
 }
 
 export function addUnsavedPhase(

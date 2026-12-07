@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { DecisionPhase } from '@op/api/encoders';
 import type { SortableProps } from '@op/sense/Sortable';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -93,11 +94,22 @@ const collect = phase('collect', 'Collect', { proposals: { submit: true } });
 const review = phase('review', 'Review', { reviews: { submit: true } });
 const vote = phase('vote', 'Vote', { voting: { submit: true } });
 
-const timeline = (isEditing: boolean) => (
+const unsavedDevelop: DecisionPhase = {
+  id: null,
+  slug: null,
+  phaseId: 'unsaved-0',
+  name: 'Develop',
+  rules: { proposals: { develop: true } },
+};
+
+const timeline = (
+  isEditing: boolean,
+  phases: DecisionPhase[] = [collect, review, vote],
+) => (
   <NextIntlClientProvider locale="en" messages={en}>
     <ProcessAdminPhaseTimeline
       slug="community-fund"
-      phases={[collect, review, vote]}
+      phases={phases}
       processInstanceId="instance-1"
       currentStateId={null}
       hasStarted={false}
@@ -112,7 +124,7 @@ const order = () =>
   screen
     .getAllByRole('listitem')
     .filter((item) => !item.querySelector('li, [role="listitem"]'))
-    .map((item) => item.textContent?.match(/Collect|Review|Vote/)?.[0]);
+    .map((item) => item.textContent?.match(/Collect|Review|Vote|Develop/)?.[0]);
 const status = () => screen.getByRole('status').textContent?.trim();
 
 const moveReviewFirst = () =>
@@ -172,6 +184,15 @@ describe('ProcessAdminPhaseTimeline saving a reorder', () => {
 
     rerender(timeline(true));
     expect(order()).toEqual(['Review', 'Collect', 'Vote']);
+  });
+
+  it('shows a phase added during a save in the moved order', () => {
+    const { rerender } = render(timeline(true));
+
+    moveReviewFirst();
+    rerender(timeline(true, [collect, review, vote, unsavedDevelop]));
+
+    expect(order()).toEqual(['Review', 'Collect', 'Vote', 'Develop']);
   });
 
   it('goes back to the stored order when the save fails', async () => {

@@ -9,7 +9,11 @@ import type { ReactNode } from 'react';
 import { Link, useTranslations } from '@/lib/i18n';
 
 import { ProcessAdminPhaseReorder } from './ProcessAdminPhaseReorder';
-import { getAdminPhaseKind } from './adminPhaseKind';
+import {
+  getAdminPhaseKind,
+  insertNewPhases,
+  isUnsavedPhase,
+} from './adminPhaseKind';
 import { isEveryPhaseStored } from './phaseReorderPlan';
 import { usePhaseProposalForms } from './usePhaseProposalForms';
 import { useReorderPhases } from './useReorderPhases';
@@ -41,7 +45,9 @@ export function ProcessAdminPhaseTimeline({
   const t = useTranslations('decisions');
   // Above the editing branch, so Done during a save keeps the moved order.
   const saving = useReorderPhases({ slug, instanceId: reorder?.instanceId });
-  const shown = saving.optimistic ?? phases;
+  const shown = saving.optimistic
+    ? insertNewPhases(saving.optimistic, phases.filter(isUnsavedPhase))
+    : phases;
   const savedCurrentIndex = phases.findIndex(
     (phase) => phase.phaseId === currentStateId,
   );
@@ -50,7 +56,7 @@ export function ProcessAdminPhaseTimeline({
     phases: (hasStarted && savedCurrentIndex >= 0
       ? phases.slice(savedCurrentIndex + 1)
       : phases
-    ).filter((phase) => phase.id !== null),
+    ).filter((phase) => !isUnsavedPhase(phase)),
   });
 
   // A card's state depends on its position, and the rail shows unsaved orders.

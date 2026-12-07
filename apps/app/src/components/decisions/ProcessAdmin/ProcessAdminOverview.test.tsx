@@ -811,6 +811,18 @@ describe('ProcessAdminOverview', () => {
     );
   });
 
+  it('still asks for the form of a saved phase that has no row', () => {
+    seed({
+      phases: [phase, { ...developPhase, id: null }],
+      currentStateId: 'submit',
+    });
+    renderOverview(true);
+
+    expect(query.formRequests).toContainEqual(
+      expect.objectContaining({ phaseId: 'develop' }),
+    );
+  });
+
   it('drops the unsaved phases on Discard and stops editing', async () => {
     const user = userEvent.setup();
     await addToLiveRail(user, 'Review input');
