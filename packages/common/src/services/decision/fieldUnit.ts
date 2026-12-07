@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { getCurrencySymbol, isValidCurrencyCode } from '../../money';
 import { isMoneyFieldSchema, resolveMoneyFieldCurrency } from './rubric/money';
-import type { XFormatPropertySchema } from './types';
+import type { ProposalTemplateSchema, XFormatPropertySchema } from './types';
 
 const unitAmountValueSchema = z.union([
   z.object({ amount: z.number(), currency: z.string().optional() }),
@@ -125,6 +125,24 @@ export function getFieldAmount({
   }
 
   return amount;
+}
+
+/** The unit of `voterCostField` on the first template that prices it; pass templates nearest first. */
+export function findVoterBudgetUnit({
+  templates,
+  voterCostField,
+}: {
+  templates: ReadonlyArray<ProposalTemplateSchema | null | undefined>;
+  voterCostField: string;
+}): AmountUnit | undefined {
+  for (const template of templates) {
+    const unit = getFieldUnit(template?.properties?.[voterCostField]);
+    if (unit) {
+      return unit;
+    }
+  }
+
+  return undefined;
 }
 
 export function getUnitLabel(unit: AmountUnit): string {

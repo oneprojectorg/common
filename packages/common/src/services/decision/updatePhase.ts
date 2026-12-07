@@ -18,6 +18,7 @@ import {
   assertPhaseSchemasCompile,
   assertPhaseSettings,
   getPhaseAsDecisionAdmin,
+  phaseIdOf,
   readPhaseSettings,
   toInstanceDataPhase,
   toPhaseRowData,
@@ -158,6 +159,7 @@ export const updatePhase = async ({
         await assertPhaseVoterCostField({
           tx,
           processInstanceId,
+          phaseId,
           phases: stored.phases.map((row) =>
             row.id === phaseId
               ? { ...row, data: toPhaseRowData(phase.data) }
@@ -199,10 +201,12 @@ const toPhaseDataPatch = (
 const assertPhaseVoterCostField = async ({
   tx,
   processInstanceId,
+  phaseId,
   phases,
 }: {
   tx: TransactionType;
   processInstanceId: string;
+  phaseId: string;
   phases: ProcessPhaseWithProfile[];
 }): Promise<void> => {
   const instance = await tx.query.processInstances.findFirst({
@@ -213,6 +217,11 @@ const assertPhaseVoterCostField = async ({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
+  const saved = phases.find(({ id }) => id === phaseId);
+  if (!saved) {
+    throw new NotFoundError('Phase', phaseId);
+  }
+
   await assertVoterCostField({
     instanceData: {
       proposalTemplate:
@@ -220,6 +229,7 @@ const assertPhaseVoterCostField = async ({
       phases: phases.map(toInstanceDataPhase),
     },
     processId: instance.processId,
+    phaseId: phaseIdOf(saved),
   });
 };
 

@@ -4,16 +4,21 @@ import type { DecisionInstanceData } from './schemas/instanceData';
 import { getVoterCostField, getVoterBudget } from './utils/phaseSettings';
 
 // Every phase with a voter budget must charge from a template field that has a unit.
+// `phaseId` limits the check to that phase.
 export async function assertVoterCostField({
   instanceData,
   processId,
+  phaseId,
 }: {
   instanceData: DecisionInstanceData;
   processId: string | null;
+  phaseId?: string;
 }): Promise<void> {
   const instance = { instanceData, processId, phases: instanceData.phases };
   const capped = instanceData.phases.filter(
-    (phase) => getVoterBudget(phase) !== undefined,
+    (phase) =>
+      (phaseId === undefined || phase.phaseId === phaseId) &&
+      getVoterBudget(phase) !== undefined,
   );
 
   const checks = await Promise.all(

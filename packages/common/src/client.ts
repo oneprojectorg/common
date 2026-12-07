@@ -304,6 +304,7 @@ export {
   resolveMoneyDisplayCurrency,
 } from './services/decision/rubric/money';
 export {
+  findVoterBudgetUnit,
   formatUnitAmount,
   getFieldUnit,
   getUnitLabel,
