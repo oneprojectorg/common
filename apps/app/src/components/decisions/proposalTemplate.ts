@@ -307,18 +307,20 @@ export function getFormFields(
   template: ProposalTemplateSchema,
 ): FormFieldView[] {
   return getFieldOrder(template).flatMap((id): FormFieldView[] => {
-    const field =
-      id === BUDGET_FIELD_KEY
-        ? getBudgetField(template)
-        : SYSTEM_FIELD_KEYS.has(id)
-          ? undefined
-          : getField(template, id);
+    if (id === BUDGET_FIELD_KEY) {
+      const budget = getBudgetField(template);
+      return budget ? [budget] : [];
+    }
+    if (SYSTEM_FIELD_KEYS.has(id)) {
+      return [];
+    }
+    const field = getField(template, id);
     return field ? [field] : [];
   });
 }
 
 /** Reads the budget's money schema directly, as `getField` maps no type to `x-format: money`. */
-export function getBudgetField(
+function getBudgetField(
   template: ProposalTemplateSchema,
 ): BudgetFieldView | undefined {
   const schema = getFieldSchema(template, BUDGET_FIELD_KEY);
@@ -466,9 +468,12 @@ export function setBudgetMaximum(
   template: ProposalTemplateSchema,
   max: number | undefined,
 ): ProposalTemplateSchema {
-  return updateProperty(template, BUDGET_FIELD_KEY, ({ maximum: _, ...rest }) =>
-    max === undefined ? rest : { ...rest, maximum: max },
-  );
+  return updateProperty(template, BUDGET_FIELD_KEY, (schema) => {
+    const { maximum: previousMaximum, ...withoutMaximum } = schema;
+    return max === undefined
+      ? withoutMaximum
+      : { ...withoutMaximum, maximum: max };
+  });
 }
 
 export function removeField(

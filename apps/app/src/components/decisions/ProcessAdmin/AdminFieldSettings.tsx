@@ -26,7 +26,7 @@ export function AdminFieldSettings({
     <>
       <AdminSettingSwitch
         label={t('requiredLabel')}
-        checked={isRequired}
+        checked={isRequired || isRequiredFixed}
         disabled={isRequiredFixed}
         onCheckedChange={onRequiredChange}
       />
