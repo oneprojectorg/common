@@ -34,10 +34,16 @@ export const SMS_RATE_LIMIT_WINDOW_SECONDS = 60 * 60;
 // The Inngest pipeline's own limiter (period '1h') drops events silently,
 // so it must never bind before the webhook's budget: an ack the webhook
 // already sent must imply the pipeline will run. The headroom covers the
-// ways the pipeline's counter runs ahead of the webhook's — a Redis window
-// that reset mid-hour (restart, failover, flush) and the signup flow's
-// forwarded or replayed copies of a text, which the webhook never counted.
-export const SMS_PIPELINE_RATE_LIMIT_PER_NUMBER = SMS_RATE_LIMIT_PER_NUMBER * 2;
+// ways the pipeline's counter runs ahead of the webhook's. The doubled
+// budget absorbs a Redis window that reset mid-hour (restart, failover,
+// flush), which lets the webhook admit up to two full budgets inside one
+// Inngest window; the allowance on top is for the signup flow's forwarded
+// or replayed copies of a text, which count against the same key without
+// the webhook counting them — without it, a reset hour spends the doubled
+// budget exactly and the copies would drop acked texts.
+const SMS_PIPELINE_FORWARD_ALLOWANCE = 10;
+export const SMS_PIPELINE_RATE_LIMIT_PER_NUMBER =
+  SMS_RATE_LIMIT_PER_NUMBER * 2 + SMS_PIPELINE_FORWARD_ALLOWANCE;
 
 export const SMS_CARRIER_KEYWORD_TYPES = ['STOP', 'START', 'HELP'] as const;
 
