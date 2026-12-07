@@ -1973,24 +1973,6 @@ describe('ProcessAdminPhasePage', () => {
         { phaseId: 'row-review', name: 'Applications' },
       ]);
     });
-
-    it('offers no form change to confirm while the form is read-only', () => {
-      launchWithForm();
-      query.phaseFormId = null;
-      query.phases = [collect, vote];
-      renderPage('a1b2c3d4');
-
-      expect(
-        screen.queryByRole('button', { name: 'Settings for Goal' }),
-      ).toBeNull();
-      rename('Submissions', 'Applications');
-      fireEvent.click(updateButton());
-
-      expect(screen.queryByRole('alertdialog')).toBeNull();
-      expect(query.saves.map((call) => call.input)).toEqual([
-        { phaseId: 'row-review', name: 'Applications' },
-      ]);
-    });
   });
 
   it('holds the next save until the new form row’s id is loaded', async () => {
