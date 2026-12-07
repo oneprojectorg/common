@@ -14,6 +14,7 @@ import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
+import { useLinkStatus } from 'next/link';
 import { usePostHog } from 'posthog-js/react';
 import { Suspense, type ReactNode, useEffect, useState } from 'react';
 import { LuArrowLeft, LuLock } from 'react-icons/lu';
@@ -121,6 +122,7 @@ function ProcessAdminPhasePageSuspense({
         <PhaseEditor
           key={phase.id ?? phase.phaseId}
           slug={slug}
+          processName={decisionName}
           phase={phase}
           earlierPhases={phases.slice(0, index)}
           otherPhases={phases.filter((_, position) => position !== index)}
@@ -134,7 +136,7 @@ function ProcessAdminPhasePageSuspense({
           isLocked={isPastPhase({ isDraft, currentStateId, phases, index })}
         />
       ) : (
-        <PhasePageFrame slug={slug}>
+        <PhasePageFrame slug={slug} processName={decisionName}>
           <Empty className="border-0" aria-hidden>
             <EmptyHeader>
               <EmptyTitle>{t('phaseNotFound')}</EmptyTitle>
@@ -148,6 +150,7 @@ function ProcessAdminPhasePageSuspense({
 
 function PhaseEditor({
   slug,
+  processName,
   phase,
   earlierPhases,
   otherPhases,
@@ -158,6 +161,7 @@ function PhaseEditor({
   isLocked,
 }: {
   slug: string;
+  processName: string;
   phase: DecisionPhase;
   earlierPhases: DecisionPhase[];
   otherPhases: DecisionPhase[];
@@ -211,6 +215,7 @@ function PhaseEditor({
   return (
     <PhasePageFrame
       slug={slug}
+      processName={processName}
       hasUnsavedChanges={draft.hasUnsentChanges}
       onDiscard={draft.discard}
       action={
@@ -349,6 +354,7 @@ function PhaseEditor({
 
 function PhasePageFrame({
   slug,
+  processName,
   action,
   hasUnsavedChanges = false,
   onDiscard,
@@ -356,6 +362,7 @@ function PhasePageFrame({
 }: {
   /** Omitted while loading, when the route's params are not available yet. */
   slug?: string;
+  processName?: string;
   action?: ReactNode;
   hasUnsavedChanges?: boolean;
   onDiscard?: () => void;
@@ -363,6 +370,7 @@ function PhasePageFrame({
 }) {
   const tShared = useTranslations();
   const [isConfirmingLeave, setIsConfirmingLeave] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
   const backHref = slug ? `/decisions/${slug}/manage` : undefined;
 
   useEffect(() => {
@@ -378,33 +386,50 @@ function PhasePageFrame({
     <div className="flex min-h-dvh flex-col bg-muted">
       <header className="sticky top-0 z-30 shrink-0 border-b bg-background">
         <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
-          {backHref ? (
-            <ButtonLink
-              href={backHref}
-              variant="link"
-              onClick={(event) => {
-                const opensElsewhere =
-                  event.button !== 0 ||
-                  event.metaKey ||
-                  event.ctrlKey ||
-                  event.shiftKey ||
-                  event.altKey;
-                if (hasUnsavedChanges && !opensElsewhere) {
-                  event.preventDefault();
-                  setIsConfirmingLeave(true);
-                }
-              }}
-            >
-              <LuArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden />
-              {tShared('Back')}
-            </ButtonLink>
-          ) : (
-            <Skeleton className="h-5 w-16" />
-          )}
-          {action}
+          <div className="flex min-w-0 items-center gap-3">
+            {backHref ? (
+              <ButtonLink
+                href={backHref}
+                variant="link"
+                onClick={(event) => {
+                  const opensElsewhere =
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey;
+                  if (hasUnsavedChanges && !opensElsewhere) {
+                    event.preventDefault();
+                    setIsConfirmingLeave(true);
+                  }
+                }}
+              >
+                <LuArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden />
+                {tShared('Back')}
+                <LinkPendingReporter onPendingChange={setIsLeaving} />
+              </ButtonLink>
+            ) : (
+              <Skeleton className="h-5 w-16" />
+            )}
+            {processName ? (
+              <p
+                dir="auto"
+                className="min-w-0 truncate font-serif text-label ltr:text-left rtl:text-right"
+              >
+                {processName}
+              </p>
+            ) : null}
+          </div>
+          <div className="shrink-0" inert={isLeaving}>
+            {action}
+          </div>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 md:px-6">
+      {/* Edits made after the leave check would be lost. */}
+      <main
+        inert={isLeaving}
+        className="mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 md:px-6"
+      >
         {children}
       </main>
       {backHref ? (
@@ -417,6 +442,16 @@ function PhasePageFrame({
       ) : null}
     </div>
   );
+}
+
+function LinkPendingReporter({
+  onPendingChange,
+}: {
+  onPendingChange: (pending: boolean) => void;
+}) {
+  const { pending } = useLinkStatus();
+  useEffect(() => onPendingChange(pending), [pending, onPendingChange]);
+  return null;
 }
 
 function PhaseTitle({ children }: { children: ReactNode }) {

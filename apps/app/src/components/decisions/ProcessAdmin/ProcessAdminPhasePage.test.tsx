@@ -30,46 +30,49 @@ interface Save {
   onFailure: () => void;
 }
 
-const { query, toast, logger, navigation, posthog } = vi.hoisted(() => {
-  const query: {
-    phases: DecisionPhase[];
-    status: string;
-    currentStateId: string | null;
-    config:
-      | {
-          reviewsAllowRevisions?: boolean;
-          reviewsPolicy?: 'full_coverage' | 'single_reviewer' | 'none';
-        }
-      | undefined;
-    error: Error | null;
-    pending: boolean;
-    submittedCounts: number[];
-    saveHook: SaveHook;
-    saves: Save[];
-    searchResults: {
-      results: { id: string; name: string; user: { email: string } }[];
-    }[];
-  } = {
-    phases: [],
-    status: 'draft',
-    currentStateId: null,
-    config: undefined,
-    error: null,
-    pending: false,
-    submittedCounts: [],
-    saveHook: {},
-    saves: [],
-    searchResults: [],
-  };
+const { query, toast, logger, navigation, posthog, linkStatus } = vi.hoisted(
+  () => {
+    const query: {
+      phases: DecisionPhase[];
+      status: string;
+      currentStateId: string | null;
+      config:
+        | {
+            reviewsAllowRevisions?: boolean;
+            reviewsPolicy?: 'full_coverage' | 'single_reviewer' | 'none';
+          }
+        | undefined;
+      error: Error | null;
+      pending: boolean;
+      submittedCounts: number[];
+      saveHook: SaveHook;
+      saves: Save[];
+      searchResults: {
+        results: { id: string; name: string; user: { email: string } }[];
+      }[];
+    } = {
+      phases: [],
+      status: 'draft',
+      currentStateId: null,
+      config: undefined,
+      error: null,
+      pending: false,
+      submittedCounts: [],
+      saveHook: {},
+      saves: [],
+      searchResults: [],
+    };
 
-  return {
-    query,
-    toast: { success: vi.fn(), error: vi.fn() },
-    logger: { error: vi.fn() },
-    navigation: { push: vi.fn() },
-    posthog: { capture: vi.fn() },
-  };
-});
+    return {
+      query,
+      toast: { success: vi.fn(), error: vi.fn() },
+      logger: { error: vi.fn() },
+      navigation: { push: vi.fn() },
+      posthog: { capture: vi.fn() },
+      linkStatus: { pending: false },
+    };
+  },
+);
 
 type AssignmentsData = {
   reviewers: { submittedCount: number }[];
@@ -157,6 +160,10 @@ vi.mock('next/navigation', async (importOriginal) => ({
   }),
   usePathname: () => '/',
 }));
+vi.mock('next/link', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useLinkStatus: () => linkStatus,
+}));
 vi.mock('@/hooks/useForesight', () => ({
   useForesight: () => ({ elementRef: { current: null } }),
 }));
@@ -196,6 +203,7 @@ afterEach(() => {
   query.submittedCounts = [];
   query.saves = [];
   query.searchResults = [];
+  linkStatus.pending = false;
   vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.unstubAllEnvs();
@@ -417,6 +425,28 @@ describe('ProcessAdminPhasePage', () => {
     ).toBe(`/en/decisions/${SLUG}/manage`);
   });
 
+  it('names the process beside the way back, as text and not a heading', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    expect(screen.getByText('Community Fund')).toBeTruthy();
+    expect(
+      screen.queryByRole('heading', { name: 'Community Fund' }),
+    ).toBeNull();
+  });
+
+  it('locks the editor while the way back is loading', () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+
+    expect(screen.getByRole('main').hasAttribute('inert')).toBe(false);
+
+    linkStatus.pending = true;
+    rerender(page('a1b2c3d4'));
+
+    expect(screen.getByRole('main').hasAttribute('inert')).toBe(true);
+  });
+
   it('names the tab after the phase and the decision, kept current on refetch', () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
@@ -448,6 +478,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     expect(screen.queryByText('Submit')).toBeNull();
     expect(screen.getByRole('link', { name: 'Back' })).toBeTruthy();
+    expect(screen.getByText('Community Fund')).toBeTruthy();
   });
 
   it('says the phase failed to load and keeps the way back', () => {
@@ -458,6 +489,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.getByText("Couldn't load this phase")).toBeTruthy();
     expect(screen.queryByText("Couldn't load the overview")).toBeNull();
     expect(screen.getByRole('link', { name: 'Back' })).toBeTruthy();
+    expect(screen.queryByText('Community Fund')).toBeNull();
   });
 
   it('saves a renamed phase from the header, then settles', async () => {
