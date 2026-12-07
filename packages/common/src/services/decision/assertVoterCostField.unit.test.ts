@@ -57,13 +57,15 @@ const instanceData = ({
       {
         phaseId: 'submission',
         ...(submissionFormSchemaId
-          ? { formSchemaId: submissionFormSchemaId }
+          ? { formSchemas: [{ id: submissionFormSchemaId, type: 'proposal' }] }
           : {}),
         rules: { proposals: { submit: true } },
       },
       {
         phaseId: 'voting',
-        ...(votingFormSchemaId ? { formSchemaId: votingFormSchemaId } : {}),
+        ...(votingFormSchemaId
+          ? { formSchemas: [{ id: votingFormSchemaId, type: 'proposal' }] }
+          : {}),
         rules: { voting: { submit: true, maxVotesPerMember: 3, ...voting } },
       },
     ],

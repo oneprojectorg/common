@@ -8,6 +8,7 @@ import {
   resolveInstanceTemplate,
 } from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
+import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { assertInstancePhase } from './utils/instance';
 import { getPhaseThenPreviousPhases } from './utils/phaseOrder';
 
@@ -26,7 +27,13 @@ export async function resolveVoterBudgetUnit({
   db?: DbClient;
 }): Promise<AmountUnit | undefined> {
   assertInstancePhase({ instance, phaseId });
-  const searched = getPhaseThenPreviousPhases({ source: instance, phaseId });
+  const searched = getPhaseThenPreviousPhases({
+    source: instance,
+    phaseId,
+  }).map((phase) => ({
+    formSchemaId: getPhaseFormSchemaId({ phase, type: 'proposal' }),
+    proposalTemplate: phase.proposalTemplate,
+  }));
   const forms = await getFormSchemaTemplates(
     [...new Set(searched.flatMap(({ formSchemaId }) => formSchemaId ?? []))],
     db,

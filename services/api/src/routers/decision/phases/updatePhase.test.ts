@@ -23,6 +23,7 @@ import { seedProposalTaxonomy } from '../../../test/helpers/categoryTestUtils';
 import {
   entrySchema,
   insertFormSchema,
+  insertPhaseFormLink,
   instanceTemplate,
   loadPhaseFormLinks,
   seedCollabFragments,
@@ -1261,10 +1262,11 @@ describe.concurrent('updatePhase', () => {
         name: 'Priced form',
         schema: pricedBudget,
       });
-      await db
-        .update(processPhases)
-        .set({ data: { ...initial.data, formSchemaId: form.id } })
-        .where(eq(processPhases.id, initial.id));
+      await insertPhaseFormLink({
+        instanceId,
+        phaseId: 'initial',
+        formSchemaId: form.id,
+      });
 
       const result = await adminCaller.decision.updatePhase({
         phaseId: initial.id,
@@ -2195,7 +2197,7 @@ describe.concurrent('updatePhase', () => {
       ).toBe(initial.name);
     });
 
-    it('keeps the form link and copies it into the pointer when the decision save changes a phase field', async ({
+    it('keeps the form link and stores no pointer when the decision save changes a phase field', async ({
       task,
       onTestFinished,
     }) => {
@@ -2223,11 +2225,10 @@ describe.concurrent('updatePhase', () => {
         ),
       });
 
+      const data = await loadPhaseData(initial.id);
+      expect(data).toMatchObject({ description: 'Changed' });
+      expect(data).not.toHaveProperty('formSchemaId');
       expect(links).toHaveLength(1);
-      expect(await loadPhaseData(initial.id)).toMatchObject({
-        description: 'Changed',
-        formSchemaId: links[0]?.formSchemaId,
-      });
       expect(await loadPhaseFormLinks(initial.id)).toEqual(links);
     });
 

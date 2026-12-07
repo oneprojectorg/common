@@ -43,6 +43,7 @@ import {
   getRankedChoicePipelineChange,
   rankedChoicePipeline,
 } from './selectionPipeline/pipelines/rankedChoicePipeline';
+import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { isInviteOnlyPhase } from './utils/phaseInviteePermissions';
 import { applyPhaseRulesPatch } from './utils/phaseRulesPatch';
 import {
@@ -177,16 +178,19 @@ export const updatePhase = async ({
       }
 
       if (before && (formSchemaId || changesVoterBudget(before, phase))) {
-        // The returned row holds no pointer for a linked form; take it from the loaded phase.
-        const phaseFormSchemaId = formSchemaId || before.data.formSchemaId;
+        // The link of a form created above is not in the rows read under the lock.
+        const formSchemas = formSchemaId
+          ? [
+              ...before.formSchemas.filter(({ type }) => type !== 'proposal'),
+              { id: formSchemaId, type: 'proposal' as const },
+            ]
+          : before.formSchemas;
         const phases = stored.phases.map((row) =>
           row.id === phaseId
             ? {
                 ...row,
-                data: {
-                  ...toPhaseRowData(phase.data),
-                  formSchemaId: phaseFormSchemaId,
-                },
+                data: toPhaseRowData(phase.data),
+                formSchemas,
                 name: profile.name,
               }
             : row,
@@ -387,8 +391,10 @@ const writePhaseFormSchema = async ({
   stored: { phases: ProcessPhaseWithProfile[]; status: string | null };
   formSchema: PhaseFormSchemaInput;
 }): Promise<string> => {
-  const currentFormSchemaId = stored.phases.find(({ id }) => id === phaseId)
-    ?.data.formSchemaId;
+  const storedPhase = stored.phases.find(({ id }) => id === phaseId);
+  const currentFormSchemaId = storedPhase
+    ? getPhaseFormSchemaId({ phase: storedPhase, type: 'proposal' })
+    : null;
 
   if (formSchema.id === undefined) {
     // Until the backfill: older proposals have no form row.
@@ -397,7 +403,7 @@ const writePhaseFormSchema = async ({
         'A form can be added only while the decision is a draft',
       );
     }
-    if (currentFormSchemaId !== undefined) {
+    if (currentFormSchemaId !== null) {
       throw new ConflictError(
         'This phase already has a form. Send its id to change it.',
       );

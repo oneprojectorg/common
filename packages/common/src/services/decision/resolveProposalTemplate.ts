@@ -8,6 +8,7 @@ import {
 } from './readProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
+import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { getPhaseThenPreviousPhases } from './utils/phaseOrder';
 
 export type ProposalTemplateInstance = Pick<
@@ -42,7 +43,7 @@ export async function resolveProposalTemplate(
 
 /**
  * The template a proposal written in `phaseId` is read under: the phase's
- * `formSchemaId` row, else the phase's own template, else the instance's.
+ * proposal form row, else the phase's own template, else the instance's.
  * `formSchemaId` is null when no row is the source.
  */
 export async function resolvePhaseProposalTemplate({
@@ -73,7 +74,7 @@ export async function resolveEffectiveProposalTemplate({
   return resolveTemplateOfPhase({
     instance,
     phase: getPhaseThenPreviousPhases({ source: instance, phaseId }).find(
-      (phase) => phase.formSchemaId || phase.proposalTemplate,
+      (phase) => hasProposalFormLink(phase) || phase.proposalTemplate,
     ),
   });
 }
@@ -129,13 +130,13 @@ async function resolveTemplateOfPhase({
   instance: ProposalTemplateInstance;
   phase?: PhaseInstanceData;
 }): Promise<ResolvedPhaseProposalTemplate | null> {
-  if (phase?.formSchemaId) {
-    const { name, template } = await getFormSchemaRow(phase.formSchemaId);
-    return {
-      formSchemaId: phase.formSchemaId,
-      formSchemaName: name,
-      template,
-    };
+  const formSchemaId = phase
+    ? getPhaseFormSchemaId({ phase, type: 'proposal' })
+    : null;
+
+  if (formSchemaId) {
+    const { name, template } = await getFormSchemaRow(formSchemaId);
+    return { formSchemaId, formSchemaName: name, template };
   }
 
   const template =
@@ -145,6 +146,10 @@ async function resolveTemplateOfPhase({
     ? { formSchemaId: null, formSchemaName: null, template }
     : null;
 }
+
+// A phase with two proposal links is still chosen, so `resolveTemplateOfPhase` throws for it.
+const hasProposalFormLink = (phase: PhaseInstanceData): boolean =>
+  (phase.formSchemas ?? []).some(({ type }) => type === 'proposal');
 
 export async function getFormSchemaTemplates(
   formSchemaIds: readonly string[],

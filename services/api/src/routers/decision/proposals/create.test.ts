@@ -333,6 +333,45 @@ describe.concurrent('createProposal', () => {
     });
     await expect(readInstanceProposalIds(instanceId)).resolves.toEqual([]);
   });
+
+  it('refuses the create with a conflict and writes nothing when the phase links two proposal forms', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const [first, second] = await Promise.all(
+      ['First form', 'Second form'].map((name) =>
+        insertFormSchema({
+          processInstanceId: instanceId,
+          name,
+          schema: entrySchema,
+        }),
+      ),
+    );
+    if (!first || !second) {
+      throw new Error('Expected two form rows');
+    }
+    await setCurrentPhaseFormSchema(instanceId, first.id);
+    await insertPhaseFormLink({
+      instanceId,
+      phaseId: 'initial',
+      formSchemaId: second.id,
+    });
+    const { caller } = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.createProposal({
+        processInstanceId: instanceId,
+        proposalData: { title: 'Refused' },
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+    await expect(readInstanceProposalIds(instanceId)).resolves.toEqual([]);
+  });
 });
 
 describeDecisionAccessTierGating('createProposal', {

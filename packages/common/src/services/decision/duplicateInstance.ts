@@ -23,6 +23,7 @@ import type {
   PhaseInstanceData,
 } from './schemas/instanceData';
 import type { ProcessConfig } from './schemas/types';
+import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 
 export type DuplicateInstanceIncludeFlags = {
   processSettings: boolean;
@@ -166,7 +167,9 @@ async function getPhaseFormsToCopy({
   include: DuplicateInstanceIncludeFlags;
 }): Promise<PhaseFormOptions> {
   const phaseIds = source.phases
-    .filter((phase) => phase.formSchemaId !== undefined)
+    .filter(
+      (phase) => getPhaseFormSchemaId({ phase, type: 'proposal' }) !== null,
+    )
     .map((phase) => phase.phaseId);
 
   const resolved = include.proposalTemplate

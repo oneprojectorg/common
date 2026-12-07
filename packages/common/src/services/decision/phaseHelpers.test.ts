@@ -133,10 +133,10 @@ describe.concurrent('listPhases form', () => {
 
     const phase = await loadPhaseRow({ instanceId, phaseRowId });
 
-    expect(phase.data.formSchemaId).toBe(formSchemaId);
+    expect(phase.formSchemas).toEqual([{ id: formSchemaId, type: 'proposal' }]);
   });
 
-  it('reads the form of a phase row with no link from its stored pointer', async ({
+  it('reads the form of a phase row with no link from its stored pointer and keeps the pointer in its data', async ({
     task,
     onTestFinished,
   }) => {
@@ -148,6 +148,7 @@ describe.concurrent('listPhases form', () => {
 
     const phase = await loadPhaseRow({ instanceId, phaseRowId });
 
+    expect(phase.formSchemas).toEqual([{ id: formSchemaId, type: 'proposal' }]);
     expect(phase.data.formSchemaId).toBe(formSchemaId);
   });
 
@@ -167,7 +168,7 @@ describe.concurrent('listPhases form', () => {
 
     const phase = await loadPhaseRow({ instanceId, phaseRowId });
 
-    expect(phase.data.formSchemaId).toBe(formSchemaId);
+    expect(phase.formSchemas).toEqual([{ id: formSchemaId, type: 'proposal' }]);
   });
 
   it('reads no form for a phase row with neither a link nor a pointer', async ({
@@ -181,10 +182,10 @@ describe.concurrent('listPhases form', () => {
 
     const phase = await loadPhaseRow({ instanceId, phaseRowId });
 
-    expect(phase.data).not.toHaveProperty('formSchemaId');
+    expect(phase.formSchemas).toEqual([]);
   });
 
-  it('refuses a phase row with two proposal links', async ({
+  it('loads both proposal links of a phase row, for the form helper to refuse', async ({
     task,
     onTestFinished,
   }) => {
@@ -198,12 +199,15 @@ describe.concurrent('listPhases form', () => {
     await insertLink({ phaseRowId, formSchemaId });
     await insertLink({ phaseRowId, formSchemaId: other.id });
 
-    await expect(
-      listPhases({ db, processInstanceId: instanceId }),
-    ).rejects.toMatchObject({
-      name: 'ConflictError',
-      message: `Phase ${phaseRowId} has more than one proposal form`,
-    });
+    const phase = await loadPhaseRow({ instanceId, phaseRowId });
+
+    expect(phase.formSchemas).toEqual(
+      expect.arrayContaining([
+        { id: formSchemaId, type: 'proposal' },
+        { id: other.id, type: 'proposal' },
+      ]),
+    );
+    expect(phase.formSchemas).toHaveLength(2);
   });
 });
 
@@ -227,7 +231,7 @@ describe.concurrent('reconcilePhases form', () => {
     expect(await loadLinks(phaseRowId)).toEqual([]);
   });
 
-  it('copies the link into the pointer of a linked phase row when its data changes', async ({
+  it('stores no pointer for a linked phase row when its data changes', async ({
     task,
     onTestFinished,
   }) => {
@@ -239,10 +243,9 @@ describe.concurrent('reconcilePhases form', () => {
 
     await updateFirstPhaseDescription(instanceId);
 
-    expect(await loadStoredData(phaseRowId)).toMatchObject({
-      description: 'Changed',
-      formSchemaId,
-    });
+    const data = await loadStoredData(phaseRowId);
+    expect(data).toMatchObject({ description: 'Changed' });
+    expect(data).not.toHaveProperty('formSchemaId');
   });
 });
 
@@ -328,6 +331,7 @@ const updateFirstPhaseDescription = (instanceId: string) =>
         ...row.data,
         phaseId: row.data.phaseId ?? row.slug,
         name: row.name,
+        formSchemas: row.formSchemas,
         ...(index === 0 && { description: 'Changed' }),
       })),
     });

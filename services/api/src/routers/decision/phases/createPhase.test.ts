@@ -681,7 +681,10 @@ describe.concurrent('createPhase', () => {
       expect(others).toEqual([]);
       const rows = await loadPhaseRows(instanceId);
       expect(
-        rows.map(({ id, data }) => [id === added.id, data.formSchemaId]),
+        rows.map(({ id, formSchemas }) => [
+          id === added.id,
+          formSchemas[0]?.id,
+        ]),
       ).toEqual([
         [false, undefined],
         [false, undefined],

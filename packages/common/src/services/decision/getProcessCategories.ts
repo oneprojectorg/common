@@ -5,13 +5,14 @@ import { logger } from '@op/logging';
 import { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
-import { UnauthorizedError } from '../../utils';
+import { ConflictError, UnauthorizedError } from '../../utils';
 import { assertInstanceProfileAccess } from '../access';
 import { getPhases } from './instancePhases';
 import { parseSchemaOptions } from './proposalDataSchema';
 import { categoryTermUri } from './proposalTaxonomy';
 import { isProposalTemplate } from './readProposalTemplate';
 import type { DecisionInstanceData, ProcessCategory } from './schemas';
+import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 
 export const getProcessCategories = async ({
   processInstanceId,
@@ -34,10 +35,28 @@ export const getProcessCategories = async ({
         if (!instance) {
           return undefined;
         }
+        const phases = await getPhases({ instance });
         // A deleted phase leaves its form row behind, so read only the forms a phase or proposal still uses.
-        const phaseFormIds = (await getPhases({ instance })).flatMap(
-          ({ formSchemaId }) => (formSchemaId ? [formSchemaId] : []),
-        );
+        let phaseFormIds: string[];
+        try {
+          phaseFormIds = [
+            ...new Set(
+              phases.flatMap((phase) => {
+                const formSchemaId = getPhaseFormSchemaId({
+                  phase,
+                  type: 'proposal',
+                });
+                return formSchemaId ? [formSchemaId] : [];
+              }),
+            ),
+          ];
+        } catch (error) {
+          // Returned, not thrown, so that a caller without access gets the access error and not this one.
+          if (error instanceof ConflictError) {
+            return { instance, conflictMessage: error.message };
+          }
+          throw error;
+        }
         const forms = await db
           .select({ schema: formSchemas.schema })
           .from(formSchemas)
@@ -59,12 +78,17 @@ export const getProcessCategories = async ({
           .orderBy(asc(formSchemas.createdAt));
         return { instance, forms };
       },
+      options: {
+        // An app write cannot fix the broken links, and a fix by hand does not invalidate the cache.
+        skipCacheWrite: (result) =>
+          result !== undefined && 'conflictMessage' in result,
+      },
     });
 
     if (!loaded) {
       return [];
     }
-    const { instance, forms } = loaded;
+    const { instance } = loaded;
 
     // Run access check and taxonomy lookup in parallel — they're independent
     const [proposalTaxonomy] = await Promise.all([
@@ -84,6 +108,11 @@ export const getProcessCategories = async ({
         orgFallbackPermissions: { decisions: permission.READ },
       }),
     ]);
+
+    if ('conflictMessage' in loaded) {
+      throw new ConflictError(loaded.conflictMessage);
+    }
+    const { forms } = loaded;
 
     // The new admin keeps a phase's choices in its form, the legacy builder in config.categories.
     const labels = [
@@ -136,7 +165,7 @@ export const getProcessCategories = async ({
 
     return categories;
   } catch (error) {
-    if (error instanceof UnauthorizedError) {
+    if (error instanceof UnauthorizedError || error instanceof ConflictError) {
       throw error;
     }
     logger.error('Error getting process categories', { error });

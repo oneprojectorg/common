@@ -190,6 +190,41 @@ describe.concurrent('getPhaseFormSchemas', () => {
     expect(result.formSchemas.map(({ id }) => id)).toEqual([linked.id]);
   });
 
+  it('refuses with a conflict when the phase links two proposal forms', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const forms = await Promise.all(
+      ['First form', 'Second form'].map((name) =>
+        insertFormSchema({ processInstanceId, name, schema: entrySchema }),
+      ),
+    );
+    for (const { id } of forms) {
+      await insertPhaseFormLink({
+        instanceId: processInstanceId,
+        phaseId: 'initial',
+        formSchemaId: id,
+      });
+    }
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+        type: 'proposal',
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+  });
+
   it('returns the form a blob phase points at in a decision with no phase rows', async ({
     task,
     onTestFinished,
