@@ -23,7 +23,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
-import { Header2 } from '@op/sense/Header';
 import { ProfileItem } from '@op/sense/ProfileItem';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
@@ -199,9 +198,6 @@ function PhaseInviteeListSuspense({
 }: InviteeListProps & { disabled: boolean }) {
   const t = useTranslations('decisions.processAdmin');
   const people = usePhaseInviteeList(phaseId);
-  const membersHeadingId = useId();
-  const invitees = people.filter(isOnInviteList);
-  const members = people.filter((person) => !isOnInviteList(person));
   const draftSuffix = isDraft ? 'Draft' : '';
 
   if (people.length === 0) {
@@ -214,41 +210,19 @@ function PhaseInviteeListSuspense({
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {invitees.length > 0 ? (
-        <ul className="flex flex-col divide-y divide-border">
-          {invitees.map((invitee) => (
-            <InviteeRow
-              key={invitee.email}
-              phaseId={phaseId}
-              isDraft={isDraft}
-              invitee={invitee}
-              disabled={disabled}
-              inviteButtonRef={inviteButtonRef}
-              onStatus={onStatus}
-            />
-          ))}
-        </ul>
-      ) : null}
-      {members.length > 0 ? (
-        <section aria-labelledby={membersHeadingId}>
-          <Header2
-            id={membersHeadingId}
-            className="font-sans text-sm font-normal text-muted-foreground"
-          >
-            {t('phaseMembersHeading')}
-          </Header2>
-          <ul
-            aria-labelledby={membersHeadingId}
-            className="flex flex-col divide-y divide-border"
-          >
-            {members.map((member) => (
-              <MemberRow key={member.email} member={member} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-    </div>
+    <ul className="flex flex-col divide-y divide-border">
+      {people.map((person) => (
+        <InviteeRow
+          key={person.email}
+          phaseId={phaseId}
+          isDraft={isDraft}
+          invitee={person}
+          disabled={disabled}
+          inviteButtonRef={inviteButtonRef}
+          onStatus={onStatus}
+        />
+      ))}
+    </ul>
   );
 }
 
@@ -402,7 +376,10 @@ function InviteeRow({
       <StatusBadge variant={STATUS_BADGE_VARIANT[invitee.status]} icon={false}>
         {status}
       </StatusBadge>
-      {disabled ? null : (
+      {disabled ? null : !isOnInviteList(invitee) ? (
+        // Not on the invite list, so there is nothing to resend or remove.
+        <span className="size-8 shrink-0" aria-hidden />
+      ) : (
         <DropdownMenu
           open={isMenuOpen}
           onOpenChange={(open) => setMenuOpen(open && !isRemoving)}
@@ -438,24 +415,6 @@ function InviteeRow({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-    </li>
-  );
-}
-
-/** Not on the invite list, so there is nothing to resend or remove. */
-function MemberRow({ member }: { member: PhaseInvitee }) {
-  const t = useTranslations('decisions.processAdmin');
-  const since = useRelativeTime(member.at, { style: 'long' });
-
-  return (
-    <li className="flex items-center gap-3 py-3">
-      <PersonItem
-        person={member}
-        description={t('inviteeStatusSince', {
-          status: t('inviteeStatus.joined'),
-          since,
-        })}
-      />
     </li>
   );
 }
