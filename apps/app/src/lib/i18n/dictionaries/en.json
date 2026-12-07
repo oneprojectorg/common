@@ -2324,6 +2324,8 @@
       "rubricTypeYesNo": "Yes / No",
       "rubricTypeSingleSelect": "Multiple choice",
       "rubricTypeLongText": "Text",
+      "rubricTypeRecommendation": "Recommendation",
+      "rubricFieldPinned": "Always last",
       "rubricNamePlaceholderScored": "e.g. How feasible is this?",
       "rubricNamePlaceholderYesNo": "e.g. Does this meet the eligibility rules?",
       "rubricNamePlaceholderSingleSelect": "e.g. Which priority does this serve?",

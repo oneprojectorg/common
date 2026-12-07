@@ -2324,6 +2324,8 @@
       "rubricTypeYesNo": "Sí / No",
       "rubricTypeSingleSelect": "Opción múltiple",
       "rubricTypeLongText": "Texto",
+      "rubricTypeRecommendation": "Recomendación",
+      "rubricFieldPinned": "Siempre al final",
       "rubricNamePlaceholderScored": "p. ej., ¿Qué tan viable es?",
       "rubricNamePlaceholderYesNo": "p. ej., ¿Cumple los requisitos de elegibilidad?",
       "rubricNamePlaceholderSingleSelect": "p. ej., ¿A qué prioridad responde?",

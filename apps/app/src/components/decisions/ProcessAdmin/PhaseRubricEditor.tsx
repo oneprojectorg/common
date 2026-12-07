@@ -2,38 +2,47 @@
 
 import type { XFormatPropertySchema } from '@op/common/client';
 import { Accordion } from '@op/sense/Accordion';
-import { Sortable } from '@op/sense/Sortable';
+import {
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from '@op/sense/DropdownMenu';
+import { Sortable, type SortableItemControls } from '@op/sense/Sortable';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { IconType } from 'react-icons';
-import { LuCircleCheck, LuListChecks, LuStar, LuType } from 'react-icons/lu';
+import {
+  LuCircleCheck,
+  LuGavel,
+  LuListChecks,
+  LuStar,
+  LuType,
+} from 'react-icons/lu';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
-import { SingleSelectCriterionConfig } from '../ProcessBuilder/stepContent/rubric/RubricCriterionCard';
 import { CRITERION_TYPE_REGISTRY } from '../ProcessBuilder/stepContent/rubric/rubricCriterionRegistry';
 import { FieldCardDropIndicator } from '../ProcessBuilder/stepContent/template/FieldCard';
 import {
+  OVERALL_RECOMMENDATION_KEY,
   type CriterionView,
   type RubricCriterionType,
   type RubricTemplateSchema,
   type RubricUpdate,
   addCriterion,
   changeCriterionType,
+  disableOverallRecommendation,
+  enableOverallRecommendation,
   ensureOverallRecommendationLast,
   getCriteria,
+  getCriterion,
   getCriterionErrors,
-  getCriterionMaxPoints,
   getCriterionType,
   getCriterionTypeSettings,
   removeCriterion,
   reorderCriteria,
   setCriterionRequired,
-  setRatingMaximum,
-  setSelectOptions,
   updateCriterionDescription,
   updateCriterionJsonSchema,
   updateCriterionLabel,
-  updateScoreLabel,
 } from '../rubricTemplate';
 import { AdminAddFieldMenu } from './AdminAddFieldMenu';
 import { AdminEmptyState } from './AdminEmptyState';
@@ -44,7 +53,7 @@ import {
   AdminLockedField,
 } from './AdminFieldCard';
 import { AdminSettingSwitch } from './AdminFieldSettings';
-import { RubricRatingSettings } from './RubricRatingSettings';
+import { RubricTypeSettings } from './RubricTypeSettings';
 
 type TypeSettings = Partial<
   Record<RubricCriterionType, Partial<XFormatPropertySchema>>
@@ -122,6 +131,7 @@ export function PhaseRubricEditor({
   // Set on delete and taken after the render, which may swap the list's button for the empty state's.
   const [shouldFocusAdd, setShouldFocusAdd] = useState(false);
   const criteria = getCriteria(rubric);
+  const recommendation = getCriterion(rubric, OVERALL_RECOMMENDATION_KEY);
   const untitled = t('decisions.processBuilder.untitledField');
   const choiceLabels = [t('Yes'), t('Maybe'), t('No')];
   const getTypeLabel = (type: RubricCriterionType) =>
@@ -150,8 +160,23 @@ export function PhaseRubricEditor({
     setNewId(id);
   };
 
+  const addRecommendation = () => {
+    onChange((current) =>
+      enableOverallRecommendation(
+        current,
+        t('decisions.processBuilder.overallRecommendationLabel'),
+      ),
+    );
+    setOpenIds([OVERALL_RECOMMENDATION_KEY]);
+    setNewId(OVERALL_RECOMMENDATION_KEY);
+  };
+
   const remove = (id: string) => {
-    onChange((current) => removeCriterion(current, id));
+    onChange((current) =>
+      id === OVERALL_RECOMMENDATION_KEY
+        ? disableOverallRecommendation(current)
+        : removeCriterion(current, id),
+    );
     setCheckedIds((current) => withMember(current, id, false));
     stashedSettings.current.delete(id);
     setShouldFocusAdd(true);
@@ -180,15 +205,31 @@ export function PhaseRubricEditor({
     });
   };
 
-  const addLabel = t('decisions.processAdmin.rubricAddField');
-  const addOptions = RUBRIC_TYPES.map((type) => ({
-    id: type,
-    icon: RUBRIC_TYPE_DETAILS[type].icon,
-    label: t(RUBRIC_TYPE_DETAILS[type].labelKey),
-    onSelect: () => add(type),
-  }));
+  const addMenu = (isPrimary: boolean) => (
+    <AdminAddFieldMenu
+      ref={addRef}
+      label={t('decisions.processAdmin.rubricAddField')}
+      options={RUBRIC_TYPES.map((type) => ({
+        id: type,
+        icon: RUBRIC_TYPE_DETAILS[type].icon,
+        label: t(RUBRIC_TYPE_DETAILS[type].labelKey),
+        onSelect: () => add(type),
+      }))}
+      isPrimary={isPrimary}
+    >
+      {recommendation ? null : (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={addRecommendation}>
+            <LuGavel aria-hidden />
+            {t('decisions.processAdmin.rubricTypeRecommendation')}
+          </DropdownMenuItem>
+        </>
+      )}
+    </AdminAddFieldMenu>
+  );
 
-  if (criteria.length === 0) {
+  if (criteria.length === 0 && !recommendation) {
     return (
       <AdminEmptyState
         title={t('decisions.processAdmin.rubricEmptyTitle')}
@@ -197,16 +238,7 @@ export function PhaseRubricEditor({
             ? 'decisions.processAdmin.rubricEmptyLockedDescription'
             : 'decisions.processAdmin.rubricEmptyDescription',
         )}
-        action={
-          disabled ? null : (
-            <AdminAddFieldMenu
-              ref={addRef}
-              label={addLabel}
-              options={addOptions}
-              isPrimary
-            />
-          )
-        }
+        action={disabled ? null : addMenu(true)}
       />
     );
   }
@@ -214,50 +246,98 @@ export function PhaseRubricEditor({
   if (disabled) {
     return (
       <div className="flex flex-col gap-3">
-        {criteria.map((criterion) => (
-          <AdminLockedField
-            key={criterion.id}
-            label={criterion.label || untitled}
-            isRequired={criterion.required}
-          />
-        ))}
+        {[...criteria, ...(recommendation ? [recommendation] : [])].map(
+          (criterion) => (
+            <AdminLockedField
+              key={criterion.id}
+              label={criterion.label || untitled}
+              isRequired={criterion.required}
+            />
+          ),
+        )}
       </div>
     );
   }
 
-  const renderSettings = (criterion: CriterionView) => {
-    switch (criterion.criterionType) {
-      case 'scored':
-        return (
-          <RubricRatingSettings
-            criterion={criterion}
-            savedMaximum={getCriterionMaxPoints(savedRubric, criterion.id)}
-            onMaximumChange={(maximum) =>
+  const renderItem = (
+    criterion: CriterionView,
+    controls?: SortableItemControls,
+  ) => {
+    const isRecommendation = criterion.id === OVERALL_RECOMMENDATION_KEY;
+    const placement = controls
+      ? { controls }
+      : { pinnedLabel: t('decisions.processAdmin.rubricFieldPinned') };
+    return (
+      <AdminFieldCard
+        id={criterion.id}
+        label={criterion.label || untitled}
+        isRequired={criterion.required}
+        {...placement}
+        errors={
+          checkedIds.has(criterion.id) ? getCriterionErrors(criterion) : []
+        }
+        isNew={criterion.id === newId}
+        onNewComplete={clearNewId}
+        onBlur={() =>
+          setCheckedIds((current) => withMember(current, criterion.id, true))
+        }
+        settings={
+          <AdminSettingSwitch
+            label={t('decisions.processBuilder.requiredLabel')}
+            checked={criterion.required}
+            onCheckedChange={(isRequired) =>
               onChange((current) =>
-                setRatingMaximum(current, criterion.id, maximum, savedRubric),
-              )
-            }
-            onScoreLabelChange={(score, label) =>
-              onChange((current) =>
-                updateScoreLabel(current, criterion.id, score, label),
+                setCriterionRequired(current, criterion.id, isRequired),
               )
             }
           />
-        );
-      case 'single_select':
-        return (
-          <SingleSelectCriterionConfig
+        }
+        onDelete={() => remove(criterion.id)}
+      >
+        <AdminFieldBasics
+          field={criterion}
+          type={
+            isRecommendation
+              ? undefined
+              : {
+                  label: t('decisions.processAdmin.rubricScoredBy'),
+                  value: criterion.criterionType,
+                  options: RUBRIC_TYPES,
+                  getOptionLabel: getTypeLabel,
+                  onChange: (type) => changeType(criterion.id, type),
+                }
+          }
+          namePlaceholder={getNamePlaceholder(criterion.criterionType)}
+          onLabelChange={(label) =>
+            onChange((current) =>
+              ensureOverallRecommendationLast(
+                updateCriterionLabel(current, criterion.id, label),
+              ),
+            )
+          }
+          onDescriptionChange={(description) =>
+            onChange((current) =>
+              updateCriterionDescription(
+                current,
+                criterion.id,
+                description || undefined,
+              ),
+            )
+          }
+        />
+        {isRecommendation ? (
+          <p className="text-muted-foreground">
+            {t('decisions.processBuilder.overallRecommendationHint')}
+          </p>
+        ) : (
+          <RubricTypeSettings
             criterion={criterion}
-            onUpdateOptions={(options) =>
-              onChange((current) =>
-                setSelectOptions(current, criterion.id, options),
-              )
-            }
+            savedRubric={savedRubric}
+            onChange={onChange}
           />
-        );
-      default:
-        return null;
-    }
+        )}
+      </AdminFieldCard>
+    );
   };
 
   return (
@@ -288,68 +368,11 @@ export function PhaseRubricEditor({
           renderDropIndicator={FieldCardDropIndicator}
           aria-label={t('decisions.processAdmin.rubricFieldsLabel')}
         >
-          {(criterion, controls) => (
-            <AdminFieldCard
-              id={criterion.id}
-              label={criterion.label || untitled}
-              isRequired={criterion.required}
-              controls={controls}
-              errors={
-                checkedIds.has(criterion.id)
-                  ? getCriterionErrors(criterion)
-                  : []
-              }
-              isNew={criterion.id === newId}
-              onNewComplete={clearNewId}
-              onBlur={() =>
-                setCheckedIds((current) =>
-                  withMember(current, criterion.id, true),
-                )
-              }
-              settings={
-                <AdminSettingSwitch
-                  label={t('decisions.processBuilder.requiredLabel')}
-                  checked={criterion.required}
-                  onCheckedChange={(isRequired) =>
-                    onChange((current) =>
-                      setCriterionRequired(current, criterion.id, isRequired),
-                    )
-                  }
-                />
-              }
-              onDelete={() => remove(criterion.id)}
-            >
-              <AdminFieldBasics
-                field={criterion}
-                type={{
-                  label: t('decisions.processAdmin.rubricScoredBy'),
-                  value: criterion.criterionType,
-                  options: RUBRIC_TYPES,
-                  getOptionLabel: getTypeLabel,
-                  onChange: (type) => changeType(criterion.id, type),
-                }}
-                namePlaceholder={getNamePlaceholder(criterion.criterionType)}
-                onLabelChange={(label) =>
-                  onChange((current) =>
-                    updateCriterionLabel(current, criterion.id, label),
-                  )
-                }
-                onDescriptionChange={(description) =>
-                  onChange((current) =>
-                    updateCriterionDescription(
-                      current,
-                      criterion.id,
-                      description || undefined,
-                    ),
-                  )
-                }
-              />
-              {renderSettings(criterion)}
-            </AdminFieldCard>
-          )}
+          {renderItem}
         </Sortable>
+        {recommendation ? renderItem(recommendation) : null}
       </Accordion>
-      <AdminAddFieldMenu ref={addRef} label={addLabel} options={addOptions} />
+      {addMenu(false)}
     </div>
   );
 }

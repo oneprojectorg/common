@@ -510,8 +510,12 @@ export function getCriterionErrors(criterion: CriterionView): TranslationKey[] {
 }
 
 export function isRubricValid(template: RubricTemplateSchema): boolean {
-  return getCriteria(template).every(
-    (criterion) => getCriterionErrors(criterion).length === 0,
+  return (
+    getCriteria(template).every(
+      (criterion) => getCriterionErrors(criterion).length === 0,
+    ) &&
+    (!hasOverallRecommendation(template) ||
+      getCriterionLabel(template, OVERALL_RECOMMENDATION_KEY).trim() !== '')
   );
 }
 
@@ -763,13 +767,14 @@ export function hasOverallRecommendation(
 
 export function enableOverallRecommendation(
   template: RubricTemplateSchema,
+  title: string,
 ): RubricTemplateSchema {
   if (hasOverallRecommendation(template)) {
     return template;
   }
   const schema: XFormatPropertySchema = {
     type: 'string',
-    title: 'Overall Recommendation',
+    title,
     'x-format': 'dropdown',
     oneOf: Object.values(RECOMMENDATION_OPTION).map(({ value, label }) => ({
       const: value,

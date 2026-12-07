@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
 import { cn } from '@op/sense/lib/utils';
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import type { IconType } from 'react-icons';
 import { LuPlus } from 'react-icons/lu';
 
@@ -29,12 +29,15 @@ export function AdminAddFieldMenu({
   label,
   options,
   isPrimary = false,
+  children,
 }: {
   ref: Ref<HTMLButtonElement>;
   label: string;
   options: AdminAddFieldOption[];
   /** The one way in from an empty form is filled and centred; under a list it is outlined and full width. */
   isPrimary?: boolean;
+  /** Items after the options. */
+  children?: ReactNode;
 }) {
   return (
     <DropdownMenu>
@@ -60,6 +63,7 @@ export function AdminAddFieldMenu({
             </DropdownMenuItem>
           ),
         )}
+        {children}
       </DropdownMenuContent>
     </DropdownMenu>
   );

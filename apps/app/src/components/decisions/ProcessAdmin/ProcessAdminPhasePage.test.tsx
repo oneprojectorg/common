@@ -663,6 +663,11 @@ const clarityRubric = addCriterion(
   'Impact',
 );
 
+const withRecommendation = enableOverallRecommendation(
+  clarityRubric,
+  'Overall Recommendation',
+);
+
 const savedRubric = () =>
   rubricTemplateSchema.parse(
     z
@@ -3749,9 +3754,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
 
   it('keeps the overall recommendation last when a field is added', () => {
-    query.phases = [
-      { ...review, rubricTemplate: enableOverallRecommendation(clarityRubric) },
-    ];
+    query.phases = [{ ...review, rubricTemplate: withRecommendation }];
     renderPage('a1b2c3d4');
 
     addField('Text');
@@ -4057,6 +4060,78 @@ describe('ProcessAdminPhasePage rubric', () => {
       screen.getByText('Reviewers in this phase had no fields to answer.'),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add a field' })).toBeNull();
+  });
+
+  it('adds the recommendation from the menu, named and pinned after the fields', () => {
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    addField('Recommendation');
+
+    expect(document.activeElement).toBe(fieldName());
+    expect(fieldName()).toHaveProperty('value', 'Overall Recommendation');
+    expect(screen.queryByRole('combobox', { name: 'Scored by' })).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: 'Drag to reorder Overall Recommendation',
+      }),
+    ).toBeNull();
+
+    fireEvent.click(saveButton());
+    expect(savedRubric()['x-field-order']).toEqual([
+      'clarity',
+      'impact',
+      OVERALL_RECOMMENDATION_KEY,
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    expect(
+      screen.queryByRole('menuitem', { name: 'Recommendation' }),
+    ).toBeNull();
+  });
+
+  it('offers the recommendation from an empty form', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    addField('Recommendation');
+
+    expect(screen.queryByText('No fields yet')).toBeNull();
+    expect(fieldName()).toHaveProperty('value', 'Overall Recommendation');
+  });
+
+  it('renames the recommendation and holds the save while it has no name', () => {
+    query.phases = [{ ...review, rubricTemplate: withRecommendation }];
+    renderPage('a1b2c3d4');
+
+    expandField('Overall Recommendation');
+    fireEvent.change(fieldName(), { target: { value: ' ' } });
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
+
+    fireEvent.change(fieldName(), { target: { value: 'Fund it?' } });
+    fireEvent.click(saveButton());
+    expect(getCriterion(savedRubric(), OVERALL_RECOMMENDATION_KEY)?.label).toBe(
+      'Fund it?',
+    );
+    expect(savedRubric()['x-field-order']?.at(-1)).toBe(
+      OVERALL_RECOMMENDATION_KEY,
+    );
+  });
+
+  it('deletes the recommendation', () => {
+    query.phases = [{ ...review, rubricTemplate: withRecommendation }];
+    renderPage('a1b2c3d4');
+
+    expandField('Overall Recommendation');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Delete Overall Recommendation' }),
+    );
+    fireEvent.click(saveButton());
+
+    expect(
+      savedRubric().properties?.[OVERALL_RECOMMENDATION_KEY],
+    ).toBeUndefined();
+    expect(savedRubric()['x-field-order']).toEqual(['clarity', 'impact']);
   });
 
   it('shows a past phase rubric without letting it change', () => {
