@@ -54,7 +54,7 @@ export async function setupInviteePhase(
     };
   };
 
-  /** The invite list of a phase, without the members listed beside it. */
+  /** The invite list of a phase, without its participants. */
   const listInvited = async (phaseId: string) =>
     (
       await setup.adminCaller.decision.listPhaseInvitees({ phaseId })

@@ -66,7 +66,7 @@ export function usePhaseInvitees(phaseId: string) {
     onSuccess: (added) =>
       setInvitees((current) => {
         const email = added.email.toLowerCase();
-        // The list names a person once: an invitee takes the place of their member row.
+        // An invitee takes the place of their participant row.
         const others = current.filter(
           (person) => person.email.toLowerCase() !== email,
         );
@@ -88,7 +88,7 @@ export function usePhaseInvitees(phaseId: string) {
   });
 
   return {
-    /** The people on the invite list, without the members who take part through their role. */
+    /** Only the people on the invite list. */
     invitees,
     /**
      * Rejects with the server's error. The caller shows the failure while `isStatusShown` answers
@@ -178,7 +178,7 @@ export function usePhaseInviteeWrites({
   };
 }
 
-/** Suspends on the list: the invitees, then the members who take part through their role. `phaseId` is the phase's row id. */
+/** Suspends on the list. `phaseId` is the phase's row id. */
 export function usePhaseInviteeList(phaseId: string): PhaseInvitee[] {
   const [{ items }] = trpc.decision.listPhaseInvitees.useSuspenseQuery({
     phaseId,
