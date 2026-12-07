@@ -30,7 +30,6 @@ interface Save {
   onFailure: () => void;
 }
 
-/** What `decision.updatePhase` answers with. */
 interface SavedPhase {
   id: string;
   name: string;
@@ -81,19 +80,14 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       searchResults: {
         results: { id: string; name: string; user: { email: string } }[];
       }[];
-      /** Each phase's invitees as the server holds them, by phase row id. */
       invitees: Record<string, PhaseInvitee[]>;
-      /** The accounts the server knows, as lowercased email to name. */
       accounts: Record<string, string | null>;
       listError: Error | null;
       /** How long a write to the cached list takes to reach its readers, as TanStack's notify scheduler defers it. Null is at once. */
       cacheWriteDelay: number | null;
-      /** The phase row ids whose list the page read, and those it read only to count. */
       listReads: string[];
       countReads: string[];
-      /** Every invitee and invite-only write the page sent, in order. */
       writes: { name: WriteName; input: unknown }[];
-      /** The writes the server refuses, and the status it refuses them with. */
       failing: WriteName[];
       failureStatus: number;
     } = {
@@ -120,7 +114,6 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       failureStatus: 500,
     };
 
-    /** A failed call, as the tRPC client reports it. */
     class ServerError extends Error {
       data: { httpStatus: number; errorCode?: string };
 
@@ -135,7 +128,6 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       ServerError,
       version: 0,
       listeners: new Set<() => void>(),
-      /** The invitee and invite-only writes the server has not answered yet. */
       unanswered: new Array<() => unknown>(),
       subscribe: (listener: () => void) => {
         server.listeners.add(listener);
@@ -148,7 +140,6 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
         server.version += 1;
         server.listeners.forEach((listener) => listener());
       },
-      /** Records a write and holds its answer until the test settles it. */
       receive: (name: WriteName, input: unknown, answer: () => unknown) => {
         query.writes.push({ name, input });
         server.unanswered.push(answer);
@@ -339,7 +330,6 @@ vi.mock('@op/api/client', async () => {
             hook: SaveHook & { onSuccess?: (saved: SavedPhase) => unknown },
           ) => ({
             isPending: query.pending,
-            // The buffered draft's save. The test lands or fails it by hand.
             mutateAsync: (input: unknown) => {
               query.saveHook = hook;
               return new Promise<void>((resolve, reject) => {
@@ -2498,7 +2488,6 @@ describe('ProcessAdminPhasePage people tab', () => {
     ];
   };
 
-  /** Lets the server answer every write the page has sent. */
   const settleWrites = () =>
     act(async () => {
       for (const answer of server.unanswered.splice(0)) {

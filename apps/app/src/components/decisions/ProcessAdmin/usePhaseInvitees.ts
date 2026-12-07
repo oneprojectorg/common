@@ -15,17 +15,14 @@ export type PhaseInviteOnlyState = ReturnType<typeof usePhaseInviteOnly>;
 
 export type PhaseInviteesState = ReturnType<typeof usePhaseInvitees>;
 
-/** Whether the server refused an address because no account uses it; the client types `error.data` as `object`. */
+/** The client types `error.data` as `object`. */
 export const isNoAccountError = (error: unknown) =>
   isTRPCClientError(error) &&
   !!error.data &&
   'errorCode' in error.data &&
   error.data.errorCode === NO_ACCOUNT_ERROR_CODE;
 
-/**
- * Whether only a phase's invitees take part in it. A switch saves at once and on its own, outside the
- * buffered phase draft: it never marks the page unsaved, and unsaved edits stay as they are.
- */
+/** The switch saves at once and on its own, outside the buffered phase draft. */
 export function usePhaseInviteOnly({
   slug,
   phase,
@@ -65,7 +62,7 @@ export function usePhaseInviteOnly({
   };
 }
 
-/** The invitees of a saved phase and the writes to its list. Suspends on the list. `phaseId` is the phase's row id. */
+/** Suspends on the list. `phaseId` is the phase's row id. */
 export function usePhaseInvitees(phaseId: string) {
   const t = useTranslations('decisions.processAdmin');
   const invitees = usePhaseInviteeList(phaseId);
@@ -106,7 +103,6 @@ export function usePhaseInvitees(phaseId: string) {
       isStatusShown,
     }: {
       email: string;
-      /** The picked person's name, or the typed address. */
       name: string;
       isStatusShown: () => boolean;
     }) =>
@@ -135,8 +131,8 @@ export function usePhaseInvitees(phaseId: string) {
 }
 
 /**
- * The writes to one invitee. Each row holds its own, so two rows can wait for the server at once, and
- * a write in flight ignores a second request. The callbacks run even when the row has left the list.
+ * Each row holds its own writes, so two rows can wait for the server at once.
+ * The callbacks run even when the row has left the list.
  */
 export function usePhaseInviteeWrites({
   phaseId,
@@ -189,7 +185,7 @@ export function usePhaseInviteeWrites({
   };
 }
 
-/** The invitees of a saved phase, with none of the writes. Suspends on the list. `phaseId` is the phase's row id. */
+/** Suspends on the list. `phaseId` is the phase's row id. */
 export function usePhaseInviteeList(phaseId: string): PhaseInvitee[] {
   const [{ items }] = trpc.decision.listPhaseInvitees.useSuspenseQuery({
     phaseId,
@@ -198,7 +194,7 @@ export function usePhaseInviteeList(phaseId: string): PhaseInvitee[] {
   return items;
 }
 
-/** How many invitees each phase has, in the order given. Takes phase row ids. */
+/** Takes phase row ids. */
 export function usePhaseInviteeCounts(phaseIds: string[]): number[] {
   const [lists] = trpc.useSuspenseQueries((queries) =>
     phaseIds.map((phaseId) => queries.decision.listPhaseInvitees({ phaseId })),

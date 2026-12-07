@@ -49,7 +49,7 @@ interface InvitePickerProps {
   onInvite: PhaseInviteesState['invite'];
 }
 
-/** What became of the last pick. `name` is the picked person's name, or the typed address. */
+/** `name` is the picked person's name, or the typed address. */
 interface InviteOutcome {
   kind: 'added' | 'noAccount' | 'failed';
   name: string;
