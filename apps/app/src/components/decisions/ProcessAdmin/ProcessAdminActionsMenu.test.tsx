@@ -204,6 +204,20 @@ describe('ProcessAdminActionsMenu', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it('shows the generic failure and stays on a server error other than a refusal', async () => {
+    const user = renderMenu({ status: ProcessStatus.DRAFT });
+
+    await openDelete(user);
+    await user.click(screen.getByRole('button', { name: 'Delete draft' }));
+    act(() => deletion.hook.onError({ data: { httpStatus: 500 } }));
+
+    expect(toast.error).toHaveBeenCalledWith('Failed to delete decision');
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(invalidateList).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+  });
+
   it('says the process is no longer a draft and leaves when the server refuses the delete', async () => {
     const user = renderMenu({ status: ProcessStatus.DRAFT });
 
@@ -227,6 +241,7 @@ describe('ProcessAdminActionsMenu', () => {
     user.rerenderWith(ProcessStatus.PUBLISHED);
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(deletion.mutate).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -263,6 +263,34 @@ describe.concurrent('deleteDecision', () => {
     },
   );
 
+  it('should refuse a non-admin member on a launched decision as unauthorized, not as a conflict', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    const instance = setup.instance;
+    const memberUser = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [instance.profileId],
+    });
+    const memberCaller = await createAuthenticatedCaller(memberUser.email);
+
+    await expect(
+      memberCaller.decision.deleteDecision({
+        instanceId: instance.instance.id,
+      }),
+    ).rejects.toMatchObject({
+      cause: { name: 'UnauthorizedError' },
+    });
+  });
+
   it('should require authentication', async () => {
     const caller = createCaller({
       session: null,
