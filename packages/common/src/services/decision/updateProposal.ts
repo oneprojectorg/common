@@ -26,6 +26,7 @@ import { withBoundaryCategoryLabel } from './boundaryCategory';
 import { getProposalFragmentNames } from './getProposalFragmentNames';
 import { getPhases } from './instancePhases';
 import { isDevelopWindowOpen } from './isDevelopWindowOpen';
+import { canEditProposalContent } from './proposalAuth';
 import type {
   CheckpointVersion,
   ProposalDataInput,
@@ -292,26 +293,29 @@ export async function assertProposalUpdateAccess({
     throw new UnauthorizedError("You don't have access to do this");
   }
 
-  const instanceRoles = await getProfileAccessRoles({
-    user: { id: user.id },
-    profileId: processInstance.profileId,
-  });
-
   if (data.status || data.visibility) {
+    const instanceRoles = await getProfileAccessRoles({
+      user: { id: user.id },
+      profileId: processInstance.profileId,
+    });
     if (!checkPermission({ decisions: permission.ADMIN }, instanceRoles)) {
       throw new UnauthorizedError("You don't have access to do this");
     }
-    return;
+
+    // A mixed payload is also a content write, so it falls through to the
+    // content gate instead of riding the admin branch.
+    const { status, visibility, ...contentFields } = data;
+    if (!Object.values(contentFields).some((value) => value !== undefined)) {
+      return;
+    }
   }
 
-  const proposalRoles = await getProfileAccessRoles({
-    user: { id: user.id },
-    profileId: proposal.profileId,
-  });
-
   if (
-    !checkPermission({ profile: permission.UPDATE }, proposalRoles) &&
-    !checkPermission({ decisions: permission.UPDATE }, instanceRoles)
+    !(await canEditProposalContent({
+      user: { id: user.id },
+      proposal,
+      instance: processInstance,
+    }))
   ) {
     throw new UnauthorizedError("You don't have access to do this");
   }
@@ -326,6 +330,10 @@ export async function assertProposalUpdateAccess({
     return;
   }
 
+  const instanceRoles = await getProfileAccessRoles({
+    user: { id: user.id },
+    profileId: processInstance.profileId,
+  });
   const isInstanceAdmin = checkPermission(
     [{ profile: permission.ADMIN }, { decisions: permission.ADMIN }],
     instanceRoles,
