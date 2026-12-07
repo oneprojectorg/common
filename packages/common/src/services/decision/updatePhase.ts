@@ -20,6 +20,8 @@ import {
   readPhaseSettings,
 } from './phaseHelpers';
 import { writePhasesWithLock } from './phaseWrites';
+import { parseSchemaOptions } from './proposalDataSchema';
+import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
 import type { PhaseOverride } from './schemas/instanceData';
 import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
@@ -58,6 +60,15 @@ export const updatePhase = async ({
       ? undefined
       : assertSingleValidFormSchema(formSchemaUpdates);
   const patch = data === undefined ? undefined : toPhaseDataPatch(phaseData);
+
+  // A proposal links to its categories through taxonomy terms matched by
+  // label, so they exist before any participant can see the form.
+  await ensureProposalTaxonomyTerms(
+    parseSchemaOptions(formSchema?.schema.properties?.category).map((option) =>
+      String(option.value),
+    ),
+  );
+
   // Only when touched: converted legacy phases can hold settings with no schema.
   const touchesSettings =
     patch !== undefined &&
