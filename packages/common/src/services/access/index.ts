@@ -1,6 +1,6 @@
 import { cache, invalidate } from '@op/cache';
 import { db, eq } from '@op/db/client';
-import { organizations, users } from '@op/db/schema';
+import { EntityType, organizations, users } from '@op/db/schema';
 import { logger } from '@op/logging';
 import type {
   AccessGrant,
@@ -21,6 +21,7 @@ import {
   profileUserCacheKey,
   resolveAccessUserIds,
 } from './cacheKeys';
+import { getCurrentPhaseRoles } from './currentPhaseAccess';
 import { memoize } from './requestCache';
 import {
   getNormalizedDirectPermissions,
@@ -33,6 +34,7 @@ export type OrgUserWithNormalizedRoles = OrganizationUserBase & {
 };
 
 export type ProfileUserWithNormalizedRoles = ProfileUserBase & {
+  authUserId: string;
   roles: NormalizedRole[];
   grants: AccessGrant[];
   profile: ProfileMinimal;
@@ -238,6 +240,8 @@ export const getProfileAccessUser = memoize(
  * > 0` means "has at least one effective role", slightly tighter than the old
  * presence check, which also held for a row with zero effective roles.
  *
+ * A member of a decision also gets what its current phase grants them.
+ *
  * No org fallback — see {@link getProfileAccessRolesWithOrgFallback} for that.
  */
 export const getProfileAccessRoles = async ({
@@ -248,7 +252,24 @@ export const getProfileAccessRoles = async ({
   profileId: string;
 }): Promise<RoleOrGrant[]> => {
   const profileUser = await getProfileAccessUser({ user, profileId });
-  return profileUser ? getRolesAndGrants(profileUser) : [];
+  if (!profileUser) {
+    return [];
+  }
+  const rolesAndGrants = getRolesAndGrants(profileUser);
+
+  // Saves the query: only a decision has phases, and the public grant makes
+  // nobody a member.
+  if (
+    profileUser.profile.type !== EntityType.DECISION ||
+    profileUser.authUserId !== user?.id
+  ) {
+    return rolesAndGrants;
+  }
+
+  return [
+    ...rolesAndGrants,
+    ...(await getCurrentPhaseRoles({ user, profileId })),
+  ];
 };
 
 /**
@@ -553,6 +574,7 @@ export const invalidateProfileUserAccessCache = async ({
 };
 
 export * from './assertProfileTypeAccess';
+export * from './currentPhaseAccess';
 export * from './getRoles';
 export * from './permissions';
 export * from './requestCache';

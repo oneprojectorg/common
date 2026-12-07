@@ -1,8 +1,11 @@
+import { cache } from '@op/cache';
+import { profileUserCacheKey } from '@op/common';
 import { type PhaseRulesPreset, getPresetRules } from '@op/common/client';
 import { TestProfileUserDataManager } from '@op/common/testing';
 import { and, db, eq, isNull } from '@op/db/client';
 import { profileInvites } from '@op/db/schema';
 
+import { createAuthenticatedCaller } from '../supabase-utils';
 import { type OnTestFinished, setupPhase } from './phaseTestUtils';
 
 /** A draft decision with one phase of the given kind, and accounts to invite to it. */
@@ -133,6 +136,36 @@ export const loadPendingDecisionInvite = async (person: {
   }
   return invite;
 };
+
+/** Accepts the invite to the decision as the person, through the real procedure. */
+export const joinDecision = async ({
+  decisionProfileId,
+  email,
+}: {
+  decisionProfileId: string;
+  email: string;
+}) => {
+  const caller = await createAuthenticatedCaller(email);
+  const invite = await loadPendingDecisionInvite({ decisionProfileId, email });
+  await caller.profile.acceptInvite({ inviteId: invite.id });
+  return caller;
+};
+
+// The harness runs no Redis and the access reads skip the in-process layer: only this probe sees the entry.
+export const readCachedProfileAccess = ({
+  authUserId,
+  profileId,
+  fresh,
+}: {
+  authUserId: string;
+  profileId: string;
+  fresh: string;
+}) =>
+  cache({
+    type: 'profileUser',
+    params: profileUserCacheKey({ user: { id: authUserId }, profileId }),
+    fetch: async () => fresh,
+  });
 
 export const deletePendingDecisionInvites = async ({
   decisionProfileId,
