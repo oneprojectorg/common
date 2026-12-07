@@ -2229,7 +2229,7 @@
       "phaseSaving": "Mentés…",
       "phaseUnsavedChanges": "Nem mentett módosítások",
       "phaseFormIncomplete": "Nevezz el minden mezőt, és adj minden választéklistának két kitöltött lehetőséget",
-      "confirmFormChangeTitle": "Frissíti a szakasz űrlapját?",
+      "confirmFormChangeTitle": "Frissíti ennek a szakasznak az űrlapját?",
       "confirmFormChangeDescription": "Az ebben a szakaszban már elkezdett javaslatok a módosított űrlapot fogják használni.",
       "confirmFormChangeAction": "Űrlap frissítése",
       "fieldAddDescription": "Leírás hozzáadása",
