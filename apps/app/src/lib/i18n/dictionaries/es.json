@@ -2329,7 +2329,7 @@
       "rubricPreview": "Vista previa",
       "rubricPreviewTitle": "Vista previa del formulario de revisión",
       "rubricPreviewDescription": "Esto es lo que los revisores completan para cada propuesta. Nada de lo que escribas aquí se guarda.",
-      "rubricReuse": "Rúbrica de un proceso anterior",
+      "rubricReuse": "Formulario de revisión de otro proceso",
       "rubricReuseDescription": "Empieza con un formulario de revisión que creaste para otro proceso. Puedes cambiarlo después.",
       "rubricReuseLoadError": "No se pudieron cargar tus otros procesos. Inténtalo más tarde.",
       "rubricReuseEmpty": "Ninguno de los otros procesos que gestionas tiene aún un formulario de revisión.",

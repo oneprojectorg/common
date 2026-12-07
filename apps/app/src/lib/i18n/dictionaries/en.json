@@ -2329,7 +2329,7 @@
       "rubricPreview": "Preview",
       "rubricPreviewTitle": "Review form preview",
       "rubricPreviewDescription": "This is what reviewers fill in for each proposal. Nothing you enter here is saved.",
-      "rubricReuse": "Rubric from a previous process",
+      "rubricReuse": "Review form from another process",
       "rubricReuseDescription": "Start from a review form you built for another process. You can change it after.",
       "rubricReuseLoadError": "Couldn't load your other processes. Try again later.",
       "rubricReuseEmpty": "None of the other processes you manage has a review form yet.",
