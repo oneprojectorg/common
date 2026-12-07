@@ -415,6 +415,7 @@ vi.mock('@op/api/client', async () => {
                     name: query.accounts[email] ?? null,
                     profile: null,
                     status: 'invited',
+                    source: 'invited',
                     at: new Date().toISOString(),
                   };
                   hook.onSuccess(added);
@@ -456,16 +457,28 @@ vi.mock('@op/api/client', async () => {
                     return;
                   }
                   const current = readInvitees(input.phaseId).items;
+                  const listed = current.filter(
+                    (person) => person.source === 'invited',
+                  );
                   const missing = readInvitees(
                     input.sourcePhaseId,
                   ).items.filter(
                     (person) =>
-                      !current.some(
-                        (invitee) => invitee.email === person.email,
-                      ),
+                      person.source === 'invited' &&
+                      !listed.some((invitee) => invitee.email === person.email),
                   );
                   // The page writes nothing here: the list's channel reads it again.
-                  query.invitees[input.phaseId] = [...current, ...missing];
+                  query.invitees[input.phaseId] = [
+                    ...listed,
+                    ...missing,
+                    ...current.filter(
+                      (person) =>
+                        person.source === 'member' &&
+                        !missing.some(
+                          (invitee) => invitee.email === person.email,
+                        ),
+                    ),
+                  ];
                   server.changed();
                   callbacks.onSuccess({ addedCount: missing.length });
                 });
@@ -2578,8 +2591,18 @@ describe('ProcessAdminPhasePage people tab', () => {
     name,
     profile: null,
     status,
+    source: 'invited',
     at: new Date().toISOString(),
   });
+
+  /** Someone who is not on the list and may take part through what they hold on the decision. */
+  const member = (email: string, name: string | null = null): PhaseInvitee => ({
+    ...invitee(email, 'joined', name),
+    source: 'member',
+  });
+
+  const membersList = () =>
+    screen.queryByRole('list', { name: 'Can take part through their role' });
 
   /** Puts three people on a phase's list on the server. Takes the phase's row id. */
   const seedInvitees = (phaseRowId: string) => {
@@ -2789,6 +2812,129 @@ describe('ProcessAdminPhasePage people tab', () => {
     openPeople('Voters');
 
     expect(row(2).getByText('Added')).toBeTruthy();
+  });
+
+  it('lists the members who can take part through their role after the invitees, with no row menu', () => {
+    query.invitees['row-vote'] = [
+      invitee('alan@example.org', 'invited'),
+      member('ada@example.org', 'Ada Lovelace'),
+    ];
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    const members = membersList();
+    if (!members) {
+      throw new Error('No members list');
+    }
+    expect(
+      screen.getByRole('heading', { name: 'Can take part through their role' }),
+    ).toBeTruthy();
+    expect(row(0).getByText('alan@example.org')).toBeTruthy();
+    expect(row(1).getByText('Ada Lovelace')).toBeTruthy();
+    expect(within(members).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(members).getByText('Ada Lovelace')).toBeTruthy();
+    expect(within(members).queryByRole('button')).toBeNull();
+    expect(within(members).queryByText('Joined')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Actions for alan@example.org' }),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', { name: /^Actions for/ }),
+    ).toHaveLength(1);
+  });
+
+  it('shows no members heading when nobody takes part through their role', () => {
+    seedInvitees('row-vote');
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(membersList()).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+  });
+
+  it('counts the invitees and the members on the tab', () => {
+    query.invitees['row-vote'] = [
+      invitee('alan@example.org', 'invited'),
+      member('ada@example.org', 'Ada Lovelace'),
+      member('grace@example.org'),
+    ];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+  });
+
+  it('shows the members and keeps the add action when nobody is on the list', () => {
+    query.invitees['row-vote'] = [member('ada@example.org', 'Ada Lovelace')];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(within(peopleTab('Voters')).getByText('1 person')).toBeTruthy();
+    expect(screen.queryByText('No one added yet')).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(membersList()?.textContent).toContain('Ada Lovelace');
+    expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
+  });
+
+  it('moves a member who is added to the invite list, ahead of the other members', async () => {
+    query.invitees['row-vote'] = [
+      invitee('alan@example.org', 'invited'),
+      member('ada@example.org', 'Ada Lovelace'),
+      member('grace@example.org'),
+    ];
+    query.accounts = { 'ada@example.org': 'Ada Lovelace' };
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.type(personPicker(), 'ada@example.org');
+    fireEvent.click(
+      await screen.findByRole('option', { name: 'Invite ada@example.org' }),
+    );
+    await settleWrites();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+
+    expect(query.invitees['row-vote']).toMatchObject([
+      { email: 'alan@example.org', source: 'invited' },
+      { email: 'ada@example.org', source: 'invited' },
+      { email: 'grace@example.org', source: 'member' },
+    ]);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(row(1).getByText('Ada Lovelace')).toBeTruthy();
+    expect(row(1).getByText('Added')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Actions for Ada Lovelace' }),
+    ).toBeTruthy();
+    expect(membersList()?.textContent).not.toContain('Ada Lovelace');
+    expect(membersList()?.textContent).toContain('grace@example.org');
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+  });
+
+  it('keeps a member listed when an invitee is removed', async () => {
+    query.invitees['row-vote'] = [
+      invitee('alan@example.org', 'invited'),
+      member('ada@example.org', 'Ada Lovelace'),
+    ];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions for alan@example.org' }),
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+    await settleWrites();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(membersList()?.textContent).toContain('Ada Lovelace');
+    expect(screen.queryByText('No one added yet')).toBeNull();
   });
 
   it('keeps the page and drops the count when the list does not load', () => {
@@ -3531,6 +3677,43 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getByText('No one added yet')).toBeTruthy();
     expect(source().getAttribute('aria-disabled')).not.toBe('true');
     expect(document.activeElement).toBe(source());
+  });
+
+  it('counts only the invite list of a phase to copy from, not its members', () => {
+    query.invitees['row-review'] = [
+      invitee('alan@example.org', 'invited'),
+      member('ada@example.org', 'Ada Lovelace'),
+      member('grace@example.org'),
+    ];
+    query.phases = [inviteOnlyReview, inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy from another phase' }),
+    );
+    const source = within(screen.getByRole('dialog')).getByRole('button', {
+      name: /Review/,
+    });
+
+    expect(within(source).getByText('1 person')).toBeTruthy();
+  });
+
+  it('offers nothing to copy from a phase that has members and nobody on its list', () => {
+    query.invitees['row-review'] = [member('ada@example.org', 'Ada Lovelace')];
+    query.phases = [inviteOnlyReview, inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy from another phase' }),
+    );
+    const source = within(screen.getByRole('dialog')).getByRole('button', {
+      name: /Review/,
+    });
+
+    expect(within(source).getByText('0 people')).toBeTruthy();
+    expect(source.hasAttribute('disabled')).toBe(true);
   });
 
   it('offers no copy from a phase that is not invite only', () => {

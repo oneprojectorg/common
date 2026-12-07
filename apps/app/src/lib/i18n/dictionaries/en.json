@@ -2280,6 +2280,7 @@
       "phaseNoInviteesDescription": "Only the people you invite can take part in this phase.",
       "phaseNoInviteesDraft": "No one added yet",
       "phaseNoInviteesDraftDescription": "Only the people you add can take part in this phase.",
+      "phaseMembersHeading": "Can take part through their role",
       "phaseInvitePeopleAction": "Invite people",
       "phaseAddPeopleAction": "Add people",
       "phaseInviteDialogDescription": "Each person you pick goes on this phase’s list.",

@@ -4,7 +4,7 @@ import { trpc } from '@op/api/client';
 import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
-import { type ReactNode, createElement, useState } from 'react';
+import { type ReactNode, createElement, useMemo, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -57,16 +57,25 @@ export function usePhaseInviteOnly({
 /** Suspends on the list. `phaseId` is the phase's row id. */
 export function usePhaseInvitees(phaseId: string) {
   const t = useTranslations('decisions.processAdmin');
-  const invitees = usePhaseInviteeList(phaseId);
+  const people = usePhaseInviteeList(phaseId);
+  const invitees = useMemo(() => people.filter(isOnInviteList), [people]);
   const setInvitees = useSetPhaseInvitees(phaseId);
 
   const add = trpc.decision.addPhaseInvitee.useMutation({
     // Shown before the channel refresh lands, so the picker stops offering the address at once.
     onSuccess: (added) =>
-      setInvitees((current) => [
-        ...current.filter((invitee) => invitee.email !== added.email),
-        added,
-      ]),
+      setInvitees((current) => {
+        const email = added.email.toLowerCase();
+        // The list names a person once: an invitee takes the place of their member row.
+        const others = current.filter(
+          (person) => person.email.toLowerCase() !== email,
+        );
+        return [
+          ...others.filter(isOnInviteList),
+          added,
+          ...others.filter((person) => !isOnInviteList(person)),
+        ];
+      }),
     onError: (error) => {
       logger.error('Phase invitee add failed', { error });
     },
@@ -79,6 +88,7 @@ export function usePhaseInvitees(phaseId: string) {
   });
 
   return {
+    /** The people on the invite list, without the members who take part through their role. */
     invitees,
     /**
      * Rejects with the server's error. The caller shows the failure while `isStatusShown` answers
@@ -140,7 +150,9 @@ export function usePhaseInviteeWrites({
     onSuccess: () => {
       // Gone before the channel refresh lands, so focus can move off the row at once.
       setInvitees((current) =>
-        current.filter((invitee) => invitee.email !== email),
+        current.filter(
+          (person) => !isOnInviteList(person) || person.email !== email,
+        ),
       );
       onRemoved();
     },
@@ -166,7 +178,7 @@ export function usePhaseInviteeWrites({
   };
 }
 
-/** Suspends on the list. `phaseId` is the phase's row id. */
+/** Suspends on the list: the invitees, then the members who take part through their role. `phaseId` is the phase's row id. */
 export function usePhaseInviteeList(phaseId: string): PhaseInvitee[] {
   const [{ items }] = trpc.decision.listPhaseInvitees.useSuspenseQuery({
     phaseId,
@@ -175,14 +187,17 @@ export function usePhaseInviteeList(phaseId: string): PhaseInvitee[] {
   return items;
 }
 
-/** Takes phase row ids. */
+/** How many people are on each phase's invite list. Takes phase row ids. */
 export function usePhaseInviteeCounts(phaseIds: string[]): number[] {
   const [lists] = trpc.useSuspenseQueries((queries) =>
     phaseIds.map((phaseId) => queries.decision.listPhaseInvitees({ phaseId })),
   );
 
-  return lists.map((list) => list.items.length);
+  return lists.map((list) => list.items.filter(isOnInviteList).length);
 }
+
+export const isOnInviteList = (person: PhaseInvitee) =>
+  person.source === 'invited';
 
 function useSetPhaseInvitees(phaseId: string) {
   const utils = trpc.useUtils();

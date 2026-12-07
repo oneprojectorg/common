@@ -2280,6 +2280,7 @@
       "phaseNoInviteesDescription": "Somente as pessoas que você convidar podem participar desta fase.",
       "phaseNoInviteesDraft": "Ninguém adicionado ainda",
       "phaseNoInviteesDraftDescription": "Somente as pessoas que você adicionar podem participar desta fase.",
+      "phaseMembersHeading": "Podem participar por causa da função que têm",
       "phaseInvitePeopleAction": "Convidar pessoas",
       "phaseAddPeopleAction": "Adicionar pessoas",
       "phaseInviteDialogDescription": "Cada pessoa escolhida entra na lista desta fase.",
