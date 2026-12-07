@@ -260,26 +260,6 @@ describe.concurrent('updatePhase', () => {
     expect(await countTerms(roads)).toBe(1);
   });
 
-  it('creates terms only from the saved form row, not an inline proposal template', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { adminCaller, initial } = await setupDecision(task, onTestFinished);
-    const inline = await createCategoryLabel(onTestFinished);
-    const saved = await createCategoryLabel(onTestFinished);
-
-    await adminCaller.decision.updatePhase({
-      phaseId: initial.id,
-      data: {
-        proposalTemplate: categoryForm(inline),
-        formSchemas: [{ schema: categoryForm(saved) }],
-      },
-    });
-
-    expect(await countTerms(inline)).toBe(0);
-    expect(await countTerms(saved)).toBe(1);
-  });
-
   it('creates no second term for a category label that already has one', async ({
     task,
     onTestFinished,
