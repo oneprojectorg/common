@@ -20,6 +20,7 @@ import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { CharacterCounter } from '../../collaboration/CharacterCounter';
 import { getFieldLabelKey } from '../ProcessBuilder/stepContent/template/fieldRegistry';
 import type { FieldType, FieldView } from '../proposalTemplate';
 
@@ -116,13 +117,15 @@ export function AdminFieldBasics({
               value={field.description ?? ''}
               maxLength={DESCRIPTION_MAX_LENGTH}
               dir="auto"
+              aria-describedby={`${id}-description-count`}
               onChange={(event) => onDescriptionChange(event.target.value)}
             />
             <InputGroupAddon align="inline-end">
-              {t('decisions.processBuilder.characterCount', {
-                count: field.description?.length ?? 0,
-                max: DESCRIPTION_MAX_LENGTH,
-              })}
+              <CharacterCounter
+                id={`${id}-description-count`}
+                count={field.description?.length ?? 0}
+                max={DESCRIPTION_MAX_LENGTH}
+              />
             </InputGroupAddon>
           </InputGroup>
         </Field>
