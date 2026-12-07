@@ -781,7 +781,9 @@ export function enableOverallRecommendation(
       title: label,
     })),
   };
-  let updated = addProperty(template, OVERALL_RECOMMENDATION_KEY, schema);
+  // A partial order would put the appended recommendation before every unlisted field.
+  const ordered = reorderProperties(template, getCriterionOrder(template));
+  let updated = addProperty(ordered, OVERALL_RECOMMENDATION_KEY, schema);
   updated = setPropertyRequired(updated, OVERALL_RECOMMENDATION_KEY, true);
   return updated;
 }
