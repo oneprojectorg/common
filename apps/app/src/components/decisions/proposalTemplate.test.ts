@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type ProposalTemplateSchema,
+  BUDGET_FIELD_KEY,
   LOCATION_FIELD_KEY,
   addField,
   changeFieldType,
@@ -134,6 +135,13 @@ describe('getFieldIdForType', () => {
 
     expect(id).not.toBe(LOCATION_FIELD_KEY);
     expect(id).toHaveLength(8);
+  });
+
+  it('gives the budget a fresh key when it stops being an amount', () => {
+    expect(getFieldIdForType(BUDGET_FIELD_KEY, 'short_text')).not.toBe(
+      BUDGET_FIELD_KEY,
+    );
+    expect(getFieldIdForType(BUDGET_FIELD_KEY, 'money')).toBe(BUDGET_FIELD_KEY);
   });
 
   it('keeps any other field’s key', () => {

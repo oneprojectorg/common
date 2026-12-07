@@ -1009,6 +1009,7 @@
       "requiredLabel": "Obligatoire",
       "confidentialLabel": "Confidentiel",
       "confidentialDescription": "Bientôt : seuls les administrateurs du processus et les évaluateurs verront les réponses",
+      "budgetFieldDescription": "Les totaux, le tri et le coût des votes utilisent ce montant. Un formulaire a un seul champ de budget.",
       "criterionScoringQuestion": "Comment les évaluateurs doivent-ils noter ceci ?",
       "maxPointsLabel": "Points maximum",
       "minimumIsTwoError": "Le minimum est 2",

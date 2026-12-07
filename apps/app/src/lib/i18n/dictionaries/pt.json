@@ -1009,6 +1009,7 @@
       "requiredLabel": "Obrigatório",
       "confidentialLabel": "Confidencial",
       "confidentialDescription": "Em breve: só os administradores do processo e os avaliadores verão as respostas",
+      "budgetFieldDescription": "Os totais, a ordenação e os custos de votação usam este valor. Um formulário tem um único campo de orçamento.",
       "criterionScoringQuestion": "Como os avaliadores devem pontuar isto?",
       "maxPointsLabel": "Pontos máximos",
       "minimumIsTwoError": "O mínimo é 2",
