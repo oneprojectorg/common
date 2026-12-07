@@ -10,6 +10,7 @@ import {
 import type { User } from '@op/supabase/lib';
 
 import { ConflictError, NotFoundError, ValidationError } from '../../utils';
+import { assertVoterCostField } from './assertVoterCostField';
 import { insertFormSchema } from './phaseFormSchemas';
 import {
   type PhaseData,
@@ -18,10 +19,13 @@ import {
   assertPhaseSettings,
   getPhaseAsDecisionAdmin,
   readPhaseSettings,
+  toInstanceDataPhase,
+  toPhaseRowData,
 } from './phaseHelpers';
 import { writePhasesWithLock } from './phaseWrites';
 import { parseSchemaOptions } from './proposalDataSchema';
 import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
+import { readProposalTemplate } from './resolveProposalTemplate';
 import type { PhaseOverride } from './schemas/instanceData';
 import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
 import type { PhaseRulesPatch } from './schemas/types';
@@ -150,6 +154,18 @@ export const updatePhase = async ({
         });
       }
 
+      if (patch?.set.rules?.voting?.voterBudget !== undefined) {
+        await assertPhaseVoterCostField({
+          tx,
+          processInstanceId,
+          phases: stored.phases.map((row) =>
+            row.id === phaseId
+              ? { ...row, data: toPhaseRowData(phase.data) }
+              : row,
+          ),
+        });
+      }
+
       return { phase, profile };
     },
   });
@@ -178,6 +194,33 @@ const toPhaseDataPatch = (
   assertPhaseSchemasCompile(set);
 
   return { set, clear };
+};
+
+const assertPhaseVoterCostField = async ({
+  tx,
+  processInstanceId,
+  phases,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  phases: ProcessPhaseWithProfile[];
+}): Promise<void> => {
+  const instance = await tx.query.processInstances.findFirst({
+    where: { id: processInstanceId },
+    columns: { instanceData: true, processId: true },
+  });
+  if (!instance) {
+    throw new NotFoundError('Process instance', processInstanceId);
+  }
+
+  await assertVoterCostField({
+    instanceData: {
+      proposalTemplate:
+        readProposalTemplate(instance.instanceData) ?? undefined,
+      phases: phases.map(toInstanceDataPhase),
+    },
+    processId: instance.processId,
+  });
 };
 
 const assertSingleValidFormSchema = (

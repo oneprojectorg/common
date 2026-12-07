@@ -918,6 +918,102 @@ describe.concurrent('updatePhase', () => {
     });
   });
 
+  describe('voter budget', () => {
+    const setupVotingPhase = async (
+      task: { id: string },
+      onTestFinished: Parameters<typeof setupPhase>[1],
+      proposalTemplate: ProposalTemplateSchema,
+    ) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const setup = await testData.createDecisionSetup({
+        instanceCount: 1,
+        grantAccess: true,
+        proposalTemplate,
+      });
+      const [phase] = await loadPhaseRows(setup.instance.instance.id);
+      if (!phase) {
+        throw new Error('The fixture minted no phase rows');
+      }
+
+      return {
+        phase,
+        instanceId: setup.instance.instance.id,
+        adminCaller: await createAuthenticatedCaller(setup.userEmail),
+      };
+    };
+
+    it('saves a voter budget the proposal template prices', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { phase, adminCaller } = await setupVotingPhase(
+        task,
+        onTestFinished,
+        {
+          type: 'object',
+          properties: {
+            title: { type: 'string' },
+            budget: { type: 'object', 'x-format': 'money' },
+          },
+        },
+      );
+
+      const result = await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { rules: { voting: { submit: true, voterBudget: 5000 } } },
+      });
+
+      expect(result.data.rules?.voting).toEqual({
+        submit: true,
+        voterBudget: 5000,
+      });
+    });
+
+    it('refuses a voter budget no priced budget field backs and stores nothing', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { phase, instanceId, adminCaller } = await setupVotingPhase(
+        task,
+        onTestFinished,
+        { type: 'object', properties: { title: { type: 'string' } } },
+      );
+
+      await expect(
+        adminCaller.decision.updatePhase({
+          phaseId: phase.id,
+          data: { rules: { voting: { submit: true, voterBudget: 5000 } } },
+        }),
+      ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+
+      const stored = (await loadPhaseRows(instanceId)).find(
+        ({ id }) => id === phase.id,
+      );
+      expect(stored?.data.rules).toEqual(phase.data.rules);
+    });
+
+    it('saves voting rules without a budget on a template with no budget field', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { phase, adminCaller } = await setupVotingPhase(
+        task,
+        onTestFinished,
+        { type: 'object', properties: { title: { type: 'string' } } },
+      );
+
+      const result = await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { rules: { voting: { submit: true, maxVotesPerMember: 3 } } },
+      });
+
+      expect(result.data.rules?.voting).toEqual({
+        submit: true,
+        maxVotesPerMember: 3,
+      });
+    });
+  });
+
   it('requires authentication', async () => {
     const caller = await createUnauthenticatedCaller();
 
