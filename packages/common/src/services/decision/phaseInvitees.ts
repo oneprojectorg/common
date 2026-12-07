@@ -24,8 +24,10 @@ import type { User } from '@op/supabase/lib';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { excludeGlobalUsers } from '../../utils';
+import { invalidateProfileUserAccessCache } from '../access';
 import type { ProfileUserPermissions } from '../access/schemas/profileUserPermissions';
 import { grantInviteAccess } from '../profile/grantInviteAccess';
+import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import { getPhaseAsDecisionAdmin } from './phaseHelpers';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
 import { getPhaseInviteePermissions } from './utils/phaseInviteePermissions';
@@ -402,4 +404,36 @@ export const readPhaseInvitees = async ({
   return invitees
     .sort((first, second) => first.addedAt.localeCompare(second.addedAt))
     .map(({ addedAt: _, ...invitee }) => invitee);
+};
+
+/**
+ * Drops the cached access of these invitees and has their review assignments
+ * refreshed. Call it after the commit.
+ */
+export const emitPhaseInviteesChanged = async ({
+  decisionProfileId,
+  phaseProfileId,
+  authUserIds,
+}: {
+  decisionProfileId: string;
+  phaseProfileId: string;
+  authUserIds: string[];
+}): Promise<void> => {
+  await Promise.all(
+    authUserIds.map((authUserId) =>
+      invalidateProfileUserAccessCache({
+        authUserId,
+        profileId: phaseProfileId,
+      }),
+    ),
+  );
+
+  for (const authUserId of new Set(authUserIds)) {
+    emitDecisionMemberRolesChanged({
+      decisionProfileId,
+      authUserId,
+      addedRoleIds: [],
+      removedRoleIds: [],
+    });
+  }
 };

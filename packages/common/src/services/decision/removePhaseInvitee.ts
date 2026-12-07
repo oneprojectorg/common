@@ -3,8 +3,11 @@ import { profileInvites, profileUsers, users } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import { NotFoundError } from '../../utils';
-import { invalidateProfileUserAccessCache } from '../access';
-import { assertPhaseInviteeAdmin, lockPhaseInvitees } from './phaseInvitees';
+import {
+  assertPhaseInviteeAdmin,
+  emitPhaseInviteesChanged,
+  lockPhaseInvitees,
+} from './phaseInvitees';
 
 export const removePhaseInvitee = async ({
   user,
@@ -14,8 +17,9 @@ export const removePhaseInvitee = async ({
   user: User;
   phaseId: string;
   email: string;
-}): Promise<{ phaseProfileId: string }> => {
-  const { phaseProfileId } = await assertPhaseInviteeAdmin({ user, phaseId });
+}): Promise<{ phaseProfileId: string; processInstanceId: string }> => {
+  const { phaseProfileId, decisionProfileId, processInstanceId } =
+    await assertPhaseInviteeAdmin({ user, phaseId });
   const normalizedEmail = email.toLowerCase();
 
   // The decision membership and any pending decision invite stay.
@@ -57,14 +61,11 @@ export const removePhaseInvitee = async ({
     throw new NotFoundError('Phase invitee');
   }
 
-  await Promise.all(
-    removedMembers.map(({ authUserId }) =>
-      invalidateProfileUserAccessCache({
-        authUserId,
-        profileId: phaseProfileId,
-      }),
-    ),
-  );
+  await emitPhaseInviteesChanged({
+    decisionProfileId,
+    phaseProfileId,
+    authUserIds: removedMembers.map(({ authUserId }) => authUserId),
+  });
 
-  return { phaseProfileId };
+  return { phaseProfileId, processInstanceId };
 };

@@ -53,6 +53,7 @@ describe.concurrent('copyPhaseInvitees', () => {
     expect(mutationChannels).toEqual([
       Channels.profileMembers(target.profileId),
       Channels.profileMembers(decisionProfileId),
+      Channels.decisionInstance(target.processInstanceId),
     ]);
     expect(
       await loadMemberGrants({
@@ -197,6 +198,7 @@ describe.concurrent('copyPhaseInvitees', () => {
     expect(mutationChannels).toEqual([
       Channels.profileMembers(target.profileId),
       Channels.profileMembers(decisionProfileId),
+      Channels.decisionInstance(target.processInstanceId),
     ]);
   });
 
