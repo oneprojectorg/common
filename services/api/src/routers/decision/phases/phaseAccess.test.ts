@@ -11,9 +11,11 @@ import {
   decisionsVoteSubmissions,
   profileUserPermissionsOnAccessZones,
 } from '@op/db/schema';
+import { event } from '@op/events';
 import { checkPermission, collapseRoles, permission } from 'access-zones';
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { isDeepStrictEqual } from 'node:util';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   joinDecision,
@@ -139,6 +141,39 @@ describe.concurrent('access of a phase invitee', () => {
     // The invite list of the voting phase still counts on the results phase.
     expect(await loadTurnout()).toEqual(whileVoting);
   });
+
+  // Counts calls on the global event.send mock, which a sibling's beforeEach clears.
+  it(
+    'has the review assignments of a person refreshed when they are added to a phase',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const { phase, adminCaller, decisionProfileId, createAccount } =
+        await setupInviteePhase(task, onTestFinished, 'review');
+      const account = await createAccount();
+      const countRefreshes = () =>
+        vi.mocked(event.send).mock.calls.filter(([sent]) =>
+          isDeepStrictEqual(sent, {
+            name: 'decision/member-roles-changed',
+            data: {
+              decisionProfileId,
+              authUserId: account.authUserId,
+              addedRoleIds: [],
+              removedRoleIds: [],
+            },
+          }),
+        ).length;
+      const refreshesBefore = countRefreshes();
+
+      await adminCaller.decision.addPhaseInvitee({
+        phaseId: phase.id,
+        email: account.email,
+      });
+
+      await vi.waitFor(() =>
+        expect(countRefreshes()).toBe(refreshesBefore + 1),
+      );
+    },
+  );
 
   it('keeps what an invitee holds when the rules of the phase change', async ({
     task,
