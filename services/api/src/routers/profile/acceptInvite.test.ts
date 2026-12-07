@@ -12,6 +12,7 @@ import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  createAuthenticatedCaller,
   createIsolatedSession,
   createTestContextWithSession,
 } from '../../test/supabase-utils';
@@ -691,4 +692,139 @@ describe('profile.acceptInvite role invites', () => {
       ]);
     },
   );
+});
+
+describe.concurrent('profile.acceptInvite accepts at once', () => {
+  const createCaller = createCallerFactory(profileRouter);
+
+  it('accepts a role invite once when two accepts arrive at once', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { profile, adminUser } = await testData.createProfile({
+      users: { admin: 1 },
+    });
+    const invitee = await testData.createStandaloneUser();
+    testData.trackProfileInvite(invitee.email, profile.id);
+    const [invite] = await db
+      .insert(profileInvites)
+      .values({
+        email: invitee.email,
+        profileId: profile.id,
+        profileEntityType: EntityType.ORG,
+        accessRoleId: ROLES.MEMBER.id,
+        invitedBy: adminUser.userProfileId,
+      })
+      .returning();
+    if (!invite) {
+      throw new Error('Failed to create invite');
+    }
+
+    const { session } = await createIsolatedSession(invitee.email);
+    const caller = createCaller(await createTestContextWithSession(session));
+    const results = await Promise.allSettled([
+      caller.acceptInvite({ inviteId: invite.id }),
+      caller.acceptInvite({ inviteId: invite.id }),
+    ]);
+
+    const memberships = await db.query.profileUsers.findMany({
+      where: { profileId: profile.id, authUserId: invitee.authUserId },
+      with: { roles: true },
+    });
+    expect(memberships).toHaveLength(1);
+    expect(
+      memberships.flatMap((membership) =>
+        membership.roles.map((role) => role.accessRoleId),
+      ),
+    ).toEqual([ROLES.MEMBER.id]);
+    expect(results.map((result) => result.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    expect(
+      results.find((result) => result.status === 'rejected'),
+    ).toMatchObject({ reason: { cause: { name: 'ConflictError' } } });
+  });
+
+  it('adds one decision membership when a proposal invite and a decision invite are accepted at once', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const decisionData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await decisionData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const decisionProfileId = setup.instance.profileId;
+    const proposal = await decisionData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: setup.instance.instance.id,
+      proposalData: { title: 'Test Proposal' },
+    });
+    const invitee = await testData.createStandaloneUser();
+    testData.trackProfileInvite(invitee.email, decisionProfileId);
+    testData.trackProfileInvite(invitee.email, proposal.profileId);
+    const [decisionInvite, proposalInvite] = await db
+      .insert(profileInvites)
+      .values([
+        {
+          email: invitee.email,
+          profileId: decisionProfileId,
+          profileEntityType: EntityType.DECISION,
+          accessRoleId: ROLES.ADMIN.id,
+          invitedBy: setup.organization.profileId,
+        },
+        {
+          email: invitee.email,
+          profileId: proposal.profileId,
+          profileEntityType: EntityType.PROPOSAL,
+          accessRoleId: ROLES.MEMBER.id,
+          invitedBy: setup.organization.profileId,
+        },
+      ])
+      .returning();
+    if (!decisionInvite || !proposalInvite) {
+      throw new Error('Failed to create invites');
+    }
+
+    const caller = await createAuthenticatedCaller(invitee.email);
+    const acceptProposalInvite = () =>
+      caller.decision.acceptProposalInvite({ profileId: proposal.profileId });
+    const acceptDecisionInvite = () =>
+      caller.profile.acceptInvite({ inviteId: decisionInvite.id });
+    const readMemberships = (profileId: string) =>
+      db.query.profileUsers.findMany({
+        where: { profileId, authUserId: invitee.authUserId },
+        with: { roles: true },
+      });
+
+    const [proposalResult, decisionResult] = await Promise.allSettled([
+      acceptProposalInvite(),
+      acceptDecisionInvite(),
+    ]);
+
+    const decisionMemberships = await readMemberships(decisionProfileId);
+    expect(decisionMemberships).toHaveLength(1);
+    expect(
+      decisionMemberships.flatMap((membership) =>
+        membership.roles.map((role) => role.accessRoleId),
+      ),
+    ).toEqual([ROLES.ADMIN.id]);
+
+    if (proposalResult.status === 'rejected') {
+      await acceptProposalInvite();
+    }
+    if (decisionResult.status === 'rejected') {
+      await acceptDecisionInvite();
+    }
+
+    expect(await readMemberships(decisionProfileId)).toHaveLength(1);
+    expect(await readMemberships(proposal.profileId)).toHaveLength(1);
+    const invites = await db.query.profileInvites.findMany({
+      where: { id: { in: [decisionInvite.id, proposalInvite.id] } },
+    });
+    expect(invites.map((invite) => invite.acceptedOn)).not.toContain(null);
+  });
 });
