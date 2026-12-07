@@ -6,9 +6,11 @@ import { NotFoundError, ValidationError } from '../../utils/error';
 import { invalidateProfileUserAccessCache } from '../access';
 import { assertProfileAdmin } from '../assert';
 import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionMemberRolesChanged';
+import { removeNonMemberFromDecisionPhases } from '../decision/phaseInvitees';
 
 /**
- * Remove a member from a profile
+ * Remove a member from a profile. A member removed from a decision also leaves
+ * every phase of it.
  */
 export const removeProfileUser = async ({
   profileUserId,
@@ -37,17 +39,43 @@ export const removeProfileUser = async ({
     throw new ValidationError('Cannot remove the owner of a profile');
   }
 
-  // Delete the profile user (this cascades to profileUserToAccessRoles)
-  const [deletedUser] = await db
-    .delete(profileUsers)
-    .where(eq(profileUsers.id, profileUserId))
-    .returning();
+  const isDecision = targetProfileUser.profile.type === EntityType.DECISION;
 
-  if (!deletedUser) {
-    throw new NotFoundError('Profile user', profileUserId);
-  }
+  const { deletedUser, removedFromProfileIds } = await db.transaction(
+    async (tx) => {
+      // Delete the profile user (this cascades to profileUserToAccessRoles)
+      const [deletedUser] = await tx
+        .delete(profileUsers)
+        .where(eq(profileUsers.id, profileUserId))
+        .returning();
 
-  if (targetProfileUser.profile.type === EntityType.DECISION) {
+      if (!deletedUser) {
+        throw new NotFoundError('Profile user', profileUserId);
+      }
+      if (!isDecision) {
+        return { deletedUser, removedFromProfileIds: [] };
+      }
+
+      // profile_users.email is a copy that is never synced.
+      const account = await tx.query.users.findFirst({
+        where: { authUserId: deletedUser.authUserId },
+        columns: { email: true },
+      });
+
+      // Phase rows left behind would give the bits back on a later rejoin.
+      return {
+        deletedUser,
+        removedFromProfileIds: await removeNonMemberFromDecisionPhases({
+          tx,
+          decisionProfileId: deletedUser.profileId,
+          authUserId: deletedUser.authUserId,
+          email: account?.email ?? deletedUser.email,
+        }),
+      };
+    },
+  );
+
+  if (isDecision) {
     emitDecisionMemberRolesChanged({
       decisionProfileId: deletedUser.profileId,
       authUserId: deletedUser.authUserId,
@@ -56,10 +84,14 @@ export const removeProfileUser = async ({
     });
   }
 
-  await invalidateProfileUserAccessCache({
-    authUserId: deletedUser.authUserId,
-    profileId: deletedUser.profileId,
-  });
+  await Promise.all(
+    [deletedUser.profileId, ...removedFromProfileIds].map((profileId) =>
+      invalidateProfileUserAccessCache({
+        authUserId: deletedUser.authUserId,
+        profileId,
+      }),
+    ),
+  );
 
-  return deletedUser;
+  return { ...deletedUser, removedFromProfileIds };
 };

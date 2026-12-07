@@ -30,7 +30,7 @@ type ClearablePhaseField = 'headline' | 'rubricTemplate';
 
 // `null` on a clearable field deletes the stored key.
 export type PhaseDataUpdate = Omit<PhaseOverride, 'phaseId' | 'name'> &
-  Pick<PhaseData, 'settingsSchema' | 'selectionPipeline'> & {
+  Pick<PhaseData, 'settingsSchema' | 'selectionPipeline' | 'inviteOnly'> & {
     formSchemas?: PhaseFormSchemaInput[];
   };
 

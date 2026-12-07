@@ -234,16 +234,20 @@ export class TestProfileUserDataManager {
    * Creates an auth user without adding them to the profile.
    * Useful for testing addUser endpoint.
    */
+  /** An email no account uses yet. `createStandaloneUser` signs it up. */
+  reserveEmail(emailDomain: string = NETWORK_TEST_EMAIL_DOMAIN): string {
+    return this.generateEmail('Newcomer', emailDomain);
+  }
+
   async createStandaloneUser(
     emailDomain: string = NETWORK_TEST_EMAIL_DOMAIN,
+    email: string = this.generateEmail('Standalone', emailDomain),
   ): Promise<{
     authUserId: string;
     email: string;
     userProfileId: string;
   }> {
     this.ensureCleanupRegistered();
-
-    const email = this.generateEmail('Standalone', emailDomain);
 
     const authUser = await createTestUser(email).then((res) => res.user);
 

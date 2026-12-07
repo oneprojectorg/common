@@ -10,6 +10,8 @@ import {
 } from '../../utils/error';
 import { invalidateProfileUserAccessCache } from '../access';
 import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionMemberRolesChanged';
+import { acceptPhaseInvites } from '../decision/phaseInvitees';
+import { claimPendingInvites } from './claimPendingInvites';
 import { grantInviteAccess } from './grantInviteAccess';
 
 /**
@@ -33,7 +35,9 @@ export const acceptProfileInvite = async ({
     },
   });
 
-  if (!invite) {
+  // A phase invite holds a place on a phase. It is accepted with the invite to
+  // the decision, never on its own.
+  if (!invite || invite.profileEntityType === EntityType.PHASE) {
     throw new NotFoundError('Profile invite', inviteId);
   }
 
@@ -65,16 +69,35 @@ export const acceptProfileInvite = async ({
     // existing membership is returned. The invite's role is not applied
     // — the membership already exists, and inviting an existing member
     // is blocked when the invite is created.
-    await db
-      .update(profileInvites)
-      .set({ acceptedOn })
-      .where(eq(profileInvites.id, inviteId));
+    const phaseProfileIds = await db.transaction(async (tx) => {
+      await tx
+        .update(profileInvites)
+        .set({ acceptedOn })
+        .where(eq(profileInvites.id, inviteId));
+
+      return invite.profile.type === EntityType.DECISION
+        ? acceptPhaseInvites({
+            tx,
+            decisionProfileId: invite.profileId,
+            authUserId: user.id,
+            email: invite.email,
+            acceptedOn,
+          })
+        : [];
+    });
+    await Promise.all(
+      phaseProfileIds.map((profileId) =>
+        invalidateProfileUserAccessCache({ authUserId: user.id, profileId }),
+      ),
+    );
 
     return { profileUser: existingMembership };
   }
 
-  // 4. Transaction: create profileUser, assign the grant, mark accepted
+  // 4. Transaction: claim the invite, create profileUser, assign the grant
   const result = await db.transaction(async (tx) => {
+    await claimPendingInvites({ tx, inviteIds: [inviteId], acceptedOn });
+
     const [profileUser] = await tx
       .insert(profileUsers)
       .values({
@@ -89,24 +112,30 @@ export const acceptProfileInvite = async ({
       throw new CommonError('Failed to create profile user');
     }
 
-    await Promise.all([
-      grantInviteAccess({ tx, profileUserId: profileUser.id, invite }),
-      tx
-        .update(profileInvites)
-        .set({ acceptedOn })
-        .where(eq(profileInvites.id, inviteId)),
-    ]);
+    await grantInviteAccess({ tx, profileUserId: profileUser.id, invite });
 
-    return profileUser;
+    const phaseProfileIds =
+      invite.profile.type === EntityType.DECISION
+        ? await acceptPhaseInvites({
+            tx,
+            decisionProfileId: invite.profileId,
+            authUserId: user.id,
+            email: invite.email,
+            acceptedOn,
+          })
+        : [];
+
+    return { profileUser, phaseProfileIds };
   });
 
   // The invitee may already carry a cached (e.g. visitor) role set for this
   // profile from browsing it before accepting — drop it or the new grant
   // doesn't take effect until the cache TTL expires.
-  await invalidateProfileUserAccessCache({
-    authUserId: user.id,
-    profileId: invite.profileId,
-  });
+  await Promise.all(
+    [invite.profileId, ...result.phaseProfileIds].map((profileId) =>
+      invalidateProfileUserAccessCache({ authUserId: user.id, profileId }),
+    ),
+  );
 
   if (invite.profile.type === EntityType.DECISION) {
     emitDecisionMemberRolesChanged({
@@ -117,5 +146,5 @@ export const acceptProfileInvite = async ({
     });
   }
 
-  return { profileUser: result };
+  return { profileUser: result.profileUser };
 };

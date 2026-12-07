@@ -1,5 +1,10 @@
 import { and, count, countDistinct, db, inArray, ne } from '@op/db/client';
-import { ProcessStatus, ProposalStatus, proposals } from '@op/db/schema';
+import {
+  EntityType,
+  ProcessStatus,
+  ProposalStatus,
+  proposals,
+} from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 /**
@@ -24,7 +29,12 @@ export const listUserInvites = async ({
       email: { ilike: user.email },
       ...(pending === true && { acceptedOn: { isNull: true } }),
       ...(pending === false && { acceptedOn: { isNotNull: true } }),
-      ...(entityType && { profileEntityType: entityType }),
+      // A phase invite holds a place on a phase; the person accepts the
+      // decision's invite, never this one.
+      profileEntityType: {
+        ne: EntityType.PHASE,
+        ...(entityType !== undefined && { eq: entityType }),
+      },
       // Draft processes hide their invites until publish. notifiedAt only
       // ever reveals an invite (decisions admins are emailed during draft) —
       // it never hides one, so a failed send cannot suppress a released one.

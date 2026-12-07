@@ -122,6 +122,53 @@ describe.concurrent('updatePhase', () => {
     });
   });
 
+  it('saves the invite-only flag on its own and returns it with the phases of the decision', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { description: 'Pitch an idea' },
+    });
+
+    const result = await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { inviteOnly: true },
+    });
+
+    expect(result.data).toMatchObject({
+      description: 'Pitch an idea',
+      inviteOnly: true,
+    });
+
+    const instance = await db.query.processInstances.findFirst({
+      where: { id: phase.processInstanceId },
+      columns: {},
+      with: { profile: { columns: { slug: true } } },
+    });
+    const slug = instance?.profile?.slug;
+    if (!slug) {
+      throw new Error('Fixture decision has no profile');
+    }
+    const readPhase = async () =>
+      (
+        await adminCaller.decision.getDecisionBySlug({ slug })
+      ).processInstance.phases.find(({ id }) => id === phase.id);
+
+    expect(await readPhase()).toMatchObject({ inviteOnly: true });
+
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { inviteOnly: false },
+    });
+
+    expect(await readPhase()).toMatchObject({
+      description: 'Pitch an idea',
+      inviteOnly: false,
+    });
+  });
+
   it('clears a field set to null and keeps the rest', async ({
     task,
     onTestFinished,
