@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { profileUserPermissionsSchema } from './profileUserPermissions';
 
 // A Postgres `integer` holds the bitfield, so bit 31 cannot be stored.
-const MAX_BITFIELD = 0x7fff_ffff;
+const MAX_BITFIELD = 2 ** 31 - 1;
 
 // Zod drops a `__proto__` key from a record, so the schema never sees its value.
 const zoneName = fc

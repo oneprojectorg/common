@@ -195,7 +195,7 @@ describe('getNormalizedDirectPermissions', () => {
   // and a plain integer is almost never 0.
   const bitfield = fc.oneof(
     { weight: 1, arbitrary: fc.constant(0) },
-    { weight: 4, arbitrary: fc.integer({ min: 0, max: 0x7fff_ffff }) },
+    { weight: 4, arbitrary: fc.integer({ min: 0, max: 2 ** 31 - 1 }) },
   );
   const directRows = fc.array(
     fc.record({
