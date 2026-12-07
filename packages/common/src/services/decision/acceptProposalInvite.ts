@@ -92,9 +92,7 @@ export const acceptProposalInvite = async ({
 
   // Write all data
 
-  // A pending decision invite decides the decision-side grant: its role, or
-  // for a role-less invite its direct permissions. With no invite the new
-  // member gets the Member role.
+  // With no pending decision invite the new member gets the Member role.
   const decisionGrant = pendingDecisionInvite ?? {
     accessRoleId: memberRole.id,
     metadata: null,
@@ -191,7 +189,6 @@ export const acceptProposalInvite = async ({
     emitDecisionMemberRolesChanged({
       decisionProfileId: decisionProfileIdToAdd,
       authUserId: user.id,
-      // Empty for a role-less grant: the consumer re-derives from the database.
       addedRoleIds: decisionGrant.accessRoleId
         ? [decisionGrant.accessRoleId]
         : [],

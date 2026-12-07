@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assertProfile, assertProfileAccess } from '../assert';
 import { inviteUsersToProfile } from './inviteUsersToProfile';
 
-// The rows the global-sentinel read returns.
 const { globalUsers } = vi.hoisted(() => ({
   globalUsers: new Array<{ email: string | null }>(),
 }));
@@ -106,10 +105,6 @@ const STORED_INVITE: InviteRow = {
   email: 'invitee@example.test',
 };
 
-/**
- * A transaction client whose invite insert resolves `returning()` with
- * `returning`, and reports the inserted rows to `onValues`.
- */
 const inviteInsertTx = ({
   returning = async () => [STORED_INVITE],
   onValues,

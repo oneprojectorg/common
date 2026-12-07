@@ -12,10 +12,6 @@ import { getIndividualProfileId } from '../access';
 import { decisionPermission } from '../decision/permissions';
 import { createProfileInvites } from './inviteUsersToProfile';
 
-/**
- * A decision whose admin is the requester. `createInvitee` makes a standalone
- * user and tracks the invite it is about to receive for cleanup.
- */
 const setUpDecision = async ({
   taskId,
   onTestFinished,
@@ -108,8 +104,7 @@ describe.concurrent('createProfileInvites, for an invitation without a role', ()
     expect(invites).toHaveLength(0);
   });
 
-  // Asserts on the global event.send mock, so it must not run beside a test
-  // that sends.
+  // Asserts on the global event.send mock, so it must not run beside a sender.
   it.sequential('queues the invite during a draft unless it grants decisions admin', async ({
     task,
     onTestFinished,

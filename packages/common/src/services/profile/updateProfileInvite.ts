@@ -8,9 +8,7 @@ import { assertProfileAdmin } from '../assert';
 /**
  * Update a pending profile invite's role.
  * Only admins of the profile can update invites.
- *
- * Assigning a role clears `metadata.permissions`; an invite grants one or the
- * other.
+ * Assigning a role clears `metadata.permissions`.
  */
 export const updateProfileInvite = async ({
   inviteId,

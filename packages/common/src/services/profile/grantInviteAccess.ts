@@ -6,13 +6,10 @@ import { profileUserPermissionsSchema } from '../access/schemas/profileUserPermi
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 
 /**
- * Gives a new member what their invite grants: the invite's role, or for a
- * role-less invite `metadata.permissions` as direct permissions. An invite
- * with neither, or with permissions that are not zone name → bitfield, grants
- * nothing.
+ * Gives a new member the role of their invite, or else its permissions.
  *
  * Makes NO access check. The caller invalidates the member's access cache
- * after the transaction commits.
+ * after the commit.
  */
 export const grantInviteAccess = async ({
   tx,

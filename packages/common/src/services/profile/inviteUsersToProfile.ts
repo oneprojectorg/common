@@ -26,10 +26,7 @@ import { decisionPermission } from '../decision/permissions';
 
 type RoleInvitation = { email: string; roleId: string };
 
-/**
- * One invitation: a role, or permissions granted to the new member directly
- * (zone name → bitfield) with no role. Exactly one of the two.
- */
+/** A role, or direct permissions with no role. Exactly one of the two. */
 type ProfileInvitation =
   | (RoleInvitation & { permissions?: undefined })
   | { email: string; roleId?: undefined; permissions: ProfileUserPermissions };
@@ -123,9 +120,6 @@ const generateInviteResultMessage = (
 
 /**
  * Invite users to a profile, each with a role.
- *
- * @throws UnauthorizedError unless the requester is a profile admin or holds
- *   the decision-level invite permission.
  */
 export const inviteUsersToProfile = async ({
   invitations,
@@ -158,8 +152,7 @@ export const inviteUsersToProfile = async ({
   });
 
   return createProfileInvites({
-    // Only the role is forwarded: a requester who may invite must not choose
-    // the bits a role-less invitation grants.
+    // Only the role is forwarded: a requester must not choose the bits.
     invitations: invitations.map(({ email, roleId }) => ({ email, roleId })),
     profileId,
     requesterProfileId,
@@ -169,17 +162,10 @@ export const inviteUsersToProfile = async ({
 };
 
 /**
- * The invite writer behind {@link inviteUsersToProfile}: validates the
- * invitations, stores them, and notifies (a draft process queues the invites
- * that do not grant decisions admin).
+ * Validates, stores and notifies the invitations.
  *
  * Makes NO access check, so never call it from a router: the calling service
  * authorizes the requester first.
- *
- * @throws ValidationError for an invitation with both or neither of roleId
- *   and permissions, a bitfield that is not a non-negative integer, or a zone
- *   name that does not exist.
- * @throws CommonError for a role that does not exist or cannot be assigned.
  */
 export const createProfileInvites = async ({
   invitations,
@@ -279,8 +265,7 @@ export const createProfileInvites = async ({
         },
       },
     }),
-    // The global sentinel users (GLOBAL_USER_PUBLIC) among these emails.
-    // Public access comes only from making a decision public, never an invite.
+    // The global sentinel users among these emails, which are never invited.
     db.query.users.findMany({
       where: {
         email: { in: normalizedEmails },
@@ -313,7 +298,6 @@ export const createProfileInvites = async ({
     db.query.processInstances.findFirst({
       where: { profileId },
     }),
-    // Zones named by role-less invitations
     uniqueZoneNames.length > 0
       ? db.query.accessZones.findMany({
           where: { name: { in: uniqueZoneNames } },
@@ -331,8 +315,7 @@ export const createProfileInvites = async ({
     );
   }
 
-  // Refused here as the permission writer refuses them on accept, so a bad
-  // zone name fails the invite and not the invitee's accept.
+  // Refused here, so a bad zone name does not fail the invitee's accept.
   const knownZoneNames = new Set(knownZones.map((zone) => zone.name));
   const unknownZoneNames = uniqueZoneNames.filter(
     (name) => !knownZoneNames.has(name),
@@ -492,8 +475,8 @@ export const createProfileInvites = async ({
         await tx.insert(allowList).values(allowListEntries);
       }
 
-      // A concurrent call can store the same pending invite after the read
-      // above, so the pending-invite unique index decides, not that read.
+      // A concurrent call can store the same invite after the read above, so
+      // the pending-invite unique index decides.
       return tx
         .insert(profileInvites)
         .values(
@@ -529,7 +512,6 @@ export const createProfileInvites = async ({
         });
         continue;
       }
-      // An email repeated in one call is stored once.
       insertedInviteIdsByEmail.delete(invite.email);
       createdInvites.push({ inviteId, invite });
     }

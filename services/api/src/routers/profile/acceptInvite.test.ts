@@ -96,13 +96,13 @@ describe.concurrent('profile.acceptInvite', () => {
       users: { admin: 1 },
     });
     const zoneName = fc.constantFrom('profile', 'decisions', 'admin');
-    // Zero one time in five: a zone that names no bit stores no row.
+    // A zone that names no bit stores no row, and a plain integer is almost
+    // never 0.
     const bits = fc.oneof(
       { weight: 1, arbitrary: fc.constant(0) },
       { weight: 4, arbitrary: fc.integer({ min: 0, max: 0b11_1111_1111 }) },
     );
     const permissions = fc.dictionary(zoneName, bits);
-    // An invite may carry no permissions at all.
     const invitePermissions = fc.option(permissions, { nil: null });
 
     await fc.assert(
@@ -112,9 +112,7 @@ describe.concurrent('profile.acceptInvite', () => {
         fc.boolean(),
         async (named, asked, asksWithinGrant) => {
           const granted = named ?? {};
-          // Half the runs ask for bits the invite names, so the member is let
-          // through as often as refused. Bits asked at random are almost never
-          // all granted.
+          // Bits asked at random are almost never all granted.
           const needed = asksWithinGrant
             ? Object.fromEntries(
                 Object.entries(granted).map(([zone, held]) => [
@@ -170,7 +168,6 @@ describe.concurrent('profile.acceptInvite', () => {
             ),
           );
 
-          // The member can do a thing exactly when the granted bits cover it.
           const roles = await getProfileAccessRoles({
             user: { id: invitee.authUserId },
             profileId: profile.id,
@@ -182,8 +179,7 @@ describe.concurrent('profile.acceptInvite', () => {
           );
         },
       ),
-      // A run signs a person in and takes about 0.2 s. The invite with no
-      // permissions runs first, every time.
+      // A run takes about 0.2 s.
       { numRuns: 20, examples: [[null, { profile: 1 }, false]] },
     );
   });

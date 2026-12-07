@@ -13,9 +13,7 @@ import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionM
 import { grantInviteAccess } from './grantInviteAccess';
 
 /**
- * Accept a profile invite, creating a profileUser with the invite's role. A
- * role-less invite grants `metadata.permissions` to the new member directly;
- * an invite with neither creates the member with no grant.
+ * Accept a profile invite, creating a profileUser with what the invite grants.
  */
 export const acceptProfileInvite = async ({
   inviteId,
@@ -114,7 +112,6 @@ export const acceptProfileInvite = async ({
     emitDecisionMemberRolesChanged({
       decisionProfileId: invite.profileId,
       authUserId: user.id,
-      // Empty for a role-less invite: the consumer re-derives from the database.
       addedRoleIds: invite.accessRoleId ? [invite.accessRoleId] : [],
       removedRoleIds: [],
     });
