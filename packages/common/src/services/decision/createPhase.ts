@@ -38,7 +38,7 @@ export const createPhase = async ({
 
   await assertDecisionAdmin({ user, decisionProfileId: instance.profileId });
 
-  // A phase form is a `decision_form_schemas` row, set through `updatePhase`.
+  // A phase form is a `decision_form_schemas` row, never a caller's template.
   const { proposalTemplate: _proposalTemplate, ...phaseData } = data ?? {};
   assertPhaseSchemasCompile(phaseData);
   assertPhaseSettings({ data: phaseData, phaseLabel: name });

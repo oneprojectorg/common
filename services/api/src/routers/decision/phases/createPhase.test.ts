@@ -474,7 +474,7 @@ describe.concurrent('createPhase', () => {
   });
 
   describe('form row', () => {
-    it('gives a phase that collects proposals a row holding its own template', async ({
+    it("gives a phase that collects proposals a row holding the decision's template, not a sent one", async ({
       task,
       onTestFinished,
     }) => {
@@ -482,20 +482,29 @@ describe.concurrent('createPhase', () => {
         task,
         onTestFinished,
       );
+      const { instanceData } = await loadInstanceData(instanceId);
+      await db
+        .update(processInstances)
+        .set({
+          instanceData: { ...instanceData, proposalTemplate: instanceTemplate },
+        })
+        .where(eq(processInstances.id, instanceId));
 
+      // In a variable: the input type no longer has this key.
+      const data = {
+        rules: { proposals: { submit: true } },
+        proposalTemplate: entrySchema,
+      };
       const added = await adminCaller.decision.createPhase({
         instanceId,
         name: 'Submissions',
         sortOrder: 2,
-        data: {
-          rules: { proposals: { submit: true } },
-          proposalTemplate: entrySchema,
-        },
+        data,
       });
       testData.trackProfileForCleanup(added.profileId);
 
       const [row] = await loadFormRows(instanceId);
-      expect(row).toMatchObject({ name: 'Proposal', schema: entrySchema });
+      expect(row).toMatchObject({ name: 'Proposal', schema: instanceTemplate });
       expect(await loadPhaseData(added.id)).toMatchObject({
         formSchemaId: row?.id,
       });

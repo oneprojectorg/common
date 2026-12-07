@@ -239,12 +239,19 @@ describe.concurrent('duplicateInstance', () => {
         instanceId,
         name: 'Second round',
         sortOrder: 1,
-        data: {
-          rules: { proposals: { submit: true } },
-          proposalTemplate: entrySchema,
-        },
+        data: { rules: { proposals: { submit: true } } },
       });
       draft.testData.trackProfileForCleanup(second.profileId);
+      const secondFormId = (await loadPhaseRows(instanceId)).find(
+        ({ id }) => id === second.id,
+      )?.data.formSchemaId;
+      if (!secondFormId) {
+        throw new Error('The added phase has no form row');
+      }
+      await draft.caller.decision.updatePhase({
+        phaseId: second.id,
+        data: { formSchemas: [{ id: secondFormId, schema: entrySchema }] },
+      });
       const sourceForms = await loadForms(instanceId);
       return { ...draft, firstFormId, sourceForms };
     };
