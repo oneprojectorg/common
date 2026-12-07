@@ -11,10 +11,10 @@ import { BadgeNumber } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import { EditableText } from '@op/sense/EditableText';
 import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
-import { Header4 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
+import { useLinkStatus } from 'next/link';
 import { usePostHog } from 'posthog-js/react';
 import { Suspense, type ReactNode, useEffect, useState } from 'react';
 import { LuArrowLeft, LuLock } from 'react-icons/lu';
@@ -370,6 +370,7 @@ function PhasePageFrame({
 }) {
   const tShared = useTranslations();
   const [isConfirmingLeave, setIsConfirmingLeave] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
   const backHref = slug ? `/decisions/${slug}/manage` : undefined;
 
   useEffect(() => {
@@ -405,23 +406,30 @@ function PhasePageFrame({
               >
                 <LuArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden />
                 {tShared('Back')}
+                <LinkPendingReporter onPendingChange={setIsLeaving} />
               </ButtonLink>
             ) : (
               <Skeleton className="h-5 w-16" />
             )}
             {processName ? (
-              <Header4
+              <p
                 dir="auto"
-                className="min-w-0 truncate ltr:text-left rtl:text-right"
+                className="min-w-0 truncate font-serif text-label ltr:text-left rtl:text-right"
               >
                 {processName}
-              </Header4>
+              </p>
             ) : null}
           </div>
-          <div className="shrink-0">{action}</div>
+          <div className="shrink-0" inert={isLeaving}>
+            {action}
+          </div>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 md:px-6">
+      {/* The leave check ran at the click, so edits made while the overview loads would be lost. */}
+      <main
+        inert={isLeaving}
+        className="mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 md:px-6"
+      >
         {children}
       </main>
       {backHref ? (
@@ -434,6 +442,16 @@ function PhasePageFrame({
       ) : null}
     </div>
   );
+}
+
+function LinkPendingReporter({
+  onPendingChange,
+}: {
+  onPendingChange: (pending: boolean) => void;
+}) {
+  const { pending } = useLinkStatus();
+  useEffect(() => onPendingChange(pending), [pending, onPendingChange]);
+  return null;
 }
 
 function PhaseTitle({ children }: { children: ReactNode }) {
