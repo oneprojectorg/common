@@ -11,10 +11,10 @@ import { BadgeNumber } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import { EditableText } from '@op/sense/EditableText';
 import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
+import { Header3 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
-import { cn } from '@op/sense/lib/utils';
 import { usePostHog } from 'posthog-js/react';
 import { Suspense, type ReactNode, useEffect, useState } from 'react';
 import { LuArrowLeft, LuLock } from 'react-icons/lu';
@@ -384,8 +384,8 @@ function PhasePageFrame({
   return (
     <div className="flex min-h-dvh flex-col bg-muted">
       <header className="sticky top-0 z-30 shrink-0 border-b bg-background">
-        <div className="flex h-14 items-center justify-between gap-3 px-4 md:grid md:grid-cols-[1fr_minmax(0,auto)_1fr] md:px-6">
-          <div className="flex justify-start">
+        <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             {backHref ? (
               <ButtonLink
                 href={backHref}
@@ -409,19 +409,17 @@ function PhasePageFrame({
             ) : (
               <Skeleton className="h-5 w-16" />
             )}
+            {processName ? (
+              <Header3
+                dir="auto"
+                className="min-w-0 truncate ltr:text-left rtl:text-right"
+              >
+                {processName}
+              </Header3>
+            ) : null}
           </div>
-          <PhasePageProcessName
-            name={processName}
-            className="hidden md:block"
-          />
-          <div className="flex justify-end">{action}</div>
+          <div className="shrink-0">{action}</div>
         </div>
-        {processName ? (
-          <PhasePageProcessName
-            name={processName}
-            className="border-t px-4 py-2 md:hidden"
-          />
-        ) : null}
       </header>
       <main className="mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 md:px-6">
         {children}
@@ -435,29 +433,6 @@ function PhasePageFrame({
         />
       ) : null}
     </div>
-  );
-}
-
-function PhasePageProcessName({
-  name,
-  className,
-}: {
-  name?: string;
-  className: string;
-}) {
-  if (!name) {
-    return <span aria-hidden className={className} />;
-  }
-  return (
-    <p
-      dir="auto"
-      className={cn(
-        'truncate text-center text-label font-strong text-foreground',
-        className,
-      )}
-    >
-      {name}
-    </p>
   );
 }
 
