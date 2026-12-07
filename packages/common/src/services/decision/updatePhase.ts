@@ -26,7 +26,7 @@ import {
 import { writePhasesWithLock } from './phaseWrites';
 import { parseSchemaOptions } from './proposalDataSchema';
 import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
-import { readProposalTemplate } from './resolveProposalTemplate';
+import { readProposalTemplate } from './readProposalTemplate';
 import type { PhaseOverride } from './schemas/instanceData';
 import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
 import type { PhaseRulesPatch } from './schemas/types';

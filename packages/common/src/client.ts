@@ -313,6 +313,7 @@ export {
   getFieldAmount,
   sumAmounts,
 } from './services/decision/fieldUnit';
+export { readProposalTemplate } from './services/decision/readProposalTemplate';
 export { assembleProposalData } from './services/decision/assembleProposalData';
 export { relaxLocationCategoryRequirement } from './services/decision/relaxLocationCategoryRequirement';
 export {
