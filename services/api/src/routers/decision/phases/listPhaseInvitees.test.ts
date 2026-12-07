@@ -6,10 +6,8 @@ import { setupInviteePhase } from '../../../test/helpers/phaseInviteeTestUtils';
 
 describe.concurrent('listPhaseInvitees', () => {
   it('lists invitees oldest first', async ({ task, onTestFinished }) => {
-    const { phase, adminCaller, createAccount } = await setupInviteePhase(
-      task,
-      onTestFinished,
-    );
+    const { phase, adminCaller, createAccount, listInvited } =
+      await setupInviteePhase(task, onTestFinished);
     const addedFirst = await adminCaller.decision.addPhaseInvitee({
       phaseId: phase.id,
       email: (await createAccount()).email,
@@ -29,13 +27,51 @@ describe.concurrent('listPhaseInvitees', () => {
         ),
       );
 
+    expect((await listInvited(phase.id)).map(({ email }) => email)).toEqual([
+      addedSecond.email,
+      addedFirst.email,
+    ]);
+  });
+
+  it('lists, after the invitees, the members of the decision who may take part through what they hold on it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, addPhase, createAccount, createMemberEmail } =
+      await setupInviteePhase(task, onTestFinished, 'voting');
+    const reviewPhase = await addPhase('review');
+    // The Member role may vote and may not review.
+    const memberEmail = await createMemberEmail();
+    const invitedMemberEmail = await createMemberEmail();
+    const invitee = await createAccount();
+    for (const email of [invitee.email, invitedMemberEmail]) {
+      await adminCaller.decision.addPhaseInvitee({ phaseId: phase.id, email });
+    }
+
     const { items } = await adminCaller.decision.listPhaseInvitees({
       phaseId: phase.id,
     });
 
-    expect(items.map((invitee) => invitee.email)).toEqual([
-      addedSecond.email,
-      addedFirst.email,
+    const pick = (source: 'invited' | 'member') =>
+      items
+        .filter((item) => item.source === source)
+        .map(({ email, status }) => ({ email, status }));
+    expect(pick('invited')).toEqual([
+      { email: invitee.email, status: 'invited' },
+      { email: invitedMemberEmail, status: 'joined' },
     ]);
+    // A member on the invite list is listed once, as an invitee.
+    expect(pick('member')).toContainEqual({
+      email: memberEmail,
+      status: 'joined',
+    });
+    expect(pick('member')).not.toContainEqual(
+      expect.objectContaining({ email: invitedMemberEmail }),
+    );
+
+    const onReview = await adminCaller.decision.listPhaseInvitees({
+      phaseId: reviewPhase.id,
+    });
+    expect(onReview.items.map(({ email }) => email)).not.toContain(memberEmail);
   });
 });

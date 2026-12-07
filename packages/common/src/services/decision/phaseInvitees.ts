@@ -21,6 +21,7 @@ import {
   users,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
+import { permission } from 'access-zones';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { excludeGlobalUsers } from '../../utils';
@@ -28,6 +29,7 @@ import { invalidateProfileUserAccessCache } from '../access';
 import type { ProfileUserPermissions } from '../access/schemas/profileUserPermissions';
 import { grantInviteAccess } from '../profile/grantInviteAccess';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
+import { getProfileIdsWithDecisionPermission } from './getProfileIdsWithDecisionPermission';
 import { getPhaseAsDecisionAdmin } from './phaseHelpers';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
 import { getPhaseInviteePermissions } from './utils/phaseInviteePermissions';
@@ -284,6 +286,88 @@ export const insertPendingPhaseInvites = async ({
 };
 
 /**
+ * The members of the decision who may take part in a phase through what they
+ * hold on the decision, a role or a grant, longest a member first. `actionBits`
+ * are the actions of the phase. Makes NO access check.
+ */
+export const readDecisionMembersWithAction = async ({
+  decisionProfileId,
+  actionBits,
+}: {
+  decisionProfileId: string;
+  actionBits: number;
+}): Promise<PhaseInvitee[]> => {
+  if (actionBits === 0) {
+    return [];
+  }
+  // No phase is counted: the invite list of a phase is read on its own.
+  const holderProfileIds = await getProfileIdsWithDecisionPermission({
+    decisionProfileId,
+    permission: actionBits,
+    phaseProfileId: null,
+  });
+  if (holderProfileIds.length === 0) {
+    return [];
+  }
+
+  // db.select: profile_users reaches the account through auth_user_id, which
+  // has no relation.
+  const rows = await db
+    .select({
+      // Not null: the WHERE keeps only accounts with an email.
+      email: sql<string>`${users.email}`,
+      name: users.name,
+      at: sql<string>`to_char(${profileUsers.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+      profile: {
+        id: profiles.id,
+        name: profiles.name,
+        slug: profiles.slug,
+        bio: profiles.bio,
+        email: profiles.email,
+        type: profiles.type,
+      },
+      avatarImage: {
+        id: objectsInStorage.id,
+        name: objectsInStorage.name,
+      },
+    })
+    .from(profileUsers)
+    .innerJoin(users, eq(users.authUserId, profileUsers.authUserId))
+    .leftJoin(profiles, eq(profiles.id, users.profileId))
+    .leftJoin(objectsInStorage, eq(objectsInStorage.id, profiles.avatarImageId))
+    .where(
+      and(
+        eq(profileUsers.profileId, decisionProfileId),
+        inArray(users.profileId, holderProfileIds),
+        isPhaseInviteeAccount(),
+      ),
+    )
+    .orderBy(asc(profileUsers.createdAt), asc(profileUsers.id));
+
+  // A person can hold two membership rows on a profile; the older one is kept.
+  const seen = new Set<string>();
+  return rows.flatMap((row) => {
+    if (seen.has(row.email)) {
+      return [];
+    }
+    seen.add(row.email);
+    return [
+      {
+        email: row.email,
+        name: row.name,
+        profile: row.profile && {
+          ...row.profile,
+          avatarImage: row.avatarImage,
+        },
+        status: 'joined' as const,
+        source: 'member' as const,
+        at: row.at,
+      },
+    ];
+  });
+};
+
+/**
  * The invitees of a phase, oldest first: the members of its profile, and the
  * emails that wait for an account. Makes NO access check.
  * Unpaginated: an admin builds the list by hand, tens to low hundreds of rows.
@@ -385,6 +469,7 @@ export const readPhaseInvitees = async ({
       name: row.name,
       profile: row.profile && { ...row.profile, avatarImage: row.avatarImage },
       status: row.isJoined ? ('joined' as const) : ('invited' as const),
+      source: 'invited' as const,
       at: row.at,
       addedAt: row.addedAt,
     })),
@@ -395,6 +480,7 @@ export const readPhaseInvitees = async ({
         name: null,
         profile: null,
         status: 'invited' as const,
+        source: 'invited' as const,
         at: row.addedAt,
         addedAt: row.addedAt,
       })),

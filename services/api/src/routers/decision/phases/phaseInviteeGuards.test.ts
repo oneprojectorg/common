@@ -158,8 +158,13 @@ describe.concurrent('phase invitees', () => {
     task,
     onTestFinished,
   }) => {
-    const { phase, adminCaller, createMemberCaller, createAccount } =
-      await setupInviteePhase(task, onTestFinished);
+    const {
+      phase,
+      adminCaller,
+      createMemberCaller,
+      createAccount,
+      listInvited,
+    } = await setupInviteePhase(task, onTestFinished);
     const invitee = await adminCaller.decision.addPhaseInvitee({
       phaseId: phase.id,
       email: (await createAccount()).email,
@@ -194,9 +199,9 @@ describe.concurrent('phase invitees', () => {
       });
     }
 
-    expect(
-      (await adminCaller.decision.listPhaseInvitees(onPhase)).items,
-    ).toMatchObject([{ email: invitee.email }]);
+    expect(await listInvited(phase.id)).toMatchObject([
+      { email: invitee.email },
+    ]);
     expect(
       await loadMemberGrants({
         profileId: phase.profileId,

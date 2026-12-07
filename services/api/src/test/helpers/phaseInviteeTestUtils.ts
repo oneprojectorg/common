@@ -54,7 +54,13 @@ export async function setupInviteePhase(
     };
   };
 
-  return { ...setup, addPhase, createAccount, createNewcomer };
+  /** The invite list of a phase, without the members listed beside it. */
+  const listInvited = async (phaseId: string) =>
+    (
+      await setup.adminCaller.decision.listPhaseInvitees({ phaseId })
+    ).items.filter(({ source }) => source === 'invited');
+
+  return { ...setup, addPhase, createAccount, createNewcomer, listInvited };
 }
 
 export const loadMemberGrants = async ({
