@@ -62,7 +62,7 @@ export function ProcessAdminPhasePage({
   );
 }
 
-function ProcessAdminPhasePageSkeleton() {
+export function ProcessAdminPhasePageSkeleton() {
   return (
     <PhasePageFrame>
       <PhaseTitle>
