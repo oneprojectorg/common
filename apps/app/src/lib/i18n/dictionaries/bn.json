@@ -2285,7 +2285,6 @@
       "phaseInviteDialogDescription": "আপনি যাঁকে বেছে নেবেন, তিনি এই পর্যায়ের তালিকায় যুক্ত হবেন।",
       "inviteeAddedStatus": "<bdi>{name}</bdi> তালিকায় আছেন।",
       "inviteeAddingStatus": "<bdi>{name}</bdi>-কে যোগ করা হচ্ছে…",
-      "inviteeNoAccountError": "কোনো অ্যাকাউন্ট <bdi>{name}</bdi> ব্যবহার করে না। যাঁর অ্যাকাউন্ট আছে, এমন কাউকে আমন্ত্রণ জানান।",
       "inviteeAddError": "<bdi>{name}</bdi>-কে যোগ করা যায়নি। আবার চেষ্টা করুন।",
       "phaseCopyInviteesAction": "অন্য পর্যায় থেকে কপি করুন",
       "phaseCopyInviteesDescription": "আপনার বেছে নেওয়া পর্যায়ের সবাইকে এখানে যোগ করা হবে। যাঁরা আগে থেকেই এই তালিকায় আছেন, তাঁদের বাদ দেওয়া হবে।",

@@ -2285,7 +2285,6 @@
       "phaseInviteDialogDescription": "Minden kiválasztott ember felkerül a szakasz listájára.",
       "inviteeAddedStatus": "<bdi>{name}</bdi> a listán van.",
       "inviteeAddingStatus": "<bdi>{name}</bdi> hozzáadása…",
-      "inviteeNoAccountError": "Egyetlen fiók sem használja ezt: <bdi>{name}</bdi>. Olyan személyt hívjon meg, akinek van fiókja.",
       "inviteeAddError": "<bdi>{name}</bdi> nem lett hozzáadva. Próbálja újra.",
       "phaseCopyInviteesAction": "Másolás másik szakaszból",
       "phaseCopyInviteesDescription": "A kiválasztott szakasz minden tagja ide kerül. Aki már a listán van, kimarad.",

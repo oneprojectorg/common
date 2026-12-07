@@ -53,7 +53,7 @@ interface InviteeList {
 
 interface InviteeRef {
   phaseId: string;
-  profileUserId: string;
+  email: string;
 }
 
 type WriteName = 'inviteOnly' | 'add' | 'resend' | 'remove' | 'copy';
@@ -81,7 +81,8 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
         results: { id: string; name: string; user: { email: string } }[];
       }[];
       invitees: Record<string, PhaseInvitee[]>;
-      accounts: Record<string, string | null>;
+      /** The name of each address that has an account. */
+      accounts: Record<string, string>;
       listError: Error | null;
       /** How long a write to the cached list takes to reach its readers, as TanStack's notify scheduler defers it. Null is at once. */
       cacheWriteDelay: number | null;
@@ -89,7 +90,6 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       countReads: string[];
       writes: { name: WriteName; input: unknown }[];
       failing: WriteName[];
-      failureStatus: number;
     } = {
       phases: [],
       status: 'draft',
@@ -111,15 +111,14 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       countReads: [],
       writes: [],
       failing: [],
-      failureStatus: 500,
     };
 
     class ServerError extends Error {
-      data: { httpStatus: number; errorCode?: string };
+      data: { httpStatus: number };
 
-      constructor(httpStatus: number, errorCode?: string) {
+      constructor(httpStatus: number) {
         super(`HTTP ${httpStatus}`);
-        this.data = { httpStatus, errorCode };
+        this.data = { httpStatus };
       }
     }
 
@@ -145,9 +144,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
         server.unanswered.push(answer);
       },
       fail: (name: WriteName) =>
-        query.failing.includes(name)
-          ? new ServerError(query.failureStatus)
-          : null,
+        query.failing.includes(name) ? new ServerError(500) : null,
       decision: (): CachedDecision => ({
         name: 'Community Fund',
         processInstance: {
@@ -188,7 +185,6 @@ type AssignmentsData = {
 
 vi.mock('@op/api/client', async () => {
   const { useRef, useState, useSyncExternalStore } = await import('react');
-  const { NO_ACCOUNT_ERROR_CODE } = await import('@op/common/client');
   const useServerData = () =>
     useSyncExternalStore(server.subscribe, server.getVersion);
   /** One invitee row's write: pending per caller, answering through the callbacks of the caller's last render. */
@@ -383,20 +379,15 @@ vi.mock('@op/api/client', async () => {
               new Promise<PhaseInvitee>((resolve, reject) =>
                 server.receive('add', input, () => {
                   const email = input.email.toLowerCase();
-                  const name = query.accounts[email];
-                  const refusal = server.fail('add');
-                  if (refusal || name === undefined) {
-                    const failure =
-                      refusal ??
-                      new server.ServerError(400, NO_ACCOUNT_ERROR_CODE);
+                  const failure = server.fail('add');
+                  if (failure) {
                     hook.onError(failure);
                     reject(failure);
                     return;
                   }
                   const added: PhaseInvitee = {
-                    profileUserId: `pu-${email}`,
                     email,
-                    name,
+                    name: query.accounts[email] ?? null,
                     profile: null,
                     status: 'invited',
                     at: new Date().toISOString(),
@@ -449,13 +440,7 @@ vi.mock('@op/api/client', async () => {
                       ),
                   );
                   // The page writes nothing here: the list's channel reads it again.
-                  query.invitees[input.phaseId] = [
-                    ...current,
-                    ...missing.map((person) => ({
-                      ...person,
-                      profileUserId: `${person.profileUserId}-copy`,
-                    })),
-                  ];
+                  query.invitees[input.phaseId] = [...current, ...missing];
                   server.changed();
                   callbacks.onSuccess({ addedCount: missing.length });
                 });
@@ -526,7 +511,6 @@ afterEach(() => {
   query.countReads = [];
   query.writes = [];
   query.failing = [];
-  query.failureStatus = 500;
   server.unanswered = [];
   query.status = 'draft';
   query.currentStateId = null;
@@ -2471,7 +2455,6 @@ describe('ProcessAdminPhasePage people tab', () => {
     status: PhaseInvitee['status'],
     name: string | null = null,
   ): PhaseInvitee => ({
-    profileUserId: `pu-${email}`,
     email,
     name,
     profile: null,
@@ -2765,7 +2748,6 @@ describe('ProcessAdminPhasePage people tab', () => {
   });
 
   it('adds a typed address to a draft phase, then stops offering it', async () => {
-    query.accounts = { 'new@example.org': null };
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
@@ -2803,7 +2785,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     ).toBeNull();
   });
 
-  it('says an address has no account and adds nobody', async () => {
+  it('adds an address that has no account like any other, with no error', async () => {
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
@@ -2816,42 +2798,22 @@ describe('ProcessAdminPhasePage people tab', () => {
     );
     await settleWrites();
 
-    expect(dialog.textContent).toContain(
-      'No account uses nobody@example.org. Invite a person who has an account.',
-    );
-    expect(dialog.textContent).not.toContain('is on the list.');
+    expect(dialog.textContent).toContain('nobody@example.org is on the list.');
+    expect(dialog.textContent).not.toContain('was not added');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(query.invitees['row-vote']).toMatchObject([
+      { email: 'nobody@example.org', name: null, status: 'invited' },
+    ]);
+    expect(row(0).getByText('nobody@example.org')).toBeTruthy();
+    expect(row(0).getByText('Added')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Actions for nobody@example.org' }),
+    ).toBeTruthy();
     expect(logger.error).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    expect(screen.getByText('No one added yet')).toBeTruthy();
-    expect(toast.error).not.toHaveBeenCalled();
-  });
-
-  it('says in a toast that an address has no account when the answer lands after the dialog closed', async () => {
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'nobody@example.org');
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite nobody@example.org' }),
-    );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    expect(toast.error).not.toHaveBeenCalled();
-    await settleWrites();
-
-    expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(toastText(toast.error)).toBe(
-      'No account uses nobody@example.org. Invite a person who has an account.',
-    );
-    expect(logger.error).not.toHaveBeenCalled();
-    expect(screen.getByText('No one added yet')).toBeTruthy();
   });
 
   it('says in a toast that a person was not added when the server fails after the dialog closed', async () => {
-    query.accounts = { 'new@example.org': null };
     query.failing = ['add'];
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
@@ -2874,7 +2836,6 @@ describe('ProcessAdminPhasePage people tab', () => {
   });
 
   it('shows no toast for a person added after the dialog closed', async () => {
-    query.accounts = { 'new@example.org': null };
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
@@ -2894,7 +2855,6 @@ describe('ProcessAdminPhasePage people tab', () => {
   });
 
   it('says a person was not added when the server fails', async () => {
-    query.accounts = { 'new@example.org': null };
     query.failing = ['add'];
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
@@ -2914,29 +2874,6 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(logger.error).toHaveBeenCalled();
     expect(query.invitees['row-vote'] ?? []).toEqual([]);
     expect(toast.error).not.toHaveBeenCalled();
-  });
-
-  it('does not read another refusal of an address as a missing account', async () => {
-    query.accounts = { 'new@example.org': null };
-    query.failing = ['add'];
-    query.failureStatus = 400;
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'new@example.org');
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite new@example.org' }),
-    );
-    await settleWrites();
-
-    expect(dialog.textContent).toContain(
-      'new@example.org was not added. Try again.',
-    );
-    expect(dialog.textContent).not.toContain('No account uses');
-    expect(logger.error).toHaveBeenCalled();
   });
 
   it('invites a person found by name on a live phase', async () => {
@@ -2998,7 +2935,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(query.writes).toEqual([
       {
         name: 'resend',
-        input: { phaseId: 'row-vote', profileUserId: 'pu-alan@example.org' },
+        input: { phaseId: 'row-vote', email: 'alan@example.org' },
       },
     ]);
     expect(toast.success).not.toHaveBeenCalled();
@@ -3097,7 +3034,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(query.writes).toEqual([
       {
         name: 'remove',
-        input: { phaseId: 'row-vote', profileUserId: 'pu-grace@example.org' },
+        input: { phaseId: 'row-vote', email: 'grace@example.org' },
       },
     ]);
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
@@ -3308,8 +3245,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(actions('grace@example.org'));
     expect(screen.queryByRole('menuitem', { name: 'Remove' })).toBeNull();
     expect(query.writes.map((write) => write.input)).toEqual([
-      { phaseId: 'row-vote', profileUserId: 'pu-grace@example.org' },
-      { phaseId: 'row-vote', profileUserId: 'pu-alan@example.org' },
+      { phaseId: 'row-vote', email: 'grace@example.org' },
+      { phaseId: 'row-vote', email: 'alan@example.org' },
     ]);
 
     const [answerFirst, answerSecond] = server.unanswered.splice(0);

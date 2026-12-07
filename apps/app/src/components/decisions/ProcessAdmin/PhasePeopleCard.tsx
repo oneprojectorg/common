@@ -212,7 +212,7 @@ function PhaseInviteeListSuspense({
     <ul className="flex flex-col divide-y divide-border">
       {invitees.map((invitee) => (
         <InviteeRow
-          key={invitee.profileUserId}
+          key={invitee.email}
           phaseId={phaseId}
           isDraft={isDraft}
           invitee={invitee}
@@ -340,7 +340,7 @@ function InviteeRow({
   }[invitee.status];
   const { resend, isResending, remove, isRemoving } = usePhaseInviteeWrites({
     phaseId,
-    profileUserId: invitee.profileUserId,
+    email: invitee.email,
     // The toast shows it and announces it.
     onResent: () => toast.success(t.rich('inviteeResentStatus', { name, bdi })),
     onRemoved: () => {

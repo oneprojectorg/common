@@ -1,8 +1,7 @@
 'use client';
 
-import { isTRPCClientError, trpc } from '@op/api/client';
+import { trpc } from '@op/api/client';
 import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
-import { NO_ACCOUNT_ERROR_CODE } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 import { type ReactNode, createElement, useState } from 'react';
@@ -14,13 +13,6 @@ import { getPhaseSaveScope, useStoreSavedPhase } from './useSavePhase';
 export type PhaseInviteOnlyState = ReturnType<typeof usePhaseInviteOnly>;
 
 export type PhaseInviteesState = ReturnType<typeof usePhaseInvitees>;
-
-/** The client types `error.data` as `object`. */
-export const isNoAccountError = (error: unknown) =>
-  isTRPCClientError(error) &&
-  !!error.data &&
-  'errorCode' in error.data &&
-  error.data.errorCode === NO_ACCOUNT_ERROR_CODE;
 
 /** The switch saves at once and on its own, outside the buffered phase draft. */
 export function usePhaseInviteOnly({
@@ -72,16 +64,11 @@ export function usePhaseInvitees(phaseId: string) {
     // Shown before the channel refresh lands, so the picker stops offering the address at once.
     onSuccess: (added) =>
       setInvitees((current) => [
-        ...current.filter(
-          (invitee) => invitee.profileUserId !== added.profileUserId,
-        ),
+        ...current.filter((invitee) => invitee.email !== added.email),
         added,
       ]),
-    // An address with no account is the admin's to correct.
     onError: (error) => {
-      if (!isNoAccountError(error)) {
-        logger.error('Phase invitee add failed', { error });
-      }
+      logger.error('Phase invitee add failed', { error });
     },
   });
   const copy = trpc.decision.copyPhaseInvitees.useMutation({
@@ -108,14 +95,7 @@ export function usePhaseInvitees(phaseId: string) {
     }) =>
       add.mutateAsync({ phaseId, email }).catch((error: unknown) => {
         if (!isStatusShown()) {
-          toast.error(
-            t.rich(
-              isNoAccountError(error)
-                ? 'inviteeNoAccountError'
-                : 'inviteeAddError',
-              { name, bdi },
-            ),
-          );
+          toast.error(t.rich('inviteeAddError', { name, bdi }));
         }
         throw error;
       }),
@@ -136,13 +116,14 @@ export function usePhaseInvitees(phaseId: string) {
  */
 export function usePhaseInviteeWrites({
   phaseId,
-  profileUserId,
+  email,
   onResent,
   onRemoved,
 }: {
   /** The phase's row id. */
   phaseId: string;
-  profileUserId: string;
+  /** Names the invitee, as the server returned it. */
+  email: string;
   onResent: () => void;
   onRemoved: () => void;
 }) {
@@ -159,7 +140,7 @@ export function usePhaseInviteeWrites({
     onSuccess: () => {
       // Gone before the channel refresh lands, so focus can move off the row at once.
       setInvitees((current) =>
-        current.filter((invitee) => invitee.profileUserId !== profileUserId),
+        current.filter((invitee) => invitee.email !== email),
       );
       onRemoved();
     },
@@ -172,13 +153,13 @@ export function usePhaseInviteeWrites({
   return {
     resend: () => {
       if (!resendInvite.isPending) {
-        resendInvite.mutate({ phaseId, profileUserId });
+        resendInvite.mutate({ phaseId, email });
       }
     },
     isResending: resendInvite.isPending,
     remove: () => {
       if (!removeInvitee.isPending) {
-        removeInvitee.mutate({ phaseId, profileUserId });
+        removeInvitee.mutate({ phaseId, email });
       }
     },
     isRemoving: removeInvitee.isPending,

@@ -2285,7 +2285,6 @@
       "phaseInviteDialogDescription": "كل شخص تختاره يُضاف إلى قائمة هذه المرحلة.",
       "inviteeAddedStatus": "<bdi>{name}</bdi> في القائمة.",
       "inviteeAddingStatus": "جارٍ إضافة <bdi>{name}</bdi>…",
-      "inviteeNoAccountError": "لا يوجد حساب يستخدم <bdi>{name}</bdi>. ادعُ شخصًا لديه حساب.",
       "inviteeAddError": "لم تتم إضافة <bdi>{name}</bdi>. حاول مرة أخرى.",
       "phaseCopyInviteesAction": "نسخ من مرحلة أخرى",
       "phaseCopyInviteesDescription": "يُضاف هنا كل من في المرحلة التي تختارها. ويُتخطّى من هو في هذه القائمة بالفعل.",

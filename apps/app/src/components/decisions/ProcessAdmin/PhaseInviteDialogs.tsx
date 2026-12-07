@@ -28,7 +28,6 @@ import { useTranslations } from '@/lib/i18n';
 import { PersonOrEmailPicker } from './ProcessAdminsPanel';
 import {
   type PhaseInviteesState,
-  isNoAccountError,
   usePhaseInviteeCounts,
 } from './usePhaseInvitees';
 
@@ -51,7 +50,7 @@ interface InvitePickerProps {
 
 /** `name` is the picked person's name, or the typed address. */
 interface InviteOutcome {
-  kind: 'added' | 'noAccount' | 'failed';
+  kind: 'added' | 'failed';
   name: string;
 }
 
@@ -202,11 +201,7 @@ function InvitePicker({
           }).then(
             (invitee) =>
               settle({ kind: 'added', name: invitee.name || invitee.email }),
-            (error: unknown) =>
-              settle({
-                kind: isNoAccountError(error) ? 'noAccount' : 'failed',
-                name,
-              }),
+            () => settle({ kind: 'failed', name }),
           );
         }}
       />
@@ -273,7 +268,6 @@ function CopySourceListSuspense({
 
 const OUTCOME_MESSAGE = {
   added: 'inviteeAddedStatus',
-  noAccount: 'inviteeNoAccountError',
   failed: 'inviteeAddError',
 } as const satisfies Record<InviteOutcome['kind'], string>;
 

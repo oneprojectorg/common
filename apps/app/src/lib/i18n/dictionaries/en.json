@@ -2285,7 +2285,6 @@
       "phaseInviteDialogDescription": "Each person you pick goes on this phase’s list.",
       "inviteeAddedStatus": "<bdi>{name}</bdi> is on the list.",
       "inviteeAddingStatus": "Adding <bdi>{name}</bdi>…",
-      "inviteeNoAccountError": "No account uses <bdi>{name}</bdi>. Invite a person who has an account.",
       "inviteeAddError": "<bdi>{name}</bdi> was not added. Try again.",
       "phaseCopyInviteesAction": "Copy from another phase",
       "phaseCopyInviteesDescription": "Everyone from the phase you pick is added here. Anyone already on this list is skipped.",

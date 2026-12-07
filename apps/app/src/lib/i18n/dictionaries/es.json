@@ -2285,7 +2285,6 @@
       "phaseInviteDialogDescription": "Cada persona que elijas se suma a la lista de esta fase.",
       "inviteeAddedStatus": "<bdi>{name}</bdi> está en la lista.",
       "inviteeAddingStatus": "Añadiendo a <bdi>{name}</bdi>…",
-      "inviteeNoAccountError": "Ninguna cuenta usa <bdi>{name}</bdi>. Invita a una persona que tenga una cuenta.",
       "inviteeAddError": "No se añadió a <bdi>{name}</bdi>. Inténtalo de nuevo.",
       "phaseCopyInviteesAction": "Copiar de otra fase",
       "phaseCopyInviteesDescription": "Se añaden aquí todas las personas de la fase que elijas. Se omite a quien ya esté en esta lista.",

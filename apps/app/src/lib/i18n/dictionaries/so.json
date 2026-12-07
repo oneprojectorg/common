@@ -2285,7 +2285,6 @@
       "phaseInviteDialogDescription": "Qof kasta oo aad doorato wuxuu galayaa liiska wejigan.",
       "inviteeAddedStatus": "<bdi>{name}</bdi> wuu ku jiraa liiska.",
       "inviteeAddingStatus": "Waxaa lagu darayaa <bdi>{name}</bdi>…",
-      "inviteeNoAccountError": "Ma jiro akoon isticmaala <bdi>{name}</bdi>. Casuun qof akoon leh.",
       "inviteeAddError": "<bdi>{name}</bdi> laguma darin. Isku day mar kale.",
       "phaseCopyInviteesAction": "Ka koobi weji kale",
       "phaseCopyInviteesDescription": "Dhammaan dadka wejiga aad doorato halkan ayaa lagu darayaa. Qofkii horey liiskan ugu jiray waa laga boodayaa.",
