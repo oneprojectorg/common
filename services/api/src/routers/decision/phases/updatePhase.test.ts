@@ -248,14 +248,36 @@ describe.concurrent('updatePhase', () => {
     onTestFinished,
   }) => {
     const { adminCaller, initial } = await setupDecision(task, onTestFinished);
-    const label = await createCategoryLabel(onTestFinished);
+    const parks = await createCategoryLabel(onTestFinished);
+    const roads = await createCategoryLabel(onTestFinished);
 
     await adminCaller.decision.updatePhase({
       phaseId: initial.id,
-      data: { formSchemas: [{ schema: categoryForm(label) }] },
+      data: { formSchemas: [{ schema: categoryForm(parks, roads) }] },
     });
 
-    expect(await countTerms(label)).toBe(1);
+    expect(await countTerms(parks)).toBe(1);
+    expect(await countTerms(roads)).toBe(1);
+  });
+
+  it('creates terms only from the saved form row, not an inline proposal template', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { adminCaller, initial } = await setupDecision(task, onTestFinished);
+    const inline = await createCategoryLabel(onTestFinished);
+    const saved = await createCategoryLabel(onTestFinished);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: initial.id,
+      data: {
+        proposalTemplate: categoryForm(inline),
+        formSchemas: [{ schema: categoryForm(saved) }],
+      },
+    });
+
+    expect(await countTerms(inline)).toBe(0);
+    expect(await countTerms(saved)).toBe(1);
   });
 
   it('creates no second term for a category label that already has one', async ({
@@ -1480,11 +1502,11 @@ const PROPOSAL_TEMPLATE = {
   properties: { budget: { type: 'number' as const, minimum: 0 } },
 };
 
-const categoryForm = (label: string): ProposalTemplateSchema => ({
+const categoryForm = (...labels: string[]): ProposalTemplateSchema => ({
   ...entrySchema,
   properties: {
     ...entrySchema.properties,
-    category: buildCategorySchema([label]),
+    category: buildCategorySchema(labels),
   },
 });
 
