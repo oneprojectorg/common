@@ -5,6 +5,7 @@ import {
   type ProposalTemplateSchema,
   type ResultsDisplay,
   getResultsDisplay,
+  resolveReviewSettings,
 } from '@op/common/client';
 import {
   Card,
@@ -24,6 +25,7 @@ import type { CategorySettings } from '../proposalTemplate';
 import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
 import { PhaseFormEditor } from './PhaseFormEditor';
+import type { ReviewsConfig } from './PhaseOptionsCard';
 import { PhaseRubricEditor } from './PhaseRubricEditor';
 import { PhaseRubricPreview } from './PhaseRubricPreview';
 import type { AdminPhaseKind } from './adminPhaseKind';
@@ -40,6 +42,7 @@ export function PhaseSetupBody({
   rubric,
   savedRubric,
   onRubricChange,
+  reviewsConfig,
 }: {
   kind: AdminPhaseKind;
   rules: PhaseRules;
@@ -52,6 +55,7 @@ export function PhaseSetupBody({
   rubric: RubricTemplateSchema;
   savedRubric: RubricTemplateSchema;
   onRubricChange: (update: RubricUpdate) => void;
+  reviewsConfig: ReviewsConfig;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const titleId = useId();
@@ -63,7 +67,19 @@ export function PhaseSetupBody({
         <CardDescription>{t(`phaseBodyDescription${kind}`)}</CardDescription>
         {kind === 'Review' ? (
           <CardAction>
-            <PhaseRubricPreview rubric={rubric} disabled={disabled} />
+            <PhaseRubricPreview
+              rubric={rubric}
+              anonymousFeedback={
+                resolveReviewSettings(
+                  {
+                    config: reviewsConfig,
+                    phases: [{ phaseId: 'phase', rules }],
+                  },
+                  'phase',
+                ).anonymousFeedback
+              }
+              isLocked={disabled}
+            />
           </CardAction>
         ) : null}
       </CardHeader>

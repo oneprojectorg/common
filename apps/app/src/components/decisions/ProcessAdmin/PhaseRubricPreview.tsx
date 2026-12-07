@@ -24,11 +24,14 @@ import {
 /** Opens the review form as a reviewer will see it, to try before it goes out. */
 export function PhaseRubricPreview({
   rubric,
-  disabled,
+  anonymousFeedback,
+  isLocked,
 }: {
   rubric: RubricTemplateSchema;
+  /** Whether reviewers can add feedback for the author. */
+  anonymousFeedback: boolean;
   /** A past phase: its empty form has nothing left to add. */
-  disabled: boolean;
+  isLocked: boolean;
 }) {
   const t = useTranslations();
   const hasFields = getCriterionOrder(rubric).length > 0;
@@ -52,11 +55,14 @@ export function PhaseRubricPreview({
         </DialogHeader>
         <div className="px-6 py-4">
           {hasFields ? (
-            <RubricFormPreview rubricTemplate={rubric} />
+            <RubricFormPreview
+              rubricTemplate={rubric}
+              anonymousFeedback={anonymousFeedback}
+            />
           ) : (
             <p className="text-muted-foreground">
               {t(
-                disabled
+                isLocked
                   ? 'decisions.processAdmin.rubricEmptyLockedDescription'
                   : 'decisions.processAdmin.rubricEmptyDescription',
               )}

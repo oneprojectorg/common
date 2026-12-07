@@ -374,6 +374,7 @@ function PhaseEditor({
               rubric={draft.values.rubric}
               savedRubric={draft.savedRubric}
               onRubricChange={draft.editRubric}
+              reviewsConfig={reviewsConfig}
             />
           </TabsContent>
           <TabsContent value="people" className="min-w-0 flex-1">
