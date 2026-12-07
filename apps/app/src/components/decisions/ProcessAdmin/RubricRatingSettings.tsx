@@ -4,7 +4,7 @@ import { Field, FieldLabel, FieldLegend, FieldSet } from '@op/sense/Field';
 import { Input } from '@op/sense/Input';
 import { OptionBox } from '@op/sense/OptionBox';
 import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -16,10 +16,13 @@ const END_LABEL_MAX_LENGTH = 50;
 /** How far a rating goes, and what its two ends mean. */
 export function RubricRatingSettings({
   criterion,
+  savedMaximum,
   onMaximumChange,
   onScoreLabelChange,
 }: {
   criterion: CriterionView;
+  /** The maximum the phase has saved. Omit for a rating not saved yet. */
+  savedMaximum?: number;
   onMaximumChange: (maximum: number) => void;
   onScoreLabelChange: (score: number, label: string) => void;
 }) {
@@ -27,9 +30,12 @@ export function RubricRatingSettings({
   const id = useId();
   const maximum = criterion.maxPoints ?? criterion.scoreLabels.length;
   // A saved maximum outside the offered ones stays listed, so it can be chosen again.
-  const [savedMaximum] = useState(maximum);
   const maximums = [
-    ...new Set([...RATING_MAXIMUMS, savedMaximum, maximum]),
+    ...new Set([
+      ...RATING_MAXIMUMS,
+      ...(savedMaximum == null ? [] : [savedMaximum]),
+      maximum,
+    ]),
   ].sort((a, b) => a - b);
 
   return (
@@ -43,7 +49,6 @@ export function RubricRatingSettings({
             onMaximumChange(next);
           }
         }}
-        aria-label={t('rubricRatingScale')}
         className="flex flex-row flex-wrap gap-2"
       >
         {maximums.map((option) => (

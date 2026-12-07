@@ -3906,6 +3906,57 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(screen.getByText('Criterion label is required')).toBeTruthy();
   });
 
+  it('shows the error of an inherited field with no name once another field is edited', () => {
+    query.rubricTemplate = addCriterion(
+      clarityRubric,
+      'unnamed',
+      'long_text',
+      '',
+    );
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    expandField('Impact');
+    fireEvent.change(fieldName(), {
+      target: { value: 'Is the impact clear?' },
+    });
+
+    expect(screen.getByText('Fix the review form to save')).toBeTruthy();
+    expect(screen.getByText('Criterion label is required')).toBeTruthy();
+  });
+
+  it('still offers a saved rating scale after another is picked and the field is reopened', () => {
+    query.phases = [
+      {
+        ...review,
+        rubricTemplate: setRatingMaximum(clarityRubric, 'clarity', 6),
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    expandField('Clarity');
+    fireEvent.click(screen.getByRole('radio', { name: '1–5' }));
+    expandField('Clarity');
+    expandField('Clarity');
+
+    expect(screen.getByRole('radio', { name: '1–6' })).toBeTruthy();
+    expect(
+      screen.getByRole('radio', { name: '1–5' }).getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+
+  it('offers each field of a phase that can change a handle to reorder it', () => {
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    expect(
+      screen.getByRole('button', { name: 'Drag to reorder Clarity' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Drag to reorder Impact' }),
+    ).toBeTruthy();
+  });
+
   it('saves a rename beside an untouched rubric that is already invalid', () => {
     query.rubricTemplate = addCriterion(
       createEmptyRubricTemplate(),

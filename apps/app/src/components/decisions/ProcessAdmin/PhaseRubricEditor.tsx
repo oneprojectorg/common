@@ -22,6 +22,7 @@ import {
   ensureOverallRecommendationLast,
   getCriteria,
   getCriterionErrors,
+  getCriterionMaxPoints,
   getCriterionSchema,
   getCriterionType,
   removeCriterion,
@@ -93,10 +94,12 @@ const RUBRIC_TYPE_DETAILS: Record<
 /** The review form of a phase: the fields a reviewer answers, in order. */
 export function PhaseRubricEditor({
   rubric,
+  savedRubric,
   disabled,
   onChange,
 }: {
   rubric: RubricTemplateSchema;
+  savedRubric: RubricTemplateSchema;
   disabled: boolean;
   onChange: (update: RubricUpdate) => void;
 }) {
@@ -104,9 +107,14 @@ export function PhaseRubricEditor({
   const [openIds, setOpenIds] = useState<string[]>([]);
   const [newId, setNewId] = useState<string | null>(null);
   const clearNewId = useCallback(() => setNewId(null), []);
-  // A field shows its errors once focus has left it.
+  // A field shows its errors once focus has left it, or from the start when it arrived broken.
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
+    () =>
+      new Set(
+        getCriteria(rubric)
+          .filter((criterion) => getCriterionErrors(criterion).length > 0)
+          .map((criterion) => criterion.id),
+      ),
   );
   // What a field had before its type changed, so switching back restores it.
   const stashedSettings = useRef(new Map<string, TypeSettings>());
@@ -225,6 +233,7 @@ export function PhaseRubricEditor({
         return (
           <RubricRatingSettings
             criterion={criterion}
+            savedMaximum={getCriterionMaxPoints(savedRubric, criterion.id)}
             onMaximumChange={(maximum) =>
               onChange((current) =>
                 setRatingMaximum(current, criterion.id, maximum),

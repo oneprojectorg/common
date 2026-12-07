@@ -200,6 +200,7 @@ export function usePhaseDraft({
   return {
     values: edited,
     savedRules: saved.rules,
+    savedRubric: saved.rubric,
     setName: (name: string) => updateDraft((current) => ({ ...current, name })),
     setWindow: (window: PhaseWindow) =>
       updateDraft((current) => ({ ...current, window })),

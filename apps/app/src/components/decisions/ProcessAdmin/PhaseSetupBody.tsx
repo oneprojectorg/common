@@ -36,6 +36,7 @@ export function PhaseSetupBody({
   onRulesChange,
   onFormChange,
   rubric,
+  savedRubric,
   onRubricChange,
 }: {
   kind: AdminPhaseKind;
@@ -47,6 +48,7 @@ export function PhaseSetupBody({
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
   rubric: RubricTemplateSchema;
+  savedRubric: RubricTemplateSchema;
   onRubricChange: (update: RubricUpdate) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
@@ -70,6 +72,7 @@ export function PhaseSetupBody({
           onRulesChange={onRulesChange}
           onFormChange={onFormChange}
           rubric={rubric}
+          savedRubric={savedRubric}
           onRubricChange={onRubricChange}
         />
       </CardContent>
@@ -88,6 +91,7 @@ function PhaseSetupContent({
   onRulesChange,
   onFormChange,
   rubric,
+  savedRubric,
   onRubricChange,
 }: {
   kind: AdminPhaseKind;
@@ -100,6 +104,7 @@ function PhaseSetupContent({
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
   rubric: RubricTemplateSchema;
+  savedRubric: RubricTemplateSchema;
   onRubricChange: (update: RubricUpdate) => void;
 }) {
   switch (kind) {
@@ -119,6 +124,7 @@ function PhaseSetupContent({
       return (
         <PhaseRubricEditor
           rubric={rubric}
+          savedRubric={savedRubric}
           disabled={disabled}
           onChange={onRubricChange}
         />
