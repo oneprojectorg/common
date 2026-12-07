@@ -371,6 +371,8 @@ function PhaseEditor({
               disabled={!canEdit}
               onRulesChange={draft.editRules}
               onFormChange={draft.setForm}
+              rubric={draft.values.rubric}
+              onRubricChange={draft.editRubric}
             />
           </TabsContent>
           <TabsContent value="people" className="min-w-0 flex-1">

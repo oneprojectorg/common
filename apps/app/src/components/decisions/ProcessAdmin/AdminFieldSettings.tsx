@@ -41,7 +41,7 @@ export function AdminFieldSettings({
 }
 
 /** A labelled switch with its explanation, read with the switch and shown under the label. */
-function AdminSettingSwitch({
+export function AdminSettingSwitch({
   label,
   description,
   checked,
