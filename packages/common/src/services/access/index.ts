@@ -61,7 +61,7 @@ export {
  * matched row, plus the permissions granted to each row directly. `rows` must
  * be non-empty.
  */
-const mergeGrantRows = <
+export const mergeGrantRows = <
   TRow extends {
     authUserId: string;
     roles: Parameters<typeof getNormalizedRoles>[0];
