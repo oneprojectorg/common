@@ -239,7 +239,7 @@ function PhaseInviteeActionsSuspense({
   isInviteOnlySaving: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const { invitees, invite, copyFrom, isCopying } = usePhaseInvitees(phaseId);
+  const { people, invite, copyFrom, isCopying } = usePhaseInvitees(phaseId);
   const [dialog, setDialog] = useState<'invite' | 'copy' | null>(null);
   const actionLabel = t(
     isDraft ? 'phaseAddPeopleAction' : 'phaseInvitePeopleAction',
@@ -250,8 +250,8 @@ function PhaseInviteeActionsSuspense({
       : [],
   );
   const takenEmails = useMemo(
-    () => new Set(invitees.map((invitee) => invitee.email.toLowerCase())),
-    [invitees],
+    () => new Set(people.map((person) => person.email.toLowerCase())),
+    [people],
   );
 
   return (

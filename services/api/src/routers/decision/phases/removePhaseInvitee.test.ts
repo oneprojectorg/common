@@ -65,10 +65,11 @@ describe.concurrent('removePhaseInvitee', () => {
       phase,
       adminCaller,
       decisionProfileId,
+      createAccount,
       createMemberEmail,
       listInvited,
     } = await setupInviteePhase(task, onTestFinished);
-    const onPhaseEmail = await createMemberEmail();
+    const { email: onPhaseEmail } = await createAccount();
     await adminCaller.decision.addPhaseInvitee({
       phaseId: phase.id,
       email: onPhaseEmail,

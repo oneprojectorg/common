@@ -8,7 +8,7 @@ export const phaseInviteeSchema = z.object({
   name: z.string().nullable(),
   profile: profileMinimalSchema.nullable(),
   status: z.enum(['invited', 'joined']),
-  /** `participant`: not on the invite list; takes part through what they hold on the decision. */
+  /** `participant`: takes part through what they hold on the decision, invited or not. */
   source: z.enum(['invited', 'participant']),
   /** When the status was reached. */
   at: z.string(),

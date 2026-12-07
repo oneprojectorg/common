@@ -8,7 +8,7 @@ import {
 } from './phaseInvitees';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
 
-/** The invitees of a phase, then the participants who are not on its list. */
+/** The invitees of a phase who are not participants, then its participants. */
 export const listPhaseInvitees = async ({
   user,
   phaseId,
@@ -28,12 +28,16 @@ export const listPhaseInvitees = async ({
     readPhaseInvitees({ phaseProfileId, decisionProfileId }),
     readPhaseParticipants({ decisionProfileId, actionBits }),
   ]);
-  const invited = new Set(invitees.map(({ email }) => email.toLowerCase()));
+  const participating = new Set(
+    participants.map(({ email }) => email.toLowerCase()),
+  );
 
   return {
     items: [
-      ...invitees,
-      ...participants.filter(({ email }) => !invited.has(email.toLowerCase())),
+      ...invitees.filter(
+        ({ email }) => !participating.has(email.toLowerCase()),
+      ),
+      ...participants,
     ],
     phaseProfileId,
     decisionProfileId,
