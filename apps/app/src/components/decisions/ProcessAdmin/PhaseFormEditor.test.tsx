@@ -16,6 +16,7 @@ import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
+import type { CategorySettings } from '../proposalTemplate';
 import { PhaseFormEditor } from './PhaseFormEditor';
 
 // dnd-kit measures layout, which jsdom has none of; a button stands in for a finished drag.
@@ -48,17 +49,26 @@ const emptyForm: ProposalTemplateSchema = { type: 'object', properties: {} };
 // A new field scrolls itself into view, which jsdom has no layout for.
 Element.prototype.scrollIntoView = () => {};
 
+const processCategories: CategorySettings = {
+  labels: ['Parks', 'Housing'],
+  allowMultiple: false,
+  requireSelection: true,
+};
+
 function Harness({
   initial,
   disabled = false,
+  categorySettings = processCategories,
 }: {
   initial?: ProposalTemplateSchema;
   disabled?: boolean;
+  categorySettings?: CategorySettings;
 }) {
   const [form, setForm] = useState(initial ?? emptyForm);
   return (
     <PhaseFormEditor
       form={form}
+      categorySettings={categorySettings}
       disabled={disabled}
       onFormChange={(next) => {
         forms.push(next);
@@ -271,25 +281,26 @@ describe('PhaseFormEditor', () => {
 
     expect(lastForm()?.['x-field-order']).toEqual([
       'title',
-      'category',
       'impact',
       'goal',
       'budget',
+      'category',
     ]);
   });
 
-  it('lists the budget, says what it is for, and leaves the category out', () => {
+  it('lists the budget, says what it is for, and lists the category', () => {
     renderEditor({
       initial: {
         ...savedForm,
         properties: { ...savedForm.properties, category: categoryField },
+        'x-field-order': ['title', 'budget', 'goal', 'impact', 'category'],
       },
     });
 
     fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
 
     expect(screen.getByText(/^Totals, sorting and voting costs/)).toBeTruthy();
-    expect(screen.queryByText('Category')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Category/ })).toBeTruthy();
   });
 
   it('adds the budget from its own item, and says it is the budget', () => {
@@ -622,6 +633,188 @@ describe('PhaseFormEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
 
     expect(locationItem().getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('adds a required category with the process categories, once', () => {
+    renderEditor();
+
+    addField('Category');
+
+    const form = lastForm();
+    expect(form?.properties?.category).toMatchObject({
+      title: 'Category',
+      'x-format': 'dropdown',
+      oneOf: [
+        { const: 'Parks', title: 'Parks' },
+        { const: 'Housing', title: 'Housing' },
+        { const: null, title: '' },
+      ],
+    });
+    expect(form?.required).toContain('category');
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    const item = screen.getByRole('menuitem', { name: /^Category/ });
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    expect(item.textContent).toContain('Already in the form');
+  });
+
+  it('renames, adds and removes category options', () => {
+    renderEditor();
+
+    addField('Category');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Option 1' }), {
+      target: { value: 'Parks and trails' },
+    });
+    const [, removeHousing] = screen.getAllByRole('button', {
+      name: /^Remove option/,
+    });
+    expect(removeHousing).toBeDefined();
+    if (removeHousing) {
+      fireEvent.click(removeHousing);
+    }
+
+    expect(lastForm()?.properties?.category?.oneOf).toEqual([
+      { const: 'Parks and trails', title: 'Parks and trails' },
+      { const: null, title: '' },
+    ]);
+  });
+
+  it('keeps several categories selectable when the process allows it', () => {
+    renderEditor({
+      categorySettings: { ...processCategories, allowMultiple: true },
+    });
+
+    addField('Category');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Option 2' }), {
+      target: { value: 'Homes' },
+    });
+
+    expect(lastForm()?.properties?.category).toMatchObject({
+      type: 'array',
+      minItems: 1,
+      items: {
+        oneOf: [
+          { const: 'Parks', title: 'Parks' },
+          { const: 'Homes', title: 'Homes' },
+        ],
+      },
+    });
+  });
+
+  it('keeps a saved category taking several answers when its options change', () => {
+    renderEditor({
+      initial: {
+        type: 'object',
+        properties: {
+          category: {
+            type: 'array',
+            title: '',
+            'x-format': 'dropdown',
+            items: {
+              type: 'string',
+              oneOf: [{ const: 'Parks', title: 'Parks' }],
+            },
+          },
+        },
+        'x-field-order': ['category'],
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Category/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Option 1' }), {
+      target: { value: 'Trails' },
+    });
+
+    expect(lastForm()?.properties?.category?.type).toBe('array');
+    expect(screen.queryByText('Field label is required')).toBeNull();
+  });
+
+  it('starts a category with one empty option when the process has none, and says so', () => {
+    renderEditor({
+      categorySettings: { ...processCategories, labels: [] },
+    });
+
+    addField('Category');
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Option 1' }));
+
+    expect(
+      screen.getByText('Options cannot be empty').closest('[aria-live]'),
+    ).toBeTruthy();
+  });
+
+  it('adds an optional category when the process does not require one', () => {
+    renderEditor({
+      categorySettings: { ...processCategories, requireSelection: false },
+    });
+
+    addField('Category');
+
+    expect(lastForm()?.required).not.toContain('category');
+  });
+
+  it('focuses the first option of a category it adds', () => {
+    renderEditor();
+
+    addField('Category');
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: 'Option 1' }),
+    );
+  });
+
+  it('says a category needs a choice once every option is removed', () => {
+    renderEditor({
+      categorySettings: { ...processCategories, labels: ['Parks'] },
+    });
+
+    addField('Category');
+    fireEvent.click(screen.getByRole('button', { name: /^Remove option/ }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add option' }),
+    );
+    fireEvent.blur(screen.getByRole('button', { name: 'Add option' }));
+
+    expect(screen.getByText('Add at least one category')).toBeTruthy();
+  });
+
+  it('offers no second category on a form that has one', () => {
+    renderEditor({
+      initial: {
+        ...savedForm,
+        properties: {
+          ...savedForm.properties,
+          category: {
+            type: ['string', 'null'],
+            title: 'Category',
+            'x-format': 'dropdown',
+            oneOf: [{ const: 'Parks', title: 'Parks' }],
+          },
+        },
+        'x-field-order': [...(savedForm['x-field-order'] ?? []), 'category'],
+      },
+    });
+
+    expect(screen.getByRole('button', { name: /^Category/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    expect(
+      screen
+        .getByRole('menuitem', { name: /^Category/ })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+  });
+
+  it('removes the category and offers it again', () => {
+    renderEditor();
+
+    addField('Category');
+    fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
+
+    expect(lastForm()?.properties).not.toHaveProperty('category');
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    expect(
+      screen
+        .getByRole('menuitem', { name: /^Category/ })
+        .getAttribute('aria-disabled'),
+    ).not.toBe('true');
   });
 
   it('only lists the fields when it cannot be edited', () => {
