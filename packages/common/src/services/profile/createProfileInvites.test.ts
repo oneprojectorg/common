@@ -105,7 +105,7 @@ describe.concurrent('createProfileInvites, for an invitation without a role', ()
   });
 
   // Asserts on the global event.send mock, so it must not run beside a sender.
-  it.sequential('queues the invite during a draft unless it grants decisions admin', async ({
+  it('queues the invite during a draft unless it grants decisions admin', { concurrent: false }, async ({
     task,
     onTestFinished,
   }) => {
