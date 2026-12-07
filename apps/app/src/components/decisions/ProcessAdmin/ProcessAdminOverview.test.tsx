@@ -788,6 +788,29 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByRole('link', { name: /Vote/ })).toBeNull();
   });
 
+  it('asks for no form for a phase that is not saved yet', async () => {
+    seed({
+      phases: [
+        { ...phase, rules: { proposals: { submit: true } } },
+        ballotPhase,
+      ],
+      currentStateId: 'submit',
+    });
+    renderOverview(true);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Develop input' }),
+    );
+
+    expect(await screen.findByText('Develop input')).toBeTruthy();
+    expect(query.formRequests).not.toContainEqual(
+      expect.objectContaining({ phaseId: expect.stringMatching(/^unsaved-/) }),
+    );
+  });
+
   it('drops the unsaved phases on Discard and stops editing', async () => {
     const user = userEvent.setup();
     await addToLiveRail(user, 'Review input');
