@@ -29,10 +29,10 @@ import {
   createOrganization as createOrganizationService,
   createProposal as createProposalService,
   type PhaseData,
-  getInstancePhases,
   getTemplate,
   joinOrganization,
 } from '../../src';
+import { phaseIdOf } from '../../src/services/decision/phaseHelpers';
 import { NETWORK_TEST_EMAIL_DOMAIN } from '../constants';
 import {
   claimShortCode,
@@ -47,7 +47,11 @@ import {
   supabaseTestAdminClient,
 } from '../supabase';
 import { advanceInstancePhase } from './advanceInstancePhase';
-import { emptyBlobPhases, syncPhaseRows } from './phaseRowFixtures';
+import {
+  emptyBlobPhases,
+  loadPhaseRows,
+  setPhaseProposalForm,
+} from './phaseRowFixtures';
 
 // Fixture schemas are literals written straight to `process_schema` (jsonb), so
 // this mirrors the looser shape the api decision encoders decode them into.
@@ -757,7 +761,7 @@ export class TestDecisionsDataManager {
   }
 
   /**
-   * Sets the `formSchemaId` of `phaseId`, as the setup script does.
+   * Links `formSchemaId` to `phaseId` as its proposal form, as the setup script does.
    */
   async setPhaseFormSchemaId({
     instanceId,
@@ -768,24 +772,12 @@ export class TestDecisionsDataManager {
     phaseId: string;
     formSchemaId: string;
   }): Promise<void> {
-    const instance = await db.query.processInstances.findFirst({
-      where: { id: instanceId },
-      columns: { instanceData: true },
-    });
-    const phases = getInstancePhases(instance?.instanceData);
-    if (!phases.some((phase) => phase.phaseId === phaseId)) {
+    const rows = await loadPhaseRows(instanceId);
+    const row = rows.find((phase) => phaseIdOf(phase) === phaseId);
+    if (!row) {
       throw new Error(`Phase ${phaseId} is not on instance ${instanceId}`);
     }
-    const updated = phases.map((phase) =>
-      phase.phaseId === phaseId ? { ...phase, formSchemaId } : phase,
-    );
-    await db
-      .update(processInstances)
-      .set({
-        instanceData: sql`jsonb_set(${processInstances.instanceData}, '{phases}', ${JSON.stringify(updated)}::jsonb)`,
-      })
-      .where(eq(processInstances.id, instanceId));
-    await syncPhaseRows(instanceId, updated);
+    await setPhaseProposalForm({ processPhaseId: row.id, formSchemaId });
   }
 
   /**

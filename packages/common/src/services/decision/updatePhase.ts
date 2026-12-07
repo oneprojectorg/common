@@ -2,7 +2,6 @@ import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { type TransactionType, and, db, eq, sql } from '@op/db/client';
 import {
   type ProcessPhase,
-  ProcessPhaseFormSchemaType,
   ProcessStatus,
   type Profile,
   formSchemas,
@@ -147,7 +146,6 @@ export const updatePhase = async ({
                   sql`(${processPhases.data} || ${JSON.stringify({
                     ...patch.set,
                     ...(patchedRules && { rules: patchedRules }),
-                    ...(formSchemaId && { formSchemaId }),
                   })}::jsonb)`,
                 ),
               })
@@ -351,7 +349,7 @@ const writePhaseFormSchema = async ({
       tx,
       processPhaseId: phaseId,
       formSchemaId,
-      type: ProcessPhaseFormSchemaType.PROPOSAL,
+      type: 'proposal',
     });
     return formSchemaId;
   }

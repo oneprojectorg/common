@@ -1,12 +1,11 @@
 import type { TransactionType } from '@op/db/client';
-import {
-  type ProcessPhaseFormSchemaType,
-  formSchemas,
-  processPhaseFormSchemas,
-} from '@op/db/schema';
+import { formSchemas, processPhaseFormSchemas } from '@op/db/schema';
 
 import { CommonError } from '../../utils';
-import type { PhaseInstanceData } from './schemas/instanceData';
+import type {
+  PhaseFormSchemaLink,
+  PhaseInstanceData,
+} from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
 import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { collectsProposals } from './utils/phaseSettings';
@@ -65,7 +64,7 @@ export const insertPhaseFormSchemaLink = async ({
   tx: TransactionType;
   processPhaseId: string;
   formSchemaId: string;
-  type: ProcessPhaseFormSchemaType;
+  type: PhaseFormSchemaLink['type'];
 }): Promise<void> => {
   await tx
     .insert(processPhaseFormSchemas)
@@ -146,7 +145,11 @@ export const attachPhaseForms = async ({
           phase,
           template: instanceTemplate,
         });
-    withForms.push(formSchemaId ? { ...phase, formSchemaId } : phase);
+    withForms.push(
+      formSchemaId
+        ? { ...phase, formSchemas: [{ id: formSchemaId, type: 'proposal' }] }
+        : phase,
+    );
   }
   return withForms;
 };

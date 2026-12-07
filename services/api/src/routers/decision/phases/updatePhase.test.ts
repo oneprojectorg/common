@@ -1445,7 +1445,7 @@ describe.concurrent('updatePhase', () => {
   });
 
   describe('formSchemas', () => {
-    it('creates the form row and points the phase at it when the form has no id', async ({
+    it('creates the form row and links it to the phase when the form has no id', async ({
       task,
       onTestFinished,
     }) => {
@@ -1462,7 +1462,7 @@ describe.concurrent('updatePhase', () => {
       const [row] = await loadFormRows(instanceId);
       expect(row).toMatchObject({ name: 'Proposal', schema: entrySchema });
       const data = await loadPhaseData(initial.id);
-      expect(data).toMatchObject({ formSchemaId: row?.id });
+      expect(data).not.toHaveProperty('formSchemaId');
       expect(data).not.toHaveProperty('formSchemas');
       expect(await loadPhaseFormLinks(initial.id)).toEqual([
         { formSchemaId: row?.id, type: ProcessPhaseFormSchemaType.PROPOSAL },
@@ -1581,9 +1581,6 @@ describe.concurrent('updatePhase', () => {
       expect(await loadFormRows(instanceId)).toEqual([
         { ...created, schema: instanceTemplate },
       ]);
-      expect(await loadPhaseData(initial.id)).toMatchObject({
-        formSchemaId: created.id,
-      });
       expect(await loadPhaseFormLinks(initial.id)).toEqual([
         { formSchemaId: created.id, type: ProcessPhaseFormSchemaType.PROPOSAL },
       ]);
@@ -1685,9 +1682,7 @@ describe.concurrent('updatePhase', () => {
         }),
       ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
       expect(await loadFormRows(instanceId)).toEqual([]);
-      expect(await loadPhaseData(initial.id)).not.toHaveProperty(
-        'formSchemaId',
-      );
+      expect(await loadPhaseFormLinks(initial.id)).toEqual([]);
     });
 
     it('changes the row in place on a decision that is not a draft', async ({
@@ -1714,9 +1709,9 @@ describe.concurrent('updatePhase', () => {
       expect(await loadFormRows(instanceId)).toEqual([
         { ...row, schema: instanceTemplate },
       ]);
-      expect(await loadPhaseData(initial.id)).toMatchObject({
-        formSchemaId: row.id,
-      });
+      expect(await loadPhaseFormLinks(initial.id)).toEqual([
+        { formSchemaId: row.id, type: ProcessPhaseFormSchemaType.PROPOSAL },
+      ]);
     });
 
     it.for([
@@ -1738,9 +1733,7 @@ describe.concurrent('updatePhase', () => {
         }),
       ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
       expect(await loadFormRows(instanceId)).toEqual([]);
-      expect(await loadPhaseData(initial.id)).not.toHaveProperty(
-        'formSchemaId',
-      );
+      expect(await loadPhaseFormLinks(initial.id)).toEqual([]);
     });
 
     it('refuses a form with no id when the phase already has a form row', async ({
@@ -1825,9 +1818,7 @@ describe.concurrent('updatePhase', () => {
       expect(await loadFormRows(other.instance.instance.id)).toEqual([
         otherRow,
       ]);
-      expect(await loadPhaseData(initial.id)).not.toHaveProperty(
-        'formSchemaId',
-      );
+      expect(await loadPhaseFormLinks(initial.id)).toEqual([]);
     });
 
     it('does not change a row of another decision that the phase points at', async ({
@@ -2030,7 +2021,7 @@ describe.concurrent('updatePhase', () => {
       ).toBe(initial.name);
     });
 
-    it('keeps the form row pointer when the decision save changes a phase field', async ({
+    it('keeps the form link when the decision save changes a phase field', async ({
       task,
       onTestFinished,
     }) => {
@@ -2042,7 +2033,7 @@ describe.concurrent('updatePhase', () => {
         phaseId: initial.id,
         data: { formSchemas: [{ schema: entrySchema }] },
       });
-      const formSchemaId = await loadFormSchemaId(initial.id);
+      const links = await loadPhaseFormLinks(initial.id);
       const phases = await loadInstancePhases(instanceId);
 
       await adminCaller.decision.updateDecisionInstance({
@@ -2060,8 +2051,9 @@ describe.concurrent('updatePhase', () => {
 
       expect(await loadPhaseData(initial.id)).toMatchObject({
         description: 'Changed',
-        formSchemaId,
       });
+      expect(links).toHaveLength(1);
+      expect(await loadPhaseFormLinks(initial.id)).toEqual(links);
     });
   });
 });
@@ -2193,14 +2185,9 @@ const loadPhaseData = async (phaseId: string) =>
   )?.data;
 
 const loadFormSchemaId = async (phaseId: string) => {
-  const data = await loadPhaseData(phaseId);
-  if (
-    typeof data !== 'object' ||
-    data === null ||
-    !('formSchemaId' in data) ||
-    typeof data.formSchemaId !== 'string'
-  ) {
+  const [link] = await loadPhaseFormLinks(phaseId);
+  if (!link) {
     throw new Error(`Phase ${phaseId} has no form row`);
   }
-  return data.formSchemaId;
+  return link.formSchemaId;
 };

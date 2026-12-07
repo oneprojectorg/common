@@ -4,7 +4,10 @@ import {
   PROCESS_NAME_MAX_LENGTH,
   PROCESS_NAME_MIN_LENGTH,
 } from '@op/common';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  loadStoredPhaseFormKeys,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import { ProcessPhaseFormSchemaType, ProcessStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
@@ -116,10 +119,10 @@ describe.concurrent('createInstance', () => {
         schema: DEFAULT_PROPOSAL_FORM,
       }),
     ]);
-    expect(rows.map(({ data }) => data.formSchemaId)).toEqual([
-      forms[0]?.id,
-      undefined,
-      undefined,
+    await expect(loadStoredPhaseFormKeys(instanceId)).resolves.toEqual([
+      null,
+      null,
+      null,
     ]);
     expect(
       await Promise.all(rows.map(({ id }) => loadPhaseFormLinks(id))),
@@ -150,7 +153,7 @@ describe.concurrent('createInstance', () => {
     testData.trackProfileForCleanup(result.id);
     const instanceId = result.processInstance.id;
     const [submissions] = await loadPhaseRows(instanceId);
-    const formSchemaId = submissions?.data.formSchemaId;
+    const formSchemaId = submissions?.formSchemas[0]?.id;
     if (!submissions || !formSchemaId) {
       throw new Error('The submissions phase has no form row');
     }

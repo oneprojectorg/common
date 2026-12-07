@@ -62,7 +62,10 @@ export const createPhase = async ({
         processInstanceId,
         name,
         sortOrder,
-        data: formSchemaId ? { ...phaseData, formSchemaId } : phaseData,
+        data: phaseData,
+        formSchemas: formSchemaId
+          ? [{ id: formSchemaId, type: 'proposal' }]
+          : [],
       });
     },
   });

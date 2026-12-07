@@ -23,6 +23,7 @@ const PHASE_HELPERS =
 const BLOB_READS = [
   /instanceData\??\.phases/,
   /getInstancePhases\(/,
+  /getBlobPhases\(/,
   // A blob handed to a helper that reads its phases.
   new RegExp(`\\b(?:${PHASE_HELPERS})\\(\\s*[\\w.?]*[iI]nstanceData\\s*[,)]`),
 ];

@@ -40,7 +40,8 @@ import {
   attachFormSchema,
   insertFormSchema,
   seedCollabFragments,
-  setPhaseFormPointerWithoutLink,
+  setPhaseFormSchema,
+  setStalePhaseFormKey,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   createIsolatedSession,
@@ -69,7 +70,10 @@ const readDevelopedSourceIds = async (targetProposalId: string) => {
 /** Writes setup-script fields on the develop phase ("final"). */
 const configureDevelopPhase = async (
   instanceId: string,
-  fields: Partial<PhaseInstanceData>,
+  {
+    formSchemaId,
+    ...fields
+  }: Partial<PhaseInstanceData> & { formSchemaId?: string },
 ) => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: instanceId },
@@ -87,6 +91,9 @@ const configureDevelopPhase = async (
     .set({ instanceData: { ...instanceData, phases } })
     .where(eq(processInstances.id, instanceId));
   await syncPhaseRows(instanceId, phases);
+  if (formSchemaId) {
+    await setPhaseFormSchema({ instanceId, phaseId: 'final', formSchemaId });
+  }
 };
 
 const sourceFormSchema = {
@@ -1122,7 +1129,7 @@ describe.concurrent('createDevelopedProposal', () => {
     await expect(readFormSchemaId(draft.id)).resolves.toBeNull();
   });
 
-  it('writes the draft under no form row when the develop phase names a form only in its data, with no link', async ({
+  it('writes the draft under no form row when the develop phase row holds a stale `formSchemaId` key and no link', async ({
     task,
     onTestFinished,
   }) => {
@@ -1135,7 +1142,7 @@ describe.concurrent('createDevelopedProposal', () => {
       name: 'Ballot entry',
       schema: prefillEntrySchema,
     });
-    await setPhaseFormPointerWithoutLink({
+    await setStalePhaseFormKey({
       instanceId,
       phaseId: 'final',
       formSchemaId: entryRow.id,
@@ -1145,7 +1152,7 @@ describe.concurrent('createDevelopedProposal', () => {
     const draft = await caller.decision.createDevelopedProposal({
       processInstanceId: instanceId,
       sourceProposalIds: [source.id],
-      proposalData: { title: 'Pointer only' },
+      proposalData: { title: 'Stale key' },
     });
     testData.trackProfileForCleanup(draft.profileId);
 
