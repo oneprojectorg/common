@@ -22,30 +22,32 @@ import { useTranslations } from '@/lib/i18n';
 
 import { CharacterCounter } from '../../collaboration/CharacterCounter';
 import { getFieldLabelKey } from '../ProcessBuilder/stepContent/template/fieldRegistry';
-import type { FieldType, FieldView } from '../proposalTemplate';
+import type { FieldType } from '../proposalTemplate';
 
 const NAME_MAX_LENGTH = 50;
 const DESCRIPTION_MAX_LENGTH = 250;
 
+interface AdminFieldTypeProps {
+  value: FieldType;
+  options: FieldType[];
+  /** Types a form has one of, offered only to the field that already is one. */
+  taken: FieldType[];
+  /** A type change moved the field to a new key, which remounts its card. */
+  focuses: boolean;
+  onFocused: () => void;
+  onChange: (type: FieldType) => void;
+}
+
 export function AdminFieldBasics({
   field,
-  types,
-  takenTypes,
-  focusesType,
-  onTypeFocused,
+  type,
   onLabelChange,
-  onTypeChange,
   onDescriptionChange,
 }: {
-  field: FieldView;
-  types: FieldType[];
-  /** Types a form has one of, offered only to the field that already is one. */
-  takenTypes: FieldType[];
-  /** A type change moved the field to a new key, which remounts its card. */
-  focusesType: boolean;
-  onTypeFocused: () => void;
+  field: { label: string; description?: string };
+  /** Left out for a field whose type is fixed, such as the budget. */
+  type?: AdminFieldTypeProps;
   onLabelChange: (label: string) => void;
-  onTypeChange: (type: FieldType) => void;
   onDescriptionChange: (description: string) => void;
 }) {
   const t = useTranslations();
@@ -53,16 +55,13 @@ export function AdminFieldBasics({
   const [showsDescription, setShowsDescription] = useState(
     Boolean(field.description),
   );
-  // The field's own type stays listed, so a saved type outside the offered ones still shows its name.
-  const typeOptions = [...new Set([...types, field.fieldType])];
-  const typeNames = Object.fromEntries(
-    typeOptions.map((type) => [type, t(getFieldLabelKey(type))]),
-  );
 
   return (
     <>
       <div className="grid gap-2.5 sm:grid-cols-3">
-        <Field className="min-w-0 sm:col-span-2">
+        <Field
+          className={type ? 'min-w-0 sm:col-span-2' : 'min-w-0 sm:col-span-3'}
+        >
           <FieldLabel htmlFor={`${id}-name`}>
             {t('decisions.processBuilder.fieldNameLabel')}
           </FieldLabel>
@@ -76,43 +75,7 @@ export function AdminFieldBasics({
             onChange={(event) => onLabelChange(event.target.value)}
           />
         </Field>
-        <Field className="min-w-0">
-          <FieldLabel htmlFor={`${id}-type`}>
-            {t('decisions.processBuilder.fieldTypeLabel')}
-          </FieldLabel>
-          <Select
-            value={field.fieldType}
-            items={typeNames}
-            onValueChange={(value) => {
-              const type = typeOptions.find((option) => option === value);
-              if (type) {
-                onTypeChange(type);
-              }
-            }}
-          >
-            <SelectTrigger
-              id={`${id}-type`}
-              autoFocus={focusesType}
-              onFocus={focusesType ? onTypeFocused : undefined}
-              className="w-full bg-background"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {typeOptions.map((type) => (
-                <SelectItem
-                  key={type}
-                  value={type}
-                  disabled={
-                    type !== field.fieldType && takenTypes.includes(type)
-                  }
-                >
-                  {typeNames[type]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        {type ? <AdminFieldType id={`${id}-type`} {...type} /> : null}
       </div>
       {showsDescription ? (
         <Field>
@@ -150,5 +113,60 @@ export function AdminFieldBasics({
         </Button>
       )}
     </>
+  );
+}
+
+function AdminFieldType({
+  id,
+  value,
+  options,
+  taken,
+  focuses,
+  onFocused,
+  onChange,
+}: AdminFieldTypeProps & { id: string }) {
+  const t = useTranslations();
+  // The field's own type stays listed, so a saved type outside the offered ones still shows its name.
+  const typeOptions = [...new Set([...options, value])];
+  const typeNames = Object.fromEntries(
+    typeOptions.map((type) => [type, t(getFieldLabelKey(type))]),
+  );
+
+  return (
+    <Field className="min-w-0">
+      <FieldLabel htmlFor={id}>
+        {t('decisions.processBuilder.fieldTypeLabel')}
+      </FieldLabel>
+      <Select
+        value={value}
+        items={typeNames}
+        onValueChange={(next) => {
+          const type = typeOptions.find((option) => option === next);
+          if (type) {
+            onChange(type);
+          }
+        }}
+      >
+        <SelectTrigger
+          id={id}
+          autoFocus={focuses}
+          onFocus={focuses ? onFocused : undefined}
+          className="w-full bg-background"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {typeOptions.map((type) => (
+            <SelectItem
+              key={type}
+              value={type}
+              disabled={type !== value && taken.includes(type)}
+            >
+              {typeNames[type]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
   );
 }

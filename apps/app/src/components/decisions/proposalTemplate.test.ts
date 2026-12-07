@@ -3,15 +3,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type ProposalTemplateSchema,
-  BUDGET_FIELD_KEY,
   LOCATION_FIELD_KEY,
-  addField,
-  changeFieldType,
+  addBudgetField,
   ensureTitleField,
-  getField,
   getEditableFields,
   getFieldIdForType,
+  getFormFields,
   hasFieldErrors,
+  setBudgetCurrency,
+  setBudgetMaximum,
 } from './proposalTemplate';
 
 const template = (
@@ -137,48 +137,56 @@ describe('getFieldIdForType', () => {
     expect(id).toHaveLength(8);
   });
 
-  it('gives the budget a fresh key when it stops being an amount', () => {
-    expect(getFieldIdForType(BUDGET_FIELD_KEY, 'short_text')).not.toBe(
-      BUDGET_FIELD_KEY,
-    );
-    expect(getFieldIdForType(BUDGET_FIELD_KEY, 'money')).toBe(BUDGET_FIELD_KEY);
-  });
-
   it('keeps any other field’s key', () => {
     expect(getFieldIdForType('abc', 'dropdown')).toBe('abc');
   });
 });
 
-describe('money fields', () => {
-  it('turns a text field into an amount asked in the default currency', () => {
-    const form = changeFieldType(template({ title, goal }), 'goal', 'money');
+describe('the budget', () => {
+  it('lists the budget in its place with its currency and maximum', () => {
+    const form = setBudgetMaximum(
+      setBudgetCurrency(
+        addBudgetField(template({ title, goal }), 'Funding'),
+        'EUR',
+      ),
+      500,
+    );
 
-    expect(form.properties?.goal).toEqual({
+    expect(getFormFields(form).map((field) => field.id)).toEqual([
+      'goal',
+      'budget',
+    ]);
+    expect(getFormFields(form)[1]).toMatchObject({
+      fieldType: 'budget',
+      label: 'Funding',
+      currency: 'EUR',
+      max: 500,
+    });
+  });
+
+  it('keeps the currency when the maximum clears', () => {
+    const form = setBudgetMaximum(
+      setBudgetMaximum(
+        setBudgetCurrency(addBudgetField(template({ title }), 'Budget'), 'GBP'),
+        100,
+      ),
+      undefined,
+    );
+
+    expect(form.properties?.budget).toEqual({
       type: 'object',
-      title: 'Goal',
+      title: 'Budget',
       'x-format': 'money',
       properties: {
         amount: { type: 'number' },
-        currency: { type: 'string', default: 'USD' },
+        currency: { type: 'string', default: 'GBP' },
       },
     });
   });
 
-  it('reads an added amount as a currency field with its maximum', () => {
-    const form = addField(template({ title }), 'funding', 'money', 'Funding');
-    const withMax: ProposalTemplateSchema = {
-      ...form,
-      properties: {
-        ...form.properties,
-        funding: { ...form.properties?.funding, maximum: 500 },
-      },
-    };
+  it('needs a name like any other field', () => {
+    const form = addBudgetField(template({ title }), ' ');
 
-    expect(getField(withMax, 'funding')).toMatchObject({
-      fieldType: 'money',
-      label: 'Funding',
-      isCurrency: true,
-      max: 500,
-    });
+    expect(hasFieldErrors(form)).toBe(true);
   });
 });
