@@ -1,5 +1,6 @@
 'use client';
 
+import { getHttpStatus } from '@/utils/getHttpStatus';
 import { trpc } from '@op/api/client';
 import { type ProcessInstance, ProcessStatus } from '@op/api/encoders';
 import {
@@ -25,7 +26,6 @@ import { LuEllipsis } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
-import { getHttpStatus } from '../DevelopProposals/getHttpStatus';
 import { DuplicateProcessModal } from '../DuplicateProcessModal';
 
 interface ProcessAdminActionsMenuProps {
