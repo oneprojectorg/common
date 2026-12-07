@@ -44,7 +44,7 @@ export function PhaseRubricPreview({
         <LuEye className="size-3.5" aria-hidden />
         {t('decisions.processAdmin.rubricPreview')}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="overflow-hidden sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
             {t('decisions.processAdmin.rubricPreviewTitle')}
@@ -53,7 +53,7 @@ export function PhaseRubricPreview({
             {t('decisions.processAdmin.rubricPreviewDescription')}
           </DialogDescription>
         </DialogHeader>
-        <div className="px-6 py-4">
+        <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-4">
           {hasFields ? (
             <RubricFormPreview
               rubricTemplate={rubric}

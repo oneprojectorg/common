@@ -605,6 +605,7 @@ function RubricFieldInput({
         const recOptions = parseSchemaOptions(field.schema);
         return (
           <RadioGroup
+            name={controlId}
             aria-labelledby={labelledBy}
             aria-describedby={describedBy}
             value={typeof value === 'string' ? value : undefined}
@@ -618,7 +619,7 @@ function RubricFieldInput({
                 <Field
                   key={optionValue}
                   orientation="horizontal"
-                  className="w-auto"
+                  className="relative w-auto"
                 >
                   <RadioGroupItem id={optionId} value={optionValue} />
                   <FieldLabel htmlFor={optionId} className="font-normal">
@@ -637,6 +638,7 @@ function RubricFieldInput({
         // "Multiple choice" holds exactly one value, so radios, not checkboxes.
         return (
           <RadioGroup
+            name={controlId}
             aria-labelledby={labelledBy}
             aria-describedby={describedBy}
             value={typeof value === 'string' ? value : undefined}
@@ -687,6 +689,7 @@ function RubricFieldInput({
                   control={
                     <Checkbox
                       id={optionId}
+                      name={controlId}
                       checked={selected.includes(optionValue)}
                       onCheckedChange={(checked) => {
                         // Rebuilt from the schema's option order, not from
