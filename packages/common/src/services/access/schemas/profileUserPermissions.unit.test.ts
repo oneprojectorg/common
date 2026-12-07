@@ -10,8 +10,14 @@ const MAX_BITFIELD = 0x7fff_ffff;
 const zoneName = fc
   .string({ minLength: 1 })
   .filter((name) => name !== '__proto__');
-const bitfield = fc.integer({ min: 0, max: MAX_BITFIELD });
+// The values next to each limit are named: a draw from the whole range almost
+// never lands on them, and an off-by-one limit fails only there.
+const bitfield = fc.oneof(
+  fc.constantFrom(0, MAX_BITFIELD),
+  fc.integer({ min: 0, max: MAX_BITFIELD }),
+);
 const notABitfield = fc.oneof(
+  fc.constantFrom(-1, MAX_BITFIELD + 1),
   fc.integer({ max: -1 }),
   fc.integer({ min: MAX_BITFIELD + 1, max: Number.MAX_SAFE_INTEGER }),
   fc.double({ noNaN: true }).filter((value) => !Number.isInteger(value)),
