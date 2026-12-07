@@ -28,8 +28,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { handleTwilioInboundWebhookRequest } from './handleTwilioInboundWebhookRequest';
 
-// Passthrough spy: only the lookup-failure test overrides it, everything
-// else reads the real test database.
 vi.mock('@op/common', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@op/common')>();
   return {
@@ -490,8 +488,6 @@ describe('handleTwilioInboundWebhookRequest', () => {
       url: URL,
     });
 
-    // A failed lookup must not read as "no line bound": a synchronous
-    // SHOW would then answer from the wrong decision context.
     expect(response.status).toBe(200);
     expect(response.body).toBe(
       `<Response><Message>${SMS_COMMAND_ACK_MESSAGE}</Message></Response>`,

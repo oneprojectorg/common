@@ -120,7 +120,6 @@ export const handleTwilioInboundWebhookRequest = async ({
   }
 
   const { keyword, argument } = parseSmsCommand(message.body);
-  // Two independent reads; together they are the slower one, not the sum.
   const [line, authUserId] = await Promise.all([
     resolveDecisionLine(message.to),
     resolveInboundAccount(message.from),
@@ -145,10 +144,6 @@ export const handleTwilioInboundWebhookRequest = async ({
     dedupeKey: `${message.messageSid}:sms_inbound_received`,
   });
 
-  // The flush runs in `finally`: whatever rejects between here and the
-  // response — the budget read, the synchronous answer, the Inngest send —
-  // the captures above still reach PostHog before a frozen instance can
-  // drop the batch timer.
   try {
     // Every TwiML the webhook sends is an outbound message Twilio bills, so
     // one budget covers the synchronous replies and the acknowledgments. Over
@@ -160,9 +155,7 @@ export const handleTwilioInboundWebhookRequest = async ({
     // A read-only command is answered here, from the webhook, as TwiML:
     // the reply reaches the member in one HTTP exchange instead of a
     // chain of Inngest invocations. The pipeline still answers every
-    // mutation, every message this path returns null for, and every
-    // message whose line lookup failed — a failure must not read as an
-    // unassigned number, or SHOW would answer with the wrong decision.
+    // mutation, and every message this path returns null for.
     const syncReply =
       typeof authUserId === 'string' && withinBudget && line !== undefined
         ? await answerReadCommand({
@@ -250,16 +243,10 @@ export const handleTwilioInboundWebhookRequest = async ({
   }
 };
 
-// One flush covers every capture of this webhook call. On Vercel the flush
-// runs after the response, off the reply's latency; elsewhere (local dev,
-// tests) there is no request context and the already-started flush settles
-// on its own while the batch interval backstops it.
 const scheduleSmsAnalyticsFlush = (): void => {
   try {
     waitUntil(flushSmsAnalytics());
-  } catch {
-    // flushSmsAnalytics never rejects; only waitUntil itself can throw.
-  }
+  } catch {}
 };
 
 // The keywords whose replies write nothing, so the webhook can answer
@@ -389,11 +376,6 @@ const answerReadCommand = async ({
 
 type DecisionLine = Awaited<ReturnType<typeof findDecisionPhoneNumber>> | null;
 
-// The one line read of the webhook: the analytics decision label and the
-// synchronous reply both work from this result. `null` means the number
-// has no decision line; `undefined` means the lookup failed, so whether a
-// line exists is unknown, and only the pipeline, which resolves the line
-// itself, may answer.
 const resolveDecisionLine = async (
   to: string,
 ): Promise<DecisionLine | undefined> => {

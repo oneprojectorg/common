@@ -86,9 +86,7 @@ export const captureSmsEvent = ({
       properties,
       ...(dedupeKey ? { uuid: dedupeUuid(dedupeKey) } : {}),
     });
-  } catch {
-    // Analytics never breaks the SMS flow.
-  }
+  } catch {}
 };
 
 /**
@@ -107,9 +105,7 @@ export const captureSmsSignupAlias = ({
   }
   try {
     PostHogClient().alias({ distinctId: authUserId, alias: phoneDistinctId });
-  } catch {
-    // Analytics never breaks the SMS flow.
-  }
+  } catch {}
 };
 
 /**
@@ -119,9 +115,7 @@ export const captureSmsSignupAlias = ({
 export const flushSmsAnalytics = async (): Promise<void> => {
   try {
     await flushWithDeadline(PostHogClient());
-  } catch {
-    // Analytics never breaks the SMS flow.
-  }
+  } catch {}
 };
 
 export const trackSmsEvent = async ({
