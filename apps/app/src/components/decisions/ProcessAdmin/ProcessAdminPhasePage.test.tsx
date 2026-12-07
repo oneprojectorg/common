@@ -3119,9 +3119,6 @@ describe('ProcessAdminPhasePage people tab', () => {
     source: 'member',
   });
 
-  const membersList = () =>
-    screen.queryByRole('list', { name: 'Can take part through their role' });
-
   /** Puts three people on a phase's list on the server. Takes the phase's row id. */
   const seedInvitees = (phaseRowId: string) => {
     query.invitees[phaseRowId] = [
@@ -3332,7 +3329,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(row(2).getByText('Added')).toBeTruthy();
   });
 
-  it('lists the members who can take part through their role after the invitees, with no row menu', () => {
+  it('lists the members who can take part through their role in the same list as the invitees, with no row menu', () => {
     query.invitees['row-vote'] = [
       invitee('alan@example.org', 'invited'),
       member('ada@example.org', 'Ada Lovelace'),
@@ -3343,35 +3340,15 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    const members = membersList();
-    if (!members) {
-      throw new Error('No members list');
-    }
-    expect(
-      screen.getByRole('heading', { name: 'Can take part through their role' }),
-    ).toBeTruthy();
+    expect(screen.getAllByRole('list')).toHaveLength(1);
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     expect(row(0).getByText('alan@example.org')).toBeTruthy();
     expect(row(1).getByText('Ada Lovelace')).toBeTruthy();
-    expect(within(members).getAllByRole('listitem')).toHaveLength(1);
-    expect(within(members).getByText('Ada Lovelace')).toBeTruthy();
-    expect(within(members).queryByRole('button')).toBeNull();
-    expect(within(members).queryByText('Joined')).toBeNull();
-    expect(
-      screen.getByRole('button', { name: 'Actions for alan@example.org' }),
-    ).toBeTruthy();
+    expect(row(1).getByText('Joined')).toBeTruthy();
+    expect(row(1).queryByRole('button')).toBeNull();
     expect(
       screen.getAllByRole('button', { name: /^Actions for/ }),
     ).toHaveLength(1);
-  });
-
-  it('shows no members heading when nobody takes part through their role', () => {
-    seedInvitees('row-vote');
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    expect(membersList()).toBeNull();
-    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
   });
 
   it('counts the invitees and the members on the tab', () => {
@@ -3395,7 +3372,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(within(peopleTab('Voters')).getByText('1 person')).toBeTruthy();
     expect(screen.queryByText('No one added yet')).toBeNull();
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
-    expect(membersList()?.textContent).toContain('Ada Lovelace');
+    expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
   });
 
@@ -3430,8 +3407,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(
       screen.getByRole('button', { name: 'Actions for Ada Lovelace' }),
     ).toBeTruthy();
-    expect(membersList()?.textContent).not.toContain('Ada Lovelace');
-    expect(membersList()?.textContent).toContain('grace@example.org');
+    expect(row(2).getByText('grace@example.org')).toBeTruthy();
+    expect(row(2).queryByRole('button')).toBeNull();
     expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
   });
 
@@ -3451,7 +3428,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     await settleWrites();
 
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
-    expect(membersList()?.textContent).toContain('Ada Lovelace');
+    expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
     expect(screen.queryByText('No one added yet')).toBeNull();
   });
 
