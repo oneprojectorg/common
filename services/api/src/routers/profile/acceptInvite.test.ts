@@ -813,11 +813,14 @@ describe.concurrent('profile.acceptInvite accepts at once', () => {
       ),
     ).toEqual([ROLES.ADMIN.id]);
 
+    // The loser retries; a conflict means the winner already accepted for it.
+    const expectConflict = (error: unknown) =>
+      expect(error).toMatchObject({ cause: { name: 'ConflictError' } });
     if (proposalResult.status === 'rejected') {
-      await acceptProposalInvite();
+      await acceptProposalInvite().catch(expectConflict);
     }
     if (decisionResult.status === 'rejected') {
-      await acceptDecisionInvite();
+      await acceptDecisionInvite().catch(expectConflict);
     }
 
     expect(await readMemberships(decisionProfileId)).toHaveLength(1);
