@@ -2,8 +2,13 @@ import { SMS_RATE_LIMIT_PER_NUMBER } from '@op/core/sms';
 
 // The Inngest spelling of SMS_RATE_LIMIT_WINDOW_SECONDS.
 const SMS_RATE_LIMIT_PERIOD = '1h';
-export const SMS_THROTTLE_LIMIT = 200;
-export const SMS_THROTTLE_PERIOD = '1h';
+const SMS_THROTTLE_LIMIT = 200;
+const SMS_THROTTLE_PERIOD = '1h';
+// Inngest's throttle is GCRA: run starts are spaced evenly through the
+// period — 200 an hour is one start per 18 seconds — unless a burst
+// allowance lets a short exchange start at once. Ten covers a member
+// texting picks and SUBMIT back to back; past it, spacing applies.
+const SMS_THROTTLE_BURST = 10;
 
 export const smsNumberRateLimit = (numberKey: string) =>
   ({
@@ -21,4 +26,5 @@ export const smsNumberThrottle = (numberKey: string) =>
     key: numberKey,
     limit: SMS_THROTTLE_LIMIT,
     period: SMS_THROTTLE_PERIOD,
+    burst: SMS_THROTTLE_BURST,
   }) as const;
