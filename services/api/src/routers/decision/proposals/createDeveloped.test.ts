@@ -41,6 +41,7 @@ import {
   attachFormSchema,
   insertFormSchema,
   seedCollabFragments,
+  setPhaseFormPointerWithoutLink,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   createIsolatedSession,
@@ -1143,8 +1144,12 @@ describe.concurrent('createDevelopedProposal', () => {
     const { setup, instanceId, source } = await createDevelopPhaseSetup({
       testData,
     });
-    const missingId = randomUUID();
-    await configureDevelopPhase(instanceId, { formSchemaId: missingId });
+    // A link cannot name a missing row; a pointer the copy script has not reached can.
+    await setPhaseFormPointerWithoutLink({
+      instanceId,
+      phaseId: 'final',
+      formSchemaId: randomUUID(),
+    });
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
     await expect(

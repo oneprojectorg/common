@@ -3,6 +3,7 @@ import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { type TransactionType, and, db, eq, sql } from '@op/db/client';
 import {
   type ProcessPhase,
+  ProcessPhaseFormSchemaType,
   ProcessStatus,
   type Profile,
   formSchemas,
@@ -16,7 +17,10 @@ import type { SchemaRef } from '../../schemaMapping/schema';
 import { ConflictError, NotFoundError, ValidationError } from '../../utils';
 import { assertPhaseVoterCostField } from './assertVoterCostField';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
-import { insertFormSchema } from './phaseFormSchemas';
+import {
+  insertFormSchema,
+  insertPhaseFormSchemaLink,
+} from './phaseFormSchemas';
 import {
   type PhaseData,
   type ProcessPhaseWithProfile,
@@ -139,7 +143,6 @@ export const updatePhase = async ({
           set: {
             ...patch.set,
             ...(patchedRules && { rules: patchedRules }),
-            ...(formSchemaId && { formSchemaId }),
           },
           clear: patch.clear,
         });
@@ -174,9 +177,18 @@ export const updatePhase = async ({
       }
 
       if (before && (formSchemaId || changesVoterBudget(before, phase))) {
+        // The returned row holds no pointer for a linked form; take it from the loaded phase.
+        const phaseFormSchemaId = formSchemaId || before.data.formSchemaId;
         const phases = stored.phases.map((row) =>
           row.id === phaseId
-            ? { ...row, data: toPhaseRowData(phase.data), name: profile.name }
+            ? {
+                ...row,
+                data: {
+                  ...toPhaseRowData(phase.data),
+                  formSchemaId: phaseFormSchemaId,
+                },
+                name: profile.name,
+              }
             : row,
         );
 
@@ -391,12 +403,19 @@ const writePhaseFormSchema = async ({
       );
     }
 
-    return insertFormSchema({
+    const formSchemaId = await insertFormSchema({
       tx,
       processInstanceId,
       name: formSchema.name,
       schema: formSchema.schema,
     });
+    await insertPhaseFormSchemaLink({
+      tx,
+      processPhaseId: phaseId,
+      formSchemaId,
+      type: ProcessPhaseFormSchemaType.PROPOSAL,
+    });
+    return formSchemaId;
   }
 
   if (formSchema.id !== currentFormSchemaId) {

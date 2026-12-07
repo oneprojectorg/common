@@ -1,5 +1,9 @@
 import type { TransactionType } from '@op/db/client';
-import { formSchemas } from '@op/db/schema';
+import {
+  type ProcessPhaseFormSchemaType,
+  formSchemas,
+  processPhaseFormSchemas,
+} from '@op/db/schema';
 
 import { CommonError } from '../../utils';
 import type { PhaseInstanceData } from './schemas/instanceData';
@@ -49,6 +53,22 @@ export const insertFormSchema = async ({
     throw new CommonError('Failed to create the phase form');
   }
   return created.id;
+};
+
+export const insertPhaseFormSchemaLink = async ({
+  tx,
+  processPhaseId,
+  formSchemaId,
+  type,
+}: {
+  tx: TransactionType;
+  processPhaseId: string;
+  formSchemaId: string;
+  type: ProcessPhaseFormSchemaType;
+}): Promise<void> => {
+  await tx
+    .insert(processPhaseFormSchemas)
+    .values({ processPhaseId, formSchemaId, type });
 };
 
 /**

@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
+import { setPhaseFormPointerWithoutLink } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
@@ -497,6 +498,44 @@ describe.concurrent('getCategories category matching', () => {
       expect.objectContaining({
         id: termRecords[0]!.id,
         name: 'Wetland Trails',
+      }),
+    ]);
+  });
+
+  it('lists the category choices of the form a phase row with no link points at', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const { termRecords } = await seedProposalTaxonomy(
+      ['Pointer Gardens'],
+      onTestFinished,
+    );
+    const form = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Pointed form',
+      schema: singleCategoryForm(['Pointer Gardens']),
+    });
+    await setPhaseFormPointerWithoutLink({
+      instanceId,
+      phaseId: firstPhaseId(setup.instance.instance.instanceData),
+      formSchemaId: form.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getCategories({
+      processInstanceId: instanceId,
+    });
+
+    expect(result.items).toEqual([
+      expect.objectContaining({
+        id: termRecords[0]!.id,
+        name: 'Pointer Gardens',
       }),
     ]);
   });
