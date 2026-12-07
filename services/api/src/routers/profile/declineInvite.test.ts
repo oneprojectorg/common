@@ -1,4 +1,7 @@
-import { TestProfileUserDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  TestProfileUserDataManager,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import { EntityType, profileInvites } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
@@ -256,4 +259,62 @@ describeAccessTierGating('profile.declineInvite', {
       );
     },
   ),
+});
+
+describe.concurrent('profile.declineInvite proposal invites', () => {
+  const createCaller = createCallerFactory(profileRouter);
+
+  it('deletes a proposal invite and adds no membership', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const decisionData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await decisionData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const proposal = await decisionData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: setup.instance.instance.id,
+      proposalData: { title: 'Test Proposal' },
+    });
+    const invitee = await testData.createStandaloneUser();
+    testData.trackProfileInvite(invitee.email, proposal.profileId);
+    const [invite] = await db
+      .insert(profileInvites)
+      .values({
+        email: invitee.email,
+        profileId: proposal.profileId,
+        profileEntityType: EntityType.PROPOSAL,
+        accessRoleId: ROLES.MEMBER.id,
+        invitedBy: setup.organization.profileId,
+      })
+      .returning();
+    if (!invite) {
+      throw new Error('Failed to create invite');
+    }
+
+    const readMemberships = () =>
+      db.query.profileUsers.findMany({
+        where: { authUserId: invitee.authUserId },
+        with: { roles: true },
+      });
+    const membershipsBefore = await readMemberships();
+
+    const { session } = await createIsolatedSession(invitee.email);
+    const caller = createCaller(await createTestContextWithSession(session));
+    await caller.declineInvite({ inviteId: invite.id });
+
+    expect(
+      await db.query.profileInvites.findMany({
+        where: { profileId: proposal.profileId },
+      }),
+    ).toHaveLength(0);
+    // Sign-up gives the invitee a membership of their own profile.
+    expect(await readMemberships()).toEqual(membershipsBefore);
+    expect(
+      membershipsBefore.map((membership) => membership.profileId),
+    ).not.toContain(proposal.profileId);
+  });
 });

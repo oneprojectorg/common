@@ -5,6 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assertProfile, assertProfileAccess } from '../assert';
 import { inviteUsersToProfile } from './inviteUsersToProfile';
 
+const { globalUsers } = vi.hoisted(() => ({
+  globalUsers: new Array<{ email: string | null }>(),
+}));
+
 // Pull in `server-only` is blocked under Vitest; stub the modules whose
 // imports would resolve to it. Only the surface this test exercises is wired
 // up — table handles fall through as object identities the query builders
@@ -12,6 +16,7 @@ import { inviteUsersToProfile } from './inviteUsersToProfile';
 vi.mock('@op/db/client', () => ({
   db: {
     query: {
+      users: { findMany: async () => globalUsers },
       accessRoles: { findMany: vi.fn() },
       allowList: { findMany: vi.fn() },
       profileInvites: { findMany: vi.fn() },
@@ -42,6 +47,7 @@ vi.mock('@op/analytics', () => ({
 
 vi.mock('@op/core', () => ({
   OPURLConfig: () => ({ ENV_URL: 'https://example.test' }),
+  GLOBAL_USER_IDS: ['global-user-public'],
 }));
 
 vi.mock('@vercel/functions', () => ({
@@ -92,7 +98,30 @@ const invitationInput = {
   user: USER,
 };
 
+type InviteRow = { id: string; email: string };
+
+const STORED_INVITE: InviteRow = {
+  id: 'invite-1',
+  email: 'invitee@example.test',
+};
+
+const inviteInsertTx = ({
+  returning = async () => [STORED_INVITE],
+  onValues,
+}: {
+  returning?: () => Promise<InviteRow[]>;
+  onValues?: (rows: unknown) => void;
+} = {}) => ({
+  insert: () => ({
+    values: (rows: unknown) => {
+      onValues?.(rows);
+      return { onConflictDoNothing: () => ({ returning }) };
+    },
+  }),
+});
+
 const setHappyPathPreconditions = () => {
+  globalUsers.length = 0;
   mockAssertProfile.mockImplementation(async (id: string) =>
     id === PROFILE_ID
       ? ({ id, type: 'org', name: 'Org' } as never)
@@ -124,14 +153,7 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
       cb: (tx: unknown) => Promise<unknown>,
     ) => {
       txOpen = true;
-      const tx = {
-        insert: () => ({
-          values: () => ({
-            returning: async () => [{ id: 'invite-1' }],
-          }),
-        }),
-      };
-      const result = await cb(tx);
+      const result = await cb(inviteInsertTx());
       txOpen = false;
       txCallbackResolved = true;
       return result;
@@ -159,17 +181,14 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
     mockTransaction.mockImplementation((async (
       cb: (tx: unknown) => Promise<unknown>,
     ) => {
-      const tx = {
-        insert: () => ({
-          values: () => ({
-            returning: async () => {
-              callOrder.push('tx.insert.returning');
-              return [{ id: 'invite-1' }];
-            },
-          }),
+      const result = await cb(
+        inviteInsertTx({
+          returning: async () => {
+            callOrder.push('tx.insert.returning');
+            return [STORED_INVITE];
+          },
         }),
-      };
-      const result = await cb(tx);
+      );
       callOrder.push('tx.resolved');
       return result;
     }) as never);
@@ -186,5 +205,65 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
       'tx.resolved',
       'event.send',
     ]);
+  });
+
+  it('reports an invite a concurrent call stored first as failed, and notifies nobody', async () => {
+    mockTransaction.mockImplementation((async (
+      cb: (tx: unknown) => Promise<unknown>,
+    ) => cb(inviteInsertTx({ returning: async () => [] }))) as never);
+
+    const result = await inviteUsersToProfile(invitationInput);
+
+    expect(result.success).toBe(false);
+    expect(result.details.successful).toEqual([]);
+    expect(result.details.failed).toEqual([
+      {
+        email: 'invitee@example.test',
+        reason: 'User already has a pending invite to this profile',
+      },
+    ]);
+    expect(mockEventSend).not.toHaveBeenCalled();
+  });
+
+  it('forwards only the role of an invitation to the invite writer', async () => {
+    const storedInvites: unknown[] = [];
+    mockTransaction.mockImplementation((async (
+      cb: (tx: unknown) => Promise<unknown>,
+    ) =>
+      cb(
+        inviteInsertTx({ onValues: (rows) => storedInvites.push(rows) }),
+      )) as never);
+    mockEventSend.mockResolvedValue(undefined as never);
+    const invitationWithPermissions = {
+      email: 'invitee@example.test',
+      roleId: ROLE_ID,
+      permissions: { decisions: 1 },
+    };
+
+    await inviteUsersToProfile({
+      ...invitationInput,
+      invitations: [invitationWithPermissions],
+    });
+
+    expect(storedInvites.at(-1)).toEqual([
+      expect.objectContaining({ accessRoleId: ROLE_ID, metadata: null }),
+    ]);
+  });
+
+  it('refuses an email that resolves to a global sentinel user, and stores nothing', async () => {
+    globalUsers.push({ email: 'invitee@example.test' });
+
+    const result = await inviteUsersToProfile(invitationInput);
+
+    expect(result.success).toBe(false);
+    expect(result.details.successful).toEqual([]);
+    expect(result.details.failed).toEqual([
+      {
+        email: 'invitee@example.test',
+        reason: 'This account cannot be invited',
+      },
+    ]);
+    expect(mockTransaction).not.toHaveBeenCalled();
+    expect(mockEventSend).not.toHaveBeenCalled();
   });
 });

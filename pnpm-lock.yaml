@@ -1217,6 +1217,9 @@ importers:
       '@vitest/coverage-istanbul':
         specifier: 'catalog:'
         version: 5.1.2(vitest@5.1.2)
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
       jsonwebtoken:
         specifier: ^9.0.2
         version: 9.0.2

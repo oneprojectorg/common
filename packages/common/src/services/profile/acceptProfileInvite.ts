@@ -1,10 +1,5 @@
 import { db, eq } from '@op/db/client';
-import {
-  EntityType,
-  profileInvites,
-  profileUserToAccessRoles,
-  profileUsers,
-} from '@op/db/schema';
+import { EntityType, profileInvites, profileUsers } from '@op/db/schema';
 import { User } from '@op/supabase/lib';
 
 import {
@@ -15,9 +10,10 @@ import {
 } from '../../utils/error';
 import { invalidateProfileUserAccessCache } from '../access';
 import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionMemberRolesChanged';
+import { grantInviteAccess } from './grantInviteAccess';
 
 /**
- * Accept a profile invite, creating a profileUser with the specified role.
+ * Accept a profile invite, creating a profileUser with what the invite grants.
  */
 export const acceptProfileInvite = async ({
   inviteId,
@@ -77,7 +73,7 @@ export const acceptProfileInvite = async ({
     return { profileUser: existingMembership };
   }
 
-  // 4. Transaction: create profileUser, assign role, mark accepted
+  // 4. Transaction: create profileUser, assign the grant, mark accepted
   const result = await db.transaction(async (tx) => {
     const [profileUser] = await tx
       .insert(profileUsers)
@@ -93,15 +89,8 @@ export const acceptProfileInvite = async ({
       throw new CommonError('Failed to create profile user');
     }
 
-    // Role assignment and invite update can run in parallel. An invite
-    // without a role grants no role.
     await Promise.all([
-      invite.accessRoleId
-        ? tx.insert(profileUserToAccessRoles).values({
-            profileUserId: profileUser.id,
-            accessRoleId: invite.accessRoleId,
-          })
-        : null,
+      grantInviteAccess({ tx, profileUserId: profileUser.id, invite }),
       tx
         .update(profileInvites)
         .set({ acceptedOn })
@@ -112,7 +101,7 @@ export const acceptProfileInvite = async ({
   });
 
   // The invitee may already carry a cached (e.g. visitor) role set for this
-  // profile from browsing it before accepting — drop it or the new role
+  // profile from browsing it before accepting — drop it or the new grant
   // doesn't take effect until the cache TTL expires.
   await invalidateProfileUserAccessCache({
     authUserId: user.id,
