@@ -1,6 +1,6 @@
 import {
   type AccessZonePermissionInput,
-  type NormalizedRole,
+  type RoleOrGrant,
   checkPermission,
 } from 'access-zones';
 
@@ -9,7 +9,7 @@ import { type AccessUser, getProfileAccessRoles } from '../access';
 
 /**
  * Asserts the caller's effective roles on a profile satisfy `permissions`,
- * returning those roles. Bare `NormalizedRole[]`, matching {@link
+ * returning those roles. Bare `RoleOrGrant[]`, matching {@link
  * assertInstanceProfileAccess} and {@link getProfileAccessRoles}.
  *
  * @param notMemberMessage - Message thrown when the caller has no role.
@@ -27,7 +27,7 @@ export async function assertProfileAccess({
   profileId: string;
   permissions: AccessZonePermissionInput;
   notMemberMessage?: string;
-}): Promise<NormalizedRole[]> {
+}): Promise<RoleOrGrant[]> {
   const roles = await getProfileAccessRoles({ user, profileId });
 
   if (roles.length === 0) {

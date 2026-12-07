@@ -9,7 +9,7 @@ import {
   proposalRelationships,
   proposals,
 } from '@op/db/schema';
-import { type NormalizedRole, checkPermission, permission } from 'access-zones';
+import { type RoleOrGrant, checkPermission, permission } from 'access-zones';
 
 import { type AccessUser, resolveAccountUserId } from '../access';
 import { noActiveModerationFlag } from '../moderation/moderationVisibility';
@@ -27,16 +27,15 @@ export const getProposalReadContext = ({
   decisionRoles,
 }: {
   user: AccessUser | undefined;
-  decisionRoles: NormalizedRole[];
+  decisionRoles: RoleOrGrant[];
 }): ProposalReadContext => ({
   accountUserId: resolveAccountUserId(user),
   isInstanceAdmin: isDecisionProfileAdmin(decisionRoles),
 });
 
 /** `{ profile: ADMIN }` on the decision's profile: the admin who may read every developed entry. */
-export const isDecisionProfileAdmin = (
-  decisionRoles: NormalizedRole[],
-): boolean => checkPermission({ profile: permission.ADMIN }, decisionRoles);
+export const isDecisionProfileAdmin = (decisionRoles: RoleOrGrant[]): boolean =>
+  checkPermission({ profile: permission.ADMIN }, decisionRoles);
 
 /** Gone for everyone, admins included — no exception reaches these. */
 const isPresent = (proposalsTable: typeof proposals): SQL =>

@@ -1,6 +1,6 @@
 import { db } from '@op/db/client';
 import { EntityType, profiles } from '@op/db/schema';
-import type { AccessZonePermission, NormalizedRole } from 'access-zones';
+import type { AccessZonePermission, RoleOrGrant } from 'access-zones';
 import { assertAccess, permission } from 'access-zones';
 import { inArray } from 'drizzle-orm';
 
@@ -89,7 +89,7 @@ export const assertProfileTypeAccess = async ({
   });
 
   // Merge roles across the caller's own and public grants per profile.
-  const rolesByProfileId = new Map<string, NormalizedRole[]>();
+  const rolesByProfileId = new Map<string, RoleOrGrant[]>();
   for (const profileUser of profileUsers) {
     const existing = rolesByProfileId.get(profileUser.profileId) ?? [];
     rolesByProfileId.set(profileUser.profileId, [

@@ -2,7 +2,11 @@ import { cache, invalidate } from '@op/cache';
 import { db, eq } from '@op/db/client';
 import { organizations, users } from '@op/db/schema';
 import { logger } from '@op/logging';
-import type { AccessZonePermissionInput, NormalizedRole } from 'access-zones';
+import type {
+  AccessZonePermissionInput,
+  NormalizedRole,
+  RoleOrGrant,
+} from 'access-zones';
 import { checkPermission } from 'access-zones';
 import { z } from 'zod';
 
@@ -211,7 +215,7 @@ export const getProfileAccessRoles = async ({
 }: {
   user?: AccessUser;
   profileId: string;
-}): Promise<NormalizedRole[]> =>
+}): Promise<RoleOrGrant[]> =>
   (await getProfileAccessUser({ user, profileId }))?.roles ?? [];
 
 /**
@@ -233,7 +237,7 @@ export const getProfileAccessRolesWithOrgFallback = async ({
 }: {
   user?: AccessUser;
   profileId: string;
-}): Promise<NormalizedRole[]> => {
+}): Promise<RoleOrGrant[]> => {
   const profileUser = await getProfileAccessUser({ user, profileId });
   if (profileUser) {
     return profileUser.roles;
@@ -268,7 +272,7 @@ export const assertInstanceProfileAccess = async ({
   instance: { profileId: string | null; ownerProfileId: string | null };
   profilePermissions: AccessZonePermissionInput;
   orgFallbackPermissions: AccessZonePermissionInput;
-}): Promise<NormalizedRole[]> => {
+}): Promise<RoleOrGrant[]> => {
   if (!instance.profileId) {
     throw new UnauthorizedError("You don't have access to do this");
   }

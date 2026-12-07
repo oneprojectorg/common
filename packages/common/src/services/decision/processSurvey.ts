@@ -3,7 +3,7 @@ import {
   decisionProcessSurveyResponses,
   decisionProcessSurveySubmitters,
 } from '@op/db/schema';
-import { type NormalizedRole, collapseRoles, permission } from 'access-zones';
+import { type RoleOrGrant, collapseRoles, permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError } from '../../utils';
 import { getIndividualProfileId } from '../access';
@@ -45,7 +45,7 @@ async function authorizeSurveyAccess({
 }): Promise<{
   profileId: string;
   processInstance: ProcessInstanceForSurvey;
-  roles: NormalizedRole[];
+  roles: RoleOrGrant[];
 }> {
   const [profileId, processInstance] = await Promise.all([
     getIndividualProfileId(authUserId),
@@ -86,13 +86,13 @@ function getSurveyMeta({
 }: {
   processInstance: ProcessInstanceForSurvey;
   submittedByProfileId: string;
-  roles: NormalizedRole[];
+  roles: RoleOrGrant[];
   locale: string;
 }) {
-  const roles = profileRoles.map((role) => ({
-    id: role.id,
-    name: role.name,
-  }));
+  // A grant is not a role; it still counts in `capabilities`.
+  const roles = profileRoles.flatMap((role) =>
+    'id' in role ? [{ id: role.id, name: role.name }] : [],
+  );
 
   const decisionsBits = collapseRoles(profileRoles)['decisions'] ?? 0;
 
