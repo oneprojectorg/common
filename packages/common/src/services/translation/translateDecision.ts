@@ -71,8 +71,7 @@ export async function translateDecision({
     throw new NotFoundError('Decision profile', decisionProfileId);
   }
 
-  // Start the permission check immediately so it runs in parallel with translation
-  const authPromise = assertInstanceProfileAccess({
+  await assertInstanceProfileAccess({
     user,
     instance: {
       profileId: processInstance.profileId,
@@ -95,14 +94,10 @@ export async function translateDecision({
   );
 
   if (entries.length === 0) {
-    await authPromise;
     return { phases: [], sourceLocale: '', targetLocale };
   }
 
-  const [, results] = await Promise.all([
-    authPromise,
-    runTranslateBatch(entries, targetLocale),
-  ]);
+  const results = await runTranslateBatch(entries, targetLocale);
 
   return parseResults(results, decisionProfileId, targetLocale);
 }
