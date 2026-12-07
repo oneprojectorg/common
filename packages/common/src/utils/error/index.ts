@@ -1,8 +1,6 @@
 export class CommonError extends Error {
   public readonly timestamp: number;
   public readonly statusCode: number = 500;
-  /** A stable code the client can branch on, sent as `data.errorCode`. */
-  public readonly errorCode?: string;
 
   constructor(message: string) {
     super(message);
@@ -42,18 +40,6 @@ export class ValidationError extends CommonError {
   constructor(message: string, fieldErrors?: Record<string, string>) {
     super(message);
     this.fieldErrors = fieldErrors;
-  }
-}
-
-export const NO_ACCOUNT_ERROR_CODE = 'NO_ACCOUNT';
-
-export class NoAccountError extends ValidationError {
-  public readonly errorCode = NO_ACCOUNT_ERROR_CODE;
-
-  constructor() {
-    super('No account uses this email', {
-      email: 'Invite a person who already has an account',
-    });
   }
 }
 

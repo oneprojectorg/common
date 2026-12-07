@@ -12,7 +12,7 @@ export const removePhaseInviteeRouter = router({
       const { phaseProfileId } = await removePhaseInvitee({
         user: ctx.user,
         phaseId: input.phaseId,
-        profileUserId: input.profileUserId,
+        email: input.email,
       });
 
       ctx.registerMutationChannels([Channels.profileMembers(phaseProfileId)]);

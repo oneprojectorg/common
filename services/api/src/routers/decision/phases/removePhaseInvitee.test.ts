@@ -26,7 +26,7 @@ describe.concurrent('removePhaseInvitee', () => {
 
     await caller.decision.removePhaseInvitee({
       phaseId: phase.id,
-      profileUserId: invitee.profileUserId,
+      email: invitee.email,
     });
 
     expect(mutationChannels).toEqual([
@@ -46,45 +46,36 @@ describe.concurrent('removePhaseInvitee', () => {
     ).toHaveLength(1);
   });
 
-  it('refuses a profile user who is not on the phase, and removes nobody', async ({
+  it('refuses an email that is not on the phase, and removes nobody', async ({
     task,
     onTestFinished,
   }) => {
     const { phase, adminCaller, decisionProfileId, createMemberEmail } =
       await setupInviteePhase(task, onTestFinished);
-    const memberEmail = await createMemberEmail();
-    const { profileUserId: phaseProfileUserId } =
-      await adminCaller.decision.addPhaseInvitee({
-        phaseId: phase.id,
-        email: memberEmail,
-      });
-    // The same person's membership of the decision, not of the phase.
-    const decisionProfileUser = await db.query.profileUsers.findFirst({
-      where: { profileId: decisionProfileId, email: memberEmail },
-      columns: { id: true },
+    const onPhaseEmail = await createMemberEmail();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: onPhaseEmail,
     });
-    if (!decisionProfileUser) {
-      throw new Error('Expected the member on the decision');
-    }
+    // A member of the decision, not of the phase.
+    const offPhaseEmail = await createMemberEmail();
 
     await expect(
       adminCaller.decision.removePhaseInvitee({
         phaseId: phase.id,
-        profileUserId: decisionProfileUser.id,
+        email: offPhaseEmail,
       }),
     ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
 
     const { items } = await adminCaller.decision.listPhaseInvitees({
       phaseId: phase.id,
     });
-    expect(items.map((invitee) => invitee.profileUserId)).toEqual([
-      phaseProfileUserId,
-    ]);
+    expect(items.map((invitee) => invitee.email)).toEqual([onPhaseEmail]);
     expect(
-      await db.query.profileUsers.findFirst({
-        where: { id: decisionProfileUser.id },
+      await db.query.profileUsers.findMany({
+        where: { profileId: decisionProfileId, email: offPhaseEmail },
         columns: { id: true },
       }),
-    ).toEqual({ id: decisionProfileUser.id });
+    ).toHaveLength(1);
   });
 });

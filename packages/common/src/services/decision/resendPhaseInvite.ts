@@ -12,11 +12,11 @@ import { assertPhaseInviteeAdmin, readPhaseInvitees } from './phaseInvitees';
 export const resendPhaseInvite = async ({
   user,
   phaseId,
-  profileUserId,
+  email: inviteeEmail,
 }: {
   user: User;
   phaseId: string;
-  profileUserId: string;
+  email: string;
 }): Promise<{ decisionProfileId: string; didCreateInvite: boolean }> => {
   const { phaseProfileId, decisionProfileId, isDraft } =
     await assertPhaseInviteeAdmin({ user, phaseId });
@@ -28,10 +28,10 @@ export const resendPhaseInvite = async ({
   const [invitee] = await readPhaseInvitees({
     phaseProfileId,
     decisionProfileId,
-    profileUserId,
+    email: inviteeEmail,
   });
   if (!invitee) {
-    throw new NotFoundError('Phase invitee', profileUserId);
+    throw new NotFoundError('Phase invitee', inviteeEmail);
   }
   if (invitee.status === 'joined') {
     throw new ConflictError('This person has already joined the decision');

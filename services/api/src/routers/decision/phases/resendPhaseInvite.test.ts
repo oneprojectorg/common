@@ -33,7 +33,7 @@ describe.concurrent('resendPhaseInvite', () => {
     await expect(
       adminCaller.decision.resendPhaseInvite({
         phaseId: phase.id,
-        profileUserId: invitee.profileUserId,
+        email: invitee.email,
       }),
     ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
 
@@ -45,7 +45,7 @@ describe.concurrent('resendPhaseInvite', () => {
 
     await adminCaller.decision.resendPhaseInvite({
       phaseId: phase.id,
-      profileUserId: invitee.profileUserId,
+      email: invitee.email,
     });
 
     expect(event.send).toHaveBeenCalledTimes(1);
@@ -85,7 +85,7 @@ describe.concurrent('resendPhaseInvite', () => {
 
     await caller.decision.resendPhaseInvite({
       phaseId: phase.id,
-      profileUserId: invitee.profileUserId,
+      email: invitee.email,
     });
 
     const invites = await loadPendingDecisionInvites({
@@ -128,7 +128,7 @@ describe.concurrent('resendPhaseInvite', () => {
     await expect(
       adminCaller.decision.resendPhaseInvite({
         phaseId: phase.id,
-        profileUserId: invitee.profileUserId,
+        email: invitee.email,
       }),
     ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
 
@@ -161,7 +161,7 @@ describe.concurrent('resendPhaseInvite', () => {
     await expect(
       adminCaller.decision.resendPhaseInvite({
         phaseId: phase.id,
-        profileUserId: invitee.profileUserId,
+        email: invitee.email,
       }),
     ).rejects.toMatchObject({
       cause: {
@@ -190,7 +190,7 @@ describe.concurrent('resendPhaseInvite', () => {
     await expect(
       adminCaller.decision.resendPhaseInvite({
         phaseId: phase.id,
-        profileUserId: otherPhaseInvitee.profileUserId,
+        email: otherPhaseInvitee.email,
       }),
     ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
   });

@@ -19,7 +19,7 @@ describe.concurrent('phase invitees', () => {
     });
     const newcomer = await createAccount();
     const onPhase = { phaseId: phase.id };
-    const ofInvitee = { ...onPhase, profileUserId: invitee.profileUserId };
+    const ofInvitee = { ...onPhase, email: invitee.email };
 
     const callEach = (
       caller: Awaited<ReturnType<typeof createMemberCaller>>,
@@ -49,7 +49,7 @@ describe.concurrent('phase invitees', () => {
 
     expect(
       (await adminCaller.decision.listPhaseInvitees(onPhase)).items,
-    ).toMatchObject([{ profileUserId: invitee.profileUserId }]);
+    ).toMatchObject([{ email: invitee.email }]);
     expect(
       await loadMemberGrants({
         profileId: phase.profileId,

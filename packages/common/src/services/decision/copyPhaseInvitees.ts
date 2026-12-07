@@ -1,14 +1,18 @@
-import { and, db, eq, exists, sql } from '@op/db/client';
-import { profileUsers, users } from '@op/db/schema';
+import { GLOBAL_USER_IDS } from '@op/core';
+import { and, db, eq, inArray, isNull, sql } from '@op/db/client';
+import { profileInvites, profileUsers, users } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import { alias } from 'drizzle-orm/pg-core';
 
 import { NotFoundError } from '../../utils';
-import { invalidateProfileUserAccessCache } from '../access';
+import {
+  getIndividualProfileId,
+  invalidateProfileUserAccessCache,
+} from '../access';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 import { ensureReadOnlyDecisionInvites } from './decisionInvites';
 import {
   assertPhaseInviteeAdmin,
+  insertPendingPhaseInvites,
   isPhaseInviteeAccount,
   lockPhaseInvitees,
 } from './phaseInvitees';
@@ -50,66 +54,115 @@ export const copyPhaseInvitees = async ({
     };
   }
 
-  const { added, sourceEmails } = await db.transaction(async (tx) => {
-    await lockPhaseInvitees({ tx, phaseProfileId });
+  const invitedBy = await getIndividualProfileId(user.id);
 
-    const targetMembers = alias(profileUsers, 'target_members');
-    // Read under the lock, so a concurrent add cannot slip in between.
-    const sourceMembers = await tx
-      .select({
-        authUserId: profileUsers.authUserId,
-        // Not null: the WHERE keeps only accounts with an email.
-        email: sql<string>`${users.email}`,
-        name: users.name,
-        isOnTarget: sql<boolean>`${exists(
-          tx
-            .select({ id: targetMembers.id })
-            .from(targetMembers)
-            .where(
-              and(
-                eq(targetMembers.profileId, phaseProfileId),
-                eq(targetMembers.authUserId, profileUsers.authUserId),
-              ),
+  const { added, addedPendingCount, sourceEmails } = await db.transaction(
+    async (tx) => {
+      await lockPhaseInvitees({ tx, phaseProfileId });
+
+      // Read under the lock, so a concurrent add cannot slip in between.
+      const [sourceMembers, sourcePending, targetMembers] = await Promise.all([
+        tx
+          .select({
+            authUserId: profileUsers.authUserId,
+            // Not null: the WHERE keeps only accounts with an email.
+            email: sql<string>`${users.email}`,
+            name: users.name,
+          })
+          .from(profileUsers)
+          .innerJoin(users, eq(users.authUserId, profileUsers.authUserId))
+          .where(
+            and(
+              eq(profileUsers.profileId, source.profileId),
+              isPhaseInviteeAccount(),
             ),
-        )}`,
-      })
-      .from(profileUsers)
-      .innerJoin(users, eq(users.authUserId, profileUsers.authUserId))
-      .where(
-        and(
-          eq(profileUsers.profileId, source.profileId),
-          isPhaseInviteeAccount(),
-        ),
+          ),
+        // The emails that wait on the source, with the account of any that
+        // has signed up since.
+        tx
+          .select({
+            email: profileInvites.email,
+            authUserId: users.authUserId,
+            name: users.name,
+          })
+          .from(profileInvites)
+          .leftJoin(users, eq(sql`lower(${users.email})`, profileInvites.email))
+          .where(
+            and(
+              eq(profileInvites.profileId, source.profileId),
+              isNull(profileInvites.acceptedOn),
+            ),
+          ),
+        tx.query.profileUsers.findMany({
+          where: { profileId: phaseProfileId },
+          columns: { authUserId: true },
+        }),
+      ]);
+
+      // One row a person: the source can hold a place and a membership for
+      // someone who signed up in between.
+      const seen = new Set(targetMembers.map((row) => row.authUserId));
+      const missing = [...sourceMembers, ...sourcePending].flatMap(
+        ({ authUserId, email, name }) => {
+          if (
+            !authUserId ||
+            seen.has(authUserId) ||
+            GLOBAL_USER_IDS.some((id) => id === authUserId)
+          ) {
+            return [];
+          }
+          seen.add(authUserId);
+          return [{ authUserId, email, name, profileId: phaseProfileId }];
+        },
       );
+      const members =
+        missing.length > 0
+          ? await tx.insert(profileUsers).values(missing).returning({
+              id: profileUsers.id,
+              authUserId: profileUsers.authUserId,
+            })
+          : [];
+      for (const member of members) {
+        await setProfileUserPermissions({
+          tx,
+          profileUserId: member.id,
+          permissions,
+        });
+      }
 
-    const sourceEmails = sourceMembers.map(({ email }) => email.toLowerCase());
-    const missing = sourceMembers
-      .filter((member) => !member.isOnTarget)
-      .map(({ authUserId, email, name }) => ({
-        authUserId,
-        email,
-        name,
-        profileId: phaseProfileId,
-      }));
-    if (missing.length === 0) {
-      return { added: [], sourceEmails };
-    }
+      if (missing.length > 0) {
+        // The places held on this phase for the people who are now members.
+        await tx.delete(profileInvites).where(
+          and(
+            eq(profileInvites.profileId, phaseProfileId),
+            isNull(profileInvites.acceptedOn),
+            inArray(
+              profileInvites.email,
+              missing.map(({ email }) => email.toLowerCase()),
+            ),
+          ),
+        );
+      }
 
-    const members = await tx.insert(profileUsers).values(missing).returning({
-      id: profileUsers.id,
-      authUserId: profileUsers.authUserId,
-    });
-
-    for (const member of members) {
-      await setProfileUserPermissions({
+      const addedPending = await insertPendingPhaseInvites({
         tx,
-        profileUserId: member.id,
+        phaseProfileId,
+        emails: sourcePending
+          .filter(({ authUserId }) => !authUserId)
+          .map(({ email }) => email),
+        invitedBy,
         permissions,
       });
-    }
 
-    return { added: members, sourceEmails };
-  });
+      return {
+        added: members,
+        addedPendingCount: addedPending.length,
+        sourceEmails: [...sourceMembers, ...sourcePending].map(({ email }) =>
+          email.toLowerCase(),
+        ),
+      };
+    },
+  );
 
   await Promise.all(
     added.map(({ authUserId }) =>
@@ -129,7 +182,7 @@ export const copyPhaseInvitees = async ({
   });
 
   return {
-    addedCount: added.length,
+    addedCount: added.length + addedPendingCount,
     invitedCount: invitedEmails.length,
     phaseProfileId,
     decisionProfileId,

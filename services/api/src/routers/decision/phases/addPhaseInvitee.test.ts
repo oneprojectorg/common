@@ -1,13 +1,19 @@
-import { Channels } from '@op/common';
+import { Channels, decisionPermission } from '@op/common';
+import { ProcessStatus } from '@op/db/schema';
 import { event } from '@op/events';
-import { randomUUID } from 'node:crypto';
+import { permission } from 'access-zones';
 import { describe, expect, it } from 'vitest';
 
 import {
+  loadMemberGrants,
+  loadPendingDecisionInvite,
   loadPendingDecisionInvites,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
-import { createChannelRecordingCaller } from '../../../test/supabase-utils';
+import {
+  createAuthenticatedCaller,
+  createChannelRecordingCaller,
+} from '../../../test/supabase-utils';
 
 describe.concurrent('addPhaseInvitee', () => {
   it('sends no decision invite to a person who is already a member of the decision', async ({
@@ -92,28 +98,74 @@ describe.concurrent('addPhaseInvitee', () => {
     );
   });
 
-  it('refuses an email that no account uses, and adds nobody', async ({
+  it('holds a place for an email with no account, and makes the person a member of the phase when they sign up and join the decision', async ({
     task,
     onTestFinished,
   }) => {
-    const { phase, adminCaller, decisionProfileId } = await setupInviteePhase(
-      task,
-      onTestFinished,
-    );
-    const email = `nobody-${randomUUID()}@example.test`;
+    const { phase, adminCaller, decisionProfileId, createNewcomer } =
+      await setupInviteePhase(task, onTestFinished, 'voting');
+    const newcomer = createNewcomer();
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: phase.processInstanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
 
+    const invitee = await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: newcomer.email,
+    });
+
+    expect(invitee).toMatchObject({
+      email: newcomer.email.toLowerCase(),
+      name: null,
+      status: 'invited',
+    });
+    expect(
+      (await adminCaller.decision.listPhaseInvitees({ phaseId: phase.id }))
+        .items,
+    ).toEqual([invitee]);
+
+    const { authUserId } = await newcomer.signUp();
+    const caller = await createAuthenticatedCaller(newcomer.email);
+    // The person is shown the invite to the decision, and not the place held
+    // for them on the phase.
+    const shown = await caller.account.listUserInvites({ pending: true });
+    expect(shown.map((invite) => invite.profileId)).toEqual([
+      decisionProfileId,
+    ]);
+
+    // The place on the phase cannot be accepted on its own.
+    const held = await loadPendingDecisionInvite({
+      decisionProfileId: phase.profileId,
+      email: newcomer.email,
+    });
     await expect(
-      adminCaller.decision.addPhaseInvitee({ phaseId: phase.id, email }),
-    ).rejects.toMatchObject({
-      cause: { name: 'NoAccountError', errorCode: 'NO_ACCOUNT' },
+      caller.profile.acceptInvite({ inviteId: held.id }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
+
+    await caller.profile.acceptInvite({
+      inviteId: (
+        await loadPendingDecisionInvite({
+          decisionProfileId,
+          email: newcomer.email,
+        })
+      ).id,
     });
 
     expect(
-      await adminCaller.decision.listPhaseInvitees({ phaseId: phase.id }),
-    ).toEqual({ items: [] });
+      await loadMemberGrants({ profileId: phase.profileId, authUserId }),
+    ).toMatchObject([
+      {
+        roleCount: 0,
+        permissions: { decisions: permission.READ | decisionPermission.VOTE },
+      },
+    ]);
     expect(
-      await loadPendingDecisionInvites({ decisionProfileId, email }),
-    ).toEqual([]);
+      (await adminCaller.decision.listPhaseInvitees({ phaseId: phase.id }))
+        .items,
+    ).toMatchObject([
+      { email: newcomer.email.toLowerCase(), status: 'joined' },
+    ]);
   });
 
   it('broadcasts on the member channels of the phase and of the decision', async ({

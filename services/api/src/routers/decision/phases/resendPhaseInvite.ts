@@ -15,7 +15,7 @@ export const resendPhaseInviteRouter = router({
       const { decisionProfileId, didCreateInvite } = await resendPhaseInvite({
         user: ctx.user,
         phaseId: input.phaseId,
-        profileUserId: input.profileUserId,
+        email: input.email,
       });
 
       // A new pending invite shows in the decision's invite list.

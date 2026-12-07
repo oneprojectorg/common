@@ -13,6 +13,7 @@ import { assertGlobalRole } from '../assert';
 import { claimPendingInvites } from '../profile/claimPendingInvites';
 import { grantInviteAccess } from '../profile/grantInviteAccess';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
+import { acceptPhaseInvites } from './phaseInvitees';
 
 /**
  * Accept a proposal invite and ensure the user is also added as a Member
@@ -100,7 +101,7 @@ export const acceptProposalInvite = async ({
     metadata: null,
   };
 
-  const profileUser = await db.transaction(async (tx) => {
+  const { profileUser, phaseProfileIds } = await db.transaction(async (tx) => {
     const now = new Date().toISOString();
     const userValues = {
       authUserId: user.id,
@@ -156,7 +157,19 @@ export const acceptProposalInvite = async ({
         : null,
     ]);
 
-    return proposalProfileUser;
+    return {
+      profileUser: proposalProfileUser,
+      phaseProfileIds:
+        decisionProfileIdToAdd && decisionProfileUser
+          ? await acceptPhaseInvites({
+              tx,
+              decisionProfileId: decisionProfileIdToAdd,
+              authUserId: user.id,
+              email,
+              acceptedOn: now,
+            })
+          : [],
+    };
   });
 
   // A signed-in invitee may have cached effective access from the decision's
@@ -173,6 +186,9 @@ export const acceptProposalInvite = async ({
           profileId: decisionProfileIdToAdd,
         })
       : null,
+    ...phaseProfileIds.map((profileId) =>
+      invalidateProfileUserAccessCache({ authUserId: user.id, profileId }),
+    ),
   ]);
 
   // Only the decision-profile grant is relevant to decision-side consumers.

@@ -32,7 +32,8 @@ export const declineProfileInvite = async ({
     },
   });
 
-  if (!invite) {
+  // A phase invite is declined with the invite to the decision.
+  if (!invite || invite.profileEntityType === EntityType.PHASE) {
     throw new NotFoundError('Profile invite', inviteId);
   }
 
@@ -60,6 +61,7 @@ export const declineProfileInvite = async ({
           tx,
           decisionProfileId: invite.profileId,
           authUserId: user.id,
+          email: invite.email,
         })
       : [];
   });

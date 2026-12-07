@@ -1,24 +1,28 @@
-import { db } from '@op/db/client';
-import { profileUsers } from '@op/db/schema';
+import { GLOBAL_USER_IDS } from '@op/core';
+import { and, db, eq, isNull, sql } from '@op/db/client';
+import { profileInvites, profileUsers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
+import { ConflictError, NotFoundError, ValidationError } from '../../utils';
 import {
-  ConflictError,
-  NoAccountError,
-  NotFoundError,
-  excludeGlobalUsers,
-} from '../../utils';
-import { invalidateProfileUserAccessCache } from '../access';
+  getIndividualProfileId,
+  invalidateProfileUserAccessCache,
+} from '../access';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 import { ensureReadOnlyDecisionInvites } from './decisionInvites';
 import {
   assertPhaseInviteeAdmin,
+  insertPendingPhaseInvites,
   lockPhaseInvitees,
   readPhaseInvitees,
 } from './phaseInvitees';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
 
-/** Adds a person to a phase and makes sure they are invited to the decision. */
+/**
+ * Adds a person to a phase and makes sure they are invited to the decision.
+ * An email with no account waits on the phase until the person signs up and
+ * joins the decision.
+ */
 export const addPhaseInvitee = async ({
   user,
   phaseId,
@@ -36,26 +40,37 @@ export const addPhaseInvitee = async ({
     await assertPhaseInviteeAdmin({ user, phaseId });
 
   const normalizedEmail = email.toLowerCase();
-  const account = await db.query.users.findFirst({
-    where: {
-      // Signup stores the email in lower case.
-      email: normalizedEmail,
-      // A global sentinel user is never an invitee.
-      RAW: (table) => excludeGlobalUsers(table.authUserId),
-    },
-    columns: { authUserId: true, email: true, name: true },
-  });
-  if (!account) {
-    throw new NoAccountError();
-  }
-  const { authUserId } = account;
+  const invitedBy = await getIndividualProfileId(user.id);
 
-  const profileUserId = await db.transaction(async (tx) => {
+  const account = await db.transaction(async (tx) => {
     await lockPhaseInvitees({ tx, phaseProfileId });
 
-    // Read under the lock: a concurrent add may have inserted the row.
+    // Read under the lock: the person may have signed up a moment ago, and an
+    // accept takes this lock before it reads the places held for them.
+    const account = await tx.query.users.findFirst({
+      where: {
+        RAW: (table) => eq(sql`lower(${table.email})`, normalizedEmail),
+      },
+      columns: { authUserId: true, email: true, name: true },
+    });
+    if (!account) {
+      await insertPendingPhaseInvites({
+        tx,
+        phaseProfileId,
+        emails: [normalizedEmail],
+        invitedBy,
+        permissions,
+      });
+      return undefined;
+    }
+    // A global sentinel user is never an invitee.
+    if (GLOBAL_USER_IDS.some((id) => id === account.authUserId)) {
+      throw new ValidationError('This account cannot be invited');
+    }
+
+    // A concurrent add may have inserted the row.
     const existing = await tx.query.profileUsers.findFirst({
-      where: { profileId: phaseProfileId, authUserId },
+      where: { profileId: phaseProfileId, authUserId: account.authUserId },
       columns: { id: true },
     });
     const member =
@@ -64,7 +79,7 @@ export const addPhaseInvitee = async ({
         await tx
           .insert(profileUsers)
           .values({
-            authUserId,
+            authUserId: account.authUserId,
             profileId: phaseProfileId,
             email: account.email,
             name: account.name,
@@ -80,14 +95,26 @@ export const addPhaseInvitee = async ({
       profileUserId: member.id,
       permissions,
     });
+    // The place held for them before they had an account.
+    await tx
+      .delete(profileInvites)
+      .where(
+        and(
+          eq(profileInvites.profileId, phaseProfileId),
+          eq(profileInvites.email, normalizedEmail),
+          isNull(profileInvites.acceptedOn),
+        ),
+      );
 
-    return member.id;
+    return account;
   });
 
-  await invalidateProfileUserAccessCache({
-    authUserId,
-    profileId: phaseProfileId,
-  });
+  if (account) {
+    await invalidateProfileUserAccessCache({
+      authUserId: account.authUserId,
+      profileId: phaseProfileId,
+    });
+  }
 
   // Outside the transaction: this sends an event. Adding again retries it.
   await ensureReadOnlyDecisionInvites({
@@ -99,11 +126,11 @@ export const addPhaseInvitee = async ({
   const [invitee] = await readPhaseInvitees({
     phaseProfileId,
     decisionProfileId,
-    profileUserId,
+    email: normalizedEmail,
   });
   // Removed by a concurrent call.
   if (!invitee) {
-    throw new NotFoundError('Phase invitee', profileUserId);
+    throw new NotFoundError('Phase invitee', normalizedEmail);
   }
 
   return { invitee, phaseProfileId, decisionProfileId };

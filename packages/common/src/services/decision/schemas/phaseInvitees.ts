@@ -4,7 +4,6 @@ import { profileMinimalSchema } from '../../profile/schemas/profileMinimal';
 
 /** `joined` once the person is a member of the decision; `invited` until then. */
 export const phaseInviteeSchema = z.object({
-  profileUserId: z.uuid(),
   email: z.string(),
   name: z.string().nullable(),
   profile: profileMinimalSchema.nullable(),
@@ -22,8 +21,9 @@ export const addPhaseInviteeInputSchema = phaseInviteesInputSchema.extend({
   email: z.email('Must be a valid email address'),
 });
 
+/** An invitee is named by their email, with or without an account. */
 export const phaseInviteeRefInputSchema = phaseInviteesInputSchema.extend({
-  profileUserId: z.uuid(),
+  email: z.email(),
 });
 
 export const copyPhaseInviteesInputSchema = phaseInviteesInputSchema.extend({

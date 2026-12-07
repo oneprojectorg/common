@@ -41,7 +41,17 @@ export async function setupInviteePhase(
     return account;
   };
 
-  return { ...setup, addPhase, createAccount };
+  /** An email with no account, and the sign-up that gives it one. */
+  const createNewcomer = () => {
+    const email = accounts.reserveEmail();
+    accounts.trackProfileInvite(email, decisionProfileId);
+    return {
+      email,
+      signUp: () => accounts.createStandaloneUser(undefined, email),
+    };
+  };
+
+  return { ...setup, addPhase, createAccount, createNewcomer };
 }
 
 export const loadMemberGrants = async ({

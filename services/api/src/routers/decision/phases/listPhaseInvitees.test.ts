@@ -1,4 +1,4 @@
-import { db, eq } from '@op/db/client';
+import { and, db, eq } from '@op/db/client';
 import { profileUsers } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
@@ -22,15 +22,20 @@ describe.concurrent('listPhaseInvitees', () => {
     await db
       .update(profileUsers)
       .set({ createdAt: '2000-01-01T00:00:00.000Z' })
-      .where(eq(profileUsers.id, addedSecond.profileUserId));
+      .where(
+        and(
+          eq(profileUsers.profileId, phase.profileId),
+          eq(profileUsers.email, addedSecond.email),
+        ),
+      );
 
     const { items } = await adminCaller.decision.listPhaseInvitees({
       phaseId: phase.id,
     });
 
-    expect(items.map((invitee) => invitee.profileUserId)).toEqual([
-      addedSecond.profileUserId,
-      addedFirst.profileUserId,
+    expect(items.map((invitee) => invitee.email)).toEqual([
+      addedSecond.email,
+      addedFirst.email,
     ]);
   });
 });

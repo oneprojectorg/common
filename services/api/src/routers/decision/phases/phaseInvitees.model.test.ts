@@ -1,7 +1,7 @@
 import { decisionPermission } from '@op/common';
 import type { PhaseRulesPreset } from '@op/common/client';
 import { db, inArray } from '@op/db/client';
-import { profileUsers } from '@op/db/schema';
+import { profileInvites, profileUsers } from '@op/db/schema';
 import { permission } from 'access-zones';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -26,6 +26,14 @@ const READ_ONLY = { profile: permission.READ, decisions: permission.READ };
 type PersonModel = {
   status: 'none' | 'invited' | 'joined';
   phases: Set<number>;
+  /** The phases that hold a place for the person: added before they had an account. */
+  waiting: Set<number>;
+};
+
+type Person = {
+  email: string;
+  authUserId?: string;
+  signUp?: () => Promise<{ authUserId: string }>;
 };
 
 const person = fc.nat({ max: PEOPLE_COUNT - 1 });
@@ -85,6 +93,7 @@ describe('phase invitees, against a model', () => {
         decisionProfileId,
         addPhase,
         createAccount,
+        createNewcomer,
       } = await setupInviteePhase(task, onTestFinished, PHASES[0].preset);
       const phases = [firstPhase];
       for (const [offset, { preset }] of PHASES.slice(1).entries()) {
@@ -104,19 +113,35 @@ describe('phase invitees, against a model', () => {
           async (commands) => {
             // Empty invite lists and new people each run, so no run sees what
             // another left behind.
-            await db.delete(profileUsers).where(
-              inArray(
-                profileUsers.profileId,
-                phases.map(({ profileId }) => profileId),
-              ),
-            );
-            const accounts = await Promise.all(
-              Array.from({ length: PEOPLE_COUNT }, () => createAccount()),
-            );
+            const phaseProfileIds = phases.map(({ profileId }) => profileId);
+            await db
+              .delete(profileUsers)
+              .where(inArray(profileUsers.profileId, phaseProfileIds));
+            await db
+              .delete(profileInvites)
+              .where(inArray(profileInvites.profileId, phaseProfileIds));
+            // The last person has no account until they answer the invite.
+            const accounts: Person[] = [
+              ...(await Promise.all(
+                Array.from({ length: PEOPLE_COUNT - 1 }, () => createAccount()),
+              )),
+              createNewcomer(),
+            ];
             const model: PersonModel[] = accounts.map(() => ({
               status: 'none',
               phases: new Set(),
+              waiting: new Set(),
             }));
+            /** A place added for an account is a membership; without one it waits. */
+            const place = (index: number, phaseIndex: number) => {
+              const { account, state } = at(index);
+              state.phases.add(phaseIndex);
+              if (account.authUserId) {
+                state.waiting.delete(phaseIndex);
+              } else {
+                state.waiting.add(phaseIndex);
+              }
+            };
             const at = (index: number) => {
               const account = accounts[index];
               const state = model[index];
@@ -133,7 +158,7 @@ describe('phase invitees, against a model', () => {
                   phaseId: phaseAt(step.phase).id,
                   email: account.email,
                 });
-                state.phases.add(step.phase);
+                place(step.person, step.phase);
                 if (state.status === 'none') {
                   state.status = 'invited';
                 }
@@ -147,26 +172,17 @@ describe('phase invitees, against a model', () => {
                     state.phases.has(phaseIndex) ? [{ index, phaseIndex }] : [],
                   ),
                 );
-                const place = places[step.pick % places.length];
-                if (!place) {
+                const taken = places[step.pick % places.length];
+                if (!taken) {
                   return false;
                 }
-                const { account, state } = at(place.index);
-                const phaseId = phaseAt(place.phaseIndex).id;
-                const { items } = await adminCaller.decision.listPhaseInvitees({
-                  phaseId,
-                });
-                const listed = items.find(
-                  (item) => item.email === account.email,
-                );
-                if (!listed) {
-                  throw new Error('Expected the person on the invite list');
-                }
+                const { account, state } = at(taken.index);
                 await adminCaller.decision.removePhaseInvitee({
-                  phaseId,
-                  profileUserId: listed.profileUserId,
+                  phaseId: phaseAt(taken.phaseIndex).id,
+                  email: account.email,
                 });
-                state.phases.delete(place.phaseIndex);
+                state.phases.delete(taken.phaseIndex);
+                state.waiting.delete(taken.phaseIndex);
                 return true;
               }
 
@@ -182,7 +198,7 @@ describe('phase invitees, against a model', () => {
                   sourcePhaseId: phaseAt(step.source).id,
                 });
                 for (const index of missing) {
-                  at(index).state.phases.add(step.target);
+                  place(index, step.target);
                 }
                 expect(copied).toEqual({ addedCount: missing.length });
                 return true;
@@ -200,20 +216,28 @@ describe('phase invitees, against a model', () => {
                 decisionProfileId,
                 email: account.email,
               });
+              if (account.signUp && !account.authUserId) {
+                account.authUserId = (await account.signUp()).authUserId;
+              }
               const caller = await createAuthenticatedCaller(account.email);
               if (step.type === 'accept') {
                 await caller.profile.acceptInvite({ inviteId });
                 state.status = 'joined';
+                // Joining turns every place that waited into a membership.
+                state.waiting.clear();
                 return true;
               }
               // Declining takes a person who never joined off every phase.
               await caller.profile.declineInvite({ inviteId });
               state.status = 'none';
               state.phases.clear();
+              state.waiting.clear();
               return true;
             };
 
-            const emails = new Set(accounts.map((account) => account.email));
+            // An invite stores its email in lower case.
+            const emailOf = (account: Person) => account.email.toLowerCase();
+            const emails = new Set(accounts.map(emailOf));
             const expectInStep = async () => {
               await Promise.all(
                 PHASES.map(async ({ action }, phaseIndex) => {
@@ -223,24 +247,28 @@ describe('phase invitees, against a model', () => {
                   expect(
                     new Map(
                       items
-                        .filter((item) => emails.has(item.email))
-                        .map((item) => [item.email, item.status]),
+                        .filter((item) => emails.has(item.email.toLowerCase()))
+                        .map((item) => [item.email.toLowerCase(), item.status]),
                     ),
                   ).toEqual(
                     new Map(
                       accounts.flatMap((account, index) =>
                         at(index).state.phases.has(phaseIndex)
-                          ? [[account.email, at(index).state.status]]
+                          ? [[emailOf(account), at(index).state.status]]
                           : [],
                       ),
                     ),
                   );
 
                   // On the phase, a person holds read and the action of the phase.
-                  for (const [index, account] of accounts.entries()) {
+                  for (const [index, { authUserId }] of accounts.entries()) {
+                    if (!authUserId) {
+                      continue;
+                    }
+                    const { phases: on, waiting } = at(index).state;
                     const grants = await loadMemberGrants({
                       profileId,
-                      authUserId: account.authUserId,
+                      authUserId,
                     });
                     expect(
                       grants.map(({ roleCount, permissions }) => ({
@@ -248,7 +276,7 @@ describe('phase invitees, against a model', () => {
                         permissions,
                       })),
                     ).toEqual(
-                      at(index).state.phases.has(phaseIndex)
+                      on.has(phaseIndex) && !waiting.has(phaseIndex)
                         ? [
                             {
                               roleCount: 0,
@@ -287,12 +315,16 @@ describe('phase invitees, against a model', () => {
                         ]
                       : [],
                   );
+                  const { authUserId } = account;
+                  if (!authUserId) {
+                    return;
+                  }
                   // A member of the decision only after accepting, read-only.
                   expect(
                     (
                       await loadMemberGrants({
                         profileId: decisionProfileId,
-                        authUserId: account.authUserId,
+                        authUserId,
                       })
                     ).map(({ roleCount, permissions }) => ({
                       roleCount,

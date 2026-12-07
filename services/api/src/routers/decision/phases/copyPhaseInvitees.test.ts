@@ -33,9 +33,13 @@ describe.concurrent('copyPhaseInvitees', () => {
         email: account.email,
       });
     }
-    const existing = await adminCaller.decision.addPhaseInvitee({
+    await adminCaller.decision.addPhaseInvitee({
       phaseId: target.id,
       email: onBoth.email,
+    });
+    const [existing] = await loadMemberGrants({
+      profileId: target.profileId,
+      authUserId: onBoth.authUserId,
     });
     const { caller, mutationChannels } =
       await createChannelRecordingCaller(adminEmail);
@@ -55,7 +59,7 @@ describe.concurrent('copyPhaseInvitees', () => {
         profileId: target.profileId,
         authUserId: onBoth.authUserId,
       }),
-    ).toMatchObject([{ profileUserId: existing.profileUserId }]);
+    ).toMatchObject([{ profileUserId: existing?.profileUserId }]);
     // The source is a voting phase; the copy grants what a collect phase gives.
     expect(
       await loadMemberGrants({
@@ -100,9 +104,13 @@ describe.concurrent('copyPhaseInvitees', () => {
         email: account.email,
       });
     }
-    const existing = await adminCaller.decision.addPhaseInvitee({
+    await adminCaller.decision.addPhaseInvitee({
       phaseId: target.id,
       email: onBoth.email,
+    });
+    const [existing] = await loadMemberGrants({
+      profileId: target.profileId,
+      authUserId: onBoth.authUserId,
     });
     for (const account of [onBoth, onSourceOnly]) {
       await deletePendingDecisionInvites({
@@ -122,7 +130,7 @@ describe.concurrent('copyPhaseInvitees', () => {
         profileId: target.profileId,
         authUserId: onBoth.authUserId,
       }),
-    ).toMatchObject([{ profileUserId: existing.profileUserId }]);
+    ).toMatchObject([{ profileUserId: existing?.profileUserId }]);
     for (const account of [onBoth, onSourceOnly]) {
       const invites = await loadPendingDecisionInvites({
         decisionProfileId,
@@ -219,5 +227,36 @@ describe.concurrent('copyPhaseInvitees', () => {
     expect(
       await adminCaller.decision.listPhaseInvitees({ phaseId: phase.id }),
     ).toEqual({ items: [] });
+  });
+
+  it('copies the place held for an email with no account', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const {
+      phase: source,
+      adminCaller,
+      addPhase,
+      createNewcomer,
+    } = await setupInviteePhase(task, onTestFinished);
+    const target = await addPhase();
+    const newcomer = createNewcomer();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: source.id,
+      email: newcomer.email,
+    });
+
+    expect(
+      await adminCaller.decision.copyPhaseInvitees({
+        phaseId: target.id,
+        sourcePhaseId: source.id,
+      }),
+    ).toEqual({ addedCount: 1 });
+    expect(
+      (await adminCaller.decision.listPhaseInvitees({ phaseId: target.id }))
+        .items,
+    ).toMatchObject([
+      { email: newcomer.email.toLowerCase(), status: 'invited' },
+    ]);
   });
 });
