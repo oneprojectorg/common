@@ -33,10 +33,20 @@ export type OrgUserWithNormalizedRoles = OrganizationUserBase & {
 };
 
 export type ProfileUserWithNormalizedRoles = ProfileUserBase & {
-  /** The member's roles, and a grant for permissions held directly. */
-  roles: RoleOrGrant[];
+  roles: NormalizedRole[];
+  /** The permissions the member holds directly, which are not a role. */
+  grants: AccessGrant[];
   profile: ProfileMinimal;
 };
+
+/** Everything a profile member may do: their roles and their grants. */
+const getRolesAndGrants = (
+  profileUser: ProfileUserWithNormalizedRoles,
+): RoleOrGrant[] => [
+  ...profileUser.roles,
+  // An entry cached before `grants` existed has none.
+  ...(profileUser.grants ?? []),
+];
 
 export {
   type AccessUser,
@@ -207,7 +217,8 @@ export const getProfileAccessUser = memoize(
       return {
         ...profileUserWithoutRoles,
         profile: baseRow.profile,
-        roles: [...normalizedRoles, ...directGrants],
+        roles: normalizedRoles,
+        grants: directGrants,
       };
     };
 
@@ -239,8 +250,10 @@ export const getProfileAccessRoles = async ({
 }: {
   user?: AccessUser;
   profileId: string;
-}): Promise<RoleOrGrant[]> =>
-  (await getProfileAccessUser({ user, profileId }))?.roles ?? [];
+}): Promise<RoleOrGrant[]> => {
+  const profileUser = await getProfileAccessUser({ user, profileId });
+  return profileUser ? getRolesAndGrants(profileUser) : [];
+};
 
 /**
  * Resolve the caller's normalized roles on a profile, falling back to their
@@ -264,7 +277,7 @@ export const getProfileAccessRolesWithOrgFallback = async ({
 }): Promise<RoleOrGrant[]> => {
   const profileUser = await getProfileAccessUser({ user, profileId });
   if (profileUser) {
-    return profileUser.roles;
+    return getRolesAndGrants(profileUser);
   }
 
   const [org] = await db

@@ -10,7 +10,7 @@ import { UnauthorizedError, ValidationError } from '../../utils/error';
 import { assertProfileAccess } from '../assert';
 import { getProfileIdsWithDecisionPermission } from '../decision/getProfileIdsWithDecisionPermission';
 import { decisionPermission } from '../decision/permissions';
-import { getProfileAccessRoles } from './index';
+import { getProfileAccessRoles, getProfileAccessUser } from './index';
 import { runWithRequestCache } from './requestCache';
 import { updateProfileUserPermissions } from './updateProfileUserPermissions';
 
@@ -115,6 +115,16 @@ describe.concurrent('direct permissions', () => {
       permissions: voteAndReview,
     });
     await expect(assertHolds(member, voteAndReview)).resolves.toHaveLength(2);
+    // The role and the grant stay apart on the member: a grant is not a role.
+    expect(
+      await getProfileAccessUser({
+        user: { id: member.authUserId },
+        profileId: profile.id,
+      }),
+    ).toMatchObject({
+      roles: [{ name: 'Member' }],
+      grants: [{ access: voteAndReview }],
+    });
     const voters = await getProfileIdsWithDecisionPermission({
       decisionProfileId: profile.id,
       permission: decisionPermission.VOTE,
