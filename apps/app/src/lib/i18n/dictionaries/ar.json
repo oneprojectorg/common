@@ -2228,6 +2228,7 @@
       "fieldSettingsFor": "إعدادات {field}",
       "fieldDeleteFor": "حذف {field}",
       "fieldLocked": "لا يمكن تغييره",
+      "titleField": "العنوان",
       "discardPhaseChangesTitle": "هل تريد تجاهل تغييراتك؟",
       "discardPhaseChangesDescription": "في هذه المرحلة تعديلات لم تحفظها. إذا غادرت الآن فستفقدها.",
       "phaseNameLabel": "اسم المرحلة",

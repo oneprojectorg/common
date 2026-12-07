@@ -1,8 +1,11 @@
 'use client';
 
-import { SYSTEM_FIELD_KEYS } from '@op/common/client';
+import {
+  SYSTEM_FIELD_KEYS,
+  type XFormatPropertySchema,
+} from '@op/common/client';
+import { Accordion } from '@op/sense/Accordion';
 import { Button } from '@op/sense/Button';
-import { CollapsibleConfigCard } from '@op/sense/CollapsibleConfigCard';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,17 +13,14 @@ import {
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
 import { Sortable } from '@op/sense/Sortable';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { FieldCardDropIndicator } from '../ProcessBuilder/stepContent/template/FieldCard';
 import {
-  FieldCard,
-  FieldCardDragPreview,
-  FieldCardDropIndicator,
-} from '../ProcessBuilder/stepContent/template/FieldCard';
-import {
+  getFieldConfigComponent,
   getFieldIcon,
   getFieldLabelKey,
 } from '../ProcessBuilder/stepContent/template/fieldRegistry';
@@ -45,6 +45,13 @@ import {
   updateFieldLabel,
 } from '../proposalTemplate';
 import { updateProperty } from '../templateUtils';
+import { AdminFieldBasics } from './AdminFieldBasics';
+import {
+  AdminFieldDragPreview,
+  AdminFieldCard,
+  AdminLockedField,
+} from './AdminFieldCard';
+import { AdminFieldSettings } from './AdminFieldSettings';
 
 const FORM_FIELD_TYPES: FieldType[] = ['short_text', 'long_text', 'dropdown'];
 
@@ -60,10 +67,13 @@ export function PhaseFormEditor({
   onFormChange: (form: ProposalTemplateSchema) => void;
 }) {
   const t = useTranslations();
+  const addFieldRef = useRef<HTMLButtonElement>(null);
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
   const [newFieldId, setNewFieldId] = useState<string | null>(null);
+  const clearNewField = useCallback(() => setNewFieldId(null), []);
+  const [retypedId, setRetypedId] = useState<string | null>(null);
   // A field shows its errors once focus has left it, or from the start when it arrived broken.
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(
     () =>
@@ -75,8 +85,6 @@ export function PhaseFormEditor({
   );
   const fields = getEditableFields(form);
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
-  const requiredLabel = t('decisions.processBuilder.requiredLabel');
-  const optionalLabel = t('decisions.processBuilder.optionalLabel');
   const untitledLabel = t('decisions.processBuilder.untitledField');
 
   const edit = (
@@ -93,6 +101,7 @@ export function PhaseFormEditor({
   const remove = (id: string) => {
     edit((current) => removeField(current, id));
     setCheckedIds((current) => withMember(current, id, false));
+    addFieldRef.current?.focus();
   };
 
   const retype = (id: string, type: FieldType) => {
@@ -100,10 +109,18 @@ export function PhaseFormEditor({
     edit((current) =>
       changeFieldType(renameField(current, id, nextId), nextId, type),
     );
-    if (nextId !== id) {
-      setExpandedIds((current) => withRenamed(current, id, nextId));
-      setCheckedIds((current) => withRenamed(current, id, nextId));
-    }
+    rekey([[id, nextId]]);
+    setRetypedId(nextId === id ? null : nextId);
+  };
+
+  const rekey = (renames: [from: string, to: string][]) => {
+    const apply = (members: ReadonlySet<string>) =>
+      renames.reduce(
+        (next, [from, to]) => withRenamed(next, from, to),
+        members,
+      );
+    setExpandedIds(apply);
+    setCheckedIds(apply);
   };
 
   const reorder = (items: FieldView[]) =>
@@ -116,86 +133,120 @@ export function PhaseFormEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      <CollapsibleConfigCard
-        label={titleLabel}
-        badgeLabel={requiredLabel}
-        locked
+      <AdminLockedField
+        label={t('decisions.processAdmin.titleField')}
+        isRequired
       />
       {disabled ? (
         fields.map((field) => (
-          <CollapsibleConfigCard
+          <AdminLockedField
             key={field.id}
             label={field.label || untitledLabel}
-            badgeLabel={field.required ? requiredLabel : optionalLabel}
-            locked
+            isRequired={field.required}
           />
         ))
       ) : (
         <>
-          <Sortable
-            items={fields}
-            onChange={reorder}
-            dragTrigger="handle"
-            getItemLabel={(field) => field.label || untitledLabel}
+          <Accordion
+            multiple
+            value={[...expandedIds]}
+            onValueChange={(open) => setExpandedIds(new Set(open.map(String)))}
             className="gap-3"
-            renderDragPreview={([field]) =>
-              field ? <FieldCardDragPreview field={field} /> : null
-            }
-            renderDropIndicator={FieldCardDropIndicator}
-            aria-label={t('decisions.processBuilder.formFieldsHeading')}
           >
-            {(field, controls) => (
-              <FieldCard
-                field={field}
-                fieldSchema={getFieldSchema(form, field.id) ?? {}}
-                errors={
-                  checkedIds.has(field.id) ? getFieldErrors(field) : undefined
-                }
-                controls={controls}
-                fieldTypes={FORM_FIELD_TYPES}
-                isExpanded={expandedIds.has(field.id)}
-                onExpandedChange={(isExpanded) =>
-                  setExpandedIds((current) =>
-                    withMember(current, field.id, isExpanded),
-                  )
-                }
-                isNew={field.id === newFieldId}
-                onNewComplete={() => setNewFieldId(null)}
-                onBlur={(id) =>
-                  setCheckedIds((current) => withMember(current, id, true))
-                }
-                onRemove={remove}
-                onUpdateLabel={(id, label) =>
-                  edit((current) => updateFieldLabel(current, id, label))
-                }
-                onUpdateDescription={(id, description) =>
+            <Sortable
+              items={fields}
+              onChange={reorder}
+              dragTrigger="handle"
+              getItemLabel={(field) => field.label || untitledLabel}
+              className="gap-3"
+              renderDragPreview={([field]) =>
+                field ? (
+                  <AdminFieldDragPreview label={field.label || untitledLabel} />
+                ) : null
+              }
+              renderDropIndicator={FieldCardDropIndicator}
+              aria-label={t('decisions.processBuilder.formFieldsHeading')}
+            >
+              {(field, controls) => {
+                const errors = checkedIds.has(field.id)
+                  ? getFieldErrors(field)
+                  : [];
+                const markChecked = () =>
+                  setCheckedIds((current) =>
+                    withMember(current, field.id, true),
+                  );
+                const label = field.label || untitledLabel;
+                const ConfigComponent = getFieldConfigComponent(
+                  field.fieldType,
+                );
+                const updateSchema = (
+                  updates: Partial<XFormatPropertySchema>,
+                ) =>
                   edit((current) =>
-                    updateFieldDescription(
-                      current,
-                      id,
-                      description || undefined,
-                    ),
-                  )
-                }
-                onUpdateRequired={(id, isRequired) =>
-                  edit((current) => setFieldRequired(current, id, isRequired))
-                }
-                onUpdateJsonSchema={(id, updates) =>
-                  edit((current) =>
-                    updateProperty(current, id, (schema) => ({
+                    updateProperty(current, field.id, (schema) => ({
                       ...schema,
                       ...updates,
                     })),
-                  )
-                }
-                onChangeFieldType={retype}
-              />
-            )}
-          </Sortable>
+                  );
+                return (
+                  <AdminFieldCard
+                    id={field.id}
+                    label={label}
+                    isRequired={field.required}
+                    controls={controls}
+                    errors={errors}
+                    isNew={field.id === newFieldId}
+                    onNewComplete={clearNewField}
+                    onBlur={markChecked}
+                    settings={
+                      <AdminFieldSettings
+                        isRequired={field.required}
+                        onRequiredChange={(isRequired) =>
+                          edit((current) =>
+                            setFieldRequired(current, field.id, isRequired),
+                          )
+                        }
+                      />
+                    }
+                    onDelete={() => remove(field.id)}
+                  >
+                    <AdminFieldBasics
+                      field={field}
+                      types={FORM_FIELD_TYPES}
+                      focusesType={field.id === retypedId}
+                      onTypeFocused={() => setRetypedId(null)}
+                      onLabelChange={(next) =>
+                        edit((current) =>
+                          updateFieldLabel(current, field.id, next),
+                        )
+                      }
+                      onTypeChange={(type) => retype(field.id, type)}
+                      onDescriptionChange={(description) =>
+                        edit((current) =>
+                          updateFieldDescription(
+                            current,
+                            field.id,
+                            description || undefined,
+                          ),
+                        )
+                      }
+                    />
+                    {ConfigComponent ? (
+                      <ConfigComponent
+                        field={field}
+                        fieldSchema={getFieldSchema(form, field.id) ?? {}}
+                        onUpdateJsonSchema={updateSchema}
+                      />
+                    ) : null}
+                  </AdminFieldCard>
+                );
+              }}
+            </Sortable>
+          </Accordion>
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button variant="outline" className="w-full">
+                <Button ref={addFieldRef} variant="outline" className="w-full">
                   <LuPlus aria-hidden />
                   {t('decisions.processBuilder.addFieldAction')}
                 </Button>

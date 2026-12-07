@@ -16,7 +16,7 @@ import { PhaseFormEditor } from './PhaseFormEditor';
 
 // dnd-kit measures layout, which jsdom has none of; a button stands in for a finished drag.
 vi.mock('@op/sense/Sortable', () => ({
-  Sortable: <Item,>({
+  Sortable: <Item extends { id: string }>({
     items,
     onChange,
     children,
@@ -29,8 +29,8 @@ vi.mock('@op/sense/Sortable', () => ({
       <button type="button" onClick={() => onChange([...items].reverse())}>
         Reverse fields
       </button>
-      {items.map((item, index) => (
-        <div key={index}>{children(item, { dragHandleProps: {} })}</div>
+      {items.map((item) => (
+        <div key={item.id}>{children(item, { dragHandleProps: {} })}</div>
       ))}
     </div>
   ),
@@ -38,6 +38,8 @@ vi.mock('@op/sense/Sortable', () => ({
 }));
 
 const forms: ProposalTemplateSchema[] = [];
+
+const emptyForm: ProposalTemplateSchema = { type: 'object', properties: {} };
 
 // A new field scrolls itself into view, which jsdom has no layout for.
 Element.prototype.scrollIntoView = () => {};
@@ -49,7 +51,7 @@ function Harness({
   initial?: ProposalTemplateSchema;
   disabled?: boolean;
 }) {
-  const [form, setForm] = useState(initial);
+  const [form, setForm] = useState(initial ?? emptyForm);
   return (
     <PhaseFormEditor
       form={form}
@@ -70,6 +72,14 @@ const renderEditor = (props: Parameters<typeof Harness>[0] = {}) =>
   );
 
 const lastForm = () => forms.at(-1);
+
+/** Required lives in each card's Settings popover. */
+const openSettings = (field: string, index = 0) =>
+  fireEvent.click(
+    screen
+      .getAllByRole('button', { name: `Settings for ${field}` })
+      .at(index) ?? document.body,
+  );
 
 const addField = (type: string) => {
   fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
@@ -101,8 +111,10 @@ describe('PhaseFormEditor', () => {
   it('always shows the title, locked and required, even on an empty form', () => {
     renderEditor();
 
-    expect(screen.getByText('Proposal title')).toBeTruthy();
-    expect(screen.getByText('Required')).toBeTruthy();
+    expect(screen.getByText('Title')).toBeTruthy();
+    expect(screen.getByText('Title').closest('div')?.textContent).toContain(
+      'Required',
+    );
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
@@ -139,10 +151,36 @@ describe('PhaseFormEditor', () => {
     ]);
   });
 
+  it('returns focus to Add field after a field is deleted', () => {
+    renderEditor({ initial: savedForm });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Goal' }));
+
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add field' }),
+    );
+  });
+
+  it('reveals a description input in focus, and shows one a field already has', () => {
+    renderEditor({ initial: savedForm });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add description' }));
+    const description = screen.getByRole('textbox', { name: 'Description' });
+    expect(document.activeElement).toBe(description);
+
+    fireEvent.change(description, { target: { value: 'What changes' } });
+    expect(lastForm()?.properties?.goal?.description).toBe('What changes');
+    expect(screen.getByText('12/250')).toBeTruthy();
+  });
+
   it('makes a field required and optional again', () => {
     renderEditor({ initial: savedForm });
 
     fireEvent.click(screen.getByRole('button', { name: /^Impact/ }));
+    openSettings('Impact');
     const required = screen.getByRole('switch', { name: /^Required/ });
     fireEvent.click(required);
     expect(lastForm()?.required).toContain('impact');
@@ -155,7 +193,7 @@ describe('PhaseFormEditor', () => {
     renderEditor({ initial: savedForm });
 
     fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
 
     expect(lastForm()?.properties).not.toHaveProperty('goal');
     expect(lastForm()?.['x-field-order']).toEqual([
@@ -237,6 +275,7 @@ describe('PhaseFormEditor', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    openSettings('Goal');
     fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
 
     expect(lastForm()?.['x-field-order']).toEqual(['title', 'goal']);
