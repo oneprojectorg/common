@@ -313,5 +313,30 @@ describe('BallotSheet', () => {
         'ballot-sheet-proposal',
       ]);
     });
+
+    it('positions a heading from the edge of the sheet, not from the direction of its text', () => {
+      const { container } = renderSheet({
+        content: { ...referenceContent, decisionName: ARABIC_TITLE },
+      });
+      const lines = [
+        ...container.querySelectorAll<HTMLElement>(
+          '.ballot-sheet-heading-line',
+        ),
+      ];
+
+      expect(lines.map((line) => line.textContent)).toEqual([
+        ARABIC_TITLE,
+        'District 5',
+      ]);
+      // The positioned box has no direction of its own, so it takes the sheet's.
+      expect(lines.map((line) => line.getAttribute('dir'))).toEqual([
+        null,
+        null,
+      ]);
+      expect(lines.map((line) => line.style.insetInlineStart)).toEqual([
+        '64px',
+        '64px',
+      ]);
+    });
   });
 });
