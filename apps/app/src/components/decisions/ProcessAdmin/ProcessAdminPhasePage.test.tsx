@@ -3855,6 +3855,78 @@ describe('ProcessAdminPhasePage rubric', () => {
     );
   });
 
+  it('keeps every saved score label when a rating is resized and returned to its saved scale', () => {
+    const labels = ['Unclear', 'Vague', 'Fair', 'Clear', 'Crystal clear'];
+    query.phases = [
+      {
+        ...review,
+        rubricTemplate: labels.reduce(
+          (template, label, index) =>
+            updateScoreLabel(template, 'clarity', index + 1, label),
+          clarityRubric,
+        ),
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    expandField('Clarity');
+    fireEvent.change(fieldName(), { target: { value: 'Is it clear?' } });
+    fireEvent.click(screen.getByRole('radio', { name: '1–3' }));
+    fireEvent.click(screen.getByRole('radio', { name: '1–5' }));
+    fireEvent.click(saveButton());
+
+    expect(getCriterion(savedRubric(), 'clarity')).toMatchObject({
+      label: 'Is it clear?',
+      maxPoints: 5,
+      scoreLabels: labels,
+    });
+  });
+
+  it('brings back the saved rating scale when a field switched away on an earlier visit switches back', async () => {
+    query.phases = [
+      {
+        ...review,
+        rubricTemplate: updateScoreLabel(
+          updateScoreLabel(
+            setRatingMaximum(clarityRubric, 'clarity', 7),
+            'clarity',
+            1,
+            'Unclear',
+          ),
+          'clarity',
+          7,
+          'Crystal clear',
+        ),
+      },
+    ];
+    const { unmount } = renderPage('a1b2c3d4');
+    const user = userEvent.setup();
+    const scoreWith = async (type: string) => {
+      await user.click(screen.getByRole('combobox', { name: 'Scored by' }));
+      await user.click(await screen.findByRole('option', { name: type }));
+    };
+
+    expandField('Clarity');
+    await scoreWith('Text');
+    unmount();
+    renderPage('a1b2c3d4');
+    expandField('Clarity');
+    expect(screen.queryByRole('radio', { name: '1–7' })).toBeNull();
+
+    await scoreWith('Rating scale');
+    expect(
+      screen.getByRole('radio', { name: '1–7' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.getByRole('textbox', { name: '1 means' })).toHaveProperty(
+      'value',
+      'Unclear',
+    );
+    expect(screen.getByRole('textbox', { name: '7 means' })).toHaveProperty(
+      'value',
+      'Crystal clear',
+    );
+  });
+
   it("moves focus to the empty form's Add a field after the only field is deleted", () => {
     query.phases = [
       {

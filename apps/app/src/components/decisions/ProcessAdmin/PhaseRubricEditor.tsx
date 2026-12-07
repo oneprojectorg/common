@@ -23,8 +23,8 @@ import {
   getCriteria,
   getCriterionErrors,
   getCriterionMaxPoints,
-  getCriterionSchema,
   getCriterionType,
+  getCriterionTypeSettings,
   removeCriterion,
   reorderCriteria,
   setCriterionRequired,
@@ -116,7 +116,7 @@ export function PhaseRubricEditor({
           .map((criterion) => criterion.id),
       ),
   );
-  // What a field had before its type changed, so switching back restores it.
+  // What a field had before its type changed this visit, so switching back restores it. The saved rubric covers earlier visits.
   const stashedSettings = useRef(new Map<string, TypeSettings>());
   const addRef = useRef<HTMLButtonElement>(null);
   // Set on delete and taken after the render, which may swap the list's button for the empty state's.
@@ -166,16 +166,14 @@ export function PhaseRubricEditor({
 
   const changeType = (id: string, type: RubricCriterionType) => {
     const from = getCriterionType(rubric, id);
-    const schema = getCriterionSchema(rubric, id);
+    const settings = from && getCriterionTypeSettings(rubric, id, from);
     const stash = stashedSettings.current.get(id) ?? {};
-    if (schema && (from === 'scored' || from === 'single_select')) {
-      stash[from] =
-        from === 'scored'
-          ? { maximum: schema.maximum, oneOf: schema.oneOf }
-          : { oneOf: schema.oneOf };
+    if (from && settings) {
+      stash[from] = settings;
       stashedSettings.current.set(id, stash);
     }
-    const stashed = stash[type];
+    const stashed =
+      stash[type] ?? getCriterionTypeSettings(savedRubric, id, type);
     onChange((current) => {
       const next = changeCriterionType(current, id, type, choiceLabels);
       return stashed ? updateCriterionJsonSchema(next, id, stashed) : next;
@@ -236,7 +234,7 @@ export function PhaseRubricEditor({
             savedMaximum={getCriterionMaxPoints(savedRubric, criterion.id)}
             onMaximumChange={(maximum) =>
               onChange((current) =>
-                setRatingMaximum(current, criterion.id, maximum),
+                setRatingMaximum(current, criterion.id, maximum, savedRubric),
               )
             }
             onScoreLabelChange={(score, label) =>
