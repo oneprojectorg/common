@@ -1,4 +1,4 @@
-import { type NormalizedRole, permission } from 'access-zones';
+import { type RoleOrGrant, permission } from 'access-zones';
 
 import type { AccessUser } from '../access';
 import { assertProfileAccess } from './assertProfileAccess';
@@ -15,7 +15,7 @@ export async function assertProfileAdmin({
 }: {
   user?: AccessUser;
   profileId: string;
-}): Promise<NormalizedRole[]> {
+}): Promise<RoleOrGrant[]> {
   return assertProfileAccess({
     user,
     profileId,

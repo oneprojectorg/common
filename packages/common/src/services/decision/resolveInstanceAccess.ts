@@ -1,7 +1,7 @@
 import { db, eq } from '@op/db/client';
 import { organizations } from '@op/db/schema';
 import { checkPermission, collapseRoles, permission } from 'access-zones';
-import type { NormalizedRole } from 'access-zones';
+import type { RoleOrGrant } from 'access-zones';
 
 import { UnauthorizedError } from '../../utils';
 import { type AccessUser, getOrgAccessUser } from '../access';
@@ -21,7 +21,7 @@ const ALL_TRUE_ACCESS: DecisionRolePermissions = {
   developProposals: true,
 };
 
-const getRolesDecisionBits = (roles: NormalizedRole[]): number =>
+const getRolesDecisionBits = (roles: RoleOrGrant[]): number =>
   collapseRoles(roles)['decisions'] ?? 0;
 
 /**
@@ -35,7 +35,7 @@ export const resolveInstanceAccess = async ({
 }: {
   user: AccessUser | undefined;
   instance: { profileId: string; ownerProfileId: string | null };
-  profileRoles: NormalizedRole[];
+  profileRoles: RoleOrGrant[];
 }): Promise<DecisionRolePermissions> => {
   if (profileRoles.length > 0) {
     // Profile admins bypass decision-zone role checks — they have full access

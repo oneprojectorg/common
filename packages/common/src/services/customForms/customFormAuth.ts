@@ -1,7 +1,7 @@
 import { type DbClient, db } from '@op/db/client';
 import type { CustomForm } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import { type NormalizedRole, permission } from 'access-zones';
+import { type RoleOrGrant, permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError } from '../../utils';
 import {
@@ -131,7 +131,7 @@ export const hasFormCapabilities = async ({
     return false;
   }
 
-  let profileRoles: NormalizedRole[];
+  let profileRoles: RoleOrGrant[];
   try {
     profileRoles = await assertInstanceProfileAccess({
       user,
