@@ -2342,6 +2342,7 @@
       "phaseNoInviteesDescription": "لا يشارك في هذه المرحلة إلا الأشخاص الذين تدعوهم.",
       "phaseNoInviteesDraft": "لم تتم إضافة أحد بعد",
       "phaseNoInviteesDraftDescription": "لا يشارك في هذه المرحلة إلا الأشخاص الذين تضيفهم.",
+      "phaseMembersHeading": "يمكنهم المشاركة بحكم دورهم",
       "phaseInvitePeopleAction": "دعوة أشخاص",
       "phaseAddPeopleAction": "إضافة أشخاص",
       "phaseInviteDialogDescription": "كل شخص تختاره يُضاف إلى قائمة هذه المرحلة.",

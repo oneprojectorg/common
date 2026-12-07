@@ -23,6 +23,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
+import { Header2 } from '@op/sense/Header';
 import { ProfileItem } from '@op/sense/ProfileItem';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
@@ -57,6 +58,7 @@ import {
 import type { AdminPhaseKind } from './adminPhaseKind';
 import {
   type PhaseInviteOnlyState,
+  isOnInviteList,
   usePhaseInviteeList,
   usePhaseInviteeWrites,
   usePhaseInvitees,
@@ -196,10 +198,13 @@ function PhaseInviteeListSuspense({
   onStatus,
 }: InviteeListProps & { disabled: boolean }) {
   const t = useTranslations('decisions.processAdmin');
-  const invitees = usePhaseInviteeList(phaseId);
+  const people = usePhaseInviteeList(phaseId);
+  const membersHeadingId = useId();
+  const invitees = people.filter(isOnInviteList);
+  const members = people.filter((person) => !isOnInviteList(person));
   const draftSuffix = isDraft ? 'Draft' : '';
 
-  if (invitees.length === 0) {
+  if (people.length === 0) {
     return (
       <AdminEmptyState
         title={t(`phaseNoInvitees${draftSuffix}`)}
@@ -209,19 +214,41 @@ function PhaseInviteeListSuspense({
   }
 
   return (
-    <ul className="flex flex-col divide-y divide-border">
-      {invitees.map((invitee) => (
-        <InviteeRow
-          key={invitee.email}
-          phaseId={phaseId}
-          isDraft={isDraft}
-          invitee={invitee}
-          disabled={disabled}
-          inviteButtonRef={inviteButtonRef}
-          onStatus={onStatus}
-        />
-      ))}
-    </ul>
+    <div className="flex flex-col gap-4">
+      {invitees.length > 0 ? (
+        <ul className="flex flex-col divide-y divide-border">
+          {invitees.map((invitee) => (
+            <InviteeRow
+              key={invitee.email}
+              phaseId={phaseId}
+              isDraft={isDraft}
+              invitee={invitee}
+              disabled={disabled}
+              inviteButtonRef={inviteButtonRef}
+              onStatus={onStatus}
+            />
+          ))}
+        </ul>
+      ) : null}
+      {members.length > 0 ? (
+        <section aria-labelledby={membersHeadingId}>
+          <Header2
+            id={membersHeadingId}
+            className="font-sans text-sm font-normal text-muted-foreground"
+          >
+            {t('phaseMembersHeading')}
+          </Header2>
+          <ul
+            aria-labelledby={membersHeadingId}
+            className="flex flex-col divide-y divide-border"
+          >
+            {members.map((member) => (
+              <MemberRow key={member.email} member={member} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
   );
 }
 
@@ -368,18 +395,8 @@ function InviteeRow({
       className="flex items-center gap-3 py-3"
       aria-busy={isRemoving}
     >
-      <ProfileItem
-        className="min-w-0 flex-1"
-        avatar={
-          <ProfileAvatar
-            profile={{ ...invitee.profile, name, email: invitee.email }}
-            withLink={false}
-            alt=""
-            className="size-8 shrink-0"
-          />
-        }
-        title={name}
-        titleClassName="font-normal"
+      <PersonItem
+        person={invitee}
         description={t('inviteeStatusSince', { status, since })}
       />
       <StatusBadge variant={STATUS_BADGE_VARIANT[invitee.status]} icon={false}>
@@ -422,5 +439,50 @@ function InviteeRow({
         </DropdownMenu>
       )}
     </li>
+  );
+}
+
+/** Not on the invite list, so there is nothing to resend or remove. */
+function MemberRow({ member }: { member: PhaseInvitee }) {
+  const t = useTranslations('decisions.processAdmin');
+  const since = useRelativeTime(member.at, { style: 'long' });
+
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <PersonItem
+        person={member}
+        description={t('inviteeStatusSince', {
+          status: t('inviteeStatus.joined'),
+          since,
+        })}
+      />
+    </li>
+  );
+}
+
+function PersonItem({
+  person,
+  description,
+}: {
+  person: PhaseInvitee;
+  description: string;
+}) {
+  const name = person.name || person.email;
+
+  return (
+    <ProfileItem
+      className="min-w-0 flex-1"
+      avatar={
+        <ProfileAvatar
+          profile={{ ...person.profile, name, email: person.email }}
+          withLink={false}
+          alt=""
+          className="size-8 shrink-0"
+        />
+      }
+      title={name}
+      titleClassName="font-normal"
+      description={description}
+    />
   );
 }
