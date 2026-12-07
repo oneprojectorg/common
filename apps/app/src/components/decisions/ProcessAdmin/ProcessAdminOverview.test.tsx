@@ -428,6 +428,13 @@ const developPhase = {
   rules: { proposals: { develop: true } },
 };
 const ballotPhase = { ...votePhase, rules: { voting: { submit: true } } };
+const reviewPhase = {
+  id: 'row-review',
+  slug: 'd1e2f3a4',
+  phaseId: 'review',
+  name: 'Review input',
+  rules: { reviews: { submit: true } },
+};
 const resultsPhase = {
   ...votePhase,
   id: 'row-results',
@@ -470,12 +477,13 @@ describe('ProcessAdminOverview', () => {
     ...kinds: string[]
   ) => {
     seed({ phases: [phase, ballotPhase], currentStateId: 'submit' });
-    renderOverview(true);
+    const rendered = renderOverview(true);
     await user.click(screen.getByRole('button', { name: 'Edit phases' }));
     for (const kind of kinds) {
       await user.click(screen.getByRole('button', { name: 'Add a phase' }));
       await user.click(await screen.findByRole('menuitem', { name: kind }));
     }
+    return rendered;
   };
 
   it('offers Add a phase in place of a phases empty state, beside the other empty states', () => {
@@ -835,6 +843,29 @@ describe('ProcessAdminOverview', () => {
     expect(toast.success).toHaveBeenCalledWith('2 phases saved.');
   });
 
+  it('finishes saving the phases after the rail unmounts', async () => {
+    const user = userEvent.setup();
+    const { unmount } = await addToLiveRail(
+      user,
+      'Review input',
+      'Share results',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    unmount();
+    await act(() => createPhase.succeed({ id: 'row-review' }));
+    await waitFor(() =>
+      expect(createPhase.mutate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ name: 'Share results', sortOrder: 3 }),
+        expect.anything(),
+      ),
+    );
+
+    await act(() => createPhase.succeed({ id: 'row-results' }));
+    expect(toast.success).toHaveBeenCalledWith('2 phases saved.');
+  });
+
   it('keeps editing with the unsaved phases when a save fails', async () => {
     const user = userEvent.setup();
     await addToLiveRail(user, 'Review input');
@@ -844,11 +875,19 @@ describe('ProcessAdminOverview', () => {
     await act(() => createPhase.fail());
 
     expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
+    expect(toast.success).not.toHaveBeenCalled();
     expect(screen.getByText('Review input')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+    expect(
+      screen.getByText('1 phase not saved yet', { selector: '[aria-live]' }),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: 'Done' })
+        .getAttribute('aria-disabled'),
+    ).not.toBe('true');
   });
 
-  it('keeps only the phases left when a later save fails', async () => {
+  it('keeps the phases left when a later save fails, and saves them on retry', async () => {
     const user = userEvent.setup();
     await addToLiveRail(user, 'Review input', 'Share results');
 
@@ -863,7 +902,27 @@ describe('ProcessAdminOverview', () => {
     ).toBeTruthy();
     expect(screen.queryByText('Review input')).toBeNull();
     expect(screen.getByText('Share results')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+
+    act(() =>
+      utils.setData(undefined, () =>
+        profile({
+          phases: [phase, ballotPhase, reviewPhase],
+          currentStateId: 'submit',
+        }),
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(createPhase.mutate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'Share results', sortOrder: 3 }),
+      expect.anything(),
+    );
+
+    await act(() => createPhase.succeed({ id: 'row-results' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Edit phases' })).toBeTruthy(),
+    );
+    expect(toast.success).toHaveBeenCalledWith('Phase saved.');
   });
 
   it('warns before unload only while phases are unsaved', async () => {
