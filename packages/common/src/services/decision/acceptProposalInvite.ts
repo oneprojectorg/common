@@ -1,5 +1,5 @@
 import { db } from '@op/db/client';
-import { profileUsers } from '@op/db/schema';
+import { EntityType, profileUsers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import {
@@ -41,7 +41,8 @@ export const acceptProposalInvite = async ({
     },
   });
 
-  if (!invite) {
+  // A phase invite is accepted with the invite to the decision, never on its own.
+  if (!invite || invite.profileEntityType === EntityType.PHASE) {
     throw new NotFoundError('Proposal invite');
   }
 

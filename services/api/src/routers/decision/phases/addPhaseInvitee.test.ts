@@ -188,4 +188,35 @@ describe.concurrent('addPhaseInvitee', () => {
       Channels.profileMembers(decisionProfileId),
     ]);
   });
+
+  it('refuses the place held on a phase as a proposal invite, and makes nobody a member of the phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, createNewcomer } = await setupInviteePhase(
+      task,
+      onTestFinished,
+    );
+    const newcomer = createNewcomer();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: newcomer.email,
+    });
+    const { authUserId } = await newcomer.signUp();
+    const caller = await createAuthenticatedCaller(newcomer.email);
+
+    await expect(
+      caller.decision.acceptProposalInvite({ profileId: phase.profileId }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
+
+    expect(
+      await loadPendingDecisionInvites({
+        decisionProfileId: phase.profileId,
+        email: newcomer.email,
+      }),
+    ).toHaveLength(1);
+    expect(
+      await loadMemberGrants({ profileId: phase.profileId, authUserId }),
+    ).toEqual([]);
+  });
 });
