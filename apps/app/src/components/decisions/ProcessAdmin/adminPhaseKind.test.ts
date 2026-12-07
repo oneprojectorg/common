@@ -6,9 +6,12 @@ import {
   getAdminPhaseKind,
   getAddablePhaseKinds,
   getNewPhaseIndex,
+  getPhaseDeleteBlock,
   getPhaseKindRules,
+  isPastPhase,
   isPhaseKindBlocked,
 } from './adminPhaseKind';
+import type { ProcessAdminStatus } from './processAdminStatus';
 
 const phase = { id: 'row-1', slug: 'a1b2c3d4', phaseId: 'phase-1' };
 
@@ -230,4 +233,87 @@ describe('canAddPhase', () => {
       );
     },
   );
+});
+
+describe('getPhaseDeleteBlock', () => {
+  const phases = phasesOf('Collect', 'Review', 'Vote', 'Results');
+
+  const blocksOf = (
+    status: ProcessAdminStatus,
+    currentStateId: string | null,
+    list = phases,
+  ) =>
+    list.map((_, index) =>
+      getPhaseDeleteBlock({ status, phases: list, index, currentStateId }),
+    );
+
+  it('lets a draft delete any phase but its results phase', () => {
+    expect(blocksOf('draft', 'phase-0')).toEqual([null, null, null, 'results']);
+  });
+
+  it('keeps every phase up to the current one on a live process', () => {
+    expect(blocksOf('live', 'phase-1')).toEqual([
+      'started',
+      'started',
+      null,
+      'results',
+    ]);
+  });
+
+  it('keeps every phase when the current phase is missing', () => {
+    expect(blocksOf('live', 'gone')).toEqual([
+      'started',
+      'started',
+      'started',
+      'results',
+    ]);
+  });
+
+  it('protects only a results phase that ends the process', () => {
+    expect(
+      blocksOf('draft', null, phasesOf('Collect', 'Results', 'Results')),
+    ).toEqual([null, null, 'results']);
+    expect(blocksOf('draft', null, phasesOf('Results'))).toEqual(['results']);
+  });
+
+  it.each<ProcessAdminStatus>(['completed', 'cancelled'])(
+    'keeps every phase of a %s process',
+    (status) => {
+      expect(blocksOf(status, 'phase-0')).toEqual(Array(4).fill('finished'));
+    },
+  );
+
+  it('lets a live process with no current phase delete any phase but its results phase', () => {
+    expect(blocksOf('live', null)).toEqual([null, null, null, 'results']);
+  });
+
+  it('keeps the only phase', () => {
+    expect(blocksOf('draft', null, phasesOf('Collect'))).toEqual(['onlyPhase']);
+  });
+});
+
+describe('isPastPhase', () => {
+  const phases = phasesOf('Collect', 'Review', 'Vote');
+
+  const pastOf = (status: ProcessAdminStatus, currentStateId: string | null) =>
+    phases.map((_, index) =>
+      isPastPhase({ status, phases, index, currentStateId }),
+    );
+
+  it.each<ProcessAdminStatus>(['live', 'completed', 'cancelled'])(
+    'locks only the phases before the current one on a %s process',
+    (status) => {
+      expect(pastOf(status, 'phase-1')).toEqual([true, false, false]);
+    },
+  );
+
+  it('locks nothing on a draft or before a current phase is set', () => {
+    expect(pastOf('draft', 'phase-1')).toEqual([false, false, false]);
+    expect(pastOf('draft', 'gone')).toEqual([false, false, false]);
+    expect(pastOf('live', null)).toEqual([false, false, false]);
+  });
+
+  it('locks every phase when the current phase is missing', () => {
+    expect(pastOf('live', 'gone')).toEqual([true, true, true]);
+  });
 });

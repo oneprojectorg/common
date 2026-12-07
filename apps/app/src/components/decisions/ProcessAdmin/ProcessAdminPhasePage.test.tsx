@@ -56,7 +56,7 @@ interface InviteeRef {
   email: string;
 }
 
-type WriteName = 'inviteOnly' | 'add' | 'resend' | 'remove' | 'copy';
+type WriteName = 'inviteOnly' | 'add' | 'resend' | 'remove' | 'copy' | 'delete';
 
 const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
   vi.hoisted(() => {
@@ -171,7 +171,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       },
       toast: { success: vi.fn(), error: vi.fn() },
       logger: { error: vi.fn() },
-      navigation: { push: vi.fn() },
+      navigation: { push: vi.fn(), replace: vi.fn() },
       posthog: { capture: vi.fn() },
       linkStatus: { pending: false },
     };
@@ -321,6 +321,31 @@ vi.mock('@op/api/client', async () => {
             return [options ? options.select(data) : data];
           },
         },
+        deletePhase: {
+          useMutation: (hook: {
+            onSuccess: () => void;
+            onError: (error: Error) => void;
+          }) => ({
+            isPending: false,
+            mutate: (
+              input: { phaseId: string },
+              callbacks: { onSuccess: () => void; onSettled: () => void },
+            ) =>
+              server.receive('delete', input, () => {
+                const failure = server.fail('delete');
+                if (failure) {
+                  hook.onError(failure);
+                } else {
+                  query.phases = query.phases.filter(
+                    (phase) => phase.id !== input.phaseId,
+                  );
+                  hook.onSuccess();
+                  callbacks.onSuccess();
+                }
+                callbacks.onSettled();
+              }),
+          }),
+        },
         updatePhase: {
           useMutation: (
             hook: SaveHook & { onSuccess?: (saved: SavedPhase) => unknown },
@@ -462,6 +487,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useRouter: () => ({
     prefetch: () => {},
     push: navigation.push,
+    replace: navigation.replace,
     refresh: () => {},
   }),
   usePathname: () => '/',
@@ -2443,6 +2469,73 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it.each<[string, string, string, string | null, string | null]>([
+    ['a draft phase', 'a1b2c3d4', 'draft', null, null],
+    ['a phase after the current one', 'e5f6a7b8', 'published', 'review', null],
+    [
+      'the results phase',
+      'f0e1d2c3',
+      'draft',
+      null,
+      "A process always ends with its results phase, so it can't be deleted.",
+    ],
+    [
+      'the current phase of a live process',
+      'e5f6a7b8',
+      'published',
+      'vote',
+      "The process has already reached this phase, so it can't be deleted.",
+    ],
+    [
+      'a phase of a finished process',
+      'e5f6a7b8',
+      'completed',
+      'results',
+      "The process has ended, so its phases can't be deleted.",
+    ],
+  ])(
+    'offers to delete %s, or says why not',
+    (_, phaseSlug, status, currentStateId, reason) => {
+      query.status = status;
+      query.currentStateId = currentStateId;
+      query.phases = [review, vote, results];
+      renderPage(phaseSlug);
+
+      const button = screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Delete this phase',
+      });
+      expect(button.matches('[aria-disabled="true"]')).toBe(reason !== null);
+      expect(button.getAttribute('aria-describedby')).toBe(
+        reason === null ? null : screen.getByText(reason).id,
+      );
+    },
+  );
+
+  it('deletes an upcoming phase and returns to the overview', async () => {
+    query.phases = [review, vote, results];
+    renderPage('e5f6a7b8');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this phase' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Delete phase',
+      }),
+    );
+    await act(async () => {
+      for (const answer of server.unanswered.splice(0)) {
+        await answer();
+      }
+    });
+
+    expect(query.writes).toEqual([
+      { name: 'delete', input: { phaseId: 'row-vote' } },
+    ]);
+    expect(toast.success).toHaveBeenCalledWith('Phase deleted.');
+    expect(navigation.replace).toHaveBeenCalledWith(
+      expect.stringContaining(`/decisions/${SLUG}/manage`),
+    );
   });
 });
 
