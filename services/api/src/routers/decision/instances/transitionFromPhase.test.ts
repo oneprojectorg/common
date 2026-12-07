@@ -1,5 +1,6 @@
 import { type DecisionInstanceData } from '@op/common';
 import { TestDecisionsDataManager, syncPhaseRows } from '@op/common/testing';
+import { mockCapture } from '@op/common/testing/mocks/posthog';
 import { db, eq } from '@op/db/client';
 import {
   ProcessStatus,
@@ -71,6 +72,27 @@ describe('transitionFromPhase', () => {
     });
 
     expect(dbInstance!.currentStateId).toBe('final');
+
+    const account = await caller.account.getMyAccount();
+    if (!account) {
+      throw new Error('Expected the caller to have an account');
+    }
+    const expectedProperties = {
+      process_id: instance.instance.id,
+      from_phase_id: 'initial',
+      to_phase_id: 'final',
+      trigger: 'manual',
+    };
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: account.authUserId,
+      event: 'phase_transition_confirmed',
+      properties: expectedProperties,
+    });
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: account.authUserId,
+      event: 'results_phase_reached',
+      properties: expectedProperties,
+    });
 
     // phaseTransitioned fires unconditionally on every successful advance —
     // the notification function gates on selectionsAreConfirmed at delivery

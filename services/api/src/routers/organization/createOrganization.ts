@@ -1,5 +1,7 @@
+import { trackOrganizationSetupComplete } from '@op/analytics';
 import { invalidate } from '@op/cache';
 import { createOrganization } from '@op/common';
+import { waitUntil } from '@vercel/functions';
 
 import { organizationsEncoder } from '../../encoders/organizations';
 import { networkAuthenticatedProcedure, router } from '../../trpcFactory';
@@ -12,13 +14,22 @@ export const createOrganizationRouter = router({
     .mutation(async ({ ctx, input }) => {
       const { user, logger } = ctx;
 
-      const org = await createOrganization({ data: input, user });
+      const { source, ...data } = input;
+      const org = await createOrganization({ data, user });
 
       logger.info('Organization created', {
         userId: user.id,
         organizationId: org.id,
         organizationName: org.profile.name,
       });
+
+      waitUntil(
+        trackOrganizationSetupComplete({
+          userId: user.id,
+          organizationId: org.id,
+          source,
+        }),
+      );
 
       // Invalidate user cache since organization membership has changed. This should be awaited since we want to kill cache BEFORE returning
       await invalidate({

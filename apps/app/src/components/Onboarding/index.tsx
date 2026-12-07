@@ -232,7 +232,7 @@ export const OnboardingFlow = ({
     );
 
     createOrganization
-      .mutateAsync(processOrgInputs(combined))
+      .mutateAsync({ ...processOrgInputs(combined), source: 'onboarding' })
       .then(async () => {
         sendOnboardingAnalytics(combined);
         await completeOnboarding();
