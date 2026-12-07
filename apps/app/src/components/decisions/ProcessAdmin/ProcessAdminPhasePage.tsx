@@ -3,6 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { isolateBidi } from '@/utils/isolateBidi';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
+import { trpc } from '@op/api/client';
 import type { DecisionPhase } from '@op/api/encoders';
 import { MAX_PHASE_NAME_LENGTH, hasOpenReviews } from '@op/common/client';
 import { APP_NAME } from '@op/core';
@@ -253,7 +254,23 @@ function PhaseEditor({
   };
   const updateButtonRef = useRef<HTMLButtonElement>(null);
   const [isConfirmingForm, setIsConfirmingForm] = useState(false);
-  const needsFormConfirm = isFormInUse && draft.dirtyFields.includes('form');
+  const isReviewing = isFormInUse && kind === 'Review';
+  const { data: hasSubmittedReviews } =
+    trpc.decision.listPhaseReviewAssignments.useQuery(
+      { processInstanceId, phaseId: phase.phaseId },
+      {
+        enabled: isReviewing,
+        select: (assignments) =>
+          assignments.reviewers.some((reviewer) => reviewer.submittedCount > 0),
+      },
+    );
+  // Until the count loads, or when it fails, ask anyway: a submitted review must not change form unnoticed.
+  const isRubricInUse = isReviewing && hasSubmittedReviews !== false;
+  const formChanges = {
+    proposalForm: isFormInUse && draft.dirtyFields.includes('form'),
+    reviewForm: isRubricInUse && draft.dirtyFields.includes('rubric'),
+  };
+  const needsFormConfirm = formChanges.proposalForm || formChanges.reviewForm;
   // A refresh can lock the phase or land the change while the dialog is open.
   if (isConfirmingForm && !needsFormConfirm) {
     setIsConfirmingForm(false);
@@ -308,6 +325,7 @@ function PhaseEditor({
           </Button>
           <ConfirmPhaseFormChangeDialog
             open={isConfirmingForm}
+            changes={formChanges}
             onOpenChange={setIsConfirmingForm}
             onConfirm={save}
             returnFocusRef={updateButtonRef}

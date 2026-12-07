@@ -97,6 +97,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       error: Error | null;
       pending: boolean;
       submittedCounts: number[];
+      isSubmittedCountUnknown: boolean;
       saveHook: SaveHook;
       saves: Save[];
       searchResults: {
@@ -126,6 +127,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       error: null,
       pending: false,
       submittedCounts: [],
+      isSubmittedCountUnknown: false,
       saveHook: {},
       saves: [],
       searchResults: [],
@@ -363,6 +365,24 @@ vi.mock('@op/api/client', async () => {
             };
             return [options ? options.select(data) : data];
           },
+          useQuery: (
+            _input: unknown,
+            options: {
+              enabled: boolean;
+              select: (data: AssignmentsData) => unknown;
+            },
+          ) => ({
+            data:
+              options.enabled && !query.isSubmittedCountUnknown
+                ? options.select({
+                    reviewers: query.submittedCounts.map((submittedCount) => ({
+                      submittedCount,
+                    })),
+                    eligibleReviewers: [],
+                    proposals: [],
+                  })
+                : undefined,
+          }),
         },
         deletePhase: {
           useMutation: (hook: {
@@ -590,6 +610,7 @@ afterEach(() => {
   query.error = null;
   query.pending = false;
   query.submittedCounts = [];
+  query.isSubmittedCountUnknown = false;
   query.saves = [];
   query.searchResults = [];
   linkStatus.pending = false;
@@ -4409,6 +4430,152 @@ describe('ProcessAdminPhasePage rubric', () => {
         'Reviewers have nothing to answer until you add one.',
       ),
     ).toBeTruthy();
+  });
+
+  describe('confirming a review form change on the current phase', () => {
+    const updateButton = () => screen.getByRole('button', { name: 'Update' });
+    const launchWithReviews = (submittedCounts: number[]) => {
+      query.status = 'published';
+      query.currentStateId = 'review';
+      query.submittedCounts = submittedCounts;
+      query.phases = [{ ...review, rubricTemplate: clarityRubric }, vote];
+    };
+    const renameClarity = () => {
+      expandField('Clarity');
+      fireEvent.change(fieldName(), { target: { value: 'Is it clear?' } });
+    };
+    const savedLabels = () =>
+      getCriteria(savedRubric()).map(({ label }) => label);
+
+    it('asks before a review form with submitted reviews changes, then saves on confirm', async () => {
+      launchWithReviews([0, 2]);
+      renderPage('a1b2c3d4');
+
+      renameClarity();
+      const update = updateButton();
+      fireEvent.click(update);
+
+      const dialog = screen.getByRole('alertdialog', {
+        name: "Update this phase's review form?",
+      });
+      expect(dialog.textContent).toContain(
+        'Reviews already submitted in this phase were made against the old review form and may need updating.',
+      );
+      expect(query.saves).toEqual([]);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Update review form' }),
+      );
+
+      expect(savedLabels()).toEqual(['Is it clear?', 'Impact']);
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(update));
+    });
+
+    it('asks while the count of submitted reviews is unknown', () => {
+      launchWithReviews([]);
+      query.isSubmittedCountUnknown = true;
+      renderPage('a1b2c3d4');
+
+      renameClarity();
+      fireEvent.click(updateButton());
+
+      expect(screen.getByRole('alertdialog')).toBeTruthy();
+      expect(query.saves).toEqual([]);
+    });
+
+    it('keeps the edit unsaved and returns to Update on cancel', async () => {
+      launchWithReviews([1]);
+      renderPage('a1b2c3d4');
+
+      renameClarity();
+      fireEvent.click(updateButton());
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(query.saves).toEqual([]);
+      await waitFor(() => expect(document.activeElement).toBe(updateButton()));
+      expect(screen.getByText('Unsaved changes')).toBeTruthy();
+      expect(fieldName()).toHaveProperty('value', 'Is it clear?');
+    });
+
+    it('saves without asking while no review has been submitted', () => {
+      launchWithReviews([0, 0]);
+      renderPage('a1b2c3d4');
+
+      renameClarity();
+      fireEvent.click(updateButton());
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(savedLabels()).toEqual(['Is it clear?', 'Impact']);
+    });
+
+    it('saves a draft decision without asking', () => {
+      query.currentStateId = 'review';
+      query.submittedCounts = [1];
+      query.phases = [{ ...review, rubricTemplate: clarityRubric }, vote];
+      renderPage('a1b2c3d4');
+
+      renameClarity();
+      fireEvent.click(saveButton());
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(savedLabels()).toEqual(['Is it clear?', 'Impact']);
+    });
+
+    it('saves an upcoming review phase without asking', () => {
+      launchWithReviews([1]);
+      query.currentStateId = 'collect';
+      query.phases = [
+        { ...collect, id: 'row-collect', slug: 'c0c0c0c0', phaseId: 'collect' },
+        { ...review, rubricTemplate: clarityRubric },
+      ];
+      renderPage('a1b2c3d4');
+
+      renameClarity();
+      fireEvent.click(updateButton());
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(savedLabels()).toEqual(['Is it clear?', 'Impact']);
+    });
+
+    it('asks once about both forms when a save changes both', () => {
+      launchWithReviews([1]);
+      query.phaseForm = form;
+      query.phaseFormId = 'form-1';
+      usePhaseDraftStore.setState({
+        drafts: {
+          [`${SLUG}:row-review`]: {
+            form: { ...form, required: ['title', 'goal'] },
+            rubric: updateCriterionLabel(
+              clarityRubric,
+              'clarity',
+              'Is it clear?',
+            ),
+          },
+        },
+      });
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(updateButton());
+
+      const [dialog, ...others] = screen.getAllByRole('alertdialog');
+      expect(others).toEqual([]);
+      expect(dialog?.textContent).toContain(
+        'Any proposals already started in this phase will use the changed form.',
+      );
+      expect(dialog?.textContent).toContain(
+        'Reviews already submitted in this phase were made against the old review form and may need updating.',
+      );
+      expect(
+        screen.getByRole('alertdialog', {
+          name: "Update this phase's forms?",
+        }),
+      ).toBe(dialog);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Update forms' }));
+      expect(query.saves).toHaveLength(1);
+    });
   });
 
   it('shows a past phase rubric without letting it change', () => {
