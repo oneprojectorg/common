@@ -21,32 +21,35 @@ import { LuPlus } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { CharacterCounter } from '../../collaboration/CharacterCounter';
-import { getFieldLabelKey } from '../ProcessBuilder/stepContent/template/fieldRegistry';
-import type { FieldType } from '../proposalTemplate';
 
 const NAME_MAX_LENGTH = 50;
 const DESCRIPTION_MAX_LENGTH = 250;
 
-interface AdminFieldTypeProps {
-  value: FieldType;
-  options: FieldType[];
+interface AdminFieldTypeProps<Type extends string> {
+  /** The picker's label, which names what the type decides on this form. */
+  label: string;
+  value: Type;
+  options: readonly Type[];
+  getOptionLabel: (type: Type) => string;
   /** Types a form has one of, offered only to the field that already is one. */
-  taken: FieldType[];
+  taken?: readonly Type[];
   /** A type change moved the field to a new key, which remounts its card. */
-  focuses: boolean;
-  onFocused: () => void;
-  onChange: (type: FieldType) => void;
+  focuses?: boolean;
+  onFocused?: () => void;
+  onChange: (type: Type) => void;
 }
 
-export function AdminFieldBasics({
+export function AdminFieldBasics<Type extends string>({
   field,
   type,
+  namePlaceholder,
   onLabelChange,
   onDescriptionChange,
 }: {
   field: { label: string; description?: string };
   /** Left out for a field whose type is fixed, such as the budget. */
-  type?: AdminFieldTypeProps;
+  type?: AdminFieldTypeProps<Type>;
+  namePlaceholder?: string;
   onLabelChange: (label: string) => void;
   onDescriptionChange: (description: string) => void;
 }) {
@@ -71,6 +74,7 @@ export function AdminFieldBasics({
             maxLength={NAME_MAX_LENGTH}
             required
             dir="auto"
+            placeholder={namePlaceholder}
             className="bg-background"
             onChange={(event) => onLabelChange(event.target.value)}
           />
@@ -116,27 +120,26 @@ export function AdminFieldBasics({
   );
 }
 
-function AdminFieldType({
+function AdminFieldType<Type extends string>({
   id,
+  label,
   value,
   options,
-  taken,
-  focuses,
+  getOptionLabel,
+  taken = [],
+  focuses = false,
   onFocused,
   onChange,
-}: AdminFieldTypeProps & { id: string }) {
-  const t = useTranslations();
+}: AdminFieldTypeProps<Type> & { id: string }) {
   // The field's own type stays listed, so a saved type outside the offered ones still shows its name.
   const typeOptions = [...new Set([...options, value])];
   const typeNames = Object.fromEntries(
-    typeOptions.map((type) => [type, t(getFieldLabelKey(type))]),
+    typeOptions.map((type) => [type, getOptionLabel(type)]),
   );
 
   return (
     <Field className="min-w-0">
-      <FieldLabel htmlFor={id}>
-        {t('decisions.processBuilder.fieldTypeLabel')}
-      </FieldLabel>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select
         value={value}
         items={typeNames}
