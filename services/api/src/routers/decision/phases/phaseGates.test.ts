@@ -151,6 +151,11 @@ describe.concurrent('gates of a phase, through the real procedures', () => {
         processInstanceId: instanceId,
         selectedProposalIds: [proposalId],
       });
+      expect(
+        await setup.adminCaller.decision.getVotingProgress({
+          processInstanceId: instanceId,
+        }),
+      ).toMatchObject({ participantsVotedCount: 1 });
 
       await setup.adminCaller.decision.transitionFromPhase({ instanceId });
 
