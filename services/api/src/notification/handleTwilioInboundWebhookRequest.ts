@@ -155,9 +155,11 @@ export const handleTwilioInboundWebhookRequest = async ({
   // A read-only command is answered here, from the webhook, as TwiML:
   // the reply reaches the member in one HTTP exchange instead of a
   // chain of Inngest invocations. The pipeline still answers every
-  // mutation, and every message this path returns null for.
+  // mutation, every message this path returns null for, and every
+  // message whose line lookup failed — a failure must not read as an
+  // unassigned number, or SHOW would answer with the wrong decision.
   const syncReply =
-    typeof authUserId === 'string' && withinBudget
+    typeof authUserId === 'string' && withinBudget && line !== undefined
       ? await answerReadCommand({
           keyword,
           argument,
@@ -201,45 +203,51 @@ export const handleTwilioInboundWebhookRequest = async ({
     return { status: 200, body: syncReply };
   }
 
-  await inngest.send({
-    id: `sms-inbound-${message.messageSid}`,
-    name: Events.smsInboundReceived.name,
-    data: {
-      from: message.from,
+  // The flush runs in `finally`: when the send rejects and the route
+  // answers 500, the captures above still reach PostHog before a frozen
+  // instance can drop the batch timer.
+  try {
+    await inngest.send({
+      id: `sms-inbound-${message.messageSid}`,
+      name: Events.smsInboundReceived.name,
+      data: {
+        from: message.from,
+        messageSid: message.messageSid,
+        code: extractSmsCode(message.body),
+        keyword,
+        argument,
+        to: message.to || null,
+        body: message.body,
+        ...(authUserId !== undefined ? { authUserId } : {}),
+      },
+    });
+
+    logger.info('Twilio inbound message received', {
       messageSid: message.messageSid,
-      code: extractSmsCode(message.body),
-      keyword,
-      argument,
-      to: message.to || null,
-      body: message.body,
-      ...(authUserId !== undefined ? { authUserId } : {}),
-    },
-  });
+    });
 
-  logger.info('Twilio inbound message received', {
-    messageSid: message.messageSid,
-  });
+    const slowCommand =
+      keyword !== null
+        ? !ACK_EXEMPT_KEYWORDS.has(keyword)
+        : parseProposalCodes(message.body) !== null;
+    // When the kill switch is off or unreadable, the pipeline sends nothing,
+    // so no ack goes out. The cached read can lag a switch-off by its 60s TTL.
+    const acknowledge =
+      typeof authUserId === 'string' &&
+      withinBudget &&
+      slowCommand &&
+      (await isServerFeatureEnabled({
+        key: SMS_COMMANDS_FEATURE_FLAG,
+        distinctId: 'server',
+      }));
 
-  const slowCommand =
-    keyword !== null
-      ? !ACK_EXEMPT_KEYWORDS.has(keyword)
-      : parseProposalCodes(message.body) !== null;
-  // When the kill switch is off or unreadable, the pipeline sends nothing, so
-  // no ack goes out. The cached read can lag a switch-off by its 60s TTL.
-  const acknowledge =
-    typeof authUserId === 'string' &&
-    withinBudget &&
-    slowCommand &&
-    (await isServerFeatureEnabled({
-      key: SMS_COMMANDS_FEATURE_FLAG,
-      distinctId: 'server',
-    }));
-
-  scheduleSmsAnalyticsFlush();
-  return {
-    status: 200,
-    body: acknowledge ? COMMAND_ACK_TWIML : EMPTY_TWIML,
-  };
+    return {
+      status: 200,
+      body: acknowledge ? COMMAND_ACK_TWIML : EMPTY_TWIML,
+    };
+  } finally {
+    scheduleSmsAnalyticsFlush();
+  }
 };
 
 // One flush covers every capture of this webhook call. On Vercel the flush
@@ -382,8 +390,13 @@ const answerReadCommand = async ({
 type DecisionLine = Awaited<ReturnType<typeof findDecisionPhoneNumber>> | null;
 
 // The one line read of the webhook: the analytics decision label and the
-// synchronous reply both work from this result.
-const resolveDecisionLine = async (to: string): Promise<DecisionLine> => {
+// synchronous reply both work from this result. `null` means the number
+// has no decision line; `undefined` means the lookup failed, so whether a
+// line exists is unknown, and only the pipeline, which resolves the line
+// itself, may answer.
+const resolveDecisionLine = async (
+  to: string,
+): Promise<DecisionLine | undefined> => {
   if (!to) {
     return null;
   }
@@ -393,7 +406,7 @@ const resolveDecisionLine = async (to: string): Promise<DecisionLine> => {
     logger.error('Could not resolve the decision line for an inbound SMS', {
       error,
     });
-    return null;
+    return undefined;
   }
 };
 

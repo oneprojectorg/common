@@ -1,5 +1,9 @@
 import { smsAnalyticsDistinctId } from '@op/analytics/sms';
-import { parsePhoneNumber } from '@op/common';
+import {
+  SMS_COMMAND_ACK_MESSAGE,
+  findDecisionPhoneNumber,
+  parsePhoneNumber,
+} from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { createDecisionPhoneNumber } from '@op/common/testing/data';
 import { TestPhoneAuthDataManager } from '@op/common/testing/helpers';
@@ -23,6 +27,16 @@ import { createHmac } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { handleTwilioInboundWebhookRequest } from './handleTwilioInboundWebhookRequest';
+
+// Passthrough spy: only the lookup-failure test overrides it, everything
+// else reads the real test database.
+vi.mock('@op/common', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@op/common')>();
+  return {
+    ...actual,
+    findDecisionPhoneNumber: vi.fn(actual.findDecisionPhoneNumber),
+  };
+});
 
 const AUTH_TOKEN = 'test-auth-token';
 const URL = 'https://example.org/api/v1/notifications/twilio/inbound';
@@ -453,6 +467,38 @@ describe('handleTwilioInboundWebhookRequest', () => {
     expect(inngest.send).toHaveBeenCalledOnce();
   });
 
+  it('given the decision-line lookup fails, when a read command arrives, then the pipeline answers it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550786');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    mockIncrementWithStatus.mockResolvedValueOnce({ status: 'ok', count: 1 });
+    vi.mocked(findDecisionPhoneNumber).mockRejectedValueOnce(
+      new Error('database unavailable'),
+    );
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'SHOW' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    // A failed lookup must not read as "no line bound": a synchronous
+    // SHOW would then answer from the wrong decision context.
+    expect(response.status).toBe(200);
+    expect(response.body).toBe(
+      `<Response><Message>${SMS_COMMAND_ACK_MESSAGE}</Message></Response>`,
+    );
+    expect(inngest.send).toHaveBeenCalledOnce();
+  });
+
   it('given a read command under the per-number budget, when handled, then the webhook still answers it', async ({
     task,
     onTestFinished,
@@ -689,6 +735,16 @@ describe('handleTwilioInboundWebhookRequest analytics', () => {
       },
       uuid: expect.any(String),
     });
+    expect(mockFlush).toHaveBeenCalled();
+  });
+
+  it('given Inngest refuses the event, when the route fails, then the captures still flush', async () => {
+    vi.stubEnv('SMS_ANALYTICS_HMAC_SECRET', HMAC_SECRET);
+    vi.mocked(inngest.send).mockRejectedValueOnce(new Error('inngest outage'));
+
+    await expect(handle(MESSAGE_PARAMS)).rejects.toThrow('inngest outage');
+
+    expect(mockCapture).toHaveBeenCalled();
     expect(mockFlush).toHaveBeenCalled();
   });
 
