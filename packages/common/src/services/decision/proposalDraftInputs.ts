@@ -9,6 +9,7 @@ import {
   parseProposalData,
 } from './proposalDataSchema';
 import type { PhaseInstanceData } from './schemas/instanceData';
+import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 
 /**
  * Resolves everything a new draft needs before its write transaction opens:
@@ -24,7 +25,7 @@ export const resolveProposalDraftInputs = async ({
 }: {
   authUserId: string;
   instanceProfileId: string | null;
-  phase: Pick<PhaseInstanceData, 'rules' | 'formSchemaId'>;
+  phase: Pick<PhaseInstanceData, 'rules' | 'formSchemas'>;
   proposalData: ProposalDataInput;
 }) => {
   // Capture the phase's `defaults.hidden` rule at creation time. The flag
@@ -60,7 +61,7 @@ export const resolveProposalDraftInputs = async ({
     submittedByProfileId,
     adminRoleId: adminRole.id,
     defaultHidden,
-    formSchemaId: phase.formSchemaId ?? null,
+    formSchemaId: getPhaseFormSchemaId({ phase, type: 'proposal' }),
   };
 };
 

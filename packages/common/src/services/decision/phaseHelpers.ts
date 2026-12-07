@@ -1,7 +1,6 @@
 import {
   type DbClient,
   type TransactionType,
-  asc,
   db,
   eq,
   inArray,
@@ -20,11 +19,13 @@ import { permission } from 'access-zones';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 
+import { schemaRefSchema } from '../../schemaMapping/schema';
 import { CommonError, NotFoundError, ValidationError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { insertPhaseFormSchemaLink } from './phaseFormSchemas';
 import { schemaValidator } from './schemaValidator';
 import {
+  type PhaseFormSchemaLink,
   type PhaseInstanceData,
   type PhaseSettingsSchema,
   assertSettingsMatchSchema,
@@ -41,8 +42,11 @@ import {
   getStartedPhasesChange,
 } from './utils/phaseOrder';
 
-// phaseId and name live on the phase's profile.
-export type PhaseData = Omit<PhaseInstanceData, 'phaseId' | 'name'>;
+// phaseId and name live on the phase's profile, formSchemas in the link table.
+export type PhaseData = Omit<
+  PhaseInstanceData,
+  'phaseId' | 'name' | 'formSchemas'
+>;
 
 // TODO: drop phaseId from row data once every reference uses the row id.
 type PhaseRowData = PhaseData & { phaseId?: string };
@@ -54,6 +58,7 @@ export interface ProcessPhaseWithProfile {
   profileId: string;
   sortOrder: number;
   data: PhaseRowData;
+  formSchemas: PhaseFormSchemaLink[];
   name: string;
   slug: string;
 }
@@ -182,6 +187,7 @@ export const toInstanceDataPhase = (
   ...phase.data,
   phaseId: phaseIdOf(phase),
   name: phase.name,
+  formSchemas: phase.formSchemas,
 });
 
 // TODO: drop once transitions are keyed on phase rows alone.
@@ -388,7 +394,11 @@ export const insertPhase = async ({
   data?: PhaseRowData;
   // Only tests pass this, to force slug clashes.
   generateSlug?: () => string;
-}): Promise<{ phase: ProcessPhase; profile: Profile }> => {
+}): Promise<{
+  phase: ProcessPhase;
+  profile: Profile;
+  formSchemas: PhaseFormSchemaLink[];
+}> => {
   const profile = await insertPhaseProfile({ tx, name, generateSlug });
 
   const [phase] = await tx
@@ -405,16 +415,21 @@ export const insertPhase = async ({
     throw new CommonError('Failed to create phase');
   }
 
-  if (data?.formSchemaId !== undefined) {
-    await insertPhaseFormSchemaLink({
-      tx,
-      processPhaseId: phase.id,
-      formSchemaId: data.formSchemaId,
-      type: ProcessPhaseFormSchemaType.PROPOSAL,
-    });
+  if (data?.formSchemaId === undefined) {
+    return { phase, profile, formSchemas: [] };
   }
 
-  return { phase, profile };
+  await insertPhaseFormSchemaLink({
+    tx,
+    processPhaseId: phase.id,
+    formSchemaId: data.formSchemaId,
+    type: ProcessPhaseFormSchemaType.PROPOSAL,
+  });
+  return {
+    phase,
+    profile,
+    formSchemas: [{ id: data.formSchemaId, type: 'proposal' }],
+  };
 };
 
 // Upserts rows keyed on phaseId; a phase left out is deleted with its profile.
@@ -440,7 +455,7 @@ export const reconcilePhases = async ({
 
   for (const [sortOrder, phase] of phases.entries()) {
     const current = existingByPhaseId.get(phase.phaseId);
-    const { name: _name, ...data } = phase;
+    const { name: _name, formSchemas: _formSchemas, ...data } = phase;
     const name = getPhaseProfileName(phase);
 
     if (!current) {
@@ -456,6 +471,7 @@ export const reconcilePhases = async ({
         profileId: inserted.profile.id,
         sortOrder,
         data,
+        formSchemas: inserted.formSchemas,
         name: inserted.profile.name,
         slug: inserted.profile.slug,
       });
@@ -587,29 +603,45 @@ const listPhaseRowsByInstance = async ({
     return phasesByInstance;
   }
 
-  const rows = await db
-    .select({
-      processInstanceId: processPhases.processInstanceId,
-      id: processPhases.id,
-      profileId: processPhases.profileId,
-      sortOrder: processPhases.sortOrder,
-      data: processPhases.data,
-      name: profiles.name,
-      slug: profiles.slug,
-    })
-    .from(processPhases)
-    .innerJoin(profiles, eq(profiles.id, processPhases.profileId))
-    .where(inArray(processPhases.processInstanceId, processInstanceIds))
-    .orderBy(
-      asc(processPhases.processInstanceId),
-      asc(processPhases.sortOrder),
-      asc(processPhases.createdAt),
-      asc(processPhases.id),
-    );
+  const rows = await db.query.processPhases.findMany({
+    where: { processInstanceId: { in: processInstanceIds } },
+    columns: {
+      processInstanceId: true,
+      id: true,
+      profileId: true,
+      sortOrder: true,
+      data: true,
+    },
+    with: {
+      profile: { columns: { name: true, slug: true } },
+      formSchemas: { columns: { formSchemaId: true, type: true } },
+    },
+    orderBy: {
+      processInstanceId: 'asc',
+      sortOrder: 'asc',
+      createdAt: 'asc',
+      id: 'asc',
+    },
+  });
 
-  for (const { processInstanceId, data, ...phase } of rows) {
+  for (const {
+    processInstanceId,
+    data,
+    profile,
+    formSchemas,
+    ...phase
+  } of rows) {
     const phases = phasesByInstance.get(processInstanceId) ?? [];
-    phases.push({ ...phase, data: toPhaseRowData(data) });
+    phases.push({
+      ...phase,
+      data: toPhaseRowData(data),
+      formSchemas: formSchemas.map(({ formSchemaId, type }) => ({
+        id: formSchemaId,
+        type: schemaRefSchema.shape.type.parse(type),
+      })),
+      name: profile.name,
+      slug: profile.slug,
+    });
     phasesByInstance.set(processInstanceId, phases);
   }
 

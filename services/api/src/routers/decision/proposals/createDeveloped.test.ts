@@ -33,7 +33,6 @@ import {
 } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { db, eq } from '@op/db/test';
-import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -41,6 +40,7 @@ import {
   attachFormSchema,
   insertFormSchema,
   seedCollabFragments,
+  setPhaseFormPointerWithoutLink,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   createIsolatedSession,
@@ -1122,7 +1122,7 @@ describe.concurrent('createDevelopedProposal', () => {
     await expect(readFormSchemaId(draft.id)).resolves.toBeNull();
   });
 
-  it('fails the create on the foreign key when the develop phase form row is missing', async ({
+  it('writes the draft under no form row when the develop phase names a form only in its data, with no link', async ({
     task,
     onTestFinished,
   }) => {
@@ -1130,26 +1130,26 @@ describe.concurrent('createDevelopedProposal', () => {
     const { setup, instanceId, source } = await createDevelopPhaseSetup({
       testData,
     });
-    const missingId = randomUUID();
-    await configureDevelopPhase(instanceId, { formSchemaId: missingId });
+    const entryRow = await insertFormSchema({
+      processInstanceId: instanceId,
+      name: 'Ballot entry',
+      schema: prefillEntrySchema,
+    });
+    await setPhaseFormPointerWithoutLink({
+      instanceId,
+      phaseId: 'final',
+      formSchemaId: entryRow.id,
+    });
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
-    await expect(
-      caller.decision.createDevelopedProposal({
-        processInstanceId: instanceId,
-        sourceProposalIds: [source.id],
-        proposalData: { title: 'Refused' },
-      }),
-    ).rejects.toMatchObject({
-      code: 'INTERNAL_SERVER_ERROR',
-      // Postgres foreign key violation on `proposals.form_schema_id`.
-      cause: { cause: { code: '23503' } },
+    const draft = await caller.decision.createDevelopedProposal({
+      processInstanceId: instanceId,
+      sourceProposalIds: [source.id],
+      proposalData: { title: 'Pointer only' },
     });
-    const instanceProposals = await db.query.proposals.findMany({
-      where: { processInstanceId: instanceId },
-      columns: { id: true },
-    });
-    expect(instanceProposals).toEqual([{ id: source.id }]);
+    testData.trackProfileForCleanup(draft.profileId);
+
+    await expect(readFormSchemaId(draft.id)).resolves.toBeNull();
   });
 
   describe('with the sum of review costs', () => {

@@ -1,6 +1,10 @@
 import { db } from '@op/db/client';
-import { processInstances } from '@op/db/schema';
-import { eq, sql } from 'drizzle-orm';
+import {
+  ProcessPhaseFormSchemaType,
+  processInstances,
+  processPhaseFormSchemas,
+} from '@op/db/schema';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { getInstancePhases } from '../../src';
 import {
@@ -20,7 +24,7 @@ export const emptyBlobPhases = (instanceId: string) =>
     })
     .where(eq(processInstances.id, instanceId));
 
-// Brings an instance's phase rows, if it has any, in line with an edited instanceData.phases.
+// Brings an instance's phase rows and their proposal form links, if it has any rows, in line with an edited instanceData.phases.
 // Pass `phases` when the caller just wrote them; otherwise they are read back.
 export const syncPhaseRows = async (
   instanceId: string,
@@ -39,12 +43,33 @@ export const syncPhaseRows = async (
     if (existing.length === 0) {
       return;
     }
-    await reconcilePhases({
+    const rows = await reconcilePhases({
       tx,
       processInstanceId: instanceId,
       existing,
       phases: target,
     });
+    // Mirrors the link insertPhase writes for a pointer; production never changes the pointer of a stored row.
+    for (const { id, data } of rows) {
+      await tx
+        .delete(processPhaseFormSchemas)
+        .where(
+          and(
+            eq(processPhaseFormSchemas.processPhaseId, id),
+            eq(
+              processPhaseFormSchemas.type,
+              ProcessPhaseFormSchemaType.PROPOSAL,
+            ),
+          ),
+        );
+      if (data.formSchemaId !== undefined) {
+        await tx.insert(processPhaseFormSchemas).values({
+          processPhaseId: id,
+          formSchemaId: data.formSchemaId,
+          type: ProcessPhaseFormSchemaType.PROPOSAL,
+        });
+      }
+    }
   });
 };
 

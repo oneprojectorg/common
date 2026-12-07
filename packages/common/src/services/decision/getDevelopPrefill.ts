@@ -33,6 +33,7 @@ import {
 } from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
+import { getPhaseFormSchemaId } from './utils/getPhaseFormSchemaId';
 import { assertInstancePhase } from './utils/instance';
 
 /**
@@ -171,12 +172,12 @@ export const buildDevelopPrefill = async ({
   };
 
   const [targetForm, decisionRoles] = await Promise.all([
-    // The form a proposal stamped with the phase's `formSchemaId` is read
-    // under; `createDevelopedProposal` stamps it.
+    // The form a proposal stamped with the phase's form is read under;
+    // `createDevelopedProposal` stamps it.
     resolveProposalTemplate(
       instance.instanceData,
       instance.processId,
-      targetPhase.formSchemaId ?? null,
+      getPhaseFormSchemaId({ phase: targetPhase, type: 'proposal' }),
     ),
     getProfileAccessRoles({ user, profileId: instance.profileId }),
   ]);
