@@ -1,10 +1,11 @@
 import { db } from '@op/db/client';
 import { EntityType, profiles } from '@op/db/schema';
 import type { AccessZonePermission, RoleOrGrant } from 'access-zones';
-import { assertAccess, permission } from 'access-zones';
+import { assertAccess, checkPermission, permission } from 'access-zones';
 import { inArray } from 'drizzle-orm';
 
 import { UnauthorizedError, ValidationError } from '../../utils/error';
+import { listCurrentPhaseRoles } from './currentPhaseAccess';
 import { type AccessUser, resolveAccessUserIds } from './index';
 import {
   getNormalizedDirectPermissions,
@@ -58,7 +59,7 @@ export const assertProfileTypeAccess = async ({
       throw new UnauthorizedError('You do not have access to this profile');
     }
     const requiredPermission = policies[type];
-    return requiredPermission ? [{ id: row.id, requiredPermission }] : [];
+    return requiredPermission ? [{ id: row.id, type, requiredPermission }] : [];
   });
   if (gatedRows.length === 0) {
     return;
@@ -106,10 +107,27 @@ export const assertProfileTypeAccess = async ({
     ]);
   }
 
+  const requiredOf = (row: (typeof gatedRows)[number]) => [
+    { profile: permission.ADMIN },
+    row.requiredPermission,
+  ];
+
+  // A phase only adds, so it is read only for the decisions that fail without it.
+  const phaseRolesByProfileId = await listCurrentPhaseRoles({
+    user,
+    profileIds: gatedRows
+      .filter(
+        (row) =>
+          row.type === EntityType.DECISION &&
+          !checkPermission(requiredOf(row), rolesByProfileId.get(row.id) ?? []),
+      )
+      .map((row) => row.id),
+  });
+
   for (const row of gatedRows) {
-    assertAccess(
-      [{ profile: permission.ADMIN }, row.requiredPermission],
-      rolesByProfileId.get(row.id) ?? [],
-    );
+    assertAccess(requiredOf(row), [
+      ...(rolesByProfileId.get(row.id) ?? []),
+      ...(phaseRolesByProfileId.get(row.id) ?? []),
+    ]);
   }
 };

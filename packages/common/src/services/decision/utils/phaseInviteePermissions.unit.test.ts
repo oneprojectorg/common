@@ -3,7 +3,10 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { getPresetRules } from '../getPresetRules';
-import { decisionPermission } from '../permissions';
+import {
+  PHASE_INVITEE_PERMISSION_MASK,
+  decisionPermission,
+} from '../permissions';
 import type { PhaseRules } from '../schemas/types';
 import { getPhaseInviteePermissions } from './phaseInviteePermissions';
 
@@ -103,5 +106,25 @@ describe('getPhaseInviteePermissions', () => {
       // The rules take a few thousand shapes, and a run costs microseconds.
       { numRuns: 1000 },
     );
+  });
+
+  it('writes no bit the readers of a phase row mask out, and the mask holds no admin or write bit', () => {
+    const everyAction = getPhaseInviteePermissions({
+      rules: {
+        proposals: { submit: true, develop: true },
+        reviews: { submit: true },
+        voting: { submit: true },
+      },
+    });
+
+    expect(everyAction.decisions).toBe(PHASE_INVITEE_PERMISSION_MASK);
+    expect(
+      PHASE_INVITEE_PERMISSION_MASK &
+        (permission.ADMIN |
+          permission.CREATE |
+          permission.UPDATE |
+          permission.DELETE |
+          decisionPermission.INVITE_MEMBERS),
+    ).toBe(0);
   });
 });

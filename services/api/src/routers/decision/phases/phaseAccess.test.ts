@@ -1,0 +1,294 @@
+import { decisionPermission, getProfileAccessRoles } from '@op/common';
+import { getPresetRules } from '@op/common/client';
+import { TestDecisionsDataManager } from '@op/common/testing';
+import { db, eq } from '@op/db/client';
+import {
+  ProcessStatus,
+  profileUserPermissionsOnAccessZones,
+} from '@op/db/schema';
+import { checkPermission, collapseRoles, permission } from 'access-zones';
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+
+import {
+  joinDecision,
+  loadMemberGrants,
+  setupInviteePhase,
+} from '../../../test/helpers/phaseInviteeTestUtils';
+import { createAuthenticatedCaller } from '../../../test/supabase-utils';
+
+describe.concurrent('access of a phase invitee', () => {
+  it('gives an invitee of a public decision the action of the phase only once they joined', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, createAccount } =
+      await setupInviteePhase(task, onTestFinished, 'voting');
+    // The public may read. Reading makes nobody a member of the decision.
+    await new TestDecisionsDataManager(
+      task.id,
+      onTestFinished,
+    ).makeDecisionPublic(decisionProfileId, permission.READ);
+    const account = await createAccount();
+    const mayVote = async () =>
+      checkPermission(
+        { decisions: decisionPermission.VOTE },
+        await getProfileAccessRoles({
+          user: { id: account.authUserId },
+          profileId: decisionProfileId,
+        }),
+      );
+
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    expect(await mayVote()).toBe(false);
+
+    await joinDecision({ decisionProfileId, email: account.email });
+    expect(await mayVote()).toBe(true);
+  });
+
+  it('keeps what an invitee holds when the rules of the phase change', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, createAccount } = await setupInviteePhase(
+      task,
+      onTestFinished,
+      'voting',
+    );
+    const account = await createAccount();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: {
+        rules: { ...getPresetRules('review'), proposals: { submit: true } },
+      },
+    });
+
+    expect(
+      await loadMemberGrants({
+        profileId: phase.profileId,
+        authUserId: account.authUserId,
+      }),
+    ).toMatchObject([
+      {
+        roleCount: 0,
+        permissions: { decisions: permission.READ | decisionPermission.VOTE },
+      },
+    ]);
+  });
+
+  it('gives a person with no account the actions the phase had when they were added', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, createNewcomer } =
+      await setupInviteePhase(task, onTestFinished, 'voting');
+    const newcomer = createNewcomer();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: newcomer.email,
+    });
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { rules: getPresetRules('review') },
+    });
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: phase.processInstanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    const { authUserId } = await newcomer.signUp();
+    await joinDecision({ decisionProfileId, email: newcomer.email });
+
+    expect(
+      await loadMemberGrants({ profileId: phase.profileId, authUserId }),
+    ).toMatchObject([
+      {
+        roleCount: 0,
+        permissions: { decisions: permission.READ | decisionPermission.VOTE },
+      },
+    ]);
+  });
+
+  it('records the survey of an invitee with what they may do and no role, and of a member with their role', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const {
+      phase,
+      adminCaller,
+      decisionProfileId,
+      createAccount,
+      createMemberEmail,
+    } = await setupInviteePhase(task, onTestFinished, 'voting');
+    const account = await createAccount();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    await joinDecision({ decisionProfileId, email: account.email });
+    const memberEmail = await createMemberEmail();
+
+    for (const [index, email] of [account.email, memberEmail].entries()) {
+      const caller = await createAuthenticatedCaller(email);
+      await caller.decision.submitProcessSurveyResponse({
+        processInstanceId: phase.processInstanceId,
+        internalData: {
+          wasAdmin: false,
+          npsScore: index,
+          completedAt: '2026-05-20T12:00:00.000Z',
+        },
+        locale: 'en',
+      });
+    }
+
+    const responses = await db.query.decisionProcessSurveyResponses.findMany({
+      where: { processInstanceId: phase.processInstanceId },
+      columns: { internalData: true },
+    });
+    const internalData = responses.map((response) => response.internalData);
+
+    // The invitee holds grants only: read on the decision, and the vote of
+    // the current phase. Neither is a role.
+    expect(internalData).toContainEqual(
+      expect.objectContaining({
+        npsScore: 0,
+        _meta: expect.objectContaining({
+          roles: [],
+          capabilities: expect.objectContaining({
+            read: true,
+            vote: true,
+            submitProposals: false,
+          }),
+        }),
+      }),
+    );
+    expect(internalData).toContainEqual(
+      expect.objectContaining({
+        npsScore: 1,
+        _meta: expect.objectContaining({
+          roles: [{ id: expect.any(String), name: 'Member' }],
+          capabilities: expect.objectContaining({ read: true, vote: true }),
+        }),
+      }),
+    );
+  });
+
+  it(
+    'gives a member only read and the phase actions from a row on the current phase, whatever bits it carries',
+    { timeout: 120_000 },
+    async ({ task, onTestFinished }) => {
+      const { phase, adminCaller, decisionProfileId, createAccount } =
+        await setupInviteePhase(task, onTestFinished, 'voting');
+      const account = await createAccount();
+      await adminCaller.decision.addPhaseInvitee({
+        phaseId: phase.id,
+        email: account.email,
+      });
+      await joinDecision({ decisionProfileId, email: account.email });
+      const [phaseRow] = await loadMemberGrants({
+        profileId: phase.profileId,
+        authUserId: account.authUserId,
+      });
+      if (!phaseRow) {
+        throw new Error('Expected a row on the phase');
+      }
+      const zones = await db.query.accessZones.findMany({
+        where: { name: { in: ['profile', 'decisions'] } },
+        columns: { id: true, name: true },
+      });
+      // Written past every service: no write path stores these bits on a phase.
+      const writePhaseRow = async (bits: Record<string, number>) => {
+        await db
+          .delete(profileUserPermissionsOnAccessZones)
+          .where(
+            eq(
+              profileUserPermissionsOnAccessZones.profileUserId,
+              phaseRow.profileUserId,
+            ),
+          );
+        const rows = zones.flatMap((zone) => {
+          const zoneBits = bits[zone.name] ?? 0;
+          return zoneBits === 0
+            ? []
+            : [
+                {
+                  profileUserId: phaseRow.profileUserId,
+                  accessZoneId: zone.id,
+                  permission: zoneBits,
+                },
+              ];
+        });
+        if (rows.length > 0) {
+          await db.insert(profileUserPermissionsOnAccessZones).values(rows);
+        }
+      };
+
+      const phaseActions =
+        decisionPermission.REVIEW |
+        decisionPermission.SUBMIT_PROPOSALS |
+        decisionPermission.DEVELOP_PROPOSALS |
+        decisionPermission.VOTE;
+      const anyBits = fc.integer({ min: 0, max: 0x7fffffff });
+      // Weighted so the admin bit is on the row in most runs.
+      const zoneBits = fc.oneof(
+        {
+          weight: 2,
+          arbitrary: fc.constantFrom(
+            permission.ADMIN,
+            permission.ADMIN | permission.READ,
+            permission.ADMIN |
+              permission.CREATE |
+              permission.READ |
+              permission.UPDATE |
+              permission.DELETE,
+            0x7fffffff,
+          ),
+        },
+        {
+          weight: 2,
+          arbitrary: anyBits.map((bits) => bits | permission.ADMIN),
+        },
+        { weight: 3, arbitrary: anyBits },
+        {
+          weight: 1,
+          arbitrary: fc.constantFrom(
+            0,
+            permission.READ,
+            phaseActions,
+            permission.READ | decisionPermission.VOTE,
+          ),
+        },
+      );
+
+      await fc.assert(
+        fc.asyncProperty(
+          fc.record({ profile: zoneBits, decisions: zoneBits }),
+          async (bits) => {
+            await writePhaseRow(bits);
+
+            const roles = await getProfileAccessRoles({
+              user: { id: account.authUserId },
+              profileId: decisionProfileId,
+            });
+            const held = collapseRoles(roles);
+            // Read on both zones is what the person holds on the decision itself.
+            expect(held['profile']).toBe(permission.READ);
+            expect(held['decisions']).toBe(
+              permission.READ | (bits.decisions & phaseActions),
+            );
+          },
+        ),
+        // Each run costs dozens of queries.
+        { numRuns: 25 },
+      );
+    },
+  );
+});
