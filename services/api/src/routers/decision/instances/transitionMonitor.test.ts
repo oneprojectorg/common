@@ -1,12 +1,9 @@
-import {
-  trackPhaseTransitionConfirmed,
-  trackResultsPhaseReached,
-} from '@op/analytics';
 import { processDecisionsTransitions } from '@op/common';
 import {
   TestDecisionsDataManager,
   fourPhaseDateSchema,
 } from '@op/common/testing';
+import { mockCapture } from '@op/common/testing/mocks/posthog';
 import { and, db, eq, isNull } from '@op/db/client';
 import {
   ProcessStatus,
@@ -20,7 +17,7 @@ import {
   users,
 } from '@op/db/schema';
 import { event } from '@op/events';
-import { type MockInstance, describe, expect, it, vi } from 'vitest';
+import { type MockInstance, describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
 import { advanceAlong } from '../../../test/helpers/phaseTestUtils';
@@ -29,12 +26,6 @@ import {
   createTestContextWithSession,
 } from '../../../test/supabase-utils';
 import { createCallerFactory } from '../../../trpcFactory';
-
-vi.mock('@op/analytics', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@op/analytics')>()),
-  trackPhaseTransitionConfirmed: vi.fn().mockResolvedValue(undefined),
-  trackResultsPhaseReached: vi.fn().mockResolvedValue(undefined),
-}));
 
 const createCaller = createCallerFactory(appRouter);
 
@@ -282,20 +273,28 @@ describe('processDecisionsTransitions', () => {
     // so the instance should have advanced to the final state
     expect(instance!.currentStateId).toBe('results');
 
-    const scheduledAdvanceProperties = expect.objectContaining({
-      trigger: 'automatic',
-      $process_person_profile: false,
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: instanceId,
+      event: 'phase_transition_confirmed',
+      properties: {
+        process_id: instanceId,
+        from_phase_id: 'submission',
+        to_phase_id: 'review',
+        trigger: 'automatic',
+        $process_person_profile: false,
+      },
     });
-    expect(trackPhaseTransitionConfirmed).toHaveBeenCalledWith(
-      instanceId,
-      instanceId,
-      scheduledAdvanceProperties,
-    );
-    expect(trackResultsPhaseReached).toHaveBeenCalledWith(
-      instanceId,
-      instanceId,
-      scheduledAdvanceProperties,
-    );
+    expect(mockCapture).toHaveBeenCalledWith({
+      distinctId: instanceId,
+      event: 'results_phase_reached',
+      properties: {
+        process_id: instanceId,
+        from_phase_id: 'voting',
+        to_phase_id: 'results',
+        trigger: 'automatic',
+        $process_person_profile: false,
+      },
+    });
 
     // Verify updatedAt was set by the monitor
     expect(instance!.updatedAt).toBeDefined();
