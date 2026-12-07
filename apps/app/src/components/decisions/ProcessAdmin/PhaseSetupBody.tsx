@@ -16,7 +16,7 @@ import {
 } from '@op/sense/Card';
 import { OptionBox } from '@op/sense/OptionBox';
 import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
-import { useId } from 'react';
+import { useCallback, useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -106,6 +106,13 @@ function PhaseSetupContent({
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
 }) {
+  const [isFormStarted, setIsFormStarted] = useState(false);
+  const clearFormStarted = useCallback(() => setIsFormStarted(false), []);
+  const startForm = (next: ProposalTemplateSchema) => {
+    setIsFormStarted(true);
+    onFormChange(next);
+  };
+
   switch (kind) {
     case 'Results':
       return (
@@ -139,11 +146,13 @@ function PhaseSetupContent({
               form={form}
               categorySettings={categorySettings}
               disabled={isFormDisabled}
+              shouldFocusAddField={isFormStarted}
+              onAddFieldFocused={clearFormStarted}
               onFormChange={onFormChange}
             />
           ) : (
             <PhaseFormNotFound
-              onStart={isFormDisabled ? undefined : onFormChange}
+              onStart={isFormDisabled ? undefined : startForm}
             />
           )}
         </div>

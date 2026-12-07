@@ -203,7 +203,6 @@ export function usePhaseDraft({
       })),
     discard: () => storeDraft(key, {}),
     canEditForm,
-    hasFormRow,
     dirtyFields,
     isDirty,
     hasUnsentChanges,

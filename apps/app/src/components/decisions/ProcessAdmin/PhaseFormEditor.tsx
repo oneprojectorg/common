@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
 import { Sortable } from '@op/sense/Sortable';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LuBanknote, LuPlus, LuTags } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -69,21 +69,30 @@ const FORM_FIELD_TYPES: FieldType[] = [
   'location',
 ];
 
-const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
-
 export function PhaseFormEditor({
-  form = EMPTY_FORM,
+  form,
   categorySettings,
   disabled,
+  shouldFocusAddField = false,
+  onAddFieldFocused,
   onFormChange,
 }: {
-  form?: ProposalTemplateSchema;
+  form: ProposalTemplateSchema;
   categorySettings: CategorySettings;
   disabled: boolean;
+  shouldFocusAddField?: boolean;
+  onAddFieldFocused?: () => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
 }) {
   const t = useTranslations();
   const addFieldRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (shouldFocusAddField) {
+      addFieldRef.current?.focus();
+      onAddFieldFocused?.();
+    }
+  }, [shouldFocusAddField, onAddFieldFocused]);
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );

@@ -1955,6 +1955,9 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(screen.getByText('No form found')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Start a form' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add field' }),
+    );
     fireEvent.click(saveButton());
 
     expect(query.saves.map((call) => call.input)).toEqual([
