@@ -1,9 +1,14 @@
-import { decisionPermission, getProfileAccessRoles } from '@op/common';
+import {
+  decisionPermission,
+  getProfileAccessRoles,
+  getProfileIdsWithDecisionPermission,
+} from '@op/common';
 import { getPresetRules } from '@op/common/client';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
   ProcessStatus,
+  decisionsVoteSubmissions,
   profileUserPermissionsOnAccessZones,
 } from '@op/db/schema';
 import { checkPermission, collapseRoles, permission } from 'access-zones';
@@ -18,6 +23,45 @@ import {
 import { createAuthenticatedCaller } from '../../../test/supabase-utils';
 
 describe.concurrent('access of a phase invitee', () => {
+  it('counts an invitee who joined as an eligible voter beside the members', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const {
+      phase,
+      adminCaller,
+      decisionProfileId,
+      createAccount,
+      createMemberEmail,
+    } = await setupInviteePhase(task, onTestFinished, 'voting');
+    await createMemberEmail();
+    const loadEligibleCount = async () =>
+      (
+        await adminCaller.decision.getVotingProgress({
+          processInstanceId: phase.processInstanceId,
+        })
+      ).participantsEligibleCount;
+    const memberCount = await loadEligibleCount();
+
+    const account = await createAccount();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    // Invited, but not yet a member of the decision.
+    expect(await loadEligibleCount()).toBe(memberCount);
+
+    await joinDecision({ decisionProfileId, email: account.email });
+    expect(await loadEligibleCount()).toBe(memberCount + 1);
+
+    // Invite-only takes no member off the count.
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { inviteOnly: true },
+    });
+    expect(await loadEligibleCount()).toBe(memberCount + 1);
+  });
+
   it('gives an invitee of a public decision the action of the phase only once they joined', async ({
     task,
     onTestFinished,
@@ -47,6 +91,53 @@ describe.concurrent('access of a phase invitee', () => {
 
     await joinDecision({ decisionProfileId, email: account.email });
     expect(await mayVote()).toBe(true);
+  });
+
+  it('keeps an invitee who voted in the turnout after the decision moves on from voting', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, addPhase, createAccount } =
+      await setupInviteePhase(task, onTestFinished, 'voting');
+    await addPhase('results');
+    const account = await createAccount();
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    await joinDecision({ decisionProfileId, email: account.email });
+    // Mirrors the row `submitVote` writes; the voting rules are not under test.
+    await db.insert(decisionsVoteSubmissions).values({
+      processInstanceId: phase.processInstanceId,
+      submittedByProfileId: account.userProfileId,
+      voteData: {
+        schemaVersion: '1.0.0',
+        schemaType: 'simple',
+        submissionMetadata: { timestamp: new Date().toISOString() },
+        validationSignature: 'test-signature',
+      },
+    });
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: phase.processInstanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const loadTurnout = async () => {
+      const { participantsVotedCount, participantsEligibleCount } =
+        await adminCaller.decision.getVotingProgress({
+          processInstanceId: phase.processInstanceId,
+        });
+      return { participantsVotedCount, participantsEligibleCount };
+    };
+
+    const whileVoting = await loadTurnout();
+    expect(whileVoting.participantsVotedCount).toBe(1);
+
+    await adminCaller.decision.transitionFromPhase({
+      instanceId: phase.processInstanceId,
+    });
+
+    // The invite list of the voting phase still counts on the results phase.
+    expect(await loadTurnout()).toEqual(whileVoting);
   });
 
   it('keeps what an invitee holds when the rules of the phase change', async ({
@@ -236,6 +327,14 @@ describe.concurrent('access of a phase invitee', () => {
         decisionPermission.SUBMIT_PROPOSALS |
         decisionPermission.DEVELOP_PROPOSALS |
         decisionPermission.VOTE;
+      const DECISION_BITS = [
+        permission.DELETE,
+        permission.UPDATE,
+        permission.READ,
+        permission.CREATE,
+        permission.ADMIN,
+        ...Object.values(decisionPermission),
+      ];
       const anyBits = fc.integer({ min: 0, max: 0x7fffffff });
       // Weighted so the admin bit is on the row in most runs.
       const zoneBits = fc.oneof(
@@ -283,6 +382,19 @@ describe.concurrent('access of a phase invitee', () => {
             expect(held['profile']).toBe(permission.READ);
             expect(held['decisions']).toBe(
               permission.READ | (bits.decisions & phaseActions),
+            );
+
+            // The list of holders answers as the assert does, bit by bit.
+            await Promise.all(
+              DECISION_BITS.map(async (bit) => {
+                const holders = await getProfileIdsWithDecisionPermission({
+                  decisionProfileId,
+                  permission: bit,
+                });
+                expect(holders.includes(account.userProfileId)).toBe(
+                  checkPermission({ decisions: bit }, roles),
+                );
+              }),
             );
           },
         ),

@@ -18,6 +18,27 @@ import { memoize } from './requestCache';
 const isCurrentPhase = () =>
   sql`coalesce(${processPhases.data}->>'phaseId', ${profiles.slug}) = ${processInstances.currentStateId}`;
 
+/** The profile of the current phase of a decision. */
+export const getCurrentPhaseProfileId = async (
+  decisionProfileId: string,
+): Promise<string | null> => {
+  // db.select: the relational API cannot express the current phase match.
+  const [row] = await db
+    .select({ phaseProfileId: processPhases.profileId })
+    .from(processInstances)
+    .innerJoin(
+      processPhases,
+      eq(processPhases.processInstanceId, processInstances.id),
+    )
+    .innerJoin(profiles, eq(profiles.id, processPhases.profileId))
+    .where(
+      and(eq(processInstances.profileId, decisionProfileId), isCurrentPhase()),
+    )
+    .limit(1);
+
+  return row?.phaseProfileId ?? null;
+};
+
 /**
  * What the caller holds on the current phase of each decision they are a member
  * of, masked to `PHASE_INVITEE_PERMISSION_MASK`. Never cached: the current
