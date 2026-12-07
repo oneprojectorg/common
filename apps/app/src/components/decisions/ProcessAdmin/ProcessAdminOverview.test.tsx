@@ -875,7 +875,7 @@ describe('ProcessAdminOverview', () => {
         .getAttribute('aria-busy'),
     ).toBe('true');
 
-    await act(() => createPhase.succeed({ id: 'row-review' }));
+    await act(() => createPhase.succeed({ id: 'row-review', sortOrder: 2 }));
     await waitFor(() =>
       expect(createPhase.mutate).toHaveBeenLastCalledWith(
         expect.objectContaining({ name: 'Share results', sortOrder: 3 }),
@@ -883,7 +883,7 @@ describe('ProcessAdminOverview', () => {
       ),
     );
 
-    await act(() => createPhase.succeed({ id: 'row-results' }));
+    await act(() => createPhase.succeed({ id: 'row-results', sortOrder: 3 }));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Edit phases' })).toBeTruthy(),
     );
@@ -904,7 +904,7 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
     unmount();
-    await act(() => createPhase.succeed({ id: 'row-review' }));
+    await act(() => createPhase.succeed({ id: 'row-review', sortOrder: 2 }));
     await waitFor(() =>
       expect(createPhase.mutate).toHaveBeenLastCalledWith(
         expect.objectContaining({ name: 'Share results', sortOrder: 3 }),
@@ -912,7 +912,7 @@ describe('ProcessAdminOverview', () => {
       ),
     );
 
-    await act(() => createPhase.succeed({ id: 'row-results' }));
+    await act(() => createPhase.succeed({ id: 'row-results', sortOrder: 3 }));
     expect(toast.success).toHaveBeenCalledWith('2 phases saved.');
   });
 
@@ -943,7 +943,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
-    await act(() => createPhase.succeed({ id: 'row-review' }));
+    await act(() => createPhase.succeed({ id: 'row-review', sortOrder: 2 }));
     await waitFor(() => expect(createPhase.mutate).toHaveBeenCalledTimes(2));
     await act(() => createPhase.fail());
 
@@ -968,11 +968,30 @@ describe('ProcessAdminOverview', () => {
       expect.anything(),
     );
 
-    await act(() => createPhase.succeed({ id: 'row-results' }));
+    await act(() => createPhase.succeed({ id: 'row-results', sortOrder: 3 }));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Edit phases' })).toBeTruthy(),
     );
     expect(toast.success).toHaveBeenCalledWith('Phase saved.');
+  });
+
+  it('retries after the phase already saved when the list has not refreshed', async () => {
+    const user = userEvent.setup();
+    await addToLiveRail(user, 'Review input', 'Share results');
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await act(() => createPhase.succeed({ id: 'row-review', sortOrder: 2 }));
+    await waitFor(() => expect(createPhase.mutate).toHaveBeenCalledTimes(2));
+    await act(() => createPhase.fail());
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(createPhase.mutate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'Share results', sortOrder: 3 }),
+      expect.anything(),
+    );
   });
 
   it('warns before unload only while phases are unsaved', async () => {

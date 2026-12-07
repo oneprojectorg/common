@@ -2,7 +2,7 @@
 
 import type { DecisionPhase } from '@op/api/encoders';
 import { toast } from '@op/sense/Toast';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -27,6 +27,8 @@ export function useUnsavedPhases({
   const t = useTranslations('decisions.processAdmin');
   const createPhase = useCreatePhase(slug);
   const [unsaved, setUnsaved] = useState<NewPhase[]>([]);
+  // Where the last saved phase landed, for a retry made before the list refreshes.
+  const savedUpTo = useRef(0);
   const hasUnsaved = unsaved.length > 0;
 
   useEffect(() => {
@@ -60,18 +62,26 @@ export function useUnsavedPhases({
     },
     stage: (phase: NewPhase) =>
       setUnsaved((current) => addUnsavedPhase(current, phase)),
-    discard: () => setUnsaved([]),
+    discard: () => {
+      savedUpTo.current = 0;
+      setUnsaved([]);
+    },
     save: async (onSaved: () => void) => {
-      const firstIndex = getNewPhaseIndex(phases);
-      for (const [offset, phase] of unsaved.entries()) {
+      let sortOrder = Math.max(getNewPhaseIndex(phases), savedUpTo.current);
+      for (const phase of unsaved) {
         try {
-          await createPhase.mutateAsync(toInput(phase, firstIndex + offset));
+          const saved = await createPhase.mutateAsync(
+            toInput(phase, sortOrder),
+          );
+          sortOrder = saved.sortOrder + 1;
         } catch {
           // useCreatePhase reports the failure.
           return;
         }
+        savedUpTo.current = sortOrder;
         setUnsaved((current) => current.slice(1));
       }
+      savedUpTo.current = 0;
       toast.success(t('phasesSaved', { count: unsaved.length }));
       onSaved();
     },
