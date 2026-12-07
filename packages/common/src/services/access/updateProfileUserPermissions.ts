@@ -8,13 +8,7 @@ import { type AccessUser, invalidateProfileUserAccessCache } from './index';
 import type { ProfileUserPermissions } from './schemas/profileUserPermissions';
 import { setProfileUserPermissions } from './setProfileUserPermissions';
 
-/**
- * Replaces the permissions granted to a profile member directly, with no role
- * in between. `permissions` (zone name → bitfield) is the full desired set;
- * see {@link setProfileUserPermissions} for the replacement rule. The bits are
- * unioned with the bits of the member's roles. Returns the resulting direct
- * permissions.
- */
+/** Replaces a member's direct permissions with the full set given. */
 export const updateProfileUserPermissions = async ({
   user,
   profileUserId,
@@ -45,8 +39,7 @@ export const updateProfileUserPermissions = async ({
   await invalidateProfileUserAccessCache({ authUserId, profileId });
 
   if (targetProfileUser.profile.type === EntityType.DECISION) {
-    // Review assignments follow the member's REVIEW bit; the consumer
-    // re-derives eligibility from the database, so no role ids are needed.
+    // Review assignments follow the member's REVIEW bit.
     emitDecisionMemberRolesChanged({
       decisionProfileId: profileId,
       authUserId,

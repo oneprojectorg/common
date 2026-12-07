@@ -220,8 +220,7 @@ export const getUserByAuthId = async ({
   }
 
   if (userWithPermissions.profileUsers) {
-    // A separate read: the v1 relations this query runs on do not have the
-    // direct-permission relation.
+    // A separate read: the v1 relations here lack the direct-permission relation.
     const directPermissionRows =
       userWithPermissions.profileUsers.length > 0
         ? await db.query.profileUserPermissionsOnAccessZones.findMany({

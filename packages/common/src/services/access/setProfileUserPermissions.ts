@@ -12,17 +12,11 @@ import {
 } from './schemas/profileUserPermissions';
 
 /**
- * Replaces the permissions granted to a profile member directly with
- * `permissions` (zone name → bitfield). A zone that is absent or 0 loses its
- * row. Returns the resulting direct permissions.
+ * Replaces a member's direct permissions. A zone that is absent or 0 loses its
+ * row.
  *
- * Makes NO access check, so never call it from a router: the calling service
- * authorizes first. After the transaction commits, the caller must also call
- * `invalidateProfileUserAccessCache` for the member.
- *
- * @throws ValidationError for a bitfield that is not a non-negative integer, a
- *   zone name that does not exist, or the public sentinel as the member.
- * @throws NotFoundError when the profile user no longer exists.
+ * Makes NO access check. The caller authorizes first, and invalidates the
+ * member's access cache after the commit.
  */
 export const setProfileUserPermissions = async ({
   tx,
@@ -59,8 +53,7 @@ export const setProfileUserPermissions = async ({
     );
   }
 
-  // Serializes concurrent replacements for one member, which would otherwise
-  // interleave into a mix of both sets.
+  // Two replacements for one member must not interleave.
   const [lockedProfileUser] = await tx
     .select({ authUserId: profileUsers.authUserId })
     .from(profileUsers)
@@ -69,8 +62,7 @@ export const setProfileUserPermissions = async ({
   if (!lockedProfileUser) {
     throw new NotFoundError('Profile user', profileUserId);
   }
-  // A grant to the public sentinel reaches every caller. The public grant is
-  // a role, written by the public access services, which cap its bits.
+  // A grant to the public sentinel would reach every caller.
   if (lockedProfileUser.authUserId === GLOBAL_USER_PUBLIC) {
     throw new ValidationError(
       'Cannot grant permissions to the public directly',

@@ -272,10 +272,7 @@ export class TestProfileUserDataManager {
     };
   }
 
-  /**
-   * Adds a new auth user to the profile as a member that holds no role.
-   * Useful for testing permissions granted to a member directly.
-   */
+  /** Adds a new auth user to the profile as a member that holds no role. */
   async createMemberWithoutRole({
     profileId,
   }: {

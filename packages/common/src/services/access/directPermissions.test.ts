@@ -67,7 +67,6 @@ describe.concurrent('direct permissions', () => {
       });
     const review = { decisions: decisionPermission.REVIEW };
 
-    // A member who is not an admin cannot grant anything.
     await expect(
       updateProfileUserPermissions({
         user: { id: member.authUserId },
@@ -79,8 +78,8 @@ describe.concurrent('direct permissions', () => {
       {},
     );
 
-    // The admin grants the newcomer REVIEW. One request scope: the denied
-    // lookup is memoized, so the grant shows only if the write invalidates it.
+    // One request scope: the denied lookup is memoized, so the grant shows
+    // only if the write invalidates it.
     await runWithRequestCache(async () => {
       await expect(assertHolds(newcomer, review)).rejects.toThrow(
         UnauthorizedError,
@@ -101,8 +100,6 @@ describe.concurrent('direct permissions', () => {
     // No seeded role holds REVIEW, so only the direct grant can answer.
     expect(await listReviewers()).toEqual([newcomer.userProfileId]);
 
-    // The Member role holds VOTE and not REVIEW. A direct grant adds to it,
-    // and a bit held both ways lists the member once.
     const voteAndReview = {
       decisions: decisionPermission.VOTE | decisionPermission.REVIEW,
     };
@@ -115,7 +112,6 @@ describe.concurrent('direct permissions', () => {
       permissions: voteAndReview,
     });
     await expect(assertHolds(member, voteAndReview)).resolves.toHaveLength(2);
-    // The role and the grant stay apart on the member: a grant is not a role.
     expect(
       await getProfileAccessUser({
         user: { id: member.authUserId },
@@ -131,8 +127,6 @@ describe.concurrent('direct permissions', () => {
     });
     expect(voters).toEqual([member.userProfileId]);
 
-    // A request that names an unknown zone, or bits that are not a bitfield,
-    // changes nothing.
     const refused: Record<string, number>[] = [
       { 'no-such-zone': permission.READ },
       { decisions: -1 },
@@ -151,7 +145,6 @@ describe.concurrent('direct permissions', () => {
       review,
     );
 
-    // The new set replaces the stored one: a zone set to 0 loses its row.
     expect(
       await updateProfileUserPermissions({
         user: admin,
@@ -168,7 +161,6 @@ describe.concurrent('direct permissions', () => {
     );
     expect(await listReviewers()).toEqual([member.userProfileId]);
 
-    // An empty set revokes everything.
     await updateProfileUserPermissions({
       user: admin,
       profileUserId: newcomer.profileUserId,
@@ -181,7 +173,6 @@ describe.concurrent('direct permissions', () => {
       assertHolds(newcomer, { profile: permission.READ }),
     ).rejects.toThrow(UnauthorizedError);
 
-    // The public is granted through a role only, never directly.
     const [sentinel] = await db
       .insert(profileUsers)
       .values({ authUserId: GLOBAL_USER_PUBLIC, profileId: profile.id })
@@ -263,7 +254,6 @@ describe.concurrent('direct permissions', () => {
           );
         },
       ),
-      // A run takes under 20 ms.
       { numRuns: 100 },
     );
   });

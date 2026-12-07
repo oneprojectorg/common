@@ -144,14 +144,8 @@ type DirectZonePermission = {
 };
 
 /**
- * Folds the permissions granted to a profile member directly into at most one
- * grant, so that `checkPermission` and `collapseRoles` union them with the
- * member's role bits. A grant is not a role: it has no id and no name. Returns
- * no entry when no row grants a bit.
- *
- * Direct rows have no `profileId` and always apply to the member's own
- * profile, so the per-profile override rules of
- * {@link pickEffectivePermissionRows} do not apply to them.
+ * Folds a member's direct permission rows into at most one grant. A grant is
+ * not a role: it has no id and no name.
  */
 export const getNormalizedDirectPermissions = (
   zonePermissions: DirectZonePermission[],

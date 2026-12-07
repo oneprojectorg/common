@@ -34,12 +34,10 @@ export type OrgUserWithNormalizedRoles = OrganizationUserBase & {
 
 export type ProfileUserWithNormalizedRoles = ProfileUserBase & {
   roles: NormalizedRole[];
-  /** The permissions the member holds directly, which are not a role. */
   grants: AccessGrant[];
   profile: ProfileMinimal;
 };
 
-/** Everything a profile member may do: their roles and their grants. */
 const getRolesAndGrants = (
   profileUser: ProfileUserWithNormalizedRoles,
 ): RoleOrGrant[] => [
@@ -236,11 +234,9 @@ export const getProfileAccessUser = memoize(
 
 /**
  * The caller's effective roles on a profile (own grant ∪ public grant), without
- * the join-table identity row. Direct permissions arrive as one grant with no
- * id or name (see {@link getNormalizedDirectPermissions}). Empty when no grant matched —
- * so `roles.length > 0` means "has at least one effective role", slightly
- * tighter than the old presence check, which also held for a row with zero
- * effective roles.
+ * the join-table identity row. Empty when no grant matched — so `roles.length
+ * > 0` means "has at least one effective role", slightly tighter than the old
+ * presence check, which also held for a row with zero effective roles.
  *
  * No org fallback — see {@link getProfileAccessRolesWithOrgFallback} for that.
  */

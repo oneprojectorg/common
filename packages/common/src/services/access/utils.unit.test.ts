@@ -191,8 +191,8 @@ describe('getNormalizedRoles', () => {
 
 describe('getNormalizedDirectPermissions', () => {
   const zoneName = fc.constantFrom('profile', 'decisions', 'admin');
-  // Zero one time in five: a row or a zone that grants no bit is its own case,
-  // and a plain integer is almost never 0.
+  // A row that grants nothing is its own case, and a plain integer is almost
+  // never 0.
   const bitfield = fc.oneof(
     { weight: 1, arbitrary: fc.constant(0) },
     { weight: 4, arbitrary: fc.integer({ min: 0, max: 2 ** 31 - 1 }) },
@@ -211,7 +211,6 @@ describe('getNormalizedDirectPermissions', () => {
     }),
   );
 
-  /** The bits a member holds per zone: the union over every role and row. */
   const unionOfBits = (
     memberRoles: NormalizedRole[],
     rows: Array<{ permission: number; accessZone: { name: string } }>,
@@ -251,7 +250,6 @@ describe('getNormalizedDirectPermissions', () => {
         const entries = getNormalizedDirectPermissions(rows);
 
         expect(entries).toHaveLength(Object.keys(granted).length > 0 ? 1 : 0);
-        // A grant, not a role: it carries no id and no name.
         expect(entries.every((entry) => !('id' in entry))).toBe(true);
         expect(collapseRoles(entries)).toEqual(granted);
       }),
@@ -290,7 +288,6 @@ describe('getNormalizedDirectPermissions', () => {
         directRows,
         fc.dictionary(zoneName, bitfield),
         (memberRoles, rows, mask) => {
-          // Any subset of the role bits passes before the direct rows are added.
           const roleBits = unionOfBits(memberRoles, []);
           const needed = Object.fromEntries(
             Object.entries(roleBits).map(([zone, bits]) => [
