@@ -1,3 +1,4 @@
+import { parse } from 'dotenv';
 /**
  * Many local phones at once, for the Twilio inbound webhook.
  *
@@ -8,7 +9,10 @@
  * so the webhook's signature path stays exercised. With
  * TWILIO_FAKE_SMS_OUTBOX set in the server env, replies are counted per
  * phone from the outbox file and the summary says whether every phone got
- * one reply per pipeline message — none lost, none crossed.
+ * one reply per pipeline message. Counts catch lost or duplicated replies,
+ * not replies delivered to the wrong phone: to rule out crossed replies,
+ * check what each phone's run produced (for a voting script, each
+ * sender's saved ballot).
  *
  * Usage:
  *   pnpm sms:swarm --senders 8 --from-start +16147300001 \
@@ -24,7 +28,7 @@
  * voter (the signup flow needs real Twilio Verify, so seed voters instead).
  */
 import { createHmac, randomBytes } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 
 const DEFAULT_URL = 'http://localhost:3101/api/v1/notifications/twilio/inbound';
@@ -36,20 +40,10 @@ interface OutboxLine {
   body: string;
 }
 
-const readEnvLocal = (): Record<string, string> => {
-  if (!existsSync('.env.local')) {
-    return {};
-  }
-  const values: Record<string, string> = {};
-  for (const line of readFileSync('.env.local', 'utf8').split('\n')) {
-    const match = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
-    if (!match || !match[1] || match[2] === undefined) {
-      continue;
-    }
-    values[match[1]] = match[2].replace(/^["']|["']$/g, '');
-  }
-  return values;
-};
+// The same parser the server uses, so one .env.local reads identically
+// in both places (comments, quoting, line endings).
+const readEnvLocal = (): Record<string, string> =>
+  existsSync('.env.local') ? parse(readFileSync('.env.local')) : {};
 
 const envLocal = readEnvLocal();
 const env = (key: string): string | undefined =>
@@ -107,17 +101,18 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // Counts outbox replies per recipient; the conversation itself is not
 // printed, because eight interleaved conversations do not read as one.
 const watchOutbox = (path: string, replies: Map<string, number>) => {
-  let offset = 0;
+  // Start at the file's current end, before anything is sent; a file that
+  // does not exist yet is empty, so the reply that creates it is not lost.
+  let offset = existsSync(path) ? statSync(path).size : 0;
   let carry = '';
-  let initialized = false;
 
   const poll = async () => {
     try {
       const { size } = await stat(path);
-      if (!initialized) {
-        offset = size;
-        initialized = true;
-        return;
+      if (size < offset) {
+        // Truncated or replaced; read it from the start.
+        offset = 0;
+        carry = '';
       }
       if (size <= offset) {
         return;
@@ -149,7 +144,7 @@ const watchOutbox = (path: string, replies: Map<string, number>) => {
         }
       }
     } catch {
-      initialized = false;
+      // Not created yet; keep waiting.
     }
   };
 
