@@ -6,6 +6,8 @@ import type { ProposalTemplateSchema } from '@op/common/client';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
+import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
+import { getPhaseRubric, toPhaseRubricInput } from './phaseRubric';
 import { useSavePhase } from './useSavePhase';
 
 export interface PhaseWindow {
@@ -19,6 +21,7 @@ interface PhaseFields {
   rules: PhaseRules;
   /** The form participants fill in: the phase's form row, else the template the server falls back to. */
   form: ProposalTemplateSchema | undefined;
+  rubric: RubricTemplateSchema;
 }
 
 type PhaseField = keyof PhaseFields;
@@ -26,7 +29,13 @@ type PhaseField = keyof PhaseFields;
 /** `rules` holds only the edited rules, laid over the latest saved ones, so a rule saved elsewhere still shows. */
 type PhaseDraft = Partial<PhaseFields>;
 
-const PHASE_FIELDS: PhaseField[] = ['name', 'window', 'rules', 'form'];
+const PHASE_FIELDS: PhaseField[] = [
+  'name',
+  'window',
+  'rules',
+  'form',
+  'rubric',
+];
 
 const NO_DRAFT: PhaseDraft = {};
 
@@ -58,11 +67,13 @@ export function usePhaseDraft({
   slug,
   processInstanceId,
   phase,
+  processRubric,
   canEdit,
 }: {
   slug: string;
   processInstanceId: string;
   phase: DecisionPhase;
+  processRubric?: RubricTemplateSchema;
   canEdit: boolean;
 }) {
   const savePhase = useSavePhase(slug);
@@ -85,7 +96,11 @@ export function usePhaseDraft({
       key,
       update(usePhaseDraftStore.getState().drafts[key] ?? NO_DRAFT),
     );
-  const saved = getPhaseFields(phase, savedForm?.schema);
+  const saved = getPhaseFields({
+    phase,
+    form: savedForm?.schema,
+    processRubric,
+  });
   const storedValues = applyDraft(saved, stored);
 
   // A field or rule the server already holds, or one hidden by a lock, would later mask an edit made elsewhere.
@@ -147,6 +162,7 @@ export function usePhaseDraft({
     const data = {
       ...('window' in sentDraft && edited.window),
       ...('rules' in sentDraft && { rules: edited.rules }),
+      ...('rubric' in sentDraft && toPhaseRubricInput(edited.rubric)),
       // Without an id the server creates the phase's form row; with one it edits that row.
       ...(sentForm && {
         formSchemas: [
@@ -194,9 +210,15 @@ export function usePhaseDraft({
         ...current,
         rules: current.rules ? mergeRules(current.rules, patch) : patch,
       })),
+    editRubric: (update: RubricUpdate) =>
+      updateDraft((current) => ({
+        ...current,
+        rubric: update(current.rubric ?? saved.rubric),
+      })),
     discard: () => storeDraft(key, {}),
     dirtyFields,
     isDirty,
+    isRubricDirty: dirtyFields.includes('rubric'),
     hasUnsentChanges,
     isSaving,
     save,
@@ -217,15 +239,21 @@ function withEntry<Value>(
   return next;
 }
 
-function getPhaseFields(
-  phase: DecisionPhase,
-  form: ProposalTemplateSchema | undefined,
-): PhaseFields {
+function getPhaseFields({
+  phase,
+  form,
+  processRubric,
+}: {
+  phase: DecisionPhase;
+  form: ProposalTemplateSchema | undefined;
+  processRubric: RubricTemplateSchema | undefined;
+}): PhaseFields {
   return {
     name: phase.name ?? '',
     window: { startDate: phase.startDate, endDate: phase.endDate },
     rules: phase.rules ?? {},
     form,
+    rubric: getPhaseRubric({ phase, processRubric }),
   };
 }
 
@@ -235,6 +263,7 @@ function applyDraft(saved: PhaseFields, draft: PhaseDraft): PhaseFields {
     window: draft.window ?? saved.window,
     rules: draft.rules ? mergeRules(saved.rules, draft.rules) : saved.rules,
     form: draft.form ?? saved.form,
+    rubric: draft.rubric ?? saved.rubric,
   };
 }
 

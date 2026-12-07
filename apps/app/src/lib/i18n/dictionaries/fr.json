@@ -2240,6 +2240,7 @@
       "fieldRemoveChoice": "Retirer l'option {number}",
       "fieldLocked": "Ne peut pas être modifié",
       "titleField": "Titre",
+      "phaseRubricInvalid": "Corrigez le formulaire d’évaluation pour enregistrer",
       "discardPhaseChangesTitle": "Abandonner vos modifications ?",
       "discardPhaseChangesDescription": "Cette phase contient des modifications non enregistrées. Si vous partez maintenant, elles seront perdues.",
       "phaseNameLabel": "Nom de la phase",

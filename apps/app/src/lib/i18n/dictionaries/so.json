@@ -2240,6 +2240,7 @@
       "fieldRemoveChoice": "Ka saar doorashada {number}",
       "fieldLocked": "Lama beddeli karo",
       "titleField": "Cinwaan",
+      "phaseRubricInvalid": "Sax foomka dib-u-eegista si aad u kaydiso",
       "discardPhaseChangesTitle": "Ma iska tuuraysaa isbeddelladaada?",
       "discardPhaseChangesDescription": "Wejigan waxaa ku jira isbeddello aadan keydin. Haddii aad hadda ka baxdo, way lumayaan.",
       "phaseNameLabel": "Magaca wejiga",

@@ -2240,6 +2240,7 @@
       "fieldRemoveChoice": "Remove option {number}",
       "fieldLocked": "Can't be changed",
       "titleField": "Title",
+      "phaseRubricInvalid": "Fix the review form to save",
       "discardPhaseChangesTitle": "Discard your changes?",
       "discardPhaseChangesDescription": "This phase has edits you haven’t saved. Leaving now throws them away.",
       "phaseNameLabel": "Phase name",

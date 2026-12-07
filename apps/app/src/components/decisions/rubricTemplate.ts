@@ -41,6 +41,10 @@ import {
 
 export type { RubricTemplateSchema };
 
+export type RubricUpdate = (
+  rubric: RubricTemplateSchema,
+) => RubricTemplateSchema;
+
 // ---------------------------------------------------------------------------
 // Criterion types
 // ---------------------------------------------------------------------------
@@ -505,6 +509,12 @@ export function getCriterionErrors(criterion: CriterionView): TranslationKey[] {
   return errors;
 }
 
+export function isRubricValid(template: RubricTemplateSchema): boolean {
+  return getCriteria(template).every(
+    (criterion) => getCriterionErrors(criterion).length === 0,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Immutable mutators — each returns a new template
 // ---------------------------------------------------------------------------
@@ -530,11 +540,17 @@ export function removeCriterion(
   return removeProperty(template, criterionId);
 }
 
+/** Ids left out of `newOrder` follow it, and the overall recommendation stays last. */
 export function reorderCriteria(
   template: RubricTemplateSchema,
   newOrder: string[],
 ): RubricTemplateSchema {
-  return reorderProperties(template, newOrder);
+  return ensureOverallRecommendationLast(
+    reorderProperties(template, [
+      ...newOrder,
+      ...getCriterionOrder(template).filter((id) => !newOrder.includes(id)),
+    ]),
+  );
 }
 
 export function updateCriterionLabel(
@@ -654,6 +670,25 @@ export function updateScoreLabel(
   });
 
   return updateProperty(template, criterionId, (s) => ({ ...s, oneOf }));
+}
+
+/** Resizes a rating and moves the label of its old top score to the new top, so both ends keep their meaning. */
+export function setRatingMaximum(
+  template: RubricTemplateSchema,
+  criterionId: string,
+  maximum: number,
+): RubricTemplateSchema {
+  const current = getCriterionMaxPoints(template, criterionId);
+  if (current === undefined || current === maximum) {
+    return template;
+  }
+  const topLabel = getCriterionScoreLabels(template, criterionId)[current - 1];
+  const resized = updateScoredMaxPoints(template, criterionId, maximum);
+  const cleared =
+    maximum > current
+      ? updateScoreLabel(resized, criterionId, current, '')
+      : resized;
+  return updateScoreLabel(cleared, criterionId, maximum, topLabel ?? '');
 }
 
 /**
