@@ -173,6 +173,27 @@ describe('PhaseFormEditor', () => {
     );
   });
 
+  it('adds a choice when Enter is pressed in the last filled one', () => {
+    renderEditor();
+
+    addField('Dropdown');
+    const id = lastForm()?.['x-field-order']?.[1] ?? '';
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Option 1' }), {
+      key: 'Enter',
+    });
+    expect(lastForm()?.properties?.[id]?.oneOf).toHaveLength(2);
+
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Option 2' }), {
+      key: 'Enter',
+    });
+    const third = screen.getByRole('textbox', { name: 'Option 3' });
+    expect(document.activeElement).toBe(third);
+
+    fireEvent.keyDown(third, { key: 'Enter' });
+    expect(screen.queryByRole('textbox', { name: 'Option 4' })).toBeNull();
+    expect(lastForm()?.properties?.[id]?.oneOf).toHaveLength(3);
+  });
+
   it('returns focus to Add field after a field is deleted', () => {
     renderEditor({ initial: savedForm });
 

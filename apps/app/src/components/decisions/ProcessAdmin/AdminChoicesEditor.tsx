@@ -100,6 +100,18 @@ export function AdminChoicesEditor({
                   placeholder={name}
                   dir="auto"
                   className="min-w-0 flex-1 bg-background"
+                  onKeyDown={(event) => {
+                    if (
+                      event.key !== 'Enter' ||
+                      event.nativeEvent.isComposing
+                    ) {
+                      return;
+                    }
+                    event.preventDefault();
+                    if (index === choices.length - 1 && choice.value.trim()) {
+                      add();
+                    }
+                  }}
                   onChange={(event) =>
                     update(
                       choices.map((item) =>
