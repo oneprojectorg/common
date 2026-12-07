@@ -9,12 +9,16 @@ import {
 } from '@op/db/schema';
 import { alias } from 'drizzle-orm/pg-core';
 
-import { getCurrentPhaseProfileId } from '../access/currentPhaseAccess';
+import {
+  type AccessPhase,
+  getCurrentPhase,
+} from '../access/currentPhaseAccess';
 import {
   pickEffectivePermissionRows,
   zonePermissionsWhere,
 } from '../access/utils';
 import { PHASE_INVITEE_PERMISSION_MASK } from './permissions';
+import { getOpenPhasePermission } from './utils/phaseInviteePermissions';
 
 const phaseMembers = alias(profileUsers, 'phase_members');
 
@@ -28,33 +32,30 @@ const phaseMembers = alias(profileUsers, 'phase_members');
  * the baseline, and a row scoped to the decision profile overrides them.
  * Direct rows have no scope and no override.
  *
- * A member also holds what they were granted on the profile of a phase, as
- * `getProfileAccessRoles` reads it. Omit `phaseProfileId` to count the
- * invitees of the decision's current phase; pass `null` to count none.
+ * A member also holds what a phase gives them, as `getProfileAccessRoles`
+ * reads it. Omit `phase` to count the decision's current phase; pass `null` to
+ * count none.
  */
 export async function getProfileIdsWithDecisionPermission({
   decisionProfileId,
   permission,
-  phaseProfileId,
+  phase,
 }: {
   decisionProfileId: string;
   permission: number;
-  phaseProfileId?: string | null;
+  phase?: AccessPhase | null;
 }): Promise<string[]> {
-  // A phase row counts for the bits `listCurrentPhaseRoles` forwards, no others.
+  // A phase counts for the bits `listCurrentPhaseRoles` forwards, no others.
   const phasePermission = permission & PHASE_INVITEE_PERMISSION_MASK;
-  const getCountedPhaseProfileId = async () => {
+  const getCountedPhase = async () => {
     if (phasePermission === 0) {
       return null;
     }
-    if (phaseProfileId !== undefined) {
-      return phaseProfileId;
-    }
-    return getCurrentPhaseProfileId(decisionProfileId);
+    return phase === undefined ? getCurrentPhase(decisionProfileId) : phase;
   };
 
-  const [countedPhaseProfileId, zonePermissionRows] = await Promise.all([
-    getCountedPhaseProfileId(),
+  const [countedPhase, zonePermissionRows] = await Promise.all([
+    getCountedPhase(),
     db.query.accessRolePermissionsOnAccessZones.findMany({
       where: {
         accessZone: { name: 'decisions' },
@@ -113,7 +114,12 @@ export async function getProfileIdsWithDecisionPermission({
         )
       : undefined;
 
-  const holdsPhasePermission = countedPhaseProfileId
+  // A phase that is not invite-only gives its actions to every member.
+  const isOpenToMembers =
+    countedPhase !== null &&
+    !countedPhase.inviteOnly &&
+    (getOpenPhasePermission(countedPhase.rules) & phasePermission) !== 0;
+  const holdsPhasePermission = countedPhase?.inviteOnly
     ? exists(
         db
           .select({ holds: sql`1` })
@@ -134,7 +140,7 @@ export async function getProfileIdsWithDecisionPermission({
           )
           .where(
             and(
-              eq(phaseMembers.profileId, countedPhaseProfileId),
+              eq(phaseMembers.profileId, countedPhase.profileId),
               eq(phaseMembers.authUserId, profileUsers.authUserId),
               eq(accessZones.name, 'decisions'),
               sql`(${profileUserPermissionsOnAccessZones.permission} & ${phasePermission}) <> 0`,
@@ -153,7 +159,13 @@ export async function getProfileIdsWithDecisionPermission({
       and(
         eq(profileUsers.profileId, decisionProfileId),
         ne(profileUsers.authUserId, GLOBAL_USER_PUBLIC),
-        or(holdsRolePermission, holdsDirectPermission, holdsPhasePermission),
+        isOpenToMembers
+          ? undefined
+          : or(
+              holdsRolePermission,
+              holdsDirectPermission,
+              holdsPhasePermission,
+            ),
       ),
     );
 

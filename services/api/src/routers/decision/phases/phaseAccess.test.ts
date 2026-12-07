@@ -18,6 +18,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  createJoinedInvitee,
+  createJoinedOffList,
   joinDecision,
   loadMemberGrants,
   setupInviteePhase,
@@ -56,12 +58,179 @@ describe.concurrent('access of a phase invitee', () => {
     await joinDecision({ decisionProfileId, email: account.email });
     expect(await loadEligibleCount()).toBe(memberCount + 1);
 
-    // Invite-only takes no member off the count.
+    // The flag set to true counts as the unset flag does.
     await adminCaller.decision.updatePhase({
       phaseId: phase.id,
       data: { inviteOnly: true },
     });
     expect(await loadEligibleCount()).toBe(memberCount + 1);
+  });
+
+  it('counts every member of the decision as an eligible voter once its voting phase is open, while it is current and after', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const setup = await setupInviteePhase(task, onTestFinished, 'voting');
+    const { phase, adminCaller } = setup;
+    const instanceId = phase.processInstanceId;
+    await setup.addPhase('results');
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+    await createJoinedOffList(setup);
+    const loadEligibleCount = async () =>
+      (
+        await adminCaller.decision.getVotingProgress({
+          processInstanceId: instanceId,
+        })
+      ).participantsEligibleCount;
+    const setInviteOnly = (inviteOnly: boolean) =>
+      adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { inviteOnly },
+      });
+    const memberCount = await loadEligibleCount();
+
+    await setInviteOnly(false);
+    expect(await loadEligibleCount()).toBe(memberCount + 1);
+
+    await adminCaller.decision.transitionFromPhase({ instanceId });
+    expect(await loadEligibleCount()).toBe(memberCount + 1);
+
+    await setInviteOnly(true);
+    expect(await loadEligibleCount()).toBe(memberCount);
+  });
+
+  it('gives a member off the list nothing from a current phase whose invite-only flag is unset or true', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const setup = await setupInviteePhase(task, onTestFinished, 'voting');
+    const { phase, adminCaller, decisionProfileId } = setup;
+    const offList = await createJoinedOffList(setup);
+    const loadHeld = async () =>
+      collapseRoles(
+        await getProfileAccessRoles({
+          user: { id: offList.authUserId },
+          profileId: decisionProfileId,
+        }),
+      )['decisions'];
+
+    expect(await loadHeld()).toBe(permission.READ);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { inviteOnly: true },
+    });
+    expect(await loadHeld()).toBe(permission.READ);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { inviteOnly: false },
+    });
+    expect(await loadHeld()).toBe(permission.READ | decisionPermission.VOTE);
+  });
+
+  it('gives a member off the list the action of an open phase only while it is the current phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const setup = await setupInviteePhase(task, onTestFinished, 'voting');
+    const { phase, adminCaller, decisionProfileId } = setup;
+    const instanceId = phase.processInstanceId;
+    const review = await setup.addPhase('review', 1);
+    await setup.addPhase('results', 2);
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const offList = await createJoinedOffList(setup);
+    const loadHeld = async () =>
+      collapseRoles(
+        await getProfileAccessRoles({
+          user: { id: offList.authUserId },
+          profileId: decisionProfileId,
+        }),
+      )['decisions'];
+    const loadIsReviewer = async () =>
+      (
+        await getProfileIdsWithDecisionPermission({
+          decisionProfileId,
+          permission: decisionPermission.REVIEW,
+        })
+      ).includes(offList.userProfileId);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: review.id,
+      data: { inviteOnly: false },
+    });
+    expect(await loadHeld()).toBe(permission.READ);
+    expect(await loadIsReviewer()).toBe(false);
+
+    await adminCaller.decision.transitionFromPhase({ instanceId });
+    expect(await loadHeld()).toBe(permission.READ | decisionPermission.REVIEW);
+    expect(await loadIsReviewer()).toBe(true);
+
+    await adminCaller.decision.transitionFromPhase({ instanceId });
+    expect(await loadHeld()).toBe(permission.READ);
+    expect(await loadIsReviewer()).toBe(false);
+  });
+
+  it('gives an invitee of an open phase the actions of its rules, not the bits on their row', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const setup = await setupInviteePhase(task, onTestFinished, 'voting');
+    const { phase, adminCaller, decisionProfileId } = setup;
+    const invitee = await createJoinedInvitee(setup);
+    const loadHeld = async () =>
+      collapseRoles(
+        await getProfileAccessRoles({
+          user: { id: invitee.authUserId },
+          profileId: decisionProfileId,
+        }),
+      )['decisions'];
+
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { rules: getPresetRules('review'), inviteOnly: false },
+    });
+    expect(await loadHeld()).toBe(permission.READ | decisionPermission.REVIEW);
+
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { inviteOnly: true },
+    });
+    expect(await loadHeld()).toBe(permission.READ | decisionPermission.VOTE);
+  });
+
+  it('gives the public and a non-member nothing from an open phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const setup = await setupInviteePhase(task, onTestFinished, 'voting');
+    const { phase, adminCaller, decisionProfileId } = setup;
+    await new TestDecisionsDataManager(
+      task.id,
+      onTestFinished,
+    ).makeDecisionPublic(decisionProfileId, permission.READ);
+    const offList = await createJoinedOffList(setup);
+    const nonMember = await setup.createAccount();
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { inviteOnly: false },
+    });
+    const loadHeld = async (user?: { id: string }) =>
+      collapseRoles(
+        await getProfileAccessRoles({ user, profileId: decisionProfileId }),
+      )['decisions'];
+
+    expect(await loadHeld({ id: offList.authUserId })).toBe(
+      permission.READ | decisionPermission.VOTE,
+    );
+    expect(await loadHeld()).toBe(permission.READ);
+    expect(await loadHeld({ id: nonMember.authUserId })).toBe(permission.READ);
   });
 
   it('gives an invitee of a public decision the action of the phase only once they joined', async ({

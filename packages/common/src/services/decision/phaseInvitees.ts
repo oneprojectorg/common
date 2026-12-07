@@ -305,7 +305,7 @@ export const readPhaseParticipants = async ({
   const holderProfileIds = await getProfileIdsWithDecisionPermission({
     decisionProfileId,
     permission: actionBits,
-    phaseProfileId: null,
+    phase: null,
   });
   if (holderProfileIds.length === 0) {
     return [];

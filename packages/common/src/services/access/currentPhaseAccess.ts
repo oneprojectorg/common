@@ -11,6 +11,8 @@ import type { AccessGrant } from 'access-zones';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { PHASE_INVITEE_PERMISSION_MASK } from '../decision/permissions';
+import type { PhaseRules } from '../decision/schemas/types';
+import { getOpenPhasePermission } from '../decision/utils/phaseInviteePermissions';
 import { type AccessUser, resolveAccountUserId } from './cacheKeys';
 import { memoize } from './requestCache';
 
@@ -18,13 +20,27 @@ import { memoize } from './requestCache';
 const isCurrentPhase = () =>
   sql`coalesce(${processPhases.data}->>'phaseId', ${profiles.slug}) = ${processInstances.currentStateId}`;
 
-/** The profile of the current phase of a decision. */
-export const getCurrentPhaseProfileId = async (
+const phaseRules = sql<PhaseRules | null>`${processPhases.data}->'rules'`;
+// Mirrors `isInviteOnlyPhase`.
+const isInviteOnly = sql<boolean>`${processPhases.data}->'inviteOnly' is distinct from 'false'::jsonb`;
+
+export type AccessPhase = {
+  profileId: string;
+  rules?: PhaseRules | null;
+  inviteOnly: boolean;
+};
+
+/** The current phase of a decision. */
+export const getCurrentPhase = async (
   decisionProfileId: string,
-): Promise<string | null> => {
+): Promise<AccessPhase | null> => {
   // db.select: the relational API cannot express the current phase match.
   const [row] = await db
-    .select({ phaseProfileId: processPhases.profileId })
+    .select({
+      profileId: processPhases.profileId,
+      rules: phaseRules,
+      inviteOnly: isInviteOnly,
+    })
     .from(processInstances)
     .innerJoin(
       processPhases,
@@ -36,13 +52,14 @@ export const getCurrentPhaseProfileId = async (
     )
     .limit(1);
 
-  return row?.phaseProfileId ?? null;
+  return row ?? null;
 };
 
 /**
- * What the caller holds on the current phase of each decision they are a member
- * of, masked to `PHASE_INVITEE_PERMISSION_MASK`. Never cached: the current
- * phase moves with each transition.
+ * What the current phase of each decision gives the caller, when they are a
+ * member of it: the actions of a phase that is not invite-only, or what they
+ * hold on an invite-only phase. Masked to `PHASE_INVITEE_PERMISSION_MASK`.
+ * Never cached: the current phase moves with each transition.
  */
 export const listCurrentPhaseRoles = async ({
   user,
@@ -51,41 +68,18 @@ export const listCurrentPhaseRoles = async ({
   user?: AccessUser;
   profileIds: string[];
 }): Promise<Map<string, AccessGrant[]>> => {
-  // The public is never an invitee.
+  // The public is never a member.
   const accountUserId = resolveAccountUserId(user);
   if (!accountUserId || profileIds.length === 0) {
     return new Map();
   }
 
-  const decisionMembers = alias(profileUsers, 'decision_members');
   const phaseMembers = alias(profileUsers, 'phase_members');
-
-  // db.select: the relational API cannot express the current phase match.
-  const rows = await db
+  const inviteePermission = db
     .select({
-      decisionProfileId: decisionMembers.profileId,
-      permission: profileUserPermissionsOnAccessZones.permission,
+      permission: sql`bit_or(${profileUserPermissionsOnAccessZones.permission})`,
     })
-    .from(processInstances)
-    .innerJoin(
-      processPhases,
-      eq(processPhases.processInstanceId, processInstances.id),
-    )
-    .innerJoin(profiles, eq(profiles.id, processPhases.profileId))
-    .innerJoin(
-      decisionMembers,
-      and(
-        eq(decisionMembers.profileId, processInstances.profileId),
-        eq(decisionMembers.authUserId, accountUserId),
-      ),
-    )
-    .innerJoin(
-      phaseMembers,
-      and(
-        eq(phaseMembers.profileId, processPhases.profileId),
-        eq(phaseMembers.authUserId, accountUserId),
-      ),
-    )
+    .from(phaseMembers)
     .innerJoin(
       profileUserPermissionsOnAccessZones,
       eq(profileUserPermissionsOnAccessZones.profileUserId, phaseMembers.id),
@@ -98,22 +92,47 @@ export const listCurrentPhaseRoles = async ({
       ),
     )
     .where(
+      and(
+        eq(phaseMembers.profileId, processPhases.profileId),
+        eq(phaseMembers.authUserId, accountUserId),
+      ),
+    );
+
+  // db.select: the relational API cannot express the current phase match.
+  const rows = await db
+    .select({
+      decisionProfileId: processInstances.profileId,
+      rules: phaseRules,
+      inviteOnly: isInviteOnly,
+      inviteePermission: sql`coalesce((${inviteePermission}), 0)`.mapWith(
+        Number,
+      ),
+    })
+    .from(processInstances)
+    .innerJoin(
+      processPhases,
+      eq(processPhases.processInstanceId, processInstances.id),
+    )
+    .innerJoin(profiles, eq(profiles.id, processPhases.profileId))
+    .innerJoin(
+      profileUsers,
+      and(
+        eq(profileUsers.profileId, processInstances.profileId),
+        eq(profileUsers.authUserId, accountUserId),
+      ),
+    )
+    .where(
       and(inArray(processInstances.profileId, profileIds), isCurrentPhase()),
     );
 
-  const permissionByProfileId = new Map<string, number>();
-  for (const { decisionProfileId, permission } of rows) {
-    permissionByProfileId.set(
-      decisionProfileId,
-      (permissionByProfileId.get(decisionProfileId) ?? 0) |
-        (permission & PHASE_INVITEE_PERMISSION_MASK),
-    );
-  }
-
   const rolesByProfileId = new Map<string, AccessGrant[]>();
-  for (const [decisionProfileId, decisions] of permissionByProfileId) {
-    if (decisions !== 0) {
-      rolesByProfileId.set(decisionProfileId, [{ access: { decisions } }]);
+  for (const row of rows) {
+    const decisions =
+      (row.inviteOnly
+        ? row.inviteePermission
+        : getOpenPhasePermission(row.rules)) & PHASE_INVITEE_PERMISSION_MASK;
+    if (row.decisionProfileId && decisions !== 0) {
+      rolesByProfileId.set(row.decisionProfileId, [{ access: { decisions } }]);
     }
   }
   return rolesByProfileId;

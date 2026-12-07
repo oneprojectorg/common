@@ -7,7 +7,8 @@ import { permission } from 'access-zones';
 import { describe, expect, it } from 'vitest';
 
 import {
-  joinDecision,
+  createJoinedInvitee,
+  createJoinedOffList,
   loadMemberGrants,
   loadPendingDecisionInvite,
   readCachedProfileAccess,
@@ -17,38 +18,7 @@ import type { OnTestFinished } from '../../../test/helpers/phaseTestUtils';
 import { createAuthenticatedCaller } from '../../../test/supabase-utils';
 
 type Caller = Awaited<ReturnType<typeof createAuthenticatedCaller>>;
-type InviteeSetup = Awaited<ReturnType<typeof setupInviteePhase>>;
-
 const REFUSED = { cause: { name: 'UnauthorizedError' } };
-
-/** A person with an account who is on the list of the phase and joined the decision. */
-const createJoinedInvitee = async ({
-  phase,
-  adminCaller,
-  decisionProfileId,
-  createAccount,
-}: InviteeSetup) => {
-  const account = await createAccount();
-  await adminCaller.decision.addPhaseInvitee({
-    phaseId: phase.id,
-    email: account.email,
-  });
-  const caller = await joinDecision({
-    decisionProfileId,
-    email: account.email,
-  });
-  return { ...account, caller };
-};
-
-/** A person who joined the decision read-only and is on no list of it. */
-const createJoinedOffList = async (setup: InviteeSetup) => {
-  const person = await createJoinedInvitee(setup);
-  await setup.adminCaller.decision.removePhaseInvitee({
-    phaseId: setup.phase.id,
-    email: person.email,
-  });
-  return person;
-};
 
 /**
  * A published decision on a voting phase, with one proposal on the ballot and
@@ -217,6 +187,37 @@ describe.concurrent('gates of a phase, through the real procedures', () => {
           columns: { id: true },
         }),
       ).toEqual([{ id: proposal.id }]);
+    },
+  );
+
+  it(
+    'lets a member off the list vote while an open voting phase is current, and refuses them once it is invite-only again',
+    { timeout: 60_000 },
+    async ({ task, onTestFinished }) => {
+      const decision = await setupVotingDecision(task, onTestFinished);
+      const { setup, instanceId, vote } = decision;
+      const voter = await createJoinedOffList(setup);
+      // Off the list too, with no vote cast: a refusal later is not a second vote.
+      const lateVoter = await createJoinedOffList(setup);
+      const setInviteOnly = (inviteOnly: boolean) =>
+        setup.adminCaller.decision.updatePhase({
+          phaseId: setup.phase.id,
+          data: { inviteOnly },
+        });
+
+      await expect(vote(voter.caller)).rejects.toMatchObject(REFUSED);
+
+      await setInviteOnly(false);
+      await expectMayVote({ caller: voter.caller, decision });
+
+      await setInviteOnly(true);
+      await expect(vote(lateVoter.caller)).rejects.toMatchObject(REFUSED);
+      expect(
+        await db.query.decisionsVoteSubmissions.findMany({
+          where: { processInstanceId: instanceId },
+          columns: { submittedByProfileId: true },
+        }),
+      ).toEqual([{ submittedByProfileId: voter.userProfileId }]);
     },
   );
 

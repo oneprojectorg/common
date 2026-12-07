@@ -63,6 +63,37 @@ export async function setupInviteePhase(
   return { ...setup, addPhase, createAccount, createNewcomer, listInvited };
 }
 
+type InviteeSetup = Awaited<ReturnType<typeof setupInviteePhase>>;
+
+/** A person with an account who is on the list of the phase and joined the decision. */
+export const createJoinedInvitee = async ({
+  phase,
+  adminCaller,
+  decisionProfileId,
+  createAccount,
+}: InviteeSetup) => {
+  const account = await createAccount();
+  await adminCaller.decision.addPhaseInvitee({
+    phaseId: phase.id,
+    email: account.email,
+  });
+  const caller = await joinDecision({
+    decisionProfileId,
+    email: account.email,
+  });
+  return { ...account, caller };
+};
+
+/** A person who joined the decision read-only and is on no list of it. */
+export const createJoinedOffList = async (setup: InviteeSetup) => {
+  const person = await createJoinedInvitee(setup);
+  await setup.adminCaller.decision.removePhaseInvitee({
+    phaseId: setup.phase.id,
+    email: person.email,
+  });
+  return person;
+};
+
 export const loadMemberGrants = async ({
   profileId,
   authUserId,

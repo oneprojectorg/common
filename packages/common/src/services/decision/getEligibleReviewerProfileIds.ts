@@ -1,8 +1,10 @@
 import { db } from '@op/db/client';
 
+import type { AccessPhase } from '../access/currentPhaseAccess';
 import { getProfileIdsWithDecisionPermission } from './getProfileIdsWithDecisionPermission';
 import { decisionPermission } from './permissions';
 import { listPhases, phaseIdOf } from './phaseHelpers';
+import { isInviteOnlyPhase } from './utils/phaseInviteePermissions';
 
 /**
  * Personal profile ids of every member currently holding the REVIEW
@@ -21,17 +23,24 @@ export async function getEligibleReviewerProfileIds({
   return getProfileIdsWithDecisionPermission({
     decisionProfileId,
     permission: decisionPermission.REVIEW,
-    ...(phase && { phaseProfileId: await getPhaseProfileId(phase) }),
+    ...(phase && { phase: await getAccessPhase(phase) }),
   });
 }
 
-const getPhaseProfileId = async ({
+const getAccessPhase = async ({
   processInstanceId,
   phaseId,
 }: {
   processInstanceId: string;
   phaseId: string;
-}): Promise<string | null> => {
+}): Promise<AccessPhase | null> => {
   const phases = await listPhases({ db, processInstanceId });
-  return phases.find((row) => phaseIdOf(row) === phaseId)?.profileId ?? null;
+  const row = phases.find((candidate) => phaseIdOf(candidate) === phaseId);
+  return row
+    ? {
+        profileId: row.profileId,
+        rules: row.data.rules,
+        inviteOnly: isInviteOnlyPhase(row.data),
+      }
+    : null;
 };

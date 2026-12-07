@@ -37,7 +37,8 @@ export function usePhaseInviteOnly({
 
   return {
     // A phase not saved yet has no row to hold the flag or any invitees.
-    isInviteOnly: phase.id !== null && (requested ?? phase.inviteOnly ?? false),
+    isInviteOnly:
+      phase.id !== null && (requested ?? phase.inviteOnly !== false),
     /** A switch is waiting for the server, so the flag shown is not confirmed yet. */
     isSaving: requested !== null,
     setInviteOnly: (inviteOnly: boolean) => {
