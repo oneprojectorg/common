@@ -15,15 +15,7 @@ import {
 
 /**
  * Adds every invitee of another phase of the same decision to this phase,
- * with this phase's permissions. People already on this phase are skipped.
- * Every source invitee, added now or already on this phase, who is not a
- * member of the decision and holds no pending invite is invited to the
- * decision with read-only access, so a retry sends an invite that failed.
- *
- * `addedCount` counts the people added to this phase, `invitedCount` the
- * decision invites created.
- *
- * @throws NotFoundError when the source is not a phase of the same decision.
+ * with this phase's permissions.
  */
 export const copyPhaseInvitees = async ({
   user,
@@ -62,8 +54,7 @@ export const copyPhaseInvitees = async ({
     await lockPhaseInvitees({ tx, phaseProfileId });
 
     const targetMembers = alias(profileUsers, 'target_members');
-    // Read under the lock, so a concurrent add cannot slip in between. The
-    // join keeps accounts only, and takes the account's email and name.
+    // Read under the lock, so a concurrent add cannot slip in between.
     const sourceMembers = await tx
       .select({
         authUserId: profileUsers.authUserId,
@@ -129,8 +120,8 @@ export const copyPhaseInvitees = async ({
     ),
   );
 
-  // After the phase write, outside its transaction: this sends an event. It
-  // takes every source invitee, so a copy that failed here is retried whole.
+  // Outside the transaction: this sends an event. Every source invitee is
+  // passed, so a copy that failed here is retried whole.
   const invitedEmails = await ensureReadOnlyDecisionInvites({
     user,
     decisionProfileId,

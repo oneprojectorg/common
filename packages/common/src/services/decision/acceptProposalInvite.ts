@@ -16,12 +16,8 @@ import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRoles
 
 /**
  * Accept a proposal invite and ensure the user is also added as a Member
- * of the parent decision process.
- *
- * `joinedDecisionProfileId` is the decision's profile when this call made the
- * user a member of it. It is null when the call created no decision
- * membership: the user was already a member, or the proposal has no decision
- * profile.
+ * of the parent decision process. `joinedDecisionProfileId` is null when this
+ * call created no decision membership.
  */
 export const acceptProposalInvite = async ({
   profileId: proposalProfileId,

@@ -36,7 +36,6 @@ describe.concurrent('phase invitees', () => {
         }),
     ];
 
-    // A member of the decision who does not administer it.
     for (const call of callEach(await createMemberCaller())) {
       await expect(call()).rejects.toMatchObject({
         cause: { name: 'UnauthorizedError' },
@@ -48,7 +47,6 @@ describe.concurrent('phase invitees', () => {
       });
     }
 
-    // Nothing changed: the invitee is still listed and the newcomer is not.
     expect(
       (await adminCaller.decision.listPhaseInvitees(onPhase)).items,
     ).toMatchObject([{ profileUserId: invitee.profileUserId }]);

@@ -16,9 +16,7 @@ export const copyPhaseInviteesRouter = router({
           sourcePhaseId: input.sourcePhaseId,
         });
 
-      // The decision's channel too: copying can create pending decision
-      // invites, which the decision's invite list and role counts show. A
-      // retry can create invites and add nobody.
+      // Copying can create pending decision invites.
       if (addedCount > 0 || invitedCount > 0) {
         ctx.registerMutationChannels([
           Channels.profileMembers(phaseProfileId),

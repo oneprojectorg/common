@@ -5,8 +5,7 @@ import { phaseInviteeEncoder } from '../../../encoders/phaseInvitees';
 import { authenticatedConfirmedProcedure, router } from '../../../trpcFactory';
 
 export const addPhaseInviteeRouter = router({
-  // An admin adds a list one person at a time, and each call sends at most
-  // one invite email: one add every two seconds, half the default rate.
+  // One add every two seconds: each call can send an invite email.
   addPhaseInvitee: authenticatedConfirmedProcedure({
     rateLimit: { windowSize: 60, maxRequests: 30 },
   })
@@ -20,8 +19,7 @@ export const addPhaseInviteeRouter = router({
           email: input.email,
         });
 
-      // The decision's channel too: adding can create a pending decision
-      // invite, which the decision's invite list and role counts show.
+      // Adding can create a pending decision invite.
       ctx.registerMutationChannels([
         Channels.profileMembers(phaseProfileId),
         Channels.profileMembers(decisionProfileId),

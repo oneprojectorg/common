@@ -10,11 +10,7 @@ import {
   isVotingPhase,
 } from './phaseSettings';
 
-/**
- * What a phase invitee holds on the phase's profile: read, plus every action
- * the rules of the phase turn on. A phase that both collects and reviews
- * grants both. A phase with no action, such as results, grants read only.
- */
+/** Read, plus every action the rules of the phase turn on. */
 export const getPhaseInviteePermissions = (phase: {
   rules?: PhaseRules;
 }): ProfileUserPermissions => ({

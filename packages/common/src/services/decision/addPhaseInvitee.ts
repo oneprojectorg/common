@@ -18,14 +18,7 @@ import {
 } from './phaseInvitees';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
 
-/**
- * Invites a person to a phase: makes them a member of the phase's profile with
- * the permissions the rules of the phase give, and invites them to the decision
- * with read-only access unless they are a member or already invited. Adding a
- * person who is already on the phase re-applies the permissions.
- *
- * @throws NoAccountError when no account uses the email.
- */
+/** Adds a person to a phase and makes sure they are invited to the decision. */
 export const addPhaseInvitee = async ({
   user,
   phaseId,
@@ -47,8 +40,7 @@ export const addPhaseInvitee = async ({
     where: {
       // Signup stores the email in lower case.
       email: normalizedEmail,
-      // A global sentinel user (GLOBAL_USER_PUBLIC) is never an invitee:
-      // public access comes only from making the decision public.
+      // A global sentinel user is never an invitee.
       RAW: (table) => excludeGlobalUsers(table.authUserId),
     },
     columns: { authUserId: true, email: true, name: true },
@@ -97,8 +89,7 @@ export const addPhaseInvitee = async ({
     profileId: phaseProfileId,
   });
 
-  // After the phase write, outside its transaction: this sends an event. If
-  // it fails, adding the person again retries it.
+  // Outside the transaction: this sends an event. Adding again retries it.
   await ensureReadOnlyDecisionInvites({
     user,
     decisionProfileId,

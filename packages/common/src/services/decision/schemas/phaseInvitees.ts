@@ -2,19 +2,14 @@ import { z } from 'zod';
 
 import { profileMinimalSchema } from '../../profile/schemas/profileMinimal';
 
-/**
- * A member of a phase's profile. `joined` once the person is a member of the
- * decision; `invited` until then.
- */
+/** `joined` once the person is a member of the decision; `invited` until then. */
 export const phaseInviteeSchema = z.object({
   profileUserId: z.uuid(),
-  /** The account's email. */
   email: z.string(),
   name: z.string().nullable(),
-  /** The person's individual profile, for the avatar. */
   profile: profileMinimalSchema.nullable(),
   status: z.enum(['invited', 'joined']),
-  /** When the status was reached, as an ISO string. */
+  /** When the status was reached. */
   at: z.string(),
 });
 

@@ -8,15 +8,7 @@ import {
 } from './decisionInvites';
 import { assertPhaseInviteeAdmin, readPhaseInvitees } from './phaseInvitees';
 
-/**
- * Sends a phase invitee the email of their pending decision invite again. A
- * person with no pending invite (declined or deleted) is invited again with
- * read-only access.
- *
- * @throws NotFoundError when the profile user is not a member of the phase.
- * @throws ConflictError while the decision is a draft (invites go out on
- *   publish), and when the person is already a member of the decision.
- */
+/** Sends the pending decision invite again, or creates it when there is none. */
 export const resendPhaseInvite = async ({
   user,
   phaseId,
@@ -44,8 +36,7 @@ export const resendPhaseInvite = async ({
   if (invitee.status === 'joined') {
     throw new ConflictError('This person has already joined the decision');
   }
-  // The account's email, which the invite is keyed on; profile_users.email is
-  // a copy that is never synced.
+  // The account's email: profile_users.email is a copy that is never synced.
   const email = invitee.email.toLowerCase();
 
   const invite = await db.query.profileInvites.findFirst({
@@ -65,8 +56,7 @@ export const resendPhaseInvite = async ({
     return { decisionProfileId, didCreateInvite: false };
   }
 
-  // Creating the invite sends its email. A concurrent resend can create it
-  // first, and then that call has sent it.
+  // Creating the invite sends its email.
   const invitedEmails = await ensureReadOnlyDecisionInvites({
     user,
     decisionProfileId,

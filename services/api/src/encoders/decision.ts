@@ -629,7 +629,6 @@ export const phaseDataEncoder = instancePhaseDataEncoder
     proposalTemplate: z.custom<ProposalTemplateSchema>(isJsonObject).optional(),
   });
 
-/** What `decision.updatePhase` stored: the phase row id, its profile, and its data. */
 export const updatedPhaseEncoder = z.object({
   id: z.string(),
   profileId: z.string(),

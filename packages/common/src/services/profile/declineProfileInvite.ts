@@ -14,10 +14,8 @@ import { removeNonMemberFromDecisionPhases } from '../decision/phaseInvitees';
  * Decline a profile invite by hard-deleting the invite record.
  * Verifies user email matches invite email (case-insensitive).
  *
- * Declining a decision's invite also takes a person who is not a member of the
- * decision off every phase of it, so no phase keeps them as an invitee. A
- * member of the decision loses nothing: their invite was stale. Returns the
- * phase profiles the person was removed from.
+ * Declining a decision's invite also takes a person who never joined off every
+ * phase of it.
  */
 export const declineProfileInvite = async ({
   inviteId,
@@ -44,8 +42,7 @@ export const declineProfileInvite = async ({
   }
 
   const removedFromProfileIds = await db.transaction(async (tx) => {
-    // The invite row is the lock shared with the accept paths: deleting it
-    // first makes a concurrent accept fail, or fails here when it won.
+    // The invite row is the lock shared with the accept paths.
     const [deleted] = await tx
       .delete(profileInvites)
       .where(

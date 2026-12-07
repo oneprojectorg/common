@@ -12,8 +12,7 @@ import {
 import { createChannelRecordingCaller } from '../../../test/supabase-utils';
 
 describe.concurrent('resendPhaseInvite', () => {
-  // This test asserts on the global event.send mock, so it must run
-  // sequentially to avoid race conditions with other tests
+  // Asserts on the global event.send mock, so it must not run beside a sender.
   it.sequential('sends the pending decision invite of the invitee again once the decision is published', async ({
     task,
     onTestFinished,

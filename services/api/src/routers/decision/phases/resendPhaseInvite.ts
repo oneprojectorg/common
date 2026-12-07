@@ -18,8 +18,7 @@ export const resendPhaseInviteRouter = router({
         profileUserId: input.profileUserId,
       });
 
-      // Sending an invite again changes nothing a query shows; a new pending
-      // invite shows in the decision's invite list and role counts.
+      // A new pending invite shows in the decision's invite list.
       if (didCreateInvite) {
         ctx.registerMutationChannels([
           Channels.profileMembers(decisionProfileId),

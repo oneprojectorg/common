@@ -12,8 +12,7 @@ export const listPhaseInviteesRouter = router({
       const { items, phaseProfileId, decisionProfileId } =
         await listPhaseInvitees({ user: ctx.user, phaseId: input.phaseId });
 
-      // The decision's members decide each row's status: accepting the
-      // decision invite turns `invited` into `joined`.
+      // Accepting the decision invite turns `invited` into `joined`.
       ctx.registerQueryChannels([
         Channels.profileMembers(phaseProfileId),
         Channels.profileMembers(decisionProfileId),

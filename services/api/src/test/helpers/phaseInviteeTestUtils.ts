@@ -19,7 +19,6 @@ export async function setupInviteePhase(
 
   const { decisionProfileId } = setup;
 
-  /** A further phase of the decision, of the given kind. */
   const addPhase = async (
     preset: PhaseRulesPreset = 'submissions',
     sortOrder = 1,
@@ -45,7 +44,6 @@ export async function setupInviteePhase(
   return { ...setup, addPhase, createAccount };
 }
 
-/** A member's roles and direct permissions (zone name → bits) on a profile. */
 export const loadMemberGrants = async ({
   profileId,
   authUserId,
@@ -100,7 +98,6 @@ export const loadPendingDecisionInvite = async (person: {
   return invite;
 };
 
-/** What declining or deleting the invite leaves: no pending decision invite. */
 export const deletePendingDecisionInvites = async ({
   decisionProfileId,
   email,

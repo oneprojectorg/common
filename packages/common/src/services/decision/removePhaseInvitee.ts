@@ -6,11 +6,6 @@ import { NotFoundError } from '../../utils';
 import { invalidateProfileUserAccessCache } from '../access';
 import { assertPhaseInviteeAdmin } from './phaseInvitees';
 
-/**
- * Takes a person off a phase.
- *
- * @throws NotFoundError when the profile user is not a member of the phase.
- */
 export const removePhaseInvitee = async ({
   user,
   phaseId,
@@ -22,8 +17,7 @@ export const removePhaseInvitee = async ({
 }): Promise<{ phaseProfileId: string }> => {
   const { phaseProfileId } = await assertPhaseInviteeAdmin({ user, phaseId });
 
-  // The decision membership and any pending decision invite stay as they are.
-  // The member's direct permission rows go with the row (ON DELETE CASCADE).
+  // The decision membership and any pending decision invite stay.
   const [removed] = await db
     .delete(profileUsers)
     .where(

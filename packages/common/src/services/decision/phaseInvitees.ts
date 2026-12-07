@@ -32,17 +32,12 @@ type PhaseInviteeContext = {
   decisionProfileId: string;
   processInstanceId: string;
   isDraft: boolean;
-  /** What an invitee of this phase holds on the phase's profile. */
   permissions: ProfileUserPermissions;
 };
 
 /**
- * Loads a phase for an invitee endpoint and asserts the caller administers its
- * decision. A phase's profile has no admins of its own, so access is decided
- * on the decision's profile.
- *
- * @throws NotFoundError when the phase does not exist.
- * @throws UnauthorizedError unless the caller holds decisions ADMIN.
+ * Asserts the caller administers the decision of the phase. A phase's profile
+ * has no admins of its own.
  */
 export const assertPhaseInviteeAdmin = async ({
   user,
@@ -64,8 +59,8 @@ export const assertPhaseInviteeAdmin = async ({
 
 /**
  * Serializes the writers of one phase's invitees. `profile_users` has no
- * unique index on (profile_id, auth_user_id), so only this lock keeps two
- * concurrent adds from inserting the same person twice.
+ * unique index on (profile_id, auth_user_id), so only this lock stops two
+ * concurrent adds from inserting a person twice.
  */
 export const lockPhaseInvitees = async ({
   tx,
@@ -79,18 +74,13 @@ export const lockPhaseInvitees = async ({
   );
 };
 
-/**
- * The members of a phase's profile an invite list holds: an account with an
- * email that is not a global sentinel user. For a query that joins `users` to
- * `profileUsers`.
- */
+/** An account with an email that is not a global sentinel user. */
 export const isPhaseInviteeAccount = () =>
   and(isNotNull(users.email), excludeGlobalUsers(profileUsers.authUserId));
 
 /**
  * Takes a person who is not a member of the decision off every phase of it.
- * Returns the phase profiles the person was removed from. Makes NO access
- * check.
+ * Makes NO access check.
  */
 export const removeNonMemberFromDecisionPhases = async ({
   tx,
@@ -139,9 +129,7 @@ export const removeNonMemberFromDecisionPhases = async ({
 
 /**
  * The members of a phase's profile, oldest first. Makes NO access check.
- *
- * Unpaginated: this is an invite list a process admin builds by hand, tens to
- * low hundreds of rows.
+ * Unpaginated: an admin builds the list by hand, tens to low hundreds of rows.
  */
 export const readPhaseInvitees = async ({
   phaseProfileId,
@@ -150,7 +138,6 @@ export const readPhaseInvitees = async ({
 }: {
   phaseProfileId: string;
   decisionProfileId: string;
-  /** Narrows the read to one member. */
   profileUserId?: string;
 }): Promise<PhaseInvitee[]> => {
   const decisionMembers = alias(profileUsers, 'decision_members');
@@ -178,8 +165,7 @@ export const readPhaseInvitees = async ({
       email: sql<string>`${users.email}`,
       name: users.name,
       isJoined,
-      // A person with no pending decision invite (deleted, or never needed)
-      // counts from the day they were added to the phase.
+      // With no pending decision invite, the day they were added to the phase.
       at: sql<string>`to_char(coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt}) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
       profile: {
         id: profiles.id,

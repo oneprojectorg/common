@@ -50,7 +50,6 @@ describe.concurrent('copyPhaseInvitees', () => {
       Channels.profileMembers(target.profileId),
       Channels.profileMembers(decisionProfileId),
     ]);
-    // The person already on the phase keeps their one row.
     expect(
       await loadMemberGrants({
         profileId: target.profileId,
@@ -72,7 +71,6 @@ describe.concurrent('copyPhaseInvitees', () => {
       },
     ]);
 
-    // A second copy finds nobody to add.
     expect(
       await adminCaller.decision.copyPhaseInvitees({
         phaseId: target.id,

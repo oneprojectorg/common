@@ -17,11 +17,8 @@ type DecisionInviteToSend = Pick<
 };
 
 /**
- * Invites each person to the decision with read-only access and no role. A
- * person who is a member of the decision or holds a pending invite is skipped,
- * and a draft queues the invite until publish. Returns the emails invited.
- *
- * Makes NO access check: the calling service authorizes the requester first.
+ * Invites each person to the decision with read-only access and no role.
+ * Returns the emails invited. Makes NO access check.
  */
 export const ensureReadOnlyDecisionInvites = async ({
   user,
@@ -57,10 +54,7 @@ export const ensureReadOnlyDecisionInvites = async ({
   return details.successful;
 };
 
-/**
- * Sends the invite email of stored decision invites, in one event. The Inngest
- * workflow stamps `notifiedAt` once each email is delivered.
- */
+/** Sends the invite email of stored decision invites, in one event. */
 export const sendDecisionInvites = async (
   invites: DecisionInviteToSend[],
 ): Promise<void> => {

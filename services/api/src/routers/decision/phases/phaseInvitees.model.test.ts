@@ -14,7 +14,6 @@ import {
 } from '../../../test/helpers/phaseInviteeTestUtils';
 import { createAuthenticatedCaller } from '../../../test/supabase-utils';
 
-/** The phases of the decision under test, and the action each one grants. */
 const PHASES = [
   { preset: 'voting', action: decisionPermission.VOTE },
   { preset: 'review', action: decisionPermission.REVIEW },
@@ -24,7 +23,6 @@ const PEOPLE_COUNT = 3;
 
 const READ_ONLY = { profile: permission.READ, decisions: permission.READ };
 
-/** Where a person stands with the decision, and the phases they are invited to. */
 type PersonModel = {
   status: 'none' | 'invited' | 'joined';
   phases: Set<number>;
@@ -32,11 +30,7 @@ type PersonModel = {
 
 const person = fc.nat({ max: PEOPLE_COUNT - 1 });
 const phase = fc.nat({ max: PHASES.length - 1 });
-/**
- * Chooses among what the model holds when the command runs: the people with a
- * pending invite, or the places on the invite lists. A blind choice of person
- * and phase mostly names someone the command cannot apply to.
- */
+/** Chooses among the people or places the model holds when the command runs. */
 const pick = fc.nat({ max: PEOPLE_COUNT * PHASES.length - 1 });
 // Weighted toward adding and accepting: every other command needs someone on
 // a list or with a pending invite.
@@ -131,7 +125,7 @@ describe('phase invitees, against a model', () => {
               }
               return { account, state };
             };
-            /** Runs the command on the decision and on the model. False when the model rules it out. */
+            /** False when the model rules the command out. */
             const run = async (step: Command): Promise<boolean> => {
               if (step.type === 'add') {
                 const { account, state } = at(step.person);
@@ -172,7 +166,6 @@ describe('phase invitees, against a model', () => {
                   phaseId,
                   profileUserId: listed.profileUserId,
                 });
-                // Off the phase; the decision invite stays.
                 state.phases.delete(place.phaseIndex);
                 return true;
               }
@@ -221,7 +214,6 @@ describe('phase invitees, against a model', () => {
             };
 
             const emails = new Set(accounts.map((account) => account.email));
-            /** Compares everything the decision stores and grants with the model. */
             const expectInStep = async () => {
               await Promise.all(
                 PHASES.map(async ({ action }, phaseIndex) => {

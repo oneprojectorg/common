@@ -4,11 +4,8 @@ import { profileInvites } from '@op/db/schema';
 import { ConflictError } from '../../utils/error';
 
 /**
- * Marks pending invites accepted, as the first write of an accept. The invite
- * row is the lock shared with declineProfileInvite, which deletes it first:
- * of a concurrent accept and decline, the second to reach the row fails.
- *
- * @throws ConflictError when any of the invites is no longer pending.
+ * Marks pending invites accepted. The invite row is the lock shared with
+ * declineProfileInvite: of a concurrent accept and decline, the second fails.
  */
 export const claimPendingInvites = async ({
   tx,
