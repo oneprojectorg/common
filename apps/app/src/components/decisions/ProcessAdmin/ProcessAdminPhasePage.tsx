@@ -425,7 +425,7 @@ function PhasePageFrame({
           </div>
         </div>
       </header>
-      {/* The leave check ran at the click, so edits made while the overview loads would be lost. */}
+      {/* Edits made after the leave check would be lost. */}
       <main
         inert={isLeaving}
         className="mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 md:px-6"
