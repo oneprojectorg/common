@@ -33,7 +33,7 @@ describe.concurrent('listPhaseInvitees', () => {
     ]);
   });
 
-  it('lists, after the invitees, the participants who may take part through what they hold on the decision', async ({
+  it('lists a person who takes part through what they hold on the decision as a participant, invited or not', async ({
     task,
     onTestFinished,
   }) => {
@@ -56,18 +56,13 @@ describe.concurrent('listPhaseInvitees', () => {
       items
         .filter((item) => item.source === source)
         .map(({ email, status }) => ({ email, status }));
+    // A participant on the invite list is listed once, as a participant.
     expect(pick('invited')).toEqual([
       { email: invitee.email, status: 'invited' },
-      { email: invitedMemberEmail, status: 'joined' },
     ]);
-    // A participant on the invite list is listed once, as an invitee.
-    expect(pick('participant')).toContainEqual({
-      email: memberEmail,
-      status: 'joined',
-    });
-    expect(pick('participant')).not.toContainEqual(
-      expect.objectContaining({ email: invitedMemberEmail }),
-    );
+    for (const email of [memberEmail, invitedMemberEmail]) {
+      expect(pick('participant')).toContainEqual({ email, status: 'joined' });
+    }
 
     const onReview = await adminCaller.decision.listPhaseInvitees({
       phaseId: reviewPhase.id,

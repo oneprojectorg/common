@@ -66,14 +66,13 @@ export function usePhaseInvitees(phaseId: string) {
     onSuccess: (added) =>
       setInvitees((current) => {
         const email = added.email.toLowerCase();
-        // An invitee takes the place of their participant row.
-        const others = current.filter(
-          (person) => person.email.toLowerCase() !== email,
-        );
+        if (current.some((person) => person.email.toLowerCase() === email)) {
+          return current;
+        }
         return [
-          ...others.filter(isOnInviteList),
+          ...current.filter(isOnInviteList),
           added,
-          ...others.filter((person) => !isOnInviteList(person)),
+          ...current.filter((person) => !isOnInviteList(person)),
         ];
       }),
     onError: (error) => {
@@ -90,6 +89,7 @@ export function usePhaseInvitees(phaseId: string) {
   return {
     /** Only the people on the invite list. */
     invitees,
+    people,
     /**
      * Rejects with the server's error. The caller shows the failure while `isStatusShown` answers
      * true; after that a toast does, so a failure that lands when the dialog has closed still reaches the admin.

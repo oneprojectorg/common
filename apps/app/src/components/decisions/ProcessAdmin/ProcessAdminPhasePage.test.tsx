@@ -3381,40 +3381,23 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
   });
 
-  it('moves a participant who is added to the invite list, ahead of the other participants', async () => {
+  it('does not offer a participant in the picker', async () => {
     query.invitees['row-vote'] = [
       invitee('alan@example.org', 'invited'),
       participant('ada@example.org', 'Ada Lovelace'),
-      participant('grace@example.org'),
     ];
-    query.accounts = { 'ada@example.org': 'Ada Lovelace' };
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
     fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
     await userEvent.type(personPicker(), 'ada@example.org');
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite ada@example.org' }),
-    );
-    await settleWrites();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
 
-    expect(query.invitees['row-vote']).toMatchObject([
-      { email: 'alan@example.org', source: 'invited' },
-      { email: 'ada@example.org', source: 'invited' },
-      { email: 'grace@example.org', source: 'participant' },
-    ]);
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    expect(row(1).getByText('Ada Lovelace')).toBeTruthy();
-    expect(row(1).getByText('Added')).toBeTruthy();
+    expect(await screen.findByText('No results')).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Actions for Ada Lovelace' }),
-    ).toBeTruthy();
-    expect(row(2).getByText('grace@example.org')).toBeTruthy();
-    expect(row(2).queryByRole('button')).toBeNull();
-    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+      screen.queryByRole('option', { name: 'Invite ada@example.org' }),
+    ).toBeNull();
+    expect(query.writes).toEqual([]);
   });
 
   it('keeps a participant listed when an invitee is removed', async () => {
