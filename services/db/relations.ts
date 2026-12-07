@@ -484,6 +484,23 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.decisionProcessTransitions.toPhaseId,
       alias: 'decisionProcessTransition_toPhase',
     }),
+    formSchemas: r.many.processPhaseFormSchemas({
+      from: r.processPhases.id,
+      to: r.processPhaseFormSchemas.processPhaseId,
+    }),
+  },
+
+  processPhaseFormSchemas: {
+    processPhase: r.one.processPhases({
+      from: r.processPhaseFormSchemas.processPhaseId,
+      to: r.processPhases.id,
+      optional: false,
+    }),
+    formSchema: r.one.formSchemas({
+      from: r.processPhaseFormSchemas.formSchemaId,
+      to: r.formSchemas.id,
+      optional: false,
+    }),
   },
 
   /**
