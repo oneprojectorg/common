@@ -223,7 +223,7 @@ describe('PhaseDeleteSection', () => {
   it('says why in the open dialog when the phase becomes blocked', () => {
     const { rerender } = renderSection();
     openDialog();
-    rerender(section({ block: 'started' }));
+    rerender(section({ block: { reason: 'started' } }));
 
     const reason = within(screen.getByRole('alertdialog')).getByText(
       STARTED_MESSAGE,
@@ -242,19 +242,47 @@ describe('PhaseDeleteSection', () => {
     }).nextElementSibling;
     expect(region?.getAttribute('aria-live')).toBe('polite');
 
-    rerender(section({ block: 'started' }));
+    rerender(section({ block: { reason: 'started' } }));
 
     expect(region?.textContent).toBe(STARTED_MESSAGE);
   });
 
-  it.each<[PhaseDeleteBlock, string]>([
+  it.each<[string[], string]>([
+    [
+      ['Refine'],
+      'Participants submit proposals in this phase, and \u2068Refine\u2069 develops them. Delete that phase first.',
+    ],
+    [
+      ['Refine', ''],
+      'Participants submit proposals in this phase, and \u2068Refine\u2069 and \u2068Untitled phase\u2069 develop them. Delete those phases first.',
+    ],
+  ])(
+    'names the phases that would lose their proposals: %j',
+    (names, message) => {
+      renderSection({
+        block: {
+          reason: 'developSource',
+          dependents: names.map((name, index) => ({
+            id: `row-${index}`,
+            slug: `slug-${index}`,
+            phaseId: `phase-${index}`,
+            name,
+          })),
+        },
+      });
+
+      expect(screen.getByText(message)).toBeTruthy();
+    },
+  );
+
+  it.each<[Exclude<PhaseDeleteBlock['reason'], 'developSource'>, string]>([
     [
       'onlyPhase',
       "A process needs at least one phase, so this one can't be deleted.",
     ],
     ['finished', "The process has ended, so its phases can't be deleted."],
   ])('says why a %s phase cannot be deleted', (reason, message) => {
-    renderSection({ block: reason });
+    renderSection({ block: { reason } });
 
     const button = screen.getByRole('button', { name: 'Delete this phase' });
     expect(button.getAttribute('aria-disabled')).toBe('true');
