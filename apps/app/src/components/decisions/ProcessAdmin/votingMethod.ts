@@ -1,4 +1,7 @@
 import type { PhaseRules } from '@op/api/encoders';
+import { getVoterBudget, isRankedVoting } from '@op/common/client';
+
+import { BUDGET_FIELD_KEY } from '../proposalTemplate';
 
 export const VOTING_METHODS = ['simple', 'knapsack', 'rank'] as const;
 
@@ -16,8 +19,6 @@ export interface VotingSetupErrors {
   voterBudget?: 'voterBudgetInvalid';
 }
 
-const KNAPSACK_COST_FIELD = 'budget';
-
 /**
  * A phase stores no method: a cost field or budget makes it knapsack, a ranked
  * ballot without one stack rank, anything else simple voting. Knapsack writes its
@@ -33,7 +34,7 @@ export function getVotingMethod(rules: PhaseRules): VotingMethod {
     return 'knapsack';
   }
 
-  return voting?.ranked === true ? 'rank' : 'simple';
+  return isRankedVoting({ rules }) ? 'rank' : 'simple';
 }
 
 /** The rules patch for choosing `method`; choosing the saved method brings back its saved settings. */
@@ -45,58 +46,29 @@ export function getVotingMethodPatch({
   savedRules: PhaseRules;
 }): PhaseRules {
   if (method === getVotingMethod(savedRules)) {
-    const saved = savedRules.voting;
-
-    return {
-      voting: {
-        maxVotesPerMember: saved?.maxVotesPerMember,
-        voterBudget: saved?.voterBudget,
-        voterCostField: saved?.voterCostField,
-        ranked: saved?.ranked,
-      },
-    };
+    return { voting: getMethodRules(savedRules.voting) };
   }
 
-  const cleared: MethodRules = {
-    maxVotesPerMember: undefined,
-    voterBudget: undefined,
-    voterCostField: undefined,
-    ranked: undefined,
-  };
+  const cleared = getMethodRules(undefined);
 
-  switch (method) {
-    case 'simple':
-      return {
+  return method === 'knapsack'
+    ? { voting: { ...cleared, voterCostField: BUDGET_FIELD_KEY } }
+    : {
         voting: {
           ...cleared,
           maxVotesPerMember: savedRules.voting?.maxVotesPerMember,
         },
       };
-    case 'knapsack':
-      return { voting: { ...cleared, voterCostField: KNAPSACK_COST_FIELD } };
-    case 'rank':
-      return {
-        voting: {
-          ...cleared,
-          maxVotesPerMember: savedRules.voting?.maxVotesPerMember,
-          ranked: true,
-        },
-      };
-  }
 }
 
 export function getVotingSetupErrors(rules: PhaseRules): VotingSetupErrors {
-  const voting = rules.voting;
-
   if (getVotingMethod(rules) === 'knapsack') {
-    const budget = voting?.voterBudget;
-
-    return budget !== undefined && Number.isFinite(budget) && budget > 0
-      ? {}
-      : { voterBudget: 'voterBudgetInvalid' };
+    return getVoterBudget({ rules }) === undefined
+      ? { voterBudget: 'voterBudgetInvalid' }
+      : {};
   }
 
-  const votes = voting?.maxVotesPerMember;
+  const votes = rules.voting?.maxVotesPerMember;
 
   return votes === undefined || (Number.isInteger(votes) && votes > 0)
     ? {}
@@ -105,4 +77,13 @@ export function getVotingSetupErrors(rules: PhaseRules): VotingSetupErrors {
 
 export function hasVotingSetupErrors(rules: PhaseRules): boolean {
   return Object.keys(getVotingSetupErrors(rules)).length > 0;
+}
+
+function getMethodRules(voting: VotingRules | undefined): MethodRules {
+  return {
+    maxVotesPerMember: voting?.maxVotesPerMember,
+    voterBudget: voting?.voterBudget,
+    voterCostField: voting?.voterCostField,
+    ranked: voting?.ranked,
+  };
 }

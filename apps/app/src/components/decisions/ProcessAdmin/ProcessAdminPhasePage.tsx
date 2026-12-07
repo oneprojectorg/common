@@ -142,6 +142,7 @@ function ProcessAdminPhasePageSuspense({
           processInstanceId={processInstanceId}
           processRubric={instanceData.rubricTemplate}
           reviewsConfig={instanceData.config}
+          instanceTemplate={instanceData.proposalTemplate}
           categorySettings={{
             labels: (instanceData.config?.categories ?? []).map(
               (category) => category.label,
@@ -194,6 +195,7 @@ function PhaseEditor({
   processInstanceId,
   processRubric,
   reviewsConfig,
+  instanceTemplate,
   categorySettings,
   isDraft,
   isCurrentPhase,
@@ -209,6 +211,7 @@ function PhaseEditor({
   processInstanceId: string;
   processRubric?: RubricTemplateSchema;
   reviewsConfig: ReviewsConfig;
+  instanceTemplate: Record<string, unknown> | undefined;
   categorySettings: CategorySettings;
   isDraft: boolean;
   isCurrentPhase: boolean;
@@ -398,8 +401,11 @@ function PhaseEditor({
             <PhaseSetupBody
               processInstanceId={processInstanceId}
               kind={kind}
-              processInstanceId={processInstanceId}
-              budgetSourcePhases={[...earlierPhases, phase]}
+              budgetSource={{
+                processInstanceId,
+                phases: [...earlierPhases, phase],
+                instanceTemplate,
+              }}
               isCurrentPhase={isCurrentPhase}
               rules={draft.values.rules}
               savedRules={draft.savedRules}

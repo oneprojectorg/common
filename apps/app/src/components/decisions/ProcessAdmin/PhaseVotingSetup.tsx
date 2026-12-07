@@ -3,7 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { DecisionPhase, PhaseRules } from '@op/api/encoders';
 import {
-  getFieldUnit,
+  findVoterBudgetUnit,
   getUnitLabel,
   getVoterCostField,
 } from '@op/common/client';
@@ -15,6 +15,7 @@ import { Suspense, useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { isRecord } from '../proposalEditor/customFormSchema';
 import { usePhaseProposalForms } from './usePhaseProposalForms';
 import {
   VOTING_METHODS,
@@ -24,12 +25,16 @@ import {
   getVotingSetupErrors,
 } from './votingMethod';
 
-type BudgetSourcePhase = Pick<DecisionPhase, 'phaseId' | 'rules'>;
+/** Where a voter's budget is priced: the forms of this phase and the ones before it (nearest last), then the instance template. */
+export interface VoterBudgetSource {
+  processInstanceId: string;
+  phases: Pick<DecisionPhase, 'phaseId' | 'rules'>[];
+  instanceTemplate: Record<string, unknown> | undefined;
+}
 
 export function PhaseVotingSetup({
   labelledBy,
-  processInstanceId,
-  budgetSourcePhases,
+  budgetSource,
   rules,
   savedRules,
   isUnderWay,
@@ -37,9 +42,7 @@ export function PhaseVotingSetup({
   onRulesChange,
 }: {
   labelledBy: string;
-  processInstanceId: string;
-  /** This phase and the ones before it, nearest last: where a voter's budget is priced. */
-  budgetSourcePhases: BudgetSourcePhase[];
+  budgetSource: VoterBudgetSource;
   rules: PhaseRules;
   savedRules: PhaseRules;
   isUnderWay: boolean;
@@ -51,6 +54,13 @@ export function PhaseVotingSetup({
   const method = getVotingMethod(rules);
   const errors = getVotingSetupErrors(rules);
   const isDisabled = disabled || isUnderWay;
+  const budgetProps = {
+    id: `${id}-budget`,
+    rules,
+    error: errors.voterBudget,
+    disabled: isDisabled,
+    onRulesChange,
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -88,27 +98,12 @@ export function PhaseVotingSetup({
       </RadioGroup>
       {method === 'knapsack' ? (
         <APIErrorBoundary
-          fallbacks={{
-            default: () => (
-              <VoterBudgetField
-                id={`${id}-budget`}
-                rules={rules}
-                error={errors.voterBudget}
-                disabled={isDisabled}
-                onRulesChange={onRulesChange}
-              />
-            ),
-          }}
+          fallbacks={{ default: () => <VoterBudgetField {...budgetProps} /> }}
         >
           <Suspense fallback={<Skeleton className="h-16 w-48" />}>
             <PricedVoterBudgetField
-              id={`${id}-budget`}
-              processInstanceId={processInstanceId}
-              budgetSourcePhases={budgetSourcePhases}
-              rules={rules}
-              error={errors.voterBudget}
-              disabled={isDisabled}
-              onRulesChange={onRulesChange}
+              {...budgetProps}
+              budgetSource={budgetSource}
             />
           </Suspense>
         </APIErrorBoundary>
@@ -162,31 +157,26 @@ type VoterBudgetFieldProps = {
 };
 
 function PricedVoterBudgetField({
-  processInstanceId,
-  budgetSourcePhases,
+  budgetSource: { processInstanceId, phases, instanceTemplate },
   ...props
-}: VoterBudgetFieldProps & {
-  processInstanceId: string;
-  budgetSourcePhases: BudgetSourcePhase[];
-}) {
+}: VoterBudgetFieldProps & { budgetSource: VoterBudgetSource }) {
   const t = useTranslations('decisions.processAdmin');
-  const forms = usePhaseProposalForms({
-    processInstanceId,
-    phases: budgetSourcePhases,
+  const forms = usePhaseProposalForms({ processInstanceId, phases });
+  const voterCostField = getVoterCostField({ rules: props.rules });
+  const unit = findVoterBudgetUnit({
+    templates: phases.map(({ phaseId }) => forms.get(phaseId)).reverse(),
+    voterCostField,
   });
-  const costField = getVoterCostField({ rules: props.rules });
-  const unit = [...budgetSourcePhases]
-    .reverse()
-    .map(({ phaseId }) =>
-      getFieldUnit(forms.get(phaseId)?.properties?.[costField]),
-    )
-    .find((candidate) => candidate !== undefined);
+  // The instance template reaches the client unchecked, so a field there only silences the notice; the server still checks it.
+  const instanceFields = instanceTemplate?.properties;
+  const isPricedByInstance =
+    isRecord(instanceFields) && voterCostField in instanceFields;
 
   return (
     <VoterBudgetField
       {...props}
       prefixText={unit?.kind === 'currency' ? getUnitLabel(unit) : undefined}
-      notice={unit ? undefined : t('voterBudgetNoField')}
+      notice={unit || isPricedByInstance ? undefined : t('voterBudgetNoField')}
     />
   );
 }

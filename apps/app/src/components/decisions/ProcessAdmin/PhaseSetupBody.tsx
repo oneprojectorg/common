@@ -1,6 +1,6 @@
 'use client';
 
-import type { DecisionPhase, PhaseRules } from '@op/api/encoders';
+import type { PhaseRules } from '@op/api/encoders';
 import {
   type ProposalTemplateSchema,
   type ResultsDisplay,
@@ -28,14 +28,13 @@ import { PhaseFormEditor } from './PhaseFormEditor';
 import type { ReviewsConfig } from './PhaseOptionsCard';
 import { PhaseRubricEditor } from './PhaseRubricEditor';
 import { PhaseRubricPreview } from './PhaseRubricPreview';
-import { PhaseVotingSetup } from './PhaseVotingSetup';
+import { PhaseVotingSetup, type VoterBudgetSource } from './PhaseVotingSetup';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
   processInstanceId,
   kind,
-  processInstanceId,
-  budgetSourcePhases,
+  budgetSource,
   isCurrentPhase,
   rules,
   savedRules,
@@ -51,8 +50,7 @@ export function PhaseSetupBody({
 }: {
   processInstanceId: string;
   kind: AdminPhaseKind;
-  processInstanceId: string;
-  budgetSourcePhases: Pick<DecisionPhase, 'phaseId' | 'rules'>[];
+  budgetSource: VoterBudgetSource;
   isCurrentPhase: boolean;
   rules: PhaseRules;
   savedRules: PhaseRules;
@@ -97,8 +95,7 @@ export function PhaseSetupBody({
           processInstanceId={processInstanceId}
           kind={kind}
           titleId={titleId}
-          processInstanceId={processInstanceId}
-          budgetSourcePhases={budgetSourcePhases}
+          budgetSource={budgetSource}
           isCurrentPhase={isCurrentPhase}
           rules={rules}
           savedRules={savedRules}
@@ -120,8 +117,7 @@ function PhaseSetupContent({
   processInstanceId,
   kind,
   titleId,
-  processInstanceId,
-  budgetSourcePhases,
+  budgetSource,
   isCurrentPhase,
   rules,
   savedRules,
@@ -137,8 +133,7 @@ function PhaseSetupContent({
   processInstanceId: string;
   kind: AdminPhaseKind;
   titleId: string;
-  processInstanceId: string;
-  budgetSourcePhases: Pick<DecisionPhase, 'phaseId' | 'rules'>[];
+  budgetSource: VoterBudgetSource;
   isCurrentPhase: boolean;
   rules: PhaseRules;
   savedRules: PhaseRules;
@@ -166,8 +161,7 @@ function PhaseSetupContent({
       return (
         <PhaseVotingSetup
           labelledBy={titleId}
-          processInstanceId={processInstanceId}
-          budgetSourcePhases={budgetSourcePhases}
+          budgetSource={budgetSource}
           rules={rules}
           savedRules={savedRules}
           isUnderWay={isCurrentPhase}
