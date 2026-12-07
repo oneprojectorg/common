@@ -10,7 +10,6 @@ import {
   taxonomyTerms,
 } from '@op/db/schema';
 import { db, eq } from '@op/db/test';
-import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -19,7 +18,7 @@ import {
   insertFormSchema,
   insertPhaseFormLink,
   setCurrentPhaseFormSchema,
-  setPhaseFormPointerWithoutLink,
+  setStalePhaseFormKey,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -48,9 +47,6 @@ const readCachedUser = ({
   authUserId: string;
   fresh: string;
 }) => cache({ type: 'user', params: [authUserId], fetch: async () => fresh });
-
-// Postgres error code: `proposals.form_schema_id` names no row.
-const FOREIGN_KEY_VIOLATION = '23503';
 
 const readFormSchemaId = async (proposalId: string) => {
   const row = await db.query.proposals.findFirst({
@@ -210,7 +206,7 @@ describe.concurrent('createProposal', () => {
     await expect(readFormSchemaId(proposal.id)).resolves.toBe(row.id);
   });
 
-  it('writes the draft under the form a phase row with no link points at', async ({
+  it('writes the draft under the instance template when the phase row holds only a leftover pointer', async ({
     task,
     onTestFinished,
   }) => {
@@ -225,7 +221,7 @@ describe.concurrent('createProposal', () => {
       name: 'Pointed form',
       schema: entrySchema,
     });
-    await setPhaseFormPointerWithoutLink({
+    await setStalePhaseFormKey({
       instanceId,
       phaseId: 'initial',
       formSchemaId: row.id,
@@ -238,7 +234,7 @@ describe.concurrent('createProposal', () => {
     });
     testData.trackProfileForCleanup(proposal.profileId);
 
-    await expect(readFormSchemaId(proposal.id)).resolves.toBe(row.id);
+    await expect(readFormSchemaId(proposal.id)).resolves.toBeNull();
   });
 
   it('writes the draft under the linked form when the pointer of the phase names another form', async ({
@@ -268,7 +264,7 @@ describe.concurrent('createProposal', () => {
       phaseId: 'initial',
       formSchemaId: linked.id,
     });
-    await setPhaseFormPointerWithoutLink({
+    await setStalePhaseFormKey({
       instanceId,
       phaseId: 'initial',
       formSchemaId: pointed.id,
@@ -302,36 +298,6 @@ describe.concurrent('createProposal', () => {
     testData.trackProfileForCleanup(proposal.profileId);
 
     await expect(readFormSchemaId(proposal.id)).resolves.toBeNull();
-  });
-
-  it('fails the create on the foreign key when the phase form row is missing', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
-    });
-    const instanceId = setup.instance.instance.id;
-    // A link cannot name a missing row; a pointer the copy script has not reached can.
-    await setPhaseFormPointerWithoutLink({
-      instanceId,
-      phaseId: 'initial',
-      formSchemaId: randomUUID(),
-    });
-    const { caller } = await createAuthenticatedCaller(setup.userEmail);
-
-    await expect(
-      caller.decision.createProposal({
-        processInstanceId: instanceId,
-        proposalData: { title: 'Refused' },
-      }),
-    ).rejects.toMatchObject({
-      code: 'INTERNAL_SERVER_ERROR',
-      cause: { cause: { code: FOREIGN_KEY_VIOLATION } },
-    });
-    await expect(readInstanceProposalIds(instanceId)).resolves.toEqual([]);
   });
 
   it('refuses the create with a conflict and writes nothing when the phase links two proposal forms', async ({

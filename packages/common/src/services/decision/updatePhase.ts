@@ -3,7 +3,6 @@ import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { type TransactionType, and, db, eq, sql } from '@op/db/client';
 import {
   type ProcessPhase,
-  ProcessPhaseFormSchemaType,
   ProcessStatus,
   type Profile,
   formSchemas,
@@ -419,7 +418,7 @@ const writePhaseFormSchema = async ({
       tx,
       processPhaseId: phaseId,
       formSchemaId,
-      type: ProcessPhaseFormSchemaType.PROPOSAL,
+      type: 'proposal',
     });
     return formSchemaId;
   }

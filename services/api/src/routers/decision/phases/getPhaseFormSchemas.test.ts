@@ -12,7 +12,7 @@ import {
   instanceTemplate,
   setCurrentBlobPhaseFormSchema,
   setCurrentPhaseFormSchema,
-  setPhaseFormPointerWithoutLink,
+  setStalePhaseFormKey,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -99,56 +99,84 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
   });
 
-  it.for([
-    { case: 'a link and no pointer', linked: true, pointer: false },
-    { case: 'a pointer and no link', linked: false, pointer: true },
-  ])(
-    'returns the form of a phase that has $case',
-    async ({ linked, pointer }, { task, onTestFinished }) => {
-      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-      const setup = await testData.createDecisionSetup({
-        instanceCount: 1,
-        grantAccess: true,
-        proposalTemplate: instanceTemplate,
-      });
-      const processInstanceId = setup.instance.instance.id;
-      const row = await insertFormSchema({
+  it('returns the form of a phase that has a link and no pointer', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const row = await insertFormSchema({
+      processInstanceId,
+      name: 'Phase form',
+      schema: entrySchema,
+    });
+    await insertPhaseFormLink({
+      instanceId: processInstanceId,
+      phaseId: 'initial',
+      formSchemaId: row.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    expect(
+      await caller.decision.getPhaseFormSchemas({
         processInstanceId,
-        name: 'Phase form',
-        schema: entrySchema,
-      });
-      const target = {
-        instanceId: processInstanceId,
         phaseId: 'initial',
-        formSchemaId: row.id,
-      };
-      if (linked) {
-        await insertPhaseFormLink(target);
-      }
-      if (pointer) {
-        await setPhaseFormPointerWithoutLink(target);
-      }
-
-      const caller = await createAuthenticatedCaller(setup.userEmail);
-
-      expect(
-        await caller.decision.getPhaseFormSchemas({
-          processInstanceId,
-          phaseId: 'initial',
+        type: 'proposal',
+      }),
+    ).toEqual({
+      formSchemas: [
+        {
+          id: row.id,
+          name: 'Phase form',
           type: 'proposal',
-        }),
-      ).toEqual({
-        formSchemas: [
-          {
-            id: row.id,
-            name: 'Phase form',
-            type: 'proposal',
-            schema: entrySchema,
-          },
-        ],
-      });
-    },
-  );
+          schema: entrySchema,
+        },
+      ],
+    });
+  });
+
+  it('ignores a leftover pointer on a phase row with no link', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const row = await insertFormSchema({
+      processInstanceId,
+      name: 'Pointed form',
+      schema: entrySchema,
+    });
+    await setStalePhaseFormKey({
+      instanceId: processInstanceId,
+      phaseId: 'initial',
+      formSchemaId: row.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    expect(
+      await caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+        type: 'proposal',
+      }),
+    ).toEqual({
+      formSchemas: [
+        { id: null, name: null, type: 'proposal', schema: instanceTemplate },
+      ],
+    });
+  });
 
   it('returns the linked form when the pointer of the phase names another form', async ({
     task,
@@ -174,7 +202,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
       phaseId: 'initial',
       formSchemaId: linked.id,
     });
-    await setPhaseFormPointerWithoutLink({
+    await setStalePhaseFormKey({
       instanceId: processInstanceId,
       phaseId: 'initial',
       formSchemaId: pointed.id,
@@ -306,7 +334,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
   });
 
-  it('throws NOT_FOUND when the phase names a form schema row that does not exist', async ({
+  it('throws NOT_FOUND when a blob phase names a form schema row that does not exist', async ({
     task,
     onTestFinished,
   }) => {
@@ -317,12 +345,9 @@ describe.concurrent('getPhaseFormSchemas', () => {
       proposalTemplate: instanceTemplate,
     });
     const processInstanceId = setup.instance.instance.id;
-    // A link cannot name a missing row; a pointer the copy script has not reached can.
-    await setPhaseFormPointerWithoutLink({
-      instanceId: processInstanceId,
-      phaseId: 'initial',
-      formSchemaId: randomUUID(),
-    });
+    // A link cannot name a missing row, so only a blob phase can.
+    await testData.removePhaseRows(processInstanceId);
+    await setCurrentBlobPhaseFormSchema(processInstanceId, randomUUID());
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
 

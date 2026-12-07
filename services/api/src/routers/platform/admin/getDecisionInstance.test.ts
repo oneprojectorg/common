@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { platformAdminRouter } from '.';
-import { setPhaseFormPointerWithoutLink } from '../../../test/helpers/formSchemaTestUtils';
+import { setStalePhaseFormKey } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
   describeAccessTierGating,
@@ -119,7 +119,7 @@ describe.concurrent('platform.admin.getDecisionInstance', () => {
     }
   });
 
-  it('shows the form of a linked phase and of a phase row with no link as formSchemaId in instanceData', async ({
+  it('shows the form of a linked phase as formSchemaId in instanceData and ignores a leftover pointer', async ({
     task,
     onTestFinished,
   }) => {
@@ -146,7 +146,7 @@ describe.concurrent('platform.admin.getDecisionInstance', () => {
       phaseId: 'initial',
       formSchemaId: linked.id,
     });
-    await setPhaseFormPointerWithoutLink({
+    await setStalePhaseFormKey({
       instanceId,
       phaseId: 'final',
       formSchemaId: pointed.id,
@@ -164,7 +164,7 @@ describe.concurrent('platform.admin.getDecisionInstance', () => {
       phases.map(({ phaseId, formSchemaId }) => ({ phaseId, formSchemaId })),
     ).toEqual([
       { phaseId: 'initial', formSchemaId: linked.id },
-      { phaseId: 'final', formSchemaId: pointed.id },
+      { phaseId: 'final', formSchemaId: undefined },
     ]);
     for (const phase of phases) {
       expect(phase).not.toHaveProperty('formSchemas');

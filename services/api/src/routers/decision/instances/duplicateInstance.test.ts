@@ -21,7 +21,7 @@ import {
   entrySchema,
   instanceTemplate,
   loadPhaseFormLinks,
-  setPhaseFormPointerWithoutLink,
+  setStalePhaseFormKey,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -314,7 +314,7 @@ describe.concurrent('duplicateInstance', () => {
       expect(await loadForms(created.processInstance.id)).toEqual(sourceForms);
     });
 
-    it('copies the form a source phase row with no link points at into a linked row of its own', async ({
+    it('gives no form to the copy of a source phase row that holds only a leftover pointer', async ({
       task,
       onTestFinished,
     }) => {
@@ -328,7 +328,7 @@ describe.concurrent('duplicateInstance', () => {
       await db
         .delete(processPhaseFormSchemas)
         .where(eq(processPhaseFormSchemas.processPhaseId, first.id));
-      await setPhaseFormPointerWithoutLink({
+      await setStalePhaseFormKey({
         instanceId,
         phaseId: first.data.phaseId ?? first.slug,
         formSchemaId: firstFormId,
@@ -342,15 +342,7 @@ describe.concurrent('duplicateInstance', () => {
       testData.trackProfileForCleanup(duplicate.id);
 
       const [copyFirst] = await loadPhaseRows(duplicate.processInstance.id);
-      const [link] = copyFirst ? await loadPhaseFormLinks(copyFirst.id) : [];
-      const copyForms = await loadForms(duplicate.processInstance.id);
-      expect(link?.formSchemaId).not.toBe(firstFormId);
-      expect(copyForms.find(({ id }) => id === link?.formSchemaId)).toEqual(
-        expect.objectContaining({
-          name: 'Grant application',
-          schema: instanceTemplate,
-        }),
-      );
+      expect(copyFirst?.formSchemas).toEqual([]);
     });
 
     it.for([

@@ -33,7 +33,6 @@ import {
 } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { db, eq } from '@op/db/test';
-import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -41,7 +40,8 @@ import {
   attachFormSchema,
   insertFormSchema,
   seedCollabFragments,
-  setPhaseFormPointerWithoutLink,
+  setPhaseFormSchema,
+  setStalePhaseFormKey,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   createIsolatedSession,
@@ -70,7 +70,10 @@ const readDevelopedSourceIds = async (targetProposalId: string) => {
 /** Writes setup-script fields on the develop phase ("final"). */
 const configureDevelopPhase = async (
   instanceId: string,
-  fields: Partial<PhaseInstanceData>,
+  {
+    formSchemaId,
+    ...fields
+  }: Partial<PhaseInstanceData> & { formSchemaId?: string },
 ) => {
   const instance = await db.query.processInstances.findFirst({
     where: { id: instanceId },
@@ -88,6 +91,9 @@ const configureDevelopPhase = async (
     .set({ instanceData: { ...instanceData, phases } })
     .where(eq(processInstances.id, instanceId));
   await syncPhaseRows(instanceId, phases);
+  if (formSchemaId) {
+    await setPhaseFormSchema({ instanceId, phaseId: 'final', formSchemaId });
+  }
 };
 
 const sourceFormSchema = {
@@ -1136,7 +1142,7 @@ describe.concurrent('createDevelopedProposal', () => {
     await expect(readFormSchemaId(draft.id)).resolves.toBeNull();
   });
 
-  it('fails the create on the foreign key when the develop phase form row is missing', async ({
+  it('writes the draft with no form row when the develop phase row holds only a leftover pointer', async ({
     task,
     onTestFinished,
   }) => {
@@ -1144,30 +1150,26 @@ describe.concurrent('createDevelopedProposal', () => {
     const { setup, instanceId, source } = await createDevelopPhaseSetup({
       testData,
     });
-    // A link cannot name a missing row; a pointer the copy script has not reached can.
-    await setPhaseFormPointerWithoutLink({
+    const entryRow = await insertFormSchema({
+      processInstanceId: instanceId,
+      name: 'Ballot entry',
+      schema: prefillEntrySchema,
+    });
+    await setStalePhaseFormKey({
       instanceId,
       phaseId: 'final',
-      formSchemaId: randomUUID(),
+      formSchemaId: entryRow.id,
     });
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
-    await expect(
-      caller.decision.createDevelopedProposal({
-        processInstanceId: instanceId,
-        sourceProposalIds: [source.id],
-        proposalData: { title: 'Refused' },
-      }),
-    ).rejects.toMatchObject({
-      code: 'INTERNAL_SERVER_ERROR',
-      // Postgres foreign key violation on `proposals.form_schema_id`.
-      cause: { cause: { code: '23503' } },
+    const draft = await caller.decision.createDevelopedProposal({
+      processInstanceId: instanceId,
+      sourceProposalIds: [source.id],
+      proposalData: { title: 'Leftover pointer' },
     });
-    const instanceProposals = await db.query.proposals.findMany({
-      where: { processInstanceId: instanceId },
-      columns: { id: true },
-    });
-    expect(instanceProposals).toEqual([{ id: source.id }]);
+    testData.trackProfileForCleanup(draft.profileId);
+
+    await expect(readFormSchemaId(draft.id)).resolves.toBeNull();
   });
 
   describe('with the sum of review costs', () => {

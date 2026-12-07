@@ -108,7 +108,7 @@ describe.concurrent('insertPhase form', () => {
         processInstanceId: instanceId,
         name: 'Submit',
         sortOrder: 2,
-        data: { formSchemaId },
+        formSchemas: [{ id: formSchemaId, type: 'proposal' }],
       }),
     );
     testData.trackProfileForCleanup(profile.id);
@@ -136,7 +136,7 @@ describe.concurrent('listPhases form', () => {
     expect(phase.formSchemas).toEqual([{ id: formSchemaId, type: 'proposal' }]);
   });
 
-  it('reads the form of a phase row with no link from its stored pointer and keeps the pointer in its data', async ({
+  it('ignores the stored pointer of a phase row with no link', async ({
     task,
     onTestFinished,
   }) => {
@@ -148,8 +148,8 @@ describe.concurrent('listPhases form', () => {
 
     const phase = await loadPhaseRow({ instanceId, phaseRowId });
 
-    expect(phase.formSchemas).toEqual([{ id: formSchemaId, type: 'proposal' }]);
-    expect(phase.data.formSchemaId).toBe(formSchemaId);
+    expect(phase.formSchemas).toEqual([]);
+    expect(phase.data).not.toHaveProperty('formSchemaId');
   });
 
   it('reads the linked form when the stored pointer names another form', async ({
@@ -212,7 +212,7 @@ describe.concurrent('listPhases form', () => {
 });
 
 describe.concurrent('reconcilePhases form', () => {
-  it('keeps the stored pointer of a phase row with no link when its data changes', async ({
+  it('drops the stored pointer of a phase row with no link when its data changes', async ({
     task,
     onTestFinished,
   }) => {
@@ -224,10 +224,9 @@ describe.concurrent('reconcilePhases form', () => {
 
     await updateFirstPhaseDescription(instanceId);
 
-    expect(await loadStoredData(phaseRowId)).toMatchObject({
-      description: 'Changed',
-      formSchemaId,
-    });
+    const data = await loadStoredData(phaseRowId);
+    expect(data).toMatchObject({ description: 'Changed' });
+    expect(data).not.toHaveProperty('formSchemaId');
     expect(await loadLinks(phaseRowId)).toEqual([]);
   });
 

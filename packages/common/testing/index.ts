@@ -26,6 +26,7 @@ export {
   emptyBlobPhases,
   loadPhaseRows,
   loadStoredPhaseFormKeys,
+  setPhaseProposalForm,
   syncPhaseRows,
 } from './helpers/phaseRowFixtures';
 export { TestJoinProfileRequestDataManager } from './helpers/TestJoinProfileRequestDataManager';

@@ -15,10 +15,7 @@ import {
   phaseIdOf,
   reconcilePhases,
 } from './phaseHelpers';
-import {
-  type DevelopPlaceholder,
-  getInstancePhases,
-} from './schemas/instanceData';
+import { type DevelopPlaceholder, getBlobPhases } from './schemas/instanceData';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
 
 type StoredPhases = Pick<
@@ -213,7 +210,7 @@ const listPhasesForWrite = async ({
   instanceData: unknown;
 }): Promise<ProcessPhaseWithProfile[]> => {
   const phases = await listPhases({ db: tx, processInstanceId });
-  const blobPhases = getInstancePhases(instanceData);
+  const blobPhases = getBlobPhases(instanceData);
   if (phases.length > 0 || blobPhases.length === 0) {
     return phases;
   }

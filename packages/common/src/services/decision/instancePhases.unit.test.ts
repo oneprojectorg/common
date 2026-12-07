@@ -26,7 +26,9 @@ const blobPhases = [
 
 const resolvedBlobPhases = [
   {
-    ...blobPhases[0],
+    phaseId: 'submission',
+    name: 'Blob submission',
+    startDate: '2026-01-01',
     formSchemas: [{ id: BLOB_FORM_ID, type: 'proposal' }],
   },
   blobPhases[1],
