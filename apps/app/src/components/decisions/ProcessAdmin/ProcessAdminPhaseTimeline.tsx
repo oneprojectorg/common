@@ -22,6 +22,7 @@ export function ProcessAdminPhaseTimeline({
   processInstanceId,
   templates,
   isEditing = false,
+  hasLinks = true,
   reorder,
 }: {
   slug: string;
@@ -32,6 +33,7 @@ export function ProcessAdminPhaseTimeline({
   /** Before the first phase starts, every phase shows as upcoming. */
   hasStarted: boolean;
   isEditing?: boolean;
+  hasLinks?: boolean;
   /** Lets the editing rail reorder phases; a draft has no started phases. */
   reorder?: { instanceId: string; isDraft: boolean };
 }) {
@@ -75,7 +77,8 @@ export function ProcessAdminPhaseTimeline({
     return new Map(
       rows.map(({ phase, state, needsSetup }, index) => {
         const name = phase.name ?? '';
-        const hasEditLink = phase.slug !== null && (isEditing || needsSetup);
+        const hasEditLink =
+          hasLinks && phase.slug !== null && (isEditing || needsSetup);
 
         return [
           phase.phaseId,
@@ -90,7 +93,9 @@ export function ProcessAdminPhaseTimeline({
             }
             nowOpenLabel={t('phaseNowOpen')}
             href={
-              state === 'current' ? `/decisions/${slug}/current` : undefined
+              hasLinks && state === 'current'
+                ? `/decisions/${slug}/current`
+                : undefined
             }
             editLink={
               hasEditLink ? (

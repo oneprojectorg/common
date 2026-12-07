@@ -765,6 +765,21 @@ describe('ProcessAdminOverview', () => {
     expect(screen.getByText('Review input')).toBeTruthy();
   });
 
+  it('takes the links off the phase cards while phases are unsaved', async () => {
+    const user = userEvent.setup();
+    await addToLiveRail(user);
+    expect(screen.getByRole('link', { name: /Submit/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Vote/ })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Review input' }),
+    );
+
+    expect(screen.queryByRole('link', { name: /Submit/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Vote/ })).toBeNull();
+  });
+
   it('drops the unsaved phases on Discard and stops editing', async () => {
     const user = userEvent.setup();
     await addToLiveRail(user, 'Review input');

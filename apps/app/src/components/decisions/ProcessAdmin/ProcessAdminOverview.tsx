@@ -373,6 +373,7 @@ function ProcessAdminPhaseRail({
               templates={templates}
               hasStarted={isOpen}
               isEditing={isEditing}
+              hasLinks={edits.unsavedCount === 0}
               reorder={{ instanceId, isDraft }}
             />
           </Suspense>
