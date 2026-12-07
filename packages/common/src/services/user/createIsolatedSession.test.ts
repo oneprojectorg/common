@@ -1,11 +1,12 @@
 import {
   TEST_USER_DEFAULT_PASSWORD,
   createIsolatedSession,
+  createIsolatedTestClient,
   createTestUser,
   deleteTestAuthUser,
   supabaseTestAdminClient,
 } from '@op/common/testing';
-import { db, eq } from '@op/db/client';
+import { db, eq, sql } from '@op/db/client';
 import { profiles } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 import { type TestContext, describe, expect, it, vi } from 'vitest';
@@ -17,23 +18,23 @@ describe('createIsolatedSession', () => {
     onTestFinished,
   }) => {
     const email = createEmail();
-    const signUp = await createTestUser(email);
-    const signUpUser = assertSignUpUser(signUp);
-    registerUserCleanup({ authUserId: signUpUser.id, onTestFinished });
+    const created = await createTestUser(email);
+    const createdUser = assertCreatedUser(created);
+    registerUserCleanup({ authUserId: createdUser.id, onTestFinished });
 
     const { session } = await createIsolatedSession(email);
     const upperCase = await createIsolatedSession(email.toUpperCase());
 
-    expect(session.access_token).toBe(signUp.session?.access_token);
-    expect(upperCase.session.access_token).toBe(signUp.session?.access_token);
+    expect(session.access_token).toBe(created.session?.access_token);
+    expect(upperCase.session.access_token).toBe(created.session?.access_token);
   });
 
   it('rejects a wrong password when createTestUser kept a session', async ({
     onTestFinished,
   }) => {
     const email = createEmail();
-    const signUpUser = assertSignUpUser(await createTestUser(email));
-    registerUserCleanup({ authUserId: signUpUser.id, onTestFinished });
+    const createdUser = assertCreatedUser(await createTestUser(email));
+    registerUserCleanup({ authUserId: createdUser.id, onTestFinished });
 
     await expect(
       createIsolatedSession(email, `Wrong_${TEST_USER_DEFAULT_PASSWORD}`),
@@ -44,7 +45,7 @@ describe('createIsolatedSession', () => {
     onTestFinished,
   }) => {
     const email = createEmail();
-    const deletedUser = assertSignUpUser(await createTestUser(email));
+    const deletedUser = assertCreatedUser(await createTestUser(email));
     registerUserCleanup({ authUserId: deletedUser.id, onTestFinished });
 
     await deleteUser(deletedUser.id);
@@ -53,7 +54,7 @@ describe('createIsolatedSession', () => {
       /Failed to sign in user/,
     );
 
-    const newUser = assertSignUpUser(await createTestUser(email));
+    const newUser = assertCreatedUser(await createTestUser(email));
     registerUserCleanup({ authUserId: newUser.id, onTestFinished });
 
     const { session } = await createIsolatedSession(email);
@@ -86,9 +87,9 @@ describe('createIsolatedSession', () => {
     onTestFinished,
   }) => {
     const email = createEmail();
-    const signUp = await createTestUser(email);
-    const signUpUser = assertSignUpUser(signUp);
-    registerUserCleanup({ authUserId: signUpUser.id, onTestFinished });
+    const created = await createTestUser(email);
+    const createdUser = assertCreatedUser(created);
+    registerUserCleanup({ authUserId: createdUser.id, onTestFinished });
 
     // The expiry check runs before the first `await` in createIsolatedSession,
     // so the clock is wrong only in synchronous code that no other test shares.
@@ -104,8 +105,32 @@ describe('createIsolatedSession', () => {
     }
     const { session } = await pendingSession;
 
-    expect(session.user.id).toBe(signUpUser.id);
-    expect(session.access_token).not.toBe(signUp.session?.access_token);
+    expect(session.user.id).toBe(createdUser.id);
+    expect(session.access_token).not.toBe(created.session?.access_token);
+  });
+});
+
+describe('createTestUser', () => {
+  it('makes a user that signs in with the default password and keeps the cost-5 hash after the sign-in', async ({
+    onTestFinished,
+  }) => {
+    const email = createEmail();
+    const createdUser = assertCreatedUser(await createTestUser(email));
+    registerUserCleanup({ authUserId: createdUser.id, onTestFinished });
+
+    const { data, error } =
+      await createIsolatedTestClient().auth.signInWithPassword({
+        email,
+        password: TEST_USER_DEFAULT_PASSWORD,
+      });
+    const [authUser] = await db.execute<{ encrypted_password: string }>(
+      sql`select encrypted_password from auth.users where id = ${createdUser.id}`,
+    );
+
+    expect(error).toBeNull();
+    expect(data.user?.id).toBe(createdUser.id);
+    // This fails if a GoTrue upgrade hashes a cost-5 hash again at sign-in.
+    expect(authUser?.encrypted_password).toMatch(/^\$2[ab]\$05\$/);
   });
 });
 
@@ -113,11 +138,13 @@ function createEmail() {
   return `isolated-session-${randomUUID()}@example.com`;
 }
 
-function assertSignUpUser(signUp: Awaited<ReturnType<typeof createTestUser>>) {
-  if (!signUp.user || !signUp.session) {
-    throw new Error('Sign-up returned no user or no session');
+function assertCreatedUser(
+  created: Awaited<ReturnType<typeof createTestUser>>,
+) {
+  if (!created.user || !created.session) {
+    throw new Error('createTestUser returned no user or no session');
   }
-  return signUp.user;
+  return created.user;
 }
 
 function registerUserCleanup({

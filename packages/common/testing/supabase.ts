@@ -1,6 +1,10 @@
 import { type Session, createClient } from '@supabase/supabase-js';
+import { randomUUID } from 'node:crypto';
 
-import { TEST_USER_DEFAULT_PASSWORD } from './constants';
+import {
+  TEST_USER_DEFAULT_PASSWORD,
+  TEST_USER_DEFAULT_PASSWORD_HASH,
+} from './constants';
 import { allowListNetworkTestEmail } from './networkMember';
 import { supabaseTestAdminClient, supabaseTestClient } from './setup';
 
@@ -13,8 +17,8 @@ type SignUpSession = {
   password: string;
 };
 
-// `signUp` already returns a session, so `createIsolatedSession` reuses it and
-// skips a second bcrypt hash. Keyed by lower-case email, as GoTrue stores it.
+// `createTestUser` already holds a session, so `createIsolatedSession` reuses it
+// and skips a second bcrypt hash. Keyed by lower-case email, as GoTrue stores it.
 const signUpSessions = new Map<string, SignUpSession>();
 
 // supabase-js refreshes a session that expires within 90 s, and a refresh
@@ -29,28 +33,21 @@ export async function createTestUser(
   password: string = TEST_USER_DEFAULT_PASSWORD,
 ) {
   const client = createIsolatedTestClient();
-  const { data, error } = await client.auth.signUp({
-    email,
-    password,
-    options: {
-      emailRedirectTo: undefined,
-    },
-  });
-
-  if (error) {
-    throw new Error(`Failed to create test user: ${error.message}`);
-  }
+  const { user, session } =
+    password === TEST_USER_DEFAULT_PASSWORD
+      ? await createUserWithDefaultPasswordHash({ client, email })
+      : await signUpUser({ client, email, password });
 
   const sessionKey = getSessionKey(email);
-  if (data.session) {
-    signUpSessions.set(sessionKey, { client, session: data.session, password });
+  if (session) {
+    signUpSessions.set(sessionKey, { client, session, password });
   } else {
     signUpSessions.delete(sessionKey);
   }
 
   await allowListNetworkTestEmail(email);
 
-  return data;
+  return { user, session };
 }
 
 /**
@@ -193,6 +190,68 @@ export async function insertTestData<T = any>(table: string, data: T | T[]) {
   }
 
   return response.data;
+}
+
+// The admin API stores the hash as given, so GoTrue hashes nothing at creation.
+async function createUserWithDefaultPasswordHash({
+  client,
+  email,
+}: {
+  client: ReturnType<typeof createIsolatedTestClient>;
+  email: string;
+}) {
+  // `signUp` writes these keys to the user metadata after the insert. The admin
+  // API cannot do that, so it sets them here with a known user id.
+  const id = randomUUID();
+  const { error: createError } =
+    await supabaseTestAdminClient.auth.admin.createUser({
+      id,
+      email,
+      password_hash: TEST_USER_DEFAULT_PASSWORD_HASH,
+      email_confirm: true,
+      user_metadata: {
+        sub: id,
+        email,
+        email_verified: true,
+        phone_verified: false,
+      },
+    });
+  if (createError) {
+    throw new Error(`Failed to create test user: ${createError.message}`);
+  }
+
+  const { data, error } = await client.auth.signInWithPassword({
+    email,
+    password: TEST_USER_DEFAULT_PASSWORD,
+  });
+  if (error) {
+    throw new Error(`Failed to sign in test user: ${error.message}`);
+  }
+
+  return data;
+}
+
+async function signUpUser({
+  client,
+  email,
+  password,
+}: {
+  client: ReturnType<typeof createIsolatedTestClient>;
+  email: string;
+  password: string;
+}) {
+  const { data, error } = await client.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: undefined,
+    },
+  });
+  if (error) {
+    throw new Error(`Failed to create test user: ${error.message}`);
+  }
+
+  return data;
 }
 
 function getSessionKey(email: string) {
