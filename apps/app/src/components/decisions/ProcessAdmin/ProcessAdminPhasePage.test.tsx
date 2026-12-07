@@ -1939,7 +1939,9 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     const group = screen.getByRole('group', { name: 'Proposal form' });
-    expect(within(group).getByRole('button', { name: 'Add field' })).toBeTruthy();
+    expect(
+      within(group).getByRole('button', { name: 'Add field' }),
+    ).toBeTruthy();
     expect(within(group).getByRole('button', { name: /^Goal/ })).toBeTruthy();
     expect(group.hasAttribute('aria-describedby')).toBe(false);
     expect(group.querySelector('[aria-live="polite"]')?.textContent).toBe('');
