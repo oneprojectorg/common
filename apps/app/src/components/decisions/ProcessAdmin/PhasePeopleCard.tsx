@@ -369,15 +369,24 @@ function InviteeRow({
       className="flex items-center gap-3 py-3"
       aria-busy={isRemoving}
     >
-      <PersonItem
-        person={invitee}
+      <ProfileItem
+        className="min-w-0 flex-1"
+        avatar={
+          <ProfileAvatar
+            profile={{ ...invitee.profile, name, email: invitee.email }}
+            withLink={false}
+            alt=""
+            className="size-8 shrink-0"
+          />
+        }
+        title={name}
+        titleClassName="font-normal"
         description={t('inviteeStatusSince', { status, since })}
       />
       <StatusBadge variant={STATUS_BADGE_VARIANT[invitee.status]} icon={false}>
         {status}
       </StatusBadge>
       {disabled ? null : !isOnInviteList(invitee) ? (
-        // Not on the invite list, so there is nothing to resend or remove.
         <span className="size-8 shrink-0" aria-hidden />
       ) : (
         <DropdownMenu
@@ -416,32 +425,5 @@ function InviteeRow({
         </DropdownMenu>
       )}
     </li>
-  );
-}
-
-function PersonItem({
-  person,
-  description,
-}: {
-  person: PhaseInvitee;
-  description: string;
-}) {
-  const name = person.name || person.email;
-
-  return (
-    <ProfileItem
-      className="min-w-0 flex-1"
-      avatar={
-        <ProfileAvatar
-          profile={{ ...person.profile, name, email: person.email }}
-          withLink={false}
-          alt=""
-          className="size-8 shrink-0"
-        />
-      }
-      title={name}
-      titleClassName="font-normal"
-      description={description}
-    />
   );
 }
