@@ -81,6 +81,32 @@ export const loadMemberGrants = async ({
   }));
 };
 
+/** Every row that says who is on the phase and who is invited to the decision. */
+export const loadInviteeRows = async ({
+  phaseProfileId,
+  decisionProfileId,
+}: {
+  phaseProfileId: string;
+  decisionProfileId: string;
+}) => {
+  const [members, invites] = await Promise.all([
+    db.query.profileUsers.findMany({
+      where: { profileId: phaseProfileId },
+      with: {
+        roles: { orderBy: { accessRoleId: 'asc' } },
+        zonePermissions: { orderBy: { accessZoneId: 'asc' } },
+      },
+      orderBy: { id: 'asc' },
+    }),
+    db.query.profileInvites.findMany({
+      where: { profileId: { in: [phaseProfileId, decisionProfileId] } },
+      orderBy: { id: 'asc' },
+    }),
+  ]);
+
+  return { members, invites };
+};
+
 export const loadPendingDecisionInvites = async ({
   decisionProfileId,
   email,
