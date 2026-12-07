@@ -9,6 +9,7 @@ import {
 import {
   EntityType,
   type ProcessPhase,
+  ProcessPhaseFormSchemaType,
   ProcessStatus,
   type Profile,
   processPhases,
@@ -21,6 +22,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { CommonError, NotFoundError, ValidationError } from '../../utils';
 import { assertProfileAccess } from '../assert';
+import { insertPhaseFormSchemaLink } from './phaseFormSchemas';
 import { schemaValidator } from './schemaValidator';
 import {
   type PhaseInstanceData,
@@ -401,6 +403,15 @@ export const insertPhase = async ({
 
   if (!phase) {
     throw new CommonError('Failed to create phase');
+  }
+
+  if (data?.formSchemaId !== undefined) {
+    await insertPhaseFormSchemaLink({
+      tx,
+      processPhaseId: phase.id,
+      formSchemaId: data.formSchemaId,
+      type: ProcessPhaseFormSchemaType.PROPOSAL,
+    });
   }
 
   return { phase, profile };

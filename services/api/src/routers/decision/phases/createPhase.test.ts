@@ -3,6 +3,7 @@ import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
   EntityType,
+  ProcessPhaseFormSchemaType,
   ProcessStatus,
   processInstances,
   processPhases,
@@ -14,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import {
   entrySchema,
   instanceTemplate,
+  loadPhaseFormLinks,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   createUnauthenticatedCaller,
@@ -569,6 +571,9 @@ describe.concurrent('createPhase', () => {
       expect(await loadPhaseData(added.id)).toMatchObject({
         formSchemaId: row?.id,
       });
+      expect(await loadPhaseFormLinks(added.id)).toEqual([
+        { formSchemaId: row?.id, type: ProcessPhaseFormSchemaType.PROPOSAL },
+      ]);
     });
 
     it("gives a develop phase with no template a row holding the decision's template", async ({
@@ -621,6 +626,7 @@ describe.concurrent('createPhase', () => {
 
       expect(await loadFormRows(instanceId)).toEqual([]);
       expect(await loadPhaseData(added.id)).not.toHaveProperty('formSchemaId');
+      expect(await loadPhaseFormLinks(added.id)).toEqual([]);
     });
 
     it('gives a phase added to a launched decision a row', async ({

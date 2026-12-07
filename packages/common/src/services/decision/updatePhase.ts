@@ -2,6 +2,7 @@ import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { type TransactionType, and, db, eq, sql } from '@op/db/client';
 import {
   type ProcessPhase,
+  ProcessPhaseFormSchemaType,
   ProcessStatus,
   type Profile,
   formSchemas,
@@ -13,7 +14,10 @@ import type { User } from '@op/supabase/lib';
 import { ConflictError, NotFoundError, ValidationError } from '../../utils';
 import { assertPhaseVoterCostField } from './assertVoterCostField';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
-import { insertFormSchema } from './phaseFormSchemas';
+import {
+  insertFormSchema,
+  insertPhaseFormSchemaLink,
+} from './phaseFormSchemas';
 import {
   type PhaseData,
   type ProcessPhaseWithProfile,
@@ -322,12 +326,19 @@ const writePhaseFormSchema = async ({
       );
     }
 
-    return insertFormSchema({
+    const formSchemaId = await insertFormSchema({
       tx,
       processInstanceId,
       name: formSchema.name,
       schema: formSchema.schema,
     });
+    await insertPhaseFormSchemaLink({
+      tx,
+      processPhaseId: phaseId,
+      formSchemaId,
+      type: ProcessPhaseFormSchemaType.PROPOSAL,
+    });
+    return formSchemaId;
   }
 
   if (formSchema.id !== currentFormSchemaId) {
