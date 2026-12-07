@@ -1,5 +1,10 @@
 import { vi } from 'vitest';
 
+// The unit project shares one worker across files (`isolate: false`). Without
+// this reset, a module that an earlier file loaded keeps that file's mocks, and
+// the `vi.mock` calls of the next file do not reach it.
+vi.resetModules();
+
 const UNIT_DATABASE_GUARD_MESSAGE =
   'Unit tests must not open a database connection. Remove the .unit marker so this file runs in the integration project, or mock the @op/db entry in the test.';
 
