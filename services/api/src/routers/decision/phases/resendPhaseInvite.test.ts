@@ -14,53 +14,54 @@ import { createChannelRecordingCaller } from '../../../test/supabase-utils';
 
 describe.concurrent('resendPhaseInvite', () => {
   // Asserts on the global event.send mock, so it must not run beside a sender.
-  it.sequential('sends the pending decision invite of the invitee again once the decision is published', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { phase, adminCaller, decisionProfileId, createAccount } =
-      await setupInviteePhase(task, onTestFinished);
-    const account = await createAccount();
-    const invitee = await adminCaller.decision.addPhaseInvitee({
-      phaseId: phase.id,
-      email: account.email,
-    });
-    const invite = await loadPendingDecisionInvite({
-      decisionProfileId,
-      email: account.email,
-    });
+  it(
+    'sends the pending decision invite of the invitee again once the decision is published',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const { phase, adminCaller, decisionProfileId, createAccount } =
+        await setupInviteePhase(task, onTestFinished);
+      const account = await createAccount();
+      const invitee = await adminCaller.decision.addPhaseInvitee({
+        phaseId: phase.id,
+        email: account.email,
+      });
+      const invite = await loadPendingDecisionInvite({
+        decisionProfileId,
+        email: account.email,
+      });
 
-    // A draft sends its invites on publish, so there is nothing to resend.
-    await expect(
-      adminCaller.decision.resendPhaseInvite({
+      // A draft sends its invites on publish, so there is nothing to resend.
+      await expect(
+        adminCaller.decision.resendPhaseInvite({
+          phaseId: phase.id,
+          email: invitee.email,
+        }),
+      ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+
+      await adminCaller.decision.updateDecisionInstance({
+        instanceId: phase.processInstanceId,
+        status: ProcessStatus.PUBLISHED,
+      });
+      vi.mocked(event.send).mockClear();
+
+      await adminCaller.decision.resendPhaseInvite({
         phaseId: phase.id,
         email: invitee.email,
-      }),
-    ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+      });
 
-    await adminCaller.decision.updateDecisionInstance({
-      instanceId: phase.processInstanceId,
-      status: ProcessStatus.PUBLISHED,
-    });
-    vi.mocked(event.send).mockClear();
-
-    await adminCaller.decision.resendPhaseInvite({
-      phaseId: phase.id,
-      email: invitee.email,
-    });
-
-    expect(event.send).toHaveBeenCalledTimes(1);
-    expect(event.send).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          inviteIds: [invite.id],
-          invitations: [
-            expect.objectContaining({ email: account.email.toLowerCase() }),
-          ],
+      expect(event.send).toHaveBeenCalledTimes(1);
+      expect(event.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            inviteIds: [invite.id],
+            invitations: [
+              expect.objectContaining({ email: account.email.toLowerCase() }),
+            ],
+          }),
         }),
-      }),
-    );
-  });
+      );
+    },
+  );
 
   it('invites the person to the decision again when their invite was deleted, and broadcasts on the decision channel', async ({
     task,
