@@ -875,8 +875,11 @@ describe('ProcessAdminPhasePage', () => {
   });
 
   it('shows the setup of other phases as still to come', () => {
-    query.phases = [review, vote];
-    renderPage('a1b2c3d4');
+    query.phases = [
+      review,
+      { ...vote, name: 'Refine', rules: { proposals: { develop: true } } },
+    ];
+    renderPage('e5f6a7b8');
 
     expect(screen.getByText('Not ready to set up yet')).toBeTruthy();
     expect(screen.queryAllByRole('radio')).toEqual([]);
