@@ -259,6 +259,9 @@ function PhaseEditor({
   const inviteOnly = usePhaseInviteOnly({ slug, phase });
   const posthog = usePostHog();
   const save = () => {
+    if (isBudgetFieldMissing) {
+      return;
+    }
     const openReviews = hasOpenReviews({ rules: draft.values.rules });
     const isOpenReviewsChange =
       openReviews !== hasOpenReviews({ rules: draft.savedRules });
@@ -302,7 +305,10 @@ function PhaseEditor({
   };
   const needsFormConfirm = formChanges.proposalForm || formChanges.reviewForm;
   // A refresh can lock the phase or land the change while the dialog is open; a count that settles on none keeps it open.
-  if (isConfirmingForm && !formChanges.proposalForm && !isRubricChanged) {
+  if (
+    isConfirmingForm &&
+    ((!formChanges.proposalForm && !isRubricChanged) || isBudgetFieldMissing)
+  ) {
     setIsConfirmingForm(false);
   }
   const requestSave = () => {

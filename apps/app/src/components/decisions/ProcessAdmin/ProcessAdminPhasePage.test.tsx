@@ -2758,6 +2758,34 @@ describe('ProcessAdminPhasePage', () => {
       expect(query.saves).toEqual([]);
     });
 
+    it('closes the question once a refresh makes a later vote spend from the removed budget field', async () => {
+      launchWithForm();
+      query.phaseForm = {
+        ...form,
+        properties: {
+          ...form.properties,
+          budget: { type: 'object', 'x-format': 'money' },
+        },
+        'x-field-order': [...(form['x-field-order'] ?? []), 'budget'],
+      };
+      query.phases = [collect, vote];
+      const { rerender } = renderPage('a1b2c3d4');
+
+      fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Budget' }));
+      fireEvent.click(updateButton());
+      expect(screen.getByRole('alertdialog')).toBeTruthy();
+      query.phases = [
+        collect,
+        { ...vote, rules: { voting: { submit: true, voterBudget: 500 } } },
+      ];
+      rerender(page('a1b2c3d4'));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(query.saves).toEqual([]);
+      expect(updateButton().matches('[aria-disabled="true"]')).toBe(true);
+    });
+
     it('keeps the edit unsaved and returns to Update on cancel', async () => {
       launchWithForm();
       query.phases = [collect, vote];
