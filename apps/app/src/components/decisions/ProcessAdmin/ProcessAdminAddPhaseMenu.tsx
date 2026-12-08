@@ -15,7 +15,6 @@ import { LuPlus } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { DevelopComingSoonDialog } from '../DevelopComingSoonDialog';
-import { DevelopPlaceholderBadge } from '../DevelopPlaceholderPhaseCard';
 import {
   getAddablePhaseKinds,
   getNewPhaseIndex,
@@ -72,11 +71,9 @@ export function ProcessAdminAddPhaseMenu({
               return (
                 <DropdownMenuItem
                   key={kind}
-                  className="justify-between gap-3"
                   onClick={() => setIsComingSoonOpen(true)}
                 >
                   {label}
-                  <DevelopPlaceholderBadge isSkipped={false} />
                 </DropdownMenuItem>
               );
             }
