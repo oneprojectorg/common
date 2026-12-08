@@ -141,7 +141,7 @@ export function AdminFieldCard({
             aria-label={t('decisions.processAdmin.fieldDeleteFor', {
               field: label,
             })}
-            disabled={deleteBlockedReason !== undefined}
+            disabled={!!deleteBlockedReason}
             focusableWhenDisabled
             aria-describedby={deleteBlockedReason ? deleteBlockedId : undefined}
             onClick={onDelete}
@@ -150,11 +150,13 @@ export function AdminFieldCard({
             {t('Delete')}
           </Button>
         </div>
-        {deleteBlockedReason ? (
-          <p id={deleteBlockedId} className="text-muted-foreground">
-            {deleteBlockedReason}
-          </p>
-        ) : null}
+        <div aria-live="polite" className="empty:hidden">
+          {deleteBlockedReason ? (
+            <p id={deleteBlockedId} className="text-muted-foreground">
+              {deleteBlockedReason}
+            </p>
+          ) : null}
+        </div>
       </AccordionContent>
       <div
         aria-live="polite"
