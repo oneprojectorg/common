@@ -344,6 +344,65 @@ describe.concurrent('access of a phase invitee', () => {
     },
   );
 
+  // Counts calls on the global event.send mock, which a sibling's beforeEach clears.
+  it(
+    'has the review assignments of every member refreshed when the current review phase opens',
+    { concurrent: false },
+    async ({ task, onTestFinished }) => {
+      const setup = await setupInviteePhase(task, onTestFinished, 'review');
+      const { phase, adminCaller, decisionProfileId } = setup;
+      const member = await createJoinedOffList(setup);
+      const countRefreshes = () =>
+        vi.mocked(event.send).mock.calls.filter(([sent]) =>
+          isDeepStrictEqual(sent, {
+            name: 'decision/member-roles-changed',
+            data: {
+              decisionProfileId,
+              authUserId: member.authUserId,
+              addedRoleIds: [],
+              removedRoleIds: [],
+            },
+          }),
+        ).length;
+
+      // A draft has no review assignments to refresh.
+      await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { inviteOnly: false },
+      });
+      await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { inviteOnly: true },
+      });
+      await adminCaller.decision.updateDecisionInstance({
+        instanceId: phase.processInstanceId,
+        status: ProcessStatus.PUBLISHED,
+      });
+      const refreshesBefore = countRefreshes();
+
+      await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { inviteOnly: false },
+      });
+      await vi.waitFor(() =>
+        expect(countRefreshes()).toBe(refreshesBefore + 1),
+      );
+
+      // Saving the same flag again changes nobody.
+      await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { inviteOnly: false },
+      });
+      await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { inviteOnly: true },
+      });
+      await vi.waitFor(() =>
+        expect(countRefreshes()).toBe(refreshesBefore + 2),
+      );
+    },
+  );
+
   it('keeps what an invitee holds when the rules of the phase change', async ({
     task,
     onTestFinished,
