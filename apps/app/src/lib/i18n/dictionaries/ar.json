@@ -2316,6 +2316,8 @@
       "resendInviteError": "لم تُرسل الدعوة. حاول مرة أخرى.",
       "inviteeRemovedStatus": "أُزيل <bdi>{name}</bdi> من القائمة.",
       "inviteesLoadError": "لم يتم تحميل هذه القائمة. أعد تحميل الصفحة للمحاولة مرة أخرى.",
+      "inviteesLoadMore": "عرض المزيد من الأشخاص",
+      "inviteesLoadingMore": "جارٍ تحميل المزيد من الأشخاص…",
       "inviteeStatus": {
         "invited": "مدعو",
         "added": "مضاف",

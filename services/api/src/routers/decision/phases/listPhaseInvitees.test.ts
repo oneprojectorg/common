@@ -1,8 +1,12 @@
 import { and, db, eq } from '@op/db/client';
-import { profileUsers } from '@op/db/schema';
+import { profileUsers, users } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
-import { setupInviteePhase } from '../../../test/helpers/phaseInviteeTestUtils';
+import {
+  joinDecision,
+  listAllPhasePeople,
+  setupInviteePhase,
+} from '../../../test/helpers/phaseInviteeTestUtils';
 
 describe.concurrent('listPhaseInvitees', () => {
   it('lists invitees oldest first', async ({ task, onTestFinished }) => {
@@ -33,6 +37,40 @@ describe.concurrent('listPhaseInvitees', () => {
     ]);
   });
 
+  it('leaves a member with no email, as a phone account has none, out of the list and its counts', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, createMemberEmail } = await setupInviteePhase(
+      task,
+      onTestFinished,
+      'voting',
+    );
+    const email = await createMemberEmail();
+    const [account] = await db
+      .update(users)
+      .set({ email: null })
+      .where(eq(users.email, email))
+      .returning({ id: users.id });
+    // The cleanup of the test finds the account by its email.
+    onTestFinished(async () => {
+      if (account) {
+        await db.update(users).set({ email }).where(eq(users.id, account.id));
+      }
+    });
+
+    const items = await listAllPhasePeople(adminCaller, { phaseId: phase.id });
+    const {
+      items: [counts],
+    } = await adminCaller.decision.getPhaseInviteeCounts({
+      phaseIds: [phase.id],
+    });
+
+    expect(account).toBeDefined();
+    expect(items.map((item) => item.email)).not.toContain(email);
+    expect(counts?.total).toBe(items.length);
+  });
+
   it('lists a person who takes part through what they hold on the decision as a participant, invited or not', async ({
     task,
     onTestFinished,
@@ -48,11 +86,16 @@ describe.concurrent('listPhaseInvitees', () => {
       await adminCaller.decision.addPhaseInvitee({ phaseId: phase.id, email });
     }
 
-    const { items, inviteeCount } =
-      await adminCaller.decision.listPhaseInvitees({ phaseId: phase.id });
+    const items = await listAllPhasePeople(adminCaller, { phaseId: phase.id });
+    const {
+      items: [counts],
+    } = await adminCaller.decision.getPhaseInviteeCounts({
+      phaseIds: [phase.id],
+    });
 
     // The copy of a list takes both of them.
-    expect(inviteeCount).toBe(2);
+    expect(counts?.inviteeCount).toBe(2);
+    expect(counts?.total).toBe(items.length);
     const pick = (source: 'invited' | 'participant') =>
       items
         .filter((item) => item.source === source)
@@ -65,9 +108,175 @@ describe.concurrent('listPhaseInvitees', () => {
       expect(pick('participant')).toContainEqual({ email, status: 'joined' });
     }
 
-    const onReview = await adminCaller.decision.listPhaseInvitees({
+    const onReview = await listAllPhasePeople(adminCaller, {
       phaseId: reviewPhase.id,
     });
-    expect(onReview.items.map(({ email }) => email)).not.toContain(memberEmail);
+    expect(onReview.map(({ email }) => email)).not.toContain(memberEmail);
+  });
+
+  it('pages through the invite list and then the participants, each person once', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const {
+      phase,
+      adminCaller,
+      createAccount,
+      createNewcomer,
+      createMemberEmail,
+    } = await setupInviteePhase(task, onTestFinished, 'voting');
+    const memberEmails = [await createMemberEmail(), await createMemberEmail()];
+    // Added in turn, so the order of the list is the order of the adds.
+    const invitedEmails: string[] = [];
+    for (const email of [
+      (await createAccount()).email,
+      createNewcomer().email,
+      (await createAccount()).email,
+    ]) {
+      await adminCaller.decision.addPhaseInvitee({ phaseId: phase.id, email });
+      invitedEmails.push(email.toLowerCase());
+    }
+
+    const everyone = await listAllPhasePeople(adminCaller, {
+      phaseId: phase.id,
+    });
+    const paged = await listAllPhasePeople(adminCaller, {
+      phaseId: phase.id,
+      limit: 2,
+    });
+
+    expect(paged).toEqual(everyone);
+    const emails = paged.map(({ email }) => email.toLowerCase());
+    expect(new Set(emails).size).toBe(emails.length);
+    expect(emails.slice(0, invitedEmails.length)).toEqual(invitedEmails);
+    expect(
+      paged.slice(invitedEmails.length).map(({ source }) => source),
+    ).not.toContain('invited');
+    for (const email of memberEmails) {
+      expect(emails).toContain(email.toLowerCase());
+    }
+
+    const firstPage = await adminCaller.decision.listPhaseInvitees({
+      phaseId: phase.id,
+      limit: 2,
+    });
+    expect(firstPage.items).toHaveLength(2);
+    expect(firstPage.next).not.toBeNull();
+    const lastPage = await adminCaller.decision.listPhaseInvitees({
+      phaseId: phase.id,
+      limit: everyone.length,
+    });
+    expect(lastPage.next).toBeNull();
+  });
+
+  it('refuses a cursor it did not give out', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller } = await setupInviteePhase(
+      task,
+      onTestFinished,
+    );
+
+    await expect(
+      adminCaller.decision.listPhaseInvitees({
+        phaseId: phase.id,
+        cursor: Buffer.from(JSON.stringify({ section: 'x' })).toString(
+          'base64',
+        ),
+      }),
+    ).rejects.toMatchObject({ cause: { message: 'Invalid cursor' } });
+  });
+
+  it('lists and counts by status', async ({ task, onTestFinished }) => {
+    const {
+      phase,
+      decisionProfileId,
+      adminCaller,
+      addPhase,
+      createAccount,
+      createNewcomer,
+    } = await setupInviteePhase(task, onTestFinished, 'voting');
+    const emptyPhase = await addPhase('review');
+    const joined = await createAccount();
+    const waiting = [(await createAccount()).email, createNewcomer().email];
+    for (const email of [joined.email, ...waiting]) {
+      await adminCaller.decision.addPhaseInvitee({ phaseId: phase.id, email });
+    }
+    await joinDecision({ decisionProfileId, email: joined.email });
+
+    const everyone = await listAllPhasePeople(adminCaller, {
+      phaseId: phase.id,
+    });
+    const invited = await listAllPhasePeople(adminCaller, {
+      phaseId: phase.id,
+      status: 'invited',
+      limit: 1,
+    });
+    const joinedPeople = await listAllPhasePeople(adminCaller, {
+      phaseId: phase.id,
+      status: 'joined',
+      limit: 1,
+    });
+
+    expect(invited.map(({ email }) => email.toLowerCase())).toEqual(
+      waiting.map((email) => email.toLowerCase()),
+    );
+    expect(joinedPeople).toEqual(
+      everyone.filter(({ status }) => status === 'joined'),
+    );
+    expect(joinedPeople.map(({ email }) => email)).toContain(joined.email);
+
+    const emptyEveryone = await listAllPhasePeople(adminCaller, {
+      phaseId: emptyPhase.id,
+    });
+    const { items } = await adminCaller.decision.getPhaseInviteeCounts({
+      phaseIds: [emptyPhase.id, phase.id, emptyPhase.id],
+    });
+    // One per id asked for, in that order.
+    expect(items).toEqual([
+      {
+        phaseId: emptyPhase.id,
+        total: emptyEveryone.length,
+        invited: 0,
+        joined: emptyEveryone.length,
+        inviteeCount: 0,
+      },
+      {
+        phaseId: phase.id,
+        total: everyone.length,
+        invited: 2,
+        joined: everyone.length - 2,
+        inviteeCount: 3,
+      },
+      {
+        phaseId: emptyPhase.id,
+        total: emptyEveryone.length,
+        invited: 0,
+        joined: emptyEveryone.length,
+        inviteeCount: 0,
+      },
+    ]);
+  });
+
+  it('refuses the counts to a person who does not administer the decision of every phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, createMemberCaller } = await setupInviteePhase(
+      task,
+      onTestFinished,
+    );
+    const other = await setupInviteePhase(task, onTestFinished);
+    const memberCaller = await createMemberCaller();
+
+    await expect(
+      memberCaller.decision.getPhaseInviteeCounts({ phaseIds: [phase.id] }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    await expect(
+      adminCaller.decision.getPhaseInviteeCounts({
+        phaseIds: [phase.id, other.phase.id],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 });

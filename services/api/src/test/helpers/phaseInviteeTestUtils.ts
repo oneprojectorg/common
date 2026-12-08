@@ -56,14 +56,32 @@ export async function setupInviteePhase(
 
   /** The invite list of a phase, without its participants. */
   const listInvited = async (phaseId: string) =>
-    (
-      await setup.adminCaller.decision.listPhaseInvitees({ phaseId })
-    ).items.filter(({ source }) => source === 'invited');
+    (await listAllPhasePeople(setup.adminCaller, { phaseId })).filter(
+      ({ source }) => source === 'invited',
+    );
 
   return { ...setup, addPhase, createAccount, createNewcomer, listInvited };
 }
 
 type InviteeSetup = Awaited<ReturnType<typeof setupInviteePhase>>;
+
+type Caller = Awaited<ReturnType<typeof createAuthenticatedCaller>>;
+type ListInput = Parameters<Caller['decision']['listPhaseInvitees']>[0];
+
+/** Everyone a phase lists, read page by page until the last one. */
+export const listAllPhasePeople = async (
+  caller: Caller,
+  input: Omit<ListInput, 'cursor'>,
+) => {
+  const people = [];
+  let cursor: string | null = null;
+  do {
+    const page = await caller.decision.listPhaseInvitees({ ...input, cursor });
+    people.push(...page.items);
+    cursor = page.next;
+  } while (cursor !== null);
+  return people;
+};
 
 /** A person with an account who is on the list of the phase and joined the decision. */
 export const createJoinedInvitee = async ({

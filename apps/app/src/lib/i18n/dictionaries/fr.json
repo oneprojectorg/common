@@ -2316,6 +2316,8 @@
       "resendInviteError": "L’invitation n’a pas été envoyée. Réessayez.",
       "inviteeRemovedStatus": "<bdi>{name}</bdi> a été retiré de la liste.",
       "inviteesLoadError": "Cette liste n’a pas pu être chargée. Rechargez la page pour réessayer.",
+      "inviteesLoadMore": "Afficher plus de personnes",
+      "inviteesLoadingMore": "Chargement d’autres personnes…",
       "inviteeStatus": {
         "invited": "Invité",
         "added": "Ajouté",

@@ -6,7 +6,7 @@ import {
   ensureReadOnlyDecisionInvites,
   sendDecisionInvites,
 } from './decisionInvites';
-import { assertPhaseInviteeAdmin, readPhaseInvitees } from './phaseInvitees';
+import { assertPhaseInviteeAdmin, readPhaseInvitee } from './phaseInvitees';
 
 /** Sends the pending decision invite again, or creates it when there is none. */
 export const resendPhaseInvite = async ({
@@ -25,7 +25,7 @@ export const resendPhaseInvite = async ({
     throw new ConflictError('Invites are sent when the decision is published');
   }
 
-  const [invitee] = await readPhaseInvitees({
+  const invitee = await readPhaseInvitee({
     phaseProfileId,
     decisionProfileId,
     email: inviteeEmail,

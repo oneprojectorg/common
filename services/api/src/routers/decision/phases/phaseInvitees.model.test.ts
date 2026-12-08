@@ -12,6 +12,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
+  listAllPhasePeople,
   loadMemberGrants,
   loadPendingDecisionInvite,
   loadPendingDecisionInvites,
@@ -441,8 +442,9 @@ describe('phase invitees, against a model', () => {
               await Promise.all(
                 PHASES.map(async (_, phaseIndex) => {
                   const { id: phaseId, profileId } = phaseAt(phaseIndex);
-                  const { items } =
-                    await adminCaller.decision.listPhaseInvitees({ phaseId });
+                  const items = await listAllPhasePeople(adminCaller, {
+                    phaseId,
+                  });
                   expect(
                     new Map(
                       items

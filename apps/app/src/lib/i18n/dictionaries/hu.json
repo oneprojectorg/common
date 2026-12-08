@@ -2316,6 +2316,8 @@
       "resendInviteError": "A meghívó nem lett elküldve. Próbálja újra.",
       "inviteeRemovedStatus": "<bdi>{name}</bdi> lekerült a listáról.",
       "inviteesLoadError": "A lista nem töltődött be. Az újrapróbálkozáshoz töltse be újra az oldalt.",
+      "inviteesLoadMore": "További személyek megjelenítése",
+      "inviteesLoadingMore": "További személyek betöltése…",
       "inviteeStatus": {
         "invited": "Meghívva",
         "added": "Hozzáadva",

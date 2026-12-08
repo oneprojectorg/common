@@ -1,5 +1,15 @@
 import { GLOBAL_USER_PUBLIC } from '@op/core';
-import { and, db, eq, exists, inArray, ne, or, sql } from '@op/db/client';
+import {
+  and,
+  db,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  ne,
+  or,
+  sql,
+} from '@op/db/client';
 import {
   accessZones,
   profileUserPermissionsOnAccessZones,
@@ -36,7 +46,23 @@ const phaseMembers = alias(profileUsers, 'phase_members');
  * reads it. Omit `phase` to count the decision's current phase; pass `null` to
  * count none.
  */
-export async function getProfileIdsWithDecisionPermission({
+export async function getProfileIdsWithDecisionPermission(holders: {
+  decisionProfileId: string;
+  permission: number;
+  phase?: AccessPhase | null;
+}): Promise<string[]> {
+  const selectProfileIds = await prepareDecisionPermissionHolders(holders);
+  const rows = await selectProfileIds();
+
+  return rows.map((r) => r.profileId).filter((id): id is string => id != null);
+}
+
+/**
+ * Reads what the holder query depends on, and returns the query unrun, for a
+ * caller that needs the holders as a subquery. Takes what
+ * `getProfileIdsWithDecisionPermission` takes.
+ */
+export async function prepareDecisionPermissionHolders({
   decisionProfileId,
   permission,
   phase,
@@ -44,7 +70,7 @@ export async function getProfileIdsWithDecisionPermission({
   decisionProfileId: string;
   permission: number;
   phase?: AccessPhase | null;
-}): Promise<string[]> {
+}) {
   // A phase counts for the bits `listCurrentPhaseRoles` forwards, no others.
   const phasePermission = permission & PHASE_INVITEE_PERMISSION_MASK;
   const getCountedPhase = async () => {
@@ -151,23 +177,24 @@ export async function getProfileIdsWithDecisionPermission({
 
   // profileUsers (decision membership) → users (personal profileId), kept when
   // a role assignment or a direct permission row grants one of the bits.
-  const rows = await db
-    .selectDistinct({ profileId: users.profileId })
-    .from(profileUsers)
-    .innerJoin(users, eq(profileUsers.authUserId, users.authUserId))
-    .where(
-      and(
-        eq(profileUsers.profileId, decisionProfileId),
-        ne(profileUsers.authUserId, GLOBAL_USER_PUBLIC),
-        isOpenToMembers
-          ? undefined
-          : or(
-              holdsRolePermission,
-              holdsDirectPermission,
-              holdsPhasePermission,
-            ),
-      ),
-    );
-
-  return rows.map((r) => r.profileId).filter((id): id is string => id != null);
+  // A function: awaiting a query runs it.
+  return () =>
+    db
+      .selectDistinct({ profileId: users.profileId })
+      .from(profileUsers)
+      .innerJoin(users, eq(profileUsers.authUserId, users.authUserId))
+      .where(
+        and(
+          eq(profileUsers.profileId, decisionProfileId),
+          ne(profileUsers.authUserId, GLOBAL_USER_PUBLIC),
+          isNotNull(users.profileId),
+          isOpenToMembers
+            ? undefined
+            : or(
+                holdsRolePermission,
+                holdsDirectPermission,
+                holdsPhasePermission,
+              ),
+        ),
+      );
 }

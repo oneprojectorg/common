@@ -33,6 +33,7 @@ import {
   type ReactNode,
   type RefObject,
   Suspense,
+  useDeferredValue,
   useId,
   useMemo,
   useRef,
@@ -195,10 +196,17 @@ function PhaseInviteeListSuspense({
   isInviteOnlySaving: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const { people, invite, copyFrom, isCopying } = usePhaseInvitees(phaseId);
   const [filter, setFilter] = useState<InviteeFilter>('all');
+  // Deferred, so the rows of the last filter stay in place while the next page loads.
+  const listedFilter = useDeferredValue(filter);
+  // A draft has nobody invited or joined yet, so it has nothing to filter by.
+  const { people, counts, pagination, invite, copyFrom, isCopying } =
+    usePhaseInvitees(
+      phaseId,
+      isDraft || listedFilter === 'all' ? undefined : listedFilter,
+    );
   const [dialog, setDialog] = useState<'invite' | 'copy' | null>(null);
-  const isEmpty = people.length === 0;
+  const isEmpty = counts.total === 0;
   const draftSuffix = isDraft ? 'Draft' : '';
   const actionLabel = t(
     isDraft ? 'phaseAddPeopleAction' : 'phaseInvitePeopleAction',
@@ -208,15 +216,11 @@ function PhaseInviteeListSuspense({
       ? [{ id: phase.id, name: phase.name || phase.phaseId }]
       : [],
   );
+  // Best effort: only the loaded pages are known here. The server skips anyone already listed.
   const takenEmails = useMemo(
     () => new Set(people.map((person) => person.email.toLowerCase())),
     [people],
   );
-  // A draft has nobody invited or joined yet, so it has nothing to filter by.
-  const shown =
-    isDraft || filter === 'all'
-      ? people
-      : people.filter((person) => person.status === filter);
 
   return (
     <div className="flex flex-col gap-3">
@@ -253,9 +257,7 @@ function PhaseInviteeListSuspense({
                     !isPressed && 'text-muted-foreground',
                   )}
                 >
-                  {value === 'all'
-                    ? people.length
-                    : people.filter((person) => person.status === value).length}
+                  {value === 'all' ? counts.total : counts[value]}
                 </span>
               </Button>
             );
@@ -281,8 +283,11 @@ function PhaseInviteeListSuspense({
             </EmptyDescription>
           </EmptyHeader>
         ) : (
-          <div className="rounded-lg border bg-background">
-            {shown.length === 0 ? (
+          <div
+            className="rounded-lg border bg-background"
+            aria-busy={filter !== listedFilter}
+          >
+            {people.length === 0 && !pagination.hasNextPage ? (
               <EmptyHeader
                 className="mx-auto gap-1 p-8 text-center"
                 aria-live="polite"
@@ -296,7 +301,7 @@ function PhaseInviteeListSuspense({
               </EmptyHeader>
             ) : (
               <ul className="flex flex-col">
-                {shown.map((person) => (
+                {people.map((person) => (
                   <InviteeRow
                     key={person.email}
                     phaseId={phaseId}
@@ -309,6 +314,26 @@ function PhaseInviteeListSuspense({
                 ))}
               </ul>
             )}
+            {pagination.hasNextPage ? (
+              <div className="flex justify-center border-t p-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={FOCUSABLE_DISABLED_CLASS}
+                  disabled={pagination.isFetchingNextPage}
+                  // Not natively disabled: focus stays here while the page loads.
+                  focusableWhenDisabled
+                  onClick={pagination.fetchNextPage}
+                >
+                  {t('inviteesLoadMore')}
+                </Button>
+                <span aria-live="polite" className="sr-only">
+                  {pagination.isFetchingNextPage
+                    ? t('inviteesLoadingMore')
+                    : null}
+                </span>
+              </div>
+            ) : null}
           </div>
         )}
         {disabled ? null : (
@@ -414,6 +439,7 @@ function InviteeRow({
   const { resend, isResending, remove, isRemoving } = usePhaseInviteeWrites({
     phaseId,
     email: invitee.email,
+    status: invitee.status,
     // The toast shows it and announces it.
     onResent: () => toast.success(t.rich('inviteeResentStatus', { name, bdi })),
     onRemoved: () => {

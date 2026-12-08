@@ -47,8 +47,21 @@ interface CachedDecision {
   };
 }
 
-interface InviteeList {
-  items: PhaseInvitee[];
+interface InviteeListInput {
+  phaseId: string;
+  status?: PhaseInvitee['status'];
+}
+
+interface InviteePages {
+  pages: { items: PhaseInvitee[]; next: string | null }[];
+  pageParams: unknown[];
+}
+
+interface InviteeCounts {
+  phaseId: string;
+  total: number;
+  invited: number;
+  joined: number;
   inviteeCount: number;
 }
 
@@ -88,7 +101,10 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       /** How long a write to the cached list takes to reach its readers, as TanStack's notify scheduler defers it. Null is at once. */
       cacheWriteDelay: number | null;
       listReads: string[];
+      listInputs: InviteeListInput[];
       countReads: string[];
+      /** How many people the server gives per page. */
+      pageSize: number;
       writes: { name: WriteName; input: unknown }[];
       failing: WriteName[];
     } = {
@@ -109,7 +125,9 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       listError: null,
       cacheWriteDelay: null,
       listReads: [],
+      listInputs: [],
       countReads: [],
+      pageSize: 50,
       writes: [],
       failing: [],
     };
@@ -213,13 +231,24 @@ vi.mock('@op/api/client', async () => {
       },
     };
   };
-  const readInvitees = (phaseId: string): InviteeList => {
-    const items = query.invitees[phaseId] ?? [];
+  const readInvitees = ({ phaseId, status }: InviteeListInput) =>
+    (query.invitees[phaseId] ?? []).filter(
+      (person) => !status || person.status === status,
+    );
+  const readCounts = (phaseId: string): InviteeCounts => {
+    const items = readInvitees({ phaseId });
+    const count = (status: PhaseInvitee['status']) =>
+      items.filter((item) => item.status === status).length;
     return {
-      items,
+      phaseId,
+      total: items.length,
+      invited: count('invited'),
+      joined: count('joined'),
       inviteeCount: items.filter((item) => item.source === 'invited').length,
     };
   };
+  // A read again from the server reaches the readers as a cache write does.
+  const invalidate = async () => server.changed();
 
   return {
     isTRPCClientError: (error: unknown) => error instanceof server.ServerError,
@@ -238,14 +267,27 @@ vi.mock('@op/api/client', async () => {
           },
           getPhaseFormSchemas: utils.decision.getPhaseFormSchemas,
           listPhaseInvitees: {
-            setData: (
-              input: { phaseId: string },
-              update: (current: InviteeList) => InviteeList,
+            invalidate,
+            // Every loaded page of one status: whoever the update drops leaves the list.
+            setInfiniteData: (
+              input: InviteeListInput,
+              update: (current: InviteePages) => InviteePages,
             ) => {
               const write = () => {
-                query.invitees[input.phaseId] = update(
-                  readInvitees(input.phaseId),
-                ).items;
+                const before = readInvitees(input);
+                const kept = update({
+                  pages: [{ items: before, next: null }],
+                  pageParams: [null],
+                }).pages.flatMap((page) => page.items);
+                const dropped = before.filter(
+                  (person) => !kept.includes(person),
+                );
+                if (dropped.length === 0) {
+                  return;
+                }
+                query.invitees[input.phaseId] = (
+                  query.invitees[input.phaseId] ?? []
+                ).filter((person) => !dropped.includes(person));
                 server.changed();
               };
               if (query.cacheWriteDelay === null) {
@@ -255,27 +297,10 @@ vi.mock('@op/api/client', async () => {
               }
             },
           },
+          // The counts here are always those of the list, so a write to them changes nothing.
+          getPhaseInviteeCounts: { invalidate, setData: () => {} },
         },
       }),
-      useSuspenseQueries: (
-        build: (queries: {
-          decision: {
-            listPhaseInvitees: (input: { phaseId: string }) => InviteeList;
-          };
-        }) => InviteeList[],
-      ) => {
-        useServerData();
-        return [
-          build({
-            decision: {
-              listPhaseInvitees: ({ phaseId }) => {
-                query.countReads.push(phaseId);
-                return readInvitees(phaseId);
-              },
-            },
-          }),
-        ];
-      },
       profile: {
         search: {
           useQuery: () => ({
@@ -391,20 +416,53 @@ vi.mock('@op/api/client', async () => {
           }),
         },
         listPhaseInvitees: {
-          useSuspenseQuery: ({ phaseId }: { phaseId: string }) => {
+          useSuspenseInfiniteQuery: (input: InviteeListInput) => {
             useServerData();
-            query.listReads.push(phaseId);
+            // How many pages each status has loaded.
+            const [loaded, setLoaded] = useState<Record<string, number>>({});
+            const key = input.status ?? 'all';
+            query.listReads.push(input.phaseId);
+            query.listInputs.push(input);
             if (query.listError) {
               throw query.listError;
             }
-            return [readInvitees(phaseId)];
+            const matching = readInvitees(input);
+            const shown = (loaded[key] ?? 1) * query.pageSize;
+            const hasNextPage = matching.length > shown;
+            return [
+              {
+                pages: [
+                  {
+                    items: matching.slice(0, shown),
+                    next: hasNextPage ? 'next' : null,
+                  },
+                ],
+                pageParams: [null],
+              },
+              {
+                hasNextPage,
+                isFetchingNextPage: false,
+                fetchNextPage: async () =>
+                  setLoaded((current) => ({
+                    ...current,
+                    [key]: (current[key] ?? 1) + 1,
+                  })),
+              },
+            ];
+          },
+        },
+        getPhaseInviteeCounts: {
+          useSuspenseQuery: ({ phaseIds }: { phaseIds: string[] }) => {
+            useServerData();
+            query.countReads.push(...phaseIds);
+            if (query.listError) {
+              throw query.listError;
+            }
+            return [{ items: phaseIds.map(readCounts) }];
           },
         },
         addPhaseInvitee: {
-          useMutation: (hook: {
-            onSuccess: (added: PhaseInvitee) => void;
-            onError: (error: Error) => void;
-          }) => ({
+          useMutation: (hook: { onError: (error: Error) => void }) => ({
             mutateAsync: (input: { phaseId: string; email: string }) =>
               new Promise<PhaseInvitee>((resolve, reject) =>
                 server.receive('add', input, () => {
@@ -423,7 +481,19 @@ vi.mock('@op/api/client', async () => {
                     source: 'invited',
                     at: new Date().toISOString(),
                   };
-                  hook.onSuccess(added);
+                  // The page writes nothing here: it reads the list again.
+                  const current = query.invitees[input.phaseId] ?? [];
+                  if (!current.some((person) => person.email === email)) {
+                    query.invitees[input.phaseId] = [
+                      ...current.filter(
+                        (person) => person.source === 'invited',
+                      ),
+                      added,
+                      ...current.filter(
+                        (person) => person.source !== 'invited',
+                      ),
+                    ];
+                  }
                   resolve(added);
                 }),
               ),
@@ -442,7 +512,10 @@ vi.mock('@op/api/client', async () => {
           }) => useRowWrite('remove', hook),
         },
         copyPhaseInvitees: {
-          useMutation: (hook: { onError: (error: Error) => void }) => {
+          useMutation: (hook: {
+            onSuccess: () => void;
+            onError: (error: Error) => void;
+          }) => {
             const [isPending, setPending] = useState(false);
 
             return {
@@ -461,13 +534,13 @@ vi.mock('@op/api/client', async () => {
                     hook.onError(error);
                     return;
                   }
-                  const current = readInvitees(input.phaseId).items;
+                  const current = readInvitees({ phaseId: input.phaseId });
                   const listed = current.filter(
                     (person) => person.source === 'invited',
                   );
-                  const missing = readInvitees(
-                    input.sourcePhaseId,
-                  ).items.filter(
+                  const missing = readInvitees({
+                    phaseId: input.sourcePhaseId,
+                  }).filter(
                     (person) =>
                       person.source === 'invited' &&
                       !listed.some((invitee) => invitee.email === person.email),
@@ -485,6 +558,7 @@ vi.mock('@op/api/client', async () => {
                     ),
                   ];
                   server.changed();
+                  hook.onSuccess();
                   callbacks.onSuccess({ addedCount: missing.length });
                 });
               },
@@ -552,7 +626,9 @@ afterEach(() => {
   query.listError = null;
   query.cacheWriteDelay = null;
   query.listReads = [];
+  query.listInputs = [];
   query.countReads = [];
+  query.pageSize = 50;
   query.writes = [];
   query.failing = [];
   server.unanswered = [];
@@ -3103,6 +3179,102 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getByRole('button', { name: 'Invite people' })).toBeTruthy();
   });
 
+  it('asks the server for the people of the status picked', () => {
+    seedInvitees('row-vote');
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(query.listInputs.at(-1)).toEqual({ phaseId: 'row-vote' });
+    fireEvent.click(screen.getByRole('button', { name: 'Joined 2' }));
+
+    expect(query.listInputs.at(-1)).toEqual({
+      phaseId: 'row-vote',
+      status: 'joined',
+    });
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('loads the next page on request and counts everyone before it has', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+    openPeople('Voters');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'All 3' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Invited 1' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show more people' }));
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(
+      screen.queryByRole('button', { name: 'Show more people' }),
+    ).toBeNull();
+  });
+
+  it('pages each status on its own', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 1;
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    fireEvent.click(screen.getByRole('button', { name: 'Show more people' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Joined 2' }));
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(
+      screen.getByRole('button', { name: 'Show more people' }),
+    ).toBeTruthy();
+  });
+
+  it('removes someone from a loaded page and counts one fewer', async () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    fireEvent.click(screen.getByRole('button', { name: 'Show more people' }));
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions for grace@example.org' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    await settleWrites();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('list').textContent).not.toContain('grace');
+    expect(screen.getByRole('button', { name: 'All 2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Joined 1' })).toBeTruthy();
+    expect(within(peopleTab('Voters')).getByText('2 people')).toBeTruthy();
+  });
+
+  it('shows people beyond the first page as present, not as an empty list', () => {
+    query.invitees['row-vote'] = [invitee('ada@example.org', 'joined')];
+    query.pageSize = 0;
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(screen.queryByText('No voters added yet')).toBeNull();
+    expect(screen.queryByText('No one here yet')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Show more people' }),
+    ).toBeTruthy();
+  });
+
   it('has no filters on a draft, and none without people', () => {
     seedInvitees('row-vote');
     query.phases = [inviteOnlyVote];
@@ -3645,7 +3817,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    expect(query.countReads).toEqual([]);
+    expect(query.countReads).not.toContain('row-review');
     fireEvent.click(
       screen.getByRole('button', { name: 'Copy from another phase' }),
     );

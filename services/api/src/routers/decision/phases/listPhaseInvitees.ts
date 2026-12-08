@@ -1,22 +1,21 @@
 import { Channels, listPhaseInvitees } from '@op/common';
-import { list, phaseInviteesInputSchema } from '@op/common/client';
-import { z } from 'zod';
+import { listPhaseInviteesInputSchema, paginated } from '@op/common/client';
 
 import { phaseInviteeEncoder } from '../../../encoders/phaseInvitees';
 import { authenticatedConfirmedProcedure, router } from '../../../trpcFactory';
 
 export const listPhaseInviteesRouter = router({
   listPhaseInvitees: authenticatedConfirmedProcedure()
-    .input(phaseInviteesInputSchema)
-    .output(list(phaseInviteeEncoder).extend({ inviteeCount: z.number() }))
+    .input(listPhaseInviteesInputSchema)
+    .output(paginated(phaseInviteeEncoder))
     .query(async ({ ctx, input }) => {
       const {
         items,
-        inviteeCount,
+        next,
         phaseProfileId,
         decisionProfileId,
         processInstanceId,
-      } = await listPhaseInvitees({ user: ctx.user, phaseId: input.phaseId });
+      } = await listPhaseInvitees({ user: ctx.user, ...input });
 
       // Accepting the decision invite turns `invited` into `joined`, and the
       // rules of the phase decide who is a participant.
@@ -26,6 +25,6 @@ export const listPhaseInviteesRouter = router({
         Channels.decisionInstance(processInstanceId),
       ]);
 
-      return { items, inviteeCount };
+      return { items, next };
     }),
 });
