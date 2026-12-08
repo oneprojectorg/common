@@ -107,8 +107,8 @@ function EditableText({
   // The pencil's slot is mirrored at the start when centred and kept empty while editing, so the text never moves.
   const boxClassName = cn(
     'relative -mx-2 flex w-fit max-w-full gap-1 rounded-lg py-1',
-    isCentered && !disabled ? 'ps-9' : 'ps-2',
-    isEditing ? 'pe-9' : 'pe-2',
+    isCentered && !disabled ? 'ps-8' : 'ps-2',
+    isEditing ? 'pe-8' : 'pe-2',
     wrap ? 'items-start' : 'items-center',
     isEditing && 'flex-col items-stretch',
     wrap && isEditing && 'w-full',
