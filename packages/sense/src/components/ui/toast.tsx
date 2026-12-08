@@ -170,7 +170,7 @@ function ToastClose({
       )}
       {...props}
     >
-      {children ?? <LuX className="size-5" aria-hidden="true" />}
+      {children ?? <LuX className="size-4" aria-hidden="true" />}
     </ToastPrimitive.Close>
   );
 }
@@ -200,7 +200,7 @@ function ToastIcon({ type }: { type: string | undefined }) {
   return (
     <span
       data-slot="toast-icon"
-      className="flex size-5 shrink-0 items-center [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-5"
+      className="flex size-4 shrink-0 items-center [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-5"
     >
       {icon}
     </span>
