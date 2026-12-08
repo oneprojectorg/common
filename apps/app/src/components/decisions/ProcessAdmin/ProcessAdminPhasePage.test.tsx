@@ -2627,13 +2627,17 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [review, vote, results];
       renderPage(phaseSlug);
 
-      const button = screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Delete this phase',
-      });
-      expect(button.matches('[aria-disabled="true"]')).toBe(reason !== null);
-      expect(button.getAttribute('aria-describedby')).toBe(
-        reason === null ? null : screen.getByText(reason).id,
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Delete this phase' }),
       );
+
+      const dialog = within(screen.getByRole('alertdialog'));
+      expect(
+        dialog.queryByRole('button', { name: 'Delete phase' }) === null,
+      ).toBe(reason !== null);
+      if (reason !== null) {
+        expect(dialog.getByText(reason)).toBeTruthy();
+      }
     },
   );
 
@@ -2676,16 +2680,11 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('a1b2c3d4');
 
-    expect(
-      screen
-        .getByRole('button', { name: 'Delete this phase' })
-        .matches('[aria-disabled="true"]'),
-    ).toBe(true);
-    expect(
-      screen.getByText(
-        'Participants submit proposals in this phase, and \u2068Refine\u2069 develops them. Delete that phase first.',
-      ),
-    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this phase' }));
+
+    expect(screen.getByRole('alertdialog').textContent).toContain(
+      'Participants submit proposals in this phase, and Refine develops them. Delete that phase first.',
+    );
   });
 });
 

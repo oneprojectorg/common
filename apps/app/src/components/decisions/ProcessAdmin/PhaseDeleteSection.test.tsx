@@ -10,6 +10,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
@@ -210,14 +211,14 @@ describe('PhaseDeleteSection', () => {
     expect(screen.getByRole('alertdialog')).toBeTruthy();
   });
 
-  it('waits for a phase save to finish', () => {
+  it('waits for a phase save to finish before deleting', () => {
     renderSection({ disabled: true });
+    openDialog();
 
     expect(
-      screen
-        .getByRole('button', { name: 'Delete this phase' })
-        .getAttribute('aria-disabled'),
-    ).toBe('true');
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Delete phase' })
+        .disabled,
+    ).toBe(true);
   });
 
   it('says why in the open dialog when the phase becomes blocked', () => {
@@ -225,40 +226,48 @@ describe('PhaseDeleteSection', () => {
     openDialog();
     rerender(section({ block: { reason: 'started' } }));
 
-    const reason = within(screen.getByRole('alertdialog')).getByText(
-      STARTED_MESSAGE,
-    );
-    expect(reason.closest('[aria-live="polite"]')).not.toBeNull();
+    const dialog = within(screen.getByRole('alertdialog'));
+    expect(dialog.getByText("This phase can't be deleted")).toBeTruthy();
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Delete phase' })
-        .disabled,
-    ).toBe(true);
+      dialog.getByText(STARTED_MESSAGE).closest('[aria-live="polite"]'),
+    ).not.toBeNull();
+    expect(dialog.queryByRole('button', { name: 'Delete phase' })).toBeNull();
+    expect(dialog.getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 
-  it('announces a block that arrives while the dialog is closed', () => {
-    const { rerender } = renderSection();
-    const region = screen.getByRole('button', {
-      name: 'Delete this phase',
-    }).nextElementSibling;
-    expect(region?.getAttribute('aria-live')).toBe('polite');
+  it('explains a blocked delete and returns to the Delete button', async () => {
+    renderSection({ block: { reason: 'started' } });
+    const button = screen.getByRole('button', { name: 'Delete this phase' });
+    expect(button.getAttribute('aria-disabled')).toBeNull();
+    expect(button.getAttribute('aria-describedby')).toBeNull();
 
-    rerender(section({ block: { reason: 'started' } }));
+    button.focus();
+    openDialog();
+    const dialog = within(screen.getByRole('alertdialog'));
+    expect(dialog.getByText(STARTED_MESSAGE)).toBeTruthy();
+    expect(dialog.queryByRole('button', { name: 'Delete phase' })).toBeNull();
 
-    expect(region?.textContent).toBe(STARTED_MESSAGE);
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(button));
+    expect(mutation.calls).toHaveLength(0);
   });
 
-  it.each<[string[], string]>([
+  it.each<[string[], string, string[]]>([
     [
       ['Refine'],
-      'Participants submit proposals in this phase, and \u2068Refine\u2069 develops them. Delete that phase first.',
+      'Participants submit proposals in this phase, and Refine develops them. Delete that phase first.',
+      ['Refine'],
     ],
     [
       ['Refine', ''],
-      'Participants submit proposals in this phase, and \u2068Refine\u2069 and \u2068Untitled phase\u2069 develop them. Delete those phases first.',
+      'Participants submit proposals in this phase, and Refine and Untitled phase develop them. Delete those phases first.',
+      ['Refine', 'Untitled phase'],
     ],
   ])(
     'names the phases that would lose their proposals: %j',
-    (names, message) => {
+    (names, message, bold) => {
       renderSection({
         block: {
           reason: 'developSource',
@@ -270,8 +279,16 @@ describe('PhaseDeleteSection', () => {
           })),
         },
       });
+      openDialog();
 
-      expect(screen.getByText(message)).toBeTruthy();
+      const dialog = screen.getByRole('alertdialog');
+      expect(dialog.textContent).toContain(message);
+      expect(
+        Array.from(
+          dialog.querySelectorAll('strong bdi'),
+          (name) => name.textContent,
+        ),
+      ).toEqual(bold);
     },
   );
 
@@ -283,13 +300,11 @@ describe('PhaseDeleteSection', () => {
     ['finished', "The process has ended, so its phases can't be deleted."],
   ])('says why a %s phase cannot be deleted', (reason, message) => {
     renderSection({ block: { reason } });
+    expect(screen.queryByText(message)).toBeNull();
+    openDialog();
 
-    const button = screen.getByRole('button', { name: 'Delete this phase' });
-    expect(button.getAttribute('aria-disabled')).toBe('true');
-    button.focus();
-    expect(document.activeElement).toBe(button);
-    expect(button.getAttribute('aria-describedby')).toBe(
-      screen.getByText(message).id,
-    );
+    const dialog = within(screen.getByRole('alertdialog'));
+    expect(dialog.getByText(message)).toBeTruthy();
+    expect(dialog.queryByRole('button', { name: 'Delete phase' })).toBeNull();
   });
 });
