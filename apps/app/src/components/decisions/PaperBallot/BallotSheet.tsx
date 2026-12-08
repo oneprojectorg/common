@@ -22,6 +22,7 @@ import {
   BALLOT_SHEET_QR_CODE,
   BALLOT_SHEET_REGISTRATION_MARK,
   BALLOT_SHEET_TABLE,
+  getBallotSheetColumnWidths,
 } from './ballotSheetGeometry';
 
 export interface BallotSheetContent {
@@ -328,10 +329,11 @@ const TABLE_STYLE: CSSProperties = {
   width: BALLOT_SHEET_CONTENT.width,
 };
 
-const COST_TO_RANK_COLUMN =
-  BALLOT_SHEET_TABLE.costToFirstCircle - BALLOT_SHEET_TABLE.rankColumnPitch / 2;
+const COLUMN_WIDTHS = getBallotSheetColumnWidths();
 
-const COST_STYLE: CSSProperties = { paddingInlineEnd: COST_TO_RANK_COLUMN };
+const COST_STYLE: CSSProperties = {
+  paddingInlineEnd: COLUMN_WIDTHS.costPaddingEnd,
+};
 
 const FOOTER_STYLE: CSSProperties = {
   top: BALLOT_SHEET_FOOTER.ruleTop,
@@ -352,10 +354,10 @@ const getRowStyle = (
   rankCount: number,
 ): { header: CSSProperties; row: CSSProperties } => {
   const gridTemplateColumns = [
-    `${BALLOT_SHEET_TABLE.titleInlineStart - BALLOT_SHEET_TABLE.numberInlineStart}px`,
+    `${COLUMN_WIDTHS.number}px`,
     'minmax(0, 1fr)',
-    `${BALLOT_SHEET_TABLE.costWidth + COST_TO_RANK_COLUMN}px`,
-    `repeat(${rankCount}, ${BALLOT_SHEET_TABLE.rankColumnPitch}px)`,
+    `${COLUMN_WIDTHS.cost}px`,
+    `repeat(${rankCount}, ${COLUMN_WIDTHS.rank}px)`,
   ].join(' ');
 
   return {
