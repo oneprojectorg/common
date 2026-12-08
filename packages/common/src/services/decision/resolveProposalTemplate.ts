@@ -1,4 +1,4 @@
-import { db } from '@op/db/client';
+import { type DbClient, db } from '@op/db/client';
 import type { ProcessInstance, Proposal } from '@op/db/schema';
 
 import { NotFoundError, ValidationError } from '../../utils';
@@ -122,10 +122,11 @@ export async function resolveProposalTemplates({
 
 export async function getFormSchemaTemplates(
   formSchemaIds: readonly string[],
+  client: DbClient = db,
 ): Promise<ReadonlyMap<string, ProposalTemplateSchema>> {
   const rows =
     formSchemaIds.length > 0
-      ? await db.query.formSchemas.findMany({
+      ? await client.query.formSchemas.findMany({
           where: { id: { in: [...formSchemaIds] } },
           columns: { id: true, schema: true },
         })

@@ -1,3 +1,5 @@
+import type { DbClient } from '@op/db/client';
+
 import { ValidationError } from '../../utils';
 import { resolveVoterBudgetUnit } from './resolveVoterBudgetUnit';
 import type { DecisionInstanceData } from './schemas/instanceData';
@@ -13,11 +15,9 @@ export async function assertVoterCostField(
   instance: VoterBudgetInstance,
 ): Promise<void> {
   await Promise.all(
-    instance.instanceData.phases
-      .filter((phase) => getVoterBudget(phase) !== undefined)
-      .map((phase) =>
-        assertPhaseVoterCostField({ ...instance, phaseId: phase.phaseId }),
-      ),
+    instance.instanceData.phases.map((phase) =>
+      assertPhaseVoterCostField({ ...instance, phaseId: phase.phaseId }),
+    ),
   );
 }
 
@@ -25,7 +25,8 @@ export async function assertPhaseVoterCostField({
   instanceData,
   processId,
   phaseId,
-}: VoterBudgetInstance & { phaseId: string }): Promise<void> {
+  db,
+}: VoterBudgetInstance & { phaseId: string; db?: DbClient }): Promise<void> {
   const phase = instanceData.phases.find(
     (candidate) => candidate.phaseId === phaseId,
   );
@@ -38,6 +39,7 @@ export async function assertPhaseVoterCostField({
     instance: { instanceData, processId, phases: instanceData.phases },
     phaseId,
     voterCostField,
+    db,
   });
 
   if (!unit) {
