@@ -26,15 +26,6 @@ export const formatSmsLanguageMenu = (): string =>
     ...SMS_LANGUAGE_MENU.map(formatOption),
   ].join('\n');
 
-export const formatSmsWelcomeLanguageLine = (): string => {
-  const nonEnglishOptions = SMS_LANGUAGE_MENU.filter(
-    (option) => option.locale !== 'en',
-  )
-    .map(formatOption)
-    .join(', ');
-  return `Other languages, reply with the number: ${nonEnglishOptions}`;
-};
-
 const CONFIRMATIONS: Record<SupportedLocale, string> = {
   en: 'Language set: English',
   es: 'Idioma configurado: Español',
