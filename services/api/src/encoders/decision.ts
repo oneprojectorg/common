@@ -6,6 +6,7 @@ import {
   PROPOSAL_TITLE_MAX_LENGTH,
   RESULTS_DISPLAYS,
   REVIEWS_POLICIES,
+  REVIEWS_SCOPES,
   checkpointVersionSchema,
   developPlaceholderSchema,
   getPhaseFormSchemasInputSchema,
@@ -21,6 +22,7 @@ import {
 import type { JSONContent, PhaseSettingsSchema } from '@op/common/client';
 import type {
   PhaseRules as CommonPhaseRules,
+  PhaseRulesPatch as CommonPhaseRulesPatch,
   ProposalTemplateSchema,
   SelectionPipeline,
 } from '@op/common/src/services/decision';
@@ -117,6 +119,59 @@ const phaseRulesEncoder = z.object({
     .object({ display: z.enum(RESULTS_DISPLAYS).optional() })
     .optional(),
 }) satisfies z.ZodType<CommonPhaseRules>;
+
+const removable = <Schema extends z.ZodType>(schema: Schema) =>
+  schema.nullable().optional();
+
+/** Rule changes: a rule left out stays as stored and `null` removes it. */
+const phaseRulesPatchEncoder = z.object({
+  proposals: removable(
+    z.object({
+      submit: removable(z.boolean()),
+      edit: removable(z.boolean()),
+      review: removable(z.boolean()),
+      develop: removable(z.boolean()),
+      defaults: removable(z.object({ hidden: removable(z.boolean()) })),
+    }),
+  ),
+  voting: removable(
+    z.object({
+      submit: removable(z.boolean()),
+      edit: removable(z.boolean()),
+      maxVotesPerMember: removable(z.number().int().positive()),
+      voterBudget: removable(z.number().finite().positive()),
+      voterCostField: removable(z.string().trim().min(1)),
+      ranked: removable(z.boolean()),
+      enrolment: removable(
+        z.object({
+          attestation: z.string().trim().min(1),
+          boundary: z.boolean().optional(),
+        }),
+      ),
+    }),
+  ),
+  comments: removable(z.object({ submit: removable(z.boolean()) })),
+  advancement: removable(
+    z.object({
+      method: removable(z.enum(['date', 'manual'])),
+      endDate: removable(z.string()),
+      needsApproval: removable(z.boolean()),
+    }),
+  ),
+  reviews: removable(
+    z.object({
+      submit: removable(z.boolean()),
+      scope: removable(z.enum(REVIEWS_SCOPES)),
+      policy: removable(z.enum(REVIEWS_POLICIES)),
+      allowRevisions: removable(z.boolean()),
+      anonymousFeedback: removable(z.boolean()),
+      openReviews: removable(z.boolean()),
+    }),
+  ),
+  results: removable(
+    z.object({ display: removable(z.enum(RESULTS_DISPLAYS)) }),
+  ),
+}) satisfies z.ZodType<CommonPhaseRulesPatch>;
 
 /** Selection pipeline block encoder */
 const selectionPipelineBlockEncoder = z.object({
@@ -668,6 +723,7 @@ export const phaseDataInputEncoder = instancePhaseDataInputEncoder
 
 export const updatePhaseDataInputEncoder = phaseDataInputEncoder.extend({
   formSchemas: z.array(phaseFormSchemaInputSchema).optional(),
+  rulesPatch: phaseRulesPatchEncoder.optional(),
 });
 
 // A new phase has nothing to clear, so `null` is dropped here.
@@ -937,6 +993,7 @@ export type DecisionProfileList = z.infer<
   typeof decisionProfileWithSchemaListEncoder
 >;
 export type PhaseRules = z.infer<typeof phaseRulesEncoder>;
+export type PhaseRulesPatch = z.infer<typeof phaseRulesPatchEncoder>;
 export type PhaseDefinition = z.infer<typeof phaseDefinitionEncoder>;
 export type InstancePhaseData = z.infer<typeof instancePhaseDataEncoder>;
 export type DecisionPhase = z.infer<typeof phaseEncoder>;

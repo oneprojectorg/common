@@ -64,6 +64,27 @@ export interface PhaseRules {
   };
 }
 
+type RulePatch<Section> = { [Key in keyof Section]?: Section[Key] | null };
+
+type ProposalRules = NonNullable<PhaseRules['proposals']>;
+
+/**
+ * Changes to a phase's stored rules: a rule left out stays as stored and `null` removes it.
+ * `voting.enrolment` is one rule, set or removed whole.
+ */
+export interface PhaseRulesPatch {
+  proposals?:
+    | (RulePatch<Omit<ProposalRules, 'defaults'>> & {
+        defaults?: RulePatch<NonNullable<ProposalRules['defaults']>> | null;
+      })
+    | null;
+  voting?: RulePatch<NonNullable<PhaseRules['voting']>> | null;
+  comments?: RulePatch<NonNullable<PhaseRules['comments']>> | null;
+  advancement?: RulePatch<NonNullable<PhaseRules['advancement']>> | null;
+  reviews?: RulePatch<PhaseReviewSettings> | null;
+  results?: RulePatch<NonNullable<PhaseRules['results']>> | null;
+}
+
 /** How a results phase shows what was selected: the titles alone, or the full entries. */
 export const RESULTS_DISPLAYS = ['titles', 'full'] as const;
 
