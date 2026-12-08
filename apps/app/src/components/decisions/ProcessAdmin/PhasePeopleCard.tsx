@@ -23,10 +23,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
+import { EmptyDescription, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
 import { ProfileItem } from '@op/sense/ProfileItem';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { toast } from '@op/sense/Toast';
+import { cn } from '@op/sense/lib/utils';
 import {
   type ReactNode,
   type RefObject,
@@ -39,6 +41,7 @@ import {
 import { flushSync } from 'react-dom';
 import {
   LuEllipsisVertical,
+  LuInfo,
   LuLink,
   LuUserPlus,
   LuUsers,
@@ -48,7 +51,6 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 
-import { AdminEmptyState } from './AdminEmptyState';
 import {
   FOCUSABLE_DISABLED_CLASS,
   PhaseCopyInviteesDialog,
@@ -58,7 +60,6 @@ import type { AdminPhaseKind } from './adminPhaseKind';
 import {
   type PhaseInviteOnlyState,
   isOnInviteList,
-  usePhaseInviteeList,
   usePhaseInviteeWrites,
   usePhaseInvitees,
 } from './usePhaseInvitees';
@@ -138,6 +139,8 @@ export function PhasePeopleCard({
                   phaseId={phaseRowId}
                   isDraft={isDraft}
                   disabled={disabled}
+                  otherPhases={otherPhases}
+                  isInviteOnlySaving={inviteOnly.isSaving}
                   inviteButtonRef={inviteButtonRef}
                   onStatus={announce}
                 />
@@ -166,21 +169,6 @@ export function PhasePeopleCard({
             </Alert>
           )}
         </div>
-        {phaseRowId && !disabled ? (
-          // The list above reports a load failure; without the list there is nothing to add to.
-          <APIErrorBoundary fallbacks={{ default: () => null }}>
-            <Suspense fallback={null}>
-              <PhaseInviteeActionsSuspense
-                phaseId={phaseRowId}
-                isDraft={isDraft}
-                otherPhases={otherPhases}
-                isInviteOnlySaving={inviteOnly.isSaving}
-                inviteButtonRef={inviteButtonRef}
-                onStatus={announce}
-              />
-            </Suspense>
-          </APIErrorBoundary>
-        ) : null}
         <p aria-live="polite" className="sr-only">
           {status ? <span key={status.id}>{status.content}</span> : null}
         </p>
@@ -193,54 +181,22 @@ function PhaseInviteeListSuspense({
   phaseId,
   isDraft,
   disabled,
-  inviteButtonRef,
-  onStatus,
-}: InviteeListProps & { disabled: boolean }) {
-  const t = useTranslations('decisions.processAdmin');
-  const people = usePhaseInviteeList(phaseId);
-  const draftSuffix = isDraft ? 'Draft' : '';
-
-  if (people.length === 0) {
-    return (
-      <AdminEmptyState
-        title={t(`phaseNoInvitees${draftSuffix}`)}
-        description={t(`phaseNoInvitees${draftSuffix}Description`)}
-      />
-    );
-  }
-
-  return (
-    <ul className="flex flex-col divide-y divide-border">
-      {people.map((person) => (
-        <InviteeRow
-          key={person.email}
-          phaseId={phaseId}
-          isDraft={isDraft}
-          invitee={person}
-          disabled={disabled}
-          inviteButtonRef={inviteButtonRef}
-          onStatus={onStatus}
-        />
-      ))}
-    </ul>
-  );
-}
-
-function PhaseInviteeActionsSuspense({
-  phaseId,
-  isDraft,
   otherPhases,
   isInviteOnlySaving,
   inviteButtonRef,
   onStatus,
 }: InviteeListProps & {
+  disabled: boolean;
   otherPhases: DecisionPhase[];
   /** The invite-only switch is not confirmed yet, so nobody is added until it is. */
   isInviteOnlySaving: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const { people, invite, copyFrom, isCopying } = usePhaseInvitees(phaseId);
+  const [filter, setFilter] = useState<InviteeFilter>('all');
   const [dialog, setDialog] = useState<'invite' | 'copy' | null>(null);
+  const isEmpty = people.length === 0;
+  const draftSuffix = isDraft ? 'Draft' : '';
   const actionLabel = t(
     isDraft ? 'phaseAddPeopleAction' : 'phaseInvitePeopleAction',
   );
@@ -253,65 +209,178 @@ function PhaseInviteeActionsSuspense({
     () => new Set(people.map((person) => person.email.toLowerCase())),
     [people],
   );
+  // A draft has nobody invited or joined yet, so it has nothing to filter by.
+  const shown =
+    isDraft || filter === 'all'
+      ? people
+      : people.filter((person) => person.status === filter);
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Button
-        ref={inviteButtonRef}
-        variant="outline"
-        className={FOCUSABLE_DISABLED_CLASS}
-        disabled={isInviteOnlySaving}
-        // Not natively disabled: a removal that ends during the save moves focus here.
-        focusableWhenDisabled
-        onClick={() => setDialog('invite')}
-      >
-        <LuUserPlus className="size-4" aria-hidden />
-        {actionLabel}
-      </Button>
-      {sources.length > 0 ? (
-        <Button
-          variant="link"
-          className={FOCUSABLE_DISABLED_CLASS}
-          disabled={isInviteOnlySaving}
-          focusableWhenDisabled
-          onClick={() => setDialog('copy')}
-        >
-          <LuUsers className="size-4" aria-hidden />
-          {t('phaseCopyInviteesAction')}
-        </Button>
+    <div className="flex flex-col gap-3">
+      {isDraft && !isEmpty ? (
+        <Alert variant="info" role="note" className="max-w-2xl">
+          <LuInfo aria-hidden />
+          <AlertTitle>{t('phaseInvitesSendAtLaunchTitle')}</AlertTitle>
+          <AlertDescription>
+            {t('phaseInvitesSendAtLaunchDescription')}
+          </AlertDescription>
+        </Alert>
       ) : null}
-      <PhaseInviteDialog
-        open={dialog === 'invite'}
-        onOpenChange={(open) => setDialog(open ? 'invite' : null)}
-        title={actionLabel}
-        takenEmails={takenEmails}
-        onInvite={invite}
-      />
-      <PhaseCopyInviteesDialog
-        open={dialog === 'copy'}
-        onOpenChange={(open) => setDialog(open ? 'copy' : null)}
-        sources={sources}
-        isCopying={isCopying}
-        onCopy={(source) =>
-          copyFrom({
-            sourcePhaseId: source.id,
-            onSuccess: ({ addedCount }) => {
-              // The admin may have closed this dialog and opened the other one since.
-              setDialog((current) => (current === 'copy' ? null : current));
-              onStatus(
-                t.rich('inviteesCopiedStatus', {
-                  count: addedCount,
-                  phaseName: source.name,
-                  bdi,
-                }),
-              );
-            },
-          })
-        }
-      />
+      {isDraft || isEmpty ? null : (
+        <div
+          role="group"
+          aria-label={t('inviteeFilterLabel')}
+          className="flex flex-wrap items-center gap-2"
+        >
+          {INVITEE_FILTERS.map((value) => {
+            const isPressed = filter === value;
+            return (
+              <Button
+                key={value}
+                variant={isPressed ? 'default' : 'outline'}
+                size="sm"
+                aria-pressed={isPressed}
+                className="rounded-full"
+                onClick={() => setFilter(value)}
+              >
+                {t(`inviteeFilter.${value}`)}{' '}
+                <span
+                  className={cn(
+                    'ms-1.5',
+                    !isPressed && 'text-muted-foreground',
+                  )}
+                >
+                  {value === 'all'
+                    ? people.length
+                    : people.filter((person) => person.status === value).length}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+      )}
+      {/* The same element with or without people, so the invite button keeps the focus a removal gave it. */}
+      <div
+        className={cn(
+          'flex flex-col',
+          isEmpty
+            ? 'max-w-2xl items-center gap-4 rounded-lg border bg-background p-10 text-center'
+            : 'gap-3',
+        )}
+      >
+        {isEmpty ? (
+          <EmptyHeader className="gap-1">
+            <EmptyTitle className="font-sans text-base font-strong">
+              {t(`phaseNoInvitees${draftSuffix}`)}
+            </EmptyTitle>
+            <EmptyDescription>
+              {t(`phaseNoInvitees${draftSuffix}Description`)}
+            </EmptyDescription>
+          </EmptyHeader>
+        ) : (
+          <div className="rounded-lg border bg-background">
+            {shown.length === 0 ? (
+              <EmptyHeader
+                className="mx-auto gap-1 p-8 text-center"
+                aria-live="polite"
+              >
+                <EmptyTitle className="font-sans text-base font-strong">
+                  {t('phaseNoInviteesMatch')}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {t('phaseNoInviteesMatchDescription')}
+                </EmptyDescription>
+              </EmptyHeader>
+            ) : (
+              <ul className="flex flex-col">
+                {shown.map((person) => (
+                  <InviteeRow
+                    key={person.email}
+                    phaseId={phaseId}
+                    isDraft={isDraft}
+                    invitee={person}
+                    disabled={disabled}
+                    inviteButtonRef={inviteButtonRef}
+                    onStatus={onStatus}
+                  />
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        {disabled ? null : (
+          <div
+            className={cn(
+              'flex items-center gap-3',
+              isEmpty ? 'flex-col' : 'flex-wrap',
+            )}
+          >
+            <Button
+              ref={inviteButtonRef}
+              variant={isEmpty ? 'default' : 'outline'}
+              className={FOCUSABLE_DISABLED_CLASS}
+              disabled={isInviteOnlySaving}
+              // Not natively disabled: a removal that ends during the save moves focus here.
+              focusableWhenDisabled
+              onClick={() => setDialog('invite')}
+            >
+              <LuUserPlus className="size-4" aria-hidden />
+              {actionLabel}
+            </Button>
+            {sources.length > 0 ? (
+              <Button
+                variant="link"
+                className={FOCUSABLE_DISABLED_CLASS}
+                disabled={isInviteOnlySaving}
+                focusableWhenDisabled
+                onClick={() => setDialog('copy')}
+              >
+                <LuUsers className="size-4" aria-hidden />
+                {t('phaseCopyInviteesAction')}
+              </Button>
+            ) : null}
+            <PhaseInviteDialog
+              open={dialog === 'invite'}
+              onOpenChange={(open) => setDialog(open ? 'invite' : null)}
+              title={actionLabel}
+              isDraft={isDraft}
+              takenEmails={takenEmails}
+              onInvite={invite}
+            />
+            <PhaseCopyInviteesDialog
+              open={dialog === 'copy'}
+              onOpenChange={(open) => setDialog(open ? 'copy' : null)}
+              sources={sources}
+              isCopying={isCopying}
+              onCopy={(source) =>
+                copyFrom({
+                  sourcePhaseId: source.id,
+                  onSuccess: ({ addedCount }) => {
+                    // The admin may have closed this dialog and opened the other one since.
+                    setDialog((current) =>
+                      current === 'copy' ? null : current,
+                    );
+                    onStatus(
+                      t.rich('inviteesCopiedStatus', {
+                        count: addedCount,
+                        phaseName: source.name,
+                        bdi,
+                      }),
+                    );
+                  },
+                })
+              }
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
+
+type InviteeFilter = (typeof INVITEE_FILTERS)[number];
+
+const INVITEE_FILTERS = ['all', 'invited', 'joined'] as const;
 
 const STATUS_BADGE_VARIANT = {
   invited: 'inactive',
@@ -366,7 +435,7 @@ function InviteeRow({
   return (
     <li
       ref={rowRef}
-      className="flex items-center gap-3 py-3"
+      className="flex items-center gap-3 px-4 py-3 not-last:border-b"
       aria-busy={isRemoving}
     >
       <ProfileItem

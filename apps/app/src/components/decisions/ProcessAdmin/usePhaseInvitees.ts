@@ -4,7 +4,7 @@ import { trpc } from '@op/api/client';
 import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
-import { type ReactNode, createElement, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -91,25 +91,8 @@ export function usePhaseInvitees(phaseId: string) {
     /** Only the people on the invite list. */
     invitees,
     people,
-    /**
-     * Rejects with the server's error. The caller shows the failure while `isStatusShown` answers
-     * true; after that a toast does, so a failure that lands when the dialog has closed still reaches the admin.
-     */
-    invite: ({
-      email,
-      name,
-      isStatusShown,
-    }: {
-      email: string;
-      name: string;
-      isStatusShown: () => boolean;
-    }) =>
-      add.mutateAsync({ phaseId, email }).catch((error: unknown) => {
-        if (!isStatusShown()) {
-          toast.error(t.rich('inviteeAddError', { name, bdi }));
-        }
-        throw error;
-      }),
+    /** Rejects with the server's error. */
+    invite: (email: string) => add.mutateAsync({ phaseId, email }),
     copyFrom: ({
       sourcePhaseId,
       onSuccess,
@@ -209,5 +192,3 @@ function useSetPhaseInvitees(phaseId: string) {
       (current) => current && { ...current, items: change(current.items) },
     );
 }
-
-const bdi = (chunks: ReactNode) => createElement('bdi', null, chunks);

@@ -1,7 +1,20 @@
 'use client';
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { trpc } from '@op/api/client';
+import { EntityType } from '@op/api/encoders';
+import type { ProfileSearchResult } from '@op/api/encoders';
+import { useDebounce } from '@op/hooks';
 import { Button } from '@op/sense/Button';
+import {
+  Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
+  ComboboxContent,
+  ComboboxItem,
+  ComboboxList,
+} from '@op/sense/Combobox';
 import {
   Dialog,
   DialogClose,
@@ -12,20 +25,16 @@ import {
   DialogTitle,
 } from '@op/sense/Dialog';
 import { Skeleton } from '@op/sense/Skeleton';
+import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
-import {
-  type ReactNode,
-  type RefObject,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
-import { LuUsers } from 'react-icons/lu';
+import { type ReactNode, Suspense, useId, useMemo, useState } from 'react';
+import { LuMail, LuUsers } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { PersonOrEmailPicker } from './ProcessAdminsPanel';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
+
+import { isValidEmail } from '../emailUtils';
 import {
   type PhaseInviteesState,
   usePhaseInviteeCounts,
@@ -43,16 +52,22 @@ interface CopySourcesProps {
   onCopy: (source: CopySource) => void;
 }
 
-interface InvitePickerProps {
+interface InviteFormProps {
+  isDraft: boolean;
   takenEmails: Set<string>;
   onInvite: PhaseInviteesState['invite'];
 }
 
-/** `name` is the picked person's name, or the typed address. */
-interface InviteOutcome {
-  kind: 'added' | 'failed';
-  name: string;
-}
+/** `value` is the lowercased email. */
+type InviteOption =
+  | {
+      value: string;
+      kind: 'person';
+      email: string;
+      name: string;
+      result: ProfileSearchResult;
+    }
+  | { value: string; kind: 'email'; email: string; name: string };
 
 /**
  * How a button looks when it is disabled but can still hold focus. The sense button mutes only a
@@ -65,31 +80,38 @@ export function PhaseInviteDialog({
   open,
   onOpenChange,
   title,
-  ...picker
-}: InvitePickerProps & {
+  ...form
+}: InviteFormProps & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const tShared = useTranslations();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [isSubmitting, setSubmitting] = useState(false);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md" initialFocus={inputRef}>
+    <Dialog
+      open={open}
+      // The people being added stay in view until the server has answered for each of them.
+      onOpenChange={(next) => (next || !isSubmitting) && onOpenChange(next)}
+    >
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            {t('phaseInviteDialogDescription')}
+          <DialogDescription className="sr-only">
+            {t(
+              form.isDraft
+                ? 'phaseInviteDescriptionDraft'
+                : 'phaseInviteDescription',
+            )}
           </DialogDescription>
         </DialogHeader>
-        <InvitePicker inputRef={inputRef} isDialogOpen={open} {...picker} />
-        <DialogFooter>
-          <DialogClose render={<Button variant="outline" />}>
-            {tShared('Done')}
-          </DialogClose>
-        </DialogFooter>
+        <InviteForm
+          {...form}
+          isSubmitting={isSubmitting}
+          onSubmitting={setSubmitting}
+          onDone={() => onOpenChange(false)}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -114,7 +136,7 @@ export function PhaseCopyInviteesDialog({
             {t('phaseCopyInviteesDescription')}
           </DialogDescription>
         </DialogHeader>
-        <div className="px-6 pt-2 pb-6">
+        <div className="p-6">
           <APIErrorBoundary
             fallbacks={{
               default: () => (
@@ -142,81 +164,271 @@ export function PhaseCopyInviteesDialog({
   );
 }
 
-/** Lives inside the dialog's content, so closing the dialog clears the status of the last pick. */
-function InvitePicker({
-  inputRef,
-  isDialogOpen,
+/** Lives inside the dialog's content, so closing the dialog clears the people picked. */
+function InviteForm({
+  isDraft,
   takenEmails,
   onInvite,
-}: InvitePickerProps & {
-  inputRef: RefObject<HTMLInputElement | null>;
-  isDialogOpen: boolean;
+  isSubmitting,
+  onSubmitting,
+  onDone,
+}: InviteFormProps & {
+  isSubmitting: boolean;
+  onSubmitting: (isSubmitting: boolean) => void;
+  onDone: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  // False from the moment the dialog closes, also while its content is still mounted to animate out:
-  // an add that settles after that is reported by a toast, not here.
-  const isStatusShown = useRef(isDialogOpen);
-  useEffect(() => {
-    isStatusShown.current = isDialogOpen;
-    return () => {
-      isStatusShown.current = false;
-    };
-  }, [isDialogOpen]);
-  const [adding, setAdding] = useState<string[]>([]);
-  const [outcome, setOutcome] = useState<InviteOutcome | null>(null);
-  const addingName = adding.at(-1);
+  const tDecisions = useTranslations('decisions');
+  const tShared = useTranslations();
+  const hintId = useId();
+  const [picked, setPicked] = useState<InviteOption[]>([]);
+  const [failedCount, setFailedCount] = useState(0);
+  const [query, setQuery] = useState('');
+  const typed = query.trim();
+  const [debouncedQuery] = useDebounce(typed, 200);
+  const isSearching = debouncedQuery.length >= 2;
+  const isAwaitingResults = debouncedQuery !== typed;
 
-  let status: ReactNode = null;
-  if (addingName !== undefined) {
-    status = t.rich('inviteeAddingStatus', { name: addingName, bdi });
-  } else if (outcome) {
-    status = t.rich(OUTCOME_MESSAGE[outcome.kind], {
-      name: outcome.name,
-      bdi,
-    });
+  const {
+    data: searchResults,
+    isFetching,
+    isError,
+  } = trpc.profile.search.useQuery(
+    { q: debouncedQuery, types: [EntityType.INDIVIDUAL] },
+    { enabled: isSearching, staleTime: 30_000 },
+  );
+
+  const unavailable = useMemo(
+    () => new Set([...takenEmails, ...picked.map((option) => option.value)]),
+    [takenEmails, picked],
+  );
+  const currentResults =
+    isSearching && !isAwaitingResults ? searchResults : undefined;
+  const options = useMemo<InviteOption[]>(() => {
+    const people = (currentResults ?? [])
+      .flatMap(({ results }) => results)
+      .flatMap((result): InviteOption[] => {
+        const email = result.user?.email;
+        if (!email || unavailable.has(email.toLowerCase())) {
+          return [];
+        }
+        return [
+          {
+            value: email.toLowerCase(),
+            kind: 'person',
+            email,
+            name: result.name,
+            result,
+          },
+        ];
+      });
+    const canAddEmail =
+      isValidEmail(typed) &&
+      !unavailable.has(typed.toLowerCase()) &&
+      !people.some((person) => person.value === typed.toLowerCase());
+
+    return canAddEmail ? [...people, toEmailOption(typed)] : people;
+  }, [currentResults, unavailable, typed]);
+
+  const emailCount = picked.filter((option) => option.kind === 'email').length;
+  let submitLabel = t('phaseAddPeopleAction');
+  if (picked.length > 0) {
+    submitLabel =
+      !isDraft && emailCount === picked.length
+        ? t('phaseSendInvitationsAction', { count: picked.length })
+        : t('phaseAddCountAction', { count: picked.length });
   }
 
+  let hint: ReactNode = null;
+  if (failedCount > 0) {
+    hint = t('inviteesAddError', { count: failedCount });
+  } else if (options.length > 0 || picked.length > 0) {
+    hint = null;
+  } else if (typed.length < 2) {
+    hint = t(isDraft ? 'phaseInviteHintDraft' : 'phaseInviteHint');
+  } else if (isError) {
+    hint = t('adminSearchError');
+  } else if (!isFetching && !isAwaitingResults) {
+    hint = t('phaseInviteNoMatch');
+  }
+
+  const submit = async () => {
+    onSubmitting(true);
+    const results = await Promise.allSettled(
+      picked.map((option) => onInvite(option.email)),
+    );
+    const failed = picked.filter(
+      (_, index) => results[index]?.status === 'rejected',
+    );
+    const addedCount = picked.length - failed.length;
+    if (addedCount > 0) {
+      toast.success(
+        t(isDraft ? 'inviteesAddedStatus' : 'inviteesInvitedStatus', {
+          count: addedCount,
+        }),
+      );
+    }
+    onSubmitting(false);
+    if (failed.length === 0) {
+      onDone();
+      return;
+    }
+    setPicked(failed);
+    setFailedCount(failed.length);
+  };
+
   return (
-    <div className="flex flex-col gap-2 px-6 py-4">
-      <PersonOrEmailPicker
-        inputRef={inputRef}
-        takenEmails={takenEmails}
-        onPick={(option) => {
-          const name =
-            option.kind === 'person' ? option.result.name : option.email;
-          const settle = (settled: InviteOutcome) => {
-            if (isStatusShown.current) {
-              setOutcome(settled);
-            }
-            setAdding((current) => {
-              const index = current.indexOf(name);
-              return current.filter((_, position) => position !== index);
-            });
-          };
-          setAdding((current) => [...current, name]);
-          onInvite({
-            email: option.email,
-            name,
-            isStatusShown: () => isStatusShown.current,
-          }).then(
-            (invitee) =>
-              settle({ kind: 'added', name: invitee.name || invitee.email }),
-            () => settle({ kind: 'failed', name }),
-          );
-        }}
-      />
-      <p
-        aria-live="polite"
-        className={cn(
-          'text-sm',
-          addingName === undefined && outcome && outcome.kind !== 'added'
-            ? 'text-destructive'
-            : 'text-muted-foreground',
-        )}
-      >
-        {status}
-      </p>
-    </div>
+    <>
+      <div className="flex flex-1 flex-col gap-4 px-6 pt-6 pb-8">
+        <Combobox
+          items={options}
+          value={picked}
+          multiple
+          filter={null}
+          disabled={isSubmitting}
+          inputValue={query}
+          onInputValueChange={(value) => setQuery(value)}
+          onValueChange={(next: InviteOption[]) => {
+            setPicked(next);
+            setFailedCount(0);
+            setQuery('');
+          }}
+          itemToStringLabel={(option: InviteOption) => option.name}
+          isItemEqualToValue={(a: InviteOption, b: InviteOption) =>
+            a.value === b.value
+          }
+        >
+          <ComboboxChips className="w-full gap-2 p-2 has-data-[slot=combobox-chip]:px-2">
+            {picked.map((option) => (
+              <ComboboxChip
+                key={option.value}
+                removeLabel={t('inviteeRemoveLabel', { name: option.name })}
+                className={cn(
+                  'h-7 max-w-full gap-1.5 border bg-background px-2.5 text-foreground [&_[data-slot=combobox-chip-remove]]:size-6',
+                  option.kind === 'email' &&
+                    'border-dashed border-input text-muted-foreground',
+                )}
+              >
+                {option.kind === 'person' ? (
+                  <ProfileAvatar
+                    profile={option.result}
+                    withLink={false}
+                    alt=""
+                    className="size-4 shrink-0"
+                  />
+                ) : (
+                  <LuMail className="size-3.5 shrink-0" aria-hidden />
+                )}
+                <bdi className="truncate">{option.name}</bdi>
+              </ComboboxChip>
+            ))}
+            <ComboboxChipsInput
+              autoFocus
+              className="min-w-20 px-1 py-1"
+              aria-label={t('phaseInviteInputLabel')}
+              aria-describedby={hintId}
+              placeholder={picked.length > 0 ? '' : t('phaseInviteInputLabel')}
+              onPaste={(event) => {
+                const pasted = event.clipboardData.getData('text').trim();
+                if (!/[\s,;]/.test(pasted)) {
+                  return;
+                }
+                event.preventDefault();
+                const seen = new Set(unavailable);
+                const added = pasted.split(/[\s,;]+/).flatMap((part) => {
+                  const email = part.toLowerCase();
+                  if (!isValidEmail(part) || seen.has(email)) {
+                    return [];
+                  }
+                  seen.add(email);
+                  return [toEmailOption(part)];
+                });
+                setPicked((current) => [...current, ...added]);
+                setFailedCount(0);
+                setQuery('');
+              }}
+            />
+          </ComboboxChips>
+          {options.length > 0 ? (
+            <ComboboxContent sideOffset={4}>
+              <ComboboxList>
+                {(option: InviteOption) => (
+                  <ComboboxItem
+                    key={option.value}
+                    value={option}
+                    className="gap-3 p-2"
+                  >
+                    {option.kind === 'email' ? (
+                      <>
+                        <span
+                          className="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-input text-muted-foreground"
+                          aria-hidden
+                        >
+                          <LuMail className="size-4" />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {tDecisions('inviteEmailAction', {
+                            email: option.email,
+                          })}
+                        </span>{' '}
+                        <span className="shrink-0 text-sm text-muted-foreground">
+                          {t(
+                            isDraft
+                              ? 'phaseInviteEmailNoteDraft'
+                              : 'phaseInviteEmailNote',
+                          )}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <ProfileAvatar
+                          profile={option.result}
+                          withLink={false}
+                          alt=""
+                          className="size-8 shrink-0"
+                        />
+                        <span
+                          dir="auto"
+                          className="min-w-0 flex-1 truncate ltr:text-left rtl:text-right"
+                        >
+                          {option.name}
+                        </span>{' '}
+                        <span className="min-w-0 shrink truncate text-sm text-muted-foreground">
+                          {option.email}
+                        </span>
+                      </>
+                    )}
+                  </ComboboxItem>
+                )}
+              </ComboboxList>
+            </ComboboxContent>
+          ) : null}
+        </Combobox>
+        <p
+          id={hintId}
+          aria-live="polite"
+          className={cn(
+            'min-h-5 text-sm',
+            failedCount > 0 ? 'text-destructive' : 'text-muted-foreground',
+          )}
+        >
+          {hint}
+        </p>
+      </div>
+      <DialogFooter className="sm:justify-between">
+        <DialogClose
+          render={<Button variant="outline" disabled={isSubmitting} />}
+        >
+          {tShared('Cancel')}
+        </DialogClose>
+        <Button
+          disabled={picked.length === 0 || isSubmitting}
+          onClick={() => void submit()}
+        >
+          {submitLabel}
+        </Button>
+      </DialogFooter>
+    </>
   );
 }
 
@@ -237,7 +449,7 @@ function CopySourceListSuspense({
             <Button
               variant="outline"
               className={cn(
-                'h-auto w-full justify-start gap-3 p-3 text-start',
+                'h-auto w-full justify-start gap-3 p-3.5 text-start',
                 FOCUSABLE_DISABLED_CLASS,
               )}
               disabled={count === 0 || isCopying}
@@ -246,15 +458,17 @@ function CopySourceListSuspense({
               focusableWhenDisabled={count > 0}
               onClick={() => onCopy(source)}
             >
-              <LuUsers className="size-4 shrink-0" aria-hidden />
-              <span className="flex min-w-0 flex-col">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                <LuUsers className="size-4" aria-hidden />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
                 <span
                   dir="auto"
                   className="truncate font-strong ltr:text-left rtl:text-right"
                 >
                   {source.name}
                 </span>
-                <span className="font-normal text-muted-foreground">
+                <span className="text-sm font-normal text-muted-foreground">
                   {t('phaseInviteeCount', { count })}
                 </span>
               </span>
@@ -266,9 +480,9 @@ function CopySourceListSuspense({
   );
 }
 
-const OUTCOME_MESSAGE = {
-  added: 'inviteeAddedStatus',
-  failed: 'inviteeAddError',
-} as const satisfies Record<InviteOutcome['kind'], string>;
-
-const bdi = (chunks: ReactNode) => <bdi>{chunks}</bdi>;
+const toEmailOption = (email: string): InviteOption => ({
+  value: email.toLowerCase(),
+  kind: 'email',
+  email,
+  name: email,
+});

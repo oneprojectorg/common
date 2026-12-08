@@ -2637,11 +2637,10 @@ describe('ProcessAdminPhasePage people tab', () => {
     screen.getByRole('switch', { name: 'Invite only' });
 
   const personPicker = () =>
-    screen.getByRole('combobox', {
-      name: 'Search people on Common, or type an email address',
-    });
+    screen.getByRole('combobox', { name: 'Type a name or email address' });
+  const NO_MATCH =
+    'No one on Common matches — finish typing an email to add them.';
 
-  /** The words of the last toast, which the page passes as rich text. */
   const toastText = (shown: typeof toast.success) =>
     render(<>{shown.mock.lastCall?.[0]}</>).container.textContent;
 
@@ -2909,10 +2908,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
     await userEvent.type(personPicker(), 'ada@example.org');
 
-    expect(await screen.findByText('No results')).toBeTruthy();
-    expect(
-      screen.queryByRole('option', { name: 'Invite ada@example.org' }),
-    ).toBeNull();
+    expect(await screen.findByText(NO_MATCH)).toBeTruthy();
+    expect(screen.queryByRole('option')).toBeNull();
     expect(query.writes).toEqual([]);
   });
 
@@ -3011,133 +3008,171 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(query.listReads).toEqual([]);
   });
 
-  it('adds a typed address to a draft phase, then stops offering it', async () => {
+  it('adds the typed addresses to a draft phase in one go, then stops offering them', async () => {
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
     fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
     const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    const submit = () =>
+      within(dialog).getByRole('button', {
+        name: /^Add (\d+ )?(people|person)$/,
+      });
+    expect(submit().textContent).toBe('Add people');
+    expect(submit().hasAttribute('disabled')).toBe(true);
+
     await userEvent.type(personPicker(), 'New@Example.org');
     fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite New@Example.org' }),
+      await screen.findByRole('option', {
+        name: 'Invite New@Example.org Emailed when you launch',
+      }),
     );
+    expect(query.writes).toEqual([]);
+    // Already picked, so it is not offered again.
+    await userEvent.type(personPicker(), 'new@example.org');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.queryByRole('option')).toBeNull();
+    await userEvent.clear(personPicker());
+    await userEvent.type(personPicker(), 'other@example.org');
+    fireEvent.click(await screen.findByRole('option'));
 
-    expect(dialog.textContent).toContain('Adding New@Example.org…');
-    expect(dialog.textContent).not.toContain('is on the list.');
+    expect(submit().textContent).toBe('Add 2 people');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Remove other@example.org' }),
+    );
+    expect(submit().textContent).toBe('Add 1 person');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Add 1 person' }),
+    );
     expect(query.writes).toEqual([
       { name: 'add', input: { phaseId: 'row-vote', email: 'New@Example.org' } },
     ]);
 
     await settleWrites();
 
-    expect(dialog.textContent).toContain('new@example.org is on the list.');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(toastText(toast.success)).toBe('Added 1 person');
     expect(row(0).getByText('new@example.org')).toBeTruthy();
     expect(row(0).getByText('Added')).toBeTruthy();
     expect(within(peopleTab('Voters')).getByText('1 person')).toBeTruthy();
-    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByText('Invites will send when you launch')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    expect(
-      screen.getByRole('dialog', { name: 'Add people' }).textContent,
-    ).not.toContain('is on the list.');
     await userEvent.type(personPicker(), 'NEW@example.org');
-    expect(await screen.findByText('No results')).toBeTruthy();
-    expect(
-      screen.queryByRole('option', { name: 'Invite NEW@example.org' }),
-    ).toBeNull();
+    expect(await screen.findByText(NO_MATCH)).toBeTruthy();
+    expect(screen.queryByRole('option')).toBeNull();
   });
 
-  it('adds an address that has no account like any other, with no error', async () => {
+  it('filters the list of a live phase by status', () => {
+    seedInvitees('row-vote');
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    const filters = within(
+      screen.getByRole('group', { name: 'Filter the list' }),
+    );
+
+    expect(filters.getByRole('button', { name: 'All 3' })).toBeTruthy();
+    fireEvent.click(filters.getByRole('button', { name: 'Invited 1' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(row(0).getByText('alan@example.org')).toBeTruthy();
+    expect(
+      filters
+        .getByRole('button', { name: 'Invited 1' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('says so when nobody matches the filter', () => {
+    query.invitees['row-vote'] = [invitee('ada@example.org', 'joined')];
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invited 0' }));
+
+    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.getByText('No one here yet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Invite people' })).toBeTruthy();
+  });
+
+  it('has no filters on a draft, and none without people', () => {
+    seedInvitees('row-vote');
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(screen.queryByRole('group', { name: 'Filter the list' })).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('adds the valid addresses of a pasted list, once each', async () => {
+    query.invitees['row-vote'] = [invitee('alan@example.org', 'invited')];
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
     fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
     const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'nobody@example.org');
+    await userEvent.click(personPicker());
+    await userEvent.paste(
+      'one@example.org, two@example.org;ONE@example.org\nnot-an-email alan@example.org',
+    );
     fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite nobody@example.org' }),
+      within(dialog).getByRole('button', { name: 'Add 2 people' }),
     );
     await settleWrites();
 
-    expect(dialog.textContent).toContain('nobody@example.org is on the list.');
-    expect(dialog.textContent).not.toContain('was not added');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    expect(query.invitees['row-vote']).toMatchObject([
-      { email: 'nobody@example.org', name: null, status: 'invited' },
+    expect(query.writes.map((write) => write.input)).toEqual([
+      { phaseId: 'row-vote', email: 'one@example.org' },
+      { phaseId: 'row-vote', email: 'two@example.org' },
     ]);
-    expect(row(0).getByText('nobody@example.org')).toBeTruthy();
-    expect(row(0).getByText('Added')).toBeTruthy();
+    expect(toastText(toast.success)).toBe('Added 2 people');
+  });
+
+  it('keeps the dialog open on the people the server did not add', async () => {
+    query.failing = ['add'];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.type(personPicker(), 'new@example.org');
+    fireEvent.click(await screen.findByRole('option'));
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Add 1 person' }),
+    );
+    await settleWrites();
+
+    expect(dialog.textContent).toContain('1 person was not added. Try again.');
     expect(
-      screen.getByRole('button', { name: 'Actions for nobody@example.org' }),
+      within(dialog).getByRole('button', { name: 'Remove new@example.org' }),
     ).toBeTruthy();
-    expect(logger.error).not.toHaveBeenCalled();
-    expect(toast.error).not.toHaveBeenCalled();
-  });
-
-  it('says in a toast that a person was not added when the server fails after the dialog closed', async () => {
-    query.failing = ['add'];
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'new@example.org');
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite new@example.org' }),
-    );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    await settleWrites();
-
-    expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(toastText(toast.error)).toBe(
-      'new@example.org was not added. Try again.',
-    );
-    expect(logger.error).toHaveBeenCalled();
-  });
-
-  it('shows no toast for a person added after the dialog closed', async () => {
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'new@example.org');
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite new@example.org' }),
-    );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    await settleWrites();
-
-    expect(row(0).getByText('new@example.org')).toBeTruthy();
-    expect(toast.error).not.toHaveBeenCalled();
-    expect(toast.success).not.toHaveBeenCalled();
-  });
-
-  it('says a person was not added when the server fails', async () => {
-    query.failing = ['add'];
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'new@example.org');
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite new@example.org' }),
-    );
-    await settleWrites();
-
-    expect(dialog.textContent).toContain(
-      'new@example.org was not added. Try again.',
-    );
     expect(logger.error).toHaveBeenCalled();
     expect(query.invitees['row-vote'] ?? []).toEqual([]);
+    expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('adds nobody when the dialog is cancelled', async () => {
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.type(personPicker(), 'new@example.org');
+    fireEvent.click(await screen.findByRole('option'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(query.writes).toEqual([]);
+    expect(screen.getByText('No one added yet')).toBeTruthy();
   });
 
   it('invites a person found by name on a live phase', async () => {
@@ -3164,8 +3199,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(
       await screen.findByRole('option', { name: /Ada Lovelace/ }),
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 person' }));
     await settleWrites();
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(query.writes[0]?.input).toEqual({
       phaseId: 'row-vote',
