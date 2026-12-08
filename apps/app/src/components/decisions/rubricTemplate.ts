@@ -616,6 +616,25 @@ export function updateCriterionJsonSchema(
   return updateProperty(template, criterionId, (s) => ({ ...s, ...updates }));
 }
 
+/** What a criterion of `type` sets beyond the type itself: a rating's scale and labels, or a choice's options. */
+export function getCriterionTypeSettings(
+  template: RubricTemplateSchema,
+  criterionId: string,
+  type: RubricCriterionType,
+): Partial<XFormatPropertySchema> | undefined {
+  const schema = getCriterionSchema(template, criterionId);
+  if (!schema || inferCriterionType(schema) !== type) {
+    return undefined;
+  }
+  if (type === 'scored') {
+    return { maximum: schema.maximum, oneOf: schema.oneOf };
+  }
+  if (type === 'single_select') {
+    return { oneOf: schema.oneOf };
+  }
+  return undefined;
+}
+
 /**
  * Update the maximum points for a scored criterion.
  * Rebuilds the `oneOf` array to match the new max, preserving existing
@@ -672,15 +691,25 @@ export function updateScoreLabel(
   return updateProperty(template, criterionId, (s) => ({ ...s, oneOf }));
 }
 
-/** Resizes a rating and moves the label of its old top score to the new top, so both ends keep their meaning. */
+/**
+ * Resizes a rating and moves the label of its old top score to the new top, so both ends keep their meaning.
+ * Back at the maximum `savedTemplate` holds for it, the rating takes every saved label again.
+ */
 export function setRatingMaximum(
   template: RubricTemplateSchema,
   criterionId: string,
   maximum: number,
+  savedTemplate?: RubricTemplateSchema,
 ): RubricTemplateSchema {
   const current = getCriterionMaxPoints(template, criterionId);
   if (current === undefined || current === maximum) {
     return template;
+  }
+  const saved = savedTemplate
+    ? getCriterionTypeSettings(savedTemplate, criterionId, 'scored')
+    : undefined;
+  if (saved?.maximum === maximum) {
+    return updateCriterionJsonSchema(template, criterionId, saved);
   }
   const topLabel = getCriterionScoreLabels(template, criterionId)[current - 1];
   const resized = updateScoredMaxPoints(template, criterionId, maximum);

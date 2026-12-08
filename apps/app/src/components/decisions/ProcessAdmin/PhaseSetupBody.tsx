@@ -20,8 +20,10 @@ import { useId } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import type { CategorySettings } from '../proposalTemplate';
+import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
 import { PhaseFormEditor } from './PhaseFormEditor';
+import { PhaseRubricEditor } from './PhaseRubricEditor';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
@@ -33,6 +35,9 @@ export function PhaseSetupBody({
   disabled,
   onRulesChange,
   onFormChange,
+  rubric,
+  savedRubric,
+  onRubricChange,
 }: {
   kind: AdminPhaseKind;
   rules: PhaseRules;
@@ -42,6 +47,9 @@ export function PhaseSetupBody({
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
+  rubric: RubricTemplateSchema;
+  savedRubric: RubricTemplateSchema;
+  onRubricChange: (update: RubricUpdate) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const titleId = useId();
@@ -63,6 +71,9 @@ export function PhaseSetupBody({
           disabled={disabled}
           onRulesChange={onRulesChange}
           onFormChange={onFormChange}
+          rubric={rubric}
+          savedRubric={savedRubric}
+          onRubricChange={onRubricChange}
         />
       </CardContent>
     </Card>
@@ -79,6 +90,9 @@ function PhaseSetupContent({
   disabled,
   onRulesChange,
   onFormChange,
+  rubric,
+  savedRubric,
+  onRubricChange,
 }: {
   kind: AdminPhaseKind;
   titleId: string;
@@ -89,6 +103,9 @@ function PhaseSetupContent({
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;
+  rubric: RubricTemplateSchema;
+  savedRubric: RubricTemplateSchema;
+  onRubricChange: (update: RubricUpdate) => void;
 }) {
   switch (kind) {
     case 'Results':
@@ -103,6 +120,15 @@ function PhaseSetupContent({
       );
     case 'Vote':
       return <PhaseVotingSetup />;
+    case 'Review':
+      return (
+        <PhaseRubricEditor
+          rubric={rubric}
+          savedRubric={savedRubric}
+          disabled={disabled}
+          onChange={onRubricChange}
+        />
+      );
     case 'Collect':
       return (
         <PhaseFormEditor
@@ -113,7 +139,6 @@ function PhaseSetupContent({
         />
       );
     case 'Develop':
-    case 'Review':
       return <SetupComingLater />;
   }
 }

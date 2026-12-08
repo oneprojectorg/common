@@ -19,6 +19,7 @@ import {
   getCriterionOrder,
   getCriterionScoreLabels,
   getCriterionType,
+  getCriterionTypeSettings,
   getSelectedOptionValues,
   inferCriterionType,
   isRubricValid,
@@ -639,5 +640,94 @@ describe('setRatingMaximum', () => {
     );
 
     expect(labels).toEqual(['Not feasible', '', 'Ready to build']);
+  });
+
+  it('takes every saved label again when the scale returns to its saved maximum', () => {
+    const saved = [2, 3, 4].reduce(
+      (template, score) =>
+        updateScoreLabel(template, 'r', score, `Score ${score}`),
+      rated(),
+    );
+
+    const labels = getCriterionScoreLabels(
+      setRatingMaximum(setRatingMaximum(saved, 'r', 3), 'r', 5, saved),
+      'r',
+    );
+
+    expect(labels).toEqual([
+      'Not feasible',
+      'Score 2',
+      'Score 3',
+      'Score 4',
+      'Ready to build',
+    ]);
+  });
+
+  it('keeps only the end labels at a maximum other than the saved one', () => {
+    const labels = getCriterionScoreLabels(
+      setRatingMaximum(
+        updateScoreLabel(rated(), 'r', 3, 'Maybe'),
+        'r',
+        3,
+        rated(),
+      ),
+      'r',
+    );
+
+    expect(labels).toEqual(['Not feasible', '', 'Ready to build']);
+  });
+
+  it('resizes as usual a rating the saved rubric does not have', () => {
+    const labels = getCriterionScoreLabels(
+      setRatingMaximum(rated(), 'r', 3, createEmptyRubricTemplate()),
+      'r',
+    );
+
+    expect(labels).toEqual(['Not feasible', '', 'Ready to build']);
+  });
+});
+
+describe('getCriterionTypeSettings', () => {
+  it("gives a rating's scale and labels", () => {
+    const template = setRatingMaximum(
+      templateWithCriterion('scored'),
+      'crit1',
+      3,
+    );
+
+    expect(getCriterionTypeSettings(template, 'crit1', 'scored')).toEqual({
+      maximum: 3,
+      oneOf: [
+        { const: 1, title: '' },
+        { const: 2, title: '' },
+        { const: 3, title: '' },
+      ],
+    });
+  });
+
+  it("gives a choice's options", () => {
+    const template = setSelectOptions(
+      templateWithCriterion('single_select'),
+      'crit1',
+      [{ value: 'a', title: 'Alpha' }],
+    );
+
+    expect(
+      getCriterionTypeSettings(template, 'crit1', 'single_select'),
+    ).toEqual({ oneOf: [{ const: 'a', title: 'Alpha' }] });
+  });
+
+  it('gives nothing when the criterion has another type or none of its own settings', () => {
+    const template = templateWithCriterion('long_text');
+
+    expect(getCriterionTypeSettings(template, 'crit1', 'scored')).toBe(
+      undefined,
+    );
+    expect(getCriterionTypeSettings(template, 'crit1', 'long_text')).toBe(
+      undefined,
+    );
+    expect(getCriterionTypeSettings(template, 'missing', 'scored')).toBe(
+      undefined,
+    );
   });
 });
