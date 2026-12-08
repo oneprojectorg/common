@@ -35,7 +35,7 @@ export function CharacterCounter({
       <span
         id={id}
         className={cn(
-          'text-sm text-muted-foreground tabular-nums',
+          'font-sans text-sm font-normal tracking-normal text-muted-foreground tabular-nums',
           isAtLimit && 'text-destructive',
           className,
         )}

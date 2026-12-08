@@ -61,7 +61,7 @@ export function ProcessAdminTitle({
             id={id}
             count={count}
             max={PROCESS_NAME_INPUT_MAX_LENGTH}
-            className={cn('font-sans font-normal', hasImage && 'text-white')}
+            className={hasImage ? 'text-white' : undefined}
           />
         )}
         className={cn(

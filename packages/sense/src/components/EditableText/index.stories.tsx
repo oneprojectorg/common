@@ -81,7 +81,7 @@ export const CenteredEditingWidth: Story = {
     renderCounter: ({ id, count }) => (
       <span
         id={id}
-        className="font-sans text-sm font-normal text-muted-foreground"
+        className="font-sans text-sm font-normal tracking-normal text-muted-foreground"
       >
         {count}/50
       </span>
