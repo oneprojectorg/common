@@ -7,17 +7,11 @@ import {
   processInstances,
   profiles,
 } from '@op/db/schema';
-import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
 
-import {
-  CommonError,
-  NotFoundError,
-  UnauthorizedError,
-  ValidationError,
-} from '../../utils';
+import { CommonError, NotFoundError, UnauthorizedError } from '../../utils';
 import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
 import { assertVoterCostField } from './assertVoterCostField';
@@ -210,14 +204,12 @@ export const updateDecisionInstance = async ({
       throw new CommonError('Failed to update decision process instance');
     }
 
-    // After the phase write, so the anchor is checked against the phases this save leaves.
+    // After the instanceData write above, which would overwrite it.
     if (developPlaceholder !== undefined) {
-      await saveDevelopPlaceholder({
+      await writeDevelopPlaceholder({
         tx,
-        instanceId,
-        locked,
-        saved,
-        developPlaceholder,
+        processInstanceId: instanceId,
+        developPlaceholder: developPlaceholder ?? undefined,
       });
     }
 
@@ -383,60 +375,6 @@ async function getFirstPhaseId({
     db: tx,
   });
   return first?.phaseId;
-}
-
-// The placeholder is not a phase: no phase refusal, transition or email applies to it.
-async function saveDevelopPlaceholder({
-  tx,
-  instanceId,
-  locked,
-  saved,
-  developPlaceholder,
-}: {
-  tx: TransactionType;
-  instanceId: string;
-  locked: LockedProcessInstance;
-  saved: SavedInstanceData;
-  developPlaceholder: DevelopPlaceholder | null;
-}): Promise<void> {
-  if (developPlaceholder && saved.phases) {
-    const phaseIds = saved.phases.map(phaseIdOf);
-    // A stale anchor must not block the phase save; the stored value stays, and an unknown anchor hides the placeholder.
-    if (!phaseIds.includes(developPlaceholder.beforePhaseId)) {
-      logger.warn(
-        'Skipped a develop placeholder anchor the phase save removed',
-        {
-          instanceId,
-          beforePhaseId: developPlaceholder.beforePhaseId,
-        },
-      );
-      return;
-    }
-  } else if (developPlaceholder) {
-    const phases = await getPhases({
-      instance: { id: instanceId, instanceData: locked.instanceData },
-      db: tx,
-    });
-
-    if (
-      !phases.some(
-        (phase) => phase.phaseId === developPlaceholder.beforePhaseId,
-      )
-    ) {
-      throw new ValidationError(
-        'The develop placeholder must sit in front of a phase of this process',
-        {
-          developPlaceholder: 'beforePhaseId names no phase of this process',
-        },
-      );
-    }
-  }
-
-  await writeDevelopPlaceholder({
-    tx,
-    processInstanceId: instanceId,
-    developPlaceholder: developPlaceholder ?? undefined,
-  });
 }
 
 // Phases go to rows; instanceData keeps the phases it was created with.
