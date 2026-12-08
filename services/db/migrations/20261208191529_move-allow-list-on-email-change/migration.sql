@@ -9,6 +9,13 @@ BEGIN
     RETURN new;
   END IF;
 
+  -- GoTrue keeps auth emails unique, so another users row with this email is
+  -- stale: the earlier trigger never synced users.email.
+  UPDATE public.users
+  SET email = NULL
+  WHERE email = new.email
+    AND auth_user_id <> new.id;
+
   UPDATE public.users
   SET email = new.email,
       updated_at = new.updated_at

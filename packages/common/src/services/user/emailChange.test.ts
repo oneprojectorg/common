@@ -127,3 +127,37 @@ describe.concurrent('allow list after an email change', () => {
     expect(user?.email).toBe(newEmail.toLowerCase());
   });
 });
+
+describe.concurrent('users.email after an email change', () => {
+  it('given a stale users row holds an email, when another user changes to that email, then the change succeeds and the stale row lets go of it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const staleUser = await testData.createStandaloneUser();
+    const changingUser = await testData.createStandaloneUser();
+    const freedEmail = testData.reserveEmail();
+    testData.trackAllowListEmail(freedEmail);
+
+    // The trigger before this fix left users.email behind on an email change.
+    await db
+      .update(users)
+      .set({ email: freedEmail.toLowerCase() })
+      .where(eq(users.authUserId, staleUser.authUserId));
+
+    await changeAuthEmail(changingUser.authUserId, freedEmail);
+
+    const readEmail = async (authUserId: string) => {
+      const [row] = await db
+        .select({ email: users.email })
+        .from(users)
+        .where(eq(users.authUserId, authUserId));
+      return row?.email;
+    };
+
+    expect(await readEmail(changingUser.authUserId)).toBe(
+      freedEmail.toLowerCase(),
+    );
+    expect(await readEmail(staleUser.authUserId)).toBeNull();
+  });
+});
