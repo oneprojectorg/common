@@ -48,6 +48,43 @@ export const createExternalBallotBatch = async ({
       taxonomyTermId,
     }),
   ]);
+  const { batch, snapshot } = await writeExternalBallotBatch({
+    processInstanceId,
+    taxonomyTermId,
+    locale,
+    count,
+    issuedByProfileId,
+    ballot,
+  });
+
+  return {
+    batch: toExternalBallotBatchSummary({
+      ...batch,
+      categoryName: snapshot.categoryName,
+    }),
+    snapshot,
+    logoUrl: decision.logoUrl,
+    decisionUrl: decision.decisionUrl,
+  };
+};
+
+/**
+ * Writes the batch of a ballot that is already built, after it reads again
+ * under the lock what the ballot depends on. Apart from
+ * {@link createExternalBallotBatch} so a test can pass a ballot that the
+ * builder never gives.
+ */
+export const writeExternalBallotBatch = async ({
+  processInstanceId,
+  taxonomyTermId,
+  locale,
+  count,
+  issuedByProfileId,
+  ballot,
+}: CreateExternalBallotBatchInput & {
+  issuedByProfileId: string;
+  ballot: Awaited<ReturnType<typeof getExternalBallot>>;
+}) => {
   // Checked before the write: a ballot the API cannot return would use its
   // numbers and never reach the admin.
   const parsed = externalBallotBatchSnapshotSchema.safeParse(ballot.snapshot);
@@ -131,13 +168,5 @@ export const createExternalBallotBatch = async ({
     return inserted;
   });
 
-  return {
-    batch: toExternalBallotBatchSummary({
-      ...batch,
-      categoryName: snapshot.categoryName,
-    }),
-    snapshot,
-    logoUrl: decision.logoUrl,
-    decisionUrl: decision.decisionUrl,
-  };
+  return { batch, snapshot };
 };
