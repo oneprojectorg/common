@@ -11,7 +11,12 @@ import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
 
-import { CommonError, NotFoundError, UnauthorizedError } from '../../utils';
+import {
+  CommonError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from '../../utils';
 import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
 import { assertVoterCostField } from './assertVoterCostField';
@@ -36,11 +41,12 @@ import {
   reconcilePhases,
   toInstanceDataPhase,
 } from './phaseHelpers';
-import { writePhasesInTx } from './phaseWrites';
+import { writeDevelopPlaceholder, writePhasesInTx } from './phaseWrites';
 import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
 import { schemaValidator } from './schemaValidator';
 import type {
   DecisionInstanceData,
+  DevelopPlaceholder,
   InstanceOverviewUpdate,
   PhaseOverride,
 } from './schemas/instanceData';
@@ -62,6 +68,7 @@ export const updateDecisionInstance = async ({
   phases,
   proposalTemplate,
   rubricTemplate,
+  developPlaceholder,
   user,
 }: {
   instanceId: string;
@@ -79,6 +86,8 @@ export const updateDecisionInstance = async ({
   proposalTemplate?: Record<string, unknown>;
   /** Rubric template (JSON Schema defining evaluation criteria) */
   rubricTemplate?: RubricTemplateSchema;
+  /** Where the develop placeholder sits; `null` removes it. Omit to keep it as stored. */
+  developPlaceholder?: DevelopPlaceholder | null;
   user: User;
 }) => {
   // Fetch existing instance
@@ -149,7 +158,11 @@ export const updateDecisionInstance = async ({
   const hasDataUpdate =
     hasNonPhaseUpdate(instanceDataFields) ||
     hasPhaseUpdates(instanceDataFields);
-  if (Object.keys(updateData).length === 0 && !hasDataUpdate) {
+  if (
+    Object.keys(updateData).length === 0 &&
+    !hasDataUpdate &&
+    developPlaceholder === undefined
+  ) {
     return {
       profile: await getDecisionProfile(profileId),
       phaseEndDateChanges: [],
@@ -194,6 +207,17 @@ export const updateDecisionInstance = async ({
 
     if (!updatedInstance) {
       throw new CommonError('Failed to update decision process instance');
+    }
+
+    // After the phase write, so the anchor is checked against the phases this save leaves.
+    if (developPlaceholder !== undefined) {
+      await saveDevelopPlaceholder({
+        tx,
+        instanceId,
+        locked,
+        saved,
+        developPlaceholder,
+      });
     }
 
     await updateDecisionProfile({
@@ -358,6 +382,47 @@ async function getFirstPhaseId({
     db: tx,
   });
   return first?.phaseId;
+}
+
+// The placeholder is not a phase: no phase refusal, transition or email applies to it.
+async function saveDevelopPlaceholder({
+  tx,
+  instanceId,
+  locked,
+  saved,
+  developPlaceholder,
+}: {
+  tx: TransactionType;
+  instanceId: string;
+  locked: LockedProcessInstance;
+  saved: SavedInstanceData;
+  developPlaceholder: DevelopPlaceholder | null;
+}): Promise<void> {
+  if (developPlaceholder) {
+    const phaseIds = saved.phases
+      ? saved.phases.map(phaseIdOf)
+      : (
+          await getPhases({
+            instance: { id: instanceId, instanceData: locked.instanceData },
+            db: tx,
+          })
+        ).map((phase) => phase.phaseId);
+
+    if (!phaseIds.includes(developPlaceholder.beforePhaseId)) {
+      throw new ValidationError(
+        'The develop placeholder must sit in front of a phase of this process',
+        {
+          developPlaceholder: 'beforePhaseId names no phase of this process',
+        },
+      );
+    }
+  }
+
+  await writeDevelopPlaceholder({
+    tx,
+    processInstanceId: instanceId,
+    developPlaceholder: developPlaceholder ?? undefined,
+  });
 }
 
 // Phases go to rows; instanceData keeps the phases it was created with.

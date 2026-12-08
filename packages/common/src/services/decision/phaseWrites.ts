@@ -1,4 +1,4 @@
-import { type TransactionType, db, eq } from '@op/db/client';
+import { type TransactionType, db, eq, sql } from '@op/db/client';
 import { ProcessStatus, processInstances, processPhases } from '@op/db/schema';
 
 import { invalidateDecisionInstance } from './decisionCache';
@@ -14,7 +14,10 @@ import {
   phaseIdOf,
   reconcilePhases,
 } from './phaseHelpers';
-import { getInstancePhases } from './schemas/instanceData';
+import {
+  type DevelopPlaceholder,
+  getInstancePhases,
+} from './schemas/instanceData';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
 
 type StoredPhases = Pick<LockedProcessInstance, 'status' | 'currentStateId'> & {
@@ -114,6 +117,26 @@ export const writePhasesInTx = async <T>({
   }
 
   return { result, phases };
+};
+
+/** Sets or, when `developPlaceholder` is absent, clears the field, leaving the rest of `instanceData` as stored. */
+export const writeDevelopPlaceholder = async ({
+  tx,
+  processInstanceId,
+  developPlaceholder,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  developPlaceholder?: DevelopPlaceholder;
+}): Promise<void> => {
+  await tx
+    .update(processInstances)
+    .set({
+      instanceData: developPlaceholder
+        ? sql`${processInstances.instanceData} || ${JSON.stringify({ developPlaceholder })}::jsonb`
+        : sql`${processInstances.instanceData} - 'developPlaceholder'`,
+    })
+    .where(eq(processInstances.id, processInstanceId));
 };
 
 // A draft has not started, so its current phase is whichever phase is first.

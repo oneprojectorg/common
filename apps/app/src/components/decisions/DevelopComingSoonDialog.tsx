@@ -17,7 +17,13 @@ import {
 import { Field, FieldLabel } from '@op/sense/Field';
 import { Textarea } from '@op/sense/Textarea';
 import { toast } from '@op/sense/Toast';
-import { type ComponentType, type RefObject, useId, useState } from 'react';
+import {
+  type ComponentType,
+  type ReactNode,
+  type RefObject,
+  useId,
+  useState,
+} from 'react';
 import {
   LuCheck,
   LuEye,
@@ -47,6 +53,8 @@ interface DevelopComingSoonDialogProps {
   instance: Pick<ProcessInstance, 'id'>;
   /** Gets focus when the dialog closes. Omit to return focus to the element that opened it. */
   finalFocus?: RefObject<HTMLElement | null>;
+  /** A control at the start of the request form's footer. Omit for none. */
+  footerStart?: ReactNode;
 }
 
 /** Tells an admin what develop phases will include and takes a request to get them sooner. */
@@ -55,12 +63,16 @@ export function DevelopComingSoonDialog({
   onOpenChange,
   instance,
   finalFocus,
+  footerStart,
 }: DevelopComingSoonDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-0 p-0 sm:max-w-xl" finalFocus={finalFocus}>
         {/* The popup unmounts on close, so each open starts at the form. */}
-        <DevelopComingSoonDialogBody instance={instance} />
+        <DevelopComingSoonDialogBody
+          instance={instance}
+          footerStart={footerStart}
+        />
       </DialogContent>
     </Dialog>
   );
@@ -82,7 +94,8 @@ const DEVELOP_FEATURES: {
 
 function DevelopComingSoonDialogBody({
   instance,
-}: Pick<DevelopComingSoonDialogProps, 'instance'>) {
+  footerStart,
+}: Pick<DevelopComingSoonDialogProps, 'instance' | 'footerStart'>) {
   const t = useTranslations('decisions');
   const tShared = useTranslations();
   const commentId = useId();
@@ -167,6 +180,7 @@ function DevelopComingSoonDialogBody({
             </Field>
           </div>
           <DialogFooter>
+            {footerStart}
             <DialogClose render={<Button variant="outline" />}>
               {tShared('Close')}
             </DialogClose>

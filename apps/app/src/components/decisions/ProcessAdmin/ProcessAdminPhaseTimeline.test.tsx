@@ -36,7 +36,10 @@ vi.mock('@op/api/client', () => ({
     useUtils: () => ({
       decision: { getDecisionBySlug: { invalidate: vi.fn() } },
     }),
-    decision: { reorderPhases: { useMutation: () => ({ mutate: vi.fn() }) } },
+    decision: {
+      reorderPhases: { useMutation: () => ({ mutate: vi.fn() }) },
+      updateDecisionInstance: { useMutation: () => ({ mutate: vi.fn() }) },
+    },
   },
 }));
 

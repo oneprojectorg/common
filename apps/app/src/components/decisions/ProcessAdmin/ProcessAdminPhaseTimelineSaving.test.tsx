@@ -36,6 +36,7 @@ vi.mock('@op/api/client', () => ({
       decision: { getDecisionBySlug: { invalidate: async () => {} } },
     }),
     decision: {
+      updateDecisionInstance: { useMutation: () => ({ mutate: vi.fn() }) },
       reorderPhases: {
         useMutation: (hook: {
           onSettled: () => Promise<void>;

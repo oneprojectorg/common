@@ -34,6 +34,7 @@ import {
 } from '../OverviewPinnedResources';
 import { getInstanceDevelopPlaceholder } from '../developPlaceholder';
 import { AdminEmptyState } from './AdminEmptyState';
+import { DevelopPlaceholderDeleteButton } from './DevelopPlaceholderDeleteButton';
 import { ProcessAdminAbout } from './ProcessAdminAbout';
 import { ProcessAdminAddPhaseMenu } from './ProcessAdminAddPhaseMenu';
 import { ProcessAdminBanner } from './ProcessAdminBanner';
@@ -53,6 +54,7 @@ import {
 } from './processAdminStatus';
 import { useCreatePhase } from './useCreatePhase';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
+import { useSaveInstance } from './useSaveInstance';
 
 interface ProcessAdminOverviewProps {
   slug: string;
@@ -317,6 +319,7 @@ function ProcessAdminPhaseRail({
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
   const isEditing = isDraft || isEditingLaunched;
   const createPhase = useCreatePhase(slug);
+  const saveInstance = useSaveInstance(slug);
 
   return (
     <section className="flex flex-col gap-4">
@@ -362,7 +365,7 @@ function ProcessAdminPhaseRail({
               templates={templates}
               developPlaceholder={developPlaceholder}
               developPlaceholderAction={
-                <DevelopPlaceholderLearnMore instance={instance} />
+                <DevelopPlaceholderLearnMore slug={slug} instance={instance} />
               }
               hasStarted={isOpen}
               isEditing={isEditing}
@@ -377,6 +380,8 @@ function ProcessAdminPhaseRail({
           instance={instance}
           phases={phases}
           createPhase={createPhase}
+          saveInstance={saveInstance}
+          hasDevelopPlaceholder={developPlaceholder != null}
           onAdd={() => setIsEditingLaunched(true)}
         />
       ) : null}
@@ -385,8 +390,10 @@ function ProcessAdminPhaseRail({
 }
 
 function DevelopPlaceholderLearnMore({
+  slug,
   instance,
 }: {
+  slug: string;
   instance: Pick<ProcessInstance, 'id'>;
 }) {
   const t = useTranslations('decisions');
@@ -408,6 +415,13 @@ function DevelopPlaceholderLearnMore({
         open={isOpen}
         onOpenChange={setIsOpen}
         instance={instance}
+        footerStart={
+          <DevelopPlaceholderDeleteButton
+            slug={slug}
+            instanceId={instance.id}
+            onDeleted={() => setIsOpen(false)}
+          />
+        }
       />
     </>
   );
