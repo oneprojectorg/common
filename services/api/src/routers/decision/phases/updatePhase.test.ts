@@ -879,6 +879,26 @@ describe.concurrent('updatePhase', () => {
       await expectPhase(phase, UNCHANGED);
     });
 
+    it('rejects a rule patch with a value the rule does not take', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+
+      for (const rulesPatch of [
+        { voting: { maxVotesPerMember: 0 } },
+        { voting: { voterCostField: '  ' } },
+      ]) {
+        await expect(
+          adminCaller.decision.updatePhase({
+            phaseId: phase.id,
+            data: { rulesPatch },
+          }),
+        ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      }
+      await expectPhase(phase, UNCHANGED);
+    });
+
     it('refuses rules and rulesPatch in one save', async ({
       task,
       onTestFinished,

@@ -101,6 +101,26 @@ describe('applyPhaseRulesPatch', () => {
     ).toBeUndefined();
   });
 
+  it('keeps a section stored empty when the patch names no rule in it', () => {
+    expect(
+      applyPhaseRulesPatch(
+        { proposals: { submit: true, defaults: {} } },
+        { proposals: { defaults: {} } },
+      ),
+    ).toBeUndefined();
+  });
+
+  it('accepts an advancement change that keeps the stored method', () => {
+    expect(
+      applyPhaseRulesPatch(
+        { advancement: { method: 'date' } },
+        { advancement: { endDate: '2026-12-01T00:00:00.000Z' } },
+      ),
+    ).toEqual({
+      advancement: { method: 'date', endDate: '2026-12-01T00:00:00.000Z' },
+    });
+  });
+
   it('refuses advancement rules left without a method', () => {
     expect(() =>
       applyPhaseRulesPatch(undefined, {
