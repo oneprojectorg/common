@@ -54,6 +54,7 @@ export function ProcessAdminTitle({
         label={t('processNameLabel')}
         editHint={t('editTitleHint')}
         doneLabel={tShared('Done')}
+        saveHint={t('saveTitleHint')}
         maxLength={PROCESS_NAME_INPUT_MAX_LENGTH}
         iconClassName="size-5"
         renderCounter={({ id, count }) => (

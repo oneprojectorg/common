@@ -2236,6 +2236,7 @@
       "noAboutTitle": "Még nincs leírás",
       "noAboutDescription": "Írd le a folyamatot a szerkesztőben, hogy a résztvevők tudják, mire való.",
       "editTitleHint": "Szerkesztés",
+      "saveTitleHint": "Nyomja meg az Entert a mentéshez",
       "processNameLabel": "Folyamat neve",
       "processNameTooShort": "A névnek legalább {min} karakterből kell állnia.",
       "saveError": "A módosítás nem lett mentve.",

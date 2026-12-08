@@ -2236,6 +2236,7 @@
       "noAboutTitle": "No description yet",
       "noAboutDescription": "Describe the process in the editor so participants know what it is for.",
       "editTitleHint": "Edit",
+      "saveTitleHint": "Press Enter to save",
       "processNameLabel": "Process name",
       "processNameTooShort": "The name needs at least {min} characters.",
       "saveError": "Your change was not saved.",

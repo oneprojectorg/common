@@ -2236,6 +2236,7 @@
       "noAboutTitle": "Weli ma jiro sharraxaad",
       "noAboutDescription": "Ku sharax habraaca tifaftiraha si ka qaybgalayaashu u ogaadaan waxa uu u jiro.",
       "editTitleHint": "Wax ka beddel",
+      "saveTitleHint": "Riix Enter si aad u kaydiso",
       "processNameLabel": "Magaca habraaca",
       "processNameTooShort": "Magacu waa inuu ka koobnaado ugu yaraan {min} xaraf.",
       "saveError": "Isbeddelkaaga lama kaydin.",

@@ -348,6 +348,7 @@ function PhaseEditor({
           label={t('phaseNameLabel')}
           editHint={t('editTitleHint')}
           doneLabel={tShared('Done')}
+          saveHint={t('saveTitleHint')}
           maxLength={MAX_PHASE_NAME_LENGTH}
           disabled={!canEdit}
           iconClassName="size-5"

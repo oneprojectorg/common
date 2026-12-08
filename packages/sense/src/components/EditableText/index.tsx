@@ -26,6 +26,8 @@ interface EditableTextProps extends Omit<
   editHint?: string;
   /** Names the same button while editing. */
   doneLabel?: string;
+  /** Shown beside the check while editing, and describes the field. */
+  saveHint?: string;
   /** The element around the text. Style it with `className`: the text and the field take the same type. */
   as?: EditableTextTag;
   /** Sizes the pencil and the check; they default to `size-4`. */
@@ -39,7 +41,7 @@ interface EditableTextProps extends Omit<
   /** Centres the text and the field, for a title on a centred page; `start` follows the page direction. */
   align?: 'start' | 'center';
   maxLength?: number;
-  /** Renders a count below the check while editing; put `id` on it, and the field is described by it. */
+  /** Renders a count beside the check while editing; put `id` on it, and the field is described by it. */
   renderCounter?: (counter: { id: string; count: number }) => React.ReactNode;
 }
 
@@ -50,6 +52,7 @@ function EditableText({
   label,
   editHint = 'Edit',
   doneLabel = 'Done',
+  saveHint = 'Press Enter to save',
   as: Tag = 'p',
   iconClassName,
   placeholder,
@@ -66,6 +69,7 @@ function EditableText({
   const fieldRef = React.useRef<FieldElement | null>(null);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
   const counterId = React.useId();
+  const hintId = React.useId();
 
   // Disabling mid-edit closes it, so re-enabling does not reopen a stale draft.
   if (disabled && isEditing) {
@@ -102,6 +106,7 @@ function EditableText({
   const boxClassName = cn(
     'relative -mx-2 flex w-fit max-w-full gap-2 rounded-lg px-2 py-1',
     wrap ? 'items-start' : 'items-center',
+    isEditing && 'flex-col items-stretch',
     wrap && isEditing && 'w-full',
     className,
   );
@@ -134,7 +139,7 @@ function EditableText({
     ref: setFieldRef,
     value: draft,
     'aria-label': label,
-    'aria-describedby': counter ? counterId : undefined,
+    'aria-describedby': counter ? `${hintId} ${counterId}` : hintId,
     placeholder,
     maxLength,
     onChange: (event: React.ChangeEvent<FieldElement>) =>
@@ -198,7 +203,7 @@ function EditableText({
         commit();
       }}
     >
-      <Tag className={cn('min-w-0', wrap && isEditing && 'flex-1')} {...props}>
+      <Tag className="min-w-0" {...props}>
         {!isEditing ? (
           text
         ) : wrap ? (
@@ -232,26 +237,29 @@ function EditableText({
           </span>
         )}
       </Tag>
-      <span className="flex shrink-0 flex-col items-center">
-        {/* One line tall, so the button centres on the first line of wrapped text. */}
-        <span className="flex h-lh items-center">
-          <Button
-            ref={buttonRef}
-            variant="bare"
-            aria-label={isEditing ? doneLabel : `${editHint} ${shownText}`}
-            className={cn(
-              BUTTON_CLASSNAME,
-              !isEditing && REST_BUTTON_CLASSNAME,
-            )}
-            // Keeps focus in the field on press, so the click commits once.
-            onMouseDown={
-              isEditing ? (event) => event.preventDefault() : undefined
-            }
-            onClick={isEditing ? commitAndFocus : open}
-          >
-            <Icon aria-hidden className={cn('size-4', iconClassName)} />
-          </Button>
-        </span>
+      {/* At rest one line tall, so the button centres on the first line of wrapped text; while editing a row below the field. */}
+      <span
+        className={cn(
+          'flex shrink-0 items-center',
+          isEditing
+            ? cn(EDIT_ROW_CLASSNAME, isCentered && 'justify-center')
+            : 'h-lh',
+        )}
+      >
+        <Button
+          ref={buttonRef}
+          variant="bare"
+          aria-label={isEditing ? doneLabel : `${editHint} ${shownText}`}
+          className={cn(BUTTON_CLASSNAME, !isEditing && REST_BUTTON_CLASSNAME)}
+          // Keeps focus in the field on press, so the click commits once.
+          onMouseDown={
+            isEditing ? (event) => event.preventDefault() : undefined
+          }
+          onClick={isEditing ? commitAndFocus : open}
+        >
+          <Icon aria-hidden className={cn('size-4', iconClassName)} />
+        </Button>
+        {isEditing ? <span id={hintId}>{saveHint}</span> : null}
         {counter}
       </span>
     </div>
@@ -262,6 +270,9 @@ function EditableText({
 const REST_BOX_CLASSNAME =
   'transition-colors has-hover:bg-primary/10 has-focus-visible:bg-primary/10 has-focus-visible:ring-3 has-focus-visible:ring-ring/50 motion-reduce:transition-none';
 const BUTTON_CLASSNAME = '-m-1 rounded-sm p-1';
+// Sets its own type, so the row does not take the title's.
+const EDIT_ROW_CLASSNAME =
+  'gap-3 font-sans text-sm font-normal tracking-normal';
 const REST_BUTTON_CLASSNAME =
   'static focus-visible:ring-0 after:absolute after:inset-0';
 function DisplayText({

@@ -2236,6 +2236,7 @@
       "noAboutTitle": "এখনও কোনো বিবরণ নেই",
       "noAboutDescription": "এডিটরে প্রক্রিয়াটির বিবরণ দিন যাতে অংশগ্রহণকারীরা জানেন এটি কীসের জন্য।",
       "editTitleHint": "সম্পাদনা",
+      "saveTitleHint": "সংরক্ষণ করতে Enter চাপুন",
       "processNameLabel": "প্রক্রিয়ার নাম",
       "processNameTooShort": "নামে কমপক্ষে {min}টি অক্ষর থাকতে হবে।",
       "saveError": "আপনার পরিবর্তন সংরক্ষণ করা হয়নি।",
