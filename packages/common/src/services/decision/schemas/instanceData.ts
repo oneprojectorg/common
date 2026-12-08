@@ -3,6 +3,7 @@
  */
 import type { JSONContent } from '@tiptap/core';
 import type { JSONSchema7 } from 'json-schema';
+import { z } from 'zod';
 
 import type { SchemaMapping } from '../../../schemaMapping';
 import { CommonError, ValidationError } from '../../../utils';
@@ -133,6 +134,13 @@ export interface InstanceOverviewUpdate extends Omit<
   headline?: string | null;
 }
 
+/** Where the not-yet-built develop step shows in the timeline: in front of `beforePhaseId`. */
+export const developPlaceholderSchema = z.object({
+  beforePhaseId: z.string().min(1),
+});
+
+export type DevelopPlaceholder = z.infer<typeof developPlaceholderSchema>;
+
 /**
  * Instance data stored in processInstances table for new DecisionSchemaDefinition-based instances.
  * This structure must match instanceDataWithSchemaEncoder in the API encoders.
@@ -150,6 +158,7 @@ export interface DecisionInstanceData {
   proposalTemplate?: ProposalTemplateSchema;
   /** Rubric template (JSON Schema defining evaluation criteria) */
   rubricTemplate?: RubricTemplateSchema;
+  developPlaceholder?: DevelopPlaceholder;
 }
 
 export interface PhaseOverride {

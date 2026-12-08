@@ -9,7 +9,11 @@ import {
   resolveInstanceCreator,
 } from './createInstanceFromTemplate';
 import type { CreateInstanceInput } from './schemas/createInstance';
-import { createInstanceDataFromTemplate } from './schemas/instanceData';
+import {
+  type DecisionInstanceData,
+  createInstanceDataFromTemplate,
+} from './schemas/instanceData';
+import { isVotingPhase } from './utils/phaseSettings';
 
 export const createInstance = async ({
   draft,
@@ -22,9 +26,11 @@ export const createInstance = async ({
 
   const instanceData =
     draft.phases.length > 0
-      ? createInstanceDataFromTemplate({
-          template: composeInstanceTemplate(draft),
-        })
+      ? withDevelopPlaceholder(
+          createInstanceDataFromTemplate({
+            template: composeInstanceTemplate(draft),
+          }),
+        )
       : blankInstanceData(draft);
 
   return createDecisionInstance({
@@ -35,3 +41,16 @@ export const createInstance = async ({
     phaseForms: {},
   });
 };
+
+function withDevelopPlaceholder(
+  instanceData: DecisionInstanceData,
+): DecisionInstanceData {
+  const firstVotingPhase = instanceData.phases.find(isVotingPhase);
+
+  return firstVotingPhase
+    ? {
+        ...instanceData,
+        developPlaceholder: { beforePhaseId: firstVotingPhase.phaseId },
+      }
+    : instanceData;
+}

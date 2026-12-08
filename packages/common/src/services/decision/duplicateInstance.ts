@@ -215,6 +215,11 @@ function buildInstanceData(
     phases: [],
   };
 
+  // Phase ids are copied as they are, so the anchor phase exists in the copy.
+  if (source.developPlaceholder) {
+    base.developPlaceholder = source.developPlaceholder;
+  }
+
   const config = copyConfig(source, include);
   if (config) {
     base.config = config;
