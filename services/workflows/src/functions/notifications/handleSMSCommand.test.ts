@@ -3,6 +3,7 @@ import {
   SMS_MAX_BODY_LENGTH,
   affirmVoterAttestation,
   findVoterEnrolment,
+  formatSmsDecisionInfo,
   formatSmsHelp,
   formatSmsLanguageConfirmation,
   formatSmsLanguageMenu,
@@ -59,6 +60,12 @@ const NUMBERS = {
   contentVote: '+15005550116',
   contentFailOpen: '+15005550117',
   contentPick: '+15005550118',
+  showFr: '+15005550119',
+  showPt: '+15005550120',
+  showAr: '+15005550121',
+  showBn: '+15005550122',
+  showSo: '+15005550123',
+  showHu: '+15005550125',
   bareInfo: '+15005550097',
   infoHelp: '+15005550038',
   owner: '+15005550098',
@@ -271,6 +278,58 @@ describe('handleSMSCommand against the database', () => {
       `Fondos del Parque ${task.id} (${slug}): fase Voting, votacion abierta, 1 propuesta.\nEnvia VOTE ${slug} para registrarte, o PROPOSALS ${slug} para explorar.`,
     ]);
   });
+
+  it.for([
+    ['fr', NUMBERS.showFr],
+    ['pt', NUMBERS.showPt],
+    ['ar', NUMBERS.showAr],
+    ['bn', NUMBERS.showBn],
+    ['so', NUMBERS.showSo],
+    ['hu', NUMBERS.showHu],
+  ] as const)(
+    'given a member whose language is %s texts SHOW with a slug, then the description arrives in that language',
+    async ([locale, number], { task, onTestFinished }) => {
+      const fixture = new SmsCommandFixture(task.id, onTestFinished);
+      const phone = parsePhoneNumber(number);
+      const member = await fixture.createPhoneOnlyAccount(phone);
+      await setUserLocale({ authUserId: member.authUserId, locale });
+      const name = `Park Funding ${locale} ${task.id}`;
+      const { instanceProfileId, slug } = await fixture.createVotingInstance({
+        owner: member,
+        name,
+        proposalTitles: [{ title: 'Crosswalk lighting', budget: 85_000 }],
+      });
+      await fixture.addMember(instanceProfileId, member);
+      const t = new InngestTestEngine({ function: handleSMSCommand });
+
+      const { result } = await t.execute({
+        events: [
+          smsInboundEvent({ from: phone, keyword: 'show', argument: slug }),
+        ],
+      });
+
+      const expected = formatSmsDecisionInfo({
+        locale,
+        name,
+        slug,
+        phaseName: 'Voting',
+        votingOpen: true,
+        proposalCount: 1,
+      });
+      expect(result).toEqual({ message: 'decision sent' });
+      expect(recordedSms.map((sms) => sms.body)).toEqual([expected]);
+      expect(expected).not.toBe(
+        formatSmsDecisionInfo({
+          locale: 'en',
+          name,
+          slug,
+          phaseName: 'Voting',
+          votingOpen: true,
+          proposalCount: 1,
+        }),
+      );
+    },
+  );
 
   it('given a member whose language is Spanish texts something empty, then the help arrives in Spanish', async ({
     task,
