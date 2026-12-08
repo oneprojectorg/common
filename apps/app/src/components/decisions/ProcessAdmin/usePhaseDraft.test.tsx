@@ -94,10 +94,7 @@ describe('usePhaseDraft', () => {
         data: {
           startDate: '2026-03-01T00:00:00.000Z',
           endDate: '2026-03-27T00:00:00.000Z',
-          rules: {
-            reviews: { submit: true, allowRevisions: true },
-            proposals: { submit: false },
-          },
+          rulesPatch: { reviews: { allowRevisions: true } },
         },
       },
     ]);
@@ -235,10 +232,75 @@ describe('usePhaseDraft', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: {
-            reviews: { submit: true, allowRevisions: true },
-            proposals: { submit: false },
-          },
+          rulesPatch: { reviews: { allowRevisions: true } },
+        },
+      },
+    ]);
+  });
+
+  it('sends a removed rule as null, so the server removes it', () => {
+    const { result } = renderDraft({
+      ...review,
+      rules: { reviews: { submit: true, openReviews: true } },
+    });
+
+    act(() =>
+      result.current.editRules({ reviews: { openReviews: undefined } }),
+    );
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rulesPatch: { reviews: { openReviews: null } } },
+      },
+    ]);
+  });
+
+  it('leaves out the sections and defaults it did not change, even beside a rule set back', () => {
+    const { result } = renderDraft({
+      ...review,
+      rules: { ...review.rules, proposals: { defaults: { hidden: true } } },
+    });
+
+    act(() =>
+      result.current.editRules({
+        proposals: { edit: true, defaults: { hidden: undefined } },
+      }),
+    );
+    act(() =>
+      result.current.editRules({ proposals: { defaults: { hidden: true } } }),
+    );
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rulesPatch: { proposals: { edit: true } } },
+      },
+    ]);
+  });
+
+  it('sends review policy and scope together, though one matches the saved rules', () => {
+    const { result } = renderDraft({
+      ...review,
+      rules: {
+        reviews: { submit: true, policy: 'full_coverage', scope: 'all' },
+      },
+    });
+
+    act(() =>
+      result.current.editRules({
+        reviews: { policy: 'single_reviewer', scope: 'all' },
+      }),
+    );
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rulesPatch: { reviews: { policy: 'single_reviewer', scope: 'all' } },
         },
       },
     ]);
@@ -255,9 +317,8 @@ describe('usePhaseDraft', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: {
-            reviews: { submit: true, allowRevisions: true },
-            proposals: { submit: false },
+          rulesPatch: {
+            reviews: { allowRevisions: true },
             results: { display: 'titles' },
           },
         },
@@ -278,10 +339,7 @@ describe('usePhaseDraft', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: {
-            reviews: { submit: true, allowRevisions: true },
-            proposals: { submit: false },
-          },
+          rulesPatch: { reviews: { allowRevisions: true } },
         },
       },
     ]);
@@ -592,10 +650,7 @@ describe('usePhaseDraft', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: {
-            reviews: { submit: true, allowRevisions: true },
-            proposals: { submit: false },
-          },
+          rulesPatch: { reviews: { allowRevisions: true } },
           rubricTemplate: addCriterion(
             createEmptyRubricTemplate(),
             'clarity',

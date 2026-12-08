@@ -8,6 +8,7 @@ import { create } from 'zustand';
 
 import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
 import { getPhaseRubric, toPhaseRubricInput } from './phaseRubric';
+import { toRulesPatch } from './phaseRulesPatch';
 import { useSavePhase } from './useSavePhase';
 
 export interface PhaseWindow {
@@ -161,7 +162,9 @@ export function usePhaseDraft({
     const sentForm = 'form' in sentDraft ? edited.form : undefined;
     const data = {
       ...('window' in sentDraft && edited.window),
-      ...('rules' in sentDraft && { rules: edited.rules }),
+      ...(sentDraft.rules && {
+        rulesPatch: toRulesPatch(sentDraft.rules, edited.rules),
+      }),
       ...('rubric' in sentDraft && toPhaseRubricInput(edited.rubric)),
       // Without an id the server creates the phase's form row; with one it edits that row.
       ...(sentForm && {
