@@ -1,7 +1,7 @@
 'use client';
 
 import type { DecisionPhase, InstanceData } from '@op/api/encoders';
-import { isPhaseReady } from '@op/common/client';
+import { type PhasePlaceholderState, isPhaseReady } from '@op/common/client';
 import {
   PhaseCard,
   type PhaseCardState,
@@ -16,10 +16,7 @@ import {
   DevelopPlaceholderBadge,
   DevelopPlaceholderPhaseCard,
 } from '../DevelopPlaceholderPhaseCard';
-import {
-  type DevelopPlaceholderState,
-  getPhaseTimelineItems,
-} from '../developPlaceholder';
+import { getPhaseTimelineItems } from '../developPlaceholder';
 import { ProcessAdminPhaseReorder } from './ProcessAdminPhaseReorder';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { isEveryPhaseStored } from './phaseReorderPlan';
@@ -42,7 +39,7 @@ export function ProcessAdminPhaseTimeline({
   processInstanceId: string;
   templates: Pick<InstanceData, 'rubricTemplate'>;
   /** Omit when the process has no develop placeholder. */
-  developPlaceholder?: DevelopPlaceholderState | null;
+  developPlaceholder?: PhasePlaceholderState | null;
   currentStateId: string | null | undefined;
   /** Before the first phase starts, every phase shows as upcoming. */
   hasStarted: boolean;
@@ -164,9 +161,9 @@ export function ProcessAdminPhaseTimeline({
       {getPhaseTimelineItems({
         phases: shown,
         getPhaseId: (phase) => phase.phaseId,
-        developPlaceholder: developPlaceholder ?? null,
+        placeholder: developPlaceholder ?? null,
       }).map((item, index) =>
-        item.kind === 'developPlaceholder' ? (
+        item.kind === 'placeholder' ? (
           <li key="develop-placeholder">{developPlaceholderCard}</li>
         ) : (
           <li key={item.phase.id ?? `unstored-${index}`}>

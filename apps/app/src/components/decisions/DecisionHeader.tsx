@@ -4,6 +4,7 @@ import { useTrackPageView } from '@/hooks/useTrackPageView';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import { type ProcessInstance, type ProcessPhase } from '@op/api/encoders';
+import type { PhasePlaceholderState } from '@op/common/client';
 import { type ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -12,10 +13,7 @@ import { AdminOverviewBar } from '@/components/decisions/AdminOverviewBar';
 import { DecisionInstanceHeader } from '@/components/decisions/DecisionInstanceHeader';
 import { DecisionStepperBar } from '@/components/decisions/DecisionStepperBar';
 
-import {
-  type DevelopPlaceholderState,
-  getInstanceDevelopPlaceholder,
-} from './developPlaceholder';
+import { getInstanceDevelopPlaceholder } from './developPlaceholder';
 import { toProcessPhases } from './toProcessPhases';
 
 interface DecisionHeaderBaseProps {
@@ -103,7 +101,7 @@ function DecisionHeaderView({
   title: string;
   phases: ProcessPhase[];
   currentStateId: string;
-  developPlaceholder: DevelopPlaceholderState | null;
+  developPlaceholder: PhasePlaceholderState | null;
   /**
    * Public process (viewer can submit proposals without an account): the
    * header offers "Join" (account claim) instead of "Log in" to logged-out

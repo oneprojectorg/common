@@ -1,6 +1,7 @@
 'use client';
 
 import { type ProcessPhase } from '@op/api/encoders';
+import type { PhasePlaceholderState } from '@op/common/client';
 import { PhaseCard, type PhaseCardState } from '@op/sense/PhaseCard';
 import { cn } from '@op/sense/lib/utils';
 import { useLocale } from 'next-intl';
@@ -10,10 +11,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { useDecisionTranslation } from './DecisionTranslationContext';
 import { DevelopPlaceholderPhaseCard } from './DevelopPlaceholderPhaseCard';
-import {
-  type DevelopPlaceholderState,
-  getPhaseTimelineItems,
-} from './developPlaceholder';
+import { getPhaseTimelineItems } from './developPlaceholder';
 import { useAdvancePhase } from './useAdvancePhase';
 
 /**
@@ -51,7 +49,7 @@ export function DecisionPhaseTimeline({
   instanceId: string;
   isAdmin?: boolean;
   decisionSlug: string;
-  developPlaceholder: DevelopPlaceholderState | null;
+  developPlaceholder: PhasePlaceholderState | null;
   className?: string;
 }) {
   const locale = useLocale();
@@ -87,7 +85,7 @@ export function DecisionPhaseTimeline({
     phases,
     getPhaseId: (phase) => phase.id,
     // A participant sees no trace of a skipped placeholder.
-    developPlaceholder:
+    placeholder:
       isAdmin || !developPlaceholder?.isSkipped ? developPlaceholder : null,
   });
 
@@ -97,7 +95,7 @@ export function DecisionPhaseTimeline({
     <>
       <ol className={cn('flex flex-col gap-6', className)}>
         {items.map((item) => {
-          if (item.kind === 'developPlaceholder') {
+          if (item.kind === 'placeholder') {
             return (
               <li key="develop-placeholder">
                 {isAdmin ? (

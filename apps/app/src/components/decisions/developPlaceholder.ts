@@ -1,18 +1,17 @@
 import type { ProcessInstance } from '@op/api/encoders';
-import { getDevelopPlaceholder } from '@op/common/client';
-
-export type DevelopPlaceholderState = NonNullable<
-  ReturnType<typeof getDevelopPlaceholder>
->;
+import {
+  type PhasePlaceholderState,
+  getDevelopPlaceholder,
+} from '@op/common/client';
 
 export type PhaseTimelineItem<Phase> =
   | { kind: 'phase'; phase: Phase }
-  | { kind: 'developPlaceholder'; isSkipped: boolean };
+  | { kind: 'placeholder'; isSkipped: boolean };
 
 /** The instance's develop placeholder, or `null` when it has none to show. */
 export function getInstanceDevelopPlaceholder(
   instance: Pick<ProcessInstance, 'instanceData' | 'currentStateId'>,
-): DevelopPlaceholderState | null {
+): PhasePlaceholderState | null {
   return getDevelopPlaceholder({
     phases: instance.instanceData?.phases ?? [],
     currentPhaseId: instance.currentStateId ?? null,
@@ -21,25 +20,22 @@ export function getInstanceDevelopPlaceholder(
 }
 
 /**
- * The phases in order, with the develop placeholder in front of its anchor
- * phase. The placeholder is not a phase, so index logic keeps reading `phases`.
+ * The phases in order, with the placeholder in front of its anchor phase. The
+ * placeholder is not a phase, so index logic keeps reading `phases`.
  */
 export function getPhaseTimelineItems<Phase>({
   phases,
   getPhaseId,
-  developPlaceholder,
+  placeholder,
 }: {
   phases: readonly Phase[];
   getPhaseId: (phase: Phase) => string;
-  developPlaceholder: DevelopPlaceholderState | null;
+  placeholder: PhasePlaceholderState | null;
 }): PhaseTimelineItem<Phase>[] {
   return phases.flatMap((phase): PhaseTimelineItem<Phase>[] =>
-    developPlaceholder && getPhaseId(phase) === developPlaceholder.beforePhaseId
+    placeholder && getPhaseId(phase) === placeholder.beforePhaseId
       ? [
-          {
-            kind: 'developPlaceholder',
-            isSkipped: developPlaceholder.isSkipped,
-          },
+          { kind: 'placeholder', isSkipped: placeholder.isSkipped },
           { kind: 'phase', phase },
         ]
       : [{ kind: 'phase', phase }],

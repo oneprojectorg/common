@@ -1,13 +1,12 @@
 'use client';
 
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
+import type { PhasePlaceholderState } from '@op/common/client';
 import dynamic from 'next/dynamic';
 import { usePostHog } from 'posthog-js/react';
 import { type ReactNode, useCallback, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
-
-import type { DevelopPlaceholderState } from './developPlaceholder';
 
 // Loaded on the first advance request, never at page load: the confirm dialog
 // (Modal/Sheet/Toast + the mutation) is admin-only, so the non-admin viewers
@@ -32,7 +31,7 @@ interface UseAdvancePhaseArgs {
   /** Current phase end date, for the "advanced before deadline" tracking flag. */
   currentPhaseEndDate?: string;
   /** The confirmation says when the advance skips it. */
-  developPlaceholder?: DevelopPlaceholderState | null;
+  developPlaceholder?: PhasePlaceholderState | null;
 }
 
 interface UseAdvancePhaseResult {

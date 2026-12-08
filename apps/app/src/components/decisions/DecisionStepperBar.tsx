@@ -1,8 +1,7 @@
 import { type ProcessPhase } from '@op/api/encoders';
+import type { PhasePlaceholderState } from '@op/common/client';
 
 import { DecisionProcessStepper } from '@/components/decisions/DecisionProcessStepper';
-
-import type { DevelopPlaceholderState } from './developPlaceholder';
 
 interface DecisionStepperBarProps {
   phases: ProcessPhase[];
@@ -10,7 +9,7 @@ interface DecisionStepperBarProps {
   instanceId: string;
   isAdmin?: boolean;
   /** Omit when the process has no develop placeholder. */
-  developPlaceholder?: DevelopPlaceholderState | null;
+  developPlaceholder?: PhasePlaceholderState | null;
 }
 
 /**

@@ -1,6 +1,7 @@
 'use client';
 
 import { type ProcessPhase } from '@op/api/encoders';
+import type { PhasePlaceholderState } from '@op/common/client';
 import { type Phase, PhaseStepper } from '@op/sense/PhaseStepper';
 import { useLocale } from 'next-intl';
 import { useMemo } from 'react';
@@ -9,10 +10,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { useDecisionTranslation } from './DecisionTranslationContext';
 import { DevelopPlaceholderBadge } from './DevelopPlaceholderPhaseCard';
-import {
-  type DevelopPlaceholderState,
-  getPhaseTimelineItems,
-} from './developPlaceholder';
+import { getPhaseTimelineItems } from './developPlaceholder';
 import { useAdvancePhase } from './useAdvancePhase';
 
 export function DecisionProcessStepper({
@@ -28,7 +26,7 @@ export function DecisionProcessStepper({
   instanceId: string;
   isAdmin?: boolean;
   /** Omit when the process has no develop placeholder. */
-  developPlaceholder?: DevelopPlaceholderState | null;
+  developPlaceholder?: PhasePlaceholderState | null;
   className?: string;
 }) {
   const locale = useLocale();
@@ -81,12 +79,12 @@ export function DecisionProcessStepper({
         phases,
         getPhaseId: (phase) => phase.id,
         // A participant sees no trace of a skipped placeholder.
-        developPlaceholder:
+        placeholder:
           isAdmin || !developPlaceholder?.isSkipped
             ? (developPlaceholder ?? null)
             : null,
       }).map((item): Phase => {
-        if (item.kind === 'developPlaceholder') {
+        if (item.kind === 'placeholder') {
           const step = {
             id: DEVELOP_PLACEHOLDER_STEP_ID,
             name: t('developPlaceholderName'),
