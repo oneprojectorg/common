@@ -925,9 +925,7 @@ describe('ProcessAdminOverview', () => {
     renderOverview(true);
 
     expect(
-      screen
-        .getByRole('link', { name: 'Browse proposals' })
-        .getAttribute('href'),
+      screen.getByRole('link', { name: 'View proposals' }).getAttribute('href'),
     ).toContain(`/decisions/${SLUG}/current`);
   });
 
@@ -935,7 +933,7 @@ describe('ProcessAdminOverview', () => {
     seed({ phases: [phase] });
     renderOverview(false);
 
-    expect(screen.queryByRole('link', { name: 'Browse proposals' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'View proposals' })).toBeNull();
     expect(screen.getByText('Submit')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Submit/ })).toBeNull();
   });
