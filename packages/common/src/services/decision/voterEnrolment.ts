@@ -66,10 +66,19 @@ const loadEnrolmentContext = async ({
   return { profileId, instance, rule };
 };
 
-const findRow = (processInstanceId: string, profileId: string) =>
+export const findVoterEnrolmentByProfile = ({
+  processInstanceId,
+  profileId,
+}: {
+  processInstanceId: string;
+  profileId: string;
+}): Promise<DecisionVoterEnrolment | undefined> =>
   db.query.decisionVoterEnrolments.findFirst({
     where: { processInstanceId, profileId },
   });
+
+const findRow = (processInstanceId: string, profileId: string) =>
+  findVoterEnrolmentByProfile({ processInstanceId, profileId });
 
 const rowFilter = (processInstanceId: string, profileId: string) =>
   and(
@@ -194,10 +203,18 @@ export async function affirmVoterAttestation({
   processInstanceId,
   authUserId,
 }: EnrolmentKey): Promise<DecisionVoterEnrolment> {
-  const { profileId, instance, rule } = await loadEnrolmentContext({
-    processInstanceId,
-    authUserId,
-  });
+  const context = await loadEnrolmentContext({ processInstanceId, authUserId });
+  return affirmEnrolment({ processInstanceId, ...context });
+}
+
+async function affirmEnrolment({
+  processInstanceId,
+  profileId,
+  instance,
+  rule,
+}: { processInstanceId: string } & Awaited<
+  ReturnType<typeof loadEnrolmentContext>
+>): Promise<DecisionVoterEnrolment> {
   const row = await findRow(processInstanceId, profileId);
 
   if (!row) {
@@ -230,12 +247,24 @@ export async function affirmVoterAttestation({
   return enrolled;
 }
 
+// startVoterEnrolment + affirmVoterAttestation as one call, loading the
+// enrolment context once — the web dialog's single-click path.
 export async function enrolVoter({
   processInstanceId,
   authUserId,
 }: EnrolmentKey): Promise<DecisionVoterEnrolment> {
-  await startVoterEnrolment({ processInstanceId, authUserId });
-  return affirmVoterAttestation({ processInstanceId, authUserId });
+  const context = await loadEnrolmentContext({ processInstanceId, authUserId });
+  await db
+    .insert(decisionVoterEnrolments)
+    .values({ processInstanceId, profileId: context.profileId })
+    .onConflictDoUpdate({
+      target: [
+        decisionVoterEnrolments.processInstanceId,
+        decisionVoterEnrolments.profileId,
+      ],
+      set: { updatedAt: sql`(now() AT TIME ZONE 'utc'::text)` },
+    });
+  return affirmEnrolment({ processInstanceId, ...context });
 }
 
 export interface PendingVoterEnrolment {
@@ -284,20 +313,28 @@ export async function pendingEnrolmentStep({
   processInstanceId,
   taxonomyTermId,
   rule,
+  ownerProfileId,
 }: {
   processInstanceId: string;
   taxonomyTermId: string | null;
   rule: { boundary: boolean };
+  /** The instance's profile id when the caller holds it; undefined = look it up, null = known absent. */
+  ownerProfileId?: string | null;
 }): Promise<VoterEnrolmentStep> {
   if (!rule.boundary || taxonomyTermId) {
     return 'awaiting_agree';
   }
-  const instance = await db.query.processInstances.findFirst({
-    where: { id: processInstanceId },
-    columns: { profileId: true },
-  });
-  const linkedConfigured = instance?.profileId
-    ? await hasLinkedDecisionBoundaries({ profileId: instance.profileId })
+  const profileId =
+    ownerProfileId !== undefined
+      ? ownerProfileId
+      : ((
+          await db.query.processInstances.findFirst({
+            where: { id: processInstanceId },
+            columns: { profileId: true },
+          })
+        )?.profileId ?? null);
+  const linkedConfigured = profileId
+    ? await hasLinkedDecisionBoundaries({ profileId })
     : false;
   return linkedConfigured ? 'awaiting_address' : 'awaiting_agree';
 }

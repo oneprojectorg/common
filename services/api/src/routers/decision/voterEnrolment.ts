@@ -1,4 +1,9 @@
-import { enrolVoter, getGeocoder, resolveVoterAddress } from '@op/common';
+import {
+  VOTER_ADDRESS_RESOLUTION_STATUSES,
+  enrolVoter,
+  getGeocoder,
+  resolveVoterAddress,
+} from '@op/common';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../trpcFactory';
@@ -10,7 +15,7 @@ const enrolmentConfirmationEncoder = z.object({
 });
 
 const addressResolutionEncoder = z.object({
-  status: z.enum(['resolved', 'not_found', 'lookup_failed', 'outside']),
+  status: z.enum(VOTER_ADDRESS_RESOLUTION_STATUSES),
   // Only a `resolved` lookup names a boundary, and only when one matched.
   boundary: z.object({ id: z.string(), name: z.string() }).nullable(),
 });
