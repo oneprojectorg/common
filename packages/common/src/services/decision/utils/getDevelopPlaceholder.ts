@@ -1,5 +1,3 @@
-// Direct module import (not the barrel) to stay client-safe.
-import { NotFoundError } from '../../../utils/error';
 import type { DevelopPlaceholder } from '../schemas/instanceData';
 import type { PhaseRules } from '../schemas/types';
 import { getPhaseIndex } from './phaseOrder';
@@ -30,22 +28,13 @@ export function getDevelopPlaceholder({
 
   const { beforePhaseId } = developPlaceholder;
   const anchorIndex = getPhaseIndex({ phases }, beforePhaseId);
-  if (anchorIndex === -1) {
-    throw new NotFoundError(
-      'Phase',
-      beforePhaseId,
-      `The develop placeholder is configured before phase '${beforePhaseId}', which the process does not have.`,
-    );
-  }
-
   const currentIndex =
     currentPhaseId === null ? -1 : getPhaseIndex({ phases }, currentPhaseId);
-  if (currentPhaseId !== null && currentIndex === -1) {
-    throw new NotFoundError(
-      'Phase',
-      currentPhaseId,
-      `The current phase '${currentPhaseId}' is not one of the process's phases.`,
-    );
+
+  // Unknown phases hide the placeholder instead of throwing: a UI-only
+  // placeholder must not take a page down.
+  if (anchorIndex === -1 || (currentPhaseId !== null && currentIndex === -1)) {
+    return null;
   }
 
   return {

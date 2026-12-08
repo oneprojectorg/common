@@ -1,4 +1,4 @@
-import { type TransactionType, db, eq } from '@op/db/client';
+import { type TransactionType, db, eq, sql } from '@op/db/client';
 import { ProcessStatus, processInstances, processPhases } from '@op/db/schema';
 
 import { invalidateDecisionInstance } from './decisionCache';
@@ -14,7 +14,11 @@ import {
   phaseIdOf,
   reconcilePhases,
 } from './phaseHelpers';
-import { getInstancePhases } from './schemas/instanceData';
+import {
+  type DevelopPlaceholder,
+  developPlaceholderSchema,
+  getInstancePhases,
+} from './schemas/instanceData';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
 
 type StoredPhases = Pick<LockedProcessInstance, 'status' | 'currentStateId'> & {
@@ -67,7 +71,12 @@ export const writePhasesInTx = async <T>({
   syncTransitions?: boolean;
   // The status before this save, when `locked` carries the one it leaves.
   storedStatus?: LockedProcessInstance['status'];
-}): Promise<{ result: T; phases: ProcessPhaseWithProfile[] }> => {
+}): Promise<{
+  result: T;
+  phases: ProcessPhaseWithProfile[];
+  /** The develop placeholder the instance keeps after the write. */
+  developPlaceholder?: DevelopPlaceholder;
+}> => {
   const before = await listPhasesForWrite({
     tx,
     processInstanceId,
@@ -92,6 +101,13 @@ export const writePhasesInTx = async <T>({
     previousRowIds: new Set(before.map(({ id }) => id)),
   });
   await keepDraftOnFirstPhase({ tx, processInstanceId, locked, phases });
+  const developPlaceholder = await keepDevelopPlaceholderAnchored({
+    tx,
+    processInstanceId,
+    locked,
+    beforePhaseIds: before.map(phaseIdOf),
+    afterPhaseIds: phases.map(phaseIdOf),
+  });
 
   if (storedStatus !== ProcessStatus.DRAFT) {
     assertStartedPhasesKept({
@@ -113,7 +129,67 @@ export const writePhasesInTx = async <T>({
     });
   }
 
-  return { result, phases };
+  return { result, phases, developPlaceholder };
+};
+
+// A removed anchor phase moves the placeholder to the next phase that survives the write.
+const keepDevelopPlaceholderAnchored = async ({
+  tx,
+  processInstanceId,
+  locked,
+  beforePhaseIds,
+  afterPhaseIds,
+}: {
+  tx: TransactionType;
+  processInstanceId: string;
+  locked: LockedProcessInstance;
+  beforePhaseIds: string[];
+  afterPhaseIds: string[];
+}): Promise<DevelopPlaceholder | undefined> => {
+  const stored = getStoredDevelopPlaceholder(locked.instanceData);
+  const after = new Set(afterPhaseIds);
+  const removedIndex = stored
+    ? beforePhaseIds.indexOf(stored.beforePhaseId)
+    : -1;
+  if (!stored || removedIndex === -1 || after.has(stored.beforePhaseId)) {
+    return stored;
+  }
+
+  const nextPhaseId = beforePhaseIds
+    .slice(removedIndex + 1)
+    .find((phaseId) => after.has(phaseId));
+  const developPlaceholder = nextPhaseId
+    ? { beforePhaseId: nextPhaseId }
+    : undefined;
+
+  await tx
+    .update(processInstances)
+    .set({
+      instanceData: developPlaceholder
+        ? sql`${processInstances.instanceData} || ${JSON.stringify({ developPlaceholder })}::jsonb`
+        : sql`${processInstances.instanceData} - 'developPlaceholder'`,
+    })
+    .where(eq(processInstances.id, processInstanceId));
+
+  return developPlaceholder;
+};
+
+const getStoredDevelopPlaceholder = (
+  instanceData: unknown,
+): DevelopPlaceholder | undefined => {
+  if (
+    instanceData === null ||
+    typeof instanceData !== 'object' ||
+    !('developPlaceholder' in instanceData)
+  ) {
+    return undefined;
+  }
+
+  const parsed = developPlaceholderSchema.safeParse(
+    instanceData.developPlaceholder,
+  );
+
+  return parsed.success ? parsed.data : undefined;
 };
 
 // A draft has not started, so its current phase is whichever phase is first.
