@@ -2236,6 +2236,7 @@
       "noAboutTitle": "لا يوجد وصف بعد",
       "noAboutDescription": "صف العملية في المحرر ليعرف المشاركون الغرض منها.",
       "editTitleHint": "تعديل",
+      "saveTitleHint": "اضغط Enter للحفظ",
       "processNameLabel": "اسم العملية",
       "processNameTooShort": "يجب أن يتكون الاسم من {min} أحرف على الأقل.",
       "saveError": "لم يتم حفظ تغييرك.",
