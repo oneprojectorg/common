@@ -463,7 +463,7 @@ describe('handleSMSCommand against the database', () => {
     ).resolves.toBe('es');
   });
 
-  it('given a member who already chose a language, when they text the digit of that same language, then no confirmation repeats and they get the help text', async ({
+  it('given a member who already chose a language, when they text the digit of that same language, then the confirmation arrives again and the language stays', async ({
     task,
     onTestFinished,
   }) => {
@@ -484,8 +484,10 @@ describe('handleSMSCommand against the database', () => {
       ],
     });
 
-    expect(result).toEqual({ message: 'help sent' });
-    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
+    expect(result).toEqual({ message: 'language set' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      formatSmsLanguageConfirmation('ar'),
+    ]);
     await expect(
       getUserLocale({ authUserId: account.authUserId }),
     ).resolves.toBe('ar');
