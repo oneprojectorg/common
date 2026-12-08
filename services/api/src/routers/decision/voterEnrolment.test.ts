@@ -1,9 +1,15 @@
 import type { VoterEnrolmentRule } from '@op/common/client';
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { ProcessStatus } from '@op/db/schema';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  createDecisionBoundary,
+  ensureProposalCategoryTerms,
+} from '@op/common/testing/data';
+import { ProcessStatus, taxonomyTerms } from '@op/db/schema';
+import { db, eq } from '@op/db/test';
+import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '..';
+import { createGatingCallers } from '../../test/helpers/gating/callers';
 import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
@@ -15,6 +21,10 @@ import {
   createTestContextWithSession,
 } from '../../test/supabase-utils';
 import { createCallerFactory } from '../../trpcFactory';
+
+// The geocode stub puts every address at a point inside the default test
+// boundary ring, so no test reaches the real geocoder.
+process.env.SMS_GEOCODE_STUB = '40.5,-73.5';
 
 const createCaller = createCallerFactory(appRouter);
 
@@ -65,12 +75,41 @@ async function seedEnrolmentDecision(
     processSchema: buildEnrolmentSchema(enrolment),
   });
   const instanceId = setup.instance.instance.id;
+  const instanceProfileId = setup.instance.instance.profileId;
+  if (!instanceProfileId) {
+    throw new Error('Instance has no profile');
+  }
   await testData.advancePhase({
     instanceId,
     fromPhaseId: 'submission',
     toPhaseId: 'voting',
   });
-  return { setup, instanceId };
+  return { setup, instanceId, instanceProfileId };
+}
+
+async function seedLinkedDistrict({
+  instanceProfileId,
+  label,
+  ring,
+  onTestFinished,
+}: {
+  instanceProfileId: string;
+  label: string;
+  ring?: [number, number][];
+  onTestFinished: (fn: () => Promise<void>) => void;
+}) {
+  const [term] = await ensureProposalCategoryTerms([label]);
+  onTestFinished(async () => {
+    await db
+      .delete(taxonomyTerms)
+      .where(eq(taxonomyTerms.id, term!.taxonomyTermId));
+  });
+  return createDecisionBoundary({
+    profileId: instanceProfileId,
+    name: label,
+    taxonomyTermId: term!.taxonomyTermId,
+    ...(ring ? { ring } : {}),
+  });
 }
 
 describeDecisionAccessTierGating('affirmVoterEnrolment', {
@@ -271,18 +310,31 @@ describe.concurrent('affirmVoterEnrolment', () => {
       }),
     ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
   });
-});
 
-describe.concurrent('resolveVoterEnrolmentAddress', () => {
-  it('given a stubbed geocoder, when a member gives their address, then the resolution is stored and they move on to the agreement', async ({
+  it('given a network user with no access to the decision, when they affirm, then the service denies them', async ({
     task,
     onTestFinished,
   }) => {
-    vi.stubEnv('SMS_GEOCODE_STUB', '40.5,-73.5');
-    onTestFinished(() => {
-      vi.unstubAllEnvs();
-      return Promise.resolve();
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId } = await seedEnrolmentDecision(testData, {
+      attestation: ATTESTATION,
     });
+    const callers = createGatingCallers(onTestFinished);
+    const outsider = await callers.networkJwt();
+
+    await expect(
+      outsider.decision.affirmVoterEnrolment({
+        processInstanceId: instanceId,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+  });
+});
+
+describe.concurrent('resolveVoterEnrolmentAddress', () => {
+  it('given no districts to match, when a member gives their address, then the resolution is stored and they move on to the agreement', async ({
+    task,
+    onTestFinished,
+  }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const { setup, instanceId } = await seedEnrolmentDecision(testData, {
       attestation: ATTESTATION,
@@ -300,5 +352,69 @@ describe.concurrent('resolveVoterEnrolmentAddress', () => {
       processInstanceId: instanceId,
     });
     expect(status.enrolment).toMatchObject({ status: 'awaiting_agree' });
+  });
+
+  it('given a linked district containing the address, when a member gives it, then the result names the district', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, instanceProfileId } =
+      await seedEnrolmentDecision(testData, {
+        attestation: ATTESTATION,
+        boundary: true,
+      });
+    const district = await seedLinkedDistrict({
+      instanceProfileId,
+      label: `District 5 ${task.id}`,
+      onTestFinished,
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const result = await caller.decision.resolveVoterEnrolmentAddress({
+      processInstanceId: instanceId,
+      address: '375 S High St, Columbus, OH 43215',
+    });
+
+    expect(result).toEqual({
+      status: 'resolved',
+      boundary: { id: district.id, name: district.name },
+    });
+  });
+
+  it('given the address falls outside every linked district, when a member gives it, then the result says outside and they still await an address', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, instanceProfileId } =
+      await seedEnrolmentDecision(testData, {
+        attestation: ATTESTATION,
+        boundary: true,
+      });
+    await seedLinkedDistrict({
+      instanceProfileId,
+      label: `Far district ${task.id}`,
+      ring: [
+        [10, 10],
+        [11, 10],
+        [11, 11],
+        [10, 11],
+        [10, 10],
+      ],
+      onTestFinished,
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const result = await caller.decision.resolveVoterEnrolmentAddress({
+      processInstanceId: instanceId,
+      address: '375 S High St, Columbus, OH 43215',
+    });
+
+    expect(result).toEqual({ status: 'outside', boundary: null });
+    const status = await caller.decision.getVotingStatus({
+      processInstanceId: instanceId,
+    });
+    expect(status.enrolment).toMatchObject({ status: 'awaiting_address' });
   });
 });

@@ -4,17 +4,23 @@ import {
   decisionVoterEnrolments,
 } from '@op/db/schema';
 import { logger } from '@op/logging';
+import { permission } from 'access-zones';
 
 import { NotFoundError, ValidationError } from '../../utils';
 import { getIndividualProfileId } from '../access';
+import { assertProfileAccess } from '../assert';
 import { forwardGeocode } from './forwardGeocode';
 import { resolvePhases } from './instancePhases';
+import { decisionPermission } from './permissions';
 import {
   hasDecisionBoundaries,
   hasLinkedDecisionBoundaries,
   resolveBoundary,
 } from './resolveBoundary';
-import type { VoterEnrolmentStep } from './schemas/types';
+import type {
+  VoterAddressResolutionStatus,
+  VoterEnrolmentStep,
+} from './schemas/types';
 import { getInstanceCurrentPhase } from './utils/instance';
 import { getVoterEnrolment } from './utils/phaseSettings';
 
@@ -24,9 +30,7 @@ export type Geocode = (
 
 export type AddressResolution =
   | { status: 'resolved'; boundary: { id: string; name: string } | null }
-  | { status: 'not_found' }
-  | { status: 'lookup_failed' }
-  | { status: 'outside' };
+  | { status: Exclude<VoterAddressResolutionStatus, 'resolved'> };
 
 interface EnrolmentKey {
   processInstanceId: string;
@@ -56,6 +60,20 @@ const loadEnrolmentContext = async ({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
+  if (!instance.profileId) {
+    throw new NotFoundError('Decision profile', processInstanceId);
+  }
+
+  // The same grant submitVote checks: enrolment is the doorway to the vote.
+  await assertProfileAccess({
+    user: { id: authUserId },
+    profileId: instance.profileId,
+    permissions: [
+      { decisions: permission.ADMIN },
+      { decisions: decisionPermission.VOTE },
+    ],
+  });
+
   const phase = getInstanceCurrentPhase(await resolvePhases({ instance }));
   const rule = phase ? getVoterEnrolment(phase) : undefined;
 
@@ -77,8 +95,23 @@ export const findVoterEnrolmentByProfile = ({
     where: { processInstanceId, profileId },
   });
 
-const findRow = (processInstanceId: string, profileId: string) =>
-  findVoterEnrolmentByProfile({ processInstanceId, profileId });
+const upsertVoterEnrolmentRow = ({
+  processInstanceId,
+  profileId,
+}: {
+  processInstanceId: string;
+  profileId: string;
+}) =>
+  db
+    .insert(decisionVoterEnrolments)
+    .values({ processInstanceId, profileId })
+    .onConflictDoUpdate({
+      target: [
+        decisionVoterEnrolments.processInstanceId,
+        decisionVoterEnrolments.profileId,
+      ],
+      set: { updatedAt: sql`(now() AT TIME ZONE 'utc'::text)` },
+    });
 
 const rowFilter = (processInstanceId: string, profileId: string) =>
   and(
@@ -95,7 +128,10 @@ export async function findVoterEnrolment({
   authUserId,
 }: EnrolmentKey): Promise<DecisionVoterEnrolment | null> {
   const profileId = await getIndividualProfileId(authUserId);
-  return (await findRow(processInstanceId, profileId)) ?? null;
+  return (
+    (await findVoterEnrolmentByProfile({ processInstanceId, profileId })) ??
+    null
+  );
 }
 
 export async function findVoterEnrolmentWithTerm({
@@ -120,17 +156,11 @@ export async function startVoterEnrolment({
     processInstanceId,
     authUserId,
   });
-  await db
-    .insert(decisionVoterEnrolments)
-    .values({ processInstanceId, profileId })
-    .onConflictDoUpdate({
-      target: [
-        decisionVoterEnrolments.processInstanceId,
-        decisionVoterEnrolments.profileId,
-      ],
-      set: { updatedAt: sql`(now() AT TIME ZONE 'utc'::text)` },
-    });
-  const row = await findRow(processInstanceId, profileId);
+  await upsertVoterEnrolmentRow({ processInstanceId, profileId });
+  const row = await findVoterEnrolmentByProfile({
+    processInstanceId,
+    profileId,
+  });
 
   if (!row) {
     throw new NotFoundError('Voter enrolment', processInstanceId);
@@ -215,7 +245,10 @@ async function affirmEnrolment({
 }: { processInstanceId: string } & Awaited<
   ReturnType<typeof loadEnrolmentContext>
 >): Promise<DecisionVoterEnrolment> {
-  const row = await findRow(processInstanceId, profileId);
+  const row = await findVoterEnrolmentByProfile({
+    processInstanceId,
+    profileId,
+  });
 
   if (!row) {
     throw new ValidationError('Start enrolment before affirming');
@@ -247,23 +280,16 @@ async function affirmEnrolment({
   return enrolled;
 }
 
-// startVoterEnrolment + affirmVoterAttestation as one call, loading the
-// enrolment context once — the web dialog's single-click path.
+// Starts and affirms the enrolment in one step, loading the context once.
 export async function enrolVoter({
   processInstanceId,
   authUserId,
 }: EnrolmentKey): Promise<DecisionVoterEnrolment> {
   const context = await loadEnrolmentContext({ processInstanceId, authUserId });
-  await db
-    .insert(decisionVoterEnrolments)
-    .values({ processInstanceId, profileId: context.profileId })
-    .onConflictDoUpdate({
-      target: [
-        decisionVoterEnrolments.processInstanceId,
-        decisionVoterEnrolments.profileId,
-      ],
-      set: { updatedAt: sql`(now() AT TIME ZONE 'utc'::text)` },
-    });
+  await upsertVoterEnrolmentRow({
+    processInstanceId,
+    profileId: context.profileId,
+  });
   return affirmEnrolment({ processInstanceId, ...context });
 }
 
@@ -318,21 +344,21 @@ export async function pendingEnrolmentStep({
   processInstanceId: string;
   taxonomyTermId: string | null;
   rule: { boundary: boolean };
-  /** The instance's profile id when the caller holds it; undefined = look it up, null = known absent. */
-  ownerProfileId?: string | null;
+  /** The instance's owner profile id when the caller already holds it. Omit to look it up. */
+  ownerProfileId?: string;
 }): Promise<VoterEnrolmentStep> {
   if (!rule.boundary || taxonomyTermId) {
     return 'awaiting_agree';
   }
   const profileId =
-    ownerProfileId !== undefined
-      ? ownerProfileId
-      : ((
-          await db.query.processInstances.findFirst({
-            where: { id: processInstanceId },
-            columns: { profileId: true },
-          })
-        )?.profileId ?? null);
+    ownerProfileId ??
+    (
+      await db.query.processInstances.findFirst({
+        where: { id: processInstanceId },
+        columns: { profileId: true },
+      })
+    )?.profileId ??
+    null;
   const linkedConfigured = profileId
     ? await hasLinkedDecisionBoundaries({ profileId })
     : false;

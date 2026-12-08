@@ -16,6 +16,7 @@ import {
   findPendingVoterEnrolment,
   findVoterEnrolment,
   isVoterEnrolled,
+  pendingEnrolmentStep,
   resolveVoterAddress,
   startVoterEnrolment,
 } from './voterEnrolment';
@@ -428,6 +429,17 @@ describe.concurrent('which pending registration a reply belongs to', () => {
       onTestFinished,
     });
     const authUserId = older.authUserId;
+    const newerProfileId = newer.setup.instance.instance.profileId;
+    if (!newerProfileId) {
+      throw new Error('Instance has no profile');
+    }
+    // The voter holds access to both decisions, like a real cross-decision voter.
+    await testData.grantProfileAccess(
+      newerProfileId,
+      authUserId,
+      older.setup.userEmail,
+      false,
+    );
     await startVoterEnrolment({
       processInstanceId: older.instanceId,
       authUserId,
@@ -575,5 +587,90 @@ describe.concurrent('enrolVoter', () => {
       authUserId,
     });
     expect(isVoterEnrolled(row)).toBe(false);
+  });
+
+  it('given a district decision whose address already resolved inside a district, when the voter enrols in one step, then the row is enrolled with that district', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, authUserId, seededBoundary } = await seedVotingDecision(
+      testData,
+      { boundary: true, withBoundaries: true, label: task.id, onTestFinished },
+    );
+    await resolveVoterAddress({
+      processInstanceId: instanceId,
+      authUserId,
+      address: 'inside the district',
+      geocode: geocodeTo([INSIDE]),
+    });
+
+    const enrolled = await enrolVoter({
+      processInstanceId: instanceId,
+      authUserId,
+    });
+
+    expect(isVoterEnrolled(enrolled)).toBe(true);
+    expect(enrolled.taxonomyTermId).toBe(seededBoundary!.taxonomyTermId);
+  });
+
+  it('given a decision with no enrolment rule, when the voter enrols in one step, then the request is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    await expect(
+      enrolVoter({
+        processInstanceId: setup.instance.instance.id,
+        authUserId: setup.user.id,
+      }),
+    ).rejects.toMatchObject({ name: 'ValidationError' });
+  });
+});
+
+describe.concurrent('pendingEnrolmentStep', () => {
+  it('given a district decision with linked districts, when the caller passes another profile with none, then the passed profile decides the step', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const district = await seedVotingDecision(testData, {
+      boundary: true,
+      withBoundaries: true,
+      label: task.id,
+      onTestFinished,
+    });
+    const plain = await seedVotingDecision(testData, {
+      boundary: false,
+      withBoundaries: false,
+      label: `plain ${task.id}`,
+      onTestFinished,
+    });
+    const plainProfileId = plain.setup.instance.instance.profileId;
+    if (!plainProfileId) {
+      throw new Error('Instance has no profile');
+    }
+
+    await expect(
+      pendingEnrolmentStep({
+        processInstanceId: district.instanceId,
+        taxonomyTermId: null,
+        rule: { boundary: true },
+      }),
+    ).resolves.toBe('awaiting_address');
+    await expect(
+      pendingEnrolmentStep({
+        processInstanceId: district.instanceId,
+        taxonomyTermId: null,
+        rule: { boundary: true },
+        ownerProfileId: plainProfileId,
+      }),
+    ).resolves.toBe('awaiting_agree');
   });
 });
