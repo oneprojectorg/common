@@ -1,38 +1,34 @@
-import { TestDecisionsDataManager } from '@op/common/testing';
+import { mockCollab } from '@op/collab/testing';
+import {
+  TestDecisionsDataManager,
+  schemaWithRankedBudgetPipeline,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
-import { randomUUID } from 'node:crypto';
-import { describe, expect, it, vi } from 'vitest';
+import { ProcessStatus, ProposalStatus } from '@op/db/schema';
+import { describe, expect, it } from 'vitest';
 
-import { createExternalBallotBatch } from './createExternalBallotBatch';
+import { getIndividualProfileId } from '../../access';
+import { resolvePhases } from '../instancePhases';
+import { parseProposalData } from '../proposalDataSchema';
+import { writeExternalBallotBatch } from './createExternalBallotBatch';
 import { getExternalBallot } from './externalBallot';
+import { assertExternalBallotBatchAccess } from './externalBallotBatchAuth';
 
-vi.mock('./externalBallot', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./externalBallot')>()),
-  getExternalBallot: vi.fn(),
-  getExternalBallotRules: vi.fn(async () => ({
-    blocker: null,
-    phase: { phaseId: 'voting' },
-  })),
-  getBallotSelectionMark: vi.fn(async () => 'mark'),
-  getBallotRulesMark: vi.fn(() => 'rules'),
-}));
-
-const ballotWith = (rankPoints: number[]) => ({
-  phaseId: 'voting',
-  rulesMark: 'rules',
-  selectionMark: 'mark',
-  snapshot: {
-    decisionName: 'Budget 2027',
-    categoryName: null,
-    isRanked: true,
-    rankCount: rankPoints.length,
-    rankPoints,
-    budget: null,
-    proposals: [
-      { id: randomUUID(), shortCode: 101, title: 'Tree planting', cost: null },
-    ],
-  },
-});
+const ballotSchema = {
+  ...schemaWithRankedBudgetPipeline,
+  id: 'external-ballot-write',
+  phases: schemaWithRankedBudgetPipeline.phases.map((phase) =>
+    phase.id === 'voting'
+      ? {
+          ...phase,
+          rules: {
+            ...phase.rules,
+            voting: { ...phase.rules.voting, externalBallots: true },
+          },
+        }
+      : phase,
+  ),
+};
 
 const readInstance = (instanceId: string) =>
   db.query.processInstances.findFirst({
@@ -45,9 +41,9 @@ const readInstance = (instanceId: string) =>
     },
   });
 
-// The ballot builder and the checks under the lock are replaced, so only the
-// write is real here.
-describe('createExternalBallotBatch', () => {
+// The builder gives no ballot that the API cannot return, so the test changes
+// a built ballot and passes it to the write.
+describe('writeExternalBallotBatch', () => {
   it('writes no batch and takes no ballot number when the ballot holds a value the API cannot return', async ({
     task,
     onTestFinished,
@@ -56,18 +52,53 @@ describe('createExternalBallotBatch', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+      processSchema: ballotSchema,
     });
     const instanceId = setup.instance.instance.id;
-    vi.mocked(getExternalBallot).mockResolvedValueOnce(
-      ballotWith([5, Number.POSITIVE_INFINITY]),
-    );
+    const proposal = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Tree planting' },
+      status: ProposalStatus.SUBMITTED,
+    });
+    const { collaborationDocId } = parseProposalData(proposal.proposalData);
+    if (!collaborationDocId) {
+      throw new Error('The proposal has no collaboration document');
+    }
+    mockCollab.setDocFragments(collaborationDocId, { title: 'Tree planting' });
+    await testData.advancePhase({
+      instanceId,
+      fromPhaseId: 'submission',
+      toPhaseId: 'voting',
+    });
+
+    const decision = await assertExternalBallotBatchAccess({
+      authUserId: setup.user.id,
+      processInstanceId: instanceId,
+    });
+    const ballot = await getExternalBallot({
+      instance: await resolvePhases({ instance: decision.instance }),
+      profileId: decision.profileId,
+      decisionName: decision.decisionName,
+    });
+    const batch = {
+      processInstanceId: instanceId,
+      locale: 'en' as const,
+      count: 10,
+      issuedByProfileId: await getIndividualProfileId(setup.user.id),
+    };
 
     await expect(
-      createExternalBallotBatch({
-        authUserId: setup.user.id,
-        processInstanceId: instanceId,
-        locale: 'en',
-        count: 10,
+      writeExternalBallotBatch({
+        ...batch,
+        ballot: {
+          ...ballot,
+          snapshot: {
+            ...ballot.snapshot,
+            rankPoints: [Number.POSITIVE_INFINITY],
+          },
+        },
       }),
     ).rejects.toMatchObject({ name: 'ValidationError' });
 
@@ -75,14 +106,8 @@ describe('createExternalBallotBatch', () => {
       externalBallotBatches: [],
     });
 
-    // The same ballot with valid points is written, so the refusal above is the check.
-    vi.mocked(getExternalBallot).mockResolvedValueOnce(ballotWith([5, 4]));
-    await createExternalBallotBatch({
-      authUserId: setup.user.id,
-      processInstanceId: instanceId,
-      locale: 'en',
-      count: 10,
-    });
+    // The ballot as built is written, so the refusal above is the check.
+    await writeExternalBallotBatch({ ...batch, ballot });
 
     expect(await readInstance(instanceId)).toEqual({
       externalBallotBatches: [{ firstBallotNumber: 1, lastBallotNumber: 10 }],
