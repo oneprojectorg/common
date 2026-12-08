@@ -639,7 +639,7 @@ export const getVotingStatus = async ({
                 processInstanceId: data.processInstanceId,
                 taxonomyTermId: enrolmentRow?.taxonomyTermId ?? null,
                 rule: enrolmentRule,
-                ownerProfileId: processInstance.profileId ?? null,
+                ownerProfileId: processInstance.profileId ?? undefined,
               }),
         }
       : null;

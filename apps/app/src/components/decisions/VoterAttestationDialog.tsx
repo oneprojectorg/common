@@ -29,7 +29,6 @@ interface VoterAttestationDialogProps {
   enrolment: VoterEnrolmentStatus;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called after the attestation is affirmed. */
   onEnrolled: () => void;
 }
 
@@ -41,10 +40,6 @@ const ADDRESS_MISS_KEYS = {
   outside: 'voterAttestationAddressOutsideError',
 } as const satisfies Record<AddressResolutionMiss, string>;
 
-/**
- * The self-attestation step before a vote: the voter affirms the phase's
- * eligibility statement, after giving their address when the rule asks for one.
- */
 export const VoterAttestationDialog = ({
   instanceId,
   enrolment,
@@ -60,6 +55,16 @@ export const VoterAttestationDialog = ({
   );
 
   const utils = trpc.useUtils();
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setAddress('');
+      setAddressMiss(null);
+      resolveAddressMutation.reset();
+    }
+    onOpenChange(nextOpen);
+  };
+
   const resolveAddressMutation =
     trpc.decision.resolveVoterEnrolmentAddress.useMutation({
       onSuccess: (result) => {
@@ -83,6 +88,8 @@ export const VoterAttestationDialog = ({
       utils.decision.getVotingStatus.invalidate({
         processInstanceId: instanceId,
       });
+      // Through the handler, so the dialog's reset runs on close.
+      handleOpenChange(false);
       onEnrolled();
     },
     onError: (error) => {
@@ -97,15 +104,6 @@ export const VoterAttestationDialog = ({
       ? 'address'
       : 'agree';
 
-  const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) {
-      setAddress('');
-      setAddressMiss(null);
-      resolveAddressMutation.reset();
-    }
-    onOpenChange(nextOpen);
-  };
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-xl">
@@ -119,7 +117,19 @@ export const VoterAttestationDialog = ({
 
         <div aria-live="polite" className="flex flex-col gap-6 px-6 py-8">
           {step === 'address' ? (
-            <>
+            <form
+              id="voter-enrolment-address-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (address.trim()) {
+                  resolveAddressMutation.mutate({
+                    processInstanceId: instanceId,
+                    address,
+                  });
+                }
+              }}
+              className="flex flex-col gap-6"
+            >
               <DialogDescription className="text-foreground">
                 {t('voterAttestationAddressDescription')}
               </DialogDescription>
@@ -141,7 +151,7 @@ export const VoterAttestationDialog = ({
                   <FieldError>{t(ADDRESS_MISS_KEYS[addressMiss])}</FieldError>
                 )}
               </Field>
-            </>
+            </form>
           ) : (
             <DialogDescription
               className="whitespace-pre-line text-foreground"
@@ -158,14 +168,10 @@ export const VoterAttestationDialog = ({
           </DialogClose>
           {step === 'address' ? (
             <Button
+              type="submit"
+              form="voter-enrolment-address-form"
               disabled={!address.trim()}
               loading={resolveAddressMutation.isPending}
-              onClick={() =>
-                resolveAddressMutation.mutate({
-                  processInstanceId: instanceId,
-                  address,
-                })
-              }
             >
               {tShared('Next')}
             </Button>

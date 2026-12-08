@@ -205,9 +205,6 @@ function PhaseDetailForm({
     });
   };
 
-  // Writes `voting.enrolment` only when the statement has text, because the
-  // server refuses a blank attestation. `boundary` keeps its saved value when
-  // the caller does not change it.
   const saveEnrolment = ({
     attestation,
     boundary = phase?.rules?.voting?.enrolment?.boundary ?? false,
@@ -215,15 +212,15 @@ function PhaseDetailForm({
     attestation: string;
     boundary?: boolean;
   }) => {
-    const voting = { ...phase?.rules?.voting };
-    delete voting.enrolment;
+    const { enrolment: _replaced, ...votingWithoutEnrolment } =
+      phase?.rules?.voting ?? {};
     updateRules({
       voting: attestation.trim()
         ? {
-            ...voting,
+            ...votingWithoutEnrolment,
             enrolment: { attestation, ...(boundary ? { boundary } : {}) },
           }
-        : voting,
+        : votingWithoutEnrolment,
     });
   };
 
@@ -561,8 +558,6 @@ function PhaseDetailForm({
                   onChange={setAttestationDraft}
                   onBlur={() => {
                     markTouched('voterAttestation');
-                    // Saved on blur, not per keystroke: updateRules rewrites
-                    // the getInstance cache, which re-renders its subscribers.
                     saveEnrolment({ attestation: attestationDraft });
                   }}
                   errorMessage={getErrorMessage('voterAttestation')}

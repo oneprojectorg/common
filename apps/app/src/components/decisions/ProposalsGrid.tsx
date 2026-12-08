@@ -600,7 +600,7 @@ const VotingProposalsList = ({
           </FooterBarCenter>
           <FooterBarEnd>
             <Button
-              disabled={numSelected === 0}
+              disabled={numSelected === 0 || !votingConfiguration}
               variant="default"
               className="max-md:h-10 max-md:px-3.5 max-md:text-sm"
               onClick={() =>
@@ -640,10 +640,7 @@ const VotingProposalsList = ({
           enrolment={pendingEnrolment}
           open={isAttestationOpen}
           onOpenChange={setIsAttestationOpen}
-          onEnrolled={() => {
-            setIsAttestationOpen(false);
-            setIsVoteReviewOpen(true);
-          }}
+          onEnrolled={() => setIsVoteReviewOpen(true)}
         />
       )}
 
