@@ -55,8 +55,8 @@ const patchRecord = (
     if (merged === null) {
       delete next[key];
     } else if (nested && isEmptyRecord(merged)) {
-      // Only a removal empties a section; one already stored empty stays as it is.
-      if (!isEmptyRecord(next[key])) {
+      // Only a removal empties a section; any other stored value stays as it is.
+      if (isRecord(next[key]) && !isEmptyRecord(next[key])) {
         delete next[key];
       }
     } else {

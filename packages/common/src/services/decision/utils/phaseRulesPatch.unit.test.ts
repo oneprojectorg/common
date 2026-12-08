@@ -101,10 +101,16 @@ describe('applyPhaseRulesPatch', () => {
     ).toBeUndefined();
   });
 
-  it('keeps a section stored empty when the patch names no rule in it', () => {
+  it('keeps a section stored empty or null when the patch names no rule in it', () => {
     expect(
       applyPhaseRulesPatch(
         { proposals: { submit: true, defaults: {} } },
+        { proposals: { defaults: {} } },
+      ),
+    ).toBeUndefined();
+    expect(
+      applyPhaseRulesPatch(
+        { proposals: { submit: true, defaults: null } },
         { proposals: { defaults: {} } },
       ),
     ).toBeUndefined();
