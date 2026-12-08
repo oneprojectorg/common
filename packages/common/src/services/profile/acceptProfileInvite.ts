@@ -1,5 +1,5 @@
-import { db, eq } from '@op/db/client';
-import { EntityType, profileInvites, profileUsers } from '@op/db/schema';
+import { db } from '@op/db/client';
+import { EntityType, profileUsers } from '@op/db/schema';
 import { User } from '@op/supabase/lib';
 
 import {
@@ -70,10 +70,7 @@ export const acceptProfileInvite = async ({
     // — the membership already exists, and inviting an existing member
     // is blocked when the invite is created.
     const phaseProfileIds = await db.transaction(async (tx) => {
-      await tx
-        .update(profileInvites)
-        .set({ acceptedOn })
-        .where(eq(profileInvites.id, inviteId));
+      await claimPendingInvites({ tx, inviteIds: [inviteId], acceptedOn });
 
       return invite.profile.type === EntityType.DECISION
         ? acceptPhaseInvites({
