@@ -187,7 +187,8 @@ function ComingSoonIcon({ label }: { label: string }) {
     <Tooltip>
       <TooltipTrigger
         render={
-          <span className="flex size-5 items-center justify-center rounded bg-accent text-accent-foreground ring-1 ring-primary/10 ring-inset" />
+          // A disabled item turns pointer events off; the tooltip still needs hover.
+          <span className="pointer-events-auto flex size-5 items-center justify-center rounded bg-accent text-accent-foreground ring-1 ring-primary/10 ring-inset" />
         }
       >
         <LuClock className="size-3" aria-hidden />
