@@ -262,7 +262,7 @@ function EditableText({
         >
           <Icon
             aria-hidden
-            className={cn('size-4 opacity-80', iconClassName)}
+            className={cn('size-4 opacity-60', iconClassName)}
           />
         </Button>
         {isEditing ? <span id={hintId}>{saveHint}</span> : null}
