@@ -152,6 +152,12 @@ export function ProcessAdminPhaseTimeline({
             }
           : undefined
       }
+      // A skipped placeholder's anchor has started, so the started-phase lock holds it.
+      lockedFromPhaseId={
+        developPlaceholder?.state === 'upcoming'
+          ? developPlaceholder.beforePhaseId
+          : undefined
+      }
     />
   ) : (
     <ol className="flex flex-col gap-4" aria-busy={saving.isSaving}>

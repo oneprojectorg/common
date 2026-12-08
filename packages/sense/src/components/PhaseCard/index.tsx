@@ -362,9 +362,9 @@ function PhaseDates({
 
 function PhaseCaption({ caption }: { caption: string }) {
   return (
-    <span className="text-sm text-muted-foreground">
+    <p className="text-sm text-muted-foreground">
       <bdi>{caption}</bdi>
-    </span>
+    </p>
   );
 }
 
@@ -408,9 +408,9 @@ function ReadOnlyPhaseCard({
         {badge ? <div className="mb-2 flex">{badge}</div> : null}
         <PhaseName name={name} />
         {caption ? (
-          <span className="min-h-5 text-sm text-muted-foreground">
+          <p className="min-h-5 text-sm text-muted-foreground">
             <bdi>{caption}</bdi>
-          </span>
+          </p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

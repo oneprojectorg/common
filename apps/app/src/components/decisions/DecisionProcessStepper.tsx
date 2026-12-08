@@ -91,9 +91,10 @@ export function DecisionProcessStepper({
             id: DEVELOP_PLACEHOLDER_STEP_ID,
             name: t('developPlaceholderName'),
           };
-          // A participant sees it as a plain upcoming step.
+          // A participant sees only its name. It never takes a number, so the
+          // real phases keep theirs after it is skipped and hidden.
           if (!isAdmin) {
-            return step;
+            return { ...step, marker: {} };
           }
           return {
             ...step,

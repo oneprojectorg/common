@@ -25,17 +25,17 @@ export function ProcessAdminPhaseReorder({
   getCards,
   saving: { optimistic, reorder, isSaving, hasCardLanded },
   fixedCard,
+  lockedFromPhaseId,
 }: {
   phases: StoredPhase[];
   /** Null on a draft, where no phase has started. */
   currentStateId: string | null;
   getCards: (ordered: StoredPhase[]) => Map<string, ReactNode>;
   saving: ReturnType<typeof useReorderPhases>;
-  /**
-   * A card that is not a phase, shown in front of `beforePhaseId`. That phase
-   * and the phases after it are locked, so no move can change its place.
-   */
+  /** A card that is not a phase, shown in front of `beforePhaseId` when that phase is locked. */
   fixedCard?: { beforePhaseId: string; card: ReactNode };
+  /** Locks this phase and every phase after it. Omit to lock only what has started. */
+  lockedFromPhaseId?: string;
 }) {
   const t = useTranslations('decisions.processAdmin.phaseReorder');
   const [pending, setPending] = useState<PendingReorder | null>(null);
@@ -54,7 +54,7 @@ export function ProcessAdminPhaseReorder({
       currentPhaseId: currentStateId,
       resultsPhaseId: getResultsPhaseId(stored),
     }),
-    ...getPhaseIdsFrom({ phases: stored, phaseId: fixedCard?.beforePhaseId }),
+    ...getPhaseIdsFrom({ phases: stored, phaseId: lockedFromPhaseId }),
   ]);
   const { leading, movable, trailing } = splitLocked({ phases: shown, locked });
   const cards = getCards(shown);
