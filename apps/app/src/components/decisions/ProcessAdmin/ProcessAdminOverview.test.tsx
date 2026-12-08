@@ -562,9 +562,13 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
   });
 
-  it('offers no Advance on a draft', () => {
+  it.each([
+    ProcessStatus.DRAFT,
+    ProcessStatus.COMPLETED,
+    ProcessStatus.CANCELLED,
+  ])('offers no Advance on a %s process', (status) => {
     seed({
-      status: ProcessStatus.DRAFT,
+      status,
       phases: [phase, votePhase],
       currentStateId: 'submit',
       access: { admin: true },

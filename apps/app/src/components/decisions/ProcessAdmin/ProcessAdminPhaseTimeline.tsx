@@ -72,7 +72,7 @@ export function ProcessAdminPhaseTimeline({
   const currentPhase =
     savedCurrentIndex >= 0 ? phases[savedCurrentIndex] : undefined;
   const nextPhase =
-    canAdvance && !isEditing && savedCurrentIndex >= 0
+    canAdvance && !isEditing && !saving.isSaving && savedCurrentIndex >= 0
       ? phases[savedCurrentIndex + 1]
       : undefined;
   const { requestAdvance, advanceConfirm } = useAdvancePhase({
@@ -110,7 +110,8 @@ export function ProcessAdminPhaseTimeline({
       rows.map(({ phase, state, needsSetup }, index) => {
         const name = phase.name ?? '';
         const hasEditLink = phase.slug !== null && (isEditing || needsSetup);
-        const isAdvanceable = phase.phaseId === nextPhase?.phaseId;
+        const isAdvanceable =
+          !needsSetup && phase.phaseId === nextPhase?.phaseId;
 
         return [
           phase.phaseId,

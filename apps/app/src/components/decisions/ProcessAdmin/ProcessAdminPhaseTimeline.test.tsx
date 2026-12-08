@@ -127,7 +127,10 @@ const renderTimeline = ({
   );
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  transition.mutate.mockClear();
+});
 
 describe('ProcessAdminPhaseTimeline', () => {
   it('lists every phase in stored order', () => {
@@ -383,8 +386,19 @@ describe('ProcessAdminPhaseTimeline', () => {
     expect(screen.getByRole('link', { name: 'Set up Review' })).toBeTruthy();
   });
 
+  it('offers no Advance on a next phase that needs setup and has no editor yet', () => {
+    renderTimeline({
+      currentStateId: 'submit',
+      canAdvance: true,
+      phases: [submit, { ...vote, id: null, slug: null, endDate: undefined }],
+    });
+
+    expect(screen.getByText('Vote')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
+  });
+
   it('offers no Advance unless the rail allows it', () => {
-    renderTimeline({ currentStateId: 'submit', phases: [submit, review] });
+    renderTimeline({ currentStateId: 'submit', phases: [submit, vote] });
 
     expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
   });
@@ -404,7 +418,7 @@ describe('ProcessAdminPhaseTimeline', () => {
       currentStateId: 'submit',
       canAdvance: true,
       isEditing: true,
-      phases: [submit, review],
+      phases: [submit, vote],
     });
 
     expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
@@ -422,7 +436,6 @@ describe('ProcessAdminPhaseTimeline', () => {
   });
 
   it('confirms before advancing out of the current phase', async () => {
-    transition.mutate.mockClear();
     renderTimeline({
       currentStateId: 'submit',
       canAdvance: true,

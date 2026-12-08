@@ -175,6 +175,45 @@ describe('ProcessAdminPhaseTimeline saving a reorder', () => {
     expect(order()).toEqual(['Review', 'Collect', 'Vote']);
   });
 
+  it('offers no Advance until a reorder finishes saving', async () => {
+    const dates = {
+      startDate: '2026-02-01T00:00:00.000Z',
+      endDate: '2026-02-28T00:00:00.000Z',
+    };
+    const liveCollect = { ...collect, ...dates };
+    const liveVote = { ...vote, ...dates };
+    const liveReview = { ...review, ...dates };
+    const liveTimeline = (isEditing: boolean) => (
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ProcessAdminPhaseTimeline
+          slug="community-fund"
+          phases={[liveCollect, liveVote, liveReview]}
+          processInstanceId="instance-1"
+          currentStateId="collect"
+          hasStarted
+          templates={{}}
+          isEditing={isEditing}
+          canAdvance
+          reorder={{ instanceId: 'instance-1', isDraft: false }}
+        />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(liveTimeline(true));
+
+    act(() =>
+      captured.sortable?.onChange(
+        [liveCollect, liveReview, liveVote],
+        liveReview,
+      ),
+    );
+    act(() => screen.getByRole('button', { name: 'Update dates' }).click());
+    rerender(liveTimeline(false));
+    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
+
+    await settle();
+    expect(screen.getByRole('button', { name: 'Advance' })).toBeTruthy();
+  });
+
   it('goes back to the stored order when the save fails', async () => {
     render(timeline(true));
 
