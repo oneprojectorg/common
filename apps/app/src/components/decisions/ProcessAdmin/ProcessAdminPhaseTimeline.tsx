@@ -31,6 +31,7 @@ export function ProcessAdminPhaseTimeline({
   processInstanceId,
   templates,
   developPlaceholder,
+  developPlaceholderAction,
   isEditing = false,
   reorder,
 }: {
@@ -40,6 +41,8 @@ export function ProcessAdminPhaseTimeline({
   templates: Pick<InstanceData, 'rubricTemplate'>;
   /** Omit when the process has no develop placeholder. */
   developPlaceholder?: PhasePlaceholderState | null;
+  /** Shown at the end of the upcoming placeholder's editing card. Omit for none. */
+  developPlaceholderAction?: ReactNode;
   currentStateId: string | null | undefined;
   /** Before the first phase starts, every phase shows as upcoming. */
   hasStarted: boolean;
@@ -125,7 +128,9 @@ export function ProcessAdminPhaseTimeline({
   // An upcoming placeholder takes the editing treatment, like the phases around it.
   let developPlaceholderCard: ReactNode = null;
   if (isEditing && developPlaceholder?.isSkipped === false) {
-    developPlaceholderCard = <DevelopPlaceholderEditingCard />;
+    developPlaceholderCard = (
+      <DevelopPlaceholderEditingCard action={developPlaceholderAction} />
+    );
   } else if (developPlaceholder) {
     developPlaceholderCard = (
       <DevelopPlaceholderPhaseCard isSkipped={developPlaceholder.isSkipped} />
@@ -188,7 +193,7 @@ export function ProcessAdminPhaseTimeline({
   );
 }
 
-function DevelopPlaceholderEditingCard() {
+function DevelopPlaceholderEditingCard({ action }: { action: ReactNode }) {
   const t = useTranslations('decisions');
 
   return (
@@ -196,6 +201,7 @@ function DevelopPlaceholderEditingCard() {
       name={t('developPlaceholderName')}
       badge={<DevelopPlaceholderBadge isSkipped={false} />}
       caption={t('developPlaceholderDescription')}
+      action={action}
     />
   );
 }

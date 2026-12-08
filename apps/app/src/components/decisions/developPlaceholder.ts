@@ -4,6 +4,9 @@ import {
   getDevelopPlaceholder,
 } from '@op/common/client';
 
+/** The PostHog flag and early access feature that give a real develop phase. */
+export const DEVELOP_PHASE_FEATURE_KEY = 'develop-phase';
+
 export type PhaseTimelineItem<Phase> =
   | { kind: 'phase'; phase: Phase }
   | { kind: 'placeholder'; isSkipped: boolean };

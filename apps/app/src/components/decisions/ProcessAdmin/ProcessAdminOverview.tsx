@@ -26,6 +26,7 @@ import { ButtonLink } from '@/components/ButtonLink';
 
 import { DecisionHero } from '../DecisionHero';
 import { DecisionHeroBanner } from '../DecisionHeroBanner';
+import { DevelopComingSoonDialog } from '../DevelopComingSoonDialog';
 import {
   OverviewPinnedResourcesSuspense,
   PinnedResourcesError,
@@ -124,7 +125,7 @@ function ProcessAdminOverviewSuspense({
           <div className="flex min-w-0 flex-1 flex-col gap-10">
             <ProcessAdminPhaseRail
               slug={slug}
-              instanceId={instance.id}
+              instance={instance}
               phases={instance.phases}
               currentStateId={instance.currentStateId}
               templates={instance.instanceData}
@@ -294,7 +295,7 @@ function ProcessAdminHero({
 
 function ProcessAdminPhaseRail({
   slug,
-  instanceId,
+  instance,
   phases,
   currentStateId,
   templates,
@@ -304,7 +305,12 @@ function ProcessAdminPhaseRail({
 }: Pick<
   ComponentProps<typeof ProcessAdminPhaseTimeline>,
   'slug' | 'phases' | 'currentStateId' | 'templates' | 'developPlaceholder'
-> & { instanceId: string; isOpen: boolean; status: ProcessAdminStatus }) {
+> & {
+  instance: Pick<ProcessInstance, 'id'>;
+  isOpen: boolean;
+  status: ProcessAdminStatus;
+}) {
+  const instanceId = instance.id;
   const t = useTranslations('decisions');
   const tShared = useTranslations();
   const isDraft = status === 'draft';
@@ -355,6 +361,9 @@ function ProcessAdminPhaseRail({
               currentStateId={currentStateId}
               templates={templates}
               developPlaceholder={developPlaceholder}
+              developPlaceholderAction={
+                <DevelopPlaceholderLearnMore instance={instance} />
+              }
               hasStarted={isOpen}
               isEditing={isEditing}
               reorder={{ instanceId, isDraft }}
@@ -365,13 +374,42 @@ function ProcessAdminPhaseRail({
       {canAddPhase({ status, phases, currentStateId }) &&
       (isEditing || phases.length === 0) ? (
         <ProcessAdminAddPhaseMenu
-          instanceId={instanceId}
+          instance={instance}
           phases={phases}
           createPhase={createPhase}
           onAdd={() => setIsEditingLaunched(true)}
         />
       ) : null}
     </section>
+  );
+}
+
+function DevelopPlaceholderLearnMore({
+  instance,
+}: {
+  instance: Pick<ProcessInstance, 'id'>;
+}) {
+  const t = useTranslations('decisions');
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => setIsOpen(true)}
+        aria-label={t('developPlaceholderLearnMoreLabel', {
+          phaseName: t('developPlaceholderName'),
+        })}
+      >
+        {t('developPlaceholderLearnMoreAction')}
+      </Button>
+      <DevelopComingSoonDialog
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        instance={instance}
+      />
+    </>
   );
 }
 
