@@ -53,6 +53,7 @@ import {
   AdminLockedField,
 } from './AdminFieldCard';
 import { AdminSettingSwitch } from './AdminFieldSettings';
+import { PhaseRubricReuseDialog } from './PhaseRubricReuseDialog';
 import { RubricTypeSettings } from './RubricTypeSettings';
 
 type TypeSettings = Partial<
@@ -102,11 +103,13 @@ const RUBRIC_TYPE_DETAILS: Record<
 
 /** The review form of a phase: the fields a reviewer answers, in order. */
 export function PhaseRubricEditor({
+  processInstanceId,
   rubric,
   savedRubric,
   disabled,
   onChange,
 }: {
+  processInstanceId: string;
   rubric: RubricTemplateSchema;
   savedRubric: RubricTemplateSchema;
   disabled: boolean;
@@ -238,7 +241,20 @@ export function PhaseRubricEditor({
             ? 'decisions.processAdmin.rubricEmptyLockedDescription'
             : 'decisions.processAdmin.rubricEmptyDescription',
         )}
-        action={disabled ? null : addMenu(true)}
+        action={
+          disabled ? null : (
+            <>
+              {addMenu(true)}
+              <PhaseRubricReuseDialog
+                processInstanceId={processInstanceId}
+                onChoose={(source) => {
+                  onChange(() => ensureOverallRecommendationLast(source));
+                  setShouldFocusAdd(true);
+                }}
+              />
+            </>
+          )
+        }
       />
     );
   }

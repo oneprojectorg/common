@@ -34,6 +34,7 @@ import {
   updateScoreLabel,
 } from '../rubricTemplate';
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
+import type { RubricSourceDecision } from './rubricSources';
 import { usePhaseDraftStore } from './usePhaseDraft';
 
 interface SaveHook {
@@ -101,6 +102,9 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       searchResults: {
         results: { id: string; name: string; user: { email: string } }[];
       }[];
+      decisions: RubricSourceDecision[];
+      decisionsLoading: Promise<void> | null;
+      decisionsError: Error | null;
       invitees: Record<string, PhaseInvitee[]>;
       /** The name of each address that has an account. */
       accounts: Record<string, string>;
@@ -125,6 +129,9 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       saveHook: {},
       saves: [],
       searchResults: [],
+      decisions: [],
+      decisionsLoading: null,
+      decisionsError: null,
       invitees: {},
       accounts: {},
       listError: null,
@@ -329,6 +336,17 @@ vi.mock('@op/api/client', async () => {
               throw query.error;
             }
             return [server.decision()];
+          },
+        },
+        listDecisionProfiles: {
+          useSuspenseQuery: () => {
+            if (query.decisionsLoading) {
+              throw query.decisionsLoading;
+            }
+            if (query.decisionsError) {
+              throw query.decisionsError;
+            }
+            return [{ items: query.decisions }];
           },
         },
         listPhaseReviewAssignments: {
@@ -575,6 +593,9 @@ afterEach(() => {
   query.saves = [];
   query.searchResults = [];
   linkStatus.pending = false;
+  query.decisions = [];
+  query.decisionsLoading = null;
+  query.decisionsError = null;
   vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.unstubAllEnvs();
@@ -4060,6 +4081,159 @@ describe('ProcessAdminPhasePage rubric', () => {
       screen.getByText('Reviewers in this phase had no fields to answer.'),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add a field' })).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: 'Review form from another process',
+      }),
+    ).toBeNull();
+  });
+
+  const otherProcess = ({
+    id,
+    name,
+    admin,
+    rubricTemplate = clarityRubric,
+  }: {
+    id: string;
+    name: string;
+    admin: boolean;
+    rubricTemplate?: RubricTemplateSchema;
+  }): RubricSourceDecision => ({
+    name,
+    processInstance: {
+      id,
+      access: { admin },
+      instanceData: {
+        phases: [{ phaseId: 'shortlist', name: 'Shortlist', rubricTemplate }],
+      },
+    },
+  });
+  const openReuse = () => {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review form from another process' }),
+    );
+    return screen.getByRole('dialog');
+  };
+
+  it('starts an empty form from one built for another process', () => {
+    query.decisions = [
+      otherProcess({ id: 'instance-1', name: 'Community Fund', admin: true }),
+      otherProcess({ id: 'instance-2', name: 'Arts Fund', admin: true }),
+      otherProcess({
+        id: 'instance-3',
+        name: 'Someone Else’s Fund',
+        admin: false,
+      }),
+    ];
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review form from another process' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('status').textContent).toBe(
+      '1 review form to choose from',
+    );
+    expect(
+      within(dialog)
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+        .filter((text) => text?.includes('Fund')),
+    ).toEqual(['Arts FundShortlist2 fields']);
+    fireEvent.click(within(dialog).getByRole('button', { name: /Arts Fund/ }));
+
+    expect(rows()).toEqual([
+      expect.stringContaining('Clarity'),
+      expect.stringContaining('Impact'),
+    ]);
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add a field' }),
+    );
+    fireEvent.click(saveButton());
+    expect(getCriteria(savedRubric()).map(({ id }) => id)).toEqual([
+      'clarity',
+      'impact',
+    ]);
+  });
+
+  it('announces the choices in a status mounted before they load', async () => {
+    let finishLoading = () => {};
+    query.decisionsLoading = new Promise<void>((resolve) => {
+      finishLoading = () => {
+        query.decisionsLoading = null;
+        resolve();
+      };
+    });
+    query.decisions = [
+      otherProcess({ id: 'instance-2', name: 'Arts Fund', admin: true }),
+    ];
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    const dialog = openReuse();
+    const status = within(dialog).getByRole('status');
+    expect(status.textContent).toBe('');
+
+    await act(async () => finishLoading());
+
+    expect(within(dialog).getByRole('status')).toBe(status);
+    expect(status.textContent).toBe('1 review form to choose from');
+  });
+
+  it('says in the same status when the other processes fail to load', () => {
+    query.decisionsError = new server.ServerError(500);
+    query.phases = [review];
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderPage('a1b2c3d4');
+
+    const dialog = openReuse();
+
+    expect(within(dialog).getByRole('status').textContent).toBe(
+      "Couldn't load your other processes. Try again later.",
+    );
+  });
+
+  it('keeps the recommendation last in a form started from another process', () => {
+    query.decisions = [
+      otherProcess({
+        id: 'instance-2',
+        name: 'Arts Fund',
+        admin: true,
+        rubricTemplate: {
+          ...withRecommendation,
+          'x-field-order': [OVERALL_RECOMMENDATION_KEY, 'clarity', 'impact'],
+        },
+      }),
+    ];
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      within(openReuse()).getByRole('button', { name: /Arts Fund/ }),
+    );
+    fireEvent.click(saveButton());
+
+    expect(savedRubric()['x-field-order']).toEqual([
+      'clarity',
+      'impact',
+      OVERALL_RECOMMENDATION_KEY,
+    ]);
+  });
+
+  it('says when no other process has a form to start from', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review form from another process' }),
+    );
+
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        'None of the other processes you manage has a review form yet.',
+      ),
+    ).toBeTruthy();
   });
 
   it('adds the recommendation from the menu, named and pinned after the fields', () => {
