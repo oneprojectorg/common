@@ -47,6 +47,7 @@ vi.mock('@op/api/client', () => ({
       decision: { getDecisionBySlug: { invalidate } },
     }),
     decision: {
+      updateDecisionInstance: { useMutation: () => ({ mutate: vi.fn() }) },
       reorderPhases: {
         useMutation: (hook: MutationHook) => {
           captured.hook = hook;
@@ -284,31 +285,34 @@ describe('ProcessAdminPhaseReorder', () => {
       await screen.findByRole('button', { name: 'Update dates' }),
     );
 
-    expect(mutate).toHaveBeenCalledWith({
-      instanceId: 'instance-1',
-      phases: [
-        {
-          phaseId: 'row-collect',
-          startDate: at('2026-03-01'),
-          endDate: at('2026-03-10'),
-        },
-        {
-          phaseId: 'row-vote',
-          startDate: at('2026-03-11'),
-          endDate: at('2026-03-25'),
-        },
-        {
-          phaseId: 'row-review',
-          startDate: at('2026-03-26'),
-          endDate: at('2026-03-30'),
-        },
-        {
-          phaseId: 'row-results',
-          startDate: at('2026-03-31'),
-          endDate: at('2026-03-31'),
-        },
-      ],
-    });
+    expect(mutate).toHaveBeenCalledWith(
+      {
+        instanceId: 'instance-1',
+        phases: [
+          {
+            phaseId: 'row-collect',
+            startDate: at('2026-03-01'),
+            endDate: at('2026-03-10'),
+          },
+          {
+            phaseId: 'row-vote',
+            startDate: at('2026-03-11'),
+            endDate: at('2026-03-25'),
+          },
+          {
+            phaseId: 'row-review',
+            startDate: at('2026-03-26'),
+            endDate: at('2026-03-30'),
+          },
+          {
+            phaseId: 'row-results',
+            startDate: at('2026-03-31'),
+            endDate: at('2026-03-31'),
+          },
+        ],
+      },
+      { onSuccess: expect.any(Function) },
+    );
     expect(screen.getByText('Vote 2026-03-11')).toBeTruthy();
   });
 
@@ -333,14 +337,17 @@ describe('ProcessAdminPhaseReorder', () => {
     move([second, first, third], second);
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(mutate).toHaveBeenCalledWith({
-      instanceId: 'instance-1',
-      phases: [second, first, third].map(({ id }) => ({
-        phaseId: id,
-        startDate: undefined,
-        endDate: undefined,
-      })),
-    });
+    expect(mutate).toHaveBeenCalledWith(
+      {
+        instanceId: 'instance-1',
+        phases: [second, first, third].map(({ id }) => ({
+          phaseId: id,
+          startDate: undefined,
+          endDate: undefined,
+        })),
+      },
+      { onSuccess: expect.any(Function) },
+    );
   });
 
   it('keeps phases up to the current one and results out of the sortable list', () => {
@@ -366,31 +373,34 @@ describe('ProcessAdminPhaseReorder', () => {
     expect(rowNames()).toEqual(['Collect', 'Vote', 'Review', 'Results']);
     await user.click(screen.getByRole('button', { name: 'Update dates' }));
 
-    expect(mutate).toHaveBeenCalledWith({
-      instanceId: 'instance-1',
-      phases: [
-        {
-          phaseId: 'row-collect',
-          startDate: at('2026-03-01'),
-          endDate: at('2026-03-10'),
-        },
-        {
-          phaseId: 'row-vote',
-          startDate: at('2026-03-11'),
-          endDate: at('2026-03-25'),
-        },
-        {
-          phaseId: 'row-review',
-          startDate: at('2026-03-26'),
-          endDate: at('2026-03-30'),
-        },
-        {
-          phaseId: 'row-results',
-          startDate: at('2026-03-31'),
-          endDate: at('2026-03-31'),
-        },
-      ],
-    });
+    expect(mutate).toHaveBeenCalledWith(
+      {
+        instanceId: 'instance-1',
+        phases: [
+          {
+            phaseId: 'row-collect',
+            startDate: at('2026-03-01'),
+            endDate: at('2026-03-10'),
+          },
+          {
+            phaseId: 'row-vote',
+            startDate: at('2026-03-11'),
+            endDate: at('2026-03-25'),
+          },
+          {
+            phaseId: 'row-review',
+            startDate: at('2026-03-26'),
+            endDate: at('2026-03-30'),
+          },
+          {
+            phaseId: 'row-results',
+            startDate: at('2026-03-31'),
+            endDate: at('2026-03-31'),
+          },
+        ],
+      },
+      { onSuccess: expect.any(Function) },
+    );
   });
 
   it('explains a move when the current phase is missing and writes nothing', async () => {

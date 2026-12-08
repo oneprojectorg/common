@@ -651,7 +651,30 @@ describe('ProcessAdminOverview', () => {
     });
   });
 
-  it('hides the kinds a process can have only once', async () => {
+  it('adds the develop placeholder in front of results once the process collects', async () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [
+        { ...phase, rules: { proposals: { submit: true } } },
+        resultsPhase,
+      ],
+    });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: /Develop input/ }),
+    );
+
+    expect(createPhase.mutate).not.toHaveBeenCalled();
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      developPlaceholder: { beforePhaseId: 'results' },
+    });
+  });
+
+  it('hides the kinds a process can have only once, and holds Develop until something collects', async () => {
     seed({
       status: ProcessStatus.DRAFT,
       phases: [resultsPhase],
@@ -661,10 +684,17 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
 
-    await screen.findByRole('menuitem', { name: /Develop input/ });
+    const develop = await screen.findByRole('menuitem', {
+      name: /Develop input/,
+    });
     expect(
       screen.queryByRole('menuitem', { name: /Share results/ }),
     ).toBeNull();
+    expect(develop.getAttribute('aria-disabled')).toBe('true');
+    expect(develop.textContent).toContain('Add a Collect input phase first');
+
+    await user.click(develop);
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
   });
 
   it('keeps Add a phase and its focus after the first add on a live process', async () => {

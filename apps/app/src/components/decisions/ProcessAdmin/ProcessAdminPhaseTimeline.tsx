@@ -41,7 +41,7 @@ export function ProcessAdminPhaseTimeline({
   templates: Pick<InstanceData, 'rubricTemplate'>;
   /** Omit when the process has no develop placeholder. */
   developPlaceholder?: PhasePlaceholderState | null;
-  /** Shown at the end of the upcoming placeholder's editing card. Omit for none. */
+  /** Shown at the end of the placeholder's editing card. Omit for none. */
   developPlaceholderAction?: ReactNode;
   currentStateId: string | null | undefined;
   /** Before the first phase starts, every phase shows as upcoming. */
@@ -125,11 +125,14 @@ export function ProcessAdminPhaseTimeline({
     );
   };
 
-  // An upcoming placeholder takes the editing treatment, like the phases around it.
+  // The placeholder takes the editing treatment, like the phases around it.
   let developPlaceholderCard: ReactNode = null;
-  if (isEditing && developPlaceholder?.isSkipped === false) {
+  if (isEditing && developPlaceholder) {
     developPlaceholderCard = (
-      <DevelopPlaceholderEditingCard action={developPlaceholderAction} />
+      <DevelopPlaceholderEditingCard
+        isSkipped={developPlaceholder.isSkipped}
+        action={developPlaceholderAction}
+      />
     );
   } else if (developPlaceholder) {
     developPlaceholderCard = (
@@ -146,18 +149,13 @@ export function ProcessAdminPhaseTimeline({
       currentStateId={reorder.isDraft ? null : (currentStateId ?? null)}
       getCards={getCards}
       saving={saving}
-      fixedCard={
+      developPlaceholder={
         developPlaceholder
           ? {
               beforePhaseId: developPlaceholder.beforePhaseId,
+              name: t('developPlaceholderName'),
               card: developPlaceholderCard,
             }
-          : undefined
-      }
-      // A skipped placeholder's anchor has started, so the started-phase lock holds it.
-      lockedFromPhaseId={
-        developPlaceholder?.isSkipped === false
-          ? developPlaceholder.beforePhaseId
           : undefined
       }
     />
@@ -166,7 +164,14 @@ export function ProcessAdminPhaseTimeline({
       {getPhaseTimelineItems({
         phases: shown,
         getPhaseId: (phase) => phase.phaseId,
-        placeholder: developPlaceholder ?? null,
+        placeholder: developPlaceholder
+          ? {
+              ...developPlaceholder,
+              beforePhaseId:
+                saving.optimisticPlaceholderAnchor ??
+                developPlaceholder.beforePhaseId,
+            }
+          : null,
       }).map((item, index) =>
         item.kind === 'placeholder' ? (
           <li key="develop-placeholder">{developPlaceholderCard}</li>
@@ -193,14 +198,24 @@ export function ProcessAdminPhaseTimeline({
   );
 }
 
-function DevelopPlaceholderEditingCard({ action }: { action: ReactNode }) {
+function DevelopPlaceholderEditingCard({
+  isSkipped,
+  action,
+}: {
+  isSkipped: boolean;
+  action: ReactNode;
+}) {
   const t = useTranslations('decisions');
 
   return (
     <ReadOnlyPhaseCard
       name={t('developPlaceholderName')}
-      badge={<DevelopPlaceholderBadge isSkipped={false} />}
-      caption={t('developPlaceholderDescription')}
+      badge={<DevelopPlaceholderBadge isSkipped={isSkipped} />}
+      caption={
+        isSkipped
+          ? t('developPlaceholderSkippedHint')
+          : t('developPlaceholderDescription')
+      }
       action={action}
     />
   );

@@ -36,11 +36,12 @@ import {
   reconcilePhases,
   toInstanceDataPhase,
 } from './phaseHelpers';
-import { writePhasesInTx } from './phaseWrites';
+import { writeDevelopPlaceholder, writePhasesInTx } from './phaseWrites';
 import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
 import { schemaValidator } from './schemaValidator';
 import type {
   DecisionInstanceData,
+  DevelopPlaceholder,
   InstanceOverviewUpdate,
   PhaseOverride,
 } from './schemas/instanceData';
@@ -62,6 +63,7 @@ export const updateDecisionInstance = async ({
   phases,
   proposalTemplate,
   rubricTemplate,
+  developPlaceholder,
   user,
 }: {
   instanceId: string;
@@ -79,6 +81,8 @@ export const updateDecisionInstance = async ({
   proposalTemplate?: Record<string, unknown>;
   /** Rubric template (JSON Schema defining evaluation criteria) */
   rubricTemplate?: RubricTemplateSchema;
+  /** Where the develop placeholder sits; `null` removes it. Omit to keep it as stored. */
+  developPlaceholder?: DevelopPlaceholder | null;
   user: User;
 }) => {
   // Fetch existing instance
@@ -149,7 +153,11 @@ export const updateDecisionInstance = async ({
   const hasDataUpdate =
     hasNonPhaseUpdate(instanceDataFields) ||
     hasPhaseUpdates(instanceDataFields);
-  if (Object.keys(updateData).length === 0 && !hasDataUpdate) {
+  if (
+    Object.keys(updateData).length === 0 &&
+    !hasDataUpdate &&
+    developPlaceholder === undefined
+  ) {
     return {
       profile: await getDecisionProfile(profileId),
       phaseEndDateChanges: [],
@@ -194,6 +202,15 @@ export const updateDecisionInstance = async ({
 
     if (!updatedInstance) {
       throw new CommonError('Failed to update decision process instance');
+    }
+
+    // After the instanceData write above, which would overwrite it.
+    if (developPlaceholder !== undefined) {
+      await writeDevelopPlaceholder({
+        tx,
+        processInstanceId: instanceId,
+        developPlaceholder: developPlaceholder ?? undefined,
+      });
     }
 
     await updateDecisionProfile({

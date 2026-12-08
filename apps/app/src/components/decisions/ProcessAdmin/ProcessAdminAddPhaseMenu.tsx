@@ -8,8 +8,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
+import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
-import { useRef, useState } from 'react';
+import { type RefObject, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -22,24 +23,33 @@ import {
   isPhaseKindBlocked,
 } from './adminPhaseKind';
 import type { useCreatePhase } from './useCreatePhase';
+import type { useSaveInstance } from './useSaveInstance';
 
 export function ProcessAdminAddPhaseMenu({
   instance,
   phases,
   createPhase,
+  saveInstance,
+  hasDevelopPlaceholder,
+  triggerRef,
   onAdd,
 }: {
   instance: Pick<ProcessInstance, 'id'>;
   phases: DecisionPhase[];
   createPhase: ReturnType<typeof useCreatePhase>;
+  saveInstance: ReturnType<typeof useSaveInstance>;
+  hasDevelopPlaceholder: boolean;
+  /** The "Add a phase" button; the develop dialog returns focus to it. */
+  triggerRef: RefObject<HTMLButtonElement | null>;
   onAdd: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
+  const tDecisions = useTranslations('decisions');
   const addable = getAddablePhaseKinds(phases);
   const isEmpty = phases.length === 0;
+  // The slot a new phase takes; the placeholder goes in front of the phase there.
+  const placeholderAnchor = phases[getNewPhaseIndex(phases)]?.phaseId;
   const [isComingSoonOpen, setIsComingSoonOpen] = useState(false);
-  // The menu item that opens the dialog unmounts with the menu.
-  const triggerRef = useRef<HTMLButtonElement>(null);
 
   return (
     <>
@@ -53,7 +63,7 @@ export function ProcessAdminAddPhaseMenu({
                 isEmpty ? 'w-full' : 'w-fit',
                 'aria-disabled:opacity-80',
               )}
-              loading={createPhase.isPending}
+              loading={createPhase.isPending || saveInstance.isPending}
               focusableWhenDisabled
               aria-label={t('addPhaseAction')}
             />
@@ -64,19 +74,64 @@ export function ProcessAdminAddPhaseMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align={isEmpty ? 'center' : 'start'}>
           {addable.map((kind) => {
-            const isBlocked = isPhaseKindBlocked(phases, kind);
             const label = t(`addPhaseKind${kind}`);
 
+            // Develop phases are coming soon: the entry adds the placeholder, never a phase.
             if (kind === 'Develop') {
+              const placeholderBeforePhaseId = hasDevelopPlaceholder
+                ? undefined
+                : placeholderAnchor;
+              const isPlaceholderBlocked =
+                placeholderBeforePhaseId !== undefined &&
+                isPhaseKindBlocked(phases, kind);
+
               return (
                 <DropdownMenuItem
                   key={kind}
-                  onClick={() => setIsComingSoonOpen(true)}
+                  disabled={isPlaceholderBlocked}
+                  className={isPlaceholderBlocked ? 'items-start' : undefined}
+                  onClick={() => {
+                    if (placeholderBeforePhaseId === undefined) {
+                      setIsComingSoonOpen(true);
+                      return;
+                    }
+                    onAdd();
+                    saveInstance.mutate(
+                      {
+                        instanceId: instance.id,
+                        developPlaceholder: {
+                          beforePhaseId: placeholderBeforePhaseId,
+                        },
+                      },
+                      {
+                        onSuccess: () =>
+                          toast.success(
+                            tDecisions('developPlaceholderAddedSuccess'),
+                            {
+                              description: tDecisions(
+                                'developPlaceholderAddedDescription',
+                              ),
+                            },
+                          ),
+                      },
+                    );
+                  }}
                 >
-                  {label}
+                  <span className="flex flex-col">
+                    {label}
+                    {isPlaceholderBlocked ? (
+                      <span className="text-sm">
+                        {t('addPhaseNeedsCollect', {
+                          kind: t('addPhaseKindCollect'),
+                        })}
+                      </span>
+                    ) : null}
+                  </span>
                 </DropdownMenuItem>
               );
             }
+
+            const isBlocked = isPhaseKindBlocked(phases, kind);
 
             return (
               <DropdownMenuItem

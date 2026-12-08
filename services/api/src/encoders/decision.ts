@@ -695,6 +695,8 @@ export const updateDecisionInstanceInputSchema = z.object({
   proposalTemplate: jsonSchemaEncoder.optional(),
   /** Rubric template (JSON Schema defining evaluation criteria) */
   rubricTemplate: rubricTemplateSchema.optional(),
+  /** Where the develop placeholder sits; `null` removes it. Absent keeps it as stored. */
+  developPlaceholder: developPlaceholderSchema.nullable().optional(),
 });
 
 export const updateInstanceInputSchema = createInstanceInputSchema
