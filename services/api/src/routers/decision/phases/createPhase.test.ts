@@ -1,7 +1,7 @@
 import { Channels, STARTED_PHASES_LOCKED } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { db } from '@op/db/client';
-import { EntityType, ProcessStatus } from '@op/db/schema';
+import { db, eq } from '@op/db/client';
+import { EntityType, ProcessStatus, processInstances } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
