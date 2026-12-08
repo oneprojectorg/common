@@ -83,7 +83,7 @@ export function PhaseDeleteSection({
         }}
       >
         <AlertDialogContent finalFocus={deleteRef}>
-          {block ? (
+          {block && !deletePhase.isPending ? (
             <BlockedDialogBody block={block} />
           ) : (
             <ConfirmDialogBody
@@ -161,6 +161,9 @@ function ConfirmDialogBody({
         </AlertDialogTitle>
         <AlertDialogDescription aria-live="polite">
           {t('deletePhaseDescription')}
+          {isSaving ? (
+            <span className="mt-2 block">{t('savingStatus')}</span>
+          ) : null}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
