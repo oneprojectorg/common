@@ -229,6 +229,7 @@ function PhaseEditor({
     phase,
     processRubric,
     canEdit,
+    isVotingUnderWay: kind === 'Vote' && isCurrentPhase,
   });
   const isFormIncomplete =
     draft.dirtyFields.includes('form') &&

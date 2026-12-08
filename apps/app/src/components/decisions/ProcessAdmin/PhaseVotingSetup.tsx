@@ -37,6 +37,7 @@ type VoterBudgetFieldProps = {
   id: string;
   rules: PhaseRules;
   error: VotingSetupErrors['voterBudget'];
+  disabled: boolean;
   readOnly: boolean;
   describedBy: string | undefined;
   onRulesChange: (patch: PhaseRules) => void;
@@ -71,6 +72,7 @@ export function PhaseVotingSetup({
     id: `${id}-budget`,
     rules,
     error: errors.voterBudget,
+    disabled,
     readOnly: isLocked,
     describedBy: lockedNoteId,
     onRulesChange,
@@ -226,6 +228,7 @@ function VoterBudgetField({
   id,
   rules,
   error,
+  disabled,
   readOnly,
   describedBy,
   onRulesChange,
@@ -260,6 +263,7 @@ function VoterBudgetField({
       onBlur={() => setIsTouched(true)}
       errorMessage={shownError}
       prefixText={prefixText}
+      disabled={disabled}
       readOnly={readOnly}
       aria-describedby={describedBy}
       inputMode="numeric"

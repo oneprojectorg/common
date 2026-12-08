@@ -16,6 +16,7 @@ import { create } from 'zustand';
 import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
 import { getPhaseRubric, toPhaseRubricInput } from './phaseRubric';
 import { useSavePhase } from './useSavePhase';
+import { withoutMethodRules } from './votingMethod';
 
 export interface PhaseWindow {
   startDate?: string;
@@ -76,12 +77,14 @@ export function usePhaseDraft({
   phase,
   processRubric,
   canEdit,
+  isVotingUnderWay = false,
 }: {
   slug: string;
   processInstanceId: string;
   phase: DecisionPhase;
   processRubric?: RubricTemplateSchema;
   canEdit: boolean;
+  isVotingUnderWay?: boolean;
 }) {
   const savePhase = useSavePhase(slug);
   const utils = trpc.useUtils();
@@ -122,6 +125,13 @@ export function usePhaseDraft({
     const rules = dropMatchingRules(draft.rules, saved.rules, isSavedRule);
     if (rules !== draft.rules) {
       draft = { ...draft, rules };
+    }
+  }
+  // Unsaved method edits from before voting started would otherwise go out with the next save.
+  if (isVotingUnderWay && draft.rules?.voting && !isSaving) {
+    const voting = withoutMethodRules(draft.rules.voting);
+    if (voting !== draft.rules.voting) {
+      draft = { ...draft, rules: { ...draft.rules, voting } };
     }
   }
   useEffect(() => {

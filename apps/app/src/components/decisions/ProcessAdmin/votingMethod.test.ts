@@ -4,6 +4,7 @@ import {
   getVotingMethod,
   getVotingMethodPatch,
   getVotingSetupErrors,
+  withoutMethodRules,
 } from './votingMethod';
 
 describe('getVotingMethod', () => {
@@ -89,5 +90,23 @@ describe('getVotingSetupErrors', () => {
       voterBudget: 'voterBudgetInvalid',
     });
     expect(getVotingSetupErrors({ voting: { voterBudget: 0.5 } })).toEqual({});
+  });
+});
+
+describe('withoutMethodRules', () => {
+  it('drops the method settings and keeps the other voting rules', () => {
+    expect(
+      withoutMethodRules({
+        submit: true,
+        maxVotesPerMember: 3,
+        voterBudget: undefined,
+        ranked: true,
+      }),
+    ).toEqual({ submit: true });
+  });
+
+  it('returns the same rules when there is nothing to drop', () => {
+    const voting = { submit: true };
+    expect(withoutMethodRules(voting)).toBe(voting);
   });
 });

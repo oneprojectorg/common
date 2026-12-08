@@ -66,6 +66,16 @@ export function getVotingMethodPatch({
       };
 }
 
+/** The voting rules without the method's own: what may still change while voting is under way. */
+export function withoutMethodRules(voting: VotingRules): VotingRules {
+  if (!Object.keys(CLEARED_METHOD_RULES).some((key) => key in voting)) {
+    return voting;
+  }
+  const { maxVotesPerMember, voterBudget, voterCostField, ranked, ...rest } =
+    voting;
+  return rest;
+}
+
 export function getVotingSetupErrors(rules: PhaseRules): VotingSetupErrors {
   if (getVotingMethod(rules) === 'knapsack') {
     return getVoterBudget({ rules }) === undefined

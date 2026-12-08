@@ -1058,6 +1058,36 @@ describe('ProcessAdminPhasePage', () => {
       expect(isSaveBlocked()).toBe(true);
     });
 
+    it('drops an unsaved method change once voting starts', () => {
+      query.status = 'published';
+      query.currentStateId = 'review';
+      query.phases = [review, vote];
+      const { rerender } = renderPage('e5f6a7b8');
+
+      fireEvent.change(votesField(), { target: { value: '3' } });
+      expect(screen.getByText('Unsaved changes')).toBeTruthy();
+
+      query.currentStateId = 'vote';
+      rerender(page('e5f6a7b8'));
+
+      expect(votesField()).toHaveProperty('value', '');
+      expect(screen.queryByText('Unsaved changes')).toBeNull();
+    });
+
+    it('shows the budget of a phase the live process has left as disabled', async () => {
+      query.phaseForm = pricedForm;
+      query.status = 'published';
+      query.currentStateId = 'results';
+      query.phases = [
+        collect,
+        { ...vote, rules: { voting: { submit: true, voterBudget: 500 } } },
+        results,
+      ];
+      renderPage('e5f6a7b8');
+
+      expect(await budgetField()).toHaveProperty('disabled', true);
+    });
+
     it('offers stack rank as coming later', () => {
       query.phases = [review, vote];
       renderPage('e5f6a7b8');
