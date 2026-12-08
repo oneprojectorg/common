@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { LuCheck, LuPlay } from 'react-icons/lu';
 
 import { useDisplayTimeZone } from '../../hooks/use-display-time-zone';
@@ -19,6 +19,20 @@ interface Phase {
   ariaLabel?: string;
   /** When true, the play button only appears on hover. When false, it's always visible. */
   showOnHoverOnly?: boolean;
+  /**
+   * Shows the item as a marker, not a step: it has no number, is never
+   * interactive, and the steps after it keep their numbers.
+   */
+  marker?: PhaseMarker;
+}
+
+interface PhaseMarker {
+  /** Shown above the name. */
+  badge?: ReactNode;
+  /** Shown below the name, in place of the dates. */
+  caption?: string;
+  /** Shows the name in the muted colour. */
+  isMuted?: boolean;
 }
 
 type StepState = 'completed' | 'current' | 'upcoming';
@@ -127,6 +141,23 @@ function StepIndicator({
   );
 }
 
+function MarkerStep({ phase, marker }: { phase: Phase; marker: PhaseMarker }) {
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div className="size-6 rounded-full border border-dashed border-muted-foreground" />
+      <div className="flex max-w-6 flex-col items-center justify-center gap-1 text-sm text-nowrap text-foreground">
+        {marker.badge}
+        <div className={cn(marker.isMuted && 'text-muted-foreground')}>
+          {phase.name}
+        </div>
+        {marker.caption ? (
+          <div className="text-xs text-muted-foreground">{marker.caption}</div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function Step({
   stepState,
   index,
@@ -179,6 +210,8 @@ function PhaseStepper({
     return 'upcoming';
   };
 
+  const stepNumbers = getStepNumbers(phases);
+
   return (
     <div className={cn('w-full', className)}>
       <div className="flex justify-center gap-2">
@@ -187,13 +220,17 @@ function PhaseStepper({
 
           return (
             <div key={phase.id} className="flex items-start gap-2">
-              <Step
-                stepState={stepState}
-                index={index}
-                phase={phase}
-                locale={locale}
-                onTransition={onTransition}
-              />
+              {phase.marker ? (
+                <MarkerStep phase={phase} marker={phase.marker} />
+              ) : (
+                <Step
+                  stepState={stepState}
+                  index={stepNumbers[index] ?? index}
+                  phase={phase}
+                  locale={locale}
+                  onTransition={onTransition}
+                />
+              )}
               {index < phases.length - 1 && (
                 <div className="flex h-6 items-center">
                   <div className="h-px w-28 bg-border" />
@@ -205,6 +242,12 @@ function PhaseStepper({
       </div>
     </div>
   );
+}
+
+/** Zero-based step number of each item, skipping markers. */
+function getStepNumbers(phases: Phase[]): number[] {
+  let count = 0;
+  return phases.map((phase) => (phase.marker ? count : count++));
 }
 
 export { PhaseStepper, type Phase };

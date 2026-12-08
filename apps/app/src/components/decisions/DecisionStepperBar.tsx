@@ -2,11 +2,15 @@ import { type ProcessPhase } from '@op/api/encoders';
 
 import { DecisionProcessStepper } from '@/components/decisions/DecisionProcessStepper';
 
+import type { DevelopPlaceholderState } from './developPlaceholder';
+
 interface DecisionStepperBarProps {
   phases: ProcessPhase[];
   currentStateId: string;
   instanceId: string;
   isAdmin?: boolean;
+  /** Omit when the process has no develop placeholder. */
+  developPlaceholder?: DevelopPlaceholderState | null;
 }
 
 /**
@@ -18,6 +22,7 @@ export function DecisionStepperBar({
   currentStateId,
   instanceId,
   isAdmin,
+  developPlaceholder,
 }: DecisionStepperBarProps) {
   return (
     <div className="flex flex-col overflow-x-auto sm:items-center">
@@ -27,6 +32,7 @@ export function DecisionStepperBar({
           currentStateId={currentStateId}
           instanceId={instanceId}
           isAdmin={isAdmin}
+          developPlaceholder={developPlaceholder}
           className="mx-auto"
         />
       </div>

@@ -9,15 +9,20 @@ import { useMemo } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { useDecisionTranslation } from './DecisionTranslationContext';
+import { DevelopPlaceholderPhaseCard } from './DevelopPlaceholderPhaseCard';
+import {
+  type DevelopPlaceholderState,
+  getPhaseTimelineItems,
+} from './developPlaceholder';
 import { useAdvancePhase } from './useAdvancePhase';
 
 /**
  * Vertical phase timeline for the decision Overview sidebar. App-side
  * composition over the presentational PhaseCard (cf. DecisionProcessStepper
  * → PhaseStepper): owns the <ol> and the completed/current/upcoming derivation,
- * resolves translated phase names, flags the "Now open!" and admin-advanceable
- * phases, links the current card to its phase view, and reuses useAdvancePhase
- * for the advance flow.
+ * places the develop placeholder, resolves translated phase names, flags the
+ * "Now open!" and admin-advanceable phases, links the current card to its phase
+ * view, and reuses useAdvancePhase for the advance flow.
  */
 export function DecisionPhaseTimeline({
   phases,
@@ -26,6 +31,7 @@ export function DecisionPhaseTimeline({
   instanceId,
   isAdmin,
   decisionSlug,
+  developPlaceholder,
   className,
 }: {
   phases: ProcessPhase[];
@@ -45,6 +51,7 @@ export function DecisionPhaseTimeline({
   instanceId: string;
   isAdmin?: boolean;
   decisionSlug: string;
+  developPlaceholder: DevelopPlaceholderState | null;
   className?: string;
 }) {
   const locale = useLocale();
@@ -73,6 +80,17 @@ export function DecisionPhaseTimeline({
     currentPhaseName: currentPhase ? phaseName(currentPhase) : '',
     nextPhaseName: nextPhase ? phaseName(nextPhase) : '',
     currentPhaseEndDate: currentPhase?.phase?.endDate,
+    developPlaceholder,
+  });
+
+  const items = getPhaseTimelineItems({
+    phases,
+    getPhaseId: (phase) => phase.id,
+    // A participant sees no trace of a skipped placeholder.
+    developPlaceholder:
+      isAdmin || developPlaceholder?.state !== 'skipped'
+        ? developPlaceholder
+        : null,
   });
 
   const currentHref = `/decisions/${decisionSlug}/current`;
@@ -80,7 +98,24 @@ export function DecisionPhaseTimeline({
   return (
     <>
       <ol className={cn('flex flex-col gap-6', className)}>
-        {phases.map((phase, index) => {
+        {items.map((item) => {
+          if (item.kind === 'developPlaceholder') {
+            return (
+              <li key="develop-placeholder">
+                {isAdmin ? (
+                  <DevelopPlaceholderPhaseCard state={item.state} />
+                ) : (
+                  <PhaseCard
+                    state="upcoming"
+                    name={t('developPlaceholderName')}
+                  />
+                )}
+              </li>
+            );
+          }
+
+          const { phase } = item;
+          const index = phases.indexOf(phase);
           const state: PhaseCardState = !hasStarted
             ? 'upcoming'
             : index < currentIndex

@@ -1,5 +1,7 @@
+import { Badge } from '@op/sense/Badge';
 import { PhaseStepper } from '@op/sense/PhaseStepper';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { LuClock } from 'react-icons/lu';
 
 const meta: Meta<typeof PhaseStepper> = {
   title: 'Composites/PhaseStepper',
@@ -48,6 +50,54 @@ export const WithTransition: Story = {
       ]}
       currentPhaseId="review"
       onTransition={() => {}}
+    />
+  ),
+};
+
+// A marker sits between steps: no number, and the steps after it keep theirs.
+export const WithMarker: Story = {
+  render: () => (
+    <PhaseStepper
+      phases={[
+        ...phases.slice(0, 2),
+        {
+          id: 'develop',
+          name: 'Build proposals',
+          marker: {
+            badge: (
+              <Badge variant="accent">
+                <LuClock data-icon="inline-start" aria-hidden />
+                Coming soon
+              </Badge>
+            ),
+            caption: 'Shortlisted ideas become proposals',
+          },
+        },
+        ...phases.slice(2),
+      ]}
+      currentPhaseId="review"
+    />
+  ),
+};
+
+// A muted marker before the current step.
+export const WithSkippedMarker: Story = {
+  render: () => (
+    <PhaseStepper
+      phases={[
+        ...phases.slice(0, 2),
+        {
+          id: 'develop',
+          name: 'Build proposals',
+          marker: {
+            badge: <Badge variant="secondary">Skipped</Badge>,
+            caption: 'Hidden from participants',
+            isMuted: true,
+          },
+        },
+        ...phases.slice(2),
+      ]}
+      currentPhaseId="voting"
     />
   ),
 };

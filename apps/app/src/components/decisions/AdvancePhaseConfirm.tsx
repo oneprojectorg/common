@@ -24,6 +24,8 @@ interface AdvancePhaseConfirmProps {
   /** Translated names used in the confirmation copy. */
   currentPhaseName: string;
   nextPhaseName: string;
+  /** A placeholder step this advance skips. Omit when it skips none. */
+  skippedPhaseName?: string;
   isOpen: boolean;
   onClose: () => void;
   /** Called when the dialog closes without the advance being initiated. */
@@ -41,6 +43,7 @@ export function AdvancePhaseConfirm({
   currentPhaseId,
   currentPhaseName,
   nextPhaseName,
+  skippedPhaseName,
   isOpen,
   onClose,
   onDismissWithoutAdvance,
@@ -54,7 +57,13 @@ export function AdvancePhaseConfirm({
     onSuccess: () => {
       advanceInitiatedRef.current = false;
       onClose();
-      toast.success(t('decisions.processBuilder.advancePhaseSuccess'));
+      toast.success(t('decisions.processBuilder.advancePhaseSuccess'), {
+        description: skippedPhaseName
+          ? t('decisions.processBuilder.advancePhaseSkippedSuccess', {
+              skippedPhase: skippedPhaseName,
+            })
+          : undefined,
+      });
       router.refresh();
     },
     onError: (error) => {
@@ -91,10 +100,16 @@ export function AdvancePhaseConfirm({
   const title = t('decisions.processBuilder.advancePhaseTitle', {
     phaseName: nextPhaseName,
   });
-  const body = t('decisions.processBuilder.advancePhaseDescription', {
-    currentPhase: currentPhaseName,
-    nextPhase: nextPhaseName,
-  });
+  const body = skippedPhaseName
+    ? t.rich('decisions.processBuilder.advancePhaseSkipDescription', {
+        skippedPhase: skippedPhaseName,
+        currentPhase: currentPhaseName,
+        bdi: (chunks) => <bdi>{chunks}</bdi>,
+      })
+    : t('decisions.processBuilder.advancePhaseDescription', {
+        currentPhase: currentPhaseName,
+        nextPhase: nextPhaseName,
+      });
 
   return (
     <AlertDialog open={isOpen} onOpenChange={handleOpenChange}>

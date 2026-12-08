@@ -4,7 +4,7 @@ import { getLockedPhaseIds } from '@op/common/client';
 import { type Announcements, DragHandle, Sortable } from '@op/sense/Sortable';
 import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
-import { type ReactNode, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -24,12 +24,18 @@ export function ProcessAdminPhaseReorder({
   currentStateId,
   getCards,
   saving: { optimistic, reorder, isSaving, hasCardLanded },
+  fixedCard,
 }: {
   phases: StoredPhase[];
   /** Null on a draft, where no phase has started. */
   currentStateId: string | null;
   getCards: (ordered: StoredPhase[]) => Map<string, ReactNode>;
   saving: ReturnType<typeof useReorderPhases>;
+  /**
+   * A card that is not a phase, shown in front of `beforePhaseId`. That phase
+   * and the phases after it are locked, so no move can change its place.
+   */
+  fixedCard?: { beforePhaseId: string; card: ReactNode };
 }) {
   const t = useTranslations('decisions.processAdmin.phaseReorder');
   const [pending, setPending] = useState<PendingReorder | null>(null);
@@ -42,17 +48,28 @@ export function ProcessAdminPhaseReorder({
     pending?.scheduleKey !== getScheduleKey({ phases: stored, currentStateId });
   const isConfirmOpen = isConfirming && !isPlanStale;
   const shown = isConfirmOpen && pending ? pending.ordered : stored;
-  const locked = getLockedPhaseIds({
-    phases: stored,
-    currentPhaseId: currentStateId,
-    resultsPhaseId: getResultsPhaseId(stored),
-  });
+  const locked = new Set([
+    ...getLockedPhaseIds({
+      phases: stored,
+      currentPhaseId: currentStateId,
+      resultsPhaseId: getResultsPhaseId(stored),
+    }),
+    ...getPhaseIdsFrom({ phases: stored, phaseId: fixedCard?.beforePhaseId }),
+  ]);
   const { leading, movable, trailing } = splitLocked({ phases: shown, locked });
   const cards = getCards(shown);
   const nameOf = (id: string | number) =>
     shown.find((phase) => phase.id === String(id))?.name || t('unnamedPhase');
   const positionOf = (id: string | number) =>
     shown.findIndex((phase) => phase.id === String(id)) + 1;
+  const renderLockedRow = (phase: StoredPhase) => (
+    <Fragment key={phase.id}>
+      {phase.phaseId === fixedCard?.beforePhaseId ? (
+        <li>{fixedCard.card}</li>
+      ) : null}
+      <li>{cards.get(phase.phaseId)}</li>
+    </Fragment>
+  );
 
   useEffect(() => {
     if (isPlanStale) {
@@ -118,9 +135,7 @@ export function ProcessAdminPhaseReorder({
         aria-busy={isSaving}
         className="flex flex-col gap-4 ps-6 md:ps-0"
       >
-        {leading.map((phase) => (
-          <li key={phase.id}>{cards.get(phase.phaseId)}</li>
-        ))}
+        {leading.map(renderLockedRow)}
         {movable.length > 1 ? (
           <li>
             <Sortable
@@ -166,9 +181,7 @@ export function ProcessAdminPhaseReorder({
             <li key={phase.id}>{cards.get(phase.phaseId)}</li>
           ))
         )}
-        {trailing.map((phase) => (
-          <li key={phase.id}>{cards.get(phase.phaseId)}</li>
-        ))}
+        {trailing.map(renderLockedRow)}
       </ol>
 
       <ReorderDatesDialog
@@ -207,4 +220,16 @@ function splitLocked({
     movable,
     trailing: phases.slice(leadingEnd + movable.length),
   };
+}
+
+/** The ids of `phaseId` and of every phase after it; none when it is not given. */
+function getPhaseIdsFrom({
+  phases,
+  phaseId,
+}: {
+  phases: StoredPhase[];
+  phaseId?: string;
+}): string[] {
+  const start = phases.findIndex((phase) => phase.phaseId === phaseId);
+  return start === -1 ? [] : phases.slice(start).map((phase) => phase.phaseId);
 }

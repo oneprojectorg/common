@@ -31,6 +31,7 @@ import {
   PinnedResourcesError,
   PinnedResourcesSkeleton,
 } from '../OverviewPinnedResources';
+import { getInstanceDevelopPlaceholder } from '../developPlaceholder';
 import { AdminEmptyState } from './AdminEmptyState';
 import { ProcessAdminAbout } from './ProcessAdminAbout';
 import { ProcessAdminAddPhaseMenu } from './ProcessAdminAddPhaseMenu';
@@ -127,6 +128,7 @@ function ProcessAdminOverviewSuspense({
               phases={instance.phases}
               currentStateId={instance.currentStateId}
               templates={instance.instanceData}
+              developPlaceholder={getInstanceDevelopPlaceholder(instance)}
               isOpen={isOpen}
               status={status}
             />
@@ -296,11 +298,12 @@ function ProcessAdminPhaseRail({
   phases,
   currentStateId,
   templates,
+  developPlaceholder,
   isOpen,
   status,
 }: Pick<
   ComponentProps<typeof ProcessAdminPhaseTimeline>,
-  'slug' | 'phases' | 'currentStateId' | 'templates'
+  'slug' | 'phases' | 'currentStateId' | 'templates' | 'developPlaceholder'
 > & { instanceId: string; isOpen: boolean; status: ProcessAdminStatus }) {
   const t = useTranslations('decisions');
   const tShared = useTranslations();
@@ -351,6 +354,7 @@ function ProcessAdminPhaseRail({
               processInstanceId={instanceId}
               currentStateId={currentStateId}
               templates={templates}
+              developPlaceholder={developPlaceholder}
               hasStarted={isOpen}
               isEditing={isEditing}
               reorder={{ instanceId, isDraft }}

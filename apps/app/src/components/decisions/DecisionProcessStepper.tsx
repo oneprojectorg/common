@@ -8,6 +8,11 @@ import { useMemo } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { useDecisionTranslation } from './DecisionTranslationContext';
+import { DevelopPlaceholderBadge } from './DevelopPlaceholderPhaseCard';
+import {
+  type DevelopPlaceholderState,
+  getPhaseTimelineItems,
+} from './developPlaceholder';
 import { useAdvancePhase } from './useAdvancePhase';
 
 export function DecisionProcessStepper({
@@ -15,12 +20,15 @@ export function DecisionProcessStepper({
   currentStateId,
   instanceId,
   isAdmin,
+  developPlaceholder,
   className = '',
 }: {
   phases: ProcessPhase[];
   currentStateId: string;
   instanceId: string;
   isAdmin?: boolean;
+  /** Omit when the process has no develop placeholder. */
+  developPlaceholder?: DevelopPlaceholderState | null;
   className?: string;
 }) {
   const locale = useLocale();
@@ -64,11 +72,43 @@ export function DecisionProcessStepper({
     currentPhaseName,
     nextPhaseName,
     currentPhaseEndDate,
+    developPlaceholder,
   });
 
   const transformedPhases: Phase[] = useMemo(
     () =>
-      phases.map((phase) => {
+      getPhaseTimelineItems({
+        phases,
+        getPhaseId: (phase) => phase.id,
+        // A participant sees no trace of a skipped placeholder.
+        developPlaceholder:
+          isAdmin || developPlaceholder?.state !== 'skipped'
+            ? (developPlaceholder ?? null)
+            : null,
+      }).map((item): Phase => {
+        if (item.kind === 'developPlaceholder') {
+          const step = {
+            id: DEVELOP_PLACEHOLDER_STEP_ID,
+            name: t('developPlaceholderName'),
+          };
+          // A participant sees it as a plain upcoming step.
+          if (!isAdmin) {
+            return step;
+          }
+          return {
+            ...step,
+            marker: {
+              badge: <DevelopPlaceholderBadge state={item.state} />,
+              caption:
+                item.state === 'skipped'
+                  ? t('developPlaceholderSkippedHint')
+                  : t('developPlaceholderDescription'),
+              isMuted: item.state === 'skipped',
+            },
+          };
+        }
+
+        const { phase } = item;
         const isNextActionable = isAdmin && phase.id === nextPhaseId;
         return {
           id: phase.id,
@@ -93,6 +133,7 @@ export function DecisionProcessStepper({
       isAdmin,
       nextPhaseId,
       currentPhaseAdvancement,
+      developPlaceholder,
       t,
     ],
   );
@@ -110,3 +151,5 @@ export function DecisionProcessStepper({
     </>
   );
 }
+
+const DEVELOP_PLACEHOLDER_STEP_ID = 'develop-placeholder';
