@@ -137,6 +137,7 @@ export function PhaseVotingSetup({
                   <NumberField
                     id={`${id}-votes`}
                     label={t('votesPerPerson')}
+                    description={t('votesPerPersonDescription')}
                     placeholder={t('votesPerPersonPlaceholder')}
                     value={rules.voting?.maxVotesPerMember ?? null}
                     onChange={(value) =>

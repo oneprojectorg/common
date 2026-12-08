@@ -2386,6 +2386,7 @@
       "voteMethodRankDescription": "Os eleitores ordenam as propostas da mais à menos preferida. Em breve: os resultados ainda não contam a ordem.",
       "votesPerPerson": "Votos por pessoa",
       "votesPerPersonPlaceholder": "ex.: 5",
+      "votesPerPersonDescription": "Deixe em branco para não ter limite.",
       "votesPerPersonInvalid": "Insira um número inteiro de pelo menos 1, ou deixe em branco.",
       "voterBudget": "Orçamento para gastar",
       "voterBudgetPlaceholder": "ex.: 250000",

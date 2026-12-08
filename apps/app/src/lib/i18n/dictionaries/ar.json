@@ -2386,6 +2386,7 @@
       "voteMethodRankDescription": "يرتّب المصوّتون المقترحات من الأكثر تفضيلًا إلى الأقل. قريبًا: لا تحتسب النتائج الترتيب بعد.",
       "votesPerPerson": "الأصوات لكل شخص",
       "votesPerPersonPlaceholder": "مثلًا 5",
+      "votesPerPersonDescription": "اتركه فارغًا لعدم وضع حد.",
       "votesPerPersonInvalid": "أدخل عددًا صحيحًا لا يقل عن 1، أو اتركه فارغًا.",
       "voterBudget": "الميزانية المتاحة للإنفاق",
       "voterBudgetPlaceholder": "مثلًا 250000",

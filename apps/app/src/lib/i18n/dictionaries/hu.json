@@ -2386,6 +2386,7 @@
       "voteMethodRankDescription": "A szavazók a legjobban kedvelttől a legkevésbé kedveltig sorba rendezik a javaslatokat. Hamarosan: az eredmények még nem számolnak a sorrenddel.",
       "votesPerPerson": "Szavazat fejenként",
       "votesPerPersonPlaceholder": "pl. 5",
+      "votesPerPersonDescription": "Hagyd üresen, ha nem akarsz korlátot.",
       "votesPerPersonInvalid": "Adj meg egy legalább 1 értékű egész számot, vagy hagyd üresen.",
       "voterBudget": "Elkölthető keret",
       "voterBudgetPlaceholder": "pl. 250000",

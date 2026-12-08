@@ -2386,6 +2386,7 @@
       "voteMethodRankDescription": "Voters order the proposals from most to least preferred. Coming later: results don't count the order yet.",
       "votesPerPerson": "Votes per person",
       "votesPerPersonPlaceholder": "e.g. 5",
+      "votesPerPersonDescription": "Leave blank for no limit.",
       "votesPerPersonInvalid": "Enter a whole number of at least 1, or leave it blank.",
       "voterBudget": "Budget to spend",
       "voterBudgetPlaceholder": "e.g. 250000",

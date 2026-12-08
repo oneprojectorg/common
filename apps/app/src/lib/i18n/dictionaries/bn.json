@@ -2386,6 +2386,7 @@
       "voteMethodRankDescription": "ভোটাররা প্রস্তাবগুলো সবচেয়ে বেশি থেকে সবচেয়ে কম পছন্দের ক্রমে সাজান। শীঘ্রই আসছে: ফলাফল এখনও এই ক্রম গণনা করে না।",
       "votesPerPerson": "প্রতিজনের ভোট",
       "votesPerPersonPlaceholder": "যেমন 5",
+      "votesPerPersonDescription": "কোনো সীমা না রাখতে ফাঁকা রাখুন।",
       "votesPerPersonInvalid": "অন্তত ১-এর একটি পূর্ণসংখ্যা লিখুন, অথবা ফাঁকা রাখুন।",
       "voterBudget": "খরচের বাজেট",
       "voterBudgetPlaceholder": "যেমন 250000",

@@ -2386,6 +2386,7 @@
       "voteMethodRankDescription": "Les votants classent les propositions de la préférée à la moins préférée. Bientôt disponible : les résultats ne tiennent pas encore compte de l’ordre.",
       "votesPerPerson": "Votes par personne",
       "votesPerPersonPlaceholder": "p. ex. 5",
+      "votesPerPersonDescription": "Laissez vide pour ne fixer aucune limite.",
       "votesPerPersonInvalid": "Saisissez un nombre entier d’au moins 1, ou laissez vide.",
       "voterBudget": "Budget à dépenser",
       "voterBudgetPlaceholder": "p. ex. 250000",
