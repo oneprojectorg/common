@@ -57,6 +57,9 @@ export const VoterAttestationDialog = ({
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
+      if (affirmMutation.isPending) {
+        return;
+      }
       setAddress('');
       setAddressMiss(null);
       resolveAddressMutation.reset();
@@ -161,7 +164,11 @@ export const VoterAttestationDialog = ({
         </div>
 
         <DialogFooter>
-          <DialogClose render={<Button variant="outline" />}>
+          <DialogClose
+            render={
+              <Button variant="outline" disabled={affirmMutation.isPending} />
+            }
+          >
             {tShared('Cancel')}
           </DialogClose>
           {step === 'address' ? (

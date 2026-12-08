@@ -204,6 +204,12 @@ function PhaseDetailForm({
     });
   };
 
+  const removeEnrolment = () => {
+    const { enrolment: _replaced, ...votingWithoutEnrolment } =
+      phase?.rules?.voting ?? {};
+    updateRules({ voting: votingWithoutEnrolment });
+  };
+
   const saveEnrolment = ({
     attestation,
     boundary = phase?.rules?.voting?.enrolment?.boundary ?? false,
@@ -211,15 +217,16 @@ function PhaseDetailForm({
     attestation: string;
     boundary?: boolean;
   }) => {
+    if (!attestation.trim()) {
+      return;
+    }
     const { enrolment: _replaced, ...votingWithoutEnrolment } =
       phase?.rules?.voting ?? {};
     updateRules({
-      voting: attestation.trim()
-        ? {
-            ...votingWithoutEnrolment,
-            enrolment: { attestation, ...(boundary ? { boundary } : {}) },
-          }
-        : votingWithoutEnrolment,
+      voting: {
+        ...votingWithoutEnrolment,
+        enrolment: { attestation, ...(boundary ? { boundary } : {}) },
+      },
     });
   };
 
@@ -539,7 +546,11 @@ function PhaseDetailForm({
                 checked={isEligibilityOn}
                 onCheckedChange={(val) => {
                   setIsEligibilityOn(val);
-                  saveEnrolment({ attestation: val ? attestationDraft : '' });
+                  if (val) {
+                    saveEnrolment({ attestation: attestationDraft });
+                  } else {
+                    removeEnrolment();
+                  }
                 }}
               />
             </ToggleRow>

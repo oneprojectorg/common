@@ -416,6 +416,7 @@ export {
   type VoterEnrolmentStatus,
   VOTER_ADDRESS_RESOLUTION_STATUSES,
 } from './services/decision/schemas/types';
+export { VOTE_OUTSIDE_DISTRICT_MESSAGE } from './utils/error';
 export {
   developPlaceholderSchema,
   isLastPhase,
