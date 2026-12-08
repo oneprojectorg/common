@@ -90,7 +90,7 @@ export function useAdvancePhase({
   }, [posthog, getTrackingProps]);
 
   const isSkippingDevelopPlaceholder =
-    developPlaceholder?.state === 'upcoming' &&
+    developPlaceholder?.isSkipped === false &&
     developPlaceholder.beforePhaseId === nextPhaseId;
 
   const advanceConfirm = hasRequestedAdvance ? (

@@ -88,9 +88,7 @@ export function DecisionPhaseTimeline({
     getPhaseId: (phase) => phase.id,
     // A participant sees no trace of a skipped placeholder.
     developPlaceholder:
-      isAdmin || developPlaceholder?.state !== 'skipped'
-        ? developPlaceholder
-        : null,
+      isAdmin || !developPlaceholder?.isSkipped ? developPlaceholder : null,
   });
 
   const currentHref = `/decisions/${decisionSlug}/current`;
@@ -103,7 +101,7 @@ export function DecisionPhaseTimeline({
             return (
               <li key="develop-placeholder">
                 {isAdmin ? (
-                  <DevelopPlaceholderPhaseCard state={item.state} />
+                  <DevelopPlaceholderPhaseCard isSkipped={item.isSkipped} />
                 ) : (
                   <PhaseCard
                     state="upcoming"

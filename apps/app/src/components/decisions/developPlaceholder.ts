@@ -7,7 +7,7 @@ export type DevelopPlaceholderState = NonNullable<
 
 export type PhaseTimelineItem<Phase> =
   | { kind: 'phase'; phase: Phase }
-  | { kind: 'developPlaceholder'; state: DevelopPlaceholderState['state'] };
+  | { kind: 'developPlaceholder'; isSkipped: boolean };
 
 /** The instance's develop placeholder, or `null` when it has none to show. */
 export function getInstanceDevelopPlaceholder(
@@ -36,7 +36,10 @@ export function getPhaseTimelineItems<Phase>({
   return phases.flatMap((phase): PhaseTimelineItem<Phase>[] =>
     developPlaceholder && getPhaseId(phase) === developPlaceholder.beforePhaseId
       ? [
-          { kind: 'developPlaceholder', state: developPlaceholder.state },
+          {
+            kind: 'developPlaceholder',
+            isSkipped: developPlaceholder.isSkipped,
+          },
           { kind: 'phase', phase },
         ]
       : [{ kind: 'phase', phase }],

@@ -82,7 +82,7 @@ export function DecisionProcessStepper({
         getPhaseId: (phase) => phase.id,
         // A participant sees no trace of a skipped placeholder.
         developPlaceholder:
-          isAdmin || developPlaceholder?.state !== 'skipped'
+          isAdmin || !developPlaceholder?.isSkipped
             ? (developPlaceholder ?? null)
             : null,
       }).map((item): Phase => {
@@ -99,12 +99,11 @@ export function DecisionProcessStepper({
           return {
             ...step,
             marker: {
-              badge: <DevelopPlaceholderBadge state={item.state} />,
-              caption:
-                item.state === 'skipped'
-                  ? t('developPlaceholderSkippedHint')
-                  : t('developPlaceholderDescription'),
-              isMuted: item.state === 'skipped',
+              badge: <DevelopPlaceholderBadge isSkipped={item.isSkipped} />,
+              caption: item.isSkipped
+                ? t('developPlaceholderSkippedHint')
+                : t('developPlaceholderDescription'),
+              isMuted: item.isSkipped,
             },
           };
         }

@@ -6,25 +6,21 @@ import { LuClock } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import type { DevelopPlaceholderState } from './developPlaceholder';
-
-type DevelopPlaceholderStatus = DevelopPlaceholderState['state'];
-
 /** The develop placeholder's row in an admin's phase timeline. */
 export function DevelopPlaceholderPhaseCard({
-  state,
+  isSkipped,
 }: {
-  state: DevelopPlaceholderStatus;
+  isSkipped: boolean;
 }) {
   const t = useTranslations('decisions');
 
   return (
     <PhaseCard
-      state={state}
+      state={isSkipped ? 'skipped' : 'upcoming'}
       name={t('developPlaceholderName')}
-      badge={<DevelopPlaceholderBadge state={state} />}
+      badge={<DevelopPlaceholderBadge isSkipped={isSkipped} />}
       caption={
-        state === 'skipped'
+        isSkipped
           ? t('developPlaceholderSkippedHint')
           : t('developPlaceholderDescription')
       }
@@ -32,14 +28,10 @@ export function DevelopPlaceholderPhaseCard({
   );
 }
 
-export function DevelopPlaceholderBadge({
-  state,
-}: {
-  state: DevelopPlaceholderStatus;
-}) {
+export function DevelopPlaceholderBadge({ isSkipped }: { isSkipped: boolean }) {
   const t = useTranslations('decisions');
 
-  if (state === 'skipped') {
+  if (isSkipped) {
     return (
       <Badge variant="secondary">{t('developPlaceholderSkippedLabel')}</Badge>
     );

@@ -127,11 +127,11 @@ export function ProcessAdminPhaseTimeline({
 
   // An upcoming placeholder takes the editing treatment, like the phases around it.
   let developPlaceholderCard: ReactNode = null;
-  if (isEditing && developPlaceholder?.state === 'upcoming') {
+  if (isEditing && developPlaceholder?.isSkipped === false) {
     developPlaceholderCard = <DevelopPlaceholderEditingCard />;
   } else if (developPlaceholder) {
     developPlaceholderCard = (
-      <DevelopPlaceholderPhaseCard state={developPlaceholder.state} />
+      <DevelopPlaceholderPhaseCard isSkipped={developPlaceholder.isSkipped} />
     );
   }
 
@@ -154,7 +154,7 @@ export function ProcessAdminPhaseTimeline({
       }
       // A skipped placeholder's anchor has started, so the started-phase lock holds it.
       lockedFromPhaseId={
-        developPlaceholder?.state === 'upcoming'
+        developPlaceholder?.isSkipped === false
           ? developPlaceholder.beforePhaseId
           : undefined
       }
@@ -197,7 +197,7 @@ function DevelopPlaceholderEditingCard() {
   return (
     <ReadOnlyPhaseCard
       name={t('developPlaceholderName')}
-      badge={<DevelopPlaceholderBadge state="upcoming" />}
+      badge={<DevelopPlaceholderBadge isSkipped={false} />}
       caption={t('developPlaceholderDescription')}
     />
   );
