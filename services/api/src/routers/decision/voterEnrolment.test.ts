@@ -22,8 +22,6 @@ import {
 } from '../../test/supabase-utils';
 import { createCallerFactory } from '../../trpcFactory';
 
-// The geocode stub puts every address at a point inside the default test
-// boundary ring, so no test reaches the real geocoder.
 process.env.SMS_GEOCODE_STUB = '40.5,-73.5';
 
 const createCaller = createCallerFactory(appRouter);
