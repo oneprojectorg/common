@@ -111,5 +111,8 @@ describe('ProcessAnnouncement', () => {
 
     expect(push).toHaveBeenCalledWith('/en/decisions/new?start=type');
     expect(sessionStorage.getItem('create-process-wizard-origin')).toBe('/');
+    // Left for the wizard's arrival to take away, so the page underneath
+    // never shows in between.
+    expect(screen.queryByRole('dialog')).not.toBeNull();
   });
 });

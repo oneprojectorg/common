@@ -18,6 +18,7 @@ import {
   useContext,
   useRef,
   useState,
+  useTransition,
 } from 'react';
 import { LuArrowRight, LuExternalLink } from 'react-icons/lu';
 
@@ -34,6 +35,12 @@ import { PROCESS_DEMO_URL, PROCESS_SUPPORT_URL } from './links';
 interface ProcessAnnouncementDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+}
+
+interface OutroProps {
+  onTryItOut: () => void;
+  /** Whether Try it out is on its way to the wizard. */
+  isOpeningWizard: boolean;
 }
 
 /** The intro, one slide per stage, then the outro. */
@@ -61,20 +68,27 @@ export function ProcessAnnouncementDialog({
   const router = useRouter();
   const pathname = usePathname();
 
+  const [isOpeningWizard, startOpeningWizard] = useTransition();
+
+  // The dialog stays up until the wizard has rendered: the wizard lives
+  // outside this layout, so arriving there takes the dialog away. Closing it
+  // first would flash the page underneath while the wizard loads.
   const tryItOut = () => {
-    onOpenChange(false);
     saveWizardOrigin(pathname);
-    router.push(WIZARD_PAST_INTRO_PATH);
+    startOpeningWizard(() => router.push(WIZARD_PAST_INTRO_PATH));
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <AnnouncementSlides onTryItOut={tryItOut} />
+      <AnnouncementSlides
+        onTryItOut={tryItOut}
+        isOpeningWizard={isOpeningWizard}
+      />
     </Dialog>
   );
 }
 
-function AnnouncementSlides({ onTryItOut }: { onTryItOut: () => void }) {
+function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
   const t = useTranslations('decisions.processAnnouncement');
   const isRtl = useDirection() === 'rtl';
   const [index, setIndex] = useState(0);
@@ -142,7 +156,10 @@ function AnnouncementSlides({ onTryItOut }: { onTryItOut: () => void }) {
           />
         </View>
         <View when={view === 'outro'} name="outro">
-          <OutroSlide onTryItOut={onTryItOut} />
+          <OutroSlide
+            onTryItOut={onTryItOut}
+            isOpeningWizard={isOpeningWizard}
+          />
         </View>
       </div>
 
@@ -396,7 +413,7 @@ function StageView({
   );
 }
 
-function OutroSlide({ onTryItOut }: { onTryItOut: () => void }) {
+function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
   const t = useTranslations('decisions.processAnnouncement');
 
   return (
@@ -408,7 +425,9 @@ function OutroSlide({ onTryItOut }: { onTryItOut: () => void }) {
         {t('outroDescription')}
       </SlideText>
       <div className="mt-4 flex w-full max-w-xs flex-col gap-2.5">
-        <Button onClick={onTryItOut}>{t('tryItOutAction')}</Button>
+        <Button onClick={onTryItOut} loading={isOpeningWizard}>
+          {t('tryItOutAction')}
+        </Button>
         <ExternalLinkButton href={PROCESS_DEMO_URL} variant="outline">
           {t('watchDemoAction')}
           <LuExternalLink data-icon="inline-end" aria-hidden />
