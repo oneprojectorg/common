@@ -5,6 +5,7 @@ import type { ProcessInstance } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
 import { toast } from '@op/sense/Toast';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
   Suspense,
@@ -18,7 +19,6 @@ import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { DevelopComingSoonDialog } from '../DevelopComingSoonDialog';
 import {
   OverviewPinnedResourcesSuspense,
   PinnedResourcesError,
@@ -26,9 +26,7 @@ import {
 } from '../OverviewPinnedResources';
 import { getInstanceDevelopPlaceholder } from '../developPlaceholder';
 import { AdminEmptyState } from './AdminEmptyState';
-import { DevelopPlaceholderDeleteButton } from './DevelopPlaceholderDeleteButton';
-import { ProcessAdminAbout } from './ProcessAdminAbout';
-import { ProcessAdminAddPhaseMenu } from './ProcessAdminAddPhaseMenu';
+import { ProcessAdminAboutSection } from './ProcessAdminAboutSection';
 import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminHero } from './ProcessAdminHero';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
@@ -46,6 +44,22 @@ import { useCanManageProcess } from './useCanManageProcess';
 import { useCreatePhase } from './useCreatePhase';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 import { useSaveInstance } from './useSaveInstance';
+
+const ProcessAdminAddPhaseMenu = dynamic(() =>
+  import('./ProcessAdminAddPhaseMenu').then(
+    (module) => module.ProcessAdminAddPhaseMenu,
+  ),
+);
+const DevelopComingSoonDialog = dynamic(() =>
+  import('../DevelopComingSoonDialog').then(
+    (module) => module.DevelopComingSoonDialog,
+  ),
+);
+const DevelopPlaceholderDeleteButton = dynamic(() =>
+  import('./DevelopPlaceholderDeleteButton').then(
+    (module) => module.DevelopPlaceholderDeleteButton,
+  ),
+);
 
 interface ProcessAdminOverviewProps {
   slug: string;
@@ -149,7 +163,7 @@ function ProcessAdminOverviewSuspense({
               </APIErrorBoundary>
             ) : null}
           </div>
-          <ProcessAdminAbout
+          <ProcessAdminAboutSection
             slug={slug}
             instanceId={instance.id}
             status={status}

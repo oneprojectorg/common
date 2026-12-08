@@ -13,15 +13,12 @@ import {
   AlertDialogTitle,
 } from '@op/sense/AlertDialog';
 import { Button } from '@op/sense/Button';
-import { Header2 } from '@op/sense/Header';
-import { RichTextEditor, RichTextViewer } from '@op/sense/RichTextEditor';
-import { cn } from '@op/sense/lib/utils';
+import { RichTextEditor } from '@op/sense/RichTextEditor';
 import { type Extensions, type JSONContent, generateJSON } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import he from 'he';
 import {
   type ReactNode,
-  type Ref,
   useEffect,
   useId,
   useMemo,
@@ -35,13 +32,13 @@ import { useTranslations } from '@/lib/i18n';
 import { RichTextEditorBubbleMenu } from '@/components/RichTextEditor';
 import {
   getProposalExtensions,
-  getViewerExtensions,
 } from '@/components/RichTextEditor/editorConfig';
 
-import { OverviewAbout } from '../DecisionOverview';
-import { AdminEmptyState } from './AdminEmptyState';
-import { hasViewableOverviewBody } from './hasViewableOverviewBody';
-import type { ProcessAdminStatus } from './processAdminStatus';
+import {
+  type AboutBody,
+  AboutFrame,
+  AboutReadView,
+} from './ProcessAdminAboutView';
 import { useSaveInstance } from './useSaveInstance';
 
 const DRAFT_SAVE_DELAY_MS = 1000;
@@ -51,76 +48,8 @@ const EMPTY_DOC: JSONContent = {
 };
 
 type DraftSaveStatus = 'idle' | 'saving' | 'saved';
-type AboutBody = string | JSONContent;
 
-interface ProcessAdminAboutProps {
-  slug: string;
-  instanceId: string;
-  status: ProcessAdminStatus;
-  /** The stored body, TipTap JSON or legacy HTML. */
-  body?: AboutBody;
-  description: string | null | undefined;
-  /** The About body, server-rendered by the page so it ships as HTML. */
-  aboutSlot: ReactNode;
-  /** Edits the body; without it, an empty About is left out. */
-  canManage: boolean;
-}
-
-export function ProcessAdminAbout({
-  slug,
-  instanceId,
-  status,
-  body,
-  description,
-  aboutSlot,
-  canManage,
-}: ProcessAdminAboutProps) {
-  // The server-rendered slot shows the body the page loaded with, so it is stale once that body changes.
-  const [loadedBody] = useState(body);
-  const isSlotCurrent = body === loadedBody;
-  const storedBody = hasViewableOverviewBody(body) ? body : undefined;
-  const shownSlot = isSlotCurrent ? aboutSlot : null;
-
-  if (!canManage) {
-    return shownSlot || storedBody || description ? (
-      <ReadOnlyAbout
-        body={storedBody}
-        description={description}
-        aboutSlot={shownSlot}
-      />
-    ) : null;
-  }
-  if (status === 'draft') {
-    return (
-      <DraftAbout
-        slug={slug}
-        instanceId={instanceId}
-        body={storedBody}
-        description={description}
-      />
-    );
-  }
-  if (status !== 'live') {
-    return (
-      <ReadOnlyAbout
-        body={storedBody}
-        description={description}
-        aboutSlot={shownSlot}
-      />
-    );
-  }
-  return (
-    <LiveAbout
-      slug={slug}
-      instanceId={instanceId}
-      body={storedBody}
-      description={description}
-      aboutSlot={shownSlot}
-    />
-  );
-}
-
-function DraftAbout({
+export function DraftAbout({
   slug,
   instanceId,
   body,
@@ -187,7 +116,7 @@ function DraftAbout({
   );
 }
 
-function LiveAbout({
+export function LiveAbout({
   slug,
   instanceId,
   body,
@@ -395,100 +324,6 @@ function LiveAbout({
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-}
-
-function ReadOnlyAbout({
-  body,
-  description,
-  aboutSlot,
-}: {
-  body?: AboutBody;
-  description: string | null | undefined;
-  aboutSlot: ReactNode;
-}) {
-  const headingId = useId();
-
-  return (
-    <AboutFrame headingId={headingId} action={null} boxClassName="">
-      <AboutReadView
-        body={body}
-        description={description}
-        aboutSlot={aboutSlot}
-      />
-    </AboutFrame>
-  );
-}
-
-function AboutReadView({
-  body,
-  description,
-  aboutSlot,
-}: {
-  body?: AboutBody;
-  description: string | null | undefined;
-  aboutSlot: ReactNode;
-}) {
-  const t = useTranslations('decisions.processAdmin');
-  const viewerExtensions = useMemo(() => getViewerExtensions(), []);
-
-  if (aboutSlot) {
-    return <OverviewAbout bodySlot={aboutSlot} />;
-  }
-  if (body) {
-    return (
-      <RichTextViewer
-        extensions={viewerExtensions}
-        content={typeof body === 'string' ? body : sanitizeTiptapDoc(body)}
-      />
-    );
-  }
-  if (description) {
-    return <OverviewAbout fallbackText={description} />;
-  }
-  return (
-    <AdminEmptyState
-      title={t('noAboutTitle')}
-      description={t('noAboutDescription')}
-    />
-  );
-}
-
-function AboutFrame({
-  headingId,
-  action,
-  boxClassName,
-  outerRef,
-  boxRef,
-  children,
-}: {
-  headingId: string;
-  action: ReactNode;
-  boxClassName: string;
-  outerRef?: Ref<HTMLElement>;
-  boxRef?: Ref<HTMLDivElement>;
-  children: ReactNode;
-}) {
-  const t = useTranslations('decisions.processAdmin');
-
-  return (
-    <section ref={outerRef} className="flex min-w-0 flex-1 flex-col gap-3">
-      <div className="flex items-start justify-between gap-3">
-        <Header2 id={headingId} className="text-label">
-          {t('aboutHeading')}
-        </Header2>
-        {action}
-      </div>
-      <div
-        ref={boxRef}
-        className={cn(
-          '-mx-3 -my-2 rounded-lg px-3 py-2 transition-colors',
-          boxClassName,
-        )}
-      >
-        {children}
-      </div>
-    </section>
   );
 }
 

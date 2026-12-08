@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { dynamicImportsSettled } from '@/testing/nextDynamic';
 import { type DecisionAccess, ProcessStatus } from '@op/api/encoders';
 import {
   act,
@@ -12,7 +13,15 @@ import {
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminOverview } from './ProcessAdminOverview';
@@ -154,6 +163,9 @@ const validForm = {
 
 const refresh = vi.hoisted(() => vi.fn());
 const replace = vi.hoisted(() => vi.fn());
+
+vi.mock('next/dynamic', () => import('@/testing/nextDynamic'));
+beforeAll(dynamicImportsSettled);
 
 vi.mock('@op/api/client', () => ({
   trpc: {

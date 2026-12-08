@@ -1,8 +1,17 @@
 // @vitest-environment jsdom
+import { dynamicImportsSettled } from '@/testing/nextDynamic';
 import type { SortableProps } from '@op/sense/Sortable';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
@@ -16,6 +25,9 @@ const { captured, mutate } = vi.hoisted(() => ({
   },
   mutate: vi.fn(),
 }));
+
+vi.mock('next/dynamic', () => import('@/testing/nextDynamic'));
+beforeAll(dynamicImportsSettled);
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),

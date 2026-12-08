@@ -6,6 +6,7 @@ import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
 import type { ProcessInstance } from '@op/api/encoders';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
+import dynamic from 'next/dynamic';
 import { Suspense, type ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -15,10 +16,15 @@ import { ButtonLink } from '@/components/ButtonLink';
 
 import { DecisionHero } from '../DecisionHero';
 import { DecisionHeroBanner } from '../DecisionHeroBanner';
-import { ProcessAdminBanner } from './ProcessAdminBanner';
 import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
-import { ProcessAdminTitle } from './ProcessAdminTitle';
 import type { ProcessAdminStatus } from './processAdminStatus';
+
+const ProcessAdminBanner = dynamic(() =>
+  import('./ProcessAdminBanner').then((module) => module.ProcessAdminBanner),
+);
+const ProcessAdminTitle = dynamic(() =>
+  import('./ProcessAdminTitle').then((module) => module.ProcessAdminTitle),
+);
 
 interface ProcessAdminHeroProps {
   slug: string;

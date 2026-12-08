@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
+import { dynamicImportsSettled } from '@/testing/nextDynamic';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
 
 // The i18n Link prefetches through the app router, which a unit test has none of.
+vi.mock('next/dynamic', () => import('@/testing/nextDynamic'));
+beforeAll(dynamicImportsSettled);
+
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useRouter: () => ({ prefetch: () => {}, push: () => {}, refresh: () => {} }),

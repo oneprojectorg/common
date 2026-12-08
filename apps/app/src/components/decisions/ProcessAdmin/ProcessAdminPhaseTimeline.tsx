@@ -8,6 +8,7 @@ import {
   ReadOnlyPhaseCard,
 } from '@op/sense/PhaseCard';
 import { useLocale } from 'next-intl';
+import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 
 import { Link, useTranslations } from '@/lib/i18n';
@@ -18,11 +19,16 @@ import {
 } from '../DevelopPlaceholderPhaseCard';
 import { getPhaseTimelineItems } from '../developPlaceholder';
 import { useAdvancePhase } from '../useAdvancePhase';
-import { ProcessAdminPhaseReorder } from './ProcessAdminPhaseReorder';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { isEveryPhaseStored } from './phaseReorderPlan';
 import { usePhaseProposalForms } from './usePhaseProposalForms';
 import { useReorderPhases } from './useReorderPhases';
+
+const ProcessAdminPhaseReorder = dynamic(() =>
+  import('./ProcessAdminPhaseReorder').then(
+    (module) => module.ProcessAdminPhaseReorder,
+  ),
+);
 
 export function ProcessAdminPhaseTimeline({
   slug,
