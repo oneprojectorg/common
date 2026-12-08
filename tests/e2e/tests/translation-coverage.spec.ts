@@ -494,7 +494,7 @@ test.describe('UGC translation coverage', () => {
 
     // The update is its own authored object: its link sits under the author
     // row, inside the panel.
-    const panel = page.getByRole('dialog', { name: 'Decision updates panel' });
+    const panel = page.getByRole('dialog', { name: 'Process updates panel' });
     await expect(
       panel.getByRole('button', { name: SEE_TRANSLATION }),
     ).toBeVisible();

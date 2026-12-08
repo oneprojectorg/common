@@ -120,8 +120,7 @@ export const sendProposalCommentNotification = inngest.createFunction(
     const contextSource = proposalTitle || proposalContent;
     const contextName = clipCommentContext(contextSource);
 
-    const postedIn =
-      proposal.processInstance?.name ?? 'Decision Making Process';
+    const postedIn = proposal.processInstance?.name ?? 'Untitled process';
 
     const result = await step.run('send-email', async () => {
       const { errors } = await OPBatchSend(
