@@ -10,7 +10,7 @@ import {
 } from '@op/sense/DropdownMenu';
 import { toast } from '@op/sense/Toast';
 import { cn } from '@op/sense/lib/utils';
-import { useRef, useState } from 'react';
+import { type RefObject, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -32,6 +32,7 @@ export function ProcessAdminAddPhaseMenu({
   createPhase,
   saveInstance,
   hasDevelopPlaceholder,
+  triggerRef,
   onAdd,
 }: {
   instance: Pick<ProcessInstance, 'id'>;
@@ -39,6 +40,8 @@ export function ProcessAdminAddPhaseMenu({
   createPhase: ReturnType<typeof useCreatePhase>;
   saveInstance: ReturnType<typeof useSaveInstance>;
   hasDevelopPlaceholder: boolean;
+  /** The "Add a phase" button; the develop dialog returns focus to it. */
+  triggerRef: RefObject<HTMLButtonElement | null>;
   onAdd: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
@@ -48,8 +51,6 @@ export function ProcessAdminAddPhaseMenu({
   // The slot a new phase takes; the placeholder goes in front of the phase there.
   const placeholderAnchor = phases[getNewPhaseIndex(phases)]?.phaseId;
   const [isComingSoonOpen, setIsComingSoonOpen] = useState(false);
-  // The menu item that opens the dialog unmounts with the menu.
-  const triggerRef = useRef<HTMLButtonElement>(null);
 
   return (
     <>

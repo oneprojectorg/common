@@ -7,6 +7,7 @@ import {
   processInstances,
   profiles,
 } from '@op/db/schema';
+import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
@@ -398,17 +399,30 @@ async function saveDevelopPlaceholder({
   saved: SavedInstanceData;
   developPlaceholder: DevelopPlaceholder | null;
 }): Promise<void> {
-  if (developPlaceholder) {
-    const phaseIds = saved.phases
-      ? saved.phases.map(phaseIdOf)
-      : (
-          await getPhases({
-            instance: { id: instanceId, instanceData: locked.instanceData },
-            db: tx,
-          })
-        ).map((phase) => phase.phaseId);
-
+  if (developPlaceholder && saved.phases) {
+    const phaseIds = saved.phases.map(phaseIdOf);
+    // The phase write already moved the placeholder off a removed anchor; a stale value must not block the phase save.
     if (!phaseIds.includes(developPlaceholder.beforePhaseId)) {
+      logger.warn(
+        'Skipped a develop placeholder anchor the phase save removed',
+        {
+          instanceId,
+          beforePhaseId: developPlaceholder.beforePhaseId,
+        },
+      );
+      return;
+    }
+  } else if (developPlaceholder) {
+    const phases = await getPhases({
+      instance: { id: instanceId, instanceData: locked.instanceData },
+      db: tx,
+    });
+
+    if (
+      !phases.some(
+        (phase) => phase.phaseId === developPlaceholder.beforePhaseId,
+      )
+    ) {
       throw new ValidationError(
         'The develop placeholder must sit in front of a phase of this process',
         {

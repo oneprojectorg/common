@@ -8,7 +8,6 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import type { StoredPhase } from './phaseReorderPlan';
-import { useSaveInstance } from './useSaveInstance';
 
 const SLOW_SAVE_MS = 400;
 // The drag library slides a frozen copy of the dropped card into place for this long.
@@ -23,20 +22,17 @@ export function useReorderPhases({
   instanceId?: string;
 }) {
   const t = useTranslations('decisions.processAdmin');
+  const tDecisions = useTranslations('decisions');
   const utils = trpc.useUtils();
   const [optimistic, setOptimistic] = useState<StoredPhase[] | null>(null);
   const [optimisticPlaceholderAnchor, setOptimisticPlaceholderAnchor] =
     useState<string | null>(null);
-  const saveInstance = useSaveInstance(slug);
   const isSaving = optimistic !== null || optimisticPlaceholderAnchor !== null;
   const isSlowSave = useHasLasted(isSaving, SLOW_SAVE_MS);
   const hasCardLanded = useHasLasted(isSaving, DROP_SETTLE_MS);
 
   const mutation = trpc.decision.reorderPhases.useMutation({
     scope: { id: `process-admin-save:${slug}` },
-    onSuccess: () => {
-      toast.success(t('phaseReorder.saved'));
-    },
     onError: (error) => {
       logger.error('Phase reorder failed', { error });
       toast.error(t('saveError'));
@@ -48,27 +44,19 @@ export function useReorderPhases({
     },
   });
 
-  const moveDevelopPlaceholder = ({
-    instanceId,
-    beforePhaseId,
-    isOnlyChange,
-  }: {
-    instanceId: string;
-    beforePhaseId: string;
-    isOnlyChange: boolean;
-  }) => {
-    saveInstance.mutate(
-      { instanceId, developPlaceholder: { beforePhaseId } },
-      {
-        onSuccess: () => {
-          if (isOnlyChange) {
-            toast.success(t('phaseReorder.saved'));
-          }
-        },
-        onSettled: () => setOptimisticPlaceholderAnchor(null),
-      },
-    );
-  };
+  const placeholderMutation = trpc.decision.updateDecisionInstance.useMutation({
+    scope: { id: `process-admin-save:${slug}` },
+    onError: (error) => {
+      logger.error('Develop placeholder move failed', { error });
+    },
+    // On failure the rail falls back to the stored anchor.
+    onSettled: async () => {
+      await utils.decision.getDecisionBySlug.invalidate({ slug });
+      setOptimisticPlaceholderAnchor(null);
+    },
+  });
+
+  const showSaved = () => toast.success(t('phaseReorder.saved'));
 
   /**
    * Saves the phase order, then the develop placeholder's new anchor. The
@@ -86,15 +74,25 @@ export function useReorderPhases({
     if (instanceId === undefined) {
       return;
     }
-    if (developPlaceholderBeforePhaseId !== null) {
-      setOptimisticPlaceholderAnchor(developPlaceholderBeforePhaseId);
+    const placeholderVariables =
+      developPlaceholderBeforePhaseId === null
+        ? null
+        : {
+            instanceId,
+            developPlaceholder: {
+              beforePhaseId: developPlaceholderBeforePhaseId,
+            },
+          };
+    if (placeholderVariables) {
+      setOptimisticPlaceholderAnchor(
+        placeholderVariables.developPlaceholder.beforePhaseId,
+      );
     }
     if (phases === null) {
-      if (developPlaceholderBeforePhaseId !== null) {
-        moveDevelopPlaceholder({
-          instanceId,
-          beforePhaseId: developPlaceholderBeforePhaseId,
-          isOnlyChange: true,
+      if (placeholderVariables) {
+        placeholderMutation.mutate(placeholderVariables, {
+          onSuccess: showSaved,
+          onError: () => toast.error(t('saveError')),
         });
       }
       return;
@@ -108,16 +106,20 @@ export function useReorderPhases({
       })),
     };
     setOptimistic(phases);
-    if (developPlaceholderBeforePhaseId === null) {
-      mutation.mutate(variables);
+    if (!placeholderVariables) {
+      mutation.mutate(variables, { onSuccess: showSaved });
       return;
     }
     mutation.mutate(variables, {
       onSuccess: () =>
-        moveDevelopPlaceholder({
-          instanceId,
-          beforePhaseId: developPlaceholderBeforePhaseId,
-          isOnlyChange: false,
+        placeholderMutation.mutate(placeholderVariables, {
+          onSuccess: showSaved,
+          onError: () =>
+            toast.error(
+              t('phaseReorder.placeholderNotSaved', {
+                name: tDecisions('developPlaceholderName'),
+              }),
+            ),
         }),
       onError: () => setOptimisticPlaceholderAnchor(null),
     });

@@ -11,42 +11,25 @@ import {
   AlertDialogTitle,
 } from '@op/sense/AlertDialog';
 import { Button } from '@op/sense/Button';
-import { toast } from '@op/sense/Toast';
 import { useState } from 'react';
 import { LuTrash2 } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { useSaveInstance } from './useSaveInstance';
-
-/** Removes the develop placeholder from the timeline, after a confirmation. */
+/** Asks to confirm, then removes the develop placeholder from the timeline. */
 export function DevelopPlaceholderDeleteButton({
-  slug,
-  instanceId,
-  onDeleted,
+  onConfirm,
+  isPending,
 }: {
-  slug: string;
-  instanceId: string;
-  onDeleted: () => void;
+  /** Runs the delete. The caller stays mounted, because this button unmounts when the delete lands. */
+  onConfirm: () => void;
+  isPending: boolean;
 }) {
   const t = useTranslations('decisions');
   const tAdmin = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
-  const saveInstance = useSaveInstance(slug);
   const [isConfirming, setIsConfirming] = useState(false);
   const phaseName = t('developPlaceholderName');
-
-  const confirm = () =>
-    saveInstance.mutate(
-      { instanceId, developPlaceholder: null },
-      {
-        onSuccess: () => {
-          toast.success(t('developPlaceholderDeletedSuccess', { phaseName }));
-          setIsConfirming(false);
-          onDeleted();
-        },
-      },
-    );
 
   return (
     <>
@@ -61,7 +44,7 @@ export function DevelopPlaceholderDeleteButton({
       <AlertDialog
         open={isConfirming}
         onOpenChange={(open) => {
-          if (!saveInstance.isPending) {
+          if (!isPending) {
             setIsConfirming(open);
           }
         }}
@@ -79,13 +62,13 @@ export function DevelopPlaceholderDeleteButton({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={saveInstance.isPending}>
+            <AlertDialogCancel disabled={isPending}>
               {tShared('Cancel')}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              loading={saveInstance.isPending}
-              onClick={confirm}
+              loading={isPending}
+              onClick={onConfirm}
             >
               {tAdmin('deletePhaseConfirm')}
             </AlertDialogAction>

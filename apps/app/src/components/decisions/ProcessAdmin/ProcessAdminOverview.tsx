@@ -8,6 +8,7 @@ import type { ProcessInstance } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
+import { toast } from '@op/sense/Toast';
 import { useRouter } from 'next/navigation';
 import {
   Suspense,
@@ -320,11 +321,33 @@ function ProcessAdminPhaseRail({
   const isEditing = isDraft || isEditingLaunched;
   const createPhase = useCreatePhase(slug);
   const saveInstance = useSaveInstance(slug);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const addPhaseRef = useRef<HTMLButtonElement>(null);
+
+  // The rail owns the delete: the placeholder card and its dialogs unmount when the save lands.
+  const deleteDevelopPlaceholder = () =>
+    saveInstance.mutate(
+      { instanceId, developPlaceholder: null },
+      {
+        onSuccess: () => {
+          toast.success(
+            t('developPlaceholderDeletedSuccess', {
+              phaseName: t('developPlaceholderName'),
+            }),
+          );
+          requestAnimationFrame(() =>
+            (addPhaseRef.current ?? headingRef.current)?.focus(),
+          );
+        },
+      },
+    );
 
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
-        <Header2 className="text-label">{t('processOverviewHeading')}</Header2>
+        <Header2 ref={headingRef} tabIndex={-1} className="text-label">
+          {t('processOverviewHeading')}
+        </Header2>
         {!isDraft && phases.length > 0 ? (
           <Button
             variant="link"
@@ -365,7 +388,11 @@ function ProcessAdminPhaseRail({
               templates={templates}
               developPlaceholder={developPlaceholder}
               developPlaceholderAction={
-                <DevelopPlaceholderLearnMore slug={slug} instance={instance} />
+                <DevelopPlaceholderLearnMore
+                  instance={instance}
+                  onDelete={deleteDevelopPlaceholder}
+                  isDeleting={saveInstance.isPending}
+                />
               }
               hasStarted={isOpen}
               isEditing={isEditing}
@@ -382,6 +409,7 @@ function ProcessAdminPhaseRail({
           createPhase={createPhase}
           saveInstance={saveInstance}
           hasDevelopPlaceholder={developPlaceholder != null}
+          triggerRef={addPhaseRef}
           onAdd={() => setIsEditingLaunched(true)}
         />
       ) : null}
@@ -390,11 +418,13 @@ function ProcessAdminPhaseRail({
 }
 
 function DevelopPlaceholderLearnMore({
-  slug,
   instance,
+  onDelete,
+  isDeleting,
 }: {
-  slug: string;
   instance: Pick<ProcessInstance, 'id'>;
+  onDelete: () => void;
+  isDeleting: boolean;
 }) {
   const t = useTranslations('decisions');
   const [isOpen, setIsOpen] = useState(false);
@@ -417,9 +447,8 @@ function DevelopPlaceholderLearnMore({
         instance={instance}
         footerStart={
           <DevelopPlaceholderDeleteButton
-            slug={slug}
-            instanceId={instance.id}
-            onDeleted={() => setIsOpen(false)}
+            onConfirm={onDelete}
+            isPending={isDeleting}
           />
         }
       />

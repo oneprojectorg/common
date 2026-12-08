@@ -119,7 +119,7 @@ export function ProcessAdminPhaseReorder({
     }
   }, [isPlanStale, t]);
 
-  const handleChange = (reordered: ReorderRow[], moved: ReorderRow) => {
+  const resolveDrop = (reordered: ReorderRow[]) => {
     const reorderedPhases = reordered.filter(isStoredPhase);
     const after = [...leading, ...reorderedPhases, ...trailing];
     const placeholderIndex = reordered.findIndex(isDevelopPlaceholderRow);
@@ -139,6 +139,25 @@ export function ProcessAdminPhaseReorder({
     const isOrderChanged = after.some(
       (phase, index) => phase.id !== stored[index]?.id,
     );
+
+    return {
+      after,
+      developPlaceholderBeforePhaseId,
+      isOrderChanged,
+      isNoOp: !isOrderChanged && developPlaceholderBeforePhaseId === null,
+    };
+  };
+  // Clamping can send every drop back to where it started; then no handle can do anything.
+  const canMove = movableRows.some((_, from) =>
+    movableRows.some(
+      (__, to) =>
+        from !== to && !resolveDrop(moveRow(movableRows, from, to)).isNoOp,
+    ),
+  );
+
+  const handleChange = (reordered: ReorderRow[], moved: ReorderRow) => {
+    const { after, developPlaceholderBeforePhaseId, isOrderChanged } =
+      resolveDrop(reordered);
 
     // Moving the placeholder leaves the phases, and their dates, as they are.
     if (!isOrderChanged || isDevelopPlaceholderRow(moved)) {
@@ -192,10 +211,19 @@ export function ProcessAdminPhaseReorder({
           })
         : undefined,
     // A real move speaks for itself: a dialog, or the saved toast.
-    onDragEnd: ({ active, over }) =>
-      over === null || over.id === active.id
-        ? t('cancelled', { name: nameOf(active.id) })
-        : undefined,
+    onDragEnd: ({ active, over }) => {
+      if (over === null || over.id === active.id) {
+        return t('cancelled', { name: nameOf(active.id) });
+      }
+      const from = movableRows.findIndex((row) => row.id === String(active.id));
+      const to = movableRows.findIndex((row) => row.id === String(over.id));
+      if (from === -1 || to === -1) {
+        return undefined;
+      }
+      return resolveDrop(moveRow(movableRows, from, to)).isNoOp
+        ? t('cannotMove', { name: nameOf(active.id) })
+        : undefined;
+    },
     onDragCancel: ({ active }) => t('cancelled', { name: nameOf(active.id) }),
   };
 
@@ -207,7 +235,7 @@ export function ProcessAdminPhaseReorder({
         className="flex flex-col gap-4 ps-6 md:ps-0"
       >
         {leadingRows.map(renderRow)}
-        {movableRows.length > 1 ? (
+        {movableRows.length > 1 && canMove ? (
           <li>
             <Sortable
               items={movableRows}
@@ -329,6 +357,15 @@ function withFixedPlaceholder({
   return phases.flatMap((phase): ReorderRow[] =>
     phase.phaseId === anchor ? [developPlaceholderRow, phase] : [phase],
   );
+}
+
+function moveRow(rows: ReorderRow[], from: number, to: number): ReorderRow[] {
+  const moved = [...rows];
+  const [row] = moved.splice(from, 1);
+  if (row) {
+    moved.splice(to, 0, row);
+  }
+  return moved;
 }
 
 function isDevelopPlaceholderRow(
