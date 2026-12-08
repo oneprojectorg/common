@@ -2220,6 +2220,8 @@
       "workThemUpDescription": "ما يتقدّم يُبنى ليصبح أكثر اكتمالاً."
     },
     "processAdmin": {
+      "deleteDraftRefused": "لم تعد هذه العملية مسودة، لذا لا يمكن حذفها.",
+      "deleteDraftTitle": "حذف <bdi>{name}</bdi>؟",
       "pageTitle": "إدارة {decisionName}",
       "stewardedBy": "بإشراف <steward>{name}</steward>",
       "aboutHeading": "عن العملية",

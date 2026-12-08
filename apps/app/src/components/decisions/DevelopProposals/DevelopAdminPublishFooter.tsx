@@ -1,6 +1,7 @@
 'use client';
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { getHttpStatus } from '@/utils/getHttpStatus';
 import { trpc } from '@op/api/client';
 import type { CategoryWithReviewerStatusSchema } from '@op/common/client';
 import { logger } from '@op/logging/client';
@@ -30,7 +31,6 @@ import { Suspense, useState } from 'react';
 import { type TranslateFn, useTranslations } from '@/lib/i18n';
 
 import { getCategoryConfirmedAt } from './developCategoryStatus';
-import { getHttpStatus } from './getHttpStatus';
 
 export function DevelopAdminPublishFooter({
   processInstanceId,

@@ -2220,6 +2220,8 @@
       "workThemUpDescription": "Lo que avanza se convierte en algo más completo."
     },
     "processAdmin": {
+      "deleteDraftRefused": "Este proceso ya no es un borrador, así que no se puede eliminar.",
+      "deleteDraftTitle": "¿Eliminar <bdi>{name}</bdi>?",
       "pageTitle": "Gestionar {decisionName}",
       "stewardedBy": "Gestionado por <steward>{name}</steward>",
       "aboutHeading": "Acerca del proceso",

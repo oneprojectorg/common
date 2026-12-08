@@ -2220,6 +2220,8 @@
       "workThemUpDescription": "যা এগিয়ে যায় তা আরও পূর্ণ কিছুতে পরিণত হয়।"
     },
     "processAdmin": {
+      "deleteDraftRefused": "এই প্রক্রিয়াটি আর খসড়া নেই, তাই এটি মোছা যাবে না।",
+      "deleteDraftTitle": "<bdi>{name}</bdi> মুছুন?",
       "pageTitle": "{decisionName} পরিচালনা করুন",
       "stewardedBy": "<steward>{name}</steward>-এর পরিচালনায়",
       "aboutHeading": "এই প্রক্রিয়া সম্পর্কে",
