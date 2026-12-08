@@ -2507,7 +2507,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-vote',
-        data: { rules: { voting: { submit: true, externalBallots: true } } },
+        data: { rulesPatch: { voting: { externalBallots: true } } },
       },
     ]);
   });
