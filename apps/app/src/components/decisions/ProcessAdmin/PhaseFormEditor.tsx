@@ -2,16 +2,9 @@
 
 import type { XFormatPropertySchema } from '@op/common/client';
 import { Accordion } from '@op/sense/Accordion';
-import { Button } from '@op/sense/Button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@op/sense/DropdownMenu';
 import { Sortable } from '@op/sense/Sortable';
 import { useCallback, useRef, useState } from 'react';
-import { LuBanknote, LuPlus, LuTags } from 'react-icons/lu';
+import { LuBanknote, LuTags } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -51,8 +44,9 @@ import {
   updateFieldLabel,
 } from '../proposalTemplate';
 import { updateProperty } from '../templateUtils';
+import { AdminAddFieldMenu } from './AdminAddFieldMenu';
 import { AdminChoicesEditor } from './AdminChoicesEditor';
-import { AdminFieldBasics, AlreadyAddedHint } from './AdminFieldBasics';
+import { AdminFieldBasics } from './AdminFieldBasics';
 import {
   AdminFieldDragPreview,
   AdminFieldCard,
@@ -310,8 +304,10 @@ export function PhaseFormEditor({
                     <AdminFieldBasics
                       field={field}
                       type={{
+                        label: t('decisions.processBuilder.fieldTypeLabel'),
                         value: field.fieldType,
                         options: FORM_FIELD_TYPES,
+                        getOptionLabel: (type) => t(getFieldLabelKey(type)),
                         taken: takenTypes,
                         focuses: field.id === retypedId,
                         onFocused: () => setRetypedId(null),
@@ -359,43 +355,33 @@ export function PhaseFormEditor({
               }}
             </Sortable>
           </Accordion>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button ref={addFieldRef} variant="outline" className="w-full">
-                  <LuPlus aria-hidden />
-                  {t('decisions.processBuilder.addFieldAction')}
-                </Button>
-              }
-            />
-            <DropdownMenuContent>
-              <DropdownMenuItem disabled={hasCategory} onClick={addCategory}>
-                <LuTags aria-hidden />
-                {t('decisions.categoryLabel')}
-                {hasCategory && <AlreadyAddedHint />}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={hasBudget} onClick={addBudget}>
-                <LuBanknote aria-hidden />
-                {t('decisions.budgetLabel')}
-                {hasBudget && <AlreadyAddedHint />}
-              </DropdownMenuItem>
-              {FORM_FIELD_TYPES.map((type) => {
-                const Icon = getFieldIcon(type);
-                const isTaken = takenTypes.includes(type);
-                return (
-                  <DropdownMenuItem
-                    key={type}
-                    disabled={isTaken}
-                    onClick={() => add(type)}
-                  >
-                    <Icon aria-hidden />
-                    {t(getFieldLabelKey(type))}
-                    {isTaken && <AlreadyAddedHint />}
-                  </DropdownMenuItem>
-                );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <AdminAddFieldMenu
+            ref={addFieldRef}
+            label={t('decisions.processBuilder.addFieldAction')}
+            options={[
+              {
+                id: CATEGORY_FIELD_KEY,
+                icon: LuTags,
+                label: t('decisions.categoryLabel'),
+                isTaken: hasCategory,
+                onSelect: addCategory,
+              },
+              {
+                id: BUDGET_FIELD_KEY,
+                icon: LuBanknote,
+                label: t('decisions.budgetLabel'),
+                isTaken: hasBudget,
+                onSelect: addBudget,
+              },
+              ...FORM_FIELD_TYPES.map((type) => ({
+                id: type,
+                icon: getFieldIcon(type),
+                label: t(getFieldLabelKey(type)),
+                isTaken: takenTypes.includes(type),
+                onSelect: () => add(type),
+              })),
+            ]}
+          />
         </>
       )}
     </div>
