@@ -544,6 +544,28 @@ describe('handleTwilioInboundWebhookRequest', () => {
     expect(inngest.send).not.toHaveBeenCalled();
   });
 
+  it('given the language keyword from a confirmed number, when handled, then the reply stays empty', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550778');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'language' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({ status: 200, body: '<Response></Response>' });
+  });
+
   it('given a slow command from an unknown number, when handled, then the reply stays empty because signup answers it', async () => {
     process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
     const params = { ...MESSAGE_PARAMS, Body: 'VOTE' };
