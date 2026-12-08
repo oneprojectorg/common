@@ -168,6 +168,14 @@ const refresh = vi.hoisted(() => vi.fn());
 const replace = vi.hoisted(() => vi.fn());
 
 vi.mock('next/dynamic', () => import('@/testing/nextDynamic'));
+const createProposal = vi.hoisted(() => vi.fn());
+vi.mock('../useCreateProposal', () => ({
+  useCreateProposal: () => ({
+    createProposal,
+    isCreating: false,
+    isReady: true,
+  }),
+}));
 beforeAll(dynamicImportsSettled);
 
 vi.mock('@op/api/client', () => ({
@@ -375,12 +383,14 @@ const profile = ({
   proposalTemplate,
   profileId = 'profile-1',
   access = { admin: true, read: true },
+  subhead,
   developPlaceholder,
 }: {
   access?: Partial<DecisionAccess>;
   name?: string;
   proposalTemplate?: object;
   profileId?: string | null;
+  subhead?: string;
   developPlaceholder?: { beforePhaseId: string };
   status?: string;
   description?: string | null;
@@ -408,7 +418,10 @@ const profile = ({
       developPlaceholder,
       config: { isPrivate },
       proposalTemplate,
-      overview: heroImage || body ? { heroImage, body } : undefined,
+      overview:
+        heroImage || body || subhead
+          ? { heroImage, body, description: subhead }
+          : undefined,
     },
   },
 });
@@ -2671,5 +2684,74 @@ describe('ProcessAdminOverview for a participant', () => {
     expect(screen.getByText('Results')).toBeTruthy();
     expect(screen.queryByText('Build proposals')).toBeNull();
     expect(screen.queryByText('Skipped')).toBeNull();
+  });
+});
+
+describe('ProcessAdminOverview hero for a participant', () => {
+  const collectPhase = { ...phase, rules: { proposals: { submit: true } } };
+
+  it('offers to start a proposal while the current phase takes them', async () => {
+    seed({
+      access: { admin: false, read: true, submitProposals: true },
+      phases: [collectPhase],
+      currentStateId: 'submit',
+    });
+    renderOverview(true);
+    const user = userEvent.setup();
+
+    expect(
+      screen.getByRole('link', { name: 'View proposals' }).getAttribute('href'),
+    ).toContain(`/decisions/${SLUG}/current`);
+    await user.click(screen.getByRole('button', { name: 'Start a proposal' }));
+    expect(createProposal).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['without submit access', { access: { admin: false, read: true } }, true],
+    ['when the phase takes none', { phases: [phase] }, true],
+    ['before the process opens', {}, false],
+  ])('offers no new proposal %s', (_case, options, isOpen) => {
+    seed({
+      access: { admin: false, read: true, submitProposals: true },
+      phases: [collectPhase],
+      currentStateId: 'submit',
+      ...options,
+    });
+    renderOverview(isOpen);
+
+    expect(
+      screen.queryByRole('button', { name: 'Start a proposal' }),
+    ).toBeNull();
+  });
+
+  it('shows the subhead and marks a public process open for learning', () => {
+    seed({
+      access: { admin: false, read: true },
+      subhead: 'Ideas for the east side',
+    });
+    renderOverview();
+
+    expect(screen.getByText('Ideas for the east side')).toBeTruthy();
+    expect(screen.getByText('Open for learning')).toBeTruthy();
+  });
+
+  it('does not mark a private process open for learning', () => {
+    seed({ access: { admin: false, read: true }, isPrivate: true });
+    renderOverview();
+
+    expect(screen.queryByText('Open for learning')).toBeNull();
+  });
+
+  it('names the owner as steward when the process has none', () => {
+    seed({
+      access: { admin: false, read: true },
+      owner: { id: 'org-1', name: 'East Side Collective', slug: 'east-side' },
+    });
+    renderOverview();
+
+    const name = screen.getByText('East Side Collective', { selector: 'bdi' });
+    expect(name.closest('span')?.textContent).toBe(
+      'Stewarded by East Side Collective',
+    );
   });
 });

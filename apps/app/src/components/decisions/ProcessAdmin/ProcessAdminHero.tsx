@@ -8,14 +8,14 @@ import type { ProcessInstance } from '@op/api/encoders';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import dynamic from 'next/dynamic';
 import { Suspense, type ReactNode } from 'react';
+import { LuBookOpen } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 import { Link } from '@/lib/i18n/routing';
 
-import { ButtonLink } from '@/components/ButtonLink';
-
 import { DecisionHero, DecisionHeroTitle } from '../DecisionHero';
 import { DecisionHeroBanner } from '../DecisionHeroBanner';
+import { ProcessAdminHeroActions } from './ProcessAdminHeroActions';
 import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
 import type { ProcessAdminStatus } from './processAdminStatus';
 
@@ -33,27 +33,31 @@ interface ProcessAdminHeroProps {
   name: string;
   instance: ProcessInstance;
   status: ProcessAdminStatus;
-  showBrowseProposals: boolean;
+  /** Shows the calls to action, once the process is open. */
+  isOpen: boolean;
   /** Shows the banner, title and steward controls. */
   canManage: boolean;
 }
 
-/** The overview's banner, title and steward line. */
+/** The overview's banner, title, steward line, subhead and calls to action. */
 export function ProcessAdminHero({
   slug,
   name,
   instance,
   status,
-  showBrowseProposals,
+  isOpen,
   canManage,
 }: ProcessAdminHeroProps) {
   const t = useTranslations('decisions');
   const canLinkToProfile = useCanLinkToProfile();
   const overview = instance.instanceData.overview;
   const hasImage = Boolean(getPublicUrl(overview?.heroImage));
-  const steward = instance.steward;
-  const stewardSlug = canLinkToProfile ? steward?.slug : undefined;
   const canEditDraft = canManage && status === 'draft';
+  // An admin choosing a draft's steward sees the real choice, not the owner standing in for it.
+  const steward = instance.steward ?? (canEditDraft ? null : instance.owner);
+  const stewardSlug = canLinkToProfile ? steward?.slug : undefined;
+  const isPublic = !instance.instanceData.config?.isPrivate;
+  const subhead = overview?.description;
 
   const stewardAvatar = steward ? (
     <ProfileAvatar
@@ -122,6 +126,35 @@ export function ProcessAdminHero({
         </Suspense>
       </APIErrorBoundary>
     ) : undefined;
+  const stewardOrChooser = stewardLine ?? chooseStewardLine;
+
+  const description =
+    stewardOrChooser || isPublic || subhead ? (
+      <>
+        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+          {stewardOrChooser}
+          {stewardOrChooser && isPublic ? (
+            <span
+              aria-hidden
+              className={hasImage ? 'text-white/80' : 'text-muted-foreground'}
+            >
+              •
+            </span>
+          ) : null}
+          {isPublic ? (
+            <span className="flex items-center gap-1.5">
+              <LuBookOpen className="size-4" aria-hidden />
+              {t('openForLearningLabel')}
+            </span>
+          ) : null}
+        </div>
+        {subhead ? (
+          <p dir="auto" className="text-balance">
+            {subhead}
+          </p>
+        ) : null}
+      </>
+    ) : undefined;
 
   return (
     <DecisionHeroBanner heroImagePath={overview?.heroImage}>
@@ -154,16 +187,10 @@ export function ProcessAdminHero({
           hasImage={hasImage}
           showTranslateLink={false}
           className="w-full gap-3"
-          description={stewardLine ?? chooseStewardLine}
+          description={description}
         >
-          {showBrowseProposals ? (
-            <ButtonLink
-              href={`/decisions/${slug}/current`}
-              variant="outline"
-              className="mt-8 self-center"
-            >
-              {t('browseProposalsAction')}
-            </ButtonLink>
+          {isOpen ? (
+            <ProcessAdminHeroActions slug={slug} instance={instance} />
           ) : null}
         </DecisionHero>
       </div>
