@@ -9,8 +9,6 @@ import { useMemo } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { useDecisionTranslation } from './DecisionTranslationContext';
-import { DevelopPlaceholderBadge } from './DevelopPlaceholderPhaseCard';
-import { getPhaseTimelineItems } from './developPlaceholder';
 import { useAdvancePhase } from './useAdvancePhase';
 
 export function DecisionProcessStepper({
@@ -25,7 +23,7 @@ export function DecisionProcessStepper({
   currentStateId: string;
   instanceId: string;
   isAdmin?: boolean;
-  /** Omit when the process has no develop placeholder. */
+  /** Names the skipped placeholder in the advance confirmation. Omit when the process has none. */
   developPlaceholder?: PhasePlaceholderState | null;
   className?: string;
 }) {
@@ -75,38 +73,7 @@ export function DecisionProcessStepper({
 
   const transformedPhases: Phase[] = useMemo(
     () =>
-      getPhaseTimelineItems({
-        phases,
-        getPhaseId: (phase) => phase.id,
-        // A participant sees no trace of a skipped placeholder.
-        placeholder:
-          isAdmin || !developPlaceholder?.isSkipped
-            ? (developPlaceholder ?? null)
-            : null,
-      }).map((item): Phase => {
-        if (item.kind === 'placeholder') {
-          const step = {
-            id: DEVELOP_PLACEHOLDER_STEP_ID,
-            name: t('developPlaceholderName'),
-          };
-          // A participant sees only its name. It never takes a number, so the
-          // real phases keep theirs after it is skipped and hidden.
-          if (!isAdmin) {
-            return { ...step, marker: {} };
-          }
-          return {
-            ...step,
-            marker: {
-              badge: <DevelopPlaceholderBadge isSkipped={item.isSkipped} />,
-              caption: item.isSkipped
-                ? t('developPlaceholderSkippedHint')
-                : t('developPlaceholderDescription'),
-              isMuted: item.isSkipped,
-            },
-          };
-        }
-
-        const { phase } = item;
+      phases.map((phase) => {
         const isNextActionable = isAdmin && phase.id === nextPhaseId;
         return {
           id: phase.id,
@@ -131,7 +98,6 @@ export function DecisionProcessStepper({
       isAdmin,
       nextPhaseId,
       currentPhaseAdvancement,
-      developPlaceholder,
       t,
     ],
   );
@@ -149,5 +115,3 @@ export function DecisionProcessStepper({
     </>
   );
 }
-
-const DEVELOP_PLACEHOLDER_STEP_ID = 'develop-placeholder';

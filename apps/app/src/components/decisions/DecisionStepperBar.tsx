@@ -8,7 +8,7 @@ interface DecisionStepperBarProps {
   currentStateId: string;
   instanceId: string;
   isAdmin?: boolean;
-  /** Omit when the process has no develop placeholder. */
+  /** Names the skipped placeholder in the advance confirmation. Omit when the process has none. */
   developPlaceholder?: PhasePlaceholderState | null;
 }
 
