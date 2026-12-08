@@ -98,7 +98,10 @@ export async function generateReviewAssignments({
         columns: { id: true, submittedByProfileId: true },
       }),
 
-      getEligibleReviewerProfileIds({ decisionProfileId }),
+      getEligibleReviewerProfileIds({
+        decisionProfileId,
+        phase: { processInstanceId: instanceId, phaseId },
+      }),
 
       // The proposal history snapshots captured during the phase transition.
       db.query.decisionTransitionProposals.findMany({
