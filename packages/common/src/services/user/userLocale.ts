@@ -66,8 +66,11 @@ export const applyInitialUserLocale = async ({
   }
 
   if (row.locale === locale) {
+    // Likely our own write that crashed between the update and the
+    // invalidation: repair the cache, but report not applied so a repeated
+    // digit falls through to the ordinary grammars.
     await invalidate({ type: 'user', params: [authUserId] });
-    return { applied: true, locale };
+    return { applied: false, locale };
   }
 
   // The column is a plain varchar; degrade a stored value the platform no

@@ -104,7 +104,7 @@ describe.concurrent('userLocale', () => {
     await expect(readStoredLocale(authUserId)).resolves.toBe('ar');
   });
 
-  it('given a retried apply of the same locale, when the first attempt already wrote it, then the retry still reports applied', async ({
+  it('given a member who already chose a language, when the same locale arrives again, then it reports not applied so the caller falls back to the grammars', async ({
     task,
     onTestFinished,
   }) => {
@@ -116,7 +116,7 @@ describe.concurrent('userLocale', () => {
     ).resolves.toEqual({ applied: true, locale: 'es' });
     await expect(
       applyInitialUserLocale({ authUserId, locale: 'es' }),
-    ).resolves.toEqual({ applied: true, locale: 'es' });
+    ).resolves.toEqual({ applied: false, locale: 'es' });
     await expect(readStoredLocale(authUserId)).resolves.toBe('es');
   });
 

@@ -42,6 +42,7 @@ const NUMBERS = {
   chatter: '+15005550095',
   langPick: '+15005550107',
   langAlready: '+15005550108',
+  langSame: '+15005550110',
   langEnrol: '+15005550109',
   bareInfo: '+15005550097',
   infoHelp: '+15005550038',
@@ -419,6 +420,34 @@ describe('handleSMSCommand against the database', () => {
           keyword: null,
           argument: null,
           body: '2',
+        }),
+      ],
+    });
+
+    expect(result).toEqual({ message: 'help sent' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
+    await expect(
+      getUserLocale({ authUserId: account.authUserId }),
+    ).resolves.toBe('ar');
+  });
+
+  it('given a member who already chose a language, when they text the digit of that same language, then no confirmation repeats and they get the help text', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(NUMBERS.langSame);
+    const account = await fixture.createPhoneOnlyAccount(phone);
+    await setUserLocale({ authUserId: account.authUserId, locale: 'ar' });
+    const t = new InngestTestEngine({ function: handleSMSCommand });
+
+    const { result } = await t.execute({
+      events: [
+        smsInboundEvent({
+          from: phone,
+          keyword: null,
+          argument: null,
+          body: '3',
         }),
       ],
     });
