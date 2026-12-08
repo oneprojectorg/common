@@ -1,4 +1,5 @@
 import type { SupportedLocale } from '../translation/locales';
+import { type SmsCopyLocale, toSmsCopyLocale } from './smsCopyLocale';
 
 interface SmsLanguageOption {
   digit: number;
@@ -20,9 +21,14 @@ export const SMS_LANGUAGE_MENU: ReadonlyArray<SmsLanguageOption> = [
 const formatOption = (option: SmsLanguageOption): string =>
   `${option.digit} ${option.name}`;
 
-export const formatSmsLanguageMenu = (): string =>
+const MENU_HEADER: Record<SmsCopyLocale, string> = {
+  en: 'Choose your language. Reply with a number:',
+  es: 'Elige tu idioma. Responde con un numero:',
+};
+
+export const formatSmsLanguageMenu = (locale: SupportedLocale): string =>
   [
-    'Choose your language. Reply with a number:',
+    MENU_HEADER[toSmsCopyLocale(locale)],
     ...SMS_LANGUAGE_MENU.map(formatOption),
   ].join('\n');
 

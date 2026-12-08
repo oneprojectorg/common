@@ -27,7 +27,7 @@ describe('SMS_LANGUAGE_MENU', () => {
 
 describe('formatSmsLanguageMenu', () => {
   it('lists each digit with the language named in itself and fits one SMS body', () => {
-    const menu = formatSmsLanguageMenu();
+    const menu = formatSmsLanguageMenu('en');
 
     for (const option of SMS_LANGUAGE_MENU) {
       expect(menu).toContain(`${option.digit} ${option.name}`);
@@ -36,7 +36,9 @@ describe('formatSmsLanguageMenu', () => {
   });
 
   it('costs at most two billed segments, in the UCS-2 encoding its scripts force', () => {
-    expect(countSmsSegments(formatSmsLanguageMenu())).toBeLessThanOrEqual(2);
+    expect(countSmsSegments(formatSmsLanguageMenu('en'))).toBeLessThanOrEqual(
+      2,
+    );
   });
 });
 

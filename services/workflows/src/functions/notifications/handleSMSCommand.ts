@@ -3,6 +3,7 @@ import {
   findDecisionPhoneNumber,
   getGeocoder,
   getPhoneSignupState,
+  getUserLocale,
   isServerFeatureEnabled,
   parsePhoneNumber,
   prepareSmsCommand,
@@ -115,9 +116,18 @@ export const handleSMSCommand = inngest.createFunction(
           dedupeKey: `${messageSid}:sms_command_parsed`,
         });
       }
+      // The reply language. A missing users row degrades to English rather
+      // than failing the whole command.
+      const locale = accountId
+        ? await getUserLocale({ authUserId: accountId }).catch(
+            () => 'en' as const,
+          )
+        : null;
       return {
         flagEnabled,
-        account: accountId ? { authUserId: accountId } : null,
+        account: accountId
+          ? { authUserId: accountId, locale: locale ?? ('en' as const) }
+          : null,
         line: found
           ? {
               id: found.id,

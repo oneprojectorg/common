@@ -5,17 +5,20 @@ import { SMS_MAX_BODY_LENGTH } from './text';
 
 describe('formatSmsDecisionList', () => {
   it('given no decisions, when formatted, then it says so', () => {
-    expect(formatSmsDecisionList([])).toEqual([
+    expect(formatSmsDecisionList({ decisions: [], locale: 'en' })).toEqual([
       'You are not a participant in any decision yet.',
     ]);
   });
 
   it('given decisions, when formatted, then each is one line with its slug and voting is marked where open', () => {
     expect(
-      formatSmsDecisionList([
-        { name: 'Park Funding', slug: 'park-funding', votingOpen: true },
-        { name: 'Bike Lanes', slug: 'bike-lanes', votingOpen: false },
-      ]),
+      formatSmsDecisionList({
+        decisions: [
+          { name: 'Park Funding', slug: 'park-funding', votingOpen: true },
+          { name: 'Bike Lanes', slug: 'bike-lanes', votingOpen: false },
+        ],
+        locale: 'en',
+      }),
     ).toEqual([
       [
         'Your decisions:',
@@ -32,7 +35,7 @@ describe('formatSmsDecisionList', () => {
       votingOpen: i % 2 === 0,
     }));
 
-    const bodies = formatSmsDecisionList(decisions);
+    const bodies = formatSmsDecisionList({ decisions, locale: 'en' });
 
     expect(bodies.length).toBeGreaterThan(1);
     bodies.forEach((body) => {
@@ -51,7 +54,7 @@ describe('formatSmsDecisionList', () => {
       votingOpen: false,
     }));
 
-    const [body, ...rest] = formatSmsDecisionList(decisions);
+    const [body, ...rest] = formatSmsDecisionList({ decisions, locale: 'en' });
     const lines = body!.split('\n');
 
     expect(rest).toEqual([]);

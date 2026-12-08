@@ -320,7 +320,7 @@ export const handleUnknownSmsSignup = inngest.createFunction(
       const menuResult = await sendText(
         'send-language-menu',
         'Language menu',
-        formatSmsLanguageMenu(),
+        formatSmsLanguageMenu('en'),
       );
       if (menuResult.status === 'rejected') {
         logger.warn('Language menu permanently rejected', {
