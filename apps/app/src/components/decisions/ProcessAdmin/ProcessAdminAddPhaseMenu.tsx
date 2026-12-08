@@ -76,7 +76,7 @@ export function ProcessAdminAddPhaseMenu({
                   onClick={() => setIsComingSoonOpen(true)}
                 >
                   {label}
-                  <DevelopPlaceholderBadge state="upcoming" />
+                  <DevelopPlaceholderBadge isSkipped={false} />
                 </DropdownMenuItem>
               );
             }

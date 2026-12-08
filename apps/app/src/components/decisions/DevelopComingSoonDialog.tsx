@@ -135,7 +135,7 @@ function DevelopComingSoonDialogBody({
           <DialogHeader>
             <div className="flex flex-wrap items-center gap-2.5">
               <DialogTitle>{t('developComingSoonTitle')}</DialogTitle>
-              <DevelopPlaceholderBadge state="upcoming" />
+              <DevelopPlaceholderBadge isSkipped={false} />
             </div>
           </DialogHeader>
           <div className="flex flex-col gap-5 px-6 pt-5 pb-6">
