@@ -1,10 +1,8 @@
 import type { User } from '@op/supabase/lib';
 
-import { ValidationError } from '../../utils';
 import {
   blankInstanceData,
   composeInstanceTemplate,
-  getDevelopStepIndex,
 } from './composeInstanceTemplate';
 import {
   createDecisionInstance,
@@ -23,12 +21,11 @@ export const createInstance = async ({
   draft: CreateInstanceInput;
   user: User;
 }) => {
-  const developStepIndex = getDevelopStepIndex(draft.phases);
   const creator = await resolveInstanceCreator(user);
 
   const instanceData =
     draft.phases.length > 0
-      ? composeInstanceData({ draft, developStepIndex })
+      ? composeInstanceData(draft)
       : blankInstanceData(draft);
 
   return createDecisionInstance({
@@ -40,29 +37,22 @@ export const createInstance = async ({
   });
 };
 
-function composeInstanceData({
-  draft,
-  developStepIndex,
-}: {
-  draft: CreateInstanceInput;
-  developStepIndex: number;
-}): DecisionInstanceData {
+// The composed phases leave out the develop steps, so the phase at the first develop step's index is the one it goes in front of.
+function composeInstanceData(draft: CreateInstanceInput): DecisionInstanceData {
   const template = composeInstanceTemplate(draft);
   const instanceData = createInstanceDataFromTemplate({ template });
+  const developStepIndex = draft.phases.findIndex(
+    (step) => step.kind === 'develop',
+  );
+  const anchorPhase =
+    developStepIndex === -1 ? undefined : template.phases[developStepIndex];
 
-  if (developStepIndex === -1) {
+  if (!anchorPhase) {
     return instanceData;
-  }
-
-  const nextPhase = template.phases[developStepIndex];
-  if (!nextPhase) {
-    throw new ValidationError('No phase follows the develop step', {
-      phases: 'Add a phase after the develop step',
-    });
   }
 
   return {
     ...instanceData,
-    developPlaceholder: { beforePhaseId: nextPhase.id },
+    developPlaceholder: { beforePhaseId: anchorPhase.id },
   };
 }

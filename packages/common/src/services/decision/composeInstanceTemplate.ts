@@ -33,7 +33,7 @@ const PIPELINE_BY_KIND: Record<PhaseKind, SelectionPipeline | undefined> = {
 
 type PhaseStepInput = InstancePhaseInput & { kind: PhaseKind };
 
-/** Leaves out the develop step: it is not a phase (see `getDevelopStepIndex`). */
+/** Leaves out every develop step: it is not a phase. */
 export function composeInstanceTemplate(
   draft: CreateInstanceInput,
 ): DecisionSchemaDefinition {
@@ -53,30 +53,6 @@ export function composeInstanceTemplate(
     ...processLevel(draft),
     phases: [head, ...tail],
   };
-}
-
-/**
- * Position of the draft's develop step, which is also the position of the
- * composed phase it goes in front of; `-1` when the draft has none.
- */
-export function getDevelopStepIndex(
-  steps: readonly InstancePhaseInput[],
-): number {
-  if (steps.filter((step) => step.kind === 'develop').length > 1) {
-    throw new ValidationError('A process can have only one develop step', {
-      phases: 'Remove the second develop step',
-    });
-  }
-
-  const index = steps.findIndex((step) => step.kind === 'develop');
-
-  if (index !== -1 && index === steps.length - 1) {
-    throw new ValidationError('The develop step cannot be the last step', {
-      phases: 'Add a phase after the develop step',
-    });
-  }
-
-  return index;
 }
 
 /** The "start from scratch" choice: no phases until the admin adds one. */

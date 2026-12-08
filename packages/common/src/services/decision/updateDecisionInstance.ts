@@ -41,7 +41,6 @@ import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
 import { schemaValidator } from './schemaValidator';
 import type {
   DecisionInstanceData,
-  DevelopPlaceholder,
   InstanceOverviewUpdate,
   PhaseOverride,
 } from './schemas/instanceData';
@@ -404,11 +403,7 @@ async function saveInstanceData({
     };
   }
 
-  const {
-    result: updated,
-    phases,
-    developPlaceholder,
-  } = await writePhasesInTx({
+  const { result: updated, phases } = await writePhasesInTx({
     tx,
     processInstanceId: instanceId,
     locked: instance,
@@ -443,31 +438,9 @@ async function saveInstanceData({
   });
 
   return {
-    ...(updated.instanceData && {
-      instanceData: withDevelopPlaceholder({
-        instanceData: updated.instanceData,
-        developPlaceholder,
-      }),
-    }),
+    ...(updated.instanceData && { instanceData: updated.instanceData }),
     phases,
     phaseEndDateChanges: updated.phaseEndDateChanges,
-  };
-}
-
-// The blob was merged before the phase write, which may have moved or cleared the placeholder.
-function withDevelopPlaceholder({
-  instanceData,
-  developPlaceholder,
-}: {
-  instanceData: DecisionInstanceData;
-  developPlaceholder?: DevelopPlaceholder;
-}): DecisionInstanceData {
-  const { developPlaceholder: _merged, ...instanceDataWithoutPlaceholder } =
-    instanceData;
-
-  return {
-    ...instanceDataWithoutPlaceholder,
-    ...(developPlaceholder && { developPlaceholder }),
   };
 }
 

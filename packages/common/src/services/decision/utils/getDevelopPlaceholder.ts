@@ -5,13 +5,13 @@ import { isDevelopPhase } from './phaseSettings';
 
 interface DevelopPlaceholderState {
   beforePhaseId: string;
-  state: 'upcoming' | 'skipped';
+  isSkipped: boolean;
 }
 
 /**
  * The develop placeholder's place in the timeline, or `null` when there is
- * none to show. It is `skipped` once the current phase is its anchor phase or
- * a later one.
+ * none to show. `isSkipped` is true once the current phase is its anchor phase
+ * or a later one.
  */
 export function getDevelopPlaceholder({
   phases,
@@ -39,6 +39,6 @@ export function getDevelopPlaceholder({
 
   return {
     beforePhaseId,
-    state: currentIndex >= anchorIndex ? 'skipped' : 'upcoming',
+    isSkipped: currentIndex >= anchorIndex,
   };
 }
