@@ -459,10 +459,7 @@ function AboutFrame({
   const t = useTranslations('decisions.processAdmin');
 
   return (
-    <section
-      ref={outerRef}
-      className="flex min-w-0 flex-col gap-3 md:w-80 md:shrink-0 lg:w-140"
-    >
+    <section ref={outerRef} className="flex min-w-0 flex-1 flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <Header2 id={headingId} className="text-label">
           {t('aboutHeading')}
