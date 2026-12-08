@@ -55,12 +55,14 @@
   }
 }
 
-/* Unlayered so they win over the layout utilities on html and body. */
+/* Unlayered so they win over the layout utilities on html and body. A modal
+ * dialog that stays open during the print locks the scroll with inline styles
+ * on body, which only `!important` overrides. */
 @media print {
   html:has(> body > .print-document),
   body:has(> .print-document) {
-    height: auto;
-    overflow: visible;
+    height: auto !important;
+    overflow: visible !important;
   }
   body:has(> .print-document) > :not(.print-document) {
     display: none !important;

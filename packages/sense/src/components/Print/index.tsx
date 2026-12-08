@@ -13,7 +13,8 @@ interface PrintPageSize {
   height: PrintLength;
 }
 
-interface PrintDocumentProps extends ComponentProps<'div'> {
+// No `ref`: the document needs its own to know when the content is mounted.
+interface PrintDocumentProps extends Omit<ComponentProps<'div'>, 'ref'> {
   /** The paper size of every page, for example 816 by 1056 for US Letter. */
   pageSize: PrintPageSize;
   /**
@@ -129,9 +130,9 @@ function PrintDocument({
 
   return createPortal(
     <div
+      {...props}
       ref={setContainer}
       className={cn('print-document', className)}
-      {...props}
     >
       {children}
     </div>,

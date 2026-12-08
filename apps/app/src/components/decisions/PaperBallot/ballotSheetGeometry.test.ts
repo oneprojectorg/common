@@ -11,6 +11,7 @@ import {
   BALLOT_SHEET_TABLE,
   BALLOT_SHEET_UNITS_PER_INCH,
   getBallotSheetCircleCenter,
+  getBallotSheetColumnWidths,
   getBallotSheetCostInlineEnd,
   getBallotSheetRankColumnCenters,
   getBallotSheetRowTop,
@@ -79,6 +80,31 @@ describe('ballotSheetGeometry', () => {
         costInlineEnd + BALLOT_SHEET_TABLE.costToFirstCircle,
       );
       expect(costInlineEnd - BALLOT_SHEET_TABLE.costWidth).toBeGreaterThan(
+        BALLOT_SHEET_TABLE.titleInlineStart,
+      );
+    },
+  );
+
+  // The sheet lays the row out as a grid of these widths that ends at the
+  // content edge. The positions above must be where that grid puts the ink.
+  it.each(RANK_COUNTS)(
+    'puts the grid columns of %i ranks at the positions of the circles',
+    (rankCount) => {
+      const widths = getBallotSheetColumnWidths();
+      const ranksInlineStart =
+        BALLOT_SHEET_CONTENT.inlineEnd - widths.rank * rankCount;
+
+      expect(
+        Array.from(
+          { length: rankCount },
+          (_, rankIndex) =>
+            ranksInlineStart + widths.rank * rankIndex + widths.rank / 2,
+        ),
+      ).toEqual(getBallotSheetRankColumnCenters(rankCount));
+      expect(ranksInlineStart - widths.costPaddingEnd).toBe(
+        getBallotSheetCostInlineEnd(rankCount),
+      );
+      expect(BALLOT_SHEET_TABLE.numberInlineStart + widths.number).toBe(
         BALLOT_SHEET_TABLE.titleInlineStart,
       );
     },

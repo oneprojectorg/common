@@ -106,6 +106,33 @@ export const BALLOT_SHEET_NUMBER = {
   clearSpace: 10,
 } as const;
 
+/**
+ * Widths of the grid columns of a table row. The proposal title takes the
+ * space the other columns leave, and the last rank column ends at the
+ * inline-end edge of the content area.
+ */
+export const getBallotSheetColumnWidths = (): {
+  number: number;
+  /** The cost and the space after it, up to the first rank column. */
+  cost: number;
+  /** The part of `cost` that is the space after the cost. */
+  costPaddingEnd: number;
+  rank: number;
+} => {
+  const costPaddingEnd =
+    BALLOT_SHEET_TABLE.costToFirstCircle -
+    BALLOT_SHEET_TABLE.rankColumnPitch / 2;
+
+  return {
+    number:
+      BALLOT_SHEET_TABLE.titleInlineStart -
+      BALLOT_SHEET_TABLE.numberInlineStart,
+    cost: BALLOT_SHEET_TABLE.costWidth + costPaddingEnd,
+    costPaddingEnd,
+    rank: BALLOT_SHEET_TABLE.rankColumnPitch,
+  };
+};
+
 /** Inline centre of each rank column, first rank first. */
 export const getBallotSheetRankColumnCenters = (rankCount: number): number[] =>
   Array.from(
