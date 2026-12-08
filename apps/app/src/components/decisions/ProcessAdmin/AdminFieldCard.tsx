@@ -50,7 +50,7 @@ export function AdminFieldCard({
   /** What the Settings popover holds; no Settings button without it. */
   settings?: ReactNode;
   onDelete: () => void;
-  deleteBlockedReason?: string;
+  deleteBlockedReason?: ReactNode;
   children: ReactNode;
 } & AdminFieldCardPlacement) {
   const t = useTranslations();

@@ -1093,6 +1093,12 @@ describe('ProcessAdminPhasePage', () => {
       expect(await budgetField()).toHaveProperty('disabled', true);
     });
 
+    const budgetNote = () =>
+      document.getElementById(
+        screen
+          .getByRole('button', { name: 'Delete Budget' })
+          .getAttribute('aria-describedby') ?? '',
+      )?.textContent;
     const submissionsForm: ProposalTemplateSchema = {
       ...pricedForm,
       'x-field-order': [...(form['x-field-order'] ?? []), 'budget'],
@@ -1113,7 +1119,7 @@ describe('ProcessAdminPhasePage', () => {
           .getByRole('button', { name: 'Delete Budget' })
           .getAttribute('aria-disabled'),
       ).toBe('true');
-      expect(screen.getByText(/^Voters in .*Vote/)).toBeTruthy();
+      expect(budgetNote()).toMatch(/^Voters in the Vote phase spend/);
     });
 
     it('lets the budget field go while the later vote is simple voting', () => {
@@ -1174,7 +1180,7 @@ describe('ProcessAdminPhasePage', () => {
       renderPage('a1b2c3d4');
 
       expect(isBudgetDeleteBlocked()).toBe(true);
-      expect(screen.getByText(/^Voters in .*Untitled phase/)).toBeTruthy();
+      expect(budgetNote()).toMatch(/^Voters in the Untitled phase phase/);
     });
 
     it('holds the save when the draft drops a budget field that a later vote starts to spend from', () => {
@@ -1189,9 +1195,9 @@ describe('ProcessAdminPhasePage', () => {
       rerender(page('a1b2c3d4'));
 
       expect(saveButton().getAttribute('aria-disabled')).toBe('true');
-      expect(
-        screen.getByText(/^Add the Budget field back: voters in .*Vote/),
-      ).toBeTruthy();
+      expect(screen.getByText(/^Add the Budget field back:/).textContent).toBe(
+        'Add the Budget field back: voters in the Vote phase spend against it',
+      );
     });
 
     it('offers stack rank as coming later', () => {

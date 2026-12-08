@@ -1,6 +1,5 @@
 'use client';
 
-import { isolateBidi } from '@/utils/isolateBidi';
 import { getCurrencySymbol } from '@op/common/client';
 import { Field, FieldLabel } from '@op/sense/Field';
 import { NumberField } from '@op/sense/NumberField';
@@ -67,8 +66,13 @@ export function BudgetFieldCard({
       onDelete={onRemove}
       deleteBlockedReason={
         votingPhaseName
-          ? t('decisions.processAdmin.budgetFieldInUse', {
-              phase: isolateBidi(votingPhaseName),
+          ? t.rich('decisions.processAdmin.budgetFieldInUse', {
+              phase: votingPhaseName,
+              strong: (chunks) => (
+                <strong>
+                  <bdi>{chunks}</bdi>
+                </strong>
+              ),
             })
           : undefined
       }

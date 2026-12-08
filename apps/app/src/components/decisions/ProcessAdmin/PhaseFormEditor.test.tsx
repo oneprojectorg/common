@@ -412,7 +412,10 @@ describe('PhaseFormEditor', () => {
       remove.getAttribute('aria-describedby') ?? '',
     );
     expect(reason?.textContent).toBe(
-      "Voters in \u2068Put it to a vote\u2069 spend their budget against this field, so it can't be deleted. Pick another voting method for that phase first.",
+      "Voters in the Put it to a vote phase spend their budget against this field, so it can't be deleted. Pick another voting method for that phase first.",
+    );
+    expect(reason?.querySelector('strong bdi')?.textContent).toBe(
+      'Put it to a vote',
     );
     expect(reason?.closest('[aria-live="polite"]')).not.toBeNull();
   });

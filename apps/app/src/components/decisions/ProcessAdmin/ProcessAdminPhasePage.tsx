@@ -324,7 +324,7 @@ function PhaseEditor({
     getReviewAllocationMode(draft.savedRules, reviewsConfig) === 'manual';
   const isRubricInvalid =
     draft.isRubricDirty && !isRubricValid(draft.values.rubric);
-  let saveState: string | null = null;
+  let saveState: ReactNode = null;
   if (draft.isSaving) {
     saveState = t('phaseSaving');
   } else if (isFormIncomplete) {
@@ -334,8 +334,13 @@ function PhaseEditor({
   } else if (isVotingIncomplete) {
     saveState = t('phaseVotingIncomplete');
   } else if (isBudgetFieldMissing) {
-    saveState = t('phaseBudgetFieldMissing', {
-      phase: isolateBidi(budgetVotingPhaseName),
+    saveState = t.rich('phaseBudgetFieldMissing', {
+      phase: budgetVotingPhaseName,
+      strong: (chunks) => (
+        <strong>
+          <bdi>{chunks}</bdi>
+        </strong>
+      ),
     });
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
