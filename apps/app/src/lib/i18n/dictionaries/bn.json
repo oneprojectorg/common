@@ -834,7 +834,7 @@
       "advancePhaseTitle": "{phaseName}-এ অগ্রসর হবেন?",
       "advancePhaseDescription": "এটি {currentPhase} পর্যায় শেষ করে {nextPhase}-এ যাবে।",
       "advancePhaseAction": "পর্যায় অগ্রসর করুন",
-      "advancePhaseSkipDescription": "“{skippedPhase}” বাদ দেওয়া হবে, কারণ ডেভেলপ পর্যায় শীঘ্রই আসছে। “<bdi>{currentPhase}</bdi>” পেরিয়ে আসা ধারণাগুলো সরাসরি ভোটে যাবে।",
+      "advancePhaseSkipDescription": "“{skippedPhase}” বাদ দেওয়া হবে, কারণ ডেভেলপ পর্যায় শীঘ্রই আসছে। “<bdi>{currentPhase}</bdi>” পেরিয়ে আসা ধারণাগুলো সরাসরি “<bdi>{nextPhase}</bdi>”-এ যাবে।",
       "advancePhaseSkippedSuccess": "“{skippedPhase}” বাদ দেওয়া হয়েছে।",
       "editBannerTitle": "ব্যানার সম্পাদনা করুন",
       "bannerImageLabel": "ব্যানার ছবি",

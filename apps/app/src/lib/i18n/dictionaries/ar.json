@@ -834,7 +834,7 @@
       "advancePhaseTitle": "التقدم إلى {phaseName}؟",
       "advancePhaseDescription": "سينهي هذا مرحلة {currentPhase} وينتقل إلى {nextPhase}.",
       "advancePhaseAction": "تقدم المرحلة",
-      "advancePhaseSkipDescription": "سيتم تخطي «{skippedPhase}»، لأن مراحل التطوير ستتوفر قريبًا. تنتقل الأفكار التي مرت عبر «<bdi>{currentPhase}</bdi>» مباشرة إلى التصويت.",
+      "advancePhaseSkipDescription": "سيتم تخطي «{skippedPhase}»، لأن مراحل التطوير ستتوفر قريبًا. تنتقل الأفكار التي مرت عبر «<bdi>{currentPhase}</bdi>» مباشرة إلى «<bdi>{nextPhase}</bdi>».",
       "advancePhaseSkippedSuccess": "تم تخطي «{skippedPhase}».",
       "editBannerTitle": "تعديل البانر",
       "bannerImageLabel": "صورة البانر",

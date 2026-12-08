@@ -834,7 +834,7 @@
       "advancePhaseTitle": "Avancer vers {phaseName} ?",
       "advancePhaseDescription": "Cela mettra fin à la phase {currentPhase} et passera à {nextPhase}.",
       "advancePhaseAction": "Avancer la phase",
-      "advancePhaseSkipDescription": "« {skippedPhase} » sera ignorée, car les phases de développement arrivent bientôt. Les idées retenues lors de « <bdi>{currentPhase}</bdi> » passent directement au vote.",
+      "advancePhaseSkipDescription": "« {skippedPhase} » sera ignorée, car les phases de développement arrivent bientôt. Les idées retenues lors de « <bdi>{currentPhase}</bdi> » passent directement à « <bdi>{nextPhase}</bdi> ».",
       "advancePhaseSkippedSuccess": "« {skippedPhase} » a été ignorée.",
       "editBannerTitle": "Modifier la bannière",
       "bannerImageLabel": "Image de bannière",

@@ -104,6 +104,7 @@ export function AdvancePhaseConfirm({
     ? t.rich('decisions.processBuilder.advancePhaseSkipDescription', {
         skippedPhase: skippedPhaseName,
         currentPhase: currentPhaseName,
+        nextPhase: nextPhaseName,
         bdi: (chunks) => <bdi>{chunks}</bdi>,
       })
     : t('decisions.processBuilder.advancePhaseDescription', {

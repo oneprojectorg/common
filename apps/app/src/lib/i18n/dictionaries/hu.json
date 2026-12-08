@@ -834,7 +834,7 @@
       "advancePhaseTitle": "Továbblép a következőre: {phaseName}?",
       "advancePhaseDescription": "Ezzel lezárul a(z) {currentPhase} szakasz, és a folyamat a(z) {nextPhase} szakaszba lép.",
       "advancePhaseAction": "Szakasz léptetése",
-      "advancePhaseSkipDescription": "A(z) „{skippedPhase}” szakasz kimarad, mert a kidolgozási szakaszok hamarosan érkeznek. A(z) „<bdi>{currentPhase}</bdi>” szakaszon átjutott ötletek egyenesen a szavazásra kerülnek.",
+      "advancePhaseSkipDescription": "A(z) „{skippedPhase}” szakasz kimarad, mert a kidolgozási szakaszok hamarosan érkeznek. A(z) „<bdi>{currentPhase}</bdi>” szakaszon átjutott ötletek egyenesen a(z) „<bdi>{nextPhase}</bdi>” szakaszba kerülnek.",
       "advancePhaseSkippedSuccess": "A(z) „{skippedPhase}” szakasz kimaradt.",
       "editBannerTitle": "Fejléckép szerkesztése",
       "bannerImageLabel": "Fejléckép",

@@ -834,7 +834,7 @@
       "advancePhaseTitle": "U gudub {phaseName}?",
       "advancePhaseDescription": "Tani waxay dhamaystiraysaa marxaladda {currentPhase} oo u gudbaysaa {nextPhase}.",
       "advancePhaseAction": "Horey u Qaad Marxaladda",
-      "advancePhaseSkipDescription": "“{skippedPhase}” waa laga boodi doonaa, maadaama marxaladaha horumarinta ay dhakhso imanayaan. Fikradaha soo maray “<bdi>{currentPhase}</bdi>” waxay si toos ah u aadayaan codbixinta.",
+      "advancePhaseSkipDescription": "“{skippedPhase}” waa laga boodi doonaa, maadaama marxaladaha horumarinta ay dhakhso imanayaan. Fikradaha soo maray “<bdi>{currentPhase}</bdi>” waxay si toos ah u aadayaan “<bdi>{nextPhase}</bdi>”.",
       "advancePhaseSkippedSuccess": "“{skippedPhase}” waa laga booday.",
       "editBannerTitle": "Wax ka beddel banamka",
       "bannerImageLabel": "Sawirka banamka",
