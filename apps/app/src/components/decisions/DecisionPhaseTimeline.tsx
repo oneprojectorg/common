@@ -104,6 +104,7 @@ export function DecisionPhaseTimeline({
                   <PhaseCard
                     state="upcoming"
                     name={t('developPlaceholderName')}
+                    caption={t('developPlaceholderDatesToCome')}
                   />
                 )}
               </li>

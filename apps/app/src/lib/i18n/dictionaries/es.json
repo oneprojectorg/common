@@ -1806,6 +1806,7 @@
     "phaseNowOpen": "¡Abierto ahora!",
     "developPlaceholderName": "Elaborar propuestas",
     "developPlaceholderDescription": "Las ideas preseleccionadas se convierten en propuestas",
+    "developPlaceholderDatesToCome": "Fechas por confirmar",
     "developPlaceholderSkippedHint": "Oculta para los participantes",
     "developPlaceholderComingSoonLabel": "Próximamente",
     "developPlaceholderSkippedLabel": "Omitida",
