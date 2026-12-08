@@ -1,7 +1,5 @@
 'use client';
 
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
-import { hasRequestedFeatureInterest } from '@/utils/requestFeatureInterest';
 import type { DecisionPhase, ProcessInstance } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
 import {
@@ -11,14 +9,13 @@ import {
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
 import { cn } from '@op/sense/lib/utils';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { DevelopComingSoonDialog } from '../DevelopComingSoonDialog';
 import { DevelopPlaceholderBadge } from '../DevelopPlaceholderPhaseCard';
-import { DEVELOP_PHASE_FEATURE_KEY } from '../developPlaceholder';
 import {
   getAddablePhaseKinds,
   getNewPhaseIndex,
@@ -33,7 +30,7 @@ export function ProcessAdminAddPhaseMenu({
   createPhase,
   onAdd,
 }: {
-  instance: Pick<ProcessInstance, 'id' | 'profileId'>;
+  instance: Pick<ProcessInstance, 'id'>;
   phases: DecisionPhase[];
   createPhase: ReturnType<typeof useCreatePhase>;
   onAdd: () => void;
@@ -42,15 +39,14 @@ export function ProcessAdminAddPhaseMenu({
   const addable = getAddablePhaseKinds(phases);
   const isEmpty = phases.length === 0;
   const [isComingSoonOpen, setIsComingSoonOpen] = useState(false);
-  // An interest request turns the flag on in this browser until the flags reload.
-  const hasDevelopAccess =
-    useFeatureFlag(DEVELOP_PHASE_FEATURE_KEY) &&
-    !hasRequestedFeatureInterest(DEVELOP_PHASE_FEATURE_KEY);
+  // The menu item that opens the dialog unmounts with the menu.
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
+          ref={triggerRef}
           render={
             <Button
               variant={isEmpty ? 'default' : 'link'}
@@ -69,11 +65,10 @@ export function ProcessAdminAddPhaseMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align={isEmpty ? 'center' : 'start'}>
           {addable.map((kind) => {
-            const isComingSoon = kind === 'Develop' && !hasDevelopAccess;
-            const isBlocked = !isComingSoon && isPhaseKindBlocked(phases, kind);
+            const isBlocked = isPhaseKindBlocked(phases, kind);
             const label = t(`addPhaseKind${kind}`);
 
-            if (isComingSoon) {
+            if (kind === 'Develop') {
               return (
                 <DropdownMenuItem
                   key={kind}
@@ -120,6 +115,7 @@ export function ProcessAdminAddPhaseMenu({
         open={isComingSoonOpen}
         onOpenChange={setIsComingSoonOpen}
         instance={instance}
+        finalFocus={triggerRef}
       />
     </>
   );

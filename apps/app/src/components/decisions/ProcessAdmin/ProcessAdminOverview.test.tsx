@@ -246,10 +246,7 @@ vi.mock('./ProcessAdminsPanel', () => ({
 }));
 vi.mock('@op/sense/Toast', () => ({ toast }));
 const posthog = vi.hoisted(() => ({ capture: vi.fn() }));
-vi.mock('posthog-js/react', () => ({
-  usePostHog: () => posthog,
-  useFeatureFlagEnabled: () => true,
-}));
+vi.mock('posthog-js/react', () => ({ usePostHog: () => posthog }));
 
 vi.mock('@/components/Resources/PinnedResourceCard', () => ({
   PinnedResourceCard: ({ resource }: { resource: { title: string } }) => (
@@ -654,37 +651,7 @@ describe('ProcessAdminOverview', () => {
     });
   });
 
-  it('adds a develop phase once the process collects', async () => {
-    seed({
-      status: ProcessStatus.DRAFT,
-      phases: [{ ...phase, rules: { proposals: { submit: true } } }],
-    });
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Develop input' }),
-    );
-
-    expect(createPhase.mutate).toHaveBeenCalledWith(
-      {
-        instanceId: 'instance-1',
-        name: 'Develop input',
-        sortOrder: 1,
-        data: {
-          rules: {
-            proposals: { submit: false, develop: true, edit: true },
-            voting: { submit: false },
-            advancement: { method: 'manual' },
-          },
-        },
-      },
-      {},
-    );
-  });
-
-  it('hides the kinds a process can have only once, and holds Develop until something collects', async () => {
+  it('hides the kinds a process can have only once', async () => {
     seed({
       status: ProcessStatus.DRAFT,
       phases: [resultsPhase],
@@ -694,17 +661,10 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
 
-    const develop = await screen.findByRole('menuitem', {
-      name: /Develop input/,
-    });
+    await screen.findByRole('menuitem', { name: /Develop input/ });
     expect(
       screen.queryByRole('menuitem', { name: /Share results/ }),
     ).toBeNull();
-    expect(develop.getAttribute('aria-disabled')).toBe('true');
-    expect(develop.textContent).toContain('Add a Collect input phase first');
-
-    await user.click(develop);
-    expect(createPhase.mutate).not.toHaveBeenCalled();
   });
 
   it('keeps Add a phase and its focus after the first add on a live process', async () => {

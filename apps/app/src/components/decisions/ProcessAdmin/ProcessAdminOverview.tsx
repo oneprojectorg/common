@@ -306,7 +306,7 @@ function ProcessAdminPhaseRail({
   ComponentProps<typeof ProcessAdminPhaseTimeline>,
   'slug' | 'phases' | 'currentStateId' | 'templates' | 'developPlaceholder'
 > & {
-  instance: Pick<ProcessInstance, 'id' | 'profileId'>;
+  instance: Pick<ProcessInstance, 'id'>;
   isOpen: boolean;
   status: ProcessAdminStatus;
 }) {
@@ -387,7 +387,7 @@ function ProcessAdminPhaseRail({
 function DevelopPlaceholderLearnMore({
   instance,
 }: {
-  instance: Pick<ProcessInstance, 'id' | 'profileId'>;
+  instance: Pick<ProcessInstance, 'id'>;
 }) {
   const t = useTranslations('decisions');
   const [isOpen, setIsOpen] = useState(false);

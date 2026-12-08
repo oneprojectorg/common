@@ -1,6 +1,5 @@
 'use client';
 
-import { useRequiredUser } from '@/utils/UserProvider';
 import { requestFeatureInterest } from '@/utils/requestFeatureInterest';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import type { ProcessInstance } from '@op/api/encoders';
@@ -18,7 +17,7 @@ import {
 import { Field, FieldLabel } from '@op/sense/Field';
 import { Textarea } from '@op/sense/Textarea';
 import { toast } from '@op/sense/Toast';
-import { type ComponentType, useId, useState } from 'react';
+import { type ComponentType, type RefObject, useId, useState } from 'react';
 import {
   LuCheck,
   LuEye,
@@ -45,7 +44,9 @@ type DevelopFeatureKey =
 interface DevelopComingSoonDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  instance: Pick<ProcessInstance, 'id' | 'profileId'>;
+  instance: Pick<ProcessInstance, 'id'>;
+  /** Gets focus when the dialog closes. Omit to return focus to the element that opened it. */
+  finalFocus?: RefObject<HTMLElement | null>;
 }
 
 /** Tells an admin what develop phases will include and takes a request to get them sooner. */
@@ -53,16 +54,19 @@ export function DevelopComingSoonDialog({
   open,
   onOpenChange,
   instance,
+  finalFocus,
 }: DevelopComingSoonDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 p-0 sm:max-w-xl">
+      <DialogContent className="gap-0 p-0 sm:max-w-xl" finalFocus={finalFocus}>
         {/* The popup unmounts on close, so each open starts at the form. */}
         <DevelopComingSoonDialogBody instance={instance} />
       </DialogContent>
     </Dialog>
   );
 }
+
+const COMMENT_MAX_LENGTH = 2000;
 
 const DEVELOP_FEATURES: {
   key: DevelopFeatureKey;
@@ -81,7 +85,6 @@ function DevelopComingSoonDialogBody({
 }: Pick<DevelopComingSoonDialogProps, 'instance'>) {
   const t = useTranslations('decisions');
   const tShared = useTranslations();
-  const { user } = useRequiredUser();
   const commentId = useId();
   const [comment, setComment] = useState('');
   const [isSent, setIsSent] = useState(false);
@@ -91,10 +94,8 @@ function DevelopComingSoonDialogBody({
     const result = requestFeatureInterest({
       featureKey: DEVELOP_PHASE_FEATURE_KEY,
       comment: trimmedComment,
-      userId: user.authUserId,
       properties: getDecisionCommonProperties({
         decisionInstanceId: instance.id,
-        additionalProps: { profile_id: instance.profileId },
       }),
     });
 
@@ -121,18 +122,7 @@ function DevelopComingSoonDialogBody({
             <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success-muted text-success">
               <LuCheck className="size-4" aria-hidden />
             </span>
-            <p>
-              {user.email
-                ? t.rich('developComingSoonSentDescription', {
-                    email: user.email,
-                    strong: (chunks) => (
-                      <strong className="font-strong">
-                        <bdi>{chunks}</bdi>
-                      </strong>
-                    ),
-                  })
-                : t('developComingSoonSentDescriptionNoEmail')}
-            </p>
+            <p>{t('developComingSoonSentDescription')}</p>
           </div>
           <DialogFooter>
             <DialogClose render={<Button autoFocus />}>
@@ -169,6 +159,7 @@ function DevelopComingSoonDialogBody({
               </FieldLabel>
               <Textarea
                 id={commentId}
+                maxLength={COMMENT_MAX_LENGTH}
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
                 placeholder={t('developComingSoonRequestPlaceholder')}
