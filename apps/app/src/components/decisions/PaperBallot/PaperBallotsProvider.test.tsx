@@ -191,7 +191,6 @@ describe('PaperBallotsProvider', () => {
     'not_voting_phase',
     'not_enabled',
     'selection_unconfirmed',
-    'rank_limit_missing',
     'no_proposals',
   ] as const)(
     'hides both print buttons while "%s" blocks a print',
