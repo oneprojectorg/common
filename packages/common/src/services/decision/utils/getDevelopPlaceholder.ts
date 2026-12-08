@@ -40,6 +40,13 @@ export function getDevelopPlaceholder({
 
   const currentIndex =
     currentPhaseId === null ? -1 : getPhaseIndex({ phases }, currentPhaseId);
+  if (currentPhaseId !== null && currentIndex === -1) {
+    throw new NotFoundError(
+      'Phase',
+      currentPhaseId,
+      `The current phase '${currentPhaseId}' is not one of the process's phases.`,
+    );
+  }
 
   return {
     beforePhaseId,

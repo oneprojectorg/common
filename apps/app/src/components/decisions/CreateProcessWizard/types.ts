@@ -1,4 +1,4 @@
-import type { PhaseKind, ProcessType } from '@op/common/client';
+import type { InstancePhaseInput, ProcessType } from '@op/common/client';
 import type { MessageKeys, Messages, NestedKeyOf } from 'next-intl';
 
 type WizardMessages = Messages['decisions']['createWizard'];
@@ -102,7 +102,7 @@ export interface WizardPhase {
   /** The pitch while choosing; `phaseName` is the timeline label. */
   name: WizardCopyKey;
   phaseName: WizardCopyKey;
-  kind: PhaseKind;
+  kind: InstancePhaseInput['kind'];
   description?: WizardCopyKey;
   capabilities: CapabilityKey[];
   norm?: WizardCopyKey;

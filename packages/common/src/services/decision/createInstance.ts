@@ -1,8 +1,10 @@
 import type { User } from '@op/supabase/lib';
 
+import { ValidationError } from '../../utils';
 import {
   blankInstanceData,
   composeInstanceTemplate,
+  getDevelopStepIndex,
 } from './composeInstanceTemplate';
 import {
   createDecisionInstance,
@@ -13,7 +15,6 @@ import {
   type DecisionInstanceData,
   createInstanceDataFromTemplate,
 } from './schemas/instanceData';
-import { isVotingPhase } from './utils/phaseSettings';
 
 export const createInstance = async ({
   draft,
@@ -22,15 +23,17 @@ export const createInstance = async ({
   draft: CreateInstanceInput;
   user: User;
 }) => {
+  const developStepIndex = getDevelopStepIndex(draft.phases);
   const creator = await resolveInstanceCreator(user);
 
   const instanceData =
     draft.phases.length > 0
-      ? withDevelopPlaceholder(
-          createInstanceDataFromTemplate({
+      ? withDevelopPlaceholder({
+          instanceData: createInstanceDataFromTemplate({
             template: composeInstanceTemplate(draft),
           }),
-        )
+          developStepIndex,
+        })
       : blankInstanceData(draft);
 
   return createDecisionInstance({
@@ -42,15 +45,26 @@ export const createInstance = async ({
   });
 };
 
-function withDevelopPlaceholder(
-  instanceData: DecisionInstanceData,
-): DecisionInstanceData {
-  const firstVotingPhase = instanceData.phases.find(isVotingPhase);
+function withDevelopPlaceholder({
+  instanceData,
+  developStepIndex,
+}: {
+  instanceData: DecisionInstanceData;
+  developStepIndex: number;
+}): DecisionInstanceData {
+  if (developStepIndex === -1) {
+    return instanceData;
+  }
 
-  return firstVotingPhase
-    ? {
-        ...instanceData,
-        developPlaceholder: { beforePhaseId: firstVotingPhase.phaseId },
-      }
-    : instanceData;
+  const nextPhase = instanceData.phases[developStepIndex];
+  if (!nextPhase) {
+    throw new ValidationError('No phase follows the develop step', {
+      phases: 'Add a phase after the develop step',
+    });
+  }
+
+  return {
+    ...instanceData,
+    developPlaceholder: { beforePhaseId: nextPhase.phaseId },
+  };
 }

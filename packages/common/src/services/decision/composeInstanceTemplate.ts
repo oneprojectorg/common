@@ -31,11 +31,15 @@ const PIPELINE_BY_KIND: Record<PhaseKind, SelectionPipeline | undefined> = {
   results: undefined,
 };
 
+type PhaseStepInput = InstancePhaseInput & { kind: PhaseKind };
+
+/** Leaves out the develop step: it is not a phase (see `getDevelopStepIndex`). */
 export function composeInstanceTemplate(
   draft: CreateInstanceInput,
 ): DecisionSchemaDefinition {
-  const last = draft.phases.length - 1;
-  const [head, ...tail] = withUniqueIds(draft.phases).map((phase, index) =>
+  const phases = draft.phases.filter(isPhaseStep);
+  const last = phases.length - 1;
+  const [head, ...tail] = withUniqueIds(phases).map((phase, index) =>
     composePhase({ ...phase, isLast: index === last }),
   );
 
@@ -49,6 +53,30 @@ export function composeInstanceTemplate(
     ...processLevel(draft),
     phases: [head, ...tail],
   };
+}
+
+/**
+ * Position of the draft's develop step, which is also the position of the
+ * composed phase it goes in front of; `-1` when the draft has none.
+ */
+export function getDevelopStepIndex(
+  steps: readonly InstancePhaseInput[],
+): number {
+  if (steps.filter((step) => step.kind === 'develop').length > 1) {
+    throw new ValidationError('A process can have only one develop step', {
+      phases: 'Remove the second develop step',
+    });
+  }
+
+  const index = steps.findIndex((step) => step.kind === 'develop');
+
+  if (index !== -1 && index === steps.length - 1) {
+    throw new ValidationError('The develop step cannot be the last step', {
+      phases: 'Add a phase after the develop step',
+    });
+  }
+
+  return index;
 }
 
 /** The "start from scratch" choice: no phases until the admin adds one. */
@@ -86,7 +114,7 @@ function composePhase({
   name,
   id,
   isLast,
-}: InstancePhaseInput & { id: string; isLast: boolean }): PhaseDefinition {
+}: PhaseStepInput & { id: string; isLast: boolean }): PhaseDefinition {
   const selectionPipeline = PIPELINE_BY_KIND[kind];
 
   return {
@@ -100,8 +128,8 @@ function composePhase({
 
 // A kind can repeat (ideas, then built-up proposals), and ids must not.
 function withUniqueIds(
-  phases: readonly InstancePhaseInput[],
-): Array<InstancePhaseInput & { id: string }> {
+  phases: readonly PhaseStepInput[],
+): Array<PhaseStepInput & { id: string }> {
   const seen = new Map<PhaseKind, number>();
 
   return phases.map((phase) => {
@@ -113,4 +141,8 @@ function withUniqueIds(
       id: count === 1 ? phase.kind : `${phase.kind}-${count}`,
     };
   });
+}
+
+function isPhaseStep(step: InstancePhaseInput): step is PhaseStepInput {
+  return step.kind !== 'develop';
 }
