@@ -278,7 +278,7 @@ function ProcessAdminHero({
           }
           hasImage={hasImage}
           showTranslateLink={false}
-          className="gap-3"
+          className="w-full gap-3"
           description={stewardLine ?? chooseStewardLine}
         >
           {showBrowseProposals ? (

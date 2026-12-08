@@ -98,6 +98,7 @@ function EditableText({
   const boxClassName = cn(
     'relative -mx-2 flex w-fit max-w-full gap-2 rounded-lg px-2 py-1',
     wrap ? 'items-start' : 'items-center',
+    wrap && isEditing && 'w-full',
     className,
   );
   const isCentered = align === 'center';
@@ -188,7 +189,7 @@ function EditableText({
         commit();
       }}
     >
-      <Tag className="min-w-0" {...props}>
+      <Tag className={cn('min-w-0', wrap && isEditing && 'flex-1')} {...props}>
         {!isEditing ? (
           text
         ) : wrap ? (

@@ -69,6 +69,27 @@ export const Centered: Story = {
   decorators: narrow,
 };
 
+// A short wrapping title in a centred column, as in the process hero: the field
+// opens at the full column width instead of shrinking to the text.
+export const CenteredEditingWidth: Story = {
+  args: { value: 'hello world.', wrap: true, align: 'center', as: 'h1' },
+  decorators: [
+    (Story) => (
+      <div className="flex w-96 flex-col items-center">
+        <div className="flex w-full flex-col">
+          <Story />
+          <p className="text-center">Stewarded by Someone</p>
+        </div>
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button'));
+    await expect(canvas.getByRole('textbox')).toHaveFocus();
+  },
+};
+
 // Arabic on an Arabic page, and English on an Arabic page: the title takes its
 // direction from its text (`dir="auto"`) with alignment pinned to the page, and
 // the field picks its direction from the text being typed.
