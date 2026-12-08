@@ -49,6 +49,7 @@ interface CachedDecision {
 
 interface InviteeList {
   items: PhaseInvitee[];
+  inviteeCount: number;
 }
 
 interface InviteeRef {
@@ -212,9 +213,13 @@ vi.mock('@op/api/client', async () => {
       },
     };
   };
-  const readInvitees = (phaseId: string): InviteeList => ({
-    items: query.invitees[phaseId] ?? [],
-  });
+  const readInvitees = (phaseId: string): InviteeList => {
+    const items = query.invitees[phaseId] ?? [];
+    return {
+      items,
+      inviteeCount: items.filter((item) => item.source === 'invited').length,
+    };
+  };
 
   return {
     isTRPCClientError: (error: unknown) => error instanceof server.ServerError,

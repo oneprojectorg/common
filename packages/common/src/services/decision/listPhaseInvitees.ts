@@ -17,6 +17,8 @@ export const listPhaseInvitees = async ({
   phaseId: string;
 }): Promise<{
   items: PhaseInvitee[];
+  /** Everyone on the invite list, also those listed as participants. */
+  inviteeCount: number;
   phaseProfileId: string;
   decisionProfileId: string;
   processInstanceId: string;
@@ -40,6 +42,7 @@ export const listPhaseInvitees = async ({
       ),
       ...participants,
     ],
+    inviteeCount: invitees.length,
     phaseProfileId,
     decisionProfileId,
     processInstanceId,
