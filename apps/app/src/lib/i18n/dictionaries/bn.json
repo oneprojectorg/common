@@ -1806,6 +1806,7 @@
     "phaseNowOpen": "এখন খোলা!",
     "developPlaceholderName": "প্রস্তাব তৈরি করুন",
     "developPlaceholderDescription": "বাছাই করা ধারণাগুলো প্রস্তাবে পরিণত হয়",
+    "developPlaceholderDatesToCome": "তারিখ পরে জানানো হবে",
     "developPlaceholderSkippedHint": "অংশগ্রহণকারীদের কাছ থেকে লুকানো",
     "developPlaceholderComingSoonLabel": "শীঘ্রই আসছে",
     "developPlaceholderSkippedLabel": "বাদ দেওয়া হয়েছে",

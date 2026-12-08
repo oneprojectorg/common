@@ -9,9 +9,10 @@ import {
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
 import { toast } from '@op/sense/Toast';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
 import { cn } from '@op/sense/lib/utils';
 import { type RefObject, useState } from 'react';
-import { LuPlus } from 'react-icons/lu';
+import { LuClock, LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -127,6 +128,9 @@ export function ProcessAdminAddPhaseMenu({
                       </span>
                     ) : null}
                   </span>
+                  <ComingSoonIcon
+                    label={tDecisions('developPlaceholderComingSoonLabel')}
+                  />
                 </DropdownMenuItem>
               );
             }
@@ -170,5 +174,26 @@ export function ProcessAdminAddPhaseMenu({
         finalFocus={triggerRef}
       />
     </>
+  );
+}
+
+/**
+ * Marks the Develop entry as coming soon. The tooltip shows on hover; the
+ * visually hidden copy carries the same words into the item's accessible name,
+ * since a closed tooltip isn't in the DOM.
+ */
+function ComingSoonIcon({ label }: { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span className="flex size-5 items-center justify-center rounded bg-accent text-accent-foreground ring-1 ring-primary/10 ring-inset" />
+        }
+      >
+        <LuClock className="size-3" aria-hidden />
+        <span className="sr-only">{label}</span>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }

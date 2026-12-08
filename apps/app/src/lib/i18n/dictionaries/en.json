@@ -1806,6 +1806,7 @@
     "phaseNowOpen": "Now open!",
     "developPlaceholderName": "Build proposals",
     "developPlaceholderDescription": "Shortlisted ideas become proposals",
+    "developPlaceholderDatesToCome": "Dates to come",
     "developPlaceholderSkippedHint": "Hidden from participants",
     "developPlaceholderComingSoonLabel": "Coming soon",
     "developPlaceholderSkippedLabel": "Skipped",
