@@ -1625,6 +1625,7 @@
       "advanceMessageRequired": "Írj üzenetet a továbblépés előtt.",
       "skipNotificationsAction": "Továbblépés értesítés nélkül",
       "voteConfirmHint": "Kérjük, erősítse meg a választásait a beküldés előtt",
+      "voteOutsideDistrictError": "Az egyik kiválasztott javaslat a körzetén kívül esik. Távolítsa el a kiválasztásból, majd küldje be újra.",
       "voterAttestationTitle": "Erősítsd meg a jogosultságodat",
       "voterAttestationAgreeAction": "Elfogadom",
       "voterAttestationError": "A megerősítés nem mentődött el. Próbáld újra.",

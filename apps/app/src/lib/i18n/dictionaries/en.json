@@ -1625,6 +1625,7 @@
       "advanceMessageRequired": "Write a message before advancing.",
       "skipNotificationsAction": "Advance without notifying",
       "voteConfirmHint": "Please confirm your selections before submitting",
+      "voteOutsideDistrictError": "A selected proposal is outside your district. Remove it from your selection, then submit again.",
       "voterAttestationTitle": "Confirm your eligibility",
       "voterAttestationAgreeAction": "I agree",
       "voterAttestationError": "Your confirmation did not save. Try again.",

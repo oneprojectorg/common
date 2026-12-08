@@ -1625,6 +1625,7 @@
       "advanceMessageRequired": "Escribe un mensaje antes de avanzar.",
       "skipNotificationsAction": "Avanzar sin notificar",
       "voteConfirmHint": "Por favor confirma tus selecciones antes de enviar",
+      "voteOutsideDistrictError": "Una propuesta seleccionada está fuera de tu distrito. Quítala de tu selección y vuelve a enviar.",
       "voterAttestationTitle": "Confirma tu elegibilidad",
       "voterAttestationAgreeAction": "Estoy de acuerdo",
       "voterAttestationError": "Tu confirmación no se guardó. Inténtalo de nuevo.",

@@ -1625,6 +1625,7 @@
       "advanceMessageRequired": "اكتب رسالة قبل الانتقال.",
       "skipNotificationsAction": "الانتقال دون إشعار",
       "voteConfirmHint": "يرجى تأكيد اختياراتك قبل الإرسال",
+      "voteOutsideDistrictError": "أحد المقترحات المحددة خارج دائرتك. أزله من اختيارك ثم أعد الإرسال.",
       "voterAttestationTitle": "أكد أهليتك",
       "voterAttestationAgreeAction": "أوافق",
       "voterAttestationError": "لم يُحفظ تأكيدك. حاول مرة أخرى.",

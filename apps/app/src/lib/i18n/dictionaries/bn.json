@@ -1625,6 +1625,7 @@
       "advanceMessageRequired": "অগ্রসর করার আগে একটি বার্তা লিখুন।",
       "skipNotificationsAction": "না জানিয়ে অগ্রসর করুন",
       "voteConfirmHint": "জমা দেওয়ার আগে অনুগ্রহ করে আপনার নির্বাচন নিশ্চিত করুন",
+      "voteOutsideDistrictError": "নির্বাচিত একটি প্রস্তাব আপনার জেলার বাইরে। এটি আপনার নির্বাচন থেকে সরিয়ে আবার জমা দিন।",
       "voterAttestationTitle": "আপনার যোগ্যতা নিশ্চিত করুন",
       "voterAttestationAgreeAction": "আমি সম্মত",
       "voterAttestationError": "আপনার নিশ্চিতকরণ সংরক্ষণ হয়নি। আবার চেষ্টা করুন।",

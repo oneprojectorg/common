@@ -1625,6 +1625,7 @@
       "advanceMessageRequired": "Qor fariin ka hor inta aan la gudbin.",
       "skipNotificationsAction": "U gudub adigoon la ogeysiin",
       "voteConfirmHint": "Fadlan xaqiiji doorashadaada ka hor gudbinta",
+      "voteOutsideDistrictError": "Soo jeedin la doortay ayaa ka baxsan degmadaada. Ka saar xulashadaada, kadibna dib u gudbi.",
       "voterAttestationTitle": "Xaqiiji u-qalmitaankaaga",
       "voterAttestationAgreeAction": "Waan ogolahay",
       "voterAttestationError": "Xaqiijintaadu ma kaydsamin. Mar kale isku day.",
