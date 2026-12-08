@@ -2394,6 +2394,7 @@
       "voterBudgetNoField": "Foom soo-jeedin oo ilaa wajigan ah midna ma laha goob miisaaniyad, sidaas darteed miisaaniyaddan lama kaydin karo. Marka hore mid ku dar foomka.",
       "votingUnderWay": "Codbixintu way socotaa, sidaas darteed habka ay u shaqeyso lama beddeli karo.",
       "phaseVotingIncomplete": "Dhammee dejinta codbixinta",
+      "phaseBudgetFieldMissing": "Dib ugu dar goobta Miisaaniyadda: codbixiyeyaasha {phase} ayaa ka bixiya",
       "budgetFieldInUse": "Codbixiyayaasha {phase} waxay miisaaniyaddooda ku bixiyaan goobtan, sidaas darteed lama tirtiri karo. Marka hore u dooro hab codbixineed oo kale wejigaas.",
       "resultsDisplayTitles": "Kaliya cinwaannada waxa guuleystay",
       "resultsDisplayTitlesDescription": "Liis gaaban oo natiijada ah.",

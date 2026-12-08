@@ -67,13 +67,13 @@ const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
 export function PhaseFormEditor({
   form = EMPTY_FORM,
-  budgetFieldUsedBy,
+  budgetVotingPhaseName,
   categorySettings,
   disabled,
   onFormChange,
 }: {
   form?: ProposalTemplateSchema;
-  budgetFieldUsedBy?: string;
+  budgetVotingPhaseName?: string;
   categorySettings: CategorySettings;
   disabled: boolean;
   onFormChange: (form: ProposalTemplateSchema) => void;
@@ -216,7 +216,7 @@ export function PhaseFormEditor({
                 if (field.fieldType === 'budget') {
                   return (
                     <BudgetFieldCard
-                      usedBy={budgetFieldUsedBy}
+                      votingPhaseName={budgetVotingPhaseName}
                       field={field}
                       errors={errors}
                       controls={controls}

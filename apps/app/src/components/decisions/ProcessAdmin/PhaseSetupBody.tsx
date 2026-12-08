@@ -39,7 +39,7 @@ export function PhaseSetupBody({
   rules,
   savedRules,
   form,
-  budgetFieldUsedBy,
+  budgetVotingPhaseName,
   categorySettings,
   disabled,
   onRulesChange,
@@ -56,7 +56,7 @@ export function PhaseSetupBody({
   rules: PhaseRules;
   savedRules: PhaseRules;
   form: ProposalTemplateSchema | undefined;
-  budgetFieldUsedBy: string | undefined;
+  budgetVotingPhaseName?: string;
   categorySettings: CategorySettings;
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
@@ -102,7 +102,7 @@ export function PhaseSetupBody({
           rules={rules}
           savedRules={savedRules}
           form={form}
-          budgetFieldUsedBy={budgetFieldUsedBy}
+          budgetVotingPhaseName={budgetVotingPhaseName}
           categorySettings={categorySettings}
           disabled={disabled}
           onRulesChange={onRulesChange}
@@ -125,7 +125,7 @@ function PhaseSetupContent({
   rules,
   savedRules,
   form,
-  budgetFieldUsedBy,
+  budgetVotingPhaseName,
   categorySettings,
   disabled,
   onRulesChange,
@@ -142,7 +142,7 @@ function PhaseSetupContent({
   rules: PhaseRules;
   savedRules: PhaseRules;
   form: ProposalTemplateSchema | undefined;
-  budgetFieldUsedBy: string | undefined;
+  budgetVotingPhaseName?: string;
   categorySettings: CategorySettings;
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
@@ -188,7 +188,7 @@ function PhaseSetupContent({
       return (
         <PhaseFormEditor
           form={form}
-          budgetFieldUsedBy={budgetFieldUsedBy}
+          budgetVotingPhaseName={budgetVotingPhaseName}
           categorySettings={categorySettings}
           disabled={disabled}
           onFormChange={onFormChange}

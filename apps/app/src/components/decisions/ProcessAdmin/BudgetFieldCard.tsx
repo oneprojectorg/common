@@ -17,7 +17,7 @@ import { CurrencySelect } from './CurrencySelect';
 
 export function BudgetFieldCard({
   field,
-  usedBy,
+  votingPhaseName,
   errors = [],
   controls,
   isNew,
@@ -31,7 +31,7 @@ export function BudgetFieldCard({
   onRemove,
 }: {
   field: BudgetFieldView;
-  usedBy?: string;
+  votingPhaseName?: string;
   errors?: TranslationKey[];
   controls: SortableItemControls;
   isNew: boolean;
@@ -66,9 +66,9 @@ export function BudgetFieldCard({
       }
       onDelete={onRemove}
       deleteBlockedReason={
-        usedBy
+        votingPhaseName
           ? t('decisions.processAdmin.budgetFieldInUse', {
-              phase: isolateBidi(usedBy),
+              phase: isolateBidi(votingPhaseName),
             })
           : undefined
       }

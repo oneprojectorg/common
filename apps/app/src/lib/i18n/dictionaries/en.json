@@ -2394,6 +2394,7 @@
       "voterBudgetNoField": "No proposal form up to this phase has a budget field, so this budget can't be saved. Add one to the form first.",
       "votingUnderWay": "Voting is under way, so how it works can't change.",
       "phaseVotingIncomplete": "Finish the voting settings",
+      "phaseBudgetFieldMissing": "Add the Budget field back: voters in {phase} spend against it",
       "budgetFieldInUse": "Voters in {phase} spend their budget against this field, so it can't be deleted. Pick another voting method for that phase first.",
       "resultsDisplayTitles": "Just the titles of what won",
       "resultsDisplayTitlesDescription": "A short list of the outcome.",

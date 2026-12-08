@@ -59,10 +59,10 @@ function Harness({
   initial,
   disabled = false,
   categorySettings = processCategories,
-  budgetFieldUsedBy,
+  budgetVotingPhaseName,
 }: {
   initial?: ProposalTemplateSchema;
-  budgetFieldUsedBy?: string;
+  budgetVotingPhaseName?: string;
   disabled?: boolean;
   categorySettings?: CategorySettings;
 }) {
@@ -70,7 +70,7 @@ function Harness({
   return (
     <PhaseFormEditor
       form={form}
-      budgetFieldUsedBy={budgetFieldUsedBy}
+      budgetVotingPhaseName={budgetVotingPhaseName}
       categorySettings={categorySettings}
       disabled={disabled}
       onFormChange={(next) => {
@@ -396,7 +396,10 @@ describe('PhaseFormEditor', () => {
   });
 
   it('keeps the budget, and says why, while a voting phase spends from it', () => {
-    renderEditor({ initial: savedForm, budgetFieldUsedBy: 'Put it to a vote' });
+    renderEditor({
+      initial: savedForm,
+      budgetVotingPhaseName: 'Put it to a vote',
+    });
     const count = forms.length;
 
     fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
@@ -411,6 +414,7 @@ describe('PhaseFormEditor', () => {
     expect(reason?.textContent).toBe(
       "Voters in \u2068Put it to a vote\u2069 spend their budget against this field, so it can't be deleted. Pick another voting method for that phase first.",
     );
+    expect(reason?.closest('[aria-live="polite"]')).not.toBeNull();
   });
 
   it('says a field needs a name once focus leaves it empty', () => {

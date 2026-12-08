@@ -2394,6 +2394,7 @@
       "voterBudgetNoField": "Aucun formulaire de proposition jusqu’à cette phase n’a de champ budget : ce budget ne peut donc pas être enregistré. Ajoutez-en d’abord un au formulaire.",
       "votingUnderWay": "Le vote est en cours : son fonctionnement ne peut plus changer.",
       "phaseVotingIncomplete": "Terminez les réglages du vote",
+      "phaseBudgetFieldMissing": "Rajoutez le champ Budget : les votants de {phase} dépensent sur ce champ",
       "budgetFieldInUse": "Les votants de {phase} dépensent leur budget selon ce champ, il ne peut donc pas être supprimé. Choisissez d’abord une autre méthode de vote pour cette phase.",
       "resultsDisplayTitles": "Seulement les titres des gagnants",
       "resultsDisplayTitlesDescription": "Une courte liste du résultat.",

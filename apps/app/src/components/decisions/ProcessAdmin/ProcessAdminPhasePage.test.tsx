@@ -1131,6 +1131,69 @@ describe('ProcessAdminPhasePage', () => {
       expect(screen.queryByText(/^Voters in /)).toBeNull();
     });
 
+    const knapsackVote = {
+      ...vote,
+      rules: { voting: { submit: true, voterBudget: 500 } },
+    };
+    const isBudgetDeleteBlocked = () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+      return (
+        screen
+          .getByRole('button', { name: 'Delete Budget' })
+          .getAttribute('aria-disabled') === 'true'
+      );
+    };
+
+    it('lets the budget field go while only an earlier vote spends from it', () => {
+      query.phaseForm = submissionsForm;
+      query.phases = [knapsackVote, collect];
+      renderPage('a1b2c3d4');
+
+      expect(isBudgetDeleteBlocked()).toBe(false);
+    });
+
+    it('lets the budget field go while the later vote spends from another field', () => {
+      query.phaseForm = submissionsForm;
+      query.phases = [
+        collect,
+        {
+          ...vote,
+          rules: {
+            voting: { submit: true, voterBudget: 10, voterCostField: 'dots' },
+          },
+        },
+      ];
+      renderPage('a1b2c3d4');
+
+      expect(isBudgetDeleteBlocked()).toBe(false);
+    });
+
+    it('names an untitled voting phase in the note on the budget field', () => {
+      query.phaseForm = submissionsForm;
+      query.phases = [collect, { ...knapsackVote, name: '' }];
+      renderPage('a1b2c3d4');
+
+      expect(isBudgetDeleteBlocked()).toBe(true);
+      expect(screen.getByText(/^Voters in .*Untitled phase/)).toBeTruthy();
+    });
+
+    it('holds the save when the draft drops a budget field that a later vote starts to spend from', () => {
+      query.phaseForm = submissionsForm;
+      query.phases = [collect, vote];
+      const { rerender } = renderPage('a1b2c3d4');
+      expect(isBudgetDeleteBlocked()).toBe(false);
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Budget' }));
+      expect(saveButton().getAttribute('aria-disabled')).not.toBe('true');
+
+      query.phases = [collect, knapsackVote];
+      rerender(page('a1b2c3d4'));
+
+      expect(saveButton().getAttribute('aria-disabled')).toBe('true');
+      expect(
+        screen.getByText(/^Add the Budget field back: voters in .*Vote/),
+      ).toBeTruthy();
+    });
+
     it('offers stack rank as coming later', () => {
       query.phases = [review, vote];
       renderPage('e5f6a7b8');
