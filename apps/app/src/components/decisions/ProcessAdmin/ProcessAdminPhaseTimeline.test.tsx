@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +17,15 @@ vi.mock('next/navigation', async (importOriginal) => ({
 vi.mock('@/hooks/useForesight', () => ({
   useForesight: () => ({ elementRef: { current: null } }),
 }));
+
+vi.mock('posthog-js/react', () => ({
+  usePostHog: () => ({ capture: () => {} }),
+}));
+vi.mock('@op/sense/Toast', () => ({
+  toast: { success: () => {}, error: () => {} },
+}));
+
+const transition = vi.hoisted(() => ({ mutate: vi.fn() }));
 
 // The form each phase resolves to on the server, by phase key.
 const forms = vi.hoisted(() => ({
@@ -38,6 +48,9 @@ vi.mock('@op/api/client', () => ({
     }),
     decision: {
       reorderPhases: { useMutation: () => ({ mutate: vi.fn() }) },
+      transitionFromPhase: {
+        useMutation: () => ({ mutate: transition.mutate, isPending: false }),
+      },
       updateDecisionInstance: { useMutation: () => ({ mutate: vi.fn() }) },
     },
   },
@@ -114,7 +127,10 @@ const renderTimeline = ({
   );
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  transition.mutate.mockClear();
+});
 
 describe('ProcessAdminPhaseTimeline', () => {
   it('lists every phase in stored order', () => {
@@ -346,5 +362,84 @@ describe('ProcessAdminPhaseTimeline', () => {
         .getAllByRole('button', { name: /^Move / })
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Move Review', 'Move Vote']);
+  });
+
+  it('puts Advance on the phase after the current one only', () => {
+    renderTimeline({
+      currentStateId: 'submit',
+      canAdvance: true,
+      phases: [submit, vote, review],
+    });
+
+    const advance = screen.getByRole('button', { name: 'Advance' });
+    expect(advance.closest('li')?.textContent).toContain('Vote');
+  });
+
+  it('asks for setup instead of Advance when the next phase is not ready', () => {
+    renderTimeline({
+      currentStateId: 'submit',
+      canAdvance: true,
+      phases: [submit, review],
+    });
+
+    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Set up Review' })).toBeTruthy();
+  });
+
+  it('offers no Advance on a next phase that needs setup and has no editor yet', () => {
+    renderTimeline({
+      currentStateId: 'submit',
+      canAdvance: true,
+      phases: [submit, { ...vote, id: null, slug: null, endDate: undefined }],
+    });
+
+    expect(screen.getByText('Vote')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
+  });
+
+  it.each([
+    ['unless the rail allows it', { canAdvance: false }],
+    ['from the last phase', { currentStateId: 'vote' }],
+    ['while editing', { isEditing: true }],
+  ])('offers no Advance %s', (_, props) => {
+    renderTimeline({
+      currentStateId: 'submit',
+      canAdvance: true,
+      phases: [submit, vote],
+      ...props,
+    });
+
+    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
+  });
+
+  it('offers Advance before the first phase starts, as the decision page does', () => {
+    renderTimeline({
+      currentStateId: 'submit',
+      canAdvance: true,
+      hasStarted: false,
+      phases: [submit, vote],
+    });
+
+    expect(screen.getByRole('button', { name: 'Advance' })).toBeTruthy();
+  });
+
+  it('confirms before advancing out of the current phase', async () => {
+    renderTimeline({
+      currentStateId: 'submit',
+      canAdvance: true,
+      phases: [submit, vote],
+    });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Advance' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByText('Advance to Vote?')).toBeTruthy();
+    expect(transition.mutate).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: /Advance/ }));
+    expect(transition.mutate).toHaveBeenCalledWith({
+      instanceId: 'instance-1',
+      fromPhaseId: 'submit',
+    });
   });
 });

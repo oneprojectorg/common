@@ -209,7 +209,11 @@ function AdvanceablePhaseCard({
           className="text-muted-foreground"
         />
       </div>
-      <Button variant="outline" onClick={onAdvance} className="shrink-0">
+      <Button
+        variant="outline"
+        onClick={onAdvance}
+        className="shrink-0 animate-in duration-300 fade-in-0"
+      >
         <LuPlay className="size-4 rtl:-scale-x-100" aria-hidden />
         {advanceLabel}
       </Button>

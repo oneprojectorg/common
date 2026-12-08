@@ -17,6 +17,7 @@ import {
   DevelopPlaceholderPhaseCard,
 } from '../DevelopPlaceholderPhaseCard';
 import { getPhaseTimelineItems } from '../developPlaceholder';
+import { useAdvancePhase } from '../useAdvancePhase';
 import { ProcessAdminPhaseReorder } from './ProcessAdminPhaseReorder';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { isEveryPhaseStored } from './phaseReorderPlan';
@@ -33,6 +34,7 @@ export function ProcessAdminPhaseTimeline({
   developPlaceholder,
   developPlaceholderAction,
   isEditing = false,
+  canAdvance = false,
   reorder,
 }: {
   slug: string;
@@ -47,6 +49,8 @@ export function ProcessAdminPhaseTimeline({
   /** Before the first phase starts, every phase shows as upcoming. */
   hasStarted: boolean;
   isEditing?: boolean;
+  /** Puts Advance on the phase after the current one, outside editing. */
+  canAdvance?: boolean;
   /** Lets the editing rail reorder phases; a draft has no started phases. */
   reorder?: { instanceId: string; isDraft: boolean };
 }) {
@@ -64,6 +68,20 @@ export function ProcessAdminPhaseTimeline({
       hasStarted && savedCurrentIndex >= 0
         ? phases.slice(savedCurrentIndex + 1)
         : phases,
+  });
+  const currentPhase =
+    savedCurrentIndex >= 0 ? phases[savedCurrentIndex] : undefined;
+  const nextPhase =
+    savedCurrentIndex >= 0 ? phases[savedCurrentIndex + 1] : undefined;
+  const isAdvanceShown = canAdvance && !isEditing && !saving.isSaving;
+  const { requestAdvance, advanceConfirm } = useAdvancePhase({
+    instanceId: processInstanceId,
+    currentPhaseId: currentPhase?.phaseId ?? '',
+    nextPhaseId: nextPhase?.phaseId,
+    currentPhaseName: currentPhase?.name ?? '',
+    nextPhaseName: nextPhase?.name ?? '',
+    currentPhaseEndDate: currentPhase?.endDate ?? undefined,
+    developPlaceholder,
   });
 
   // A card's state depends on its position, and the rail shows unsaved orders.
@@ -91,6 +109,8 @@ export function ProcessAdminPhaseTimeline({
       rows.map(({ phase, state, needsSetup }, index) => {
         const name = phase.name ?? '';
         const hasEditLink = phase.slug !== null && (isEditing || needsSetup);
+        const isAdvanceable =
+          isAdvanceShown && !needsSetup && phase.phaseId === nextPhase?.phaseId;
 
         return [
           phase.phaseId,
@@ -104,6 +124,9 @@ export function ProcessAdminPhaseTimeline({
               state === 'current' && phase.rules?.proposals?.submit === true
             }
             nowOpenLabel={t('phaseNowOpen')}
+            isAdvanceable={isAdvanceable}
+            advanceLabel={t('advanceAction')}
+            onAdvance={isAdvanceable ? requestAdvance : undefined}
             href={
               state === 'current' ? `/decisions/${slug}/current` : undefined
             }
@@ -184,16 +207,15 @@ export function ProcessAdminPhaseTimeline({
     </ol>
   );
 
-  if (!reorder) {
-    return list;
-  }
-
   return (
     <>
       {list}
-      <p role="status" className="sr-only">
-        {saving.isSlowSave ? t('processAdmin.phaseReorder.saving') : ''}
-      </p>
+      {advanceConfirm}
+      {reorder ? (
+        <p role="status" className="sr-only">
+          {saving.isSlowSave ? t('processAdmin.phaseReorder.saving') : ''}
+        </p>
+      ) : null}
     </>
   );
 }
