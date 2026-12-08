@@ -35,6 +35,7 @@ export function ProcessAdminPhaseTimeline({
   developPlaceholderAction,
   isEditing = false,
   canAdvance = false,
+  canManage,
   reorder,
 }: {
   slug: string;
@@ -51,6 +52,8 @@ export function ProcessAdminPhaseTimeline({
   isEditing?: boolean;
   /** Puts Advance on the phase after the current one, outside editing. */
   canAdvance?: boolean;
+  /** Flags phases that need setup and links each to its editor. */
+  canManage: boolean;
   /** Lets the editing rail reorder phases; a draft has no started phases. */
   reorder?: { instanceId: string; isDraft: boolean };
 }) {
@@ -64,8 +67,9 @@ export function ProcessAdminPhaseTimeline({
   );
   const proposalForms = usePhaseProposalForms({
     processInstanceId,
-    phases:
-      hasStarted && savedCurrentIndex >= 0
+    phases: !canManage
+      ? []
+      : hasStarted && savedCurrentIndex >= 0
         ? phases.slice(savedCurrentIndex + 1)
         : phases,
   });
@@ -95,6 +99,7 @@ export function ProcessAdminPhaseTimeline({
         phase,
         state,
         needsSetup:
+          canManage &&
           state === 'upcoming' &&
           !isPhaseReady({
             phase,
@@ -108,7 +113,8 @@ export function ProcessAdminPhaseTimeline({
     return new Map(
       rows.map(({ phase, state, needsSetup }, index) => {
         const name = phase.name ?? '';
-        const hasEditLink = phase.slug !== null && (isEditing || needsSetup);
+        const hasEditLink =
+          canManage && phase.slug !== null && (isEditing || needsSetup);
         const isAdvanceable =
           isAdvanceShown && !needsSetup && phase.phaseId === nextPhase?.phaseId;
 
@@ -148,9 +154,20 @@ export function ProcessAdminPhaseTimeline({
     );
   };
 
+  // A participant sees no trace of a skipped placeholder.
+  const shownPlaceholder =
+    canManage || !developPlaceholder?.isSkipped ? developPlaceholder : null;
   // The placeholder takes the editing treatment, like the phases around it.
   let developPlaceholderCard: ReactNode = null;
-  if (isEditing && developPlaceholder) {
+  if (!canManage && shownPlaceholder) {
+    developPlaceholderCard = (
+      <PhaseCard
+        state="upcoming"
+        name={t('developPlaceholderName')}
+        caption={t('developPlaceholderDatesToCome')}
+      />
+    );
+  } else if (isEditing && developPlaceholder) {
     developPlaceholderCard = (
       <DevelopPlaceholderEditingCard
         isSkipped={developPlaceholder.isSkipped}
@@ -187,12 +204,12 @@ export function ProcessAdminPhaseTimeline({
       {getPhaseTimelineItems({
         phases: shown,
         getPhaseId: (phase) => phase.phaseId,
-        placeholder: developPlaceholder
+        placeholder: shownPlaceholder
           ? {
-              ...developPlaceholder,
+              ...shownPlaceholder,
               beforePhaseId:
                 saving.optimisticPlaceholderAnchor ??
-                developPlaceholder.beforePhaseId,
+                shownPlaceholder.beforePhaseId,
             }
           : null,
       }).map((item, index) =>

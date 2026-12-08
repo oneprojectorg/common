@@ -42,6 +42,7 @@ import {
   type ProcessAdminStatus,
   getProcessAdminStatus,
 } from './processAdminStatus';
+import { useCanManageProcess } from './useCanManageProcess';
 import { useCreatePhase } from './useCreatePhase';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 import { useSaveInstance } from './useSaveInstance';
@@ -98,6 +99,7 @@ function ProcessAdminOverviewSuspense({
   const instance = decisionProfile.processInstance;
   const status = getProcessAdminStatus(instance.status);
   const t = useTranslations('decisions.processAdmin');
+  const canManage = useCanManageProcess(slug);
   useRefreshWhenOpenInputsChange(instance);
 
   return (
@@ -112,6 +114,7 @@ function ProcessAdminOverviewSuspense({
           instance={instance}
           status={status}
           showBrowseProposals={isOpen}
+          canManage={canManage}
         />
         <div className="mx-auto flex w-full max-w-272 flex-col gap-12 px-4 py-6 md:flex-row md:px-6 md:py-12 lg:gap-24">
           <div className="flex min-w-0 flex-col gap-10 md:w-xs md:shrink-0 lg:w-96">
@@ -124,6 +127,7 @@ function ProcessAdminOverviewSuspense({
               developPlaceholder={getInstanceDevelopPlaceholder(instance)}
               isOpen={isOpen}
               status={status}
+              canManage={canManage}
             />
             {instance.profileId ? (
               <APIErrorBoundary
@@ -133,10 +137,12 @@ function ProcessAdminOverviewSuspense({
                   <OverviewPinnedResourcesSuspense
                     profileId={instance.profileId}
                     emptyState={
-                      <AdminEmptyState
-                        title={t('noResourcesTitle')}
-                        description={t('noResourcesDescription')}
-                      />
+                      canManage ? (
+                        <AdminEmptyState
+                          title={t('noResourcesTitle')}
+                          description={t('noResourcesDescription')}
+                        />
+                      ) : undefined
                     }
                   />
                 </Suspense>
@@ -150,6 +156,7 @@ function ProcessAdminOverviewSuspense({
             body={instance.instanceData.overview?.body}
             description={instance.description}
             aboutSlot={aboutSlot}
+            canManage={canManage}
           />
         </div>
       </main>
@@ -166,20 +173,22 @@ function ProcessAdminPhaseRail({
   developPlaceholder,
   isOpen,
   status,
+  canManage,
 }: Pick<
   ComponentProps<typeof ProcessAdminPhaseTimeline>,
   'slug' | 'phases' | 'currentStateId' | 'templates' | 'developPlaceholder'
 > & {
-  instance: Pick<ProcessInstance, 'id' | 'access'>;
+  instance: Pick<ProcessInstance, 'id'>;
   isOpen: boolean;
   status: ProcessAdminStatus;
+  canManage: boolean;
 }) {
   const instanceId = instance.id;
   const t = useTranslations('decisions');
   const tShared = useTranslations();
   const isDraft = status === 'draft';
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
-  const isEditing = isDraft || isEditingLaunched;
+  const isEditing = canManage && (isDraft || isEditingLaunched);
   const createPhase = useCreatePhase(slug);
   const saveInstance = useSaveInstance(slug);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -203,13 +212,17 @@ function ProcessAdminPhaseRail({
       },
     );
 
+  if (!canManage && phases.length === 0) {
+    return null;
+  }
+
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
         <Header2 ref={headingRef} tabIndex={-1} className="text-label">
           {t('processOverviewHeading')}
         </Header2>
-        {!isDraft && phases.length > 0 ? (
+        {canManage && !isDraft && phases.length > 0 ? (
           <Button
             variant="link"
             size="inline"
@@ -257,13 +270,15 @@ function ProcessAdminPhaseRail({
               }
               hasStarted={isOpen}
               isEditing={isEditing}
-              canAdvance={status === 'live' && instance.access?.admin === true}
-              reorder={{ instanceId, isDraft }}
+              canAdvance={status === 'live' && canManage}
+              canManage={canManage}
+              reorder={canManage ? { instanceId, isDraft } : undefined}
             />
           </Suspense>
         </APIErrorBoundary>
       ) : null}
-      {canAddPhase({ status, phases, currentStateId }) &&
+      {canManage &&
+      canAddPhase({ status, phases, currentStateId }) &&
       (isEditing || phases.length === 0) ? (
         <ProcessAdminAddPhaseMenu
           instance={instance}

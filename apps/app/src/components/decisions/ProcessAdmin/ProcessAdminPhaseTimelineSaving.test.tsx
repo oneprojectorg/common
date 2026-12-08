@@ -100,6 +100,7 @@ const timeline = (isEditing: boolean) => (
       slug="community-fund"
       phases={[collect, review, vote]}
       processInstanceId="instance-1"
+      canManage
       currentStateId={null}
       hasStarted={false}
       templates={{}}

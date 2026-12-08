@@ -26,6 +26,8 @@ interface ProcessAdminHeroProps {
   instance: ProcessInstance;
   status: ProcessAdminStatus;
   showBrowseProposals: boolean;
+  /** Shows the banner, title and steward controls. */
+  canManage: boolean;
 }
 
 /** The overview's banner, title and steward line. */
@@ -35,6 +37,7 @@ export function ProcessAdminHero({
   instance,
   status,
   showBrowseProposals,
+  canManage,
 }: ProcessAdminHeroProps) {
   const t = useTranslations('decisions');
   const canLinkToProfile = useCanLinkToProfile();
@@ -42,7 +45,7 @@ export function ProcessAdminHero({
   const hasImage = Boolean(getPublicUrl(overview?.heroImage));
   const steward = instance.steward;
   const stewardSlug = canLinkToProfile ? steward?.slug : undefined;
-  const isDraft = status === 'draft';
+  const canEditDraft = canManage && status === 'draft';
 
   const stewardAvatar = steward ? (
     <ProfileAvatar
@@ -53,7 +56,7 @@ export function ProcessAdminHero({
     />
   ) : null;
   // A draft's menu draws the avatar beside the name, so a new choice shows both while it saves.
-  const isStewardMenu = isDraft && Boolean(steward);
+  const isStewardMenu = canEditDraft && Boolean(steward);
 
   const renderStewardName = (chunks: ReactNode) => {
     const plain = stewardSlug ? (
@@ -99,7 +102,7 @@ export function ProcessAdminHero({
   ) : undefined;
   // A deleted steward profile leaves a draft with none; an admin who may choose one can do it here.
   const chooseStewardLine =
-    isDraft && !steward ? (
+    canEditDraft && !steward ? (
       <APIErrorBoundary fallbacks={{ default: () => null }}>
         <Suspense fallback={null}>
           <ProcessAdminStewardMenu
@@ -114,16 +117,18 @@ export function ProcessAdminHero({
 
   return (
     <DecisionHeroBanner heroImagePath={overview?.heroImage}>
-      <ProcessAdminBanner
-        slug={slug}
-        instanceId={instance.id}
-        heroImagePath={overview?.heroImage}
-      />
+      {canManage ? (
+        <ProcessAdminBanner
+          slug={slug}
+          instanceId={instance.id}
+          heroImagePath={overview?.heroImage}
+        />
+      ) : null}
       <div className="mx-auto flex w-full max-w-160 flex-col items-center px-4 pt-16 pb-8 md:px-6 md:pb-16">
         <DecisionHero
           title={name}
           titleSlot={
-            isDraft ? (
+            canEditDraft ? (
               <ProcessAdminTitle
                 slug={slug}
                 instanceId={instance.id}
