@@ -139,7 +139,7 @@ describe.concurrent('getExternalBallotPreview', () => {
     });
   });
 
-  it('previews a ballot for a voting phase that does not rank its votes', async ({
+  it('previews a ballot without ranks for a voting phase that does not rank its votes', async ({
     task,
     onTestFinished,
   }) => {
@@ -147,12 +147,39 @@ describe.concurrent('getExternalBallotPreview', () => {
     const { instanceId, adminCaller } = await setupBallotDecision(testData, {
       proposals: THREE_PROPOSALS,
       ranked: false,
+      maxVotesPerMember: 2,
     });
 
     const preview = await adminCaller.decision.getExternalBallotPreview({
       processInstanceId: instanceId,
     });
 
-    expect(preview).toMatchObject({ rankCount: 3 });
+    // The pipeline scores ranks, but this ballot has none to give points to.
+    expect(preview).toMatchObject({
+      isRanked: false,
+      rankCount: 2,
+      rankPoints: null,
+    });
+  });
+
+  it('lets a voter mark every proposal when the phase sets no limit', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
+      proposals: THREE_PROPOSALS,
+      maxVotesPerMember: null,
+    });
+
+    const preview = await adminCaller.decision.getExternalBallotPreview({
+      processInstanceId: instanceId,
+    });
+
+    expect(preview).toMatchObject({
+      isRanked: true,
+      rankCount: 3,
+      rankPoints: [5, 4, 3],
+    });
   });
 });

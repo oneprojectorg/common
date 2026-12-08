@@ -30,6 +30,7 @@ import {
   allowsExternalBallots,
   getMaxVotesPerMember,
   getVoterEnrolment,
+  isRankedVoting,
   isVotingPhase,
 } from '../utils/phaseSettings';
 import { EXTERNAL_BALLOT_PROPOSAL_PAGE_SIZE } from './constants';
@@ -38,12 +39,7 @@ import type { ExternalBallotBlocker } from './schemas';
 
 export type ExternalBallotRules =
   | { blocker: ExternalBallotBlocker }
-  | {
-      blocker: null;
-      phase: PhaseInstanceData;
-      /** `voting.maxVotesPerMember`: the most proposals one voter ranks. */
-      rankLimit: number;
-    };
+  | { blocker: null; phase: PhaseInstanceData };
 
 export interface BallotCategoryTerm {
   id: string;
@@ -85,13 +81,7 @@ export async function getExternalBallotRules({
     return { blocker: 'selection_unconfirmed' };
   }
 
-  const rankLimit = getMaxVotesPerMember(phase);
-
-  if (rankLimit === undefined) {
-    return { blocker: 'rank_limit_missing' };
-  }
-
-  return { blocker: null, phase, rankLimit };
+  return { blocker: null, phase };
 }
 
 /**
@@ -162,7 +152,7 @@ export async function getExternalBallot({
     throw new ExternalBallotUnavailableError(rules.blocker);
   }
 
-  const { phase, rankLimit } = rules;
+  const { phase } = rules;
   const selectionMark = await getBallotSelectionMark({
     instanceId: instance.id,
     phaseId: phase.phaseId,
@@ -179,7 +169,12 @@ export async function getExternalBallot({
   }
 
   const settings = phase.settings ?? {};
-  const rankCount = Math.min(rankLimit, proposals.length);
+  const isRanked = isRankedVoting(phase);
+  // A phase with no limit lets a voter mark every proposal.
+  const rankCount = Math.min(
+    getMaxVotesPerMember(phase) ?? proposals.length,
+    proposals.length,
+  );
   // The pipeline spends one budget over the whole decision; a ballot for one
   // category states that same total.
   const budgetAmount = getSelectionBudget({
@@ -193,12 +188,15 @@ export async function getExternalBallot({
     snapshot: {
       decisionName,
       categoryName: category?.name ?? null,
+      isRanked,
       rankCount,
-      rankPoints: getRankPoints({
-        pipeline: phase.selectionPipeline,
-        settings,
-        rankCount,
-      }),
+      rankPoints: isRanked
+        ? getRankPoints({
+            pipeline: phase.selectionPipeline,
+            settings,
+            rankCount,
+          })
+        : null,
       budget:
         budgetAmount === null
           ? null

@@ -13,8 +13,6 @@ export const EXTERNAL_BALLOT_BLOCKERS = [
   'not_enabled',
   /** The selection into the voting phase awaits an admin's confirmation. */
   'selection_unconfirmed',
-  /** The phase sets no `voting.maxVotesPerMember`, so the ballot has no number of ranks. */
-  'rank_limit_missing',
   /** The ballot, or the chosen category of it, has no proposals. */
   'no_proposals',
 ] as const;
