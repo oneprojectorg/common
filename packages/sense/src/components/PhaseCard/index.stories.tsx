@@ -1,8 +1,6 @@
-import { Badge } from '@op/sense/Badge';
-import { PhaseCard, ReadOnlyPhaseCard } from '@op/sense/PhaseCard';
+import { PhaseCard } from '@op/sense/PhaseCard';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
-import { LuClock } from 'react-icons/lu';
 
 const meta: Meta<typeof PhaseCard> = {
   title: 'Composites/PhaseCard',
@@ -173,54 +171,6 @@ export const Setup: Story = {
         isLead
         blurb="Members vote on the shortlisted proposals."
         editLink={<a href="#" />}
-      />
-    </Row>
-  ),
-};
-
-const comingSoonBadge = (
-  <Badge variant="accent">
-    <LuClock data-icon="inline-start" aria-hidden />
-    Coming soon
-  </Badge>
-);
-
-// Upcoming with a badge above the name and a caption in place of the dates.
-export const UpcomingWithBadge: Story = {
-  render: () => (
-    <Row>
-      <PhaseCard
-        state="upcoming"
-        name="Build proposals"
-        badge={comingSoonBadge}
-        caption="Shortlisted ideas become proposals"
-      />
-    </Row>
-  ),
-};
-
-// Skipped: muted name with its badge beside it, a caption below.
-export const Skipped: Story = {
-  render: () => (
-    <Row>
-      <PhaseCard
-        state="skipped"
-        name="Build proposals"
-        badge={<Badge variant="secondary">Skipped</Badge>}
-        caption="Hidden from participants"
-      />
-    </Row>
-  ),
-};
-
-// Read-only: the editing treatment for a phase with no editor.
-export const ReadOnly: Story = {
-  render: () => (
-    <Row>
-      <ReadOnlyPhaseCard
-        name="Build proposals"
-        badge={comingSoonBadge}
-        caption="Shortlisted ideas become proposals"
       />
     </Row>
   ),
