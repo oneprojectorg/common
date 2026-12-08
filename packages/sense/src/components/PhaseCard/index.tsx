@@ -58,6 +58,17 @@ interface PhaseCardProps {
   caption?: string;
 }
 
+interface ReadOnlyPhaseCardProps {
+  name: string;
+  /** Shown above the name. */
+  badge?: ReactNode;
+  /** Shown below the name. */
+  caption?: string;
+  /** Shown at the end of the card, e.g. a button. Omit for none. */
+  action?: ReactNode;
+  className?: string;
+}
+
 type EditingPhaseCardProps = PhaseCardProps & { editLink: ReactElement };
 
 type PhaseContentProps = Pick<
@@ -374,17 +385,6 @@ function PhaseName({ name, className }: { name: string; className?: string }) {
       <bdi>{name}</bdi>
     </p>
   );
-}
-
-interface ReadOnlyPhaseCardProps {
-  name: string;
-  /** Shown above the name. */
-  badge?: ReactNode;
-  /** Shown below the name. */
-  caption?: string;
-  /** Shown at the end of the card, e.g. a button. Omit for none. */
-  action?: ReactNode;
-  className?: string;
 }
 
 /**
