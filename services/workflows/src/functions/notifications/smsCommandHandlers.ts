@@ -463,7 +463,7 @@ export const agree: SmsCommandHandler = async (context) => {
 // belongs to another decision, so one unfinished registration elsewhere never
 // swallows a vote here.
 export const freeText: SmsCommandHandler = async (context) => {
-  const { step, line, deliver } = context;
+  const { step, account, line, deliver } = context;
   const address = context.body?.trim();
 
   if (!address) {
