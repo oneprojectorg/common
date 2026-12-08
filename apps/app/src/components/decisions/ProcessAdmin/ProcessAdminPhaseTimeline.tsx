@@ -13,6 +13,7 @@ import { type ReactNode, Suspense } from 'react';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { useDecisionTranslation } from '../DecisionTranslationContext';
 import {
   DevelopPlaceholderBadge,
   DevelopPlaceholderPhaseCard,
@@ -65,6 +66,15 @@ export function ProcessAdminPhaseTimeline({
 }) {
   const locale = useLocale();
   const t = useTranslations('decisions');
+  const translation = useDecisionTranslation();
+  const translatedNames = new Map(
+    canManage
+      ? undefined
+      : translation?.phases.map((phase): [string, string] => [
+          phase.id,
+          phase.name,
+        ]),
+  );
   // Above the editing branch, so Done during a save keeps the moved order.
   const saving = useReorderPhases({ slug, instanceId: reorder?.instanceId });
   const shown = saving.optimistic ?? phases;
@@ -118,7 +128,7 @@ export function ProcessAdminPhaseTimeline({
 
     return new Map(
       rows.map(({ phase, state, needsSetup }, index) => {
-        const name = phase.name ?? '';
+        const name = translatedNames.get(phase.phaseId) ?? phase.name ?? '';
         const hasEditLink =
           canManage && phase.slug !== null && (isEditing || needsSetup);
         const isAdvanceable =

@@ -7,6 +7,7 @@ import { type ReactNode, createContext, useContext } from 'react';
 import { type TranslateLinkState, useTranslateLink } from './useTranslateLink';
 
 interface DecisionTranslation {
+  name?: string;
   headline?: string;
   phaseDescription?: string;
   additionalInfo?: string;

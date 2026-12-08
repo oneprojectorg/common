@@ -3,6 +3,8 @@
 import dynamic from 'next/dynamic';
 import { type ReactNode, Suspense, useState } from 'react';
 
+import { useDecisionTranslation } from '../DecisionTranslationContext';
+import { ProposalHtmlContent } from '../ProposalHtmlContent';
 import { type AboutBody, ReadOnlyAbout } from './ProcessAdminAboutView';
 import { hasViewableOverviewBody } from './hasViewableOverviewBody';
 import type { ProcessAdminStatus } from './processAdminStatus';
@@ -42,6 +44,22 @@ export function ProcessAdminAboutSection({
   const isSlotCurrent = body === loadedBody;
   const storedBody = hasViewableOverviewBody(body) ? body : undefined;
   const shownSlot = isSlotCurrent ? aboutSlot : null;
+  const translation = useDecisionTranslation();
+
+  if (!canManage) {
+    const translatedBody = translation?.overviewBody ? (
+      <ProposalHtmlContent html={translation.overviewBody} />
+    ) : null;
+    const readSlot = translatedBody ?? shownSlot;
+    const readDescription = translation?.description ?? description;
+    return readSlot || storedBody || readDescription ? (
+      <ReadOnlyAbout
+        body={storedBody}
+        description={readDescription}
+        aboutSlot={readSlot}
+      />
+    ) : null;
+  }
 
   const readOnly = (
     <ReadOnlyAbout
@@ -50,10 +68,6 @@ export function ProcessAdminAboutSection({
       aboutSlot={shownSlot}
     />
   );
-
-  if (!canManage) {
-    return shownSlot || storedBody || description ? readOnly : null;
-  }
   if (status !== 'draft' && status !== 'live') {
     return readOnly;
   }

@@ -169,6 +169,17 @@ const replace = vi.hoisted(() => vi.fn());
 
 vi.mock('next/dynamic', () => import('@/testing/nextDynamic'));
 const createProposal = vi.hoisted(() => vi.fn());
+const translation = vi.hoisted(() => ({ current: null as object | null }));
+vi.mock('../DecisionTranslationContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useDecisionTranslation: () => translation.current,
+}));
+vi.mock('../DecisionTranslateLink', async () => {
+  const { createElement } = await import('react');
+  return {
+    DecisionTranslateLink: () => createElement('span', null, 'Translate link'),
+  };
+});
 vi.mock('../useCreateProposal', () => ({
   useCreateProposal: () => ({
     createProposal,
@@ -510,6 +521,7 @@ afterEach(() => {
   query.forms = {};
   query.formsError = null;
   query.formRequests = [];
+  translation.current = null;
   vi.clearAllMocks();
 });
 
@@ -2745,5 +2757,57 @@ describe('ProcessAdminOverview hero for a participant', () => {
     expect(name.closest('span')?.textContent).toBe(
       'Stewarded by East Side Collective',
     );
+  });
+});
+
+describe('ProcessAdminOverview in translation', () => {
+  const translated = {
+    name: 'Fondo Comunitario',
+    overviewDescription: 'Ideas para el lado este',
+    overviewBody: '<p>Sobre el proceso</p>',
+    phases: [{ id: 'submit', name: 'Enviar' }],
+    resources: {},
+  };
+  const seedTranslated = (isAdmin: boolean) => {
+    seed({
+      access: { admin: isAdmin, read: true },
+      phases: [phase],
+      subhead: 'Ideas for the east side',
+      description: 'About the process in English',
+    });
+    translation.current = translated;
+  };
+
+  it('shows a participant the translated title, subhead, About and phase names', () => {
+    seedTranslated(false);
+    renderOverview();
+
+    expect(screen.getByText('Translate link')).toBeTruthy();
+    expect(screen.getByText('Fondo Comunitario')).toBeTruthy();
+    expect(screen.getByText('Ideas para el lado este')).toBeTruthy();
+    expect(screen.getByText('Sobre el proceso')).toBeTruthy();
+    expect(screen.getByText('Enviar')).toBeTruthy();
+    expect(screen.queryByText('Submit')).toBeNull();
+  });
+
+  it('keeps the source name where the translation has none', () => {
+    seedTranslated(false);
+    translation.current = { ...translated, name: undefined };
+    renderOverview();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Community Fund' }),
+    ).toBeTruthy();
+  });
+
+  it('shows an admin the source text and no translate link', () => {
+    seedTranslated(true);
+    renderOverview();
+
+    expect(screen.queryByText('Translate link')).toBeNull();
+    expect(screen.queryByText('Fondo Comunitario')).toBeNull();
+    expect(screen.queryByText('Enviar')).toBeNull();
+    expect(screen.getByText('Ideas for the east side')).toBeTruthy();
+    expect(screen.getByText('Submit')).toBeTruthy();
   });
 });
