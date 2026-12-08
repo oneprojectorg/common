@@ -246,7 +246,10 @@ vi.mock('./ProcessAdminsPanel', () => ({
 }));
 vi.mock('@op/sense/Toast', () => ({ toast }));
 const posthog = vi.hoisted(() => ({ capture: vi.fn() }));
-vi.mock('posthog-js/react', () => ({ usePostHog: () => posthog }));
+vi.mock('posthog-js/react', () => ({
+  usePostHog: () => posthog,
+  useFeatureFlagEnabled: () => true,
+}));
 
 vi.mock('@/components/Resources/PinnedResourceCard', () => ({
   PinnedResourceCard: ({ resource }: { resource: { title: string } }) => (
