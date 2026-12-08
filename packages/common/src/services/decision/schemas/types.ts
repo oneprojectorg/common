@@ -64,7 +64,10 @@ export interface PhaseRules {
   };
 }
 
-type RulePatch<Section> = { [Key in keyof Section]?: Section[Key] | null };
+/** A section of a rules patch: a rule left out stays as stored and `null` removes it. */
+export type PhaseRulePatch<Section> = {
+  [Key in keyof Section]?: Section[Key] | null;
+};
 
 type ProposalRules = NonNullable<PhaseRules['proposals']>;
 
@@ -74,15 +77,17 @@ type ProposalRules = NonNullable<PhaseRules['proposals']>;
  */
 export interface PhaseRulesPatch {
   proposals?:
-    | (RulePatch<Omit<ProposalRules, 'defaults'>> & {
-        defaults?: RulePatch<NonNullable<ProposalRules['defaults']>> | null;
+    | (PhaseRulePatch<Omit<ProposalRules, 'defaults'>> & {
+        defaults?: PhaseRulePatch<
+          NonNullable<ProposalRules['defaults']>
+        > | null;
       })
     | null;
-  voting?: RulePatch<NonNullable<PhaseRules['voting']>> | null;
-  comments?: RulePatch<NonNullable<PhaseRules['comments']>> | null;
-  advancement?: RulePatch<NonNullable<PhaseRules['advancement']>> | null;
-  reviews?: RulePatch<PhaseReviewSettings> | null;
-  results?: RulePatch<NonNullable<PhaseRules['results']>> | null;
+  voting?: PhaseRulePatch<NonNullable<PhaseRules['voting']>> | null;
+  comments?: PhaseRulePatch<NonNullable<PhaseRules['comments']>> | null;
+  advancement?: PhaseRulePatch<NonNullable<PhaseRules['advancement']>> | null;
+  reviews?: PhaseRulePatch<PhaseReviewSettings> | null;
+  results?: PhaseRulePatch<NonNullable<PhaseRules['results']>> | null;
 }
 
 /** How a results phase shows what was selected: the titles alone, or the full entries. */

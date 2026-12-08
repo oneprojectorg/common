@@ -1,8 +1,12 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type { DecisionPhase, PhaseRules } from '@op/api/encoders';
-import type { ProposalTemplateSchema } from '@op/common/client';
+import type {
+  DecisionPhase,
+  PhaseRules,
+  PhaseRulesPatch,
+} from '@op/api/encoders';
+import type { PhaseRulePatch, ProposalTemplateSchema } from '@op/common/client';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
@@ -144,7 +148,7 @@ export function usePhaseDraft({
     }
     // Outside a save the render prune leaves only dirty fields, so the draft is what is sent.
     const sentDraft = draft;
-    const sentRules = edited.rules;
+    const rulesPatch = sentDraft.rules && toRulesPatch(sentDraft.rules);
     // Spent even if an edit elsewhere has since replaced them on the server.
     const spend = (current: PhaseDraft): PhaseDraft => {
       const spent = pruneDraft(
@@ -153,18 +157,16 @@ export function usePhaseDraft({
           field in sentDraft &&
           isSameValue(current[field], sentDraft[field], { exact: true }),
       );
-      if (!spent.rules || !sentDraft.rules) {
+      if (!spent.rules || !rulesPatch) {
         return spent;
       }
       // Rules edited during the save keep the field; the sent ones among them are spent too.
-      return { ...spent, rules: dropSavedRules(spent.rules, sentRules) };
+      return { ...spent, rules: dropSentRules(spent.rules, rulesPatch) };
     };
     const sentForm = 'form' in sentDraft ? edited.form : undefined;
     const data = {
       ...('window' in sentDraft && edited.window),
-      ...(sentDraft.rules && {
-        rulesPatch: toRulesPatch(sentDraft.rules, edited.rules),
-      }),
+      ...(rulesPatch && { rulesPatch }),
       ...('rubric' in sentDraft && toPhaseRubricInput(edited.rubric)),
       // Without an id the server creates the phase's form row; with one it edits that row.
       ...(sentForm && {
@@ -317,7 +319,14 @@ function dropSavedRules(patch: PhaseRules, saved: PhaseRules): PhaseRules {
     voting: dropSavedKeys(patch.voting, saved.voting),
     comments: dropSavedKeys(patch.comments, saved.comments),
     advancement: dropSavedKeys(patch.advancement, saved.advancement),
-    reviews: dropSavedKeys(patch.reviews, saved.reviews),
+    // Policy and scope pick one review allocation together, so one is never paired with a saved value of the other.
+    reviews: dropSavedKeys(
+      patch.reviews,
+      saved.reviews,
+      (key) =>
+        (key === 'policy' || key === 'scope') &&
+        isReviewAllocationEdited(patch.reviews, saved.reviews),
+    ),
     results: dropSavedKeys(patch.results, saved.results),
   };
   const isUnchanged =
@@ -330,10 +339,22 @@ function dropSavedRules(patch: PhaseRules, saved: PhaseRules): PhaseRules {
   return isUnchanged ? patch : next;
 }
 
+function isReviewAllocationEdited(
+  patch: PhaseRules['reviews'],
+  saved: PhaseRules['reviews'],
+): boolean {
+  return (
+    !!patch &&
+    (('policy' in patch && !isSameValue(patch.policy, saved?.policy)) ||
+      ('scope' in patch && !isSameValue(patch.scope, saved?.scope)))
+  );
+}
+
 /** Returns the same section when nothing drops. */
 function dropSavedKeys<Section extends object>(
   patch: Section | undefined,
   saved: Section | undefined,
+  isKept: (key: string) => boolean = () => false,
 ): Section | undefined {
   if (!patch) {
     return patch;
@@ -341,13 +362,57 @@ function dropSavedKeys<Section extends object>(
   const kept = { ...patch };
   let isChanged = false;
   for (const [key, value] of Object.entries(kept)) {
-    if (isSameValue(value, isRecord(saved) ? saved[key] : undefined)) {
+    if (
+      !isKept(key) &&
+      isSameValue(value, isRecord(saved) ? saved[key] : undefined)
+    ) {
       Reflect.deleteProperty(kept, key);
       isChanged = true;
     }
   }
   if (!isChanged) {
     return patch;
+  }
+  return Object.keys(kept).length > 0 ? kept : undefined;
+}
+
+/** Drops each edited rule a save sent with the same value, removals included; a rule it did not send stays. */
+function dropSentRules(rules: PhaseRules, sent: PhaseRulesPatch): PhaseRules {
+  const { defaults, ...proposals }: NonNullable<PhaseRules['proposals']> =
+    rules.proposals ?? {};
+  const keptProposals = dropSentKeys(proposals, sent.proposals);
+  const keptDefaults = dropSentKeys(defaults, sent.proposals?.defaults);
+  return {
+    proposals:
+      keptProposals || keptDefaults
+        ? { ...keptProposals, ...(keptDefaults && { defaults: keptDefaults }) }
+        : undefined,
+    voting: dropSentKeys(rules.voting, sent.voting),
+    comments: dropSentKeys(rules.comments, sent.comments),
+    advancement: dropSentKeys(rules.advancement, sent.advancement),
+    reviews: dropSentKeys(rules.reviews, sent.reviews),
+    results: dropSentKeys(rules.results, sent.results),
+  };
+}
+
+function dropSentKeys<Section extends object>(
+  section: Section | undefined,
+  sent: PhaseRulePatch<Section> | null | undefined,
+): Section | undefined {
+  if (!section || !sent) {
+    return section;
+  }
+  const kept = { ...section };
+  for (const key in section) {
+    const sentValue = Object.hasOwn(sent, key) ? sent[key] : undefined;
+    const wasSent =
+      sentValue === null
+        ? section[key] === undefined
+        : sentValue !== undefined &&
+          isSameValue(section[key], sentValue, { exact: true });
+    if (wasSent) {
+      Reflect.deleteProperty(kept, key);
+    }
   }
   return Object.keys(kept).length > 0 ? kept : undefined;
 }

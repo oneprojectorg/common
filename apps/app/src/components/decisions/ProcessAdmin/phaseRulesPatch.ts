@@ -1,25 +1,13 @@
 import type { PhaseRules, PhaseRulesPatch } from '@op/api/encoders';
-
-type RulePatch<Section> = { [Key in keyof Section]?: Section[Key] | null };
+import type { PhaseRulePatch } from '@op/common/client';
 
 /**
- * The draft's rule edits as the server's patch. A rule the draft set to `undefined` goes out as `null`, which
- * removes it; a section the draft left `undefined` is untouched and stays out. Review policy and scope go
- * together, so a stale saved value of one is never paired with the other admin's.
+ * The draft's rule edits as the server's patch: a rule set to `undefined` goes out as `null`, which removes it.
+ * A section the draft left `undefined` is untouched and stays out.
  */
-export function toRulesPatch(
-  draft: PhaseRules,
-  edited: PhaseRules,
-): PhaseRulesPatch {
+export function toRulesPatch(draft: PhaseRules): PhaseRulesPatch {
   const { defaults, ...proposals }: NonNullable<PhaseRules['proposals']> =
     draft.proposals ?? {};
-  const reviews = draft.reviews && {
-    ...draft.reviews,
-    ...(('policy' in draft.reviews || 'scope' in draft.reviews) && {
-      policy: edited.reviews?.policy,
-      scope: edited.reviews?.scope,
-    }),
-  };
 
   return {
     proposals: draft.proposals && {
@@ -29,15 +17,15 @@ export function toRulesPatch(
     voting: draft.voting && toRulePatch(draft.voting),
     comments: draft.comments && toRulePatch(draft.comments),
     advancement: draft.advancement && toRulePatch(draft.advancement),
-    reviews: reviews && toRulePatch(reviews),
+    reviews: draft.reviews && toRulePatch(draft.reviews),
     results: draft.results && toRulePatch(draft.results),
   };
 }
 
 function toRulePatch<Section extends object>(
   section: Section,
-): RulePatch<Section> {
-  const patch: RulePatch<Section> = { ...section };
+): PhaseRulePatch<Section> {
+  const patch: PhaseRulePatch<Section> = { ...section };
   for (const key in section) {
     if (Object.hasOwn(section, key) && section[key] === undefined) {
       patch[key] = null;

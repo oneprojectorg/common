@@ -222,6 +222,75 @@ describe('usePhaseDraft', () => {
     });
   });
 
+  it('keeps a rule edited during a save that the save did not send', async () => {
+    const saved: DecisionPhase = {
+      ...review,
+      rules: { reviews: { submit: true, allowRevisions: true } },
+    };
+    const { result, rerender } = renderDraft(saved);
+
+    act(() => result.current.editRules({ reviews: { openReviews: true } }));
+    act(() => result.current.save());
+    const changedElsewhere: DecisionPhase = {
+      ...saved,
+      rules: { reviews: { submit: true, allowRevisions: false } },
+    };
+    rerender({ phase: changedElsewhere, canEdit: true });
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    await act(async () => mutation.calls[0]?.succeed());
+    rerender({
+      phase: {
+        ...saved,
+        rules: {
+          reviews: { submit: true, allowRevisions: false, openReviews: true },
+        },
+      },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.reviews?.allowRevisions).toBe(true);
+    expect(result.current.isDirty).toBe(true);
+  });
+
+  it('keeps a picked review allocation whole when a refresh changes the saved one', () => {
+    const saved: DecisionPhase = {
+      ...review,
+      rules: {
+        reviews: { submit: true, policy: 'full_coverage', scope: 'all' },
+      },
+    };
+    const { result, rerender } = renderDraft(saved);
+
+    act(() =>
+      result.current.editRules({
+        reviews: { policy: 'single_reviewer', scope: 'all' },
+      }),
+    );
+    rerender({
+      phase: {
+        ...saved,
+        rules: {
+          reviews: {
+            submit: true,
+            policy: 'full_coverage',
+            scope: 'by_category',
+          },
+        },
+      },
+      canEdit: true,
+    });
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rulesPatch: { reviews: { policy: 'single_reviewer', scope: 'all' } },
+        },
+      },
+    ]);
+  });
+
   it('sends only the rules when only the rules changed', () => {
     const { result } = renderDraft();
 
