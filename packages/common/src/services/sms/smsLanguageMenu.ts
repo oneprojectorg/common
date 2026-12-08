@@ -24,6 +24,12 @@ const formatOption = (option: SmsLanguageOption): string =>
 const MENU_HEADER: Record<SmsCopyLocale, string> = {
   en: 'Choose your language. Reply with a number:',
   es: 'Elige tu idioma. Responde con un numero:',
+  fr: 'Choisissez votre langue. Répondez avec un numéro :',
+  pt: 'Escolha seu idioma. Responda com um número:',
+  ar: 'اختر لغتك. أرسل رقمًا:',
+  bn: 'আপনার ভাষা বেছে নিন। একটি নম্বর দিয়ে উত্তর দিন:',
+  so: 'Dooro luqaddaada. Ku jawaab lambar:',
+  hu: 'Válasszon nyelvet. Válaszoljon egy számmal:',
 };
 
 export const formatSmsLanguageMenu = (locale: SupportedLocale): string =>

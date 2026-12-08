@@ -7,7 +7,6 @@ import type {
 } from '../decision/sms/prepareSmsCommand';
 import type { SmsBallotSummary } from '../decision/sms/smsBallot';
 import type { SmsBallotPage } from '../decision/sms/smsBallotBrowse';
-import { toSmsCopyLocale } from '../sms/smsCopyLocale';
 import type { SupportedLocale } from './locales';
 import { runTranslateBatch } from './runTranslateBatch';
 
@@ -22,11 +21,11 @@ export async function translateSmsTexts({
     entries.map((entry) => [entry.contentKey, entry.text]),
   );
   const translatable = entries.filter((entry) => entry.text.trim() !== '');
-  if (toSmsCopyLocale(locale) !== 'es' || translatable.length === 0) {
+  if (locale === 'en' || translatable.length === 0) {
     return texts;
   }
   try {
-    const results = await runTranslateBatch(translatable, 'es');
+    const results = await runTranslateBatch(translatable, locale);
     for (const result of results) {
       texts[result.contentKey] = result.translatedText;
     }

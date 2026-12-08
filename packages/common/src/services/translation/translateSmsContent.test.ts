@@ -2,7 +2,7 @@ import { TestTranslationDataManager } from '@op/common/testing';
 import { mockTranslateText } from '@op/common/testing/mocks/deepl';
 import { db, inArray } from '@op/db/client';
 import { contentTranslations } from '@op/db/schema';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   translateSmsAttestation,
@@ -39,16 +39,38 @@ describe('translateSmsTexts', () => {
     expect(mockTranslateText).not.toHaveBeenCalled();
   });
 
-  it('given a locale SMS copy does not offer, then the source texts come back untranslated', async ({
+  it('given an Arabic reader, then the entries translate and land in the cache under the Arabic locale', async ({
     task,
+    onTestFinished,
   }) => {
     const key = `sms-test:${task.id}:ar`;
+    cleanupKeys(onTestFinished, [key]);
     const texts = await translateSmsTexts({
       entries: [{ contentKey: key, text: 'Crosswalk lighting' }],
       locale: 'ar',
     });
+    expect(texts).toEqual({ [key]: '[ES] Crosswalk lighting' });
+    const rows = await db
+      .select()
+      .from(contentTranslations)
+      .where(inArray(contentTranslations.contentKey, [key]));
+    expect(rows).toMatchObject([{ targetLocale: 'AR' }]);
+  });
+
+  it('given a Somali reader and no OpenL key, then the source texts come back', async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('OPENL_RAPIDAPI_KEY', '');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const key = `sms-test:${task.id}:so`;
+    const texts = await translateSmsTexts({
+      entries: [{ contentKey: key, text: 'Crosswalk lighting' }],
+      locale: 'so',
+    });
     expect(texts).toEqual({ [key]: 'Crosswalk lighting' });
-    expect(mockTranslateText).not.toHaveBeenCalled();
   });
 
   it('given a Spanish reader, then the entries translate through the provider and land in the cache', async ({

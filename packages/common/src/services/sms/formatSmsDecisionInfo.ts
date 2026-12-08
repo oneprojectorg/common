@@ -34,6 +34,58 @@ const COPY: Record<
     hint: (slug) =>
       `Envia VOTE ${slug} para registrarte, o PROPOSALS ${slug} para explorar.`,
   },
+  fr: {
+    noPhase: 'aucune phase ouverte,',
+    phase: (name) => `phase ${name},`,
+    votingOpen: 'vote ouvert,',
+    votingClosed: 'vote fermé,',
+    proposals: (count) => `${count} proposition${count <= 1 ? '' : 's'}.`,
+    hint: (slug) =>
+      `Envoyez VOTE ${slug} pour vous inscrire, ou PROPOSALS ${slug} pour parcourir.`,
+  },
+  pt: {
+    noPhase: 'nenhuma fase aberta,',
+    phase: (name) => `fase ${name},`,
+    votingOpen: 'votação aberta,',
+    votingClosed: 'votação encerrada,',
+    proposals: (count) => `${count} proposta${count === 1 ? '' : 's'}.`,
+    hint: (slug) =>
+      `Envie VOTE ${slug} para se inscrever, ou PROPOSALS ${slug} para ver as propostas.`,
+  },
+  ar: {
+    noPhase: 'لا توجد مرحلة مفتوحة،',
+    phase: (name) => `مرحلة ${name}،`,
+    votingOpen: 'التصويت مفتوح،',
+    votingClosed: 'التصويت مغلق،',
+    proposals: (count) => `عدد المقترحات: ${count}.`,
+    hint: (slug) => `أرسل VOTE ${slug} للتسجيل، أو PROPOSALS ${slug} للتصفح.`,
+  },
+  bn: {
+    noPhase: 'কোনো পর্ব খোলা নেই,',
+    phase: (name) => `${name} পর্ব,`,
+    votingOpen: 'ভোট চলছে,',
+    votingClosed: 'ভোট বন্ধ,',
+    proposals: (count) => `${count}টি প্রস্তাব।`,
+    hint: (slug) =>
+      `নিবন্ধন করতে VOTE ${slug} পাঠান, অথবা দেখতে PROPOSALS ${slug} পাঠান।`,
+  },
+  so: {
+    noPhase: 'ma jiro weji furan,',
+    phase: (name) => `wejiga ${name},`,
+    votingOpen: 'codbixintu way furan tahay,',
+    votingClosed: 'codbixintu way xiran tahay,',
+    proposals: (count) => `${count} soo jeedin.`,
+    hint: (slug) =>
+      `U dir VOTE ${slug} si aad isu diiwaan geliso, ama PROPOSALS ${slug} si aad u eegto.`,
+  },
+  hu: {
+    noPhase: 'nincs nyitott szakasz,',
+    phase: (name) => `${name} szakasz,`,
+    votingOpen: 'szavazás nyitva,',
+    votingClosed: 'szavazás lezárva,',
+    proposals: (count) => `${count} javaslat.`,
+    hint: (slug) => `Regisztráció: VOTE ${slug}. Böngészés: PROPOSALS ${slug}.`,
+  },
 };
 
 const NOT_FOUND: Record<
@@ -50,6 +102,37 @@ const NOT_FOUND: Record<
       'No se encontro ninguna decision. Envia SHOW para ver tus decisiones.',
     named: (slug) =>
       `No se encontro ninguna decision llamada "${slug}". Envia SHOW para ver tus decisiones.`,
+  },
+  fr: {
+    plain: 'Aucune décision trouvée. Envoyez SHOW pour voir vos décisions.',
+    named: (slug) =>
+      `Aucune décision nommée "${slug}" trouvée. Envoyez SHOW pour voir vos décisions.`,
+  },
+  pt: {
+    plain: 'Nenhuma decisão encontrada. Envie SHOW para ver suas decisões.',
+    named: (slug) =>
+      `Nenhuma decisão chamada "${slug}" foi encontrada. Envie SHOW para ver suas decisões.`,
+  },
+  ar: {
+    plain: 'لم يتم العثور على أي قرار. أرسل SHOW لرؤية قراراتك.',
+    named: (slug) =>
+      `لم يتم العثور على قرار باسم "${slug}". أرسل SHOW لرؤية قراراتك.`,
+  },
+  bn: {
+    plain: 'কোনো সিদ্ধান্ত পাওয়া যায়নি। আপনার সিদ্ধান্তগুলো দেখতে SHOW পাঠান।',
+    named: (slug) =>
+      `"${slug}" নামে কোনো সিদ্ধান্ত পাওয়া যায়নি। আপনার সিদ্ধান্তগুলো দেখতে SHOW পাঠান।`,
+  },
+  so: {
+    plain: "Go'aan lama helin. U dir SHOW si aad u aragto go'aannadaada.",
+    named: (slug) =>
+      `Go'aan la yiraahdo "${slug}" lama helin. U dir SHOW si aad u aragto go'aannadaada.`,
+  },
+  hu: {
+    plain:
+      'Nem található döntés. Küldje a SHOW szót a döntései megtekintéséhez.',
+    named: (slug) =>
+      `Nem található "${slug}" nevű döntés. Küldje a SHOW szót a döntései megtekintéséhez.`,
   },
 };
 
