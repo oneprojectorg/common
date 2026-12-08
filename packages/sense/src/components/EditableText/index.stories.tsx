@@ -89,18 +89,28 @@ export const CenteredEditingWidth: Story = {
   },
   decorators: [
     (Story) => (
-      <div className="flex w-96 flex-col items-center">
-        <div className="flex w-full flex-col">
+      <div
+        data-testid="column"
+        className="flex w-96 flex-col gap-3 text-center"
+      >
+        <div className="flex w-full justify-center">
           <Story />
-          <p className="text-center">Stewarded by Someone</p>
         </div>
+        <p>Stewarded by Someone</p>
       </div>
     ),
   ],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button'));
-    await expect(canvas.getByRole('textbox')).toHaveFocus();
+    const field = canvas.getByRole('textbox');
+    await expect(field).toHaveFocus();
+    const columnWidth = canvas
+      .getByTestId('column')
+      .getBoundingClientRect().width;
+    await expect(field.getBoundingClientRect().width).toBeGreaterThan(
+      columnWidth * 0.75,
+    );
   },
 };
 
