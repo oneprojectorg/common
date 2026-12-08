@@ -190,6 +190,7 @@ describe('PaperBallotsProvider', () => {
   });
 
   it.each([
+    'not_published',
     'not_voting_phase',
     'not_enabled',
     'selection_unconfirmed',
