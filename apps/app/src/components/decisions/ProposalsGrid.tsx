@@ -270,8 +270,10 @@ const VotingProposalsList = ({
   const budget = votingConfiguration
     ? getBallotBudget(votingConfiguration)
     : undefined;
-  const enrolment = voteStatus?.enrolment ?? null;
-  const needsEnrolment = !!enrolment && enrolment.status !== 'enrolled';
+  const enrolment = voteStatus?.enrolment;
+  // Narrows: non-null only while the voter still has an enrolment step to take.
+  const pendingEnrolment =
+    enrolment && enrolment.status !== 'enrolled' ? enrolment : null;
 
   const selectedIds = selectedProposals.map(({ id }) => id);
   const remaining = budget
@@ -602,7 +604,7 @@ const VotingProposalsList = ({
               variant="default"
               className="max-md:h-10 max-md:px-3.5 max-md:text-sm"
               onClick={() =>
-                needsEnrolment
+                pendingEnrolment
                   ? setIsAttestationOpen(true)
                   : setIsVoteReviewOpen(true)
               }
@@ -632,10 +634,10 @@ const VotingProposalsList = ({
         />
       )}
 
-      {canVote && !isReadOnly && needsEnrolment && enrolment && (
+      {canVote && !isReadOnly && pendingEnrolment && (
         <VoterAttestationDialog
           instanceId={instanceId}
-          enrolment={enrolment}
+          enrolment={pendingEnrolment}
           open={isAttestationOpen}
           onOpenChange={setIsAttestationOpen}
           onEnrolled={() => {

@@ -206,13 +206,14 @@ function PhaseDetailForm({
   };
 
   // Writes `voting.enrolment` only when the statement has text, because the
-  // server refuses a blank attestation.
+  // server refuses a blank attestation. `boundary` keeps its saved value when
+  // the caller does not change it.
   const saveEnrolment = ({
     attestation,
-    boundary,
+    boundary = phase?.rules?.voting?.enrolment?.boundary ?? false,
   }: {
     attestation: string;
-    boundary: boolean;
+    boundary?: boolean;
   }) => {
     const voting = { ...phase?.rules?.voting };
     delete voting.enrolment;
@@ -542,12 +543,7 @@ function PhaseDetailForm({
                 checked={isEligibilityOn}
                 onCheckedChange={(val) => {
                   setIsEligibilityOn(val);
-                  saveEnrolment({
-                    attestation: val ? attestationDraft : '',
-                    boundary: val
-                      ? (phase.rules?.voting?.enrolment?.boundary ?? false)
-                      : false,
-                  });
+                  saveEnrolment({ attestation: val ? attestationDraft : '' });
                 }}
               />
             </ToggleRow>
@@ -562,15 +558,13 @@ function PhaseDetailForm({
                   multiline
                   rows={4}
                   value={attestationDraft}
-                  onChange={(value) => {
-                    setAttestationDraft(value);
-                    saveEnrolment({
-                      attestation: value,
-                      boundary:
-                        phase.rules?.voting?.enrolment?.boundary ?? false,
-                    });
+                  onChange={setAttestationDraft}
+                  onBlur={() => {
+                    markTouched('voterAttestation');
+                    // Saved on blur, not per keystroke: updateRules rewrites
+                    // the getInstance cache, which re-renders its subscribers.
+                    saveEnrolment({ attestation: attestationDraft });
                   }}
-                  onBlur={() => markTouched('voterAttestation')}
                   errorMessage={getErrorMessage('voterAttestation')}
                   description={t(
                     'decisions.processBuilder.voterEligibilityStatementHint',

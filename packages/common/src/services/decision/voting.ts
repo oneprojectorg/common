@@ -41,7 +41,11 @@ import {
   isRankedVoting,
   isVotingPhase,
 } from './utils/phaseSettings';
-import { isVoterEnrolled, pendingEnrolmentStep } from './voterEnrolment';
+import {
+  findVoterEnrolmentByProfile,
+  isVoterEnrolled,
+  pendingEnrolmentStep,
+} from './voterEnrolment';
 
 type BallotSelections = NonNullable<VoteData['selections']>;
 
@@ -405,8 +409,9 @@ export const submitVote = async ({
     }
 
     if (phaseConfig.enrolment) {
-      const enrolment = await db.query.decisionVoterEnrolments.findFirst({
-        where: { processInstanceId: data.processInstanceId, profileId },
+      const enrolment = await findVoterEnrolmentByProfile({
+        processInstanceId: data.processInstanceId,
+        profileId,
       });
 
       if (!isVoterEnrolled(enrolment)) {
@@ -616,11 +621,9 @@ export const getVotingStatus = async ({
         : null,
       getVoteCap({ phaseConfig, processInstance }),
       phaseConfig.enrolment && profileId
-        ? db.query.decisionVoterEnrolments.findFirst({
-            where: {
-              processInstanceId: data.processInstanceId,
-              profileId,
-            },
+        ? findVoterEnrolmentByProfile({
+            processInstanceId: data.processInstanceId,
+            profileId,
           })
         : null,
     ]);
@@ -636,6 +639,7 @@ export const getVotingStatus = async ({
                 processInstanceId: data.processInstanceId,
                 taxonomyTermId: enrolmentRow?.taxonomyTermId ?? null,
                 rule: enrolmentRule,
+                ownerProfileId: processInstance.profileId ?? null,
               }),
         }
       : null;

@@ -378,8 +378,10 @@ export {
   type ResultsDisplay,
   type ReviewsScope,
   type UiSchema,
+  type VoterAddressResolutionStatus,
   type VoterEnrolmentRule,
   type VoterEnrolmentStatus,
+  VOTER_ADDRESS_RESOLUTION_STATUSES,
 } from './services/decision/schemas/types';
 export {
   developPlaceholderSchema,

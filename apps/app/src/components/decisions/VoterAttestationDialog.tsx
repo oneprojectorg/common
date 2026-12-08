@@ -1,7 +1,10 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type { VoterEnrolmentStatus } from '@op/common/client';
+import type {
+  VoterAddressResolutionStatus,
+  VoterEnrolmentStatus,
+} from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import {
@@ -30,7 +33,7 @@ interface VoterAttestationDialogProps {
   onEnrolled: () => void;
 }
 
-type AddressResolutionMiss = 'not_found' | 'lookup_failed' | 'outside';
+type AddressResolutionMiss = Exclude<VoterAddressResolutionStatus, 'resolved'>;
 
 const ADDRESS_MISS_KEYS = {
   not_found: 'voterAttestationAddressNotFoundError',
@@ -55,7 +58,6 @@ export const VoterAttestationDialog = ({
   const [addressMiss, setAddressMiss] = useState<AddressResolutionMiss | null>(
     null,
   );
-  const [addressResolved, setAddressResolved] = useState(false);
 
   const utils = trpc.useUtils();
   const resolveAddressMutation =
@@ -63,7 +65,6 @@ export const VoterAttestationDialog = ({
       onSuccess: (result) => {
         if (result.status === 'resolved') {
           setAddressMiss(null);
-          setAddressResolved(true);
           utils.decision.getVotingStatus.invalidate({
             processInstanceId: instanceId,
           });
@@ -91,7 +92,8 @@ export const VoterAttestationDialog = ({
   });
 
   const step =
-    enrolment.status === 'awaiting_address' && !addressResolved
+    enrolment.status === 'awaiting_address' &&
+    resolveAddressMutation.data?.status !== 'resolved'
       ? 'address'
       : 'agree';
 
@@ -99,7 +101,7 @@ export const VoterAttestationDialog = ({
     if (!nextOpen) {
       setAddress('');
       setAddressMiss(null);
-      setAddressResolved(false);
+      resolveAddressMutation.reset();
     }
     onOpenChange(nextOpen);
   };

@@ -22,6 +22,17 @@ export interface VoterEnrolmentRule {
 
 export type VoterEnrolmentStep = 'awaiting_address' | 'awaiting_agree';
 
+/** Every outcome of a voter address lookup; `resolved` is the only pass. */
+export const VOTER_ADDRESS_RESOLUTION_STATUSES = [
+  'resolved',
+  'not_found',
+  'lookup_failed',
+  'outside',
+] as const;
+
+export type VoterAddressResolutionStatus =
+  (typeof VOTER_ADDRESS_RESOLUTION_STATUSES)[number];
+
 /** The phase's enrolment rule plus where the caller stands in it. */
 export interface VoterEnrolmentStatus {
   /** The attestation text the voter affirms, verbatim. */
