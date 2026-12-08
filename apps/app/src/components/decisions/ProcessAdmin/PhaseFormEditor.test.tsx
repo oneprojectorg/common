@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
 import type { CategorySettings } from '../proposalTemplate';
+import type { FieldDeleteBlock } from './AdminFieldCard';
 import { PhaseFormEditor } from './PhaseFormEditor';
 
 // dnd-kit measures layout, which jsdom has none of; a button stands in for a finished drag.
@@ -60,10 +61,10 @@ function Harness({
   initial,
   disabled = false,
   categorySettings = processCategories,
-  budgetVotingPhaseName,
+  budgetDeleteBlock,
 }: {
   initial?: ProposalTemplateSchema;
-  budgetVotingPhaseName?: string;
+  budgetDeleteBlock?: FieldDeleteBlock;
   disabled?: boolean;
   categorySettings?: CategorySettings;
 }) {
@@ -71,7 +72,7 @@ function Harness({
   return (
     <PhaseFormEditor
       form={form}
-      budgetVotingPhaseName={budgetVotingPhaseName}
+      budgetDeleteBlock={budgetDeleteBlock}
       categorySettings={categorySettings}
       disabled={disabled}
       onFormChange={(next) => {
@@ -399,7 +400,10 @@ describe('PhaseFormEditor', () => {
   it('keeps the budget, and says why, while a voting phase spends from it', async () => {
     renderEditor({
       initial: savedForm,
-      budgetVotingPhaseName: 'Put it to a vote',
+      budgetDeleteBlock: {
+        title: 'The Budget field is in use',
+        description: 'Pick another voting method first.',
+      },
     });
     const count = forms.length;
 
@@ -411,14 +415,7 @@ describe('PhaseFormEditor', () => {
       name: 'The Budget field is in use',
     });
     expect(forms.length).toBe(count);
-    expect(
-      screen.getByText(/^Voters in the/, { selector: 'p' }).textContent,
-    ).toBe(
-      'Voters in the Put it to a vote phase spend their budget against this field. Pick another voting method for that phase before deleting it.',
-    );
-    expect(dialog.querySelector('strong bdi')?.textContent).toBe(
-      'Put it to a vote',
-    );
+    expect(dialog.textContent).toContain('Pick another voting method first.');
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(document.activeElement).toBe(remove));
     expect(forms.length).toBe(count);

@@ -25,10 +25,8 @@ import { useTranslations } from '@/lib/i18n';
 import { ButtonLink } from '@/components/ButtonLink';
 
 import {
-  BUDGET_FIELD_KEY,
   type CategorySettings,
-  type ProposalTemplateSchema,
-  getFieldSchema,
+  hasBudgetField,
   hasFieldErrors,
 } from '../proposalTemplate';
 import { type RubricTemplateSchema, isRubricValid } from '../rubricTemplate';
@@ -252,6 +250,16 @@ function PhaseEditor({
     budgetVotingPhase &&
     (budgetVotingPhase.name ||
       tShared('decisions.processBuilder.untitledPhase'));
+  const budgetDeleteBlock =
+    budgetVotingPhaseName === undefined
+      ? undefined
+      : {
+          title: t('budgetFieldInUseTitle'),
+          description: t.rich('budgetFieldInUse', {
+            phase: budgetVotingPhaseName,
+            strong: boldPhaseName,
+          }),
+        };
   const isBudgetFieldMissing =
     budgetVotingPhaseName !== undefined &&
     hasBudgetField(draft.savedForm) &&
@@ -336,11 +344,7 @@ function PhaseEditor({
   } else if (isBudgetFieldMissing) {
     saveState = t.rich('phaseBudgetFieldMissing', {
       phase: budgetVotingPhaseName,
-      strong: (chunks) => (
-        <strong>
-          <bdi>{chunks}</bdi>
-        </strong>
-      ),
+      strong: boldPhaseName,
     });
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
@@ -446,7 +450,7 @@ function PhaseEditor({
               rules={draft.values.rules}
               savedRules={draft.savedRules}
               form={draft.values.form}
-              budgetVotingPhaseName={budgetVotingPhaseName}
+              budgetDeleteBlock={budgetDeleteBlock}
               categorySettings={categorySettings}
               disabled={!canEdit}
               onRulesChange={draft.editRules}
@@ -669,8 +673,10 @@ function PhaseSettingsColumn({ children }: { children: ReactNode }) {
   );
 }
 
-function hasBudgetField(form: ProposalTemplateSchema | undefined): boolean {
+function boldPhaseName(chunks: ReactNode) {
   return (
-    form !== undefined && getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined
+    <strong>
+      <bdi>{chunks}</bdi>
+    </strong>
   );
 }

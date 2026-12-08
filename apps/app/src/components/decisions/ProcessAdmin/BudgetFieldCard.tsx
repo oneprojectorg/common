@@ -10,13 +10,13 @@ import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
 import type { BudgetFieldView } from '../proposalTemplate';
 import { AdminFieldBasics } from './AdminFieldBasics';
-import { AdminFieldCard } from './AdminFieldCard';
+import { AdminFieldCard, type FieldDeleteBlock } from './AdminFieldCard';
 import { AdminFieldSettings } from './AdminFieldSettings';
 import { CurrencySelect } from './CurrencySelect';
 
 export function BudgetFieldCard({
   field,
-  votingPhaseName,
+  deleteBlock,
   errors = [],
   controls,
   isNew,
@@ -30,7 +30,7 @@ export function BudgetFieldCard({
   onRemove,
 }: {
   field: BudgetFieldView;
-  votingPhaseName?: string;
+  deleteBlock?: FieldDeleteBlock;
   errors?: TranslationKey[];
   controls: SortableItemControls;
   isNew: boolean;
@@ -64,21 +64,7 @@ export function BudgetFieldCard({
         />
       }
       onDelete={onRemove}
-      deleteBlocked={
-        votingPhaseName
-          ? {
-              title: t('decisions.processAdmin.budgetFieldInUseTitle'),
-              description: t.rich('decisions.processAdmin.budgetFieldInUse', {
-                phase: votingPhaseName,
-                strong: (chunks) => (
-                  <strong>
-                    <bdi>{chunks}</bdi>
-                  </strong>
-                ),
-              }),
-            }
-          : undefined
-      }
+      deleteBlocked={deleteBlock}
     >
       <AdminFieldBasics
         field={field}

@@ -1127,35 +1127,24 @@ describe('ProcessAdminPhasePage', () => {
       expect(hasBudgetCard()).toBe(true);
     });
 
-    it('lets the budget field go while the later vote is simple voting', () => {
-      query.phaseForm = submissionsForm;
-      query.phases = [collect, vote];
-      renderPage('a1b2c3d4');
-
-      expect(deleteBudget()).toBeNull();
-      expect(hasBudgetCard()).toBe(false);
-    });
-
-    it('lets the budget field go while only an earlier vote spends from it', () => {
-      query.phaseForm = submissionsForm;
-      query.phases = [knapsackVote, collect];
-      renderPage('a1b2c3d4');
-
-      expect(deleteBudget()).toBeNull();
-      expect(hasBudgetCard()).toBe(false);
-    });
-
-    it('lets the budget field go while the later vote spends from another field', () => {
-      query.phaseForm = submissionsForm;
-      query.phases = [
-        collect,
-        {
-          ...vote,
-          rules: {
-            voting: { submit: true, voterBudget: 10, voterCostField: 'dots' },
+    it.each([
+      ['the later vote is simple voting', () => [collect, vote]],
+      ['only an earlier vote spends from it', () => [knapsackVote, collect]],
+      [
+        'the later vote spends from another field',
+        () => [
+          collect,
+          {
+            ...vote,
+            rules: {
+              voting: { submit: true, voterBudget: 10, voterCostField: 'dots' },
+            },
           },
-        },
-      ];
+        ],
+      ],
+    ])('lets the budget field go while %s', (_, phases) => {
+      query.phaseForm = submissionsForm;
+      query.phases = phases();
       renderPage('a1b2c3d4');
 
       expect(deleteBudget()).toBeNull();

@@ -24,6 +24,7 @@ import { useTranslations } from '@/lib/i18n';
 import type { CategorySettings } from '../proposalTemplate';
 import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
+import type { FieldDeleteBlock } from './AdminFieldCard';
 import { PhaseFormEditor } from './PhaseFormEditor';
 import type { ReviewsConfig } from './PhaseOptionsCard';
 import { PhaseRubricEditor } from './PhaseRubricEditor';
@@ -39,7 +40,7 @@ export function PhaseSetupBody({
   rules,
   savedRules,
   form,
-  budgetVotingPhaseName,
+  budgetDeleteBlock,
   categorySettings,
   disabled,
   onRulesChange,
@@ -56,7 +57,7 @@ export function PhaseSetupBody({
   rules: PhaseRules;
   savedRules: PhaseRules;
   form: ProposalTemplateSchema | undefined;
-  budgetVotingPhaseName?: string;
+  budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
@@ -102,7 +103,7 @@ export function PhaseSetupBody({
           rules={rules}
           savedRules={savedRules}
           form={form}
-          budgetVotingPhaseName={budgetVotingPhaseName}
+          budgetDeleteBlock={budgetDeleteBlock}
           categorySettings={categorySettings}
           disabled={disabled}
           onRulesChange={onRulesChange}
@@ -125,7 +126,7 @@ function PhaseSetupContent({
   rules,
   savedRules,
   form,
-  budgetVotingPhaseName,
+  budgetDeleteBlock,
   categorySettings,
   disabled,
   onRulesChange,
@@ -142,7 +143,7 @@ function PhaseSetupContent({
   rules: PhaseRules;
   savedRules: PhaseRules;
   form: ProposalTemplateSchema | undefined;
-  budgetVotingPhaseName?: string;
+  budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
@@ -188,7 +189,7 @@ function PhaseSetupContent({
       return (
         <PhaseFormEditor
           form={form}
-          budgetVotingPhaseName={budgetVotingPhaseName}
+          budgetDeleteBlock={budgetDeleteBlock}
           categorySettings={categorySettings}
           disabled={disabled}
           onFormChange={onFormChange}

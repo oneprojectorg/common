@@ -33,6 +33,7 @@ import {
   getFieldOrder,
   getFieldSchema,
   getFormFields,
+  hasBudgetField,
   removeField,
   renameField,
   reorderFields,
@@ -51,6 +52,7 @@ import {
   AdminFieldDragPreview,
   AdminFieldCard,
   AdminLockedField,
+  type FieldDeleteBlock,
 } from './AdminFieldCard';
 import { AdminFieldSettings } from './AdminFieldSettings';
 import { BudgetFieldCard } from './BudgetFieldCard';
@@ -67,13 +69,13 @@ const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
 export function PhaseFormEditor({
   form = EMPTY_FORM,
-  budgetVotingPhaseName,
+  budgetDeleteBlock,
   categorySettings,
   disabled,
   onFormChange,
 }: {
   form?: ProposalTemplateSchema;
-  budgetVotingPhaseName?: string;
+  budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
   onFormChange: (form: ProposalTemplateSchema) => void;
@@ -97,7 +99,7 @@ export function PhaseFormEditor({
   );
   const fields = getFormFields(form);
   const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
-  const hasBudget = getFieldSchema(form, BUDGET_FIELD_KEY) !== undefined;
+  const hasBudget = hasBudgetField(form);
   const hasCategory = getFieldSchema(form, CATEGORY_FIELD_KEY) !== undefined;
   const takenTypes = FORM_FIELD_TYPES.filter(
     (type) => type === 'location' && hasLocation,
@@ -216,7 +218,7 @@ export function PhaseFormEditor({
                 if (field.fieldType === 'budget') {
                   return (
                     <BudgetFieldCard
-                      votingPhaseName={budgetVotingPhaseName}
+                      deleteBlock={budgetDeleteBlock}
                       field={field}
                       errors={errors}
                       controls={controls}

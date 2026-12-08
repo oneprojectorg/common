@@ -25,6 +25,8 @@ import { LuLock, LuSettings, LuTrash2 } from 'react-icons/lu';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
+export type FieldDeleteBlock = { title: string; description: ReactNode };
+
 type AdminFieldCardPlacement =
   | { controls: SortableItemControls; pinnedLabel?: never }
   | {
@@ -59,7 +61,7 @@ export function AdminFieldCard({
   /** What the Settings popover holds; no Settings button without it. */
   settings?: ReactNode;
   onDelete: () => void;
-  deleteBlocked?: { title: string; description: ReactNode };
+  deleteBlocked?: FieldDeleteBlock;
   children: ReactNode;
 } & AdminFieldCardPlacement) {
   const t = useTranslations();
