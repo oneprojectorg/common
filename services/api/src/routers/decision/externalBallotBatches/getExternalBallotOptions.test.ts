@@ -137,11 +137,6 @@ describe.concurrent('getExternalBallotOptions', () => {
       when: 'the selection into the voting phase awaits approval',
       options: { needsApproval: true },
     },
-    {
-      blocker: 'rank_limit_missing',
-      when: 'the voting phase sets no limit on the votes of a member',
-      options: { maxVotesPerMember: null },
-    },
   ] as const)(
     'names $blocker when $when',
     async ({ blocker, options }, { task, onTestFinished }) => {

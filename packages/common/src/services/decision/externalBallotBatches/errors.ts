@@ -9,8 +9,6 @@ const EXTERNAL_BALLOT_BLOCKER_MESSAGES: Record<ExternalBallotBlocker, string> =
       'This voting phase does not allow external ballots. Turn them on in the phase rules.',
     selection_unconfirmed:
       'The selection into this voting phase awaits approval. Confirm it before issuing an external ballot.',
-    rank_limit_missing:
-      'This voting phase sets no limit on the votes of a member, so the ballot has no number of ranks. Set the limit in the phase rules.',
     no_proposals: 'This ballot has no proposals to issue.',
   };
 

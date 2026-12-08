@@ -107,6 +107,7 @@ describe.concurrent('createExternalBallotBatch', () => {
     expect(first.snapshot).toEqual({
       decisionName: decisionProfile?.name,
       categoryName: null,
+      isRanked: true,
       // Five ranks are allowed, but the ballot has three proposals to rank.
       rankCount: 3,
       rankPoints: [5, 4, 3],
