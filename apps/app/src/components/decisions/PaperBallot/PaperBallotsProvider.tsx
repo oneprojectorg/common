@@ -17,6 +17,8 @@ interface PaperBallots {
   isTabSelected: boolean;
   setIsTabSelected: (isSelected: boolean) => void;
   openPrintDialog: () => void;
+  /** First sheet of the first batch printed from this page; null before a print. */
+  firstPrintedSheetNumber: number | null;
 }
 
 interface PrintFlow {
@@ -44,6 +46,9 @@ export const PaperBallotsProvider = ({
 }) => {
   const isEnabled = useFeatureFlag('paper-ballots');
   const [isTabSelected, setIsTabSelected] = useState(false);
+  const [firstPrintedSheetNumber, setFirstPrintedSheetNumber] = useState<
+    number | null
+  >(null);
   const [printFlow, setPrintFlow] = useState<PrintFlow>({
     id: 0,
     isDialogOpen: false,
@@ -67,12 +72,14 @@ export const PaperBallotsProvider = ({
       isTabSelected,
       setIsTabSelected: handleTabSelectedChange,
       openPrintDialog,
+      firstPrintedSheetNumber,
     }),
     [
       processInstanceId,
       isTabSelected,
       handleTabSelectedChange,
       openPrintDialog,
+      firstPrintedSheetNumber,
     ],
   );
 
@@ -87,7 +94,12 @@ export const PaperBallotsProvider = ({
           onOpenChange={(isDialogOpen) =>
             setPrintFlow((flow) => ({ ...flow, isDialogOpen }))
           }
-          onPrinted={() => setIsTabSelected(true)}
+          onPrinted={(batch) => {
+            setFirstPrintedSheetNumber(
+              (first) => first ?? batch.firstBallotNumber,
+            );
+            setIsTabSelected(true);
+          }}
         />
       ) : null}
     </PaperBallotsContext>

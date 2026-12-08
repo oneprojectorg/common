@@ -57,6 +57,10 @@ const getPaperBallotMessages = (
   }));
 
   messagesByLocale.set(locale, loading);
+  // A load that failed is not kept, so the next print asks for the file again.
+  loading.catch(() => {
+    messagesByLocale.delete(locale);
+  });
 
   return loading;
 };
