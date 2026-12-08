@@ -185,13 +185,16 @@ const asProposalTemplate = (schema: unknown): ProposalTemplateSchema => {
 };
 
 /** The instance's own proposal template, else its process's. */
-export async function resolveInstanceTemplate({
-  instanceData,
-  processId,
-}: {
-  instanceData: unknown;
-  processId: string | null;
-}): Promise<ProposalTemplateSchema | null> {
+export async function resolveInstanceTemplate(
+  {
+    instanceData,
+    processId,
+  }: {
+    instanceData: unknown;
+    processId: string | null;
+  },
+  client: DbClient = db,
+): Promise<ProposalTemplateSchema | null> {
   const fromInstance = readProposalTemplate(instanceData);
 
   if (fromInstance) {
@@ -202,7 +205,7 @@ export async function resolveInstanceTemplate({
     return null;
   }
 
-  const process = await db.query.decisionProcesses.findFirst({
+  const process = await client.query.decisionProcesses.findFirst({
     where: { id: processId },
     columns: { processSchema: true },
   });

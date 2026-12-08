@@ -5,7 +5,7 @@ import { getVoterBudgetUnit } from './fieldUnit';
 import {
   type ProposalTemplateInstance,
   getFormSchemaTemplates,
-  resolveProposalTemplate,
+  resolveInstanceTemplate,
 } from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import { assertInstancePhase } from './utils/instance';
@@ -43,11 +43,7 @@ export async function resolveVoterBudgetUnit({
     return fromPhases;
   }
 
-  const instanceTemplate = await resolveProposalTemplate(
-    instance.instanceData,
-    instance.processId,
-    null,
-  );
+  const instanceTemplate = await resolveInstanceTemplate(instance, db);
 
   return getVoterBudgetUnit({ templates: [instanceTemplate], voterCostField });
 }
