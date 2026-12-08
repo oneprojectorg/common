@@ -2,7 +2,7 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
-import { useRelativeTime } from '@op/hooks';
+import { useInfiniteScroll, useRelativeTime } from '@op/hooks';
 import {
   Alert,
   AlertAction,
@@ -205,6 +205,10 @@ function PhaseInviteeListSuspense({
       phaseId,
       isDraft || listedFilter === 'all' ? undefined : listedFilter,
     );
+  const { ref: scrollTriggerRef, shouldShowTrigger } = useInfiniteScroll(
+    pagination.fetchNextPage,
+    pagination,
+  );
   const [dialog, setDialog] = useState<'invite' | 'copy' | null>(null);
   const isEmpty = counts.total === 0;
   const draftSuffix = isDraft ? 'Draft' : '';
@@ -314,19 +318,14 @@ function PhaseInviteeListSuspense({
                 ))}
               </ul>
             )}
-            {pagination.hasNextPage ? (
-              <div className="flex justify-center border-t p-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={FOCUSABLE_DISABLED_CLASS}
-                  disabled={pagination.isFetchingNextPage}
-                  // Not natively disabled: focus stays here while the page loads.
-                  focusableWhenDisabled
-                  onClick={pagination.fetchNextPage}
-                >
-                  {t('inviteesLoadMore')}
-                </Button>
+            {shouldShowTrigger ? (
+              <div ref={scrollTriggerRef} className="border-t">
+                {pagination.isFetchingNextPage ? (
+                  <div className="flex items-center gap-3 px-4 py-3">
+                    <Skeleton className="size-8 shrink-0 rounded-full" />
+                    <Skeleton className="h-8 w-full" />
+                  </div>
+                ) : null}
                 <span aria-live="polite" className="sr-only">
                   {pagination.isFetchingNextPage
                     ? t('inviteesLoadingMore')

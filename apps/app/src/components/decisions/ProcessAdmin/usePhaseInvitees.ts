@@ -5,7 +5,7 @@ import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
 import { nextCursor } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -72,6 +72,9 @@ export function usePhaseInvitees(phaseId: string, status?: InviteeStatus) {
     () => data.pages.flatMap((page) => page.items),
     [data.pages],
   );
+  const { fetchNextPage: fetchNext } = query;
+  // Stable, so the scroll trigger does not ask again on every render.
+  const fetchNextPage = useCallback(() => void fetchNext(), [fetchNext]);
   // Where a new person lands in a paged list is not known here, so both are read again.
   const refresh = () =>
     Promise.all([
@@ -97,7 +100,7 @@ export function usePhaseInvitees(phaseId: string, status?: InviteeStatus) {
     people,
     counts: counts ?? EMPTY_COUNTS,
     pagination: {
-      fetchNextPage: () => void query.fetchNextPage(),
+      fetchNextPage,
       hasNextPage: query.hasNextPage,
       isFetchingNextPage: query.isFetchingNextPage,
     },

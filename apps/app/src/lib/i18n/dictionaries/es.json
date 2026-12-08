@@ -2316,7 +2316,6 @@
       "resendInviteError": "No se envió la invitación. Inténtalo de nuevo.",
       "inviteeRemovedStatus": "<bdi>{name}</bdi> se quitó de la lista.",
       "inviteesLoadError": "No se cargó esta lista. Recarga la página para volver a intentarlo.",
-      "inviteesLoadMore": "Mostrar más personas",
       "inviteesLoadingMore": "Cargando más personas…",
       "inviteeStatus": {
         "invited": "Invitada",

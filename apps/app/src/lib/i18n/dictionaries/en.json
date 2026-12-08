@@ -2316,7 +2316,6 @@
       "resendInviteError": "The invite was not sent. Try again.",
       "inviteeRemovedStatus": "<bdi>{name}</bdi> was removed from the list.",
       "inviteesLoadError": "This list did not load. Reload the page to try again.",
-      "inviteesLoadMore": "Show more people",
       "inviteesLoadingMore": "Loading more people…",
       "inviteeStatus": {
         "invited": "Invited",

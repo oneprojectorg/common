@@ -617,6 +617,31 @@ const renderPage = (phaseSlug: string) => render(page(phaseSlug));
 // A new form field scrolls itself into view, which jsdom has no layout for.
 Element.prototype.scrollIntoView = () => {};
 
+// jsdom has no layout, so a test says when the end of the list comes into view.
+type ReportIntersection = (entries: { isIntersecting: boolean }[]) => void;
+const scrollObservers = new Set<ReportIntersection>();
+vi.stubGlobal(
+  'IntersectionObserver',
+  class {
+    constructor(private report: ReportIntersection) {}
+    observe() {
+      scrollObservers.add(this.report);
+    }
+    disconnect() {
+      scrollObservers.delete(this.report);
+    }
+  },
+);
+const reportListEnd = (isIntersecting: boolean) =>
+  act(() => {
+    for (const report of [...scrollObservers]) {
+      report([{ isIntersecting }]);
+    }
+  });
+/** The end stays in view, so every page is read. */
+const scrollToListEnd = () => reportListEnd(true);
+const scrollAwayFromListEnd = () => reportListEnd(false);
+
 afterEach(() => {
   cleanup();
   usePhaseDraftStore.setState({ drafts: {}, sent: {} });
@@ -3197,7 +3222,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
   });
 
-  it('loads the next page on request and counts everyone before it has', () => {
+  it('loads the next page at the end of the list and counts everyone before it has', () => {
     seedInvitees('row-vote');
     query.pageSize = 2;
     query.status = 'published';
@@ -3211,12 +3236,9 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getByRole('button', { name: 'All 3' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Invited 1' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show more people' }));
+    scrollToListEnd();
 
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
-    expect(
-      screen.queryByRole('button', { name: 'Show more people' }),
-    ).toBeNull();
   });
 
   it('pages each status on its own', () => {
@@ -3227,15 +3249,13 @@ describe('ProcessAdminPhasePage people tab', () => {
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
-    fireEvent.click(screen.getByRole('button', { name: 'Show more people' }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    scrollToListEnd();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    scrollAwayFromListEnd();
 
     fireEvent.click(screen.getByRole('button', { name: 'Joined 2' }));
 
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
-    expect(
-      screen.getByRole('button', { name: 'Show more people' }),
-    ).toBeTruthy();
   });
 
   it('removes someone from a loaded page and counts one fewer', async () => {
@@ -3246,7 +3266,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
-    fireEvent.click(screen.getByRole('button', { name: 'Show more people' }));
+    scrollToListEnd();
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Actions for grace@example.org' }),
@@ -3270,9 +3290,6 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(screen.queryByText('No voters added yet')).toBeNull();
     expect(screen.queryByText('No one here yet')).toBeNull();
-    expect(
-      screen.getByRole('button', { name: 'Show more people' }),
-    ).toBeTruthy();
   });
 
   it('has no filters on a draft, and none without people', () => {
