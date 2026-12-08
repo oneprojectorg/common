@@ -9,6 +9,7 @@ import { BallotSheets } from './BallotSheets';
 const content: BallotSheetContent = {
   decisionName: 'Our Voice, Our Choice',
   categoryName: 'District 5',
+  isRanked: true,
   rankCount: 2,
   rankPoints: [2, 1],
   budget: '$1,000,000',

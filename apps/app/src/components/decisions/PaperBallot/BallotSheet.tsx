@@ -28,6 +28,9 @@ export interface BallotSheetContent {
   decisionName: string;
   /** Printed as the large title. Null prints the decision name there. */
   categoryName: string | null;
+  /** False prints one circle for each proposal in place of the rank columns. */
+  isRanked: boolean;
+  /** The most proposals one voter marks. A ranked sheet has this many rank columns. */
   rankCount: number;
   /** Points for each rank, first rank first. Null omits the points sentence. */
   rankPoints: number[] | null;
@@ -59,9 +62,14 @@ export const BallotSheet = ({
 }: BallotSheetProps) => {
   const t = useTranslations('paperBallot');
   const locale = useLocale();
-  const { decisionName, categoryName, rankCount, proposals } = content;
-  const ranks = Array.from({ length: rankCount }, (_, index) => index + 1);
-  const rowStyle = getRowStyle(rankCount);
+  const { decisionName, categoryName, isRanked, rankCount, proposals } =
+    content;
+  // A sheet without ranks has one column of circles.
+  const ranks = Array.from(
+    { length: isRanked ? rankCount : 1 },
+    (_, index) => index + 1,
+  );
+  const rowStyle = getRowStyle(ranks.length);
 
   return (
     <PrintPage
@@ -121,8 +129,14 @@ export const BallotSheet = ({
           </p>
         </div>
         <ul className="ballot-sheet-rules">
-          <li>{t('rankInstruction', { count: rankCount })}</li>
-          <li>{t('circleRule', { count: rankCount })}</li>
+          <li>
+            {t(isRanked ? 'rankInstruction' : 'markInstruction', {
+              count: rankCount,
+            })}
+          </li>
+          <li>
+            {t(isRanked ? 'circleRule' : 'markRule', { count: rankCount })}
+          </li>
         </ul>
         <BallotSheetScoring content={content} />
       </section>
@@ -137,7 +151,7 @@ export const BallotSheet = ({
             </th>
             {ranks.map((rank) => (
               <th key={rank} className="ballot-sheet-rank">
-                {t('rankOrdinal', { rank })}
+                {isRanked ? t('rankOrdinal', { rank }) : t('markColumnHeading')}
               </th>
             ))}
           </tr>
@@ -213,9 +227,10 @@ export const BallotSheet = ({
 const BallotSheetScoring = ({ content }: { content: BallotSheetContent }) => {
   const t = useTranslations('paperBallot');
   const locale = useLocale();
-  const { categoryName, rankCount, rankPoints, budget } = content;
+  const { categoryName, isRanked, rankCount, rankPoints, budget } = content;
 
-  if (rankPoints === null && budget === null) {
+  // Both sentences are about points, which a sheet without ranks does not give.
+  if (!isRanked || (rankPoints === null && budget === null)) {
     return null;
   }
 

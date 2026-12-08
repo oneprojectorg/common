@@ -25,6 +25,7 @@ const REFERENCE_PROPOSALS: [string, string][] = [
 const referenceContent: BallotSheetContent = {
   decisionName: 'Our Voice, Our Choice',
   categoryName: 'District 5',
+  isRanked: true,
   rankCount: 5,
   rankPoints: [5, 4, 3, 2, 1],
   budget: '$1,000,000',
@@ -192,6 +193,30 @@ describe('BallotSheet', () => {
       content: { ...referenceContent, rankPoints: null, budget: null },
     });
 
+    expect(container.querySelector('.ballot-sheet-scoring')).toBeNull();
+  });
+
+  it('prints one circle for each proposal when the ballot has no ranks', () => {
+    const { container } = renderSheet({
+      content: { ...referenceContent, isRanked: false, rankPoints: null },
+    });
+    const rows = within(screen.getAllByRole('rowgroup')[1]!).getAllByRole(
+      'row',
+    );
+
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual([
+      'Choose up to 5 proposals. Fill the circle in the row of each one you choose.',
+      'One circle per row. You do not have to choose 5. Use a dark pen.',
+    ]);
+    expect(
+      screen.getAllByRole('columnheader').map((cell) => cell.textContent),
+    ).toEqual(['#', 'Proposal', 'Cost', 'Vote']);
+    expect(
+      rows.map((row) => row.querySelectorAll('.ballot-sheet-circle').length),
+    ).toEqual(Array.from({ length: 12 }, () => 1));
+    // The budget sentence is about points, which this ballot does not give.
     expect(container.querySelector('.ballot-sheet-scoring')).toBeNull();
   });
 
