@@ -332,7 +332,6 @@ export interface VotingStatusResult {
     schemaType: string;
     isReadOnly: boolean;
   };
-  /** Null when the phase has no enrolment step. */
   enrolment: VoterEnrolmentStatus | null;
 }
 
@@ -592,7 +591,6 @@ export const getVotingStatus = async ({
     const { votingConfig } = schemaResult;
 
     // Check if user has voted
-    // The ballot, the cap and the enrolment row don't depend on each other.
     const [voteSubmission, cap, enrolmentRow] = await Promise.all([
       profileId
         ? db.query.decisionsVoteSubmissions.findFirst({

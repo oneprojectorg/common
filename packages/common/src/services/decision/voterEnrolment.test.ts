@@ -449,7 +449,6 @@ describe.concurrent('which pending registration a reply belongs to', () => {
     if (!newerProfileId) {
       throw new Error('Instance has no profile');
     }
-    // The voter holds access to both decisions, like a real cross-decision voter.
     await testData.grantProfileAccess(
       newerProfileId,
       authUserId,

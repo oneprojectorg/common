@@ -271,7 +271,6 @@ const VotingProposalsList = ({
     ? getBallotBudget(votingConfiguration)
     : undefined;
   const enrolment = voteStatus?.enrolment;
-  // Narrows: non-null only while the voter still has an enrolment step to take.
   const pendingEnrolment =
     enrolment && enrolment.status !== 'enrolled' ? enrolment : null;
 
@@ -560,11 +559,10 @@ const VotingProposalsList = ({
         })}
       </ProposalMasonry>
 
-      {canVote &&
-        !isReadOnly && (
-          // Room under the last card for the fixed bar, taller once it wraps.
-          <div aria-hidden className="h-16 md:h-8" />
-        )}
+      {canVote && !isReadOnly && (
+        // Room under the last card for the fixed bar, taller once it wraps.
+        <div aria-hidden className="h-16 md:h-8" />
+      )}
 
       {canVote && !isReadOnly && (
         <FooterBar

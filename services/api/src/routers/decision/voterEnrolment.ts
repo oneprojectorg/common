@@ -16,13 +16,10 @@ const enrolmentConfirmationEncoder = z.object({
 
 const addressResolutionEncoder = z.object({
   status: z.enum(VOTER_ADDRESS_RESOLUTION_STATUSES),
-  // Only a `resolved` lookup names a boundary, and only when one matched.
   boundary: z.object({ id: z.string(), name: z.string() }).nullable(),
 });
 
 export const voterEnrolmentRouter = router({
-  // Affirms the current phase's attestation. The voter's resulting state is
-  // read back through getVotingStatus.
   affirmVoterEnrolment: networkAuthenticatedProcedure({
     rateLimit: { windowSize: 10, maxRequests: 5 },
   })

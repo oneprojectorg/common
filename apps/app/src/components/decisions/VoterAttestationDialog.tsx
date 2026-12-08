@@ -25,7 +25,6 @@ import { useTranslations } from '@/lib/i18n';
 
 interface VoterAttestationDialogProps {
   instanceId: string;
-  /** The phase's enrolment rule plus the caller's step, from getVotingStatus. */
   enrolment: VoterEnrolmentStatus;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -88,7 +87,6 @@ export const VoterAttestationDialog = ({
       utils.decision.getVotingStatus.invalidate({
         processInstanceId: instanceId,
       });
-      // Through the handler, so the dialog's reset runs on close.
       handleOpenChange(false);
       onEnrolled();
     },

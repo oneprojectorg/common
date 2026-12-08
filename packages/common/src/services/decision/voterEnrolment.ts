@@ -59,8 +59,6 @@ const loadEnrolmentContext = async ({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  // The bar the SMS enrolment gate uses: a reader may register, and
-  // submitVote still asserts the vote itself.
   await assertProfileAccess({
     user: { id: authUserId },
     profileId: instance.profileId,
@@ -275,7 +273,6 @@ async function affirmEnrolment({
   return enrolled;
 }
 
-// Starts and affirms the enrolment in one step, loading the context once.
 export async function enrolVoter({
   processInstanceId,
   authUserId,
@@ -339,7 +336,6 @@ export async function pendingEnrolmentStep({
   processInstanceId: string;
   taxonomyTermId: string | null;
   rule: { boundary: boolean };
-  /** The instance's owner profile id when the caller already holds it. Omit to look it up. */
   ownerProfileId?: string;
 }): Promise<VoterEnrolmentStep> {
   if (!rule.boundary || taxonomyTermId) {

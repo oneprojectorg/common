@@ -172,8 +172,6 @@ function PhaseDetailForm({
   };
 
   const enrolmentRule = initialPhase?.rules?.voting?.enrolment;
-  // Local drafts, so an empty statement never reaches the autosave payload —
-  // the server refuses a blank attestation and would drop the whole save.
   const [attestationDraft, setAttestationDraft] = useState(
     enrolmentRule?.attestation ?? '',
   );
