@@ -131,7 +131,7 @@ function AnnouncementSlides({ onTryItOut }: { onTryItOut: () => void }) {
     >
       {/* The three views share one cell and cross-fade. Inside the stage view
           only the picture's contents move; its frame and the footer stay put. */}
-      <div className="grid min-h-0 flex-1">
+      <div className="grid min-h-0 flex-1 grid-rows-1">
         <View when={view === 'intro'} name="intro">
           <IntroSlide onContinue={() => goTo(1)} />
         </View>
@@ -205,7 +205,9 @@ function View({
       when={when}
       data-view={name}
       inert={!when}
-      className="col-start-1 row-start-1 flex min-h-0 flex-col transition-opacity duration-300 ease-out motion-reduce:transition-none"
+      // Scrolls when the screen is too short for the slide (a landscape phone,
+      // say); the slides' bottom padding keeps their text clear of the footer.
+      className="col-start-1 row-start-1 flex min-h-0 flex-col overflow-y-auto transition-opacity duration-300 ease-out motion-reduce:transition-none"
       hiddenClassName="pointer-events-none opacity-0"
     >
       {children}
