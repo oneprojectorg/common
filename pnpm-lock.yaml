@@ -1571,6 +1571,9 @@ importers:
       '@vitest/coverage-istanbul':
         specifier: 'catalog:'
         version: 5.1.2(vitest@5.1.2)
+      deepl-node:
+        specifier: ^1.24.0
+        version: 1.24.0
       typescript:
         specifier: 7.0.2
         version: 7.0.2

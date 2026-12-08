@@ -42,6 +42,14 @@ const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
   'language',
 ]);
 
+const TRANSLATED_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
+  'list',
+  'done',
+  'proposals',
+  'more',
+  'info',
+]);
+
 export interface TwilioInboundWebhookRequest {
   rawBody: string;
   signature: string | undefined;
@@ -334,6 +342,11 @@ const answerReadCommand = async ({
       ? parseProposalCodes(body) === null
       : READ_KEYWORDS.has(keyword);
   if (!readOnly) {
+    return null;
+  }
+  if (locale !== 'en' && keyword !== null && TRANSLATED_KEYWORDS.has(keyword)) {
+    // Member content needs a provider call to translate; the pipeline
+    // makes it, outside Twilio's request timeout.
     return null;
   }
   try {

@@ -357,6 +357,37 @@ describe('handleTwilioInboundWebhookRequest', () => {
     expect(inngest.send).not.toHaveBeenCalled();
   });
 
+  it('given INFO from a member whose language is Spanish, when handled, then the webhook acknowledges and leaves it to the pipeline, which translates proposal content', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550794');
+    testData.cleanupByPhoneOnFinish(phone);
+    const authUserId = await testData.createUser({ phone, confirmed: true });
+    await setUserLocale({ authUserId, locale: 'es' });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'INFO 101' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({
+      status: 200,
+      body: `<Response><Message>${smsCommandAckMessage('es')}</Message></Response>`,
+    });
+    expect(inngest.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ keyword: 'info', argument: '101' }),
+      }),
+    );
+  });
+
   it('given LIST from a confirmed number, when handled, then it acknowledges and forwards because the summary cleanup may write the draft', async ({
     task,
     onTestFinished,

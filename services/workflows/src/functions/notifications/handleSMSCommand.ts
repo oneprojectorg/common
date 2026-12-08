@@ -7,6 +7,7 @@ import {
   isServerFeatureEnabled,
   parsePhoneNumber,
   prepareSmsCommand,
+  translateSmsPrepared,
 } from '@op/common';
 import { assertNever } from '@op/core';
 import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
@@ -93,7 +94,14 @@ export const handleSMSCommand = inngest.createFunction(
       const chatLine = found
         ? { id: found.id, slug: found.slug, instanceId: found.instanceId }
         : null;
-      const prepared = accountId
+      // The reply language. A missing users row degrades to English rather
+      // than failing the whole command.
+      const locale = accountId
+        ? await getUserLocale({ authUserId: accountId }).catch(
+            () => 'en' as const,
+          )
+        : 'en';
+      const read = accountId
         ? await prepareSmsCommand({
             keyword,
             argument,
@@ -101,6 +109,9 @@ export const handleSMSCommand = inngest.createFunction(
             account: { authUserId: accountId },
             line: chatLine,
           })
+        : null;
+      const prepared = read
+        ? await translateSmsPrepared({ prepared: read, locale })
         : null;
       if (accountId) {
         // Captured inside the step to spare a boundary; the dedupe uuid keeps
@@ -116,18 +127,9 @@ export const handleSMSCommand = inngest.createFunction(
           dedupeKey: `${messageSid}:sms_command_parsed`,
         });
       }
-      // The reply language. A missing users row degrades to English rather
-      // than failing the whole command.
-      const locale = accountId
-        ? await getUserLocale({ authUserId: accountId }).catch(
-            () => 'en' as const,
-          )
-        : null;
       return {
         flagEnabled,
-        account: accountId
-          ? { authUserId: accountId, locale: locale ?? ('en' as const) }
-          : null,
+        account: accountId ? { authUserId: accountId, locale } : null,
         line: found
           ? {
               id: found.id,
