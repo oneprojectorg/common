@@ -1,13 +1,9 @@
 'use client';
 
-import { useCanLinkToProfile } from '@/hooks/useCanLinkToProfile';
-import { getPublicUrl } from '@/utils';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
-import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
 import type { ProcessInstance } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
-import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { toast } from '@op/sense/Toast';
 import { useRouter } from 'next/navigation';
 import {
@@ -21,12 +17,7 @@ import {
 import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
-import { Link } from '@/lib/i18n/routing';
 
-import { ButtonLink } from '@/components/ButtonLink';
-
-import { DecisionHero } from '../DecisionHero';
-import { DecisionHeroBanner } from '../DecisionHeroBanner';
 import { DevelopComingSoonDialog } from '../DevelopComingSoonDialog';
 import {
   OverviewPinnedResourcesSuspense,
@@ -38,16 +29,14 @@ import { AdminEmptyState } from './AdminEmptyState';
 import { DevelopPlaceholderDeleteButton } from './DevelopPlaceholderDeleteButton';
 import { ProcessAdminAbout } from './ProcessAdminAbout';
 import { ProcessAdminAddPhaseMenu } from './ProcessAdminAddPhaseMenu';
-import { ProcessAdminBanner } from './ProcessAdminBanner';
 import { ProcessAdminFrame } from './ProcessAdminFrame';
+import { ProcessAdminHero } from './ProcessAdminHero';
 import { ProcessAdminLoadError } from './ProcessAdminLoadError';
 import {
   PhaseTimelineSkeleton,
   ProcessAdminOverviewSkeleton,
 } from './ProcessAdminOverviewSkeleton';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
-import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
-import { ProcessAdminTitle } from './ProcessAdminTitle';
 import { canAddPhase } from './adminPhaseKind';
 import {
   type ProcessAdminStatus,
@@ -165,134 +154,6 @@ function ProcessAdminOverviewSuspense({
         </div>
       </main>
     </ProcessAdminFrame>
-  );
-}
-
-function ProcessAdminHero({
-  slug,
-  name,
-  instance,
-  status,
-  showBrowseProposals,
-}: {
-  slug: string;
-  name: string;
-  instance: ProcessInstance;
-  status: ProcessAdminStatus;
-  showBrowseProposals: boolean;
-}) {
-  const t = useTranslations('decisions');
-  const canLinkToProfile = useCanLinkToProfile();
-  const overview = instance.instanceData.overview;
-  const hasImage = Boolean(getPublicUrl(overview?.heroImage));
-  const steward = instance.steward;
-  const stewardSlug = canLinkToProfile ? steward?.slug : undefined;
-
-  const stewardAvatar = steward ? (
-    <ProfileAvatar
-      name={steward.name}
-      {...getAvatarImageProps(getPublicUrl(steward.avatarImage?.name))}
-      alt=""
-      size="sm"
-    />
-  ) : null;
-  // A draft's menu draws the avatar beside the name, so a new choice shows both while it saves.
-  const isStewardMenu = status === 'draft' && Boolean(steward);
-
-  const renderStewardName = (chunks: ReactNode) => {
-    const plain = stewardSlug ? (
-      <Link href={`/profile/${stewardSlug}`} className="underline">
-        <bdi>{chunks}</bdi>
-      </Link>
-    ) : (
-      <bdi>{chunks}</bdi>
-    );
-    if (!isStewardMenu || !steward) {
-      return plain;
-    }
-    const plainWithAvatar = (
-      <span className="inline-flex items-center gap-1.5">
-        {stewardAvatar}
-        {plain}
-      </span>
-    );
-    return (
-      <APIErrorBoundary fallbacks={{ default: () => plainWithAvatar }}>
-        <Suspense fallback={plainWithAvatar}>
-          <ProcessAdminStewardMenu
-            slug={slug}
-            instance={instance}
-            name={steward.name}
-            fallback={plainWithAvatar}
-          />
-        </Suspense>
-      </APIErrorBoundary>
-    );
-  };
-
-  const stewardLine = steward ? (
-    <p className="flex items-center justify-center gap-1.5">
-      {isStewardMenu ? null : stewardAvatar}
-      <span className="flex items-center gap-1">
-        {t.rich('processAdmin.stewardedBy', {
-          name: steward.name,
-          steward: renderStewardName,
-        })}
-      </span>
-    </p>
-  ) : undefined;
-  // A deleted steward profile leaves a draft with none; an admin who may choose one can do it here.
-  const chooseStewardLine =
-    status === 'draft' && !steward ? (
-      <APIErrorBoundary fallbacks={{ default: () => null }}>
-        <Suspense fallback={null}>
-          <ProcessAdminStewardMenu
-            slug={slug}
-            instance={instance}
-            name={null}
-            fallback={null}
-          />
-        </Suspense>
-      </APIErrorBoundary>
-    ) : undefined;
-
-  return (
-    <DecisionHeroBanner heroImagePath={overview?.heroImage}>
-      <ProcessAdminBanner
-        slug={slug}
-        instanceId={instance.id}
-        heroImagePath={overview?.heroImage}
-      />
-      <div className="mx-auto flex w-full max-w-160 flex-col items-center px-4 pt-16 pb-8 md:px-6 md:pb-16">
-        <DecisionHero
-          title={name}
-          titleSlot={
-            status === 'draft' ? (
-              <ProcessAdminTitle
-                slug={slug}
-                instanceId={instance.id}
-                name={name}
-                hasImage={hasImage}
-              />
-            ) : undefined
-          }
-          hasImage={hasImage}
-          showTranslateLink={false}
-          className="w-full gap-3"
-          description={stewardLine ?? chooseStewardLine}
-        >
-          {showBrowseProposals ? (
-            <ButtonLink
-              href={`/decisions/${slug}/current`}
-              variant="outline"
-              className="mt-8 self-center"
-            >
-              {t('browseProposalsAction')}
-            </ButtonLink>
-          ) : null}
-        </DecisionHero>
-      </div>
-    </DecisionHeroBanner>
   );
 }
 
