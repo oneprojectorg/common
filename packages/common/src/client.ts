@@ -375,7 +375,7 @@ export {
   RESULTS_DISPLAYS,
   phaseReviewSettingsSchema,
   type PhaseReviewSettings,
-  type PhaseRulePatch,
+  type PhaseRulesSectionPatch,
   type ResultsDisplay,
   type ReviewsScope,
   type UiSchema,

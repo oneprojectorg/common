@@ -6,7 +6,10 @@ import type {
   PhaseRules,
   PhaseRulesPatch,
 } from '@op/api/encoders';
-import type { PhaseRulePatch, ProposalTemplateSchema } from '@op/common/client';
+import type {
+  PhaseRulesSectionPatch,
+  ProposalTemplateSchema,
+} from '@op/common/client';
 import { useEffect } from 'react';
 import { create } from 'zustand';
 
@@ -311,21 +314,21 @@ function toRulesPatch(draft: PhaseRules): PhaseRulesPatch {
     draft.proposals ?? {};
   return {
     proposals: draft.proposals && {
-      ...toRulePatch(proposals),
-      ...(defaults && { defaults: toRulePatch(defaults) }),
+      ...toSectionPatch(proposals),
+      ...(defaults && { defaults: toSectionPatch(defaults) }),
     },
-    voting: draft.voting && toRulePatch(draft.voting),
-    comments: draft.comments && toRulePatch(draft.comments),
-    advancement: draft.advancement && toRulePatch(draft.advancement),
-    reviews: draft.reviews && toRulePatch(draft.reviews),
-    results: draft.results && toRulePatch(draft.results),
+    voting: draft.voting && toSectionPatch(draft.voting),
+    comments: draft.comments && toSectionPatch(draft.comments),
+    advancement: draft.advancement && toSectionPatch(draft.advancement),
+    reviews: draft.reviews && toSectionPatch(draft.reviews),
+    results: draft.results && toSectionPatch(draft.results),
   };
 }
 
-function toRulePatch<Section extends object>(
+function toSectionPatch<Section extends object>(
   section: Section,
-): PhaseRulePatch<Section> {
-  const patch: PhaseRulePatch<Section> = { ...section };
+): PhaseRulesSectionPatch<Section> {
+  const patch: PhaseRulesSectionPatch<Section> = { ...section };
   for (const key in section) {
     if (section[key] === undefined) {
       patch[key] = null;
