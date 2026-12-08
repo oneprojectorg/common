@@ -1,9 +1,11 @@
 'use client';
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { isolateBidi } from '@/utils/isolateBidi';
 import { trpc } from '@op/api/client';
 import { EntityType } from '@op/api/encoders';
 import type { ProfileSearchResult } from '@op/api/encoders';
+import { PHASE_INVITEE_ADDS_PER_MINUTE } from '@op/common/client';
 import { useDebounce } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import {
@@ -204,7 +206,12 @@ function InviteForm({
   );
   const currentResults =
     isSearching && !isAwaitingResults ? searchResults : undefined;
+  // The server refuses more adds than this in a minute.
+  const isFull = picked.length >= PHASE_INVITEE_ADDS_PER_MINUTE;
   const options = useMemo<InviteOption[]>(() => {
+    if (isFull) {
+      return [];
+    }
     const people = (currentResults ?? [])
       .flatMap(({ results }) => results)
       .flatMap((result): InviteOption[] => {
@@ -228,7 +235,7 @@ function InviteForm({
       !people.some((person) => person.value === typed.toLowerCase());
 
     return canAddEmail ? [...people, toEmailOption(typed)] : people;
-  }, [currentResults, unavailable, typed]);
+  }, [currentResults, unavailable, typed, isFull]);
 
   const emailCount = picked.filter((option) => option.kind === 'email').length;
   let submitLabel = t('phaseAddPeopleAction');
@@ -242,6 +249,8 @@ function InviteForm({
   let hint: ReactNode = null;
   if (failedCount > 0) {
     hint = t('inviteesAddError', { count: failedCount });
+  } else if (isFull) {
+    hint = t('phaseInviteLimit', { count: PHASE_INVITEE_ADDS_PER_MINUTE });
   } else if (options.length > 0 || picked.length > 0) {
     hint = null;
   } else if (typed.length < 2) {
@@ -289,7 +298,7 @@ function InviteForm({
           inputValue={query}
           onInputValueChange={(value) => setQuery(value)}
           onValueChange={(next: InviteOption[]) => {
-            setPicked(next);
+            setPicked(next.slice(0, PHASE_INVITEE_ADDS_PER_MINUTE));
             setFailedCount(0);
             setQuery('');
           }}
@@ -343,7 +352,12 @@ function InviteForm({
                   seen.add(email);
                   return [toEmailOption(part)];
                 });
-                setPicked((current) => [...current, ...added]);
+                setPicked((current) =>
+                  [...current, ...added].slice(
+                    0,
+                    PHASE_INVITEE_ADDS_PER_MINUTE,
+                  ),
+                );
                 setFailedCount(0);
                 setQuery('');
               }}
@@ -368,7 +382,7 @@ function InviteForm({
                         </span>
                         <span className="min-w-0 flex-1 truncate">
                           {tDecisions('inviteEmailAction', {
-                            email: option.email,
+                            email: isolateBidi(option.email),
                           })}
                         </span>{' '}
                         <span className="shrink-0 text-sm text-muted-foreground">
@@ -393,7 +407,10 @@ function InviteForm({
                         >
                           {option.name}
                         </span>{' '}
-                        <span className="min-w-0 shrink truncate text-sm text-muted-foreground">
+                        <span
+                          dir="auto"
+                          className="min-w-0 shrink truncate text-sm text-muted-foreground ltr:text-left rtl:text-right"
+                        >
                           {option.email}
                         </span>
                       </>

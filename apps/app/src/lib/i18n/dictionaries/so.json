@@ -2288,6 +2288,7 @@
       "phaseInviteHint": "Qor ama dheji cinwaanno iimayl — qof kasta wuxuu helayaa casuumaad uu ku biiro.",
       "phaseInviteHintDraft": "Qor ama dheji cinwaanno iimayl — qof kasta waa la casuumayaa marka aad bilowdo.",
       "phaseInviteNoMatch": "Qofna Common kama helin — dhammee qorista iimaylka si aad ugu darto.",
+      "phaseInviteLimit": "Hal mar waxaad ku dari kartaa ilaa {count} qof.",
       "phaseInviteEmailNote": "Wuxuu diraa iimayl ku biirid",
       "phaseInviteEmailNoteDraft": "Iimayl ayaa loo dirayaa marka aad bilowdo",
       "phaseSendInvitationsAction": "{count, plural, one {Dir # casuumaad} other {Dir # casuumaad}}",

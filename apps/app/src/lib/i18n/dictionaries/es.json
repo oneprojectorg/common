@@ -2288,6 +2288,7 @@
       "phaseInviteHint": "Escribe o pega direcciones de correo: cada persona recibe una invitación para unirse.",
       "phaseInviteHintDraft": "Escribe o pega direcciones de correo: cada persona recibe la invitación cuando lances el proceso.",
       "phaseInviteNoMatch": "Nadie en Common coincide: termina de escribir un correo para añadir a esa persona.",
+      "phaseInviteLimit": "Puedes añadir hasta {count} personas a la vez.",
       "phaseInviteEmailNote": "Envía un correo para unirse",
       "phaseInviteEmailNoteDraft": "Recibe el correo cuando lances el proceso",
       "phaseSendInvitationsAction": "{count, plural, one {Enviar # invitación} other {Enviar # invitaciones}}",

@@ -2288,6 +2288,7 @@
       "phaseInviteHint": "ইমেইল ঠিকানা লিখুন বা পেস্ট করুন — প্রত্যেকে যোগ দেওয়ার আমন্ত্রণ পাবেন।",
       "phaseInviteHintDraft": "ইমেইল ঠিকানা লিখুন বা পেস্ট করুন — আপনি চালু করলে প্রত্যেককে আমন্ত্রণ জানানো হবে।",
       "phaseInviteNoMatch": "Common-এ কেউ মিলছে না — তাঁকে যোগ করতে ইমেইল ঠিকানাটি পুরো লিখুন।",
+      "phaseInviteLimit": "আপনি একবারে সর্বোচ্চ {count} জনকে যোগ করতে পারেন।",
       "phaseInviteEmailNote": "যোগ দেওয়ার জন্য একটি ইমেইল পাঠায়",
       "phaseInviteEmailNoteDraft": "আপনি চালু করলে ইমেইল পাঠানো হবে",
       "phaseSendInvitationsAction": "{count, plural, one {#টি আমন্ত্রণ পাঠান} other {#টি আমন্ত্রণ পাঠান}}",

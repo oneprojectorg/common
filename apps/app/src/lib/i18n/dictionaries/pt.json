@@ -2288,6 +2288,7 @@
       "phaseInviteHint": "Digite ou cole endereços de e-mail — cada pessoa recebe um convite para entrar.",
       "phaseInviteHintDraft": "Digite ou cole endereços de e-mail — cada pessoa é convidada quando você lançar.",
       "phaseInviteNoMatch": "Ninguém no Common corresponde — termine de digitar um e-mail para adicionar a pessoa.",
+      "phaseInviteLimit": "Você pode adicionar até {count} pessoas por vez.",
       "phaseInviteEmailNote": "Envia um e-mail para entrar",
       "phaseInviteEmailNoteDraft": "Recebe o e-mail quando você lançar",
       "phaseSendInvitationsAction": "{count, plural, one {Enviar # convite} other {Enviar # convites}}",

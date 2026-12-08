@@ -3027,7 +3027,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     await userEvent.type(personPicker(), 'New@Example.org');
     fireEvent.click(
       await screen.findByRole('option', {
-        name: 'Invite New@Example.org Emailed when you launch',
+        name: /^Invite .New@Example\.org. Emailed when you launch$/,
       }),
     );
     expect(query.writes).toEqual([]);
@@ -3135,6 +3135,29 @@ describe('ProcessAdminPhasePage people tab', () => {
       { phaseId: 'row-vote', email: 'two@example.org' },
     ]);
     expect(toastText(toast.success)).toBe('Added 2 people');
+  });
+
+  it('holds no more people than the server takes in a minute', async () => {
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.click(personPicker());
+    await userEvent.paste(
+      Array.from({ length: 31 }, (_, index) => `p${index}@example.org`).join(
+        ' ',
+      ),
+    );
+
+    expect(
+      within(dialog).getByRole('button', { name: 'Add 30 people' }),
+    ).toBeTruthy();
+    expect(dialog.textContent).toContain(
+      'You can add up to 30 people at a time.',
+    );
+    expect(dialog.textContent).not.toContain('p30@example.org');
   });
 
   it('keeps the dialog open on the people the server did not add', async () => {

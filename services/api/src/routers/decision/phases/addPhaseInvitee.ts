@@ -1,13 +1,15 @@
 import { Channels, addPhaseInvitee } from '@op/common';
-import { addPhaseInviteeInputSchema } from '@op/common/client';
+import {
+  PHASE_INVITEE_ADDS_PER_MINUTE,
+  addPhaseInviteeInputSchema,
+} from '@op/common/client';
 
 import { phaseInviteeEncoder } from '../../../encoders/phaseInvitees';
 import { authenticatedConfirmedProcedure, router } from '../../../trpcFactory';
 
 export const addPhaseInviteeRouter = router({
-  // One add every two seconds: each call can send an invite email.
   addPhaseInvitee: authenticatedConfirmedProcedure({
-    rateLimit: { windowSize: 60, maxRequests: 30 },
+    rateLimit: { windowSize: 60, maxRequests: PHASE_INVITEE_ADDS_PER_MINUTE },
   })
     .input(addPhaseInviteeInputSchema)
     .output(phaseInviteeEncoder)

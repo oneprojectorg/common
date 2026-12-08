@@ -2288,6 +2288,7 @@
       "phaseInviteHint": "Írj vagy illessz be e-mail-címeket — mindenki meghívót kap a csatlakozáshoz.",
       "phaseInviteHintDraft": "Írj vagy illessz be e-mail-címeket — mindenki az indításkor kap meghívót.",
       "phaseInviteNoMatch": "Nincs találat a Commonon — írd be a teljes e-mail-címet a hozzáadáshoz.",
+      "phaseInviteLimit": "Egyszerre legfeljebb {count} embert adhatsz hozzá.",
       "phaseInviteEmailNote": "E-mailt küld a csatlakozáshoz",
       "phaseInviteEmailNoteDraft": "Az indításkor kap e-mailt",
       "phaseSendInvitationsAction": "{count, plural, one {# meghívó küldése} other {# meghívó küldése}}",

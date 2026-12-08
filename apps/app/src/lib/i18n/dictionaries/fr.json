@@ -2288,6 +2288,7 @@
       "phaseInviteHint": "Saisissez ou collez des adresses e-mail — chaque personne reçoit une invitation à rejoindre.",
       "phaseInviteHintDraft": "Saisissez ou collez des adresses e-mail — chaque personne est invitée au lancement.",
       "phaseInviteNoMatch": "Personne sur Common ne correspond — terminez de saisir une adresse e-mail pour ajouter cette personne.",
+      "phaseInviteLimit": "Vous pouvez ajouter jusqu’à {count} personnes à la fois.",
       "phaseInviteEmailNote": "Envoie un e-mail d’invitation à rejoindre",
       "phaseInviteEmailNoteDraft": "E-mail envoyé au lancement",
       "phaseSendInvitationsAction": "{count, plural, one {Envoyer # invitation} other {Envoyer # invitations}}",

@@ -2288,6 +2288,7 @@
       "phaseInviteHint": "اكتب عناوين البريد الإلكتروني أو الصقها — يتلقى كل شخص دعوة للانضمام.",
       "phaseInviteHintDraft": "اكتب عناوين البريد الإلكتروني أو الصقها — تُرسل الدعوة إلى كل شخص عند الإطلاق.",
       "phaseInviteNoMatch": "لا أحد على Common يطابق بحثك — أكمل كتابة البريد الإلكتروني لإضافته.",
+      "phaseInviteLimit": "يمكنك إضافة ما يصل إلى {count} شخصًا في المرة الواحدة.",
       "phaseInviteEmailNote": "يرسل بريدًا إلكترونيًا للانضمام",
       "phaseInviteEmailNoteDraft": "يُرسل البريد الإلكتروني عند الإطلاق",
       "phaseSendInvitationsAction": "{count, plural, zero {إرسال # دعوة} one {إرسال دعوة واحدة} two {إرسال دعوتين} few {إرسال # دعوات} many {إرسال # دعوة} other {إرسال # دعوة}}",

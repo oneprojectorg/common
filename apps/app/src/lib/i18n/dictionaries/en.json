@@ -2288,6 +2288,7 @@
       "phaseInviteHint": "Type or paste email addresses — each person gets an invitation to join.",
       "phaseInviteHintDraft": "Type or paste email addresses — each person is invited when you launch.",
       "phaseInviteNoMatch": "No one on Common matches — finish typing an email to add them.",
+      "phaseInviteLimit": "You can add up to {count} people at a time.",
       "phaseInviteEmailNote": "Sends an email to join",
       "phaseInviteEmailNoteDraft": "Emailed when you launch",
       "phaseSendInvitationsAction": "{count, plural, one {Send # invitation} other {Send # invitations}}",
