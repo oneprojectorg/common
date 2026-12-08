@@ -1,6 +1,7 @@
 import type { XFormatPropertySchema } from '@op/common/client';
 import { describe, expect, it } from 'vitest';
 
+import { compileRubricSchema } from './forms/rubric';
 import type {
   RubricCriterionType,
   RubricTemplateSchema,
@@ -578,6 +579,25 @@ describe('isRubricValid', () => {
   });
 });
 
+describe('enableOverallRecommendation', () => {
+  it('puts the recommendation last for reviewers when the rubric has no field order', () => {
+    const { 'x-field-order': _order, ...unordered } = addCriterion(
+      addCriterion(createEmptyRubricTemplate(), 'a', 'scored', 'A'),
+      'b',
+      'yes_no',
+      'B',
+    );
+
+    const template = enableOverallRecommendation(unordered, 'Overall');
+
+    expect(compileRubricSchema(template).map(({ key }) => key)).toEqual([
+      'a',
+      'b',
+      '__overall_recommendation',
+    ]);
+  });
+});
+
 describe('reorderCriteria', () => {
   it('keeps criteria left out of the new order, and the recommendation last', () => {
     const template = enableOverallRecommendation(
@@ -592,6 +612,7 @@ describe('reorderCriteria', () => {
         'long_text',
         'Legacy',
       ),
+      'Overall',
     );
 
     const reordered = reorderCriteria(template, ['b', 'a']);

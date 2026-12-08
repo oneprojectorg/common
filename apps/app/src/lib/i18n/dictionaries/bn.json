@@ -2351,6 +2351,8 @@
       "rubricTypeYesNo": "হ্যাঁ / না",
       "rubricTypeSingleSelect": "বহুনির্বাচনী",
       "rubricTypeLongText": "লেখা",
+      "rubricTypeRecommendation": "সুপারিশ",
+      "rubricFieldPinned": "সবসময় শেষে",
       "rubricNamePlaceholderScored": "যেমন: এটি কতটা বাস্তবায়নযোগ্য?",
       "rubricNamePlaceholderYesNo": "যেমন: এটি কি যোগ্যতার নিয়ম পূরণ করে?",
       "rubricNamePlaceholderSingleSelect": "যেমন: এটি কোন অগ্রাধিকার পূরণ করে?",

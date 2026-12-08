@@ -16,11 +16,20 @@ import { LuLock, LuSettings, LuTrash2 } from 'react-icons/lu';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
+type AdminFieldCardPlacement =
+  | { controls: SortableItemControls; pinnedLabel?: never }
+  | {
+      controls?: never;
+      /** Names the lock shown in the drag handle's place on a row that can't move. */
+      pinnedLabel: string;
+    };
+
 export function AdminFieldCard({
   id,
   label,
   isRequired,
   controls,
+  pinnedLabel,
   errors,
   isNew,
   onNewComplete,
@@ -33,7 +42,6 @@ export function AdminFieldCard({
   /** The row's name: the field's label, or a fallback while it has none. */
   label: string;
   isRequired: boolean;
-  controls: SortableItemControls;
   errors: TranslationKey[];
   isNew: boolean;
   onNewComplete: () => void;
@@ -42,7 +50,7 @@ export function AdminFieldCard({
   settings?: ReactNode;
   onDelete: () => void;
   children: ReactNode;
-}) {
+} & AdminFieldCardPlacement) {
   const t = useTranslations();
   const itemRef = useRef<HTMLDivElement>(null);
   const settingsLabel = t('decisions.processAdmin.fieldSettingsFor', {
@@ -76,13 +84,20 @@ export function AdminFieldCard({
       )}
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 ps-4">
-        <DragHandle
-          {...controls.dragHandleProps}
-          aria-label={t('decisions.processBuilder.dragFieldLabel', {
-            field: label,
-          })}
-          className="size-6 self-center p-0 text-muted-foreground"
-        />
+        {controls ? (
+          <DragHandle
+            {...controls.dragHandleProps}
+            aria-label={t('decisions.processBuilder.dragFieldLabel', {
+              field: label,
+            })}
+            className="size-6 self-center p-0 text-muted-foreground"
+          />
+        ) : (
+          <span className="flex size-6 items-center justify-center self-center text-muted-foreground">
+            <LuLock className="size-4" aria-hidden />
+            <span className="sr-only">{pinnedLabel}</span>
+          </span>
+        )}
         <AccordionTrigger className="items-center gap-3 py-4 pe-4 hover:no-underline">
           <FieldRowLabel label={label} isRequired={isRequired} />
         </AccordionTrigger>

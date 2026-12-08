@@ -2351,6 +2351,8 @@
       "rubricTypeYesNo": "نعم / لا",
       "rubricTypeSingleSelect": "اختيار من متعدد",
       "rubricTypeLongText": "نص",
+      "rubricTypeRecommendation": "توصية",
+      "rubricFieldPinned": "دائمًا في الأخير",
       "rubricNamePlaceholderScored": "مثلًا: ما مدى قابلية تنفيذ هذا؟",
       "rubricNamePlaceholderYesNo": "مثلًا: هل يستوفي شروط الأهلية؟",
       "rubricNamePlaceholderSingleSelect": "مثلًا: أي أولوية يخدمها هذا؟",
