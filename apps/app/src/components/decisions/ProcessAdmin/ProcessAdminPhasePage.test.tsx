@@ -908,7 +908,7 @@ describe('ProcessAdminPhasePage', () => {
       expect(votingOption(/^Simple voting/).getAttribute('aria-checked')).toBe(
         'true',
       );
-      expect((votesField() as HTMLInputElement).value).toBe('');
+      expect(votesField()).toHaveProperty('value', '');
     });
 
     it('saves the votes per person typed for simple voting', () => {
@@ -989,7 +989,7 @@ describe('ProcessAdminPhasePage', () => {
       expect(votingOption(/^Knapsack/).getAttribute('aria-checked')).toBe(
         'true',
       );
-      expect(((await budgetField()) as HTMLInputElement).value).toBe('500');
+      expect(await budgetField()).toHaveProperty('value', '500');
       expect(screen.getByText('$')).toBeTruthy();
       expect(
         screen.queryByText(/No proposal form up to this phase/),
@@ -1011,13 +1011,7 @@ describe('ProcessAdminPhasePage', () => {
 
     it('prices the budget from the decision’s own template when no phase form has the field', async () => {
       query.phaseForm = form;
-      query.instanceTemplate = {
-        ...form,
-        properties: {
-          ...form.properties,
-          budget: { type: 'object', 'x-format': 'money' },
-        },
-      };
+      query.instanceTemplate = pricedForm;
       query.phases = [
         collect,
         { ...vote, rules: { voting: { submit: true, voterBudget: 500 } } },
@@ -1059,7 +1053,7 @@ describe('ProcessAdminPhasePage', () => {
       await budgetField();
       fireEvent.click(votingOption(/^Simple voting/));
 
-      expect((votesField() as HTMLInputElement).value).toBe('2');
+      expect(votesField()).toHaveProperty('value', '2');
       expect(screen.queryByText('Finish the voting settings')).toBeNull();
       expect(isSaveBlocked()).toBe(true);
     });
@@ -1108,7 +1102,7 @@ describe('ProcessAdminPhasePage', () => {
       });
       expect(group.getAttribute('aria-readonly')).toBe('true');
       expect(group.getAttribute('aria-describedby')).toBe(note.id);
-      expect((votesField() as HTMLInputElement).readOnly).toBe(true);
+      expect(votesField()).toHaveProperty('readOnly', true);
       expect(votesField().getAttribute('aria-describedby')).toBe(note.id);
 
       fireEvent.click(votingOption(/^Knapsack/));

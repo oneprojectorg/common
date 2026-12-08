@@ -20,6 +20,7 @@ import { usePhaseProposalForms } from './usePhaseProposalForms';
 import {
   VOTING_METHODS,
   type VotingMethod,
+  type VotingSetupErrors,
   getVotingMethod,
   getVotingMethodPatch,
   getVotingSetupErrors,
@@ -35,7 +36,7 @@ export interface VoterBudgetSource {
 type VoterBudgetFieldProps = {
   id: string;
   rules: PhaseRules;
-  error: 'voterBudgetInvalid' | undefined;
+  error: VotingSetupErrors['voterBudget'];
   readOnly: boolean;
   describedBy: string | undefined;
   onRulesChange: (patch: PhaseRules) => void;
@@ -64,12 +65,14 @@ export function PhaseVotingSetup({
   const errors = getVotingSetupErrors(rules);
   const isLocked = isUnderWay && !disabled;
   const noteId = `${id}-under-way`;
+  const lockedNoteId = isLocked ? noteId : undefined;
+  const savedMethod = getVotingMethod(savedRules);
   const budgetProps = {
     id: `${id}-budget`,
     rules,
     error: errors.voterBudget,
     readOnly: isLocked,
-    describedBy: isLocked ? noteId : undefined,
+    describedBy: lockedNoteId,
     onRulesChange,
   };
 
@@ -91,7 +94,7 @@ export function PhaseVotingSetup({
         disabled={disabled}
         readOnly={isLocked}
         aria-labelledby={labelledBy}
-        aria-describedby={isLocked ? noteId : undefined}
+        aria-describedby={lockedNoteId}
         className="gap-3"
       >
         {VOTING_METHODS.map((option) => (
@@ -105,9 +108,7 @@ export function PhaseVotingSetup({
                 <RadioGroupItem
                   id={`${id}-${option}`}
                   value={option}
-                  disabled={
-                    option === 'rank' && getVotingMethod(savedRules) !== 'rank'
-                  }
+                  disabled={option === 'rank' && savedMethod !== 'rank'}
                 />
               }
               label={t(METHOD_COPY[option].label)}
@@ -118,7 +119,11 @@ export function PhaseVotingSetup({
               // Arrow keys at the edge of a text box would otherwise move the radio group to another method.
               <div
                 className="-mt-1 ps-11 pe-4 pb-4"
-                onKeyDown={(event) => event.stopPropagation()}
+                onKeyDown={(event) => {
+                  if (RADIO_GROUP_KEYS.has(event.key)) {
+                    event.stopPropagation();
+                  }
+                }}
               >
                 {method === 'knapsack' ? (
                   <APIErrorBoundary
@@ -152,7 +157,7 @@ export function PhaseVotingSetup({
                     }
                     disabled={disabled}
                     readOnly={isLocked}
-                    aria-describedby={isLocked ? noteId : undefined}
+                    aria-describedby={lockedNoteId}
                     inputMode="numeric"
                     inputGroupClassName="max-w-32"
                   />
@@ -165,6 +170,15 @@ export function PhaseVotingSetup({
     </div>
   );
 }
+
+const RADIO_GROUP_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+]);
 
 const METHOD_COPY = {
   simple: {

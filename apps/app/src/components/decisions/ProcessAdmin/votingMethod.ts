@@ -14,6 +14,13 @@ type MethodRules = Pick<
   'maxVotesPerMember' | 'voterBudget' | 'voterCostField' | 'ranked'
 >;
 
+const CLEARED_METHOD_RULES: MethodRules = {
+  maxVotesPerMember: undefined,
+  voterBudget: undefined,
+  voterCostField: undefined,
+  ranked: undefined,
+};
+
 export interface VotingSetupErrors {
   votesPerPerson?: 'votesPerPersonInvalid';
   voterBudget?: 'voterBudgetInvalid';
@@ -49,13 +56,11 @@ export function getVotingMethodPatch({
     return { voting: getMethodRules(savedRules.voting) };
   }
 
-  const cleared = getMethodRules(undefined);
-
   return method === 'knapsack'
-    ? { voting: { ...cleared, voterCostField: BUDGET_FIELD_KEY } }
+    ? { voting: { ...CLEARED_METHOD_RULES, voterCostField: BUDGET_FIELD_KEY } }
     : {
         voting: {
-          ...cleared,
+          ...CLEARED_METHOD_RULES,
           maxVotesPerMember: savedRules.voting?.maxVotesPerMember,
         },
       };
