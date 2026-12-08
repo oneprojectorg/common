@@ -1,7 +1,8 @@
 import {
-  aliasSmsSignup,
+  captureSmsEvent,
+  captureSmsSignupAlias,
+  flushSmsAnalytics,
   smsAnalyticsDistinctId,
-  trackSmsEvent,
 } from '@op/analytics/sms';
 import { incrementWithStatus } from '@op/cache';
 import {
@@ -29,6 +30,7 @@ import {
 } from '@op/core/sms';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
+import { waitUntil } from '@vercel/functions';
 
 const EMPTY_TWIML = '<Response></Response>';
 // Every command reply, the quick help's included, crosses several Inngest
@@ -86,17 +88,16 @@ export const handleTwilioInboundWebhookRequest = async ({
     ? message.optOutType
     : parseCarrierKeyword(message.body);
 
-  const decision = await resolveDecisionSlug(message.to);
-
   if (carrierKeyword) {
     logger.info('Twilio inbound message is a carrier keyword, left to Twilio', {
       messageSid: message.messageSid,
       carrierKeyword,
     });
+    const decision = (await resolveDecisionLine(message.to))?.slug ?? null;
     // The account is not resolved on this branch, so the sender stays a
     // pseudonym and known_sender stays null.
     const distinctId = smsAnalyticsDistinctId(message.from);
-    await trackSmsEvent({
+    captureSmsEvent({
       distinctId,
       event: 'sms_inbound_received',
       properties: {
@@ -107,27 +108,32 @@ export const handleTwilioInboundWebhookRequest = async ({
       dedupeKey: `${message.messageSid}:sms_inbound_received`,
     });
     if (carrierKeyword === 'STOP') {
-      await trackSmsEvent({
+      captureSmsEvent({
         distinctId,
         event: 'sms_opt_out',
         properties: { decision },
         dedupeKey: `${message.messageSid}:sms_opt_out`,
       });
     }
+    scheduleSmsAnalyticsFlush();
     return { status: 200, body: EMPTY_TWIML };
   }
 
   const { keyword, argument } = parseSmsCommand(message.body);
-  const authUserId = await resolveInboundAccount(message.from);
+  const [line, authUserId] = await Promise.all([
+    resolveDecisionLine(message.to),
+    resolveInboundAccount(message.from),
+  ]);
+  const decision = line?.slug ?? null;
 
   const phoneDistinctId = smsAnalyticsDistinctId(message.from);
   if (typeof authUserId === 'string') {
     // An existing confirmed account never runs SMS signup, so the merge that
     // signup performs happens here: replies, receipts and opt-outs captured
     // under the phone pseudonym join the account's person.
-    await aliasSmsSignup({ authUserId, phoneDistinctId });
+    captureSmsSignupAlias({ authUserId, phoneDistinctId });
   }
-  await trackSmsEvent({
+  captureSmsEvent({
     distinctId: typeof authUserId === 'string' ? authUserId : phoneDistinctId,
     event: 'sms_inbound_received',
     properties: {
@@ -138,99 +144,109 @@ export const handleTwilioInboundWebhookRequest = async ({
     dedupeKey: `${message.messageSid}:sms_inbound_received`,
   });
 
-  // Every TwiML the webhook sends is an outbound message Twilio bills, so
-  // one budget covers the synchronous replies and the acknowledgments. Over
-  // budget the webhook goes quiet; the event still goes to the pipeline,
-  // whose own limiter drops the excess.
-  const withinBudget =
-    typeof authUserId === 'string' && (await allowWebhookReply(message.from));
+  try {
+    // Every TwiML the webhook sends is an outbound message Twilio bills, so
+    // one budget covers the synchronous replies and the acknowledgments. Over
+    // budget the webhook goes quiet; the event still goes to the pipeline,
+    // whose own limiter drops the excess.
+    const withinBudget =
+      typeof authUserId === 'string' && (await allowWebhookReply(message.from));
 
-  // A read-only command is answered here, from the webhook, as TwiML:
-  // the reply reaches the member in one HTTP exchange instead of a
-  // chain of Inngest invocations. The pipeline still answers every
-  // mutation, and every message this path returns null for.
-  const syncReply =
-    typeof authUserId === 'string' && withinBudget
-      ? await answerReadCommand({
-          keyword,
-          argument,
-          body: message.body,
-          to: message.to || null,
-          authUserId,
-        })
-      : null;
+    // A read-only command is answered here, from the webhook, as TwiML:
+    // the reply reaches the member in one HTTP exchange instead of a
+    // chain of Inngest invocations. The pipeline still answers every
+    // mutation, and every message this path returns null for.
+    const syncReply =
+      typeof authUserId === 'string' && withinBudget && line !== undefined
+        ? await answerReadCommand({
+            keyword,
+            argument,
+            body: message.body,
+            line,
+            authUserId,
+          })
+        : null;
 
-  if (syncReply !== null) {
-    logger.info('Twilio inbound message answered from the webhook', {
+    if (syncReply !== null) {
+      logger.info('Twilio inbound message answered from the webhook', {
+        messageSid: message.messageSid,
+        keyword,
+      });
+      // The pipeline never runs for this message, so its parse and reply
+      // captures happen here. The reply status says TwiML was returned, not
+      // that Twilio delivered it; the dedupe uuid absorbs Twilio retries.
+      captureSmsEvent({
+        distinctId: typeof authUserId === 'string' ? authUserId : null,
+        event: 'sms_command_parsed',
+        properties: {
+          keyword: keyword ?? 'free_text',
+          has_argument: argument !== null,
+          decision,
+        },
+        dedupeKey: `${message.messageSid}:sms_command_parsed`,
+      });
+      captureSmsEvent({
+        distinctId: typeof authUserId === 'string' ? authUserId : null,
+        event: 'sms_reply_sent',
+        properties: {
+          purpose: 'answer an SMS command',
+          status: 'twiml_returned',
+          retryable: null,
+          reason: null,
+          provider_message_id: null,
+        },
+        dedupeKey: `${message.messageSid}:sms_reply_sent`,
+      });
+      return { status: 200, body: syncReply };
+    }
+
+    await inngest.send({
+      id: `sms-inbound-${message.messageSid}`,
+      name: Events.smsInboundReceived.name,
+      data: {
+        from: message.from,
+        messageSid: message.messageSid,
+        code: extractSmsCode(message.body),
+        keyword,
+        argument,
+        to: message.to || null,
+        body: message.body,
+        ...(authUserId !== undefined ? { authUserId } : {}),
+      },
+    });
+
+    logger.info('Twilio inbound message received', {
       messageSid: message.messageSid,
-      keyword,
     });
-    // The pipeline never runs for this message, so its parse and reply
-    // captures happen here. The reply status says TwiML was returned, not
-    // that Twilio delivered it; the dedupe uuid absorbs Twilio retries.
-    await trackSmsEvent({
-      distinctId: typeof authUserId === 'string' ? authUserId : null,
-      event: 'sms_command_parsed',
-      properties: {
-        keyword: keyword ?? 'free_text',
-        has_argument: argument !== null,
-        decision,
-      },
-      dedupeKey: `${message.messageSid}:sms_command_parsed`,
-    });
-    await trackSmsEvent({
-      distinctId: typeof authUserId === 'string' ? authUserId : null,
-      event: 'sms_reply_sent',
-      properties: {
-        purpose: 'answer an SMS command',
-        status: 'twiml_returned',
-        retryable: null,
-        reason: null,
-        provider_message_id: null,
-      },
-      dedupeKey: `${message.messageSid}:sms_reply_sent`,
-    });
-    return { status: 200, body: syncReply };
+
+    const slowCommand =
+      keyword !== null
+        ? !ACK_EXEMPT_KEYWORDS.has(keyword)
+        : parseProposalCodes(message.body) !== null;
+    // When the kill switch is off or unreadable, the pipeline sends nothing,
+    // so no ack goes out. The cached read can lag a switch-off by its 60s TTL.
+    const acknowledge =
+      typeof authUserId === 'string' &&
+      withinBudget &&
+      slowCommand &&
+      (await isServerFeatureEnabled({
+        key: SMS_COMMANDS_FEATURE_FLAG,
+        distinctId: 'server',
+      }));
+
+    return {
+      status: 200,
+      body: acknowledge ? COMMAND_ACK_TWIML : EMPTY_TWIML,
+    };
+  } finally {
+    scheduleSmsAnalyticsFlush();
   }
+};
 
-  await inngest.send({
-    id: `sms-inbound-${message.messageSid}`,
-    name: Events.smsInboundReceived.name,
-    data: {
-      from: message.from,
-      messageSid: message.messageSid,
-      code: extractSmsCode(message.body),
-      keyword,
-      argument,
-      to: message.to || null,
-      body: message.body,
-      ...(authUserId !== undefined ? { authUserId } : {}),
-    },
-  });
-
-  logger.info('Twilio inbound message received', {
-    messageSid: message.messageSid,
-  });
-
-  const slowCommand =
-    keyword !== null
-      ? !ACK_EXEMPT_KEYWORDS.has(keyword)
-      : parseProposalCodes(message.body) !== null;
-  // When the kill switch is off or unreadable, the pipeline sends nothing, so
-  // no ack goes out. The cached read can lag a switch-off by its 60s TTL.
-  const acknowledge =
-    typeof authUserId === 'string' &&
-    withinBudget &&
-    slowCommand &&
-    (await isServerFeatureEnabled({
-      key: SMS_COMMANDS_FEATURE_FLAG,
-      distinctId: 'server',
-    }));
-
-  return {
-    status: 200,
-    body: acknowledge ? COMMAND_ACK_TWIML : EMPTY_TWIML,
-  };
+const scheduleSmsAnalyticsFlush = (): void => {
+  try {
+    waitUntil(flushSmsAnalytics());
+  } catch {}
 };
 
 // The keywords whose replies write nothing, so the webhook can answer
@@ -291,13 +307,13 @@ const answerReadCommand = async ({
   keyword,
   argument,
   body,
-  to,
+  line: foundLine,
   authUserId,
 }: {
   keyword: SmsKeyword | null;
   argument: string | null;
   body: string;
-  to: string | null;
+  line: DecisionLine;
   authUserId: string;
 }): Promise<string | null> => {
   const readOnly =
@@ -318,9 +334,12 @@ const answerReadCommand = async ({
     if (keyword === 'info-help') {
       return toTwiml(composeSmsCommandListReply().bodies);
     }
-    const found = to ? await findDecisionPhoneNumber({ phone: to }) : null;
-    const line = found
-      ? { id: found.id, slug: found.slug, instanceId: found.instanceId }
+    const line = foundLine
+      ? {
+          id: foundLine.id,
+          slug: foundLine.slug,
+          instanceId: foundLine.instanceId,
+        }
       : null;
     const prepared = await prepareSmsCommand({
       keyword,
@@ -355,18 +374,21 @@ const answerReadCommand = async ({
   }
 };
 
-const resolveDecisionSlug = async (to: string): Promise<string | null> => {
+type DecisionLine = Awaited<ReturnType<typeof findDecisionPhoneNumber>> | null;
+
+const resolveDecisionLine = async (
+  to: string,
+): Promise<DecisionLine | undefined> => {
   if (!to) {
     return null;
   }
   try {
-    const found = await findDecisionPhoneNumber({ phone: to });
-    return found?.slug ?? null;
+    return await findDecisionPhoneNumber({ phone: to });
   } catch (error) {
     logger.error('Could not resolve the decision line for an inbound SMS', {
       error,
     });
-    return null;
+    return undefined;
   }
 };
 

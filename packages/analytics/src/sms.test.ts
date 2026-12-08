@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { aliasSmsSignup, smsAnalyticsDistinctId, trackSmsEvent } from './sms';
+import {
+  aliasSmsSignup,
+  captureSmsEvent,
+  captureSmsSignupAlias,
+  flushSmsAnalytics,
+  smsAnalyticsDistinctId,
+  trackSmsEvent,
+} from './sms';
 
 const { capture, alias, flush } = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -206,6 +213,92 @@ describe('aliasSmsSignup', () => {
 
       await vi.advanceTimersByTimeAsync(1000);
       await aliased;
+      expect(settled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('captureSmsEvent', () => {
+  it('given a distinct id, when captured, then it queues without flushing', () => {
+    captureSmsEvent({
+      distinctId: 'user-1',
+      event: 'sms_inbound_received',
+      properties: { decision: 'columbus' },
+      dedupeKey: 'SM1:sms_inbound_received',
+    });
+
+    expect(capture).toHaveBeenCalledWith({
+      distinctId: 'user-1',
+      event: 'sms_inbound_received',
+      properties: { decision: 'columbus' },
+      uuid: expect.any(String),
+    });
+    expect(flush).not.toHaveBeenCalled();
+  });
+
+  it('given no distinct id, when captured, then it drops the event', () => {
+    captureSmsEvent({ distinctId: null, event: 'sms_inbound_received' });
+
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('given a capture failure, when captured, then it does not throw', () => {
+    capture.mockImplementationOnce(() => {
+      throw new Error('posthog down');
+    });
+
+    expect(() =>
+      captureSmsEvent({ distinctId: 'user-1', event: 'sms_inbound_received' }),
+    ).not.toThrow();
+  });
+});
+
+describe('captureSmsSignupAlias', () => {
+  it('given a phone pseudonym, when captured, then it queues without flushing', () => {
+    captureSmsSignupAlias({
+      authUserId: 'user-1',
+      phoneDistinctId: 'sms:abc123',
+    });
+
+    expect(alias).toHaveBeenCalledWith({
+      distinctId: 'user-1',
+      alias: 'sms:abc123',
+    });
+    expect(flush).not.toHaveBeenCalled();
+  });
+
+  it('given no phone pseudonym, when captured, then it does nothing', () => {
+    captureSmsSignupAlias({ authUserId: 'user-1', phoneDistinctId: null });
+
+    expect(alias).not.toHaveBeenCalled();
+  });
+});
+
+describe('flushSmsAnalytics', () => {
+  it('when flushed, then every queued capture rides one flush', async () => {
+    captureSmsEvent({ distinctId: 'user-1', event: 'sms_command_parsed' });
+    captureSmsEvent({ distinctId: 'user-1', event: 'sms_reply_sent' });
+
+    await flushSmsAnalytics();
+
+    expect(capture).toHaveBeenCalledTimes(2);
+    expect(flush).toHaveBeenCalledTimes(1);
+  });
+
+  it('given a hung flush, when flushed, then it returns at the deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      flush.mockImplementationOnce(() => new Promise<void>(() => {}));
+
+      let settled = false;
+      const flushed = flushSmsAnalytics().then(() => {
+        settled = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(1000);
+      await flushed;
       expect(settled).toBe(true);
     } finally {
       vi.useRealTimers();
