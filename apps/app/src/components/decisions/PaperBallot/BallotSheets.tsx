@@ -3,6 +3,7 @@
 import { logger } from '@op/logging/client';
 import { PrintDocument } from '@op/sense/Print';
 import { Suspense } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 
 import { type Locale, getLocaleDirection } from '@/lib/i18n';
 
@@ -23,17 +24,21 @@ export interface BallotSheetsProps {
   locale: Locale;
   /** Called one time after mount, when the fonts, the logo and the codes are ready to print. */
   onReady: () => void;
+  /** Called when the sheets cannot render, for example when their strings do not load. `onReady` does not follow. */
+  onError: (error: unknown) => void;
 }
 
 /**
  * The sheets of one print: hidden on screen, and the only content of the page
  * in print. It does not open the print dialog; the caller does, after `onReady`.
  */
-export const BallotSheets = (props: BallotSheetsProps) => (
-  // Outside the document: it reports ready for the content it mounts with.
-  <Suspense fallback={null}>
-    <BallotSheetsInLocale {...props} />
-  </Suspense>
+export const BallotSheets = ({ onError, ...props }: BallotSheetsProps) => (
+  <ErrorBoundary fallback={null} onError={onError}>
+    {/* Outside the document: it reports ready for the content it mounts with. */}
+    <Suspense fallback={null}>
+      <BallotSheetsInLocale {...props} />
+    </Suspense>
+  </ErrorBoundary>
 );
 
 const BallotSheetsInLocale = ({
@@ -44,7 +49,7 @@ const BallotSheetsInLocale = ({
   decisionUrl,
   locale,
   onReady,
-}: BallotSheetsProps) => (
+}: Omit<BallotSheetsProps, 'onError'>) => (
   <BallotSheetLocaleProvider locale={locale}>
     <PrintDocument
       pageSize={BALLOT_SHEET_PAGE}

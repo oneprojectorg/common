@@ -1,12 +1,10 @@
 'use client';
 
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import type { PhaseDefinition, PhaseRules } from '@op/api/encoders';
 import {
   allowsComments,
-  allowsExternalBallots,
   isReviewPhase,
   isVotingPhase,
 } from '@op/common/client';
@@ -50,6 +48,7 @@ import { useTranslations } from '@/lib/i18n';
 import { RichTextEditorWithToolbar } from '@/components/RichTextEditor/RichTextEditorWithToolbar';
 import { ToggleRow } from '@/components/layout/split/form/ToggleRow';
 
+import { PaperBallotsPhaseSetting } from '../../../PaperBallot/PaperBallotsPhaseSetting';
 import { useProcessBuilderAutosave } from '../../ProcessBuilderAutosaveContext';
 import { SaveStatusIndicator } from '../../components/SaveStatusIndicator';
 import type { SectionProps } from '../../contentRegistry';
@@ -104,8 +103,6 @@ function PhaseDetailForm({
   phaseId: string;
 }) {
   const t = useTranslations();
-  const tPaperBallot = useTranslations('paperBallot');
-  const isPaperBallotsEnabled = useFeatureFlag('paper-ballots');
   const [instance] = trpc.decision.getInstance.useSuspenseQuery({ instanceId });
   const instancePhases = instance.instanceData?.phases;
   const templatePhases = instance.process?.processSchema?.phases;
@@ -504,21 +501,10 @@ function PhaseDetailForm({
             />
           </ToggleRow>
         )}
-        {isVotingPhase(phase) && isPaperBallotsEnabled && (
-          <ToggleRow
-            label={tPaperBallot('phaseSettingLabel')}
-            description={tPaperBallot('phaseSettingHint')}
-          >
-            <Switch
-              checked={allowsExternalBallots(phase)}
-              onCheckedChange={(val) =>
-                updateRules({
-                  voting: { ...phase.rules?.voting, externalBallots: val },
-                })
-              }
-            />
-          </ToggleRow>
-        )}
+        <PaperBallotsPhaseSetting
+          rules={phase.rules}
+          onVotingChange={(voting) => updateRules({ voting })}
+        />
         <ToggleRow
           label={t('decisions.proposals.commentsHeading')}
           description={t('decisions.processBuilder.commentsHint')}

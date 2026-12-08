@@ -36,7 +36,9 @@ const { api, flags, dialog } = vi.hoisted(() => {
     optionsInputs: [],
   };
 
-  const dialog: { onPrinted: () => void } = { onPrinted: () => {} };
+  const dialog: {
+    onPrinted: (batch: { firstBallotNumber: number }) => void;
+  } = { onPrinted: () => {} };
 
   return { api, flags: { paperBallots: true }, dialog };
 });
@@ -80,7 +82,7 @@ vi.mock('./PrintBallotsDialog', () => ({
     onPrinted,
   }: {
     open: boolean;
-    onPrinted: () => void;
+    onPrinted: (batch: { firstBallotNumber: number }) => void;
   }) => {
     dialog.onPrinted = onPrinted;
     return open ? <div role="dialog" aria-label="print dialog" /> : null;
@@ -229,7 +231,7 @@ describe('PaperBallotsProvider', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Print ballots' }));
     expect(screen.getByText('tab not selected')).toBeTruthy();
 
-    act(() => dialog.onPrinted());
+    act(() => dialog.onPrinted(singleSheetBatch));
     expect(screen.getByText('tab selected')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'leave tab' }));
@@ -275,6 +277,31 @@ describe('PrintedBallotBatches', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Print new ballots' }));
 
     expect(screen.getByRole('dialog', { name: 'print dialog' })).toBeTruthy();
+  });
+
+  it('marks the batches printed from this page as new, also when the list mounts after the print', () => {
+    const ListAfterPrint = () =>
+      usePaperBallots()?.isTabSelected ? <PrintedBallotBatches /> : null;
+    renderPaperBallots({ children: <ListAfterPrint /> });
+
+    expect(screen.queryAllByRole('listitem')).toEqual([]);
+
+    // The batch is in the list by the time the print dialog returns.
+    act(() => dialog.onPrinted(singleSheetBatch));
+
+    const [single, printed] = screen.getAllByRole('listitem');
+    expect(single?.className).toContain('animate-row-added');
+    expect(printed?.className).not.toContain('animate-row-added');
+  });
+
+  it('marks no batch as new before a print', () => {
+    renderPaperBallots({ children: <PrintedBallotBatches /> });
+
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .filter((row) => row.className.includes('animate-row-added')),
+    ).toEqual([]);
   });
 
   it('offers no second print of a batch and no count of returned ballots', () => {

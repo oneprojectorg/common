@@ -35,6 +35,7 @@ const { api, useCreateMutation, toast, logger, sheets } = vi.hoisted(() => {
     count: number;
     locale: string;
     onReady: () => void;
+    onError: (error: unknown) => void;
   }
 
   const api: {
@@ -347,8 +348,12 @@ describe('PrintBallotsDialog preview', () => {
 
     typeQuantity('7');
     await showPreview();
+    // The Preview button left with the setup; the dialog takes the focus back.
+    expect(document.activeElement).toBe(screen.getByRole('dialog'));
+
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
+    expect(document.activeElement).toBe(screen.getByRole('dialog'));
     expect(screen.getByRole('heading', { name: 'Print ballots' })).toBeTruthy();
     expect(
       screen.getByLabelText<HTMLInputElement>('Number of ballots').value,
@@ -393,9 +398,27 @@ describe('PrintBallotsDialog print', () => {
       'Sheets 000301 to 000303 sent to print.',
     );
     expect(onOpenChange).toHaveBeenCalledWith(false);
-    expect(onPrinted).toHaveBeenCalledTimes(1);
+    expect(onPrinted.mock.calls).toEqual([[created.batch]]);
     // Still mounted, so the browser can print the sheets again.
     expect(screen.getByTestId('ballot-sheets')).toBeTruthy();
+  });
+
+  it('reports sheets that cannot render and lets the admin print again or close', async () => {
+    await renderDialog();
+
+    await showPreview();
+    fireEvent.click(screen.getByRole('button', { name: 'Print 50 ballots' }));
+    act(() => api.settleCreate({ created }));
+    act(() => sheets.mounted.at(-1)?.onError(new Error('no strings')));
+
+    expect(print).not.toHaveBeenCalled();
+    expect(onPrinted).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('Something went wrong');
+    expect(screen.queryByTestId('ballot-sheets')).toBeNull();
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it('prints the ballot of the whole decision with no category', async () => {

@@ -2,7 +2,10 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
-import type { CreatedExternalBallotBatch } from '@op/api/encoders';
+import type {
+  CreatedExternalBallotBatch,
+  ExternalBallotBatchSummary,
+} from '@op/api/encoders';
 import { APP_NAME } from '@op/core';
 import { logger } from '@op/logging/client';
 import { Alert, AlertDescription, AlertTitle } from '@op/sense/Alert';
@@ -54,8 +57,8 @@ interface PrintBallotsDialogProps {
   processInstanceId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called after the browser's print dialog returns. */
-  onPrinted: () => void;
+  /** Called with the batch after the browser's print dialog returns. */
+  onPrinted: (batch: ExternalBallotBatchSummary) => void;
 }
 
 type PrintStep = 'setup' | 'preview';
@@ -79,6 +82,7 @@ export const PrintBallotsDialog = ({
   onPrinted,
 }: PrintBallotsDialogProps) => {
   const t = useTranslations('paperBallot');
+  const tShared = useTranslations();
   const [step, setStep] = useState<PrintStep>('setup');
   const [isCreating, setIsCreating] = useState(false);
   const [printedBatch, setPrintedBatch] = useState<PrintedBatch | null>(null);
@@ -103,7 +107,16 @@ export const PrintBallotsDialog = ({
         last: formatBallotSheetNumber(batch.lastBallotNumber),
       }),
     );
-    onPrinted();
+    onPrinted(batch);
+  };
+
+  // The batch exists, but its sheets cannot print. The dialog lets go, so the
+  // admin can print a new batch.
+  const handleSheetsError = (error: unknown) => {
+    logger.error('Could not render the paper ballot sheets', { error });
+    toast.error(tShared('Something went wrong'));
+    setPrintedBatch(null);
+    setIsCreating(false);
   };
 
   return (
@@ -161,6 +174,7 @@ export const PrintBallotsDialog = ({
           decisionUrl={printedBatch.created.decisionUrl}
           locale={printedBatch.locale}
           onReady={() => handleSheetsReady(printedBatch.created)}
+          onError={handleSheetsError}
         />
       ) : null}
     </>

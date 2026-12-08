@@ -11,7 +11,7 @@ import { Header2 } from '@op/sense/Header';
 import { Skeleton } from '@op/sense/Skeleton';
 import { cn } from '@op/sense/lib/utils';
 import { useLocale } from 'next-intl';
-import { type ReactNode, Suspense, useCallback, useId, useState } from 'react';
+import { type ReactNode, Suspense, useCallback, useId } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -39,6 +39,7 @@ export const PrintedBallotBatches = () => {
       <Suspense fallback={<Skeleton className="h-40 w-full" />}>
         <PrintedBallotBatchesSuspense
           processInstanceId={paperBallots.processInstanceId}
+          firstPrintedSheetNumber={paperBallots.firstPrintedSheetNumber}
           onPrint={paperBallots.openPrintDialog}
         />
       </Suspense>
@@ -48,9 +49,12 @@ export const PrintedBallotBatches = () => {
 
 const PrintedBallotBatchesSuspense = ({
   processInstanceId,
+  firstPrintedSheetNumber,
   onPrint,
 }: {
   processInstanceId: string;
+  /** A batch numbered from here on was printed from this page. */
+  firstPrintedSheetNumber: number | null;
   onPrint: () => void;
 }) => {
   const t = useTranslations('paperBallot');
@@ -71,9 +75,6 @@ const PrintedBallotBatchesSuspense = ({
       hasNextPage,
       isFetchingNextPage,
     });
-  // A batch numbered from here on was printed while this list was open.
-  const [firstNewSheetNumber] = useState(options.nextBallotNumber);
-
   const batches = data.pages.flatMap((page) => page.items);
 
   return (
@@ -98,7 +99,10 @@ const PrintedBallotBatchesSuspense = ({
           <BallotBatchRow
             key={batch.id}
             batch={batch}
-            isNew={batch.firstBallotNumber >= firstNewSheetNumber}
+            isNew={
+              firstPrintedSheetNumber !== null &&
+              batch.firstBallotNumber >= firstPrintedSheetNumber
+            }
           />
         ))}
         {shouldShowTrigger ? <li ref={nextPageRef} aria-hidden /> : null}
