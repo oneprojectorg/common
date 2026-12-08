@@ -409,23 +409,19 @@ function OutroSlide({ onTryItOut }: { onTryItOut: () => void }) {
       </SlideText>
       <div className="mt-4 flex w-full max-w-xs flex-col gap-2.5">
         <Button onClick={onTryItOut}>{t('tryItOutAction')}</Button>
-        {PROCESS_DEMO_URL ? (
-          <ExternalLinkButton href={PROCESS_DEMO_URL} variant="outline">
-            {t('watchDemoAction')}
-            <LuExternalLink data-icon="inline-end" aria-hidden />
-          </ExternalLinkButton>
-        ) : null}
-      </div>
-      {PROCESS_SUPPORT_URL ? (
-        <ExternalLinkButton
-          href={PROCESS_SUPPORT_URL}
-          variant="link"
-          size="inline"
-          className="text-sm font-normal"
-        >
-          {t('supportAction')}
+        <ExternalLinkButton href={PROCESS_DEMO_URL} variant="outline">
+          {t('watchDemoAction')}
+          <LuExternalLink data-icon="inline-end" aria-hidden />
         </ExternalLinkButton>
-      ) : null}
+      </div>
+      <ExternalLinkButton
+        href={PROCESS_SUPPORT_URL}
+        variant="link"
+        size="inline"
+        className="text-sm font-normal"
+      >
+        {t('supportAction')}
+      </ExternalLinkButton>
     </div>
   );
 }

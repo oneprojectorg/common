@@ -1,11 +1,6 @@
-/**
- * Where the announcement's outro links go. Each control is left out while its
- * URL is unset, rather than shipping a dead link.
- *
- * TODO(launch): set both before release.
- * - The demo is the November Community Call recording.
- * - The support materials are the self-serve process guides.
- */
-export const PROCESS_DEMO_URL: string | null = null;
+/** The November Community Call recording, which walks through a process. */
+export const PROCESS_DEMO_URL =
+  'https://drive.google.com/file/d/1NSh0abEuSf53rMcXg21zZ-qzOSM-HAyF/view';
 
-export const PROCESS_SUPPORT_URL: string | null = null;
+/** The support hub, with the self-serve process guides. */
+export const PROCESS_SUPPORT_URL = 'https://oneprojectorg.notion.site/support';
