@@ -11,7 +11,6 @@ import { getIndividualProfileId } from '../access';
 import { assertProfileAccess } from '../assert';
 import { forwardGeocode } from './forwardGeocode';
 import { resolvePhases } from './instancePhases';
-import { decisionPermission } from './permissions';
 import {
   hasDecisionBoundaries,
   hasLinkedDecisionBoundaries,
@@ -22,7 +21,7 @@ import type {
   VoterEnrolmentStep,
 } from './schemas/types';
 import { getInstanceCurrentPhase } from './utils/instance';
-import { getVoterEnrolment } from './utils/phaseSettings';
+import { getVoterEnrolment, isVotingPhase } from './utils/phaseSettings';
 
 export type Geocode = (
   address: string,
@@ -56,32 +55,34 @@ const loadEnrolmentContext = async ({
     }),
   ]);
 
-  if (!instance) {
+  if (!instance || !instance.profileId) {
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  if (!instance.profileId) {
-    throw new NotFoundError('Decision profile', processInstanceId);
-  }
-
-  // The same grant submitVote checks: enrolment is the doorway to the vote.
+  // The bar the SMS enrolment gate uses: a reader may register, and
+  // submitVote still asserts the vote itself.
   await assertProfileAccess({
     user: { id: authUserId },
     profileId: instance.profileId,
     permissions: [
       { decisions: permission.ADMIN },
-      { decisions: decisionPermission.VOTE },
+      { decisions: permission.READ },
     ],
   });
 
   const phase = getInstanceCurrentPhase(await resolvePhases({ instance }));
-  const rule = phase ? getVoterEnrolment(phase) : undefined;
+
+  if (!phase || !isVotingPhase(phase)) {
+    throw new ValidationError('Voting is not open for this decision');
+  }
+
+  const rule = getVoterEnrolment(phase);
 
   if (!rule) {
     throw new ValidationError('This decision has no enrolment step');
   }
 
-  return { profileId, instance, rule };
+  return { profileId, decisionProfileId: instance.profileId, rule };
 };
 
 export const findVoterEnrolmentByProfile = ({
@@ -178,14 +179,11 @@ export async function resolveVoterAddress({
   address: string;
   geocode?: Geocode;
 }): Promise<AddressResolution> {
-  const { profileId, instance, rule } = await loadEnrolmentContext({
+  const { profileId, decisionProfileId, rule } = await loadEnrolmentContext({
     processInstanceId,
     authUserId,
   });
-  await db
-    .insert(decisionVoterEnrolments)
-    .values({ processInstanceId, profileId })
-    .onConflictDoNothing();
+  await upsertVoterEnrolmentRow({ processInstanceId, profileId });
 
   let point: Awaited<ReturnType<Geocode>>[number] | undefined;
   try {
@@ -199,20 +197,17 @@ export async function resolveVoterAddress({
     return { status: 'not_found' };
   }
 
-  const [boundariesConfigured, linkedConfigured] = instance.profileId
-    ? await Promise.all([
-        hasDecisionBoundaries({ profileId: instance.profileId }),
-        hasLinkedDecisionBoundaries({ profileId: instance.profileId }),
-      ])
-    : [false, false];
-  const boundary =
-    boundariesConfigured && instance.profileId
-      ? await resolveBoundary({
-          lat: point.lat,
-          lng: point.lng,
-          profileId: instance.profileId,
-        })
-      : null;
+  const [boundariesConfigured, linkedConfigured] = await Promise.all([
+    hasDecisionBoundaries({ profileId: decisionProfileId }),
+    hasLinkedDecisionBoundaries({ profileId: decisionProfileId }),
+  ]);
+  const boundary = boundariesConfigured
+    ? await resolveBoundary({
+        lat: point.lat,
+        lng: point.lng,
+        profileId: decisionProfileId,
+      })
+    : null;
 
   if (rule.boundary && linkedConfigured && !boundary?.taxonomyTermId) {
     return { status: 'outside' };
@@ -240,7 +235,7 @@ export async function affirmVoterAttestation({
 async function affirmEnrolment({
   processInstanceId,
   profileId,
-  instance,
+  decisionProfileId,
   rule,
 }: { processInstanceId: string } & Awaited<
   ReturnType<typeof loadEnrolmentContext>
@@ -259,9 +254,9 @@ async function affirmEnrolment({
   }
 
   if (rule.boundary && !row.taxonomyTermId) {
-    const linkedConfigured = instance.profileId
-      ? await hasLinkedDecisionBoundaries({ profileId: instance.profileId })
-      : false;
+    const linkedConfigured = await hasLinkedDecisionBoundaries({
+      profileId: decisionProfileId,
+    });
     if (linkedConfigured) {
       throw new ValidationError('Give an address before affirming');
     }

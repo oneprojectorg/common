@@ -31,29 +31,36 @@ const geocodeTo =
   async () =>
     points.map((point) => ({ ...point, address: 'a formatted address' }));
 
+const schemaPhases = (voting: Record<string, unknown>) => [
+  {
+    id: 'submission',
+    name: 'Submission',
+    rules: { proposals: { submit: true }, voting: { submit: false } },
+  },
+  {
+    id: 'voting',
+    name: 'Voting',
+    rules: { proposals: { submit: false }, voting },
+  },
+];
+
+const noEnrolmentSchema: DecisionSchemaDefinition = {
+  id: 'voter-enrolment-none',
+  version: '1.0.0',
+  name: 'Voter enrolment none',
+  description: 'A voting phase without an enrolment step',
+  phases: schemaPhases({ submit: true }),
+};
+
 const enrolmentSchema = (boundary: boolean): DecisionSchemaDefinition => ({
   id: 'voter-enrolment',
   version: '1.0.0',
   name: 'Voter enrolment',
   description: 'A voting phase that requires enrolment',
-  phases: [
-    {
-      id: 'submission',
-      name: 'Submission',
-      rules: { proposals: { submit: true }, voting: { submit: false } },
-    },
-    {
-      id: 'voting',
-      name: 'Voting',
-      rules: {
-        proposals: { submit: false },
-        voting: {
-          submit: true,
-          enrolment: { attestation: ATTESTATION, boundary },
-        },
-      },
-    },
-  ],
+  phases: schemaPhases({
+    submit: true,
+    enrolment: { attestation: ATTESTATION, boundary },
+  }),
 });
 
 const seedVotingDecision = async (
@@ -86,15 +93,18 @@ const seedVotingDecision = async (
   > | null = null;
   if (withBoundaries) {
     const [term] = await ensureProposalCategoryTerms([`District 5 ${label}`]);
+    if (!term) {
+      throw new Error('No category term seeded');
+    }
     onTestFinished(async () => {
       await db
         .delete(taxonomyTerms)
-        .where(eq(taxonomyTerms.id, term!.taxonomyTermId));
+        .where(eq(taxonomyTerms.id, term.taxonomyTermId));
     });
     seededBoundary = await createDecisionBoundary({
       profileId: instanceProfileId,
       name: `District 5 ${label}`,
-      taxonomyTermId: term!.taxonomyTermId,
+      taxonomyTermId: term.taxonomyTermId,
     });
   }
   await testData.advancePhase({
@@ -343,6 +353,12 @@ describe.concurrent('affirmVoterAttestation', () => {
       instanceCount: 1,
       grantAccess: true,
       status: ProcessStatus.PUBLISHED,
+      processSchema: noEnrolmentSchema,
+    });
+    await testData.advancePhase({
+      instanceId: setup.instance.instance.id,
+      fromPhaseId: 'submission',
+      toPhaseId: 'voting',
     });
 
     await expect(
@@ -610,8 +626,11 @@ describe.concurrent('enrolVoter', () => {
       authUserId,
     });
 
+    if (!seededBoundary) {
+      throw new Error('No boundary seeded');
+    }
     expect(isVoterEnrolled(enrolled)).toBe(true);
-    expect(enrolled.taxonomyTermId).toBe(seededBoundary!.taxonomyTermId);
+    expect(enrolled.taxonomyTermId).toBe(seededBoundary.taxonomyTermId);
   });
 
   it('given a decision with no enrolment rule, when the voter enrols in one step, then the request is refused', async ({
@@ -623,6 +642,12 @@ describe.concurrent('enrolVoter', () => {
       instanceCount: 1,
       grantAccess: true,
       status: ProcessStatus.PUBLISHED,
+      processSchema: noEnrolmentSchema,
+    });
+    await testData.advancePhase({
+      instanceId: setup.instance.instance.id,
+      fromPhaseId: 'submission',
+      toPhaseId: 'voting',
     });
 
     await expect(
@@ -630,7 +655,33 @@ describe.concurrent('enrolVoter', () => {
         processInstanceId: setup.instance.instance.id,
         authUserId: setup.user.id,
       }),
-    ).rejects.toMatchObject({ name: 'ValidationError' });
+    ).rejects.toMatchObject({
+      name: 'ValidationError',
+      message: 'This decision has no enrolment step',
+    });
+  });
+
+  it('given the decision has not reached its voting phase, when the voter enrols in one step, then the request is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+      processSchema: enrolmentSchema(false),
+    });
+
+    await expect(
+      enrolVoter({
+        processInstanceId: setup.instance.instance.id,
+        authUserId: setup.user.id,
+      }),
+    ).rejects.toMatchObject({
+      name: 'ValidationError',
+      message: 'Voting is not open for this decision',
+    });
   });
 });
 

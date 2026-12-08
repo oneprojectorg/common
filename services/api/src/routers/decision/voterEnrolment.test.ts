@@ -99,15 +99,18 @@ async function seedLinkedDistrict({
   onTestFinished: (fn: () => Promise<void>) => void;
 }) {
   const [term] = await ensureProposalCategoryTerms([label]);
+  if (!term) {
+    throw new Error('No category term seeded');
+  }
   onTestFinished(async () => {
     await db
       .delete(taxonomyTerms)
-      .where(eq(taxonomyTerms.id, term!.taxonomyTermId));
+      .where(eq(taxonomyTerms.id, term.taxonomyTermId));
   });
   return createDecisionBoundary({
     profileId: instanceProfileId,
     name: label,
-    taxonomyTermId: term!.taxonomyTermId,
+    taxonomyTermId: term.taxonomyTermId,
     ...(ring ? { ring } : {}),
   });
 }
@@ -380,6 +383,10 @@ describe.concurrent('resolveVoterEnrolmentAddress', () => {
       status: 'resolved',
       boundary: { id: district.id, name: district.name },
     });
+    const status = await caller.decision.getVotingStatus({
+      processInstanceId: instanceId,
+    });
+    expect(status.enrolment).toMatchObject({ status: 'awaiting_agree' });
   });
 
   it('given the address falls outside every linked district, when a member gives it, then the result says outside and they still await an address', async ({
@@ -416,5 +423,25 @@ describe.concurrent('resolveVoterEnrolmentAddress', () => {
       processInstanceId: instanceId,
     });
     expect(status.enrolment).toMatchObject({ status: 'awaiting_address' });
+  });
+
+  it('given a network user with no access to the decision, when they give an address, then the service denies them', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId } = await seedEnrolmentDecision(testData, {
+      attestation: ATTESTATION,
+      boundary: true,
+    });
+    const callers = createGatingCallers(onTestFinished);
+    const outsider = await callers.networkJwt();
+
+    await expect(
+      outsider.decision.resolveVoterEnrolmentAddress({
+        processInstanceId: instanceId,
+        address: '375 S High St, Columbus, OH 43215',
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 });

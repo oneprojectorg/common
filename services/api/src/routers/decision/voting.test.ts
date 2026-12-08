@@ -1727,15 +1727,18 @@ describe.concurrent('getVotingStatus with an enrolment rule', () => {
     const [term] = await ensureProposalCategoryTerms([
       `District status ${task.id}`,
     ]);
+    if (!term) {
+      throw new Error('No category term seeded');
+    }
     onTestFinished(async () => {
       await db
         .delete(taxonomyTerms)
-        .where(eq(taxonomyTerms.id, term!.taxonomyTermId));
+        .where(eq(taxonomyTerms.id, term.taxonomyTermId));
     });
     await createDecisionBoundary({
       profileId: instanceProfileId,
       name: `District status ${task.id}`,
-      taxonomyTermId: term!.taxonomyTermId,
+      taxonomyTermId: term.taxonomyTermId,
     });
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
