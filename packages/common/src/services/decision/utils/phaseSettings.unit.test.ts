@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PhaseRules } from '../schemas/types';
 import {
   allowsComments,
+  allowsExternalBallots,
   areCommentsAllowed,
   canEditProposals,
   getPhaseReviewSettings,
@@ -156,6 +157,24 @@ describe('isRankedVoting', () => {
     expect(isRankedVoting({ rules: unrankedVoting })).toBe(false);
     expect(isRankedVoting({ rules: {} })).toBe(false);
     expect(isRankedVoting({})).toBe(false);
+  });
+});
+
+describe('allowsExternalBallots', () => {
+  it('is true only when the rule says so', () => {
+    expect(
+      allowsExternalBallots({ rules: { voting: { externalBallots: true } } }),
+    ).toBe(true);
+    expect(
+      allowsExternalBallots({ rules: { voting: { externalBallots: false } } }),
+    ).toBe(false);
+    // A ranked phase does not allow them by itself.
+    expect(
+      allowsExternalBallots({
+        rules: { voting: { submit: true, ranked: true } },
+      }),
+    ).toBe(false);
+    expect(allowsExternalBallots({})).toBe(false);
   });
 });
 

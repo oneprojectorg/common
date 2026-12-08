@@ -27,9 +27,9 @@ import { getRankPoints } from '../selectionPipeline/getRankPoints';
 import { getSelectionBudget } from '../selectionPipeline/getSelectionBudget';
 import { getInstanceCurrentPhase } from '../utils/instance';
 import {
+  allowsExternalBallots,
   getMaxVotesPerMember,
   getVoterEnrolment,
-  isRankedVoting,
   isVotingPhase,
 } from '../utils/phaseSettings';
 import { EXTERNAL_BALLOT_PROPOSAL_PAGE_SIZE } from './constants';
@@ -70,6 +70,10 @@ export async function getExternalBallotRules({
     return { blocker: 'not_voting_phase' };
   }
 
+  if (!allowsExternalBallots(phase)) {
+    return { blocker: 'not_enabled' };
+  }
+
   // A phase no transition entered has no selection to confirm.
   const inbound = await getInboundSelection({
     processInstanceId: instance.id,
@@ -79,10 +83,6 @@ export async function getExternalBallotRules({
 
   if (inbound && !inbound.isConfirmed) {
     return { blocker: 'selection_unconfirmed' };
-  }
-
-  if (!isRankedVoting(phase)) {
-    return { blocker: 'not_ranked' };
   }
 
   const rankLimit = getMaxVotesPerMember(phase);

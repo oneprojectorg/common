@@ -27,6 +27,8 @@ type OnTestFinished = (fn: () => void | Promise<void>) => void;
 
 interface BallotSchemaOptions {
   ranked?: boolean;
+  /** False leaves external ballots off in the voting phase. */
+  externalBallots?: boolean;
   /** Null leaves the voting phase without a cap. */
   maxVotesPerMember?: number | null;
   /** True holds the selection into the voting phase for an admin's approval. */
@@ -58,6 +60,7 @@ const DISTRICT_SEVEN_RING: [number, number][] = [
 /** Submission, then a ranked voting phase that spends a budget, then results. */
 export function buildBallotSchema({
   ranked = true,
+  externalBallots = true,
   maxVotesPerMember = 5,
   needsApproval = false,
   enrolment,
@@ -86,6 +89,7 @@ export function buildBallotSchema({
             voting: {
               submit: true,
               ranked,
+              externalBallots,
               ...(maxVotesPerMember !== null && { maxVotesPerMember }),
               ...(enrolment && { enrolment }),
             },

@@ -5,10 +5,10 @@ const EXTERNAL_BALLOT_BLOCKER_MESSAGES: Record<ExternalBallotBlocker, string> =
   {
     not_voting_phase:
       'An external ballot can be issued only while the decision is in a voting phase.',
+    not_enabled:
+      'This voting phase does not allow external ballots. Turn them on in the phase rules.',
     selection_unconfirmed:
       'The selection into this voting phase awaits approval. Confirm it before issuing an external ballot.',
-    not_ranked:
-      'The external ballot is a ranked ballot, and this voting phase does not rank its votes.',
     rank_limit_missing:
       'This voting phase sets no limit on the votes of a member, so the ballot has no number of ranks. Set the limit in the phase rules.',
     no_proposals: 'This ballot has no proposals to issue.',
