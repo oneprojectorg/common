@@ -20,9 +20,12 @@ import { memoize } from './requestCache';
 const isCurrentPhase = () =>
   sql`coalesce(${processPhases.data}->>'phaseId', ${profiles.slug}) = ${processInstances.currentStateId}`;
 
-const phaseRules = sql<PhaseRules | null>`${processPhases.data}->'rules'`;
+// Functions, as `isCurrentPhase` is: a test that mocks the client can still load this module.
+const selectPhaseRules = () =>
+  sql<PhaseRules | null>`${processPhases.data}->'rules'`;
 // Mirrors `isInviteOnlyPhase`.
-const isInviteOnly = sql<boolean>`${processPhases.data}->'inviteOnly' is distinct from 'false'::jsonb`;
+const selectIsInviteOnly = () =>
+  sql<boolean>`${processPhases.data}->'inviteOnly' is distinct from 'false'::jsonb`;
 
 export type AccessPhase = {
   profileId: string;
@@ -38,8 +41,8 @@ export const getCurrentPhase = async (
   const [row] = await db
     .select({
       profileId: processPhases.profileId,
-      rules: phaseRules,
-      inviteOnly: isInviteOnly,
+      rules: selectPhaseRules(),
+      inviteOnly: selectIsInviteOnly(),
     })
     .from(processInstances)
     .innerJoin(
@@ -102,8 +105,8 @@ export const listCurrentPhaseRoles = async ({
   const rows = await db
     .select({
       decisionProfileId: processInstances.profileId,
-      rules: phaseRules,
-      inviteOnly: isInviteOnly,
+      rules: selectPhaseRules(),
+      inviteOnly: selectIsInviteOnly(),
       inviteePermission: sql`coalesce((${inviteePermission}), 0)`.mapWith(
         Number,
       ),
