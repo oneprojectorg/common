@@ -229,6 +229,14 @@ export async function affirmVoterAttestation({
   return enrolled;
 }
 
+export async function enrolVoter({
+  processInstanceId,
+  authUserId,
+}: EnrolmentKey): Promise<DecisionVoterEnrolment> {
+  await startVoterEnrolment({ processInstanceId, authUserId });
+  return affirmVoterAttestation({ processInstanceId, authUserId });
+}
+
 export interface PendingVoterEnrolment {
   processInstanceId: string;
   taxonomyTermId: string | null;
