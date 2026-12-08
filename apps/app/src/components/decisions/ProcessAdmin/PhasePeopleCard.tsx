@@ -136,6 +136,7 @@ export function PhasePeopleCard({
                 }
               >
                 <PhaseInviteeListSuspense
+                  kind={kind}
                   phaseId={phaseRowId}
                   isDraft={isDraft}
                   disabled={disabled}
@@ -178,6 +179,7 @@ export function PhasePeopleCard({
 }
 
 function PhaseInviteeListSuspense({
+  kind,
   phaseId,
   isDraft,
   disabled,
@@ -186,6 +188,7 @@ function PhaseInviteeListSuspense({
   inviteButtonRef,
   onStatus,
 }: InviteeListProps & {
+  kind: AdminPhaseKind;
   disabled: boolean;
   otherPhases: DecisionPhase[];
   /** The invite-only switch is not confirmed yet, so nobody is added until it is. */
@@ -271,7 +274,7 @@ function PhaseInviteeListSuspense({
         {isEmpty ? (
           <EmptyHeader className="gap-1">
             <EmptyTitle className="font-sans text-base font-strong">
-              {t(`phaseNoInvitees${draftSuffix}`)}
+              {t(`phaseNoInvitees${draftSuffix}`, { kind })}
             </EmptyTitle>
             <EmptyDescription>
               {t(`phaseNoInvitees${draftSuffix}Description`)}

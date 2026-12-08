@@ -2663,7 +2663,9 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Make invite only' }));
 
     expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement?.textContent).toContain('No one added yet');
+    expect(document.activeElement?.textContent).toContain(
+      'No voters added yet',
+    );
     expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
     expect(within(peopleTab('Voters')).getByText('0 people')).toBeTruthy();
     expect(query.writes).toEqual([
@@ -2677,7 +2679,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(query.phases[0]?.inviteOnly).toBe(true);
     expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('No one added yet')).toBeTruthy();
+    expect(screen.getByText('No voters added yet')).toBeTruthy();
   });
 
   it('lists the people of a saved phase whose invite only was never set', () => {
@@ -2737,7 +2739,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(inviteOnlySwitch());
     openPeople('Voters');
 
-    expect(screen.getByText('No one invited yet')).toBeTruthy();
+    expect(screen.getByText('No voters invited yet')).toBeTruthy();
     expect(
       screen
         .getByRole('button', { name: 'Update' })
@@ -2890,7 +2892,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     openPeople('Voters');
 
     expect(within(peopleTab('Voters')).getByText('1 person')).toBeTruthy();
-    expect(screen.queryByText('No one added yet')).toBeNull();
+    expect(screen.queryByText('No voters added yet')).toBeNull();
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
@@ -2930,7 +2932,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
-    expect(screen.queryByText('No one added yet')).toBeNull();
+    expect(screen.queryByText('No voters added yet')).toBeNull();
   });
 
   it('keeps the page and drops the count when the list does not load', () => {
@@ -3172,7 +3174,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
     expect(query.writes).toEqual([]);
-    expect(screen.getByText('No one added yet')).toBeTruthy();
+    expect(screen.getByText('No voters added yet')).toBeTruthy();
   });
 
   it('invites a person found by name on a live phase', async () => {
@@ -3479,7 +3481,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
     await settleWrites();
 
-    expect(screen.getByText('No one invited yet')).toBeTruthy();
+    expect(screen.getByText('No voters invited yet')).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: 'Invite people' }),
@@ -3708,7 +3710,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByText('No one added yet')).toBeTruthy();
+    expect(screen.getByText('No voters added yet')).toBeTruthy();
     expect(source().getAttribute('aria-disabled')).not.toBe('true');
     expect(document.activeElement).toBe(source());
   });
