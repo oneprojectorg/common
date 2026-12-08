@@ -1,11 +1,4 @@
-import {
-  and,
-  countDistinct,
-  db,
-  eq,
-  inArray,
-  isNotNull,
-} from '@op/db/client';
+import { and, countDistinct, db, eq, inArray, isNotNull } from '@op/db/client';
 import { proposalCategories, proposals } from '@op/db/schema';
 
 import { getBallotProposalFilter } from './getBallotProposalFilter';
