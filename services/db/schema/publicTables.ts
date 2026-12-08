@@ -234,6 +234,11 @@ export { decisionChatSessions } from './tables/decisionChatSessions.sql';
 export type { DecisionChatSession } from './tables/decisionChatSessions.sql';
 export { decisionVoterEnrolments } from './tables/decisionVoterEnrolments.sql';
 export type { DecisionVoterEnrolment } from './tables/decisionVoterEnrolments.sql';
+export { decisionExternalBallotBatches } from './tables/decisionExternalBallotBatches.sql';
+export type {
+  ExternalBallotBatch,
+  ExternalBallotBatchSnapshot,
+} from './tables/decisionExternalBallotBatches.sql';
 export { decisionsVoteDrafts } from './tables/decisions_vote_drafts.sql';
 export type { DecisionsVoteDraft } from './tables/decisions_vote_drafts.sql';
 export { decisionsVoteDraftProposals } from './tables/decisions_vote_draft_proposals.sql';

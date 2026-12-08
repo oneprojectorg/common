@@ -407,6 +407,10 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.processInstances.id,
       to: r.decisionsVoteDrafts.processInstanceId,
     }),
+    externalBallotBatches: r.many.decisionExternalBallotBatches({
+      from: r.processInstances.id,
+      to: r.decisionExternalBallotBatches.processInstanceId,
+    }),
     chatSessions: r.many.decisionChatSessions({
       from: r.processInstances.id,
       to: r.decisionChatSessions.processInstanceId,
@@ -691,6 +695,27 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.decisionVoterEnrolments.taxonomyTermId,
       // @ts-expect-error - see above
       to: r.taxonomyTerms.id,
+      optional: true,
+    }),
+  },
+
+  decisionExternalBallotBatches: {
+    processInstance: r.one.processInstances({
+      from: r.decisionExternalBallotBatches.processInstanceId,
+      to: r.processInstances.id,
+      optional: false,
+    }),
+    // @ts-expect-error - taxonomyTerms self-referential parentId breaks inference
+    taxonomyTerm: r.one.taxonomyTerms({
+      from: r.decisionExternalBallotBatches.taxonomyTermId,
+      // @ts-expect-error - see above
+      to: r.taxonomyTerms.id,
+      optional: true,
+    }),
+    issuedBy: r.one.profiles({
+      from: r.decisionExternalBallotBatches.issuedByProfileId,
+      to: r.profiles.id,
+      alias: 'decisionExternalBallotBatch_issuedBy',
       optional: true,
     }),
   },
