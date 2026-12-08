@@ -1093,6 +1093,44 @@ describe('ProcessAdminPhasePage', () => {
       expect(await budgetField()).toHaveProperty('disabled', true);
     });
 
+    const submissionsForm: ProposalTemplateSchema = {
+      ...pricedForm,
+      'x-field-order': [...(form['x-field-order'] ?? []), 'budget'],
+    };
+
+    it('keeps the budget field on the submissions form while a later vote spends from it', () => {
+      query.phaseForm = submissionsForm;
+      query.phases = [
+        collect,
+        { ...vote, rules: { voting: { submit: true, voterBudget: 500 } } },
+      ];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+
+      expect(
+        screen
+          .getByRole('button', { name: 'Delete Budget' })
+          .getAttribute('aria-disabled'),
+      ).toBe('true');
+      expect(screen.getByText(/^Voters in .*Vote/)).toBeTruthy();
+    });
+
+    it('lets the budget field go while the later vote is simple voting', () => {
+      query.phaseForm = submissionsForm;
+      query.phases = [collect, vote];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+
+      expect(
+        screen
+          .getByRole('button', { name: 'Delete Budget' })
+          .getAttribute('aria-disabled'),
+      ).not.toBe('true');
+      expect(screen.queryByText(/^Voters in /)).toBeNull();
+    });
+
     it('offers stack rank as coming later', () => {
       query.phases = [review, vote];
       renderPage('e5f6a7b8');

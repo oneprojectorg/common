@@ -11,7 +11,7 @@ import { RequiredAsterisk } from '@op/sense/RequiredAsterisk';
 import { Separator } from '@op/sense/Separator';
 import { DragHandle, type SortableItemControls } from '@op/sense/Sortable';
 import { cn } from '@op/sense/lib/utils';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { LuLock, LuSettings, LuTrash2 } from 'react-icons/lu';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
@@ -36,6 +36,7 @@ export function AdminFieldCard({
   onBlur,
   settings,
   onDelete,
+  deleteBlockedReason,
   children,
 }: {
   id: string;
@@ -49,10 +50,13 @@ export function AdminFieldCard({
   /** What the Settings popover holds; no Settings button without it. */
   settings?: ReactNode;
   onDelete: () => void;
+  /** Why the field can't be deleted; Delete stays focusable and is described by it. */
+  deleteBlockedReason?: string;
   children: ReactNode;
 } & AdminFieldCardPlacement) {
   const t = useTranslations();
   const itemRef = useRef<HTMLDivElement>(null);
+  const deleteBlockedId = useId();
   const settingsLabel = t('decisions.processAdmin.fieldSettingsFor', {
     field: label,
   });
@@ -134,16 +138,24 @@ export function AdminFieldCard({
           <Button
             variant="destructive"
             size="sm"
-            className="ms-auto"
+            className="ms-auto aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             aria-label={t('decisions.processAdmin.fieldDeleteFor', {
               field: label,
             })}
+            disabled={deleteBlockedReason !== undefined}
+            focusableWhenDisabled
+            aria-describedby={deleteBlockedReason ? deleteBlockedId : undefined}
             onClick={onDelete}
           >
             <LuTrash2 className="size-4" aria-hidden />
             {t('Delete')}
           </Button>
         </div>
+        {deleteBlockedReason ? (
+          <p id={deleteBlockedId} className="text-muted-foreground">
+            {deleteBlockedReason}
+          </p>
+        ) : null}
       </AccordionContent>
       <div
         aria-live="polite"

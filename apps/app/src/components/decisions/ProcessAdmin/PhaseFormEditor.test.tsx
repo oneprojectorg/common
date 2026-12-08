@@ -59,8 +59,10 @@ function Harness({
   initial,
   disabled = false,
   categorySettings = processCategories,
+  budgetFieldUsedBy,
 }: {
   initial?: ProposalTemplateSchema;
+  budgetFieldUsedBy?: string;
   disabled?: boolean;
   categorySettings?: CategorySettings;
 }) {
@@ -68,6 +70,7 @@ function Harness({
   return (
     <PhaseFormEditor
       form={form}
+      budgetFieldUsedBy={budgetFieldUsedBy}
       categorySettings={categorySettings}
       disabled={disabled}
       onFormChange={(next) => {
@@ -390,6 +393,24 @@ describe('PhaseFormEditor', () => {
       'impact',
       'budget',
     ]);
+  });
+
+  it('keeps the budget, and says why, while a voting phase spends from it', () => {
+    renderEditor({ initial: savedForm, budgetFieldUsedBy: 'Put it to a vote' });
+    const count = forms.length;
+
+    fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+    const remove = screen.getByRole('button', { name: /^Delete/ });
+    fireEvent.click(remove);
+
+    expect(remove.getAttribute('aria-disabled')).toBe('true');
+    expect(forms.length).toBe(count);
+    const reason = document.getElementById(
+      remove.getAttribute('aria-describedby') ?? '',
+    );
+    expect(reason?.textContent).toBe(
+      "Voters in \u2068Put it to a vote\u2069 spend their budget against this field, so it can't be deleted. Pick another voting method for that phase first.",
+    );
   });
 
   it('says a field needs a name once focus leaves it empty', () => {

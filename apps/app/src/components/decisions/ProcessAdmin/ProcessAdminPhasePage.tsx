@@ -48,7 +48,7 @@ import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
 import { usePhaseInviteOnly, usePhaseInviteeList } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
-import { hasVotingSetupErrors } from './votingMethod';
+import { hasVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
 
 export function ProcessAdminPhasePage({
   slug,
@@ -139,6 +139,9 @@ function ProcessAdminPhasePageSuspense({
           phase={phase}
           earlierPhases={phases.slice(0, index)}
           otherPhases={phases.filter((_, position) => position !== index)}
+          budgetFieldUsedBy={phases
+            .slice(index + 1)
+            .find(({ rules }) => isChargedFromBudgetField(rules ?? {}))}
           processInstanceId={processInstanceId}
           processRubric={instanceData.rubricTemplate}
           reviewsConfig={instanceData.config}
@@ -192,6 +195,7 @@ function PhaseEditor({
   phase,
   earlierPhases,
   otherPhases,
+  budgetFieldUsedBy,
   processInstanceId,
   processRubric,
   reviewsConfig,
@@ -208,6 +212,7 @@ function PhaseEditor({
   phase: DecisionPhase;
   earlierPhases: DecisionPhase[];
   otherPhases: DecisionPhase[];
+  budgetFieldUsedBy: DecisionPhase | undefined;
   processInstanceId: string;
   processRubric?: RubricTemplateSchema;
   reviewsConfig: ReviewsConfig;
@@ -411,6 +416,11 @@ function PhaseEditor({
               rules={draft.values.rules}
               savedRules={draft.savedRules}
               form={draft.values.form}
+              budgetFieldUsedBy={
+                budgetFieldUsedBy &&
+                (budgetFieldUsedBy.name ||
+                  tShared('decisions.processBuilder.untitledPhase'))
+              }
               categorySettings={categorySettings}
               disabled={!canEdit}
               onRulesChange={draft.editRules}

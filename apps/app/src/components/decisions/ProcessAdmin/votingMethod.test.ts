@@ -5,6 +5,7 @@ import {
   getVotingMethodPatch,
   getVotingSetupErrors,
   withoutMethodRules,
+  isChargedFromBudgetField,
 } from './votingMethod';
 
 describe('getVotingMethod', () => {
@@ -108,5 +109,28 @@ describe('withoutMethodRules', () => {
   it('returns the same rules when there is nothing to drop', () => {
     const voting = { submit: true };
     expect(withoutMethodRules(voting)).toBe(voting);
+  });
+});
+
+describe('isChargedFromBudgetField', () => {
+  it('is true for knapsack spending from the budget field', () => {
+    expect(isChargedFromBudgetField({ voting: { voterBudget: 500 } })).toBe(
+      true,
+    );
+    expect(
+      isChargedFromBudgetField({ voting: { voterCostField: 'budget' } }),
+    ).toBe(true);
+  });
+
+  it('is false for another cost field or another method', () => {
+    expect(
+      isChargedFromBudgetField({
+        voting: { voterBudget: 10, voterCostField: 'dots' },
+      }),
+    ).toBe(false);
+    expect(isChargedFromBudgetField({ voting: { maxVotesPerMember: 3 } })).toBe(
+      false,
+    );
+    expect(isChargedFromBudgetField({})).toBe(false);
   });
 });

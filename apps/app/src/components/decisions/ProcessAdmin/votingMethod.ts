@@ -1,5 +1,9 @@
 import type { PhaseRules } from '@op/api/encoders';
-import { getVoterBudget, isRankedVoting } from '@op/common/client';
+import {
+  getVoterBudget,
+  getVoterCostField,
+  isRankedVoting,
+} from '@op/common/client';
 
 import { BUDGET_FIELD_KEY } from '../proposalTemplate';
 
@@ -74,6 +78,14 @@ export function withoutMethodRules(voting: VotingRules): VotingRules {
   const { maxVotesPerMember, voterBudget, voterCostField, ranked, ...rest } =
     voting;
   return rest;
+}
+
+/** Whether knapsack voting under these rules spends from the proposal form's budget field. */
+export function isChargedFromBudgetField(rules: PhaseRules): boolean {
+  return (
+    getVotingMethod(rules) === 'knapsack' &&
+    getVoterCostField({ rules }) === BUDGET_FIELD_KEY
+  );
 }
 
 export function getVotingSetupErrors(rules: PhaseRules): VotingSetupErrors {

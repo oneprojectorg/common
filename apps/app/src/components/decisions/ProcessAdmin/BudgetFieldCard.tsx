@@ -1,5 +1,6 @@
 'use client';
 
+import { isolateBidi } from '@/utils/isolateBidi';
 import { getCurrencySymbol } from '@op/common/client';
 import { Field, FieldLabel } from '@op/sense/Field';
 import { NumberField } from '@op/sense/NumberField';
@@ -16,6 +17,7 @@ import { CurrencySelect } from './CurrencySelect';
 
 export function BudgetFieldCard({
   field,
+  usedBy,
   errors = [],
   controls,
   isNew,
@@ -29,6 +31,7 @@ export function BudgetFieldCard({
   onRemove,
 }: {
   field: BudgetFieldView;
+  usedBy?: string;
   errors?: TranslationKey[];
   controls: SortableItemControls;
   isNew: boolean;
@@ -62,6 +65,13 @@ export function BudgetFieldCard({
         />
       }
       onDelete={onRemove}
+      deleteBlockedReason={
+        usedBy
+          ? t('decisions.processAdmin.budgetFieldInUse', {
+              phase: isolateBidi(usedBy),
+            })
+          : undefined
+      }
     >
       <AdminFieldBasics
         field={field}
