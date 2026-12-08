@@ -75,7 +75,7 @@ const schema = {
 test.use({ viewport: { width: 1440, height: 900 } });
 
 test.describe('Process admin phase delete', () => {
-  test('a settled phase of a launched process cannot be deleted, and the page says why', async ({
+  test('a settled phase of a launched process cannot be deleted, and Delete says why', async ({
     authenticatedPage: page,
     org,
   }) => {
@@ -84,10 +84,8 @@ test.describe('Process admin phase delete', () => {
     for (const phaseId of ['warm-up', 'shortlist']) {
       await page.goto(phasePath(phaseId), { waitUntil: 'domcontentloaded' });
 
-      const deleteButton = deletePhaseButton(page);
-      await expect(deleteButton).toBeVisible({ timeout: 15_000 });
-      await expect(deleteButton).toBeDisabled();
-      await expect(deleteButton).toHaveAccessibleDescription(
+      await expectDeleteExplained(
+        page,
         "The process has already reached this phase, so it can't be deleted.",
       );
     }
@@ -124,7 +122,7 @@ test.describe('Process admin phase delete', () => {
     );
   });
 
-  test('the only submission phase a Develop phase depends on cannot be deleted, and the page names that phase', async ({
+  test('the only submission phase a Develop phase depends on cannot be deleted, and Delete names that phase', async ({
     authenticatedPage: page,
     org,
   }) => {
@@ -132,15 +130,31 @@ test.describe('Process admin phase delete', () => {
 
     await page.goto(phasePath('pitch'), { waitUntil: 'domcontentloaded' });
 
-    const deleteButton = deletePhaseButton(page);
-    await expect(deleteButton).toBeVisible({ timeout: 15_000 });
-    await expect(deleteButton).toBeDisabled();
-    // The phase name arrives wrapped in Unicode bidi isolates.
-    await expect(deleteButton).toHaveAccessibleDescription(
-      /^Participants submit proposals in this phase, and \W?Refine\W? develops them\. Delete that phase first\.$/,
+    await expectDeleteExplained(
+      page,
+      'Participants submit proposals in this phase, and Refine develops them. Delete that phase first.',
     );
   });
 });
+
+async function expectDeleteExplained(page: Page, reason: string) {
+  const deleteButton = deletePhaseButton(page);
+  await expect(deleteButton).toBeEnabled({ timeout: 15_000 });
+  await deleteButton.click();
+
+  const dialog = page.getByRole('alertdialog', {
+    name: "This phase can't be deleted",
+  });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAccessibleDescription(reason);
+  await expect(
+    dialog.getByRole('button', { name: 'Delete phase' }),
+  ).toHaveCount(0);
+
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(deleteButton).toBeFocused();
+}
 
 async function seedDecision(org: CreateOrganizationResult) {
   const template = await getSeededTemplate();
