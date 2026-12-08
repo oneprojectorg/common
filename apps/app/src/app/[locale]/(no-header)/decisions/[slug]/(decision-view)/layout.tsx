@@ -1,14 +1,9 @@
-import { type ReactNode, Suspense } from 'react';
+import type { ReactNode } from 'react';
 
 import { DecisionHeader } from '@/components/decisions/DecisionHeader';
-import { DecisionSidePanel } from '@/components/decisions/DecisionSidePanel';
-import { DecisionTranslationProvider } from '@/components/decisions/DecisionTranslationContext';
+import { DecisionOverlays } from '@/components/decisions/DecisionOverlays';
 import { DecisionViewToggle } from '@/components/decisions/DecisionViewToggle';
-import { JoinAccountModal } from '@/components/decisions/JoinAccountModal';
-import { PhaseEntryCustomForm } from '@/components/decisions/PhaseEntryCustomForm';
-import { PromoteAccountModal } from '@/components/decisions/PromoteAccountModal';
 import { hasFirstPhaseStarted } from '@/components/decisions/hasFirstPhaseStarted';
-import { getDecisionDetectionText } from '@/components/decisions/translationDetectionText';
 
 import { loadDecision } from './loadDecision';
 
@@ -36,16 +31,13 @@ const DecisionViewLayout = async ({
 
   // The process is "active" once its first phase begins — read from the phases
   // loadDecision already returned (no separate getInstance fetch).
-  const isActive = hasFirstPhaseStarted(instance?.instanceData?.phases);
-  const access = instance?.access;
-  // A viewer who can submit proposals without an account is on a "public"
-  // process — the header offers Join (account claim) instead of Log in.
-  const canJoin = access?.submitProposals === true;
+  const isActive = hasFirstPhaseStarted(instance.instanceData.phases);
+  const access = instance.access;
 
   return (
-    <DecisionTranslationProvider
-      decisionProfileId={instance?.profileId}
-      detectionText={instance ? getDecisionDetectionText(instance) : ''}
+    <DecisionOverlays
+      decisionProfileId={decisionProfile.id}
+      processInstance={instance}
     >
       {/* Fixed header + scrolling content: the grid keeps the header in place
           and confines the scrollbar to the content row. The content row is the
@@ -70,47 +62,7 @@ const DecisionViewLayout = async ({
           {children}
         </div>
       </div>
-      {/*
-       * Like the header's updates toggle, the side panel reads the `panel`
-       * search param (nuqs/useSearchParams). It lives in this layout, which
-       * Next prerenders as the route's static shell (see loading.tsx), so the
-       * read would happen outside a request scope and throw. Suspense defers
-       * it out of the shell; the panel is closed by default, so null fallback.
-       */}
-      <Suspense fallback={null}>
-        <DecisionSidePanel
-          decisionProfileId={decisionProfile.id}
-          instanceId={instanceId}
-          access={access}
-        />
-      </Suspense>
-      {/*
-       * Post-anon-submit promote modal. Mounted here (not on the deleted
-       * `/decisions/[slug]/page.tsx` from #1458) so the `?promote=1` redirect
-       * the proposal editor issues still opens the modal regardless of whether
-       * the user lands on the overview or the current-phase tab. Reads
-       * `?promote=` via nuqs and renders null when the param is absent.
-       */}
-      <Suspense fallback={null}>
-        <PromoteAccountModal />
-      </Suspense>
-      {/* Reads `?resultsLive=` via nuqs, hence the Suspense. */}
-      <Suspense fallback={null}>
-        <PhaseEntryCustomForm instanceId={instanceId} />
-      </Suspense>
-      {/*
-       * Header "Join" modal (account claim on public processes). Mounted in the
-       * layout like PromoteAccountModal so `?join=1` works on both tabs; reads
-       * the param via nuqs, hence the Suspense (see the side panel comment).
-       * Only mounted when the process is public — non-public pages hydrate
-       * nothing.
-       */}
-      {canJoin ? (
-        <Suspense fallback={null}>
-          <JoinAccountModal />
-        </Suspense>
-      ) : null}
-    </DecisionTranslationProvider>
+    </DecisionOverlays>
   );
 };
 
