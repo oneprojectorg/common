@@ -3,7 +3,7 @@
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { SidebarProvider } from '@op/sense/Sidebar';
 import { StatusBadge } from '@op/sense/StatusBadge';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -12,6 +12,8 @@ import { LocaleChooser } from '@/components/LocaleChooser';
 import { SidebarNav } from '@/components/SidebarNav';
 import { SIDEBAR_NAV_STYLE } from '@/components/SidebarNav/sidebarNavStyle';
 import { HeaderAccountMenu, HeaderStart } from '@/components/SiteHeader';
+
+import { DecisionUpdatesToggle } from '../DecisionUpdatesToggle';
 
 import { ProcessAdminLaunchButton } from './ProcessAdminLaunchButton';
 import { ProcessAdminSettingsDialog } from './ProcessAdminSettingsDialog';
@@ -72,6 +74,8 @@ function AppTopBar({
   const isLive =
     process !== undefined &&
     getProcessAdminStatus(process.instance.status) === 'live';
+  const access = process?.instance.access;
+  const canReadUpdates = access?.admin === true || access?.read === true;
 
   return (
     <header className="sticky top-0 z-30 border-b bg-background">
@@ -84,6 +88,11 @@ function AppTopBar({
               name={process.name}
               instance={process.instance}
             />
+          ) : null}
+          {canReadUpdates ? (
+            <Suspense fallback={null}>
+              <DecisionUpdatesToggle />
+            </Suspense>
           ) : null}
           <LocaleChooser />
           <HeaderAccountMenu />

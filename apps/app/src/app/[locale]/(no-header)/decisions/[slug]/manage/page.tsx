@@ -7,6 +7,7 @@ import type { Metadata } from 'next';
 
 import { getTranslations } from '@/lib/i18n';
 
+import { DecisionOverlays } from '@/components/decisions/DecisionOverlays';
 import { ProcessAdminOverview } from '@/components/decisions/ProcessAdmin/ProcessAdminOverview';
 import { hasViewableOverviewBody } from '@/components/decisions/ProcessAdmin/hasViewableOverviewBody';
 import { isProcessOpen } from '@/components/decisions/ProcessAdmin/processAdminStatus';
@@ -60,7 +61,16 @@ const ManageDecisionPage = async ({ params }: ManageDecisionPageProps) => {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <ProcessAdminOverview slug={slug} isOpen={isOpen} aboutSlot={aboutSlot} />
+      <DecisionOverlays
+        decisionProfileId={decisionProfile.id}
+        processInstance={instance}
+      >
+        <ProcessAdminOverview
+          slug={slug}
+          isOpen={isOpen}
+          aboutSlot={aboutSlot}
+        />
+      </DecisionOverlays>
     </HydrationBoundary>
   );
 };
