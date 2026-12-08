@@ -151,3 +151,44 @@ describe('CreateProcessFlow', () => {
     expect(sessionStorage.getItem(PROGRESS_KEY)).toBeNull();
   });
 });
+
+describe('CreateProcessFlow entry', () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    document.cookie = 'visited-create-process-wizard=; max-age=0; path=/';
+  });
+
+  afterEach(cleanup);
+
+  const renderEntry = (skipIntro?: boolean) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" messages={en}>
+          <CreateProcessFlow skipIntro={skipIntro} />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+  it('opens on the type question when asked to skip the intro', async () => {
+    renderEntry(true);
+
+    expect(
+      await screen.findByText('What kind of process are you running?'),
+    ).toBeTruthy();
+  });
+
+  it('resumes saved progress over skipping the intro', async () => {
+    sessionStorage.setItem(PROGRESS_KEY, JSON.stringify(atNameScreen));
+    renderEntry(true);
+
+    expect(await screen.findByLabelText('Process name')).toBeTruthy();
+  });
+
+  it('remembers that the wizard was visited', async () => {
+    renderEntry();
+
+    await waitFor(() =>
+      expect(document.cookie).toContain('visited-create-process-wizard=1'),
+    );
+  });
+});

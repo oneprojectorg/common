@@ -9,8 +9,11 @@ export const hasSkipCookie = (name: string): boolean => {
     .some((cookie) => cookie.startsWith(`${name}=`));
 };
 
-export const setSkipCookie = (name: string) => {
-  document.cookie = `${name}=1; path=/; max-age=${SKIP_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax`;
+export const setSkipCookie = (
+  name: string,
+  maxAgeSeconds: number = SKIP_COOKIE_MAX_AGE_SECONDS,
+) => {
+  document.cookie = `${name}=1; path=/; max-age=${maxAgeSeconds}; SameSite=Lax`;
 };
 
 export const getFormSkipCookieName = ({

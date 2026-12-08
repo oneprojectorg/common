@@ -4,22 +4,29 @@ import { trpc } from '@op/api/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { CreateProcessWizard } from './CreateProcessWizard';
-import type { WizardState } from './flow';
+import { EMPTY_ANSWERS, type WizardState } from './flow';
 import type { ProcessDraft } from './types';
 import {
   clearWizardOrigin,
   clearWizardProgress,
+  markWizardVisited,
   saveWizardProgress,
   takeWizardOrigin,
   useSavedWizardProgress,
 } from './wizardProgress';
 
-export function CreateProcessFlow() {
+const PAST_INTRO: WizardState = { screen: 'type', answers: EMPTY_ANSWERS };
+
+export function CreateProcessFlow({
+  skipIntro = false,
+}: {
+  skipIntro?: boolean;
+}) {
   const t = useTranslations();
   const tWizard = useTranslations('decisions.createWizard');
   const router = useRouter();
@@ -27,6 +34,8 @@ export function CreateProcessFlow() {
   const savedProgress = useSavedWizardProgress();
   const progress = useRef<WizardState | null>(null);
   const isSubmitting = useRef(false);
+
+  useEffect(markWizardVisited, []);
 
   const createProcess = useMutation({
     mutationFn: (draft: ProcessDraft) =>
@@ -89,7 +98,8 @@ export function CreateProcessFlow() {
 
   return (
     <CreateProcessWizard
-      initial={savedProgress}
+      // Saved progress wins: a reload keeps the screen it was on.
+      initial={savedProgress ?? (skipIntro ? PAST_INTRO : null)}
       onProgressChange={saveProgress}
       onExit={exit}
       onComplete={submit}
