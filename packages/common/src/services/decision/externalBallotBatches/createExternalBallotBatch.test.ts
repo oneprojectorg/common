@@ -14,10 +14,12 @@ vi.mock('./externalBallot', async (importOriginal) => ({
     phase: { phaseId: 'voting' },
   })),
   getBallotSelectionMark: vi.fn(async () => 'mark'),
+  getBallotRulesMark: vi.fn(() => 'rules'),
 }));
 
 const ballotWith = (rankPoints: number[]) => ({
   phaseId: 'voting',
+  rulesMark: 'rules',
   selectionMark: 'mark',
   snapshot: {
     decisionName: 'Budget 2027',

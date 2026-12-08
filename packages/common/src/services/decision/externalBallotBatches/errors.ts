@@ -3,6 +3,8 @@ import type { ExternalBallotBlocker } from './schemas';
 
 const EXTERNAL_BALLOT_BLOCKER_MESSAGES: Record<ExternalBallotBlocker, string> =
   {
+    not_published:
+      'An external ballot can be issued only while the decision is published.',
     not_voting_phase:
       'An external ballot can be issued only while the decision is in a voting phase.',
     not_enabled:
