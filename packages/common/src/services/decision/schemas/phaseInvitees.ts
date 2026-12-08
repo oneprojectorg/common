@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { paginationInput } from '../../../utils/pagination';
+import { paginationInput, total } from '../../../utils/pagination';
 import { profileMinimalSchema } from '../../profile/schemas/profileMinimal';
 
 /** `joined` once the person is a member of the decision; `invited` until then. */
@@ -26,7 +26,7 @@ export const listPhaseInviteesInputSchema = phaseInviteesInputSchema
   .extend(paginationInput('lg').shape);
 
 /** The phases of one decision an admin page shows at once. */
-export const PHASE_INVITEE_COUNTS_MAX_PHASES = 50;
+const PHASE_INVITEE_COUNTS_MAX_PHASES = 50;
 
 export const phaseInviteeCountsInputSchema = z.object({
   phaseIds: z.array(z.uuid()).min(1).max(PHASE_INVITEE_COUNTS_MAX_PHASES),
@@ -35,11 +35,11 @@ export const phaseInviteeCountsInputSchema = z.object({
 export const phaseInviteeCountsSchema = z.object({
   phaseId: z.uuid(),
   /** Everyone `listPhaseInvitees` lists with no status. */
-  total: z.number().int().nonnegative(),
-  invited: z.number().int().nonnegative(),
-  joined: z.number().int().nonnegative(),
+  total,
+  invited: total,
+  joined: total,
   /** Everyone on the invite list, also those listed as participants. */
-  inviteeCount: z.number().int().nonnegative(),
+  inviteeCount: total,
 });
 
 export type PhaseInviteeCounts = z.infer<typeof phaseInviteeCountsSchema>;

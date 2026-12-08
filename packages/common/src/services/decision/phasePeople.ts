@@ -16,11 +16,12 @@ import {
   profiles,
   users,
 } from '@op/db/schema';
+import type { SQLWrapper } from 'drizzle-orm';
 import { alias, unionAll } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
 import {
-  CommonError,
+  ValidationError,
   decodeCursor,
   encodeCursor,
   excludeGlobalUsers,
@@ -28,6 +29,7 @@ import {
 import type { Paginated } from '../../utils/pagination';
 import { prepareDecisionPermissionHolders } from './getProfileIdsWithDecisionPermission';
 import {
+  inviteeProfileColumns,
   isPhaseInviteeAccount,
   selectPhaseMemberStatus,
   toIsoString,
@@ -59,19 +61,47 @@ const cursorSchema = z.object({
 type PhasePeopleCursor = z.infer<typeof cursorSchema>;
 
 /**
+ * The columns every source of the union has. Drizzle does not qualify a
+ * reference to them, so each has a name no joined table holds.
+ */
+const personColumns = (person: {
+  section: number;
+  rowId: SQLWrapper;
+  authUserId: SQLWrapper;
+  email: SQLWrapper;
+  status: SQLWrapper;
+  reachedAt: SQLWrapper;
+  sortAt: SQLWrapper;
+  hidden: SQLWrapper;
+}) => ({
+  section: sql<number>`${person.section}::int`.as('person_section'),
+  rowId: sql<string>`${person.rowId}`.as('person_row_id'),
+  authUserId: sql<string | null>`${person.authUserId}`.as(
+    'person_auth_user_id',
+  ),
+  email: sql<string>`${person.email}::text`.as('person_email'),
+  status: sql<PhaseInvitee['status']>`${person.status}`.as('person_status'),
+  reachedAt: sql<string>`${person.reachedAt}`.as('person_reached_at'),
+  sortAt: sql<string>`${person.sortAt}`.as('person_sort_at'),
+  hidden: sql<boolean>`${person.hidden}`.as('person_hidden'),
+});
+
+/**
  * Everyone a phase lists, one row per person: its invite list oldest first
  * (section 0), then the people who hold an action of the phase on the decision
  * itself, longest joined first (section 1). An invitee who is also a
- * participant has `hidden` set on the invite-list row. Makes NO access check.
- *
- * Drizzle does not qualify a reference to these columns, so each has a name no
- * joined table holds.
+ * participant has `hidden` set on the invite-list row, which the count of the
+ * invite list still reads. Makes NO access check.
  */
 const buildPhasePeople = async ({
   phaseProfileId,
   decisionProfileId,
   actionBits,
-}: PhasePeopleScope) => {
+  sections = [INVITED_SECTION, PARTICIPANT_SECTION],
+}: PhasePeopleScope & {
+  /** The sections a reader needs: the rows of another are not computed. */
+  sections?: number[];
+}) => {
   // No phase is counted: the invite list of a phase is read on its own.
   const selectHolderProfileIds = await prepareDecisionPermissionHolders({
     decisionProfileId,
@@ -81,63 +111,63 @@ const buildPhasePeople = async ({
   const holders = db.$with('holder_profiles').as(selectHolderProfileIds());
   const selectHolders = () =>
     db.select({ profileId: holders.profileId }).from(holders);
+  const isRead = (section: number) =>
+    sections.includes(section) ? undefined : sql`false`;
 
   const { isJoined, reachedAt } = selectPhaseMemberStatus(decisionProfileId);
 
   const invitedMembers = db
-    .select({
-      section: sql<number>`${INVITED_SECTION}::int`.as('person_section'),
-      rowId: sql<string>`${profileUsers.id}`.as('person_row_id'),
-      authUserId: sql<string | null>`${profileUsers.authUserId}`.as(
-        'person_auth_user_id',
-      ),
-      email: sql<string>`${users.email}::text`.as('person_email'),
-      status: sql<
-        PhaseInvitee['status']
-      >`CASE WHEN ${isJoined} THEN 'joined' ELSE 'invited' END`.as(
-        'person_status',
-      ),
-      reachedAt: sql<string>`${reachedAt}`.as('person_reached_at'),
-      sortAt: sql<string>`${profileUsers.createdAt}`.as('person_sort_at'),
-      hidden:
-        sql<boolean>`coalesce(${inArray(users.profileId, selectHolders())}, false)`.as(
-          'person_hidden',
-        ),
-    })
+    .select(
+      personColumns({
+        section: INVITED_SECTION,
+        rowId: profileUsers.id,
+        authUserId: profileUsers.authUserId,
+        email: users.email,
+        status: sql`CASE WHEN ${isJoined} THEN 'joined' ELSE 'invited' END`,
+        reachedAt,
+        sortAt: profileUsers.createdAt,
+        hidden: sql`coalesce(${inArray(users.profileId, selectHolders())}, false)`,
+      }),
+    )
     .from(profileUsers)
     .innerJoin(users, eq(users.authUserId, profileUsers.authUserId))
     .where(
-      and(eq(profileUsers.profileId, phaseProfileId), isPhaseInviteeAccount()),
+      and(
+        eq(profileUsers.profileId, phaseProfileId),
+        isPhaseInviteeAccount(),
+        isRead(INVITED_SECTION),
+      ),
     );
 
   const pendingInvites = db
-    .select({
-      section: sql<number>`${INVITED_SECTION}::int`.as('person_section'),
-      rowId: sql<string>`${profileInvites.id}`.as('person_row_id'),
-      authUserId: sql<string | null>`NULL::uuid`.as('person_auth_user_id'),
-      email: sql<string>`${profileInvites.email}::text`.as('person_email'),
-      status: sql<PhaseInvitee['status']>`'invited'`.as('person_status'),
-      reachedAt: sql<string>`${profileInvites.createdAt}`.as(
-        'person_reached_at',
-      ),
-      sortAt: sql<string>`${profileInvites.createdAt}`.as('person_sort_at'),
-      hidden: sql<boolean>`${exists(
-        db
-          .select({ one: sql`1` })
-          .from(participantUsers)
-          .where(
-            and(
-              eq(sql`lower(${participantUsers.email})`, profileInvites.email),
-              inArray(participantUsers.profileId, selectHolders()),
+    .select(
+      personColumns({
+        section: INVITED_SECTION,
+        rowId: profileInvites.id,
+        authUserId: sql`NULL::uuid`,
+        email: profileInvites.email,
+        status: sql`'invited'`,
+        reachedAt: profileInvites.createdAt,
+        sortAt: profileInvites.createdAt,
+        hidden: exists(
+          db
+            .select({ one: sql`1` })
+            .from(participantUsers)
+            .where(
+              and(
+                eq(sql`lower(${participantUsers.email})`, profileInvites.email),
+                inArray(participantUsers.profileId, selectHolders()),
+              ),
             ),
-          ),
-      )}`.as('person_hidden'),
-    })
+        ),
+      }),
+    )
     .from(profileInvites)
     .where(
       and(
         eq(profileInvites.profileId, phaseProfileId),
         isNull(profileInvites.acceptedOn),
+        isRead(INVITED_SECTION),
         // A member of the phase with this email is listed in its place.
         notExists(
           db
@@ -159,18 +189,18 @@ const buildPhasePeople = async ({
     );
 
   const participants = db
-    .select({
-      section: sql<number>`${PARTICIPANT_SECTION}::int`.as('person_section'),
-      rowId: sql<string>`${profileUsers.id}`.as('person_row_id'),
-      authUserId: sql<string | null>`${profileUsers.authUserId}`.as(
-        'person_auth_user_id',
-      ),
-      email: sql<string>`${users.email}::text`.as('person_email'),
-      status: sql<PhaseInvitee['status']>`'joined'`.as('person_status'),
-      reachedAt: sql<string>`${profileUsers.createdAt}`.as('person_reached_at'),
-      sortAt: sql<string>`${profileUsers.createdAt}`.as('person_sort_at'),
-      hidden: sql<boolean>`false`.as('person_hidden'),
-    })
+    .select(
+      personColumns({
+        section: PARTICIPANT_SECTION,
+        rowId: profileUsers.id,
+        authUserId: profileUsers.authUserId,
+        email: users.email,
+        status: sql`'joined'`,
+        reachedAt: profileUsers.createdAt,
+        sortAt: profileUsers.createdAt,
+        hidden: sql`false`,
+      }),
+    )
     .from(profileUsers)
     .innerJoin(users, eq(users.authUserId, profileUsers.authUserId))
     .where(
@@ -178,6 +208,7 @@ const buildPhasePeople = async ({
         eq(profileUsers.profileId, decisionProfileId),
         inArray(users.profileId, selectHolders()),
         isPhaseInviteeAccount(),
+        isRead(PARTICIPANT_SECTION),
         // A person can hold two membership rows on a profile; the older one is kept.
         notExists(
           db
@@ -214,7 +245,15 @@ export const readPhasePeoplePage = async ({
   limit: number;
 }): Promise<Paginated<PhaseInvitee>> => {
   const after = cursor ? parseCursor(cursor) : undefined;
-  const { holders, people } = await buildPhasePeople(scope);
+  const { holders, people } = await buildPhasePeople({
+    ...scope,
+    sections: [
+      // The invite list is behind a cursor that has reached the participants.
+      ...(after?.section === PARTICIPANT_SECTION ? [] : [INVITED_SECTION]),
+      // A participant has joined.
+      ...(status === 'invited' ? [] : [PARTICIPANT_SECTION]),
+    ],
+  });
 
   // db.select: the page is read from a union of three sources.
   const rows = await db
@@ -227,18 +266,7 @@ export const readPhasePeoplePage = async ({
       at: people.reachedAt,
       sortAt: sql<string>`${people.sortAt}::text`,
       name: users.name,
-      profile: {
-        id: profiles.id,
-        name: profiles.name,
-        slug: profiles.slug,
-        bio: profiles.bio,
-        email: profiles.email,
-        type: profiles.type,
-      },
-      avatarImage: {
-        id: objectsInStorage.id,
-        name: objectsInStorage.name,
-      },
+      ...inviteeProfileColumns,
     })
     .from(people)
     .leftJoin(users, eq(users.authUserId, people.authUserId))
@@ -305,10 +333,11 @@ export const readPhasePeopleCounts = async (
   return counts ?? { total: 0, invited: 0, joined: 0, inviteeCount: 0 };
 };
 
+// A cursor that does not decode and one of another shape are both the caller's error.
 const parseCursor = (cursor: string): PhasePeopleCursor => {
-  const parsed = cursorSchema.safeParse(decodeCursor<unknown>(cursor));
-  if (!parsed.success) {
-    throw new CommonError('Invalid cursor');
+  try {
+    return cursorSchema.parse(decodeCursor<unknown>(cursor));
+  } catch {
+    throw new ValidationError('Invalid cursor');
   }
-  return parsed.data;
 };

@@ -1,5 +1,4 @@
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
 
 import type { Paginated } from '../../utils/pagination';
 import { assertPhaseInviteeAdmin } from './phaseInvitees';
@@ -26,13 +25,13 @@ export const listPhaseInvitees = async ({
     processInstanceId: string;
   }
 > => {
-  const { phaseProfileId, decisionProfileId, processInstanceId, permissions } =
+  const { phaseProfileId, decisionProfileId, processInstanceId, actionBits } =
     await assertPhaseInviteeAdmin({ user, phaseId });
 
   const page = await readPhasePeoplePage({
     phaseProfileId,
     decisionProfileId,
-    actionBits: (permissions.decisions ?? 0) & ~permission.READ,
+    actionBits,
     status,
     cursor,
     limit,

@@ -46,12 +46,12 @@ const phaseMembers = alias(profileUsers, 'phase_members');
  * reads it. Omit `phase` to count the decision's current phase; pass `null` to
  * count none.
  */
-export async function getProfileIdsWithDecisionPermission(holders: {
+export async function getProfileIdsWithDecisionPermission(params: {
   decisionProfileId: string;
   permission: number;
   phase?: AccessPhase | null;
 }): Promise<string[]> {
-  const selectProfileIds = await prepareDecisionPermissionHolders(holders);
+  const selectProfileIds = await prepareDecisionPermissionHolders(params);
   const rows = await selectProfileIds();
 
   return rows.map((r) => r.profileId).filter((id): id is string => id != null);
@@ -82,19 +82,22 @@ export async function prepareDecisionPermissionHolders({
 
   const [countedPhase, zonePermissionRows] = await Promise.all([
     getCountedPhase(),
-    db.query.accessRolePermissionsOnAccessZones.findMany({
-      where: {
-        accessZone: { name: 'decisions' },
-        ...zonePermissionsWhere(decisionProfileId),
-        accessRole: {
-          OR: [
-            { profileId: { isNull: true } },
-            { profileId: decisionProfileId },
-          ],
-        },
-      },
-      columns: { accessRoleId: true, permission: true, profileId: true },
-    }),
+    // Nobody holds none of the bits, so no role is read for it.
+    permission === 0
+      ? []
+      : db.query.accessRolePermissionsOnAccessZones.findMany({
+          where: {
+            accessZone: { name: 'decisions' },
+            ...zonePermissionsWhere(decisionProfileId),
+            accessRole: {
+              OR: [
+                { profileId: { isNull: true } },
+                { profileId: decisionProfileId },
+              ],
+            },
+          },
+          columns: { accessRoleId: true, permission: true, profileId: true },
+        }),
   ]);
 
   const roleIds = pickEffectivePermissionRows(
@@ -188,6 +191,7 @@ export async function prepareDecisionPermissionHolders({
           eq(profileUsers.profileId, decisionProfileId),
           ne(profileUsers.authUserId, GLOBAL_USER_PUBLIC),
           isNotNull(users.profileId),
+          permission === 0 ? sql`false` : undefined,
           isOpenToMembers
             ? undefined
             : or(

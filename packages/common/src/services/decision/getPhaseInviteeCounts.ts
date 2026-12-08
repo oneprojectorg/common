@@ -1,5 +1,4 @@
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
 
 import { ValidationError } from '../../utils';
 import { assertPhaseInviteeAdmin } from './phaseInvitees';
@@ -20,9 +19,11 @@ export const getPhaseInviteeCounts = async ({
   decisionProfileId: string;
   processInstanceId: string;
 }> => {
-  const uniquePhaseIds = [...new Set(phaseIds)];
   const phases = await Promise.all(
-    uniquePhaseIds.map((phaseId) => assertPhaseInviteeAdmin({ user, phaseId })),
+    phaseIds.map(async (phaseId) => ({
+      phaseId,
+      ...(await assertPhaseInviteeAdmin({ user, phaseId })),
+    })),
   );
   const [first] = phases;
   if (!first) {
@@ -33,26 +34,21 @@ export const getPhaseInviteeCounts = async ({
     throw new ValidationError('The phases must belong to one decision');
   }
 
-  // One query per phase: at most the phases of one decision.
-  const counts = await Promise.all(
-    phases.map(({ phaseProfileId, permissions }) =>
-      readPhasePeopleCounts({
-        phaseProfileId,
-        decisionProfileId,
-        actionBits: (permissions.decisions ?? 0) & ~permission.READ,
-      }),
-    ),
-  );
-  const countsByPhaseId = new Map(
-    uniquePhaseIds.map((phaseId, index) => [phaseId, counts[index]]),
-  );
-
   return {
-    items: phaseIds.flatMap((phaseId) => {
-      const phaseCounts = countsByPhaseId.get(phaseId);
-      return phaseCounts ? [{ phaseId, ...phaseCounts }] : [];
-    }),
-    phaseProfileIds: phases.map(({ phaseProfileId }) => phaseProfileId),
+    // One query per phase: at most the phases of one decision.
+    items: await Promise.all(
+      phases.map(async ({ phaseId, phaseProfileId, actionBits }) => ({
+        phaseId,
+        ...(await readPhasePeopleCounts({
+          phaseProfileId,
+          decisionProfileId,
+          actionBits,
+        })),
+      })),
+    ),
+    phaseProfileIds: [
+      ...new Set(phases.map(({ phaseProfileId }) => phaseProfileId)),
+    ],
     decisionProfileId,
     processInstanceId,
   };

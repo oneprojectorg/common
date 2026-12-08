@@ -44,7 +44,7 @@ import { isPhaseFormInUse } from './isPhaseFormInUse';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
-import { usePhaseInviteOnly, usePhaseInviteeCounts } from './usePhaseInvitees';
+import { usePhaseInviteOnly, usePhaseInviteeCount } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 
 export function ProcessAdminPhasePage({
@@ -438,7 +438,7 @@ function PhaseInviteeCountSuspense({
   canEdit: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const count = usePhaseInviteeCounts([phaseId])[0]?.total ?? 0;
+  const count = usePhaseInviteeCount(phaseId).total;
 
   return (
     <>

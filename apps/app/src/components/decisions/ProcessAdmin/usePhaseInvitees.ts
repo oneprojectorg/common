@@ -1,11 +1,15 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
-import { nextCursor } from '@op/common/client';
+import type {
+  DecisionPhase,
+  PhaseInvitee,
+  PhaseInviteeCounts,
+} from '@op/api/encoders';
+import { nextCursor, phaseInviteeSchema } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -14,8 +18,6 @@ import { getPhaseSaveScope, useStoreSavedPhase } from './useSavePhase';
 export type PhaseInviteOnlyState = ReturnType<typeof usePhaseInviteOnly>;
 
 export type PhaseInviteesState = ReturnType<typeof usePhaseInvitees>;
-
-export type InviteeStatus = PhaseInvitee['status'];
 
 /** The switch saves at once and on its own, outside the buffered phase draft. */
 export function usePhaseInviteOnly({
@@ -61,34 +63,24 @@ export function usePhaseInviteOnly({
 /** Suspends on the first page and the counts. `phaseId` is the phase's row id. */
 export function usePhaseInvitees(phaseId: string, status?: InviteeStatus) {
   const t = useTranslations('decisions.processAdmin');
-  const utils = trpc.useUtils();
-  const [counts] = usePhaseInviteeCounts([phaseId]);
+  const counts = usePhaseInviteeCount(phaseId);
   const [data, query] =
     trpc.decision.listPhaseInvitees.useSuspenseInfiniteQuery(
-      toListInput(phaseId, status),
+      { phaseId, status },
       { getNextPageParam: nextCursor },
     );
   const people = useMemo(
     () => data.pages.flatMap((page) => page.items),
     [data.pages],
   );
-  const { fetchNextPage: fetchNext } = query;
-  // Stable, so the scroll trigger does not ask again on every render.
-  const fetchNextPage = useCallback(() => void fetchNext(), [fetchNext]);
-  // Where a new person lands in a paged list is not known here, so both are read again.
-  const refresh = () =>
-    Promise.all([
-      utils.decision.listPhaseInvitees.invalidate({ phaseId }),
-      utils.decision.getPhaseInviteeCounts.invalidate(),
-    ]);
 
+  // The channels of both writes read the list and the counts again.
   const add = trpc.decision.addPhaseInvitee.useMutation({
     onError: (error) => {
       logger.error('Phase invitee add failed', { error });
     },
   });
   const copy = trpc.decision.copyPhaseInvitees.useMutation({
-    onSuccess: () => void refresh(),
     onError: (error) => {
       logger.error('Phase invitee copy failed', { error });
       toast.error(t('saveError'));
@@ -98,18 +90,14 @@ export function usePhaseInvitees(phaseId: string, status?: InviteeStatus) {
   return {
     /** The pages loaded so far. */
     people,
-    counts: counts ?? EMPTY_COUNTS,
+    counts,
     pagination: {
-      fetchNextPage,
+      fetchNextPage: query.fetchNextPage,
       hasNextPage: query.hasNextPage,
       isFetchingNextPage: query.isFetchingNextPage,
     },
     /** Rejects with the server's error. */
-    invite: async (email: string) => {
-      const added = await add.mutateAsync({ phaseId, email });
-      void refresh();
-      return added;
-    },
+    invite: (email: string) => add.mutateAsync({ phaseId, email }),
     copyFrom: ({
       sourcePhaseId,
       onSuccess,
@@ -128,7 +116,6 @@ export function usePhaseInvitees(phaseId: string, status?: InviteeStatus) {
 export function usePhaseInviteeWrites({
   phaseId,
   email,
-  status,
   onResent,
   onRemoved,
 }: {
@@ -136,7 +123,6 @@ export function usePhaseInviteeWrites({
   phaseId: string;
   /** Names the invitee, as the server returned it. */
   email: string;
-  status: InviteeStatus;
   onResent: () => void;
   onRemoved: () => void;
 }) {
@@ -152,9 +138,9 @@ export function usePhaseInviteeWrites({
   const removeInvitee = trpc.decision.removePhaseInvitee.useMutation({
     onSuccess: () => {
       // Gone from every loaded page before the channel refresh lands, so focus can move off the row at once.
-      for (const listed of [undefined, 'invited', 'joined'] as const) {
+      for (const status of [undefined, ...INVITEE_STATUSES]) {
         utils.decision.listPhaseInvitees.setInfiniteData(
-          toListInput(phaseId, listed),
+          { phaseId, status },
           (current) =>
             current && {
               ...current,
@@ -167,19 +153,6 @@ export function usePhaseInviteeWrites({
             },
         );
       }
-      utils.decision.getPhaseInviteeCounts.setData(
-        { phaseIds: [phaseId] },
-        (current) =>
-          current && {
-            items: current.items.map((counts) => ({
-              ...counts,
-              total: Math.max(0, counts.total - 1),
-              [status]: Math.max(0, counts[status] - 1),
-              inviteeCount: Math.max(0, counts.inviteeCount - 1),
-            })),
-          },
-      );
-      void utils.decision.getPhaseInviteeCounts.invalidate();
       onRemoved();
     },
     onError: (error) => {
@@ -213,11 +186,18 @@ export function usePhaseInviteeCounts(phaseIds: string[]) {
   return items;
 }
 
+/** The counts of one phase. Takes its row id. */
+export function usePhaseInviteeCount(phaseId: string): PhaseInviteeCounts {
+  const [counts] = usePhaseInviteeCounts([phaseId]);
+
+  return (
+    counts ?? { phaseId, total: 0, invited: 0, joined: 0, inviteeCount: 0 }
+  );
+}
+
 export const isOnInviteList = (person: PhaseInvitee) =>
   person.source === 'invited';
 
-const EMPTY_COUNTS = { total: 0, invited: 0, joined: 0, inviteeCount: 0 };
+export const INVITEE_STATUSES = phaseInviteeSchema.shape.status.options;
 
-// No `status` key when everyone is listed, so the cache key is the one a plain `{ phaseId }` reads.
-const toListInput = (phaseId: string, status?: InviteeStatus) =>
-  status ? { phaseId, status } : { phaseId };
+type InviteeStatus = (typeof INVITEE_STATUSES)[number];

@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
+import type {
+  DecisionPhase,
+  PhaseInvitee,
+  PhaseInviteeCounts,
+} from '@op/api/encoders';
 import type { ProposalTemplateSchema } from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import {
@@ -55,14 +59,6 @@ interface InviteeListInput {
 interface InviteePages {
   pages: { items: PhaseInvitee[]; next: string | null }[];
   pageParams: unknown[];
-}
-
-interface InviteeCounts {
-  phaseId: string;
-  total: number;
-  invited: number;
-  joined: number;
-  inviteeCount: number;
 }
 
 interface InviteeRef {
@@ -235,7 +231,7 @@ vi.mock('@op/api/client', async () => {
     (query.invitees[phaseId] ?? []).filter(
       (person) => !status || person.status === status,
     );
-  const readCounts = (phaseId: string): InviteeCounts => {
+  const readCounts = (phaseId: string): PhaseInviteeCounts => {
     const items = readInvitees({ phaseId });
     const count = (status: PhaseInvitee['status']) =>
       items.filter((item) => item.status === status).length;
@@ -481,7 +477,7 @@ vi.mock('@op/api/client', async () => {
                     source: 'invited',
                     at: new Date().toISOString(),
                   };
-                  // The page writes nothing here: it reads the list again.
+                  // The page writes nothing here: the list's channel reads it again.
                   const current = query.invitees[input.phaseId] ?? [];
                   if (!current.some((person) => person.email === email)) {
                     query.invitees[input.phaseId] = [
@@ -494,6 +490,7 @@ vi.mock('@op/api/client', async () => {
                       ),
                     ];
                   }
+                  server.changed();
                   resolve(added);
                 }),
               ),
@@ -512,10 +509,7 @@ vi.mock('@op/api/client', async () => {
           }) => useRowWrite('remove', hook),
         },
         copyPhaseInvitees: {
-          useMutation: (hook: {
-            onSuccess: () => void;
-            onError: (error: Error) => void;
-          }) => {
+          useMutation: (hook: { onError: (error: Error) => void }) => {
             const [isPending, setPending] = useState(false);
 
             return {
@@ -558,7 +552,6 @@ vi.mock('@op/api/client', async () => {
                     ),
                   ];
                   server.changed();
-                  hook.onSuccess();
                   callbacks.onSuccess({ addedCount: missing.length });
                 });
               },

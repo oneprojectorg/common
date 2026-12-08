@@ -33,7 +33,7 @@ export * from './addPhaseInvitee';
 export * from './removePhaseInvitee';
 export * from './resendPhaseInvite';
 export * from './copyPhaseInvitees';
-export * from './getProfileIdsWithDecisionPermission';
+export { getProfileIdsWithDecisionPermission } from './getProfileIdsWithDecisionPermission';
 
 // Instance management
 export * from './createInstanceFromTemplate';

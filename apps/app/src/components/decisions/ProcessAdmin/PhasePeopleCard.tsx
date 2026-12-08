@@ -59,6 +59,7 @@ import {
 } from './PhaseInviteDialogs';
 import type { AdminPhaseKind } from './adminPhaseKind';
 import {
+  INVITEE_STATUSES,
   type PhaseInviteOnlyState,
   isOnInviteList,
   usePhaseInviteeWrites,
@@ -407,7 +408,7 @@ function PhaseInviteeListSuspense({
 
 type InviteeFilter = (typeof INVITEE_FILTERS)[number];
 
-const INVITEE_FILTERS = ['all', 'invited', 'joined'] as const;
+const INVITEE_FILTERS = ['all', ...INVITEE_STATUSES] as const;
 
 const STATUS_BADGE_VARIANT = {
   invited: 'inactive',
@@ -438,7 +439,6 @@ function InviteeRow({
   const { resend, isResending, remove, isRemoving } = usePhaseInviteeWrites({
     phaseId,
     email: invitee.email,
-    status: invitee.status,
     // The toast shows it and announces it.
     onResent: () => toast.success(t.rich('inviteeResentStatus', { name, bdi })),
     onRemoved: () => {

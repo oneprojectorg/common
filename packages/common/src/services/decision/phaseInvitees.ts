@@ -21,6 +21,7 @@ import {
   users,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
+import { permission } from 'access-zones';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { excludeGlobalUsers } from '../../utils';
@@ -36,12 +37,30 @@ import { getPhaseInviteePermissions } from './utils/phaseInviteePermissions';
 export const toIsoString = (timestamp: string) =>
   new Date(timestamp).toISOString();
 
+/** The profile a listed person is shown with. Join `profiles` and `objectsInStorage`. */
+export const inviteeProfileColumns = {
+  profile: {
+    id: profiles.id,
+    name: profiles.name,
+    slug: profiles.slug,
+    bio: profiles.bio,
+    email: profiles.email,
+    type: profiles.type,
+  },
+  avatarImage: {
+    id: objectsInStorage.id,
+    name: objectsInStorage.name,
+  },
+};
+
 type PhaseInviteeContext = {
   phaseProfileId: string;
   decisionProfileId: string;
   processInstanceId: string;
   isDraft: boolean;
   permissions: ProfileUserPermissions;
+  /** The actions of the phase: who holds one on the decision is a participant. */
+  actionBits: number;
 };
 
 /**
@@ -56,13 +75,15 @@ export const assertPhaseInviteeAdmin = async ({
   phaseId: string;
 }): Promise<PhaseInviteeContext> => {
   const phase = await getPhaseAsDecisionAdmin({ user, phaseId });
+  const permissions = getPhaseInviteePermissions(phase.data);
 
   return {
     phaseProfileId: phase.profileId,
     decisionProfileId: phase.decisionProfileId,
     processInstanceId: phase.processInstanceId,
     isDraft: phase.isDraft,
-    permissions: getPhaseInviteePermissions(phase.data),
+    permissions,
+    actionBits: (permissions.decisions ?? 0) & ~permission.READ,
   };
 };
 
@@ -341,18 +362,7 @@ export const readPhaseInvitee = async ({
         name: users.name,
         isJoined,
         at: sql<string>`${reachedAt}`,
-        profile: {
-          id: profiles.id,
-          name: profiles.name,
-          slug: profiles.slug,
-          bio: profiles.bio,
-          email: profiles.email,
-          type: profiles.type,
-        },
-        avatarImage: {
-          id: objectsInStorage.id,
-          name: objectsInStorage.name,
-        },
+        ...inviteeProfileColumns,
       })
       .from(profileUsers)
       .innerJoin(users, eq(users.authUserId, profileUsers.authUserId))
