@@ -2267,6 +2267,7 @@
       "fieldRemoveChoice": "বিকল্প {number} সরান",
       "fieldLocked": "পরিবর্তন করা যায় না",
       "titleField": "শিরোনাম",
+      "phaseRubricInvalid": "সংরক্ষণ করতে পর্যালোচনা ফর্মটি ঠিক করুন",
       "discardPhaseChangesTitle": "আপনার পরিবর্তনগুলো বাতিল করবেন?",
       "discardPhaseChangesDescription": "এই পর্যায়ে এমন পরিবর্তন আছে যা আপনি সংরক্ষণ করেননি। এখন চলে গেলে সেগুলো হারিয়ে যাবে।",
       "phaseNameLabel": "পর্যায়ের নাম",

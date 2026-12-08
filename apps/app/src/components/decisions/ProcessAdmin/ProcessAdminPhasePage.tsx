@@ -24,6 +24,7 @@ import { useTranslations } from '@/lib/i18n';
 import { ButtonLink } from '@/components/ButtonLink';
 
 import { type CategorySettings, hasFieldErrors } from '../proposalTemplate';
+import { type RubricTemplateSchema, isRubricValid } from '../rubricTemplate';
 import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
 import { PhaseDeleteSection } from './PhaseDeleteSection';
@@ -137,6 +138,7 @@ function ProcessAdminPhasePageSuspense({
           earlierPhases={phases.slice(0, index)}
           otherPhases={phases.filter((_, position) => position !== index)}
           processInstanceId={processInstanceId}
+          processRubric={instanceData.rubricTemplate}
           reviewsConfig={instanceData.config}
           categorySettings={{
             labels: (instanceData.config?.categories ?? []).map(
@@ -188,6 +190,7 @@ function PhaseEditor({
   earlierPhases,
   otherPhases,
   processInstanceId,
+  processRubric,
   reviewsConfig,
   categorySettings,
   isDraft,
@@ -202,6 +205,7 @@ function PhaseEditor({
   earlierPhases: DecisionPhase[];
   otherPhases: DecisionPhase[];
   processInstanceId: string;
+  processRubric?: RubricTemplateSchema;
   reviewsConfig: ReviewsConfig;
   categorySettings: CategorySettings;
   isDraft: boolean;
@@ -218,6 +222,7 @@ function PhaseEditor({
     slug,
     processInstanceId,
     phase,
+    processRubric,
     canEdit,
   });
   const isFormIncomplete =
@@ -264,11 +269,15 @@ function PhaseEditor({
     kind === 'Review' &&
     isCurrentPhase &&
     getReviewAllocationMode(draft.savedRules, reviewsConfig) === 'manual';
+  const isRubricInvalid =
+    draft.isRubricDirty && !isRubricValid(draft.values.rubric);
   let saveState: string | null = null;
   if (draft.isSaving) {
     saveState = t('phaseSaving');
   } else if (isFormIncomplete) {
     saveState = t('phaseFormIncomplete');
+  } else if (isRubricInvalid) {
+    saveState = t('phaseRubricInvalid');
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
   }
@@ -289,7 +298,7 @@ function PhaseEditor({
           </p>
           <Button
             ref={updateButtonRef}
-            disabled={!draft.isDirty || isFormIncomplete}
+            disabled={!draft.isDirty || isFormIncomplete || isRubricInvalid}
             focusableWhenDisabled
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             loading={draft.isSaving}

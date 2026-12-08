@@ -2267,6 +2267,7 @@
       "fieldRemoveChoice": "إزالة الخيار {number}",
       "fieldLocked": "لا يمكن تغييره",
       "titleField": "العنوان",
+      "phaseRubricInvalid": "صحّح نموذج المراجعة لتتمكن من الحفظ",
       "discardPhaseChangesTitle": "هل تريد تجاهل تغييراتك؟",
       "discardPhaseChangesDescription": "في هذه المرحلة تعديلات لم تحفظها. إذا غادرت الآن فستفقدها.",
       "phaseNameLabel": "اسم المرحلة",

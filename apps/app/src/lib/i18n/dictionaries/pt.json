@@ -2267,6 +2267,7 @@
       "fieldRemoveChoice": "Remover a opção {number}",
       "fieldLocked": "Não pode ser alterado",
       "titleField": "Título",
+      "phaseRubricInvalid": "Corrija o formulário de avaliação para salvar",
       "discardPhaseChangesTitle": "Descartar suas alterações?",
       "discardPhaseChangesDescription": "Esta fase tem alterações que você não salvou. Se sair agora, elas serão perdidas.",
       "phaseNameLabel": "Nome da fase",

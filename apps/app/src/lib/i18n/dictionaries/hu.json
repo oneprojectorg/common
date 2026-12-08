@@ -2267,6 +2267,7 @@
       "fieldRemoveChoice": "{number}. lehetőség eltávolítása",
       "fieldLocked": "Nem módosítható",
       "titleField": "Cím",
+      "phaseRubricInvalid": "Mentéshez javítsa ki a bírálati űrlapot",
       "discardPhaseChangesTitle": "Elveti a módosításait?",
       "discardPhaseChangesDescription": "Ebben a szakaszban nem mentett módosítások vannak. Ha most kilép, elvesznek.",
       "phaseNameLabel": "Fázis neve",
