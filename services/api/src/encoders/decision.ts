@@ -142,6 +142,7 @@ const phaseRulesPatchEncoder = z.object({
       voterBudget: removable(z.number().finite().positive()),
       voterCostField: removable(z.string().trim().min(1)),
       ranked: removable(z.boolean()),
+      externalBallots: removable(z.boolean()),
       enrolment: removable(
         z.object({
           attestation: z.string().trim().min(1),
