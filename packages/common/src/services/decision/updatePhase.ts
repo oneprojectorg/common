@@ -24,6 +24,8 @@ import { parseSchemaOptions } from './proposalDataSchema';
 import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
 import type { PhaseOverride } from './schemas/instanceData';
 import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
+import type { PhaseRulesPatch } from './schemas/types';
+import { applyPhaseRulesPatch } from './utils/phaseRulesPatch';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
 type ClearablePhaseField = 'headline' | 'rubricTemplate';
@@ -32,6 +34,7 @@ type ClearablePhaseField = 'headline' | 'rubricTemplate';
 export type PhaseDataUpdate = Omit<PhaseOverride, 'phaseId' | 'name'> &
   Pick<PhaseData, 'settingsSchema' | 'selectionPipeline' | 'inviteOnly'> & {
     formSchemas?: PhaseFormSchemaInput[];
+    rulesPatch?: PhaseRulesPatch;
   };
 
 export const updatePhase = async ({
@@ -54,7 +57,16 @@ export const updatePhase = async ({
     phaseId,
   });
 
-  const { formSchemas: formSchemaUpdates, ...phaseData } = data ?? {};
+  const {
+    formSchemas: formSchemaUpdates,
+    rulesPatch,
+    ...phaseData
+  } = data ?? {};
+  if (rulesPatch && phaseData.rules) {
+    throw new ValidationError('Send rules or rulesPatch, not both', {
+      rulesPatch: 'Send the rule changes in rulesPatch alone',
+    });
+  }
   const formSchema =
     formSchemaUpdates === undefined
       ? undefined
@@ -97,6 +109,14 @@ export const updatePhase = async ({
           formSchema,
         }));
 
+      // Merged on the row read under the instance lock, so a rule saved since the client loaded stays.
+      const patchedRules =
+        rulesPatch &&
+        applyPhaseRulesPatch(
+          stored.phases.find(({ id }) => id === phaseId)?.data.rules,
+          rulesPatch,
+        );
+
       const [phase] =
         patch === undefined
           ? await tx
@@ -110,6 +130,7 @@ export const updatePhase = async ({
                   (merged, key) => sql`${merged} - ${key}::text`,
                   sql`(${processPhases.data} || ${JSON.stringify({
                     ...patch.set,
+                    ...(patchedRules && { rules: patchedRules }),
                     ...(formSchemaId && { formSchemaId }),
                   })}::jsonb)`,
                 ),

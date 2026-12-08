@@ -257,6 +257,7 @@ export type {
   PhaseDefinition,
   PhaseReviewSettings,
   PhaseRules,
+  PhaseRulesPatch,
   ProcessConfig,
   ReviewsPolicy,
   ReviewsScope,

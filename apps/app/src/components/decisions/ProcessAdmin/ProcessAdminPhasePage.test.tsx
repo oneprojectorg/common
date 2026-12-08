@@ -810,7 +810,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-results',
-        data: { rules: { results: { display: 'titles' } } },
+        data: { rulesPatch: { results: { display: 'titles' } } },
       },
     ]);
   });
@@ -1662,7 +1662,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(dateButton('Review period').hasAttribute('disabled')).toBe(true);
   });
 
-  it('offers a collecting phase its options and saves the whole rule set', () => {
+  it('offers a collecting phase its options and saves only the one switched on', () => {
     query.phases = [
       { ...review, rules: { proposals: { submit: true, edit: true } } },
     ];
@@ -1683,9 +1683,7 @@ describe('ProcessAdminPhasePage', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: {
-            proposals: { submit: true, edit: true, defaults: { hidden: true } },
-          },
+          rulesPatch: { proposals: { defaults: { hidden: true } } },
         },
       },
     ]);
@@ -1713,7 +1711,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-review',
-        data: { rules: { reviews: { submit: true, openReviews: true } } },
+        data: { rulesPatch: { reviews: { openReviews: true } } },
       },
     ]);
     expect(posthog.capture).not.toHaveBeenCalled();
@@ -1870,7 +1868,9 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-review',
-        data: { rules: { proposals: { submit: true, defaults: {} } } },
+        data: {
+          rulesPatch: { proposals: { edit: null, defaults: { hidden: null } } },
+        },
       },
     ]);
   });
@@ -1890,7 +1890,10 @@ describe('ProcessAdminPhasePage', () => {
     await act(async () => query.saves[0]?.onSuccess());
 
     expect(query.saves.map((call) => call.input)).toEqual([
-      { phaseId: 'row-review', data: { rules: { reviews: { submit: true } } } },
+      {
+        phaseId: 'row-review',
+        data: { rulesPatch: { reviews: { openReviews: null } } },
+      },
     ]);
     expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
       'open_reviews_toggled',
@@ -1912,7 +1915,7 @@ describe('ProcessAdminPhasePage', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: { proposals: { develop: true, defaults: { hidden: true } } },
+          rulesPatch: { proposals: { defaults: { hidden: true } } },
         },
       },
     ]);
@@ -1932,7 +1935,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-review',
-        data: { rules: { proposals: { submit: true, edit: true } } },
+        data: { rulesPatch: { proposals: { edit: true } } },
       },
     ]);
   });
@@ -2010,7 +2013,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-review',
-        data: { rules: { reviews: { submit: true, allowRevisions: true } } },
+        data: { rulesPatch: { reviews: { allowRevisions: true } } },
       },
     ]);
   });
@@ -2080,12 +2083,8 @@ describe('ProcessAdminPhasePage', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: {
-            reviews: {
-              submit: true,
-              policy: 'single_reviewer',
-              scope: 'all',
-            },
+          rulesPatch: {
+            reviews: { policy: 'single_reviewer', scope: 'all' },
           },
         },
       },

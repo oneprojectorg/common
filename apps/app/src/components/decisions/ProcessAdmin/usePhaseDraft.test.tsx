@@ -94,10 +94,7 @@ describe('usePhaseDraft', () => {
         data: {
           startDate: '2026-03-01T00:00:00.000Z',
           endDate: '2026-03-27T00:00:00.000Z',
-          rules: {
-            reviews: { submit: true, allowRevisions: true },
-            proposals: { submit: false },
-          },
+          rulesPatch: { reviews: { allowRevisions: true } },
         },
       },
     ]);
@@ -225,6 +222,120 @@ describe('usePhaseDraft', () => {
     });
   });
 
+  it('keeps a rule edited during a save that the save did not send', async () => {
+    const saved: DecisionPhase = {
+      ...review,
+      rules: { reviews: { submit: true, allowRevisions: true } },
+    };
+    const { result, rerender } = renderDraft(saved);
+
+    act(() => result.current.editRules({ reviews: { openReviews: true } }));
+    act(() => result.current.save());
+    const changedElsewhere: DecisionPhase = {
+      ...saved,
+      rules: { reviews: { submit: true, allowRevisions: false } },
+    };
+    rerender({ phase: changedElsewhere, canEdit: true });
+    act(() => result.current.editRules({ reviews: { allowRevisions: true } }));
+    await act(async () => mutation.calls[0]?.succeed());
+    rerender({
+      phase: {
+        ...saved,
+        rules: {
+          reviews: { submit: true, allowRevisions: false, openReviews: true },
+        },
+      },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.reviews?.allowRevisions).toBe(true);
+    expect(result.current.isDirty).toBe(true);
+  });
+
+  it('keeps a picked review allocation whole when a refresh changes the saved one', () => {
+    const saved: DecisionPhase = {
+      ...review,
+      rules: {
+        reviews: { submit: true, policy: 'full_coverage', scope: 'all' },
+      },
+    };
+    const { result, rerender } = renderDraft(saved);
+
+    act(() =>
+      result.current.editRules({
+        reviews: { policy: 'single_reviewer', scope: 'all' },
+      }),
+    );
+    rerender({
+      phase: {
+        ...saved,
+        rules: {
+          reviews: {
+            submit: true,
+            policy: 'full_coverage',
+            scope: 'by_category',
+          },
+        },
+      },
+      canEdit: true,
+    });
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rulesPatch: { reviews: { policy: 'single_reviewer', scope: 'all' } },
+        },
+      },
+    ]);
+  });
+
+  it('keeps a review allocation picked during a save whole after the save lands', async () => {
+    const withAllocation = (
+      policy: 'full_coverage' | 'single_reviewer',
+      scope: 'all' | 'by_category',
+    ): DecisionPhase => ({
+      ...review,
+      rules: { reviews: { submit: true, policy, scope } },
+    });
+    const { result, rerender } = renderDraft(
+      withAllocation('full_coverage', 'by_category'),
+    );
+
+    act(() =>
+      result.current.editRules({
+        reviews: { policy: 'full_coverage', scope: 'all' },
+      }),
+    );
+    act(() => result.current.save());
+    mutation.isPending = true;
+    rerender({
+      phase: withAllocation('full_coverage', 'by_category'),
+      canEdit: true,
+    });
+    act(() =>
+      result.current.editRules({
+        reviews: { policy: 'single_reviewer', scope: 'all' },
+      }),
+    );
+    await act(async () => mutation.calls[0]?.succeed());
+    mutation.isPending = false;
+    rerender({ phase: withAllocation('full_coverage', 'all'), canEdit: true });
+    rerender({
+      phase: withAllocation('full_coverage', 'by_category'),
+      canEdit: true,
+    });
+    act(() => result.current.save());
+
+    expect(mutation.calls[1]?.input).toEqual({
+      phaseId: 'row-review',
+      data: {
+        rulesPatch: { reviews: { policy: 'single_reviewer', scope: 'all' } },
+      },
+    });
+  });
+
   it('sends only the rules when only the rules changed', () => {
     const { result } = renderDraft();
 
@@ -235,10 +346,75 @@ describe('usePhaseDraft', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: {
-            reviews: { submit: true, allowRevisions: true },
-            proposals: { submit: false },
-          },
+          rulesPatch: { reviews: { allowRevisions: true } },
+        },
+      },
+    ]);
+  });
+
+  it('sends a removed rule as null, so the server removes it', () => {
+    const { result } = renderDraft({
+      ...review,
+      rules: { reviews: { submit: true, openReviews: true } },
+    });
+
+    act(() =>
+      result.current.editRules({ reviews: { openReviews: undefined } }),
+    );
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rulesPatch: { reviews: { openReviews: null } } },
+      },
+    ]);
+  });
+
+  it('leaves out the sections and defaults it did not change, even beside a rule set back', () => {
+    const { result } = renderDraft({
+      ...review,
+      rules: { ...review.rules, proposals: { defaults: { hidden: true } } },
+    });
+
+    act(() =>
+      result.current.editRules({
+        proposals: { edit: true, defaults: { hidden: undefined } },
+      }),
+    );
+    act(() =>
+      result.current.editRules({ proposals: { defaults: { hidden: true } } }),
+    );
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: { rulesPatch: { proposals: { edit: true } } },
+      },
+    ]);
+  });
+
+  it('sends review policy and scope together, though one matches the saved rules', () => {
+    const { result } = renderDraft({
+      ...review,
+      rules: {
+        reviews: { submit: true, policy: 'full_coverage', scope: 'all' },
+      },
+    });
+
+    act(() =>
+      result.current.editRules({
+        reviews: { policy: 'single_reviewer', scope: 'all' },
+      }),
+    );
+    act(() => result.current.save());
+
+    expect(mutation.calls.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          rulesPatch: { reviews: { policy: 'single_reviewer', scope: 'all' } },
         },
       },
     ]);
@@ -255,9 +431,8 @@ describe('usePhaseDraft', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: {
-            reviews: { submit: true, allowRevisions: true },
-            proposals: { submit: false },
+          rulesPatch: {
+            reviews: { allowRevisions: true },
             results: { display: 'titles' },
           },
         },
@@ -278,10 +453,7 @@ describe('usePhaseDraft', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: {
-            reviews: { submit: true, allowRevisions: true },
-            proposals: { submit: false },
-          },
+          rulesPatch: { reviews: { allowRevisions: true } },
         },
       },
     ]);
@@ -434,6 +606,75 @@ describe('usePhaseDraft', () => {
 
     expect(result.current.values.rules.reviews?.openReviews).toBeUndefined();
     expect(result.current.isDirty).toBe(true);
+  });
+
+  it('spends a sent removal, so the rule turned back on elsewhere shows', async () => {
+    const saved = {
+      ...review,
+      rules: { reviews: { submit: true, openReviews: true } },
+    };
+    const { result, rerender } = renderDraft(saved);
+
+    act(() =>
+      result.current.editRules({ reviews: { openReviews: undefined } }),
+    );
+    act(() => result.current.save());
+    act(() => result.current.editRules({ reviews: { allowRevisions: false } }));
+    await act(async () => mutation.calls[0]?.succeed());
+    rerender({ phase: saved, canEdit: true });
+
+    expect(result.current.values.rules.reviews).toEqual({
+      submit: true,
+      openReviews: true,
+      allowRevisions: false,
+    });
+  });
+
+  it('keeps a sent rule changed again during the save', async () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { openReviews: true } }));
+    act(() => result.current.save());
+    act(() => result.current.editRules({ reviews: { openReviews: false } }));
+    await act(async () => mutation.calls[0]?.succeed());
+    rerender({
+      phase: {
+        ...review,
+        rules: {
+          ...review.rules,
+          reviews: { submit: true, openReviews: true },
+        },
+      },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.reviews?.openReviews).toBe(false);
+    expect(result.current.isDirty).toBe(true);
+  });
+
+  it('spends sent proposal defaults, so a later change elsewhere shows', async () => {
+    const { result, rerender } = renderDraft();
+
+    act(() =>
+      result.current.editRules({ proposals: { defaults: { hidden: true } } }),
+    );
+    act(() => result.current.save());
+    act(() => result.current.editRules({ reviews: { allowRevisions: false } }));
+    await act(async () => mutation.calls[0]?.succeed());
+    rerender({
+      phase: {
+        ...review,
+        rules: {
+          ...review.rules,
+          proposals: { submit: false, defaults: { hidden: false } },
+        },
+      },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.proposals?.defaults).toEqual({
+      hidden: false,
+    });
   });
 
   it('counts an undo made during a save as unsent', () => {
@@ -592,10 +833,7 @@ describe('usePhaseDraft', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: {
-            reviews: { submit: true, allowRevisions: true },
-            proposals: { submit: false },
-          },
+          rulesPatch: { reviews: { allowRevisions: true } },
           rubricTemplate: addCriterion(
             createEmptyRubricTemplate(),
             'clarity',
