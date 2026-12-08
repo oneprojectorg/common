@@ -1,5 +1,6 @@
 import {
   decisionPermission,
+  getEligibleReviewerProfileIds,
   getProfileIdsWithDecisionPermission,
   revertPhase,
 } from '@op/common';
@@ -15,7 +16,10 @@ import { permission } from 'access-zones';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { setupInviteePhase } from '../../../test/helpers/phaseInviteeTestUtils';
+import {
+  joinDecision,
+  setupInviteePhase,
+} from '../../../test/helpers/phaseInviteeTestUtils';
 
 /** The decisions bit each role of the decision adds to read. */
 const ROLE_BITS = {
@@ -152,4 +156,49 @@ describe('holders of a decision permission with no invitees', () => {
       );
     },
   );
+});
+
+describe('eligible reviewers of a named phase', () => {
+  it('counts the invitees of that phase, not of the current one', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, addPhase, createAccount } =
+      await setupInviteePhase(task, onTestFinished, 'review');
+    const later = await addPhase('review', 1);
+    const processInstanceId = phase.processInstanceId;
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: processInstanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    const invite = async (phaseId: string) => {
+      const account = await createAccount();
+      await adminCaller.decision.addPhaseInvitee({
+        phaseId,
+        email: account.email,
+      });
+      await joinDecision({ decisionProfileId, email: account.email });
+      const person = await db.query.users.findFirst({
+        where: { authUserId: account.authUserId },
+        columns: { profileId: true },
+      });
+      return person?.profileId;
+    };
+    const currentReviewer = await invite(phase.id);
+    const laterReviewer = await invite(later.id);
+
+    const ofCurrent = await getEligibleReviewerProfileIds({
+      decisionProfileId,
+    });
+    const ofLater = await getEligibleReviewerProfileIds({
+      decisionProfileId,
+      phase: { processInstanceId, phaseId: later.slug },
+    });
+
+    expect(ofCurrent).toContain(currentReviewer);
+    expect(ofCurrent).not.toContain(laterReviewer);
+    expect(ofLater).toContain(laterReviewer);
+    expect(ofLater).not.toContain(currentReviewer);
+  });
 });

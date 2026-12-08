@@ -113,6 +113,9 @@ export async function getDecisionReviewAssignments({
       instance.profileId
         ? getEligibleReviewerProfileIds({
             decisionProfileId: instance.profileId,
+            ...(phaseId && {
+              phase: { processInstanceId: instanceId, phaseId },
+            }),
           })
         : Promise.resolve<string[]>([]),
       // A plain status filter would miss snapshot-attached proposals.
