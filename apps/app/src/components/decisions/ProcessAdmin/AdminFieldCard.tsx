@@ -50,7 +50,6 @@ export function AdminFieldCard({
   /** What the Settings popover holds; no Settings button without it. */
   settings?: ReactNode;
   onDelete: () => void;
-  /** Why the field can't be deleted; Delete stays focusable and is described by it. */
   deleteBlockedReason?: string;
   children: ReactNode;
 } & AdminFieldCardPlacement) {

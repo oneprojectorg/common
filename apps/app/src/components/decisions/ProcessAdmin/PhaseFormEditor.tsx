@@ -73,7 +73,6 @@ export function PhaseFormEditor({
   onFormChange,
 }: {
   form?: ProposalTemplateSchema;
-  /** The voting phase that spends voters' budgets from the budget field, by name. */
   budgetFieldUsedBy?: string;
   categorySettings: CategorySettings;
   disabled: boolean;

@@ -80,7 +80,6 @@ export function withoutMethodRules(voting: VotingRules): VotingRules {
   return rest;
 }
 
-/** Whether knapsack voting under these rules spends from the proposal form's budget field. */
 export function isChargedFromBudgetField(rules: PhaseRules): boolean {
   return (
     getVotingMethod(rules) === 'knapsack' &&
