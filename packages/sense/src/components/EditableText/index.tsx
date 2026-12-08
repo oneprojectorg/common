@@ -39,6 +39,8 @@ interface EditableTextProps extends Omit<
   /** Centres the text and the field, for a title on a centred page; `start` follows the page direction. */
   align?: 'start' | 'center';
   maxLength?: number;
+  /** Renders a count below the check while editing; put `id` on it, and the field is described by it. */
+  renderCounter?: (counter: { id: string; count: number }) => React.ReactNode;
 }
 
 /** One line of text edited in place, such as a title. One button opens the edit and then commits it; Enter also commits, Escape or a blank value reverts. */
@@ -55,6 +57,7 @@ function EditableText({
   wrap = false,
   align = 'start',
   maxLength,
+  renderCounter,
   className,
   ...props
 }: EditableTextProps) {
@@ -62,6 +65,7 @@ function EditableText({
   const [draft, setDraft] = React.useState(value);
   const fieldRef = React.useRef<FieldElement | null>(null);
   const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const counterId = React.useId();
 
   // Disabling mid-edit closes it, so re-enabling does not reopen a stale draft.
   if (disabled && isEditing) {
@@ -122,10 +126,15 @@ function EditableText({
   }
 
   const Icon = isEditing ? LuCheck : LuPencil;
+  const counter =
+    isEditing && renderCounter
+      ? renderCounter({ id: counterId, count: draft.length })
+      : null;
   const fieldProps = {
     ref: setFieldRef,
     value: draft,
     'aria-label': label,
+    'aria-describedby': counter ? counterId : undefined,
     placeholder,
     maxLength,
     onChange: (event: React.ChangeEvent<FieldElement>) =>
@@ -223,21 +232,27 @@ function EditableText({
           </span>
         )}
       </Tag>
-      {/* One line tall, so the button centres on the first line of wrapped text. */}
-      <span className="flex h-lh shrink-0 items-center">
-        <Button
-          ref={buttonRef}
-          variant="bare"
-          aria-label={isEditing ? doneLabel : `${editHint} ${shownText}`}
-          className={cn(BUTTON_CLASSNAME, !isEditing && REST_BUTTON_CLASSNAME)}
-          // Keeps focus in the field on press, so the click commits once.
-          onMouseDown={
-            isEditing ? (event) => event.preventDefault() : undefined
-          }
-          onClick={isEditing ? commitAndFocus : open}
-        >
-          <Icon aria-hidden className={cn('size-4', iconClassName)} />
-        </Button>
+      <span className="flex shrink-0 flex-col items-center">
+        {/* One line tall, so the button centres on the first line of wrapped text. */}
+        <span className="flex h-lh items-center">
+          <Button
+            ref={buttonRef}
+            variant="bare"
+            aria-label={isEditing ? doneLabel : `${editHint} ${shownText}`}
+            className={cn(
+              BUTTON_CLASSNAME,
+              !isEditing && REST_BUTTON_CLASSNAME,
+            )}
+            // Keeps focus in the field on press, so the click commits once.
+            onMouseDown={
+              isEditing ? (event) => event.preventDefault() : undefined
+            }
+            onClick={isEditing ? commitAndFocus : open}
+          >
+            <Icon aria-hidden className={cn('size-4', iconClassName)} />
+          </Button>
+        </span>
+        {counter}
       </span>
     </div>
   );

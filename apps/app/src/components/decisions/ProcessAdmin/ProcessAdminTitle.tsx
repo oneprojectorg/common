@@ -7,6 +7,8 @@ import { cn } from '@op/sense/lib/utils';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { CharacterCounter } from '@/components/collaboration/CharacterCounter';
+
 import { PROCESS_NAME_INPUT_MAX_LENGTH } from '../processName';
 import { useSaveInstance } from './useSaveInstance';
 
@@ -54,6 +56,14 @@ export function ProcessAdminTitle({
         doneLabel={tShared('Done')}
         maxLength={PROCESS_NAME_INPUT_MAX_LENGTH}
         iconClassName="size-5"
+        renderCounter={({ id, count }) => (
+          <CharacterCounter
+            id={id}
+            count={count}
+            max={PROCESS_NAME_INPUT_MAX_LENGTH}
+            className={cn('font-sans font-normal', hasImage && 'text-white')}
+          />
+        )}
         className={cn(
           'justify-center text-center font-serif text-display font-light',
           hasImage && 'text-white',
