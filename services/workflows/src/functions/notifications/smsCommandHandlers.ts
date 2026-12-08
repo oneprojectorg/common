@@ -6,6 +6,7 @@ import {
   type SmsBallotRefusal,
   type SmsBallotSummary,
   type SmsComposedReply,
+  type SmsPickChange,
   type SmsPrepared,
   UnauthorizedError,
   addSmsBallotPicks,
@@ -33,6 +34,8 @@ import {
   formatSmsLanguageConfirmation,
   formatSmsLanguageMenu,
   setUserLocale,
+  translateSmsAttestation,
+  translateSmsProposalTitles,
   isProposalCode,
   isVoterEnrolled,
   parseProposalCodes,
@@ -274,7 +277,11 @@ export const vote: SmsCommandHandler = async (context) => {
             kind: 'pending_agree' as const,
             name: decision.name,
             termLabel: pending.termLabel,
-            attestation: rule.attestation,
+            attestation: await translateSmsAttestation({
+              instanceId: decision.instanceId,
+              attestation: rule.attestation,
+              locale: account.locale,
+            }),
           }
         : { kind: 'pending_welcome' as const, name: decision.name };
     }
@@ -298,7 +305,11 @@ export const vote: SmsCommandHandler = async (context) => {
     return {
       kind: 'started' as const,
       name: decision.name,
-      attestation: rule.attestation,
+      attestation: await translateSmsAttestation({
+        instanceId: decision.instanceId,
+        attestation: rule.attestation,
+        locale: account.locale,
+      }),
       waitingOn: await pendingEnrolmentStep({
         processInstanceId: decision.instanceId,
         taxonomyTermId: started.taxonomyTermId,
@@ -722,6 +733,56 @@ const sendBallotNeedsDecision = (
 ): Promise<SmsCommandResult> =>
   deliverAll({ deliver, ...composeSmsBallotNeedsDecisionReply(locale) });
 
+const translatePickResults = async (
+  value: Awaited<ReturnType<typeof addSmsBallotPicks>>,
+  locale: SupportedLocale,
+): Promise<Awaited<ReturnType<typeof addSmsBallotPicks>>> => {
+  const titles = await translateSmsProposalTitles({
+    proposals: value.results.flatMap((result) =>
+      'pick' in result ? [result.pick] : [],
+    ),
+    locale,
+  });
+  return {
+    ...value,
+    results: value.results.map((result) =>
+      'pick' in result
+        ? {
+            ...result,
+            pick: {
+              ...result.pick,
+              title: titles[result.pick.id] ?? result.pick.title,
+            },
+          }
+        : result,
+    ),
+  };
+};
+
+const translatePickChange = async <T extends { change: SmsPickChange }>(
+  value: T,
+  locale: SupportedLocale,
+): Promise<T> => {
+  const { change } = value;
+  if (!('pick' in change)) {
+    return value;
+  }
+  const titles = await translateSmsProposalTitles({
+    proposals: [change.pick],
+    locale,
+  });
+  return {
+    ...value,
+    change: {
+      ...change,
+      pick: {
+        ...change.pick,
+        title: titles[change.pick.id] ?? change.pick.title,
+      },
+    },
+  };
+};
+
 type PickOutcome =
   | { kind: 'done'; result: SmsCommandResult }
   | {
@@ -744,6 +805,16 @@ const pickByCodes = async (
 
   const resolved = await step.run('apply-picks', async () => {
     const gate = await resolveSmsFreeTextGate(context, codes);
+    if (gate.kind === 'awaiting_address') {
+      return {
+        ...gate,
+        attestation: await translateSmsAttestation({
+          instanceId: gate.instanceId,
+          attestation: gate.attestation,
+          locale: account.locale,
+        }),
+      };
+    }
     if (gate.kind !== 'none') {
       return gate;
     }
@@ -798,7 +869,7 @@ const pickByCodes = async (
     return {
       kind: 'picked' as const,
       instanceId,
-      picked: picked.value,
+      picked: await translatePickResults(picked.value, account.locale),
       unknownSlug,
     };
   });
@@ -1005,7 +1076,10 @@ export const remove: SmsCommandHandler = async (context) => {
         }),
     });
     return removed.ok
-      ? { kind: 'removed' as const, value: removed.value }
+      ? {
+          kind: 'removed' as const,
+          value: await translatePickChange(removed.value, account.locale),
+        }
       : { kind: 'refused' as const, refusal: removed, instanceId };
   });
 
@@ -1084,7 +1158,10 @@ export const move: SmsCommandHandler = async (context) => {
         }),
     });
     return moved.ok
-      ? { kind: 'moved' as const, value: moved.value }
+      ? {
+          kind: 'moved' as const,
+          value: await translatePickChange(moved.value, account.locale),
+        }
       : { kind: 'refused' as const, refusal: moved, instanceId };
   });
 

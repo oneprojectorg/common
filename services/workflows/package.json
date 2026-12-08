@@ -35,6 +35,7 @@
     "@op/typescript-config": "workspace:*",
     "@op/vitest-config": "workspace:*",
     "@vitest/coverage-istanbul": "catalog:",
+    "deepl-node": "^1.24.0",
     "typescript": "7.0.2",
     "vitest": "catalog:"
   }
