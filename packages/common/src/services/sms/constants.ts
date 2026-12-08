@@ -1,2 +1,11 @@
-// Plain ASCII keeps the message one GSM-7 segment.
-export const SMS_COMMAND_ACK_MESSAGE = 'Just a moment...';
+import type { SupportedLocale } from '../translation/locales';
+import { toSmsCopyLocale } from './smsCopyLocale';
+
+const ACK = {
+  en: 'Just a moment...',
+  es: 'Un momento...',
+} as const;
+
+export const smsCommandAckMessage = (
+  locale: SupportedLocale | undefined,
+): string => ACK[toSmsCopyLocale(locale)];

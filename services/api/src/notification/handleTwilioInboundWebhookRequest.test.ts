@@ -1,8 +1,9 @@
 import { smsAnalyticsDistinctId } from '@op/analytics/sms';
 import {
-  SMS_COMMAND_ACK_MESSAGE,
   findDecisionPhoneNumber,
   parsePhoneNumber,
+  setUserLocale,
+  smsCommandAckMessage,
 } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { createDecisionPhoneNumber } from '@op/common/testing/data';
@@ -185,6 +186,32 @@ describe('handleTwilioInboundWebhookRequest', () => {
     );
   });
 
+  it('given a slow command from a member whose language is Spanish, then the acknowledgement arrives in Spanish', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550792');
+    testData.cleanupByPhoneOnFinish(phone);
+    const authUserId = await testData.createUser({ phone, confirmed: true });
+    await setUserLocale({ authUserId, locale: 'es' });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'VOTE' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response).toEqual({
+      status: 200,
+      body: '<Response><Message>Un momento...</Message></Response>',
+    });
+  });
+
   it('given proposal codes from a confirmed number, when handled, then the reply acknowledges', async ({
     task,
     onTestFinished,
@@ -301,6 +328,32 @@ describe('handleTwilioInboundWebhookRequest', () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatch(/^<Response><Message>Commands:/);
     expect(response.body).toContain('SHOW [name]');
+    expect(inngest.send).not.toHaveBeenCalled();
+  });
+
+  it('given the quick help keyword from a member whose language is Spanish, when handled, then the webhook returns the command list in Spanish', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550793');
+    testData.cleanupByPhoneOnFinish(phone);
+    const authUserId = await testData.createUser({ phone, confirmed: true });
+    await setUserLocale({ authUserId, locale: 'es' });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: 'info-help' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatch(/^<Response><Message>Comandos:/);
+    expect(response.body).toContain('SHOW [nombre]');
     expect(inngest.send).not.toHaveBeenCalled();
   });
 
@@ -514,7 +567,7 @@ describe('handleTwilioInboundWebhookRequest', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toBe(
-      `<Response><Message>${SMS_COMMAND_ACK_MESSAGE}</Message></Response>`,
+      `<Response><Message>${smsCommandAckMessage('en')}</Message></Response>`,
     );
     expect(inngest.send).toHaveBeenCalledOnce();
   });

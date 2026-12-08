@@ -244,9 +244,9 @@ describe('handleUnknownSmsSignup', () => {
     expect(welcome?.body).toContain('Terms of Service');
     expect(welcome?.body).toContain('STOP');
     expect(welcome?.body).toContain('Text VOTE to register');
-    expect(welcome?.body).not.toContain(formatSmsLanguageMenu());
+    expect(welcome?.body).not.toContain(formatSmsLanguageMenu('en'));
     expect(vi.mocked(sendSms).mock.calls[1]?.[0]?.body).toBe(
-      formatSmsLanguageMenu(),
+      formatSmsLanguageMenu('en'),
     );
   });
 
@@ -495,7 +495,7 @@ describe('handleUnknownSmsSignup', () => {
       'Text VOTE to register',
     );
     expect(vi.mocked(sendSms).mock.calls[0]?.[0]?.body).not.toContain(
-      formatSmsLanguageMenu(),
+      formatSmsLanguageMenu('en'),
     );
     expect(ctx.step.sendEvent).not.toHaveBeenCalled();
   });

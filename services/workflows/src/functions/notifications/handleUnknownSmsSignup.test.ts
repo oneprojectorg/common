@@ -172,8 +172,8 @@ describe('handleUnknownSmsSignup against the database', () => {
     ]);
     expect(recordedSms[0]?.body).toContain('Terms of Service');
     expect(recordedSms[0]?.body).toContain('Text VOTE to register');
-    expect(recordedSms[0]?.body).not.toContain(formatSmsLanguageMenu());
-    expect(recordedSms[1]?.body).toBe(formatSmsLanguageMenu());
+    expect(recordedSms[0]?.body).not.toContain(formatSmsLanguageMenu('en'));
+    expect(recordedSms[1]?.body).toBe(formatSmsLanguageMenu('en'));
     // The welcome must stay GSM-7: one menu character appended to it would
     // re-encode the whole text as UCS-2 and bill extra segments.
     expect(countSmsSegments(recordedSms[0]?.body ?? '')).toBeLessThanOrEqual(2);
@@ -205,7 +205,7 @@ describe('handleUnknownSmsSignup against the database', () => {
     expect(result).toMatchObject({ message: 'account created' });
     expect(recordedSms).toHaveLength(1);
     expect(recordedSms[0]?.body).toContain('Terms of Service');
-    expect(recordedSms[0]?.body).not.toContain(formatSmsLanguageMenu());
+    expect(recordedSms[0]?.body).not.toContain(formatSmsLanguageMenu('en'));
   });
 
   it('given a stranger texts VOTE to a bound line, then the welcome comes from that line and the command replays', async ({
@@ -239,7 +239,7 @@ describe('handleUnknownSmsSignup against the database', () => {
     ]);
     expect(recordedSms[0]?.body).not.toContain('Text VOTE to register');
     expect(recordedSms[0]?.body).toContain('Terms of Service');
-    expect(recordedSms[1]?.body).toBe(formatSmsLanguageMenu());
+    expect(recordedSms[1]?.body).toBe(formatSmsLanguageMenu('en'));
   });
 
   it('given a lapsed unconfirmed signup, when the number texts a line, then the existing account is confirmed instead of recreated', async ({
@@ -339,7 +339,7 @@ describe('handleUnknownSmsSignup against the database', () => {
     expect(result).toMatchObject({ authUserId: authUser?.id });
     expect(recordedSms.map((message) => message.to)).toEqual([phone, phone]);
     expect(recordedSms[0]?.body).toContain('Text SHOW to see your decisions.');
-    expect(recordedSms.at(-1)?.body).toBe(formatSmsLanguageMenu());
+    expect(recordedSms.at(-1)?.body).toBe(formatSmsLanguageMenu('en'));
   });
 
   it('given a confirmed account, when its number texts, then the flow skips it and sends nothing', async ({

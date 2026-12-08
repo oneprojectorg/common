@@ -2,8 +2,8 @@ import { InngestTestEngine } from '@inngest/test';
 import {
   SMS_MAX_BODY_LENGTH,
   affirmVoterAttestation,
-  formatSmsHelp,
   findVoterEnrolment,
+  formatSmsHelp,
   formatSmsLanguageConfirmation,
   formatSmsLanguageMenu,
   getUserLocale,
@@ -47,6 +47,8 @@ const NUMBERS = {
   langEnrol: '+15005550109',
   langMenu: '+15005550110',
   langSwitchEnrol: '+15005550111',
+  showEs: '+15005550112',
+  helpEs: '+15005550113',
   bareInfo: '+15005550097',
   infoHelp: '+15005550038',
   owner: '+15005550098',
@@ -227,6 +229,54 @@ describe('handleSMSCommand against the database', () => {
     ]);
   });
 
+  it('given a member whose language is Spanish texts SHOW with a slug, then the description arrives in Spanish', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(NUMBERS.showEs);
+    const member = await fixture.createPhoneOnlyAccount(phone);
+    await setUserLocale({ authUserId: member.authUserId, locale: 'es' });
+    const { instanceProfileId, slug } = await fixture.createVotingInstance({
+      owner: member,
+      name: `Fondos del Parque ${task.id}`,
+      proposalTitles: [{ title: 'Cruce peatonal', budget: 85_000 }],
+    });
+    await fixture.addMember(instanceProfileId, member);
+    const t = new InngestTestEngine({ function: handleSMSCommand });
+
+    const { result } = await t.execute({
+      events: [
+        smsInboundEvent({ from: phone, keyword: 'show', argument: slug }),
+      ],
+    });
+
+    expect(result).toEqual({ message: 'decision sent' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      `Fondos del Parque ${task.id} (${slug}): fase Voting, votacion abierta, 1 propuesta.\nEnvia VOTE ${slug} para registrarte, o PROPOSALS ${slug} para explorar.`,
+    ]);
+  });
+
+  it('given a member whose language is Spanish texts something empty, then the help arrives in Spanish', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(NUMBERS.helpEs);
+    const member = await fixture.createPhoneOnlyAccount(phone);
+    await setUserLocale({ authUserId: member.authUserId, locale: 'es' });
+    const t = new InngestTestEngine({ function: handleSMSCommand });
+
+    const { result } = await t.execute({
+      events: [smsInboundEvent({ from: phone, keyword: null, argument: null })],
+    });
+
+    expect(result).toEqual({ message: 'help sent' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      'No entendimos tu mensaje. Envia SHOW para ver tus decisiones, o SHOW y el nombre de una decision, por ejemplo SHOW columbus.\nResponde STOP para darte de baja.',
+    ]);
+  });
+
   it('given a member texts INFO-HELP, then one reply names every command', async ({
     task,
     onTestFinished,
@@ -375,7 +425,9 @@ describe('handleSMSCommand against the database', () => {
     });
 
     expect(result).toEqual({ message: 'help sent' });
-    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      formatSmsHelp({ onLine: false, locale: 'en' }),
+    ]);
   });
 
   it('given a member with no language texts a menu digit, then the locale is stored and the confirmation arrives in that language', async ({
@@ -455,7 +507,7 @@ describe('handleSMSCommand against the database', () => {
 
     expect(result).toEqual({ message: 'language menu sent' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([
-      formatSmsLanguageMenu(),
+      formatSmsLanguageMenu('es'),
     ]);
     expect(recordedSms[0]?.body).toContain('1 English');
     await expect(
@@ -1450,7 +1502,9 @@ describe('handleSMSCommand registration over SMS', () => {
     );
 
     expect(result).toEqual({ message: 'help sent' });
-    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      formatSmsHelp({ onLine: false, locale: 'en' }),
+    ]);
   });
 
   it("given a member texts free text to a decision's line, then the help reply names the ballot commands", async ({
@@ -1474,7 +1528,9 @@ describe('handleSMSCommand registration over SMS', () => {
     );
 
     expect(result).toEqual({ message: 'help sent' });
-    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(true)]);
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      formatSmsHelp({ onLine: true, locale: 'en' }),
+    ]);
   });
 
   it('given a member texts VOTE alone to the shared number, then they are asked for a decision name', async ({

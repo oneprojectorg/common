@@ -1,4 +1,6 @@
 export * from './constants';
+export * from './smsCopyLocale';
+export * from './formatSmsHelp';
 export * from './text';
 export * from './formatSmsDecisionInfo';
 export * from './formatSmsDecisionList';
