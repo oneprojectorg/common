@@ -106,7 +106,7 @@ function EditableText({
   const isCentered = align === 'center';
   // The pencil's slot is mirrored at the start when centred and kept empty while editing, so the text never moves.
   const boxClassName = cn(
-    'relative -mx-2 flex w-fit max-w-full gap-2 rounded-lg py-1',
+    'relative -mx-2 flex w-fit max-w-full gap-1 rounded-lg py-1',
     isCentered && !disabled ? 'ps-9' : 'ps-2',
     isEditing ? 'pe-9' : 'pe-2',
     wrap ? 'items-start' : 'items-center',
@@ -260,7 +260,10 @@ function EditableText({
           }
           onClick={isEditing ? commitAndFocus : open}
         >
-          <Icon aria-hidden className={cn('size-4', iconClassName)} />
+          <Icon
+            aria-hidden
+            className={cn('size-4 text-muted-foreground', iconClassName)}
+          />
         </Button>
         {isEditing ? <span id={hintId}>{saveHint}</span> : null}
         {counter}
