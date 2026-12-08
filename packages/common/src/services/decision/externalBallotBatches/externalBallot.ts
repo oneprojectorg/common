@@ -8,6 +8,7 @@ import {
 } from '@op/db/client';
 import {
   type ExternalBallotBatchSnapshot,
+  ProcessStatus,
   decisionBoundaries,
   taxonomyTerms,
 } from '@op/db/schema';
@@ -37,6 +38,10 @@ import { EXTERNAL_BALLOT_PROPOSAL_PAGE_SIZE } from './constants';
 import { ExternalBallotUnavailableError } from './errors';
 import type { ExternalBallotBlocker } from './schemas';
 
+export type ExternalBallotInstance = BallotInstance & {
+  status: string | null;
+};
+
 export type ExternalBallotRules =
   | { blocker: ExternalBallotBlocker }
   | { blocker: null; phase: PhaseInstanceData };
@@ -57,9 +62,16 @@ export async function getExternalBallotRules({
   instance,
   db = defaultDb,
 }: {
-  instance: Pick<BallotInstance, 'id' | 'currentStateId' | 'phases'>;
+  instance: Pick<
+    ExternalBallotInstance,
+    'id' | 'currentStateId' | 'phases' | 'status'
+  >;
   db?: DbClient;
 }): Promise<ExternalBallotRules> {
+  if (instance.status !== ProcessStatus.PUBLISHED) {
+    return { blocker: 'not_published' };
+  }
+
   const phase = getInstanceCurrentPhase(instance);
 
   if (!phase || !isVotingPhase(phase)) {
@@ -136,12 +148,14 @@ export async function getExternalBallot({
   decisionName,
   taxonomyTermId,
 }: {
-  instance: BallotInstance;
+  instance: ExternalBallotInstance;
   profileId: string;
   decisionName: string;
   taxonomyTermId?: string;
 }): Promise<{
   phaseId: string;
+  /** {@link getBallotRulesMark} of the phase the ballot was built from. */
+  rulesMark: string;
   snapshot: ExternalBallotBatchSnapshot;
   /** {@link getBallotSelectionMark} as it was before the proposals were read. */
   selectionMark: string;
@@ -184,6 +198,7 @@ export async function getExternalBallot({
 
   return {
     phaseId: phase.phaseId,
+    rulesMark: getBallotRulesMark(phase),
     selectionMark,
     snapshot: {
       decisionName,
@@ -209,6 +224,19 @@ export async function getExternalBallot({
       })),
     },
   };
+}
+
+/**
+ * Names the phase settings a ballot is built from: its voting rules, its
+ * selection pipeline and its settings. Two equal marks mean that a ballot
+ * built from either phase states the same ranks, points and budget.
+ */
+export function getBallotRulesMark(phase: PhaseInstanceData): string {
+  return JSON.stringify([
+    phase.rules?.voting ?? null,
+    phase.selectionPipeline ?? null,
+    phase.settings ?? null,
+  ]);
 }
 
 /**

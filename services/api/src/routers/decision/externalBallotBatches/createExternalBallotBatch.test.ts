@@ -3,7 +3,9 @@ import { parseProposalData } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
+  ProcessStatus,
   processInstances,
+  processPhases,
   profiles,
   stateTransitionHistory,
 } from '@op/db/schema';
@@ -25,6 +27,24 @@ const THREE_PROPOSALS = [
   { title: 'Rec center hours', budget: 240_000 },
   { title: 'Tree planting', budget: 150_000 },
 ];
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// What a revert and a new advance into the phase can leave.
+const setSelectionConfirmedAt = (
+  tx: Transaction,
+  instanceId: string,
+  selectionConfirmedAt: Date | null,
+) =>
+  tx
+    .update(stateTransitionHistory)
+    .set({ selectionConfirmedAt })
+    .where(
+      and(
+        eq(stateTransitionHistory.processInstanceId, instanceId),
+        eq(stateTransitionHistory.toStateId, 'voting'),
+      ),
+    );
 
 const readBatches = (instanceId: string) =>
   db.query.decisionExternalBallotBatches.findMany({
@@ -272,21 +292,129 @@ describe.concurrent('createExternalBallotBatch', () => {
 
   it.for([
     {
-      change: 'stops being confirmed',
-      selectionConfirmedAt: null,
+      blocker: 'not_enabled',
+      when: 'the voting phase does not allow external ballots',
+      options: { externalBallots: false },
+      status: ProcessStatus.PUBLISHED,
+    },
+    {
+      blocker: 'not_voting_phase',
+      when: 'the decision is not in a voting phase',
+      options: { advance: false },
+      status: ProcessStatus.PUBLISHED,
+    },
+    {
+      blocker: 'not_published',
+      when: 'the decision is cancelled',
+      options: {},
+      status: ProcessStatus.CANCELLED,
+    },
+  ] as const)(
+    'refuses with $blocker when $when and takes no ballot number',
+    async ({ blocker, options, status }, { task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const { instanceId, adminCaller } = await setupBallotDecision(testData, {
+        proposals: THREE_PROPOSALS,
+        ...options,
+      });
+      await db
+        .update(processInstances)
+        .set({ status })
+        .where(eq(processInstances.id, instanceId));
+
+      await expect(
+        adminCaller.decision.createExternalBallotBatch({
+          processInstanceId: instanceId,
+          locale: 'en',
+          count: 5,
+        }),
+      ).rejects.toMatchObject({
+        cause: { name: 'ExternalBallotUnavailableError', blocker },
+      });
+
+      expect(await readBatches(instanceId)).toEqual([]);
+    },
+  );
+
+  it('issues a ballot without ranks for a phase that neither ranks nor limits its votes', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
+      proposals: THREE_PROPOSALS,
+      ranked: false,
+      maxVotesPerMember: null,
+    });
+
+    const { batch, snapshot } =
+      await adminCaller.decision.createExternalBallotBatch({
+        processInstanceId: instanceId,
+        locale: 'en',
+        count: 2,
+      });
+
+    // A voter can mark each of the three proposals, and no mark has a rank.
+    expect(snapshot).toMatchObject({
+      isRanked: false,
+      rankCount: 3,
+      rankPoints: null,
+    });
+    const [stored] = await readBatches(instanceId);
+    expect(stored).toMatchObject({ id: batch.id, snapshot });
+  });
+
+  it.for([
+    {
+      change: 'the selection stops being confirmed',
+      apply: (tx: Transaction, instanceId: string) =>
+        setSelectionConfirmedAt(tx, instanceId, null),
       cause: {
         name: 'ExternalBallotUnavailableError',
         blocker: 'selection_unconfirmed',
       },
     },
     {
-      change: 'is confirmed again',
-      selectionConfirmedAt: new Date('2031-01-01T00:00:00.000Z'),
+      change: 'the selection is confirmed again',
+      apply: (tx: Transaction, instanceId: string) =>
+        setSelectionConfirmedAt(
+          tx,
+          instanceId,
+          new Date('2031-01-01T00:00:00.000Z'),
+        ),
       cause: { name: 'ConflictError', statusCode: 409 },
     },
+    {
+      change: 'the vote limit of the phase changes',
+      apply: (tx: Transaction, instanceId: string) =>
+        tx
+          .update(processPhases)
+          .set({
+            data: sql`jsonb_set(${processPhases.data}, '{rules,voting,maxVotesPerMember}', '1')`,
+          })
+          .where(
+            and(
+              eq(processPhases.processInstanceId, instanceId),
+              sql`${processPhases.data}->>'phaseId' = 'voting'`,
+            ),
+          ),
+      cause: { name: 'ConflictError', statusCode: 409 },
+    },
+    {
+      change: 'the decision is cancelled',
+      apply: (tx: Transaction, instanceId: string) =>
+        tx
+          .update(processInstances)
+          .set({ status: ProcessStatus.CANCELLED })
+          .where(eq(processInstances.id, instanceId)),
+      cause: {
+        name: 'ExternalBallotUnavailableError',
+        blocker: 'not_published',
+      },
+    },
   ])(
-    'refuses when the selection $change while the issue waits for the decision',
-    async ({ selectionConfirmedAt, cause }, { task, onTestFinished }) => {
+    'refuses when $change while the issue waits for the decision',
+    async ({ apply, cause }, { task, onTestFinished }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const { instanceId, adminCaller } = await setupBallotDecision(testData, {
         proposals: THREE_PROPOSALS,
@@ -318,16 +446,7 @@ describe.concurrent('createExternalBallotBatch', () => {
           },
           { timeout: 10_000, interval: 50 },
         );
-        // What a revert and a new advance into the phase can leave.
-        await tx
-          .update(stateTransitionHistory)
-          .set({ selectionConfirmedAt })
-          .where(
-            and(
-              eq(stateTransitionHistory.processInstanceId, instanceId),
-              eq(stateTransitionHistory.toStateId, 'voting'),
-            ),
-          );
+        await apply(tx, instanceId);
 
         return { issuing };
       });

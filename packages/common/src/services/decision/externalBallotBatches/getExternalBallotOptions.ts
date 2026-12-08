@@ -1,4 +1,5 @@
 import { countBallotProposals } from '../countBallotProposals';
+import { countBallotProposalsByCategory } from '../countBallotProposalsByCategory';
 import { resolvePhases } from '../instancePhases';
 import { getInstanceCurrentPhase } from '../utils/instance';
 import { MAX_EXTERNAL_BALLOTS_PER_BATCH } from './constants';
@@ -33,15 +34,14 @@ export const getExternalBallotOptions = async ({
     countBallotProposals({ instance }),
     getNextExternalBallotNumber({ processInstanceId }),
   ]);
-  const categories = await Promise.all(
-    scope.categories.map(async (category) => ({
-      ...category,
-      proposalCount: await countBallotProposals({
-        instance,
-        taxonomyTermId: category.id,
-      }),
-    })),
-  );
+  const proposalCounts = await countBallotProposalsByCategory({
+    instance,
+    taxonomyTermIds: scope.categories.map((category) => category.id),
+  });
+  const categories = scope.categories.map((category) => ({
+    ...category,
+    proposalCount: proposalCounts.get(category.id) ?? 0,
+  }));
 
   return {
     blocker:

@@ -8,6 +8,7 @@ import { resolvePhases } from '../instancePhases';
 import { lockProcessInstanceOrThrow } from '../lockProcessInstance';
 import { ExternalBallotUnavailableError } from './errors';
 import {
+  getBallotRulesMark,
   getExternalBallotRules,
   getBallotSelectionMark,
   getExternalBallot,
@@ -73,6 +74,7 @@ export const createExternalBallotBatch = async ({
           id: processInstanceId,
           instanceData: locked.instanceData,
           currentStateId: locked.currentStateId,
+          status: locked.status,
         },
         db: tx,
       }),
@@ -91,10 +93,11 @@ export const createExternalBallotBatch = async ({
 
     if (
       rules.phase.phaseId !== ballot.phaseId ||
+      getBallotRulesMark(rules.phase) !== ballot.rulesMark ||
       selectionMark !== ballot.selectionMark
     ) {
       throw new ConflictError(
-        'The phase or its selection changed while the ballot was prepared. Issue it again.',
+        'The phase, its rules or its selection changed while the ballot was prepared. Issue it again.',
       );
     }
 
