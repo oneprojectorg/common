@@ -10,7 +10,11 @@ import {
   loadPhaseRows,
 } from '@op/common/testing';
 import { and, asc, db, eq, isNull } from '@op/db/client';
-import { ProcessStatus, decisionProcessTransitions } from '@op/db/schema';
+import {
+  ProcessStatus,
+  decisionProcessTransitions,
+  processPhases,
+} from '@op/db/schema';
 import { expect } from 'vitest';
 
 import { appRouter } from '../../routers';
@@ -201,11 +205,22 @@ export async function advanceAlong(
   }
 }
 
-// A published decision whose four phases all advance by date, moved on to `voting`
-// so the submission→review and review→voting transitions are complete.
-export async function setupPublishedDecisionAtThirdPhase(
+// Deletes the stored end date, which no endpoint can clear.
+export async function removePhaseEndDate(
+  row: Awaited<ReturnType<typeof loadPhaseRows>>[number],
+) {
+  const { endDate: _endDate, ...data } = row.data;
+  await db
+    .update(processPhases)
+    .set({ data })
+    .where(eq(processPhases.id, row.id));
+}
+
+// A draft whose four phases all advance by date, with an end date on the first `datedPhaseCount`.
+export async function setupFourPhaseDateDraft(
   task: { id: string },
   onTestFinished: OnTestFinished,
+  datedPhaseCount: number,
 ) {
   const testData = new TestDecisionsDataManager(task.id, onTestFinished);
   const setup = await testData.createDecisionSetup({
@@ -216,8 +231,8 @@ export async function setupPublishedDecisionAtThirdPhase(
   const instanceId = setup.instance.instance.id;
   const adminCaller = await createAuthenticatedCaller(setup.userEmail);
 
-  const draftRows = await loadPhaseRows(instanceId);
-  for (const [index, row] of draftRows.slice(0, -1).entries()) {
+  const rows = await loadPhaseRows(instanceId);
+  for (const [index, row] of rows.slice(0, datedPhaseCount).entries()) {
     await adminCaller.decision.updatePhase({
       phaseId: row.id,
       data: {
@@ -225,6 +240,21 @@ export async function setupPublishedDecisionAtThirdPhase(
       },
     });
   }
+
+  return { testData, instanceId, adminCaller, rows };
+}
+
+// A published decision whose four phases all advance by date, moved on to `voting`
+// so the submission→review and review→voting transitions are complete.
+export async function setupPublishedDecisionAtThirdPhase(
+  task: { id: string },
+  onTestFinished: OnTestFinished,
+) {
+  const { testData, instanceId, adminCaller } = await setupFourPhaseDateDraft(
+    task,
+    onTestFinished,
+    3,
+  );
   await adminCaller.decision.updateDecisionInstance({
     instanceId,
     status: ProcessStatus.PUBLISHED,

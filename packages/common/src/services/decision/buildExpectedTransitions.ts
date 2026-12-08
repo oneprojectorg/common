@@ -1,12 +1,15 @@
 import { CommonError, ValidationError } from '../../utils';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type { ScheduledTransition } from './types';
-import { hasPhaseEnded } from './utils/phaseOrder';
+import { getPhaseIndex } from './utils/phaseOrder';
 
 /**
  * Builds expected transition records from a process instance's phase data.
  * Only creates transitions for phases with date-based advancement
  * (rules.advancement.method === 'date').
+ *
+ * The current phase (the first, on a draft) must have an end date; a later
+ * phase without one gets its transition on the save that dates it.
  *
  * Shared by both `createTransitionsForProcess` and `updateTransitionsForProcess`.
  */
@@ -23,30 +26,33 @@ export function buildExpectedTransitions(processInstance: {
     );
   }
 
+  const currentIndex = currentStateId
+    ? Math.max(getPhaseIndex(processInstance, currentStateId), 0)
+    : 0;
   const transitions: ScheduledTransition[] = [];
 
-  phases.forEach((currentPhase, index) => {
+  phases.forEach((phase, index) => {
     const nextPhase = phases[index + 1];
-    // Skip last phase (no next phase to transition to)
     if (!nextPhase) {
       return;
     }
 
     // A phase the decision has already left can never be advanced from.
-    if (hasPhaseEnded(processInstance, currentPhase.phaseId, currentStateId)) {
+    if (index < currentIndex) {
       return;
     }
 
-    // Only create transition if current phase uses date-based advancement
-    if (currentPhase.rules?.advancement?.method !== 'date') {
+    if (phase.rules?.advancement?.method !== 'date') {
       return;
     }
 
-    // Schedule transition when the current phase ends
-    const scheduledDate = currentPhase.endDate;
+    const scheduledDate = phase.endDate;
 
     if (!scheduledDate) {
-      const phaseName = currentPhase.name?.trim() || currentPhase.phaseId;
+      if (index > currentIndex) {
+        return;
+      }
+      const phaseName = phase.name?.trim() || phase.phaseId;
       throw new ValidationError(
         `Phase "${phaseName}" must have an end date because it advances by date`,
         { phases: `Set an end date for "${phaseName}"` },
@@ -56,7 +62,7 @@ export function buildExpectedTransitions(processInstance: {
     // DB columns are named fromStateId/toStateId but store phase IDs
     transitions.push({
       processInstanceId: processInstance.id,
-      fromStateId: currentPhase.phaseId,
+      fromStateId: phase.phaseId,
       toStateId: nextPhase.phaseId,
       scheduledDate: new Date(scheduledDate).toISOString(),
     });

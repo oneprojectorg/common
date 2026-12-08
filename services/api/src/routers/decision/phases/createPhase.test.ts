@@ -1,12 +1,7 @@
 import { Channels, STARTED_PHASES_LOCKED } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import {
-  EntityType,
-  ProcessStatus,
-  processInstances,
-  processPhases,
-} from '@op/db/schema';
+import { EntityType, ProcessStatus, processInstances } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -25,6 +20,7 @@ import {
   loadPhaseRows,
   loadTransitionLinks,
   setupDraftDecisionWithPastPhases,
+  setupFourPhaseDateDraft,
   setupPublishedDateDecision,
   setupPublishedDecisionAtThirdPhase,
 } from '../../../test/helpers/phaseTestUtils';
@@ -620,42 +616,33 @@ describe.concurrent('createPhase', () => {
     });
   });
 
-  it('refuses a phase after a date-advanced phase with no end date and writes nothing', async ({
+  it('adds a phase to a live decision whose later date phases have no end date, keeping the dated schedule', async ({
     task,
     onTestFinished,
   }) => {
-    const { instanceId, adminCaller } = await setupDecision(
+    const { testData, instanceId, adminCaller } = await setupFourPhaseDateDraft(
       task,
       onTestFinished,
+      1,
     );
-    await db
-      .update(processInstances)
-      .set({ status: ProcessStatus.PUBLISHED })
-      .where(eq(processInstances.id, instanceId));
-    const [stored] = (await loadPhaseRows(instanceId)).slice(-1);
-    if (!stored) {
-      throw new Error('The last phase row was not found');
-    }
-    const { endDate: _endDate, ...data } = stored.data;
-    await db
-      .update(processPhases)
-      .set({ data: { ...data, rules: { advancement: { method: 'date' } } } })
-      .where(eq(processPhases.id, stored.id));
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const before = await loadTransitionLinks(instanceId);
+    expect(before).toMatchObject([
+      { fromStateId: 'submission', toStateId: 'review' },
+    ]);
 
-    const before = await listPhaseIds(instanceId);
-    expect(before.length).toBeGreaterThan(0);
+    const added = await adminCaller.decision.createPhase({
+      instanceId,
+      name: `After Date ${randomUUID()}`,
+      sortOrder: (await listPhaseIds(instanceId)).length,
+    });
+    testData.trackProfileForCleanup(added.profileId);
 
-    const name = `After Date ${randomUUID()}`;
-    await expect(
-      adminCaller.decision.createPhase({
-        instanceId,
-        name,
-        sortOrder: before.length,
-      }),
-    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
-
-    expect(await listPhaseIds(instanceId)).toEqual(before);
-    await expectNoProfileNamed(name);
+    expect((await loadPhaseRows(instanceId)).at(-1)?.id).toBe(added.id);
+    expect(await loadTransitionLinks(instanceId)).toEqual(before);
   });
 
   it('places a phase added at a taken sortOrder before the phase already there', async ({
