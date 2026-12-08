@@ -1,13 +1,22 @@
 'use client';
 
 import type { DecisionPhase, InstanceData } from '@op/api/encoders';
-import { isPhaseReady } from '@op/common/client';
-import { PhaseCard, type PhaseCardState } from '@op/sense/PhaseCard';
+import { type PhasePlaceholderState, isPhaseReady } from '@op/common/client';
+import {
+  PhaseCard,
+  type PhaseCardState,
+  ReadOnlyPhaseCard,
+} from '@op/sense/PhaseCard';
 import { useLocale } from 'next-intl';
 import type { ReactNode } from 'react';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import {
+  DevelopPlaceholderBadge,
+  DevelopPlaceholderPhaseCard,
+} from '../DevelopPlaceholderPhaseCard';
+import { getPhaseTimelineItems } from '../developPlaceholder';
 import { ProcessAdminPhaseReorder } from './ProcessAdminPhaseReorder';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { isEveryPhaseStored } from './phaseReorderPlan';
@@ -21,6 +30,7 @@ export function ProcessAdminPhaseTimeline({
   hasStarted,
   processInstanceId,
   templates,
+  developPlaceholder,
   isEditing = false,
   reorder,
 }: {
@@ -28,6 +38,8 @@ export function ProcessAdminPhaseTimeline({
   phases: DecisionPhase[];
   processInstanceId: string;
   templates: Pick<InstanceData, 'rubricTemplate'>;
+  /** Omit when the process has no develop placeholder. */
+  developPlaceholder?: PhasePlaceholderState | null;
   currentStateId: string | null | undefined;
   /** Before the first phase starts, every phase shows as upcoming. */
   hasStarted: boolean;
@@ -110,6 +122,16 @@ export function ProcessAdminPhaseTimeline({
     );
   };
 
+  // An upcoming placeholder takes the editing treatment, like the phases around it.
+  let developPlaceholderCard: ReactNode = null;
+  if (isEditing && developPlaceholder?.isSkipped === false) {
+    developPlaceholderCard = <DevelopPlaceholderEditingCard />;
+  } else if (developPlaceholder) {
+    developPlaceholderCard = (
+      <DevelopPlaceholderPhaseCard isSkipped={developPlaceholder.isSkipped} />
+    );
+  }
+
   const isReordering =
     isEditing && reorder && phases.length > 1 && isEveryPhaseStored(phases);
   const cards = getCards(shown);
@@ -119,14 +141,36 @@ export function ProcessAdminPhaseTimeline({
       currentStateId={reorder.isDraft ? null : (currentStateId ?? null)}
       getCards={getCards}
       saving={saving}
+      fixedCard={
+        developPlaceholder
+          ? {
+              beforePhaseId: developPlaceholder.beforePhaseId,
+              card: developPlaceholderCard,
+            }
+          : undefined
+      }
+      // A skipped placeholder's anchor has started, so the started-phase lock holds it.
+      lockedFromPhaseId={
+        developPlaceholder?.isSkipped === false
+          ? developPlaceholder.beforePhaseId
+          : undefined
+      }
     />
   ) : (
     <ol className="flex flex-col gap-4" aria-busy={saving.isSaving}>
-      {shown.map((phase, index) => (
-        <li key={phase.id ?? `unstored-${index}`}>
-          {cards.get(phase.phaseId)}
-        </li>
-      ))}
+      {getPhaseTimelineItems({
+        phases: shown,
+        getPhaseId: (phase) => phase.phaseId,
+        placeholder: developPlaceholder ?? null,
+      }).map((item, index) =>
+        item.kind === 'placeholder' ? (
+          <li key="develop-placeholder">{developPlaceholderCard}</li>
+        ) : (
+          <li key={item.phase.id ?? `unstored-${index}`}>
+            {cards.get(item.phase.phaseId)}
+          </li>
+        ),
+      )}
     </ol>
   );
 
@@ -141,6 +185,18 @@ export function ProcessAdminPhaseTimeline({
         {saving.isSlowSave ? t('processAdmin.phaseReorder.saving') : ''}
       </p>
     </>
+  );
+}
+
+function DevelopPlaceholderEditingCard() {
+  const t = useTranslations('decisions');
+
+  return (
+    <ReadOnlyPhaseCard
+      name={t('developPlaceholderName')}
+      badge={<DevelopPlaceholderBadge isSkipped={false} />}
+      caption={t('developPlaceholderDescription')}
+    />
   );
 }
 

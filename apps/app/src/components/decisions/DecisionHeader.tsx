@@ -4,6 +4,7 @@ import { useTrackPageView } from '@/hooks/useTrackPageView';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import { type ProcessInstance, type ProcessPhase } from '@op/api/encoders';
+import type { PhasePlaceholderState } from '@op/common/client';
 import { type ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -12,6 +13,7 @@ import { AdminOverviewBar } from '@/components/decisions/AdminOverviewBar';
 import { DecisionInstanceHeader } from '@/components/decisions/DecisionInstanceHeader';
 import { DecisionStepperBar } from '@/components/decisions/DecisionStepperBar';
 
+import { getInstanceDevelopPlaceholder } from './developPlaceholder';
 import { toProcessPhases } from './toProcessPhases';
 
 interface DecisionHeaderBaseProps {
@@ -93,11 +95,13 @@ function DecisionHeaderView({
   title,
   phases,
   currentStateId,
+  developPlaceholder,
   heroImagePath,
 }: StandardDecisionHeaderProps & {
   title: string;
   phases: ProcessPhase[];
   currentStateId: string;
+  developPlaceholder: PhasePlaceholderState | null;
   /**
    * Public process (viewer can submit proposals without an account): the
    * header offers "Join" (account claim) instead of "Log in" to logged-out
@@ -141,6 +145,7 @@ function DecisionHeaderView({
           currentStateId={currentStateId}
           instanceId={instanceId}
           isAdmin={isAdmin}
+          developPlaceholder={developPlaceholder}
         />
       ) : null}
     </>
@@ -167,6 +172,7 @@ function DecisionHeaderContent(props: StandardDecisionHeaderProps) {
       }
       phases={toProcessPhases(instance.instanceData?.phases)}
       currentStateId={instance.currentStateId || ''}
+      developPlaceholder={getInstanceDevelopPlaceholder(instance)}
       heroImagePath={instance.instanceData?.overview?.heroImage}
     />
   );
@@ -192,6 +198,7 @@ function DecisionHeaderFromProps(
       }
       phases={toProcessPhases(instance.instanceData?.phases)}
       currentStateId={instance.currentStateId || ''}
+      developPlaceholder={getInstanceDevelopPlaceholder(instance)}
       heroImagePath={instance.instanceData?.overview?.heroImage}
     />
   );

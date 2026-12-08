@@ -37,6 +37,7 @@ import {
   PinnedResourcesSkeleton,
 } from './OverviewPinnedResources';
 import { ProposalHtmlContent } from './ProposalHtmlContent';
+import { getInstanceDevelopPlaceholder } from './developPlaceholder';
 import { toProcessPhases } from './toProcessPhases';
 import { useCreateProposal } from './useCreateProposal';
 
@@ -195,6 +196,7 @@ function DecisionOverviewContent({
               instanceId={instanceId}
               isAdmin={instance.access?.admin}
               decisionSlug={decisionSlug}
+              developPlaceholder={getInstanceDevelopPlaceholder(instance)}
             />
           </div>
           {/* Pinned resources sit below the phase timeline. Their own boundary
