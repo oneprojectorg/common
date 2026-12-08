@@ -50,8 +50,6 @@ export const acceptProfileInvite = async ({
     throw new UnauthorizedError('This invite is for a different email address');
   }
 
-  // One "accepted at" instant for both accept paths (idempotent resolve and
-  // fresh accept), so the stamp has a single definition.
   const acceptedOn = new Date().toISOString();
 
   // 3. Check user isn't already a member
@@ -63,12 +61,7 @@ export const acceptProfileInvite = async ({
   });
 
   if (existingMembership) {
-    // Accepting is idempotent: a stale pending invite for an existing
-    // member (left behind by the proposal-invite flow, a template copy,
-    // or a failed accept) is resolved so it stops showing, and the
-    // existing membership is returned. The invite's role is not applied
-    // — the membership already exists, and inviting an existing member
-    // is blocked when the invite is created.
+    // Clears a member's stale pending invite; their current role is kept.
     const phaseProfileIds = await db.transaction(async (tx) => {
       await claimPendingInvites({ tx, inviteIds: [inviteId], acceptedOn });
 
