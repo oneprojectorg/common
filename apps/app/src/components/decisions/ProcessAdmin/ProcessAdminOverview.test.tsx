@@ -336,7 +336,9 @@ const profile = ({
   name = 'Community Fund',
   proposalTemplate,
   profileId = 'profile-1',
+  access,
 }: {
+  access?: { admin: boolean };
   name?: string;
   proposalTemplate?: object;
   profileId?: string | null;
@@ -360,6 +362,7 @@ const profile = ({
     steward,
     owner,
     phases,
+    access,
     instanceData: {
       phases,
       config: { isPrivate },
@@ -535,6 +538,56 @@ describe('ProcessAdminOverview', () => {
     expect(screen.getByText('Ideas')).toBeTruthy();
     expect(screen.queryByText('Submit')).toBeNull();
     expect(screen.getByRole('link', { name: /Vote/ })).toBeTruthy();
+  });
+
+  it('offers an admin of a live process Advance on the next phase', () => {
+    seed({
+      phases: [phase, votePhase],
+      currentStateId: 'submit',
+      access: { admin: true },
+    });
+    renderOverview(true);
+
+    expect(screen.getByRole('button', { name: 'Advance' })).toBeTruthy();
+  });
+
+  it('offers Advance to admins only', () => {
+    seed({
+      phases: [phase, votePhase],
+      currentStateId: 'submit',
+      access: { admin: false },
+    });
+    renderOverview(true);
+
+    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
+  });
+
+  it('offers no Advance on a draft', () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [phase, votePhase],
+      currentStateId: 'submit',
+      access: { admin: true },
+    });
+    renderOverview();
+
+    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
+  });
+
+  it('hides Advance while the rail of a live process is editing', async () => {
+    seed({
+      phases: [phase, votePhase],
+      currentStateId: 'submit',
+      access: { admin: true },
+    });
+    renderOverview(true);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Advance' })).toBeTruthy();
   });
 
   it('shows the phases of a draft as editable cards', () => {

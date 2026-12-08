@@ -309,7 +309,7 @@ function ProcessAdminPhaseRail({
   ComponentProps<typeof ProcessAdminPhaseTimeline>,
   'slug' | 'phases' | 'currentStateId' | 'templates' | 'developPlaceholder'
 > & {
-  instance: Pick<ProcessInstance, 'id'>;
+  instance: Pick<ProcessInstance, 'id' | 'access'>;
   isOpen: boolean;
   status: ProcessAdminStatus;
 }) {
@@ -396,6 +396,7 @@ function ProcessAdminPhaseRail({
               }
               hasStarted={isOpen}
               isEditing={isEditing}
+              canAdvance={status === 'live' && instance.access?.admin === true}
               reorder={{ instanceId, isDraft }}
             />
           </Suspense>
