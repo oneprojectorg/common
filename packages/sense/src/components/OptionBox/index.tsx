@@ -46,6 +46,13 @@ interface OptionBoxProps {
  * The styling is `FieldLabel variant="box"`; this only wires the control to its
  * label. The control sits inside a real `<label>`, so the whole box is clickable
  * and the input keeps its native behaviour.
+ *
+ * The box is `relative` so a named control's hidden input (Base UI positions it
+ * `absolute`) stays beside its option: a label click focuses that input, and in
+ * a scroll container it would otherwise scroll to wherever the input landed.
+ * Give the control's group a `name` — without one Base UI pins the input to
+ * `fixed; top: 0`, which a transformed ancestor such as a dialog turns into the
+ * top of its content.
  */
 function OptionBox({
   htmlFor,
@@ -77,7 +84,7 @@ function OptionBox({
       variant="box"
       htmlFor={htmlFor}
       dir={dir}
-      className={cn(width === 'hug' && 'w-fit', className)}
+      className={cn('relative', width === 'hug' && 'w-fit', className)}
     >
       {/* Deliberately no `FieldContent` around the description. The horizontal
           Field adds `mt-1` to a checkbox/radio when it sees one

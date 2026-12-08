@@ -1,4 +1,14 @@
+import { Button } from '@op/sense/Button';
 import { Checkbox } from '@op/sense/Checkbox';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@op/sense/Dialog';
 import { OptionBox } from '@op/sense/OptionBox';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
@@ -131,5 +141,40 @@ export const DirectionAuto: Story = {
         description="ملاعب ومقاعد وزراعة الأشجار."
       />
     </div>
+  ),
+};
+
+// Named controls in a scrolling dialog: picking an option far down the list
+// keeps the scroll where it is, because the box holds the control's hidden input.
+export const NamedInScrollingDialog: Story = {
+  render: () => (
+    <Dialog>
+      <DialogTrigger render={<Button variant="outline" />}>
+        Open options
+      </DialogTrigger>
+      <DialogContent className="overflow-hidden">
+        <DialogHeader>
+          <DialogTitle>Pick a priority</DialogTitle>
+        </DialogHeader>
+        <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          <RadioGroup name="priority" className="gap-2">
+            {Array.from({ length: 20 }, (_, index) => {
+              const id = `option-box-dialog-${index + 1}`;
+              return (
+                <OptionBox
+                  key={id}
+                  htmlFor={id}
+                  control={<RadioGroupItem id={id} value={id} />}
+                  label={`Priority ${index + 1}`}
+                />
+              );
+            })}
+          </RadioGroup>
+        </div>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>Close</DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   ),
 };

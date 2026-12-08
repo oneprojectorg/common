@@ -4135,6 +4135,108 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(savedRubric()['x-field-order']).toEqual(['clarity', 'impact']);
   });
 
+  it('previews the unsaved form as a reviewer sees it, without saving what is tried', () => {
+    query.phases = [{ ...review, rubricTemplate: withRecommendation }];
+    renderPage('a1b2c3d4');
+    const draftKey = `${SLUG}:row-review`;
+    const note = () => document.querySelector('[aria-live="polite"]');
+
+    expandField('Clarity');
+    fireEvent.change(fieldName(), { target: { value: 'Is it clear?' } });
+    const draft = usePhaseDraftStore.getState().drafts[draftKey];
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    const dialog = screen.getByRole('dialog', { name: 'Review form preview' });
+
+    expect(
+      within(dialog)
+        .getAllByRole('heading', { level: 4 })
+        .map((heading) => heading.textContent),
+    ).toEqual([
+      expect.stringContaining('Is it clear?'),
+      expect.stringContaining('Impact'),
+      expect.stringContaining('Overall Recommendation'),
+    ]);
+
+    fireEvent.click(within(dialog).getByRole('switch'));
+    const [firstRecommendation] = within(dialog).getAllByRole('radio');
+    if (firstRecommendation) {
+      fireEvent.click(firstRecommendation);
+    }
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+
+    expect(usePhaseDraftStore.getState().drafts[draftKey]).toBe(draft);
+    expect(note()?.textContent).toBe('Unsaved changes');
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+  });
+
+  it('previews the feedback to the author when reviewers can give it', () => {
+    query.phases = [{ ...review, rubricTemplate: clarityRubric }];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    const dialog = screen.getByRole('dialog', { name: 'Review form preview' });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Feedback to author' }),
+    );
+
+    expect(
+      within(dialog).getByRole('textbox', { name: 'Feedback to Author' }),
+    ).toBeTruthy();
+  });
+
+  it('previews no feedback to the author when reviewers cannot give it', () => {
+    query.phases = [
+      {
+        ...review,
+        rules: { reviews: { submit: true, anonymousFeedback: false } },
+        rubricTemplate: clarityRubric,
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    const dialog = screen.getByRole('dialog', { name: 'Review form preview' });
+
+    expect(
+      within(dialog).queryByRole('button', { name: 'Feedback to author' }),
+    ).toBeNull();
+  });
+
+  it('previews a field with no name as an untitled field', () => {
+    query.phases = [
+      {
+        ...review,
+        rubricTemplate: addCriterion(
+          createEmptyRubricTemplate(),
+          'eligible',
+          'yes_no',
+          '',
+        ),
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    const dialog = screen.getByRole('dialog', { name: 'Review form preview' });
+
+    expect(
+      within(dialog).getByRole('switch', { name: /^Untitled field/ }),
+    ).toBeTruthy();
+  });
+
+  it('previews an empty form with a note instead of fields', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        'Reviewers have nothing to answer until you add one.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('shows a past phase rubric without letting it change', () => {
     query.status = 'published';
     query.currentStateId = 'vote';
