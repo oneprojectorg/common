@@ -308,7 +308,6 @@ function mergeSection<Section extends object>(
   return patch ? { ...base, ...patch } : base;
 }
 
-/** A rule the draft set to `undefined` goes out as `null`, which removes it. */
 function toRulesPatch(draft: PhaseRules): PhaseRulesPatch {
   const { defaults, ...proposals }: NonNullable<PhaseRules['proposals']> =
     draft.proposals ?? {};
@@ -337,7 +336,6 @@ function toSectionPatch<Section extends object>(
   return patch;
 }
 
-/** Whether an edited rule matches the one under the same key in a section of the rules compared against. */
 type RuleMatch = (
   value: unknown,
   against: object | undefined,
@@ -347,11 +345,9 @@ type RuleMatch = (
 /** Policy and scope pick one review allocation together, so one is never paired with another value of the other. */
 const REVIEW_ALLOCATION = ['policy', 'scope'];
 
-/** Already saved, so it cannot mask a later change to that rule made elsewhere. */
 const isSavedRule: RuleMatch = (value, saved, key) =>
   isSameValue(value, isRecord(saved) ? saved[key] : undefined);
 
-/** Sent by a save with the same value, removals included; a rule it did not send stays. */
 const isSentRule: RuleMatch = (value, sent, key) =>
   isRecord(sent) &&
   Object.hasOwn(sent, key) &&
