@@ -397,28 +397,16 @@ describe('ProcessAdminPhaseTimeline', () => {
     expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
   });
 
-  it('offers no Advance unless the rail allows it', () => {
-    renderTimeline({ currentStateId: 'submit', phases: [submit, vote] });
-
-    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
-  });
-
-  it('offers no Advance from the last phase', () => {
-    renderTimeline({
-      currentStateId: 'vote',
-      canAdvance: true,
-      phases: [submit, vote],
-    });
-
-    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
-  });
-
-  it('offers no Advance while editing', () => {
+  it.each([
+    ['unless the rail allows it', { canAdvance: false }],
+    ['from the last phase', { currentStateId: 'vote' }],
+    ['while editing', { isEditing: true }],
+  ])('offers no Advance %s', (_, props) => {
     renderTimeline({
       currentStateId: 'submit',
       canAdvance: true,
-      isEditing: true,
       phases: [submit, vote],
+      ...props,
     });
 
     expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
