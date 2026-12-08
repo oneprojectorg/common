@@ -291,6 +291,51 @@ describe('usePhaseDraft', () => {
     ]);
   });
 
+  it('keeps a review allocation picked during a save whole after the save lands', async () => {
+    const withAllocation = (
+      policy: 'full_coverage' | 'single_reviewer',
+      scope: 'all' | 'by_category',
+    ): DecisionPhase => ({
+      ...review,
+      rules: { reviews: { submit: true, policy, scope } },
+    });
+    const { result, rerender } = renderDraft(
+      withAllocation('full_coverage', 'by_category'),
+    );
+
+    act(() =>
+      result.current.editRules({
+        reviews: { policy: 'full_coverage', scope: 'all' },
+      }),
+    );
+    act(() => result.current.save());
+    mutation.isPending = true;
+    rerender({
+      phase: withAllocation('full_coverage', 'by_category'),
+      canEdit: true,
+    });
+    act(() =>
+      result.current.editRules({
+        reviews: { policy: 'single_reviewer', scope: 'all' },
+      }),
+    );
+    await act(async () => mutation.calls[0]?.succeed());
+    mutation.isPending = false;
+    rerender({ phase: withAllocation('full_coverage', 'all'), canEdit: true });
+    rerender({
+      phase: withAllocation('full_coverage', 'by_category'),
+      canEdit: true,
+    });
+    act(() => result.current.save());
+
+    expect(mutation.calls[1]?.input).toEqual({
+      phaseId: 'row-review',
+      data: {
+        rulesPatch: { reviews: { policy: 'single_reviewer', scope: 'all' } },
+      },
+    });
+  });
+
   it('sends only the rules when only the rules changed', () => {
     const { result } = renderDraft();
 

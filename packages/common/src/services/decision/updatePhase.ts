@@ -30,7 +30,7 @@ import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
 type ClearablePhaseField = 'headline' | 'rubricTemplate';
 
-// `null` on a clearable field deletes the stored key. `rules` replaces the stored rules; `rulesPatch` changes only the rules it names.
+// `null` on a clearable field deletes the stored key.
 export type PhaseDataUpdate = Omit<PhaseOverride, 'phaseId' | 'name'> &
   Pick<PhaseData, 'settingsSchema' | 'selectionPipeline' | 'inviteOnly'> & {
     formSchemas?: PhaseFormSchemaInput[];

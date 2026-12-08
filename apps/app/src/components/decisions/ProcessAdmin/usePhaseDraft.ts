@@ -12,7 +12,6 @@ import { create } from 'zustand';
 
 import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
 import { getPhaseRubric, toPhaseRubricInput } from './phaseRubric';
-import { toRulesPatch } from './phaseRulesPatch';
 import { useSavePhase } from './useSavePhase';
 
 export interface PhaseWindow {
@@ -117,7 +116,7 @@ export function usePhaseDraft({
       )
     : NO_DRAFT;
   if (draft.rules && !isSaving) {
-    const rules = dropSavedRules(draft.rules, saved.rules);
+    const rules = dropMatchingRules(draft.rules, saved.rules, isSavedRule);
     if (rules !== draft.rules) {
       draft = { ...draft, rules };
     }
@@ -157,11 +156,14 @@ export function usePhaseDraft({
           field in sentDraft &&
           isSameValue(current[field], sentDraft[field], { exact: true }),
       );
-      if (!spent.rules || !rulesPatch) {
+      if (!spent.rules || !sentDraft.rules) {
         return spent;
       }
       // Rules edited during the save keep the field; the sent ones among them are spent too.
-      return { ...spent, rules: dropSentRules(spent.rules, rulesPatch) };
+      return {
+        ...spent,
+        rules: dropMatchingRules(spent.rules, sentDraft.rules, isSentRule),
+      };
     };
     const sentForm = 'form' in sentDraft ? edited.form : undefined;
     const data = {
@@ -303,116 +305,130 @@ function mergeSection<Section extends object>(
   return patch ? { ...base, ...patch } : base;
 }
 
-/** Drops each edited rule already equal to the saved one, so it cannot mask a later change to that rule made elsewhere. Returns the same patch when nothing drops. */
-function dropSavedRules(patch: PhaseRules, saved: PhaseRules): PhaseRules {
-  const defaults = dropSavedKeys(
-    patch.proposals?.defaults,
-    saved.proposals?.defaults,
-  );
-  const next: PhaseRules = {
-    proposals: dropSavedKeys(
-      patch.proposals && defaults !== patch.proposals.defaults
-        ? { ...patch.proposals, defaults }
-        : patch.proposals,
-      saved.proposals,
-    ),
-    voting: dropSavedKeys(patch.voting, saved.voting),
-    comments: dropSavedKeys(patch.comments, saved.comments),
-    advancement: dropSavedKeys(patch.advancement, saved.advancement),
-    // Policy and scope pick one review allocation together, so one is never paired with a saved value of the other.
-    reviews: dropSavedKeys(
-      patch.reviews,
-      saved.reviews,
-      (key) =>
-        (key === 'policy' || key === 'scope') &&
-        isReviewAllocationEdited(patch.reviews, saved.reviews),
-    ),
-    results: dropSavedKeys(patch.results, saved.results),
+/** A rule the draft set to `undefined` goes out as `null`, which removes it. */
+function toRulesPatch(draft: PhaseRules): PhaseRulesPatch {
+  const { defaults, ...proposals }: NonNullable<PhaseRules['proposals']> =
+    draft.proposals ?? {};
+  return {
+    proposals: draft.proposals && {
+      ...toRulePatch(proposals),
+      ...(defaults && { defaults: toRulePatch(defaults) }),
+    },
+    voting: draft.voting && toRulePatch(draft.voting),
+    comments: draft.comments && toRulePatch(draft.comments),
+    advancement: draft.advancement && toRulePatch(draft.advancement),
+    reviews: draft.reviews && toRulePatch(draft.reviews),
+    results: draft.results && toRulePatch(draft.results),
   };
-  const isUnchanged =
-    next.proposals === patch.proposals &&
-    next.voting === patch.voting &&
-    next.comments === patch.comments &&
-    next.advancement === patch.advancement &&
-    next.reviews === patch.reviews &&
-    next.results === patch.results;
-  return isUnchanged ? patch : next;
 }
 
-function isReviewAllocationEdited(
-  patch: PhaseRules['reviews'],
-  saved: PhaseRules['reviews'],
-): boolean {
-  return (
-    !!patch &&
-    (('policy' in patch && !isSameValue(patch.policy, saved?.policy)) ||
-      ('scope' in patch && !isSameValue(patch.scope, saved?.scope)))
-  );
-}
-
-/** Returns the same section when nothing drops. */
-function dropSavedKeys<Section extends object>(
-  patch: Section | undefined,
-  saved: Section | undefined,
-  isKept: (key: string) => boolean = () => false,
-): Section | undefined {
-  if (!patch) {
-    return patch;
-  }
-  const kept = { ...patch };
-  let isChanged = false;
-  for (const [key, value] of Object.entries(kept)) {
-    if (
-      !isKept(key) &&
-      isSameValue(value, isRecord(saved) ? saved[key] : undefined)
-    ) {
-      Reflect.deleteProperty(kept, key);
-      isChanged = true;
+function toRulePatch<Section extends object>(
+  section: Section,
+): PhaseRulePatch<Section> {
+  const patch: PhaseRulePatch<Section> = { ...section };
+  for (const key in section) {
+    if (section[key] === undefined) {
+      patch[key] = null;
     }
   }
-  if (!isChanged) {
-    return patch;
-  }
-  return Object.keys(kept).length > 0 ? kept : undefined;
+  return patch;
 }
 
-/** Drops each edited rule a save sent with the same value, removals included; a rule it did not send stays. */
-function dropSentRules(rules: PhaseRules, sent: PhaseRulesPatch): PhaseRules {
-  const { defaults, ...proposals }: NonNullable<PhaseRules['proposals']> =
+/** Whether an edited rule matches the one under the same key in a section of the rules compared against. */
+type RuleMatch = (
+  value: unknown,
+  against: object | undefined,
+  key: string,
+) => boolean;
+
+/** Policy and scope pick one review allocation together, so one is never paired with another value of the other. */
+const REVIEW_ALLOCATION = ['policy', 'scope'];
+
+/** Already saved, so it cannot mask a later change to that rule made elsewhere. */
+const isSavedRule: RuleMatch = (value, saved, key) =>
+  isSameValue(value, isRecord(saved) ? saved[key] : undefined);
+
+/** Sent by a save with the same value, removals included; a rule it did not send stays. */
+const isSentRule: RuleMatch = (value, sent, key) =>
+  isRecord(sent) &&
+  Object.hasOwn(sent, key) &&
+  isSameValue(value, sent[key], { exact: true });
+
+/** Returns the same rules when nothing drops. */
+function dropMatchingRules(
+  rules: PhaseRules,
+  against: PhaseRules,
+  isMatch: RuleMatch,
+): PhaseRules {
+  const { defaults, ...rest }: NonNullable<PhaseRules['proposals']> =
     rules.proposals ?? {};
-  const keptProposals = dropSentKeys(proposals, sent.proposals);
-  const keptDefaults = dropSentKeys(defaults, sent.proposals?.defaults);
-  return {
-    proposals:
-      keptProposals || keptDefaults
-        ? { ...keptProposals, ...(keptDefaults && { defaults: keptDefaults }) }
-        : undefined,
-    voting: dropSentKeys(rules.voting, sent.voting),
-    comments: dropSentKeys(rules.comments, sent.comments),
-    advancement: dropSentKeys(rules.advancement, sent.advancement),
-    reviews: dropSentKeys(rules.reviews, sent.reviews),
-    results: dropSentKeys(rules.results, sent.results),
+  const keptDefaults = dropMatchingKeys(
+    defaults,
+    against.proposals?.defaults,
+    isMatch,
+  );
+  const keptRest = dropMatchingKeys(rest, against.proposals, isMatch);
+  const keptProposals = {
+    ...keptRest,
+    ...(keptDefaults && { defaults: keptDefaults }),
   };
+  const next: PhaseRules = {
+    proposals:
+      keptDefaults === defaults && keptRest === rest
+        ? rules.proposals
+        : Object.keys(keptProposals).length > 0
+          ? keptProposals
+          : undefined,
+    voting: dropMatchingKeys(rules.voting, against.voting, isMatch),
+    comments: dropMatchingKeys(rules.comments, against.comments, isMatch),
+    advancement: dropMatchingKeys(
+      rules.advancement,
+      against.advancement,
+      isMatch,
+    ),
+    reviews: dropMatchingKeys(
+      rules.reviews,
+      against.reviews,
+      isMatch,
+      REVIEW_ALLOCATION,
+    ),
+    results: dropMatchingKeys(rules.results, against.results, isMatch),
+  };
+  const isUnchanged =
+    next.proposals === rules.proposals &&
+    next.voting === rules.voting &&
+    next.comments === rules.comments &&
+    next.advancement === rules.advancement &&
+    next.reviews === rules.reviews &&
+    next.results === rules.results;
+  return isUnchanged ? rules : next;
 }
 
-function dropSentKeys<Section extends object>(
+/** Keys of `group` drop only together. Returns the same section when nothing drops. */
+function dropMatchingKeys<Section extends object>(
   section: Section | undefined,
-  sent: PhaseRulePatch<Section> | null | undefined,
+  against: object | undefined,
+  isMatch: RuleMatch,
+  group: string[] = [],
 ): Section | undefined {
-  if (!section || !sent) {
+  if (!section) {
+    return section;
+  }
+  const matched = Object.entries(section)
+    .filter(([key, value]) => isMatch(value, against, key))
+    .map(([key]) => key);
+  const isGroupMatched = group.every(
+    (key) => !Object.hasOwn(section, key) || matched.includes(key),
+  );
+  const dropped = matched.filter(
+    (key) => isGroupMatched || !group.includes(key),
+  );
+  if (dropped.length === 0) {
     return section;
   }
   const kept = { ...section };
-  for (const key in section) {
-    const sentValue = Object.hasOwn(sent, key) ? sent[key] : undefined;
-    const wasSent =
-      sentValue === null
-        ? section[key] === undefined
-        : sentValue !== undefined &&
-          isSameValue(section[key], sentValue, { exact: true });
-    if (wasSent) {
-      Reflect.deleteProperty(kept, key);
-    }
+  for (const key of dropped) {
+    Reflect.deleteProperty(kept, key);
   }
   return Object.keys(kept).length > 0 ? kept : undefined;
 }

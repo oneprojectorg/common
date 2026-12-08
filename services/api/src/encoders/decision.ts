@@ -123,7 +123,6 @@ const phaseRulesEncoder = z.object({
 const removable = <Schema extends z.ZodType>(schema: Schema) =>
   schema.nullable().optional();
 
-/** Rule changes: a rule left out stays as stored and `null` removes it. */
 const phaseRulesPatchEncoder = z.object({
   proposals: removable(
     z.object({

@@ -64,7 +64,6 @@ export interface PhaseRules {
   };
 }
 
-/** A section of a rules patch: a rule left out stays as stored and `null` removes it. */
 export type PhaseRulePatch<Section> = {
   [Key in keyof Section]?: Section[Key] | null;
 };
