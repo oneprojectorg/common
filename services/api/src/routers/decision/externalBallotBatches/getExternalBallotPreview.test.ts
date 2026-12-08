@@ -120,7 +120,26 @@ describe.concurrent('getExternalBallotPreview', () => {
     expect(preview).toMatchObject({ rankPoints: [5, 4, 3], budget: null });
   });
 
-  it('refuses a voting phase that does not rank its votes', async ({
+  it('refuses a voting phase that does not allow external ballots', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, adminCaller } = await setupBallotDecision(testData, {
+      proposals: THREE_PROPOSALS,
+      externalBallots: false,
+    });
+
+    await expect(
+      adminCaller.decision.getExternalBallotPreview({
+        processInstanceId: instanceId,
+      }),
+    ).rejects.toMatchObject({
+      cause: { name: 'ExternalBallotUnavailableError', blocker: 'not_enabled' },
+    });
+  });
+
+  it('previews a ballot for a voting phase that does not rank its votes', async ({
     task,
     onTestFinished,
   }) => {
@@ -130,12 +149,10 @@ describe.concurrent('getExternalBallotPreview', () => {
       ranked: false,
     });
 
-    await expect(
-      adminCaller.decision.getExternalBallotPreview({
-        processInstanceId: instanceId,
-      }),
-    ).rejects.toMatchObject({
-      cause: { name: 'ExternalBallotUnavailableError', blocker: 'not_ranked' },
+    const preview = await adminCaller.decision.getExternalBallotPreview({
+      processInstanceId: instanceId,
     });
+
+    expect(preview).toMatchObject({ rankCount: 3 });
   });
 });

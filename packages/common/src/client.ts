@@ -47,6 +47,7 @@ export {
 // phase-level settings without pulling in the server-only utils barrel.
 export {
   allowsComments,
+  allowsExternalBallots,
   areCommentsAllowed,
   canEditProposals,
   collectsProposals,

@@ -128,14 +128,14 @@ describe.concurrent('getExternalBallotOptions', () => {
       options: { advance: false },
     },
     {
+      blocker: 'not_enabled',
+      when: 'the voting phase does not allow external ballots',
+      options: { externalBallots: false },
+    },
+    {
       blocker: 'selection_unconfirmed',
       when: 'the selection into the voting phase awaits approval',
       options: { needsApproval: true },
-    },
-    {
-      blocker: 'not_ranked',
-      when: 'the voting phase does not rank its votes',
-      options: { ranked: false },
     },
     {
       blocker: 'rank_limit_missing',

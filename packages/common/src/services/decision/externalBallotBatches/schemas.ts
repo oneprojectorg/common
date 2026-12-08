@@ -9,10 +9,10 @@ import { MAX_EXTERNAL_BALLOTS_PER_BATCH } from './constants';
 export const EXTERNAL_BALLOT_BLOCKERS = [
   /** The current phase takes no votes. */
   'not_voting_phase',
+  /** The phase does not set `voting.externalBallots`. */
+  'not_enabled',
   /** The selection into the voting phase awaits an admin's confirmation. */
   'selection_unconfirmed',
-  /** The phase does not rank its votes; the external ballot is a ranked ballot. */
-  'not_ranked',
   /** The phase sets no `voting.maxVotesPerMember`, so the ballot has no number of ranks. */
   'rank_limit_missing',
   /** The ballot, or the chosen category of it, has no proposals. */
