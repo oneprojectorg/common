@@ -1093,33 +1093,38 @@ describe('ProcessAdminPhasePage', () => {
       expect(await budgetField()).toHaveProperty('disabled', true);
     });
 
-    const budgetNote = () =>
-      document.getElementById(
-        screen
-          .getByRole('button', { name: 'Delete Budget' })
-          .getAttribute('aria-describedby') ?? '',
-      )?.textContent;
     const submissionsForm: ProposalTemplateSchema = {
       ...pricedForm,
       'x-field-order': [...(form['x-field-order'] ?? []), 'budget'],
     };
+    const knapsackVote = {
+      ...vote,
+      rules: { voting: { submit: true, voterBudget: 500 } },
+    };
+    const deleteBudget = () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Budget' }));
+      return screen.queryByRole('alertdialog', {
+        name: 'The Budget field is in use',
+      });
+    };
+    const hasBudgetCard = () =>
+      screen.queryByRole('button', { name: /^Budget/ }) !== null;
 
-    it('keeps the budget field on the submissions form while a later vote spends from it', () => {
+    it('explains, and keeps the budget field, while a later vote spends from it', async () => {
       query.phaseForm = submissionsForm;
-      query.phases = [
-        collect,
-        { ...vote, rules: { voting: { submit: true, voterBudget: 500 } } },
-      ];
+      query.phases = [collect, knapsackVote];
       renderPage('a1b2c3d4');
 
-      fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+      const dialog = deleteBudget();
 
-      expect(
-        screen
-          .getByRole('button', { name: 'Delete Budget' })
-          .getAttribute('aria-disabled'),
-      ).toBe('true');
-      expect(budgetNote()).toMatch(/^Voters in the Vote phase spend/);
+      expect(dialog?.textContent).toContain(
+        'Voters in the Vote phase spend their budget against this field.',
+      );
+      expect(dialog?.querySelector('strong bdi')?.textContent).toBe('Vote');
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(hasBudgetCard()).toBe(true);
     });
 
     it('lets the budget field go while the later vote is simple voting', () => {
@@ -1127,35 +1132,17 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [collect, vote];
       renderPage('a1b2c3d4');
 
-      fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
-
-      expect(
-        screen
-          .getByRole('button', { name: 'Delete Budget' })
-          .getAttribute('aria-disabled'),
-      ).not.toBe('true');
-      expect(screen.queryByText(/^Voters in /)).toBeNull();
+      expect(deleteBudget()).toBeNull();
+      expect(hasBudgetCard()).toBe(false);
     });
-
-    const knapsackVote = {
-      ...vote,
-      rules: { voting: { submit: true, voterBudget: 500 } },
-    };
-    const isBudgetDeleteBlocked = () => {
-      fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
-      return (
-        screen
-          .getByRole('button', { name: 'Delete Budget' })
-          .getAttribute('aria-disabled') === 'true'
-      );
-    };
 
     it('lets the budget field go while only an earlier vote spends from it', () => {
       query.phaseForm = submissionsForm;
       query.phases = [knapsackVote, collect];
       renderPage('a1b2c3d4');
 
-      expect(isBudgetDeleteBlocked()).toBe(false);
+      expect(deleteBudget()).toBeNull();
+      expect(hasBudgetCard()).toBe(false);
     });
 
     it('lets the budget field go while the later vote spends from another field', () => {
@@ -1171,24 +1158,25 @@ describe('ProcessAdminPhasePage', () => {
       ];
       renderPage('a1b2c3d4');
 
-      expect(isBudgetDeleteBlocked()).toBe(false);
+      expect(deleteBudget()).toBeNull();
+      expect(hasBudgetCard()).toBe(false);
     });
 
-    it('names an untitled voting phase in the note on the budget field', () => {
+    it('names an untitled voting phase when it explains', () => {
       query.phaseForm = submissionsForm;
       query.phases = [collect, { ...knapsackVote, name: '' }];
       renderPage('a1b2c3d4');
 
-      expect(isBudgetDeleteBlocked()).toBe(true);
-      expect(budgetNote()).toMatch(/^Voters in the Untitled phase phase/);
+      expect(deleteBudget()?.querySelector('strong bdi')?.textContent).toBe(
+        'Untitled phase',
+      );
     });
 
     it('holds the save when the draft drops a budget field that a later vote starts to spend from', () => {
       query.phaseForm = submissionsForm;
       query.phases = [collect, vote];
       const { rerender } = renderPage('a1b2c3d4');
-      expect(isBudgetDeleteBlocked()).toBe(false);
-      fireEvent.click(screen.getByRole('button', { name: 'Delete Budget' }));
+      expect(deleteBudget()).toBeNull();
       expect(saveButton().getAttribute('aria-disabled')).not.toBe('true');
 
       query.phases = [collect, knapsackVote];

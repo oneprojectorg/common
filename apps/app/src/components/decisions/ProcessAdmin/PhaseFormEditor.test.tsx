@@ -9,6 +9,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -395,7 +396,7 @@ describe('PhaseFormEditor', () => {
     ]);
   });
 
-  it('keeps the budget, and says why, while a voting phase spends from it', () => {
+  it('keeps the budget, and says why, while a voting phase spends from it', async () => {
     renderEditor({
       initial: savedForm,
       budgetVotingPhaseName: 'Put it to a vote',
@@ -406,18 +407,21 @@ describe('PhaseFormEditor', () => {
     const remove = screen.getByRole('button', { name: /^Delete/ });
     fireEvent.click(remove);
 
-    expect(remove.getAttribute('aria-disabled')).toBe('true');
+    const dialog = screen.getByRole('alertdialog', {
+      name: 'The Budget field is in use',
+    });
     expect(forms.length).toBe(count);
-    const reason = document.getElementById(
-      remove.getAttribute('aria-describedby') ?? '',
+    expect(
+      screen.getByText(/^Voters in the/, { selector: 'p' }).textContent,
+    ).toBe(
+      'Voters in the Put it to a vote phase spend their budget against this field. Pick another voting method for that phase before deleting it.',
     );
-    expect(reason?.textContent).toBe(
-      "Voters in the Put it to a vote phase spend their budget against this field, so it can't be deleted. Pick another voting method for that phase first.",
-    );
-    expect(reason?.querySelector('strong bdi')?.textContent).toBe(
+    expect(dialog.querySelector('strong bdi')?.textContent).toBe(
       'Put it to a vote',
     );
-    expect(reason?.closest('[aria-live="polite"]')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(document.activeElement).toBe(remove));
+    expect(forms.length).toBe(count);
   });
 
   it('says a field needs a name once focus leaves it empty', () => {

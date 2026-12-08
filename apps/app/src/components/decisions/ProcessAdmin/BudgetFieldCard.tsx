@@ -64,16 +64,19 @@ export function BudgetFieldCard({
         />
       }
       onDelete={onRemove}
-      deleteBlockedReason={
+      deleteBlocked={
         votingPhaseName
-          ? t.rich('decisions.processAdmin.budgetFieldInUse', {
-              phase: votingPhaseName,
-              strong: (chunks) => (
-                <strong>
-                  <bdi>{chunks}</bdi>
-                </strong>
-              ),
-            })
+          ? {
+              title: t('decisions.processAdmin.budgetFieldInUseTitle'),
+              description: t.rich('decisions.processAdmin.budgetFieldInUse', {
+                phase: votingPhaseName,
+                strong: (chunks) => (
+                  <strong>
+                    <bdi>{chunks}</bdi>
+                  </strong>
+                ),
+              }),
+            }
           : undefined
       }
     >

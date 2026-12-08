@@ -5,13 +5,22 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@op/sense/Accordion';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@op/sense/AlertDialog';
 import { Button } from '@op/sense/Button';
 import { Popover, PopoverContent, PopoverTrigger } from '@op/sense/Popover';
 import { RequiredAsterisk } from '@op/sense/RequiredAsterisk';
 import { Separator } from '@op/sense/Separator';
 import { DragHandle, type SortableItemControls } from '@op/sense/Sortable';
 import { cn } from '@op/sense/lib/utils';
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { LuLock, LuSettings, LuTrash2 } from 'react-icons/lu';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
@@ -36,7 +45,7 @@ export function AdminFieldCard({
   onBlur,
   settings,
   onDelete,
-  deleteBlockedReason,
+  deleteBlocked,
   children,
 }: {
   id: string;
@@ -50,12 +59,13 @@ export function AdminFieldCard({
   /** What the Settings popover holds; no Settings button without it. */
   settings?: ReactNode;
   onDelete: () => void;
-  deleteBlockedReason?: ReactNode;
+  deleteBlocked?: { title: string; description: ReactNode };
   children: ReactNode;
 } & AdminFieldCardPlacement) {
   const t = useTranslations();
   const itemRef = useRef<HTMLDivElement>(null);
-  const deleteBlockedId = useId();
+  const deleteRef = useRef<HTMLButtonElement>(null);
+  const [isExplainingBlock, setIsExplainingBlock] = useState(false);
   const settingsLabel = t('decisions.processAdmin.fieldSettingsFor', {
     field: label,
   });
@@ -137,26 +147,37 @@ export function AdminFieldCard({
           <Button
             variant="destructive"
             size="sm"
-            className="ms-auto aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            ref={deleteRef}
+            className="ms-auto"
             aria-label={t('decisions.processAdmin.fieldDeleteFor', {
               field: label,
             })}
-            disabled={!!deleteBlockedReason}
-            focusableWhenDisabled
-            aria-describedby={deleteBlockedReason ? deleteBlockedId : undefined}
-            onClick={onDelete}
+            onClick={() =>
+              deleteBlocked ? setIsExplainingBlock(true) : onDelete()
+            }
           >
             <LuTrash2 className="size-4" aria-hidden />
             {t('Delete')}
           </Button>
         </div>
-        <div aria-live="polite" className="empty:hidden">
-          {deleteBlockedReason ? (
-            <p id={deleteBlockedId} className="text-muted-foreground">
-              {deleteBlockedReason}
-            </p>
-          ) : null}
-        </div>
+        {deleteBlocked ? (
+          <AlertDialog
+            open={isExplainingBlock}
+            onOpenChange={setIsExplainingBlock}
+          >
+            <AlertDialogContent finalFocus={deleteRef}>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{deleteBlocked.title}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {deleteBlocked.description}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t('Close')}</AlertDialogCancel>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        ) : null}
       </AccordionContent>
       <div
         aria-live="polite"
