@@ -95,56 +95,72 @@ export function PhaseVotingSetup({
         className="gap-3"
       >
         {VOTING_METHODS.map((option) => (
-          <OptionBox
+          <div
             key={option}
-            htmlFor={`${id}-${option}`}
-            control={
-              <RadioGroupItem
-                id={`${id}-${option}`}
-                value={option}
-                disabled={
-                  option === 'rank' && getVotingMethod(savedRules) !== 'rank'
-                }
-              />
-            }
-            label={t(METHOD_COPY[option].label)}
-            description={t(METHOD_COPY[option].description)}
-            className="rounded-xl p-4"
-          />
+            className="rounded-xl border border-input bg-background transition-colors has-data-checked:border-primary has-data-checked:bg-accent has-data-checked:text-accent-foreground"
+          >
+            <OptionBox
+              htmlFor={`${id}-${option}`}
+              control={
+                <RadioGroupItem
+                  id={`${id}-${option}`}
+                  value={option}
+                  disabled={
+                    option === 'rank' && getVotingMethod(savedRules) !== 'rank'
+                  }
+                />
+              }
+              label={t(METHOD_COPY[option].label)}
+              description={t(METHOD_COPY[option].description)}
+              className="rounded-xl border-0 bg-transparent p-4 has-data-checked:bg-transparent"
+            />
+            {option === method ? (
+              // Arrow keys at the edge of a text box would otherwise move the radio group to another method.
+              <div
+                className="-mt-1 ps-11 pe-4 pb-4"
+                onKeyDown={(event) => event.stopPropagation()}
+              >
+                {method === 'knapsack' ? (
+                  <APIErrorBoundary
+                    fallbacks={{
+                      default: () => <VoterBudgetField {...budgetProps} />,
+                    }}
+                  >
+                    <Suspense fallback={<Skeleton className="h-16 max-w-48" />}>
+                      <PricedVoterBudgetFieldSuspense
+                        {...budgetProps}
+                        budgetSource={budgetSource}
+                      />
+                    </Suspense>
+                  </APIErrorBoundary>
+                ) : (
+                  <NumberField
+                    id={`${id}-votes`}
+                    label={t('votesPerPerson')}
+                    placeholder={t('votesPerPersonPlaceholder')}
+                    value={rules.voting?.maxVotesPerMember ?? null}
+                    onChange={(value) =>
+                      onRulesChange({
+                        voting: { maxVotesPerMember: value ?? undefined },
+                      })
+                    }
+                    errorMessage={
+                      errors.votesPerPerson
+                        ? t(errors.votesPerPerson)
+                        : undefined
+                    }
+                    disabled={disabled}
+                    readOnly={isLocked}
+                    aria-describedby={isLocked ? noteId : undefined}
+                    inputMode="numeric"
+                    className="max-w-32"
+                  />
+                )}
+              </div>
+            ) : null}
+          </div>
         ))}
       </RadioGroup>
-      {method === 'knapsack' ? (
-        <APIErrorBoundary
-          fallbacks={{ default: () => <VoterBudgetField {...budgetProps} /> }}
-        >
-          <Suspense fallback={<Skeleton className="h-24 max-w-64" />}>
-            <PricedVoterBudgetFieldSuspense
-              {...budgetProps}
-              budgetSource={budgetSource}
-            />
-          </Suspense>
-        </APIErrorBoundary>
-      ) : (
-        <NumberField
-          id={`${id}-votes`}
-          label={t('votesPerPerson')}
-          description={t('votesPerPersonDescription')}
-          value={rules.voting?.maxVotesPerMember ?? null}
-          onChange={(value) =>
-            onRulesChange({
-              voting: { maxVotesPerMember: value ?? undefined },
-            })
-          }
-          errorMessage={
-            errors.votesPerPerson ? t(errors.votesPerPerson) : undefined
-          }
-          disabled={disabled}
-          readOnly={isLocked}
-          aria-describedby={isLocked ? noteId : undefined}
-          inputMode="numeric"
-          className="max-w-48"
-        />
-      )}
     </div>
   );
 }
@@ -212,7 +228,7 @@ function VoterBudgetField({
     <NumberField
       id={id}
       label={t('voterBudget')}
-      description={t('voterBudgetDescription')}
+      placeholder={t('voterBudgetPlaceholder')}
       value={rules.voting?.voterBudget ?? null}
       onChange={(value) => {
         setIsTouched(true);
@@ -231,7 +247,8 @@ function VoterBudgetField({
       prefixText={prefixText}
       readOnly={readOnly}
       aria-describedby={describedBy}
-      className="max-w-64"
+      inputMode="numeric"
+      className="max-w-48"
     />
   );
 }
