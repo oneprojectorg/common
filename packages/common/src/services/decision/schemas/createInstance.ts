@@ -20,7 +20,8 @@ export const PROCESS_TYPES = ['grant', 'pb', 'other'] as const;
 export type ProcessType = (typeof PROCESS_TYPES)[number];
 
 export const instancePhaseInputSchema = z.object({
-  kind: z.enum(PHASE_KINDS),
+  /** `develop` is a step the server stores as `developPlaceholder`, not as a phase. */
+  kind: z.enum([...PHASE_KINDS, 'develop']),
   /** Already in the creator's language. */
   name: phaseNameInputSchema,
 });

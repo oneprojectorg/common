@@ -79,7 +79,10 @@ export function MappingStep({
 function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
   const t = useTranslations('decisions.createWizard');
   const title = t(phase.name);
-  const kind = t(`${phase.kind}Phase`);
+  // The develop step is not built yet, so it keeps the label it had as a submissions phase.
+  const kind = t(
+    `${phase.kind === 'develop' ? 'submissions' : phase.kind}Phase`,
+  );
 
   return (
     <AccordionItem

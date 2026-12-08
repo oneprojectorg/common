@@ -98,7 +98,7 @@ const PRESETS: Record<ShapeKey, WizardPhase[]> = {
     {
       name: 'buildProposals',
       phaseName: 'buildProposalsPhaseName',
-      kind: 'submissions',
+      kind: 'develop',
       description: 'buildProposalsDescription',
       capabilities: [
         'chooseWhoDevelopsThem',

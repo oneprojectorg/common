@@ -76,6 +76,10 @@ export {
   isPhaseAtOrBefore,
 } from './services/decision/utils/phaseOrder';
 export {
+  getDevelopPlaceholder,
+  type PhasePlaceholderState,
+} from './services/decision/utils/getDevelopPlaceholder';
+export {
   getLockedPhaseIds,
   isPhaseDated,
   reflowPhaseDates,
@@ -377,6 +381,7 @@ export {
   type VoterEnrolmentRule,
 } from './services/decision/schemas/types';
 export {
+  developPlaceholderSchema,
   isLastPhase,
   type PhaseSettingsSchema,
 } from './services/decision/schemas/instanceData';

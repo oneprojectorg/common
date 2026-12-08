@@ -7,6 +7,7 @@ import {
   RESULTS_DISPLAYS,
   REVIEWS_POLICIES,
   checkpointVersionSchema,
+  developPlaceholderSchema,
   getPhaseFormSchemasInputSchema,
   instanceOptionalPhaseRefSchema,
   paginated,
@@ -352,6 +353,7 @@ const instanceDataWithSchemaEncoder = z.object({
   phases: z.array(instancePhaseDataEncoder).optional(),
   proposalTemplate: jsonSchemaEncoder.optional(),
   rubricTemplate: rubricTemplateSchema.optional(),
+  developPlaceholder: developPlaceholderSchema.optional().catch(undefined),
 });
 
 /** Decision access permissions encoder */

@@ -9,7 +9,10 @@ import {
   resolveInstanceCreator,
 } from './createInstanceFromTemplate';
 import type { CreateInstanceInput } from './schemas/createInstance';
-import { createInstanceDataFromTemplate } from './schemas/instanceData';
+import {
+  type DecisionInstanceData,
+  createInstanceDataFromTemplate,
+} from './schemas/instanceData';
 
 export const createInstance = async ({
   draft,
@@ -22,9 +25,7 @@ export const createInstance = async ({
 
   const instanceData =
     draft.phases.length > 0
-      ? createInstanceDataFromTemplate({
-          template: composeInstanceTemplate(draft),
-        })
+      ? composeInstanceData(draft)
       : blankInstanceData(draft);
 
   return createDecisionInstance({
@@ -35,3 +36,23 @@ export const createInstance = async ({
     phaseForms: {},
   });
 };
+
+// The composed phases leave out the develop steps, so the phase at the first develop step's index is the one it goes in front of.
+function composeInstanceData(draft: CreateInstanceInput): DecisionInstanceData {
+  const template = composeInstanceTemplate(draft);
+  const instanceData = createInstanceDataFromTemplate({ template });
+  const developStepIndex = draft.phases.findIndex(
+    (step) => step.kind === 'develop',
+  );
+  const anchorPhase =
+    developStepIndex === -1 ? undefined : template.phases[developStepIndex];
+
+  if (!anchorPhase) {
+    return instanceData;
+  }
+
+  return {
+    ...instanceData,
+    developPlaceholder: { beforePhaseId: anchorPhase.id },
+  };
+}
