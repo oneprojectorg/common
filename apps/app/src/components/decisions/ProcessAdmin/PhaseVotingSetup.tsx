@@ -154,7 +154,7 @@ export function PhaseVotingSetup({
                     readOnly={isLocked}
                     aria-describedby={isLocked ? noteId : undefined}
                     inputMode="numeric"
-                    className="max-w-32"
+                    inputGroupClassName="max-w-32"
                   />
                 )}
               </div>
@@ -249,7 +249,7 @@ function VoterBudgetField({
       readOnly={readOnly}
       aria-describedby={describedBy}
       inputMode="numeric"
-      className="max-w-48"
+      inputGroupClassName="max-w-48"
     />
   );
 }
