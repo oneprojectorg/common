@@ -3,6 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { isolateBidi } from '@/utils/isolateBidi';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
+import { trpc } from '@op/api/client';
 import type { DecisionPhase } from '@op/api/encoders';
 import { MAX_PHASE_NAME_LENGTH, hasOpenReviews } from '@op/common/client';
 import { APP_NAME } from '@op/core';
@@ -253,9 +254,29 @@ function PhaseEditor({
   };
   const updateButtonRef = useRef<HTMLButtonElement>(null);
   const [isConfirmingForm, setIsConfirmingForm] = useState(false);
-  const needsFormConfirm = isFormInUse && draft.dirtyFields.includes('form');
-  // A refresh can lock the phase or land the change while the dialog is open.
-  if (isConfirmingForm && !needsFormConfirm) {
+  const isReviewing = isFormInUse && kind === 'Review';
+  const submittedReviews = trpc.decision.listPhaseReviewAssignments.useQuery(
+    { processInstanceId, phaseId: phase.phaseId },
+    {
+      enabled: isReviewing,
+      select: (assignments) =>
+        assignments.reviewers.some((reviewer) => reviewer.submittedCount > 0),
+    },
+  );
+  // Unless a settled count says none, ask: a submitted review must not change form unnoticed.
+  const isRubricInUse =
+    isReviewing &&
+    (submittedReviews.data !== false ||
+      submittedReviews.isFetching ||
+      submittedReviews.isError);
+  const isRubricChanged = isReviewing && draft.dirtyFields.includes('rubric');
+  const formChanges = {
+    proposalForm: isFormInUse && draft.dirtyFields.includes('form'),
+    reviewForm: isRubricChanged && (isRubricInUse || isConfirmingForm),
+  };
+  const needsFormConfirm = formChanges.proposalForm || formChanges.reviewForm;
+  // A refresh can lock the phase or land the change while the dialog is open; a count that settles on none keeps it open.
+  if (isConfirmingForm && !formChanges.proposalForm && !isRubricChanged) {
     setIsConfirmingForm(false);
   }
   const requestSave = () => {
@@ -308,6 +329,7 @@ function PhaseEditor({
           </Button>
           <ConfirmPhaseFormChangeDialog
             open={isConfirmingForm}
+            changes={formChanges}
             onOpenChange={setIsConfirmingForm}
             onConfirm={save}
             returnFocusRef={updateButtonRef}
