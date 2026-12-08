@@ -21,7 +21,6 @@ import {
   users,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { excludeGlobalUsers } from '../../utils';
@@ -31,7 +30,10 @@ import { grantInviteAccess } from '../profile/grantInviteAccess';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import { getPhaseAsDecisionAdmin } from './phaseHelpers';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
-import { getPhaseInviteePermissions } from './utils/phaseInviteePermissions';
+import {
+  getPhaseActionBits,
+  getPhaseInviteePermissions,
+} from './utils/phaseInviteePermissions';
 
 /** A computed timestamp comes back as Postgres writes it, not as ISO. */
 export const toIsoString = (timestamp: string) =>
@@ -75,15 +77,13 @@ export const assertPhaseInviteeAdmin = async ({
   phaseId: string;
 }): Promise<PhaseInviteeContext> => {
   const phase = await getPhaseAsDecisionAdmin({ user, phaseId });
-  const permissions = getPhaseInviteePermissions(phase.data);
-
   return {
     phaseProfileId: phase.profileId,
     decisionProfileId: phase.decisionProfileId,
     processInstanceId: phase.processInstanceId,
     isDraft: phase.isDraft,
-    permissions,
-    actionBits: (permissions.decisions ?? 0) & ~permission.READ,
+    permissions: getPhaseInviteePermissions(phase.data),
+    actionBits: getPhaseActionBits(phase.data),
   };
 };
 

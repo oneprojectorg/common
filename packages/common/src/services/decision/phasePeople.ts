@@ -16,7 +16,7 @@ import {
   profiles,
   users,
 } from '@op/db/schema';
-import type { SQLWrapper } from 'drizzle-orm';
+import type { SQL, SQLWrapper } from 'drizzle-orm';
 import { alias, unionAll } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 
@@ -53,8 +53,13 @@ const participantUsers = alias(users, 'participant_users');
 
 // The sort timestamp travels as text: a JS Date drops its microseconds.
 const cursorSchema = z.object({
-  section: z.number().int(),
-  sortAt: z.string(),
+  section: z.number().int().min(INVITED_SECTION).max(PARTICIPANT_SECTION),
+  // As Postgres writes a timestamptz, which the page query casts it back to.
+  sortAt: z
+    .string()
+    .regex(
+      /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]\d{2}(:\d{2})?$/,
+    ),
   id: z.uuid(),
 });
 
@@ -312,7 +317,7 @@ export const readPhasePeopleCounts = async (
   scope: PhasePeopleScope,
 ): Promise<Omit<PhaseInviteeCounts, 'phaseId'>> => {
   const { holders, people } = await buildPhasePeople(scope);
-  const countWhere = (condition: unknown) =>
+  const countWhere = (condition: SQL) =>
     sql<number>`(count(*) FILTER (WHERE ${condition}))::int`;
 
   // db.select: count(*) over the union the list pages through.

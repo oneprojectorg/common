@@ -339,7 +339,7 @@ function PhaseEditor({
           <TabsTrigger value="people">
             {t(`phasePeopleTab${kind}`)}
             {inviteOnly.isInviteOnly && !isManualReview && phase.id ? (
-              // Its own boundary: the page does not wait for the list, and a failed list costs only the count.
+              // Its own boundary: the page does not wait for the count, and a failed read costs only the count.
               <APIErrorBoundary fallbacks={{ default: () => null }}>
                 <Suspense fallback={null}>
                   <PhaseInviteeCountSuspense

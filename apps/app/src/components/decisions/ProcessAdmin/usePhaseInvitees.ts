@@ -63,15 +63,32 @@ export function usePhaseInviteOnly({
 /** Suspends on the first page and the counts. `phaseId` is the phase's row id. */
 export function usePhaseInvitees(phaseId: string, status?: InviteeStatus) {
   const t = useTranslations('decisions.processAdmin');
+  const utils = trpc.useUtils();
+  const listInput = { phaseId, status };
+  // Started here, so the list is not asked for only after the counts have come.
+  trpc.decision.listPhaseInvitees.usePrefetchInfiniteQuery(listInput, {});
   const counts = usePhaseInviteeCount(phaseId);
   const [data, query] =
-    trpc.decision.listPhaseInvitees.useSuspenseInfiniteQuery(
-      { phaseId, status },
-      { getNextPageParam: nextCursor },
-    );
+    trpc.decision.listPhaseInvitees.useSuspenseInfiniteQuery(listInput, {
+      getNextPageParam: nextCursor,
+    });
   const people = useMemo(
     () => data.pages.flatMap((page) => page.items),
     [data.pages],
+  );
+  // The unfiltered pages too: a filter hides people who are on the list.
+  const unfiltered = status
+    ? utils.decision.listPhaseInvitees.getInfiniteData({ phaseId })
+    : undefined;
+  const loadedEmails = useMemo(
+    () =>
+      new Set(
+        [
+          ...people,
+          ...(unfiltered?.pages ?? []).flatMap((page) => page.items),
+        ].map((person) => person.email.toLowerCase()),
+      ),
+    [people, unfiltered],
   );
 
   // The channels of both writes read the list and the counts again.
@@ -90,11 +107,15 @@ export function usePhaseInvitees(phaseId: string, status?: InviteeStatus) {
   return {
     /** The pages loaded so far. */
     people,
+    /** Best effort: only the loaded pages are known. The server skips anyone already listed. */
+    loadedEmails,
     counts,
     pagination: {
       fetchNextPage: query.fetchNextPage,
       hasNextPage: query.hasNextPage,
       isFetchingNextPage: query.isFetchingNextPage,
+      /** The next page failed. The pages before it stay. */
+      isError: query.isFetchNextPageError,
     },
     /** Rejects with the server's error. */
     invite: (email: string) => add.mutateAsync({ phaseId, email }),

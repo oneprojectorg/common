@@ -68,19 +68,31 @@ type InviteeSetup = Awaited<ReturnType<typeof setupInviteePhase>>;
 type Caller = Awaited<ReturnType<typeof createAuthenticatedCaller>>;
 type ListInput = Parameters<Caller['decision']['listPhaseInvitees']>[0];
 
-/** Everyone a phase lists, read page by page until the last one. */
+type Person = Awaited<
+  ReturnType<Caller['decision']['listPhaseInvitees']>
+>['items'][number];
+
+/** Everyone a phase lists, read a few at a time so every caller pages. */
 export const listAllPhasePeople = async (
   caller: Caller,
   input: Omit<ListInput, 'cursor'>,
 ) => {
-  const people = [];
+  const people: Person[] = [];
   let cursor: string | null = null;
-  do {
-    const page = await caller.decision.listPhaseInvitees({ ...input, cursor });
-    people.push(...page.items);
-    cursor = page.next;
-  } while (cursor !== null);
-  return people;
+  // Bounded: a cursor that never ends fails here, not at the timeout.
+  for (let page = 0; page < 200; page += 1) {
+    const { items, next } = await caller.decision.listPhaseInvitees({
+      limit: 3,
+      ...input,
+      cursor,
+    });
+    people.push(...items);
+    if (next === null) {
+      return people;
+    }
+    cursor = next;
+  }
+  throw new Error('The list of the phase did not end');
 };
 
 /** A person with an account who is on the list of the phase and joined the decision. */

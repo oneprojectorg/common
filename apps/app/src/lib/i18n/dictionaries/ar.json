@@ -2317,6 +2317,7 @@
       "inviteeRemovedStatus": "أُزيل <bdi>{name}</bdi> من القائمة.",
       "inviteesLoadError": "لم يتم تحميل هذه القائمة. أعد تحميل الصفحة للمحاولة مرة أخرى.",
       "inviteesLoadingMore": "جارٍ تحميل المزيد من الأشخاص…",
+      "inviteesLoadMoreError": "تعذّر تحميل الأشخاص التاليين.",
       "inviteeStatus": {
         "invited": "مدعو",
         "added": "مضاف",

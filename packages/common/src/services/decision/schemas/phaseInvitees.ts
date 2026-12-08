@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { paginationInput, total } from '../../../utils/pagination';
 import { profileMinimalSchema } from '../../profile/schemas/profileMinimal';
+import { MAX_PHASES_PER_DECISION } from '../utils/phaseOrder';
 
 /** `joined` once the person is a member of the decision; `invited` until then. */
 export const phaseInviteeSchema = z.object({
@@ -25,11 +26,13 @@ export const listPhaseInviteesInputSchema = phaseInviteesInputSchema
   .extend({ status: phaseInviteeSchema.shape.status.optional() })
   .extend(paginationInput('lg').shape);
 
-/** The phases of one decision an admin page shows at once. */
-const PHASE_INVITEE_COUNTS_MAX_PHASES = 50;
-
+/** Phases of one decision, each named once. */
 export const phaseInviteeCountsInputSchema = z.object({
-  phaseIds: z.array(z.uuid()).min(1).max(PHASE_INVITEE_COUNTS_MAX_PHASES),
+  phaseIds: z
+    .array(z.uuid())
+    .min(1)
+    .max(MAX_PHASES_PER_DECISION)
+    .refine((ids) => new Set(ids).size === ids.length, 'Name a phase once'),
 });
 
 export const phaseInviteeCountsSchema = z.object({

@@ -2317,6 +2317,7 @@
       "inviteeRemovedStatus": "<bdi>{name}</bdi> se quitó de la lista.",
       "inviteesLoadError": "No se cargó esta lista. Recarga la página para volver a intentarlo.",
       "inviteesLoadingMore": "Cargando más personas…",
+      "inviteesLoadMoreError": "No se pudieron cargar las siguientes personas.",
       "inviteeStatus": {
         "invited": "Invitada",
         "added": "Añadida",

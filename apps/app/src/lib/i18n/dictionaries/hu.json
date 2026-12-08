@@ -2317,6 +2317,7 @@
       "inviteeRemovedStatus": "<bdi>{name}</bdi> lekerült a listáról.",
       "inviteesLoadError": "A lista nem töltődött be. Az újrapróbálkozáshoz töltse be újra az oldalt.",
       "inviteesLoadingMore": "További személyek betöltése…",
+      "inviteesLoadMoreError": "A következő személyeket nem sikerült betölteni.",
       "inviteeStatus": {
         "invited": "Meghívva",
         "added": "Hozzáadva",

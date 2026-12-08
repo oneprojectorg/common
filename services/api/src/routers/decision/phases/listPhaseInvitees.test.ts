@@ -178,14 +178,101 @@ describe.concurrent('listPhaseInvitees', () => {
       onTestFinished,
     );
 
-    await expect(
-      adminCaller.decision.listPhaseInvitees({
-        phaseId: phase.id,
-        cursor: Buffer.from(JSON.stringify({ section: 'x' })).toString(
-          'base64',
-        ),
-      }),
-    ).rejects.toMatchObject({ cause: { message: 'Invalid cursor' } });
+    const id = phase.id;
+    const sortAt = '2000-01-01 00:00:00.000001+00';
+    const forged = [
+      'not base64 json',
+      { section: 'x' },
+      { section: 2, sortAt, id },
+      // Postgres would fail to read it as a timestamp.
+      { section: 0, sortAt: 'garbage', id },
+      { section: 0, sortAt, id: 'no-uuid' },
+    ].map((cursor) =>
+      typeof cursor === 'string'
+        ? cursor
+        : Buffer.from(JSON.stringify(cursor)).toString('base64'),
+    );
+
+    for (const cursor of forged) {
+      await expect(
+        adminCaller.decision.listPhaseInvitees({ phaseId: phase.id, cursor }),
+      ).rejects.toMatchObject({ cause: { message: 'Invalid cursor' } });
+    }
+  });
+
+  it('pages past people added at the same instant, each once', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, createAccount } = await setupInviteePhase(
+      task,
+      onTestFinished,
+    );
+    const emails = [];
+    for (let added = 0; added < 3; added += 1) {
+      const { email } = await createAccount();
+      await adminCaller.decision.addPhaseInvitee({ phaseId: phase.id, email });
+      emails.push(email);
+    }
+    // Only the row id tells them apart, and the microseconds a JS Date would drop.
+    await db
+      .update(profileUsers)
+      .set({ createdAt: '2000-01-01T00:00:00.123456Z' })
+      .where(eq(profileUsers.profileId, phase.profileId));
+
+    const paged = await listAllPhasePeople(adminCaller, {
+      phaseId: phase.id,
+      limit: 1,
+    });
+
+    expect(
+      paged
+        .filter(({ source }) => source === 'invited')
+        .map(({ email }) => email)
+        .sort(),
+    ).toEqual([...emails].sort());
+  });
+
+  it('lists a person with two membership rows on the decision once', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, decisionProfileId, adminCaller, createMemberEmail } =
+      await setupInviteePhase(task, onTestFinished, 'voting');
+    const email = await createMemberEmail();
+    const membership = await db.query.profileUsers.findFirst({
+      where: { profileId: decisionProfileId, email },
+    });
+    if (!membership) {
+      throw new Error('The member has no membership row');
+    }
+    const [second] = await db
+      .insert(profileUsers)
+      .values({
+        authUserId: membership.authUserId,
+        profileId: decisionProfileId,
+        email,
+        name: membership.name,
+      })
+      .returning({ id: profileUsers.id });
+    onTestFinished(async () => {
+      if (second) {
+        await db.delete(profileUsers).where(eq(profileUsers.id, second.id));
+      }
+    });
+    const {
+      items: [before],
+    } = await adminCaller.decision.getPhaseInviteeCounts({
+      phaseIds: [phase.id],
+    });
+
+    const paged = await listAllPhasePeople(adminCaller, {
+      phaseId: phase.id,
+      limit: 1,
+    });
+
+    expect(paged.filter((person) => person.email === email)).toHaveLength(1);
+    expect(before?.total).toBe(paged.length);
   });
 
   it('lists and counts by status', async ({ task, onTestFinished }) => {
@@ -231,7 +318,7 @@ describe.concurrent('listPhaseInvitees', () => {
       phaseId: emptyPhase.id,
     });
     const { items } = await adminCaller.decision.getPhaseInviteeCounts({
-      phaseIds: [emptyPhase.id, phase.id, emptyPhase.id],
+      phaseIds: [emptyPhase.id, phase.id],
     });
     // One per id asked for, in that order.
     expect(items).toEqual([
@@ -249,14 +336,18 @@ describe.concurrent('listPhaseInvitees', () => {
         joined: everyone.length - 2,
         inviteeCount: 3,
       },
-      {
-        phaseId: emptyPhase.id,
-        total: emptyEveryone.length,
-        invited: 0,
-        joined: emptyEveryone.length,
-        inviteeCount: 0,
-      },
     ]);
+
+    await expect(
+      adminCaller.decision.getPhaseInviteeCounts({
+        phaseIds: [phase.id, phase.id],
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      adminCaller.decision.getPhaseInviteeCounts({
+        phaseIds: [phase.id, crypto.randomUUID()],
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
   });
 
   it('refuses the counts to a person who does not administer the decision of every phase', async ({

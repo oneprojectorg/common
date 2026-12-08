@@ -101,6 +101,8 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       countReads: string[];
       /** How many people the server gives per page. */
       pageSize: number;
+      /** The last read of a next page failed. */
+      nextPageFailed: boolean;
       writes: { name: WriteName; input: unknown }[];
       failing: WriteName[];
     } = {
@@ -124,6 +126,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       listInputs: [],
       countReads: [],
       pageSize: 50,
+      nextPageFailed: false,
       writes: [],
       failing: [],
     };
@@ -264,6 +267,10 @@ vi.mock('@op/api/client', async () => {
           getPhaseFormSchemas: utils.decision.getPhaseFormSchemas,
           listPhaseInvitees: {
             invalidate,
+            getInfiniteData: (input: InviteeListInput): InviteePages => ({
+              pages: [{ items: readInvitees(input), next: null }],
+              pageParams: [null],
+            }),
             // Every loaded page of one status: whoever the update drops leaves the list.
             setInfiniteData: (
               input: InviteeListInput,
@@ -412,6 +419,7 @@ vi.mock('@op/api/client', async () => {
           }),
         },
         listPhaseInvitees: {
+          usePrefetchInfiniteQuery: () => {},
           useSuspenseInfiniteQuery: (input: InviteeListInput) => {
             useServerData();
             // How many pages each status has loaded.
@@ -438,6 +446,7 @@ vi.mock('@op/api/client', async () => {
               {
                 hasNextPage,
                 isFetchingNextPage: false,
+                isFetchNextPageError: query.nextPageFailed && hasNextPage,
                 fetchNextPage: async () =>
                   setLoaded((current) => ({
                     ...current,
@@ -647,6 +656,7 @@ afterEach(() => {
   query.listInputs = [];
   query.countReads = [];
   query.pageSize = 50;
+  query.nextPageFailed = false;
   query.writes = [];
   query.failing = [];
   server.unanswered = [];
@@ -3230,6 +3240,28 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getByRole('button', { name: 'Invited 1' })).toBeTruthy();
 
     scrollToListEnd();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('stops asking for a page that failed until the admin asks again', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.nextPageFailed = true;
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    scrollToListEnd();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'The next people did not load.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });

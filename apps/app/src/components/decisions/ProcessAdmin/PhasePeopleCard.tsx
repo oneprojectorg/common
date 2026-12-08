@@ -35,7 +35,6 @@ import {
   Suspense,
   useDeferredValue,
   useId,
-  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -197,21 +196,34 @@ function PhaseInviteeListSuspense({
   isInviteOnlySaving: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
+  const tShared = useTranslations();
   const [filter, setFilter] = useState<InviteeFilter>('all');
   // Deferred, so the rows of the last filter stay in place while the next page loads.
   const listedFilter = useDeferredValue(filter);
   // A draft has nobody invited or joined yet, so it has nothing to filter by.
-  const { people, counts, pagination, invite, copyFrom, isCopying } =
-    usePhaseInvitees(
-      phaseId,
-      isDraft || listedFilter === 'all' ? undefined : listedFilter,
-    );
+  const listedStatus =
+    isDraft || listedFilter === 'all' ? undefined : listedFilter;
+  const {
+    people,
+    loadedEmails,
+    counts,
+    pagination,
+    invite,
+    copyFrom,
+    isCopying,
+  } = usePhaseInvitees(phaseId, listedStatus);
+  // A failed page is asked for again by the admin, not by the list staying in view.
   const { ref: scrollTriggerRef, shouldShowTrigger } = useInfiniteScroll(
     pagination.fetchNextPage,
-    pagination,
+    { ...pagination, enabled: !pagination.isError },
   );
   const [dialog, setDialog] = useState<'invite' | 'copy' | null>(null);
-  const isEmpty = counts.total === 0;
+  // The rows and the counts are read apart, so one can be ahead of the other for a moment.
+  const isEmpty = counts.total === 0 && people.length === 0;
+  const hasNoMatch =
+    people.length === 0 &&
+    !pagination.hasNextPage &&
+    (listedStatus ? counts[listedStatus] : counts.total) === 0;
   const draftSuffix = isDraft ? 'Draft' : '';
   const actionLabel = t(
     isDraft ? 'phaseAddPeopleAction' : 'phaseInvitePeopleAction',
@@ -220,11 +232,6 @@ function PhaseInviteeListSuspense({
     phase.id !== null && phase.inviteOnly !== false
       ? [{ id: phase.id, name: phase.name || phase.phaseId }]
       : [],
-  );
-  // Best effort: only the loaded pages are known here. The server skips anyone already listed.
-  const takenEmails = useMemo(
-    () => new Set(people.map((person) => person.email.toLowerCase())),
-    [people],
   );
 
   return (
@@ -292,7 +299,7 @@ function PhaseInviteeListSuspense({
             className="rounded-lg border bg-background"
             aria-busy={filter !== listedFilter}
           >
-            {people.length === 0 && !pagination.hasNextPage ? (
+            {hasNoMatch ? (
               <EmptyHeader
                 className="mx-auto gap-1 p-8 text-center"
                 aria-live="polite"
@@ -334,6 +341,21 @@ function PhaseInviteeListSuspense({
                 </span>
               </div>
             ) : null}
+            {pagination.isError ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-2 border-t px-4 py-3 text-muted-foreground"
+              >
+                {t('inviteesLoadMoreError')}
+                <Button
+                  variant="link"
+                  size="sm"
+                  onClick={() => void pagination.fetchNextPage()}
+                >
+                  {tShared('Try again')}
+                </Button>
+              </div>
+            ) : null}
           </div>
         )}
         {disabled ? null : (
@@ -372,7 +394,7 @@ function PhaseInviteeListSuspense({
               onOpenChange={(open) => setDialog(open ? 'invite' : null)}
               title={actionLabel}
               isDraft={isDraft}
-              takenEmails={takenEmails}
+              takenEmails={loadedEmails}
               onInvite={invite}
             />
             <PhaseCopyInviteesDialog
