@@ -608,6 +608,75 @@ describe('usePhaseDraft', () => {
     expect(result.current.isDirty).toBe(true);
   });
 
+  it('spends a sent removal, so the rule turned back on elsewhere shows', async () => {
+    const saved = {
+      ...review,
+      rules: { reviews: { submit: true, openReviews: true } },
+    };
+    const { result, rerender } = renderDraft(saved);
+
+    act(() =>
+      result.current.editRules({ reviews: { openReviews: undefined } }),
+    );
+    act(() => result.current.save());
+    act(() => result.current.editRules({ reviews: { allowRevisions: false } }));
+    await act(async () => mutation.calls[0]?.succeed());
+    rerender({ phase: saved, canEdit: true });
+
+    expect(result.current.values.rules.reviews).toEqual({
+      submit: true,
+      openReviews: true,
+      allowRevisions: false,
+    });
+  });
+
+  it('keeps a sent rule changed again during the save', async () => {
+    const { result, rerender } = renderDraft();
+
+    act(() => result.current.editRules({ reviews: { openReviews: true } }));
+    act(() => result.current.save());
+    act(() => result.current.editRules({ reviews: { openReviews: false } }));
+    await act(async () => mutation.calls[0]?.succeed());
+    rerender({
+      phase: {
+        ...review,
+        rules: {
+          ...review.rules,
+          reviews: { submit: true, openReviews: true },
+        },
+      },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.reviews?.openReviews).toBe(false);
+    expect(result.current.isDirty).toBe(true);
+  });
+
+  it('spends sent proposal defaults, so a later change elsewhere shows', async () => {
+    const { result, rerender } = renderDraft();
+
+    act(() =>
+      result.current.editRules({ proposals: { defaults: { hidden: true } } }),
+    );
+    act(() => result.current.save());
+    act(() => result.current.editRules({ reviews: { allowRevisions: false } }));
+    await act(async () => mutation.calls[0]?.succeed());
+    rerender({
+      phase: {
+        ...review,
+        rules: {
+          ...review.rules,
+          proposals: { submit: false, defaults: { hidden: false } },
+        },
+      },
+      canEdit: true,
+    });
+
+    expect(result.current.values.rules.proposals?.defaults).toEqual({
+      hidden: false,
+    });
+  });
+
   it('counts an undo made during a save as unsent', () => {
     const { result, rerender } = renderDraft();
 

@@ -779,7 +779,7 @@ describe.concurrent('updatePhase', () => {
       });
     });
 
-    it('keeps a rule saved since the other admin loaded the phase', async ({
+    it('keeps rules saved earlier that a later save does not name', async ({
       task,
       onTestFinished,
     }) => {
