@@ -379,6 +379,7 @@ export {
   type ReviewsScope,
   type UiSchema,
   type VoterEnrolmentRule,
+  type VoterEnrolmentStatus,
 } from './services/decision/schemas/types';
 export {
   developPlaceholderSchema,

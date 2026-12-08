@@ -33,6 +33,7 @@ import { resolveVoterBudgetUnit } from './resolveVoterBudgetUnit';
 import { processDecisionProcessSchema } from './schemaRegistry';
 import { validateVoteBudget, validateVoteSelection } from './schemaValidators';
 import type { PhaseInstanceData } from './schemas/instanceData';
+import type { VoterEnrolmentStatus } from './schemas/types';
 import {
   getVoterBudget,
   getVoterCostField,
@@ -40,11 +41,7 @@ import {
   isRankedVoting,
   isVotingPhase,
 } from './utils/phaseSettings';
-import {
-  type VoterEnrolmentStep,
-  isVoterEnrolled,
-  pendingEnrolmentStep,
-} from './voterEnrolment';
+import { isVoterEnrolled, pendingEnrolmentStep } from './voterEnrolment';
 
 type BallotSelections = NonNullable<VoteData['selections']>;
 
@@ -311,14 +308,6 @@ export interface VoteSubmissionResult {
   signature: string | null;
   schemaVersion: string;
   schemaType: string;
-}
-
-export interface VoterEnrolmentStatus {
-  /** The attestation text the voter affirms, verbatim. */
-  attestation: string;
-  /** The voter's address must resolve to one of the decision's boundaries. */
-  boundary: boolean;
-  status: 'enrolled' | VoterEnrolmentStep;
 }
 
 export interface VotingStatusResult {

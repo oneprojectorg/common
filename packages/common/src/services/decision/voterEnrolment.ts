@@ -14,6 +14,7 @@ import {
   hasLinkedDecisionBoundaries,
   resolveBoundary,
 } from './resolveBoundary';
+import type { VoterEnrolmentStep } from './schemas/types';
 import { getInstanceCurrentPhase } from './utils/instance';
 import { getVoterEnrolment } from './utils/phaseSettings';
 
@@ -278,8 +279,6 @@ export async function findPendingVoterEnrolment({
       }
     : null;
 }
-
-export type VoterEnrolmentStep = 'awaiting_address' | 'awaiting_agree';
 
 export async function pendingEnrolmentStep({
   processInstanceId,
