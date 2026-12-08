@@ -924,7 +924,9 @@ describe('ProcessAdminPhasePage', () => {
       expect(query.saves.map((call) => call.input)).toEqual([
         {
           phaseId: 'row-vote',
-          data: { rules: { voting: { submit: true, maxVotesPerMember: 3 } } },
+          data: {
+            rulesPatch: { voting: { maxVotesPerMember: 3 } },
+          },
         },
       ]);
     });
@@ -966,9 +968,9 @@ describe('ProcessAdminPhasePage', () => {
         {
           phaseId: 'row-vote',
           data: {
-            rules: {
+            rulesPatch: {
               voting: {
-                submit: true,
+                maxVotesPerMember: null,
                 voterBudget: 250000,
                 voterCostField: 'budget',
               },
