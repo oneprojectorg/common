@@ -75,7 +75,10 @@ export {
   getStartedPhasesChange,
   isPhaseAtOrBefore,
 } from './services/decision/utils/phaseOrder';
-export { getDevelopPlaceholder } from './services/decision/utils/getDevelopPlaceholder';
+export {
+  getDevelopPlaceholder,
+  type PhasePlaceholderState,
+} from './services/decision/utils/getDevelopPlaceholder';
 export {
   getLockedPhaseIds,
   isPhaseDated,

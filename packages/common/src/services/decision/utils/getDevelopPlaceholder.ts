@@ -3,7 +3,7 @@ import type { PhaseRules } from '../schemas/types';
 import { getPhaseIndex } from './phaseOrder';
 import { isDevelopPhase } from './phaseSettings';
 
-interface DevelopPlaceholderState {
+export interface PhasePlaceholderState {
   beforePhaseId: string;
   isSkipped: boolean;
 }
@@ -21,7 +21,7 @@ export function getDevelopPlaceholder({
   phases: readonly { phaseId: string; rules?: PhaseRules }[];
   currentPhaseId: string | null;
   developPlaceholder?: DevelopPlaceholder;
-}): DevelopPlaceholderState | null {
+}): PhasePlaceholderState | null {
   if (!developPlaceholder || phases.some(isDevelopPhase)) {
     return null;
   }
