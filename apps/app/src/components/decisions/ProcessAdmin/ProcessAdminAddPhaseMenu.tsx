@@ -16,7 +16,6 @@ import { LuPlus } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { DevelopComingSoonDialog } from '../DevelopComingSoonDialog';
-import { DevelopPlaceholderBadge } from '../DevelopPlaceholderPhaseCard';
 import {
   getAddablePhaseKinds,
   getNewPhaseIndex,
@@ -90,10 +89,7 @@ export function ProcessAdminAddPhaseMenu({
                 <DropdownMenuItem
                   key={kind}
                   disabled={isPlaceholderBlocked}
-                  className={cn(
-                    'justify-between gap-3',
-                    isPlaceholderBlocked && 'items-start',
-                  )}
+                  className={isPlaceholderBlocked ? 'items-start' : undefined}
                   onClick={() => {
                     if (placeholderBeforePhaseId === undefined) {
                       setIsComingSoonOpen(true);
@@ -131,7 +127,6 @@ export function ProcessAdminAddPhaseMenu({
                       </span>
                     ) : null}
                   </span>
-                  <DevelopPlaceholderBadge isSkipped={false} />
                 </DropdownMenuItem>
               );
             }
