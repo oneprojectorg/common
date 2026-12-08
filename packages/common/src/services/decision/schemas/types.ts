@@ -20,6 +20,17 @@ export interface VoterEnrolmentRule {
   boundary?: boolean;
 }
 
+export type VoterEnrolmentStep = 'awaiting_address' | 'awaiting_agree';
+
+/** The phase's enrolment rule plus where the caller stands in it. */
+export interface VoterEnrolmentStatus {
+  /** The attestation text the voter affirms, verbatim. */
+  attestation: string;
+  /** The voter's address must resolve to one of the decision's boundaries. */
+  boundary: boolean;
+  status: 'enrolled' | VoterEnrolmentStep;
+}
+
 export interface PhaseRules {
   proposals?: {
     submit?: boolean;
