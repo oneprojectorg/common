@@ -27,6 +27,7 @@ export * from './phoneSignup';
 export * from './policyAcceptance';
 export * from './recordPhoneSignupConsent';
 export * from './userLocale';
+export * from './syncEmailChange';
 
 export interface User {
   id: number;
