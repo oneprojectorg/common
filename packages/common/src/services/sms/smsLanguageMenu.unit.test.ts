@@ -6,7 +6,7 @@ import {
   formatSmsLanguageConfirmation,
   formatSmsLanguageMenu,
 } from './smsLanguageMenu';
-import { SMS_MAX_BODY_LENGTH } from './text';
+import { SMS_MAX_BODY_LENGTH, countSmsSegments } from './text';
 
 describe('SMS_LANGUAGE_MENU', () => {
   it('offers every supported locale exactly once', () => {
@@ -33,6 +33,10 @@ describe('formatSmsLanguageMenu', () => {
       expect(menu).toContain(`${option.digit} ${option.name}`);
     }
     expect(menu.length).toBeLessThanOrEqual(SMS_MAX_BODY_LENGTH);
+  });
+
+  it('costs at most two billed segments, in the UCS-2 encoding its scripts force', () => {
+    expect(countSmsSegments(formatSmsLanguageMenu())).toBeLessThanOrEqual(2);
   });
 });
 

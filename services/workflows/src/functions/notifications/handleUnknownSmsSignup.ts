@@ -54,8 +54,6 @@ const welcomeMessage = (replaying: boolean, onDecisionLine: boolean): string =>
     : onDecisionLine
       ? `${WELCOME_BASE}\nText VOTE to register.`
       : `${WELCOME_BASE}\nText SHOW to see your decisions.`;
-const withLanguageMenu = (welcome: string, commandsEnabled: boolean): string =>
-  commandsEnabled ? `${welcome}\n${formatSmsLanguageMenu()}` : welcome;
 const { smsInboundReceived } = Events;
 
 type ConfirmationOutcome =
@@ -307,10 +305,7 @@ export const handleUnknownSmsSignup = inngest.createFunction(
     const welcomeResult = await sendText(
       'send-welcome-reply',
       'Welcome message',
-      withLanguageMenu(
-        welcomeMessage(replaying && keyword !== null, line !== null),
-        confirmedAccount.commandsEnabled,
-      ),
+      welcomeMessage(replaying && keyword !== null, line !== null),
     );
 
     if (welcomeResult.status === 'rejected') {
@@ -318,6 +313,21 @@ export const handleUnknownSmsSignup = inngest.createFunction(
         authUserId,
         reason: welcomeResult.reason,
       });
+    } else if (confirmedAccount.commandsEnabled) {
+      // The menu rides its own send: its Arabic and Bengali force UCS-2, and
+      // appended to the welcome they re-encode the whole text, which bills
+      // more segments than the two sends do apart.
+      const menuResult = await sendText(
+        'send-language-menu',
+        'Language menu',
+        formatSmsLanguageMenu(),
+      );
+      if (menuResult.status === 'rejected') {
+        logger.warn('Language menu permanently rejected', {
+          authUserId,
+          reason: menuResult.reason,
+        });
+      }
     }
 
     if (replaying) {
