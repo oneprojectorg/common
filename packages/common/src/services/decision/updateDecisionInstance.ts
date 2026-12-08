@@ -401,7 +401,7 @@ async function saveDevelopPlaceholder({
 }): Promise<void> {
   if (developPlaceholder && saved.phases) {
     const phaseIds = saved.phases.map(phaseIdOf);
-    // The phase write already moved the placeholder off a removed anchor; a stale value must not block the phase save.
+    // A stale anchor must not block the phase save; the stored value stays, and an unknown anchor hides the placeholder.
     if (!phaseIds.includes(developPlaceholder.beforePhaseId)) {
       logger.warn(
         'Skipped a develop placeholder anchor the phase save removed',
