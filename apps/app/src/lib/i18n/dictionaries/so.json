@@ -2698,7 +2698,9 @@
     "printedCountHeading": "{count, plural, one {# warqad codbixin ayaa la daabacay} other {# warqadood oo codbixin ayaa la daabacay}}",
     "printNewBallotsAction": "Daabac warqado cusub",
     "batchSummary": "{language}, la daabacay {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, la daabacay {date}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, la daabacay {date}",
+    "phaseSettingLabel": "Warqadaha codbixinta",
+    "phaseSettingHint": "Maamulayaashu waxay daabici karaan warqadaha codbixinta marxaladdaan."
   },
   "Exit": "Ka bax",
   "Change": "Beddel"

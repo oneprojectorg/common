@@ -2698,7 +2698,9 @@
     "printedCountHeading": "{count, plural, one {# bulletin imprimé} other {# bulletins imprimés}}",
     "printNewBallotsAction": "Imprimer de nouveaux bulletins",
     "batchSummary": "{language}, imprimés le {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, imprimés le {date}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, imprimés le {date}",
+    "phaseSettingLabel": "Bulletins papier",
+    "phaseSettingHint": "Les administrateurs peuvent imprimer des bulletins papier pendant cette phase."
   },
   "Exit": "Quitter",
   "Change": "Modifier"

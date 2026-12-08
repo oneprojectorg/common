@@ -2698,7 +2698,9 @@
     "printedCountHeading": "{count, plural, one {# cédula impressa} other {# cédulas impressas}}",
     "printNewBallotsAction": "Imprimir novas cédulas",
     "batchSummary": "{language}, impressas em {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, impressas em {date}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, impressas em {date}",
+    "phaseSettingLabel": "Cédulas em papel",
+    "phaseSettingHint": "Os administradores podem imprimir cédulas em papel durante esta fase."
   },
   "Exit": "Sair",
   "Change": "Alterar"

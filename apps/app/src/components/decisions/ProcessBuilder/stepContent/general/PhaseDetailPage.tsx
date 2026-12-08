@@ -1,10 +1,12 @@
 'use client';
 
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import type { PhaseDefinition, PhaseRules } from '@op/api/encoders';
 import {
   allowsComments,
+  allowsExternalBallots,
   isReviewPhase,
   isVotingPhase,
 } from '@op/common/client';
@@ -102,6 +104,8 @@ function PhaseDetailForm({
   phaseId: string;
 }) {
   const t = useTranslations();
+  const tPaperBallot = useTranslations('paperBallot');
+  const isPaperBallotsEnabled = useFeatureFlag('paper-ballots');
   const [instance] = trpc.decision.getInstance.useSuspenseQuery({ instanceId });
   const instancePhases = instance.instanceData?.phases;
   const templatePhases = instance.process?.processSchema?.phases;
@@ -495,6 +499,21 @@ function PhaseDetailForm({
               onChange={(maxVotesPerMember) =>
                 updateRules({
                   voting: { ...phase.rules?.voting, maxVotesPerMember },
+                })
+              }
+            />
+          </ToggleRow>
+        )}
+        {isVotingPhase(phase) && isPaperBallotsEnabled && (
+          <ToggleRow
+            label={tPaperBallot('phaseSettingLabel')}
+            description={tPaperBallot('phaseSettingHint')}
+          >
+            <Switch
+              checked={allowsExternalBallots(phase)}
+              onCheckedChange={(val) =>
+                updateRules({
+                  voting: { ...phase.rules?.voting, externalBallots: val },
                 })
               }
             />

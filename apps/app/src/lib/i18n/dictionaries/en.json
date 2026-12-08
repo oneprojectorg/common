@@ -2698,7 +2698,9 @@
     "printedCountHeading": "{count, plural, one {# ballot printed} other {# ballots printed}}",
     "printNewBallotsAction": "Print new ballots",
     "batchSummary": "{language}, printed {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, printed {date}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, printed {date}",
+    "phaseSettingLabel": "Paper ballots",
+    "phaseSettingHint": "Admins can print paper ballots during this phase."
   },
   "Exit": "Exit",
   "Change": "Change"

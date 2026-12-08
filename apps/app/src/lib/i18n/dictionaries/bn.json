@@ -2698,7 +2698,9 @@
     "printedCountHeading": "{count, plural, one {#টি ব্যালট প্রিন্ট হয়েছে} other {#টি ব্যালট প্রিন্ট হয়েছে}}",
     "printNewBallotsAction": "নতুন ব্যালট প্রিন্ট করুন",
     "batchSummary": "{language}, {date} তারিখে প্রিন্ট করা",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, {date} তারিখে প্রিন্ট করা"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, {date} তারিখে প্রিন্ট করা",
+    "phaseSettingLabel": "কাগজের ব্যালট",
+    "phaseSettingHint": "অ্যাডমিনরা এই পর্যায়ে কাগজের ব্যালট প্রিন্ট করতে পারেন।"
   },
   "Exit": "প্রস্থান",
   "Change": "পরিবর্তন করুন"

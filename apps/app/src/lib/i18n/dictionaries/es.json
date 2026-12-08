@@ -2698,7 +2698,9 @@
     "printedCountHeading": "{count, plural, one {# boleta impresa} other {# boletas impresas}}",
     "printNewBallotsAction": "Imprimir boletas nuevas",
     "batchSummary": "{language}, impresas el {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, impresas el {date}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, impresas el {date}",
+    "phaseSettingLabel": "Boletas en papel",
+    "phaseSettingHint": "Los administradores pueden imprimir boletas en papel durante esta fase."
   },
   "Exit": "Salir",
   "Change": "Cambiar"

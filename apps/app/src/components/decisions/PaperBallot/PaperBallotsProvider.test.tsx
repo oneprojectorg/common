@@ -189,8 +189,8 @@ describe('PaperBallotsProvider', () => {
 
   it.each([
     'not_voting_phase',
+    'not_enabled',
     'selection_unconfirmed',
-    'not_ranked',
     'rank_limit_missing',
     'no_proposals',
   ] as const)(

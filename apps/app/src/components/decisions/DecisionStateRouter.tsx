@@ -3,6 +3,7 @@
 import type { RouterOutput } from '@op/api';
 import { trpc } from '@op/api/client';
 import {
+  allowsExternalBallots,
   getResultsDisplay,
   isDevelopPhase,
   isLastPhase,
@@ -229,7 +230,7 @@ function DecisionPage({
       />
     );
 
-    return isAdmin ? (
+    return isAdmin && allowsExternalBallots(currentPhase) ? (
       <PaperBallotsProvider processInstanceId={instanceId}>
         {votingPage}
       </PaperBallotsProvider>

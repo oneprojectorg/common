@@ -2698,7 +2698,9 @@
     "printedCountHeading": "{count, plural, one {# szavazólap kinyomtatva} other {# szavazólap kinyomtatva}}",
     "printNewBallotsAction": "Új szavazólapok nyomtatása",
     "batchSummary": "{language}, nyomtatva: {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, nyomtatva: {date}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>, {language}, nyomtatva: {date}",
+    "phaseSettingLabel": "Papír szavazólapok",
+    "phaseSettingHint": "Az adminisztrátorok ebben a szakaszban papír szavazólapokat nyomtathatnak."
   },
   "Exit": "Kilépés",
   "Change": "Módosítás"

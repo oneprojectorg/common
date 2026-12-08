@@ -2698,7 +2698,9 @@
     "printedCountHeading": "{count, plural, =0 {لم تُطبع أي بطاقة اقتراع} one {طُبعت بطاقة اقتراع واحدة} two {طُبعت بطاقتا اقتراع} few {طُبعت # بطاقات اقتراع} other {طُبعت # بطاقة اقتراع}}",
     "printNewBallotsAction": "طباعة بطاقات اقتراع جديدة",
     "batchSummary": "{language}، طُبعت في {date}",
-    "batchSummaryWithCategory": "<bdi>{category}</bdi>، {language}، طُبعت في {date}"
+    "batchSummaryWithCategory": "<bdi>{category}</bdi>، {language}، طُبعت في {date}",
+    "phaseSettingLabel": "بطاقات الاقتراع الورقية",
+    "phaseSettingHint": "يمكن للمشرفين طباعة بطاقات الاقتراع الورقية خلال هذه المرحلة."
   },
   "Exit": "خروج",
   "Change": "تغيير"
