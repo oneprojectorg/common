@@ -4,9 +4,12 @@ import {
   affirmVoterAttestation,
   formatSmsHelp,
   findVoterEnrolment,
+  formatSmsLanguageConfirmation,
+  getUserLocale,
   parsePhoneNumber,
   removeDecisionPublicAccess,
   resolveVoterAddress,
+  setUserLocale,
   submitVote,
 } from '@op/common';
 import { mockCapture } from '@op/common/testing/mocks/posthog';
@@ -37,6 +40,10 @@ const NUMBERS = {
   submitting: '+15005550093',
   stranger: '+15005550094',
   chatter: '+15005550095',
+  langPick: '+15005550107',
+  langAlready: '+15005550108',
+  langSame: '+15005550110',
+  langEnrol: '+15005550109',
   bareInfo: '+15005550097',
   infoHelp: '+15005550038',
   owner: '+15005550098',
@@ -123,6 +130,7 @@ const LINES = {
   agreeRemoved: '+16145550181',
   agreeClosed: '+16145550188',
   pickStrangerEnrolment: '+16145550182',
+  langEnrol: '+16145550200',
   enrolStart: '+16145550133',
   enrolAddress: '+16145550134',
   enrolNotFound: '+16145550135',
@@ -364,6 +372,91 @@ describe('handleSMSCommand against the database', () => {
 
     expect(result).toEqual({ message: 'help sent' });
     expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
+  });
+
+  it('given a member with no language texts a menu digit, then the locale is stored and the confirmation arrives in that language', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(NUMBERS.langPick);
+    const account = await fixture.createPhoneOnlyAccount(phone);
+    const t = new InngestTestEngine({ function: handleSMSCommand });
+
+    const { result } = await t.execute({
+      events: [
+        smsInboundEvent({
+          from: phone,
+          keyword: null,
+          argument: null,
+          body: '3',
+        }),
+      ],
+    });
+
+    expect(result).toEqual({ message: 'language set' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([
+      formatSmsLanguageConfirmation('ar'),
+    ]);
+    await expect(
+      getUserLocale({ authUserId: account.authUserId }),
+    ).resolves.toBe('ar');
+  });
+
+  it('given a member who already chose a language, when they text another menu digit, then the stored choice stays and they get the help text', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(NUMBERS.langAlready);
+    const account = await fixture.createPhoneOnlyAccount(phone);
+    await setUserLocale({ authUserId: account.authUserId, locale: 'ar' });
+    const t = new InngestTestEngine({ function: handleSMSCommand });
+
+    const { result } = await t.execute({
+      events: [
+        smsInboundEvent({
+          from: phone,
+          keyword: null,
+          argument: null,
+          body: '2',
+        }),
+      ],
+    });
+
+    expect(result).toEqual({ message: 'help sent' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
+    await expect(
+      getUserLocale({ authUserId: account.authUserId }),
+    ).resolves.toBe('ar');
+  });
+
+  it('given a member who already chose a language, when they text the digit of that same language, then no confirmation repeats and they get the help text', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(NUMBERS.langSame);
+    const account = await fixture.createPhoneOnlyAccount(phone);
+    await setUserLocale({ authUserId: account.authUserId, locale: 'ar' });
+    const t = new InngestTestEngine({ function: handleSMSCommand });
+
+    const { result } = await t.execute({
+      events: [
+        smsInboundEvent({
+          from: phone,
+          keyword: null,
+          argument: null,
+          body: '3',
+        }),
+      ],
+    });
+
+    expect(result).toEqual({ message: 'help sent' });
+    expect(recordedSms.map((sms) => sms.body)).toEqual([formatSmsHelp(false)]);
+    await expect(
+      getUserLocale({ authUserId: account.authUserId }),
+    ).resolves.toBe('ar');
   });
 
   it('given a member of no decision texts SHOW alone, then they are told they are in no decision yet', async ({
@@ -778,6 +871,50 @@ describe('handleSMSCommand registration over SMS', () => {
     expect(recordedSms.map((sms) => sms.body)).toEqual([
       `Welcome to ${name}.\nTwo quick steps to register: your address, then a short affirmation. No ID needed.\nWhat's your address?`,
     ]);
+    await expect(
+      findVoterEnrolment({
+        processInstanceId: instanceId,
+        authUserId: member.authUserId,
+      }),
+    ).resolves.toMatchObject({
+      taxonomyTermId: null,
+      enrolledAt: null,
+    });
+  });
+
+  it('given a member with no language was asked for an address, when they text a menu digit, then the language wins once and the enrolment still waits for the address', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const name = `Enrol Language ${task.id}`;
+    const { member, instanceId } = await seed(fixture, {
+      phone: NUMBERS.langEnrol,
+      line: LINES.langEnrol,
+      name,
+    });
+    await run(
+      smsInboundEvent({
+        from: NUMBERS.langEnrol,
+        to: LINES.langEnrol,
+        keyword: 'vote',
+      }),
+    );
+
+    const { result } = await run(
+      smsInboundEvent({
+        from: NUMBERS.langEnrol,
+        to: LINES.langEnrol,
+        body: '2',
+        messageSid: `SM-${task.id}-language`,
+      }),
+    );
+
+    expect(result).toEqual({ message: 'language set' });
+    expect(recordedSms.at(-1)?.body).toBe(formatSmsLanguageConfirmation('es'));
+    await expect(
+      getUserLocale({ authUserId: member.authUserId }),
+    ).resolves.toBe('es');
     await expect(
       findVoterEnrolment({
         processInstanceId: instanceId,

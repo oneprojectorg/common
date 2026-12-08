@@ -36,9 +36,12 @@ import {
   findSmsBrowseSlugHint,
   findVoterEnrolment,
   formatUnitAmount,
+  applyInitialUserLocale,
+  formatSmsLanguageConfirmation,
   isProposalCode,
   isVoterEnrolled,
   parseProposalCodes,
+  parseSmsLanguageSelection,
   pendingEnrolmentStep,
   formatSmsAddressLookupFailed,
   formatSmsAddressNotFound,
@@ -460,11 +463,29 @@ export const agree: SmsCommandHandler = async (context) => {
 // belongs to another decision, so one unfinished registration elsewhere never
 // swallows a vote here.
 export const freeText: SmsCommandHandler = async (context) => {
-  const { step, line, deliver } = context;
+  const { step, account, line, deliver } = context;
   const address = context.body?.trim();
 
   if (!address) {
     return sendSmsHelp(deliver, line !== null);
+  }
+
+  const languagePick = parseSmsLanguageSelection(address);
+  if (languagePick !== null) {
+    const selection = await step.run('apply-language-selection', () =>
+      applyInitialUserLocale({
+        authUserId: account.authUserId,
+        locale: languagePick,
+      }),
+    );
+    if (selection.applied) {
+      const failed = await deliver(
+        'send-language-confirmation',
+        'Language confirmation',
+        formatSmsLanguageConfirmation(selection.locale),
+      );
+      return failed ?? { message: 'language set' };
+    }
   }
 
   const codes = parseProposalCodes(address);

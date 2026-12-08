@@ -358,6 +358,30 @@ describe('handleTwilioInboundWebhookRequest', () => {
     expect(inngest.send).not.toHaveBeenCalled();
   });
 
+  it('given a language menu digit from a confirmed number with the flag on, when handled, then the webhook leaves it to the pipeline', async ({
+    task,
+    onTestFinished,
+  }) => {
+    process.env.TWILIO_AUTH_TOKEN = AUTH_TOKEN;
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    const testData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const phone = parsePhoneNumber('+15005550791');
+    testData.cleanupByPhoneOnFinish(phone);
+    await testData.createUser({ phone, confirmed: true });
+    const params = { ...MESSAGE_PARAMS, From: phone, Body: '2' };
+    const signature = signTwilioRequest(AUTH_TOKEN, URL, params);
+
+    const response = await handleTwilioInboundWebhookRequest({
+      rawBody: rawBodyOf(params),
+      signature,
+      url: URL,
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).not.toContain('we didn&apos;t understand that');
+    expect(inngest.send).toHaveBeenCalledTimes(1);
+  });
+
   it('given SHOW and an unknown slug with markup characters, when handled, then the echoed slug is XML-escaped', async ({
     task,
     onTestFinished,
