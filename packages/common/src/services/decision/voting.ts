@@ -45,7 +45,11 @@ import {
   isRankedVoting,
   isVotingPhase,
 } from './utils/phaseSettings';
-import { isVoterEnrolled } from './voterEnrolment';
+import {
+  type VoterEnrolmentStep,
+  isVoterEnrolled,
+  pendingEnrolmentStep,
+} from './voterEnrolment';
 
 type BallotSelections = NonNullable<VoteData['selections']>;
 
@@ -315,6 +319,14 @@ export interface VoteSubmissionResult {
   schemaType: string;
 }
 
+export interface VoterEnrolmentStatus {
+  /** The attestation text the voter affirms, verbatim. */
+  attestation: string;
+  /** The voter's address must resolve to one of the decision's boundaries. */
+  boundary: boolean;
+  status: 'enrolled' | VoterEnrolmentStep;
+}
+
 export interface VotingStatusResult {
   hasVoted: boolean;
   voteSubmission: VoteSubmissionResult | null;
@@ -333,6 +345,8 @@ export interface VotingStatusResult {
     schemaType: string;
     isReadOnly: boolean;
   };
+  /** Null when the phase has no enrolment step. */
+  enrolment: VoterEnrolmentStatus | null;
 }
 
 export interface VoteValidationResult {
@@ -597,8 +611,8 @@ export const getVotingStatus = async ({
     const { votingConfig } = schemaResult;
 
     // Check if user has voted
-    // The ballot and the cap don't depend on each other.
-    const [voteSubmission, cap] = await Promise.all([
+    // The ballot, the cap and the enrolment row don't depend on each other.
+    const [voteSubmission, cap, enrolmentRow] = await Promise.all([
       profileId
         ? db.query.decisionsVoteSubmissions.findFirst({
             where: {
@@ -625,7 +639,30 @@ export const getVotingStatus = async ({
           })
         : null,
       getVoteCap({ phaseConfig, processInstance }),
+      phaseConfig.enrolment && profileId
+        ? db.query.decisionVoterEnrolments.findFirst({
+            where: {
+              processInstanceId: data.processInstanceId,
+              profileId,
+            },
+          })
+        : null,
     ]);
+
+    const enrolmentRule = phaseConfig.enrolment;
+    const enrolment: VoterEnrolmentStatus | null = enrolmentRule
+      ? {
+          attestation: enrolmentRule.attestation,
+          boundary: enrolmentRule.boundary,
+          status: isVoterEnrolled(enrolmentRow)
+            ? 'enrolled'
+            : await pendingEnrolmentStep({
+                processInstanceId: data.processInstanceId,
+                taxonomyTermId: enrolmentRow?.taxonomyTermId ?? null,
+                rule: enrolmentRule,
+              }),
+        }
+      : null;
 
     let selectedProposals = null;
     let selectedProposalIds: string[] = [];
@@ -674,6 +711,7 @@ export const getVotingStatus = async ({
           !votingConfig.allowDecisions ||
           isDecisionClosed({ status: processInstance.status }),
       },
+      enrolment,
     };
   } catch (error) {
     if (error instanceof CommonError) {

@@ -12,6 +12,7 @@ import { updateDecisionInstance } from './updateDecisionInstance';
 import {
   type Geocode,
   affirmVoterAttestation,
+  enrolVoter,
   findPendingVoterEnrolment,
   findVoterEnrolment,
   isVoterEnrolled,
@@ -527,5 +528,52 @@ describe.concurrent('district gating follows linked boundaries', () => {
     await expect(
       affirmVoterAttestation({ processInstanceId: instanceId, authUserId }),
     ).rejects.toMatchObject({ name: 'ValidationError' });
+  });
+});
+
+describe.concurrent('enrolVoter', () => {
+  it('given no district requirement, when the voter enrols in one step, then the row is enrolled without a prior start', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, authUserId } = await seedVotingDecision(testData, {
+      boundary: false,
+      withBoundaries: false,
+      label: task.id,
+      onTestFinished,
+    });
+
+    const enrolled = await enrolVoter({
+      processInstanceId: instanceId,
+      authUserId,
+    });
+
+    expect(isVoterEnrolled(enrolled)).toBe(true);
+    await expect(
+      enrolVoter({ processInstanceId: instanceId, authUserId }),
+    ).resolves.toMatchObject({ enrolledAt: enrolled.enrolledAt });
+  });
+
+  it('given a district decision with linked districts, when the voter enrols before any address resolved, then the enrolment is refused', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, authUserId } = await seedVotingDecision(testData, {
+      boundary: true,
+      withBoundaries: true,
+      label: task.id,
+      onTestFinished,
+    });
+
+    await expect(
+      enrolVoter({ processInstanceId: instanceId, authUserId }),
+    ).rejects.toMatchObject({ name: 'ValidationError' });
+    const row = await findVoterEnrolment({
+      processInstanceId: instanceId,
+      authUserId,
+    });
+    expect(isVoterEnrolled(row)).toBe(false);
   });
 });
