@@ -28,12 +28,7 @@ export const createInstance = async ({
 
   const instanceData =
     draft.phases.length > 0
-      ? withDevelopPlaceholder({
-          instanceData: createInstanceDataFromTemplate({
-            template: composeInstanceTemplate(draft),
-          }),
-          developStepIndex,
-        })
+      ? composeInstanceData({ draft, developStepIndex })
       : blankInstanceData(draft);
 
   return createDecisionInstance({
@@ -45,18 +40,21 @@ export const createInstance = async ({
   });
 };
 
-function withDevelopPlaceholder({
-  instanceData,
+function composeInstanceData({
+  draft,
   developStepIndex,
 }: {
-  instanceData: DecisionInstanceData;
+  draft: CreateInstanceInput;
   developStepIndex: number;
 }): DecisionInstanceData {
+  const template = composeInstanceTemplate(draft);
+  const instanceData = createInstanceDataFromTemplate({ template });
+
   if (developStepIndex === -1) {
     return instanceData;
   }
 
-  const nextPhase = instanceData.phases[developStepIndex];
+  const nextPhase = template.phases[developStepIndex];
   if (!nextPhase) {
     throw new ValidationError('No phase follows the develop step', {
       phases: 'Add a phase after the develop step',
@@ -65,6 +63,6 @@ function withDevelopPlaceholder({
 
   return {
     ...instanceData,
-    developPlaceholder: { beforePhaseId: nextPhase.phaseId },
+    developPlaceholder: { beforePhaseId: nextPhase.id },
   };
 }
