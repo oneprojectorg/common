@@ -2632,11 +2632,15 @@ describe('ProcessAdminPhasePage', () => {
       );
 
       const dialog = within(screen.getByRole('alertdialog'));
-      expect(
-        dialog.queryByRole('button', { name: 'Delete phase' }) === null,
-      ).toBe(reason !== null);
-      if (reason !== null) {
+      if (reason === null) {
+        expect(
+          dialog.getByRole('button', { name: 'Delete phase' }),
+        ).toBeTruthy();
+      } else {
         expect(dialog.getByText(reason)).toBeTruthy();
+        expect(
+          dialog.queryByRole('button', { name: 'Delete phase' }),
+        ).toBeNull();
       }
     },
   );
