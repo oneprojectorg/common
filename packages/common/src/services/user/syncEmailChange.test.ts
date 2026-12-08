@@ -1,6 +1,7 @@
 import { cache } from '@op/cache';
 import {
   TestOrganizationDataManager,
+  TestPhoneAuthDataManager,
   TestProfileUserDataManager,
   supabaseTestAdminClient,
 } from '@op/common/testing';
@@ -9,6 +10,7 @@ import { db } from '@op/db/test';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
+import { parsePhoneNumber } from '../notification/schemas';
 import {
   getAllowListUser,
   getNetworkMembership,
@@ -137,7 +139,7 @@ describe.concurrent('syncEmailChange', () => {
     expect(await readUserEmail(authUserId)).toBe(newEmail.toLowerCase());
   });
 
-  it('given a stale users row holds the new email, when the email change is synced, then the stale row lets go of it', async ({
+  it('given a stale users row holds the new email, when the email change is synced, then the stale row takes its auth email back', async ({
     task,
     onTestFinished,
   }) => {
@@ -158,7 +160,9 @@ describe.concurrent('syncEmailChange', () => {
     expect(await readUserEmail(changingUser.authUserId)).toBe(
       freedEmail.toLowerCase(),
     );
-    expect(await readUserEmail(staleUser.authUserId)).toBeNull();
+    expect(await readUserEmail(staleUser.authUserId)).toBe(
+      staleUser.email.toLowerCase(),
+    );
   });
 
   it('given a cached network membership for the old email, when the email change is synced, then the old email is no longer a network member', async ({
@@ -214,5 +218,67 @@ describe.concurrent('syncEmailChange', () => {
 
     expect(await getAllowListUser({ email })).toBeDefined();
     expect(await readUserEmail(authUserId)).toBe(email.toLowerCase());
+  });
+});
+
+describe.concurrent('syncEmailChange with a displaced user', () => {
+  it('given A moved X to Y without a sync, when B takes X and syncs first, then A keeps access at Y and B gains none at X', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const userA = await testData.createStandaloneUser();
+    const userB = await testData.createStandaloneUser('example.com');
+    const emailX = userA.email;
+    const emailY = testData.reserveEmail();
+    testData.trackAllowListEmail(emailY);
+
+    expect(await getNetworkMembership(emailX)).toBe(true);
+
+    const { error } = await supabaseTestAdminClient.auth.admin.updateUserById(
+      userA.authUserId,
+      { email: emailY, email_confirm: true },
+    );
+    expect(error).toBeNull();
+
+    await changeEmail(userB.authUserId, emailX);
+
+    expect(await getNetworkMembership(emailX)).toBe(false);
+    expect(await getAllowListUser({ email: emailY })).toBeDefined();
+    expect(await readUserEmail(userA.authUserId)).toBe(emailY.toLowerCase());
+    expect(await readUserEmail(userB.authUserId)).toBe(emailX.toLowerCase());
+
+    await syncEmailChange({ authUserId: userA.authUserId, email: emailY });
+
+    expect(await getAllowListUser({ email: emailY })).toBeDefined();
+    expect(await getAllowListUser({ email: emailX })).toBeUndefined();
+  });
+
+  it('given a stale holder of X with no auth email, when B takes X and syncs, then the holder lets go of X and B gains none of its access', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const phoneData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const holderAuthUserId = await phoneData.createUser({
+      phone: parsePhoneNumber('+15005551901'),
+      confirmed: true,
+    });
+    const userB = await testData.createStandaloneUser('example.com');
+    const emailX = testData.reserveEmail();
+    testData.trackAllowListEmail(emailX);
+
+    // A phone-only account that once held X kept it in users.email.
+    await db
+      .update(users)
+      .set({ email: emailX.toLowerCase() })
+      .where(eq(users.authUserId, holderAuthUserId));
+    await db.insert(allowList).values({ email: emailX.toLowerCase() });
+
+    await changeEmail(userB.authUserId, emailX);
+
+    expect(await readUserEmail(holderAuthUserId)).toBeNull();
+    expect(await readUserEmail(userB.authUserId)).toBe(emailX.toLowerCase());
+    expect(await getNetworkMembership(emailX)).toBe(false);
   });
 });
