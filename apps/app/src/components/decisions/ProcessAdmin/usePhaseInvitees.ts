@@ -193,7 +193,7 @@ export function usePhaseInviteeCounts(phaseIds: string[]): number[] {
     phaseIds.map((phaseId) => queries.decision.listPhaseInvitees({ phaseId })),
   );
 
-  return lists.map((list) => list.items.filter(isOnInviteList).length);
+  return lists.map((list) => list.inviteeCount);
 }
 
 export const isOnInviteList = (person: PhaseInvitee) =>

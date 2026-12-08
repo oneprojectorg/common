@@ -48,10 +48,11 @@ describe.concurrent('listPhaseInvitees', () => {
       await adminCaller.decision.addPhaseInvitee({ phaseId: phase.id, email });
     }
 
-    const { items } = await adminCaller.decision.listPhaseInvitees({
-      phaseId: phase.id,
-    });
+    const { items, inviteeCount } =
+      await adminCaller.decision.listPhaseInvitees({ phaseId: phase.id });
 
+    // The copy of a list takes both of them.
+    expect(inviteeCount).toBe(2);
     const pick = (source: 'invited' | 'participant') =>
       items
         .filter((item) => item.source === source)
