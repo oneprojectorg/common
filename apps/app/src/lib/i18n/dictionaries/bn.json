@@ -2287,6 +2287,7 @@
       "saveAndExitAction": "সংরক্ষণ করে বেরিয়ে যান",
       "draftProcessBadge": "খসড়া প্রক্রিয়া",
       "editPhases": "পর্যায়গুলি সম্পাদনা করুন",
+      "editPhaseAction": "পর্যায় সম্পাদনা করুন",
       "phasePageTitle": "{phaseName} · {decisionName}",
       "phaseNotFound": "এই পর্যায়টি আর নেই",
       "phaseLoadError": "এই পর্যায়টি লোড করা যায়নি",

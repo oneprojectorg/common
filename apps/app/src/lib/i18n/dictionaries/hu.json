@@ -2287,6 +2287,7 @@
       "saveAndExitAction": "Mentés és kilépés",
       "draftProcessBadge": "Folyamatpiszkozat",
       "editPhases": "Szerkesztés: fázisok",
+      "editPhaseAction": "Fázis szerkesztése",
       "phasePageTitle": "{phaseName} · {decisionName}",
       "phaseNotFound": "Ez a fázis már nem létezik",
       "phaseLoadError": "Nem sikerült betölteni ezt a fázist",

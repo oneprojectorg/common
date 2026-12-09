@@ -2287,6 +2287,7 @@
       "saveAndExitAction": "Kaydi oo ka bax",
       "draftProcessBadge": "Habraac qabyo ah",
       "editPhases": "Wax ka bedel wejiyada",
+      "editPhaseAction": "Wax ka bedel wejiga",
       "phasePageTitle": "{phaseName} · {decisionName}",
       "phaseNotFound": "Wejigan hadda ma jiro",
       "phaseLoadError": "Lama soo dejin karin wejigan",

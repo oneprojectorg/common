@@ -1,16 +1,11 @@
 'use client';
 
 import { useTrackPageView } from '@/hooks/useTrackPageView';
-import { useUser } from '@/utils/UserProvider';
-import { userCanInteract } from '@/utils/userCanInteract';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
-import { SidebarProvider } from '@op/sense/Sidebar';
 import { useSelectedLayoutSegment } from 'next/navigation';
 import { type ReactNode, Suspense, createContext, use } from 'react';
 
 import ErrorBoundary from '@/components/ErrorBoundary';
-import { SidebarNav } from '@/components/SidebarNav';
-import { SIDEBAR_NAV_STYLE } from '@/components/SidebarNav/sidebarNavStyle';
 import { DecisionContentSkeleton } from '@/components/skeletons/DecisionSkeleton';
 
 import { ProcessAdminOverviewSkeleton } from './ProcessAdmin/ProcessAdminOverviewSkeleton';
@@ -93,31 +88,21 @@ function ProposalsPageFrame({
   slug: string;
   children: ReactNode;
 }) {
-  const { user } = useUser();
   const [decisionProfile] = useProcessAdminDecision(slug);
   const instance = decisionProfile.processInstance;
-  const hasAppMenu = userCanInteract(user);
 
   return (
-    <SidebarProvider
-      defaultOpen={false}
-      style={SIDEBAR_NAV_STYLE}
-      className="h-dvh flex-col bg-background [--header-height:--spacing(14)]"
-    >
+    <div className="flex h-dvh flex-col bg-background">
       <ProcessTopBar
         slug={slug}
         process={{ name: decisionProfile.name, instance }}
-        hasAppMenu={hasAppMenu}
-        backTo={{ href: `/decisions/${slug}`, label: decisionProfile.name }}
+        variant="inside"
       />
-      <div className="flex min-h-0 flex-1">
-        {hasAppMenu ? <SidebarNav /> : null}
-        <div className="min-w-0 flex-1 overflow-x-clip overflow-y-auto">
-          <DecisionViewPinOffsetContext value={0}>
-            {children}
-          </DecisionViewPinOffsetContext>
-        </div>
+      <div className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto">
+        <DecisionViewPinOffsetContext value={0}>
+          {children}
+        </DecisionViewPinOffsetContext>
       </div>
-    </SidebarProvider>
+    </div>
   );
 }
