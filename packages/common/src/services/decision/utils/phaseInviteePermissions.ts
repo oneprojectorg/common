@@ -21,3 +21,7 @@ export const getPhaseInviteePermissions = (phase: {
     (isDevelopPhase(phase) ? decisionPermission.DEVELOP_PROPOSALS : 0) |
     (isVotingPhase(phase) ? decisionPermission.VOTE : 0),
 });
+
+/** The actions of a phase: who holds one on the decision takes part in it. */
+export const getPhaseActionBits = (phase: { rules?: PhaseRules }): number =>
+  (getPhaseInviteePermissions(phase).decisions ?? 0) & ~permission.READ;

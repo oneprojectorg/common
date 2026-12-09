@@ -2357,6 +2357,8 @@
       "resendInviteError": "O convite não foi enviado. Tente novamente.",
       "inviteeRemovedStatus": "<bdi>{name}</bdi> foi removido da lista.",
       "inviteesLoadError": "Esta lista não foi carregada. Recarregue a página para tentar novamente.",
+      "inviteesLoadingMore": "Carregando mais pessoas…",
+      "inviteesLoadMoreError": "Não foi possível carregar as próximas pessoas.",
       "inviteeStatus": {
         "invited": "Convidada",
         "added": "Adicionada",

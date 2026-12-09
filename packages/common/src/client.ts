@@ -34,6 +34,9 @@ export {
 export {
   addPhaseInviteeInputSchema,
   copyPhaseInviteesInputSchema,
+  listPhaseInviteesInputSchema,
+  phaseInviteeCountsInputSchema,
+  phaseInviteeCountsSchema,
   phaseInviteeRefInputSchema,
   phaseInviteeSchema,
   phaseInviteesInputSchema,

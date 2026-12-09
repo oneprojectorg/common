@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
+import type {
+  DecisionPhase,
+  PhaseInvitee,
+  PhaseInviteeCounts,
+} from '@op/api/encoders';
 import {
   type ProposalTemplateSchema,
   rubricTemplateSchema,
@@ -69,8 +73,9 @@ interface CachedDecision {
   };
 }
 
-interface InviteeList {
-  items: PhaseInvitee[];
+interface InviteePages {
+  pages: { items: PhaseInvitee[]; next: string | null }[];
+  pageParams: unknown[];
 }
 
 interface InviteeRef {
@@ -118,6 +123,12 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       cacheWriteDelay: number | null;
       listReads: string[];
       countReads: string[];
+      /** How many people a page of the list holds. */
+      pageSize: number;
+      /** How many pages of each phase's list the cache holds. */
+      loadedPages: Record<string, number>;
+      /** The last read of a next page failed. */
+      nextPageFailed: boolean;
       writes: { name: WriteName; input: unknown }[];
       failing: WriteName[];
     } = {
@@ -146,6 +157,9 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       cacheWriteDelay: null,
       listReads: [],
       countReads: [],
+      pageSize: 50,
+      loadedPages: {},
+      nextPageFailed: false,
       writes: [],
       failing: [],
     };
@@ -255,9 +269,19 @@ vi.mock('@op/api/client', async () => {
       },
     };
   };
-  const readInvitees = (phaseId: string): InviteeList => ({
-    items: query.invitees[phaseId] ?? [],
-  });
+  const readInvitees = (phaseId: string) => query.invitees[phaseId] ?? [];
+  const readCounts = (phaseId: string): PhaseInviteeCounts => {
+    const items = readInvitees(phaseId);
+    const count = (status: PhaseInvitee['status']) =>
+      items.filter((item) => item.status === status).length;
+    return {
+      phaseId,
+      total: items.length,
+      invited: count('invited'),
+      joined: count('joined'),
+      inviteeCount: items.filter((item) => item.source === 'invited').length,
+    };
+  };
 
   return {
     isTRPCClientError: (error: unknown) => error instanceof server.ServerError,
@@ -276,14 +300,21 @@ vi.mock('@op/api/client', async () => {
           },
           getPhaseFormSchemas: utils.decision.getPhaseFormSchemas,
           listPhaseInvitees: {
-            setData: (
+            // Every loaded page: whoever the update drops leaves the list.
+            setInfiniteData: (
               input: { phaseId: string },
-              update: (current: InviteeList) => InviteeList,
+              update: (current: InviteePages) => InviteePages,
             ) => {
               const write = () => {
-                query.invitees[input.phaseId] = update(
-                  readInvitees(input.phaseId),
-                ).items;
+                const kept = update({
+                  pages: [{ items: readInvitees(input.phaseId), next: null }],
+                  pageParams: [null],
+                }).pages.flatMap((page) => page.items);
+                query.invitees[input.phaseId] = readInvitees(
+                  input.phaseId,
+                ).filter((person) =>
+                  kept.some((other) => other.email === person.email),
+                );
                 server.changed();
               };
               if (query.cacheWriteDelay === null) {
@@ -298,7 +329,6 @@ vi.mock('@op/api/client', async () => {
       useSuspenseQueries: (
         build: (queries: {
           decision: {
-            listPhaseInvitees: (input: { phaseId: string }) => InviteeList;
             getPhaseFormSchemas: (input: { phaseId: string }) => {
               formSchemas: { schema: ProposalTemplateSchema }[];
             };
@@ -309,10 +339,6 @@ vi.mock('@op/api/client', async () => {
         return [
           build({
             decision: {
-              listPhaseInvitees: ({ phaseId }) => {
-                query.countReads.push(phaseId);
-                return readInvitees(phaseId);
-              },
               getPhaseFormSchemas: () => ({
                 formSchemas: query.phaseForm
                   ? [{ schema: query.phaseForm }]
@@ -468,20 +494,51 @@ vi.mock('@op/api/client', async () => {
           }),
         },
         listPhaseInvitees: {
-          useSuspenseQuery: ({ phaseId }: { phaseId: string }) => {
+          usePrefetchInfiniteQuery: () => {},
+          useSuspenseInfiniteQuery: ({ phaseId }: { phaseId: string }) => {
             useServerData();
             query.listReads.push(phaseId);
             if (query.listError) {
               throw query.listError;
             }
-            return [readInvitees(phaseId)];
+            const everyone = readInvitees(phaseId);
+            const loaded = query.loadedPages[phaseId] ?? 1;
+            const shown = loaded * query.pageSize;
+            const hasNextPage = everyone.length > shown;
+            return [
+              {
+                pages: [
+                  {
+                    items: everyone.slice(0, shown),
+                    next: hasNextPage ? 'next' : null,
+                  },
+                ],
+                pageParams: [null],
+              },
+              {
+                hasNextPage,
+                isFetchingNextPage: false,
+                isFetchNextPageError: query.nextPageFailed && hasNextPage,
+                fetchNextPage: async () => {
+                  query.loadedPages[phaseId] = loaded + 1;
+                  server.changed();
+                },
+              },
+            ];
+          },
+        },
+        getPhaseInviteeCounts: {
+          useSuspenseQuery: ({ phaseIds }: { phaseIds: string[] }) => {
+            useServerData();
+            query.countReads.push(...phaseIds);
+            if (query.listError) {
+              throw query.listError;
+            }
+            return [{ items: phaseIds.map(readCounts) }];
           },
         },
         addPhaseInvitee: {
-          useMutation: (hook: {
-            onSuccess: (added: PhaseInvitee) => void;
-            onError: (error: Error) => void;
-          }) => ({
+          useMutation: (hook: { onError: (error: Error) => void }) => ({
             mutateAsync: (input: { phaseId: string; email: string }) =>
               new Promise<PhaseInvitee>((resolve, reject) =>
                 server.receive('add', input, () => {
@@ -497,9 +554,23 @@ vi.mock('@op/api/client', async () => {
                     name: query.accounts[email] ?? null,
                     profile: null,
                     status: 'invited',
+                    source: 'invited',
                     at: new Date().toISOString(),
                   };
-                  hook.onSuccess(added);
+                  // The page writes nothing here: the list's channel reads it again.
+                  const current = readInvitees(input.phaseId);
+                  if (!current.some((person) => person.email === email)) {
+                    query.invitees[input.phaseId] = [
+                      ...current.filter(
+                        (person) => person.source === 'invited',
+                      ),
+                      added,
+                      ...current.filter(
+                        (person) => person.source !== 'invited',
+                      ),
+                    ];
+                  }
+                  server.changed();
                   resolve(added);
                 }),
               ),
@@ -537,17 +608,27 @@ vi.mock('@op/api/client', async () => {
                     hook.onError(error);
                     return;
                   }
-                  const current = readInvitees(input.phaseId).items;
-                  const missing = readInvitees(
-                    input.sourcePhaseId,
-                  ).items.filter(
+                  const current = readInvitees(input.phaseId);
+                  const listed = current.filter(
+                    (person) => person.source === 'invited',
+                  );
+                  const missing = readInvitees(input.sourcePhaseId).filter(
                     (person) =>
-                      !current.some(
-                        (invitee) => invitee.email === person.email,
-                      ),
+                      person.source === 'invited' &&
+                      !listed.some((invitee) => invitee.email === person.email),
                   );
                   // The page writes nothing here: the list's channel reads it again.
-                  query.invitees[input.phaseId] = [...current, ...missing];
+                  query.invitees[input.phaseId] = [
+                    ...listed,
+                    ...missing,
+                    ...current.filter(
+                      (person) =>
+                        person.source === 'participant' &&
+                        !missing.some(
+                          (invitee) => invitee.email === person.email,
+                        ),
+                    ),
+                  ];
                   server.changed();
                   callbacks.onSuccess({ addedCount: missing.length });
                 });
@@ -607,6 +688,29 @@ const renderPage = (phaseSlug: string) => render(page(phaseSlug));
 // A new form field scrolls itself into view, which jsdom has no layout for.
 Element.prototype.scrollIntoView = () => {};
 
+// jsdom has no layout, so a test says when the end of the list comes into view.
+type ReportIntersection = (entries: { isIntersecting: boolean }[]) => void;
+const scrollObservers = new Set<ReportIntersection>();
+vi.stubGlobal(
+  'IntersectionObserver',
+  class {
+    constructor(private report: ReportIntersection) {}
+    observe() {
+      scrollObservers.add(this.report);
+    }
+    disconnect() {
+      scrollObservers.delete(this.report);
+    }
+  },
+);
+/** The end stays in view, so every page is read. */
+const scrollToListEnd = () =>
+  act(() => {
+    for (const report of [...scrollObservers]) {
+      report([{ isIntersecting: true }]);
+    }
+  });
+
 afterEach(() => {
   cleanup();
   usePhaseDraftStore.setState({ drafts: {}, sent: {} });
@@ -617,6 +721,9 @@ afterEach(() => {
   query.cacheWriteDelay = null;
   query.listReads = [];
   query.countReads = [];
+  query.pageSize = 50;
+  query.loadedPages = {};
+  query.nextPageFailed = false;
   query.writes = [];
   query.failing = [];
   server.unanswered = [];
@@ -3096,7 +3203,17 @@ describe('ProcessAdminPhasePage people tab', () => {
     name,
     profile: null,
     status,
+    source: 'invited',
     at: new Date().toISOString(),
+  });
+
+  /** Takes part through what they hold on the decision, not the invite list. */
+  const participant = (
+    email: string,
+    name: string | null = null,
+  ): PhaseInvitee => ({
+    ...invitee(email, 'joined', name),
+    source: 'participant',
   });
 
   /** Puts three people on a phase's list on the server. Takes the phase's row id. */
@@ -3307,6 +3424,148 @@ describe('ProcessAdminPhasePage people tab', () => {
     openPeople('Voters');
 
     expect(row(2).getByText('Added')).toBeTruthy();
+  });
+
+  it('lists the participants in the same list as the invitees, with no row menu', () => {
+    query.invitees['row-vote'] = [
+      invitee('alan@example.org', 'invited'),
+      participant('ada@example.org', 'Ada Lovelace'),
+    ];
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(screen.getAllByRole('list')).toHaveLength(1);
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(row(0).getByText('alan@example.org')).toBeTruthy();
+    expect(row(1).getByText('Ada Lovelace')).toBeTruthy();
+    expect(row(1).getByText('Joined')).toBeTruthy();
+    expect(row(1).queryByRole('button')).toBeNull();
+    expect(
+      screen.getAllByRole('button', { name: /^Actions for/ }),
+    ).toHaveLength(1);
+  });
+
+  it('counts the invitees and the participants on the tab', () => {
+    query.invitees['row-vote'] = [
+      invitee('alan@example.org', 'invited'),
+      participant('ada@example.org', 'Ada Lovelace'),
+      participant('grace@example.org'),
+    ];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+  });
+
+  it('shows the participants and keeps the add action when nobody is on the list', () => {
+    query.invitees['row-vote'] = [
+      participant('ada@example.org', 'Ada Lovelace'),
+    ];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(within(peopleTab('Voters')).getByText('1 person')).toBeTruthy();
+    expect(screen.queryByText('No one added yet')).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
+  });
+
+  it('does not offer a participant in the picker', async () => {
+    query.invitees['row-vote'] = [
+      invitee('alan@example.org', 'invited'),
+      participant('ada@example.org', 'Ada Lovelace'),
+    ];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    await userEvent.type(personPicker(), 'ada@example.org');
+
+    expect(await screen.findByText('No results')).toBeTruthy();
+    expect(
+      screen.queryByRole('option', { name: 'Invite ada@example.org' }),
+    ).toBeNull();
+    expect(query.writes).toEqual([]);
+  });
+
+  it('keeps a participant listed when an invitee is removed', async () => {
+    query.invitees['row-vote'] = [
+      invitee('alan@example.org', 'invited'),
+      participant('ada@example.org', 'Ada Lovelace'),
+    ];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions for alan@example.org' }),
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+    await settleWrites();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
+    expect(screen.queryByText('No one added yet')).toBeNull();
+  });
+
+  it('reads the next page when the end of the list is in view, and counts everyone before it has', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+    openPeople('Voters');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    scrollToListEnd();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('stops asking for a page that failed until the admin asks again', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.nextPageFailed = true;
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    scrollToListEnd();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'The next people did not load.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('removes someone from a loaded page and counts one fewer', async () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    scrollToListEnd();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions for grace@example.org' }),
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+    await settleWrites();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('list').textContent).not.toContain('grace');
+    expect(within(peopleTab('Voters')).getByText('2 people')).toBeTruthy();
   });
 
   it('keeps the page and drops the count when the list does not load', () => {
@@ -3958,7 +4217,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    expect(query.countReads).toEqual([]);
+    // The counts of the other phase are read for the dialog, not before.
+    expect(query.countReads).not.toContain('row-review');
     fireEvent.click(
       screen.getByRole('button', { name: 'Copy from another phase' }),
     );
@@ -4049,6 +4309,45 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getByText('No one added yet')).toBeTruthy();
     expect(source().getAttribute('aria-disabled')).not.toBe('true');
     expect(document.activeElement).toBe(source());
+  });
+
+  it('counts only the invite list of a phase to copy from, not its participants', () => {
+    query.invitees['row-review'] = [
+      invitee('alan@example.org', 'invited'),
+      participant('ada@example.org', 'Ada Lovelace'),
+      participant('grace@example.org'),
+    ];
+    query.phases = [inviteOnlyReview, inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy from another phase' }),
+    );
+    const source = within(screen.getByRole('dialog')).getByRole('button', {
+      name: /Review/,
+    });
+
+    expect(within(source).getByText('1 person')).toBeTruthy();
+  });
+
+  it('offers nothing to copy from a phase that has participants and nobody on its list', () => {
+    query.invitees['row-review'] = [
+      participant('ada@example.org', 'Ada Lovelace'),
+    ];
+    query.phases = [inviteOnlyReview, inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy from another phase' }),
+    );
+    const source = within(screen.getByRole('dialog')).getByRole('button', {
+      name: /Review/,
+    });
+
+    expect(within(source).getByText('0 people')).toBeTruthy();
+    expect(source.hasAttribute('disabled')).toBe(true);
   });
 
   it('offers no copy from a phase that is not invite only', () => {

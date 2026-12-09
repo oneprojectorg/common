@@ -61,9 +61,15 @@ describe.concurrent('removePhaseInvitee', () => {
     task,
     onTestFinished,
   }) => {
-    const { phase, adminCaller, decisionProfileId, createMemberEmail } =
-      await setupInviteePhase(task, onTestFinished);
-    const onPhaseEmail = await createMemberEmail();
+    const {
+      phase,
+      adminCaller,
+      decisionProfileId,
+      createAccount,
+      createMemberEmail,
+      listInvited,
+    } = await setupInviteePhase(task, onTestFinished);
+    const { email: onPhaseEmail } = await createAccount();
     await adminCaller.decision.addPhaseInvitee({
       phaseId: phase.id,
       email: onPhaseEmail,
@@ -78,10 +84,9 @@ describe.concurrent('removePhaseInvitee', () => {
       }),
     ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
 
-    const { items } = await adminCaller.decision.listPhaseInvitees({
-      phaseId: phase.id,
-    });
-    expect(items.map((invitee) => invitee.email)).toEqual([onPhaseEmail]);
+    expect((await listInvited(phase.id)).map(({ email }) => email)).toEqual([
+      onPhaseEmail,
+    ]);
     expect(
       await db.query.profileUsers.findMany({
         where: { profileId: decisionProfileId, email: offPhaseEmail },

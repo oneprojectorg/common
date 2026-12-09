@@ -2357,6 +2357,8 @@
       "resendInviteError": "Casuumaadda lama dirin. Isku day mar kale.",
       "inviteeRemovedStatus": "<bdi>{name}</bdi> waa laga saaray liiska.",
       "inviteesLoadError": "Liiskan ma soo degin. Dib u soo rar bogga si aad mar kale isugu daydo.",
+      "inviteesLoadingMore": "Waxaa la soo rarayaa dad dheeraad ah…",
+      "inviteesLoadMoreError": "Dadka xiga lama soo rari karin.",
       "inviteeStatus": {
         "invited": "La casuumay",
         "added": "La daray",

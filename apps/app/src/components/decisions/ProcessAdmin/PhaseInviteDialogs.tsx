@@ -231,7 +231,7 @@ function CopySourceListSuspense({
   return (
     <ul className="flex flex-col gap-2">
       {sources.map((source, index) => {
-        const count = counts[index] ?? 0;
+        const count = counts[index]?.inviteeCount ?? 0;
         return (
           <li key={source.id}>
             <Button
