@@ -65,7 +65,7 @@ type DecisionInstance = z.infer<
 >['processInstance'];
 
 function withoutAdminOnlyFields(instance: DecisionInstance): DecisionInstance {
-  const { owner, steward, process, instanceData } = instance;
+  const { owner, steward, instanceData } = instance;
   const hideBudget = instanceData.config?.hideBudget === true;
 
   return {
@@ -77,13 +77,6 @@ function withoutAdminOnlyFields(instance: DecisionInstance): DecisionInstance {
       instanceData: {
         ...instanceData,
         phases: instanceData.phases?.map(withoutBudget),
-      },
-      process: process && {
-        ...process,
-        processSchema: {
-          ...process.processSchema,
-          phases: process.processSchema.phases.map(withoutBudget),
-        },
       },
     }),
   };
