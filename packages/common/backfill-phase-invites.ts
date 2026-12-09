@@ -12,6 +12,15 @@ const dryRun = argv.includes('--dry-run');
 const instanceIds = argv
   .filter((arg) => arg.startsWith('--instance='))
   .map((arg) => arg.slice('--instance='.length));
+const unknownArgs = argv.filter(
+  (arg) => arg !== '--dry-run' && !/^--instance=.+$/.test(arg),
+);
+if (unknownArgs.length > 0) {
+  process.stderr.write(
+    `Unknown arguments: ${unknownArgs.join(' ')}\nUsage: backfill-phase-invites [--dry-run] [--instance=<id> ...]\n`,
+  );
+  process.exit(1);
+}
 const mode = dryRun ? 'dry run' : 'write';
 
 const say = (line: string) => process.stdout.write(`${line}\n`);

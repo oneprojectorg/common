@@ -46,7 +46,8 @@ const isProcessAdmin = ({ access }: PhaseInviteBackfillMember): boolean =>
 /**
  * The phase invites that give each member of a decision what their roles give
  * them: each phase whose actions they hold, with those actions. A member who
- * holds none of them and is on no phase may still view the results phase.
+ * holds none of them, is on no phase and could read the decision may still
+ * view the results phase.
  * Admins and the phases a member is already on are left alone.
  */
 export const getPhaseInviteBackfill = ({
@@ -97,7 +98,10 @@ export const getPhaseInviteBackfill = ({
     if (matched.length > 0 || !resultsPhase) {
       continue;
     }
-    if (member.phaseProfileIds.size > 0) {
+    if (
+      member.phaseProfileIds.size > 0 ||
+      ((member.access.decisions ?? 0) & permission.READ) === 0
+    ) {
       backfill.skipped += 1;
       continue;
     }

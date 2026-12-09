@@ -103,6 +103,17 @@ describe('getPhaseInviteBackfill', () => {
     ]);
   });
 
+  it('gives no view-only invite to a member who could not read the decision', () => {
+    const backfill = getPhaseInviteBackfill({
+      members: [member(0, { access: {} })],
+      phases,
+    });
+
+    expect(backfill.invites).toEqual([]);
+    expect(backfill.viewOnlyInvites).toEqual([]);
+    expect(backfill.skipped).toBe(1);
+  });
+
   it('skips admins through the profile or the decisions zone', () => {
     const backfill = getPhaseInviteBackfill({
       members: [
