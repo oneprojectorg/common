@@ -2463,8 +2463,12 @@ describe('ProcessAdminOverview', () => {
       seed({ status: ProcessStatus.DRAFT, access: participant });
       renderOverview();
 
-      expect(screen.queryByRole('button', { name: 'Launch process' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Launch process' }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Manage admins' }),
+      ).toBeNull();
       expect(screen.queryByRole('link', { name: 'Save and exit' })).toBeNull();
     });
 
@@ -2472,7 +2476,9 @@ describe('ProcessAdminOverview', () => {
       seed({ access: participant });
       renderOverview();
 
-      expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Toggle sidebar' }),
+      ).toBeTruthy();
       expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy();
       expect(screen.getByTestId('sidebar-nav')).toBeTruthy();
       expect(screen.getByTestId('account-menu')).toBeTruthy();
