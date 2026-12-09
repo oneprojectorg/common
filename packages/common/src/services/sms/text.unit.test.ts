@@ -1,5 +1,10 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+import {
+  smsLineArbitrary,
+  smsTextArbitrary,
+} from '../../../testing/arbitraries';
 import {
   SMS_MAX_BODY_LENGTH,
   clipSmsText,
@@ -174,3 +179,145 @@ describe('splitSmsBody with one line longer than a text', () => {
     }
   });
 });
+
+// ES2022 has no String.prototype.isWellFormed.
+const LONE_SURROGATE =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+const ELLIPSIS = '...';
+
+describe('clipSmsText properties', () => {
+  it('never returns more units than the limit', () => {
+    fc.assert(
+      fc.property(
+        smsTextArbitrary,
+        fc.integer({ min: ELLIPSIS.length, max: 100 }),
+        (text, max) => {
+          expect(clipSmsText(text, max).length).toBeLessThanOrEqual(max);
+        },
+      ),
+    );
+  });
+
+  it('returns text within the limit unchanged', () => {
+    fc.assert(
+      fc.property(
+        smsTextArbitrary,
+        fc.integer({ min: 0, max: 100 }),
+        (text, extra) => {
+          expect(clipSmsText(text, text.length + extra)).toBe(text);
+        },
+      ),
+    );
+  });
+
+  it('cuts longer text to a prefix plus an ellipsis, never half a character', () => {
+    fc.assert(
+      fc.property(
+        // Four graphemes are at least four units, one past the ellipsis.
+        fc
+          .string({ unit: 'grapheme', minLength: 4, maxLength: 80 })
+          .chain((text) =>
+            fc.record({
+              text: fc.constant(text),
+              max: fc.integer({ min: ELLIPSIS.length, max: text.length - 1 }),
+            }),
+          ),
+        ({ text, max }) => {
+          const clipped = clipSmsText(text, max);
+
+          expect(clipped.endsWith(ELLIPSIS)).toBe(true);
+          expect(text.startsWith(clipped.slice(0, -ELLIPSIS.length))).toBe(
+            true,
+          );
+          expect(clipped).not.toMatch(LONE_SURROGATE);
+        },
+      ),
+    );
+  });
+});
+
+describe('splitSmsBody properties', () => {
+  const labelArbitrary = fc.option(
+    fc.string({ unit: 'grapheme-ascii', minLength: 1, maxLength: 20 }),
+    { nil: undefined },
+  );
+
+  const splitInputArbitrary = fc.record({
+    heading: labelArbitrary,
+    footer: labelArbitrary,
+    lines: fc.array(smsLineArbitrary, { maxLength: 15 }),
+    max: fc.integer({ min: 60, max: 300 }),
+  });
+
+  it('never returns a body over the limit or with half a character', () => {
+    fc.assert(
+      fc.property(splitInputArbitrary, (input) => {
+        for (const body of splitSmsBody(input)) {
+          expect(body.length).toBeLessThanOrEqual(input.max);
+          expect(body).not.toMatch(LONE_SURROGATE);
+        }
+      }),
+    );
+  });
+
+  it('keeps every character of every line, in order', () => {
+    fc.assert(
+      fc.property(splitInputArbitrary, (input) => {
+        const bodies = splitSmsBody(input);
+
+        const content = bodies.flatMap((body, index) =>
+          contentLines({ body, index, total: bodies.length, ...input }),
+        );
+        expect(withoutWhitespace(content)).toBe(withoutWhitespace(input.lines));
+      }),
+    );
+  });
+
+  it('opens with the heading, closes with the footer and numbers every body of a split', () => {
+    fc.assert(
+      fc.property(splitInputArbitrary, (input) => {
+        const bodies = splitSmsBody(input);
+        const total = bodies.length;
+
+        expect(total).toBeGreaterThan(0);
+        if (input.heading) {
+          expect(bodies[0]?.startsWith(input.heading)).toBe(true);
+        }
+        if (input.footer) {
+          expect(bodies.at(-1)?.endsWith(input.footer)).toBe(true);
+        }
+        bodies.forEach((body, index) => {
+          const [firstLine = ''] = body.split('\n');
+          if (total > 1) {
+            expect(firstLine.endsWith(`(${index + 1}/${total})`)).toBe(true);
+          } else {
+            expect(firstLine).not.toMatch(/\(\d+\/\d+\)$/);
+          }
+        });
+      }),
+    );
+  });
+});
+
+const contentLines = ({
+  body,
+  index,
+  total,
+  heading,
+  footer,
+}: {
+  body: string;
+  index: number;
+  total: number;
+  heading?: string;
+  footer?: string;
+}): string[] => {
+  const lines = body.split('\n');
+  const hasHead = (index === 0 && Boolean(heading)) || total > 1;
+  const hasFoot = index === total - 1 && Boolean(footer);
+  return lines.slice(hasHead ? 1 : 0, hasFoot ? -1 : undefined);
+};
+
+const withoutWhitespace = (lines: readonly string[]) =>
+  lines.join('').replace(/\s/g, '');
