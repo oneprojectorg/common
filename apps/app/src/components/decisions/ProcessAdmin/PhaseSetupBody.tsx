@@ -28,11 +28,14 @@ import { PhaseFormEditor } from './PhaseFormEditor';
 import type { ReviewsConfig } from './PhaseOptionsCard';
 import { PhaseRubricEditor } from './PhaseRubricEditor';
 import { PhaseRubricPreview } from './PhaseRubricPreview';
+import { PhaseVotingSetup, type VoterBudgetSource } from './PhaseVotingSetup';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
   processInstanceId,
   kind,
+  budgetSource,
+  isCurrentPhase,
   rules,
   savedRules,
   form,
@@ -47,6 +50,8 @@ export function PhaseSetupBody({
 }: {
   processInstanceId: string;
   kind: AdminPhaseKind;
+  budgetSource: VoterBudgetSource;
+  isCurrentPhase: boolean;
   rules: PhaseRules;
   savedRules: PhaseRules;
   form: ProposalTemplateSchema | undefined;
@@ -90,6 +95,8 @@ export function PhaseSetupBody({
           processInstanceId={processInstanceId}
           kind={kind}
           titleId={titleId}
+          budgetSource={budgetSource}
+          isCurrentPhase={isCurrentPhase}
           rules={rules}
           savedRules={savedRules}
           form={form}
@@ -110,6 +117,8 @@ function PhaseSetupContent({
   processInstanceId,
   kind,
   titleId,
+  budgetSource,
+  isCurrentPhase,
   rules,
   savedRules,
   form,
@@ -124,6 +133,8 @@ function PhaseSetupContent({
   processInstanceId: string;
   kind: AdminPhaseKind;
   titleId: string;
+  budgetSource: VoterBudgetSource;
+  isCurrentPhase: boolean;
   rules: PhaseRules;
   savedRules: PhaseRules;
   form: ProposalTemplateSchema | undefined;
@@ -147,7 +158,17 @@ function PhaseSetupContent({
         />
       );
     case 'Vote':
-      return <PhaseVotingSetup />;
+      return (
+        <PhaseVotingSetup
+          labelledBy={titleId}
+          budgetSource={budgetSource}
+          rules={rules}
+          savedRules={savedRules}
+          isUnderWay={isCurrentPhase}
+          disabled={disabled}
+          onRulesChange={onRulesChange}
+        />
+      );
     case 'Review':
       return (
         <PhaseRubricEditor
@@ -170,10 +191,6 @@ function PhaseSetupContent({
     case 'Develop':
       return <SetupComingLater />;
   }
-}
-
-function PhaseVotingSetup() {
-  return <SetupComingLater />;
 }
 
 function SetupComingLater() {
