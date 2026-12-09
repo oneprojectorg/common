@@ -39,6 +39,7 @@ const STAMPS = [
 async function seedNotifications(
   task: { id: string },
   onFinished: (fn: () => void | Promise<void>) => void,
+  stamps: ReadonlyArray<string> = STAMPS,
 ) {
   const testData = new TestDecisionsDataManager(task.id, onFinished);
   const setup = await testData.createDecisionSetup({
@@ -53,7 +54,7 @@ async function seedNotifications(
 
   const notificationIds: string[] = [];
 
-  for (const [index, stamp] of STAMPS.entries()) {
+  for (const [index, stamp] of stamps.entries()) {
     const post = await createPost({
       content: `Comment number ${index + 1}`,
       attachmentIds: [],
@@ -128,6 +129,34 @@ describe('notifications.list', () => {
     });
     expect(page2.items.map(({ id }) => id)).toEqual([notificationIds[0]]);
     expect(page2.next).toBeNull();
+  });
+
+  it('keeps microsecond precision in the cursor', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, notificationIds } = await seedNotifications(
+      task,
+      onTestFinished,
+      [
+        '2026-01-01T10:00:00.123100Z',
+        '2026-01-01T10:00:00.123456Z',
+        '2026-01-01T12:00:00.000000Z',
+      ],
+    );
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const page1 = await caller.notifications.list({ limit: 2 });
+    const page2 = await caller.notifications.list({
+      limit: 2,
+      cursor: page1.next,
+    });
+
+    expect(page1.items.map(({ id }) => id)).toEqual([
+      notificationIds[2],
+      notificationIds[1],
+    ]);
+    expect(page2.items.map(({ id }) => id)).toEqual([notificationIds[0]]);
   });
 });
 

@@ -11,7 +11,7 @@ import {
   PAGE_LIMIT,
   decodeCursor,
   encodeCursor,
-  getGenericCursorCondition,
+  getCursorCondition,
 } from '../../utils';
 
 export interface ListNotificationsInput {
@@ -22,6 +22,8 @@ export interface ListNotificationsInput {
 
 export type NotificationListItem = Notification & { activity: Activity };
 
+type NotificationCursor = { value: string; id: string };
+
 export const listNotifications = async ({
   authUserId,
   limit = PAGE_LIMIT.md,
@@ -30,7 +32,9 @@ export const listNotifications = async ({
   items: NotificationListItem[];
   next: string | null;
 }> => {
-  const decodedCursor = cursor ? decodeCursor(cursor) : undefined;
+  const decodedCursor = cursor
+    ? decodeCursor<NotificationCursor>(cursor)
+    : undefined;
 
   const rows = await db
     .select({ notification: notifications, activity: activities })
@@ -39,12 +43,12 @@ export const listNotifications = async ({
     .where(
       and(
         eq(notifications.authUserId, authUserId),
-        decodedCursor
-          ? getGenericCursorCondition({
-              columns: { id: notifications.id, date: notifications.createdAt },
-              cursor: decodedCursor,
-            })
-          : undefined,
+        getCursorCondition({
+          column: notifications.createdAt,
+          tieBreakerColumn: notifications.id,
+          cursor: decodedCursor,
+          direction: 'desc',
+        }),
       ),
     )
     .orderBy(desc(notifications.createdAt), desc(notifications.id))
@@ -54,8 +58,8 @@ export const listNotifications = async ({
   const last = page[page.length - 1];
   const next =
     rows.length > limit && last && last.notification.createdAt != null
-      ? encodeCursor({
-          date: new Date(last.notification.createdAt),
+      ? encodeCursor<NotificationCursor>({
+          value: last.notification.createdAt,
           id: last.notification.id,
         })
       : null;
