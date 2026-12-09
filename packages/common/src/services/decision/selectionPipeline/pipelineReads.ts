@@ -48,6 +48,23 @@ export function getAllBlocks(blocks: Block[]): Block[] {
 }
 
 /**
+ * The one block of the pipeline that matches, when it is at the top level.
+ * Null when several match, or when the match is inside a branch: that block
+ * runs for some selections only.
+ */
+export function getOnlyTopLevelBlock<Match extends Block>(
+  blocks: Block[],
+  matches: (block: Block) => block is Match,
+): Match | null {
+  const matching = getAllBlocks(blocks).filter(matches);
+  const [block] = matching;
+
+  return matching.length === 1 && block && blocks.includes(block)
+    ? block
+    : null;
+}
+
+/**
  * True when every name is a phase setting or a pipeline default that no
  * compute block replaces, so its value is known before the pipeline runs.
  */

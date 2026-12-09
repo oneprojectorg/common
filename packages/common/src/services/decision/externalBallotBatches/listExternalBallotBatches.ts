@@ -7,7 +7,6 @@ import { ValidationError } from '../../../utils/error';
 import type { Paginated } from '../../../utils/pagination';
 import { assertExternalBallotBatchAccess } from './externalBallotBatchAuth';
 import type { ExternalBallotBatchSummary } from './schemas';
-import { toExternalBallotBatchSummary } from './utils';
 
 // Ballot numbers only grow, and one is unique in a decision, so the first
 // number of a batch orders the batches newest first with no tie.
@@ -59,7 +58,7 @@ export const listExternalBallotBatches = async ({
   const last = page[page.length - 1];
 
   return {
-    items: page.map(toExternalBallotBatchSummary),
+    items: page,
     next:
       rows.length > limit && last
         ? encodeCursor<z.infer<typeof cursorSchema>>({

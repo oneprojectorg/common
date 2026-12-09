@@ -1,6 +1,8 @@
 import { countBallotProposals } from '../countBallotProposals';
 import { countBallotProposalsByCategory } from '../countBallotProposalsByCategory';
+import type { PhaseScopedInstance } from '../getProposalsForPhase';
 import { resolvePhases } from '../instancePhases';
+import type { PhaseInstanceData } from '../schemas/instanceData';
 import { getInstanceCurrentPhase } from '../utils/instance';
 import { MAX_EXTERNAL_BALLOTS_PER_BATCH } from './constants';
 import {
@@ -8,6 +10,7 @@ import {
   getExternalBallotRules,
 } from './externalBallot';
 import { assertExternalBallotBatchAccess } from './externalBallotBatchAuth';
+import { getExternalBallotLogoUrl } from './getExternalBallotLogoUrl';
 import { getNextExternalBallotNumber } from './getNextExternalBallotNumber';
 import type { ExternalBallotOptions } from './schemas';
 
@@ -24,33 +27,54 @@ export const getExternalBallotOptions = async ({
     processInstanceId,
   });
   const instance = await resolvePhases({ instance: decision.instance });
-  const phase = getInstanceCurrentPhase(instance);
 
-  const [rules, scope, proposalCount, nextBallotNumber] = await Promise.all([
-    getExternalBallotRules({ instance }),
-    phase
-      ? getBallotCategoryScope({ profileId: decision.profileId, phase })
-      : { categories: [], isCategoryRequired: false },
-    countBallotProposals({ instance }),
-    getNextExternalBallotNumber({ processInstanceId }),
-  ]);
-  const proposalCounts = await countBallotProposalsByCategory({
-    instance,
-    taxonomyTermIds: scope.categories.map((category) => category.id),
-  });
-  const categories = scope.categories.map((category) => ({
-    ...category,
-    proposalCount: proposalCounts.get(category.id) ?? 0,
-  }));
+  const [rules, scope, proposalCount, nextBallotNumber, logoUrl] =
+    await Promise.all([
+      getExternalBallotRules({ instance }),
+      getCategoryScope({
+        instance,
+        phase: getInstanceCurrentPhase(instance),
+        profileId: decision.profileId,
+      }),
+      countBallotProposals({ instance }),
+      getNextExternalBallotNumber({ processInstanceId }),
+      getExternalBallotLogoUrl(decision.instance.ownerProfileId),
+    ]);
 
   return {
-    blocker:
-      rules.blocker ?? (proposalCount === 0 ? ('no_proposals' as const) : null),
-    categories,
-    isCategoryRequired: scope.isCategoryRequired,
+    blocker: rules.blocker ?? (proposalCount === 0 ? 'no_proposals' : null),
+    ...scope,
     nextBallotNumber,
     maxBallotCount: MAX_EXTERNAL_BALLOTS_PER_BATCH,
-    logoUrl: decision.logoUrl,
+    logoUrl,
     decisionUrl: decision.decisionUrl,
   };
 };
+
+/** The categories of the phase, each with the proposals on its ballot. */
+async function getCategoryScope({
+  instance,
+  phase,
+  profileId,
+}: {
+  instance: PhaseScopedInstance;
+  phase: PhaseInstanceData | null;
+  profileId: string;
+}): Promise<Pick<ExternalBallotOptions, 'categories' | 'isCategoryRequired'>> {
+  const { categories, isCategoryRequired } = await getBallotCategoryScope({
+    profileId,
+    phase,
+  });
+  const proposalCounts = await countBallotProposalsByCategory({
+    instance,
+    taxonomyTermIds: categories.map((category) => category.id),
+  });
+
+  return {
+    isCategoryRequired,
+    categories: categories.map((category) => ({
+      ...category,
+      proposalCount: proposalCounts.get(category.id) ?? 0,
+    })),
+  };
+}

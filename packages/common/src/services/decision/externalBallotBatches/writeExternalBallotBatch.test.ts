@@ -10,9 +10,9 @@ import { describe, expect, it } from 'vitest';
 import { getIndividualProfileId } from '../../access';
 import { resolvePhases } from '../instancePhases';
 import { parseProposalData } from '../proposalDataSchema';
-import { writeExternalBallotBatch } from './createExternalBallotBatch';
 import { getExternalBallot } from './externalBallot';
 import { assertExternalBallotBatchAccess } from './externalBallotBatchAuth';
+import { writeExternalBallotBatch } from './writeExternalBallotBatch';
 
 const ballotSchema = {
   ...schemaWithRankedBudgetPipeline,
@@ -80,7 +80,6 @@ describe('writeExternalBallotBatch', () => {
     const ballot = await getExternalBallot({
       instance: await resolvePhases({ instance: decision.instance }),
       profileId: decision.profileId,
-      decisionName: decision.decisionName,
     });
     const batch = {
       processInstanceId: instanceId,

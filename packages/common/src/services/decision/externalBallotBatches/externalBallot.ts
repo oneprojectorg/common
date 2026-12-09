@@ -13,7 +13,7 @@ import {
   taxonomyTerms,
 } from '@op/db/schema';
 
-import { ValidationError } from '../../../utils/error';
+import { NotFoundError, ValidationError } from '../../../utils/error';
 import {
   type BallotInstance,
   formatBallotAmount,
@@ -42,16 +42,26 @@ export type ExternalBallotInstance = BallotInstance & {
   status: string | null;
 };
 
-export type ExternalBallotRules =
+type ExternalBallotRules =
   | { blocker: ExternalBallotBlocker }
-  | { blocker: null; phase: PhaseInstanceData };
+  | {
+      blocker: null;
+      phase: PhaseInstanceData;
+      /**
+       * Names the selection the phase's ballot is drawn from: the latest
+       * transition into the phase, when it was confirmed, and how many
+       * proposals it attached. Two equal marks mean that no writer changed
+       * the selection in between.
+       */
+      selectionMark: string;
+    };
 
-export interface BallotCategoryTerm {
+interface BallotCategoryTerm {
   id: string;
   name: string;
 }
 
-export interface BallotCategoryScope {
+interface BallotCategoryScope {
   /** Empty when the phase has one ballot for the whole decision. */
   categories: BallotCategoryTerm[];
   isCategoryRequired: boolean;
@@ -93,7 +103,17 @@ export async function getExternalBallotRules({
     return { blocker: 'selection_unconfirmed' };
   }
 
-  return { blocker: null, phase };
+  return {
+    blocker: null,
+    phase,
+    selectionMark: inbound
+      ? [
+          inbound.transitionId,
+          inbound.confirmedAt?.toISOString() ?? 'unconfirmed',
+          inbound.outcomes.size,
+        ].join(':')
+      : 'no-transition',
+  };
 }
 
 /**
@@ -106,9 +126,9 @@ export async function getBallotCategoryScope({
   phase,
 }: {
   profileId: string;
-  phase: PhaseInstanceData;
+  phase: PhaseInstanceData | null;
 }): Promise<BallotCategoryScope> {
-  const enrolment = getVoterEnrolment(phase);
+  const enrolment = phase && getVoterEnrolment(phase);
 
   if (!enrolment) {
     return { categories: [], isCategoryRequired: false };
@@ -145,19 +165,17 @@ export async function getBallotCategoryScope({
 export async function getExternalBallot({
   instance,
   profileId,
-  decisionName,
   taxonomyTermId,
 }: {
   instance: ExternalBallotInstance;
   profileId: string;
-  decisionName: string;
   taxonomyTermId?: string;
 }): Promise<{
   phaseId: string;
   /** {@link getBallotRulesMark} of the phase the ballot was built from. */
   rulesMark: string;
   snapshot: ExternalBallotBatchSnapshot;
-  /** {@link getBallotSelectionMark} as it was before the proposals were read. */
+  /** The selection mark of the rules, as it was before the proposals were read. */
   selectionMark: string;
 }> {
   const rules = await getExternalBallotRules({ instance });
@@ -166,16 +184,19 @@ export async function getExternalBallot({
     throw new ExternalBallotUnavailableError(rules.blocker);
   }
 
-  const { phase } = rules;
-  const selectionMark = await getBallotSelectionMark({
-    instanceId: instance.id,
-    phaseId: phase.phaseId,
-  });
-  const category = await assertBallotCategory({
-    profileId,
-    phase,
-    taxonomyTermId,
-  });
+  const { phase, selectionMark } = rules;
+  const [category, decision] = await Promise.all([
+    assertBallotCategory({ profileId, phase, taxonomyTermId }),
+    defaultDb.query.profiles.findFirst({
+      where: { id: profileId },
+      columns: { name: true },
+    }),
+  ]);
+
+  if (!decision) {
+    throw new NotFoundError('Decision profile', profileId);
+  }
+
   const proposals = await listEveryBallotProposal({ instance, taxonomyTermId });
 
   if (proposals.length === 0) {
@@ -201,7 +222,7 @@ export async function getExternalBallot({
     rulesMark: getBallotRulesMark(phase),
     selectionMark,
     snapshot: {
-      decisionName,
+      decisionName: decision.name,
       categoryName: category?.name ?? null,
       isRanked,
       rankCount,
@@ -215,7 +236,7 @@ export async function getExternalBallot({
       budget:
         budgetAmount === null
           ? null
-          : await formatBallotAmount({ instance, amount: budgetAmount }),
+          : await formatBallotAmount({ instance, phase, amount: budgetAmount }),
       proposals: proposals.map(({ id, code, title, cost }) => ({
         id,
         shortCode: code,
@@ -237,36 +258,6 @@ export function getBallotRulesMark(phase: PhaseInstanceData): string {
     phase.selectionPipeline ?? null,
     phase.settings ?? null,
   ]);
-}
-
-/**
- * Names the selection a phase's ballot is drawn from: the latest transition
- * into the phase, when it was confirmed, and how many proposals it attached.
- * Two equal marks mean that no writer changed the selection in between.
- */
-export async function getBallotSelectionMark({
-  instanceId,
-  phaseId,
-  db = defaultDb,
-}: {
-  instanceId: string;
-  phaseId: string;
-  db?: DbClient;
-}): Promise<string> {
-  const inbound = await db.query.stateTransitionHistory.findFirst({
-    where: { processInstanceId: instanceId, toStateId: phaseId },
-    orderBy: { transitionedAt: 'desc' },
-    columns: { id: true, selectionConfirmedAt: true },
-    with: { transitionProposals: { columns: { proposalId: true } } },
-  });
-
-  return inbound
-    ? [
-        inbound.id,
-        inbound.selectionConfirmedAt?.toISOString() ?? 'unconfirmed',
-        inbound.transitionProposals.length,
-      ].join(':')
-    : 'no-transition';
 }
 
 async function assertBallotCategory({

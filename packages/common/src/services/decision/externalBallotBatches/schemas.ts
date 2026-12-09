@@ -21,14 +21,13 @@ export const EXTERNAL_BALLOT_BLOCKERS = [
 
 export type ExternalBallotBlocker = (typeof EXTERNAL_BALLOT_BLOCKERS)[number];
 
-const externalBallotScopeSchema = z.object({
-  processInstanceId: z.uuid(),
-  /** The category the ballot is for. Absent: the ballot of the whole decision. */
-  taxonomyTermId: z.uuid().optional(),
-});
-
 export const getExternalBallotOptionsInputSchema = z.object({
   processInstanceId: z.uuid(),
+});
+
+const externalBallotScopeSchema = getExternalBallotOptionsInputSchema.extend({
+  /** The category the ballot is for. Absent: the ballot of the whole decision. */
+  taxonomyTermId: z.uuid().optional(),
 });
 
 export const getExternalBallotPreviewInputSchema = externalBallotScopeSchema;
@@ -39,9 +38,8 @@ export const createExternalBallotBatchInputSchema =
     count: z.int().min(1).max(MAX_EXTERNAL_BALLOTS_PER_BATCH),
   });
 
-export const listExternalBallotBatchesInputSchema = z
-  .object({ processInstanceId: z.uuid() })
-  .extend(paginationInput('md').shape);
+export const listExternalBallotBatchesInputSchema =
+  getExternalBallotOptionsInputSchema.extend(paginationInput('md').shape);
 
 export type CreateExternalBallotBatchInput = z.infer<
   typeof createExternalBallotBatchInputSchema
@@ -97,5 +95,3 @@ export const createdExternalBallotBatchSchema = z.object({
 export type CreatedExternalBallotBatch = z.infer<
   typeof createdExternalBallotBatchSchema
 >;
-
-export type BallotCategory = ExternalBallotOptions['categories'][number];

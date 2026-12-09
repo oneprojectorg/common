@@ -2,8 +2,8 @@ import { getBudgetAmount } from './blockExecutors/BudgetBlock';
 import { getPipelineVariables } from './pipelineEngine';
 import {
   areVariablesStatic,
-  getAllBlocks,
   getExpressionReads,
+  getOnlyTopLevelBlock,
 } from './pipelineReads';
 import type { Block, BudgetBlock, SelectionPipeline } from './types';
 
@@ -26,11 +26,9 @@ export function getSelectionBudget({
     return null;
   }
 
-  const budgetBlocks = getAllBlocks(pipeline.blocks).filter(isBudgetBlock);
-  const [block] = budgetBlocks;
+  const block = getOnlyTopLevelBlock(pipeline.blocks, isBudgetBlock);
 
-  // A budget block inside a branch runs for some selections only.
-  if (budgetBlocks.length !== 1 || !block || !pipeline.blocks.includes(block)) {
+  if (!block) {
     return null;
   }
 

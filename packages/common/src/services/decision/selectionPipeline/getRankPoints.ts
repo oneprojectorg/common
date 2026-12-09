@@ -3,8 +3,8 @@ import { getPipelineVariables } from './pipelineEngine';
 import {
   type ExpressionReads,
   areVariablesStatic,
-  getAllBlocks,
   getExpressionReads,
+  getOnlyTopLevelBlock,
   mergeReads,
 } from './pipelineReads';
 import { summarizeVotes } from './summarizeVotes';
@@ -38,9 +38,10 @@ export function getRankPoints({
     return null;
   }
 
-  const block = getOnlyRankPointsBlock(pipeline.blocks);
+  const block = getOnlyTopLevelBlock(pipeline.blocks, writesRankPoints);
 
-  if (!block) {
+  // A transform that writes the points gives no formula to read them from.
+  if (block?.type !== 'score') {
     return null;
   }
 
@@ -95,19 +96,9 @@ export function getRankPoints({
   return isSumOfVotes ? points : null;
 }
 
-function getOnlyRankPointsBlock(blocks: Block[]): ScoreBlock | null {
-  const writers = getAllBlocks(blocks).filter(writesRankPoints);
-  const [writer] = writers;
-
-  // A writer inside a branch runs for some selections only.
-  return writers.length === 1 &&
-    writer?.type === 'score' &&
-    blocks.includes(writer)
-    ? writer
-    : null;
-}
-
-function writesRankPoints(block: Block): boolean {
+function writesRankPoints(
+  block: Block,
+): block is Extract<Block, { type: 'score' | 'transform' }> {
   if (block.type === 'score') {
     return block.scoreField === RANK_POINTS_SCORE_FIELD;
   }
@@ -124,16 +115,11 @@ function getFormulaReads(block: ScoreBlock): ExpressionReads {
   }
 
   return mergeReads(
-    block.formula.flatMap(({ field, expression }) => [
-      ...(field === undefined
-        ? []
-        : [
-            typeof field === 'string'
-              ? { fields: [field], variables: [] }
-              : getExpressionReads(field),
-          ]),
-      ...(expression ? [getExpressionReads(expression)] : []),
-    ]),
+    block.formula.flatMap(({ field, expression }) =>
+      [typeof field === 'string' ? { field } : field, expression]
+        .filter((read) => read !== undefined)
+        .map(getExpressionReads),
+    ),
   );
 }
 
