@@ -14,13 +14,15 @@ import { Link } from '@/lib/i18n/routing';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
-import { DecisionHero } from '../DecisionHero';
+import { DecisionHero, DecisionHeroTitle } from '../DecisionHero';
 import { DecisionHeroBanner } from '../DecisionHeroBanner';
 import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
 import type { ProcessAdminStatus } from './processAdminStatus';
 
-const ProcessAdminBanner = dynamic(() =>
-  import('./ProcessAdminBanner').then((module) => module.ProcessAdminBanner),
+const ProcessAdminBanner = dynamic(
+  () =>
+    import('./ProcessAdminBanner').then((module) => module.ProcessAdminBanner),
+  { loading: () => null },
 );
 const ProcessAdminTitle = dynamic(() =>
   import('./ProcessAdminTitle').then((module) => module.ProcessAdminTitle),
@@ -135,12 +137,18 @@ export function ProcessAdminHero({
           title={name}
           titleSlot={
             canEditDraft ? (
-              <ProcessAdminTitle
-                slug={slug}
-                instanceId={instance.id}
-                name={name}
-                hasImage={hasImage}
-              />
+              <Suspense
+                fallback={
+                  <DecisionHeroTitle title={name} hasImage={hasImage} />
+                }
+              >
+                <ProcessAdminTitle
+                  slug={slug}
+                  instanceId={instance.id}
+                  name={name}
+                  hasImage={hasImage}
+                />
+              </Suspense>
             ) : undefined
           }
           hasImage={hasImage}

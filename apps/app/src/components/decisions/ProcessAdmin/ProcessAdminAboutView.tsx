@@ -11,8 +11,10 @@ import { useTranslations } from '@/lib/i18n';
 import { OverviewAbout } from '../DecisionOverview';
 import { AdminEmptyState } from './AdminEmptyState';
 
-const AboutBodyViewer = dynamic(() =>
-  import('./ProcessAdminAboutBody').then((module) => module.AboutBodyViewer),
+const AboutBodyViewer = dynamic(
+  () =>
+    import('./ProcessAdminAboutBody').then((module) => module.AboutBodyViewer),
+  { loading: () => null },
 );
 
 /** The stored body, TipTap JSON or legacy HTML. */

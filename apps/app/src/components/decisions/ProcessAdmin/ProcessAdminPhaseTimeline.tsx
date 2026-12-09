@@ -9,7 +9,7 @@ import {
 } from '@op/sense/PhaseCard';
 import { useLocale } from 'next-intl';
 import dynamic from 'next/dynamic';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
@@ -189,23 +189,7 @@ export function ProcessAdminPhaseTimeline({
   const isReordering =
     isEditing && reorder && phases.length > 1 && isEveryPhaseStored(phases);
   const cards = getCards(shown);
-  const list = isReordering ? (
-    <ProcessAdminPhaseReorder
-      phases={phases}
-      currentStateId={reorder.isDraft ? null : (currentStateId ?? null)}
-      getCards={getCards}
-      saving={saving}
-      developPlaceholder={
-        developPlaceholder
-          ? {
-              beforePhaseId: developPlaceholder.beforePhaseId,
-              name: t('developPlaceholderName'),
-              card: developPlaceholderCard,
-            }
-          : undefined
-      }
-    />
-  ) : (
+  const staticList = (
     <ol className="flex flex-col gap-4" aria-busy={saving.isSaving}>
       {getPhaseTimelineItems({
         phases: shown,
@@ -228,6 +212,27 @@ export function ProcessAdminPhaseTimeline({
         ),
       )}
     </ol>
+  );
+  const list = isReordering ? (
+    <Suspense fallback={staticList}>
+      <ProcessAdminPhaseReorder
+        phases={phases}
+        currentStateId={reorder.isDraft ? null : (currentStateId ?? null)}
+        getCards={getCards}
+        saving={saving}
+        developPlaceholder={
+          developPlaceholder
+            ? {
+                beforePhaseId: developPlaceholder.beforePhaseId,
+                name: t('developPlaceholderName'),
+                card: developPlaceholderCard,
+              }
+            : undefined
+        }
+      />
+    </Suspense>
+  ) : (
+    staticList
   );
 
   return (

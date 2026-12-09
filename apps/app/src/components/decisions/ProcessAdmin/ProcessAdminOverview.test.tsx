@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-import { dynamicImportsSettled } from '@/testing/nextDynamic';
+import {
+  dynamicImportsSettled,
+  holdDynamicImports,
+} from '@/testing/nextDynamic';
 import { type DecisionAccess, ProcessStatus } from '@op/api/encoders';
 import {
   act,
@@ -1425,6 +1428,35 @@ describe('ProcessAdminOverview', () => {
     expect(
       screen.queryByRole('button', { name: 'Edit Community Fund' }),
     ).toBeNull();
+  });
+
+  it('shows a draft read-only while its editing tools load', async () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      description: 'Plain description',
+      phases: [phase, votePhase],
+    });
+    const release = holdDynamicImports();
+    await act(async () => {
+      renderOverview();
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Community Fund', level: 1 }),
+    ).toBeTruthy();
+    expect(screen.getByText('Plain description')).toBeTruthy();
+    expect(screen.getByText(votePhase.name)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Edit Community Fund' }),
+    ).toBeNull();
+
+    await act(async () => release());
+    expect(
+      await screen.findByRole('button', { name: 'Edit Community Fund' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('textbox', { name: 'About the process' }),
+    ).toBeTruthy();
   });
 
   it('saves a renamed draft title on Enter', async () => {

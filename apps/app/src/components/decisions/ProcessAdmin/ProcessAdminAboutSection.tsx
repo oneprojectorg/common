@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, Suspense, useState } from 'react';
 
 import { type AboutBody, ReadOnlyAbout } from './ProcessAdminAboutView';
 import { hasViewableOverviewBody } from './hasViewableOverviewBody';
@@ -43,41 +43,38 @@ export function ProcessAdminAboutSection({
   const storedBody = hasViewableOverviewBody(body) ? body : undefined;
   const shownSlot = isSlotCurrent ? aboutSlot : null;
 
-  if (!canManage) {
-    return shownSlot || storedBody || description ? (
-      <ReadOnlyAbout
-        body={storedBody}
-        description={description}
-        aboutSlot={shownSlot}
-      />
-    ) : null;
-  }
-  if (status === 'draft') {
-    return (
-      <DraftAbout
-        slug={slug}
-        instanceId={instanceId}
-        body={storedBody}
-        description={description}
-      />
-    );
-  }
-  if (status !== 'live') {
-    return (
-      <ReadOnlyAbout
-        body={storedBody}
-        description={description}
-        aboutSlot={shownSlot}
-      />
-    );
-  }
-  return (
-    <LiveAbout
-      slug={slug}
-      instanceId={instanceId}
+  const readOnly = (
+    <ReadOnlyAbout
       body={storedBody}
       description={description}
       aboutSlot={shownSlot}
     />
+  );
+
+  if (!canManage) {
+    return shownSlot || storedBody || description ? readOnly : null;
+  }
+  if (status !== 'draft' && status !== 'live') {
+    return readOnly;
+  }
+  return (
+    <Suspense fallback={readOnly}>
+      {status === 'draft' ? (
+        <DraftAbout
+          slug={slug}
+          instanceId={instanceId}
+          body={storedBody}
+          description={description}
+        />
+      ) : (
+        <LiveAbout
+          slug={slug}
+          instanceId={instanceId}
+          body={storedBody}
+          description={description}
+          aboutSlot={shownSlot}
+        />
+      )}
+    </Suspense>
   );
 }

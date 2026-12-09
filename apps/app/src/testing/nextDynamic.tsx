@@ -1,6 +1,7 @@
-import type { ComponentType } from 'react';
+import { type ComponentType, Suspense, use } from 'react';
 
 const pending: Promise<unknown>[] = [];
+let held: Promise<void> | null = null;
 
 /**
  * Stands in for `next/dynamic` in unit tests:
@@ -10,16 +11,34 @@ const pending: Promise<unknown>[] = [];
  */
 export default function dynamic<Props extends object>(
   load: () => Promise<ComponentType<Props>>,
+  options?: { loading?: () => null },
 ) {
   let Loaded: ComponentType<Props> | null = null;
-  pending.push(
-    load().then((component) => {
-      Loaded = component;
-    }),
-  );
+  const loading = load().then((component) => {
+    Loaded = component;
+  });
+  pending.push(loading);
 
-  return function Dynamic(props: Props) {
+  function Lazy(props: Props) {
+    if (held) {
+      use(held);
+    }
+    if (!Loaded) {
+      use(loading);
+    }
     return Loaded ? <Loaded {...props} /> : null;
+  }
+
+  if (!options?.loading) {
+    return Lazy;
+  }
+  const Loading = options.loading;
+  return function Dynamic(props: Props) {
+    return (
+      <Suspense fallback={<Loading />}>
+        <Lazy {...props} />
+      </Suspense>
+    );
   };
 }
 
@@ -29,4 +48,19 @@ export async function dynamicImportsSettled() {
     settled = pending.length;
     await Promise.all(pending);
   }
+}
+
+/**
+ * Makes every lazy component suspend, as one does while its chunk downloads,
+ * until the returned function releases them.
+ */
+export function holdDynamicImports() {
+  let release = () => {};
+  held = new Promise((resolve) => {
+    release = () => {
+      held = null;
+      resolve();
+    };
+  });
+  return release;
 }

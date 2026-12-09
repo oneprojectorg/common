@@ -45,20 +45,26 @@ import { useCreatePhase } from './useCreatePhase';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 import { useSaveInstance } from './useSaveInstance';
 
-const ProcessAdminAddPhaseMenu = dynamic(() =>
-  import('./ProcessAdminAddPhaseMenu').then(
-    (module) => module.ProcessAdminAddPhaseMenu,
-  ),
+const ProcessAdminAddPhaseMenu = dynamic(
+  () =>
+    import('./ProcessAdminAddPhaseMenu').then(
+      (module) => module.ProcessAdminAddPhaseMenu,
+    ),
+  { loading: () => null },
 );
-const DevelopComingSoonDialog = dynamic(() =>
-  import('../DevelopComingSoonDialog').then(
-    (module) => module.DevelopComingSoonDialog,
-  ),
+const DevelopComingSoonDialog = dynamic(
+  () =>
+    import('../DevelopComingSoonDialog').then(
+      (module) => module.DevelopComingSoonDialog,
+    ),
+  { loading: () => null },
 );
-const DevelopPlaceholderDeleteButton = dynamic(() =>
-  import('./DevelopPlaceholderDeleteButton').then(
-    (module) => module.DevelopPlaceholderDeleteButton,
-  ),
+const DevelopPlaceholderDeleteButton = dynamic(
+  () =>
+    import('./DevelopPlaceholderDeleteButton').then(
+      (module) => module.DevelopPlaceholderDeleteButton,
+    ),
+  { loading: () => null },
 );
 
 interface ProcessAdminOverviewProps {

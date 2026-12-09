@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
-import { dynamicImportsSettled } from '@/testing/nextDynamic';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  dynamicImportsSettled,
+  holdDynamicImports,
+} from '@/testing/nextDynamic';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
@@ -360,6 +363,27 @@ describe('ProcessAdminPhaseTimeline', () => {
         .getAllByRole('button', { name: /^Move / })
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Move Submit', 'Move Review', 'Move Vote']);
+  });
+
+  it('keeps the phases listed while the reordering tools load', async () => {
+    const release = holdDynamicImports();
+    await act(async () => {
+      renderTimeline({
+        hasStarted: false,
+        isEditing: true,
+        phases: [submit, review, vote],
+        reorder: { instanceId: 'instance-1', isDraft: true },
+      });
+    });
+
+    expect(screen.getByText('Submit')).toBeTruthy();
+    expect(screen.getByText('Vote')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Move / })).toBeNull();
+
+    await act(async () => release());
+    expect(
+      await screen.findAllByRole('button', { name: /^Move / }),
+    ).toHaveLength(3);
   });
 
   it('locks phases up to the current one on a live process', () => {
