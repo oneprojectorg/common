@@ -383,9 +383,21 @@ vi.mock('@/components/RichTextEditor', () => ({
   RichTextEditorField: ({ children }: { children: ReactNode }) => (
     <div>{children}</div>
   ),
-  RichTextEditorToolbar: () => (
+  RichTextEditorToolbar: ({
+    editor,
+    onInactiveClick,
+  }: {
+    editor: object | null;
+    onInactiveClick?: () => void;
+  }) => (
     <div role="toolbar" aria-label="Formatting">
-      <button type="button">Bold</button>
+      <button
+        type="button"
+        disabled={!editor && !onInactiveClick}
+        onClick={editor ? undefined : onInactiveClick}
+      >
+        Bold
+      </button>
     </div>
   ),
 }));
@@ -2268,12 +2280,26 @@ describe('ProcessAdminOverview', () => {
     ).toBeTruthy();
   });
 
-  it('shows the formatting toolbar with the live About editor and keeps the edit when it is clicked', async () => {
+  it('keeps the formatting toolbar on the live About read view and opens the editor from it', async () => {
+    seed({ body: paragraphDoc('Grants') });
+    renderOverview();
+    const user = userEvent.setup();
+
+    const toolbar = screen.getByRole('toolbar', { name: 'Formatting' });
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
+    await user.click(within(toolbar).getByRole('button', { name: 'Bold' }));
+
+    expect(aboutField()).toBeTruthy();
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+  });
+
+  it('keeps the live About edit when a toolbar button is clicked', async () => {
     seed({});
     renderOverview();
     const user = userEvent.setup();
 
-    expect(screen.queryByRole('toolbar', { name: 'Formatting' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.type(aboutField(), 'Half a sentence');
     await user.click(
@@ -2287,6 +2313,30 @@ describe('ProcessAdminOverview', () => {
     expect(aboutField()).toHaveProperty('value', 'Half a sentence');
   });
 
+  it('opens the live About editor from a click on its text', async () => {
+    seed({ body: paragraphDoc('Grants') });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId('about-viewer'));
+
+    expect(aboutField()).toBeTruthy();
+  });
+
+  it('does not open the live About editor from its text while a save runs', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Fresh');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(screen.getByTestId('about-viewer'));
+
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
+  });
   it('commits from Done without asking first', async () => {
     seed({});
     renderOverview();
@@ -2657,6 +2707,47 @@ describe('ProcessAdminOverview', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('shows a draft About with text as participants read it until it is clicked', async () => {
+    seed({ status: ProcessStatus.DRAFT, body: paragraphDoc('Grants') });
+    renderOverview();
+    const user = userEvent.setup();
+
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
+    expect(screen.getByTestId('about-viewer').textContent).toContain('Grants');
+    await user.click(screen.getByTestId('about-viewer'));
+
+    expect(aboutField()).toBeTruthy();
+  });
+
+  it('closes a draft About edit on Escape without asking and shows the new text', async () => {
+    seed({ status: ProcessStatus.DRAFT, body: '<p>Old</p>' });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.clear(aboutField());
+    await user.type(aboutField(), 'New text');
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      overview: { body: paragraphDoc('New text') },
+    });
+    expect(screen.getByTestId('about-viewer').textContent).toContain(
+      'New text',
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Edit' }),
+    );
   });
 
   it('shows the formatting toolbar with the draft About editor', () => {
