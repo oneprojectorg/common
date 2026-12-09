@@ -62,11 +62,8 @@ export function DraftAbout({
   description: string | null | undefined;
 }) {
   const t = useTranslations('decisions.processAdmin');
+  const headingId = useId();
   const { extensions, seed } = useAboutBody(body, description);
-  // An empty About has nothing to read, so it starts in the editor.
-  const [isOpen, setIsOpen] = useState(seed === '');
-  const [editorSeed, setEditorSeed] = useState<AboutBody>(seed);
-  const [unsavedBody, setUnsavedBody] = useState<JSONContent | null>(null);
   const [status, setStatus] = useState<DraftSaveStatus>('idle');
   const latestBody = useRef<JSONContent | null>(null);
   const saveInstance = useSaveInstance(slug, { retryFailures: true });
@@ -80,7 +77,6 @@ export function DraftAbout({
           onSuccess: () => {
             if (latestBody.current === nextBody) {
               setStatus('saved');
-              setUnsavedBody(null);
             }
           },
           onError: () => setStatus('idle'),
@@ -91,11 +87,6 @@ export function DraftAbout({
   // Navigating away inside the app within the pause still sends the last edit.
   useEffect(() => () => void saveAfterPause.flush(), [saveAfterPause]);
 
-  const close = () => {
-    void saveAfterPause.flush();
-    setIsOpen(false);
-  };
-
   const statusLabels: Record<DraftSaveStatus, string> = {
     idle: '',
     saving: t('savingStatus'),
@@ -103,35 +94,25 @@ export function DraftAbout({
   };
 
   return (
-    <EditableAbout
-      isOpen={isOpen}
-      onOpen={() => {
-        setEditorSeed(unsavedBody ?? seed);
-        setIsOpen(true);
-      }}
-      onDone={close}
-      // Autosaved text has nothing to lose, so leaving never asks.
-      onLeave={() => {
-        close();
-        return false;
-      }}
-      status={statusLabels[status]}
-      extensions={extensions}
-      editorSeed={editorSeed}
-      onChangeJSON={(nextBody) => {
-        latestBody.current = nextBody;
-        setUnsavedBody(nextBody);
-        setStatus('saving');
-        saveAfterPause(nextBody);
-      }}
-      readView={
-        <AboutReadView
-          body={unsavedBody ?? body}
-          description={description}
-          aboutSlot={null}
-        />
+    <AboutFrame
+      headingId={headingId}
+      action={
+        <span aria-live="polite" className="sr-only">
+          {statusLabels[status]}
+        </span>
       }
-    />
+    >
+      <AboutEditor
+        extensions={extensions}
+        content={seed}
+        headingId={headingId}
+        onChangeJSON={(nextBody) => {
+          latestBody.current = nextBody;
+          setStatus('saving');
+          saveAfterPause(nextBody);
+        }}
+      />
+    </AboutFrame>
   );
 }
 
@@ -460,6 +441,41 @@ function EditableAbout({
         )}
       </RichTextEditorField>
     </AboutFrame>
+  );
+}
+
+function AboutEditor({
+  extensions,
+  content,
+  headingId,
+  onChangeJSON,
+}: {
+  extensions: Extensions;
+  content: AboutBody;
+  headingId: string;
+  onChangeJSON: (body: JSONContent) => void;
+}) {
+  const t = useTranslations('decisions.processAdmin');
+  const [editor, setEditor] = useState<Editor | null>(null);
+
+  return (
+    <RichTextEditorField className="rounded-lg border bg-background">
+      <RichTextEditorToolbar
+        editor={editor}
+        align="start"
+        allowCollapsible
+        className="rounded-t-lg bg-muted/40 px-1 py-1"
+      />
+      <RichTextEditor
+        extensions={extensions}
+        content={content}
+        placeholder={t('aboutPlaceholder')}
+        ariaLabelledBy={headingId}
+        editorClassName="min-h-40 p-3"
+        onChangeJSON={onChangeJSON}
+        onEditorReady={setEditor}
+      />
+    </RichTextEditorField>
   );
 }
 

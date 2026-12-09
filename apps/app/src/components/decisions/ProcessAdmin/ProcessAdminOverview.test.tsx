@@ -2713,22 +2713,8 @@ describe('ProcessAdminOverview', () => {
     }
   });
 
-  it('shows a draft About with text as participants read it until it is clicked', async () => {
-    seed({ status: ProcessStatus.DRAFT, body: paragraphDoc('Grants') });
-    renderOverview();
-    const user = userEvent.setup();
-
-    expect(
-      screen.queryByRole('textbox', { name: 'About the process' }),
-    ).toBeNull();
-    expect(screen.getByTestId('about-viewer').textContent).toContain('Grants');
-    await user.click(screen.getByTestId('about-viewer'));
-
-    expect(aboutField()).toBeTruthy();
-  });
-
-  it('does not open the draft About from its links, collapsibles or selected text', async () => {
-    seed({ status: ProcessStatus.DRAFT, body: paragraphDoc('Grants') });
+  it('does not open the live About from its links, collapsibles or selected text', async () => {
+    seed({ body: paragraphDoc('Grants') });
     renderOverview();
     const user = userEvent.setup();
     const viewer = screen.getByTestId('about-viewer');
@@ -2746,102 +2732,27 @@ describe('ProcessAdminOverview', () => {
     expect(aboutField()).toBeTruthy();
   });
 
-  it('sends a draft About edit at once when Done closes it', async () => {
-    seed({ status: ProcessStatus.DRAFT, body: paragraphDoc('Old') });
+  it('keeps the About editor open on an Escape that closes an input method', async () => {
+    seed({});
     renderOverview();
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.clear(aboutField());
-    await user.type(aboutField(), 'Done text');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-
-    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
-    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
-      instanceId: 'instance-1',
-      overview: { body: paragraphDoc('Done text') },
-    });
-    expect(screen.getByTestId('about-viewer').textContent).toContain(
-      'Done text',
-    );
-  });
-
-  it('sends a draft About edit at once when a click elsewhere closes it', async () => {
-    seed({ status: ProcessStatus.DRAFT, body: paragraphDoc('Old') });
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.clear(aboutField());
-    await user.type(aboutField(), 'Left behind');
-    await user.click(document.body);
-
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(
-      screen.queryByRole('textbox', { name: 'About the process' }),
-    ).toBeNull();
-    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
-    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
-      instanceId: 'instance-1',
-      overview: { body: paragraphDoc('Left behind') },
-    });
-  });
-
-  it('reads the saved draft About once its save lands, so a later refetch shows', async () => {
-    seed({ status: ProcessStatus.DRAFT, body: paragraphDoc('Mine') });
-    const { rerender } = renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.clear(aboutField());
-    await user.type(aboutField(), 'Mine, edited');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await succeedSave(
-      profile({
-        status: ProcessStatus.DRAFT,
-        body: paragraphDoc('Mine, edited'),
-      }),
-    );
-    seed({ status: ProcessStatus.DRAFT, body: paragraphDoc('Theirs') });
-    rerender(overview());
-
-    expect(screen.getByTestId('about-viewer').textContent).toContain('Theirs');
-  });
-
-  it('keeps the draft About editor open on an Escape that closes an input method', () => {
-    seed({ status: ProcessStatus.DRAFT });
-    renderOverview();
-
+    await user.type(aboutField(), 'Half');
     fireEvent.keyDown(aboutField(), { key: 'Escape', isComposing: true });
 
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(aboutField()).toBeTruthy();
   });
 
-  it('closes a draft About edit on Escape without asking and shows the new text', async () => {
-    seed({ status: ProcessStatus.DRAFT, body: '<p>Old</p>' });
+  it('keeps a draft About with text in its editor, with no Edit or Done', () => {
+    seed({ status: ProcessStatus.DRAFT, body: paragraphDoc('Grants') });
     renderOverview();
-    const user = userEvent.setup();
 
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.clear(aboutField());
-    await user.type(aboutField(), 'New text');
-    await user.keyboard('{Escape}');
-
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(
-      screen.queryByRole('textbox', { name: 'About the process' }),
-    ).toBeNull();
-    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
-    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
-      instanceId: 'instance-1',
-      overview: { body: paragraphDoc('New text') },
-    });
-    expect(screen.getByTestId('about-viewer').textContent).toContain(
-      'New text',
-    );
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Edit' }),
-    );
+    expect(aboutField()).toBeTruthy();
+    expect(screen.queryByTestId('about-viewer')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
   });
 
   it('shows the formatting toolbar with the draft About editor', () => {
