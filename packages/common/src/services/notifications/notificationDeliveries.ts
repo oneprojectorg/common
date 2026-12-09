@@ -4,7 +4,7 @@ import {
   notificationDeliveries,
   notifications,
 } from '@op/db/schema';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 
 export interface ListUndeliveredNotificationsInput {
   activityId: string;
@@ -30,7 +30,8 @@ export const listUndeliveredNotifications = async ({
         eq(notifications.activityId, activityId),
         isNull(notificationDeliveries.id),
       ),
-    );
+    )
+    .orderBy(asc(notifications.id));
 
   return rows.map((row) => row.notification);
 };
