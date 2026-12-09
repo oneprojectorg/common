@@ -63,7 +63,10 @@ export const NotificationsMenu = () => {
         <LuBell className="size-4 text-muted-foreground" />
         <UnreadBadge />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-96 p-0">
+      <PopoverContent
+        align="end"
+        className="w-96 max-w-(--available-width) p-0"
+      >
         <ErrorBoundary
           fallback={
             <p className="px-4 py-6 text-center text-muted-foreground">
