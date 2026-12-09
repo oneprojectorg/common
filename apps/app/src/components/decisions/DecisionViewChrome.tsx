@@ -90,14 +90,7 @@ function ProposalsPageFrame({
         slug={slug}
         process={{ name: decisionProfile.name, instance }}
         hasAppMenu={hasAppMenu}
-        backTo={{
-          // Until the process page replaces the overview, only admins can open it.
-          href:
-            instance.access?.admin === true
-              ? `/decisions/${slug}/manage`
-              : `/decisions/${slug}`,
-          label: decisionProfile.name,
-        }}
+        backTo={{ href: `/decisions/${slug}`, label: decisionProfile.name }}
       />
       <div className="flex min-h-0 flex-1">
         {hasAppMenu ? <SidebarNav /> : null}

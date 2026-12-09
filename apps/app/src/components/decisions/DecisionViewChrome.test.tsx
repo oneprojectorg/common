@@ -140,7 +140,7 @@ describe('DecisionViewChrome', () => {
     expect(screen.queryByRole('button', { name: 'Toggle sidebar' })).toBeNull();
   });
 
-  it('gives an admin of a live process the process bar, Settings and a way back to the process page', () => {
+  it('gives an admin of a live process the process bar, Settings and a way back to the overview', () => {
     renderChrome();
 
     expect(screen.queryByTestId('legacy-header')).toBeNull();
@@ -153,7 +153,7 @@ describe('DecisionViewChrome', () => {
     expect(screen.getByTestId('account-menu')).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Community Fund' }).getAttribute('href'),
-    ).toBe(`/en/decisions/${SLUG}/manage`);
+    ).toBe(`/en/decisions/${SLUG}`);
     expect(backLink()).toBeTruthy();
     expect(screen.getByText('Proposals')).toBeTruthy();
   });
