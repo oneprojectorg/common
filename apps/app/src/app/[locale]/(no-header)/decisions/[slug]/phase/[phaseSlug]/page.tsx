@@ -11,7 +11,7 @@ import { getTranslations } from '@/lib/i18n';
 
 import { ProcessAdminPhasePage } from '@/components/decisions/ProcessAdmin/ProcessAdminPhasePage';
 
-import { loadProcessAdmin } from '../../../loadProcessAdmin';
+import { loadProcessAdmin } from '../../loadProcessAdmin';
 
 interface ManagePhasePageProps {
   params: Promise<{ slug: string; phaseSlug: string; locale: string }>;
