@@ -22,7 +22,7 @@ export const ResourcesTabContent = ({
   canManage,
   canRead,
   adding,
-  onAddingChange: setAdding,
+  onAddingChange,
 }: {
   profileId: string;
   canManage: boolean;
@@ -58,7 +58,7 @@ export const ResourcesTabContent = ({
                 <ResourcesFeed
                   profileId={profileId}
                   canManage={canManage}
-                  onAddResource={() => setAdding(true)}
+                  onAddResource={() => onAddingChange(true)}
                 />
               </Suspense>
             </ErrorBoundary>
@@ -72,7 +72,7 @@ export const ResourcesTabContent = ({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setAdding(true)}
+            onClick={() => onAddingChange(true)}
             className="w-full justify-center"
           >
             <LuPlus className="size-4" />
@@ -84,7 +84,7 @@ export const ResourcesTabContent = ({
         <div className="absolute inset-0 z-10 flex flex-col overflow-hidden rounded-t-lg border-t border-border bg-white shadow-lg">
           <AddResourcePanel
             profileId={profileId}
-            onClose={() => setAdding(false)}
+            onClose={() => onAddingChange(false)}
           />
         </div>
       ) : null}

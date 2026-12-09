@@ -1,14 +1,34 @@
 'use client';
 
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import { Header3 } from '@op/sense/Header';
 import { Separator } from '@op/sense/Separator';
 import { Skeleton } from '@op/sense/Skeleton';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { PinnedResourceCard } from '@/components/Resources/PinnedResourceCard';
+
+type OverviewPinnedResourcesProps = {
+  profileId: string;
+  /** Rendered in the section when there are no resources; omit to hide it. */
+  emptyState?: ReactNode;
+  /** Rendered below the list when there are resources. */
+  action?: ReactNode;
+};
+
+/** The pinned resources section with its own loading and error states, so a failed load stays inside the section. */
+export const OverviewPinnedResources = (
+  props: OverviewPinnedResourcesProps,
+) => (
+  <APIErrorBoundary fallbacks={{ default: () => <PinnedResourcesError /> }}>
+    <Suspense fallback={<PinnedResourcesSkeleton />}>
+      <OverviewPinnedResourcesSuspense {...props} />
+    </Suspense>
+  </APIErrorBoundary>
+);
 
 /**
  * "Pinned Resources" list for the decision overview sidebar. There is
@@ -19,17 +39,11 @@ import { PinnedResourceCard } from '@/components/Resources/PinnedResourceCard';
  * server does the cross-collection read, replacing the old
  * collections.list + per-collection listByCollection fan-out.
  */
-export const OverviewPinnedResourcesSuspense = ({
+const OverviewPinnedResourcesSuspense = ({
   profileId,
   emptyState,
   action,
-}: {
-  profileId: string;
-  /** Rendered in the section when there are no resources; omit to hide it. */
-  emptyState?: ReactNode;
-  /** Rendered below the list when there are resources. */
-  action?: ReactNode;
-}) => {
+}: OverviewPinnedResourcesProps) => {
   const [{ items }] = trpc.resources.list.useSuspenseQuery({
     profileId,
   });
@@ -75,7 +89,7 @@ const PinnedResourcesSection = ({ children }: { children: ReactNode }) => {
   );
 };
 
-export const PinnedResourcesSkeleton = () => (
+const PinnedResourcesSkeleton = () => (
   <div className="flex flex-col gap-2">
     <Skeleton className="h-12 w-full rounded-lg" />
     <Skeleton className="h-12 w-full rounded-lg" />
@@ -84,7 +98,7 @@ export const PinnedResourcesSkeleton = () => (
 
 // Shown when the resource fetch errors. The endpoint shouldn't normally fail,
 // but surfacing a line beats silently dropping the whole section.
-export const PinnedResourcesError = () => {
+const PinnedResourcesError = () => {
   const t = useTranslations();
   return (
     <PinnedResourcesSection>

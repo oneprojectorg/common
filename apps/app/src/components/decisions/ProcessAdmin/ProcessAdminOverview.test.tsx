@@ -401,11 +401,14 @@ const viewer = vi.hoisted(() => {
 vi.mock('@/utils/UserProvider', () => ({
   useUser: () => ({ user: viewer.user }),
 }));
-const setPanelState = vi.hoisted(() => vi.fn());
-vi.mock('nuqs', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('nuqs')>()),
-  useQueryState: () => [null, vi.fn()],
-  useQueryStates: () => [{ panel: null, addResource: null }, setPanelState],
+const openPanel = vi.hoisted(() => vi.fn());
+vi.mock('nuqs', () => ({ useQueryState: () => [null, vi.fn()] }));
+vi.mock('../panelState', () => ({
+  useDecisionPanelState: () => ({
+    panel: null,
+    isAddingResource: false,
+    openPanel,
+  }),
 }));
 vi.mock('@/hooks/useClaimAccount', () => ({
   getClaimEmailErrorMessage: () => '',
@@ -605,10 +608,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add a resource' }));
 
-    expect(setPanelState).toHaveBeenCalledWith({
-      panel: 'resources',
-      addResource: true,
-    });
+    expect(openPanel).toHaveBeenCalledWith('resources', { addResource: true });
   });
 
   it('offers Add a resource after the pinned resources', () => {

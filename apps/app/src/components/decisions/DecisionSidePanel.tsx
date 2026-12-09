@@ -47,14 +47,11 @@ export const DecisionSidePanel = ({
   access?: DecisionAccess | null;
 }) => {
   const t = useTranslations();
-  const [{ panel, addResource }, setPanelState] = useDecisionPanelState();
+  const { panel, isAddingResource, openPanel } = useDecisionPanelState();
   // Sheet's side is physical, so it has to be mirrored to stay at inline-end.
 
   const isOpen = panel !== null;
-  const close = useCallback(
-    () => setPanelState({ panel: null, addResource: null }),
-    [setPanelState],
-  );
+  const close = useCallback(() => openPanel(null), [openPanel]);
 
   const canPostUpdate = access?.admin === true;
   const canReadUpdates = canPostUpdate || access?.read === true;
@@ -94,12 +91,10 @@ export const DecisionSidePanel = ({
           canPostUpdate={canPostUpdate}
           canReadUpdates={canReadUpdates}
           activeTab={activeTab}
-          onSelectTab={(tab) =>
-            setPanelState({ panel: tab, addResource: null })
-          }
-          isAddingResource={addResource === true}
+          onSelectTab={openPanel}
+          isAddingResource={isAddingResource}
           onAddingResourceChange={(adding) =>
-            setPanelState({ addResource: adding ? true : null })
+            openPanel('resources', { addResource: adding })
           }
           onClose={close}
         />
