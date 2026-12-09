@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react';
 import { LuCheck, LuTrash2 } from 'react-icons/lu';
 
-import { useDisplayTimeZone } from '../../hooks/use-display-time-zone';
 import { formatDateRange } from '../../lib/formatting';
 import { cn } from '../../lib/utils';
 import { DragHandle } from '../Sortable/DragHandle';
@@ -52,7 +51,6 @@ export function PhaseConfigRow({
   showDragHandle = true,
   className,
 }: PhaseConfigRowProps) {
-  const timeZone = useDisplayTimeZone();
   const hasDates = Boolean(startDate && endDate);
   const configured = isConfigured ?? hasDates;
   const resolvedActionLabel =
@@ -73,9 +71,7 @@ export function PhaseConfigRow({
         {configured ? (
           <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <LuCheck className="size-4 shrink-0 text-success" aria-hidden />
-            {hasDates
-              ? formatDateRange(startDate!, endDate!, locale, timeZone)
-              : null}
+            {hasDates ? formatDateRange(startDate!, endDate!, locale) : null}
           </span>
         ) : (
           <span className="text-sm text-muted-foreground">

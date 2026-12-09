@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { LuCheck, LuPlay } from 'react-icons/lu';
 
-import { useDisplayTimeZone } from '../../hooks/use-display-time-zone';
 import { formatDateRange } from '../../lib/formatting';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
@@ -140,8 +139,6 @@ function Step({
   locale?: string;
   onTransition?: (phaseId: string) => void;
 }) {
-  const timeZone = useDisplayTimeZone();
-
   return (
     <div className="flex flex-col items-center gap-1">
       <StepIndicator
@@ -154,7 +151,7 @@ function Step({
         <div>{phase.name}</div>
         {(phase.startDate || phase.endDate) && (
           <div className="text-xs text-muted-foreground">
-            {formatDateRange(phase.startDate, phase.endDate, locale, timeZone)}
+            {formatDateRange(phase.startDate, phase.endDate, locale)}
           </div>
         )}
       </div>

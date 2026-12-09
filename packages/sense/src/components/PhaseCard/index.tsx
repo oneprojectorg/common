@@ -4,7 +4,6 @@ import { useRender } from '@base-ui/react/use-render';
 import type { ReactElement, ReactNode } from 'react';
 import { LuArrowRight, LuCheck, LuPlay } from 'react-icons/lu';
 
-import { useDisplayTimeZone } from '../../hooks/use-display-time-zone';
 import { formatDateRange } from '../../lib/formatting';
 import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
@@ -281,8 +280,6 @@ function EditablePhaseCard({
   nowOpenLabel = 'Now open!',
   editLink,
 }: EditingPhaseCardProps) {
-  const timeZone = useDisplayTimeZone();
-
   return useRender({
     render: editLink,
     defaultTagName: 'a',
@@ -300,7 +297,7 @@ function EditablePhaseCard({
             <div className="flex min-w-0 flex-col">
               <PhaseName name={name} />
               <span className="min-h-5 text-sm text-muted-foreground">
-                {formatDateRange(startDate, endDate, locale, timeZone)}
+                {formatDateRange(startDate, endDate, locale)}
               </span>
             </div>
           </div>
@@ -362,15 +359,13 @@ function PhaseDates({
   locale?: string;
   className?: string;
 }) {
-  const timeZone = useDisplayTimeZone();
-
   if (!startDate && !endDate) {
     return null;
   }
 
   return (
     <span className={cn('text-sm', className)}>
-      {formatDateRange(startDate, endDate, locale, timeZone)}
+      {formatDateRange(startDate, endDate, locale)}
     </span>
   );
 }
