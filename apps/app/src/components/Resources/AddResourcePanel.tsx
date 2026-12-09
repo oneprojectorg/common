@@ -21,8 +21,6 @@ export const AddResourcePanel = ({
   onClose: () => void;
 }) => {
   const t = useTranslations();
-  const [selectedResourceType, setSelectedResourceType] =
-    useState<ResourceType>('link');
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -37,6 +35,25 @@ export const AddResourcePanel = ({
           <LuX className="size-4" />
         </Button>
       </div>
+      <AddResourceForms profileId={profileId} onClose={onClose} />
+    </div>
+  );
+};
+
+/** The link-or-document toggle and its form, without a heading. */
+export const AddResourceForms = ({
+  profileId,
+  onClose,
+}: {
+  profileId: string;
+  onClose: () => void;
+}) => {
+  const t = useTranslations();
+  const [selectedResourceType, setSelectedResourceType] =
+    useState<ResourceType>('link');
+
+  return (
+    <>
       <div className="shrink-0 px-4 py-2 sm:px-6">
         {/* TODO(sense-migration): the retired ButtonGroup styled the aria-pressed
             selected state; @op/sense ButtonGroup is visual grouping only, so the
@@ -83,6 +100,6 @@ export const AddResourcePanel = ({
           />
         )}
       </div>
-    </div>
+    </>
   );
 };

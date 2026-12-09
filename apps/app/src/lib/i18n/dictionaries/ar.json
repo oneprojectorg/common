@@ -2263,6 +2263,7 @@
       "phaseAdded": "تمت إضافة المرحلة.",
       "noResourcesTitle": "لا توجد موارد مثبتة",
       "noResourcesDescription": "أدلة ومستندات وروابط يمكن للمشاركين الرجوع إليها.",
+      "addResourceAction": "إضافة مورد",
       "noAboutTitle": "لا يوجد وصف بعد",
       "noAboutDescription": "صف العملية في المحرر ليعرف المشاركون الغرض منها.",
       "editTitleHint": "تعديل",

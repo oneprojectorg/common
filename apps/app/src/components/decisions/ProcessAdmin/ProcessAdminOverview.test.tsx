@@ -321,6 +321,22 @@ vi.mock('@/components/Resources/PinnedResourceCard', () => ({
 }));
 
 // The upload modal owns its own mutations; this test only needs its change signal.
+vi.mock('./ProcessAdminAddResourceDialog', () => ({
+  ProcessAdminAddResourceDialog: ({
+    open,
+    onOpenChange,
+  }: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+  }) =>
+    open ? (
+      <div role="dialog" aria-label="Add Resource">
+        <button type="button" onClick={() => onOpenChange(false)}>
+          Close add resource
+        </button>
+      </div>
+    ) : null,
+}));
 vi.mock('../BannerUploadModal', () => ({
   BannerUploadModal: ({
     isOpen,
@@ -591,6 +607,45 @@ describe('ProcessAdminOverview', () => {
       screen.getByRole('heading', { name: 'Pinned Resources' }),
     ).toBeTruthy();
     expect(screen.queryByText('No pinned resources')).toBeNull();
+  });
+
+  it('opens the add resource dialog from the resources empty state', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    expect(screen.getByText('No pinned resources')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Add a resource' }));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Add Resource' }),
+    ).toBeTruthy();
+    await user.click(
+      screen.getByRole('button', { name: 'Close add resource' }),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Add Resource' })).toBeNull();
+  });
+
+  it('offers Add a resource below the pinned resources', () => {
+    seed({});
+    query.resources = [
+      { id: 'resource-1', collectionId: 'collection-1', title: 'Budget guide' },
+    ];
+    renderOverview();
+
+    expect(screen.getByTestId('pinned-resource')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add a resource' })).toBeTruthy();
+  });
+
+  it('offers Add a resource to admins only', () => {
+    seed({ access: { admin: false, read: true } });
+    query.resources = [
+      { id: 'resource-1', collectionId: 'collection-1', title: 'Budget guide' },
+    ];
+    renderOverview(true);
+
+    expect(screen.getByTestId('pinned-resource')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a resource' })).toBeNull();
   });
 
   it('keeps the app menu and home, and no process actions, when the process fails to load', () => {

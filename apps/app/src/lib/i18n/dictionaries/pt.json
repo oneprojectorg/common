@@ -2263,6 +2263,7 @@
       "phaseAdded": "Fase adicionada.",
       "noResourcesTitle": "Nenhum recurso fixado",
       "noResourcesDescription": "Guias, documentos e links que os participantes podem consultar.",
+      "addResourceAction": "Adicionar um recurso",
       "noAboutTitle": "Ainda não há descrição",
       "noAboutDescription": "Descreva o processo no editor para que os participantes saibam para que ele serve.",
       "editTitleHint": "Editar",

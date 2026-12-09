@@ -2263,6 +2263,7 @@
       "phaseAdded": "Fázis hozzáadva.",
       "noResourcesTitle": "Nincsenek kitűzött források",
       "noResourcesDescription": "Útmutatók, dokumentumok és linkek, amelyeket a résztvevők használhatnak.",
+      "addResourceAction": "Forrás hozzáadása",
       "noAboutTitle": "Még nincs leírás",
       "noAboutDescription": "Írd le a folyamatot a szerkesztőben, hogy a résztvevők tudják, mire való.",
       "editTitleHint": "Szerkesztés",

@@ -11,7 +11,7 @@ import { useTranslations } from '@/lib/i18n';
 import { PinnedResourceCard } from '@/components/Resources/PinnedResourceCard';
 
 /**
- * Read-only "Pinned Resources" list for the decision overview sidebar. There is
+ * "Pinned Resources" list for the decision overview sidebar. There is
  * no dedicated pin flag — this surfaces the decision profile's resource
  * collection(s), the same data the side-panel Resources manager edits. Multiple
  * collections come back flattened into one list (collection sortKey order, then
@@ -22,10 +22,13 @@ import { PinnedResourceCard } from '@/components/Resources/PinnedResourceCard';
 export const OverviewPinnedResourcesSuspense = ({
   profileId,
   emptyState,
+  action,
 }: {
   profileId: string;
   /** Rendered in the section when there are no resources; omit to hide it. */
   emptyState?: ReactNode;
+  /** Rendered below the list when there are resources. */
+  action?: ReactNode;
 }) => {
   const [{ items }] = trpc.resources.list.useSuspenseQuery({
     profileId,
@@ -48,6 +51,7 @@ export const OverviewPinnedResourcesSuspense = ({
           signedUrl={resource.signedUrl}
         />
       ))}
+      {action}
     </PinnedResourcesSection>
   );
 };

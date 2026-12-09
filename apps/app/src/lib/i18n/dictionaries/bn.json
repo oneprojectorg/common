@@ -2263,6 +2263,7 @@
       "phaseAdded": "পর্যায় যোগ করা হয়েছে।",
       "noResourcesTitle": "কোনো পিন করা রিসোর্স নেই",
       "noResourcesDescription": "গাইড, নথি ও লিঙ্ক যা অংশগ্রহণকারীরা দেখে নিতে পারেন।",
+      "addResourceAction": "একটি রিসোর্স যোগ করুন",
       "noAboutTitle": "এখনও কোনো বিবরণ নেই",
       "noAboutDescription": "এডিটরে প্রক্রিয়াটির বিবরণ দিন যাতে অংশগ্রহণকারীরা জানেন এটি কীসের জন্য।",
       "editTitleHint": "সম্পাদনা",

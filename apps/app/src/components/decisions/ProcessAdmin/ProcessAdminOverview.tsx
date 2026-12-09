@@ -19,13 +19,7 @@ import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import {
-  OverviewPinnedResourcesSuspense,
-  PinnedResourcesError,
-  PinnedResourcesSkeleton,
-} from '../OverviewPinnedResources';
 import { getInstanceDevelopPlaceholder } from '../developPlaceholder';
-import { AdminEmptyState } from './AdminEmptyState';
 import { ProcessAdminAboutSection } from './ProcessAdminAboutSection';
 import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminHero } from './ProcessAdminHero';
@@ -35,6 +29,7 @@ import {
   ProcessAdminOverviewSkeleton,
 } from './ProcessAdminOverviewSkeleton';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
+import { ProcessAdminPinnedResources } from './ProcessAdminPinnedResources';
 import { canAddPhase } from './adminPhaseKind';
 import {
   type ProcessAdminStatus,
@@ -118,7 +113,6 @@ function ProcessAdminOverviewSuspense({
   const [decisionProfile] = useProcessAdminDecision(slug);
   const instance = decisionProfile.processInstance;
   const status = getProcessAdminStatus(instance.status);
-  const t = useTranslations('decisions.processAdmin');
   const canManage = useCanManageProcess(slug);
   useRefreshWhenOpenInputsChange(instance);
 
@@ -150,23 +144,10 @@ function ProcessAdminOverviewSuspense({
               canManage={canManage}
             />
             {instance.profileId ? (
-              <APIErrorBoundary
-                fallbacks={{ default: () => <PinnedResourcesError /> }}
-              >
-                <Suspense fallback={<PinnedResourcesSkeleton />}>
-                  <OverviewPinnedResourcesSuspense
-                    profileId={instance.profileId}
-                    emptyState={
-                      canManage ? (
-                        <AdminEmptyState
-                          title={t('noResourcesTitle')}
-                          description={t('noResourcesDescription')}
-                        />
-                      ) : undefined
-                    }
-                  />
-                </Suspense>
-              </APIErrorBoundary>
+              <ProcessAdminPinnedResources
+                profileId={instance.profileId}
+                canManage={canManage}
+              />
             ) : null}
           </div>
           <ProcessAdminAboutSection
