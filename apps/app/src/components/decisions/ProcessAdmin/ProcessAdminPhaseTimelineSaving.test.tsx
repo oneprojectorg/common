@@ -195,6 +195,7 @@ describe('ProcessAdminPhaseTimeline saving a reorder', () => {
           templates={{}}
           isEditing={isEditing}
           canAdvance
+          canManage
           reorder={{ instanceId: 'instance-1', isDraft: false }}
         />
       </NextIntlClientProvider>
