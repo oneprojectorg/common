@@ -1,6 +1,7 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
+  ProcessStatus,
   decisionProcessSurveyResponses,
   decisionProcessSurveySubmitters,
 } from '@op/db/schema';
@@ -34,12 +35,15 @@ const sampleInternalData = {
 };
 
 describe.concurrent('process survey submission', () => {
-  it('rejects a user without decision READ access on the instance profile', async ({
+  it('rejects a signed-in user without decision READ access on an open decision', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 1 });
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+    });
     const { instance } = setup.instance;
 
     const outsiderSetup = await testData.createDecisionSetup({
@@ -64,6 +68,20 @@ describe.concurrent('process survey submission', () => {
       .from(decisionProcessSurveyResponses)
       .where(eq(decisionProcessSurveyResponses.processInstanceId, instance.id));
     expect(responses).toHaveLength(0);
+
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const memberCaller = await createAuthenticatedCaller(member.email);
+
+    await expect(
+      memberCaller.decision.submitProcessSurveyResponse({
+        processInstanceId: instance.id,
+        internalData: sampleInternalData,
+        locale: 'en',
+      }),
+    ).resolves.toEqual({ hasResponded: true });
   });
 
   it('records a submission once and is idempotent on retry', async ({

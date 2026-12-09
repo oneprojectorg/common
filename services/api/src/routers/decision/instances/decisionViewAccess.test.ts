@@ -1,4 +1,5 @@
 import { cache } from '@op/cache';
+import { getPresetRules } from '@op/common/client';
 import {
   TestDecisionsDataManager,
   TestProfileUserDataManager,
@@ -20,6 +21,7 @@ import { TRPCError } from '@trpc/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { appRouter } from '../..';
+import { createGatingCallers } from '../../../test/helpers/gating/callers';
 import { joinDecision } from '../../../test/helpers/phaseInviteeTestUtils';
 import {
   createAuthenticatedCaller,
@@ -111,6 +113,7 @@ async function setupDecision(
     processInstanceId,
     decisionProfileId,
     proposalId: proposal.id,
+    phaseId: phase.id,
     proposalProfileId: proposal.profileId,
     adminCaller,
 
@@ -179,6 +182,14 @@ async function setupDecision(
       return caller;
     },
 
+    /** A member of the decision who holds no role. */
+    createMemberWithoutRole: async () => {
+      const member = await accounts.createMemberWithoutRole({
+        profileId: decisionProfileId,
+      });
+      return createAuthenticatedCaller(member.email);
+    },
+
     createStranger: async () =>
       createAuthenticatedCaller((await createAccount()).email),
 
@@ -241,6 +252,7 @@ describe.concurrent('who can view a decision', () => {
       coAuthor,
       organizationMember,
       signedOut,
+      stranger,
     ] = await Promise.all([
       fixture.createDecisionMember(),
       fixture.createJoinedInvitee(),
@@ -248,6 +260,7 @@ describe.concurrent('who can view a decision', () => {
       fixture.createCoAuthor(),
       fixture.createOrganizationMember(),
       fixture.createSignedOut(),
+      fixture.createStranger(),
     ]);
     await fixture.setVisibility({
       status: ProcessStatus.DRAFT,
@@ -259,6 +272,7 @@ describe.concurrent('who can view a decision', () => {
     await fixture.makePublic();
 
     await expectCanView(fixture.adminCaller, fixture);
+    await expectCannotView(stranger, fixture);
     await expectCannotView(member, fixture);
     await expectCannotView(invitee, fixture);
     await expectCannotView(pendingInvitee, fixture);
@@ -395,7 +409,7 @@ describe.concurrent('who can view a decision', () => {
     await expectCanView(stranger, fixture);
   });
 
-  it('shows an open process to its members and phase invitees, not to strangers', async ({
+  it('shows an open process to its members, phase invitees and every signed-in account', async ({
     task,
     onTestFinished,
   }) => {
@@ -413,7 +427,7 @@ describe.concurrent('who can view a decision', () => {
     await expectCanView(fixture.adminCaller, fixture);
     await expectCanView(member, fixture);
     await expectCanView(pendingInvitee, fixture);
-    await expectCannotView(stranger, fixture);
+    await expectCanView(stranger, fixture);
   });
 });
 
@@ -549,5 +563,99 @@ describe.concurrent('what a viewer of a closed decision can do', () => {
     const [selection, flag] = await Promise.all(actAs(invitee));
     expect(selection).toBeNull();
     expect(flag).toEqual({ flagId: expect.any(String) });
+  });
+});
+
+const NO_ACCESS = {
+  admin: false,
+  submitProposals: false,
+  vote: false,
+  review: false,
+  developProposals: false,
+  inviteMembers: false,
+};
+
+describe.concurrent('an open decision and signed-in accounts', () => {
+  it('shows an open process to every signed-in account, not to signed-out or anonymous callers', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = await setupDecision(task, onTestFinished);
+    const callers = createGatingCallers(onTestFinished);
+    const [networkUser, outsideUser, anonymous, signedOut] = await Promise.all([
+      callers.networkJwt(),
+      callers.userJwt(),
+      callers.anonJwt(),
+      callers.noJwt(),
+    ]);
+    await fixture.setVisibility({
+      status: ProcessStatus.PUBLISHED,
+      isClosed: false,
+    });
+
+    for (const signedIn of [networkUser, outsideUser]) {
+      await expectCanView(signedIn, fixture);
+      const results = await Promise.allSettled(
+        readAroundDecision.results(signedIn, fixture),
+      );
+      for (const result of results) {
+        expect(result).toMatchObject({ status: 'fulfilled' });
+      }
+    }
+    await expectCannotView(anonymous, fixture);
+    await expectCannotView(signedOut, fixture);
+  });
+
+  it('shows an open process with a public grant to signed-out callers', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = await setupDecision(task, onTestFinished);
+    const signedOut = await createGatingCallers(onTestFinished).noJwt();
+    await fixture.makePublic();
+    await fixture.setVisibility({
+      status: ProcessStatus.PUBLISHED,
+      isClosed: false,
+    });
+
+    await expectCanView(signedOut, fixture);
+  });
+
+  it('gives a signed-in account no action on an open process it only views', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = await setupDecision(task, onTestFinished);
+    const [stranger, memberWithoutRole] = await Promise.all([
+      fixture.createStranger(),
+      fixture.createMemberWithoutRole(),
+    ]);
+    // A current phase that is not invite-only gives its actions to members.
+    await fixture.adminCaller.decision.updatePhase({
+      phaseId: fixture.phaseId,
+      data: { inviteOnly: false, rules: getPresetRules('submissions') },
+    });
+    await fixture.setVisibility({
+      status: ProcessStatus.PUBLISHED,
+      isClosed: false,
+    });
+
+    const [memberView, bySlug, instance] = await Promise.all([
+      memberWithoutRole.decision.getDecisionBySlug({ slug: fixture.slug }),
+      stranger.decision.getDecisionBySlug({ slug: fixture.slug }),
+      stranger.decision.getInstance({ instanceId: fixture.processInstanceId }),
+    ]);
+    expect(memberView.processInstance.access?.submitProposals).toBe(true);
+    expect(bySlug.processInstance.access).toMatchObject(NO_ACCESS);
+    expect(instance.access).toMatchObject(NO_ACCESS);
+
+    await expect(
+      stranger.decision.createProposal({
+        processInstanceId: fixture.processInstanceId,
+        proposalData: { title: 'Not mine to submit' },
+      }),
+    ).rejects.toMatchObject({
+      cause: { name: 'UnauthorizedError', statusCode: 403 },
+    });
   });
 });

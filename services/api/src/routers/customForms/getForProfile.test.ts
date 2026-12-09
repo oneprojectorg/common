@@ -67,7 +67,7 @@ async function attachForm(
 }
 
 describe.concurrent('customForm.getForProfile', () => {
-  it('rejects a caller who cannot read the decision', async ({
+  it('shows the forms of an open decision to a signed-in account without a role', async ({
     task,
     onTestFinished,
   }) => {
@@ -84,7 +84,7 @@ describe.concurrent('customForm.getForProfile', () => {
       caller.customForm.getForProfile({
         profileId: decision.instance.profileId,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toBeDefined();
   });
 
   it('admits an admin of the owning organization without a decision role', async ({

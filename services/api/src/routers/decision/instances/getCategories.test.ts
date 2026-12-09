@@ -240,7 +240,7 @@ describe.concurrent('getCategories permissions', () => {
     expect(result.items).toEqual([]);
   });
 
-  it('should deny access for a user with no profile or org access', async ({
+  it('should allow a signed-in user with no profile or org access on an open decision', async ({
     task,
     onTestFinished,
   }) => {
@@ -265,15 +265,13 @@ describe.concurrent('getCategories permissions', () => {
       .delete(organizationUsers)
       .where(eq(organizationUsers.authUserId, outsiderUser.authUserId));
 
-    const unauthorizedCaller = await createAuthenticatedCaller(
-      outsiderUser.email,
-    );
+    const outsiderCaller = await createAuthenticatedCaller(outsiderUser.email);
 
     await expect(
-      unauthorizedCaller.decision.getCategories({
+      outsiderCaller.decision.getCategories({
         processInstanceId: instance.instance.id,
       }),
-    ).rejects.toMatchObject({ cause: { statusCode: 403 } });
+    ).resolves.toBeDefined();
   });
 
   it('should allow access via org member role fallback when user has no profile access', async ({

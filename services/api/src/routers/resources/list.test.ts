@@ -156,7 +156,10 @@ describe('resources.list', () => {
     ]);
   });
 
-  it('rejects an outsider', async ({ task, onTestFinished }) => {
+  it('admits a signed-in outsider on an open decision', async ({
+    task,
+    onTestFinished,
+  }) => {
     const { testData, instance, adminCaller } = await setupInstance({
       task,
       onTestFinished,
@@ -172,6 +175,6 @@ describe('resources.list', () => {
       outsiderCaller.resources.list({
         profileId: instance.profileId,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toBeDefined();
   });
 });

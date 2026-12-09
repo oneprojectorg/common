@@ -554,7 +554,7 @@ describe('translation.translateDecision', () => {
     });
   });
 
-  it('should throw UnauthorizedError for user without decision access', async ({
+  it('should translate an open decision for a signed-in user without a role', async ({
     task,
     onTestFinished,
   }) => {
@@ -569,8 +569,7 @@ describe('translation.translateDecision', () => {
 
     const instance = setup.instance;
 
-    // Clean up any cache entries written before auth fails (runTranslateBatch runs
-    // in parallel with the auth check and may write rows before rejection)
+    // Clean up the cache entries the translation writes
     onTestFinished(async () => {
       await db
         .delete(contentTranslations)
@@ -582,7 +581,7 @@ describe('translation.translateDecision', () => {
         );
     });
 
-    // Create a separate user from a completely different org — no access to this decision
+    // A user from a different org, with no role on this decision
     const otherData = new TestDecisionsDataManager(task.id, onTestFinished);
     const otherSetup = await otherData.createDecisionSetup({
       status: ProcessStatus.PUBLISHED,
@@ -595,7 +594,7 @@ describe('translation.translateDecision', () => {
         decisionProfileId: instance.profileId,
         targetLocale: 'es',
       }),
-    ).rejects.toThrow();
+    ).resolves.toBeDefined();
   });
 
   it('should allow org member without direct profile access via org fallback', async ({

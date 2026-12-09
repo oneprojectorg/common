@@ -292,7 +292,7 @@ describe.concurrent('getResultsStats', () => {
     expect(result).toMatchObject({ proposalsFunded: 2, totalAllocated: null });
   });
 
-  it('should throw UNAUTHORIZED when user is not in the organization', async ({
+  it('should admit a user outside the organization on an open decision', async ({
     task,
     onTestFinished,
   }) => {
@@ -316,7 +316,7 @@ describe.concurrent('getResultsStats', () => {
 
     await expect(
       caller.decision.getResultsStats({ instanceId: instance.id }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toBeNull();
   });
 
   it('returns stats to a no-JWT visitor on a public decision', async ({
@@ -461,7 +461,7 @@ describeDecisionAccessTierGating('getResultsStats', {
   ),
 
   userJwtNonPublic: accessTierGatingCell(
-    'admits user-JWT caller past the tier gate and denies them on a non-public instance',
+    'admits user-JWT caller on an open non-public instance',
     async ({ task, onTestFinished, callers }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const setup = await testData.createDecisionSetup({
@@ -475,7 +475,7 @@ describeDecisionAccessTierGating('getResultsStats', {
 
       await expect(
         caller.decision.getResultsStats({ instanceId: instance.instance.id }),
-      ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+      ).resolves.toBeNull();
     },
   ),
 

@@ -39,9 +39,11 @@ export interface ProcessSurveyResponseResult {
 async function authorizeSurveyAccess({
   authUserId,
   processInstanceId,
+  admitSignedInAccounts,
 }: {
   authUserId: string;
   processInstanceId: string;
+  admitSignedInAccounts: boolean;
 }): Promise<{
   profileId: string;
   processInstance: ProcessInstanceForSurvey;
@@ -68,6 +70,7 @@ async function authorizeSurveyAccess({
   const roles = await assertDecisionViewAccess({
     user: { id: authUserId },
     instance: processInstance,
+    admitSignedInAccounts,
   });
 
   return { profileId, processInstance, roles };
@@ -114,6 +117,7 @@ export const submitProcessSurveyResponse = async ({
   const { profileId, processInstance, roles } = await authorizeSurveyAccess({
     authUserId,
     processInstanceId,
+    admitSignedInAccounts: false,
   });
 
   const meta = getSurveyMeta({
@@ -169,6 +173,7 @@ export const getProcessSurveyResponse = async ({
   const { profileId } = await authorizeSurveyAccess({
     authUserId,
     processInstanceId,
+    admitSignedInAccounts: true,
   });
 
   const existing = await db.query.decisionProcessSurveySubmitters.findFirst({

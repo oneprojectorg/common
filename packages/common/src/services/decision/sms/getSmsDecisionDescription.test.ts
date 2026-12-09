@@ -101,7 +101,7 @@ describe.concurrent('getSmsDecisionDescription', () => {
     ).rejects.toMatchObject({ name: 'NotFoundError' });
   });
 
-  it('given a published decision the caller is not a member of, when they ask for it by slug, then the lookup is refused', async ({
+  it('given an open published decision the caller is not a member of, when they ask for it by slug, then it is described', async ({
     task,
     onTestFinished,
   }) => {
@@ -119,7 +119,7 @@ describe.concurrent('getSmsDecisionDescription', () => {
         authUserId: outsider.authUserId,
         decisionSlug: setup.instance.slug,
       }),
-    ).rejects.toMatchObject({ name: 'UnauthorizedError' });
+    ).resolves.toMatchObject({ proposalCount: 0 });
   });
 });
 

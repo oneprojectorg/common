@@ -205,7 +205,7 @@ describe.concurrent('decision-profile post authorization', () => {
     ).rejects.toMatchObject({ cause: { name: 'AccessControlException' } });
   });
 
-  it('allows a member, and rejects an outsider, reading an update comment thread through getPosts', async ({
+  it('allows a member and a signed-in outsider to read an update comment thread through getPosts', async ({
     task,
     onTestFinished,
   }) => {
@@ -252,7 +252,7 @@ describe.concurrent('decision-profile post authorization', () => {
         offset: 0,
         includeChildren: false,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toBeDefined();
   });
 
   it('rejects reading a decision profile feed through getPosts (routed to listProfilePosts)', async ({
@@ -304,7 +304,7 @@ describe.concurrent('decision-profile post authorization', () => {
     ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
   });
 
-  it('rejects an outsider from fetching an update by postId directly', async ({
+  it('lets a signed-in outsider fetch an update on an open decision by postId', async ({
     task,
     onTestFinished,
   }) => {
@@ -330,7 +330,7 @@ describe.concurrent('decision-profile post authorization', () => {
         includeChildren: false,
         maxDepth: 2,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toMatchObject({ id: adminPost.id });
   });
 
   it('allows a member to fetch an update by postId directly', async ({
@@ -954,7 +954,7 @@ describe.concurrent('listProfilePosts authorization and pagination', () => {
     expect(page.next ?? null).toBeNull();
   });
 
-  it('rejects an outsider from listing decision-profile updates', async ({
+  it('lets a signed-in outsider list the updates of an open decision', async ({
     task,
     onTestFinished,
   }) => {
@@ -973,7 +973,7 @@ describe.concurrent('listProfilePosts authorization and pagination', () => {
         profileId: instance.profileId,
         limit: 10,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toBeDefined();
   });
 
   it('rejects listProfilePosts on non-decision (org) profiles', async ({
@@ -1221,7 +1221,7 @@ describe.concurrent('proposal post authorization', () => {
     expect(comment.content).toBe('Member comment on proposal post.');
   });
 
-  it('allows a member, and rejects an outsider, reading a proposal comment thread through getPosts', async ({
+  it('allows a member and a signed-in outsider to read a proposal comment thread through getPosts', async ({
     task,
     onTestFinished,
   }) => {
@@ -1274,7 +1274,7 @@ describe.concurrent('proposal post authorization', () => {
         offset: 0,
         includeChildren: false,
       }),
-    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    ).resolves.toBeDefined();
   });
 
   // ProposalComments.tsx posts a "comment on a proposal" as a top-level
