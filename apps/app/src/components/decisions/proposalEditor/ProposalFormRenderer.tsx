@@ -2,7 +2,6 @@
 
 import { linkifyText } from '@/utils/linkDetection';
 import {
-  DEFAULT_MONEY_CURRENCY,
   PROPOSAL_TITLE_MAX_LENGTH,
   formatProposalCategories,
   getMoneyFieldCurrency,
@@ -262,8 +261,7 @@ function renderField(
         maxAmount={schema.maximum}
         initialValue={key === 'budget' ? draft.budget : null}
         onChange={(value) => onFieldChange(key, value)}
-        currency={getMoneyFieldCurrency(schema) ?? DEFAULT_MONEY_CURRENCY}
-        fragmentName={key}
+        currency={getMoneyFieldCurrency(schema)}
       />
     );
   }

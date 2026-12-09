@@ -23,13 +23,12 @@ interface CollaborativeBudgetFieldProps {
   onChange?: (budget: BudgetData | null) => void;
   /** The template's currency; shown and stamped on every amount entered. */
   currency?: string;
-  fragmentName?: string;
 }
 
 /**
  * Collaborative budget input synced via Yjs XmlFragment.
- * Stores `MoneyAmount` (`{ amount, currency }`) as a JSON string in the shared doc
- * for future multi-currency support.
+ * Stores `MoneyAmount` (`{ amount, currency }`) as a JSON string in the shared
+ * doc, stamped with the template's currency when the amount is edited.
  *
  * Rendered as a permanently-visible labelled number input with a currency-symbol
  * addon. The input is half the form column's width (Figma: 272 of 544).
@@ -43,7 +42,6 @@ export function CollaborativeBudgetField({
   initialValue = null,
   onChange,
   currency = DEFAULT_MONEY_CURRENCY,
-  fragmentName = 'budget',
 }: CollaborativeBudgetFieldProps) {
   const t = useTranslations();
   const { ydoc } = useCollaborativeDoc();
@@ -55,7 +53,7 @@ export function CollaborativeBudgetField({
 
   const [budgetText, setBudgetText] = useCollaborativeFragment(
     ydoc,
-    fragmentName,
+    'budget',
     initialBudgetValue ? JSON.stringify(initialBudgetValue) : '',
   );
 

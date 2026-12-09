@@ -216,7 +216,7 @@ export const buildDevelopPrefill = async ({
   });
 
   return {
-    data: withMoneyBudget({
+    data: withTargetCurrencyBudget({
       data,
       currency: getTemplateBudgetCurrency(targetForm),
     }),
@@ -224,11 +224,11 @@ export const buildDevelopPrefill = async ({
 };
 
 /**
- * Stamps `budget` with the target form's currency, whether it was computed as
- * a number or copied as money; specific to `budget` on purpose, as value types
- * in the evaluator are deferred. The amount is not converted.
+ * Applies to a computed number and a copied money value alike; specific to
+ * `budget` on purpose, as value types in the evaluator are deferred. The amount
+ * is not converted.
  */
-const withMoneyBudget = ({
+const withTargetCurrencyBudget = ({
   data,
   currency,
 }: {
