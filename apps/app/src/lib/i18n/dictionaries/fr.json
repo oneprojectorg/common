@@ -2522,6 +2522,8 @@
       "keepEditingAction": "Continuer la modification",
       "savingStatus": "Enregistrement…",
       "savedStatus": "Enregistré",
+      "earlierSaveRunningStatus": "Enregistrement de votre modification précédente…",
+      "earlierSaveDoneStatus": "Modification précédente enregistrée",
       "adminAdded": "<bdi>{name}</bdi> est maintenant administrateur.",
       "adminRemoved": "<bdi>{name}</bdi> n’est plus administrateur.",
       "adminInviteWithdrawn": "L’invitation adressée à <bdi>{name}</bdi> a été retirée.",

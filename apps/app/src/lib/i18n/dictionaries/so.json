@@ -2521,6 +2521,8 @@
       "keepEditingAction": "Sii wad tafatirka",
       "savingStatus": "Waa la kaydinayaa…",
       "savedStatus": "La kaydiyey",
+      "earlierSaveRunningStatus": "Waa la kaydinayaa wax-ka-beddelkaagii hore…",
+      "earlierSaveDoneStatus": "Wax-ka-beddelkii hore waa la kaydiyay",
       "removeAdminError": "Maamulahan lama saari karin.",
       "adminAdded": "<bdi>{name}</bdi> hadda waa maamule.",
       "adminRemoved": "<bdi>{name}</bdi> mar dambe maamule ma aha.",

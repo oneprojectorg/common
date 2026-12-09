@@ -93,6 +93,7 @@ const {
     const useMutation = (hook: Callbacks = {}) => {
       const [variables, setVariables] = useState<unknown>(undefined);
       const [isPending, setIsPending] = useState(false);
+      const [isError, setIsError] = useState(false);
       const isMounted = useRef(true);
       useEffect(() => {
         isMounted.current = true;
@@ -103,11 +104,13 @@ const {
 
       return {
         isPending,
+        isError,
         variables,
         mutate: (input: unknown, call: Callbacks = {}) => {
           mutate(input, call);
           setVariables(input);
           setIsPending(true);
+          setIsError(false);
           settleLatest = async ({ error, saved }) => {
             if (error) {
               await hook.onError?.(error);
@@ -125,6 +128,7 @@ const {
             if (isMounted.current) {
               await call.onSettled?.(saved, error ?? null);
             }
+            setIsError(Boolean(error));
             setIsPending(false);
           };
         },
@@ -2401,12 +2405,12 @@ describe('ProcessAdminOverview', () => {
         .getByRole('button', { name: 'Save changes' })
         .hasAttribute('disabled'),
     ).toBe(true);
-    expect(within(dialog).getByText('Saving…')).toBeTruthy();
+    expect(within(dialog).getByText('Saving your earlier edit…')).toBeTruthy();
     expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
 
     await succeedSave(profile({ body: paragraphDoc('First') }));
 
-    expect(within(dialog).getByText('Saved')).toBeTruthy();
+    expect(within(dialog).getByText('Earlier edit saved')).toBeTruthy();
     expect(
       within(dialog)
         .getByRole('button', { name: 'Save changes' })
@@ -2427,8 +2431,8 @@ describe('ProcessAdminOverview', () => {
     const dialog = await screen.findByRole('alertdialog');
     await failSave();
 
-    expect(within(dialog).queryByText('Saving…')).toBeNull();
-    expect(within(dialog).queryByText('Saved')).toBeNull();
+    expect(within(dialog).queryByText('Saving your earlier edit…')).toBeNull();
+    expect(within(dialog).queryByText('Earlier edit saved')).toBeNull();
   });
 
   it('shows no save status when the prompt opens with no save running', async () => {
@@ -2441,8 +2445,8 @@ describe('ProcessAdminOverview', () => {
     await user.keyboard('{Escape}');
     const dialog = await screen.findByRole('alertdialog');
 
-    expect(within(dialog).queryByText('Saving…')).toBeNull();
-    expect(within(dialog).queryByText('Saved')).toBeNull();
+    expect(within(dialog).queryByText('Saving your earlier edit…')).toBeNull();
+    expect(within(dialog).queryByText('Earlier edit saved')).toBeNull();
   });
 
   it('closes the About edit when its save lands after text typed during it is undone', async () => {

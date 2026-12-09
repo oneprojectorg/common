@@ -2522,6 +2522,8 @@
       "keepEditingAction": "Szerkesztés folytatása",
       "savingStatus": "Mentés…",
       "savedStatus": "Mentve",
+      "earlierSaveRunningStatus": "Korábbi szerkesztés mentése…",
+      "earlierSaveDoneStatus": "Korábbi szerkesztés mentve",
       "adminAdded": "<bdi>{name}</bdi> mostantól adminisztrátor.",
       "adminRemoved": "<bdi>{name}</bdi> már nem adminisztrátor.",
       "adminInviteWithdrawn": "<bdi>{name}</bdi> meghívója visszavonva.",
