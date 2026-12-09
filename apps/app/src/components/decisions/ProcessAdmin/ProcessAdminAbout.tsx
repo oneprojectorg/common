@@ -352,7 +352,7 @@ function EditableAbout({
     }
     const node = outer.current;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.isComposing) {
         event.stopPropagation();
         onLeave();
       }
