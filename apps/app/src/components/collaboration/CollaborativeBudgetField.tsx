@@ -21,7 +21,6 @@ interface CollaborativeBudgetFieldProps {
   maxAmount?: number;
   initialValue?: BudgetData | null;
   onChange?: (budget: BudgetData | null) => void;
-  /** The template's currency; shown and stamped on every amount entered. */
   currency?: string;
 }
 
