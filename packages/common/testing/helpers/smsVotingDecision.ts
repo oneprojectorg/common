@@ -32,7 +32,8 @@ const votingSchema = (
       },
       selectionPipeline: {
         version: '1.0.0',
-        blocks: [{ id: 'all', type: 'limit', count: 10 }],
+        // No blocks passes every proposal, however many a test seeds.
+        blocks: [],
       },
     },
     {
