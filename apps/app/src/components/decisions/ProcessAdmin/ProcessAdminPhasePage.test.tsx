@@ -1423,7 +1423,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.queryByText('Community Fund')).toBeNull();
   });
 
-  it('saves a renamed phase from the header, then settles', async () => {
+  it('saves a renamed phase from the header, then settles and returns to the overview', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
@@ -1438,11 +1438,66 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       { phaseId: 'row-review', name: 'Shortlisting' },
     ]);
+    expect(navigation.push).not.toHaveBeenCalled();
 
     await settle(rerender, 'Shortlisting');
 
     expect(heading()).toBe('Shortlisting');
     expect(save.matches('[aria-disabled="true"]')).toBe(true);
+    expect(navigation.push).toHaveBeenCalledWith(
+      expect.stringContaining('/decisions/community-fund/manage'),
+    );
+  });
+
+  it('locks the editor while a save runs and frees it when the save fails', async () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+    const main = () => screen.getByRole('main');
+
+    expect(main().hasAttribute('inert')).toBe(false);
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+
+    expect(main().hasAttribute('inert')).toBe(true);
+    expect(screen.getByText('Saving…')).toBeTruthy();
+
+    act(() => query.saveHook.onError?.(new Error('save failed')));
+    await settle(rerender);
+
+    expect(main().hasAttribute('inert')).toBe(false);
+    expect(screen.queryByText('Saving…')).toBeNull();
+    expect(heading()).toBe('Shortlisting');
+  });
+
+  it('lets browser Back win over a save that lands while the earlier page loads', async () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+    const phasePath = window.location.pathname;
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+    window.history.pushState(null, '', '/decisions/elsewhere');
+    try {
+      await settle(rerender, 'Shortlisting');
+    } finally {
+      window.history.replaceState(null, '', phasePath);
+    }
+
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it('stays on the phase after a save the admin left before it landed', async () => {
+    query.phases = [review];
+    const { rerender, unmount } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+    const pending = query.saves.at(-1);
+    unmount();
+    await act(async () => pending?.onSuccess());
+
+    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it('keeps a rename made while an earlier save was in flight', async () => {
@@ -1472,6 +1527,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(logger.error).toHaveBeenCalled();
     expect(heading()).toBe('Shortlisting');
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it('keeps a rename made while a failing save was in flight', async () => {
