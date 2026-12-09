@@ -1,11 +1,10 @@
 import { cache } from '@op/cache';
 import { db } from '@op/db/client';
 import { EntityType } from '@op/db/schema';
-import { permission } from 'access-zones';
 
 import { UnauthorizedError } from '../../utils';
 import type { AccessUser } from '../access/cacheKeys';
-import { assertProfileAccess } from '../assert';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { type Phase, toPhases } from './instancePhases';
 import { listPhases } from './phaseHelpers';
 
@@ -95,14 +94,10 @@ export const getDecisionBySlug = async ({
   // proposals table scan per view.
   const [storedPhases] = await Promise.all([
     listPhases({ db, processInstanceId: instance.id }),
-    assertProfileAccess({
+    assertDecisionViewAccess({
       user,
-      profileId: profile.id,
-      permissions: [
-        { decisions: permission.ADMIN },
-        { decisions: permission.READ },
-      ],
-      notMemberMessage: 'User does not have access to this process',
+      instance,
+      message: 'User does not have access to this process',
     }),
   ]);
   return {

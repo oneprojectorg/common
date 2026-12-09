@@ -4,6 +4,7 @@ import { db } from '@op/db/client';
 import {
   decisionProcessResultSelections,
   decisionProcessResults,
+  ProcessStatus,
 } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -76,6 +77,7 @@ describe.concurrent('getResultsStats', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -97,6 +99,7 @@ describe.concurrent('getResultsStats', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -126,6 +129,7 @@ describe.concurrent('getResultsStats', () => {
     // grantAccess: false means the setup creator has no profile-level access,
     // but as the org creator they have the org Admin role which has decisions: READ
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: false,
     });
@@ -147,6 +151,7 @@ describe.concurrent('getResultsStats', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: false,
     });
@@ -176,6 +181,7 @@ describe.concurrent('getResultsStats', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: false,
     });
@@ -185,6 +191,7 @@ describe.concurrent('getResultsStats', () => {
     // Create a user in a different org, then grant them profile-level access
     // to the first setup's instance — they are NOT in setup's org
     const otherSetup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 0,
     });
 
@@ -211,6 +218,7 @@ describe.concurrent('getResultsStats', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -242,6 +250,7 @@ describe.concurrent('getResultsStats', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -265,6 +274,7 @@ describe.concurrent('getResultsStats', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -289,6 +299,7 @@ describe.concurrent('getResultsStats', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: false,
     });
@@ -297,6 +308,7 @@ describe.concurrent('getResultsStats', () => {
 
     // Create a separate setup — this user belongs to a different organization
     const otherSetup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 0,
     });
 
@@ -314,6 +326,7 @@ describe.concurrent('getResultsStats', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -341,6 +354,7 @@ describe.concurrent('getResultsStats', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -368,6 +382,7 @@ describe.concurrent('getResultsStats', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -394,6 +409,7 @@ describe.concurrent('getResultsStats', () => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 0,
     });
 
@@ -411,6 +427,7 @@ describeDecisionAccessTierGating('getResultsStats', {
     async ({ task, onTestFinished, callers }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });
@@ -429,6 +446,7 @@ describeDecisionAccessTierGating('getResultsStats', {
     async ({ task, onTestFinished, callers }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });
@@ -447,6 +465,7 @@ describeDecisionAccessTierGating('getResultsStats', {
     async ({ task, onTestFinished, callers }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });
@@ -465,6 +484,7 @@ describeDecisionAccessTierGating('getResultsStats', {
     async ({ task, onTestFinished, callers }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const setup = await testData.createDecisionSetup({
+        status: ProcessStatus.PUBLISHED,
         instanceCount: 1,
         grantAccess: true,
       });

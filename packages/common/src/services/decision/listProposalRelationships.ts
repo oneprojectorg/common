@@ -1,10 +1,9 @@
 import { and, db, eq, isNull } from '@op/db/client';
 import { profiles, proposalRelationships, proposals } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
 
 import { NotFoundError, ValidationError } from '../../utils';
-import { assertProfileAccess } from '../assert';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { getProposalAccessContext } from './getProposalAccessContext';
 import {
   getProposalReadContext,
@@ -26,11 +25,11 @@ export type ListProposalRelationshipsResult = ProposalRelationshipList & {
  * merged or developed into. `relationshipType` narrows the read to one type.
  * Each row carries the proposal at the end the caller didn't pin.
  *
- * The one read that shows superseded proposals, so it's gated on `decisions: READ`
- * rather than admin. It exposes only id, status, and profile name/slug — opening
- * one still goes through `getProposal` and its full gate. Unpaginated: the fan-in
- * is however many proposals an admin merged together, or an entry was
- * developed from.
+ * The one read that shows superseded proposals, so it's gated on viewing the
+ * decision rather than admin. It exposes only id, status, and profile
+ * name/slug — opening one still goes through `getProposal` and its full gate.
+ * Unpaginated: the fan-in is however many proposals an admin merged together,
+ * or an entry was developed from.
  */
 export async function listProposalRelationships({
   sourceProposalId,
@@ -57,14 +56,12 @@ export async function listProposalRelationships({
     ? proposalRelationships.targetProposalId
     : proposalRelationships.sourceProposalId;
 
-  // Profile-level grants only, matching `listContributingProposals`. No org
-  // fallback: only legacy processes relied on it and those are all complete,
-  // so none of them can gain a merge. `ADMIN` isn't listed alongside `READ`
-  // because the seeded decisions Admin role already carries `read`.
-  const decisionRoles = await assertProfileAccess({
+  // No org fallback, matching `listContributingProposals`: only legacy
+  // processes relied on it and those are all complete, so none of them can
+  // gain a merge.
+  const decisionRoles = await assertDecisionViewAccess({
     user,
-    profileId: proposal.instance.profileId,
-    permissions: { decisions: permission.READ },
+    instance: proposal.instance,
   });
 
   const readContext = getProposalReadContext({ user, decisionRoles });

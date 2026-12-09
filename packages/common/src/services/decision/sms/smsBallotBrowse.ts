@@ -1,13 +1,12 @@
 import { db } from '@op/db/client';
 import { ProcessStatus } from '@op/db/schema';
-import { permission } from 'access-zones';
 
 import {
   NotFoundError,
   ValidationError,
   VoterNotEnrolledError,
 } from '../../../utils';
-import { assertProfileAccess } from '../../assert';
+import { assertDecisionViewAccess } from '../assertDecisionViewAccess';
 import { ensureChatSession } from '../chatSession';
 import { countBallotProposals } from '../countBallotProposals';
 import {
@@ -58,6 +57,7 @@ export const loadBallotScope = async ({
     columns: {
       id: true,
       profileId: true,
+      ownerProfileId: true,
       instanceData: true,
       currentStateId: true,
       processId: true,
@@ -77,14 +77,10 @@ export const loadBallotScope = async ({
   const [enrolment, resolved] = await Promise.all([
     enrolmentRead,
     resolvePhases({ instance }),
-    assertProfileAccess({
+    assertDecisionViewAccess({
       user: { id: authUserId },
-      profileId: instance.profileId,
-      permissions: [
-        { decisions: permission.ADMIN },
-        { decisions: permission.READ },
-      ],
-      notMemberMessage: 'User does not have access to this process',
+      instance,
+      message: 'User does not have access to this process',
     }),
   ]);
 

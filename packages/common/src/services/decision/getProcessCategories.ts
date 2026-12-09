@@ -6,7 +6,7 @@ import { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
 import { UnauthorizedError } from '../../utils';
-import { assertInstanceProfileAccess } from '../access';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { getPhases } from './instancePhases';
 import { parseSchemaOptions } from './proposalDataSchema';
 import { categoryTermUri } from './proposalTaxonomy';
@@ -74,13 +74,9 @@ export const getProcessCategories = async ({
           taxonomyTerms: true,
         },
       }),
-      assertInstanceProfileAccess({
+      assertDecisionViewAccess({
         user,
-        instance: {
-          profileId: instance.profileId,
-          ownerProfileId: instance.ownerProfileId,
-        },
-        profilePermissions: { decisions: permission.READ },
+        instance,
         orgFallbackPermissions: { decisions: permission.READ },
       }),
     ]);

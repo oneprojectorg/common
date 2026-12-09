@@ -10,6 +10,7 @@ import {
   ProposalReviewState,
   processInstances,
   proposalReviewAssignments,
+  ProcessStatus,
 } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
 import { db } from '@op/db/test';
@@ -60,6 +61,7 @@ describe.concurrent('getPhaseReviewProgress', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       processSchema: testSimpleVotingSchema,
     });

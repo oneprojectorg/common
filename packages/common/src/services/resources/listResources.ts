@@ -7,11 +7,10 @@ import {
   resourceCollectionProfiles,
   resources,
 } from '@op/db/schema';
-import { permission } from 'access-zones';
 import { and, asc, eq } from 'drizzle-orm';
 
 import { type AccessUser } from '../access';
-import { assertProfileAccess } from '../assert';
+import { assertResourceProfileReadAccess } from './resourceAuth';
 import { type LoadedResource, getResource } from './resourceDTO';
 import { type ResourceInCollectionDTO } from './schemas';
 import { RESOURCE_LIST_MAX_LIMIT } from './types';
@@ -138,11 +137,7 @@ export const listResources = async ({
   // Same fail-closed gate as listCollections: this endpoint is public, so
   // require a decisions READ grant (own or public). One check on the parent
   // profile covers every collection it links.
-  await assertProfileAccess({
-    user,
-    profileId,
-    permissions: { decisions: permission.READ },
-  });
+  await assertResourceProfileReadAccess({ user, profileId });
 
   const ordered = await getOrderedResourceRows(profileId);
 

@@ -16,7 +16,8 @@ import {
   decodeCursor,
   encodeCursor,
 } from '../../utils';
-import { type AccessUser, assertInstanceProfileAccess } from '../access';
+import type { AccessUser } from '../access';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { getInboundSelection } from './getInboundSelection';
 import { listProposals } from './listProposals';
 
@@ -64,6 +65,8 @@ export const getLatestResultWithProposals = async ({
       profileId: processInstances.profileId,
       ownerProfileId: processInstances.ownerProfileId,
       currentStateId: processInstances.currentStateId,
+      status: processInstances.status,
+      instanceData: processInstances.instanceData,
     })
     .from(processInstances)
     .where(eq(processInstances.id, processInstanceId))
@@ -73,10 +76,9 @@ export const getLatestResultWithProposals = async ({
     throw new NotFoundError('Process instance', processInstanceId);
   }
 
-  await assertInstanceProfileAccess({
+  await assertDecisionViewAccess({
     user,
     instance: instance[0],
-    profilePermissions: { decisions: permission.READ },
     orgFallbackPermissions: { decisions: permission.READ },
   });
 

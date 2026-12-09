@@ -19,8 +19,9 @@ import {
   VoteOutsideDistrictError,
   VoterNotEnrolledError,
 } from '../../utils';
-import { assertInstanceProfileAccess, getIndividualProfileId } from '../access';
+import { getIndividualProfileId } from '../access';
 import { assertProfileAccess } from '../assert';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { getBallotProposalFilter } from './getBallotProposalFilter';
 import type { ProposalCosts } from './getProposalCosts';
 import {
@@ -200,6 +201,7 @@ async function getVotingInstance(processInstanceId: string) {
       processId: true,
       instanceData: true,
       currentStateId: true,
+      status: true,
     },
   });
 
@@ -567,10 +569,9 @@ export const getVotingStatus = async ({
 
     const processInstance = await getVotingInstance(data.processInstanceId);
 
-    await assertInstanceProfileAccess({
+    await assertDecisionViewAccess({
       user,
       instance: processInstance,
-      profilePermissions: { decisions: permission.READ },
       orgFallbackPermissions: [{ decisions: permission.READ }],
     });
 

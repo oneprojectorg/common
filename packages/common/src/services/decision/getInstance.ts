@@ -3,7 +3,7 @@ import { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError } from '../../utils';
-import { assertInstanceProfileAccess } from '../access';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { getCachedInstance } from './getCachedInstance';
 import { resolvePhases } from './instancePhases';
 import { resolveInstanceAccess } from './resolveInstanceAccess';
@@ -27,16 +27,15 @@ export const getInstance = async ({ instanceId, user }: GetInstanceInput) => {
 
     const [instance, profileRoles] = await Promise.all([
       resolvePhases({ instance: cached }),
-      assertInstanceProfileAccess({
+      assertDecisionViewAccess({
         user,
         instance: cached,
-        profilePermissions: { decisions: permission.READ },
         orgFallbackPermissions: { decisions: permission.READ },
       }),
     ]);
 
     // Resolve access capabilities for the current user.
-    // profileId is guaranteed non-null here: assertInstanceProfileAccess throws above if null.
+    // profileId is guaranteed non-null here: assertDecisionViewAccess throws above if null.
     if (!instance.profileId) {
       throw new NotFoundError('Process instance', instanceId);
     }

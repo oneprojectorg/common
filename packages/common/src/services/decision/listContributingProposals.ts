@@ -1,11 +1,10 @@
 import { and, db, eq, inArray } from '@op/db/client';
 import { ProposalStatus, proposals } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
 
 import { NotFoundError } from '../../utils';
-import { assertProfileAccess } from '../assert';
 import { getActivelyFlaggedItemIds } from '../moderation/moderationVisibility';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import { getCachedInstance } from './getCachedInstance';
 import { getProposalAccessContext } from './getProposalAccessContext';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
@@ -40,15 +39,10 @@ export async function listContributingProposals({
   const proposal = await getProposalAccessContext(proposalId);
 
   // The assert rejects the whole `Promise.all`, so an unauthorized caller never
-  // receives the rows read alongside it. Profile-level grants only — no org
-  // fallback, matching `mergeProposals`. `ADMIN` isn't listed alongside `READ`
-  // because the seeded decisions Admin role already carries `read`.
+  // receives the rows read alongside it. No org fallback, matching
+  // `mergeProposals`.
   const [decisionRoles, instance, contributingIds] = await Promise.all([
-    assertProfileAccess({
-      user,
-      profileId: proposal.instance.profileId,
-      permissions: { decisions: permission.READ },
-    }),
+    assertDecisionViewAccess({ user, instance: proposal.instance }),
     // Shares `getInstance`'s cached row: on a proposal page the decision has
     // almost certainly been read already, so this is a hit. A miss costs the
     // wider snapshot, which is the price of not forking the cache key.

@@ -11,12 +11,12 @@ import { type RoleOrGrant, checkPermission, permission } from 'access-zones';
 import { UnauthorizedError } from '../../utils';
 import {
   type AccessUser,
-  assertInstanceProfileAccess,
   getCurrentProfileId,
   resolveAccessUserIds,
   resolveAccountUserId,
 } from '../access';
 import { noActiveModerationFlag } from '../moderation/moderationVisibility';
+import { assertDecisionViewAccess } from './assertDecisionViewAccess';
 import {
   type PhaseProposalSqlScope,
   getPhaseProposalSqlScope,
@@ -288,13 +288,9 @@ export const resolveProposalListScope = async ({
     if (skipAccessCheck) {
       return { profileRoles: [], canManageProposals: false };
     }
-    const profileRoles = await assertInstanceProfileAccess({
+    const profileRoles = await assertDecisionViewAccess({
       user,
       instance,
-      profilePermissions: [
-        { decisions: permission.ADMIN },
-        { decisions: permission.READ },
-      ],
       orgFallbackPermissions: [
         { decisions: permission.ADMIN },
         { decisions: permission.READ },

@@ -7,7 +7,7 @@ import { generateHTML } from '@tiptap/html';
 import { permission } from 'access-zones';
 
 import { NotFoundError } from '../../utils';
-import { assertInstanceProfileAccess } from '../access';
+import { assertDecisionViewAccess } from '../decision/assertDecisionViewAccess';
 import { getPhases } from '../decision/instancePhases';
 import type {
   DecisionInstanceData,
@@ -54,6 +54,7 @@ export async function translateDecision({
       currentStateId: processInstances.currentStateId,
       profileId: processInstances.profileId,
       ownerProfileId: processInstances.ownerProfileId,
+      status: processInstances.status,
     })
     .from(processInstances)
     .innerJoin(profiles, eq(processInstances.profileId, profiles.id))
@@ -72,13 +73,9 @@ export async function translateDecision({
   }
 
   // Before the batch: a rejected caller must not spend a translation or write the cache.
-  await assertInstanceProfileAccess({
+  await assertDecisionViewAccess({
     user,
-    instance: {
-      profileId: processInstance.profileId,
-      ownerProfileId: processInstance.ownerProfileId,
-    },
-    profilePermissions: { decisions: permission.READ },
+    instance: processInstance,
     orgFallbackPermissions: { decisions: permission.READ },
   });
 

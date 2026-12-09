@@ -1,3 +1,4 @@
+import { db } from '@op/db/client';
 import { AccessControlException, permission } from 'access-zones';
 
 import { NotFoundError, UnauthorizedError } from '../../utils/error';
@@ -7,6 +8,7 @@ import {
   assertProfileTypeAccess,
 } from '../access';
 import { assertProfileAccess } from '../assert';
+import { assertDecisionViewAccess } from '../decision/assertDecisionViewAccess';
 import {
   getProfileIdsForCollection,
   getScopesForResource,
@@ -97,8 +99,41 @@ export const assertResourceAccess = async ({
   return { parentProfileIds, parentProfileId };
 };
 
-// Fail-closed READ gate for the public list endpoints: requires `decisions:
-// READ` (own or public grant) on a parent profile, never the type-lenient
+/**
+ * Fail-closed READ gate on a profile that holds resources: a decision's by who
+ * can view it, any other by `decisions: READ` (own or public grant).
+ */
+export const assertResourceProfileReadAccess = async ({
+  user,
+  profileId,
+}: {
+  user?: AccessUser;
+  profileId: string;
+}): Promise<void> => {
+  const instance = await db.query.processInstances.findFirst({
+    where: { profileId },
+    columns: {
+      profileId: true,
+      ownerProfileId: true,
+      status: true,
+      instanceData: true,
+    },
+  });
+
+  if (instance) {
+    await assertDecisionViewAccess({ user, instance });
+    return;
+  }
+
+  await assertProfileAccess({
+    user,
+    profileId,
+    permissions: { decisions: permission.READ },
+  });
+};
+
+// Fail-closed READ gate for the public list endpoints: requires
+// `assertResourceProfileReadAccess` on a parent profile, never the type-lenient
 // pass-through of assertCollectionAccess.
 export const assertCollectionReadAccess = async ({
   user,
@@ -117,11 +152,7 @@ export const assertCollectionReadAccess = async ({
   try {
     await Promise.any(
       [...new Set(parentProfileIds)].map((profileId) =>
-        assertProfileAccess({
-          user,
-          profileId,
-          permissions: { decisions: permission.READ },
-        }),
+        assertResourceProfileReadAccess({ user, profileId }),
       ),
     );
   } catch (error) {

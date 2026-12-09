@@ -14,6 +14,7 @@ import {
   getCurrentProfileId,
   getProfileAccessRolesWithOrgFallback,
 } from '../access';
+import { assertDecisionProfilesViewAccess } from '../decision/assertDecisionViewAccess';
 import {
   getItemsWithLikesAndComments,
   postModerationFilter,
@@ -110,12 +111,16 @@ export const getPosts = async (input: GetPostsInput) => {
     }
   }
 
+  const accessUser = authUserId ? { id: authUserId } : undefined;
+  // No policy: it still refuses a missing profile and a phase.
   await assertProfileTypeAccess({
-    user: authUserId ? { id: authUserId } : undefined,
+    user: accessUser,
     profileIds: profileIdsToAuthorize,
-    policies: {
-      [EntityType.DECISION]: { decisions: permission.READ },
-    },
+    policies: {},
+  });
+  await assertDecisionProfilesViewAccess({
+    user: accessUser,
+    profileIds: profileIdsToAuthorize,
   });
 
   // Flagged posts/comments stay visible to their author and to admins of the

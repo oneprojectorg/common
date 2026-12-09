@@ -1,8 +1,6 @@
-import { permission } from 'access-zones';
-
 import { decodeCursor, encodeCursor } from '../../utils';
 import { type AccessUser } from '../access';
-import { assertProfileAccess } from '../assert';
+import { assertResourceProfileReadAccess } from './resourceAuth';
 import type { CollectionListResult } from './schemas';
 import { RESOURCE_LIST_DEFAULT_LIMIT, RESOURCE_LIST_MAX_LIMIT } from './types';
 import { getCollectionsForProfile } from './utils';
@@ -22,11 +20,7 @@ export const listCollections = async ({
 }): Promise<CollectionListResult> => {
   // Fail-closed: this endpoint is public, so require a decisions READ grant
   // (own or public), not the type-lenient pass-through.
-  await assertProfileAccess({
-    user,
-    profileId,
-    permissions: { decisions: permission.READ },
-  });
+  await assertResourceProfileReadAccess({ user, profileId });
   const clampedLimit = Math.min(Math.max(1, limit), RESOURCE_LIST_MAX_LIMIT);
   const decoded = cursor ? decodeCursor<SortKeyCursor>(cursor) : undefined;
   const rows = await getCollectionsForProfile({

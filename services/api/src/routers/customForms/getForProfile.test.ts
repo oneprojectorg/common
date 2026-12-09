@@ -4,7 +4,11 @@ import {
   TestReviewsDataManager,
 } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { customFormSubmissions, customForms } from '@op/db/schema';
+import {
+  customFormSubmissions,
+  customForms,
+  ProcessStatus,
+} from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '..';
@@ -68,7 +72,10 @@ describe.concurrent('customForm.getForProfile', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const decision = await testData.createDecisionSetup({ instanceCount: 1 });
+    const decision = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 1,
+    });
     await attachForm(decision.instance.profileId, onTestFinished);
     const outsider = await testData.createDecisionSetup();
     const caller = await createAuthenticatedCaller(outsider.userEmail);
@@ -85,7 +92,10 @@ describe.concurrent('customForm.getForProfile', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const setup = await testData.createDecisionSetup({ instanceCount: 1 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 1,
+    });
     const form = await attachForm(setup.instance.profileId, onTestFinished);
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
@@ -102,6 +112,7 @@ describe.concurrent('customForm.getForProfile', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -124,6 +135,7 @@ describe.concurrent('customForm.getForProfile', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -250,6 +262,7 @@ describe.concurrent('customForm.getForProfile', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -269,6 +282,7 @@ describe.concurrent('customForm.getForProfile', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -302,6 +316,7 @@ describe.concurrent('customForm.getForProfile', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -340,6 +355,7 @@ describe.concurrent('customForm.getForProfile', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });
@@ -387,6 +403,7 @@ describe.concurrent('customForm.getForProfile', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
     const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
       instanceCount: 1,
       grantAccess: true,
     });

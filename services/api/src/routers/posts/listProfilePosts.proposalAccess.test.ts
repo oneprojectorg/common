@@ -1,5 +1,6 @@
 import { createPostOnProfile } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
+import { ProcessStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '..';
@@ -23,7 +24,10 @@ describe('posts.listProfilePosts — proposal post access', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
-    const setup = await testData.createDecisionSetup({ instanceCount: 1 });
+    const setup = await testData.createDecisionSetup({
+      status: ProcessStatus.PUBLISHED,
+      instanceCount: 1,
+    });
     const instance = setup.instance;
 
     const proposal = await testData.createProposal({
