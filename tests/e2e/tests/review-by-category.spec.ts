@@ -201,7 +201,6 @@ async function createNamedReviewer({
  * on the builder and click the sidebar item once it's mounted.
  */
 async function openReviewsBuilderStep(page: Page, slug: string) {
-  await requestOldDecisionPage(page);
   await page.goto(`/en/decisions/${slug}/edit`, {
     waitUntil: 'domcontentloaded',
   });

@@ -24,7 +24,6 @@ import {
   TEST_USER_DEFAULT_PASSWORD,
   authenticateAsUser,
   expect,
-  requestOldDecisionPage,
   test,
 } from '../fixtures/index.js';
 
@@ -204,7 +203,6 @@ test.describe('Open Reviews', () => {
       status: ProcessStatus.DRAFT,
     });
 
-    await requestOldDecisionPage(page);
     const editUrl = `/en/decisions/${instance.slug}/edit`;
     const sidebarNav = page.getByRole('navigation', {
       name: 'Section navigation',

@@ -10,7 +10,6 @@ import {
   TEST_USER_DEFAULT_PASSWORD,
   authenticateAsUser,
   expect,
-  requestOldDecisionPage,
   test,
 } from '../fixtures/index.js';
 
@@ -68,8 +67,6 @@ test.describe('Process Builder multi-admin editing', () => {
       password: TEST_USER_DEFAULT_PASSWORD,
     });
 
-    await requestOldDecisionPage(authenticatedPage);
-    await requestOldDecisionPage(pageB);
     const editUrl = `/en/decisions/${instance.slug}/edit`;
     const nameField = (page: typeof pageB) =>
       page.getByRole('textbox', { name: 'Process Name' });

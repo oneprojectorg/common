@@ -1,9 +1,4 @@
-import {
-  expect,
-  requestOldDecisionPage,
-  test,
-  waitForAutoSave,
-} from '../fixtures/index.js';
+import { expect, test, waitForAutoSave } from '../fixtures/index.js';
 
 // Wider viewport so the participant preview panel (xl:block >= 1280px) is visible.
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -23,7 +18,6 @@ test.describe('Proposal template — multi-select category', () => {
     // 1. Create a draft process from the seeded template.
     await page.goto('/en/');
     await page.getByRole('button', { name: 'Create' }).click();
-    await requestOldDecisionPage(page);
     await page.getByTestId('create-decision-process').click();
     await page.waitForURL(/\/decisions\/[^/]+\/edit/, { timeout: 12_000 });
     await expect(
