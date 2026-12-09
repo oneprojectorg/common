@@ -2401,7 +2401,48 @@ describe('ProcessAdminOverview', () => {
         .getByRole('button', { name: 'Save changes' })
         .hasAttribute('disabled'),
     ).toBe(true);
+    expect(within(dialog).getByText('Saving…')).toBeTruthy();
     expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+
+    await succeedSave(profile({ body: paragraphDoc('First') }));
+
+    expect(within(dialog).getByText('Saved')).toBeTruthy();
+    expect(
+      within(dialog)
+        .getByRole('button', { name: 'Save changes' })
+        .hasAttribute('disabled'),
+    ).toBe(false);
+  });
+
+  it('clears the prompt status when the save it waited on fails', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'First');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.type(aboutField(), ' and more');
+    await user.keyboard('{Escape}');
+    const dialog = await screen.findByRole('alertdialog');
+    await failSave();
+
+    expect(within(dialog).queryByText('Saving…')).toBeNull();
+    expect(within(dialog).queryByText('Saved')).toBeNull();
+  });
+
+  it('shows no save status when the prompt opens with no save running', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'First');
+    await user.keyboard('{Escape}');
+    const dialog = await screen.findByRole('alertdialog');
+
+    expect(within(dialog).queryByText('Saving…')).toBeNull();
+    expect(within(dialog).queryByText('Saved')).toBeNull();
   });
 
   it('closes the About edit when its save lands after text typed during it is undone', async () => {

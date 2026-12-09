@@ -58,7 +58,6 @@ export function DraftAbout({
   body?: AboutBody;
   description: string | null | undefined;
 }) {
-  const t = useTranslations('decisions.processAdmin');
   const headingId = useId();
   const { extensions, seed } = useAboutBody(body, description);
   const [status, setStatus] = useState<DraftSaveStatus>('idle');
@@ -84,20 +83,10 @@ export function DraftAbout({
   // Navigating away inside the app within the pause still sends the last edit.
   useEffect(() => () => void saveAfterPause.flush(), [saveAfterPause]);
 
-  const statusLabels: Record<DraftSaveStatus, string> = {
-    idle: '',
-    saving: t('savingStatus'),
-    saved: t('savedStatus'),
-  };
-
   return (
     <AboutFrame
       headingId={headingId}
-      action={
-        <span aria-live="polite" className="sr-only">
-          {statusLabels[status]}
-        </span>
-      }
+      action={<SaveStatus status={status} className="sr-only" />}
       boxClassName="focus-within:ring-1 focus-within:ring-input not-focus-within:hover:bg-muted/40"
     >
       <AboutEditor
@@ -133,6 +122,14 @@ export function LiveAbout({
   const { extensions, seed } = useAboutBody(body, description);
   const [isOpen, setIsOpen] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  // Whether the prompt opened behind a running save, so it can say when Save changes frees up.
+  const [promptWait, setPromptWait] = useState<DraftSaveStatus>('idle');
+  const setConfirming = (next: boolean) => {
+    setIsConfirming(next);
+    if (!next) {
+      setPromptWait('idle');
+    }
+  };
   const box = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
@@ -179,6 +176,10 @@ export function LiveAbout({
           } else {
             baseline.current = dirtyDraft.json;
           }
+          setPromptWait((wait) => (wait === 'saving' ? 'saved' : wait));
+        },
+        onError: () => {
+          setPromptWait((wait) => (wait === 'saving' ? 'idle' : wait));
         },
         onSettled: () => {
           sending.current = null;
@@ -196,6 +197,7 @@ export function LiveAbout({
       }
       return false;
     }
+    setPromptWait(sending.current === null ? 'idle' : 'saving');
     setIsConfirming(true);
     return true;
   };
@@ -298,7 +300,7 @@ export function LiveAbout({
           readView
         )}
       </AboutFrame>
-      <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
+      <AlertDialog open={isConfirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('keepChangesTitle')}</AlertDialogTitle>
@@ -307,11 +309,15 @@ export function LiveAbout({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
+            <SaveStatus
+              status={promptWait}
+              className="self-center text-label text-muted-foreground sm:me-auto"
+            />
             <AlertDialogCancel>{t('keepEditingAction')}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
-                setIsConfirming(false);
+                setConfirming(false);
                 close();
               }}
             >
@@ -320,7 +326,7 @@ export function LiveAbout({
             <AlertDialogAction
               disabled={isSaving}
               onClick={() => {
-                setIsConfirming(false);
+                setConfirming(false);
                 commit();
               }}
             >
@@ -330,6 +336,27 @@ export function LiveAbout({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+function SaveStatus({
+  status,
+  className,
+}: {
+  status: DraftSaveStatus;
+  className: string;
+}) {
+  const t = useTranslations('decisions.processAdmin');
+  const labels: Record<DraftSaveStatus, string> = {
+    idle: '',
+    saving: t('savingStatus'),
+    saved: t('savedStatus'),
+  };
+
+  return (
+    <span aria-live="polite" className={className}>
+      {labels[status]}
+    </span>
   );
 }
 
