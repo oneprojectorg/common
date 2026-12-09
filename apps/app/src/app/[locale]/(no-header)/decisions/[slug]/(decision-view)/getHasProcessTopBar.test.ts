@@ -5,11 +5,15 @@ import { getHasProcessTopBar } from './getHasProcessTopBar';
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   isServerFeatureEnabled: vi.fn(),
+  isOldDecisionPageRequested: vi.fn(),
 }));
 
 vi.mock('@/utils/getUser', () => ({ getUser: mocks.getUser }));
 vi.mock('@op/common', () => ({
   isServerFeatureEnabled: mocks.isServerFeatureEnabled,
+}));
+vi.mock('./isOldDecisionPageRequested', () => ({
+  isOldDecisionPageRequested: mocks.isOldDecisionPageRequested,
 }));
 
 const member = { authUserId: 'auth-user-1', isAnonymous: false };
@@ -17,6 +21,7 @@ const member = { authUserId: 'auth-user-1', isAnonymous: false };
 describe('getHasProcessTopBar', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    mocks.isOldDecisionPageRequested.mockResolvedValue(false);
   });
 
   it('gives a signed-in viewer with the flag the process top bar', async () => {
@@ -51,5 +56,13 @@ describe('getHasProcessTopBar', () => {
 
     await expect(getHasProcessTopBar()).resolves.toBe(false);
     expect(mocks.isServerFeatureEnabled).not.toHaveBeenCalled();
+  });
+
+  it('keeps a viewer on the old header when an e2e spec asks for the old page', async () => {
+    mocks.getUser.mockResolvedValue(member);
+    mocks.isServerFeatureEnabled.mockResolvedValue(true);
+    mocks.isOldDecisionPageRequested.mockResolvedValue(true);
+
+    await expect(getHasProcessTopBar()).resolves.toBe(false);
   });
 });
