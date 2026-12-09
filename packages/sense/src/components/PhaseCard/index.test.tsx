@@ -49,6 +49,26 @@ describe.each(['America/New_York', 'Asia/Beirut'])(
   },
 );
 
+describe('PhaseCard given a time zone', () => {
+  it('shows the days in that zone on a resting and an editing card', () => {
+    act(() => root.render(<PhaseCard {...PHASE} timeZone="Asia/Tokyo" />));
+    const resting = container.textContent;
+
+    act(() =>
+      root.render(
+        <PhaseCard
+          {...PHASE}
+          timeZone="Asia/Tokyo"
+          editLink={<a href="/" />}
+        />,
+      ),
+    );
+
+    expect(resting).toContain('Dec 9 - Dec 21');
+    expect(container.textContent).toContain('Dec 9 - Dec 21');
+  });
+});
+
 function stubViewerTimeZone(timeZone: string) {
   const resolved = Intl.DateTimeFormat().resolvedOptions();
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({

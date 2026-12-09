@@ -15,6 +15,8 @@ export interface PhaseConfigRowProps {
   startDate?: string;
   endDate?: string;
   locale?: string;
+  /** Zone the dates are shown in. Defaults to UTC, the zone phase days are saved in. */
+  timeZone?: string;
   /** Override the derived state (defaults to `Boolean(startDate && endDate)`). */
   isConfigured?: boolean;
   notConfiguredLabel?: string;
@@ -41,6 +43,7 @@ export function PhaseConfigRow({
   startDate,
   endDate,
   locale,
+  timeZone,
   isConfigured,
   notConfiguredLabel = 'Not configured yet.',
   actionLabel,
@@ -71,7 +74,9 @@ export function PhaseConfigRow({
         {configured ? (
           <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <LuCheck className="size-4 shrink-0 text-success" aria-hidden />
-            {hasDates ? formatDateRange(startDate!, endDate!, locale) : null}
+            {hasDates
+              ? formatDateRange(startDate!, endDate!, locale, timeZone)
+              : null}
           </span>
         ) : (
           <span className="text-sm text-muted-foreground">

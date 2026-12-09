@@ -48,6 +48,23 @@ describe.each(['America/New_York', 'Asia/Beirut'])(
   },
 );
 
+describe('PhaseStepper given a time zone', () => {
+  it('shows the days in that zone', () => {
+    act(() =>
+      root.render(
+        <PhaseStepper
+          phases={[PHASE]}
+          currentPhaseId={PHASE.id}
+          locale="en-US"
+          timeZone="Asia/Tokyo"
+        />,
+      ),
+    );
+
+    expect(container.textContent).toContain('Dec 9 - Dec 21');
+  });
+});
+
 function stubViewerTimeZone(timeZone: string) {
   const resolved = Intl.DateTimeFormat().resolvedOptions();
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({

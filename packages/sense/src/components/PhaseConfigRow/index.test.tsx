@@ -42,6 +42,24 @@ describe.each(['America/New_York', 'Asia/Beirut'])(
   },
 );
 
+describe('PhaseConfigRow given a time zone', () => {
+  it('shows the days in that zone', () => {
+    act(() =>
+      root.render(
+        <PhaseConfigRow
+          name="Review"
+          startDate="2026-12-09T00:00:00.000Z"
+          endDate="2026-12-20T23:59:59.999Z"
+          locale="en-US"
+          timeZone="Asia/Tokyo"
+        />,
+      ),
+    );
+
+    expect(container.textContent).toContain('Dec 9 - Dec 21');
+  });
+});
+
 function stubViewerTimeZone(timeZone: string) {
   const resolved = Intl.DateTimeFormat().resolvedOptions();
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({

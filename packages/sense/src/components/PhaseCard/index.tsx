@@ -16,6 +16,8 @@ interface PhaseCardProps {
   startDate?: string;
   endDate?: string;
   locale?: string;
+  /** Zone the dates are shown in. Defaults to UTC, the zone phase days are saved in. */
+  timeZone?: string;
   state: PhaseCardState;
   className?: string;
   /** Show the "Now open!" tag (current card accepting proposals). */
@@ -72,7 +74,7 @@ type EditingPhaseCardProps = PhaseCardProps & { editLink: ReactElement };
 
 type PhaseContentProps = Pick<
   PhaseCardProps,
-  'name' | 'startDate' | 'endDate' | 'locale' | 'className'
+  'name' | 'startDate' | 'endDate' | 'locale' | 'timeZone' | 'className'
 >;
 
 /**
@@ -115,6 +117,7 @@ function CompletedPhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
 }: PhaseContentProps) {
   return (
@@ -134,6 +137,7 @@ function CompletedPhaseCard({
         startDate={startDate}
         endDate={endDate}
         locale={locale}
+        timeZone={timeZone}
         className="text-muted-foreground"
       />
     </div>
@@ -146,6 +150,7 @@ function CurrentPhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
   isNowOpen,
   nowOpenLabel = 'Now open!',
@@ -169,7 +174,12 @@ function CurrentPhaseCard({
         ) : null}
         <div className="flex min-w-0 flex-col">
           <PhaseName name={name} />
-          <PhaseDates startDate={startDate} endDate={endDate} locale={locale} />
+          <PhaseDates
+            startDate={startDate}
+            endDate={endDate}
+            locale={locale}
+            timeZone={timeZone}
+          />
         </div>
       </div>
       <span
@@ -188,6 +198,7 @@ function AdvanceablePhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
   advanceLabel = 'Start',
   onAdvance,
@@ -205,6 +216,7 @@ function AdvanceablePhaseCard({
           startDate={startDate}
           endDate={endDate}
           locale={locale}
+          timeZone={timeZone}
           className="text-muted-foreground"
         />
       </div>
@@ -225,6 +237,7 @@ function UpcomingPhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
   badge,
   caption,
@@ -240,6 +253,7 @@ function UpcomingPhaseCard({
           startDate={startDate}
           endDate={endDate}
           locale={locale}
+          timeZone={timeZone}
           className="text-muted-foreground"
         />
       )}
@@ -275,6 +289,7 @@ function EditablePhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
   isNowOpen,
   nowOpenLabel = 'Now open!',
@@ -297,7 +312,7 @@ function EditablePhaseCard({
             <div className="flex min-w-0 flex-col">
               <PhaseName name={name} />
               <span className="min-h-5 text-sm text-muted-foreground">
-                {formatDateRange(startDate, endDate, locale)}
+                {formatDateRange(startDate, endDate, locale, timeZone)}
               </span>
             </div>
           </div>
@@ -352,11 +367,13 @@ function PhaseDates({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
 }: {
   startDate?: string;
   endDate?: string;
   locale?: string;
+  timeZone?: string;
   className?: string;
 }) {
   if (!startDate && !endDate) {
@@ -365,7 +382,7 @@ function PhaseDates({
 
   return (
     <span className={cn('text-sm', className)}>
-      {formatDateRange(startDate, endDate, locale)}
+      {formatDateRange(startDate, endDate, locale, timeZone)}
     </span>
   );
 }

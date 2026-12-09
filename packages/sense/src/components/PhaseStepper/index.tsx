@@ -27,6 +27,8 @@ interface PhaseStepperProps {
   currentPhaseId: string;
   className?: string;
   locale?: string;
+  /** Zone the dates are shown in. Defaults to UTC, the zone phase days are saved in. */
+  timeZone?: string;
   onTransition?: (phaseId: string) => void;
 }
 
@@ -131,12 +133,14 @@ function Step({
   index,
   phase,
   locale,
+  timeZone,
   onTransition,
 }: {
   stepState: StepState;
   index: number;
   phase: Phase;
   locale?: string;
+  timeZone?: string;
   onTransition?: (phaseId: string) => void;
 }) {
   return (
@@ -151,7 +155,7 @@ function Step({
         <div>{phase.name}</div>
         {(phase.startDate || phase.endDate) && (
           <div className="text-xs text-muted-foreground">
-            {formatDateRange(phase.startDate, phase.endDate, locale)}
+            {formatDateRange(phase.startDate, phase.endDate, locale, timeZone)}
           </div>
         )}
       </div>
@@ -164,6 +168,7 @@ function PhaseStepper({
   currentPhaseId,
   className = '',
   locale,
+  timeZone,
   onTransition,
 }: PhaseStepperProps) {
   const currentPhaseIndex = phases.findIndex(
@@ -189,6 +194,7 @@ function PhaseStepper({
                 index={index}
                 phase={phase}
                 locale={locale}
+                timeZone={timeZone}
                 onTransition={onTransition}
               />
               {index < phases.length - 1 && (
