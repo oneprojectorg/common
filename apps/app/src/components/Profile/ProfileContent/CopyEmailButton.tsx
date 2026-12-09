@@ -29,7 +29,7 @@ export const CopyEmailButton = ({ email }: { email: string }) => {
       await navigator.clipboard.writeText(email);
       setIsCopied(true);
     } catch (error) {
-      logger.warn('Could not copy the profile email', { error });
+      logger.error('Could not copy the profile email', { error });
     }
   };
 
