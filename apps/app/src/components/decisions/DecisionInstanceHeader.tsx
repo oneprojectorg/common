@@ -2,7 +2,6 @@
 
 import { useUser } from '@/utils/UserProvider';
 import { userCanInteract } from '@/utils/userCanInteract';
-import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
 import { cn } from '@op/sense/lib/utils';
 import { type ReactNode, Suspense } from 'react';
