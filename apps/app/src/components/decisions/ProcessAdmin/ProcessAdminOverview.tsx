@@ -133,7 +133,7 @@ function ProcessAdminOverviewSuspense({
           name={decisionProfile.name}
           instance={instance}
           status={status}
-          showBrowseProposals={isOpen}
+          isOpen={isOpen}
           canManage={canManage}
         />
         <div className="mx-auto flex w-full max-w-272 flex-col gap-12 px-4 py-6 md:flex-row md:px-6 md:py-12 lg:gap-24">
