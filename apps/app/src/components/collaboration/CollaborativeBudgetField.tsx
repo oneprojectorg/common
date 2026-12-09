@@ -21,6 +21,9 @@ interface CollaborativeBudgetFieldProps {
   maxAmount?: number;
   initialValue?: BudgetData | null;
   onChange?: (budget: BudgetData | null) => void;
+  /** The template's currency; shown and stamped on every amount entered. */
+  currency?: string;
+  fragmentName?: string;
 }
 
 /**
@@ -39,6 +42,8 @@ export function CollaborativeBudgetField({
   maxAmount,
   initialValue = null,
   onChange,
+  currency = DEFAULT_MONEY_CURRENCY,
+  fragmentName = 'budget',
 }: CollaborativeBudgetFieldProps) {
   const t = useTranslations();
   const { ydoc } = useCollaborativeDoc();
@@ -50,7 +55,7 @@ export function CollaborativeBudgetField({
 
   const [budgetText, setBudgetText] = useCollaborativeFragment(
     ydoc,
-    'budget',
+    fragmentName,
     initialBudgetValue ? JSON.stringify(initialBudgetValue) : '',
   );
 
@@ -66,7 +71,6 @@ export function CollaborativeBudgetField({
   }, [onChange]);
 
   const budgetAmount = budget?.amount ?? null;
-  const currency = budget?.currency ?? DEFAULT_MONEY_CURRENCY;
   const currencySymbol = useMemo(() => getCurrencySymbol(currency), [currency]);
 
   const placeholderText = maxAmount
