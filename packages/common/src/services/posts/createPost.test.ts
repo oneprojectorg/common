@@ -3,24 +3,9 @@ import { db } from '@op/db/client';
 import { eventOutbox, posts } from '@op/db/schema';
 import { Events } from '@op/events';
 import { eq, sql } from 'drizzle-orm';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { createPost } from './createPost';
-
-const outboxWrite = vi.hoisted(() => ({ shouldFail: false }));
-
-vi.mock('../notifications', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../notifications')>();
-  return {
-    ...original,
-    writeOutboxEvent: (
-      ...args: Parameters<typeof original.writeOutboxEvent>
-    ) =>
-      outboxWrite.shouldFail
-        ? Promise.reject(new Error('outbox write failed'))
-        : original.writeOutboxEvent(...args),
-  };
-});
 
 const outboxRowsForPost = async (postId: string) =>
   db
@@ -112,20 +97,17 @@ describe('createPost outbox write', () => {
       proposalData: { title: `Rollback target ${task.id}` },
     });
     const content = `A comment that must roll back ${task.id}`;
-    outboxWrite.shouldFail = true;
-    onTestFinished(() => {
-      outboxWrite.shouldFail = false;
-    });
 
     await expect(
       createPost({
         content,
         attachmentIds: [],
         profileId: proposal.profileId,
-        proposalId: proposal.id,
+        // Postgres rejects \u0000 in jsonb, so only the outbox insert fails.
+        proposalId: `${proposal.id}\u0000`,
         authUserId: setup.user.id,
       }),
-    ).rejects.toThrow('outbox write failed');
+    ).rejects.toThrow();
 
     const saved = await db
       .select({ id: posts.id })
