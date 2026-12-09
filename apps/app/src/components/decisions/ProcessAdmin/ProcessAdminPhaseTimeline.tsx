@@ -142,6 +142,7 @@ export function ProcessAdminPhaseTimeline({
             startDate={phase.startDate}
             endDate={phase.endDate}
             locale={locale}
+            timeZone="UTC"
             isNowOpen={
               state === 'current' && phase.rules?.proposals?.submit === true
             }

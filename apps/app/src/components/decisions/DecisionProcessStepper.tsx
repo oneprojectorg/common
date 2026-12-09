@@ -109,6 +109,7 @@ export function DecisionProcessStepper({
         currentPhaseId={currentStateId}
         className={className}
         locale={locale}
+        timeZone="UTC"
         onTransition={isAdmin ? requestAdvance : undefined}
       />
       {advanceConfirm}
