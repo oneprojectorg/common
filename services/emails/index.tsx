@@ -229,5 +229,7 @@ export * from './emails/CategoryAssignmentUnconfirmedEmail';
 export * from './emails/OPLoginCodeEmail';
 export * from './emails/OPSignupCodeEmail';
 export * from './emails/OPEmailChangeCodeEmail';
+export * from './emails/OPEmailChangeConfirmEmail';
+export * from './emails/OPEmailChangedEmail';
 
 export { render } from 'react-email';

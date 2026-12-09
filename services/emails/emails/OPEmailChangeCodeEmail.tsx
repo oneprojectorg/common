@@ -13,11 +13,8 @@ interface OPEmailChangeCodeEmailProps {
 /**
  * The `email_change` auth email: an anonymous visitor attaching an email to
  * claim their account. Also the source of `supabase/templates/email_change.html`
- * (see authCodeEmails.test.ts).
- *
- * The copy assumes the claim flow. A signed-in user changing an existing
- * email gets this same email at both addresses, so that flow needs its own
- * copy before the app offers it.
+ * (see authCodeEmails.test.ts). An account that already has an email gets
+ * `OPEmailChangeConfirmEmail` instead.
  */
 export const OPEmailChangeCodeEmail = ({
   token,
