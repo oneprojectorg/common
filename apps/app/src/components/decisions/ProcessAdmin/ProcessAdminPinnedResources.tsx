@@ -3,7 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { Button } from '@op/sense/Button';
 import dynamic from 'next/dynamic';
-import { Suspense, useRef, useState } from 'react';
+import { type Ref, Suspense, useRef, useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -32,20 +32,29 @@ export function ProcessAdminPinnedResources({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const [isAdding, setIsAdding] = useState(false);
-  // The empty state's button unmounts once the first resource lands, so focus returns to whichever add button is on screen.
-  const addButtonRef = useRef<HTMLButtonElement>(null);
+  const [hasOpened, setHasOpened] = useState(false);
+  const emptyAddButtonRef = useRef<HTMLButtonElement>(null);
+  const listAddButtonRef = useRef<HTMLButtonElement | null>(null);
+  // The first add swaps the empty state's button for the list's after the list refetches, which lands after the dialog has closed.
+  const focusListButtonOnMountRef = useRef(false);
 
-  const addButton = canManage ? (
-    <Button
-      ref={addButtonRef}
-      variant="link"
-      className="w-fit"
-      onClick={() => setIsAdding(true)}
-    >
-      <LuPlus data-icon="inline-start" className="size-4" aria-hidden />
-      {t('addResourceAction')}
-    </Button>
-  ) : null;
+  if (!canManage && isAdding) {
+    setIsAdding(false);
+  }
+
+  const openDialog = () => {
+    focusListButtonOnMountRef.current = false;
+    setHasOpened(true);
+    setIsAdding(true);
+  };
+
+  const setListAddButton = (node: HTMLButtonElement | null) => {
+    listAddButtonRef.current = node;
+    if (node && focusListButtonOnMountRef.current) {
+      focusListButtonOnMountRef.current = false;
+      node.focus();
+    }
+  };
 
   return (
     <>
@@ -53,27 +62,64 @@ export function ProcessAdminPinnedResources({
         <Suspense fallback={<PinnedResourcesSkeleton />}>
           <OverviewPinnedResourcesSuspense
             profileId={profileId}
-            action={addButton}
+            action={
+              canManage ? (
+                <AddResourceButton ref={setListAddButton} onClick={openDialog}>
+                  {t('addResourceAction')}
+                </AddResourceButton>
+              ) : null
+            }
             emptyState={
               canManage ? (
                 <AdminEmptyState
                   title={t('noResourcesTitle')}
                   description={t('noResourcesDescription')}
-                  action={addButton}
+                  action={
+                    <AddResourceButton
+                      ref={emptyAddButtonRef}
+                      onClick={openDialog}
+                    >
+                      {t('addResourceAction')}
+                    </AddResourceButton>
+                  }
                 />
               ) : undefined
             }
           />
         </Suspense>
       </APIErrorBoundary>
-      {canManage ? (
+      {canManage && hasOpened ? (
         <ProcessAdminAddResourceDialog
           profileId={profileId}
           open={isAdding}
           onOpenChange={setIsAdding}
-          finalFocus={() => addButtonRef.current ?? true}
+          onAdded={() => {
+            focusListButtonOnMountRef.current =
+              emptyAddButtonRef.current !== null;
+            setIsAdding(false);
+          }}
+          finalFocus={() =>
+            listAddButtonRef.current ?? emptyAddButtonRef.current ?? true
+          }
         />
       ) : null}
     </>
+  );
+}
+
+function AddResourceButton({
+  ref,
+  onClick,
+  children,
+}: {
+  ref: Ref<HTMLButtonElement>;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <Button ref={ref} variant="link" className="w-fit" onClick={onClick}>
+      <LuPlus data-icon="inline-start" className="size-4" aria-hidden />
+      {children}
+    </Button>
   );
 }

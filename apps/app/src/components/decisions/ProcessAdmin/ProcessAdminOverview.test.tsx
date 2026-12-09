@@ -320,23 +320,28 @@ vi.mock('@/components/Resources/PinnedResourceCard', () => ({
   ),
 }));
 
-// The upload modal owns its own mutations; this test only needs its change signal.
 vi.mock('./ProcessAdminAddResourceDialog', () => ({
   ProcessAdminAddResourceDialog: ({
     open,
     onOpenChange,
+    onAdded,
   }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    onAdded: () => void;
   }) =>
     open ? (
       <div role="dialog" aria-label="Add Resource">
         <button type="button" onClick={() => onOpenChange(false)}>
           Close add resource
         </button>
+        <button type="button" onClick={onAdded}>
+          Save resource
+        </button>
       </div>
     ) : null,
 }));
+// The upload modal owns its own mutations; this test only needs its change signal.
 vi.mock('../BannerUploadModal', () => ({
   BannerUploadModal: ({
     isOpen,
@@ -609,12 +614,11 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByText('No pinned resources')).toBeNull();
   });
 
-  it('opens the add resource dialog from the resources empty state', async () => {
+  it('shows the add resource dialog when an admin adds from the empty state', async () => {
     seed({});
     renderOverview();
     const user = userEvent.setup();
 
-    expect(screen.getByText('No pinned resources')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Add a resource' }));
 
     expect(
@@ -626,18 +630,45 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByRole('dialog', { name: 'Add Resource' })).toBeNull();
   });
 
-  it('offers Add a resource below the pinned resources', () => {
+  it('lists the first resource and focuses the add button below it once it lands', async () => {
+    seed({});
+    const { rerender } = renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a resource' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Save resource' }),
+    );
+    expect(screen.getByText('No pinned resources')).toBeTruthy();
+
+    query.resources = [
+      { id: 'resource-1', collectionId: 'collection-1', title: 'Budget guide' },
+    ];
+    rerender(overview());
+
+    expect(screen.getByTestId('pinned-resource').textContent).toBe(
+      'Budget guide',
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Add a resource' }),
+    );
+  });
+
+  it('offers Add a resource after the pinned resources', () => {
     seed({});
     query.resources = [
       { id: 'resource-1', collectionId: 'collection-1', title: 'Budget guide' },
     ];
     renderOverview();
 
-    expect(screen.getByTestId('pinned-resource')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add a resource' })).toBeTruthy();
+    const resource = screen.getByTestId('pinned-resource');
+    const add = screen.getByRole('button', { name: 'Add a resource' });
+    expect(
+      resource.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
-  it('offers Add a resource to admins only', () => {
+  it('hides Add a resource from non-admins', () => {
     seed({ access: { admin: false, read: true } });
     query.resources = [
       { id: 'resource-1', collectionId: 'collection-1', title: 'Budget guide' },

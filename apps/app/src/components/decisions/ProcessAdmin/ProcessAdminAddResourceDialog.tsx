@@ -16,11 +16,13 @@ export function ProcessAdminAddResourceDialog({
   profileId,
   open,
   onOpenChange,
+  onAdded,
   finalFocus,
 }: {
   profileId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onAdded: () => void;
   finalFocus: ComponentProps<typeof DialogContent>['finalFocus'];
 }) {
   const t = useTranslations('resources');
@@ -34,6 +36,7 @@ export function ProcessAdminAddResourceDialog({
         <AddResourceForms
           profileId={profileId}
           onClose={() => onOpenChange(false)}
+          onAdded={onAdded}
         />
       </DialogContent>
     </Dialog>
