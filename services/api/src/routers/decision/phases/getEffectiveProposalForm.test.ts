@@ -97,16 +97,8 @@ async function setUp({
   const caller = await createAuthenticatedCaller(setup.userEmail);
   const getForm = (phaseId: string) =>
     caller.decision.getEffectiveProposalForm({ processInstanceId, phaseId });
-  const getCurrentPhaseForm = () =>
-    caller.decision.getEffectiveProposalForm({ processInstanceId });
 
-  return {
-    testData,
-    processInstanceId,
-    attachForm,
-    getForm,
-    getCurrentPhaseForm,
-  };
+  return { testData, processInstanceId, attachForm, getForm };
 }
 
 describe.concurrent('getEffectiveProposalForm', () => {
@@ -215,18 +207,17 @@ describe.concurrent('getEffectiveProposalForm', () => {
     expect(await getForm('review')).toEqual({ formSchema: null });
   });
 
-  it('returns the form of the current phase when no phase is given', async ({
+  it('returns the form of the phase the instance advanced to', async ({
     task,
     onTestFinished,
   }) => {
-    const { testData, processInstanceId, attachForm, getCurrentPhaseForm } =
-      await setUp({
-        task,
-        onTestFinished,
-        proposalTemplate: instanceTemplate,
-        // Only a published instance advances.
-        status: ProcessStatus.PUBLISHED,
-      });
+    const { testData, processInstanceId, attachForm, getForm } = await setUp({
+      task,
+      onTestFinished,
+      proposalTemplate: instanceTemplate,
+      // Only a published instance advances.
+      status: ProcessStatus.PUBLISHED,
+    });
     await attachForm({
       phaseId: 'submission',
       name: 'Entry form',
@@ -243,7 +234,7 @@ describe.concurrent('getEffectiveProposalForm', () => {
       toPhaseId: 'development',
     });
 
-    expect(await getCurrentPhaseForm()).toEqual({
+    expect(await getForm('development')).toEqual({
       formSchema: {
         id: developForm.id,
         name: 'Develop form',
@@ -253,18 +244,17 @@ describe.concurrent('getEffectiveProposalForm', () => {
     });
   });
 
-  it('returns the form of the nearest earlier phase when no phase is given and the current phase has no form', async ({
+  it('returns the form of the nearest earlier phase when the instance advanced to a phase with no form', async ({
     task,
     onTestFinished,
   }) => {
-    const { testData, processInstanceId, attachForm, getCurrentPhaseForm } =
-      await setUp({
-        task,
-        onTestFinished,
-        proposalTemplate: instanceTemplate,
-        // Only a published instance advances.
-        status: ProcessStatus.PUBLISHED,
-      });
+    const { testData, processInstanceId, attachForm, getForm } = await setUp({
+      task,
+      onTestFinished,
+      proposalTemplate: instanceTemplate,
+      // Only a published instance advances.
+      status: ProcessStatus.PUBLISHED,
+    });
     await attachForm({
       phaseId: 'submission',
       name: 'Entry form',
@@ -281,7 +271,7 @@ describe.concurrent('getEffectiveProposalForm', () => {
       toPhaseId: 'review',
     });
 
-    expect(await getCurrentPhaseForm()).toEqual({
+    expect(await getForm('review')).toEqual({
       formSchema: {
         id: developForm.id,
         name: 'Develop form',

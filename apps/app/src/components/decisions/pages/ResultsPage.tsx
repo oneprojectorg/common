@@ -119,9 +119,13 @@ export function ResultsPage({
     );
   }
   const [instance] = trpc.decision.getInstance.useSuspenseQuery({ instanceId });
+  if (!instance.currentStateId) {
+    throw new Error('ResultsPage: instance has no currentStateId');
+  }
   const [{ formSchema }] =
     trpc.decision.getEffectiveProposalForm.useSuspenseQuery({
       processInstanceId: instanceId,
+      phaseId: instance.currentStateId,
     });
   return (
     <ResultsPageContent

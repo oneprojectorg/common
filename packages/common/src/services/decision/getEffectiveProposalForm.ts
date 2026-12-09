@@ -1,10 +1,7 @@
 import type { User } from '@op/supabase/lib';
 
 import { getInstance } from './getInstance';
-import {
-  resolveEffectiveProposalTemplate,
-  resolveInstanceTemplate,
-} from './resolveProposalTemplate';
+import { resolveEffectiveProposalTemplate } from './resolveProposalTemplate';
 import type { GetEffectiveProposalFormInput } from './schemas/phaseFormSchemas';
 import type { ProposalTemplateSchema } from './types';
 import { assertInstancePhase } from './utils/instance';
@@ -21,20 +18,11 @@ export const getEffectiveProposalForm = async ({
 } | null> => {
   // Whoever can read the instance can read its form schemas.
   const instance = await getInstance({ instanceId: processInstanceId, user });
-  const listedPhaseId = phaseId ?? instance.currentStateId;
-
-  if (!listedPhaseId) {
-    const template = await resolveInstanceTemplate(instance);
-    return template
-      ? { id: null, name: null, type: 'proposal', schema: template }
-      : null;
-  }
-
-  assertInstancePhase({ instance, phaseId: listedPhaseId });
+  assertInstancePhase({ instance, phaseId });
 
   const resolved = await resolveEffectiveProposalTemplate({
     instance,
-    phaseId: listedPhaseId,
+    phaseId,
   });
   if (!resolved) {
     return null;
