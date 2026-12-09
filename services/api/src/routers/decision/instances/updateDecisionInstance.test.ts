@@ -1921,6 +1921,45 @@ describe.concurrent('updateDecisionInstance', () => {
     expect(dbInstance!.stewardProfileId).toBe(newStewardId);
   });
 
+  it('should reject a steward profile the owner does not administer', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const otherSetup = await testData.createDecisionSetup({ instanceCount: 0 });
+
+    const instance = setup.instance;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const before = await db.query.processInstances.findFirst({
+      where: { id: instance.instance.id },
+    });
+
+    await testData.grantProfileAccess(
+      before!.ownerProfileId!,
+      setup.user.id,
+      setup.userEmail,
+    );
+
+    await expect(
+      caller.decision.updateDecisionInstance({
+        instanceId: instance.instance.id,
+        stewardProfileId: otherSetup.organization.profileId,
+      }),
+    ).rejects.toThrow(/steward/i);
+
+    const after = await db.query.processInstances.findFirst({
+      where: { id: instance.instance.id },
+    });
+
+    expect(after!.stewardProfileId).toBe(before!.stewardProfileId);
+  });
+
   it('should not allow non-owner admin to change steward', async ({
     task,
     onTestFinished,
