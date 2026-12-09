@@ -5,7 +5,12 @@ import { trpc } from '@op/api/client';
 import type { NotificationEncoded } from '@op/api/encoders';
 import { useRelativeTime } from '@op/hooks';
 import { Button } from '@op/sense/Button';
-import { Popover, PopoverContent, PopoverTrigger } from '@op/sense/Popover';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@op/sense/Popover';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Suspense, useState } from 'react';
 import { LuBell } from 'react-icons/lu';
@@ -14,6 +19,8 @@ import { z } from 'zod';
 import { Link, useTranslations } from '@/lib/i18n';
 
 import ErrorBoundary from '../ErrorBoundary';
+
+const UNREAD_POLL_INTERVAL_MS = 2 * 60 * 1000;
 
 const proposalCommentSnapshotSchema = z.object({
   commenterName: z.string(),
@@ -25,6 +32,7 @@ const proposalCommentSnapshotSchema = z.object({
 
 export const NotificationsMenu = () => {
   const t = useTranslations('notifications');
+  const utils = trpc.useUtils();
   const [isOpen, setIsOpen] = useState(false);
   const isEnabled = useFeatureFlag('in_app_notifications');
 
@@ -33,7 +41,15 @@ export const NotificationsMenu = () => {
   }
 
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover
+      open={isOpen}
+      onOpenChange={(open) => {
+        setIsOpen(open);
+        if (open) {
+          void utils.notifications.invalidate();
+        }
+      }}
+    >
       <PopoverTrigger
         render={
           <Button
@@ -70,7 +86,10 @@ export const NotificationsMenu = () => {
 
 const UnreadBadge = () => {
   const t = useTranslations('notifications');
-  const [{ count }] = trpc.notifications.unreadCount.useSuspenseQuery();
+  const [{ count }] = trpc.notifications.unreadCount.useSuspenseQuery(
+    undefined,
+    { refetchInterval: UNREAD_POLL_INTERVAL_MS },
+  );
 
   return (
     <span aria-live="polite">
@@ -88,6 +107,8 @@ const NotificationList = ({ onNavigate }: { onNavigate: () => void }) => {
   const t = useTranslations('notifications');
   const utils = trpc.useUtils();
   const [{ items }] = trpc.notifications.list.useSuspenseQuery({ limit: 10 });
+  const [{ count: unreadCount }] =
+    trpc.notifications.unreadCount.useSuspenseQuery();
 
   const markRead = trpc.notifications.markRead.useMutation({
     onSuccess: () => utils.notifications.invalidate(),
@@ -96,12 +117,12 @@ const NotificationList = ({ onNavigate }: { onNavigate: () => void }) => {
     onSuccess: () => utils.notifications.invalidate(),
   });
 
-  const hasUnread = items.some((notification) => !notification.readAt);
+  const hasUnread = unreadCount > 0;
 
   return (
     <div className="flex w-full flex-col">
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2">
-        <h2 className="text-title">{t('panelTitle')}</h2>
+        <PopoverTitle className="text-title">{t('panelTitle')}</PopoverTitle>
         {hasUnread && (
           <Button
             variant="ghost"

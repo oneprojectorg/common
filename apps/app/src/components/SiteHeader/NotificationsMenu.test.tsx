@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import en from '../../lib/i18n/dictionaries/en.json';
+import { NotificationsMenu } from './NotificationsMenu';
+
+const { listQuery, unreadCountQuery } = vi.hoisted(() => ({
+  listQuery: vi.fn(),
+  unreadCountQuery: vi.fn(),
+}));
+
+vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => true }));
+vi.mock('@/lib/i18n', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/i18n')>()),
+  Link: (props: React.ComponentProps<'a'>) => <a {...props} />,
+}));
+vi.mock('@op/api/client', () => ({
+  trpc: {
+    useUtils: () => ({
+      notifications: { invalidate: vi.fn() },
+    }),
+    notifications: {
+      list: { useSuspenseQuery: listQuery },
+      unreadCount: { useSuspenseQuery: unreadCountQuery },
+      markRead: { useMutation: () => ({ mutate: vi.fn() }) },
+      markAllRead: {
+        useMutation: () => ({ mutate: vi.fn(), isPending: false }),
+      },
+    },
+  },
+}));
+
+const readNotification = (index: number) => ({
+  id: `00000000-0000-4000-8000-00000000000${index}`,
+  category: 'proposalsAndComments',
+  actionRequired: false,
+  seenAt: null,
+  readAt: '2026-01-01T12:00:00.000Z',
+  createdAt: '2026-01-01T11:00:00.000Z',
+  activity: {
+    createdAt: '2026-01-01T11:00:00.000Z',
+    snapshot: {
+      commenterName: 'Ada',
+      proposalTitle: `Proposal ${index}`,
+      decisionSlug: 'a-decision',
+      proposalProfileId: `profile-${index}`,
+      commentExcerpt: 'A comment',
+    },
+  },
+});
+
+const renderMenu = () =>
+  render(
+    <NextIntlClientProvider locale="en" messages={en}>
+      <NotificationsMenu />
+    </NextIntlClientProvider>,
+  );
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe('NotificationsMenu', () => {
+  it('offers mark all as read when only older notifications are unread', async () => {
+    listQuery.mockReturnValue([
+      { items: Array.from({ length: 10 }, (_, i) => readNotification(i)) },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 3 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect(
+      await screen.findByRole('button', {
+        name: en.notifications.markAllReadAction,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('names the panel with its title', async () => {
+    listQuery.mockReturnValue([{ items: [] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: en.notifications.panelTitle,
+      }),
+    ).toBeTruthy();
+  });
+});
