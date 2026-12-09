@@ -1,6 +1,7 @@
 import {
   createAutomatedFlag,
   createPost,
+  detachProposalForModeration,
   fanOutNotifications,
   recordProposalCommentActivity,
 } from '@op/common';
@@ -194,6 +195,62 @@ describe('notifications for hidden comments', () => {
     ]);
     await expect(caller.notifications.unreadCount()).resolves.toEqual({
       count: 2,
+    });
+  });
+});
+
+describe('notifications for removed sources', () => {
+  it('leaves out a notification whose comment was deleted', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, notificationIds, postIds } = await seedNotifications(
+      task,
+      onTestFinished,
+    );
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.organization.deletePost({ id: postIds[2]! });
+
+    const page = await caller.notifications.list({});
+
+    expect(page.items.map(({ id }) => id)).toEqual([
+      notificationIds[1],
+      notificationIds[0],
+    ]);
+    await expect(caller.notifications.unreadCount()).resolves.toEqual({
+      count: 2,
+    });
+  });
+
+  it('leaves out notifications for a deleted proposal', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, proposal } = await seedNotifications(task, onTestFinished);
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.decision.deleteProposal({ proposalId: proposal.id });
+
+    const page = await caller.notifications.list({});
+
+    expect(page.items).toEqual([]);
+    await expect(caller.notifications.unreadCount()).resolves.toEqual({
+      count: 0,
+    });
+  });
+
+  it('leaves out notifications for a proposal taken down by moderation', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, proposal } = await seedNotifications(task, onTestFinished);
+    await detachProposalForModeration({ proposalId: proposal.id });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const page = await caller.notifications.list({});
+
+    expect(page.items).toEqual([]);
+    await expect(caller.notifications.unreadCount()).resolves.toEqual({
+      count: 0,
     });
   });
 });
