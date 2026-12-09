@@ -122,8 +122,8 @@ function LaunchForm({
   const tShared = useTranslations();
   const [choices, setChoices] = useState(initialChoices);
   const hasInvalidTarget =
-    !isValidTarget(choices.expectedParticipants) ||
-    !isValidTarget(choices.expectedProposals);
+    getTargetError(choices.expectedParticipants) !== null ||
+    getTargetError(choices.expectedProposals) !== null;
 
   return (
     <>
@@ -197,6 +197,8 @@ function TargetField({
   const t = useTranslations('decisions.processAdmin');
   const inputId = useId();
   const descriptionId = useId();
+  const [isErrorShown, setIsErrorShown] = useState(false);
+  const error = getTargetError(value);
 
   return (
     <Field orientation="horizontal" className="gap-6">
@@ -209,14 +211,30 @@ function TargetField({
         aria-describedby={descriptionId}
         value={value}
         disabled={disabled}
-        errorMessage={isValidTarget(value) ? undefined : t('targetInvalid')}
-        onChange={onChange}
+        errorMessage={
+          isErrorShown && error
+            ? t(error === 'negative' ? 'targetNegative' : 'targetNotWhole')
+            : undefined
+        }
+        onChange={(next) => {
+          if (!getTargetError(next)) {
+            setIsErrorShown(false);
+          }
+          onChange(next);
+        }}
+        onBlur={() => setIsErrorShown(true)}
         className="w-28 shrink-0"
       />
     </Field>
   );
 }
 
-function isValidTarget(value: number | null) {
-  return value === null || (Number.isSafeInteger(value) && value >= 1);
+function getTargetError(value: number | null) {
+  if (value === null) {
+    return null;
+  }
+  if (value < 0) {
+    return 'negative';
+  }
+  return Number.isSafeInteger(value) ? null : 'notWhole';
 }

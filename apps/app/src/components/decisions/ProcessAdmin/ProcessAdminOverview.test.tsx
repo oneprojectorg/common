@@ -1418,29 +1418,61 @@ describe('ProcessAdminOverview', () => {
   });
 
   it.each([
-    ['Expected number of participants', '0'],
-    ['Expected number of proposals', '1.5'],
-    ['Expected number of proposals', '-3'],
-  ])('blocks the launch while %s holds %s', async (name, typed) => {
+    ['Expected number of participants', '-3', 'Must be at least 0'],
+    ['Expected number of proposals', '1.5', 'Must be a whole number'],
+  ])(
+    'blocks the launch while %s holds %s and explains why once the field is left',
+    async (name, typed, message) => {
+      const user = userEvent.setup();
+      seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+      renderOverview();
+
+      const dialog = await openLaunchDialog(user);
+      const field = within(dialog).getByRole('textbox', { name });
+      const launch = within(dialog).getByRole('button', { name: 'Launch' });
+
+      await user.type(field, typed);
+      expect(launch.hasAttribute('disabled')).toBe(true);
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+
+      await user.tab();
+      const error = within(dialog).getByRole('alert');
+      expect(error.textContent).toBe(message);
+      expect(field.getAttribute('aria-describedby')).toContain(error.id);
+      await user.click(launch);
+      expect(updateInstance.mutate).not.toHaveBeenCalled();
+
+      await user.clear(field);
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+      expect(launch.hasAttribute('disabled')).toBe(false);
+    },
+  );
+
+  it('accepts 0 as a target', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
-    const field = within(dialog).getByRole('textbox', { name });
-    const launch = within(dialog).getByRole('button', { name: 'Launch' });
-
-    await user.type(field, typed);
-    const error = within(dialog).getByRole('alert');
-    expect(error.textContent).toBe('Enter a whole number of 1 or more');
-    expect(field.getAttribute('aria-describedby')).toContain(error.id);
-    expect(launch.hasAttribute('disabled')).toBe(true);
-    await user.click(launch);
-    expect(updateInstance.mutate).not.toHaveBeenCalled();
-
-    await user.clear(field);
+    await user.type(
+      within(dialog).getByRole('textbox', {
+        name: 'Expected number of proposals',
+      }),
+      '0',
+    );
+    await user.tab();
     expect(within(dialog).queryByRole('alert')).toBeNull();
-    expect(launch.hasAttribute('disabled')).toBe(false);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toStrictEqual({
+      instanceId: 'instance-1',
+      status: ProcessStatus.PUBLISHED,
+      config: {
+        isPrivate: false,
+        expectedParticipants: null,
+        expectedProposals: 0,
+      },
+    });
   });
 
   it('empties a target holding only a minus sign when it loses focus', async () => {
