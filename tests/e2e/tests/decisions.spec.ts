@@ -91,7 +91,7 @@ test.describe('Decisions', () => {
     });
 
     await expect(
-      authenticatedPage.getByRole('heading', { name: instance.name, level: 2 }),
+      authenticatedPage.getByRole('heading', { name: instance.name, level: 1 }),
     ).toBeVisible({ timeout: 15000 });
     await expect(authenticatedPage).toHaveURL(
       new RegExp(`/en/${instance.slug}(?:[/?#]|$)`),
