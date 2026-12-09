@@ -83,7 +83,7 @@ interface ProcessAdminOverviewProps {
   aboutSlot: ReactNode;
 }
 
-/** The process page for one process, at /decisions/[slug]/manage: an admin edits it, every other reader reads it. */
+/** The process page for one process, at /decisions/[slug]: an admin edits it, every other reader reads it. */
 export function ProcessAdminOverview({
   slug,
   isOpen,

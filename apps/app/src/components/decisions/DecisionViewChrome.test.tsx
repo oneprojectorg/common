@@ -5,7 +5,10 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../lib/i18n/dictionaries/en.json';
-import { DecisionViewChrome } from './DecisionViewChrome';
+import {
+  DecisionOverviewLoading,
+  DecisionViewChrome,
+} from './DecisionViewChrome';
 import { useDecisionViewPinOffset } from './decisionViewPinOffset';
 
 const state = vi.hoisted(() => {
@@ -70,6 +73,12 @@ vi.mock('@/hooks/useClaimAccount', () => ({
 }));
 vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => false }));
 vi.mock('@op/supabase/client', () => ({ createSBBrowserClient: () => ({}) }));
+vi.mock('./ProcessAdmin/ProcessAdminOverviewSkeleton', () => ({
+  ProcessAdminOverviewSkeleton: () => <div data-testid="process-skeleton" />,
+}));
+vi.mock('@/components/skeletons/DecisionSkeleton', () => ({
+  DecisionContentSkeleton: () => <div data-testid="old-overview-skeleton" />,
+}));
 
 const SLUG = 'community-fund';
 const member = { currentProfile: { id: 'viewer-profile' }, isAnonymous: false };
@@ -124,14 +133,44 @@ afterEach(() => {
 });
 
 describe('DecisionViewChrome', () => {
-  it('keeps the old header on the overview', () => {
+  it('leaves the overview to the process page, which brings its own top bar', () => {
     state.segment = null;
     renderChrome();
 
-    expect(screen.getByTestId('legacy-header')).toBeTruthy();
+    expect(screen.queryByTestId('legacy-header')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Toggle sidebar' })).toBeNull();
     expect(screen.getByText('Proposals')).toBeTruthy();
   });
+
+  it('keeps the old header on the overview for a viewer without the process page', () => {
+    state.segment = null;
+    renderChrome(false);
+
+    expect(screen.getByTestId('legacy-header')).toBeTruthy();
+    expect(screen.getByText('Proposals')).toBeTruthy();
+  });
+
+  it.each([
+    [true, 'process-skeleton'],
+    [false, 'old-overview-skeleton'],
+  ])(
+    'loads the overview in the shape of the page the viewer gets (process page: %s)',
+    (hasProcessTopBar, skeleton) => {
+      state.segment = null;
+      render(
+        <DecisionViewChrome
+          slug={SLUG}
+          instanceId="instance-1"
+          hasProcessTopBar={hasProcessTopBar}
+          legacyHeader={<header data-testid="legacy-header" />}
+        >
+          <DecisionOverviewLoading />
+        </DecisionViewChrome>,
+      );
+
+      expect(screen.getByTestId(skeleton)).toBeTruthy();
+    },
+  );
 
   it('keeps the old header on the proposals page for a viewer without the new bar', () => {
     renderChrome(false);
@@ -206,7 +245,7 @@ describe('DecisionViewChrome', () => {
     state.segment = null;
     rerender(chrome());
 
-    expect(screen.getByTestId('legacy-header')).toBeTruthy();
+    expect(screen.queryByTestId('legacy-header')).toBeNull();
     expect(capture).toHaveBeenCalledTimes(1);
     expect(capture).toHaveBeenCalledWith(
       'process_viewed',

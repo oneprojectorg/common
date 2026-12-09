@@ -1353,7 +1353,7 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(
       screen.getByRole('link', { name: 'Back' }).getAttribute('href'),
-    ).toBe(`/en/decisions/${SLUG}/manage`);
+    ).toBe(`/en/decisions/${SLUG}`);
   });
 
   it('names the process beside the way back, as text and not a heading', () => {
@@ -1445,7 +1445,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(heading()).toBe('Shortlisting');
     expect(save.matches('[aria-disabled="true"]')).toBe(true);
     expect(navigation.push).toHaveBeenCalledWith(
-      expect.stringContaining('/decisions/community-fund/manage'),
+      expect.stringMatching(/\/decisions\/community-fund$/),
     );
   });
 
@@ -1817,7 +1817,7 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Back' }));
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     expect(navigation.push).toHaveBeenCalledWith(
-      expect.stringContaining('/decisions/community-fund/manage'),
+      expect.stringMatching(/\/decisions\/community-fund$/),
     );
   });
 
@@ -3220,7 +3220,7 @@ describe('ProcessAdminPhasePage', () => {
     ]);
     expect(toast.success).toHaveBeenCalledWith('Phase deleted.');
     expect(navigation.replace).toHaveBeenCalledWith(
-      expect.stringContaining(`/decisions/${SLUG}/manage`),
+      expect.stringMatching(new RegExp(`/decisions/${SLUG}$`)),
     );
   });
 

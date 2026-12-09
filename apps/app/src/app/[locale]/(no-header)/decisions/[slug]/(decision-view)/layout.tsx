@@ -38,8 +38,8 @@ const DecisionViewLayout = async ({
   );
   const instance = decisionProfile.processInstance;
 
-  // The proposals page's top bar reads the process from the query cache, so
-  // a rename in its Settings shows at once.
+  // The process page and the proposals page's top bar read the process from
+  // the query cache, so a rename in its Settings shows at once.
   const { utils, queryClient } = await createServerUtils();
   if (hasProcessTopBar) {
     queryClient.setQueryData(

@@ -102,7 +102,7 @@ describe('CreateProcessFlow', () => {
     await userEvent.click(submitButton());
 
     await waitFor(() =>
-      expect(replace).toHaveBeenCalledWith('/en/decisions/murals-2026/manage'),
+      expect(replace).toHaveBeenCalledWith('/en/decisions/murals-2026'),
     );
     expect(mutate).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'Murals 2026', type: 'grant' }),

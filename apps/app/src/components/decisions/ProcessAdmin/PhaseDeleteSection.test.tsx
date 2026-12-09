@@ -166,7 +166,7 @@ describe('PhaseDeleteSection', () => {
     );
     expect(onDeleted).toHaveBeenCalledOnce();
     expect(navigation.replace).toHaveBeenCalledWith(
-      expect.stringContaining('/decisions/community-fund/manage'),
+      expect.stringMatching(/\/decisions\/community-fund$/),
     );
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
