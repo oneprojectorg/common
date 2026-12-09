@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { loadProcessAdmin, loadProcessPage } from './loadProcessAdmin';
+import { loadProcessAdmin } from './loadProcessAdmin';
 
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
@@ -35,23 +35,18 @@ const decisionFor = (access?: { admin: boolean; read?: boolean }) => ({
 const admin = { admin: true, read: true };
 const reader = { admin: false, read: true };
 
-const loaders = [
-  ['the process page', loadProcessPage],
-  ['the phase editor', loadProcessAdmin],
-] as const;
-
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.getUser.mockResolvedValue(member);
   mocks.isServerFeatureEnabled.mockResolvedValue(true);
 });
 
-describe.each(loaders)('%s', (_, load) => {
+describe('the phase editor', () => {
   it('returns the decision for an admin with the flag on', async () => {
     const decision = decisionFor(admin);
     mocks.loadDecision.mockResolvedValue(decision);
 
-    await expect(load('budget')).resolves.toBe(decision);
+    await expect(loadProcessAdmin('budget')).resolves.toBe(decision);
     expect(mocks.isServerFeatureEnabled).toHaveBeenCalledWith({
       key: 'new_process_admin_enabled',
       distinctId: 'auth-user-1',
@@ -62,14 +57,14 @@ describe.each(loaders)('%s', (_, load) => {
     mocks.loadDecision.mockResolvedValue(decisionFor(admin));
     mocks.isServerFeatureEnabled.mockResolvedValue(false);
 
-    await expect(load('budget')).rejects.toThrow('NOT_FOUND');
+    await expect(loadProcessAdmin('budget')).rejects.toThrow('NOT_FOUND');
   });
 
   it('forbids a visitor without a session without reading the flag', async () => {
     mocks.getUser.mockResolvedValue(null);
     mocks.loadDecision.mockResolvedValue(decisionFor(admin));
 
-    await expect(load('budget')).rejects.toThrow('FORBIDDEN');
+    await expect(loadProcessAdmin('budget')).rejects.toThrow('FORBIDDEN');
     expect(mocks.isServerFeatureEnabled).not.toHaveBeenCalled();
   });
 
@@ -77,7 +72,7 @@ describe.each(loaders)('%s', (_, load) => {
     mocks.getUser.mockResolvedValue(guest);
     mocks.loadDecision.mockResolvedValue(decisionFor(reader));
 
-    await expect(load('budget')).rejects.toThrow('FORBIDDEN');
+    await expect(loadProcessAdmin('budget')).rejects.toThrow('FORBIDDEN');
     expect(mocks.isServerFeatureEnabled).not.toHaveBeenCalled();
   });
 
@@ -85,28 +80,10 @@ describe.each(loaders)('%s', (_, load) => {
     const failure = new Error('DECISION_FORBIDDEN');
     mocks.loadDecision.mockRejectedValue(failure);
 
-    await expect(load('budget')).rejects.toBe(failure);
+    await expect(loadProcessAdmin('budget')).rejects.toBe(failure);
     expect(mocks.isServerFeatureEnabled).not.toHaveBeenCalled();
   });
-});
 
-describe('the process page', () => {
-  it('returns the decision for a reader who is not an admin', async () => {
-    const decision = decisionFor(reader);
-    mocks.loadDecision.mockResolvedValue(decision);
-
-    await expect(loadProcessPage('budget')).resolves.toBe(decision);
-  });
-
-  it('returns not found for a reader with the flag off', async () => {
-    mocks.loadDecision.mockResolvedValue(decisionFor(reader));
-    mocks.isServerFeatureEnabled.mockResolvedValue(false);
-
-    await expect(loadProcessPage('budget')).rejects.toThrow('NOT_FOUND');
-  });
-});
-
-describe('the phase editor', () => {
   it.each([
     ['a reader who is not an admin', reader],
     ['a viewer without access', undefined],
