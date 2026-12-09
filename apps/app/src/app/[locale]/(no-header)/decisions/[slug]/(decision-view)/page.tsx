@@ -15,7 +15,7 @@ import { isProcessOpen } from '@/components/decisions/ProcessAdmin/processAdminS
 import { RichTextRenderer } from '@/components/decisions/RichTextRenderer';
 import { hasFirstPhaseStarted } from '@/components/decisions/hasFirstPhaseStarted';
 
-import { getHasProcessTopBar } from './getHasProcessTopBar';
+import { getHasProcessPage } from './getHasProcessPage';
 import { loadDecision } from './loadDecision';
 
 export async function generateMetadata({
@@ -87,7 +87,7 @@ const DecisionOverviewPage = async ({
   const { slug } = await params;
   const [{ decisionProfile, instanceId }, hasProcessPage] = await Promise.all([
     loadDecision(slug),
-    getHasProcessTopBar(),
+    getHasProcessPage(),
   ]);
   const instance = decisionProfile.processInstance;
 

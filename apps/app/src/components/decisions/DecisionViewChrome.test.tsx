@@ -100,12 +100,12 @@ const seed = ({
 
 const PinOffset = () => <p>Pinned at {useDecisionViewPinOffset()}px</p>;
 
-const chrome = (hasProcessTopBar = true) => (
+const chrome = (hasProcessPage = true) => (
   <NextIntlClientProvider locale="en" messages={en}>
     <DecisionViewChrome
       slug={SLUG}
       instanceId="instance-1"
-      hasProcessTopBar={hasProcessTopBar}
+      hasProcessPage={hasProcessPage}
       legacyHeader={<header data-testid="legacy-header" />}
     >
       <p>Proposals</p>
@@ -114,8 +114,7 @@ const chrome = (hasProcessTopBar = true) => (
   </NextIntlClientProvider>
 );
 
-const renderChrome = (hasProcessTopBar = true) =>
-  render(chrome(hasProcessTopBar));
+const renderChrome = (hasProcessPage = true) => render(chrome(hasProcessPage));
 
 const backLink = () =>
   screen.getByRole('heading', { name: 'Community Fund', level: 2 });
@@ -155,13 +154,13 @@ describe('DecisionViewChrome', () => {
     [false, 'old-overview-skeleton'],
   ])(
     'loads the overview in the shape of the page the viewer gets (process page: %s)',
-    (hasProcessTopBar, skeleton) => {
+    (hasProcessPage, skeleton) => {
       state.segment = null;
       render(
         <DecisionViewChrome
           slug={SLUG}
           instanceId="instance-1"
-          hasProcessTopBar={hasProcessTopBar}
+          hasProcessPage={hasProcessPage}
           legacyHeader={<header data-testid="legacy-header" />}
         >
           <DecisionOverviewLoading />

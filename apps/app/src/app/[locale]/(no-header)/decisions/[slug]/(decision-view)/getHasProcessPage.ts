@@ -9,7 +9,7 @@ import { isOldDecisionPageRequested } from './isOldDecisionPageRequested';
  * and /current. Logged-out and guest viewers keep the old page until the
  * process page launches.
  */
-export const getHasProcessTopBar = cache(async () => {
+export const getHasProcessPage = cache(async () => {
   const user = await getUser();
   if (!user || user.isAnonymous || (await isOldDecisionPageRequested())) {
     return false;

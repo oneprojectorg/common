@@ -22,7 +22,7 @@ interface DecisionViewChromeProps {
   slug: string;
   instanceId: string;
   /** Whether the viewer gets the process page and its top bar instead of `legacyHeader`. */
-  hasProcessTopBar: boolean;
+  hasProcessPage: boolean;
   legacyHeader: ReactNode;
   children: ReactNode;
 }
@@ -39,7 +39,7 @@ interface DecisionViewChromeProps {
 export function DecisionViewChrome({
   slug,
   instanceId,
-  hasProcessTopBar,
+  hasProcessPage,
   legacyHeader,
   children,
 }: DecisionViewChromeProps) {
@@ -58,7 +58,7 @@ export function DecisionViewChrome({
     </div>
   );
 
-  if (!hasProcessTopBar) {
+  if (!hasProcessPage) {
     return legacyFrame;
   }
 
