@@ -31,6 +31,7 @@ const seedCommentOnMemberProposal = async (
   });
   const post = await createPost({
     content: 'A comment from someone else',
+    attachmentIds: [],
     profileId: proposal.profileId,
     proposalId: proposal.id,
     authUserId: setup.user.id,
