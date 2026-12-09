@@ -380,7 +380,14 @@ vi.mock('@op/sense/RichTextEditor', () => ({
   ),
 }));
 vi.mock('@/components/RichTextEditor', () => ({
-  RichTextEditorToolbar: () => <div role="toolbar" aria-label="Formatting" />,
+  RichTextEditorField: ({ children }: { children: ReactNode }) => (
+    <div>{children}</div>
+  ),
+  RichTextEditorToolbar: () => (
+    <div role="toolbar" aria-label="Formatting">
+      <button type="button">Bold</button>
+    </div>
+  ),
 }));
 vi.mock('@/components/RichTextEditor/editorConfig', () => ({
   getProposalExtensions: () => [],
@@ -2269,7 +2276,12 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByRole('toolbar', { name: 'Formatting' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.type(aboutField(), 'Half a sentence');
-    await user.click(screen.getByRole('toolbar', { name: 'Formatting' }));
+    await user.click(
+      within(screen.getByRole('toolbar', { name: 'Formatting' })).getByRole(
+        'button',
+        { name: 'Bold' },
+      ),
+    );
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(aboutField()).toHaveProperty('value', 'Half a sentence');

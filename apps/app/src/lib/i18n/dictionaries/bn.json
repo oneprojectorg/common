@@ -653,6 +653,8 @@
     "alignCenterAction": "মাঝ বরাবর সাজান",
     "alignRightAction": "ডান বরাবর সাজান",
     "collapsibleAction": "সংকোচনযোগ্য",
+    "linkUrlPrompt": "লিঙ্কের ঠিকানা",
+    "embedUrlPrompt": "এম্বেড করার URL লিখুন:",
     "addLinkAction": "লিঙ্ক যোগ করুন",
     "embedLinkPreviewAction": "লিঙ্ক প্রিভিউ এমবেড করুন",
     "addImageAction": "ছবি যোগ করুন",

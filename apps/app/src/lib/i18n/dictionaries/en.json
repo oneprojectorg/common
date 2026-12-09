@@ -653,6 +653,8 @@
     "alignCenterAction": "Align Center",
     "alignRightAction": "Align Right",
     "collapsibleAction": "Collapsible",
+    "linkUrlPrompt": "Link address",
+    "embedUrlPrompt": "Enter the URL to embed:",
     "addLinkAction": "Add Link",
     "embedLinkPreviewAction": "Embed Link Preview",
     "addImageAction": "Add Image",

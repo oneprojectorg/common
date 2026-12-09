@@ -653,6 +653,8 @@
     "alignCenterAction": "محاذاة للوسط",
     "alignRightAction": "محاذاة لليمين",
     "collapsibleAction": "قابل للطي",
+    "linkUrlPrompt": "عنوان الرابط",
+    "embedUrlPrompt": "أدخل عنوان URL المراد تضمينه:",
     "addLinkAction": "إضافة رابط",
     "embedLinkPreviewAction": "تضمين معاينة الرابط",
     "addImageAction": "إضافة صورة",

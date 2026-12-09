@@ -29,7 +29,10 @@ import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { RichTextEditorToolbar } from '@/components/RichTextEditor';
+import {
+  RichTextEditorField,
+  RichTextEditorToolbar,
+} from '@/components/RichTextEditor';
 import { getProposalExtensions } from '@/components/RichTextEditor/editorConfig';
 
 import {
@@ -98,7 +101,6 @@ export function DraftAbout({
           {statusLabels[status]}
         </span>
       }
-      boxClassName=""
     >
       <AboutEditor
         extensions={extensions}
@@ -355,13 +357,11 @@ function AboutEditor({
   const [editor, setEditor] = useState<Editor | null>(null);
 
   return (
-    <div
-      data-slot="rich-text-editor-field"
-      className="rounded-lg border bg-background transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50"
-    >
+    <RichTextEditorField className="rounded-lg border bg-background">
       <RichTextEditorToolbar
         editor={editor}
         align="start"
+        allowCollapsible
         className="rounded-t-lg bg-muted/40 px-1 py-1"
       />
       <RichTextEditor
@@ -373,7 +373,7 @@ function AboutEditor({
         onChangeJSON={onChangeJSON}
         onEditorReady={setEditor}
       />
-    </div>
+    </RichTextEditorField>
   );
 }
 

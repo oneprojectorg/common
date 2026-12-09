@@ -7,7 +7,7 @@ import { Separator } from '@op/sense/Separator';
 import { Toggle } from '@op/sense/Toggle';
 import { ToggleGroup, ToggleGroupItem } from '@op/sense/ToggleGroup';
 import { cn } from '@op/sense/lib/utils';
-import type { Editor } from '@tiptap/react';
+import { type Editor, useEditorState } from '@tiptap/react';
 import type { ReactNode } from 'react';
 import { useCallback, useRef } from 'react';
 import {
@@ -15,6 +15,7 @@ import {
   LuAlignLeft,
   LuAlignRight,
   LuBold,
+  LuChevronRight,
   LuCode,
   LuHeading1,
   LuHeading2,
@@ -40,12 +41,15 @@ export interface RichTextEditorToolbarProps {
   className?: string;
   /** Where the controls sit in the strip; centred by default. */
   align?: 'center' | 'start';
+  /** Offer a collapsible section; only for editors that load the details extension. */
+  allowCollapsible?: boolean;
 }
 
 export function RichTextEditorToolbar({
   editor,
   className = '',
   align = 'center',
+  allowCollapsible = false,
 }: RichTextEditorToolbarProps) {
   const t = useTranslations();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -56,10 +60,16 @@ export function RichTextEditorToolbar({
     maxFiles: 10,
     maxSizePerFile: 25 * 1024 * 1024, // 25MB
   });
+  // Re-renders on every editor transaction, so pressed states and undo follow typing and the cursor.
+  useEditorState({
+    editor,
+    selector: ({ editor: current }) => current?.state ?? null,
+    equalityFn: (previous, next) => previous === next,
+  });
 
   const addLink = useCallback(() => {
     const previousUrl = editor?.getAttributes('link').href;
-    const url = window.prompt('URL', previousUrl);
+    const url = window.prompt(t('editor.linkUrlPrompt'), previousUrl);
 
     if (url === null) {
       return;
@@ -76,15 +86,15 @@ export function RichTextEditorToolbar({
       .extendMarkRange('link')
       .setLink({ href: url })
       .run();
-  }, [editor]);
+  }, [editor, t]);
 
   const addEmbedLink = useCallback(() => {
-    const url = window.prompt('Enter the URL to embed:');
+    const url = window.prompt(t('editor.embedUrlPrompt'));
 
     if (url && url.trim()) {
       editor?.chain().focus().setIframely({ src: url.trim() }).run();
     }
-  }, [editor]);
+  }, [editor, t]);
 
   const handleImageUpload = useCallback(async () => {
     fileInputRef.current?.click();
@@ -413,6 +423,20 @@ export function RichTextEditorToolbar({
         >
           <LuMinus className="size-4" />
         </ActionButton>
+        {allowCollapsible ? (
+          <ToggleButton
+            active={editor?.isActive('details') ?? false}
+            onToggle={() =>
+              editor?.isActive('details')
+                ? editor.chain().focus().unsetDetails().run()
+                : editor?.chain().focus().setDetails().run()
+            }
+            noEditor={noEditor}
+            label={t('editor.collapsibleAction')}
+          >
+            <LuChevronRight className="size-4" />
+          </ToggleButton>
+        ) : null}
       </div>
 
       {/* Hidden file input for image upload */}

@@ -653,6 +653,8 @@
     "alignCenterAction": "Centrar",
     "alignRightAction": "Alinear a la derecha",
     "collapsibleAction": "Plegable",
+    "linkUrlPrompt": "Dirección del enlace",
+    "embedUrlPrompt": "Introduce la URL que quieres insertar:",
     "addLinkAction": "Agregar enlace",
     "embedLinkPreviewAction": "Insertar vista previa de enlace",
     "addImageAction": "Agregar imagen",
