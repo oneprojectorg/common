@@ -12,6 +12,10 @@ import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
 
 import { clipCommentContext } from './commentContext';
+import {
+  pairNotificationsWithEmails,
+  toDeliveryRecords,
+} from './proposalCommentEmails';
 
 const { proposalCommentPosted } = Events;
 
@@ -78,34 +82,31 @@ export const handleProposalCommentPosted = inngest.createFunction(
       }),
     );
 
+    const { decisionSlug } = context;
+    if (!decisionSlug) {
+      logger.error(
+        'Cannot build proposal comment URL: proposal has no decision profile',
+        { proposalId },
+      );
+      return { message: 'Proposal has no decision profile; no email sent' };
+    }
+
     const result = await step.run('send-emails', async () => {
       const undelivered = await listUndeliveredNotifications({
         activityId: activity.id,
         channel: 'email',
       });
-
-      const emailByUserId = new Map(
-        emailRecipients.map(({ authUserId, email }) => [authUserId, email]),
+      const sendable = pairNotificationsWithEmails(
+        undelivered,
+        emailRecipients,
       );
-      const sendable = undelivered.flatMap((notification) => {
-        const email = emailByUserId.get(notification.authUserId);
-        return email ? [{ notification, email }] : [];
-      });
 
       if (sendable.length === 0) {
         return { sent: 0 };
       }
 
-      if (!context.decisionSlug) {
-        logger.error(
-          'Cannot build proposal comment URL: proposal has no decision profile',
-          { proposalId },
-        );
-        return { sent: 0 };
-      }
-
       const baseUrl = OPURLConfig('APP').ENV_URL;
-      const contentUrl = `${baseUrl}/decisions/${context.decisionSlug}/proposal/${context.proposalProfileId}`;
+      const contentUrl = `${baseUrl}/decisions/${decisionSlug}/proposal/${context.proposalProfileId}`;
       const contextName = clipCommentContext(context.proposalTitle);
 
       const { data, errors } = await OPBatchSend(
@@ -135,14 +136,7 @@ export const handleProposalCommentPosted = inngest.createFunction(
         throw new Error(`Email send failed: ${JSON.stringify(errors)}`);
       }
 
-      await recordNotificationDeliveries(
-        sendable.map(({ notification }, index) => ({
-          notificationId: notification.id,
-          channel: 'email',
-          providerMessageId: data[index]?.id ?? null,
-          status: 'sent',
-        })),
-      );
+      await recordNotificationDeliveries(toDeliveryRecords(sendable, data));
 
       return { sent: sendable.length };
     });
