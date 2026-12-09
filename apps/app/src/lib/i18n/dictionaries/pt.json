@@ -970,7 +970,7 @@
       "requireCollaborativeProposalsLabel": "Exigir propostas colaborativas",
       "requireCollaborativeProposalsHint": "Exigir que propostas sejam co-autoradas por pelo menos 2 participantes.",
       "visibilityLabel": "Visibilidade",
-      "visibilityOpenHint": "Qualquer pessoa no Common pode ver este processo. Apenas participantes convidados podem enviar.",
+      "visibilityOpenHint": "Qualquer pessoa conectada ao Common pode ver este processo. Desative para limitá-lo a administradores e pessoas convidadas para uma fase.",
       "proposalTitleLabel": "Título da proposta",
       "categoriesSectionHint": "Defina as categorias que as propostas neste processo devem avançar. Os proponentes selecionarão quais categorias sua proposta apoia.",
       "noCategoriesDefined": "Nenhuma categoria definida ainda",

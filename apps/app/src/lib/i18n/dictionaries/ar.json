@@ -970,7 +970,7 @@
       "requireCollaborativeProposalsLabel": "اشتراط المقترحات التعاونية",
       "requireCollaborativeProposalsHint": "اشتراط أن تكون المقترحات مؤلفة بشكل مشترك من قبل مشاركين اثنين على الأقل.",
       "visibilityLabel": "الرؤية",
-      "visibilityOpenHint": "يمكن لأي شخص على Common عرض هذه العملية. يمكن للمشاركين المدعوين فقط التقديم.",
+      "visibilityOpenHint": "يمكن لأي شخص سجّل الدخول إلى Common رؤية هذه العملية. أوقفه لتقتصر رؤيتها على المسؤولين والأشخاص المدعوين إلى إحدى مراحلها.",
       "proposalTitleLabel": "عنوان المقترح",
       "categoriesSectionHint": "حدد الفئات التي يجب أن تطورها المقترحات في هذه العملية. سيختار المقترحون الفئات التي يدعمها مقترحهم.",
       "noCategoriesDefined": "لم يتم تحديد فئات بعد",

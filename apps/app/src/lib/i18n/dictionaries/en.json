@@ -970,7 +970,7 @@
       "requireCollaborativeProposalsLabel": "Require collaborative proposals",
       "requireCollaborativeProposalsHint": "Require proposals to be co-authored by at least 2 participants.",
       "visibilityLabel": "Visibility",
-      "visibilityOpenHint": "Anyone on Common can view this process. Only invited participants can submit.",
+      "visibilityOpenHint": "Anyone signed in to Common can see this process. Turn it off to limit it to admins and people invited to a phase.",
       "proposalTitleLabel": "Proposal title",
       "categoriesSectionHint": "Define the categories that proposals in this process should advance. Proposers will select which categories their proposal supports.",
       "noCategoriesDefined": "No categories defined yet",
