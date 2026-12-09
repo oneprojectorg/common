@@ -16,6 +16,7 @@
     "./locales": "./src/services/translation/locales.ts",
     "./locales.mjs": "./locales.mjs",
     "./testing": "./testing/index.ts",
+    "./testing/arbitraries": "./testing/arbitraries/index.ts",
     "./testing/data": "./testing/data/index.ts",
     "./testing/helpers": "./testing/helpers/index.ts",
     "./testing/vitest": "./testing/vitest.ts",
@@ -89,7 +90,7 @@
     "@types/json-schema": "^7.0.15",
     "@vitest/coverage-istanbul": "catalog:",
     "csv-parse": "^7.0.2",
-    "fast-check": "^4.11.0",
+    "fast-check": "catalog:",
     "vitest": "catalog:"
   }
 }

@@ -1,6 +1,18 @@
+import fc from 'fast-check';
+import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
+import {
+  fieldKeyArbitrary,
+  fieldPathArbitrary,
+  mappingScenarioArbitrary,
+  schemaMappingArbitrary,
+  setAtPath,
+  sourceDataArbitrary,
+  unmappedSchemaRef,
+} from '../../testing/arbitraries';
 import { mapToSchema } from './mapToSchema';
+import { schemaMappingSchema } from './schema';
 import type {
   FieldMapping,
   MappingInput,
@@ -319,3 +331,232 @@ describe('mapToSchema with an add rule', () => {
     expect(result.data).toEqual({ budget: 100 });
   });
 });
+
+describe('mapToSchema properties', () => {
+  it('generates only mappings the schema accepts', () => {
+    fc.assert(
+      fc.property(schemaMappingArbitrary, (mapping) => {
+        expect(schemaMappingSchema.safeParse(mapping).success).toBe(true);
+      }),
+    );
+  });
+
+  it('fills only keys that a mapping to the target names', () => {
+    fc.assert(
+      fc.property(mappingScenarioArbitrary, (scenario) => {
+        const { data } = mapToSchema(scenario);
+
+        const targetKeys = new Set(
+          scenario.mappings
+            .filter((mapping) => isSameRef(mapping.to, scenario.targetSchema))
+            .flatMap((mapping) => mapping.fields.map((field) => field.to)),
+        );
+        for (const key of Object.keys(data)) {
+          expect(targetKeys).toContain(key);
+        }
+      }),
+    );
+  });
+
+  it('does not depend on the order of the inputs', () => {
+    fc.assert(
+      fc.property(
+        mappingScenarioArbitrary.chain((scenario) =>
+          fc.record({
+            scenario: fc.constant(scenario),
+            shuffled: fc.shuffledSubarray(scenario.inputs, {
+              minLength: scenario.inputs.length,
+            }),
+          }),
+        ),
+        ({ scenario, shuffled }) => {
+          expect(mapToSchema({ ...scenario, inputs: shuffled })).toEqual(
+            mapToSchema(scenario),
+          );
+        },
+      ),
+    );
+  });
+
+  it('ignores inputs from a schema that no mapping reads', () => {
+    fc.assert(
+      fc.property(
+        mappingScenarioArbitrary,
+        fc.array(sourceDataArbitrary, { minLength: 1, maxLength: 3 }),
+        (scenario, unmappedData) => {
+          const unmappedInputs = unmappedData.map((data) => ({
+            schema: unmappedSchemaRef,
+            data,
+          }));
+
+          expect(
+            mapToSchema({
+              ...scenario,
+              inputs: [...scenario.inputs, ...unmappedInputs],
+            }),
+          ).toEqual(mapToSchema(scenario));
+        },
+      ),
+    );
+  });
+
+  it('leaves its arguments unchanged and shares no object with them', () => {
+    fc.assert(
+      fc.property(mappingScenarioArbitrary, (scenario) => {
+        const before = structuredClone(scenario);
+
+        const { data } = mapToSchema(scenario);
+
+        expect(scenario).toEqual(before);
+        const inputObjects = collectObjects(scenario.inputs);
+        for (const value of collectObjects(Object.values(data))) {
+          expect(inputObjects.has(value)).toBe(false);
+        }
+      }),
+    );
+  });
+
+  it('copies a field exactly when every input holds the same value', () => {
+    fc.assert(
+      fc.property(
+        fieldPathArbitrary,
+        fieldKeyArbitrary,
+        // A small pool, so inputs often agree.
+        fc.array(fc.constantFrom(0, 1, 'a', true), {
+          minLength: 1,
+          maxLength: 4,
+        }),
+        (path, to, values) => {
+          const { data } = mapToSchema({
+            mappings: [
+              {
+                from: proposalRef,
+                to: targetRef,
+                fields: [{ from: path, to }],
+              },
+            ],
+            inputs: values.map((value) => proposal(setAtPath({ path, value }))),
+            targetSchema: targetRef,
+          });
+
+          const [first] = values;
+          const agree = values.every((value) =>
+            isDeepStrictEqual(value, first),
+          );
+          expect(data).toEqual(agree ? { [to]: first } : {});
+        },
+      ),
+    );
+  });
+
+  it('adds integer operands to their exact sum', () => {
+    fc.assert(
+      fc.property(
+        integerOperandsArbitrary,
+        fieldKeyArbitrary,
+        (operands, to) => {
+          const { data } = mapToSchema({
+            mappings: [addMapping({ keys: operands.map(([key]) => key), to })],
+            inputs: [proposal(Object.fromEntries(operands))],
+            targetSchema: targetRef,
+          });
+
+          const sum = operands.reduce((total, [, value]) => total + value, 0);
+          expect(data).toEqual({ [to]: sum });
+        },
+      ),
+    );
+  });
+
+  it('gives no sum when an operand holds a value that is not a finite number', () => {
+    fc.assert(
+      fc.property(
+        integerOperandsArbitrary,
+        fc.oneof(
+          fc.string(),
+          fc.boolean(),
+          fc.constantFrom(null, Number.NaN, Number.POSITIVE_INFINITY),
+        ),
+        fieldKeyArbitrary,
+        ([first, ...rest], invalid, to) => {
+          if (first === undefined) {
+            throw new Error('The operand arbitrary gave no operand');
+          }
+          const [invalidKey] = first;
+          const keys = [invalidKey, ...rest.map(([key]) => key)];
+
+          const result = mapToSchema({
+            mappings: [addMapping({ keys, to })],
+            inputs: [
+              proposal(Object.fromEntries([[invalidKey, invalid], ...rest])),
+            ],
+            targetSchema: targetRef,
+          });
+
+          expect(result.data).toEqual({});
+        },
+      ),
+    );
+  });
+
+  it('never changes the prototype of the result for a __proto__ target', () => {
+    fc.assert(
+      fc.property(fieldPathArbitrary, (path) => {
+        const { data } = mapToSchema({
+          // Built by hand: validation rejects this target key.
+          mappings: [
+            {
+              from: proposalRef,
+              to: targetRef,
+              fields: [{ from: path, to: '__proto__' }],
+            },
+          ],
+          inputs: [proposal(setAtPath({ path, value: { polluted: true } }))],
+          targetSchema: targetRef,
+        });
+
+        expect(Object.getPrototypeOf(data)).toBe(Object.prototype);
+        expect(Object.hasOwn(data, '__proto__')).toBe(true);
+        expect(Reflect.get({}, 'polluted')).toBeUndefined();
+      }),
+    );
+  });
+});
+
+const integerOperandsArbitrary = fc.uniqueArray(
+  fc.tuple(fieldKeyArbitrary, fc.integer({ min: -1e6, max: 1e6 })),
+  { selector: ([key]) => key, minLength: 1, maxLength: 4 },
+);
+
+const isSameRef = (left: SchemaRef, right: SchemaRef) =>
+  left.type === right.type && left.phaseId === right.phaseId;
+
+const addMapping = ({
+  keys,
+  to,
+}: {
+  keys: string[];
+  to: string;
+}): SchemaMapping => ({
+  from: proposalRef,
+  to: targetRef,
+  fields: [
+    {
+      from: { operator: 'add', operands: keys.map((field) => ({ field })) },
+      to,
+    },
+  ],
+});
+
+const collectObjects = (root: unknown): Set<object> => {
+  const found = new Set<object>();
+  const visit = (value: unknown) => {
+    if (typeof value !== 'object' || value === null || found.has(value)) {
+      return;
+    }
+    found.add(value);
+    Object.values(value).forEach(visit);
+  };
+  visit(root);
+  return found;
+};
