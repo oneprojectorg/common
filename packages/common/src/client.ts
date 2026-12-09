@@ -26,7 +26,6 @@ export {
   type InstanceOptionalPhaseRef,
 } from './services/decision/schemas/instance';
 export {
-  getEffectiveProposalFormInputSchema,
   getPhaseFormSchemasInputSchema,
   phaseFormSchemaInputSchema,
   type GetPhaseFormSchemasInput,

@@ -2,7 +2,7 @@ import type { User } from '@op/supabase/lib';
 
 import { getInstance } from './getInstance';
 import { resolveEffectiveProposalTemplate } from './resolveProposalTemplate';
-import type { GetEffectiveProposalFormInput } from './schemas/phaseFormSchemas';
+import type { InstancePhaseRef } from './schemas/instance';
 import type { ProposalTemplateSchema } from './types';
 import { assertInstancePhase } from './utils/instance';
 
@@ -10,7 +10,7 @@ export const getEffectiveProposalForm = async ({
   processInstanceId,
   phaseId,
   user,
-}: GetEffectiveProposalFormInput & { user?: User }): Promise<{
+}: InstancePhaseRef & { user?: User }): Promise<{
   id: string | null;
   name: string | null;
   type: 'proposal';

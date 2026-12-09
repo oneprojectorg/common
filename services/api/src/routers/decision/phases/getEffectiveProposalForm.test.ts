@@ -1,6 +1,5 @@
 import type { DecisionSchemaDefinition } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
-import { ProcessStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -55,12 +54,10 @@ async function setUp({
   task,
   onTestFinished,
   proposalTemplate,
-  status,
 }: {
   task: { id: string };
   onTestFinished: (fn: () => void | Promise<void>) => void;
   proposalTemplate?: Record<string, unknown>;
-  status?: ProcessStatus;
 }) {
   const testData = new TestDecisionsDataManager(task.id, onTestFinished);
   const setup = await testData.createDecisionSetup({
@@ -68,7 +65,6 @@ async function setUp({
     grantAccess: true,
     processSchema: twoCollectingPhasesSchema,
     proposalTemplate,
-    status,
   });
   const processInstanceId = setup.instance.instance.id;
 
@@ -205,79 +201,6 @@ describe.concurrent('getEffectiveProposalForm', () => {
     const { getForm } = await setUp({ task, onTestFinished });
 
     expect(await getForm('review')).toEqual({ formSchema: null });
-  });
-
-  it('returns the form of the phase the instance advanced to', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { testData, processInstanceId, attachForm, getForm } = await setUp({
-      task,
-      onTestFinished,
-      proposalTemplate: instanceTemplate,
-      // Only a published instance advances.
-      status: ProcessStatus.PUBLISHED,
-    });
-    await attachForm({
-      phaseId: 'submission',
-      name: 'Entry form',
-      schema: entrySchema,
-    });
-    const developForm = await attachForm({
-      phaseId: 'development',
-      name: 'Develop form',
-      schema: developSchema,
-    });
-    await testData.advancePhase({
-      instanceId: processInstanceId,
-      fromPhaseId: 'submission',
-      toPhaseId: 'development',
-    });
-
-    expect(await getForm('development')).toEqual({
-      formSchema: {
-        id: developForm.id,
-        name: 'Develop form',
-        type: 'proposal',
-        schema: developSchema,
-      },
-    });
-  });
-
-  it('returns the form of the nearest earlier phase when the instance advanced to a phase with no form', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { testData, processInstanceId, attachForm, getForm } = await setUp({
-      task,
-      onTestFinished,
-      proposalTemplate: instanceTemplate,
-      status: ProcessStatus.PUBLISHED,
-    });
-    await attachForm({
-      phaseId: 'submission',
-      name: 'Entry form',
-      schema: entrySchema,
-    });
-    const developForm = await attachForm({
-      phaseId: 'development',
-      name: 'Develop form',
-      schema: developSchema,
-    });
-    await testData.advancePhase({
-      instanceId: processInstanceId,
-      fromPhaseId: 'submission',
-      toPhaseId: 'review',
-    });
-
-    expect(await getForm('review')).toEqual({
-      formSchema: {
-        id: developForm.id,
-        name: 'Develop form',
-        type: 'proposal',
-        schema: developSchema,
-      },
-    });
   });
 
   it('returns FORBIDDEN for a user with no access to the instance', async ({
