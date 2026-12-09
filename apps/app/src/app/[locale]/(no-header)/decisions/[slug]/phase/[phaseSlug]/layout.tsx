@@ -1,6 +1,6 @@
 import { AppCalendarLocaleProvider } from '@/lib/i18n/AppCalendarLocaleProvider';
 
-const ManagePhaseLayout = async ({
+const PhaseLayout = async ({
   children,
   params,
 }: {
@@ -16,4 +16,4 @@ const ManagePhaseLayout = async ({
   );
 };
 
-export default ManagePhaseLayout;
+export default PhaseLayout;

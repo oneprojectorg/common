@@ -173,7 +173,7 @@ async function seedDecision(org: CreateOrganizationResult) {
     if (!phaseSlug) {
       throw new Error(`No stored phase ${phaseId}`);
     }
-    return `/en/decisions/${instance.slug}/manage/phase/${phaseSlug}`;
+    return `/en/decisions/${instance.slug}/phase/${phaseSlug}`;
   };
 
   return { instance, phasePath };
