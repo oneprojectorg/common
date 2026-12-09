@@ -320,27 +320,6 @@ vi.mock('@/components/Resources/PinnedResourceCard', () => ({
   ),
 }));
 
-vi.mock('./ProcessAdminAddResourceDialog', () => ({
-  ProcessAdminAddResourceDialog: ({
-    open,
-    onOpenChange,
-    onAdded,
-  }: {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    onAdded: () => void;
-  }) =>
-    open ? (
-      <div role="dialog" aria-label="Add Resource">
-        <button type="button" onClick={() => onOpenChange(false)}>
-          Close add resource
-        </button>
-        <button type="button" onClick={onAdded}>
-          Save resource
-        </button>
-      </div>
-    ) : null,
-}));
 // The upload modal owns its own mutations; this test only needs its change signal.
 vi.mock('../BannerUploadModal', () => ({
   BannerUploadModal: ({
@@ -422,7 +401,12 @@ const viewer = vi.hoisted(() => {
 vi.mock('@/utils/UserProvider', () => ({
   useUser: () => ({ user: viewer.user }),
 }));
-vi.mock('nuqs', () => ({ useQueryState: () => [null, vi.fn()] }));
+const setPanelState = vi.hoisted(() => vi.fn());
+vi.mock('nuqs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('nuqs')>()),
+  useQueryState: () => [null, vi.fn()],
+  useQueryStates: () => [{ panel: null, addResource: null }, setPanelState],
+}));
 vi.mock('@/hooks/useClaimAccount', () => ({
   getClaimEmailErrorMessage: () => '',
   getClaimPhoneErrorMessage: () => '',
@@ -614,44 +598,17 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByText('No pinned resources')).toBeNull();
   });
 
-  it('shows the add resource dialog when an admin adds from the empty state', async () => {
+  it('opens the side panel on the add resource form from the empty state', async () => {
     seed({});
     renderOverview();
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Add a resource' }));
 
-    expect(
-      await screen.findByRole('dialog', { name: 'Add Resource' }),
-    ).toBeTruthy();
-    await user.click(
-      screen.getByRole('button', { name: 'Close add resource' }),
-    );
-    expect(screen.queryByRole('dialog', { name: 'Add Resource' })).toBeNull();
-  });
-
-  it('lists the first resource and focuses the add button below it once it lands', async () => {
-    seed({});
-    const { rerender } = renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Add a resource' }));
-    await user.click(
-      await screen.findByRole('button', { name: 'Save resource' }),
-    );
-    expect(screen.getByText('No pinned resources')).toBeTruthy();
-
-    query.resources = [
-      { id: 'resource-1', collectionId: 'collection-1', title: 'Budget guide' },
-    ];
-    rerender(overview());
-
-    expect(screen.getByTestId('pinned-resource').textContent).toBe(
-      'Budget guide',
-    );
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Add a resource' }),
-    );
+    expect(setPanelState).toHaveBeenCalledWith({
+      panel: 'resources',
+      addResource: true,
+    });
   });
 
   it('offers Add a resource after the pinned resources', () => {

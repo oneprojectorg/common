@@ -16,7 +16,6 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@op/sense/Sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { MegaphoneIcon } from '@op/sense/icons';
-import { useQueryState } from 'nuqs';
 import { Fragment, Suspense, useCallback, useMemo } from 'react';
 import { LuX } from 'react-icons/lu';
 
@@ -33,7 +32,7 @@ import {
 import { PostUpdate } from '@/components/PostUpdate';
 import { ResourcesTabContent } from '@/components/Resources/ResourcesTabContent';
 
-import { PANEL_TABS, type PanelTab, panelStateParser } from './panelState';
+import { PANEL_TABS, type PanelTab, useDecisionPanelState } from './panelState';
 
 const isPanelTab = (key: string): key is PanelTab =>
   (PANEL_TABS as readonly string[]).includes(key);
@@ -48,11 +47,14 @@ export const DecisionSidePanel = ({
   access?: DecisionAccess | null;
 }) => {
   const t = useTranslations();
-  const [panel, setPanel] = useQueryState('panel', panelStateParser);
+  const [{ panel, addResource }, setPanelState] = useDecisionPanelState();
   // Sheet's side is physical, so it has to be mirrored to stay at inline-end.
 
   const isOpen = panel !== null;
-  const close = useCallback(() => setPanel(null), [setPanel]);
+  const close = useCallback(
+    () => setPanelState({ panel: null, addResource: null }),
+    [setPanelState],
+  );
 
   const canPostUpdate = access?.admin === true;
   const canReadUpdates = canPostUpdate || access?.read === true;
@@ -92,7 +94,13 @@ export const DecisionSidePanel = ({
           canPostUpdate={canPostUpdate}
           canReadUpdates={canReadUpdates}
           activeTab={activeTab}
-          onSelectTab={setPanel}
+          onSelectTab={(tab) =>
+            setPanelState({ panel: tab, addResource: null })
+          }
+          isAddingResource={addResource === true}
+          onAddingResourceChange={(adding) =>
+            setPanelState({ addResource: adding ? true : null })
+          }
           onClose={close}
         />
       </SheetContent>
@@ -108,6 +116,8 @@ const PanelContents = ({
   canReadUpdates,
   activeTab,
   onSelectTab,
+  isAddingResource,
+  onAddingResourceChange,
   onClose,
 }: {
   isOpen: boolean;
@@ -117,6 +127,8 @@ const PanelContents = ({
   canReadUpdates: boolean;
   activeTab: PanelTab;
   onSelectTab: (tab: PanelTab) => void;
+  isAddingResource: boolean;
+  onAddingResourceChange: (adding: boolean) => void;
   onClose: () => void;
 }) => {
   const t = useTranslations();
@@ -176,6 +188,8 @@ const PanelContents = ({
             profileId={decisionProfileId}
             canManage={canPostUpdate}
             canRead={canReadUpdates}
+            adding={isAddingResource}
+            onAddingChange={onAddingResourceChange}
           />
         ) : null}
       </TabsContent>

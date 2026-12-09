@@ -4,7 +4,7 @@ import { trpc } from '@op/api/client';
 import { Accordion } from '@op/sense/Accordion';
 import { Button } from '@op/sense/Button';
 import { Skeleton } from '@op/sense/Skeleton';
-import { Suspense, useState } from 'react';
+import { Suspense } from 'react';
 import { LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -21,13 +21,17 @@ export const ResourcesTabContent = ({
   profileId,
   canManage,
   canRead,
+  adding,
+  onAddingChange: setAdding,
 }: {
   profileId: string;
   canManage: boolean;
   canRead: boolean;
+  /** Whether the add form covers the list. */
+  adding: boolean;
+  onAddingChange: (adding: boolean) => void;
 }) => {
   const t = useTranslations('resources');
-  const [adding, setAdding] = useState(false);
   // Shares the cache with ResourcesFeed's suspense query — used only to hide
   // the footer when the list is empty (the empty state has its own CTA).
   const { data } = trpc.resources.collections.list.useQuery(

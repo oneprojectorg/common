@@ -21,6 +21,8 @@ export const AddResourcePanel = ({
   onClose: () => void;
 }) => {
   const t = useTranslations();
+  const [selectedResourceType, setSelectedResourceType] =
+    useState<ResourceType>('link');
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -35,27 +37,6 @@ export const AddResourcePanel = ({
           <LuX className="size-4" />
         </Button>
       </div>
-      <AddResourceForms profileId={profileId} onClose={onClose} />
-    </div>
-  );
-};
-
-/** The link-or-document toggle and its form, without a heading. */
-export const AddResourceForms = ({
-  profileId,
-  onClose,
-  onAdded = onClose,
-}: {
-  profileId: string;
-  onClose: () => void;
-  onAdded?: () => void;
-}) => {
-  const t = useTranslations();
-  const [selectedResourceType, setSelectedResourceType] =
-    useState<ResourceType>('link');
-
-  return (
-    <>
       <div className="shrink-0 px-4 py-2 sm:px-6">
         <ToggleGroup
           className="w-full"
@@ -87,17 +68,17 @@ export const AddResourceForms = ({
         {selectedResourceType === 'link' ? (
           <AddResourceLinkForm
             profileId={profileId}
-            onSuccess={onAdded}
+            onSuccess={onClose}
             onCancel={onClose}
           />
         ) : (
           <AddResourceDocumentForm
             profileId={profileId}
-            onSuccess={onAdded}
+            onSuccess={onClose}
             onCancel={onClose}
           />
         )}
       </div>
-    </>
+    </div>
   );
 };
