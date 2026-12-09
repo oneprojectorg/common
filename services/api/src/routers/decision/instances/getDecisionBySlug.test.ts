@@ -1,7 +1,7 @@
 import type { ProposalTemplateSchema, SelectionPipeline } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq } from '@op/db/client';
-import { processPhases } from '@op/db/schema';
+import { ProcessStatus, processPhases, profiles } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -301,6 +301,124 @@ describe.concurrent('getDecisionBySlug', () => {
       ]),
     );
     expectNoRowFieldsInInstanceData(result.processInstance.instanceData.phases);
+  });
+});
+
+const OWNER_EMAIL = 'owner@example.org';
+const BUDGET = 50_000;
+
+async function createDecisionWithHiddenBudget(
+  testData: TestDecisionsDataManager,
+) {
+  const setup = await testData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+    status: ProcessStatus.PUBLISHED,
+  });
+  const { instance, profileId, slug } = setup.instance;
+  const phaseId = instance.instanceData.phases[0]?.phaseId;
+  if (!phaseId) {
+    throw new Error('Expected the decision to have a phase');
+  }
+
+  await db
+    .update(profiles)
+    .set({ email: OWNER_EMAIL })
+    .where(eq(profiles.id, instance.ownerProfileId));
+  const adminCaller = await createAuthenticatedCaller(setup.userEmail);
+  await adminCaller.decision.updateDecisionInstance({
+    instanceId: instance.id,
+    config: { hideBudget: true },
+    phases: [{ phaseId, settings: { budget: BUDGET } }],
+  });
+
+  return { setup, slug, profileId, adminCaller };
+}
+
+function budgetsOf(
+  decision: Awaited<
+    ReturnType<ReturnType<typeof createCaller>['decision']['getDecisionBySlug']>
+  >,
+) {
+  const { phases, instanceData } = decision.processInstance;
+  return [...phases, ...(instanceData.phases ?? [])].map(
+    (phase) => phase.settings?.budget,
+  );
+}
+
+describe.concurrent('getDecisionBySlug admin-only fields', () => {
+  it('sends an admin the owner and steward emails and a hidden budget', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { slug, adminCaller } =
+      await createDecisionWithHiddenBudget(testData);
+
+    const result = await adminCaller.decision.getDecisionBySlug({ slug });
+
+    expect(result.processInstance.owner?.email).toBe(OWNER_EMAIL);
+    expect(result.processInstance.steward?.email).toBe(OWNER_EMAIL);
+    expect(budgetsOf(result)).toContain(BUDGET);
+  });
+
+  it('leaves the emails and a hidden budget out for a member, and keeps the phase rules', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, slug, profileId } =
+      await createDecisionWithHiddenBudget(testData);
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [profileId],
+    });
+    const caller = await createAuthenticatedCaller(member.email);
+
+    const result = await caller.decision.getDecisionBySlug({ slug });
+
+    expect(result.processInstance.owner?.email).toBeNull();
+    expect(result.processInstance.steward?.email).toBeNull();
+    expect(budgetsOf(result)).not.toContain(BUDGET);
+    expect(result.processInstance.phases[0]?.rules).toBeDefined();
+  });
+
+  it('leaves the emails and a hidden budget out for a logged-out visitor', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { slug, profileId } = await createDecisionWithHiddenBudget(testData);
+    await testData.makeDecisionPublic(profileId);
+    const visitor = createCaller(await createTestContextWithSession(null));
+
+    const result = await visitor.decision.getDecisionBySlug({ slug });
+
+    expect(result.processInstance.owner?.email).toBeNull();
+    expect(result.processInstance.steward?.email).toBeNull();
+    expect(budgetsOf(result)).not.toContain(BUDGET);
+  });
+
+  it('sends a member the budget when it is not hidden', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, slug, profileId, adminCaller } =
+      await createDecisionWithHiddenBudget(testData);
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: setup.instance.instance.id,
+      config: { hideBudget: false },
+    });
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [profileId],
+    });
+    const caller = await createAuthenticatedCaller(member.email);
+
+    const result = await caller.decision.getDecisionBySlug({ slug });
+
+    expect(budgetsOf(result)).toContain(BUDGET);
   });
 });
 
