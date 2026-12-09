@@ -2,7 +2,10 @@ import { TestDecisionsDataManager } from '@op/common/testing';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { decisionGraphArbitrary } from '../../../../testing/arbitraries/decisionGraph';
+import {
+  type DecisionGraph,
+  decisionGraphArbitrary,
+} from '../../../../testing/arbitraries/decisionGraph';
 import { materializeDecisionGraph } from '../../../../testing/helpers/materializeDecisionGraph';
 import { type SmsBallotPage, listSmsBallotPage } from './smsBallotBrowse';
 
@@ -23,38 +26,74 @@ describe('materializeDecisionGraph', () => {
             proposal: { maxLength: 7 },
           },
         }),
-        async (graph) => {
-          const { decisions, codeOf } = await materializeDecisionGraph({
-            graph,
-            testData,
-          });
-
-          expect(decisions).toHaveLength(graph.decision.length);
-          for (const { entity, key, proposals } of decisions) {
-            const pages = await readAllPages(key);
-            const expected = proposals
-              .map(({ entity: proposal }) => ({
-                code: codeOf(proposal),
-                title: proposal.title,
-              }))
-              .sort((a, b) => a.code - b.code);
-
-            for (const page of pages) {
-              expect(page.decisionName).toBe(entity.name);
-              expect(page.total).toBe(proposals.length);
-            }
-            expect(
-              pages.flatMap((page) =>
-                page.items.map(({ code, title }) => ({ code, title })),
-              ),
-            ).toEqual(expected);
-          }
-        },
+        (graph) => expectBallotsMatch({ graph, testData }),
       ),
       { numRuns: DATABASE_RUNS },
     );
   }, 120_000);
+
+  it('keeps every proposal of a decision with more than ten', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    await fc.assert(
+      fc.asyncProperty(
+        decisionGraphArbitrary({
+          pool: {
+            decision: { minLength: 1, maxLength: 1 },
+            proposal: { minLength: 11, maxLength: 11 },
+          },
+        }).map(onlyFirstDecision),
+        (graph) => expectBallotsMatch({ graph, testData }),
+      ),
+      // Shrinking reseeds eleven proposals per step, so report the first failure.
+      { numRuns: 1, endOnFailure: true },
+    );
+  }, 120_000);
 });
+
+const expectBallotsMatch = async ({
+  graph,
+  testData,
+}: {
+  graph: DecisionGraph;
+  testData: TestDecisionsDataManager;
+}) => {
+  const { decisions, codeOf } = await materializeDecisionGraph({
+    graph,
+    testData,
+  });
+
+  expect(decisions).toHaveLength(graph.decision.length);
+  for (const { entity, key, proposals } of decisions) {
+    const pages = await readAllPages(key);
+    const expected = proposals
+      .map(({ entity: proposal }) => ({
+        code: codeOf(proposal),
+        title: proposal.title,
+      }))
+      .sort((a, b) => a.code - b.code);
+
+    for (const page of pages) {
+      expect(page.decisionName).toBe(entity.name);
+      expect(page.total).toBe(proposals.length);
+    }
+    expect(
+      pages.flatMap((page) =>
+        page.items.map(({ code, title }) => ({ code, title })),
+      ),
+    ).toEqual(expected);
+  }
+};
+
+// The generator can give a proposal a decision of its own, so this points
+// every proposal at the first decision.
+const onlyFirstDecision = ({ decision, proposal }: DecisionGraph) =>
+  decision.slice(0, 1).map((first) => ({
+    decision: [first],
+    proposal: proposal.map((entry) => ({ ...entry, decision: first })),
+  }))[0] ?? { decision, proposal };
 
 const readAllPages = async (key: {
   authUserId: string;
