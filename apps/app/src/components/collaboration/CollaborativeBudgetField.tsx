@@ -3,7 +3,7 @@
 import { useCollaborativeFragment } from '@/hooks/useCollaborativeFragment';
 import { formatNumber } from '@/utils/formatting';
 import type { BudgetData } from '@op/common/client';
-import { DEFAULT_MONEY_CURRENCY, getCurrencySymbol } from '@op/common/client';
+import { getCurrencySymbol } from '@op/common/client';
 import { NumberField } from '@op/sense/NumberField';
 import type { ReactNode } from 'react';
 import { useEffect, useMemo, useRef } from 'react';
@@ -19,6 +19,8 @@ interface CollaborativeBudgetFieldProps {
   required?: boolean;
   minAmount?: number;
   maxAmount?: number;
+  /** The form's currency. A budget already stored in another currency keeps its own. */
+  currency: string;
   initialValue?: BudgetData | null;
   onChange?: (budget: BudgetData | null) => void;
 }
@@ -37,6 +39,7 @@ export function CollaborativeBudgetField({
   required = false,
   minAmount,
   maxAmount,
+  currency,
   initialValue = null,
   onChange,
 }: CollaborativeBudgetFieldProps) {
@@ -66,8 +69,11 @@ export function CollaborativeBudgetField({
   }, [onChange]);
 
   const budgetAmount = budget?.amount ?? null;
-  const currency = budget?.currency ?? DEFAULT_MONEY_CURRENCY;
-  const currencySymbol = useMemo(() => getCurrencySymbol(currency), [currency]);
+  const budgetCurrency = budget?.currency ?? currency;
+  const currencySymbol = useMemo(
+    () => getCurrencySymbol(budgetCurrency),
+    [budgetCurrency],
+  );
 
   const placeholderText = maxAmount
     ? t('editor.budgetMaxHint', { amount: formatNumber(maxAmount) })
@@ -78,7 +84,7 @@ export function CollaborativeBudgetField({
       setBudget(null);
     } else {
       setBudget({
-        currency,
+        currency: budgetCurrency,
         amount: value,
       });
     }
