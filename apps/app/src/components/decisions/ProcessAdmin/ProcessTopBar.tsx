@@ -89,7 +89,7 @@ export function ProcessTopBar(props: ProcessTopBarProps) {
                 className="max-md:hidden data-vertical:h-6 data-vertical:self-center"
               />
               {process ? (
-                <Header2 className="min-w-24 text-label leading-5 font-normal">
+                <Header2 className="min-w-0 text-label leading-5 font-normal">
                   <span
                     dir="auto"
                     className="block truncate ltr:text-left rtl:text-right"
