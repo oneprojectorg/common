@@ -1,15 +1,18 @@
 import { db } from '@op/db/client';
-import { EntityType, Visibility } from '@op/db/schema';
+import { Visibility } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { checkPermission, permission } from 'access-zones';
 
 import { NotFoundError } from '../../utils';
 import {
-  assertInstanceProfileAccess,
   assertProfileTypeAccess,
   getCurrentProfileId,
   getProfileAccessRoles,
 } from '../access';
+import {
+  assertDecisionProfilesViewAccess,
+  assertDecisionViewAccess,
+} from '../decision/assertDecisionViewAccess';
 import { hasActiveModerationFlag } from './moderationVisibility';
 import type { ModerationItemType } from './types';
 
@@ -65,13 +68,8 @@ export const assertModerationItemAccess = async ({
           })
         ).map((row) => row.profileId);
 
-    await assertProfileTypeAccess({
-      user,
-      profileIds,
-      policies: {
-        [EntityType.DECISION]: { decisions: permission.READ },
-      },
-    });
+    await assertProfileTypeAccess({ user, profileIds, policies: {} });
+    await assertDecisionProfilesViewAccess({ user, profileIds });
 
     // An already-flagged post is restricted to its author + root-profile admins
     // (see getPost's gate); only that audience may flag it, so hidden content
@@ -113,10 +111,9 @@ export const assertModerationItemAccess = async ({
     }
 
     // Reused for the instance-admin check below, mirroring getProposal.
-    const instanceRoles = await assertInstanceProfileAccess({
+    const instanceRoles = await assertDecisionViewAccess({
       user,
       instance: proposal.processInstance,
-      profilePermissions: { decisions: permission.READ },
       orgFallbackPermissions: [
         { decisions: permission.READ },
         { decisions: permission.ADMIN },

@@ -36,7 +36,6 @@ export const getResultsStats = async ({
       profileId: processInstances.profileId,
       ownerProfileId: processInstances.ownerProfileId,
       instanceData: processInstances.instanceData,
-      status: processInstances.status,
     })
     .from(processInstances)
     .where(eq(processInstances.id, instanceId))

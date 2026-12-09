@@ -10,8 +10,6 @@ export type ProposalAccessContext = {
     profileId: string;
     ownerProfileId: string | null;
     currentStateId: string | null;
-    status: string | null;
-    instanceData: unknown;
   };
   /** Widened to `string` by `enumToPgEnum`; compare against `ProposalStatus`. */
   status: string | null;
@@ -38,8 +36,6 @@ export async function getProposalAccessContext(
           profileId: true,
           ownerProfileId: true,
           currentStateId: true,
-          status: true,
-          instanceData: true,
         },
       },
     },
@@ -60,8 +56,6 @@ export async function getProposalAccessContext(
       profileId: proposal.processInstance.profileId,
       ownerProfileId: proposal.processInstance.ownerProfileId,
       currentStateId: proposal.processInstance.currentStateId,
-      status: proposal.processInstance.status,
-      instanceData: proposal.processInstance.instanceData,
     },
     status: proposal.status,
   };

@@ -49,7 +49,6 @@ export const listProposalSubmitters = async ({
       instanceData: true,
       processId: true,
       currentStateId: true,
-      status: true,
     },
   });
 

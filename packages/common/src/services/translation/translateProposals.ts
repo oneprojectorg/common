@@ -57,7 +57,6 @@ export async function translateProposals({
           ownerProfileId: true,
           instanceData: true,
           processId: true,
-          status: true,
         },
       },
     },

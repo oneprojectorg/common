@@ -5,6 +5,7 @@ import {
   processPhases,
   profileInvites,
   profileUsers,
+  proposals,
   users,
 } from '@op/db/schema';
 import {
@@ -13,7 +14,6 @@ import {
   checkPermission,
   permission,
 } from 'access-zones';
-import { z } from 'zod';
 
 import { UnauthorizedError } from '../../utils';
 import {
@@ -27,15 +27,7 @@ import { isDecisionPublic } from './isDecisionPublic';
 
 type DecisionViewInstance = {
   profileId: string | null;
-  ownerProfileId: string | null;
-  /** Widened to `string` by `enumToPgEnum`; compared against `ProcessStatus`. */
-  status: string | null;
-  instanceData: unknown;
 };
-
-const closedInstanceDataSchema = z.object({
-  config: z.object({ isPrivate: z.literal(true) }),
-});
 
 /**
  * Throws unless the caller can view the decision, and returns their roles on
@@ -43,7 +35,10 @@ const closedInstanceDataSchema = z.object({
  * closed decision is seen by phase invitees, by the public when it holds a
  * public grant, and through the org fallback. An open decision is seen by
  * anyone with `decisions: READ`, by phase invitees and through the org
- * fallback.
+ * fallback. A member of any of its proposals sees it like a phase invitee.
+ *
+ * The status and the open/closed setting are read from the database, never
+ * from the caller's instance, which can come from a cache.
  *
  * The roles carry no grant for a phase invitee who is not a member, so a
  * caller reads its bits from them, never membership.
@@ -67,7 +62,13 @@ export const assertDecisionViewAccess = async ({
     throw new UnauthorizedError(message);
   }
 
-  const roles = await getProfileAccessRoles({ user, profileId });
+  const [visibility, roles] = await Promise.all([
+    getDecisionVisibility(profileId),
+    getProfileAccessRoles({ user, profileId }),
+  ]);
+  if (!visibility) {
+    throw new UnauthorizedError(message);
+  }
 
   if (
     checkPermission(
@@ -78,15 +79,11 @@ export const assertDecisionViewAccess = async ({
     return roles;
   }
 
-  if (instance.status === ProcessStatus.DRAFT) {
+  if (visibility.status === ProcessStatus.DRAFT) {
     throw new UnauthorizedError(message);
   }
 
-  const isClosed = closedInstanceDataSchema.safeParse(
-    instance.instanceData,
-  ).success;
-
-  if (isClosed) {
+  if (visibility.isClosed) {
     if (await isDecisionPublic({ profileId })) {
       return roles;
     }
@@ -98,14 +95,17 @@ export const assertDecisionViewAccess = async ({
     orgFallbackPermissions &&
     (await hasInstanceOrgFallbackAccess({
       user,
-      ownerProfileId: instance.ownerProfileId,
+      ownerProfileId: visibility.ownerProfileId,
       permissions: orgFallbackPermissions,
     }))
   ) {
     return roles;
   }
 
-  if (await isPhaseInvitee({ user, decisionProfileId: profileId })) {
+  if (
+    (await isPhaseInvitee({ user, decisionProfileId: profileId })) ||
+    (await isProposalMember({ user, decisionProfileId: profileId }))
+  ) {
     return roles;
   }
 
@@ -129,18 +129,29 @@ export const assertDecisionProfilesViewAccess = async ({
 
   const instances = await db.query.processInstances.findMany({
     where: { profileId: { in: profileIds } },
-    columns: {
-      profileId: true,
-      ownerProfileId: true,
-      status: true,
-      instanceData: true,
-    },
+    columns: { profileId: true },
   });
 
   await Promise.all(
     instances.map((instance) => assertDecisionViewAccess({ user, instance })),
   );
 };
+
+const getDecisionVisibility = memoize(
+  async (profileId: string) => {
+    const [row] = await db
+      .select({
+        ownerProfileId: processInstances.ownerProfileId,
+        status: processInstances.status,
+        isClosed: sql<boolean>`coalesce(${processInstances.instanceData}->'config'->'isPrivate' = 'true'::jsonb, false)`,
+      })
+      .from(processInstances)
+      .where(eq(processInstances.profileId, profileId))
+      .limit(1);
+    return row ?? null;
+  },
+  (profileId) => profileId,
+);
 
 /**
  * Whether the caller is on a phase of the decision, or holds a pending invite
@@ -194,6 +205,46 @@ const isPhaseInvitee = memoize(
     ]);
 
     return phaseMembers.length > 0 || pendingInvites.length > 0;
+  },
+  ({ user, decisionProfileId }) =>
+    `${decisionProfileId}:${resolveAccountUserId(user) ?? ''}`,
+);
+
+/**
+ * Whether the caller is a member of a proposal in the decision, as its
+ * submitter or a co-author. Memoized per request.
+ */
+const isProposalMember = memoize(
+  async ({
+    user,
+    decisionProfileId,
+  }: {
+    user?: AccessUser;
+    decisionProfileId: string;
+  }): Promise<boolean> => {
+    const accountUserId = resolveAccountUserId(user);
+    if (!accountUserId) {
+      return false;
+    }
+
+    const [member] = await db
+      .select({ id: profileUsers.id })
+      .from(profileUsers)
+      .innerJoin(proposals, eq(proposals.profileId, profileUsers.profileId))
+      .innerJoin(
+        processInstances,
+        eq(processInstances.id, proposals.processInstanceId),
+      )
+      .where(
+        and(
+          eq(profileUsers.authUserId, accountUserId),
+          eq(processInstances.profileId, decisionProfileId),
+          isNull(proposals.deletedAt),
+        ),
+      )
+      .limit(1);
+
+    return member !== undefined;
   },
   ({ user, decisionProfileId }) =>
     `${decisionProfileId}:${resolveAccountUserId(user) ?? ''}`,

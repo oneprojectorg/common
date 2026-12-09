@@ -57,7 +57,6 @@ async function authorizeSurveyAccess({
         ownerProfileId: true,
         status: true,
         currentStateId: true,
-        instanceData: true,
       },
     }),
   ]);

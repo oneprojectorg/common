@@ -1,3 +1,4 @@
+import { cache } from '@op/cache';
 import {
   TestDecisionsDataManager,
   TestProfileUserDataManager,
@@ -5,17 +6,58 @@ import {
 } from '@op/common/testing';
 import { db, eq, sql } from '@op/db/client';
 import {
+  EntityType,
   ProcessStatus,
   ProposalStatus,
   Visibility,
+  moderationFlags,
   processInstances,
+  profileInvites,
   proposals,
 } from '@op/db/schema';
+import { ROLES } from '@op/db/seedData/accessControl';
 import { TRPCError } from '@trpc/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { appRouter } from '../..';
 import { joinDecision } from '../../../test/helpers/phaseInviteeTestUtils';
-import { createAuthenticatedCaller } from '../../../test/supabase-utils';
+import {
+  createAuthenticatedCaller,
+  createTestContextWithSession,
+} from '../../../test/supabase-utils';
+import { createCallerFactory } from '../../../trpcFactory';
+
+vi.mock('@op/cache', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@op/cache')>();
+  const { mockIncrementWithStatus } =
+    await import('@op/common/testing/mocks/cache');
+  return {
+    ...actual,
+    cache: vi.fn(actual.cache),
+    incrementWithStatus: mockIncrementWithStatus,
+  };
+});
+
+/**
+ * The tests run without Redis, so nothing is cached. A decision whose slug or
+ * instance id is in here keeps its first snapshot, as Redis would.
+ */
+const frozenDecisionKeys = new Set<unknown>();
+const decisionSnapshots = new Map<string, Promise<unknown>>();
+const { cache: actualCache } =
+  await vi.importActual<typeof import('@op/cache')>('@op/cache');
+vi.mocked(cache).mockImplementation((args) => {
+  if (args.type !== 'decision' || !frozenDecisionKeys.has(args.params?.[0])) {
+    return actualCache(args);
+  }
+  const key = JSON.stringify(args.params);
+  // A Drizzle query reruns on every await; Promise.resolve runs it once.
+  const snapshot = decisionSnapshots.get(key) ?? Promise.resolve(args.fetch());
+  decisionSnapshots.set(key, snapshot);
+  return snapshot;
+});
+
+const createCaller = createCallerFactory(appRouter);
 
 type OnTestFinished = (fn: () => void | Promise<void>) => void;
 type Caller = Awaited<ReturnType<typeof createAuthenticatedCaller>>;
@@ -68,6 +110,7 @@ async function setupDecision(
     slug: instance.slug,
     processInstanceId,
     decisionProfileId,
+    proposalId: proposal.id,
     proposalProfileId: proposal.profileId,
     adminCaller,
 
@@ -118,8 +161,29 @@ async function setupDecision(
       return createAuthenticatedCaller(email);
     },
 
+    /** A co-author of the proposal, who joined the decision by accepting the invite to it. */
+    createCoAuthor: async () => {
+      const account = await createAccount();
+      accounts.trackProfileInvite(account.email, proposal.profileId);
+      await db.insert(profileInvites).values({
+        email: account.email,
+        profileId: proposal.profileId,
+        profileEntityType: EntityType.PROPOSAL,
+        accessRoleId: ROLES.MEMBER.id,
+        invitedBy: organization.profileId,
+      });
+      const caller = await createAuthenticatedCaller(account.email);
+      await caller.decision.acceptProposalInvite({
+        profileId: proposal.profileId,
+      });
+      return caller;
+    },
+
     createStranger: async () =>
       createAuthenticatedCaller((await createAccount()).email),
+
+    createSignedOut: async () =>
+      createCaller(await createTestContextWithSession(null)),
 
     makePublic: () => testData.makeDecisionPublic(decisionProfileId),
   };
@@ -128,52 +192,79 @@ async function setupDecision(
 type DecisionFixture = Awaited<ReturnType<typeof setupDecision>>;
 
 const readDecision = (caller: Caller, fixture: DecisionFixture) => [
-  caller.decision.getDecisionBySlug({ slug: fixture.slug }),
-  caller.decision.getInstance({ instanceId: fixture.processInstanceId }),
-  caller.decision.listProposals({
-    processInstanceId: fixture.processInstanceId,
-  }),
-  caller.decision.getProposal({ profileId: fixture.proposalProfileId }),
+  caller.decision
+    .getDecisionBySlug({ slug: fixture.slug })
+    .then(({ id }) => id),
+  caller.decision
+    .getInstance({ instanceId: fixture.processInstanceId })
+    .then(({ id }) => id),
+  caller.decision
+    .listProposals({ processInstanceId: fixture.processInstanceId })
+    .then(({ items }) => items.map(({ id }) => id)),
+  caller.decision
+    .getProposal({ profileId: fixture.proposalProfileId })
+    .then(({ id }) => id),
+];
+
+const viewedIds = (fixture: DecisionFixture) => [
+  fixture.decisionProfileId,
+  fixture.processInstanceId,
+  [fixture.proposalId],
+  fixture.proposalId,
 ];
 
 const expectCanView = async (caller: Caller, fixture: DecisionFixture) => {
-  const results = await Promise.allSettled(readDecision(caller, fixture));
-  expect(results.map(({ status }) => status)).toEqual([
-    'fulfilled',
-    'fulfilled',
-    'fulfilled',
-    'fulfilled',
-  ]);
+  await expect(Promise.all(readDecision(caller, fixture))).resolves.toEqual(
+    viewedIds(fixture),
+  );
+};
+
+const unauthorized = {
+  status: 'rejected',
+  reason: { cause: { name: 'UnauthorizedError', statusCode: 403 } },
 };
 
 const expectCannotView = async (caller: Caller, fixture: DecisionFixture) => {
   const results = await Promise.allSettled(readDecision(caller, fixture));
   for (const result of results) {
-    expect(result).toMatchObject({
-      status: 'rejected',
-      reason: { cause: { name: 'UnauthorizedError', statusCode: 403 } },
-    });
+    expect(result).toMatchObject(unauthorized);
   }
 };
 
 describe.concurrent('who can view a decision', () => {
   it('shows a draft to its admins only', async ({ task, onTestFinished }) => {
     const fixture = await setupDecision(task, onTestFinished);
-    const [member, invitee, organizationMember] = await Promise.all([
+    const [
+      member,
+      invitee,
+      pendingInvitee,
+      coAuthor,
+      organizationMember,
+      signedOut,
+    ] = await Promise.all([
       fixture.createDecisionMember(),
       fixture.createJoinedInvitee(),
+      fixture.createPendingInvitee(),
+      fixture.createCoAuthor(),
       fixture.createOrganizationMember(),
+      fixture.createSignedOut(),
     ]);
-    await fixture.makePublic();
     await fixture.setVisibility({
       status: ProcessStatus.DRAFT,
       isClosed: false,
     });
 
+    await expectCannotView(signedOut, fixture);
+
+    await fixture.makePublic();
+
     await expectCanView(fixture.adminCaller, fixture);
     await expectCannotView(member, fixture);
     await expectCannotView(invitee, fixture);
+    await expectCannotView(pendingInvitee, fixture);
+    await expectCannotView(coAuthor, fixture);
     await expectCannotView(organizationMember, fixture);
+    await expectCannotView(signedOut, fixture);
   });
 
   it('shows a closed process to its admins, phase invitees and the owning organization', async ({
@@ -198,13 +289,73 @@ describe.concurrent('who can view a decision', () => {
     const [bySlug, ...rest] = await Promise.allSettled(
       readDecision(organizationMember, fixture),
     );
-    expect(bySlug?.status).toBe('rejected');
-    expect(rest.map(({ status }) => status)).toEqual([
-      'fulfilled',
-      'fulfilled',
-      'fulfilled',
-    ]);
+    expect(bySlug).toMatchObject(unauthorized);
+    expect(rest).toEqual(
+      viewedIds(fixture)
+        .slice(1)
+        .map((value) => ({ status: 'fulfilled', value })),
+    );
     await expectCanView(pendingInvitee, fixture);
+  });
+
+  it('shows a closed process to a co-author of one of its proposals', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = await setupDecision(task, onTestFinished);
+    const [coAuthor, member] = await Promise.all([
+      fixture.createCoAuthor(),
+      fixture.createDecisionMember(),
+    ]);
+    await fixture.setVisibility({
+      status: ProcessStatus.PUBLISHED,
+      isClosed: true,
+    });
+
+    await expectCanView(coAuthor, fixture);
+    await expectCannotView(member, fixture);
+  });
+
+  it('shows a closed process to a signed-out caller only with a public grant', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = await setupDecision(task, onTestFinished);
+    const signedOut = await fixture.createSignedOut();
+    await fixture.setVisibility({
+      status: ProcessStatus.PUBLISHED,
+      isClosed: true,
+    });
+
+    await expectCannotView(signedOut, fixture);
+
+    await fixture.makePublic();
+
+    await expectCanView(signedOut, fixture);
+  });
+
+  it('decides on the current setting when the decision is cached', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = await setupDecision(task, onTestFinished);
+    const member = await fixture.createDecisionMember();
+    await fixture.setVisibility({
+      status: ProcessStatus.PUBLISHED,
+      isClosed: false,
+    });
+
+    frozenDecisionKeys.add(fixture.slug);
+    frozenDecisionKeys.add(fixture.processInstanceId);
+    await expectCanView(member, fixture);
+
+    // Written straight to the table, so no cache invalidation runs.
+    await fixture.setVisibility({
+      status: ProcessStatus.PUBLISHED,
+      isClosed: true,
+    });
+
+    await expectCannotView(member, fixture);
   });
 
   it('hides a closed process from a member of the decision who is on no phase', async ({
@@ -323,11 +474,80 @@ describe.concurrent('who can read around a closed decision', () => {
         readAroundDecision[area](member, fixture),
       );
       for (const result of denied) {
-        expect(result).toMatchObject({
-          status: 'rejected',
-          reason: { cause: { name: 'UnauthorizedError', statusCode: 403 } },
-        });
+        expect(result).toMatchObject(unauthorized);
+      }
+    });
+
+    it(`hides its ${area} from a stranger, and a draft's from a member`, async ({
+      task,
+      onTestFinished,
+    }) => {
+      const fixture = await setupDecision(task, onTestFinished);
+      const [member, stranger] = await Promise.all([
+        fixture.createDecisionMember(),
+        fixture.createStranger(),
+      ]);
+      await fixture.setVisibility({
+        status: ProcessStatus.PUBLISHED,
+        isClosed: true,
+      });
+
+      for (const result of await Promise.allSettled(
+        readAroundDecision[area](stranger, fixture),
+      )) {
+        expect(result).toMatchObject(unauthorized);
+      }
+
+      await fixture.setVisibility({
+        status: ProcessStatus.DRAFT,
+        isClosed: false,
+      });
+
+      for (const result of await Promise.allSettled(
+        readAroundDecision[area](member, fixture),
+      )) {
+        expect(result).toMatchObject(unauthorized);
       }
     });
   }
+});
+
+describe.concurrent('what a viewer of a closed decision can do', () => {
+  it('lets a phase invitee read the latest selection and report a proposal, not a member on no phase', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = await setupDecision(task, onTestFinished);
+    const [member, invitee] = await Promise.all([
+      fixture.createDecisionMember(),
+      fixture.createJoinedInvitee(),
+    ]);
+    await fixture.setVisibility({
+      status: ProcessStatus.PUBLISHED,
+      isClosed: true,
+    });
+    onTestFinished(async () => {
+      await db
+        .delete(moderationFlags)
+        .where(eq(moderationFlags.itemId, fixture.proposalId));
+    });
+
+    const actAs = (caller: Caller) => [
+      caller.decision.getLatestSelectionForProposal({
+        proposalId: fixture.proposalId,
+      }),
+      caller.moderation.flagItem({
+        itemType: 'proposal',
+        itemId: fixture.proposalId,
+      }),
+    ];
+
+    for (const result of await Promise.allSettled(actAs(member))) {
+      expect(result).toMatchObject(unauthorized);
+    }
+
+    const [selection, flag] = await Promise.all(actAs(invitee));
+    expect(selection).toBeNull();
+    expect(flag).toEqual({ flagId: expect.any(String) });
+  });
 });

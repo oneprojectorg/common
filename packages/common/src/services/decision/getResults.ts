@@ -65,8 +65,6 @@ export const getLatestResultWithProposals = async ({
       profileId: processInstances.profileId,
       ownerProfileId: processInstances.ownerProfileId,
       currentStateId: processInstances.currentStateId,
-      status: processInstances.status,
-      instanceData: processInstances.instanceData,
     })
     .from(processInstances)
     .where(eq(processInstances.id, processInstanceId))

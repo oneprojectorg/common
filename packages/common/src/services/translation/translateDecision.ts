@@ -54,7 +54,6 @@ export async function translateDecision({
       currentStateId: processInstances.currentStateId,
       profileId: processInstances.profileId,
       ownerProfileId: processInstances.ownerProfileId,
-      status: processInstances.status,
     })
     .from(processInstances)
     .innerJoin(profiles, eq(processInstances.profileId, profiles.id))

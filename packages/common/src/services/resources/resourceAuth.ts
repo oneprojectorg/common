@@ -112,12 +112,7 @@ export const assertResourceProfileReadAccess = async ({
 }): Promise<void> => {
   const instance = await db.query.processInstances.findFirst({
     where: { profileId },
-    columns: {
-      profileId: true,
-      ownerProfileId: true,
-      status: true,
-      instanceData: true,
-    },
+    columns: { profileId: true },
   });
 
   if (instance) {

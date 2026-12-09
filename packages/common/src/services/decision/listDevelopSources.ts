@@ -79,12 +79,7 @@ async function getReadContext({
 }): Promise<ProposalReadContext> {
   const instance = await db.query.processInstances.findFirst({
     where: { id: processInstanceId },
-    columns: {
-      profileId: true,
-      ownerProfileId: true,
-      status: true,
-      instanceData: true,
-    },
+    columns: { profileId: true },
   });
   if (!instance?.profileId) {
     throw new NotFoundError('Process instance', processInstanceId);

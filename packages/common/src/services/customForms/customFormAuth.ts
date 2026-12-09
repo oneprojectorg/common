@@ -128,8 +128,6 @@ export const hasFormCapabilities = async ({
     columns: {
       profileId: true,
       ownerProfileId: true,
-      status: true,
-      instanceData: true,
     },
   });
 

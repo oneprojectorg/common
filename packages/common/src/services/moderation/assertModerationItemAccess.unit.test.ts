@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Boundary mocks: this gate is pure orchestration over the DB + access
 // helpers, so we drive those and assert the allow/deny decisions. @op/db/schema
-// is left real (EntityType.DECISION / Visibility.HIDDEN are value comparisons).
+// is left real (Visibility.HIDDEN is a value comparison).
 vi.mock('@op/db/client', () => ({
   db: {
     query: {
@@ -16,9 +16,13 @@ vi.mock('@op/db/client', () => ({
 
 vi.mock('../access', () => ({
   assertProfileTypeAccess: vi.fn(),
-  assertInstanceProfileAccess: vi.fn(),
   getProfileAccessRoles: vi.fn(),
   getCurrentProfileId: vi.fn(),
+}));
+
+vi.mock('../decision/assertDecisionViewAccess', () => ({
+  assertDecisionViewAccess: vi.fn(),
+  assertDecisionProfilesViewAccess: vi.fn(),
 }));
 
 vi.mock('./moderationVisibility', () => ({
@@ -28,11 +32,14 @@ vi.mock('./moderationVisibility', () => ({
 import { db } from '@op/db/client';
 
 import {
-  assertInstanceProfileAccess,
   assertProfileTypeAccess,
   getCurrentProfileId,
   getProfileAccessRoles,
 } from '../access';
+import {
+  assertDecisionProfilesViewAccess,
+  assertDecisionViewAccess,
+} from '../decision/assertDecisionViewAccess';
 import { assertModerationItemAccess } from './assertModerationItemAccess';
 import { hasActiveModerationFlag } from './moderationVisibility';
 
@@ -52,7 +59,8 @@ beforeEach(() => {
   vi.mocked(getProfileAccessRoles).mockResolvedValue([]);
   vi.mocked(assertProfileTypeAccess).mockResolvedValue(undefined);
   // Instance roles default to none (no instance-admin grant).
-  vi.mocked(assertInstanceProfileAccess).mockResolvedValue([]);
+  vi.mocked(assertDecisionViewAccess).mockResolvedValue([]);
+  vi.mocked(assertDecisionProfilesViewAccess).mockResolvedValue(undefined);
   postsToProfilesFindMany.mockResolvedValue([] as never);
 });
 

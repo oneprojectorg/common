@@ -57,7 +57,6 @@ export const loadBallotScope = async ({
     columns: {
       id: true,
       profileId: true,
-      ownerProfileId: true,
       instanceData: true,
       currentStateId: true,
       processId: true,

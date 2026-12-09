@@ -201,7 +201,6 @@ async function getVotingInstance(processInstanceId: string) {
       processId: true,
       instanceData: true,
       currentStateId: true,
-      status: true,
     },
   });
 
