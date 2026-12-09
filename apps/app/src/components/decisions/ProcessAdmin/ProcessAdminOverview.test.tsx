@@ -422,6 +422,7 @@ const profile = ({
   heroImage,
   body,
   isPrivate = false,
+  targets = {},
   name = 'Community Fund',
   proposalTemplate,
   profileId = 'profile-1',
@@ -444,6 +445,7 @@ const profile = ({
   heroImage?: string;
   body?: string | object;
   isPrivate?: boolean;
+  targets?: { expectedParticipants?: number; expectedProposals?: number };
 }) => ({
   name,
   processInstance: {
@@ -459,7 +461,7 @@ const profile = ({
     instanceData: {
       phases,
       developPlaceholder,
-      config: { isPrivate },
+      config: { isPrivate, ...targets },
       proposalTemplate,
       overview:
         heroImage || body || subhead
@@ -1309,7 +1311,11 @@ describe('ProcessAdminOverview', () => {
     expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
       instanceId: 'instance-1',
       status: ProcessStatus.PUBLISHED,
-      config: { isPrivate: true },
+      config: {
+        isPrivate: true,
+        expectedParticipants: null,
+        expectedProposals: null,
+      },
     });
     await succeedSave({
       slug: 'decision-community-fund',
@@ -1377,26 +1383,79 @@ describe('ProcessAdminOverview', () => {
     });
   });
 
-  it('blocks the launch while a target is not a whole number of 1 or more', async () => {
+  it('opens with the saved targets and clears one the steward empties', async () => {
+    const user = userEvent.setup();
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [phase],
+      targets: { expectedParticipants: 250, expectedProposals: 40 },
+    });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    const participants = within(dialog).getByRole<HTMLInputElement>('textbox', {
+      name: 'Expected number of participants',
+    });
+    expect(participants.value).toBe('250');
+    expect(
+      within(dialog).getByRole<HTMLInputElement>('textbox', {
+        name: 'Expected number of proposals',
+      }).value,
+    ).toBe('40');
+
+    await user.clear(participants);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toStrictEqual({
+      instanceId: 'instance-1',
+      status: ProcessStatus.PUBLISHED,
+      config: {
+        isPrivate: false,
+        expectedParticipants: null,
+        expectedProposals: 40,
+      },
+    });
+  });
+
+  it.each([
+    ['Expected number of participants', '0'],
+    ['Expected number of proposals', '1.5'],
+    ['Expected number of proposals', '-3'],
+  ])('blocks the launch while %s holds %s', async (name, typed) => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
-    const participants = within(dialog).getByRole('textbox', {
-      name: 'Expected number of participants',
-    });
+    const field = within(dialog).getByRole('textbox', { name });
     const launch = within(dialog).getByRole('button', { name: 'Launch' });
 
-    await user.type(participants, '0');
-    expect(within(dialog).getByRole('alert').textContent).toBe(
-      'Enter a whole number of 1 or more',
-    );
+    await user.type(field, typed);
+    const error = within(dialog).getByRole('alert');
+    expect(error.textContent).toBe('Enter a whole number of 1 or more');
+    expect(field.getAttribute('aria-describedby')).toContain(error.id);
     expect(launch.hasAttribute('disabled')).toBe(true);
+    await user.click(launch);
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
 
-    await user.clear(participants);
+    await user.clear(field);
     expect(within(dialog).queryByRole('alert')).toBeNull();
     expect(launch.hasAttribute('disabled')).toBe(false);
+  });
+
+  it('empties a target holding only a minus sign when it loses focus', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    const participants = within(dialog).getByRole<HTMLInputElement>('textbox', {
+      name: 'Expected number of participants',
+    });
+    await user.type(participants, '-');
+    await user.tab();
+
+    expect(participants.value).toBe('');
   });
 
   it('keeps the dialog and the chosen visibility when the launch fails', async () => {

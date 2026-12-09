@@ -38,8 +38,8 @@ interface ProcessAdminLaunchDialogProps {
   slug: string;
   instanceId: string;
   isPrivate: boolean;
-  expectedParticipants?: number;
-  expectedProposals?: number;
+  expectedParticipants: number | null;
+  expectedProposals: number | null;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
 }
@@ -88,23 +88,15 @@ export function ProcessAdminLaunchDialog({
         <LaunchForm
           initialChoices={{
             isPrivate,
-            expectedParticipants: expectedParticipants ?? null,
-            expectedProposals: expectedProposals ?? null,
+            expectedParticipants,
+            expectedProposals,
           }}
           isPending={isBusy}
           onLaunch={(choices) =>
             saveInstance.mutate({
               instanceId,
               status: ProcessStatus.PUBLISHED,
-              config: {
-                isPrivate: choices.isPrivate,
-                ...(choices.expectedParticipants !== null && {
-                  expectedParticipants: choices.expectedParticipants,
-                }),
-                ...(choices.expectedProposals !== null && {
-                  expectedProposals: choices.expectedProposals,
-                }),
-              },
+              config: choices,
             })
           }
           onCancel={() => onOpenChange(false)}

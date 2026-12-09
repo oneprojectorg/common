@@ -188,8 +188,9 @@ export interface ProcessConfig {
   organizeByCategories?: boolean;
   requireCollaborativeProposals?: boolean;
   isPrivate?: boolean;
-  expectedParticipants?: number;
-  expectedProposals?: number;
+  /** `null` in an update removes the stored target. */
+  expectedParticipants?: number | null;
+  expectedProposals?: number | null;
   reviewsPolicy?: ReviewsPolicy;
   reviewsAllowRevisions?: boolean;
   reviewsAnonymousFeedback?: boolean;
