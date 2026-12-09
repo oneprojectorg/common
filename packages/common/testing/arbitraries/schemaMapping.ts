@@ -5,7 +5,7 @@ import type {
   MappingInput,
   SchemaMapping,
   SchemaRef,
-} from '../../src/schemaMapping';
+} from '../../src/schemaMapping/schema';
 
 // A small pool, so mapping paths and data keys collide. Independent random
 // strings almost never would, and the mapping would read nothing.
