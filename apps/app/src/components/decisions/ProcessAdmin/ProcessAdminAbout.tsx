@@ -14,7 +14,6 @@ import {
 } from '@op/sense/AlertDialog';
 import { Button } from '@op/sense/Button';
 import { RichTextEditor } from '@op/sense/RichTextEditor';
-import { cn } from '@op/sense/lib/utils';
 import { type Extensions, type JSONContent, generateJSON } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import he from 'he';
@@ -50,6 +49,7 @@ const EMPTY_DOC: JSONContent = {
 };
 
 type DraftSaveStatus = 'idle' | 'saving' | 'saved';
+
 export function DraftAbout({
   slug,
   instanceId,
@@ -131,12 +131,16 @@ export function LiveAbout({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
+  const headingId = useId();
   const { extensions, seed } = useAboutBody(body, description);
   const [isOpen, setIsOpen] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
   const [editorSeed, setEditorSeed] = useState<AboutBody>('');
   const [savingBody, setSavingBody] = useState<JSONContent | null>(null);
   const [saveStatus, setSaveStatus] = useState<DraftSaveStatus>('idle');
+  const box = useRef<HTMLDivElement>(null);
+  const outer = useRef<HTMLElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
   const draft = useRef<{ body: JSONContent; json: string } | null>(null);
   const baseline = useRef('');
   const getDirtyDraft = () =>
@@ -145,6 +149,11 @@ export function LiveAbout({
       : null;
   const saveInstance = useSaveInstance(slug);
 
+  const returnFocus = useRef(false);
+  const close = () => {
+    setIsOpen(false);
+    returnFocus.current = true;
+  };
   const open = () => {
     baseline.current = JSON.stringify(
       typeof seed === 'string'
@@ -161,7 +170,7 @@ export function LiveAbout({
   // a failed save reopens the editor with that text.
   const commit = () => {
     const dirtyDraft = getDirtyDraft();
-    setIsOpen(false);
+    close();
     if (dirtyDraft === null) {
       return;
     }
@@ -173,6 +182,7 @@ export function LiveAbout({
         onSuccess: () => setSaveStatus('saved'),
         onError: () => {
           setSaveStatus('idle');
+          returnFocus.current = false;
           setEditorSeed(dirtyDraft.body);
           setIsOpen(true);
         },
@@ -183,12 +193,60 @@ export function LiveAbout({
 
   const leave = () => {
     if (getDirtyDraft() === null) {
-      setIsOpen(false);
+      close();
       return false;
     }
     setIsConfirming(true);
     return true;
   };
+
+  // Focus leaving the box is not leaving the edit: the editor holds a toolbar.
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const node = outer.current;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.isComposing) {
+        event.stopPropagation();
+        leave();
+      }
+    };
+    node?.addEventListener('keydown', onKeyDown);
+    return () => node?.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
+
+  const isSaving = saveInstance.isPending;
+  // Edit is disabled while a save runs, so focus returns once it can take it.
+  useEffect(() => {
+    if (returnFocus.current && !isOpen && !isSaving) {
+      returnFocus.current = false;
+      editButton.current?.focus();
+    }
+  }, [isOpen, isSaving]);
+
+  useEffect(() => {
+    if (!isOpen || isConfirming) {
+      return;
+    }
+    const onClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (
+        !(target instanceof Element) ||
+        // Not the whole section: beside the phase rail it stretches well below the editor.
+        box.current?.contains(target) ||
+        editButton.current?.contains(target)
+      ) {
+        return;
+      }
+      if (leave()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [isOpen, isConfirming]);
 
   const statusLabels: Record<DraftSaveStatus, string> = {
     idle: '',
@@ -198,31 +256,58 @@ export function LiveAbout({
 
   return (
     <>
-      <EditableAbout
-        isOpen={isOpen}
-        isConfirming={isConfirming}
-        isEditDisabled={saveInstance.isPending}
+      <AboutFrame
+        headingId={headingId}
+        outerRef={outer}
+        boxRef={box}
         isBusy={savingBody !== null}
-        onOpen={open}
-        onDone={commit}
-        onLeave={leave}
-        status={statusLabels[saveStatus]}
-        extensions={extensions}
-        editorSeed={editorSeed}
-        onChangeJSON={(nextBody) => {
-          draft.current = {
-            body: nextBody,
-            json: JSON.stringify(nextBody),
-          };
-        }}
-        readView={
+        action={
+          <>
+            <span aria-live="polite" className="sr-only">
+              {statusLabels[saveStatus]}
+            </span>
+            <Button
+              ref={editButton}
+              variant="link"
+              size="inline"
+              className="shrink-0 text-label"
+              aria-describedby={headingId}
+              disabled={isSaving}
+              onClick={isOpen ? commit : open}
+            >
+              {isOpen ? null : <LuPencil className="size-3.5" aria-hidden />}
+              {isOpen ? tShared('Done') : tShared('Edit')}
+            </Button>
+          </>
+        }
+        boxClassName={
+          isOpen
+            ? ''
+            : savingBody !== null
+              ? 'bg-muted/40 opacity-60'
+              : 'hover:bg-muted/40 focus-within:bg-muted/40'
+        }
+      >
+        {isOpen ? (
+          <AboutEditor
+            extensions={extensions}
+            content={editorSeed}
+            headingId={headingId}
+            onChangeJSON={(nextBody) => {
+              draft.current = {
+                body: nextBody,
+                json: JSON.stringify(nextBody),
+              };
+            }}
+          />
+        ) : (
           <AboutReadView
             body={savingBody ?? body}
             description={description}
             aboutSlot={savingBody === null ? aboutSlot : null}
           />
-        }
-      />
+        )}
+      </AboutFrame>
       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -237,7 +322,7 @@ export function LiveAbout({
               variant="destructive"
               onClick={() => {
                 setIsConfirming(false);
-                setIsOpen(false);
+                close();
               }}
             >
               {t('discardAction')}
@@ -254,193 +339,6 @@ export function LiveAbout({
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-}
-
-/**
- * The About as participants read it, inside a bordered field whose toolbar
- * always shows. A click on the text, a toolbar control or Edit opens the
- * editor in its place; the owner decides what saving and leaving mean.
- */
-function EditableAbout({
-  isOpen,
-  isConfirming = false,
-  isEditDisabled = false,
-  isBusy = false,
-  onOpen,
-  onDone,
-  onLeave,
-  status,
-  extensions,
-  editorSeed,
-  onChangeJSON,
-  readView,
-}: {
-  isOpen: boolean;
-  isConfirming?: boolean;
-  isEditDisabled?: boolean;
-  isBusy?: boolean;
-  onOpen: () => void;
-  onDone: () => void;
-  /** Returns true when leaving is held back, so the click that tried it is stopped. */
-  onLeave: () => boolean;
-  status: string;
-  extensions: Extensions;
-  editorSeed: AboutBody;
-  onChangeJSON: (body: JSONContent) => void;
-  readView: ReactNode;
-}) {
-  const t = useTranslations('decisions.processAdmin');
-  const tShared = useTranslations();
-  const headingId = useId();
-  const [editor, setEditor] = useState<Editor | null>(null);
-  const outer = useRef<HTMLElement>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const editButton = useRef<HTMLButtonElement>(null);
-  const focusEditorOnReady = useRef(false);
-  const wasOpen = useRef(isOpen);
-  const returnFocus = useRef(false);
-  const closedByOutsideClick = useRef(false);
-
-  const open = () => {
-    if (isEditDisabled) {
-      return;
-    }
-    focusEditorOnReady.current = true;
-    onOpen();
-  };
-
-  // A click elsewhere took focus where it landed, so only other ways of closing return it to Edit.
-  // Edit is disabled while a save runs, so focus returns once it can take it.
-  useEffect(() => {
-    if (wasOpen.current && !isOpen) {
-      returnFocus.current = !closedByOutsideClick.current;
-    }
-    closedByOutsideClick.current = false;
-    wasOpen.current = isOpen;
-    if (isOpen) {
-      returnFocus.current = false;
-    } else if (returnFocus.current && !isEditDisabled) {
-      returnFocus.current = false;
-      editButton.current?.focus();
-    }
-  }, [isOpen, isEditDisabled]);
-
-  // Focus leaving the box is not leaving the edit: the editor holds a toolbar.
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    const node = outer.current;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.isComposing) {
-        event.stopPropagation();
-        onLeave();
-      }
-    };
-    node?.addEventListener('keydown', onKeyDown);
-    return () => node?.removeEventListener('keydown', onKeyDown);
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen || isConfirming) {
-      return;
-    }
-    const onClick = (event: MouseEvent) => {
-      const target = event.target;
-      if (
-        !(target instanceof Element) ||
-        // Not the whole section: beside the phase rail it stretches well below the editor.
-        box.current?.contains(target) ||
-        editButton.current?.contains(target)
-      ) {
-        return;
-      }
-      if (onLeave()) {
-        event.preventDefault();
-        event.stopPropagation();
-      } else {
-        closedByOutsideClick.current = true;
-      }
-    };
-    document.addEventListener('click', onClick, true);
-    return () => document.removeEventListener('click', onClick, true);
-  }, [isOpen, isConfirming]);
-
-  return (
-    <AboutFrame
-      headingId={headingId}
-      outerRef={outer}
-      boxRef={box}
-      isBusy={isBusy}
-      action={
-        <>
-          <span aria-live="polite" className="sr-only">
-            {status}
-          </span>
-          <Button
-            ref={editButton}
-            variant="link"
-            size="inline"
-            className="shrink-0 text-label"
-            aria-describedby={headingId}
-            disabled={isEditDisabled}
-            onClick={isOpen ? onDone : open}
-          >
-            {isOpen ? null : <LuPencil className="size-3.5" aria-hidden />}
-            {isOpen ? tShared('Done') : tShared('Edit')}
-          </Button>
-        </>
-      }
-    >
-      <RichTextEditorField className="rounded-lg border bg-background">
-        <RichTextEditorToolbar
-          editor={isOpen ? editor : null}
-          onInactiveClick={isEditDisabled ? undefined : open}
-          align="start"
-          allowCollapsible
-          className="rounded-t-lg bg-muted/40 px-1 py-1"
-        />
-        {isOpen ? (
-          <RichTextEditor
-            extensions={extensions}
-            content={editorSeed}
-            placeholder={t('aboutPlaceholder')}
-            ariaLabelledBy={headingId}
-            editorClassName="min-h-40 p-3"
-            onChangeJSON={onChangeJSON}
-            onEditorReady={(ready) => {
-              setEditor(ready);
-              if (focusEditorOnReady.current) {
-                focusEditorOnReady.current = false;
-                ready.commands.focus('end');
-              }
-            }}
-          />
-        ) : (
-          // A pointer shortcut only: keyboard and screen reader users open the editor from Edit
-          // or the toolbar, since the text holds links and collapsibles a button cannot contain.
-          <div
-            className={cn(
-              'min-h-40 cursor-text p-3 transition-colors',
-              isBusy && 'bg-muted/40 opacity-60',
-            )}
-            onClick={(event) => {
-              const isOnControl =
-                event.target instanceof Element &&
-                event.target.closest('a, button, summary');
-              const selection = window.getSelection();
-              const isSelecting = selection !== null && !selection.isCollapsed;
-              if (!isOnControl && !isSelecting) {
-                open();
-              }
-            }}
-          >
-            {readView}
-          </div>
-        )}
-      </RichTextEditorField>
-    </AboutFrame>
   );
 }
 

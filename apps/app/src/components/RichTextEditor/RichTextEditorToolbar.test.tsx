@@ -102,42 +102,6 @@ describe('RichTextEditorToolbar', () => {
     expect(editor.isActive('details')).toBe(true);
   });
 
-  it('asks for an editor instead of running a command when it has none', async () => {
-    const onInactiveClick = vi.fn();
-    const prompt = vi.spyOn(window, 'prompt');
-    render(
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <RichTextEditorToolbar
-          editor={null}
-          onInactiveClick={onInactiveClick}
-        />
-      </NextIntlClientProvider>,
-    );
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Add Link' }));
-    await user.click(screen.getByRole('button', { name: 'Bold' }));
-
-    expect(onInactiveClick).toHaveBeenCalledTimes(2);
-    expect(prompt).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
-    ).toBe(true);
-    prompt.mockRestore();
-  });
-
-  it('disables its controls when it has no editor and no fallback', () => {
-    render(
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <RichTextEditorToolbar editor={null} />
-      </NextIntlClientProvider>,
-    );
-
-    expect(
-      screen.getByRole('button', { name: 'Add Link' }).hasAttribute('disabled'),
-    ).toBe(true);
-  });
-
   it('follows edits made in the editor without a parent re-render', () => {
     const editor = renderToolbar('<p>Grants</p>');
 

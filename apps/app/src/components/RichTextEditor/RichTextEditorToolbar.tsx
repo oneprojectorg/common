@@ -45,8 +45,6 @@ export interface RichTextEditorToolbarProps {
   align?: 'center' | 'start';
   /** Offer a collapsible section; only for editors that load the details extension. */
   allowCollapsible?: boolean;
-  /** With no editor yet, keeps the controls enabled and calls this on any click instead of a command. */
-  onInactiveClick?: () => void;
 }
 
 export function RichTextEditorToolbar({
@@ -54,7 +52,6 @@ export function RichTextEditorToolbar({
   className = '',
   align = 'center',
   allowCollapsible = false,
-  onInactiveClick,
 }: RichTextEditorToolbarProps) {
   const t = useTranslations();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -140,7 +137,6 @@ export function RichTextEditorToolbar({
   );
 
   const noEditor = !editor;
-  const locked = noEditor && !onInactiveClick;
 
   const divider = (
     <Separator orientation="vertical" className="mx-2 h-6 shrink-0" />
@@ -270,16 +266,7 @@ export function RichTextEditorToolbar({
   };
 
   return (
-    <div
-      className={cn('border-b px-6 py-2', className)}
-      onClickCapture={(event) => {
-        if (noEditor && onInactiveClick) {
-          event.preventDefault();
-          event.stopPropagation();
-          onInactiveClick();
-        }
-      }}
-    >
+    <div className={cn('border-b px-6 py-2', className)}>
       <div
         role="toolbar"
         aria-label={t('editor.toolbarLabel')}
@@ -316,7 +303,7 @@ export function RichTextEditorToolbar({
           multiple
           size="icon-sm"
           spacing={1}
-          disabled={locked}
+          disabled={noEditor}
           aria-label={t('editor.headingsGroupLabel')}
           value={activeHeadings}
           onValueChange={(next: string[]) =>
@@ -342,7 +329,7 @@ export function RichTextEditorToolbar({
           multiple
           size="icon-sm"
           spacing={1}
-          disabled={locked}
+          disabled={noEditor}
           aria-label={t('editor.textFormattingGroupLabel')}
           value={activeMarks}
           onValueChange={(next: string[]) =>
@@ -368,7 +355,7 @@ export function RichTextEditorToolbar({
           multiple
           size="icon-sm"
           spacing={1}
-          disabled={locked}
+          disabled={noEditor}
           aria-label={t('editor.listsGroupLabel')}
           value={activeLists}
           onValueChange={(next: string[]) =>
@@ -394,7 +381,7 @@ export function RichTextEditorToolbar({
           multiple
           size="icon-sm"
           spacing={1}
-          disabled={locked}
+          disabled={noEditor}
           aria-label={t('editor.textAlignmentGroupLabel')}
           value={activeAligns}
           onValueChange={(next: string[]) =>
@@ -419,28 +406,28 @@ export function RichTextEditorToolbar({
         <ToggleButton
           active={editor?.isActive('link') ?? false}
           onToggle={addLink}
-          noEditor={locked}
+          noEditor={noEditor}
           label={t('editor.addLinkAction')}
         >
           <LuLink className="size-4" />
         </ToggleButton>
         <ActionButton
           onClick={addEmbedLink}
-          noEditor={locked}
+          noEditor={noEditor}
           label={t('editor.embedLinkPreviewAction')}
         >
           <LuLink2 className="size-4" />
         </ActionButton>
         <ActionButton
           onClick={handleImageUpload}
-          noEditor={locked}
+          noEditor={noEditor}
           label={t('editor.addImageAction')}
         >
           <LuImage className="size-4" />
         </ActionButton>
         <ActionButton
           onClick={() => editor?.chain().focus().setHorizontalRule().run()}
-          noEditor={locked}
+          noEditor={noEditor}
           label={t('editor.addHorizontalRuleAction')}
         >
           <LuMinus className="size-4" />
@@ -453,7 +440,7 @@ export function RichTextEditorToolbar({
                 ? editor.chain().focus().unsetDetails().run()
                 : editor?.chain().focus().setDetails().run()
             }
-            noEditor={locked}
+            noEditor={noEditor}
             label={t('editor.collapsibleAction')}
           >
             <LuChevronRight className="size-4" />

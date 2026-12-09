@@ -376,10 +376,6 @@ vi.mock('@op/sense/RichTextEditor', () => ({
   }) => (
     <div data-testid="about-viewer" data-extensions={String(extensions)}>
       {JSON.stringify(content)}
-      <a href="#about-link">About link</a>
-      <details>
-        <summary>About collapsible</summary>
-      </details>
     </div>
   ),
 }));
@@ -387,21 +383,9 @@ vi.mock('@/components/RichTextEditor', () => ({
   RichTextEditorField: ({ children }: { children: ReactNode }) => (
     <div>{children}</div>
   ),
-  RichTextEditorToolbar: ({
-    editor,
-    onInactiveClick,
-  }: {
-    editor: object | null;
-    onInactiveClick?: () => void;
-  }) => (
+  RichTextEditorToolbar: () => (
     <div role="toolbar" aria-label="Formatting">
-      <button
-        type="button"
-        disabled={!editor && !onInactiveClick}
-        onClick={editor ? undefined : onInactiveClick}
-      >
-        Bold
-      </button>
+      <button type="button">Bold</button>
     </div>
   ),
 }));
@@ -2284,26 +2268,12 @@ describe('ProcessAdminOverview', () => {
     ).toBeTruthy();
   });
 
-  it('keeps the formatting toolbar on the live About read view and opens the editor from it', async () => {
-    seed({ body: paragraphDoc('Grants') });
-    renderOverview();
-    const user = userEvent.setup();
-
-    const toolbar = screen.getByRole('toolbar', { name: 'Formatting' });
-    expect(
-      screen.queryByRole('textbox', { name: 'About the process' }),
-    ).toBeNull();
-    await user.click(within(toolbar).getByRole('button', { name: 'Bold' }));
-
-    expect(aboutField()).toBeTruthy();
-    expect(updateInstance.mutate).not.toHaveBeenCalled();
-  });
-
-  it('keeps the live About edit when a toolbar button is clicked', async () => {
+  it('shows the formatting toolbar with the live About editor and keeps the edit when it is clicked', async () => {
     seed({});
     renderOverview();
     const user = userEvent.setup();
 
+    expect(screen.queryByRole('toolbar', { name: 'Formatting' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.type(aboutField(), 'Half a sentence');
     await user.click(
@@ -2317,30 +2287,6 @@ describe('ProcessAdminOverview', () => {
     expect(aboutField()).toHaveProperty('value', 'Half a sentence');
   });
 
-  it('opens the live About editor from a click on its text', async () => {
-    seed({ body: paragraphDoc('Grants') });
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByTestId('about-viewer'));
-
-    expect(aboutField()).toBeTruthy();
-  });
-
-  it('does not open the live About editor from its text while a save runs', async () => {
-    seed({});
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.type(aboutField(), 'Fresh');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.click(screen.getByTestId('about-viewer'));
-
-    expect(
-      screen.queryByRole('textbox', { name: 'About the process' }),
-    ).toBeNull();
-  });
   it('commits from Done without asking first', async () => {
     seed({});
     renderOverview();
@@ -2711,25 +2657,6 @@ describe('ProcessAdminOverview', () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it('does not open the live About from its links, collapsibles or selected text', async () => {
-    seed({ body: paragraphDoc('Grants') });
-    renderOverview();
-    const user = userEvent.setup();
-    const viewer = screen.getByTestId('about-viewer');
-
-    await user.click(screen.getByRole('link', { name: 'About link' }));
-    await user.click(screen.getByText('About collapsible'));
-    window.getSelection()?.selectAllChildren(viewer);
-    fireEvent.click(viewer);
-
-    expect(
-      screen.queryByRole('textbox', { name: 'About the process' }),
-    ).toBeNull();
-    window.getSelection()?.removeAllRanges();
-    await user.click(viewer);
-    expect(aboutField()).toBeTruthy();
   });
 
   it('keeps the About editor open on an Escape that closes an input method', async () => {

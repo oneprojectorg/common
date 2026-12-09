@@ -1,6 +1,7 @@
 'use client';
 
 import { Header2 } from '@op/sense/Header';
+import { cn } from '@op/sense/lib/utils';
 import type { JSONContent } from '@tiptap/core';
 import dynamic from 'next/dynamic';
 import { type ReactNode, type Ref, useId } from 'react';
@@ -72,6 +73,7 @@ export function AboutReadView({
 export function AboutFrame({
   headingId,
   action,
+  boxClassName,
   outerRef,
   boxRef,
   isBusy = false,
@@ -79,6 +81,7 @@ export function AboutFrame({
 }: {
   headingId: string;
   action: ReactNode;
+  boxClassName?: string;
   outerRef?: Ref<HTMLElement>;
   boxRef?: Ref<HTMLDivElement>;
   isBusy?: boolean;
@@ -97,7 +100,10 @@ export function AboutFrame({
       <div
         ref={boxRef}
         aria-busy={isBusy || undefined}
-        className="-mx-3 -my-2 rounded-lg px-3 py-2"
+        className={cn(
+          '-mx-3 -my-2 rounded-lg px-3 py-2 transition-colors',
+          boxClassName,
+        )}
       >
         {children}
       </div>
