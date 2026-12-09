@@ -1,4 +1,5 @@
 import { Events } from '@op/events';
+import type { TraceCarrier } from '@op/logging';
 
 import { CommonError } from '../../utils';
 
@@ -8,13 +9,19 @@ export interface OutboxRowInput {
   payload: unknown;
 }
 
-export const buildOutboxEvent = (row: OutboxRowInput) => {
+export const buildOutboxEvent = (
+  row: OutboxRowInput,
+  traceCarrier?: TraceCarrier,
+) => {
   switch (row.eventName) {
     case Events.proposalCommentPosted.name:
       return {
         id: row.id,
         name: Events.proposalCommentPosted.name,
-        data: Events.proposalCommentPosted.schema.parse(row.payload),
+        data: {
+          ...Events.proposalCommentPosted.schema.parse(row.payload),
+          ...(traceCarrier && { _trace: traceCarrier }),
+        },
       };
     default:
       throw new CommonError(`Unknown outbox event: ${row.eventName}`);
@@ -22,3 +29,8 @@ export const buildOutboxEvent = (row: OutboxRowInput) => {
 };
 
 export type OutboxEvent = ReturnType<typeof buildOutboxEvent>;
+
+export const getStoredTraceCarrier = (payload: unknown): unknown =>
+  typeof payload === 'object' && payload !== null && '_trace' in payload
+    ? payload._trace
+    : undefined;

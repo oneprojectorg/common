@@ -1,9 +1,18 @@
 import { db } from '@op/db/client';
 import { eventOutbox } from '@op/db/schema';
 import { Events } from '@op/events';
+import { registerTestTracing } from '@op/logging/testing';
+import { trace } from '@opentelemetry/api';
 import { eq, inArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it, onTestFinished } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from 'vitest';
 
 import type { OutboxEvent } from './buildOutboxEvent';
 import { OUTBOX_MAX_ATTEMPTS, relayOutboxEvents } from './relayOutboxEvents';
@@ -99,5 +108,44 @@ describe('relayOutboxEvents', () => {
     const after = await readRow(row.id);
     expect(after.sentAt).toBeNull();
     expect(after.attempts).toBe(OUTBOX_MAX_ATTEMPTS);
+  });
+
+  describe('with tracing', () => {
+    let tracing: ReturnType<typeof registerTestTracing>;
+
+    beforeAll(() => {
+      tracing = registerTestTracing();
+    });
+
+    afterAll(() => {
+      tracing.unregister();
+    });
+
+    it('continues the writer trace through the relay into the sent event', async () => {
+      const { requestTraceId, row } = await trace
+        .getTracer('test')
+        .startActiveSpan('request', async (span) => {
+          const seeded = await seedRow();
+          span.end();
+          return { requestTraceId: span.spanContext().traceId, row: seeded };
+        });
+      const sends: OutboxEvent[] = [];
+
+      await relayOutboxEvents({
+        ids: [row.id],
+        send: async (event) => {
+          sends.push(event);
+        },
+      });
+
+      const spans = tracing.exporter.getFinishedSpans();
+      const relaySpan = spans.find((span) => span.name === 'outbox.relay');
+      expect(relaySpan?.spanContext().traceId).toBe(requestTraceId);
+      expect(relaySpan?.attributes['outbox.id']).toBe(row.id);
+      expect(sends[0]!.data._trace?.traceparent).toContain(requestTraceId);
+      expect(sends[0]!.data._trace?.traceparent).toContain(
+        relaySpan!.spanContext().spanId,
+      );
+    });
   });
 });
