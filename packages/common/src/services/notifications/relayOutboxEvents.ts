@@ -1,9 +1,11 @@
 import { db } from '@op/db/client';
 import { eventOutbox } from '@op/db/schema';
 import { logger } from '@op/logging';
-import { asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 
 import { type OutboxEvent, buildOutboxEvent } from './buildOutboxEvent';
+
+export const OUTBOX_MAX_ATTEMPTS = 5;
 
 export interface RelayOutboxEventsInput {
   send: (event: OutboxEvent) => Promise<void>;
@@ -16,11 +18,16 @@ export const relayOutboxEvents = async ({
   limit = 100,
   ids,
 }: RelayOutboxEventsInput) => {
-  const unsent = isNull(eventOutbox.sentAt);
   const rows = await db
     .select()
     .from(eventOutbox)
-    .where(ids ? sql`${unsent} AND ${inArray(eventOutbox.id, ids)}` : unsent)
+    .where(
+      and(
+        isNull(eventOutbox.sentAt),
+        lt(eventOutbox.attempts, OUTBOX_MAX_ATTEMPTS),
+        ids ? inArray(eventOutbox.id, ids) : undefined,
+      ),
+    )
     .orderBy(asc(eventOutbox.createdAt), asc(eventOutbox.id))
     .limit(limit);
 
