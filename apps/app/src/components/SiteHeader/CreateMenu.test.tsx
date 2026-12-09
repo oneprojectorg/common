@@ -8,11 +8,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../lib/i18n/dictionaries/en.json';
 import { CreateMenu } from './CreateMenu';
 
-const { flags, push, saveWizardOrigin } = vi.hoisted(() => ({
-  flags: new Map<string, boolean>(),
-  push: vi.fn(),
-  saveWizardOrigin: vi.fn(),
-}));
+const { flags, push, saveWizardOrigin, ensureTemplates, createFromTemplate } =
+  vi.hoisted(() => ({
+    flags: new Map<string, boolean>(),
+    push: vi.fn(),
+    saveWizardOrigin: vi.fn(),
+    ensureTemplates: vi.fn(),
+    createFromTemplate: vi.fn(),
+  }));
 
 vi.mock('@/hooks/useFeatureFlag', () => ({
   useFeatureFlag: (key: string) => flags.get(key) ?? false,
@@ -29,8 +32,12 @@ vi.mock('@op/hooks', () => ({ useMediaQuery: () => false }));
 vi.mock('@op/api/client', () => ({
   trpc: {
     useUtils: () => ({
-      decision: { listProcesses: { ensureData: vi.fn() } },
-      client: { decision: { createInstanceFromTemplate: { mutate: vi.fn() } } },
+      decision: { listProcesses: { ensureData: ensureTemplates } },
+      client: {
+        decision: {
+          createInstanceFromTemplate: { mutate: createFromTemplate },
+        },
+      },
     }),
   },
 }));
@@ -102,4 +109,24 @@ describe('CreateMenu', () => {
     expect(saveWizardOrigin).toHaveBeenCalledWith('/org/acme');
     expect(push).toHaveBeenCalledWith('/en/decisions/new');
   });
+
+  it.each([
+    [true, '/en/decisions/new-grant'],
+    [false, '/en/decisions/new-grant/edit'],
+  ])(
+    'opens a process made from a template where admins set it up (new process admin: %s)',
+    async (isProcessPageEnabled, href) => {
+      flags.set('create_decision_process', true);
+      flags.set('new_process_admin_enabled', isProcessPageEnabled);
+      ensureTemplates.mockResolvedValue({
+        processes: [{ id: 'template-1', name: 'Grant' }],
+      });
+      createFromTemplate.mockResolvedValue({ slug: 'new-grant' });
+
+      await openMenu();
+      await userEvent.click(screen.getByTestId('create-decision-process'));
+
+      await vi.waitFor(() => expect(push).toHaveBeenCalledWith(href));
+    },
+  );
 });

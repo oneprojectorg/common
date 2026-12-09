@@ -14,15 +14,19 @@ test.describe('Create Process Instance', () => {
 
     // 1. Navigate to the home page and trigger creation via the Create menu.
     //    The menu fires a client-side mutation that creates a draft instance
-    //    from the seeded template and navigates to the editor.
+    //    from the seeded template and opens its process page.
     await authenticatedPage.goto('/en/');
 
     await authenticatedPage.getByRole('button', { name: 'Create' }).click();
     await authenticatedPage.getByTestId('create-decision-process').click();
 
-    await authenticatedPage.waitForURL(/\/decisions\/[^/]+\/edit/, {
+    await authenticatedPage.waitForURL(/\/decisions\/(?!new$)[^/]+$/, {
       timeout: 12_000,
     });
+    await expect(
+      authenticatedPage.getByRole('heading', { level: 1, name: /^New / }),
+    ).toBeVisible({ timeout: 36_000 });
+    await authenticatedPage.goto(`${authenticatedPage.url()}/edit`);
 
     // 2. Wait for the process builder editor to load
     await expect(
