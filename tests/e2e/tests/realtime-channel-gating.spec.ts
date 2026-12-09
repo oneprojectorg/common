@@ -4,7 +4,7 @@ import {
   makeDecisionPublic,
 } from '@op/common/testing/data';
 
-import { expect, test } from '../fixtures/index.js';
+import { expect, requestOldDecisionPage, test } from '../fixtures/index.js';
 
 /**
  * Supabase Realtime opens a websocket at `/realtime/v1/websocket`. Matching the
@@ -41,6 +41,7 @@ test.describe('realtime channel gating', () => {
       timeout: 15_000,
     });
 
+    await requestOldDecisionPage(authenticatedPage);
     await authenticatedPage.goto(`/en/decisions/${slug}`, {
       waitUntil: 'domcontentloaded',
     });

@@ -16,7 +16,7 @@ import {
 } from '@op/db/schema';
 import { and, db, eq, inArray } from '@op/db/test';
 
-import { expect, test } from '../fixtures/index.js';
+import { expect, requestOldDecisionPage, test } from '../fixtures/index.js';
 
 type PhaseDefinition = DecisionSchemaDefinition['phases'][number];
 type PhaseRules = PhaseDefinition['rules'];
@@ -207,6 +207,7 @@ test.describe('Results phase notifications — every predecessor phase kind', ()
 
       // Advance predecessor → results from the overview's PhaseTimeline, which
       // renders an Advance button only for the next phase.
+      await requestOldDecisionPage(page);
       await page.goto(`/en/decisions/${instance.slug}`, {
         waitUntil: 'networkidle',
       });

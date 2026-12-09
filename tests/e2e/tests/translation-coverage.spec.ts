@@ -26,12 +26,7 @@ import { db, eq } from '@op/db/test';
 import type { BrowserContext, Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import {
-  TEST_USER_DEFAULT_PASSWORD,
-  authenticateAsUser,
-  expect,
-  test as base,
-} from '../fixtures/index.js';
+import { TEST_USER_DEFAULT_PASSWORD, authenticateAsUser, expect, requestOldDecisionPage, test as base } from '../fixtures/index.js';
 
 /**
  * Covers the per-object "See translation" link (ONE COWOP report: "when
@@ -251,6 +246,7 @@ test.describe('UGC translation coverage', () => {
 
     // The overview has always offered the button. Assert it first so a
     // detection regression shows up here rather than on the review screen.
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'domcontentloaded',
     });
@@ -483,6 +479,7 @@ test.describe('UGC translation coverage', () => {
 
     const page = await signIn(author);
 
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}?panel=updates`, {
       waitUntil: 'domcontentloaded',
     });

@@ -12,14 +12,7 @@ import { db } from '@op/db/test';
 import type { Locator } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
-import {
-  TEST_USER_DEFAULT_PASSWORD,
-  authenticateAsUser,
-  createOrganization,
-  createSupabaseAdminClient,
-  expect,
-  test,
-} from '../fixtures/index.js';
+import { TEST_USER_DEFAULT_PASSWORD, authenticateAsUser, createOrganization, createSupabaseAdminClient, expect, requestOldDecisionPage, test } from '../fixtures/index.js';
 
 /**
  * The Resources rows are both the drag target and the scroll surface, and both
@@ -63,6 +56,7 @@ test.describe('Resources panel on mobile', () => {
       password: TEST_USER_DEFAULT_PASSWORD,
     });
     // The panel's open state lives in the URL, so this lands on the tab.
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}?panel=resources`, {
       waitUntil: 'domcontentloaded',
     });

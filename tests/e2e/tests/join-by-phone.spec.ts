@@ -7,12 +7,7 @@ import {
 } from '@op/common/testing/data';
 import { randomUUID } from 'node:crypto';
 
-import {
-  createOrganization,
-  createSupabaseAdminClient,
-  expect,
-  test,
-} from '../fixtures/index.js';
+import { createOrganization, createSupabaseAdminClient, expect, requestOldDecisionPage, test } from '../fixtures/index.js';
 
 /**
  * Claiming an account by phone from a public decision's Join modal — the
@@ -151,6 +146,7 @@ test.describe('Join by phone (public decision)', () => {
     const { instance } = await seedPublicDecision('phone-claim');
     await releaseTestPhoneNumber(phone);
 
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'networkidle',
     });

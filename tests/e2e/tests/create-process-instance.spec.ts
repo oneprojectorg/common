@@ -249,7 +249,7 @@ test.describe('Create process wizard', () => {
     await page.getByLabel('Process name').fill('E2E Wizard Process');
     await page.getByRole('button', { name: 'Set up my process' }).click();
 
-    await page.waitForURL(/\/decisions\/[^/]+\/manage/, { timeout: 12_000 });
+    await page.waitForURL(/\/decisions\/(?!new$)[^/]+$/, { timeout: 12_000 });
 
     // The draft opens with the name typed and the single-application phases.
     await expect(

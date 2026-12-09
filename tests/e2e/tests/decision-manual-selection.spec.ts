@@ -17,12 +17,7 @@ import {
 } from '@op/db/schema';
 import { db, desc, eq, inArray } from '@op/db/test';
 
-import {
-  TEST_USER_DEFAULT_PASSWORD,
-  authenticateAsUser,
-  expect,
-  test,
-} from '../fixtures/index.js';
+import { TEST_USER_DEFAULT_PASSWORD, authenticateAsUser, expect, requestOldDecisionPage, test } from '../fixtures/index.js';
 
 /** submission→review pipeline selects zero — reproduces the "pipeline
  *  produced nothing" state the admin manual selection screen recovers from. */
@@ -322,6 +317,7 @@ test.describe('Decision Manual Selection — full flow', () => {
     // Advance button. The limit:0 pipeline strands every proposal, so
     // onPhaseAdvanced writes an initial result row (selectedCount=0) before
     // the manual-selection UI mounts on /current.
+    await requestOldDecisionPage(authenticatedPage);
     await authenticatedPage.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'networkidle',
     });
@@ -604,6 +600,7 @@ test.describe('Decision Manual Selection — full flow', () => {
       email: memberOrg.adminUser.email,
       password: TEST_USER_DEFAULT_PASSWORD,
     });
+    await requestOldDecisionPage(memberPage);
     await memberPage.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'networkidle',
     });

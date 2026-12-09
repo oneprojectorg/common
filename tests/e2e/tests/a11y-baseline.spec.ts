@@ -352,19 +352,13 @@ async function seedDynamicRoutes(
     {
       url: `/en/decisions/${instance.slug}`,
       displayUrl: '/en/decisions/{slug}',
-      label: 'Decision detail',
+      label: 'Process page',
       auth: 'authenticated',
     },
     {
       url: `/en/decisions/${instance.slug}/edit`,
       displayUrl: '/en/decisions/{slug}/edit',
       label: 'Decision editor',
-      auth: 'authenticated',
-    },
-    {
-      url: `/en/decisions/${instance.slug}/manage`,
-      displayUrl: '/en/decisions/{slug}/manage',
-      label: 'Process admin',
       auth: 'authenticated',
     },
     {

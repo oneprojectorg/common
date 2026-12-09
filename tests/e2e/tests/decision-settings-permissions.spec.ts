@@ -5,12 +5,7 @@ import {
   grantDecisionProfileAccess,
 } from '@op/common/testing/data';
 
-import {
-  TEST_USER_DEFAULT_PASSWORD,
-  authenticateAsUser,
-  expect,
-  test,
-} from '../fixtures/index.js';
+import { TEST_USER_DEFAULT_PASSWORD, authenticateAsUser, expect, requestOldDecisionPage, test } from '../fixtures/index.js';
 
 test.describe('Decision Settings Permissions', () => {
   test('settings button is only visible to admin users', async ({
@@ -54,6 +49,7 @@ test.describe('Decision Settings Permissions', () => {
       password: TEST_USER_DEFAULT_PASSWORD,
     });
 
+    await requestOldDecisionPage(memberPage);
     await memberPage.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'domcontentloaded',
     });
@@ -67,6 +63,7 @@ test.describe('Decision Settings Permissions', () => {
     await expect(settingsLink).not.toBeVisible();
 
     // 6. Authenticate as the admin user and verify Settings IS visible
+    await requestOldDecisionPage(authenticatedPage);
     await authenticatedPage.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'domcontentloaded',
     });
