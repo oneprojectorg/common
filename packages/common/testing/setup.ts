@@ -1,5 +1,8 @@
+import { configureFastCheck } from '@op/vitest-config/fast-check';
 import { type SupabaseClient, createClient } from '@supabase/supabase-js';
 import { beforeAll, beforeEach, vi } from 'vitest';
+
+configureFastCheck();
 
 // Mocks a test asserts against live in `./mocks` — see ./mocks/README.md.
 

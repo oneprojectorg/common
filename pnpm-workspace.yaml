@@ -13,6 +13,7 @@ catalog:
   access-zones: 1.2.0
   drizzle-orm: 1.0.0-beta.11-05230d9
   drizzle-zod: 1.0.0-beta.11-05230d9
+  fast-check: ^4.11.0
   '@supabase/ssr': 0.5.2
   '@supabase/supabase-js': 2.49.3
   supabase: 3.2.0
