@@ -222,6 +222,31 @@ describe('ProcessAdminPhaseReorder', () => {
     ).toEqual(['Move Review', 'Move Vote']);
   });
 
+  it('keeps the first Collect phase first, with no handle and nothing to drop above it', () => {
+    renderRail();
+
+    expect(screen.queryByRole('button', { name: 'Move Collect' })).toBeNull();
+    expect(captured.sortable?.items.map((phase) => phase.id)).toEqual([
+      'row-review',
+      'row-vote',
+    ]);
+    expect(rowNames()).toEqual(['Collect', 'Review', 'Vote', 'Results']);
+  });
+
+  it('still lets a first phase that is not a Collect phase move', () => {
+    renderRail({ phases: [review, vote, results] });
+
+    expect(
+      screen
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Move Review', 'Move Vote']);
+    expect(captured.sortable?.items.map((phase) => phase.id)).toEqual([
+      'row-review',
+      'row-vote',
+    ]);
+  });
+
   it('backs each movable card so a dragged card hides the one beneath it', () => {
     renderRail();
 
@@ -335,13 +360,13 @@ describe('ProcessAdminPhaseReorder', () => {
   it('reorders undated phases at once, with no dialog', () => {
     renderRail({ phases: undated });
 
-    move([second, first, third], second);
+    move([third, second], third);
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(mutate).toHaveBeenCalledWith(
       {
         instanceId: 'instance-1',
-        phases: [second, first, third].map(({ id }) => ({
+        phases: [first, third, second].map(({ id }) => ({
           phaseId: id,
           startDate: undefined,
           endDate: undefined,
@@ -469,8 +494,8 @@ describe('ProcessAdminPhaseReorder', () => {
   it('falls back to the stored order and says so when the write fails', async () => {
     renderRail({ phases: undated });
 
-    move([second, first, third], second);
-    expect(rowNames()).toEqual(['Review', 'Collect', 'Vote']);
+    move([third, second], third);
+    expect(rowNames()).toEqual(['Collect', 'Vote', 'Review']);
 
     act(() => captured.hook.onError?.(new Error('boom')));
     await act(() =>
@@ -491,8 +516,8 @@ describe('ProcessAdminPhaseReorder', () => {
     const instructions = () =>
       captured.sortable?.accessibility?.screenReaderInstructions?.draggable;
 
-    move([second, first, third], second);
-    rerenderWith([first, { ...second, name: 'Review' }, third]);
+    move([third, second], third);
+    rerenderWith([first, third, { ...second, name: 'Review' }]);
 
     expect(captured.sortable?.disabled).toBe(true);
     expect(handle().getAttribute('aria-disabled')).toBe('true');

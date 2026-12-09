@@ -2431,6 +2431,7 @@
       "deletePhaseBlockedResults": "Every process needs a results phase.",
       "deletePhaseBlockedOnlyPhase": "A process needs at least one phase, so this one can't be deleted.",
       "deletePhaseBlockedLastCollect": "Every process needs a phase that collects input, so this one can't be deleted.",
+      "deletePhaseBlockedFirstCollect": "A process starts with a phase that collects input, so this one can't be deleted.",
       "deletePhaseBlockedStarted": "The process has already reached this phase, so it can't be deleted.",
       "deletePhaseBlockedFinished": "The process has ended, so its phases can't be deleted.",
       "deletePhaseBlockedDevelopSource": "Participants submit proposals in this phase, and <names></names> {count, plural, one {develops them} other {develop them}}. Delete {count, plural, one {that phase} other {those phases}} first.",

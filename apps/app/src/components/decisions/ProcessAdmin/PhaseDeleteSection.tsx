@@ -28,6 +28,7 @@ const BLOCK_MESSAGE_KEY = {
   started: 'deletePhaseBlockedStarted',
   finished: 'deletePhaseBlockedFinished',
   lastCollect: 'deletePhaseBlockedLastCollect',
+  firstCollect: 'deletePhaseBlockedFirstCollect',
 } as const satisfies Record<
   Exclude<PhaseDeleteBlock['reason'], 'developSource'>,
   string

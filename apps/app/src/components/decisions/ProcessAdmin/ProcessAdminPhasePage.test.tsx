@@ -3497,9 +3497,13 @@ describe('ProcessAdminPhasePage', () => {
     query.status = 'draft';
     query.currentStateId = null;
     query.phases = [
+      vote,
       { ...review, name: 'Submit', rules: { proposals: { submit: true } } },
       {
-        ...vote,
+        ...review,
+        id: 'row-refine',
+        slug: 'b7a6c5d4',
+        phaseId: 'refine',
         name: 'Refine',
         rules: { proposals: { develop: true } },
       },

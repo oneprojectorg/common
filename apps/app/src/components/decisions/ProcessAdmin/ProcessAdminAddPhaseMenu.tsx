@@ -21,6 +21,7 @@ import {
   DEVELOP_PLACEHOLDER_ID,
   getAddablePhaseKinds,
   getNewPhaseIndex,
+  getNewPhaseIndexFor,
   getPhaseKindRules,
   isPhaseKindBlocked,
 } from './adminPhaseKind';
@@ -30,6 +31,7 @@ import type { useSaveInstance } from './useSaveInstance';
 export function ProcessAdminAddPhaseMenu({
   instance,
   phases,
+  isDraft,
   createPhase,
   saveInstance,
   hasDevelopPlaceholder,
@@ -39,6 +41,7 @@ export function ProcessAdminAddPhaseMenu({
 }: {
   instance: Pick<ProcessInstance, 'id'>;
   phases: DecisionPhase[];
+  isDraft: boolean;
   createPhase: ReturnType<typeof useCreatePhase>;
   saveInstance: ReturnType<typeof useSaveInstance>;
   hasDevelopPlaceholder: boolean;
@@ -155,7 +158,7 @@ export function ProcessAdminAddPhaseMenu({
                     {
                       instanceId: instance.id,
                       name: label,
-                      sortOrder: getNewPhaseIndex(phases),
+                      sortOrder: getNewPhaseIndexFor({ phases, kind, isDraft }),
                       data: { rules: getPhaseKindRules(kind) },
                     },
                     { onSuccess: (phase) => onAdded?.(phase.id) },

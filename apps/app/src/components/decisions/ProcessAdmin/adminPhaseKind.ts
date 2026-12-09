@@ -83,6 +83,25 @@ export function canAddPhase({
   );
 }
 
+/** A draft adds its Collect phase first; a launched process cannot add before its current phase. */
+export function getNewPhaseIndexFor({
+  phases,
+  kind,
+  isDraft,
+}: {
+  phases: DecisionPhase[];
+  kind: AdminPhaseKind;
+  isDraft: boolean;
+}): number {
+  return kind === 'Collect' && isDraft ? 0 : getNewPhaseIndex(phases);
+}
+
+export function startsWithSubmitPhase(phases: DecisionPhase[]): boolean {
+  const first = phases[0];
+
+  return first !== undefined && isSubmitPhase(first);
+}
+
 /** Where a new phase goes: at the end, but before a results phase, which stays last. */
 export function getNewPhaseIndex(phases: DecisionPhase[]): number {
   return endsWithResults(phases) ? phases.length - 1 : phases.length;
@@ -110,7 +129,13 @@ export function endsWithResults(phases: DecisionPhase[]): boolean {
 
 export type PhaseDeleteBlock =
   | {
-      reason: 'results' | 'onlyPhase' | 'started' | 'finished' | 'lastCollect';
+      reason:
+        | 'results'
+        | 'onlyPhase'
+        | 'started'
+        | 'finished'
+        | 'lastCollect'
+        | 'firstCollect';
     }
   | { reason: 'developSource'; dependents: DecisionPhase[] };
 
@@ -139,6 +164,13 @@ export function getPhaseDeleteBlock({
   }
   if (isOnlySubmitPhase(phases, index)) {
     return { reason: 'lastCollect' };
+  }
+  if (
+    index === 0 &&
+    startsWithSubmitPhase(phases) &&
+    !startsWithSubmitPhase(phases.slice(1))
+  ) {
+    return { reason: 'firstCollect' };
   }
   const dependents = getPhasesLosingSource(phases, index);
 

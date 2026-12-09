@@ -6,6 +6,7 @@ import {
   getAdminPhaseKind,
   getAddablePhaseKinds,
   getNewPhaseIndex,
+  getNewPhaseIndexFor,
   getPhaseDeleteBlock,
   getPhasesLosingSource,
   getPhaseKindRules,
@@ -153,6 +154,38 @@ describe('isPhaseKindBlocked', () => {
   });
 });
 
+describe('getNewPhaseIndexFor', () => {
+  it('puts a Collect phase first on a draft', () => {
+    expect(
+      getNewPhaseIndexFor({
+        phases: phasesOf('Review', 'Vote', 'Results'),
+        kind: 'Collect',
+        isDraft: true,
+      }),
+    ).toBe(0);
+  });
+
+  it('puts every other phase where getNewPhaseIndex does', () => {
+    expect(
+      getNewPhaseIndexFor({
+        phases: phasesOf('Collect', 'Vote', 'Results'),
+        kind: 'Review',
+        isDraft: true,
+      }),
+    ).toBe(2);
+  });
+
+  it('adds a Collect phase after the current one on a launched process', () => {
+    expect(
+      getNewPhaseIndexFor({
+        phases: phasesOf('Review', 'Vote', 'Results'),
+        kind: 'Collect',
+        isDraft: false,
+      }),
+    ).toBe(2);
+  });
+});
+
 describe('getNewPhaseIndex', () => {
   it('appends at the end', () => {
     expect(getNewPhaseIndex([])).toBe(0);
@@ -296,14 +329,30 @@ describe('getPhaseDeleteBlock', () => {
     ).toEqual([null, 'lastCollect', null]);
   });
 
+  it('keeps a first submission phase that another kind of phase would replace', () => {
+    expect(
+      blocksOf(
+        'draft',
+        null,
+        phasesOf('Collect', 'Review', 'Collect', 'Results'),
+      ),
+    ).toEqual(['firstCollect', null, null, 'results']);
+  });
+
+  it('lets a first submission phase go when another one takes its place', () => {
+    expect(
+      blocksOf('draft', null, phasesOf('Collect', 'Collect', 'Results')),
+    ).toEqual([null, null, 'results']);
+  });
+
   it('keeps the only one of several submission phases that comes before a Develop phase', () => {
     expect(
       blocksOf(
         'draft',
         null,
-        phasesOf('Collect', 'Develop', 'Collect', 'Results'),
+        phasesOf('Review', 'Collect', 'Develop', 'Collect', 'Results'),
       ),
-    ).toEqual(['developSource', null, null, 'results']);
+    ).toEqual([null, 'developSource', null, null, 'results']);
   });
 
   it('lets a submission phase go while another one still comes before Develop', () => {
@@ -313,14 +362,7 @@ describe('getPhaseDeleteBlock', () => {
         null,
         phasesOf('Collect', 'Review', 'Collect', 'Develop', 'Results'),
       ),
-    ).toEqual([null, null, null, null, 'results']);
-    expect(
-      blocksOf(
-        'draft',
-        null,
-        phasesOf('Collect', 'Develop', 'Collect', 'Develop'),
-      ),
-    ).toEqual(['developSource', null, null, null]);
+    ).toEqual(['firstCollect', null, null, null, 'results']);
   });
 
   it('keeps a submission phase that a phase both collecting and developing relies on', () => {
@@ -375,16 +417,22 @@ describe('getPhasesLosingSource', () => {
   });
 
   it('hands the delete block the Develop phases it protects', () => {
-    const phases = phasesOf('Collect', 'Develop', 'Collect', 'Results');
+    const phases = phasesOf(
+      'Review',
+      'Collect',
+      'Develop',
+      'Collect',
+      'Results',
+    );
 
     expect(
       getPhaseDeleteBlock({
         status: 'draft',
         phases,
-        index: 0,
+        index: 1,
         currentStateId: null,
       }),
-    ).toEqual({ reason: 'developSource', dependents: [phases[1]] });
+    ).toEqual({ reason: 'developSource', dependents: [phases[2]] });
   });
 });
 

@@ -2431,6 +2431,7 @@
       "deletePhaseBlockedResults": "Chaque processus a besoin d’une phase de résultats.",
       "deletePhaseBlockedOnlyPhase": "Un processus a besoin d'au moins une phase, celle-ci ne peut donc pas être supprimée.",
       "deletePhaseBlockedLastCollect": "Tout processus a besoin d'une phase qui recueille des contributions, celle-ci ne peut donc pas être supprimée.",
+      "deletePhaseBlockedFirstCollect": "Un processus commence par une phase qui recueille des contributions, celle-ci ne peut donc pas être supprimée.",
       "deletePhaseBlockedStarted": "Le processus a déjà atteint cette phase, elle ne peut donc pas être supprimée.",
       "deletePhaseBlockedFinished": "Le processus est terminé, ses phases ne peuvent donc pas être supprimées.",
       "deletePhaseBlockedDevelopSource": "Les participants soumettent des propositions dans cette phase, et <names></names> {count, plural, one {les développe} other {les développent}}. Supprimez d'abord {count, plural, one {cette phase} other {ces phases}}.",
