@@ -1056,6 +1056,39 @@ describe('ProcessAdminOverview', () => {
     );
   });
 
+  it('adds a Collect phase first on a draft', async () => {
+    seed({ status: ProcessStatus.DRAFT, phases: [ballotPhase, resultsPhase] });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Collect input' }),
+    );
+
+    expect(createPhase.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Collect input', sortOrder: 0 }),
+      {},
+    );
+  });
+
+  it('adds a Collect phase after the current phase of a live process', async () => {
+    seed({ phases: [ballotPhase], currentStateId: 'vote' });
+    renderOverview(true);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Collect input' }),
+    );
+
+    expect(createPhase.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Collect input', sortOrder: 1 }),
+      {},
+    );
+  });
+
   it.each([ProcessStatus.COMPLETED, ProcessStatus.CANCELLED])(
     'offers no add on a %s process',
     async (status) => {

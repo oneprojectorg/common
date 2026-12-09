@@ -3,15 +3,16 @@ import { describe, expect, it } from 'vitest';
 import {
   type AdminPhaseKind,
   canAddPhase,
+  getAddedPhaseIndex,
   getAdminPhaseKind,
   getAddablePhaseKinds,
   getNewPhaseIndex,
-  getNewPhaseIndexFor,
   getPhaseDeleteBlock,
   getPhasesLosingSource,
   getPhaseKindRules,
   isPastPhase,
   isPhaseKindBlocked,
+  startsWithSubmitPhase,
 } from './adminPhaseKind';
 import type { ProcessAdminStatus } from './processAdminStatus';
 
@@ -154,35 +155,49 @@ describe('isPhaseKindBlocked', () => {
   });
 });
 
-describe('getNewPhaseIndexFor', () => {
+describe('getAddedPhaseIndex', () => {
+  const indexOf = (
+    kind: AdminPhaseKind,
+    status: ProcessAdminStatus,
+    currentStateId: string | null,
+  ) =>
+    getAddedPhaseIndex({
+      phases: phasesOf('Review', 'Vote', 'Results'),
+      kind,
+      status,
+      currentStateId,
+    });
+
   it('puts a Collect phase first on a draft', () => {
-    expect(
-      getNewPhaseIndexFor({
-        phases: phasesOf('Review', 'Vote', 'Results'),
-        kind: 'Collect',
-        isDraft: true,
-      }),
-    ).toBe(0);
+    expect(indexOf('Collect', 'draft', 'phase-0')).toBe(0);
   });
 
-  it('puts every other phase where getNewPhaseIndex does', () => {
-    expect(
-      getNewPhaseIndexFor({
-        phases: phasesOf('Collect', 'Vote', 'Results'),
-        kind: 'Review',
-        isDraft: true,
-      }),
-    ).toBe(2);
+  it('puts a Collect phase first on a live process with no current phase', () => {
+    expect(indexOf('Collect', 'live', null)).toBe(0);
   });
 
-  it('adds a Collect phase after the current one on a launched process', () => {
+  it('adds a Collect phase after the started phases of a live process', () => {
+    expect(indexOf('Collect', 'live', 'phase-0')).toBe(2);
+  });
+
+  it('puts every other kind where getNewPhaseIndex does', () => {
+    expect(indexOf('Review', 'draft', null)).toBe(2);
+  });
+});
+
+describe('startsWithSubmitPhase', () => {
+  it('reads only the first phase', () => {
+    expect(startsWithSubmitPhase([])).toBe(false);
+    expect(startsWithSubmitPhase(phasesOf('Collect', 'Review'))).toBe(true);
+    expect(startsWithSubmitPhase(phasesOf('Review', 'Collect'))).toBe(false);
+  });
+
+  it('counts a phase that both collects and develops', () => {
     expect(
-      getNewPhaseIndexFor({
-        phases: phasesOf('Review', 'Vote', 'Results'),
-        kind: 'Collect',
-        isDraft: false,
-      }),
-    ).toBe(2);
+      startsWithSubmitPhase([
+        { ...phase, rules: { proposals: { submit: true, develop: true } } },
+      ]),
+    ).toBe(true);
   });
 });
 

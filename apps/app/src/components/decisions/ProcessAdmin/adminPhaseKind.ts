@@ -83,17 +83,22 @@ export function canAddPhase({
   );
 }
 
-/** A draft adds its Collect phase first; a launched process cannot add before its current phase. */
-export function getNewPhaseIndexFor({
+/** A Collect phase goes first until a phase has started, as nothing can go before a started phase. */
+export function getAddedPhaseIndex({
   phases,
   kind,
-  isDraft,
+  status,
+  currentStateId,
 }: {
   phases: DecisionPhase[];
   kind: AdminPhaseKind;
-  isDraft: boolean;
+  status: ProcessAdminStatus;
+  currentStateId: string | null | undefined;
 }): number {
-  return kind === 'Collect' && isDraft ? 0 : getNewPhaseIndex(phases);
+  const hasStarted =
+    getCurrentPhaseIndex({ status, phases, currentStateId }) !== -1;
+
+  return kind === 'Collect' && !hasStarted ? 0 : getNewPhaseIndex(phases);
 }
 
 export function startsWithSubmitPhase(phases: DecisionPhase[]): boolean {

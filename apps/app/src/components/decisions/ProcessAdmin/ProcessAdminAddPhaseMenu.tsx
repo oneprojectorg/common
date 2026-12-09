@@ -20,18 +20,20 @@ import { DevelopComingSoonDialog } from '../DevelopComingSoonDialog';
 import {
   DEVELOP_PLACEHOLDER_ID,
   getAddablePhaseKinds,
+  getAddedPhaseIndex,
   getNewPhaseIndex,
-  getNewPhaseIndexFor,
   getPhaseKindRules,
   isPhaseKindBlocked,
 } from './adminPhaseKind';
+import type { ProcessAdminStatus } from './processAdminStatus';
 import type { useCreatePhase } from './useCreatePhase';
 import type { useSaveInstance } from './useSaveInstance';
 
 export function ProcessAdminAddPhaseMenu({
   instance,
   phases,
-  isDraft,
+  status,
+  currentStateId,
   createPhase,
   saveInstance,
   hasDevelopPlaceholder,
@@ -41,7 +43,8 @@ export function ProcessAdminAddPhaseMenu({
 }: {
   instance: Pick<ProcessInstance, 'id'>;
   phases: DecisionPhase[];
-  isDraft: boolean;
+  status: ProcessAdminStatus;
+  currentStateId: string | null | undefined;
   createPhase: ReturnType<typeof useCreatePhase>;
   saveInstance: ReturnType<typeof useSaveInstance>;
   hasDevelopPlaceholder: boolean;
@@ -158,7 +161,12 @@ export function ProcessAdminAddPhaseMenu({
                     {
                       instanceId: instance.id,
                       name: label,
-                      sortOrder: getNewPhaseIndexFor({ phases, kind, isDraft }),
+                      sortOrder: getAddedPhaseIndex({
+                        phases,
+                        kind,
+                        status,
+                        currentStateId,
+                      }),
                       data: { rules: getPhaseKindRules(kind) },
                     },
                     { onSuccess: (phase) => onAdded?.(phase.id) },
