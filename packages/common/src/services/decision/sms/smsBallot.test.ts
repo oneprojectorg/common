@@ -1,4 +1,4 @@
-import { mockCollab, textFragment } from '@op/collab/testing';
+import { mockCollab } from '@op/collab/testing';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { ensureProposalCategoryTerms } from '@op/common/testing/data';
 import { db, eq } from '@op/db/client';
@@ -10,11 +10,11 @@ import {
 } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
+import { seedSmsVotingDecision } from '../../../../testing/helpers/smsVotingDecision';
 import { BallotCostError } from '../../../utils';
 import { findBallotDraft } from '../ballotDraft';
 import { parseProposalData } from '../proposalDataSchema';
 import type { DecisionSchemaDefinition } from '../schemas/types';
-import { submitProposal } from '../submitProposal';
 import { affirmVoterAttestation, startVoterEnrolment } from '../voterEnrolment';
 import {
   addSmsBallotPicks,
@@ -22,68 +22,6 @@ import {
   removeSmsBallotPick,
   summarizeSmsBallot,
 } from './smsBallot';
-
-interface VotingRules {
-  voterBudget?: number;
-  maxVotesPerMember?: number;
-  ranked?: boolean;
-  enrolment?: boolean;
-}
-
-const votingSchema = ({
-  enrolment,
-  ...voting
-}: VotingRules): DecisionSchemaDefinition => ({
-  id: 'sms-ballot-writes',
-  version: '1.0.0',
-  name: 'SMS ballot writes',
-  description: 'A submission phase followed by a budgeted voting phase',
-  phases: [
-    {
-      id: 'submission',
-      name: 'Submission',
-      rules: {
-        proposals: { submit: true },
-        voting: { submit: false },
-        advancement: { method: 'manual', needsApproval: false },
-      },
-      selectionPipeline: {
-        version: '1.0.0',
-        blocks: [{ id: 'all', type: 'limit', count: 10 }],
-      },
-    },
-    {
-      id: 'voting',
-      name: 'Voting',
-      rules: {
-        proposals: { submit: false },
-        voting: {
-          submit: true,
-          ...(enrolment ? { enrolment: { attestation: 'I live here' } } : {}),
-          ...voting,
-        },
-      },
-    },
-  ],
-});
-
-const proposalTemplate = {
-  type: 'object',
-  required: ['title'],
-  'x-field-order': ['title', 'budget'],
-  properties: {
-    title: { type: 'string', title: 'Title', 'x-format': 'short-text' },
-    budget: {
-      type: 'object',
-      title: 'Budget',
-      'x-format': 'money',
-      properties: {
-        amount: { type: 'number' },
-        currency: { type: 'string', default: 'USD' },
-      },
-    },
-  },
-};
 
 const DOTS = { kind: 'custom', label: 'dots' } as const;
 
@@ -174,66 +112,13 @@ const seedCostProposal = async ({
   mockCollab.setDocFragments(collaborationDocId, { title, cost });
 };
 
-const seedVotingDecision = async (
-  testData: TestDecisionsDataManager,
-  voting: VotingRules,
-  budgets: readonly number[],
-) => {
-  const setup = await testData.createDecisionSetup({
-    instanceCount: 1,
-    grantAccess: true,
-    status: ProcessStatus.PUBLISHED,
-    processSchema: votingSchema(voting),
-    proposalTemplate,
-  });
-  const instanceId = setup.instance.instance.id;
-  const submitted = [];
-  for (const [index, budget] of budgets.entries()) {
-    const title = `Proposal ${index + 1}`;
-    const draft = await testData.createProposal({
-      userEmail: setup.userEmail,
-      processInstanceId: instanceId,
-      proposalData: { title, budget },
-    });
-    const { collaborationDocId } = parseProposalData(draft.proposalData);
-    if (!collaborationDocId) {
-      throw new Error(
-        `Draft ${draft.id} was created without a collaboration document`,
-      );
-    }
-    mockCollab.setDocFragmentResponses(collaborationDocId, {
-      title: textFragment(title),
-      budget: textFragment(JSON.stringify({ amount: budget, currency: 'USD' })),
-    });
-    submitted.push(
-      await submitProposal({
-        data: { proposalId: draft.id },
-        authUserId: setup.user.id,
-      }),
-    );
-  }
-  await testData.advancePhase({
-    instanceId,
-    fromPhaseId: 'submission',
-    toPhaseId: 'voting',
-  });
-  // Short codes are claimed on submission, in order, starting at 101.
-  const codes = budgets.map((_, index) => 101 + index);
-  return {
-    key: { authUserId: setup.user.id, instanceId },
-    codes,
-    submitted,
-    user: setup.user,
-  };
-};
-
 describe.concurrent('smsBallot', () => {
   it('reads the enrolled voter’s district label into the summary', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { key } = await seedVotingDecision(
+    const { key } = await seedSmsVotingDecision(
       testData,
       { voterBudget: 1000, enrolment: true },
       [100],
@@ -273,7 +158,7 @@ describe.concurrent('smsBallot', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { key, codes } = await seedVotingDecision(
+    const { key, codes } = await seedSmsVotingDecision(
       testData,
       { voterBudget: 1000 },
       [100, 250],
@@ -310,7 +195,7 @@ describe.concurrent('smsBallot', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { key, codes } = await seedVotingDecision(testData, {}, [100]);
+    const { key, codes } = await seedSmsVotingDecision(testData, {}, [100]);
     const code = codes[0];
     if (code === undefined) {
       throw new Error('Seeding produced no code');
@@ -345,7 +230,7 @@ describe.concurrent('smsBallot', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { key, codes } = await seedVotingDecision(testData, {}, [100]);
+    const { key, codes } = await seedSmsVotingDecision(testData, {}, [100]);
     const code = codes[0];
     if (code === undefined) {
       throw new Error('Seeding produced no code');
@@ -372,7 +257,7 @@ describe.concurrent('smsBallot', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { key, codes, submitted } = await seedVotingDecision(
+    const { key, codes, submitted } = await seedSmsVotingDecision(
       testData,
       { voterBudget: 1000 },
       [100, 250],
@@ -418,7 +303,7 @@ describe.concurrent('smsBallot', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { key, codes } = await seedVotingDecision(
+    const { key, codes } = await seedSmsVotingDecision(
       testData,
       { voterBudget: 1000, maxVotesPerMember: 2 },
       [600, 500, 100],
@@ -445,7 +330,7 @@ describe.concurrent('smsBallot', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { key, codes } = await seedVotingDecision(
+    const { key, codes } = await seedSmsVotingDecision(
       testData,
       { voterBudget: 1000 },
       [100, 250],
@@ -476,7 +361,7 @@ describe.concurrent('smsBallot', () => {
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { key, codes } = await seedVotingDecision(
+    const { key, codes } = await seedSmsVotingDecision(
       testData,
       { voterBudget: 1000, ranked: true },
       [100, 250, 400],

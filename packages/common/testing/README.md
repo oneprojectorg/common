@@ -223,6 +223,17 @@ A property test states a rule that holds for every input. [fast-check](https://f
 - Check the distribution with `fc.sample` before you trust a property: a property that sees only empty results proves little.
 - Prove that each property can fail: break the code on purpose, run the property, then restore the code.
 
+### Model-Based Tests
+
+A model-based test runs random sequences of service calls against the test database. After each call, it compares the result with a small in-memory model. Name the file `<name>.model.test.ts`. `src/services/decision/sms/smsBallot.model.test.ts` is an example:
+
+- Seed the decision once per test. Reset the state that the commands change at the start of each run, in the `asyncModelRun` setup.
+- Write one `fc.AsyncCommand` class for each service call. `run` updates the model, calls the service and compares the two.
+- Give each rule its own case when one rule can hide another. A budget can make a pick limit unreachable.
+- Set `numRuns` on the call. Each run makes many database calls.
+
+A failure prints the shortest command sequence that fails, for example `[add(101),move(101 to -1)]`.
+
 ### Settings
 
 `unitSetup.ts` and `setup.ts` call `configureFastCheck()` from `@op/vitest-config/fast-check`. Two environment variables change the fast-check defaults:
