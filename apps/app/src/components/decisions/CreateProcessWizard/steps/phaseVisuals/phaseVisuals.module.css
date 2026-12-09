@@ -123,10 +123,11 @@
   background: var(--pv-chip);
 }
 
+/* The tip sits 3px in from the 26px graphic's start edge, so RTL mirrors both. */
 .cursor {
   position: absolute;
   opacity: 0;
-  transform-origin: 3px 2px;
+  transform-origin: calc(13px - 10px * var(--pv-flip)) 2px;
 }
 
 .cursorPath {
@@ -134,6 +135,11 @@
   stroke: var(--pv-surface);
   stroke-width: 2;
   stroke-linejoin: round;
+  transform-origin: 13px 0;
+}
+
+.root:dir(rtl) .cursorPath {
+  transform: scaleX(-1);
 }
 
 /* Collect */
