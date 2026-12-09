@@ -291,11 +291,18 @@ describe('splitSmsBody properties', () => {
           const [firstLine = ''] = body.split('\n');
           if (total > 1) {
             expect(firstLine.endsWith(`(${index + 1}/${total})`)).toBe(true);
-          } else {
-            expect(firstLine).not.toMatch(/\(\d+\/\d+\)$/);
+          } else if (input.heading) {
+            // A heading can itself look like a marker, so compare it whole.
+            // With no heading, the content property catches an added marker.
+            expect(firstLine).toBe(input.heading);
           }
         });
       }),
+      {
+        examples: [
+          [{ heading: '(1/1)', footer: undefined, lines: [], max: 60 }],
+        ],
+      },
     );
   });
 });
