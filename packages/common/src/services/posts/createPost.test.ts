@@ -1,11 +1,26 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { eventOutbox } from '@op/db/schema';
+import { eventOutbox, posts } from '@op/db/schema';
 import { Events } from '@op/events';
-import { sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { eq, sql } from 'drizzle-orm';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createPost } from './createPost';
+
+const outboxWrite = vi.hoisted(() => ({ shouldFail: false }));
+
+vi.mock('../notifications', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../notifications')>();
+  return {
+    ...original,
+    writeOutboxEvent: (
+      ...args: Parameters<typeof original.writeOutboxEvent>
+    ) =>
+      outboxWrite.shouldFail
+        ? Promise.reject(new Error('outbox write failed'))
+        : original.writeOutboxEvent(...args),
+  };
+});
 
 const outboxRowsForPost = async (postId: string) =>
   db
@@ -80,5 +95,42 @@ describe('createPost outbox write', () => {
     const rows = await outboxRowsForPost(post.id);
 
     expect(rows).toHaveLength(0);
+  });
+
+  it('saves no comment when the outbox write fails', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const proposal = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: setup.instance.instance.id,
+      proposalData: { title: `Rollback target ${task.id}` },
+    });
+    const content = `A comment that must roll back ${task.id}`;
+    outboxWrite.shouldFail = true;
+    onTestFinished(() => {
+      outboxWrite.shouldFail = false;
+    });
+
+    await expect(
+      createPost({
+        content,
+        attachmentIds: [],
+        profileId: proposal.profileId,
+        proposalId: proposal.id,
+        authUserId: setup.user.id,
+      }),
+    ).rejects.toThrow('outbox write failed');
+
+    const saved = await db
+      .select({ id: posts.id })
+      .from(posts)
+      .where(eq(posts.content, content));
+    expect(saved).toEqual([]);
   });
 });
