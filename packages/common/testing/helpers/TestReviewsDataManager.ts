@@ -18,6 +18,7 @@ import {
 } from '../../src/services/decision';
 import {
   createInstanceMember as coreCreateInstanceMember,
+  grantInstanceReviewerRole,
   testSimpleVotingSchema,
 } from '../data/decision-data';
 import {
@@ -104,9 +105,11 @@ export class TestReviewsDataManager {
     }
 
     await Promise.all([
-      this.decisions.grantReview({
+      grantInstanceReviewerRole({
+        instanceProfileId: instance.profileId,
         authUserId: setup.user.id,
-        profileId: instance.profileId,
+        email: setup.userEmail,
+        roleName: 'Creator Reviewer',
       }),
       configureProcessReviews({
         processId: setup.process.id,

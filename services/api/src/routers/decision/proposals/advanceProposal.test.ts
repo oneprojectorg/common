@@ -4,6 +4,7 @@ import {
 } from '@op/common';
 import { RejectionReason } from '@op/common/client';
 import { TestDecisionsDataManager } from '@op/common/testing';
+import { grantInstanceReviewerRole } from '@op/common/testing/data';
 import { db, eq } from '@op/db/client';
 import {
   ProcessStatus,
@@ -114,9 +115,10 @@ async function seedInstance(
       organization: setup.organization,
       instanceProfileIds: [setup.instance.profileId],
     }),
-    testData.grantReview({
+    grantInstanceReviewerRole({
+      instanceProfileId: setup.instance.profileId,
       authUserId: setup.user.id,
-      profileId: setup.instance.profileId,
+      email: setup.userEmail,
     }),
   ]);
 

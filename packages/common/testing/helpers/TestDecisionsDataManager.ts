@@ -25,7 +25,6 @@ import {
   type PhaseDefinition,
   type SelectionPipeline,
   createDecisionInstance,
-  createDecisionRole,
   createInstanceDataFromTemplate,
   createOrganization as createOrganizationService,
   createProposal as createProposalService,
@@ -503,41 +502,6 @@ export class TestDecisionsDataManager {
       profileUserId: profileUser.id,
       accessRoleId: roleId,
     });
-  }
-
-  /**
-   * Gives a user REVIEW on a decision through a role of its own. The default
-   * Admin role holds no phase actions, so an admin reviews only this way.
-   */
-  async grantReview({
-    authUserId,
-    profileId,
-  }: {
-    authUserId: string;
-    profileId: string;
-  }): Promise<void> {
-    const role = await createDecisionRole({
-      name: `Reviewer ${randomUUID()}`,
-      profileId,
-      permissions: {
-        decisions: {
-          type: 'decision',
-          value: {
-            create: false,
-            read: true,
-            update: false,
-            delete: false,
-            admin: false,
-            inviteMembers: false,
-            review: true,
-            submitProposals: false,
-            vote: false,
-            developProposals: false,
-          },
-        },
-      },
-    });
-    await this.assignRole(authUserId, profileId, role.id);
   }
 
   /**

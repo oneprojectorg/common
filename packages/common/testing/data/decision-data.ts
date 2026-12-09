@@ -643,9 +643,8 @@ export interface GrantInstanceRoleOptions {
   decisionsPermission: number;
   /**
    * Bitfield granted on the `profile` zone (defaults to READ). Keep the ADMIN
-   * bit out unless the role really is a profile admin: `getInstance` lets a
-   * profile admin bypass decision-zone resolution and returns every capability,
-   * which makes a deliberately narrowed decisions bitfield unobservable.
+   * bit out unless the role really is a profile admin: `getInstance` gives a
+   * profile admin every admin capability whatever the decisions bitfield says.
    */
   profilePermission?: number;
 }
@@ -756,10 +755,8 @@ export async function grantInstanceReviewerRole(opts: {
  * capability — the "admin who is not a reviewer" the single-list
  * "Proposals in review" surface is for.
  *
- * Both halves matter. The decisions bitfield is everything *except* REVIEW, and
- * the profile bitfield is CRUD without ADMIN: with the profile ADMIN bit set,
- * `getInstance` short-circuits to all-true capabilities and the caller would
- * come back as a reviewer after all.
+ * The decisions bitfield is everything *except* REVIEW, and the profile
+ * bitfield is CRUD without ADMIN.
  */
 export async function grantInstanceAdminWithoutReviewRole(opts: {
   instanceProfileId: string;

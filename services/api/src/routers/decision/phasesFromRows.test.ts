@@ -13,6 +13,7 @@ import {
   emptyBlobPhases,
   testMinimalSchema,
 } from '@op/common/testing';
+import { grantInstanceReviewerRole } from '@op/common/testing/data';
 import { and, db, eq, isNull, sql } from '@op/db/client';
 import {
   ProcessStatus,
@@ -358,9 +359,10 @@ describe('with instanceData.phases empty', () => {
         organization: setup.organization,
         instanceProfileIds: [setup.instance.profileId],
       }),
-      testData.grantReview({
+      grantInstanceReviewerRole({
+        instanceProfileId: setup.instance.profileId,
         authUserId: setup.user.id,
-        profileId: setup.instance.profileId,
+        email: setup.userEmail,
       }),
     ]);
     const proposal = await testData.createProposal({
