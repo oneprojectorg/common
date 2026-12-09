@@ -15,7 +15,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import {
   afterEach,
   beforeAll,
@@ -27,6 +27,7 @@ import {
 } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
+import { DecisionTranslationProvider } from '../DecisionTranslationContext';
 import { ProcessAdminOverview } from './ProcessAdminOverview';
 
 const {
@@ -169,6 +170,36 @@ const replace = vi.hoisted(() => vi.fn());
 
 vi.mock('next/dynamic', () => import('@/testing/nextDynamic'));
 const createProposal = vi.hoisted(() => vi.fn());
+// A test that sets `isReal` gets the real provider and link instead.
+const translation = vi.hoisted(() => ({
+  current: null as object | null,
+  isReal: false,
+  response: null as object | null,
+}));
+vi.mock('../DecisionTranslationContext', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../DecisionTranslationContext')>();
+  return {
+    ...actual,
+    useDecisionTranslation: () =>
+      translation.isReal
+        ? actual.useDecisionTranslation()
+        : translation.current,
+  };
+});
+vi.mock('../DecisionTranslateLink', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../DecisionTranslateLink')>();
+  const { createElement } = await import('react');
+  return {
+    DecisionTranslateLink: (
+      props: ComponentProps<typeof actual.DecisionTranslateLink>,
+    ) =>
+      translation.isReal
+        ? createElement(actual.DecisionTranslateLink, props)
+        : createElement('span', null, 'Translate link'),
+  };
+});
 vi.mock('../useCreateProposal', () => ({
   useCreateProposal: () => ({
     createProposal,
@@ -224,6 +255,18 @@ vi.mock('@op/api/client', () => ({
     resources: {
       list: {
         useSuspenseQuery: () => [{ items: query.resources }],
+      },
+    },
+    translation: {
+      translateDecision: {
+        useMutation: () => ({
+          mutateAsync: async () => translation.response,
+        }),
+      },
+      translateResources: {
+        useMutation: () => ({
+          mutateAsync: async () => ({ translations: {} }),
+        }),
       },
     },
   },
@@ -510,6 +553,7 @@ afterEach(() => {
   query.forms = {};
   query.formsError = null;
   query.formRequests = [];
+  translation.current = null;
   vi.clearAllMocks();
 });
 
@@ -2745,5 +2789,111 @@ describe('ProcessAdminOverview hero for a participant', () => {
     expect(name.closest('span')?.textContent).toBe(
       'Stewarded by East Side Collective',
     );
+  });
+});
+
+describe('ProcessAdminOverview in translation', () => {
+  const translated = {
+    name: 'Fondo Comunitario',
+    overviewDescription: 'Ideas para el lado este',
+    overviewBody: '<p>Sobre el proceso</p>',
+    phases: [{ id: 'submit', name: 'Enviar' }],
+    resources: {},
+  };
+  const seedTranslated = (isAdmin: boolean) => {
+    seed({
+      access: { admin: isAdmin, read: true },
+      phases: [phase],
+      subhead: 'Ideas for the east side',
+      description: 'About the process in English',
+    });
+    translation.current = translated;
+  };
+
+  it('shows a participant the translated title, subhead, About and phase names', () => {
+    seedTranslated(false);
+    renderOverview();
+
+    expect(screen.getByText('Translate link')).toBeTruthy();
+    expect(screen.getByText('Fondo Comunitario')).toBeTruthy();
+    expect(screen.getByText('Ideas para el lado este')).toBeTruthy();
+    expect(screen.getByText('Sobre el proceso')).toBeTruthy();
+    expect(screen.getByText('Enviar')).toBeTruthy();
+    expect(screen.queryByText('Submit')).toBeNull();
+  });
+
+  it('keeps the source name where the translation has none', () => {
+    seedTranslated(false);
+    translation.current = { ...translated, name: undefined };
+    renderOverview();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Community Fund' }),
+    ).toBeTruthy();
+  });
+
+  it('shows an admin the source text and no translate link', () => {
+    seedTranslated(true);
+    renderOverview();
+
+    expect(screen.queryByText('Translate link')).toBeNull();
+    expect(screen.queryByText('Fondo Comunitario')).toBeNull();
+    expect(screen.queryByText('Enviar')).toBeNull();
+    expect(screen.getByText('Ideas for the east side')).toBeTruthy();
+    expect(screen.getByText('Submit')).toBeTruthy();
+  });
+});
+
+describe('ProcessAdminOverview inside the decision translation provider', () => {
+  const SPANISH =
+    'Proponemos construir una huerta comunitaria en el parque central del barrio para que las familias tengan alimentos frescos.';
+
+  afterEach(() => {
+    translation.isReal = false;
+    translation.response = null;
+  });
+
+  it("translates a participant's hero, About and phases from the link", async () => {
+    translation.isReal = true;
+    translation.response = {
+      name: 'Community Garden Fund',
+      overviewDescription: 'We propose a community garden in the central park.',
+      description: 'About the process in English',
+      phases: [{ id: 'submit', name: 'Submit ideas' }],
+      sourceLocale: 'ES',
+      targetLocale: 'en',
+    };
+    seed({
+      access: { admin: false, read: true },
+      name: 'Fondo de Huertas',
+      phases: [{ ...phase, name: 'Enviar ideas' }],
+      subhead: SPANISH,
+      description: 'Sobre el proceso en español',
+    });
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DecisionTranslationProvider
+          decisionProfileId="profile-1"
+          detectionText={SPANISH}
+        >
+          <ProcessAdminOverview slug={SLUG} isOpen={false} aboutSlot={null} />
+        </DecisionTranslationProvider>
+      </NextIntlClientProvider>,
+    );
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'See translation' }));
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Community Garden Fund',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('We propose a community garden in the central park.'),
+    ).toBeTruthy();
+    expect(screen.getByText('About the process in English')).toBeTruthy();
+    expect(screen.getByText('Submit ideas')).toBeTruthy();
   });
 });

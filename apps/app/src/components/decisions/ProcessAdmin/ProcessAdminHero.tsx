@@ -14,6 +14,7 @@ import { Link } from '@/lib/i18n/routing';
 
 import { DecisionHero, DecisionHeroTitle } from '../DecisionHero';
 import { DecisionHeroBanner } from '../DecisionHeroBanner';
+import { useDecisionTranslation } from '../DecisionTranslationContext';
 import { ProcessAdminHeroActions } from './ProcessAdminHeroActions';
 import { ProcessAdminStewardMenu } from './ProcessAdminSteward';
 import type { ProcessAdminStatus } from './processAdminStatus';
@@ -55,7 +56,10 @@ export function ProcessAdminHero({
   // An admin choosing a draft's steward sees the real choice, not the owner standing in for it.
   const steward = instance.steward ?? (canEditDraft ? null : instance.owner);
   const stewardSlug = canLinkToProfile ? steward?.slug : undefined;
-  const subhead = overview?.description;
+  const decisionTranslation = useDecisionTranslation();
+  // An admin edits the source, so only a participant reads the translation.
+  const translation = canManage ? null : decisionTranslation;
+  const subhead = translation?.overviewDescription ?? overview?.description;
 
   const stewardAvatar = steward ? (
     <ProfileAvatar
@@ -149,7 +153,7 @@ export function ProcessAdminHero({
       ) : null}
       <div className="mx-auto flex w-full max-w-160 flex-col items-center px-4 pt-16 pb-8 md:px-6 md:pb-16">
         <DecisionHero
-          title={name}
+          title={translation?.name ?? name}
           titleSlot={
             canEditDraft ? (
               <Suspense
@@ -167,7 +171,7 @@ export function ProcessAdminHero({
             ) : undefined
           }
           hasImage={hasImage}
-          showTranslateLink={false}
+          showTranslateLink={!canManage}
           className="w-full gap-3"
           description={description}
         >
