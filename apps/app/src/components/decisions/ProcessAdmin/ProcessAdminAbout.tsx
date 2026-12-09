@@ -69,7 +69,7 @@ export function DraftAbout({
   const [unsavedBody, setUnsavedBody] = useState<JSONContent | null>(null);
   const [status, setStatus] = useState<DraftSaveStatus>('idle');
   const latestBody = useRef<JSONContent | null>(null);
-  const saveInstance = useSaveInstance(slug);
+  const saveInstance = useSaveInstance(slug, { retryFailures: true });
 
   // Saved is only announced for the latest text, not one a newer edit is waiting behind.
   const saveAfterPause = useDebouncedCallback(
