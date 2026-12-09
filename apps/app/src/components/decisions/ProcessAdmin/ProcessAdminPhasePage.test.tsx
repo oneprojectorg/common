@@ -73,6 +73,11 @@ interface CachedDecision {
   };
 }
 
+interface InviteeListInput {
+  phaseId: string;
+  status?: PhaseInvitee['status'];
+}
+
 interface InviteePages {
   pages: { items: PhaseInvitee[]; next: string | null }[];
   pageParams: unknown[];
@@ -122,11 +127,10 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       /** How long a write to the cached list takes to reach its readers, as TanStack's notify scheduler defers it. Null is at once. */
       cacheWriteDelay: number | null;
       listReads: string[];
+      listInputs: InviteeListInput[];
       countReads: string[];
-      /** How many people a page of the list holds. */
+      /** How many people the server gives per page. */
       pageSize: number;
-      /** How many pages of each phase's list the cache holds. */
-      loadedPages: Record<string, number>;
       /** The last read of a next page failed. */
       nextPageFailed: boolean;
       writes: { name: WriteName; input: unknown }[];
@@ -156,9 +160,9 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       listError: null,
       cacheWriteDelay: null,
       listReads: [],
+      listInputs: [],
       countReads: [],
       pageSize: 50,
-      loadedPages: {},
       nextPageFailed: false,
       writes: [],
       failing: [],
@@ -269,9 +273,12 @@ vi.mock('@op/api/client', async () => {
       },
     };
   };
-  const readInvitees = (phaseId: string) => query.invitees[phaseId] ?? [];
+  const readInvitees = ({ phaseId, status }: InviteeListInput) =>
+    (query.invitees[phaseId] ?? []).filter(
+      (person) => !status || person.status === status,
+    );
   const readCounts = (phaseId: string): PhaseInviteeCounts => {
-    const items = readInvitees(phaseId);
+    const items = readInvitees({ phaseId });
     const count = (status: PhaseInvitee['status']) =>
       items.filter((item) => item.status === status).length;
     return {
@@ -282,6 +289,8 @@ vi.mock('@op/api/client', async () => {
       inviteeCount: items.filter((item) => item.source === 'invited').length,
     };
   };
+  // A read again from the server reaches the readers as a cache write does.
+  const invalidate = async () => server.changed();
 
   return {
     isTRPCClientError: (error: unknown) => error instanceof server.ServerError,
@@ -300,21 +309,31 @@ vi.mock('@op/api/client', async () => {
           },
           getPhaseFormSchemas: utils.decision.getPhaseFormSchemas,
           listPhaseInvitees: {
-            // Every loaded page: whoever the update drops leaves the list.
+            invalidate,
+            getInfiniteData: (input: InviteeListInput): InviteePages => ({
+              pages: [{ items: readInvitees(input), next: null }],
+              pageParams: [null],
+            }),
+            // Every loaded page of one status: whoever the update drops leaves the list.
             setInfiniteData: (
-              input: { phaseId: string },
+              input: InviteeListInput,
               update: (current: InviteePages) => InviteePages,
             ) => {
               const write = () => {
+                const before = readInvitees(input);
                 const kept = update({
-                  pages: [{ items: readInvitees(input.phaseId), next: null }],
+                  pages: [{ items: before, next: null }],
                   pageParams: [null],
                 }).pages.flatMap((page) => page.items);
-                query.invitees[input.phaseId] = readInvitees(
-                  input.phaseId,
-                ).filter((person) =>
-                  kept.some((other) => other.email === person.email),
+                const dropped = before.filter(
+                  (person) => !kept.includes(person),
                 );
+                if (dropped.length === 0) {
+                  return;
+                }
+                query.invitees[input.phaseId] = (
+                  query.invitees[input.phaseId] ?? []
+                ).filter((person) => !dropped.includes(person));
                 server.changed();
               };
               if (query.cacheWriteDelay === null) {
@@ -324,6 +343,8 @@ vi.mock('@op/api/client', async () => {
               }
             },
           },
+          // The counts here are always those of the list, so a write to them changes nothing.
+          getPhaseInviteeCounts: { invalidate, setData: () => {} },
         },
       }),
       useSuspenseQueries: (
@@ -495,21 +516,24 @@ vi.mock('@op/api/client', async () => {
         },
         listPhaseInvitees: {
           usePrefetchInfiniteQuery: () => {},
-          useSuspenseInfiniteQuery: ({ phaseId }: { phaseId: string }) => {
+          useSuspenseInfiniteQuery: (input: InviteeListInput) => {
             useServerData();
-            query.listReads.push(phaseId);
+            // How many pages each status has loaded.
+            const [loaded, setLoaded] = useState<Record<string, number>>({});
+            const key = input.status ?? 'all';
+            query.listReads.push(input.phaseId);
+            query.listInputs.push(input);
             if (query.listError) {
               throw query.listError;
             }
-            const everyone = readInvitees(phaseId);
-            const loaded = query.loadedPages[phaseId] ?? 1;
-            const shown = loaded * query.pageSize;
-            const hasNextPage = everyone.length > shown;
+            const matching = readInvitees(input);
+            const shown = (loaded[key] ?? 1) * query.pageSize;
+            const hasNextPage = matching.length > shown;
             return [
               {
                 pages: [
                   {
-                    items: everyone.slice(0, shown),
+                    items: matching.slice(0, shown),
                     next: hasNextPage ? 'next' : null,
                   },
                 ],
@@ -519,10 +543,11 @@ vi.mock('@op/api/client', async () => {
                 hasNextPage,
                 isFetchingNextPage: false,
                 isFetchNextPageError: query.nextPageFailed && hasNextPage,
-                fetchNextPage: async () => {
-                  query.loadedPages[phaseId] = loaded + 1;
-                  server.changed();
-                },
+                fetchNextPage: async () =>
+                  setLoaded((current) => ({
+                    ...current,
+                    [key]: (current[key] ?? 1) + 1,
+                  })),
               },
             ];
           },
@@ -558,7 +583,7 @@ vi.mock('@op/api/client', async () => {
                     at: new Date().toISOString(),
                   };
                   // The page writes nothing here: the list's channel reads it again.
-                  const current = readInvitees(input.phaseId);
+                  const current = query.invitees[input.phaseId] ?? [];
                   if (!current.some((person) => person.email === email)) {
                     query.invitees[input.phaseId] = [
                       ...current.filter(
@@ -608,11 +633,13 @@ vi.mock('@op/api/client', async () => {
                     hook.onError(error);
                     return;
                   }
-                  const current = readInvitees(input.phaseId);
+                  const current = readInvitees({ phaseId: input.phaseId });
                   const listed = current.filter(
                     (person) => person.source === 'invited',
                   );
-                  const missing = readInvitees(input.sourcePhaseId).filter(
+                  const missing = readInvitees({
+                    phaseId: input.sourcePhaseId,
+                  }).filter(
                     (person) =>
                       person.source === 'invited' &&
                       !listed.some((invitee) => invitee.email === person.email),
@@ -703,13 +730,15 @@ vi.stubGlobal(
     }
   },
 );
-/** The end stays in view, so every page is read. */
-const scrollToListEnd = () =>
+const reportListEnd = (isIntersecting: boolean) =>
   act(() => {
     for (const report of [...scrollObservers]) {
-      report([{ isIntersecting: true }]);
+      report([{ isIntersecting }]);
     }
   });
+/** The end stays in view, so every page is read. */
+const scrollToListEnd = () => reportListEnd(true);
+const scrollAwayFromListEnd = () => reportListEnd(false);
 
 afterEach(() => {
   cleanup();
@@ -720,9 +749,9 @@ afterEach(() => {
   query.listError = null;
   query.cacheWriteDelay = null;
   query.listReads = [];
+  query.listInputs = [];
   query.countReads = [];
   query.pageSize = 50;
-  query.loadedPages = {};
   query.nextPageFailed = false;
   query.writes = [];
   query.failing = [];
@@ -3302,11 +3331,10 @@ describe('ProcessAdminPhasePage people tab', () => {
     screen.getByRole('switch', { name: 'Invite only' });
 
   const personPicker = () =>
-    screen.getByRole('combobox', {
-      name: 'Search people on Common, or type an email address',
-    });
+    screen.getByRole('combobox', { name: 'Type a name or email address' });
+  const NO_MATCH =
+    'No one on Common matches — finish typing an email to add them.';
 
-  /** The words of the last toast, which the page passes as rich text. */
   const toastText = (shown: typeof toast.success) =>
     render(<>{shown.mock.lastCall?.[0]}</>).container.textContent;
 
@@ -3329,7 +3357,9 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Make invite only' }));
 
     expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement?.textContent).toContain('No one added yet');
+    expect(document.activeElement?.textContent).toContain(
+      'No voters added yet',
+    );
     expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
     expect(within(peopleTab('Voters')).getByText('0 people')).toBeTruthy();
     expect(query.writes).toEqual([
@@ -3343,7 +3373,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(query.phases[0]?.inviteOnly).toBe(true);
     expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('No one added yet')).toBeTruthy();
+    expect(screen.getByText('No voters added yet')).toBeTruthy();
   });
 
   it('lists the people of a saved phase whose invite only was never set', () => {
@@ -3403,7 +3433,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(inviteOnlySwitch());
     openPeople('Voters');
 
-    expect(screen.getByText('No one invited yet')).toBeTruthy();
+    expect(screen.getByText('No voters invited yet')).toBeTruthy();
     expect(
       screen
         .getByRole('button', { name: 'Update' })
@@ -3556,7 +3586,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     openPeople('Voters');
 
     expect(within(peopleTab('Voters')).getByText('1 person')).toBeTruthy();
-    expect(screen.queryByText('No one added yet')).toBeNull();
+    expect(screen.queryByText('No voters added yet')).toBeNull();
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
@@ -3574,10 +3604,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
     await userEvent.type(personPicker(), 'ada@example.org');
 
-    expect(await screen.findByText('No results')).toBeTruthy();
-    expect(
-      screen.queryByRole('option', { name: 'Invite ada@example.org' }),
-    ).toBeNull();
+    expect(await screen.findByText(NO_MATCH)).toBeTruthy();
+    expect(screen.queryByRole('option')).toBeNull();
     expect(query.writes).toEqual([]);
   });
 
@@ -3598,61 +3626,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
-    expect(screen.queryByText('No one added yet')).toBeNull();
-  });
-
-  it('reads the next page when the end of the list is in view, and counts everyone before it has', () => {
-    seedInvitees('row-vote');
-    query.pageSize = 2;
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-
-    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
-    openPeople('Voters');
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
-
-    scrollToListEnd();
-
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
-  });
-
-  it('stops asking for a page that failed until the admin asks again', () => {
-    seedInvitees('row-vote');
-    query.pageSize = 2;
-    query.nextPageFailed = true;
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    scrollToListEnd();
-
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
-    expect(screen.getByRole('alert').textContent).toContain(
-      'The next people did not load.',
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
-  });
-
-  it('removes someone from a loaded page and counts one fewer', async () => {
-    seedInvitees('row-vote');
-    query.pageSize = 2;
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-    scrollToListEnd();
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Actions for grace@example.org' }),
-    );
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
-    await settleWrites();
-
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
-    expect(screen.getByRole('list').textContent).not.toContain('grace');
-    expect(within(peopleTab('Voters')).getByText('2 people')).toBeTruthy();
+    expect(screen.queryByText('No voters added yet')).toBeNull();
   });
 
   it('keeps the page and drops the count when the list does not load', () => {
@@ -3730,133 +3704,304 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(query.listReads).toEqual([]);
   });
 
-  it('adds a typed address to a draft phase, then stops offering it', async () => {
+  it('adds the typed addresses to a draft phase in one go, then stops offering them', async () => {
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
     fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
     const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    const submit = () =>
+      within(dialog).getByRole('button', {
+        name: /^Add (\d+ )?(people|person)$/,
+      });
+    expect(submit().textContent).toBe('Add people');
+    expect(submit().hasAttribute('disabled')).toBe(true);
+
     await userEvent.type(personPicker(), 'New@Example.org');
     fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite New@Example.org' }),
+      await screen.findByRole('option', {
+        name: /^Invite .New@Example\.org. Emailed when you launch$/,
+      }),
     );
+    expect(query.writes).toEqual([]);
+    // Already picked, so it is not offered again.
+    await userEvent.type(personPicker(), 'new@example.org');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.queryByRole('option')).toBeNull();
+    await userEvent.clear(personPicker());
+    await userEvent.type(personPicker(), 'other@example.org');
+    fireEvent.click(await screen.findByRole('option'));
 
-    expect(dialog.textContent).toContain('Adding New@Example.org…');
-    expect(dialog.textContent).not.toContain('is on the list.');
+    expect(submit().textContent).toBe('Add 2 people');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Remove other@example.org' }),
+    );
+    expect(submit().textContent).toBe('Add 1 person');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Add 1 person' }),
+    );
     expect(query.writes).toEqual([
       { name: 'add', input: { phaseId: 'row-vote', email: 'New@Example.org' } },
     ]);
 
     await settleWrites();
 
-    expect(dialog.textContent).toContain('new@example.org is on the list.');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(toastText(toast.success)).toBe('Added 1 person');
     expect(row(0).getByText('new@example.org')).toBeTruthy();
     expect(row(0).getByText('Added')).toBeTruthy();
     expect(within(peopleTab('Voters')).getByText('1 person')).toBeTruthy();
-    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByText('Invites will send when you launch')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    expect(
-      screen.getByRole('dialog', { name: 'Add people' }).textContent,
-    ).not.toContain('is on the list.');
     await userEvent.type(personPicker(), 'NEW@example.org');
-    expect(await screen.findByText('No results')).toBeTruthy();
-    expect(
-      screen.queryByRole('option', { name: 'Invite NEW@example.org' }),
-    ).toBeNull();
+    expect(await screen.findByText(NO_MATCH)).toBeTruthy();
+    expect(screen.queryByRole('option')).toBeNull();
   });
 
-  it('adds an address that has no account like any other, with no error', async () => {
+  it('filters the list of a live phase by status', () => {
+    seedInvitees('row-vote');
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    const filters = within(
+      screen.getByRole('group', { name: 'Filter the list' }),
+    );
+
+    expect(filters.getByRole('button', { name: 'All 3' })).toBeTruthy();
+    fireEvent.click(filters.getByRole('button', { name: 'Invited 1' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(row(0).getByText('alan@example.org')).toBeTruthy();
+    expect(
+      filters
+        .getByRole('button', { name: 'Invited 1' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('says so when nobody matches the filter', () => {
+    query.invitees['row-vote'] = [invitee('ada@example.org', 'joined')];
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invited 0' }));
+
+    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.getByText('No one here yet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Invite people' })).toBeTruthy();
+  });
+
+  it('asks the server for the people of the status picked', () => {
+    seedInvitees('row-vote');
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(query.listInputs.at(-1)).toEqual({ phaseId: 'row-vote' });
+    fireEvent.click(screen.getByRole('button', { name: 'Joined 2' }));
+
+    expect(query.listInputs.at(-1)).toEqual({
+      phaseId: 'row-vote',
+      status: 'joined',
+    });
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('loads the next page at the end of the list and counts everyone before it has', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+    openPeople('Voters');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'All 3' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Invited 1' })).toBeTruthy();
+
+    scrollToListEnd();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('stops asking for a page that failed until the admin asks again', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.nextPageFailed = true;
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    scrollToListEnd();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'The next people did not load.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('pages each status on its own', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 1;
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    scrollToListEnd();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    scrollAwayFromListEnd();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Joined 2' }));
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('removes someone from a loaded page and counts one fewer', async () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    scrollToListEnd();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions for grace@example.org' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    await settleWrites();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('list').textContent).not.toContain('grace');
+    expect(screen.getByRole('button', { name: 'All 2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Joined 1' })).toBeTruthy();
+    expect(within(peopleTab('Voters')).getByText('2 people')).toBeTruthy();
+  });
+
+  it('shows people beyond the first page as present, not as an empty list', () => {
+    query.invitees['row-vote'] = [invitee('ada@example.org', 'joined')];
+    query.pageSize = 0;
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(screen.queryByText('No voters added yet')).toBeNull();
+    expect(screen.queryByText('No one here yet')).toBeNull();
+  });
+
+  it('has no filters on a draft, and none without people', () => {
+    seedInvitees('row-vote');
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(screen.queryByRole('group', { name: 'Filter the list' })).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('adds the valid addresses of a pasted list, once each', async () => {
+    query.invitees['row-vote'] = [invitee('alan@example.org', 'invited')];
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
     fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
     const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'nobody@example.org');
+    await userEvent.click(personPicker());
+    await userEvent.paste(
+      'one@example.org, two@example.org;ONE@example.org\nnot-an-email alan@example.org',
+    );
     fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite nobody@example.org' }),
+      within(dialog).getByRole('button', { name: 'Add 2 people' }),
     );
     await settleWrites();
 
-    expect(dialog.textContent).toContain('nobody@example.org is on the list.');
-    expect(dialog.textContent).not.toContain('was not added');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    expect(query.invitees['row-vote']).toMatchObject([
-      { email: 'nobody@example.org', name: null, status: 'invited' },
+    expect(query.writes.map((write) => write.input)).toEqual([
+      { phaseId: 'row-vote', email: 'one@example.org' },
+      { phaseId: 'row-vote', email: 'two@example.org' },
     ]);
-    expect(row(0).getByText('nobody@example.org')).toBeTruthy();
-    expect(row(0).getByText('Added')).toBeTruthy();
+    expect(toastText(toast.success)).toBe('Added 2 people');
+  });
+
+  it('holds no more people than the server takes in a minute', async () => {
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.click(personPicker());
+    await userEvent.paste(
+      Array.from({ length: 31 }, (_, index) => `p${index}@example.org`).join(
+        ' ',
+      ),
+    );
+
     expect(
-      screen.getByRole('button', { name: 'Actions for nobody@example.org' }),
+      within(dialog).getByRole('button', { name: 'Add 30 people' }),
     ).toBeTruthy();
-    expect(logger.error).not.toHaveBeenCalled();
-    expect(toast.error).not.toHaveBeenCalled();
-  });
-
-  it('says in a toast that a person was not added when the server fails after the dialog closed', async () => {
-    query.failing = ['add'];
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'new@example.org');
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite new@example.org' }),
-    );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    await settleWrites();
-
-    expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(toastText(toast.error)).toBe(
-      'new@example.org was not added. Try again.',
-    );
-    expect(logger.error).toHaveBeenCalled();
-  });
-
-  it('shows no toast for a person added after the dialog closed', async () => {
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'new@example.org');
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite new@example.org' }),
-    );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    await settleWrites();
-
-    expect(row(0).getByText('new@example.org')).toBeTruthy();
-    expect(toast.error).not.toHaveBeenCalled();
-    expect(toast.success).not.toHaveBeenCalled();
-  });
-
-  it('says a person was not added when the server fails', async () => {
-    query.failing = ['add'];
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'new@example.org');
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite new@example.org' }),
-    );
-    await settleWrites();
-
     expect(dialog.textContent).toContain(
-      'new@example.org was not added. Try again.',
+      'You can add up to 30 people at a time.',
     );
+    expect(dialog.textContent).not.toContain('p30@example.org');
+  });
+
+  it('keeps the dialog open on the people the server did not add', async () => {
+    query.failing = ['add'];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.type(personPicker(), 'new@example.org');
+    fireEvent.click(await screen.findByRole('option'));
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Add 1 person' }),
+    );
+    await settleWrites();
+
+    expect(dialog.textContent).toContain('1 person was not added. Try again.');
+    expect(
+      within(dialog).getByRole('button', { name: 'Remove new@example.org' }),
+    ).toBeTruthy();
     expect(logger.error).toHaveBeenCalled();
     expect(query.invitees['row-vote'] ?? []).toEqual([]);
+    expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('adds nobody when the dialog is cancelled', async () => {
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.type(personPicker(), 'new@example.org');
+    fireEvent.click(await screen.findByRole('option'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(query.writes).toEqual([]);
+    expect(screen.getByText('No voters added yet')).toBeTruthy();
   });
 
   it('invites a person found by name on a live phase', async () => {
@@ -3883,8 +4028,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(
       await screen.findByRole('option', { name: /Ada Lovelace/ }),
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 person' }));
     await settleWrites();
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(query.writes[0]?.input).toEqual({
       phaseId: 'row-vote',
@@ -4163,7 +4308,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
     await settleWrites();
 
-    expect(screen.getByText('No one invited yet')).toBeTruthy();
+    expect(screen.getByText('No voters invited yet')).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: 'Invite people' }),
@@ -4304,7 +4449,6 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    // The counts of the other phase are read for the dialog, not before.
     expect(query.countReads).not.toContain('row-review');
     fireEvent.click(
       screen.getByRole('button', { name: 'Copy from another phase' }),
@@ -4393,7 +4537,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByText('No one added yet')).toBeTruthy();
+    expect(screen.getByText('No voters added yet')).toBeTruthy();
     expect(source().getAttribute('aria-disabled')).not.toBe('true');
     expect(document.activeElement).toBe(source());
   });

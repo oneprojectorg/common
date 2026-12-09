@@ -47,6 +47,9 @@ export const phaseInviteeCountsSchema = z.object({
 
 export type PhaseInviteeCounts = z.infer<typeof phaseInviteeCountsSchema>;
 
+/** How many people one admin may add to phases in a minute: each add can send an invite email. */
+export const PHASE_INVITEE_ADDS_PER_MINUTE = 30;
+
 export const addPhaseInviteeInputSchema = phaseInviteesInputSchema.extend({
   email: z.email('Must be a valid email address'),
 });
