@@ -2245,6 +2245,39 @@ describe('ProcessAdminOverview', () => {
     ).toBeNull();
   });
 
+  it('asks when a dirty edit is abandoned by a click in the About section below the editor', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Half a sentence');
+    const section = screen
+      .getByRole('heading', { name: 'About the process' })
+      .closest('section');
+    if (!section) {
+      throw new Error('About section not found');
+    }
+    await user.click(section);
+
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
+    ).toBeTruthy();
+  });
+
+  it('commits from Done without asking first', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Ready');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+  });
+
   it('closes a clean edit silently on a click elsewhere', async () => {
     seed({});
     renderOverview();

@@ -243,7 +243,9 @@ export function LiveAbout({
       const target = event.target;
       if (
         !(target instanceof Element) ||
-        outer.current?.contains(target) ||
+        // Not the whole section: beside the phase rail it stretches well below the editor.
+        box.current?.contains(target) ||
+        editButton.current?.contains(target) ||
         // The link and embed forms portal out of the box but belong to the edit.
         target.closest('[data-slot="popover-content"]')
       ) {
