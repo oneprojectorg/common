@@ -223,11 +223,7 @@ export const buildDevelopPrefill = async ({
   };
 };
 
-/**
- * Applies to a computed number and a copied money value alike; specific to
- * `budget` on purpose, as value types in the evaluator are deferred. The amount
- * is not converted.
- */
+/** Specific to `budget` on purpose, as value types in the evaluator are deferred. */
 const withTargetCurrencyBudget = ({
   data,
   currency,

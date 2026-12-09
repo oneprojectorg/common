@@ -27,7 +27,7 @@ interface CollaborativeBudgetFieldProps {
 /**
  * Collaborative budget input synced via Yjs XmlFragment.
  * Stores `MoneyAmount` (`{ amount, currency }`) as a JSON string in the shared
- * doc, stamped with the template's currency when the amount is edited.
+ * doc.
  *
  * Rendered as a permanently-visible labelled number input with a currency-symbol
  * addon. The input is half the form column's width (Figma: 272 of 544).
