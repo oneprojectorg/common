@@ -100,6 +100,7 @@ const timeline = (isEditing: boolean) => (
       slug="community-fund"
       phases={[collect, review, vote]}
       processInstanceId="instance-1"
+      canManage
       currentStateId={null}
       hasStarted={false}
       templates={{}}
@@ -194,6 +195,7 @@ describe('ProcessAdminPhaseTimeline saving a reorder', () => {
           templates={{}}
           isEditing={isEditing}
           canAdvance
+          canManage
           reorder={{ instanceId: 'instance-1', isDraft: false }}
         />
       </NextIntlClientProvider>

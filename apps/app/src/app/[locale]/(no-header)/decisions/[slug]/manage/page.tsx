@@ -13,7 +13,7 @@ import { hasViewableOverviewBody } from '@/components/decisions/ProcessAdmin/has
 import { isProcessOpen } from '@/components/decisions/ProcessAdmin/processAdminStatus';
 import { RichTextRenderer } from '@/components/decisions/RichTextRenderer';
 
-import { loadProcessAdmin } from '../loadProcessAdmin';
+import { loadProcessPage } from '../loadProcessAdmin';
 
 interface ManageDecisionPageProps {
   params: Promise<{ slug: string; locale: string }>;
@@ -24,7 +24,7 @@ export async function generateMetadata({
 }: ManageDecisionPageProps): Promise<Metadata> {
   const { slug, locale } = await params;
   const [{ decisionProfile }, t] = await Promise.all([
-    loadProcessAdmin(slug),
+    loadProcessPage(slug),
     getTranslations({ locale, namespace: 'decisions.processAdmin' }),
   ]);
 
@@ -33,7 +33,7 @@ export async function generateMetadata({
 
 const ManageDecisionPage = async ({ params }: ManageDecisionPageProps) => {
   const { slug } = await params;
-  const { decisionProfile } = await loadProcessAdmin(slug);
+  const { decisionProfile } = await loadProcessPage(slug);
 
   // Seed the cache with the gate's read so the overview renders without
   // suspending. The client still refetches it in the background once stale.

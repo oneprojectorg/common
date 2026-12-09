@@ -121,6 +121,7 @@ const renderTimeline = ({
         currentStateId={null}
         hasStarted
         templates={{}}
+        canManage
         {...props}
       />
     </NextIntlClientProvider>,
@@ -289,6 +290,14 @@ describe('ProcessAdminPhaseTimeline', () => {
     renderTimeline({ currentStateId: 'vote', hasStarted: false });
 
     expect(new Set(forms.requested)).toEqual(new Set(['submit']));
+  });
+
+  it('gives a participant no setup and no editor links, and reads no forms', () => {
+    renderTimeline({ canManage: false, isEditing: true, formsByPhaseId: {} });
+
+    expect(forms.requested).toEqual([]);
+    expect(screen.queryByText('Set up')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Submit/ })).toBeNull();
   });
 
   it('makes only the first phase that needs setup the primary action', () => {

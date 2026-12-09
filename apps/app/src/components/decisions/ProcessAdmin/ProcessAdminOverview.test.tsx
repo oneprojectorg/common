@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { ProcessStatus } from '@op/api/encoders';
+import { type DecisionAccess, ProcessStatus } from '@op/api/encoders';
 import {
   act,
   cleanup,
@@ -360,11 +360,13 @@ const profile = ({
   proposalTemplate,
   profileId = 'profile-1',
   access = { admin: true, read: true },
+  developPlaceholder,
 }: {
-  access?: object;
+  access?: Partial<DecisionAccess>;
   name?: string;
   proposalTemplate?: object;
   profileId?: string | null;
+  developPlaceholder?: { beforePhaseId: string };
   status?: string;
   description?: string | null;
   phases?: object[];
@@ -388,6 +390,7 @@ const profile = ({
     access,
     instanceData: {
       phases,
+      developPlaceholder,
       config: { isPrivate },
       proposalTemplate,
       overview: heroImage || body ? { heroImage, body } : undefined,
@@ -571,7 +574,7 @@ describe('ProcessAdminOverview', () => {
     seed({
       phases: [phase, votePhase],
       currentStateId: 'submit',
-      access: { admin: true },
+      access: { admin: true, read: true },
     });
     renderOverview(true);
 
@@ -582,7 +585,7 @@ describe('ProcessAdminOverview', () => {
     seed({
       phases: [phase, votePhase],
       currentStateId: 'submit',
-      access: { admin: false },
+      access: { admin: false, read: true },
     });
     renderOverview(true);
 
@@ -598,7 +601,7 @@ describe('ProcessAdminOverview', () => {
       status,
       phases: [phase, votePhase],
       currentStateId: 'submit',
-      access: { admin: true },
+      access: { admin: true, read: true },
     });
     renderOverview();
 
@@ -609,7 +612,7 @@ describe('ProcessAdminOverview', () => {
     seed({
       phases: [phase, votePhase],
       currentStateId: 'submit',
-      access: { admin: true },
+      access: { admin: true, read: true },
     });
     renderOverview(true);
     const user = userEvent.setup();
@@ -2526,5 +2529,105 @@ describe('ProcessAdminOverview', () => {
       expect(screen.getByTestId('account-menu')).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
     });
+  });
+});
+
+describe('ProcessAdminOverview for a participant', () => {
+  const collectPhase = { ...phase, rules: { proposals: { submit: true } } };
+
+  it('shows a draft without its editing controls', () => {
+    query.userProfiles = [{ id: 'org-1', name: 'East Side Collective' }];
+    seed({
+      access: { admin: false, read: true },
+      status: ProcessStatus.DRAFT,
+      phases: [phase, developPhase],
+      steward: { id: 'org-1', name: 'East Side Collective' },
+      owner: { id: 'org-1' },
+    });
+    renderOverview();
+
+    expect(
+      screen.queryByRole('button', { name: 'Edit Community Fund' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add banner' })).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        description: 'Change who is stewarding this',
+      }),
+    ).toBeNull();
+    expect(
+      screen.getByText('East Side Collective', { selector: 'bdi' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a phase' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit phases' })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('lists the phases without setup or links to their editors', () => {
+    seed({
+      access: { admin: false, read: true },
+      status: ProcessStatus.DRAFT,
+      phases: [phase, developPhase],
+    });
+    renderOverview();
+
+    expect(screen.getByText('Submit')).toBeTruthy();
+    expect(screen.getByText('Develop')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Submit|Develop/ })).toBeNull();
+    expect(screen.queryByText('Set up')).toBeNull();
+    expect(query.formRequests).toEqual([]);
+  });
+
+  it('leaves out the sections that have nothing to show', () => {
+    seed({ access: { admin: false, read: true }, status: ProcessStatus.DRAFT });
+    renderOverview();
+
+    expect(screen.queryByText('Process Overview')).toBeNull();
+    expect(screen.queryByText('About the process')).toBeNull();
+    expect(screen.queryByText('No pinned resources')).toBeNull();
+    expect(screen.queryByText('No description yet')).toBeNull();
+  });
+
+  it('shows the About text to read, not to edit', () => {
+    seed({
+      access: { admin: false, read: true },
+      status: ProcessStatus.DRAFT,
+      description: 'Funding for neighbourhood projects',
+    });
+    renderOverview();
+
+    expect(screen.getByText('About the process')).toBeTruthy();
+    expect(screen.getByText('Funding for neighbourhood projects')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('shows the develop placeholder as a plain upcoming phase', () => {
+    seed({
+      access: { admin: false, read: true },
+      phases: [collectPhase, resultsPhase],
+      currentStateId: 'submit',
+      developPlaceholder: { beforePhaseId: 'results' },
+    });
+    renderOverview(true);
+
+    expect(screen.getByText('Build proposals')).toBeTruthy();
+    expect(screen.getByText('Dates to come')).toBeTruthy();
+    expect(screen.queryByText('Coming soon')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Learn more/ })).toBeNull();
+  });
+
+  it('hides a skipped develop placeholder', () => {
+    seed({
+      access: { admin: false, read: true },
+      phases: [collectPhase, resultsPhase],
+      currentStateId: 'results',
+      developPlaceholder: { beforePhaseId: 'results' },
+    });
+    renderOverview(true);
+
+    expect(screen.getByText('Results')).toBeTruthy();
+    expect(screen.queryByText('Build proposals')).toBeNull();
+    expect(screen.queryByText('Skipped')).toBeNull();
   });
 });

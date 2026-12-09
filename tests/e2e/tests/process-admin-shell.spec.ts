@@ -53,12 +53,12 @@ test.describe('Process admin shell', () => {
     ).toHaveCount(0);
   });
 
-  test('a participant who is not an admin cannot open the manage page', async ({
+  test('a participant who is not an admin opens the manage page but not its phase editor', async ({
     browser,
     org,
     supabaseAdmin,
   }) => {
-    const { instance, managePath } = await seedDecision(org);
+    const { instance, managePath, phasePath } = await seedDecision(org);
 
     const { user: memberUser } = await createInstanceMember({
       supabaseAdmin,
@@ -74,16 +74,14 @@ test.describe('Process admin shell', () => {
         password: TEST_USER_DEFAULT_PASSWORD,
       });
 
-      // The member can open the decision itself, so the denial below comes from
-      // the admin check rather than from missing access.
-      await memberPage.goto(`/en/decisions/${instance.slug}`, {
+      await memberPage.goto(managePath, {
         waitUntil: 'domcontentloaded',
       });
       await expect(
-        memberPage.getByRole('heading', { name: instance.name, level: 2 }),
+        memberPage.getByRole('heading', { name: instance.name, level: 1 }),
       ).toBeVisible({ timeout: 15_000 });
 
-      await memberPage.goto(managePath, {
+      await memberPage.goto(phasePath, {
         waitUntil: 'domcontentloaded',
       });
 
@@ -117,9 +115,19 @@ async function seedDecision(org: CreateOrganizationResult) {
     authUserId: org.adminUser.authUserId,
     email: org.adminUser.email,
     schema: template.processSchema,
+    storePhaseRows: true,
   });
 
-  return { instance, managePath: `/en/decisions/${instance.slug}/manage` };
+  const [phaseSlug] = Object.values(instance.phaseSlugs);
+  if (!phaseSlug) {
+    throw new Error('The seeded decision has no stored phase');
+  }
+
+  return {
+    instance,
+    managePath: `/en/decisions/${instance.slug}/manage`,
+    phasePath: `/en/decisions/${instance.slug}/manage/phase/${phaseSlug}`,
+  };
 }
 
 async function expectForbidden(page: Page, decisionName: string) {

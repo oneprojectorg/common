@@ -62,6 +62,8 @@ interface ProcessAdminAboutProps {
   description: string | null | undefined;
   /** The About body, server-rendered by the page so it ships as HTML. */
   aboutSlot: ReactNode;
+  /** Edits the body; without it, an empty About is left out. */
+  canManage: boolean;
 }
 
 export function ProcessAdminAbout({
@@ -71,12 +73,23 @@ export function ProcessAdminAbout({
   body,
   description,
   aboutSlot,
+  canManage,
 }: ProcessAdminAboutProps) {
   // The server-rendered slot shows the body the page loaded with, so it is stale once that body changes.
   const [loadedBody] = useState(body);
   const isSlotCurrent = body === loadedBody;
   const storedBody = hasViewableOverviewBody(body) ? body : undefined;
+  const shownSlot = isSlotCurrent ? aboutSlot : null;
 
+  if (!canManage) {
+    return shownSlot || storedBody || description ? (
+      <ReadOnlyAbout
+        body={storedBody}
+        description={description}
+        aboutSlot={shownSlot}
+      />
+    ) : null;
+  }
   if (status === 'draft') {
     return (
       <DraftAbout
@@ -92,7 +105,7 @@ export function ProcessAdminAbout({
       <ReadOnlyAbout
         body={storedBody}
         description={description}
-        aboutSlot={isSlotCurrent ? aboutSlot : null}
+        aboutSlot={shownSlot}
       />
     );
   }
@@ -102,7 +115,7 @@ export function ProcessAdminAbout({
       instanceId={instanceId}
       body={storedBody}
       description={description}
-      aboutSlot={isSlotCurrent ? aboutSlot : null}
+      aboutSlot={shownSlot}
     />
   );
 }
