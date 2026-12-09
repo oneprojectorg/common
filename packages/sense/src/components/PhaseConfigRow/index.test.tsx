@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stubViewerTimeZone } from '../../testing/stubViewerTimeZone';
 import { PhaseConfigRow } from './index';
 
 let container: HTMLDivElement;
@@ -18,6 +19,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe.each(['America/New_York', 'Asia/Beirut'])(
@@ -59,11 +61,3 @@ describe('PhaseConfigRow given a time zone', () => {
     expect(container.textContent).toContain('Dec 9 - Dec 21');
   });
 });
-
-function stubViewerTimeZone(timeZone: string) {
-  const resolved = Intl.DateTimeFormat().resolvedOptions();
-  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
-    ...resolved,
-    timeZone,
-  });
-}
