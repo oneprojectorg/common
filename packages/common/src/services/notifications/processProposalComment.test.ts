@@ -171,8 +171,10 @@ describe('notification deliveries', () => {
     });
 
     const before = await listUndeliveredNotifications({
-      activityId,
       channel: 'email',
+      verb: Events.proposalCommentPosted.name,
+      actorId: payload.authorProfileId,
+      targetId: payload.proposalId,
     });
     expect(before).toHaveLength(1);
 
@@ -186,8 +188,10 @@ describe('notification deliveries', () => {
     ]);
 
     const after = await listUndeliveredNotifications({
-      activityId,
       channel: 'email',
+      verb: Events.proposalCommentPosted.name,
+      actorId: payload.authorProfileId,
+      targetId: payload.proposalId,
     });
     expect(after).toHaveLength(0);
 
@@ -224,8 +228,10 @@ describe('notification deliveries', () => {
     });
 
     const undelivered = await listUndeliveredNotifications({
-      activityId,
       channel: 'email',
+      verb: Events.proposalCommentPosted.name,
+      actorId: payload.authorProfileId,
+      targetId: payload.proposalId,
     });
     const ids = undelivered.map(({ id }) => id);
 

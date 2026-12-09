@@ -234,6 +234,14 @@ export const Events = {
       authorProfileId: z.string().uuid(),
     }),
   },
+  proposalCommentNotified: {
+    name: 'proposalComment/notified' as const,
+    schema: z.object({
+      postId: z.string().uuid(),
+      proposalId: z.string().uuid(),
+      authorProfileId: z.string().uuid(),
+    }),
+  },
   // Keyed on the edge, not the proposal pair: the edge soft-deletes on unmerge,
   // so the notification can re-check the merge before announcing it.
   proposalMerged: {
