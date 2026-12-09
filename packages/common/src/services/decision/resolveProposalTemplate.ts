@@ -1,7 +1,11 @@
-import { db } from '@op/db/client';
+import { type DbClient, db } from '@op/db/client';
 import type { ProcessInstance, Proposal } from '@op/db/schema';
 
 import { NotFoundError, ValidationError } from '../../utils';
+import {
+  isProposalTemplate,
+  readProposalTemplate,
+} from './readProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
 import {
@@ -118,10 +122,11 @@ export async function resolveProposalTemplates({
 
 export async function getFormSchemaTemplates(
   formSchemaIds: readonly string[],
+  client: DbClient = db,
 ): Promise<ReadonlyMap<string, ProposalTemplateSchema>> {
   const rows =
     formSchemaIds.length > 0
-      ? await db.query.formSchemas.findMany({
+      ? await client.query.formSchemas.findMany({
           where: { id: { in: [...formSchemaIds] } },
           columns: { id: true, schema: true },
         })
@@ -149,27 +154,6 @@ const getRequired = (
 
   return template;
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
-const isProposalTemplate = (value: unknown): value is ProposalTemplateSchema =>
-  isRecord(value) &&
-  (value.properties === undefined || isRecord(value.properties)) &&
-  (value['x-field-order'] === undefined ||
-    (Array.isArray(value['x-field-order']) &&
-      value['x-field-order'].every((field) => typeof field === 'string')));
-
-/**
- * The proposal template held under `proposalTemplate` in an instance's data
- * or a process's schema, if any.
- */
-export const readProposalTemplate = (
-  data: unknown,
-): ProposalTemplateSchema | null =>
-  isRecord(data) && isProposalTemplate(data.proposalTemplate)
-    ? data.proposalTemplate
-    : null;
 
 async function getFormSchemaTemplate(
   formSchemaId: string,
@@ -201,13 +185,16 @@ const asProposalTemplate = (schema: unknown): ProposalTemplateSchema => {
 };
 
 /** The instance's own proposal template, else its process's. */
-export async function resolveInstanceTemplate({
-  instanceData,
-  processId,
-}: {
-  instanceData: unknown;
-  processId: string | null;
-}): Promise<ProposalTemplateSchema | null> {
+export async function resolveInstanceTemplate(
+  {
+    instanceData,
+    processId,
+  }: {
+    instanceData: unknown;
+    processId: string | null;
+  },
+  client: DbClient = db,
+): Promise<ProposalTemplateSchema | null> {
   const fromInstance = readProposalTemplate(instanceData);
 
   if (fromInstance) {
@@ -218,7 +205,7 @@ export async function resolveInstanceTemplate({
     return null;
   }
 
-  const process = await db.query.decisionProcesses.findFirst({
+  const process = await client.query.decisionProcesses.findFirst({
     where: { id: processId },
     columns: { processSchema: true },
   });

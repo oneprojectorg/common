@@ -5,12 +5,13 @@ import {
   formatUnitAmount,
   getFieldUnit,
   getUnitLabel,
+  getVoterBudgetUnit,
   isAtMost,
   isSameUnit,
   getFieldAmount,
   sumAmounts,
 } from './fieldUnit';
-import type { XFormatPropertySchema } from './types';
+import type { ProposalTemplateSchema, XFormatPropertySchema } from './types';
 
 const USD: AmountUnit = { kind: 'currency', code: 'USD' };
 const EUR: AmountUnit = { kind: 'currency', code: 'EUR' };
@@ -246,5 +247,54 @@ describe('getUnitLabel', () => {
 
   it('renders a custom unit as its label', () => {
     expect(getUnitLabel(DOTS)).toBe('dots');
+  });
+});
+
+describe('getVoterBudgetUnit', () => {
+  const money = (code: string): XFormatPropertySchema => ({
+    type: 'object',
+    'x-format': 'money',
+    properties: { currency: { type: 'string', const: code } },
+  });
+  const priced = (
+    budget: XFormatPropertySchema | undefined,
+  ): ProposalTemplateSchema => ({
+    type: 'object',
+    properties: budget ? { budget } : {},
+  });
+
+  it('takes the unit of the first template that prices the field', () => {
+    expect(
+      getVoterBudgetUnit({
+        templates: [priced(money('EUR')), priced(money('USD'))],
+        voterCostField: 'budget',
+      }),
+    ).toEqual({ kind: 'currency', code: 'EUR' });
+  });
+
+  it('skips missing templates and fields with no unit', () => {
+    expect(
+      getVoterBudgetUnit({
+        templates: [
+          undefined,
+          null,
+          priced({ type: 'string' }),
+          priced({
+            type: 'number',
+            'x-unit': { kind: 'custom', label: 'dots' },
+          }),
+        ],
+        voterCostField: 'budget',
+      }),
+    ).toEqual({ kind: 'custom', label: 'dots' });
+  });
+
+  it('returns undefined when no template prices the field', () => {
+    expect(
+      getVoterBudgetUnit({
+        templates: [priced(undefined), priced({ type: 'string' })],
+        voterCostField: 'budget',
+      }),
+    ).toBeUndefined();
   });
 });

@@ -10,6 +10,7 @@ import {
 import type { User } from '@op/supabase/lib';
 
 import { ConflictError, NotFoundError, ValidationError } from '../../utils';
+import { assertPhaseVoterCostField } from './assertVoterCostField';
 import { insertFormSchema } from './phaseFormSchemas';
 import {
   type PhaseData,
@@ -17,15 +18,20 @@ import {
   assertPhaseSchemasCompile,
   assertPhaseSettings,
   getPhaseAsDecisionAdmin,
+  phaseIdOf,
   readPhaseSettings,
+  toInstanceDataPhase,
+  toPhaseRowData,
 } from './phaseHelpers';
 import { writePhasesWithLock } from './phaseWrites';
 import { parseSchemaOptions } from './proposalDataSchema';
 import { ensureProposalTaxonomyTerms } from './proposalTaxonomy';
+import { readProposalTemplate } from './readProposalTemplate';
 import type { PhaseOverride } from './schemas/instanceData';
 import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
 import type { PhaseRulesPatch } from './schemas/types';
 import { applyPhaseRulesPatch } from './utils/phaseRulesPatch';
+import { getVoterBudget, getVoterCostField } from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
 type ClearablePhaseField = 'headline' | 'rubricTemplate';
@@ -150,11 +156,45 @@ export const updatePhase = async ({
         });
       }
 
+      const before = stored.phases.find((row) => row.id === phaseId);
+      if (before && (formSchemaId || changesVoterBudget(before, phase))) {
+        const phases = stored.phases.map((row) =>
+          row.id === phaseId
+            ? { ...row, data: toPhaseRowData(phase.data), name: profile.name }
+            : row,
+        );
+
+        await assertPhaseVoterCostField({
+          instanceData: {
+            proposalTemplate:
+              readProposalTemplate(stored.instanceData) ?? undefined,
+            phases: phases.map(toInstanceDataPhase),
+          },
+          processId: stored.processId,
+          phaseId: phaseIdOf(before),
+          db: tx,
+        });
+      }
       return { phase, profile };
     },
   });
 
   return result;
+};
+
+const changesVoterBudget = (
+  before: ProcessPhaseWithProfile,
+  after: ProcessPhase,
+): boolean => {
+  const was = toInstanceDataPhase(before);
+  const is = toInstanceDataPhase({
+    ...before,
+    data: toPhaseRowData(after.data),
+  });
+  return (
+    getVoterBudget(was) !== getVoterBudget(is) ||
+    getVoterCostField(was) !== getVoterCostField(is)
+  );
 };
 
 const toPhaseDataPatch = (

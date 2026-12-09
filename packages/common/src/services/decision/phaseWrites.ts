@@ -20,7 +20,10 @@ import {
 } from './schemas/instanceData';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
 
-type StoredPhases = Pick<LockedProcessInstance, 'status' | 'currentStateId'> & {
+type StoredPhases = Pick<
+  LockedProcessInstance,
+  'status' | 'currentStateId' | 'instanceData' | 'processId'
+> & {
   phases: ProcessPhaseWithProfile[];
 };
 
@@ -81,6 +84,8 @@ export const writePhasesInTx = async <T>({
     phases: before,
     status: locked.status,
     currentStateId: locked.currentStateId,
+    instanceData: locked.instanceData,
+    processId: locked.processId,
   });
 
   const listed = await listPhases({ db: tx, processInstanceId });

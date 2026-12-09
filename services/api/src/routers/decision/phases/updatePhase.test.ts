@@ -918,6 +918,217 @@ describe.concurrent('updatePhase', () => {
     });
   });
 
+  describe('voter budget', () => {
+    const titleOnly: ProposalTemplateSchema = {
+      type: 'object',
+      properties: { title: { type: 'string' } },
+    };
+    const pricedBudget: ProposalTemplateSchema = {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        budget: { type: 'object', 'x-format': 'money' },
+      },
+    };
+
+    const pricedForm: ProposalTemplateSchema = {
+      ...pricedBudget,
+      required: ['title'],
+    };
+
+    const budgetRules = {
+      rules: { voting: { submit: true, voterBudget: 5000 } },
+    };
+
+    it('saves a voter budget the proposal template prices', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { initial, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+        {
+          proposalTemplate: pricedBudget,
+        },
+      );
+
+      const result = await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: budgetRules,
+      });
+
+      expect(result.data.rules?.voting).toEqual({
+        submit: true,
+        voterBudget: 5000,
+      });
+    });
+
+    it("saves a voter budget the phase's own form prices", async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { initial, instanceId, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+        {
+          proposalTemplate: titleOnly,
+        },
+      );
+      const form = await insertFormSchema({
+        processInstanceId: instanceId,
+        name: 'Priced form',
+        schema: pricedBudget,
+      });
+      await db
+        .update(processPhases)
+        .set({ data: { ...initial.data, formSchemaId: form.id } })
+        .where(eq(processPhases.id, initial.id));
+
+      const result = await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: budgetRules,
+      });
+
+      expect(result.data.rules?.voting?.voterBudget).toBe(5000);
+    });
+
+    it('refuses a voter budget no priced budget field backs and stores nothing', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { initial, instanceId, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+        {
+          proposalTemplate: titleOnly,
+        },
+      );
+
+      await expect(
+        adminCaller.decision.updatePhase({
+          phaseId: initial.id,
+          data: budgetRules,
+        }),
+      ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+
+      const stored = (await loadPhaseRows(instanceId)).find(
+        ({ id }) => id === initial.id,
+      );
+      expect(stored?.data.rules).toEqual(initial.data.rules);
+    });
+
+    it('saves a budget with the form that prices it in one save', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, initial } = await setupDecision(
+        task,
+        onTestFinished,
+        { proposalTemplate: titleOnly },
+      );
+
+      const result = await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { ...budgetRules, formSchemas: [{ schema: pricedForm }] },
+      });
+
+      expect(result.data.rules?.voting?.voterBudget).toBe(5000);
+    });
+
+    it('refuses a form change that takes away the field a saved budget is priced by', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { adminCaller, initial } = await setupDecision(
+        task,
+        onTestFinished,
+        { proposalTemplate: titleOnly },
+      );
+      await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: { ...budgetRules, formSchemas: [{ schema: pricedForm }] },
+      });
+      const formSchemaId = await loadFormSchemaId(initial.id);
+
+      await expect(
+        adminCaller.decision.updatePhase({
+          phaseId: initial.id,
+          data: {
+            formSchemas: [
+              {
+                id: formSchemaId,
+                schema: { ...titleOnly, required: ['title'] },
+              },
+            ],
+          },
+        }),
+      ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+    });
+
+    it("saves a priced budget while another phase's budget is unpriced", async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { initial, final, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+        {
+          proposalTemplate: pricedBudget,
+        },
+      );
+      await db
+        .update(processPhases)
+        .set({
+          data: {
+            ...final.data,
+            rules: {
+              voting: { submit: true, voterBudget: 10, voterCostField: 'cost' },
+            },
+          },
+        })
+        .where(eq(processPhases.id, final.id));
+
+      const result = await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: budgetRules,
+      });
+
+      expect(result.data.rules?.voting?.voterBudget).toBe(5000);
+    });
+
+    it('saves a cost field with no budget, as a knapsack phase with its budget cleared', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { initial, adminCaller } = await setupDecision(
+        task,
+        onTestFinished,
+        {
+          proposalTemplate: titleOnly,
+        },
+      );
+
+      const result = await adminCaller.decision.updatePhase({
+        phaseId: initial.id,
+        data: {
+          rules: {
+            voting: {
+              submit: true,
+              maxVotesPerMember: 3,
+              voterCostField: 'budget',
+            },
+          },
+        },
+      });
+
+      expect(result.data.rules?.voting).toEqual({
+        submit: true,
+        maxVotesPerMember: 3,
+        voterCostField: 'budget',
+      });
+    });
+  });
+
   it('requires authentication', async () => {
     const caller = await createUnauthenticatedCaller();
 
@@ -1291,7 +1502,7 @@ describe.concurrent('updatePhase', () => {
       const { adminCaller, instanceId, initial } = await setupDecision(
         task,
         onTestFinished,
-        ProcessStatus.PUBLISHED,
+        { status: ProcessStatus.PUBLISHED },
       );
 
       await expect(
@@ -1313,7 +1524,7 @@ describe.concurrent('updatePhase', () => {
       const { adminCaller, instanceId, initial } = await setupDecision(
         task,
         onTestFinished,
-        ProcessStatus.PUBLISHED,
+        { status: ProcessStatus.PUBLISHED },
       );
       const row = await insertFormSchema({
         processInstanceId: instanceId,
@@ -1765,13 +1976,16 @@ const FORM_WITHOUT_TITLE: ProposalTemplateSchema = {
 async function setupDecision(
   task: { id: string },
   onTestFinished: (fn: () => void | Promise<void>) => void,
-  status?: ProcessStatus,
+  {
+    status,
+    proposalTemplate = instanceTemplate,
+  }: { status?: ProcessStatus; proposalTemplate?: ProposalTemplateSchema } = {},
 ) {
   const testData = new TestDecisionsDataManager(task.id, onTestFinished);
   const setup = await testData.createDecisionSetup({
     instanceCount: 1,
     grantAccess: true,
-    proposalTemplate: instanceTemplate,
+    proposalTemplate,
     status,
   });
   const instanceId = setup.instance.instance.id;

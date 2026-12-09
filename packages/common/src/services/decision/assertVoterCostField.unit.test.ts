@@ -13,7 +13,10 @@ vi.mock('@op/db/client', () => ({
 import { db } from '@op/db/client';
 
 import { ValidationError } from '../../utils';
-import { assertVoterCostField } from './assertVoterCostField';
+import {
+  assertPhaseVoterCostField,
+  assertVoterCostField,
+} from './assertVoterCostField';
 import type { DecisionInstanceData } from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
 
@@ -206,5 +209,66 @@ describe('assertVoterCostField', () => {
         }),
       ).resolves.toBeUndefined();
     });
+  });
+});
+
+describe('assertPhaseVoterCostField', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const twoBudgets = (): DecisionInstanceData => ({
+    proposalTemplate: budgetTemplate,
+    phases: [
+      {
+        phaseId: 'priced',
+        rules: { voting: { submit: true, voterBudget: 100 } },
+      },
+      {
+        phaseId: 'unpriced',
+        rules: {
+          voting: { submit: true, voterBudget: 100, voterCostField: 'cost' },
+        },
+      },
+    ],
+  });
+
+  it('checks only the named phase', async () => {
+    await expect(
+      assertPhaseVoterCostField({
+        instanceData: twoBudgets(),
+        processId: PROCESS_ID,
+        phaseId: 'priced',
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      assertPhaseVoterCostField({
+        instanceData: twoBudgets(),
+        processId: PROCESS_ID,
+        phaseId: 'unpriced',
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('passes a phase with no voter budget without reading a template', async () => {
+    await expect(
+      assertPhaseVoterCostField({
+        instanceData: instanceData({ voting: {} }),
+        processId: PROCESS_ID,
+        phaseId: 'voting',
+      }),
+    ).resolves.toBeUndefined();
+    expect(findProcess).not.toHaveBeenCalled();
+    expect(findFormSchemas).not.toHaveBeenCalled();
+  });
+
+  it('still refuses through the all-phases check when any phase is unpriced', async () => {
+    await expect(
+      assertVoterCostField({
+        instanceData: twoBudgets(),
+        processId: PROCESS_ID,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 });
