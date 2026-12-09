@@ -2287,6 +2287,23 @@ describe('ProcessAdminOverview', () => {
     expect(aboutField()).toHaveProperty('value', 'Half a sentence');
   });
 
+  it('keeps a dirty About edit when a toolbar menu is clicked outside the editor', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+    const menu = document.createElement('div');
+    menu.dataset.slot = 'popover-content';
+    document.body.append(menu);
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Linked');
+    await user.click(menu);
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(aboutField()).toBeTruthy();
+    menu.remove();
+  });
+
   it('commits from Done without asking first', async () => {
     seed({});
     renderOverview();

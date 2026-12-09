@@ -240,7 +240,9 @@ export function LiveAbout({
         !(target instanceof Element) ||
         // Not the whole section: beside the phase rail it stretches well below the editor.
         box.current?.contains(target) ||
-        editButton.current?.contains(target)
+        editButton.current?.contains(target) ||
+        // The toolbar's menus portal out of the box but belong to the edit.
+        target.closest('[data-slot="popover-content"]')
       ) {
         return;
       }
