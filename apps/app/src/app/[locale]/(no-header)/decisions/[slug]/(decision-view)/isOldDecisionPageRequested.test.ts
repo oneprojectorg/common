@@ -5,7 +5,9 @@ import {
   isOldDecisionPageRequested,
 } from './isOldDecisionPageRequested';
 
-const mocks = vi.hoisted(() => ({ cookieValue: vi.fn<() => string | undefined>() }));
+const mocks = vi.hoisted(() => ({
+  cookieValue: vi.fn<() => string | undefined>(),
+}));
 
 vi.mock('next/headers', () => ({
   cookies: async () => ({
