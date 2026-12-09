@@ -180,30 +180,34 @@ export const updatePhase = async ({
           db: tx,
         });
       }
-      const wasInviteOnlyWhileCurrent =
+      const wasOpenReviewWhileCurrent =
         stored.status === ProcessStatus.PUBLISHED &&
         before !== undefined &&
         phaseIdOf(before) === stored.currentStateId
-          ? isInviteOnlyPhase(before.data)
+          ? isOpenReviewPhase(before.data)
           : undefined;
 
-      return { phase, profile, wasInviteOnlyWhileCurrent };
+      return { phase, profile, wasOpenReviewWhileCurrent };
     },
   });
 
   const saved = phases.find((row) => row.id === phaseId);
-  // Opening or closing the current review phase changes who may review in it.
+  // The current phase began or stopped letting every member review: by its
+  // invite-only flag or by its rules.
   if (
     saved &&
-    result.wasInviteOnlyWhileCurrent !== undefined &&
-    isReviewPhase(saved.data) &&
-    isInviteOnlyPhase(saved.data) !== result.wasInviteOnlyWhileCurrent
+    result.wasOpenReviewWhileCurrent !== undefined &&
+    isOpenReviewPhase(saved.data) !== result.wasOpenReviewWhileCurrent
   ) {
     await refreshMemberReviewAssignments(decisionProfileId);
   }
 
   return { phase: result.phase, profile: result.profile };
 };
+
+/** Every member of the decision may review in the phase while it is current. */
+const isOpenReviewPhase = (phase: PhaseData): boolean =>
+  !isInviteOnlyPhase(phase) && isReviewPhase(phase);
 
 const refreshMemberReviewAssignments = async (
   decisionProfileId: string,

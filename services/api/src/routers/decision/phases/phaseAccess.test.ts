@@ -400,6 +400,31 @@ describe.concurrent('access of a phase invitee', () => {
       await vi.waitFor(() =>
         expect(countRefreshes()).toBe(refreshesBefore + 2),
       );
+
+      // The rules of an invite-only phase change nobody off its list.
+      await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { rules: { reviews: { submit: false } } },
+      });
+      await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { inviteOnly: false },
+      });
+      // Open with no reviews, then with them, then without again.
+      await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { rules: { reviews: { submit: true } } },
+      });
+      await vi.waitFor(() =>
+        expect(countRefreshes()).toBe(refreshesBefore + 3),
+      );
+      await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { rules: { reviews: { submit: false } } },
+      });
+      await vi.waitFor(() =>
+        expect(countRefreshes()).toBe(refreshesBefore + 4),
+      );
     },
   );
 
