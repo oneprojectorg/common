@@ -2272,7 +2272,6 @@
       "launchBlockedNoPhases": "Add a phase before launching.",
       "launchBlockedFirstPhase": "Finish setting up the first phase before launching.",
       "launchCheckError": "We couldn't check whether the first phase is ready. Refresh the page to try again.",
-      "launchDialogDescription": "Once launched, the process goes live and people can take part as each phase opens. You can keep editing it after launch.",
       "launchConfirmAction": "Launch",
       "launchSucceeded": "Your process is live.",
       "targetSection": "Target",

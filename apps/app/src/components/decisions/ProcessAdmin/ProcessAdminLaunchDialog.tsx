@@ -6,7 +6,6 @@ import { Button } from '@op/sense/Button';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -138,7 +137,6 @@ function LaunchForm({
     <>
       <DialogHeader>
         <DialogTitle>{t('launchAction')}</DialogTitle>
-        <DialogDescription>{t('launchDialogDescription')}</DialogDescription>
       </DialogHeader>
       <div className="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
         <section className="flex flex-col gap-4">
