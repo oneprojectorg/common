@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+import {
+  dynamicImportsSettled,
+  holdDynamicImports,
+} from '@/testing/nextDynamic';
 import { type DecisionAccess, ProcessStatus } from '@op/api/encoders';
 import {
   act,
@@ -12,7 +16,15 @@ import {
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminOverview } from './ProcessAdminOverview';
@@ -154,6 +166,9 @@ const validForm = {
 
 const refresh = vi.hoisted(() => vi.fn());
 const replace = vi.hoisted(() => vi.fn());
+
+vi.mock('next/dynamic', () => import('@/testing/nextDynamic'));
+beforeAll(dynamicImportsSettled);
 
 vi.mock('@op/api/client', () => ({
   trpc: {
@@ -1413,6 +1428,35 @@ describe('ProcessAdminOverview', () => {
     expect(
       screen.queryByRole('button', { name: 'Edit Community Fund' }),
     ).toBeNull();
+  });
+
+  it('shows a draft read-only while its editing tools load', async () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      description: 'Plain description',
+      phases: [phase, votePhase],
+    });
+    const release = holdDynamicImports();
+    await act(async () => {
+      renderOverview();
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Community Fund', level: 1 }),
+    ).toBeTruthy();
+    expect(screen.getByText('Plain description')).toBeTruthy();
+    expect(screen.getByText(votePhase.name)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Edit Community Fund' }),
+    ).toBeNull();
+
+    await act(async () => release());
+    expect(
+      await screen.findByRole('button', { name: 'Edit Community Fund' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('textbox', { name: 'About the process' }),
+    ).toBeTruthy();
   });
 
   it('saves a renamed draft title on Enter', async () => {

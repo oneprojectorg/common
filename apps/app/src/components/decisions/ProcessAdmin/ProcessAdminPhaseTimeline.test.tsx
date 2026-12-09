@@ -1,12 +1,19 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+  dynamicImportsSettled,
+  holdDynamicImports,
+} from '@/testing/nextDynamic';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
+
+vi.mock('next/dynamic', () => import('@/testing/nextDynamic'));
+beforeAll(dynamicImportsSettled);
 
 // The i18n Link prefetches through the app router, which a unit test has none of.
 vi.mock('next/navigation', async (importOriginal) => ({
@@ -356,6 +363,27 @@ describe('ProcessAdminPhaseTimeline', () => {
         .getAllByRole('button', { name: /^Move / })
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Move Submit', 'Move Review', 'Move Vote']);
+  });
+
+  it('keeps the phases listed while the reordering tools load', async () => {
+    const release = holdDynamicImports();
+    await act(async () => {
+      renderTimeline({
+        hasStarted: false,
+        isEditing: true,
+        phases: [submit, review, vote],
+        reorder: { instanceId: 'instance-1', isDraft: true },
+      });
+    });
+
+    expect(screen.getByText('Submit')).toBeTruthy();
+    expect(screen.getByText('Vote')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Move / })).toBeNull();
+
+    await act(async () => release());
+    expect(
+      await screen.findAllByRole('button', { name: /^Move / }),
+    ).toHaveLength(3);
   });
 
   it('locks phases up to the current one on a live process', () => {
