@@ -1,7 +1,7 @@
 'use client';
 
 import { useDisplayTimeZone } from '@/hooks/useDisplayTimeZone';
-import { useProcessSettingsHref } from '@/hooks/useProcessSettingsHref';
+import { useGetProcessSetupHref } from '@/hooks/useGetProcessSetupHref';
 import { formatDeadline } from '@/utils/formatting';
 import { trpc } from '@op/api/client';
 import { DecisionProfile, ProcessStatus } from '@op/api/encoders';
@@ -52,7 +52,7 @@ export const DecisionListItem = ({
 }) => {
   const t = useTranslations();
   const utils = trpc.useUtils();
-  const getSettingsHref = useProcessSettingsHref();
+  const getSetupHref = useGetProcessSetupHref();
   const { processInstance } = item;
   const isDraft = processInstance.status === ProcessStatus.DRAFT;
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -91,9 +91,7 @@ export const DecisionListItem = ({
     <>
       <div className="flex items-start rounded-lg border hover:bg-muted sm:items-center sm:rounded-none sm:border-0">
         <Link
-          href={
-            isDraft ? getSettingsHref(item.slug) : `/decisions/${item.slug}`
-          }
+          href={isDraft ? getSetupHref(item.slug) : `/decisions/${item.slug}`}
           className={cn(
             'flex flex-1 flex-col gap-4 p-4 hover:no-underline sm:flex-row sm:items-center sm:justify-between',
             className,
@@ -146,7 +144,7 @@ export const DecisionListItem = ({
                 {canManage && (
                   <DropdownMenuLinkItem
                     closeOnClick
-                    render={<Link href={getSettingsHref(item.slug)} />}
+                    render={<Link href={getSetupHref(item.slug)} />}
                   >
                     {t('decisions.settingsAction')}
                   </DropdownMenuLinkItem>
