@@ -380,6 +380,9 @@ describe.concurrent('getDecisionBySlug admin-only fields', () => {
     expect(result.processInstance.owner?.email).toBeNull();
     expect(result.processInstance.steward?.email).toBeNull();
     expect(budgetsOf(result)).not.toContain(BUDGET);
+    expect(result.processInstance.instanceData.phases).toHaveLength(
+      result.processInstance.phases.length,
+    );
     expect(result.processInstance.phases[0]?.rules).toBeDefined();
   });
 

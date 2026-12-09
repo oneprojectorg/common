@@ -72,13 +72,7 @@ function withoutAdminOnlyFields(instance: DecisionInstance): DecisionInstance {
     ...instance,
     owner: owner && { ...owner, email: null },
     steward: steward && { ...steward, email: null },
-    ...(hideBudget && {
-      phases: instance.phases.map(withoutBudget),
-      instanceData: {
-        ...instanceData,
-        phases: instanceData.phases?.map(withoutBudget),
-      },
-    }),
+    ...(hideBudget && { phases: instance.phases.map(withoutBudget) }),
   };
 }
 
