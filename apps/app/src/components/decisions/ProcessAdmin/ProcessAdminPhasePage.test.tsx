@@ -4400,6 +4400,18 @@ describe('ProcessAdminPhasePage people tab', () => {
       await act(async () => query.saves[0]?.onSuccess());
 
       expect(sends()).toHaveLength(1);
+      // The save still returns to the overview; the send does not wait on the page.
+      expect(navigation.push).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays on the phase when only invites are sent', async () => {
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(updateButton());
+      await settleWrites();
+
+      expect(sends()).toHaveLength(1);
+      expect(navigation.push).not.toHaveBeenCalled();
     });
 
     it('sends after a save made before the count of waiting invites was read', async () => {

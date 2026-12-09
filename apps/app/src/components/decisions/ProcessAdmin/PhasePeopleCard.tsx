@@ -229,6 +229,10 @@ function PhaseInviteeListSuspense({
     !pagination.hasNextPage &&
     (listedStatus ? counts[listedStatus] : counts.total) === 0;
   const draftSuffix = isDraft ? 'Draft' : '';
+  // Nobody waits for an invite most of the time, so that filter shows only when someone does.
+  const shownFilters = INVITEE_FILTERS.filter(
+    (value) => value !== 'added' || counts.added > 0,
+  );
   const actionLabel = t('phaseAddPeopleAction', { kind });
   const sources = otherPhases.flatMap((phase) =>
     phase.id !== null && phase.inviteOnly !== false
@@ -262,9 +266,7 @@ function PhaseInviteeListSuspense({
           aria-label={t('inviteeFilterLabel')}
           className="flex flex-wrap items-center gap-2"
         >
-          {INVITEE_FILTERS.filter(
-            (value) => value !== 'added' || counts.added > 0,
-          ).map((value) => {
+          {shownFilters.map((value) => {
             const isPressed = filter === value;
             return (
               <Button
@@ -289,7 +291,7 @@ function PhaseInviteeListSuspense({
           })}
           {/* A changed count is not announced from inside a button. */}
           <p aria-live="polite" className="sr-only">
-            {INVITEE_FILTERS.map((value) => (
+            {shownFilters.map((value) => (
               <span key={value}>
                 {t(`inviteeFilter.${value}`)}{' '}
                 {value === 'all' ? counts.total : counts[value]}{' '}
