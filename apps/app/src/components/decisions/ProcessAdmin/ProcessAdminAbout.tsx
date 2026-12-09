@@ -66,7 +66,7 @@ export function DraftAbout({
   const { extensions, seed } = useAboutBody(body, description);
   const [status, setStatus] = useState<DraftSaveStatus>('idle');
   const latestBody = useRef<JSONContent | null>(null);
-  const saveInstance = useSaveInstance(slug);
+  const saveInstance = useSaveInstance(slug, { retryFailures: true });
 
   // Saved is only announced for the latest text, not one a newer edit is waiting behind.
   const saveAfterPause = useDebouncedCallback(
@@ -207,7 +207,12 @@ export function LiveAbout({
     }
     const node = outer.current;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      // Safari ends a composition before its keydown, so that Escape arrives as keyCode 229.
+      if (
+        event.key === 'Escape' &&
+        !event.isComposing &&
+        event.keyCode !== 229
+      ) {
         event.stopPropagation();
         leave();
       }
