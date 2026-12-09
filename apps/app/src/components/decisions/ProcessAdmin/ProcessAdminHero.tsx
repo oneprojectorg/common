@@ -8,7 +8,6 @@ import type { ProcessInstance } from '@op/api/encoders';
 import { ProfileAvatar } from '@op/sense/ProfileAvatar';
 import dynamic from 'next/dynamic';
 import { Suspense, type ReactNode } from 'react';
-import { LuBookOpen } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 import { Link } from '@/lib/i18n/routing';
@@ -56,7 +55,6 @@ export function ProcessAdminHero({
   // An admin choosing a draft's steward sees the real choice, not the owner standing in for it.
   const steward = instance.steward ?? (canEditDraft ? null : instance.owner);
   const stewardSlug = canLinkToProfile ? steward?.slug : undefined;
-  const isPublic = !instance.instanceData.config?.isPrivate;
   const subhead = overview?.description;
 
   const stewardAvatar = steward ? (
@@ -129,25 +127,9 @@ export function ProcessAdminHero({
   const stewardOrChooser = stewardLine ?? chooseStewardLine;
 
   const description =
-    stewardOrChooser || isPublic || subhead ? (
+    stewardOrChooser || subhead ? (
       <>
-        <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-          {stewardOrChooser}
-          {stewardOrChooser && isPublic ? (
-            <span
-              aria-hidden
-              className={hasImage ? 'text-white/80' : 'text-muted-foreground'}
-            >
-              •
-            </span>
-          ) : null}
-          {isPublic ? (
-            <span className="flex items-center gap-1.5">
-              <LuBookOpen className="size-4" aria-hidden />
-              {t('openForLearningLabel')}
-            </span>
-          ) : null}
-        </div>
+        {stewardOrChooser}
         {subhead ? (
           <p dir="auto" className="text-balance">
             {subhead}

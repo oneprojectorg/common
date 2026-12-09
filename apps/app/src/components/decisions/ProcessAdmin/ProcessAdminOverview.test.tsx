@@ -2724,7 +2724,7 @@ describe('ProcessAdminOverview hero for a participant', () => {
     ).toBeNull();
   });
 
-  it('shows the subhead and marks a public process open for learning', () => {
+  it('shows the subhead', () => {
     seed({
       access: { admin: false, read: true },
       subhead: 'Ideas for the east side',
@@ -2732,14 +2732,6 @@ describe('ProcessAdminOverview hero for a participant', () => {
     renderOverview();
 
     expect(screen.getByText('Ideas for the east side')).toBeTruthy();
-    expect(screen.getByText('Open for learning')).toBeTruthy();
-  });
-
-  it('does not mark a private process open for learning', () => {
-    seed({ access: { admin: false, read: true }, isPrivate: true });
-    renderOverview();
-
-    expect(screen.queryByText('Open for learning')).toBeNull();
   });
 
   it('names the owner as steward when the process has none', () => {
