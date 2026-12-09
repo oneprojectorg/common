@@ -229,6 +229,7 @@ export function RichTextEditorToolbar({
     .filter((a) => editor?.isActive({ textAlign: a.value }))
     .map((a) => a.value);
 
+  const isInLink = editor?.isActive('link') ?? false;
   const ActiveHeadingIcon =
     HEADING_ICONS[Number(activeHeadings[0] ?? 0) - 1] ?? LuHeading;
 
@@ -255,7 +256,14 @@ export function RichTextEditorToolbar({
         <Divider />
 
         <ToolbarMenu
-          label={t('editor.headingsGroupLabel')}
+          label={
+            activeHeadings[0]
+              ? t('editor.headingsMenuActiveLabel', {
+                  level: Number(activeHeadings[0]),
+                })
+              : t('editor.headingsGroupLabel')
+          }
+          popupLabel={t('editor.headingsGroupLabel')}
           disabled={noEditor}
           trigger={<ActiveHeadingIcon className="size-4" aria-hidden />}
         >
@@ -278,6 +286,11 @@ export function RichTextEditorToolbar({
 
         <ToolbarMenu
           label={t('editor.blocksMenuLabel')}
+          popupLabel={
+            isEmbedding
+              ? t('editor.embedLinkPreviewAction')
+              : t('editor.blocksMenuLabel')
+          }
           disabled={noEditor}
           onOpenChange={(open) => {
             if (!open) {
@@ -338,10 +351,12 @@ export function RichTextEditorToolbar({
         </ToolbarMenu>
 
         <ToolbarMenu
-          label={t('editor.addLinkAction')}
+          label={
+            isInLink ? t('editor.editLinkAction') : t('editor.addLinkAction')
+          }
           disabled={noEditor}
           hasChevron={false}
-          isPressed={editor?.isActive('link') ?? false}
+          isPressed={isInLink}
           trigger={<LuLink className="size-4" aria-hidden />}
         >
           {(close) =>
@@ -440,6 +455,7 @@ function OptionGroup({
 /** A toolbar button that opens a popover; `children` may take a `close` callback. */
 function ToolbarMenu({
   label,
+  popupLabel = label,
   disabled,
   trigger,
   isPressed = false,
@@ -448,6 +464,7 @@ function ToolbarMenu({
   children,
 }: {
   label: string;
+  popupLabel?: string;
   disabled: boolean;
   trigger: ReactNode;
   isPressed?: boolean;
@@ -484,7 +501,11 @@ function ToolbarMenu({
           <LuChevronDown className="size-3 opacity-60" aria-hidden />
         ) : null}
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto p-3">
+      <PopoverContent
+        align="start"
+        aria-label={popupLabel}
+        className="w-auto p-3"
+      >
         {typeof children === 'function'
           ? children(() => setOpen(false))
           : children}
@@ -502,7 +523,10 @@ function MenuField({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm text-muted-foreground">{label}</span>
+      {/* The group inside carries the same label as its accessible name. */}
+      <p aria-hidden className="text-sm text-muted-foreground">
+        {label}
+      </p>
       {children}
     </div>
   );
