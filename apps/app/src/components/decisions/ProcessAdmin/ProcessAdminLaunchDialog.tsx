@@ -140,7 +140,7 @@ function LaunchForm({
         <DialogTitle>{t('launchAction')}</DialogTitle>
         <DialogDescription>{t('launchDialogDescription')}</DialogDescription>
       </DialogHeader>
-      <div className="flex flex-col gap-6 px-6 py-6">
+      <div className="relative flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6">
         <section className="flex flex-col gap-4">
           <Header3 className="text-label">{t('targetSection')}</Header3>
           <TargetField
