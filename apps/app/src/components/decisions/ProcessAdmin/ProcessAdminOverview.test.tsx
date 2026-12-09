@@ -12,7 +12,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminOverview } from './ProcessAdminOverview';
@@ -320,6 +320,24 @@ vi.mock('@/components/RichTextEditor/editorConfig', () => ({
   getProposalExtensions: () => [],
   getViewerExtensions: () => ['viewer-extensions'],
 }));
+const member = { currentProfile: { id: 'viewer-profile' }, isAnonymous: false };
+const viewer = vi.hoisted(() => {
+  const state: { user: unknown } = { user: null };
+  return state;
+});
+vi.mock('@/utils/UserProvider', () => ({
+  useUser: () => ({ user: viewer.user }),
+}));
+vi.mock('nuqs', () => ({ useQueryState: () => [null, vi.fn()] }));
+vi.mock('@/hooks/useClaimAccount', () => ({
+  getClaimEmailErrorMessage: () => '',
+  getClaimPhoneErrorMessage: () => '',
+  getOnboardingPath: () => '/',
+  goToOnboarding: () => {},
+  useClaimAccount: () => ({}),
+}));
+vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => false }));
+vi.mock('@op/supabase/client', () => ({ createSBBrowserClient: () => ({}) }));
 vi.mock('../DecisionUpdatesToggle', () => ({
   DecisionUpdatesToggle: () => (
     <button type="button">Toggle updates panel</button>
@@ -446,6 +464,10 @@ const hintOf = (button: HTMLElement) =>
     ?.textContent;
 const editorHref = (phaseSlug: string) =>
   `/en/decisions/${SLUG}/manage/phase/${phaseSlug}`;
+
+beforeEach(() => {
+  viewer.user = member;
+});
 
 afterEach(() => {
   cleanup();
@@ -2423,6 +2445,86 @@ describe('ProcessAdminOverview', () => {
       renderOverview();
 
       expect(updatesToggle()).toBeNull();
+    });
+  });
+
+  describe('top bar by viewer', () => {
+    const participant = { admin: false, read: true };
+    const publicParticipant = { ...participant, submitProposals: true };
+
+    it('gives a participant no Settings on a live process', () => {
+      seed({ access: participant });
+      renderOverview();
+
+      expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+    });
+
+    it('gives a participant the app bar on a draft, without Launch or Manage admins', () => {
+      seed({ status: ProcessStatus.DRAFT, access: participant });
+      renderOverview();
+
+      expect(
+        screen.queryByRole('button', { name: 'Launch process' }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Manage admins' }),
+      ).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Save and exit' })).toBeNull();
+    });
+
+    it('gives a network member the app menu, the home link and their account menu', () => {
+      seed({ access: participant });
+      renderOverview();
+
+      expect(
+        screen.getByRole('button', { name: 'Toggle sidebar' }),
+      ).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy();
+      expect(screen.getByTestId('sidebar-nav')).toBeTruthy();
+      expect(screen.getByTestId('account-menu')).toBeTruthy();
+      expect(
+        screen.queryByRole('link', { name: 'Feature Requests & Support' }),
+      ).toBeNull();
+    });
+
+    it.each([
+      ['a logged-out', null],
+      ['an anonymous', { currentProfile: { id: 'guest' }, isAnonymous: true }],
+    ])(
+      'gives %s viewer no app menu, a plain logo, support and Log in',
+      (_viewer, user) => {
+        viewer.user = user;
+        seed({ access: participant });
+        renderOverview();
+
+        expect(
+          screen.queryByRole('button', { name: 'Toggle sidebar' }),
+        ).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Home' })).toBeNull();
+        expect(screen.queryByTestId('sidebar-nav')).toBeNull();
+        expect(
+          screen.getByRole('link', { name: 'Feature Requests & Support' }),
+        ).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Log in' })).toBeTruthy();
+        expect(screen.queryByTestId('account-menu')).toBeNull();
+      },
+    );
+
+    it('offers a logged-out viewer Join on a public process', () => {
+      viewer.user = null;
+      seed({ access: publicParticipant });
+      renderOverview();
+
+      expect(screen.getByRole('button', { name: 'Join' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Log in' })).toBeNull();
+    });
+
+    it('keeps a signed-in member on their account menu on a public process', () => {
+      seed({ access: publicParticipant });
+      renderOverview();
+
+      expect(screen.getByTestId('account-menu')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
     });
   });
 });
