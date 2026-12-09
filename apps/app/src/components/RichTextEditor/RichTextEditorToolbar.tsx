@@ -36,6 +36,8 @@ import {
 
 import { useTranslations } from '@/lib/i18n';
 
+import { toHttpUrl } from './toHttpUrl';
+
 export interface RichTextEditorToolbarProps {
   editor: Editor | null;
   className?: string;
@@ -69,7 +71,11 @@ export function RichTextEditorToolbar({
 
   const addLink = useCallback(() => {
     const previousUrl = editor?.getAttributes('link').href;
-    const url = window.prompt(t('editor.linkUrlPrompt'), previousUrl);
+    const url = promptForHttpUrl(
+      t('editor.linkUrlPrompt'),
+      t('validUrlError'),
+      typeof previousUrl === 'string' ? previousUrl : '',
+    );
 
     if (url === null) {
       return;
@@ -89,10 +95,13 @@ export function RichTextEditorToolbar({
   }, [editor, t]);
 
   const addEmbedLink = useCallback(() => {
-    const url = window.prompt(t('editor.embedUrlPrompt'));
+    const url = promptForHttpUrl(
+      t('editor.embedUrlPrompt'),
+      t('validUrlError'),
+    );
 
-    if (url && url.trim()) {
-      editor?.chain().focus().setIframely({ src: url.trim() }).run();
+    if (url) {
+      editor?.chain().focus().setIframely({ src: url }).run();
     }
   }, [editor, t]);
 
@@ -513,4 +522,26 @@ function ActionButton({
       {children}
     </Button>
   );
+}
+
+/** Asks for an address until it is usable: null on cancel, '' when left empty. */
+function promptForHttpUrl(
+  message: string,
+  invalidMessage: string,
+  initial = '',
+): string | null {
+  let label = message;
+  let typed = initial;
+  for (;;) {
+    const answer = window.prompt(label, typed);
+    if (answer === null || answer.trim() === '') {
+      return answer === null ? null : '';
+    }
+    const url = toHttpUrl(answer);
+    if (url) {
+      return url;
+    }
+    label = `${invalidMessage}\n${message}`;
+    typed = answer;
+  }
 }

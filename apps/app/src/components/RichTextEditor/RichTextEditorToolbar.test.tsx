@@ -16,11 +16,11 @@ vi.mock('@/hooks/useFileUpload', () => ({
 
 const editors: Editor[] = [];
 
-const renderToolbar = (content: string) => {
+const renderToolbar = (content: string, { linkEmbeds = false } = {}) => {
   const editor = new Editor({
     extensions: getProposalExtensions({
       slashCommands: false,
-      linkEmbeds: false,
+      linkEmbeds,
     }),
     content,
   });
@@ -38,6 +38,7 @@ const renderToolbar = (content: string) => {
 };
 
 afterEach(() => {
+  vi.restoreAllMocks();
   cleanup();
   editors.splice(0).forEach((editor) => editor.destroy());
 });
@@ -114,5 +115,47 @@ describe('RichTextEditorToolbar', () => {
     expect(
       screen.getByRole('button', { name: 'Undo' }).hasAttribute('disabled'),
     ).toBe(false);
+  });
+
+  it('adds https to a link typed without one', async () => {
+    const editor = renderToolbar('<p>Grants</p>');
+    const user = userEvent.setup();
+    vi.spyOn(window, 'prompt').mockReturnValue('example.org/fund');
+
+    await user.click(screen.getByRole('button', { name: 'Add Link' }));
+
+    expect(editor.getAttributes('link').href).toBe('https://example.org/fund');
+  });
+
+  it('asks again, keeping the text, when a link address is not a URL', async () => {
+    const editor = renderToolbar('<p>Grants</p>');
+    const user = userEvent.setup();
+    const prompt = vi
+      .spyOn(window, 'prompt')
+      .mockReturnValueOnce('not a url')
+      .mockReturnValueOnce(null);
+
+    await user.click(screen.getByRole('button', { name: 'Add Link' }));
+
+    expect(prompt).toHaveBeenCalledTimes(2);
+    expect(prompt.mock.calls[1]).toEqual([
+      'Enter a valid URL\nLink address',
+      'not a url',
+    ]);
+    expect(editor.isActive('link')).toBe(false);
+  });
+
+  it('embeds an address typed without https as a full URL', async () => {
+    const editor = renderToolbar('<p>Grants</p>', { linkEmbeds: true });
+    const user = userEvent.setup();
+    vi.spyOn(window, 'prompt').mockReturnValue('youtube.com/watch?v=abc');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Embed Link Preview' }),
+    );
+
+    expect(JSON.stringify(editor.getJSON())).toContain(
+      '"src":"https://youtube.com/watch?v=abc"',
+    );
   });
 });
