@@ -1,6 +1,8 @@
 import { db } from '@op/db/client';
-import { notifications } from '@op/db/schema';
+import { activities, notifications } from '@op/db/schema';
 import { and, count, eq, inArray, isNull, sql } from 'drizzle-orm';
+
+import { hasVisibleSource } from './notificationVisibility';
 
 const READ_NOW = {
   readAt: sql`(now() AT TIME ZONE 'utc'::text)`,
@@ -15,10 +17,12 @@ export const getUnreadNotificationCount = async ({
   const [row] = await db
     .select({ count: count() })
     .from(notifications)
+    .innerJoin(activities, eq(notifications.activityId, activities.id))
     .where(
       and(
         eq(notifications.authUserId, authUserId),
         isNull(notifications.readAt),
+        hasVisibleSource(),
       ),
     );
 

@@ -13,6 +13,7 @@ import {
   encodeCursor,
   getCursorCondition,
 } from '../../utils';
+import { hasVisibleSource } from './notificationVisibility';
 
 export interface ListNotificationsInput {
   authUserId: string;
@@ -43,6 +44,7 @@ export const listNotifications = async ({
     .where(
       and(
         eq(notifications.authUserId, authUserId),
+        hasVisibleSource(),
         getCursorCondition({
           column: notifications.createdAt,
           tieBreakerColumn: notifications.id,

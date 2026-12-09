@@ -1,11 +1,17 @@
 import {
+  createAutomatedFlag,
   createPost,
   fanOutNotifications,
   recordProposalCommentActivity,
 } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { activities, eventOutbox, notifications } from '@op/db/schema';
+import {
+  activities,
+  eventOutbox,
+  moderationFlags,
+  notifications,
+} from '@op/db/schema';
 import { Events } from '@op/events';
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -53,6 +59,7 @@ async function seedNotifications(
   });
 
   const notificationIds: string[] = [];
+  const postIds: string[] = [];
 
   for (const [index, stamp] of stamps.entries()) {
     const post = await createPost({
@@ -94,9 +101,10 @@ async function seedNotifications(
       .where(eq(notifications.activityId, recorded!.activity.id))
       .returning({ id: notifications.id });
     notificationIds.push(row!.id);
+    postIds.push(post.id);
   }
 
-  return { setup, proposal, notificationIds };
+  return { setup, proposal, notificationIds, postIds };
 }
 
 describe('notifications.list', () => {
@@ -157,6 +165,36 @@ describe('notifications.list', () => {
       notificationIds[1],
     ]);
     expect(page2.items.map(({ id }) => id)).toEqual([notificationIds[0]]);
+  });
+});
+
+describe('notifications for hidden comments', () => {
+  it('leaves out a notification whose comment moderation hides', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, notificationIds, postIds } = await seedNotifications(
+      task,
+      onTestFinished,
+    );
+    const { flag } = await createAutomatedFlag({
+      itemType: 'post',
+      itemId: postIds[2]!,
+    });
+    onTestFinished(async () => {
+      await db.delete(moderationFlags).where(eq(moderationFlags.id, flag.id));
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const page = await caller.notifications.list({});
+
+    expect(page.items.map(({ id }) => id)).toEqual([
+      notificationIds[1],
+      notificationIds[0],
+    ]);
+    await expect(caller.notifications.unreadCount()).resolves.toEqual({
+      count: 2,
+    });
   });
 });
 
