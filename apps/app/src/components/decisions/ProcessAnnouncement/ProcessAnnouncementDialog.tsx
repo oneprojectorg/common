@@ -141,7 +141,9 @@ function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
       ref={dialogRef}
       showCloseButton={false}
       onKeyDown={onKeyDown}
-      className="gap-0 overflow-hidden p-0 sm:h-146 sm:max-w-155 sm:rounded-3xl"
+      // A screen wide enough for the card but too short for it (a phone on its
+      // side) gets the whole screen instead, as a phone held upright does.
+      className="gap-0 overflow-hidden p-0 sm:h-146 sm:max-w-155 sm:rounded-3xl [@media(width>=40rem)_and_(height<36rem)]:inset-0 [@media(width>=40rem)_and_(height<36rem)]:h-auto [@media(width>=40rem)_and_(height<36rem)]:max-h-none [@media(width>=40rem)_and_(height<36rem)]:max-w-none [@media(width>=40rem)_and_(height<36rem)]:translate-none [@media(width>=40rem)_and_(height<36rem)]:rounded-none [@media(width>=40rem)_and_(height<36rem)]:border-0"
     >
       {/* The three views share one cell and cross-fade. Inside the stage view
           only the picture's contents move; its frame and the footer stay put.
@@ -338,11 +340,12 @@ function StageView({
   const swipeStart = useRef<number | null>(null);
 
   return (
-    <>
+    // The picture above the text, or beside it on a screen that is wide but
+    // short (a phone on its side), where above would squeeze it.
+    <div className="flex flex-1 flex-col [@media(width>=40rem)_and_(height<36rem)]:flex-row">
       {/* The picture takes the room the text leaves, up to its height on a
-          desktop; a short screen (a landscape phone) gets a shorter picture,
-          and a smaller card in it, before the slide scrolls. */}
-      <div className="flex min-h-32 flex-1 flex-col px-3 pt-3 sm:max-h-85">
+          desktop. */}
+      <div className="flex min-h-32 flex-1 flex-col px-3 pt-3 sm:max-h-85 [@media(width>=40rem)_and_(height<36rem)]:max-h-none">
         {/* A swipe is a shortcut for Back and Next, which stay the way to move. */}
         <div
           aria-hidden
@@ -390,7 +393,7 @@ function StageView({
                 key={id}
                 className="flex w-full shrink-0 items-center justify-center px-4"
               >
-                <div className="scale-76 [@media(26rem<=height<32rem)]:scale-50 [@media(height<26rem)]:scale-40">
+                <div className="scale-76">
                   <Illustration />
                 </div>
               </div>
@@ -401,12 +404,12 @@ function StageView({
 
       {/* Centred in whatever room is left once the picture reaches its full
           height; with none left, it sits right under the picture. */}
-      <div className="my-auto grid shrink-0 px-6 pt-4 pb-6 text-center sm:px-10 sm:pt-2">
+      <div className="my-auto grid shrink-0 px-6 pt-4 pb-6 text-center sm:px-10 sm:pt-2 [@media(width>=40rem)_and_(height<36rem)]:flex-1 [@media(width>=40rem)_and_(height<36rem)]:px-8 [@media(width>=40rem)_and_(height<36rem)]:text-start">
         {STAGES.map(({ id }, i) => (
           <Shown
             key={id}
             when={i === stage}
-            className="col-start-1 row-start-1 flex flex-col items-center justify-center gap-1.5 opacity-100 transition-opacity delay-150 duration-300 motion-reduce:transition-none"
+            className="col-start-1 row-start-1 flex flex-col items-center justify-center gap-1.5 opacity-100 transition-opacity delay-150 duration-300 motion-reduce:transition-none [@media(width>=40rem)_and_(height<36rem)]:items-start"
             hiddenClassName="opacity-0 delay-0 duration-150"
           >
             <SlideText as="title" className="text-headline text-balance">
@@ -421,7 +424,7 @@ function StageView({
           </Shown>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -429,7 +432,7 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
   const t = useTranslations('decisions.processAnnouncement');
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center sm:px-10">
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center sm:px-10 [@media(width>=40rem)_and_(height<36rem)]:py-4">
       <SlideText as="title" className="text-display text-balance">
         {t('outroHeading')}
       </SlideText>
