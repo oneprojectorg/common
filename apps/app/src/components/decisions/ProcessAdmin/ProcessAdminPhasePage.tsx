@@ -290,6 +290,7 @@ function PhaseEditor({
     const openReviews = hasOpenReviews({ rules: draft.values.rules });
     const isOpenReviewsChange =
       openReviews !== hasOpenReviews({ rules: draft.savedRules });
+    const savedFrom = window.location.pathname;
     draft.save({
       onSaved: () => {
         if (isOpenReviewsChange) {
@@ -304,8 +305,9 @@ function PhaseEditor({
             }),
           );
         }
-        if (isOpenRef.current) {
-          startLeavingAfterSave(() => router.push(`/decisions/${slug}/manage`));
+        // Browser Back changes the URL before the editor unmounts.
+        if (isOpenRef.current && window.location.pathname === savedFrom) {
+          startLeavingAfterSave(() => router.push(getOverviewHref(slug)));
         }
       },
     });
@@ -354,7 +356,7 @@ function PhaseEditor({
   const isRubricInvalid =
     draft.isRubricDirty && !isRubricValid(draft.values.rubric);
   let saveState: ReactNode = null;
-  if (draft.isSaving) {
+  if (draft.isSaving || isLeavingAfterSave) {
     saveState = t('phaseSaving');
   } else if (isFormIncomplete) {
     saveState = t('phaseFormIncomplete');
@@ -595,7 +597,7 @@ function PhasePageFrame({
   const tShared = useTranslations();
   const [isConfirmingLeave, setIsConfirmingLeave] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
-  const backHref = slug ? `/decisions/${slug}/manage` : undefined;
+  const backHref = slug ? getOverviewHref(slug) : undefined;
 
   useEffect(() => {
     if (!hasUnsavedChanges) {
@@ -649,10 +651,9 @@ function PhasePageFrame({
           </div>
         </div>
       </header>
-      {/* Edits made after the leave check would be lost. */}
+      {/* Edits made after the leave check, or after Save, would be lost. */}
       <main
         inert={isLeaving || isSaving}
-        aria-busy={isSaving}
         className={cn(
           'mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 transition-opacity md:px-6',
           isSaving && 'opacity-50',
@@ -680,6 +681,10 @@ function LinkPendingReporter({
   const { pending } = useLinkStatus();
   useEffect(() => onPendingChange(pending), [pending, onPendingChange]);
   return null;
+}
+
+function getOverviewHref(slug: string) {
+  return `/decisions/${slug}/manage`;
 }
 
 function PhaseTitle({ children }: { children: ReactNode }) {

@@ -1348,20 +1348,36 @@ describe('ProcessAdminPhasePage', () => {
     const main = () => screen.getByRole('main');
 
     expect(main().hasAttribute('inert')).toBe(false);
-    expect(main().getAttribute('aria-busy')).toBe('false');
 
     rename('Review', 'Shortlisting');
     startSave(rerender);
 
     expect(main().hasAttribute('inert')).toBe(true);
-    expect(main().getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByText('Saving…')).toBeTruthy();
 
     act(() => query.saveHook.onError?.(new Error('save failed')));
     await settle(rerender);
 
     expect(main().hasAttribute('inert')).toBe(false);
-    expect(main().getAttribute('aria-busy')).toBe('false');
+    expect(screen.queryByText('Saving…')).toBeNull();
     expect(heading()).toBe('Shortlisting');
+  });
+
+  it('lets browser Back win over a save that lands while the earlier page loads', async () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+    const phasePath = window.location.pathname;
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+    window.history.pushState(null, '', '/decisions/elsewhere');
+    try {
+      await settle(rerender, 'Shortlisting');
+    } finally {
+      window.history.replaceState(null, '', phasePath);
+    }
+
+    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it('stays on the phase after a save the admin left before it landed', async () => {
