@@ -144,9 +144,11 @@ function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
       className="gap-0 overflow-hidden p-0 sm:h-146 sm:max-w-155 sm:rounded-3xl"
     >
       {/* The three views share one cell and cross-fade. Inside the stage view
-          only the picture's contents move; its frame and the footer stay put. */}
-      <div className="grid min-h-0 flex-1 grid-rows-1">
-        <View when={view === 'intro'} name="intro">
+          only the picture's contents move; its frame and the footer stay put.
+          The footer has a row of its own, so a slide that scrolls never runs
+          under it; the intro, which hides the footer, takes that row too. */}
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto]">
+        <View when={view === 'intro'} name="intro" coversFooter>
           <IntroSlide onContinue={() => goTo(1)} />
         </View>
         <View when={view === 'stage'} name="stage">
@@ -161,13 +163,13 @@ function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
             isOpeningWizard={isOpeningWizard}
           />
         </View>
-      </div>
 
-      <SlideFooter
-        step={index}
-        onBack={() => goTo(index - 1)}
-        onNext={isLast ? undefined : () => goTo(index + 1)}
-      />
+        <SlideFooter
+          step={index}
+          onBack={() => goTo(index - 1)}
+          onNext={isLast ? undefined : () => goTo(index + 1)}
+        />
+      </div>
 
       <p className="sr-only" aria-live="polite">
         {index > 0 ? t('stepStatus', { step: index, total: STEP_COUNT }) : ''}
@@ -211,10 +213,13 @@ function Shown({
 function View({
   when,
   name,
+  coversFooter = false,
   children,
 }: {
   when: boolean;
   name: string;
+  /** Spans the footer's row as well, for a slide that has no footer. */
+  coversFooter?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -222,9 +227,11 @@ function View({
       when={when}
       data-view={name}
       inert={!when}
-      // Scrolls when the screen is too short for the slide (a landscape phone,
-      // say); the slides' bottom padding keeps their text clear of the footer.
-      className="col-start-1 row-start-1 flex min-h-0 flex-col overflow-y-auto transition-opacity duration-300 ease-out motion-reduce:transition-none"
+      // Scrolls when the screen is too short for the slide: a landscape phone.
+      className={cn(
+        'col-start-1 row-start-1 flex min-h-0 flex-col overflow-y-auto transition-opacity duration-300 ease-out motion-reduce:transition-none',
+        coversFooter && 'row-span-2',
+      )}
       hiddenClassName="pointer-events-none opacity-0"
     >
       {children}
@@ -266,7 +273,7 @@ function IntroSlide({ onContinue }: { onContinue: () => void }) {
   const t = useTranslations('decisions.processAnnouncement');
 
   return (
-    <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-6 pt-4 pb-10 text-center sm:px-12">
+    <div className="relative flex min-h-fit flex-1 flex-col items-center justify-center overflow-hidden px-6 pt-4 pb-10 text-center sm:px-12">
       <IntroBackdrop className="h-1/2 opacity-45" />
       <FannedStageIcons />
       <Badge variant="secondary" className="relative mt-14">
@@ -332,11 +339,14 @@ function StageView({
 
   return (
     <>
-      <div className="px-3 pt-3">
+      {/* The picture takes the room the text leaves, up to its height on a
+          desktop; a short screen (a landscape phone) gets a shorter picture,
+          and a smaller card in it, before the slide scrolls. */}
+      <div className="flex min-h-32 flex-1 flex-col px-3 pt-3 sm:max-h-85">
         {/* A swipe is a shortcut for Back and Next, which stay the way to move. */}
         <div
           aria-hidden
-          className="relative aspect-square touch-pan-y overflow-hidden rounded-xl sm:aspect-auto sm:h-82"
+          className="relative flex-1 touch-pan-y overflow-hidden rounded-xl"
           onPointerDown={(event) => {
             swipeStart.current = event.clientX;
           }}
@@ -380,7 +390,7 @@ function StageView({
                 key={id}
                 className="flex w-full shrink-0 items-center justify-center px-4"
               >
-                <div className="scale-76">
+                <div className="scale-76 [@media(26rem<=height<32rem)]:scale-50 [@media(height<26rem)]:scale-40">
                   <Illustration />
                 </div>
               </div>
@@ -389,7 +399,9 @@ function StageView({
         </div>
       </div>
 
-      <div className="grid flex-1 px-6 pt-2 pb-20 text-center sm:px-10">
+      {/* Centred in whatever room is left once the picture reaches its full
+          height; with none left, it sits right under the picture. */}
+      <div className="my-auto grid shrink-0 px-6 pt-4 pb-6 text-center sm:px-10 sm:pt-2">
         {STAGES.map(({ id }, i) => (
           <Shown
             key={id}
@@ -417,7 +429,7 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
   const t = useTranslations('decisions.processAnnouncement');
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 pt-10 pb-20 text-center sm:px-10">
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center sm:px-10">
       <SlideText as="title" className="text-display text-balance">
         {t('outroHeading')}
       </SlideText>
@@ -486,7 +498,7 @@ function SlideFooter({
       data-footer
       inert={!isVisible}
       className={cn(
-        'absolute inset-x-0 bottom-0 grid grid-cols-3 items-center px-5 pt-3 pb-5 transition-opacity duration-300 motion-reduce:transition-none',
+        'col-start-1 row-start-2 grid grid-cols-3 items-center px-5 pt-3 pb-5 transition-opacity duration-300 motion-reduce:transition-none',
         isVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
       )}
     >

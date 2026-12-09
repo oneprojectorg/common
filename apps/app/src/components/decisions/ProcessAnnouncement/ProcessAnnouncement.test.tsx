@@ -43,7 +43,7 @@ const renderAnnouncement = () =>
     </NextIntlClientProvider>,
   );
 
-const introHeading = 'Run your whole process in one place';
+const introHeading = 'Run your whole decision process in one place';
 
 describe('ProcessAnnouncement', () => {
   beforeEach(() => {

@@ -2510,7 +2510,7 @@
     "newProcessAction": "Novo processo",
     "processAnnouncement": {
       "badge": "Lançamento com acesso antecipado",
-      "introHeading": "Conduza todo o seu processo em um só lugar",
+      "introHeading": "Conduza todo o seu processo de decisão em um só lugar",
       "introDescription": "Da primeira proposta aos resultados finais, tudo no Common.",
       "introAction": "Veja o que você pode fazer",
       "collectHeading": "Receba propostas",
@@ -2521,7 +2521,7 @@
       "voteDescription": "Escolha votação simples, por orçamento ou por ordem de preferência. Os votos são anônimos, e é possível votar por SMS.",
       "resultsHeading": "Compartilhe os resultados",
       "resultsDescription": "Publique os resultados quando quiser, com aviso aos participantes. Exporte propostas, avaliações e resultados a qualquer momento.",
-      "outroHeading": "Seu processo, no Common",
+      "outroHeading": "Seu processo de decisão, no Common",
       "outroDescription": "Responda algumas perguntas sobre como você decide, e nós o levaremos para o Common. Nada fica público até você lançar.",
       "tryItOutAction": "Experimente",
       "watchDemoAction": "Assistir à demonstração",

@@ -2510,7 +2510,7 @@
     "newProcessAction": "Új folyamat",
     "processAnnouncement": {
       "badge": "Korai hozzáférés",
-      "introHeading": "Az egész folyamatod egy helyen",
+      "introHeading": "Az egész döntési folyamatod egy helyen",
       "introDescription": "Az első pályázattól a végeredményig, mindez a Commonon.",
       "introAction": "Nézd meg, mire képes",
       "collectHeading": "Gyűjts beadványokat",
@@ -2521,7 +2521,7 @@
       "voteDescription": "Válassz egyszerű, költségvetés-alapú vagy rangsoroló szavazást. A szavazatok névtelenek, és SMS-ben is lehet szavazni.",
       "resultsHeading": "Oszd meg az eredményeket",
       "resultsDescription": "Tedd közzé az eredményeket, amikor készen állsz, a résztvevők értesítést kapnak. Bármikor exportálhatsz minden beadványt, értékelést és eredményt.",
-      "outroHeading": "A folyamatod a Commonon",
+      "outroHeading": "A döntési folyamatod a Commonon",
       "outroDescription": "Válaszolj néhány kérdésre arról, hogyan hoztok döntést, és mi átültetjük a Commonra. Semmi sem lesz nyilvános, amíg el nem indítod.",
       "tryItOutAction": "Kipróbálom",
       "watchDemoAction": "Bemutató megtekintése",

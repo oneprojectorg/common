@@ -2510,7 +2510,7 @@
     "newProcessAction": "New process",
     "processAnnouncement": {
       "badge": "Early access launch",
-      "introHeading": "Run your whole process in one place",
+      "introHeading": "Run your whole decision process in one place",
       "introDescription": "From the first submission to the final results, all on Common.",
       "introAction": "See what you can do",
       "collectHeading": "Collect submissions",
@@ -2521,7 +2521,7 @@
       "voteDescription": "Choose simple, knapsack or ranked choice voting. Votes stay anonymous, and people can vote by text.",
       "resultsHeading": "Share the results",
       "resultsDescription": "Publish results when you’re ready, with participants notified. Export every submission, review and result anytime.",
-      "outroHeading": "Your process, on Common",
+      "outroHeading": "Your decision process, on Common",
       "outroDescription": "Answer a few questions about how you decide, and we’ll map it onto Common. Nothing goes live until you launch.",
       "tryItOutAction": "Try it out",
       "watchDemoAction": "Watch the demo",

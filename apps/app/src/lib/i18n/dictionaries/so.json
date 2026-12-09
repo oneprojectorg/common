@@ -2510,7 +2510,7 @@
     "newProcessAction": "Hab cusub",
     "processAnnouncement": {
       "badge": "Bilaabidda helitaanka hore",
-      "introHeading": "Hawshaada oo dhan hal meel ka maamul",
+      "introHeading": "Habkaaga go’aaminta oo dhan hal meel ka maamul",
       "introDescription": "Laga bilaabo soo gudbinta ugu horreysa ilaa natiijooyinka kama dambaysta ah, dhammaan Common.",
       "introAction": "Arag waxa aad samayn karto",
       "collectHeading": "Ururi soo gudbinta",
@@ -2521,7 +2521,7 @@
       "voteDescription": "Dooro codbixin fudud, mid miisaaniyad ku salaysan ama mid kala horreyn ah. Codadku waa qarsoodi, dadkuna waxay ku codayn karaan fariin qoraal ah.",
       "resultsHeading": "La wadaag natiijooyinka",
       "resultsDescription": "Daabac natiijooyinka markaad diyaar tahay, iyadoo ka qaybgalayaasha la ogeysiinayo. Soo dejiso soo gudbin, qiimayn iyo natiijo kasta wakhti kasta.",
-      "outroHeading": "Hawshaada, Common",
+      "outroHeading": "Habkaaga go’aaminta, Common",
       "outroDescription": "Ka jawaab dhowr su’aalood oo ku saabsan sida aad go’aan u gaartaan, waxaanan ku habayn doonnaa Common. Waxba lama daabacayo ilaa aad bilowdo.",
       "tryItOutAction": "Isku day",
       "watchDemoAction": "Daawo bandhigga",
