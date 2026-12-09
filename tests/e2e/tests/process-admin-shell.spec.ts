@@ -126,7 +126,7 @@ async function seedDecision(org: CreateOrganizationResult) {
   return {
     instance,
     managePath: `/en/decisions/${instance.slug}/manage`,
-    phasePath: `/en/decisions/${instance.slug}/manage/phase/${phaseSlug}`,
+    phasePath: `/en/decisions/${instance.slug}/phase/${phaseSlug}`,
   };
 }
 

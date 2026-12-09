@@ -100,7 +100,7 @@ const vote = {
 };
 
 const editorHref = (phaseSlug: string) =>
-  `/en/decisions/${SLUG}/manage/phase/${phaseSlug}`;
+  `/en/decisions/${SLUG}/phase/${phaseSlug}`;
 
 const validForm = {
   type: 'object',

@@ -537,7 +537,7 @@ const hintOf = (button: HTMLElement) =>
   document.getElementById(button.getAttribute('aria-describedby') ?? '')
     ?.textContent;
 const editorHref = (phaseSlug: string) =>
-  `/en/decisions/${SLUG}/manage/phase/${phaseSlug}`;
+  `/en/decisions/${SLUG}/phase/${phaseSlug}`;
 
 beforeEach(() => {
   viewer.user = member;

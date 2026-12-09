@@ -13,7 +13,7 @@ import { ProcessAdminPhasePage } from '@/components/decisions/ProcessAdmin/Proce
 
 import { loadProcessAdmin } from '../../loadProcessAdmin';
 
-interface ManagePhasePageProps {
+interface PhasePageProps {
   params: Promise<{ slug: string; phaseSlug: string; locale: string }>;
 }
 
@@ -38,7 +38,7 @@ const loadPhase = async ({
 
 export async function generateMetadata({
   params,
-}: ManagePhasePageProps): Promise<Metadata> {
+}: PhasePageProps): Promise<Metadata> {
   const { slug, phaseSlug, locale } = await params;
   const [{ decisionProfile, phase }, t] = await Promise.all([
     loadPhase({ slug, phaseSlug }),
@@ -53,7 +53,7 @@ export async function generateMetadata({
   };
 }
 
-const ManagePhasePage = async ({ params }: ManagePhasePageProps) => {
+const PhasePage = async ({ params }: PhasePageProps) => {
   const { slug, phaseSlug } = await params;
   const { decisionProfile } = await loadPhase({ slug, phaseSlug });
 
@@ -70,4 +70,4 @@ const ManagePhasePage = async ({ params }: ManagePhasePageProps) => {
   );
 };
 
-export default ManagePhasePage;
+export default PhasePage;

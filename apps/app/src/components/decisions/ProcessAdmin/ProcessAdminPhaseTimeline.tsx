@@ -154,7 +154,7 @@ export function ProcessAdminPhaseTimeline({
             }
             editLink={
               hasEditLink ? (
-                <Link href={`/decisions/${slug}/manage/phase/${phase.slug}`} />
+                <Link href={`/decisions/${slug}/phase/${phase.slug}`} />
               ) : undefined
             }
             needsSetup={needsSetup}
