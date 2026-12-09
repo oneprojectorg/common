@@ -651,16 +651,19 @@ export const createInstanceFromTemplateInputSchema = z.object({
 });
 
 /** Input schema for phase overrides with datetime validation */
-const instancePhaseDataInputEncoder = instancePhaseDataEncoder.extend({
-  name: phaseNameInputSchema.optional(),
-  startDate: z.string().datetime({ offset: true }).optional(),
-  endDate: z.string().datetime({ offset: true }).optional(),
-  // Overrides the read-path encoder: `''` is rejected here rather than decoded
-  // as absent, and `null` is the explicit "clear this headline".
-  headline: phaseHeadlineInputEncoder,
-  // `null` clears the phase-level rubric; omitted leaves it unchanged.
-  rubricTemplate: rubricTemplateSchema.nullable().optional(),
-});
+const instancePhaseDataInputEncoder = instancePhaseDataEncoder
+  // Only updatePhase sets it: a save of whole phases would write back a stale flag.
+  .omit({ inviteOnly: true })
+  .extend({
+    name: phaseNameInputSchema.optional(),
+    startDate: z.string().datetime({ offset: true }).optional(),
+    endDate: z.string().datetime({ offset: true }).optional(),
+    // Overrides the read-path encoder: `''` is rejected here rather than decoded
+    // as absent, and `null` is the explicit "clear this headline".
+    headline: phaseHeadlineInputEncoder,
+    // `null` clears the phase-level rubric; omitted leaves it unchanged.
+    rubricTemplate: rubricTemplateSchema.nullable().optional(),
+  });
 
 const isJsonObject = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -723,6 +726,7 @@ export const phaseDataInputEncoder = instancePhaseDataInputEncoder
 export const updatePhaseDataInputEncoder = phaseDataInputEncoder.extend({
   formSchemas: z.array(phaseFormSchemaInputSchema).optional(),
   rulesPatch: phaseRulesPatchEncoder.optional(),
+  inviteOnly: instancePhaseDataEncoder.shape.inviteOnly,
 });
 
 // A new phase has nothing to clear, so `null` is dropped here.
