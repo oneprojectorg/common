@@ -17,10 +17,17 @@ import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { useLinkStatus } from 'next/link';
 import { usePostHog } from 'posthog-js/react';
-import { Suspense, type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  Suspense,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { LuArrowLeft, LuLock } from 'react-icons/lu';
 
-import { useTranslations } from '@/lib/i18n';
+import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
@@ -266,6 +273,19 @@ function PhaseEditor({
     !hasBudgetField(draft.values.form);
   const inviteOnly = usePhaseInviteOnly({ slug, phase });
   const posthog = usePostHog();
+  const router = useRouter();
+  const [isLeavingAfterSave, startLeavingAfterSave] = useTransition();
+  const isOpenRef = useRef(false);
+  const hasUnsentChangesRef = useRef(draft.hasUnsentChanges);
+  useEffect(() => {
+    isOpenRef.current = true;
+    return () => {
+      isOpenRef.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    hasUnsentChangesRef.current = draft.hasUnsentChanges;
+  });
   const save = () => {
     if (isBudgetFieldMissing) {
       return;
@@ -274,19 +294,24 @@ function PhaseEditor({
     const isOpenReviewsChange =
       openReviews !== hasOpenReviews({ rules: draft.savedRules });
     draft.save({
-      onSaved: isOpenReviewsChange
-        ? () =>
-            posthog.capture(
-              'open_reviews_toggled',
-              getDecisionCommonProperties({
-                decisionInstanceId: processInstanceId,
-                additionalProps: {
-                  phase_id: phase.phaseId,
-                  enabled: openReviews,
-                },
-              }),
-            )
-        : undefined,
+      onSaved: () => {
+        if (isOpenReviewsChange) {
+          posthog.capture(
+            'open_reviews_toggled',
+            getDecisionCommonProperties({
+              decisionInstanceId: processInstanceId,
+              additionalProps: {
+                phase_id: phase.phaseId,
+                enabled: openReviews,
+              },
+            }),
+          );
+        }
+        // Edits made during the save keep the admin here to save them too.
+        if (isOpenRef.current && !hasUnsentChangesRef.current) {
+          startLeavingAfterSave(() => router.push(`/decisions/${slug}/manage`));
+        }
+      },
     });
   };
   const updateButtonRef = useRef<HTMLButtonElement>(null);
@@ -356,6 +381,7 @@ function PhaseEditor({
       processName={processName}
       hasUnsavedChanges={draft.hasUnsentChanges}
       onDiscard={draft.discard}
+      isLeaving={isLeavingAfterSave}
       action={
         <div className="flex items-center gap-3">
           <p
@@ -375,7 +401,7 @@ function PhaseEditor({
             }
             focusableWhenDisabled
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-            loading={draft.isSaving}
+            loading={draft.isSaving || isLeavingAfterSave}
             onClick={requestSave}
           >
             {isDraft ? tShared('Save') : tShared('Update')}
@@ -557,6 +583,7 @@ function PhasePageFrame({
   action,
   hasUnsavedChanges = false,
   onDiscard,
+  isLeaving: isLeavingAfterSave = false,
   children,
 }: {
   /** Omitted while loading, when the route's params are not available yet. */
@@ -565,11 +592,14 @@ function PhasePageFrame({
   action?: ReactNode;
   hasUnsavedChanges?: boolean;
   onDiscard?: () => void;
+  /** Set while the page is navigating away after a save. */
+  isLeaving?: boolean;
   children: ReactNode;
 }) {
   const tShared = useTranslations();
   const [isConfirmingLeave, setIsConfirmingLeave] = useState(false);
-  const [isLeaving, setIsLeaving] = useState(false);
+  const [isLeavingBack, setIsLeavingBack] = useState(false);
+  const isLeaving = isLeavingBack || isLeavingAfterSave;
   const backHref = slug ? `/decisions/${slug}/manage` : undefined;
 
   useEffect(() => {
@@ -605,7 +635,7 @@ function PhasePageFrame({
               >
                 <LuArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden />
                 {tShared('Back')}
-                <LinkPendingReporter onPendingChange={setIsLeaving} />
+                <LinkPendingReporter onPendingChange={setIsLeavingBack} />
               </ButtonLink>
             ) : (
               <Skeleton className="h-5 w-16" />

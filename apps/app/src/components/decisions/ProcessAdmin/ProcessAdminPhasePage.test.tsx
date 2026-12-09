@@ -1316,7 +1316,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.queryByText('Community Fund')).toBeNull();
   });
 
-  it('saves a renamed phase from the header, then settles', async () => {
+  it('saves a renamed phase from the header, then settles and returns to the overview', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
@@ -1331,11 +1331,28 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       { phaseId: 'row-review', name: 'Shortlisting' },
     ]);
+    expect(navigation.push).not.toHaveBeenCalled();
 
     await settle(rerender, 'Shortlisting');
 
     expect(heading()).toBe('Shortlisting');
     expect(save.matches('[aria-disabled="true"]')).toBe(true);
+    expect(navigation.push).toHaveBeenCalledWith(
+      expect.stringContaining('/decisions/community-fund/manage'),
+    );
+  });
+
+  it('stays on the phase after a save the admin left before it landed', async () => {
+    query.phases = [review];
+    const { rerender, unmount } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+    const pending = query.saves.at(-1);
+    unmount();
+    await act(async () => pending?.onSuccess());
+
+    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it('keeps a rename made while an earlier save was in flight', async () => {
@@ -1350,6 +1367,7 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(heading()).toBe('Final shortlist');
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it('keeps the rename and says so when the save fails', async () => {
@@ -1365,6 +1383,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(logger.error).toHaveBeenCalled();
     expect(heading()).toBe('Shortlisting');
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it('keeps a rename made while a failing save was in flight', async () => {
