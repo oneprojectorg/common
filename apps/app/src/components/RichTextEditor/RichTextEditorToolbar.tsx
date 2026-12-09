@@ -281,6 +281,7 @@ export function RichTextEditorToolbar({
 
         {/* Headings — one heading level at a time (a block is 0 or 1 level) */}
         <ToggleGroup
+          multiple
           size="icon-sm"
           spacing={1}
           disabled={noEditor}
@@ -306,6 +307,7 @@ export function RichTextEditorToolbar({
 
         {/* Text formatting */}
         <ToggleGroup
+          multiple
           size="icon-sm"
           spacing={1}
           disabled={noEditor}
@@ -331,6 +333,7 @@ export function RichTextEditorToolbar({
 
         {/* Lists */}
         <ToggleGroup
+          multiple
           size="icon-sm"
           spacing={1}
           disabled={noEditor}
@@ -356,6 +359,7 @@ export function RichTextEditorToolbar({
 
         {/* Text alignment — one alignment at a time */}
         <ToggleGroup
+          multiple
           size="icon-sm"
           spacing={1}
           disabled={noEditor}
