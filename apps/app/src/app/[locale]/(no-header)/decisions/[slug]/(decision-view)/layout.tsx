@@ -1,10 +1,17 @@
+import {
+  HydrationBoundary,
+  createServerUtils,
+  dehydrate,
+} from '@op/api/server';
 import type { ReactNode } from 'react';
 
 import { DecisionHeader } from '@/components/decisions/DecisionHeader';
 import { DecisionOverlays } from '@/components/decisions/DecisionOverlays';
+import { DecisionViewChrome } from '@/components/decisions/DecisionViewChrome';
 import { DecisionViewToggle } from '@/components/decisions/DecisionViewToggle';
 import { hasFirstPhaseStarted } from '@/components/decisions/hasFirstPhaseStarted';
 
+import { getHasProcessTopBar } from './getHasProcessTopBar';
 import { loadDecision } from './loadDecision';
 
 /**
@@ -26,8 +33,20 @@ const DecisionViewLayout = async ({
 }) => {
   const { slug } = await params;
 
-  const { decisionProfile, instanceId } = await loadDecision(slug);
+  const [{ decisionProfile, instanceId }, hasProcessTopBar] = await Promise.all(
+    [loadDecision(slug), getHasProcessTopBar()],
+  );
   const instance = decisionProfile.processInstance;
+
+  // The proposals page's top bar reads the process from the query cache, so
+  // a rename in its Settings shows at once.
+  const { utils, queryClient } = await createServerUtils();
+  if (hasProcessTopBar) {
+    queryClient.setQueryData(
+      utils.decision.getDecisionBySlug.queryOptions({ slug }).queryKey,
+      decisionProfile,
+    );
+  }
 
   // The process is "active" once its first phase begins — read from the phases
   // loadDecision already returned (no separate getInstance fetch).
@@ -39,29 +58,34 @@ const DecisionViewLayout = async ({
       decisionProfileId={decisionProfile.id}
       processInstance={instance}
     >
-      {/* Fixed header + scrolling content: the grid keeps the header in place
-          and confines the scrollbar to the content row. The content row is the
-          scroll container the proposals filter bar pins inside. */}
-      <div className="grid h-dvh grid-rows-[auto_1fr]">
-        <DecisionHeader
+      <HydrationBoundary state={dehydrate(queryClient)}>
+        <DecisionViewChrome
+          slug={slug}
           instanceId={instanceId}
-          decisionSlug={slug}
-          isAdmin={access?.admin}
-          canReadUpdates={access?.admin === true || access?.read === true}
-          profileName={decisionProfile.name}
-          // Pass the instance so the header renders from props (no client
-          // getInstance query on this route).
-          processInstance={instance}
-          showStepper={false}
-          // Hidden until the first phase begins.
-          centerSlot={
-            isActive ? <DecisionViewToggle decisionSlug={slug} /> : undefined
+          hasProcessTopBar={hasProcessTopBar}
+          legacyHeader={
+            <DecisionHeader
+              instanceId={instanceId}
+              decisionSlug={slug}
+              isAdmin={access?.admin}
+              canReadUpdates={access?.admin === true || access?.read === true}
+              profileName={decisionProfile.name}
+              // Pass the instance so the header renders from props (no client
+              // getInstance query on this route).
+              processInstance={instance}
+              showStepper={false}
+              // Hidden until the first phase begins.
+              centerSlot={
+                isActive ? (
+                  <DecisionViewToggle decisionSlug={slug} />
+                ) : undefined
+              }
+            />
           }
-        />
-        <div className="min-w-0 overflow-x-clip overflow-y-auto">
+        >
           {children}
-        </div>
-      </div>
+        </DecisionViewChrome>
+      </HydrationBoundary>
     </DecisionOverlays>
   );
 };

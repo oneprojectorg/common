@@ -66,7 +66,13 @@ const HeaderActions = () => {
 };
 
 /** The app menu trigger and the logo home. Needs a `SidebarProvider` above it. */
-export const HeaderStart = ({ className }: { className?: string }) => {
+export const HeaderStart = ({
+  className,
+  logoClassName,
+}: {
+  className?: string;
+  logoClassName?: string;
+}) => {
   const t = useTranslations();
 
   return (
@@ -77,7 +83,7 @@ export const HeaderStart = ({ className }: { className?: string }) => {
       >
         <LuAlignJustify className="size-4" />
       </SidebarTrigger>
-      <Link href="/" aria-label={t('Home')}>
+      <Link href="/" aria-label={t('Home')} className={logoClassName}>
         <CommonLogo />
       </Link>
     </div>

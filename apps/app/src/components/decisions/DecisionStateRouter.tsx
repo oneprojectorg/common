@@ -17,6 +17,7 @@ import { ProposalSheet } from './ProposalSheet/ProposalSheet';
 import { ProposalSheetProvider } from './ProposalSheet/ProposalSheetProvider';
 import { ReadOnlyProposalSheet } from './ProposalSheet/ReadOnlyProposalSheet';
 import { ReviewProgressProposalSheet } from './ProposalSheet/ReviewProgressProposalSheet';
+import { useDecisionViewPinOffset } from './decisionViewPinOffset';
 import { DevelopAdminPage } from './pages/DevelopAdminPage';
 import { DevelopPreparationPage } from './pages/DevelopPreparationPage';
 import { DevelopProposalsPage } from './pages/DevelopProposalsPage';
@@ -29,13 +30,6 @@ import { VotingPage } from './pages/VotingPage';
 import { useReviewTab } from './pages/useReviewTab';
 import { getPendingSelectionSourcePhase } from './pendingSelection';
 import { proposalReviewsHref } from './proposalHrefs';
-
-// Sticky filter-bar pin offset (px) for the decision-view layout — the clearance
-// below the scroll container's top for the floating Overview/Current toggle that
-// overhangs the header bottom on mobile. The bar pins just under the toggle;
-// content above the bar (the phase header) scrolls up behind the toggle.
-// The legacy /profile route has no toggle and falls back to the bar's 0 default.
-const DECISION_VIEW_PIN_OFFSET = 56;
 
 function DecisionStateRouterLegacy({
   instanceId,
@@ -128,6 +122,7 @@ function DecisionPage({
   slug: string;
   decisionSlug?: string;
 }) {
+  const pinOffset = useDecisionViewPinOffset();
   const instanceId = instance.id;
   const { currentStateId } = instance;
   const phases = instance.instanceData?.phases ?? [];
@@ -204,7 +199,7 @@ function DecisionPage({
         instanceId={instanceId}
         slug={slug}
         decisionSlug={decisionSlug}
-        pinOffset={DECISION_VIEW_PIN_OFFSET}
+        pinOffset={pinOffset}
       />
     );
   }
@@ -218,7 +213,7 @@ function DecisionPage({
         instance={instance}
         decisionSlug={decisionSlug}
         slug={slug}
-        pinOffset={DECISION_VIEW_PIN_OFFSET}
+        pinOffset={pinOffset}
       />
     );
   }
@@ -229,7 +224,7 @@ function DecisionPage({
         instanceId={instanceId}
         slug={slug}
         decisionSlug={decisionSlug}
-        pinOffset={DECISION_VIEW_PIN_OFFSET}
+        pinOffset={pinOffset}
       />
     );
   }
@@ -243,7 +238,7 @@ function DecisionPage({
         profileSlug={slug}
         decisionSlug={decisionSlug}
         display={getResultsDisplay(currentPhase ?? {})}
-        pinOffset={DECISION_VIEW_PIN_OFFSET}
+        pinOffset={pinOffset}
       />
     );
   }
@@ -253,7 +248,7 @@ function DecisionPage({
       instanceId={instanceId}
       slug={slug}
       decisionSlug={decisionSlug}
-      pinOffset={DECISION_VIEW_PIN_OFFSET}
+      pinOffset={pinOffset}
     />
   );
 }

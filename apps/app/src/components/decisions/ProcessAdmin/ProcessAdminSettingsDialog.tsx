@@ -70,9 +70,17 @@ export function ProcessAdminSettingsDialog({
         }
       }}
     >
-      <DialogTrigger render={<Button variant="outline" />}>
+      <DialogTrigger
+        render={
+          <Button
+            variant="outline"
+            aria-label={t('settingsAction')}
+            className="max-md:size-11 max-md:px-0"
+          />
+        }
+      >
         <LuSettings className="size-4" aria-hidden />
-        {t('settingsAction')}
+        <span className="max-md:hidden">{t('settingsAction')}</span>
       </DialogTrigger>
       <DialogContent className="gap-0 p-0 sm:max-w-160">
         <DialogHeader className="border-b px-6 py-4">

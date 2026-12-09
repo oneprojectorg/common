@@ -5,34 +5,23 @@ import { userCanInteract } from '@/utils/userCanInteract';
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { SidebarProvider } from '@op/sense/Sidebar';
 import { StatusBadge } from '@op/sense/StatusBadge';
-import { type ReactNode, Suspense } from 'react';
+import type { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
-import { CommonLogo } from '@/components/CommonLogo';
-import { LocaleChooser } from '@/components/LocaleChooser';
 import { SidebarNav } from '@/components/SidebarNav';
 import { SIDEBAR_NAV_STYLE } from '@/components/SidebarNav/sidebarNavStyle';
-import { HeaderStart } from '@/components/SiteHeader';
-import { SupportLink } from '@/components/SupportLink';
 
-import { DecisionUpdatesToggle } from '../DecisionUpdatesToggle';
-import { JoinOrUserMenu } from '../JoinAccountModal';
 import { ProcessAdminLaunchButton } from './ProcessAdminLaunchButton';
-import { ProcessAdminSettingsDialog } from './ProcessAdminSettingsDialog';
 import { ProcessAdminsDialog } from './ProcessAdminsDialog';
+import { type ProcessTopBarProcess, ProcessTopBar } from './ProcessTopBar';
 import { getProcessAdminStatus } from './processAdminStatus';
-
-interface AdminProcess {
-  name: string;
-  instance: ProcessInstanceWithPhases;
-}
 
 interface ProcessAdminFrameProps {
   slug: string;
   /** Omitted when the process failed to load: the bar then offers only the app's own controls. */
-  process?: AdminProcess;
+  process?: ProcessTopBarProcess;
   children: ReactNode;
 }
 
@@ -64,55 +53,13 @@ export function ProcessAdminFrame({
       {isDraft ? (
         <DraftTopBar slug={slug} instance={process.instance} />
       ) : (
-        <AppTopBar slug={slug} process={process} hasAppMenu={hasAppMenu} />
+        <ProcessTopBar slug={slug} process={process} hasAppMenu={hasAppMenu} />
       )}
       <div className="flex flex-1">
         {hasAppMenu ? <SidebarNav /> : null}
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       </div>
     </SidebarProvider>
-  );
-}
-
-function AppTopBar({
-  slug,
-  process,
-  hasAppMenu,
-}: {
-  slug: string;
-  process?: AdminProcess;
-  hasAppMenu: boolean;
-}) {
-  const access = process?.instance.access;
-  const canEditSettings =
-    process !== undefined &&
-    access?.admin === true &&
-    getProcessAdminStatus(process.instance.status) === 'live';
-  const canReadUpdates = access?.admin === true || access?.read === true;
-
-  return (
-    <header className="sticky top-0 z-30 border-b bg-background">
-      <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
-        {hasAppMenu ? <HeaderStart /> : <CommonLogo />}
-        <div className="flex items-center gap-2 md:gap-3">
-          {canEditSettings ? (
-            <ProcessAdminSettingsDialog
-              slug={slug}
-              name={process.name}
-              instance={process.instance}
-            />
-          ) : null}
-          {canReadUpdates ? (
-            <Suspense fallback={null}>
-              <DecisionUpdatesToggle />
-            </Suspense>
-          ) : null}
-          <SupportLink />
-          <LocaleChooser />
-          <JoinOrUserMenu canJoin={access?.submitProposals === true} />
-        </div>
-      </div>
-    </header>
   );
 }
 

@@ -1,0 +1,55 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { getHasProcessTopBar } from './getHasProcessTopBar';
+
+const mocks = vi.hoisted(() => ({
+  getUser: vi.fn(),
+  isServerFeatureEnabled: vi.fn(),
+}));
+
+vi.mock('@/utils/getUser', () => ({ getUser: mocks.getUser }));
+vi.mock('@op/common', () => ({
+  isServerFeatureEnabled: mocks.isServerFeatureEnabled,
+}));
+
+const member = { authUserId: 'auth-user-1', isAnonymous: false };
+
+describe('getHasProcessTopBar', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('gives a signed-in viewer with the flag the process top bar', async () => {
+    mocks.getUser.mockResolvedValue(member);
+    mocks.isServerFeatureEnabled.mockResolvedValue(true);
+
+    await expect(getHasProcessTopBar()).resolves.toBe(true);
+    expect(mocks.isServerFeatureEnabled).toHaveBeenCalledWith({
+      key: 'new_process_admin_enabled',
+      distinctId: 'auth-user-1',
+    });
+  });
+
+  it('keeps a signed-in viewer without the flag on the old header', async () => {
+    mocks.getUser.mockResolvedValue(member);
+    mocks.isServerFeatureEnabled.mockResolvedValue(false);
+
+    await expect(getHasProcessTopBar()).resolves.toBe(false);
+  });
+
+  it('keeps a guest on the old header without asking for the flag', async () => {
+    mocks.getUser.mockResolvedValue({ ...member, isAnonymous: true });
+    mocks.isServerFeatureEnabled.mockResolvedValue(true);
+
+    await expect(getHasProcessTopBar()).resolves.toBe(false);
+    expect(mocks.isServerFeatureEnabled).not.toHaveBeenCalled();
+  });
+
+  it('keeps a logged-out viewer on the old header without asking for the flag', async () => {
+    mocks.getUser.mockResolvedValue(null);
+    mocks.isServerFeatureEnabled.mockResolvedValue(true);
+
+    await expect(getHasProcessTopBar()).resolves.toBe(false);
+    expect(mocks.isServerFeatureEnabled).not.toHaveBeenCalled();
+  });
+});
