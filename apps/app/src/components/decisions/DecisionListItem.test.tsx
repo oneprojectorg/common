@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { DecisionProfile } from '@op/api/encoders';
+import { type DecisionProfile, ProcessStatus } from '@op/api/encoders';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -39,21 +39,43 @@ vi.mock('./DuplicateProcessModal', () => ({
   DuplicateProcessModal: () => null,
 }));
 
-const decision = (status: 'draft' | 'published') =>
-  ({
-    slug: 'community-fund',
+const decision = (status: ProcessStatus): DecisionProfile => ({
+  id: '00000000-0000-4000-8000-000000000001',
+  type: 'decision',
+  slug: 'community-fund',
+  name: 'Community Fund',
+  city: null,
+  state: null,
+  bio: null,
+  mission: null,
+  email: null,
+  website: null,
+  processInstance: {
+    id: 'instance-1',
+    profileId: null,
     name: 'Community Fund',
-    processInstance: {
-      id: 'instance-1',
-      name: 'Community Fund',
-      status,
-      currentStateId: null,
-      instanceData: { phases: [] },
-      access: { admin: true, delete: true },
+    description: null,
+    instanceData: { phases: [] },
+    currentStateId: null,
+    status,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    access: {
+      admin: true,
+      delete: true,
+      update: true,
+      read: true,
+      create: true,
+      inviteMembers: true,
+      review: true,
+      submitProposals: true,
+      vote: true,
+      developProposals: true,
     },
-  }) as unknown as DecisionProfile;
+  },
+});
 
-const renderCard = (status: 'draft' | 'published') =>
+const renderCard = (status: ProcessStatus) =>
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <DecisionListItem item={decision(status)} />
@@ -81,22 +103,26 @@ describe('DecisionListItem', () => {
 
   it('opens a draft and its Settings on the process page with the new process admin', async () => {
     flags.set('new_process_admin_enabled', true);
-    renderCard('draft');
+    renderCard(ProcessStatus.DRAFT);
 
     expect(cardHref()).toBe('/en/decisions/community-fund');
     expect(await settingsHref()).toBe('/en/decisions/community-fund');
   });
 
   it('opens a draft and its Settings in the old editor without it', async () => {
-    renderCard('draft');
+    renderCard(ProcessStatus.DRAFT);
 
     expect(cardHref()).toBe('/en/decisions/community-fund/edit');
     expect(await settingsHref()).toBe('/en/decisions/community-fund/edit');
   });
 
-  it('opens a published process on its page either way', () => {
-    renderCard('published');
+  it.each([true, false])(
+    'opens a published process on its page (new process admin: %s)',
+    (isProcessPageEnabled) => {
+      flags.set('new_process_admin_enabled', isProcessPageEnabled);
+      renderCard(ProcessStatus.PUBLISHED);
 
-    expect(cardHref()).toBe('/en/decisions/community-fund');
-  });
+      expect(cardHref()).toBe('/en/decisions/community-fund');
+    },
+  );
 });
