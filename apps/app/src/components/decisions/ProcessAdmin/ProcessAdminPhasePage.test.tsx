@@ -3524,6 +3524,33 @@ describe('ProcessAdminPhasePage', () => {
     );
   });
 
+  it('keeps a first phase that collects input when another kind would take its place', () => {
+    query.status = 'draft';
+    query.currentStateId = null;
+    query.phases = [
+      collect,
+      vote,
+      {
+        ...collect,
+        id: 'row-late-submit',
+        slug: 'c9d8e7f6',
+        phaseId: 'late-submit',
+      },
+      results,
+    ];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this phase' }));
+
+    const dialog = within(screen.getByRole('alertdialog'));
+    expect(
+      dialog.getByText(
+        "A process starts with a phase that collects input, so this one can't be deleted.",
+      ),
+    ).toBeTruthy();
+    expect(dialog.queryByRole('button', { name: 'Delete phase' })).toBeNull();
+  });
+
   it('keeps the only phase that collects input', () => {
     query.status = 'draft';
     query.currentStateId = null;
