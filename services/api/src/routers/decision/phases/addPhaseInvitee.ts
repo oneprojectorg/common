@@ -12,17 +12,19 @@ export const addPhaseInviteeRouter = router({
     .input(addPhaseInviteeInputSchema)
     .output(phaseInviteeEncoder)
     .mutation(async ({ ctx, input }) => {
-      const { invitee, phaseProfileId, decisionProfileId } =
+      const { invitee, phaseProfileId, decisionProfileId, processInstanceId } =
         await addPhaseInvitee({
           user: ctx.user,
           phaseId: input.phaseId,
           email: input.email,
         });
 
-      // Adding can create a pending decision invite.
+      // Adding can create a pending decision invite, and the invite list
+      // decides what the person may do.
       ctx.registerMutationChannels([
         Channels.profileMembers(phaseProfileId),
         Channels.profileMembers(decisionProfileId),
+        Channels.decisionInstance(processInstanceId),
       ]);
 
       return invitee;

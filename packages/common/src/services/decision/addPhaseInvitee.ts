@@ -4,14 +4,12 @@ import { profileInvites, profileUsers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import { ConflictError, NotFoundError, ValidationError } from '../../utils';
-import {
-  getIndividualProfileId,
-  invalidateProfileUserAccessCache,
-} from '../access';
+import { getIndividualProfileId } from '../access';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 import { ensureReadOnlyDecisionInvites } from './decisionInvites';
 import {
   assertPhaseInviteeAdmin,
+  emitPhaseInviteesChanged,
   insertPendingPhaseInvites,
   lockPhaseInvitees,
   readPhaseInvitees,
@@ -35,8 +33,9 @@ export const addPhaseInvitee = async ({
   invitee: PhaseInvitee;
   phaseProfileId: string;
   decisionProfileId: string;
+  processInstanceId: string;
 }> => {
-  const { phaseProfileId, decisionProfileId, permissions } =
+  const { phaseProfileId, decisionProfileId, processInstanceId, permissions } =
     await assertPhaseInviteeAdmin({ user, phaseId });
 
   const normalizedEmail = email.toLowerCase();
@@ -110,9 +109,10 @@ export const addPhaseInvitee = async ({
   });
 
   if (account) {
-    await invalidateProfileUserAccessCache({
-      authUserId: account.authUserId,
-      profileId: phaseProfileId,
+    await emitPhaseInviteesChanged({
+      decisionProfileId,
+      phaseProfileId,
+      authUserIds: [account.authUserId],
     });
   }
 
@@ -133,5 +133,5 @@ export const addPhaseInvitee = async ({
     throw new NotFoundError('Phase invitee');
   }
 
-  return { invitee, phaseProfileId, decisionProfileId };
+  return { invitee, phaseProfileId, decisionProfileId, processInstanceId };
 };

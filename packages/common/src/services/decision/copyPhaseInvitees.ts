@@ -4,14 +4,12 @@ import { profileInvites, profileUsers, users } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
 import { NotFoundError } from '../../utils';
-import {
-  getIndividualProfileId,
-  invalidateProfileUserAccessCache,
-} from '../access';
+import { getIndividualProfileId } from '../access';
 import { setProfileUserPermissions } from '../access/setProfileUserPermissions';
 import { ensureReadOnlyDecisionInvites } from './decisionInvites';
 import {
   assertPhaseInviteeAdmin,
+  emitPhaseInviteesChanged,
   insertPendingPhaseInvites,
   isPhaseInviteeAccount,
   lockPhaseInvitees,
@@ -34,6 +32,7 @@ export const copyPhaseInvitees = async ({
   invitedCount: number;
   phaseProfileId: string;
   decisionProfileId: string;
+  processInstanceId: string;
 }> => {
   const { phaseProfileId, decisionProfileId, processInstanceId, permissions } =
     await assertPhaseInviteeAdmin({ user, phaseId });
@@ -51,6 +50,7 @@ export const copyPhaseInvitees = async ({
       invitedCount: 0,
       phaseProfileId,
       decisionProfileId,
+      processInstanceId,
     };
   }
 
@@ -164,14 +164,11 @@ export const copyPhaseInvitees = async ({
     },
   );
 
-  await Promise.all(
-    added.map(({ authUserId }) =>
-      invalidateProfileUserAccessCache({
-        authUserId,
-        profileId: phaseProfileId,
-      }),
-    ),
-  );
+  await emitPhaseInviteesChanged({
+    decisionProfileId,
+    phaseProfileId,
+    authUserIds: added.map(({ authUserId }) => authUserId),
+  });
 
   // Outside the transaction: this sends an event. Every source invitee is
   // passed, so a copy that failed here is retried whole.
@@ -186,5 +183,6 @@ export const copyPhaseInvitees = async ({
     invitedCount: invitedEmails.length,
     phaseProfileId,
     decisionProfileId,
+    processInstanceId,
   };
 };
