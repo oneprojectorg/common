@@ -1,6 +1,7 @@
 import {
   fanOutNotifications,
   filterByNotificationPreference,
+  hasActiveModerationFlag,
   listProfileRecipients,
   listUndeliveredNotifications,
   recordNotificationDeliveries,
@@ -55,6 +56,14 @@ export const handleProposalCommentPosted = inngest.createFunction(
       context.submittedByProfileId === authorProfileId
     ) {
       return { message: 'Commenter is the proposal author; no notification' };
+    }
+
+    const isHidden = await step.run('check-moderation', async () =>
+      hasActiveModerationFlag('post', postId),
+    );
+
+    if (isHidden) {
+      return { message: 'Moderation hides the comment; no notification' };
     }
 
     const submittedBy = context.submittedBy;
