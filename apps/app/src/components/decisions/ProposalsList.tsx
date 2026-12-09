@@ -362,13 +362,9 @@ const ProposalsListContent = ({
     t.decision.getCategories({ processInstanceId: instanceId }),
     t.decision.getInstance({ instanceId }),
   ]);
-  if (!instance.currentStateId) {
-    throw new Error('ProposalsList: instance has no currentStateId');
-  }
   const [{ formSchema }] =
     trpc.decision.getEffectiveProposalForm.useSuspenseQuery({
       processInstanceId: instanceId,
-      phaseId: instance.currentStateId,
     });
 
   // Same derivation ProposalsGrid uses to swap in the ballot: the phase
@@ -643,7 +639,7 @@ const ProposalsListContent = ({
           leadingSelect={leadingSelect}
         >
           {viewSwitch}
-          {canExportProposals && (
+          {canExportProposals && instance.currentStateId && (
             <FilterBarActions>
               <PhaseProposalsExportAction
                 processInstanceId={queryParams.processInstanceId}

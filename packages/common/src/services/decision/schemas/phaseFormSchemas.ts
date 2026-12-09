@@ -3,7 +3,10 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 
 import { schemaRefSchema } from '../../../schemaMapping/schema';
-import { instancePhaseRefSchema } from './instance';
+import {
+  instanceOptionalPhaseRefSchema,
+  instancePhaseRefSchema,
+} from './instance';
 import { proposalSchema } from './proposal';
 
 export const getPhaseFormSchemasInputSchema = instancePhaseRefSchema.extend({
@@ -14,7 +17,9 @@ export type GetPhaseFormSchemasInput = z.infer<
   typeof getPhaseFormSchemasInputSchema
 >;
 
-export const getEffectiveProposalFormInputSchema = instancePhaseRefSchema;
+/** No `phaseId` means the instance's current phase. */
+export const getEffectiveProposalFormInputSchema =
+  instanceOptionalPhaseRefSchema;
 
 export type GetEffectiveProposalFormInput = z.infer<
   typeof getEffectiveProposalFormInputSchema
