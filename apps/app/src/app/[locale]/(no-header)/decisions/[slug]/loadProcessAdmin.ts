@@ -13,10 +13,11 @@ import { loadDecision } from './(decision-view)/loadDecision';
 export const loadProcessAdmin = cache(async (slug: string) => {
   const [user, decision] = await Promise.all([getUser(), loadDecision(slug)]);
 
-  if (!user || user.isAnonymous) {
-    forbidden();
-  }
-  if (!decision.decisionProfile.processInstance.access?.admin) {
+  if (
+    !user ||
+    user.isAnonymous ||
+    !decision.decisionProfile.processInstance.access?.admin
+  ) {
     forbidden();
   }
 
