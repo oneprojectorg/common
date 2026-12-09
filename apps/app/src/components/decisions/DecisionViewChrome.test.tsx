@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../lib/i18n/dictionaries/en.json';
 import { DecisionViewChrome } from './DecisionViewChrome';
+import { useDecisionViewPinOffset } from './decisionViewPinOffset';
 
 const state = vi.hoisted(() => {
   const value: {
@@ -83,6 +84,8 @@ const seed = ({
   };
 };
 
+const PinOffset = () => <p>Pinned at {useDecisionViewPinOffset()}px</p>;
+
 const chrome = (hasProcessTopBar = true) => (
   <NextIntlClientProvider locale="en" messages={en}>
     <DecisionViewChrome
@@ -92,6 +95,7 @@ const chrome = (hasProcessTopBar = true) => (
       legacyHeader={<header data-testid="legacy-header" />}
     >
       <p>Proposals</p>
+      <PinOffset />
     </DecisionViewChrome>
   </NextIntlClientProvider>
 );
@@ -211,5 +215,14 @@ describe('DecisionViewChrome', () => {
     rerender(chrome(false));
 
     expect(capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('pins the filter bar under the floating toggle only on the old header', () => {
+    const { unmount } = renderChrome(false);
+    expect(screen.getByText('Pinned at 56px')).toBeTruthy();
+    unmount();
+
+    renderChrome();
+    expect(screen.getByText('Pinned at 0px')).toBeTruthy();
   });
 });

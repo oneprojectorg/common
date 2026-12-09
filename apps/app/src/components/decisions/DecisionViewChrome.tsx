@@ -13,6 +13,7 @@ import { SIDEBAR_NAV_STYLE } from '@/components/SidebarNav/sidebarNavStyle';
 
 import { ProcessTopBar } from './ProcessAdmin/ProcessTopBar';
 import { useProcessAdminDecision } from './ProcessAdmin/useProcessAdminDecision';
+import { DecisionViewPinOffsetContext } from './decisionViewPinOffset';
 
 interface DecisionViewChromeProps {
   slug: string;
@@ -92,7 +93,9 @@ function ProposalsPageFrame({
       <div className="flex min-h-0 flex-1">
         {hasAppMenu ? <SidebarNav /> : null}
         <div className="min-w-0 flex-1 overflow-x-clip overflow-y-auto">
-          {children}
+          <DecisionViewPinOffsetContext value={0}>
+            {children}
+          </DecisionViewPinOffsetContext>
         </div>
       </div>
     </SidebarProvider>
