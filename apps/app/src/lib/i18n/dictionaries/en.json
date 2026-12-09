@@ -2251,7 +2251,6 @@
       "workThemUpDescription": "What advances gets built into something fuller."
     },
     "processAdmin": {
-      "pageTitle": "Manage {decisionName}",
       "stewardedBy": "Stewarded by <steward>{name}</steward>",
       "aboutHeading": "About the process",
       "addPhaseAction": "Add a phase",

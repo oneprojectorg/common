@@ -5,7 +5,7 @@ import {
 } from '@op/common/testing/data';
 import { ProcessStatus } from '@op/db/schema';
 
-import { expect, test } from '../fixtures/index.js';
+import { expect, requestOldDecisionPage, test } from '../fixtures/index.js';
 
 /**
  * An admin clearing a phase's headline field (select-all, delete) used to
@@ -112,6 +112,7 @@ test('clearing the overview headline in the builder saves as an explicit clear',
   ).toBeHidden();
 
   // The public overview falls back to the process name once the headline is gone.
+  await requestOldDecisionPage(authenticatedPage);
   await authenticatedPage.goto(`/en/decisions/${instance.slug}`, {
     waitUntil: 'domcontentloaded',
   });

@@ -2251,7 +2251,6 @@
       "workThemUpDescription": "ما يتقدّم يُبنى ليصبح أكثر اكتمالاً."
     },
     "processAdmin": {
-      "pageTitle": "إدارة {decisionName}",
       "stewardedBy": "بإشراف <steward>{name}</steward>",
       "aboutHeading": "عن العملية",
       "addPhaseAction": "إضافة مرحلة",

@@ -176,12 +176,15 @@ test.describe('Edit Published Process', () => {
     // Only one is required (the second one — first was toggled off)
     expect(rubric.required ?? []).toHaveLength(1);
 
-    // 14. "Update Process" navigates to the published view — go back to editor
-    const settingsButton = authenticatedPage.getByRole('link', {
-      name: 'Settings',
-    });
-    await expect(settingsButton).toBeVisible({ timeout: 12_000 });
-    await settingsButton.click();
+    // 14. "Update Process" navigates to the process page — go back to editor
+    await expect(authenticatedPage).toHaveURL(
+      new RegExp(`/decisions/${instance.slug}$`),
+      { timeout: 12_000 },
+    );
+    await expect(
+      authenticatedPage.getByRole('heading', { name: instance.name, level: 1 }),
+    ).toBeVisible({ timeout: 12_000 });
+    await authenticatedPage.goto(`/en/decisions/${instance.slug}/edit`);
 
     // 15. Navigate to Review Rubric and verify both criteria survived
     const rubricButton = authenticatedPage

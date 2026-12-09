@@ -11,6 +11,7 @@ import {
   TEST_USER_DEFAULT_PASSWORD,
   authenticateAsUser,
   expect,
+  requestOldDecisionPage,
   test,
 } from '../fixtures/index.js';
 
@@ -101,6 +102,7 @@ test.describe('Decision Role Capabilities', () => {
       password: TEST_USER_DEFAULT_PASSWORD,
     });
 
+    await requestOldDecisionPage(memberPage);
     await memberPage.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'networkidle',
     });
@@ -129,6 +131,7 @@ test.describe('Decision Role Capabilities', () => {
       schema: reviewPhaseSchema,
     });
 
+    await requestOldDecisionPage(authenticatedPage);
     await authenticatedPage.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'networkidle',
     });

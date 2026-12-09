@@ -57,7 +57,7 @@ export function PhaseDeleteSection({
       { phaseId: phaseRowId },
       {
         // Unlike the hook's callbacks, these skip a page the admin has already left.
-        onSuccess: () => router.replace(`/decisions/${slug}/manage`),
+        onSuccess: () => router.replace(`/decisions/${slug}`),
         onSettled: () => setIsOpen(false),
       },
     );

@@ -684,7 +684,7 @@ function LinkPendingReporter({
 }
 
 function getOverviewHref(slug: string) {
-  return `/decisions/${slug}/manage`;
+  return `/decisions/${slug}`;
 }
 
 function PhaseTitle({ children }: { children: ReactNode }) {

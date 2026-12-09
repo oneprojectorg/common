@@ -112,7 +112,7 @@ test.describe('Process admin phase delete', () => {
     await confirm.getByRole('button', { name: 'Delete phase' }).click();
 
     await expect(page.getByText('Phase deleted.')).toBeVisible();
-    await expect(page).toHaveURL(`/en/decisions/${instance.slug}/manage`);
+    await expect(page).toHaveURL(`/en/decisions/${instance.slug}`);
     await expect(
       page.getByRole('heading', { name: 'Process Overview', level: 2 }),
     ).toBeVisible({ timeout: 15_000 });

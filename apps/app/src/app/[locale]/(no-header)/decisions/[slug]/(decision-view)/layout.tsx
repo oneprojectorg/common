@@ -11,7 +11,7 @@ import { DecisionViewChrome } from '@/components/decisions/DecisionViewChrome';
 import { DecisionViewToggle } from '@/components/decisions/DecisionViewToggle';
 import { hasFirstPhaseStarted } from '@/components/decisions/hasFirstPhaseStarted';
 
-import { getHasProcessTopBar } from './getHasProcessTopBar';
+import { getHasProcessPage } from './getHasProcessPage';
 import { loadDecision } from './loadDecision';
 
 /**
@@ -33,15 +33,16 @@ const DecisionViewLayout = async ({
 }) => {
   const { slug } = await params;
 
-  const [{ decisionProfile, instanceId }, hasProcessTopBar] = await Promise.all(
-    [loadDecision(slug), getHasProcessTopBar()],
-  );
+  const [{ decisionProfile, instanceId }, hasProcessPage] = await Promise.all([
+    loadDecision(slug),
+    getHasProcessPage(),
+  ]);
   const instance = decisionProfile.processInstance;
 
-  // The proposals page's top bar reads the process from the query cache, so
-  // a rename in its Settings shows at once.
+  // The process page and the proposals page's top bar read the process from
+  // the query cache, so a rename in its Settings shows at once.
   const { utils, queryClient } = await createServerUtils();
-  if (hasProcessTopBar) {
+  if (hasProcessPage) {
     queryClient.setQueryData(
       utils.decision.getDecisionBySlug.queryOptions({ slug }).queryKey,
       decisionProfile,
@@ -62,7 +63,7 @@ const DecisionViewLayout = async ({
         <DecisionViewChrome
           slug={slug}
           instanceId={instanceId}
-          hasProcessTopBar={hasProcessTopBar}
+          hasProcessPage={hasProcessPage}
           legacyHeader={
             <DecisionHeader
               instanceId={instanceId}

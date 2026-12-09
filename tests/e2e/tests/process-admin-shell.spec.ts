@@ -17,13 +17,13 @@ import {
 // E2E builds force every feature flag on, so `new_process_admin_enabled` is on
 // here; the flag-off path is covered by the loadProcessAdmin unit test.
 test.describe('Process admin shell', () => {
-  test('an admin opens the manage page for their decision', async ({
+  test('an admin opens the process page for their decision', async ({
     authenticatedPage,
     org,
   }) => {
-    const { instance, managePath } = await seedDecision(org);
+    const { instance, processPagePath } = await seedDecision(org);
 
-    await authenticatedPage.goto(managePath, {
+    await authenticatedPage.goto(processPagePath, {
       waitUntil: 'domcontentloaded',
     });
 
@@ -53,12 +53,12 @@ test.describe('Process admin shell', () => {
     ).toHaveCount(0);
   });
 
-  test('a participant who is not an admin opens the manage page but not its phase editor', async ({
+  test('a participant who is not an admin opens the process page but not its phase editor', async ({
     browser,
     org,
     supabaseAdmin,
   }) => {
-    const { instance, managePath, phasePath } = await seedDecision(org);
+    const { instance, processPagePath, phasePath } = await seedDecision(org);
 
     const { user: memberUser } = await createInstanceMember({
       supabaseAdmin,
@@ -74,7 +74,7 @@ test.describe('Process admin shell', () => {
         password: TEST_USER_DEFAULT_PASSWORD,
       });
 
-      await memberPage.goto(managePath, {
+      await memberPage.goto(processPagePath, {
         waitUntil: 'domcontentloaded',
       });
       await expect(
@@ -94,13 +94,13 @@ test.describe('Process admin shell', () => {
   test.describe('signed out', () => {
     test.use({ storageState: { cookies: [], origins: [] } });
 
-    test('a signed-out visitor cannot open the manage page', async ({
+    test('a signed-out visitor cannot open the phase editor', async ({
       page,
       org,
     }) => {
-      const { instance, managePath } = await seedDecision(org);
+      const { instance, phasePath } = await seedDecision(org);
 
-      await page.goto(managePath, { waitUntil: 'domcontentloaded' });
+      await page.goto(phasePath, { waitUntil: 'domcontentloaded' });
 
       await expectForbidden(page, instance.name);
     });
@@ -125,7 +125,7 @@ async function seedDecision(org: CreateOrganizationResult) {
 
   return {
     instance,
-    managePath: `/en/decisions/${instance.slug}/manage`,
+    processPagePath: `/en/decisions/${instance.slug}`,
     phasePath: `/en/decisions/${instance.slug}/phase/${phaseSlug}`,
   };
 }

@@ -1332,7 +1332,7 @@ describe('ProcessAdminOverview', () => {
 
     expect(replace).toHaveBeenCalledTimes(1);
     expect(replace.mock.calls[0]?.[0]).toBe(
-      '/en/decisions/decision-community-fund/manage',
+      '/en/decisions/decision-community-fund',
     );
     expect(utils.invalidate).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledTimes(1);

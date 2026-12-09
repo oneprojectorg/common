@@ -70,7 +70,7 @@ export function ProcessAdminLaunchDialog({
       toast.success(t('launchSucceeded'));
       // Publishing replaces the draft's slug, so the page at the old one is gone.
       setIsLeaving(true);
-      router.replace(`/decisions/${saved.slug}/manage`);
+      router.replace(`/decisions/${saved.slug}`);
     },
   });
   const isBusy = saveInstance.isPending || isLeaving;
