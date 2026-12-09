@@ -1,0 +1,105 @@
+'use client';
+
+import { useTrackPageView } from '@/hooks/useTrackPageView';
+import { useUser } from '@/utils/UserProvider';
+import { userCanInteract } from '@/utils/userCanInteract';
+import { getDecisionCommonProperties } from '@op/analytics/client-utils';
+import { SidebarProvider } from '@op/sense/Sidebar';
+import { useSelectedLayoutSegment } from 'next/navigation';
+import type { ReactNode } from 'react';
+
+import { SidebarNav } from '@/components/SidebarNav';
+import { SIDEBAR_NAV_STYLE } from '@/components/SidebarNav/sidebarNavStyle';
+
+import { ProcessTopBar } from './ProcessAdmin/ProcessTopBar';
+import { useProcessAdminDecision } from './ProcessAdmin/useProcessAdminDecision';
+
+interface DecisionViewChromeProps {
+  slug: string;
+  instanceId: string;
+  /** Whether the proposals page gets the process page's top bar instead of `legacyHeader`. */
+  hasProcessTopBar: boolean;
+  legacyHeader: ReactNode;
+  children: ReactNode;
+}
+
+/**
+ * The header and scrolling content of the overview and proposals pages. The
+ * proposals page moves to the process page's top bar ahead of the overview,
+ * so the bar is picked by the route segment under the shared layout. Either
+ * way the header stays put and the content below it is the scroll container
+ * the proposals filter bar pins inside.
+ */
+export function DecisionViewChrome({
+  slug,
+  instanceId,
+  hasProcessTopBar,
+  legacyHeader,
+  children,
+}: DecisionViewChromeProps) {
+  const segment = useSelectedLayoutSegment();
+
+  if (hasProcessTopBar && segment === 'current') {
+    return (
+      <ProposalsPageFrame slug={slug} instanceId={instanceId}>
+        {children}
+      </ProposalsPageFrame>
+    );
+  }
+
+  return (
+    <div className="grid h-dvh grid-rows-[auto_1fr]">
+      {legacyHeader}
+      <div className="min-w-0 overflow-x-clip overflow-y-auto">{children}</div>
+    </div>
+  );
+}
+
+function ProposalsPageFrame({
+  slug,
+  instanceId,
+  children,
+}: {
+  slug: string;
+  instanceId: string;
+  children: ReactNode;
+}) {
+  const { user } = useUser();
+  const [decisionProfile] = useProcessAdminDecision(slug);
+  const instance = decisionProfile.processInstance;
+  const hasAppMenu = userCanInteract(user);
+
+  useTrackPageView(
+    'process_viewed',
+    getDecisionCommonProperties({ decisionInstanceId: instanceId }),
+    [instanceId],
+  );
+
+  return (
+    <SidebarProvider
+      defaultOpen={false}
+      style={SIDEBAR_NAV_STYLE}
+      className="h-dvh flex-col bg-background [--header-height:--spacing(14)]"
+    >
+      <ProcessTopBar
+        slug={slug}
+        process={{ name: decisionProfile.name, instance }}
+        hasAppMenu={hasAppMenu}
+        backTo={{
+          // Until the process page replaces the overview, only admins can open it.
+          href:
+            instance.access?.admin === true
+              ? `/decisions/${slug}/manage`
+              : `/decisions/${slug}`,
+          label: decisionProfile.name,
+        }}
+      />
+      <div className="flex min-h-0 flex-1">
+        {hasAppMenu ? <SidebarNav /> : null}
+        <div className="min-w-0 flex-1 overflow-x-clip overflow-y-auto">
+          {children}
+        </div>
+      </div>
+    </SidebarProvider>
+  );
+}
