@@ -20,6 +20,9 @@ test.describe('Proposal template — multi-select category', () => {
     await page.getByRole('button', { name: 'Create' }).click();
     await page.getByTestId('create-decision-process').click();
     await page.waitForURL(/\/decisions\/(?!new$)[^/]+$/, { timeout: 12_000 });
+    await expect(
+      page.getByRole('heading', { level: 1, name: /^New / }),
+    ).toBeVisible({ timeout: 36_000 });
     await page.goto(`${page.url()}/edit`);
     await expect(
       page.getByRole('heading', { name: 'Process Settings' }),
