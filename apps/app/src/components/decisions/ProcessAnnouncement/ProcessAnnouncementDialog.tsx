@@ -455,15 +455,16 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
   const t = useTranslations('decisions.processAnnouncement');
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center sm:px-10 [@media(width>=40rem)_and_(height<36rem)]:py-4">
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center sm:px-10 [@media(width>=40rem)_and_(height<36rem)]:pt-12 [@media(width>=40rem)_and_(height<36rem)]:pb-2">
       <SlideText as="title" className="text-display text-balance">
         {t('outroHeading')}
       </SlideText>
       <SlideText as="description" className="max-w-md text-base text-balance">
         {t('outroDescription')}
       </SlideText>
-      {/* Side by side on a phone on its side, to fit its height. */}
-      <div className="mt-4 flex w-full max-w-xs flex-col gap-2.5 [@media(width>=40rem)_and_(height<36rem)]:max-w-md [@media(width>=40rem)_and_(height<36rem)]:flex-row">
+      {/* Side by side on a phone on its side, to fit its height, with Try it
+          out at the end as the step forward. It stays first in focus order. */}
+      <div className="mt-4 flex w-full max-w-xs flex-col gap-2.5 [@media(width>=40rem)_and_(height<36rem)]:max-w-md [@media(width>=40rem)_and_(height<36rem)]:flex-row-reverse">
         <Button
           className="[@media(width>=40rem)_and_(height<36rem)]:flex-1"
           onClick={onTryItOut}
