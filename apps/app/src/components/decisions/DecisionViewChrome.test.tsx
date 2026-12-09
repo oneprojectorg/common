@@ -32,7 +32,12 @@ vi.mock('@/utils/UserProvider', () => ({
   useUser: () => ({ user: state.user }),
 }));
 vi.mock('./ProcessAdmin/useProcessAdminDecision', () => ({
-  useProcessAdminDecision: () => [state.decisionProfile],
+  useProcessAdminDecision: () => {
+    if (state.decisionProfile instanceof Error) {
+      throw state.decisionProfile;
+    }
+    return [state.decisionProfile];
+  },
 }));
 vi.mock('posthog-js/react', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -115,6 +120,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
 });
 
 describe('DecisionViewChrome', () => {
@@ -224,5 +230,14 @@ describe('DecisionViewChrome', () => {
 
     renderChrome();
     expect(screen.getByText('Pinned at 0px')).toBeTruthy();
+  });
+
+  it('falls back to the old header when the process cannot be read', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    state.decisionProfile = new Error('getDecisionBySlug failed');
+    renderChrome();
+
+    expect(screen.getByTestId('legacy-header')).toBeTruthy();
+    expect(screen.getByText('Proposals')).toBeTruthy();
   });
 });

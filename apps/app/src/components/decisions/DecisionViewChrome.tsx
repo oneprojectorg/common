@@ -6,8 +6,9 @@ import { userCanInteract } from '@/utils/userCanInteract';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { SidebarProvider } from '@op/sense/Sidebar';
 import { useSelectedLayoutSegment } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 
+import ErrorBoundary from '@/components/ErrorBoundary';
 import { SidebarNav } from '@/components/SidebarNav';
 import { SIDEBAR_NAV_STYLE } from '@/components/SidebarNav/sidebarNavStyle';
 
@@ -47,16 +48,24 @@ export function DecisionViewChrome({
     [instanceId],
   );
 
-  if (hasProcessTopBar && segment === 'current') {
-    return <ProposalsPageFrame slug={slug}>{children}</ProposalsPageFrame>;
-  }
-
-  return (
+  const legacyFrame = (
     <div className="grid h-dvh grid-rows-[auto_1fr]">
       {legacyHeader}
       <div className="min-w-0 overflow-x-clip overflow-y-auto">{children}</div>
     </div>
   );
+
+  if (hasProcessTopBar && segment === 'current') {
+    return (
+      <ErrorBoundary fallback={legacyFrame}>
+        <Suspense fallback={legacyFrame}>
+          <ProposalsPageFrame slug={slug}>{children}</ProposalsPageFrame>
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
+  return legacyFrame;
 }
 
 function ProposalsPageFrame({
