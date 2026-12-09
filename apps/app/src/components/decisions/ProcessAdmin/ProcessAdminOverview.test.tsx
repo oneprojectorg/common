@@ -2366,7 +2366,6 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.type(aboutField(), 'First');
     await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.type(aboutField(), ' and more');
     await user.keyboard('{Escape}');
     await succeedSave(profile({ body: paragraphDoc('First') }));
 
@@ -2450,7 +2449,40 @@ describe('ProcessAdminOverview', () => {
     );
   });
 
-  it('discards an About edit on Escape from Done and returns focus to Edit', async () => {
+  it('closes an unchanged About edit on Escape without asking', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    screen.getByRole('button', { name: 'Done' }).focus();
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Edit' }),
+    );
+  });
+
+  it('asks before Escape abandons a dirty About edit', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Half a sentence');
+    await user.keyboard('{Escape}');
+
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
+    ).toBeTruthy();
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+  });
+
+  it('discards a dirty About edit from the Escape prompt and returns focus to Edit', async () => {
     seed({});
     renderOverview();
     const user = userEvent.setup();
@@ -2459,6 +2491,8 @@ describe('ProcessAdminOverview', () => {
     await user.type(aboutField(), 'Throwaway');
     screen.getByRole('button', { name: 'Done' }).focus();
     await user.keyboard('{Escape}');
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Discard' }));
 
     expect(updateInstance.mutate).not.toHaveBeenCalled();
     expect(

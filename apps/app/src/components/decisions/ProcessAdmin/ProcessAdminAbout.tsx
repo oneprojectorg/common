@@ -187,8 +187,22 @@ export function LiveAbout({
     );
   };
 
-  // Escape discards. Focus leaving the box does not: the editor holds a
-  // toolbar, and taking one of its buttons is not leaving.
+  // Text already on its way to the server is not dirty, so leaving does not ask again.
+  const leave = (event: Event) => {
+    const dirtyDraft = getDirtyDraft();
+    if (dirtyDraft === null) {
+      close();
+      return;
+    }
+    if (dirtyDraft === sending.current) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    setIsConfirming(true);
+  };
+
+  // Focus leaving the box is not leaving the edit: the editor holds a toolbar.
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -197,7 +211,7 @@ export function LiveAbout({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        close();
+        leave(event);
       }
     };
     node?.addEventListener('keydown', onKeyDown);
@@ -213,7 +227,6 @@ export function LiveAbout({
     }
   }, [isOpen, isSaving]);
 
-  // Text already on its way to the server is not dirty, so leaving does not ask again.
   useEffect(() => {
     if (!isOpen || isConfirming) {
       return;
@@ -228,17 +241,7 @@ export function LiveAbout({
       ) {
         return;
       }
-      const dirtyDraft = getDirtyDraft();
-      if (dirtyDraft === null) {
-        close();
-        return;
-      }
-      if (dirtyDraft === sending.current) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      setIsConfirming(true);
+      leave(event);
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
