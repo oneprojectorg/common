@@ -4,12 +4,15 @@ import { paginationInput, total } from '../../../utils/pagination';
 import { profileMinimalSchema } from '../../profile/schemas/profileMinimal';
 import { MAX_PHASES_PER_DECISION } from '../utils/phaseOrder';
 
-/** `joined` once the person is a member of the decision; `invited` until then. */
+/**
+ * `added`: on the invite list, with no invite to the decision yet. `invited`:
+ * the invite is pending. `joined`: a member of the decision.
+ */
 export const phaseInviteeSchema = z.object({
   email: z.string(),
   name: z.string().nullable(),
   profile: profileMinimalSchema.nullable(),
-  status: z.enum(['invited', 'joined']),
+  status: z.enum(['added', 'invited', 'joined']),
   /** `participant`: takes part through what they hold on the decision, invited or not. */
   source: z.enum(['invited', 'participant']),
   /** When the status was reached. */
@@ -39,6 +42,7 @@ export const phaseInviteeCountsSchema = z.object({
   phaseId: z.uuid(),
   /** Everyone `listPhaseInvitees` lists with no status. */
   total,
+  added: total,
   invited: total,
   joined: total,
   /** Everyone on the invite list, also those listed as participants. */
@@ -47,7 +51,10 @@ export const phaseInviteeCountsSchema = z.object({
 
 export type PhaseInviteeCounts = z.infer<typeof phaseInviteeCountsSchema>;
 
-/** How many people one admin may add to phases in a minute: each add can send an invite email. */
+/** How many people `sendPhaseInvites` invited to the decision. */
+export const sentPhaseInvitesSchema = z.object({ invitedCount: total });
+
+/** How many people one admin may add to phases in a minute. */
 export const PHASE_INVITEE_ADDS_PER_MINUTE = 30;
 
 export const addPhaseInviteeInputSchema = phaseInviteesInputSchema.extend({

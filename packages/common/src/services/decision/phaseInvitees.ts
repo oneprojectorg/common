@@ -21,6 +21,7 @@ import {
   users,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
+import type { SQLWrapper } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { excludeGlobalUsers } from '../../utils';
@@ -311,9 +312,26 @@ export const insertPendingPhaseInvites = async ({
 const decisionMembers = alias(profileUsers, 'decision_members');
 
 /**
- * Whether a member of a phase has joined the decision, and when they reached
- * that status. For a query whose FROM holds `profileUsers` (the phase
- * membership) and `users`.
+ * The email of an invite row, qualified: Drizzle leaves a column of a
+ * one-table query bare, which a subquery over the same table would capture.
+ */
+export const inviteEmail = sql`${profileInvites}."email"`;
+
+/** Whether an invite to the decision waits for the email. */
+export const hasPendingDecisionInvite = (
+  decisionProfileId: string,
+  email: SQLWrapper,
+) => sql<boolean>`EXISTS (
+  SELECT 1
+  FROM ${profileInvites} AS decision_invites
+  WHERE decision_invites.profile_id = ${decisionProfileId}
+    AND decision_invites.accepted_on IS NULL
+    AND decision_invites.email = ${email}
+)`;
+
+/**
+ * The status of a member of a phase, and when they reached it. For a query
+ * whose FROM holds `profileUsers` (the phase membership) and `users`.
  */
 export const selectPhaseMemberStatus = (decisionProfileId: string) => {
   const decisionMembership = sql`
@@ -330,7 +348,11 @@ export const selectPhaseMemberStatus = (decisionProfileId: string) => {
   )`;
 
   return {
-    isJoined: sql<boolean>`EXISTS (SELECT 1 ${decisionMembership})`,
+    status: sql<PhaseInvitee['status']>`CASE
+      WHEN EXISTS (SELECT 1 ${decisionMembership}) THEN 'joined'
+      WHEN ${hasPendingDecisionInvite(decisionProfileId, sql`lower(${users.email})`)} THEN 'invited'
+      ELSE 'added'
+    END`,
     // With no pending decision invite, the day they were added to the phase.
     reachedAt: sql`coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt})`,
   };
@@ -349,7 +371,7 @@ export const readPhaseInvitee = async ({
   decisionProfileId: string;
   email: string;
 }): Promise<PhaseInvitee | undefined> => {
-  const { isJoined, reachedAt } = selectPhaseMemberStatus(decisionProfileId);
+  const { status, reachedAt } = selectPhaseMemberStatus(decisionProfileId);
   const normalizedEmail = email.toLowerCase();
 
   const [[member], [pending]] = await Promise.all([
@@ -360,7 +382,7 @@ export const readPhaseInvitee = async ({
         // Not null: the WHERE keeps only accounts with an email.
         email: sql<string>`${users.email}`,
         name: users.name,
-        isJoined,
+        status,
         at: sql<string>`${reachedAt}`,
         ...inviteeProfileColumns,
       })
@@ -384,6 +406,7 @@ export const readPhaseInvitee = async ({
     db
       .select({
         email: profileInvites.email,
+        isInvited: hasPendingDecisionInvite(decisionProfileId, inviteEmail),
         at: sql<string>`${profileInvites.createdAt}`,
       })
       .from(profileInvites)
@@ -405,7 +428,7 @@ export const readPhaseInvitee = async ({
         ...member.profile,
         avatarImage: member.avatarImage,
       },
-      status: member.isJoined ? 'joined' : 'invited',
+      status: member.status,
       source: 'invited',
       at: toIsoString(member.at),
     };
@@ -416,7 +439,7 @@ export const readPhaseInvitee = async ({
       email: pending.email,
       name: null,
       profile: null,
-      status: 'invited',
+      status: pending.isInvited ? 'invited' : 'added',
       source: 'invited',
       at: toIsoString(pending.at),
     }

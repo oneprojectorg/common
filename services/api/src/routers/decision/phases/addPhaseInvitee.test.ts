@@ -120,12 +120,14 @@ describe.concurrent('addPhaseInvitee', () => {
       email: newcomer.email,
     });
 
+    // A live decision invites the person on sendPhaseInvites.
     expect(invitee).toMatchObject({
       email: newcomer.email.toLowerCase(),
       name: null,
-      status: 'invited',
+      status: 'added',
     });
     expect(await listInvited(phase.id)).toEqual([invitee]);
+    await adminCaller.decision.sendPhaseInvites({ phaseId: phase.id });
 
     const { authUserId } = await newcomer.signUp();
     const caller = await createAuthenticatedCaller(newcomer.email);
@@ -235,6 +237,7 @@ describe.concurrent('addPhaseInvitee', () => {
       phaseId: phase.id,
       email: newcomer.email,
     });
+    await adminCaller.decision.sendPhaseInvites({ phaseId: phase.id });
     await newcomer.signUp();
     const caller = await createAuthenticatedCaller(newcomer.email);
 

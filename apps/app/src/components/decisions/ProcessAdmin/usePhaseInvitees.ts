@@ -60,6 +60,46 @@ export function usePhaseInviteOnly({
   };
 }
 
+/** The invites of a live phase that wait for the phase's save, and the write that sends them. */
+export function usePhaseInviteSend({
+  phaseId,
+  enabled,
+}: {
+  /** The phase's row id. */
+  phaseId: string | null;
+  enabled: boolean;
+}) {
+  const t = useTranslations('decisions.processAdmin');
+  // Not a suspense query: the page does not wait for the count. The tab's count reads the same key.
+  const { data } = trpc.decision.getPhaseInviteeCounts.useQuery(
+    { phaseIds: phaseId ? [phaseId] : [] },
+    { enabled: enabled && phaseId !== null },
+  );
+  // The channels of the write read the list and the counts again.
+  const send = trpc.decision.sendPhaseInvites.useMutation({
+    onSuccess: ({ invitedCount }) => {
+      if (invitedCount > 0) {
+        toast.success(t('invitesSentStatus', { count: invitedCount }));
+      }
+    },
+    onError: (error) => {
+      logger.error('Phase invite send failed', { error });
+      toast.error(t('invitesSendError'));
+    },
+  });
+
+  return {
+    /** The people added to the list whose invite has not been sent. */
+    unsentCount: enabled ? (data?.items[0]?.added ?? 0) : 0,
+    send: () => {
+      if (phaseId && !send.isPending) {
+        send.mutate({ phaseId });
+      }
+    },
+    isSending: send.isPending,
+  };
+}
+
 /** Suspends on the first page and the counts. `phaseId` is the phase's row id. */
 export function usePhaseInvitees(phaseId: string, status?: InviteeStatus) {
   const t = useTranslations('decisions.processAdmin');
@@ -212,7 +252,14 @@ export function usePhaseInviteeCount(phaseId: string): PhaseInviteeCounts {
   const [counts] = usePhaseInviteeCounts([phaseId]);
 
   return (
-    counts ?? { phaseId, total: 0, invited: 0, joined: 0, inviteeCount: 0 }
+    counts ?? {
+      phaseId,
+      total: 0,
+      added: 0,
+      invited: 0,
+      joined: 0,
+      inviteeCount: 0,
+    }
   );
 }
 

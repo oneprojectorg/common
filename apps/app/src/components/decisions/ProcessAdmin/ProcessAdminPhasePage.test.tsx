@@ -88,7 +88,14 @@ interface InviteeRef {
   email: string;
 }
 
-type WriteName = 'inviteOnly' | 'add' | 'resend' | 'remove' | 'copy' | 'delete';
+type WriteName =
+  | 'inviteOnly'
+  | 'add'
+  | 'resend'
+  | 'remove'
+  | 'copy'
+  | 'send'
+  | 'delete';
 
 const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
   vi.hoisted(() => {
@@ -284,6 +291,7 @@ vi.mock('@op/api/client', async () => {
     return {
       phaseId,
       total: items.length,
+      added: count('added'),
       invited: count('invited'),
       joined: count('joined'),
       inviteeCount: items.filter((item) => item.source === 'invited').length,
@@ -553,6 +561,19 @@ vi.mock('@op/api/client', async () => {
           },
         },
         getPhaseInviteeCounts: {
+          // The save button's read: it does not suspend and is not counted as a read of the tab.
+          useQuery: (
+            { phaseIds }: { phaseIds: string[] },
+            options: { enabled: boolean },
+          ) => {
+            useServerData();
+            return {
+              data:
+                options.enabled && !query.listError
+                  ? { items: phaseIds.map(readCounts) }
+                  : undefined,
+            };
+          },
           useSuspenseQuery: ({ phaseIds }: { phaseIds: string[] }) => {
             useServerData();
             query.countReads.push(...phaseIds);
@@ -578,7 +599,8 @@ vi.mock('@op/api/client', async () => {
                     email,
                     name: query.accounts[email] ?? null,
                     profile: null,
-                    status: 'invited',
+                    // A draft sends at the launch; a live process when the phase is saved.
+                    status: query.status === 'draft' ? 'invited' : 'added',
                     source: 'invited',
                     at: new Date().toISOString(),
                   };
@@ -612,6 +634,44 @@ vi.mock('@op/api/client', async () => {
             onSuccess: () => void;
             onError: (error: Error) => void;
           }) => useRowWrite('remove', hook),
+        },
+        sendPhaseInvites: {
+          useMutation: (hook: {
+            onSuccess: (sent: { invitedCount: number }) => void;
+            onError: (error: Error) => void;
+          }) => {
+            const [isPending, setPending] = useState(false);
+            const latest = useRef(hook);
+            latest.current = hook;
+
+            return {
+              isPending,
+              mutate: (input: { phaseId: string }) => {
+                setPending(true);
+                server.receive('send', input, () => {
+                  setPending(false);
+                  const error = server.fail('send');
+                  if (error) {
+                    latest.current.onError(error);
+                    return;
+                  }
+                  const current = query.invitees[input.phaseId] ?? [];
+                  query.invitees[input.phaseId] = current.map((person) =>
+                    person.status === 'added'
+                      ? { ...person, status: 'invited' }
+                      : person,
+                  );
+                  // The page writes nothing here: the list's channel reads it again.
+                  server.changed();
+                  latest.current.onSuccess({
+                    invitedCount: current.filter(
+                      (person) => person.status === 'added',
+                    ).length,
+                  });
+                });
+              },
+            };
+          },
         },
         copyPhaseInvitees: {
           useMutation: (hook: { onError: (error: Error) => void }) => {
@@ -4195,7 +4255,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getByText('No voters yet')).toBeTruthy();
   });
 
-  it('invites a person found by name on a live phase', async () => {
+  it('adds a person found by name on a live phase and sends no invite yet', async () => {
     query.searchResults = [
       {
         results: [
@@ -4227,7 +4287,154 @@ describe('ProcessAdminPhasePage people tab', () => {
       email: 'ada@example.org',
     });
     expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
-    expect(row(0).getByText('Invited')).toBeTruthy();
+    expect(row(0).getByText('Added')).toBeTruthy();
+    expect(query.writes.map((write) => write.name)).toEqual(['add']);
+    expect(toast.success).toHaveBeenCalledWith('Added 1 person');
+  });
+
+  it('says on a live phase that an invite goes out when the phase is updated', async () => {
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    expect(
+      screen.getByText(
+        'Type or paste email addresses — each person is invited when you update the phase.',
+      ),
+    ).toBeTruthy();
+    await userEvent.type(personPicker(), 'new@example.org');
+
+    expect(
+      await screen.findByRole('option', {
+        name: /^Invite .new@example\.org. Emailed when you update$/,
+      }),
+    ).toBeTruthy();
+  });
+
+  describe('with an invite that waits for the save', () => {
+    const updateButton = () => screen.getByRole('button', { name: 'Update' });
+    const isDisabled = () => updateButton().matches('[aria-disabled="true"]');
+    const sends = () => query.writes.filter((write) => write.name === 'send');
+
+    beforeEach(() => {
+      query.invitees['row-review'] = [
+        invitee('ada@example.org', 'joined', 'Ada Lovelace'),
+        invitee('alan@example.org', 'added'),
+      ];
+      query.status = 'published';
+      query.currentStateId = 'review';
+      query.phases = [inviteOnlyReview, vote];
+    });
+
+    it('lists the person as added, with no resend, and says when the invite goes out', async () => {
+      renderPage('a1b2c3d4');
+      openPeople('Reviewers');
+
+      expect(row(1).getByText('Added')).toBeTruthy();
+      expect(
+        screen.getByText('Invites will send when you update'),
+      ).toBeTruthy();
+      expect(
+        screen.getByText('1 person is added but not invited yet.'),
+      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Added 1' })).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Actions for alan@example.org' }),
+      );
+      expect(
+        screen.queryByRole('menuitem', { name: 'Resend invite' }),
+      ).toBeNull();
+      expect(screen.getByRole('menuitem', { name: 'Remove' })).toBeTruthy();
+    });
+
+    it('sends the invite when the phase is updated with nothing else to save', async () => {
+      renderPage('a1b2c3d4');
+      openPeople('Reviewers');
+      fireEvent.click(screen.getByRole('button', { name: 'Added 1' }));
+
+      expect(isDisabled()).toBe(false);
+      expect(screen.getByText('1 invite not sent yet')).toBeTruthy();
+      const update = updateButton();
+      fireEvent.click(update);
+
+      expect(query.saves).toEqual([]);
+      expect(sends()).toEqual([
+        { name: 'send', input: { phaseId: 'row-review' } },
+      ]);
+      // A second click while the first is in flight sends nothing more.
+      fireEvent.click(update);
+      expect(sends()).toHaveLength(1);
+
+      await settleWrites();
+
+      expect(toast.success).toHaveBeenCalledWith('Sent 1 invite');
+      expect(row(1).getByText('Invited')).toBeTruthy();
+      expect(isDisabled()).toBe(true);
+      expect(
+        screen.queryByText('Invites will send when you update'),
+      ).toBeNull();
+      // The filter of the people who waited has nobody left, so the list shows everyone.
+      expect(screen.queryByRole('button', { name: /^Added/ })).toBeNull();
+      expect(
+        screen
+          .getByRole('button', { name: 'All 2' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+    });
+
+    it('saves the phase first and sends the invite once the save has landed', async () => {
+      renderPage('a1b2c3d4');
+      rename('Review', 'Panel review');
+
+      fireEvent.click(updateButton());
+
+      expect(query.saves).toHaveLength(1);
+      expect(sends()).toEqual([]);
+
+      await act(async () => query.saves[0]?.onSuccess());
+
+      expect(sends()).toHaveLength(1);
+    });
+
+    it('sends no invite when the save of the phase fails', async () => {
+      renderPage('a1b2c3d4');
+      rename('Review', 'Panel review');
+
+      fireEvent.click(updateButton());
+      await act(async () => query.saves[0]?.onFailure());
+
+      expect(sends()).toEqual([]);
+      expect(isDisabled()).toBe(false);
+    });
+
+    it('says the invites were not sent and keeps the update on offer', async () => {
+      query.failing = ['send'];
+      renderPage('a1b2c3d4');
+
+      fireEvent.click(updateButton());
+      await settleWrites();
+
+      expect(toast.error).toHaveBeenCalledWith(
+        'The invites were not sent. Try again.',
+      );
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(isDisabled()).toBe(false);
+    });
+
+    it('offers no update for the people added to a draft', () => {
+      query.status = 'draft';
+      query.currentStateId = null;
+      renderPage('a1b2c3d4');
+
+      expect(
+        screen
+          .getByRole('button', { name: 'Save' })
+          .matches('[aria-disabled="true"]'),
+      ).toBe(true);
+    });
   });
 
   it('offers to resend only to someone invited who has not joined', async () => {

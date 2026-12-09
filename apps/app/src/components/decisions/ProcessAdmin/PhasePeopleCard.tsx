@@ -217,6 +217,10 @@ function PhaseInviteeListSuspense({
     pagination.fetchNextPage,
     { ...pagination, enabled: !pagination.isError },
   );
+  // A save sends every waiting invite, and the pill of this filter goes with them.
+  if (filter === 'added' && counts.added === 0) {
+    setFilter('all');
+  }
   const [dialog, setDialog] = useState<'invite' | 'copy' | null>(null);
   // The rows and the counts are read apart, so one can be ahead of the other for a moment.
   const isEmpty = counts.total === 0 && people.length === 0;
@@ -243,13 +247,24 @@ function PhaseInviteeListSuspense({
           </AlertDescription>
         </Alert>
       ) : null}
+      {!isDraft && counts.added > 0 ? (
+        <Alert variant="info" role="note" className="max-w-2xl">
+          <LuInfo aria-hidden />
+          <AlertTitle>{t('phaseInvitesSendOnUpdateTitle')}</AlertTitle>
+          <AlertDescription>
+            {t('phaseInvitesSendOnUpdateDescription', { count: counts.added })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {isDraft || isEmpty ? null : (
         <div
           role="group"
           aria-label={t('inviteeFilterLabel')}
           className="flex flex-wrap items-center gap-2"
         >
-          {INVITEE_FILTERS.map((value) => {
+          {INVITEE_FILTERS.filter(
+            (value) => value !== 'added' || counts.added > 0,
+          ).map((value) => {
             const isPressed = filter === value;
             return (
               <Button
@@ -441,6 +456,7 @@ type InviteeFilter = (typeof INVITEE_FILTERS)[number];
 const INVITEE_FILTERS = ['all', ...INVITEE_STATUSES] as const;
 
 const STATUS_BADGE_VARIANT = {
+  added: 'inactive',
   invited: 'inactive',
   joined: 'in-progress',
 } as const satisfies Record<PhaseInvitee['status'], string>;
@@ -463,6 +479,7 @@ function InviteeRow({
   const menuRef = useRef<HTMLDivElement>(null);
   const name = invitee.name || invitee.email;
   const status = {
+    added: t('inviteeStatus.added'),
     invited: t(isDraft ? 'inviteeStatus.added' : 'inviteeStatus.invited'),
     joined: t('inviteeStatus.joined'),
   }[invitee.status];

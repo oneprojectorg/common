@@ -85,6 +85,11 @@ const ENDPOINTS: {
       }),
   },
   {
+    endpoint: 'sendPhaseInvites',
+    call: (caller, { phase }) =>
+      caller.decision.sendPhaseInvites({ phaseId: phase.id }),
+  },
+  {
     endpoint: 'copyPhaseInvitees',
     call: (caller, { phase, sourcePhase }) =>
       caller.decision.copyPhaseInvitees({
@@ -240,9 +245,15 @@ async function setupGuardedPhase(
       other.createAccount(),
     ],
   );
-  for (const email of [invitee.email, joined.email, createNewcomer().email]) {
+  for (const email of [invitee.email, joined.email]) {
     await adminCaller.decision.addPhaseInvitee({ phaseId: phase.id, email });
   }
+  await adminCaller.decision.sendPhaseInvites({ phaseId: phase.id });
+  // Added after the send, so sendPhaseInvites has an invite left to create.
+  await adminCaller.decision.addPhaseInvitee({
+    phaseId: phase.id,
+    email: createNewcomer().email,
+  });
   await adminCaller.decision.addPhaseInvitee({
     phaseId: sourcePhase.id,
     email: sourceOnly.email,
