@@ -1,7 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 
-import { expect, test, waitForAutoSave } from '../fixtures/index.js';
+import {
+  expect,
+  requestOldDecisionPage,
+  test,
+  waitForAutoSave,
+} from '../fixtures/index.js';
 
 // Use a wider viewport so the participant preview panel (xl:block >= 1280px) is visible.
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -18,6 +23,7 @@ test.describe('Create Process Instance', () => {
     await authenticatedPage.goto('/en/');
 
     await authenticatedPage.getByRole('button', { name: 'Create' }).click();
+    await requestOldDecisionPage(authenticatedPage);
     await authenticatedPage.getByTestId('create-decision-process').click();
 
     await authenticatedPage.waitForURL(/\/decisions\/[^/]+\/edit/, {

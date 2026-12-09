@@ -3,7 +3,7 @@ import {
   getSeededTemplate,
 } from '@op/common/testing/data';
 
-import { expect, test } from '../fixtures/index.js';
+import { expect, requestOldDecisionPage, test } from '../fixtures/index.js';
 
 test.describe('Role Permission Optimistic Updates', () => {
   test('rapid checkbox clicks on different permissions are all preserved', async ({
@@ -21,6 +21,7 @@ test.describe('Role Permission Optimistic Updates', () => {
     });
 
     // Navigate to Process Builder → Roles & permissions section
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}/edit?section=roles`, {
       waitUntil: 'domcontentloaded',
     });
@@ -89,6 +90,7 @@ test.describe('Role Permission Optimistic Updates', () => {
       grantAdminAccess: true,
     });
 
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}/edit?section=roles`, {
       waitUntil: 'domcontentloaded',
     });

@@ -373,6 +373,7 @@ async function seedDynamicRoutes(
       displayUrl: '/en/decisions/{slug}/edit',
       label: 'Decision editor',
       auth: 'authenticated',
+      oldDecisionPage: true,
     },
     {
       url: `/en/decisions/${instance.slug}/proposal/${proposal.profileId}`,

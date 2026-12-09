@@ -4,7 +4,12 @@ import {
   getSeededTemplate,
 } from '@op/common/testing/data';
 
-import { expect, test } from '../fixtures/index.js';
+import {
+  expect,
+  requestNewDecisionPage,
+  requestOldDecisionPage,
+  test,
+} from '../fixtures/index.js';
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -26,6 +31,7 @@ test.describe('Edit Published Process', () => {
     });
 
     // 2. Navigate to the process builder editor
+    await requestOldDecisionPage(authenticatedPage);
     await authenticatedPage.goto(`/en/decisions/${instance.slug}/edit`);
 
     const sidebarNav = authenticatedPage.getByRole('navigation', {
@@ -146,6 +152,7 @@ test.describe('Edit Published Process', () => {
         resp.url().includes('decision.updateDecisionInstance') && resp.ok(),
       { timeout: 12_000 },
     );
+    await requestNewDecisionPage(authenticatedPage);
     await updateButton.click();
     await saveResponse;
 
@@ -184,6 +191,7 @@ test.describe('Edit Published Process', () => {
     await expect(
       authenticatedPage.getByRole('heading', { name: instance.name, level: 1 }),
     ).toBeVisible({ timeout: 12_000 });
+    await requestOldDecisionPage(authenticatedPage);
     await authenticatedPage.goto(`/en/decisions/${instance.slug}/edit`);
 
     // 15. Navigate to Review Rubric and verify both criteria survived
@@ -222,6 +230,7 @@ test.describe('Edit Published Process', () => {
     });
 
     // 2. Navigate to the process builder editor
+    await requestOldDecisionPage(authenticatedPage);
     await authenticatedPage.goto(`/en/decisions/${instance.slug}/edit`);
 
     const sidebarNav = authenticatedPage.getByRole('navigation', {
