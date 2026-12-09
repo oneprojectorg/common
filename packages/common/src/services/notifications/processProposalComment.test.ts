@@ -56,7 +56,7 @@ const seedProposalComment = async (
 
   const payload = Events.proposalCommentPosted.schema.parse(outboxRow.payload);
 
-  return { setup, proposal, post, outboxRow, payload };
+  return { testData, setup, proposal, post, outboxRow, payload };
 };
 
 describe('recordProposalCommentActivity', () => {
@@ -197,5 +197,39 @@ describe('notification deliveries', () => {
       .where(eq(notificationDeliveries.notificationId, before[0]!.id));
     expect(deliveries).toHaveLength(1);
     expect(deliveries[0]!.status).toBe('sent');
+  });
+
+  it('lists undelivered notifications in id order, so a retry rebuilds the same batch', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const { testData, setup, outboxRow, payload } = await seedProposalComment(
+      task,
+      onFinished,
+    );
+    const members = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        testData.createMemberUser({ organization: setup.organization }),
+      ),
+    );
+    const recorded = await recordProposalCommentActivity({
+      idempotencyKey: outboxRow.id,
+      ...payload,
+    });
+    const activityId = recorded!.activity.id;
+    await fanOutNotifications({
+      activityId,
+      authUserIds: [setup.user.id, ...members.map((m) => m.authUserId)],
+      category: 'proposalsAndComments',
+    });
+
+    const undelivered = await listUndeliveredNotifications({
+      activityId,
+      channel: 'email',
+    });
+    const ids = undelivered.map(({ id }) => id);
+
+    expect(ids).toHaveLength(5);
+    expect(ids).toEqual(ids.toSorted());
   });
 });
