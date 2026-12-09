@@ -653,14 +653,11 @@
     "alignCenterAction": "Centrar",
     "alignRightAction": "Alinear a la derecha",
     "collapsibleAction": "Plegable",
-    "linkUrlPrompt": "Dirección del enlace",
-    "embedUrlPrompt": "Introduce la URL que quieres insertar:",
     "addLinkAction": "Agregar enlace",
     "embedLinkPreviewAction": "Insertar vista previa de enlace",
     "addImageAction": "Agregar imagen",
     "headingLevelAction": "Título {level}",
     "toolbarLabel": "Barra de formato",
-    "redoAction": "Rehacer",
     "headingsGroupLabel": "Títulos",
     "textFormattingGroupLabel": "Formato de texto",
     "listsGroupLabel": "Listas",
@@ -675,7 +672,10 @@
     "presenceLabel": "Personas editando ahora",
     "reconnectError": "No se pudo volver a conectar con este documento. Recarga la página para intentarlo de nuevo.",
     "undoAction": "Deshacer",
-    "inlineCodeLabel": "Código"
+    "inlineCodeLabel": "Código",
+    "blocksMenuLabel": "Bloques y alineación",
+    "blocksGroupLabel": "Bloques",
+    "codeBlockAction": "Bloque de código"
   },
   "resources": {
     "addedToast": "Recurso agregado",

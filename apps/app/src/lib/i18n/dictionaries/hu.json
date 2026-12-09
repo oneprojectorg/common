@@ -653,14 +653,11 @@
     "alignCenterAction": "Középre igazítás",
     "alignRightAction": "Jobbra igazítás",
     "collapsibleAction": "Összecsukható",
-    "linkUrlPrompt": "Hivatkozás címe",
-    "embedUrlPrompt": "Add meg a beágyazandó URL-t:",
     "addLinkAction": "Hivatkozás beszúrása",
     "embedLinkPreviewAction": "Hivatkozás-előnézet beágyazása",
     "addImageAction": "Kép beszúrása",
     "headingLevelAction": "{level}. szintű címsor",
     "toolbarLabel": "Formázási eszköztár",
-    "redoAction": "Újra",
     "headingsGroupLabel": "Címsorok",
     "textFormattingGroupLabel": "Szövegformázás",
     "listsGroupLabel": "Listák",
@@ -675,7 +672,10 @@
     "presenceLabel": "Jelenleg szerkesztők",
     "reconnectError": "Nem sikerült újracsatlakozni ehhez a dokumentumhoz. Töltse újra az oldalt a próbálkozáshoz.",
     "undoAction": "Visszavonás",
-    "inlineCodeLabel": "Kód"
+    "inlineCodeLabel": "Kód",
+    "blocksMenuLabel": "Blokkok és igazítás",
+    "blocksGroupLabel": "Blokkok",
+    "codeBlockAction": "Kódblokk"
   },
   "resources": {
     "addedToast": "Forrás hozzáadva",

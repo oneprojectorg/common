@@ -653,14 +653,11 @@
     "alignCenterAction": "U toosi Dhexda",
     "alignRightAction": "U toosi Midig",
     "collapsibleAction": "La laalaabi karo",
-    "linkUrlPrompt": "Cinwaanka xiriirka",
-    "embedUrlPrompt": "Geli URL-ka aad rabto inaad gelisid:",
     "addLinkAction": "Ku dar Xiriiriye",
     "embedLinkPreviewAction": "Ku dhex geli Muuqaal Xiriiriye",
     "addImageAction": "Ku dar Sawir",
     "headingLevelAction": "Cinwaan {level}",
     "toolbarLabel": "Qalabka qaabaynta",
-    "redoAction": "Mar kale samee",
     "headingsGroupLabel": "Cinwaanada",
     "textFormattingGroupLabel": "Qaabaynta qoraalka",
     "listsGroupLabel": "Liisaska",
@@ -675,7 +672,10 @@
     "presenceLabel": "Dadka hadda wax ka beddelaya",
     "reconnectError": "Lama awoodin in dib loogu xidhmo dukumeentigan. Dib u shub bogga si aad mar kale isku daydo.",
     "undoAction": "Dib u celi",
-    "inlineCodeLabel": "Koodh"
+    "inlineCodeLabel": "Koodh",
+    "blocksMenuLabel": "Qaybaha iyo toosinta",
+    "blocksGroupLabel": "Qaybaha",
+    "codeBlockAction": "Qayb koodh"
   },
   "resources": {
     "addedToast": "Kheyraadka waa la daray",

@@ -653,14 +653,11 @@
     "alignCenterAction": "Align Center",
     "alignRightAction": "Align Right",
     "collapsibleAction": "Collapsible",
-    "linkUrlPrompt": "Link address",
-    "embedUrlPrompt": "Enter the URL to embed:",
     "addLinkAction": "Add Link",
     "embedLinkPreviewAction": "Embed Link Preview",
     "addImageAction": "Add Image",
     "headingLevelAction": "Heading {level}",
     "toolbarLabel": "Formatting toolbar",
-    "redoAction": "Redo",
     "headingsGroupLabel": "Headings",
     "textFormattingGroupLabel": "Text formatting",
     "listsGroupLabel": "Lists",
@@ -675,7 +672,10 @@
     "presenceLabel": "People currently editing",
     "reconnectError": "Could not reconnect to this document. Reload the page to try again.",
     "undoAction": "Undo",
-    "inlineCodeLabel": "Code"
+    "inlineCodeLabel": "Code",
+    "blocksMenuLabel": "Blocks and alignment",
+    "blocksGroupLabel": "Blocks",
+    "codeBlockAction": "Code block"
   },
   "resources": {
     "addedToast": "Resource added",
