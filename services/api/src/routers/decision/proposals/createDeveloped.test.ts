@@ -747,7 +747,7 @@ describe.concurrent('createDevelopedProposal', () => {
     });
   });
 
-  it('keeps the copied budget fragment over the value it would write', async ({
+  it('writes the budget in the entry form currency instead of copying the source fragment', async ({
     task,
     onTestFinished,
   }) => {
@@ -760,11 +760,9 @@ describe.concurrent('createDevelopedProposal', () => {
       sourceId: source.id,
       summary: 'Plant trees along the river.',
     });
-    // Key order differs from the written `{ amount, currency }`.
-    const sourceBudget = '{"currency":"USD","amount":500}';
     await seedCollabFragments(source.id, {
       title: SOURCE_TITLE,
-      budget: sourceBudget,
+      budget: '{"currency":"EUR","amount":500}',
     });
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
@@ -779,7 +777,7 @@ describe.concurrent('createDevelopedProposal', () => {
       budget: { amount: 500, currency: 'USD' },
     });
     await expect(readEntryDocument(draft.id)).resolves.toMatchObject({
-      budget: textFragment(sourceBudget),
+      budget: textFragment(SOURCE_BUDGET),
     });
   });
 

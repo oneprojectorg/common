@@ -4,7 +4,7 @@ Date: 2026-11-13
 
 ## Status
 
-Accepted
+Superseded by [ADR-0026](./0026-stamp-a-developed-budget-with-the-target-form-currency.md)
 
 ## Context
 
