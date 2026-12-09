@@ -13,6 +13,7 @@ export * from './sendDecisionUpdateNotification';
 export * from './sendContentFlaggedNotification';
 export * from './sendPostCommentNotification';
 export * from './handleProposalCommentPosted';
+export * from './sendProposalCommentEmails';
 export * from './sendProposalMergedNotification';
 export * from './sendProposalRejectedNotification';
 export * from './sendDecisionResultNotifications';

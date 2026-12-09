@@ -29,15 +29,17 @@ export interface ProposalCommentActivityContext {
   submittedBy: Pick<Profile, 'id' | 'type' | 'name'> | null;
 }
 
-export const recordProposalCommentActivity = async ({
-  idempotencyKey,
+export interface GetProposalCommentContextInput {
+  postId: string;
+  proposalId: string;
+  authorProfileId: string;
+}
+
+export const getProposalCommentContext = async ({
   postId,
   proposalId,
   authorProfileId,
-}: RecordProposalCommentActivityInput): Promise<{
-  activity: Activity;
-  context: ProposalCommentActivityContext;
-} | null> => {
+}: GetProposalCommentContextInput): Promise<ProposalCommentActivityContext | null> => {
   const [proposal, commenter, comment] = await Promise.all([
     db.query.proposals.findFirst({
       where: { id: proposalId },
@@ -65,9 +67,8 @@ export const recordProposalCommentActivity = async ({
     return null;
   }
 
-  const proposalTitle = proposal.profile.name ?? 'Proposal';
-  const context: ProposalCommentActivityContext = {
-    proposalTitle,
+  return {
+    proposalTitle: proposal.profile.name ?? 'Proposal',
     processName: proposal.processInstance?.name ?? 'Untitled process',
     decisionSlug: proposal.processInstance?.profile?.slug ?? null,
     proposalProfileId: proposal.profileId,
@@ -82,10 +83,30 @@ export const recordProposalCommentActivity = async ({
         }
       : null,
   };
+};
+
+export const recordProposalCommentActivity = async ({
+  idempotencyKey,
+  postId,
+  proposalId,
+  authorProfileId,
+}: RecordProposalCommentActivityInput): Promise<{
+  activity: Activity;
+  context: ProposalCommentActivityContext;
+} | null> => {
+  const context = await getProposalCommentContext({
+    postId,
+    proposalId,
+    authorProfileId,
+  });
+
+  if (!context) {
+    return null;
+  }
 
   const snapshot = {
     commenterName: context.commenterName,
-    proposalTitle,
+    proposalTitle: context.proposalTitle,
     processName: context.processName,
     decisionSlug: context.decisionSlug,
     proposalProfileId: context.proposalProfileId,

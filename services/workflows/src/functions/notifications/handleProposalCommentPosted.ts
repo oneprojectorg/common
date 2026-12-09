@@ -1,29 +1,19 @@
 import {
   fanOutNotifications,
-  filterByNotificationPreference,
+  getStoredTraceCarrier,
   hasActiveModerationFlag,
   listProfileRecipients,
-  listUndeliveredNotifications,
-  recordNotificationDeliveries,
   recordProposalCommentActivity,
 } from '@op/common';
-import { OPURLConfig } from '@op/core';
-import { CommentNotificationEmail, OPBatchSend } from '@op/emails';
 import { Events, inngest } from '@op/events';
 import { logger } from '@op/logging';
 
-import { clipCommentContext } from './commentContext';
-import {
-  pairNotificationsWithEmails,
-  toDeliveryRecords,
-} from './proposalCommentEmails';
-
-const { proposalCommentPosted } = Events;
+const { proposalCommentPosted, proposalCommentNotified } = Events;
 
 export const handleProposalCommentPosted = inngest.createFunction(
   { id: 'handleProposalCommentPosted' },
   { event: proposalCommentPosted.name },
-  async ({ event, step, runId }) => {
+  async ({ event, step }) => {
     const { postId, proposalId, authorProfileId } =
       proposalCommentPosted.schema.parse(event.data);
 
@@ -75,7 +65,7 @@ export const handleProposalCommentPosted = inngest.createFunction(
       return { message: 'No recipients' };
     }
 
-    await step.run('fan-out', async () =>
+    const { inserted } = await step.run('fan-out', async () =>
       fanOutNotifications({
         activityId: activity.id,
         authUserIds: recipients.map(({ authUserId }) => authUserId),
@@ -83,75 +73,19 @@ export const handleProposalCommentPosted = inngest.createFunction(
       }),
     );
 
-    const emailRecipients = await step.run('get-email-recipients', async () =>
-      filterByNotificationPreference({
-        recipients,
-        category: 'proposalsAndComments',
-        channel: 'email',
-      }),
-    );
-
-    const { decisionSlug } = context;
-    if (!decisionSlug) {
-      logger.error(
-        'Cannot build proposal comment URL: proposal has no decision profile',
-        { proposalId },
-      );
-      return { message: 'Proposal has no decision profile; no email sent' };
-    }
-
-    const result = await step.run('send-emails', async () => {
-      const undelivered = await listUndeliveredNotifications({
-        activityId: activity.id,
-        channel: 'email',
-      });
-      const sendable = pairNotificationsWithEmails(
-        undelivered,
-        emailRecipients,
-      );
-
-      if (sendable.length === 0) {
-        return { sent: 0 };
-      }
-
-      const baseUrl = OPURLConfig('APP').ENV_URL;
-      const contentUrl = `${baseUrl}/decisions/${decisionSlug}/proposal/${context.proposalProfileId}`;
-      const contextName = clipCommentContext(context.proposalTitle);
-
-      const { data, errors } = await OPBatchSend(
-        sendable.map(({ email }) => ({
-          to: email,
-          from: `${context.commenterName} via Common`,
-          subject: CommentNotificationEmail.subject(
-            context.commenterName,
-            'proposal',
-          ),
-          component: () =>
-            CommentNotificationEmail({
-              commenterName: context.commenterName,
-              postContent: context.proposalTitle,
-              commentContent: context.commentContent,
-              postUrl: contentUrl,
-              recipientName: submittedBy.name ?? '',
-              contentType: 'proposal',
-              contextName,
-              postedIn: context.processName,
-            }),
-        })),
-        { idempotencyKeyPrefix: runId },
-      );
-
-      if (errors.length > 0) {
-        throw new Error(`Email send failed: ${JSON.stringify(errors)}`);
-      }
-
-      await recordNotificationDeliveries(toDeliveryRecords(sendable, data));
-
-      return { sent: sendable.length };
+    const traceCarrier = getStoredTraceCarrier(event.data);
+    await step.sendEvent('request-email', {
+      name: proposalCommentNotified.name,
+      data: {
+        postId,
+        proposalId,
+        authorProfileId,
+        ...(traceCarrier ? { _trace: traceCarrier } : {}),
+      },
     });
 
     return {
-      message: `${result.sent} proposal comment notification(s) sent`,
+      message: `${inserted} proposal comment notification(s) recorded; email requested`,
     };
   },
 );

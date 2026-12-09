@@ -1,23 +1,29 @@
 import { db } from '@op/db/client';
 import {
   type Notification,
+  activities,
   notificationDeliveries,
   notifications,
 } from '@op/db/schema';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 
 export interface ListUndeliveredNotificationsInput {
-  activityId: string;
   channel: string;
+  verb: string;
+  actorId: string;
+  targetId: string;
 }
 
 export const listUndeliveredNotifications = async ({
-  activityId,
   channel,
+  verb,
+  actorId,
+  targetId,
 }: ListUndeliveredNotificationsInput): Promise<Notification[]> => {
   const rows = await db
     .select({ notification: notifications })
     .from(notifications)
+    .innerJoin(activities, eq(activities.id, notifications.activityId))
     .leftJoin(
       notificationDeliveries,
       and(
@@ -27,7 +33,9 @@ export const listUndeliveredNotifications = async ({
     )
     .where(
       and(
-        eq(notifications.activityId, activityId),
+        eq(activities.targetId, targetId),
+        eq(activities.actorId, actorId),
+        eq(activities.verb, verb),
         isNull(notificationDeliveries.id),
       ),
     )

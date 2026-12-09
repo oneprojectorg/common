@@ -1,28 +1,45 @@
 import type { NotificationDeliveryRecord } from '@op/common';
 
-type Sendable<N> = { notification: N; email: string };
+export interface PendingEmail {
+  authUserId: string;
+  email: string;
+  notificationIds: string[];
+}
 
-export const pairNotificationsWithEmails = <N extends { authUserId: string }>(
-  undelivered: ReadonlyArray<N>,
+export const groupNotificationsByRecipient = (
+  undelivered: ReadonlyArray<{ id: string; authUserId: string }>,
   recipients: ReadonlyArray<{ authUserId: string; email: string | null }>,
-): Array<Sendable<N>> => {
+): PendingEmail[] => {
   const emailByUserId = new Map(
     recipients.map(({ authUserId, email }) => [authUserId, email]),
   );
+  const pending = new Map<string, PendingEmail>();
 
-  return undelivered.flatMap((notification) => {
-    const email = emailByUserId.get(notification.authUserId);
-    return email ? [{ notification, email }] : [];
-  });
+  for (const { id, authUserId } of undelivered) {
+    const email = emailByUserId.get(authUserId);
+    if (!email) {
+      continue;
+    }
+    const entry = pending.get(authUserId);
+    if (entry) {
+      entry.notificationIds.push(id);
+    } else {
+      pending.set(authUserId, { authUserId, email, notificationIds: [id] });
+    }
+  }
+
+  return [...pending.values()];
 };
 
 export const toDeliveryRecords = (
-  sendable: ReadonlyArray<Sendable<{ id: string }>>,
+  pending: ReadonlyArray<PendingEmail>,
   providerMessages: ReadonlyArray<{ id: string }>,
 ): NotificationDeliveryRecord[] =>
-  sendable.map(({ notification }, index) => ({
-    notificationId: notification.id,
-    channel: 'email',
-    providerMessageId: providerMessages[index]?.id ?? null,
-    status: 'sent',
-  }));
+  pending.flatMap(({ notificationIds }, index) =>
+    notificationIds.map((notificationId) => ({
+      notificationId,
+      channel: 'email',
+      providerMessageId: providerMessages[index]?.id ?? null,
+      status: 'sent',
+    })),
+  );

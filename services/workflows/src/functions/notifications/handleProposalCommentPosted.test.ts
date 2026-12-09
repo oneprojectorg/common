@@ -1,78 +1,20 @@
 import { InngestTestEngine } from '@inngest/test';
-import {
-  createAutomatedFlag,
-  createPost,
-  updateNotificationPreferences,
-} from '@op/common';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import { createAutomatedFlag } from '@op/common';
 import { db } from '@op/db/client';
-import {
-  activities,
-  eventOutbox,
-  moderationFlags,
-  notifications,
-} from '@op/db/schema';
+import { moderationFlags } from '@op/db/schema';
 import { Events } from '@op/events';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
+import {
+  notificationsFor,
+  seedCommentOnMemberProposal,
+} from '../../../testing/proposalComment';
 import { handleProposalCommentPosted } from './handleProposalCommentPosted';
 
-type OnTestFinished = (fn: () => void | Promise<void>) => void;
-
-const seedCommentOnMemberProposal = async (
-  task: { id: string },
-  onTestFinished: OnTestFinished,
-  { authorComments = false }: { authorComments?: boolean } = {},
-) => {
-  const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-  const setup = await testData.createDecisionSetup({
-    instanceCount: 1,
-    grantAccess: true,
-  });
-  const author = await testData.createMemberUser({
-    organization: setup.organization,
-    instanceProfileIds: [setup.instance.profileId],
-  });
-  const proposal = await testData.createProposal({
-    userEmail: author.email,
-    processInstanceId: setup.instance.instance.id,
-    proposalData: { title: `Preference target ${task.id}` },
-  });
-  const post = await createPost({
-    content: 'A comment from someone else',
-    attachmentIds: [],
-    profileId: proposal.profileId,
-    proposalId: proposal.id,
-    authUserId: authorComments ? author.authUserId : setup.user.id,
-  });
-  const [outboxRow] = await db
-    .select()
-    .from(eventOutbox)
-    .where(sql`${eventOutbox.payload}->>'postId' = ${post.id}`);
-  if (!outboxRow) {
-    throw new Error('Seed failed: no outbox row for the comment');
-  }
-
-  onTestFinished(async () => {
-    await db
-      .delete(activities)
-      .where(eq(activities.idempotencyKey, outboxRow.id));
-    await db.delete(eventOutbox).where(eq(eventOutbox.id, outboxRow.id));
-  });
-
-  const event = {
-    id: outboxRow.id,
-    name: Events.proposalCommentPosted.name,
-    data: Events.proposalCommentPosted.schema.parse(outboxRow.payload),
-  };
-
-  return { author, event, postId: post.id };
-};
-
 describe.concurrent('handleProposalCommentPosted', () => {
-  it('emails the proposal author by default', async ({
+  it('records an in-app notification and asks the email function to send', async ({
     task,
     onTestFinished,
   }) => {
@@ -81,53 +23,22 @@ describe.concurrent('handleProposalCommentPosted', () => {
       onTestFinished,
     );
 
-    const { result } = await new InngestTestEngine({
+    const { result, ctx } = await new InngestTestEngine({
       function: handleProposalCommentPosted,
-    }).executeStep('get-email-recipients', { events: [event] });
-
-    expect(result).toEqual([
-      { authUserId: author.authUserId, email: author.email },
-    ]);
-  });
-
-  it('does not email an author who turned off proposal and comment emails', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { author, event } = await seedCommentOnMemberProposal(
-      task,
-      onTestFinished,
-    );
-    await updateNotificationPreferences({
-      authUserId: author.authUserId,
-      patch: { proposalsAndComments: { email: false } },
-    });
-
-    const { result } = await new InngestTestEngine({
-      function: handleProposalCommentPosted,
-    }).executeStep('get-email-recipients', { events: [event] });
-
-    expect(result).toEqual([]);
-  });
-
-  it('records an in-app notification and hands the email to the send step', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const { author, event } = await seedCommentOnMemberProposal(
-      task,
-      onTestFinished,
-    );
-
-    const { result } = await new InngestTestEngine({
-      function: handleProposalCommentPosted,
-      steps: [{ id: 'send-emails', handler: () => ({ sent: 1 }) }],
+      steps: [{ id: 'request-email', handler: () => ({ ids: [] }) }],
     }).execute({ events: [event] });
 
     expect(result).toEqual({
-      message: '1 proposal comment notification(s) sent',
+      message: '1 proposal comment notification(s) recorded; email requested',
     });
     expect(await notificationsFor(author.authUserId, event.id)).toHaveLength(1);
+    expect(ctx.step.sendEvent).toHaveBeenCalledWith(
+      'request-email',
+      expect.objectContaining({
+        name: Events.proposalCommentNotified.name,
+        data: expect.objectContaining(event.data),
+      }),
+    );
   });
 
   it('does not notify about a comment that moderation already hides', async ({
@@ -148,7 +59,7 @@ describe.concurrent('handleProposalCommentPosted', () => {
 
     const { result } = await new InngestTestEngine({
       function: handleProposalCommentPosted,
-      steps: [{ id: 'send-emails', handler: () => ({ sent: 1 }) }],
+      steps: [{ id: 'request-email', handler: () => ({ ids: [] }) }],
     }).execute({ events: [event] });
 
     expect(result).toEqual({
@@ -196,12 +107,3 @@ describe.concurrent('handleProposalCommentPosted', () => {
     });
   });
 });
-
-const notificationsFor = async (authUserId: string, idempotencyKey: string) =>
-  db
-    .select({ id: notifications.id })
-    .from(notifications)
-    .innerJoin(activities, eq(notifications.activityId, activities.id))
-    .where(
-      sql`${notifications.authUserId} = ${authUserId} and ${activities.idempotencyKey} = ${idempotencyKey}`,
-    );
