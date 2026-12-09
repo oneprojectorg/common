@@ -2490,7 +2490,7 @@
       "visibilityPublic": "সর্বজনীন",
       "visibilityPublicHint": "Common-এর প্রক্রিয়াগুলোর তালিকায় আছে এবং খোঁজা যায়।",
       "visibilityUnlisted": "তালিকাভুক্ত নয়",
-      "visibilityUnlistedHint": "Common-এর প্রক্রিয়াগুলোর তালিকায় নেই। লিংক থাকলে যে কেউ এটি খুলতে পারেন।",
+      "visibilityUnlistedHint": "শুধু যাদের সঙ্গে শেয়ার করা হয়েছে তারাই এটি খুলতে পারবেন।",
       "changeStewardHint": "কে এটি পরিচালনা করছেন তা পরিবর্তন করুন",
       "chooseStewardAction": "তত্ত্বাবধায়ক বেছে নিন",
       "stewardLabel": "পরিচালনায়",

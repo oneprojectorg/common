@@ -2490,7 +2490,7 @@
       "visibilityPublic": "Público",
       "visibilityPublicHint": "Listado e pesquisável nos processos do Common.",
       "visibilityUnlisted": "Não listado",
-      "visibilityUnlistedHint": "Não aparece nos processos do Common. Qualquer pessoa com o link pode abri-lo.",
+      "visibilityUnlistedHint": "Acessível apenas para as pessoas com quem é compartilhado.",
       "changeStewardHint": "Alterar quem gerencia este processo",
       "chooseStewardAction": "Escolher um responsável",
       "stewardLabel": "Gerenciado por",

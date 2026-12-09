@@ -2490,7 +2490,7 @@
       "visibilityPublic": "عامة",
       "visibilityPublicHint": "مدرجة وقابلة للبحث ضمن عمليات Common.",
       "visibilityUnlisted": "غير مدرجة",
-      "visibilityUnlistedHint": "غير مدرجة ضمن عمليات Common. يمكن لأي شخص لديه الرابط فتحها.",
+      "visibilityUnlistedHint": "لا يصل إليها إلا من تمت مشاركتها معهم.",
       "changeStewardHint": "تغيير من يشرف على هذه العملية",
       "chooseStewardAction": "اختيار المشرف",
       "stewardLabel": "بإشراف",

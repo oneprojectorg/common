@@ -2490,7 +2490,7 @@
       "visibilityPublic": "Nyilvános",
       "visibilityPublicHint": "Szerepel a Common folyamatai között, és kereshető.",
       "visibilityUnlisted": "Nem listázott",
-      "visibilityUnlistedHint": "Nem szerepel a Common folyamatai között. Bárki megnyithatja, akinek megvan a link.",
+      "visibilityUnlistedHint": "Csak azok érhetik el, akikkel megosztották.",
       "changeStewardHint": "Módosítsa, ki gondozza ezt a folyamatot",
       "chooseStewardAction": "Gondozó kiválasztása",
       "stewardLabel": "Gondozza",
