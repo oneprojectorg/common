@@ -1,8 +1,3 @@
-import {
-  HydrationBoundary,
-  createServerUtils,
-  dehydrate,
-} from '@op/api/server';
 import { OPURLConfig, getTextPreview } from '@op/core';
 import type { Metadata } from 'next';
 
@@ -122,17 +117,13 @@ const DecisionOverviewPage = async ({
 
 export default DecisionOverviewPage;
 
-async function ProcessPage({
+function ProcessPage({
   slug,
   instance,
 }: {
   slug: string;
   instance: ProcessInstance;
 }) {
-  const { utils, queryClient } = await createServerUtils();
-  if (instance.profileId) {
-    await utils.resources.list.prefetch({ profileId: instance.profileId });
-  }
   const isOpen = isProcessOpen({
     status: instance.status,
     phases: instance.instanceData.phases,
@@ -146,8 +137,6 @@ async function ProcessPage({
   ) : null;
 
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
-      <ProcessAdminOverview slug={slug} isOpen={isOpen} aboutSlot={aboutSlot} />
-    </HydrationBoundary>
+    <ProcessAdminOverview slug={slug} isOpen={isOpen} aboutSlot={aboutSlot} />
   );
 }

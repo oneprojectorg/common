@@ -401,7 +401,15 @@ const viewer = vi.hoisted(() => {
 vi.mock('@/utils/UserProvider', () => ({
   useUser: () => ({ user: viewer.user }),
 }));
+const openPanel = vi.hoisted(() => vi.fn());
 vi.mock('nuqs', () => ({ useQueryState: () => [null, vi.fn()] }));
+vi.mock('../panelState', () => ({
+  useDecisionPanelState: () => ({
+    panel: null,
+    isAddingResource: false,
+    openPanel,
+  }),
+}));
 vi.mock('@/hooks/useClaimAccount', () => ({
   getClaimEmailErrorMessage: () => '',
   getClaimPhoneErrorMessage: () => '',
@@ -591,6 +599,41 @@ describe('ProcessAdminOverview', () => {
       screen.getByRole('heading', { name: 'Pinned Resources' }),
     ).toBeTruthy();
     expect(screen.queryByText('No pinned resources')).toBeNull();
+  });
+
+  it('opens the side panel on the add resource form from the empty state', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a resource' }));
+
+    expect(openPanel).toHaveBeenCalledWith('resources', { addResource: true });
+  });
+
+  it('offers Add a resource after the pinned resources', () => {
+    seed({});
+    query.resources = [
+      { id: 'resource-1', collectionId: 'collection-1', title: 'Budget guide' },
+    ];
+    renderOverview();
+
+    const resource = screen.getByTestId('pinned-resource');
+    const add = screen.getByRole('button', { name: 'Add a resource' });
+    expect(
+      resource.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('hides Add a resource from non-admins', () => {
+    seed({ access: { admin: false, read: true } });
+    query.resources = [
+      { id: 'resource-1', collectionId: 'collection-1', title: 'Budget guide' },
+    ];
+    renderOverview(true);
+
+    expect(screen.getByTestId('pinned-resource')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a resource' })).toBeNull();
   });
 
   it('keeps the app menu and home, and no process actions, when the process fails to load', () => {

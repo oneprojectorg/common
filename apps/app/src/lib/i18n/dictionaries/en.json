@@ -2263,6 +2263,7 @@
       "phaseAdded": "Phase added.",
       "noResourcesTitle": "No pinned resources",
       "noResourcesDescription": "Guides, documents and links participants can refer to.",
+      "addResourceAction": "Add a resource",
       "noAboutTitle": "No description yet",
       "noAboutDescription": "Describe the process in the editor so participants know what it is for.",
       "editTitleHint": "Edit",
