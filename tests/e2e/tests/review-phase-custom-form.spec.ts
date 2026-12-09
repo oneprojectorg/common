@@ -7,6 +7,7 @@ import {
   createDecisionInstance,
   createReviewScenario,
   getSeededTemplate,
+  grantInstanceReviewerRole,
 } from '@op/common/testing/data';
 import { customFormSubmissions, processInstances } from '@op/db/schema';
 import { db, eq } from '@op/db/test';
@@ -94,6 +95,12 @@ test.describe('Review phase custom form', () => {
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
       schema: REVIEW_SCHEMA,
+    });
+    // The default Admin role holds no phase actions.
+    await grantInstanceReviewerRole({
+      instanceProfileId: instance.profileId,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
     });
 
     await db

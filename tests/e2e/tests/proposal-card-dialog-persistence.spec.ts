@@ -1,8 +1,10 @@
 import {
   type CreateOrganizationResult,
+  TEST_PERMISSION_BITS,
   createDecisionInstance,
   createProposal,
   getSeededTemplate,
+  grantInstanceRole,
 } from '@op/common/testing/data';
 import { ProposalStatus } from '@op/db/schema';
 import type { Locator, Page } from '@playwright/test';
@@ -112,6 +114,15 @@ async function seedTwoProposalDecision(org: CreateOrganizationResult) {
     authUserId: org.adminUser.authUserId,
     email: org.adminUser.email,
     schema: template.processSchema,
+  });
+  // The default Admin role holds no phase actions.
+  await grantInstanceRole({
+    instanceProfileId: instance.profileId,
+    authUserId: org.adminUser.authUserId,
+    email: org.adminUser.email,
+    roleName: 'Submitter',
+    decisionsPermission:
+      TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.SUBMIT_PROPOSALS,
   });
 
   for (const proposalData of [

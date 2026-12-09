@@ -1,6 +1,8 @@
 import {
+  TEST_PERMISSION_BITS,
   createDecisionInstance,
   getSeededTemplate,
+  grantInstanceRole,
 } from '@op/common/testing/data';
 
 import { expect, test } from '../fixtures/index.js';
@@ -20,6 +22,15 @@ test.describe('Decisions', () => {
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
       schema: template.processSchema,
+    });
+    // The default Admin role holds no phase actions.
+    await grantInstanceRole({
+      instanceProfileId: instance.profileId,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      roleName: 'Submitter',
+      decisionsPermission:
+        TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.SUBMIT_PROPOSALS,
     });
 
     // 3. Navigate to the decision page

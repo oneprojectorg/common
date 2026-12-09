@@ -1,7 +1,9 @@
 import {
+  TEST_PERMISSION_BITS,
   createDecisionInstance,
   createProposal,
   getSeededTemplate,
+  grantInstanceRole,
   testVotingPhaseSchema,
 } from '@op/common/testing/data';
 import {
@@ -25,12 +27,21 @@ test.describe('Vote selection across filters', () => {
     org,
   }) => {
     const template = await getSeededTemplate();
-    const { instance, slug, name } = await createDecisionInstance({
+    const { instance, slug, name, profileId } = await createDecisionInstance({
       processId: template.id,
       ownerProfileId: org.organizationProfile.id,
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
       schema: testVotingPhaseSchema,
+    });
+    // The default Admin role holds no phase actions.
+    await grantInstanceRole({
+      instanceProfileId: profileId,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      roleName: 'Voter',
+      decisionsPermission:
+        TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.VOTE,
     });
 
     const proposals = await Promise.all(

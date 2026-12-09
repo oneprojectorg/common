@@ -133,7 +133,7 @@ test.describe('Decision Role Capabilities', () => {
       waitUntil: 'networkidle',
     });
 
-    // Even though admin has submitProposals permission, phase rules block the button
+    // Phase rules block the button whatever the viewer's role allows
     await expect(
       authenticatedPage.getByRole('button', { name: 'Start a proposal' }),
     ).not.toBeVisible();
