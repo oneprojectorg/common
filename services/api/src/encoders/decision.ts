@@ -671,16 +671,20 @@ const instancePhaseDataInputEncoder = instancePhaseDataEncoder
 const isJsonObject = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const phaseFormSchemaEncoder = z.object({
+  // Null when the schema comes from the instance or process, not a row.
+  id: createSelectSchema(formSchemas).shape.id.nullable(),
+  name: createSelectSchema(formSchemas).shape.name.nullable(),
+  type: getPhaseFormSchemasInputSchema.shape.type,
+  schema: z.custom<ProposalTemplateSchema>(isJsonObject),
+});
+
 export const phaseFormSchemasEncoder = z.object({
-  formSchemas: z.array(
-    z.object({
-      // Null when the schema comes from the instance or process, not a row.
-      id: createSelectSchema(formSchemas).shape.id.nullable(),
-      name: createSelectSchema(formSchemas).shape.name.nullable(),
-      type: getPhaseFormSchemasInputSchema.shape.type,
-      schema: z.custom<ProposalTemplateSchema>(isJsonObject),
-    }),
-  ),
+  formSchemas: z.array(phaseFormSchemaEncoder),
+});
+
+export const effectiveProposalFormEncoder = z.object({
+  formSchema: phaseFormSchemaEncoder.nullable(),
 });
 
 // selectionPipelineEncoder strips block-specific fields; pass the pipeline whole.

@@ -44,6 +44,7 @@ export * from './updateDecisionInstance';
 export * from './listInstances';
 export * from './listLegacyInstances';
 export * from './getInstance';
+export * from './getEffectiveProposalForm';
 export * from './getPhaseFormSchemas';
 export * from './listDecisionProfiles';
 export * from './getDecisionBySlug';

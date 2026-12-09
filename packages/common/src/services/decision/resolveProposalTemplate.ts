@@ -8,15 +8,18 @@ import {
 } from './readProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
-import {
-  getPhaseProposalTemplate,
-  resolvePhaseTemplate,
-} from './utils/phaseTemplates';
+import { getPhaseThenPreviousPhases } from './utils/phaseOrder';
 
 export type ProposalTemplateInstance = Pick<
   ProcessInstance,
   'instanceData' | 'processId'
 >;
+
+type ResolvedPhaseProposalTemplate = {
+  formSchemaId: string | null;
+  formSchemaName: string | null;
+  template: ProposalTemplateSchema;
+};
 
 /**
  * Resolves a proposal's template: the `formSchemaId` row when set, otherwise
@@ -50,30 +53,29 @@ export async function resolvePhaseProposalTemplate({
     phases: readonly PhaseInstanceData[];
   };
   phaseId: string;
-}): Promise<{
-  formSchemaId: string | null;
-  formSchemaName: string | null;
-  template: ProposalTemplateSchema;
-} | null> {
-  const formSchemaId = resolvePhaseTemplate(
+}): Promise<ResolvedPhaseProposalTemplate | null> {
+  return resolveTemplateOfPhase({
     instance,
-    phaseId,
-    (phase) => phase.formSchemaId,
-    undefined,
-  );
+    phase: instance.phases.find((phase) => phase.phaseId === phaseId),
+  });
+}
 
-  if (formSchemaId) {
-    const { name, template } = await getFormSchemaRow(formSchemaId);
-    return { formSchemaId, formSchemaName: name, template };
-  }
-
-  const template =
-    getPhaseProposalTemplate({ phases: instance.phases }, phaseId) ??
-    (await resolveInstanceTemplate(instance));
-
-  return template
-    ? { formSchemaId: null, formSchemaName: null, template }
-    : null;
+/** The form of the phase, else of the nearest earlier phase that has one, else the instance's. */
+export async function resolveEffectiveProposalTemplate({
+  instance,
+  phaseId,
+}: {
+  instance: ProposalTemplateInstance & {
+    phases: readonly PhaseInstanceData[];
+  };
+  phaseId: string;
+}): Promise<ResolvedPhaseProposalTemplate | null> {
+  return resolveTemplateOfPhase({
+    instance,
+    phase: getPhaseThenPreviousPhases({ source: instance, phaseId }).find(
+      (phase) => phase.formSchemaId || phase.proposalTemplate,
+    ),
+  });
 }
 
 /** List form of `resolveProposalTemplate`. Returns a lookup by proposal id. */
@@ -118,6 +120,30 @@ export async function resolveProposalTemplates({
 
     return template;
   };
+}
+
+async function resolveTemplateOfPhase({
+  instance,
+  phase,
+}: {
+  instance: ProposalTemplateInstance;
+  phase?: PhaseInstanceData;
+}): Promise<ResolvedPhaseProposalTemplate | null> {
+  if (phase?.formSchemaId) {
+    const { name, template } = await getFormSchemaRow(phase.formSchemaId);
+    return {
+      formSchemaId: phase.formSchemaId,
+      formSchemaName: name,
+      template,
+    };
+  }
+
+  const template =
+    phase?.proposalTemplate ?? (await resolveInstanceTemplate(instance));
+
+  return template
+    ? { formSchemaId: null, formSchemaName: null, template }
+    : null;
 }
 
 export async function getFormSchemaTemplates(
