@@ -1,5 +1,7 @@
 'use client';
 
+import { useUser } from '@/utils/UserProvider';
+import { userCanInteract } from '@/utils/userCanInteract';
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { Header2 } from '@op/sense/Header';
 import { Suspense } from 'react';
@@ -21,7 +23,12 @@ export interface ProcessTopBarProcess {
   instance: ProcessInstanceWithPhases;
 }
 
-/** The app's bar on a process's pages, fitted to the viewer. Needs a `SidebarProvider` above it. */
+/**
+ * The app's bar on a process's pages, fitted to the viewer. Needs a
+ * `SidebarProvider` above it. Below md it sheds what the viewer can reach
+ * elsewhere, so the process's name keeps room at 360px: the logo when there is
+ * a link back, and the language menu for viewers whose account settings offer it.
+ */
 export function ProcessTopBar({
   slug,
   process,
@@ -34,6 +41,7 @@ export function ProcessTopBar({
   /** A link back to the process page, labelled with the process's name. */
   backTo?: { href: string; label: string };
 }) {
+  const { user } = useUser();
   const access = process?.instance.access;
   const canEditSettings =
     process !== undefined &&
@@ -45,13 +53,17 @@ export function ProcessTopBar({
     <header className="sticky top-0 z-30 border-b bg-background">
       <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          {hasAppMenu ? <HeaderStart /> : <CommonLogo />}
+          {hasAppMenu ? (
+            <HeaderStart logoClassName={backTo ? 'max-md:hidden' : undefined} />
+          ) : (
+            <CommonLogo className={backTo ? 'max-md:hidden' : undefined} />
+          )}
           {backTo ? (
-            <Header2 className="min-w-0 text-label leading-5 font-normal">
+            <Header2 className="min-w-24 text-label leading-5 font-normal">
               <ButtonLink
                 href={backTo.href}
                 variant="link"
-                className="max-w-full min-w-0"
+                className="max-w-full min-w-0 max-md:px-2"
               >
                 <LuArrowLeft className="size-4 shrink-0 rtl:-scale-x-100" />
                 <span
@@ -64,7 +76,7 @@ export function ProcessTopBar({
             </Header2>
           ) : null}
         </div>
-        <div className="flex items-center gap-2 md:gap-3">
+        <div className="flex shrink-0 items-center gap-2 md:gap-3">
           {canEditSettings ? (
             <ProcessAdminSettingsDialog
               slug={slug}
@@ -78,7 +90,9 @@ export function ProcessTopBar({
             </Suspense>
           ) : null}
           <SupportLink />
-          <LocaleChooser />
+          <LocaleChooser
+            className={userCanInteract(user) ? 'max-md:hidden' : undefined}
+          />
           <JoinOrUserMenu canJoin={access?.submitProposals === true} />
         </div>
       </div>
