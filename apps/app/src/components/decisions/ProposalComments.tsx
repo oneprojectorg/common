@@ -160,6 +160,7 @@ export function ProposalComments({
                     user={user}
                     withLinks={true}
                     onLikeClick={handleLikeClick}
+                    canLike={canSubmitProposal}
                     contentFooter={
                       originProposal ? (
                         <MergedCommentOrigin

@@ -3477,18 +3477,12 @@ describe('ProcessAdminOverview', () => {
     it.each([
       ['an admin', { admin: true, read: false }],
       ['a reader', { admin: false, read: true }],
+      ['a viewer who holds no role', { admin: false, read: false }],
     ])('shows %s the updates toggle', (_viewer, access) => {
       seed({ access });
       renderOverview();
 
       expect(updatesToggle()).toBeTruthy();
-    });
-
-    it('hides the updates toggle from a viewer who cannot read updates', () => {
-      seed({ access: { admin: false, read: false } });
-      renderOverview();
-
-      expect(updatesToggle()).toBeNull();
     });
 
     it('keeps the updates toggle off a draft', () => {

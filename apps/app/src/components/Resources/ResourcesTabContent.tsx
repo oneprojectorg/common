@@ -20,13 +20,11 @@ import { ResourceEmptyState } from './ResourceEmptyState';
 export const ResourcesTabContent = ({
   profileId,
   canManage,
-  canRead,
   adding,
   onAddingChange,
 }: {
   profileId: string;
   canManage: boolean;
-  canRead: boolean;
   /** Whether the add form covers the list. */
   adding: boolean;
   onAddingChange: (adding: boolean) => void;
@@ -36,7 +34,7 @@ export const ResourcesTabContent = ({
   // the footer when the list is empty (the empty state has its own CTA).
   const { data } = trpc.resources.collections.list.useQuery(
     { profileId },
-    { enabled: canRead, staleTime: 30 * 1000 },
+    { staleTime: 30 * 1000 },
   );
   const collections = data?.items;
   const isEmpty = collections !== undefined && collections.length === 0;
@@ -45,26 +43,22 @@ export const ResourcesTabContent = ({
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div className="flex flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-6">
         <div className="mt-4">
-          {canRead ? (
-            <ErrorBoundary>
-              <Suspense
-                fallback={
-                  <div className="flex flex-col gap-2">
-                    <Skeleton className="h-44 w-full rounded-lg" />
-                    <Skeleton className="h-44 w-full rounded-lg" />
-                  </div>
-                }
-              >
-                <ResourcesFeed
-                  profileId={profileId}
-                  canManage={canManage}
-                  onAddResource={() => onAddingChange(true)}
-                />
-              </Suspense>
-            </ErrorBoundary>
-          ) : (
-            <ResourceEmptyState variant="no-access" />
-          )}
+          <ErrorBoundary>
+            <Suspense
+              fallback={
+                <div className="flex flex-col gap-2">
+                  <Skeleton className="h-44 w-full rounded-lg" />
+                  <Skeleton className="h-44 w-full rounded-lg" />
+                </div>
+              }
+            >
+              <ResourcesFeed
+                profileId={profileId}
+                canManage={canManage}
+                onAddResource={() => onAddingChange(true)}
+              />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       </div>
       {canManage && !adding && !isEmpty ? (

@@ -9,11 +9,11 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@op/sense/Empty';
-import { LuLeaf, LuLock, LuPlus } from 'react-icons/lu';
+import { LuLeaf, LuPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-type Variant = 'admin-empty' | 'member-empty' | 'no-access';
+type Variant = 'admin-empty' | 'member-empty';
 
 export const ResourceEmptyState = ({
   variant,
@@ -23,19 +23,6 @@ export const ResourceEmptyState = ({
   onAddResource?: () => void;
 }) => {
   const t = useTranslations('resources');
-
-  if (variant === 'no-access') {
-    return (
-      <Empty className="border-0">
-        <EmptyHeader>
-          <EmptyMedia variant="icon">
-            <LuLock />
-          </EmptyMedia>
-          <EmptyDescription>{t('noAccess')}</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
-  }
 
   return (
     <Empty>

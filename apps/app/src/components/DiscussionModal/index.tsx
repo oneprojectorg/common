@@ -32,11 +32,14 @@ export function DiscussionModal({
   organization,
   isOpen,
   onClose,
+  canEngage = true,
 }: {
   post: Post;
   organization: Organization | null;
   isOpen: boolean;
   onClose: () => void;
+  /** False for a viewer who may read the thread but not like or reply. */
+  canEngage?: boolean;
 }) {
   const { user } = useUser();
   const t = useTranslations();
@@ -116,6 +119,7 @@ export function DiscussionModal({
               user={user}
               withLinks={false}
               onLikeClick={handleLikeClick}
+              canLike={canEngage}
               className="px-4"
             />
             <hr />
@@ -144,6 +148,7 @@ export function DiscussionModal({
                         user={user}
                         withLinks={true}
                         onLikeClick={handleLikeClick}
+                        canLike={canEngage}
                         onCommentClick={handleCommentClick}
                         className="px-4"
                       />
@@ -165,21 +170,22 @@ export function DiscussionModal({
           )}
         </div>
 
-        {/* Comment Input using PostUpdate */}
-        <DialogFooter className="sticky">
-          <PostUpdate
-            parentPostId={post.id}
-            placeholder={
-              user?.currentProfile?.name
-                ? t('posts.commentAsPlaceholder', {
-                    name: user.currentProfile.name,
-                  })
-                : t('posts.commentPlaceholder')
-            }
-            label={t('Comment')}
-            onSuccess={scrollToOriginalPost}
-          />
-        </DialogFooter>
+        {canEngage ? (
+          <DialogFooter className="sticky">
+            <PostUpdate
+              parentPostId={post.id}
+              placeholder={
+                user?.currentProfile?.name
+                  ? t('posts.commentAsPlaceholder', {
+                      name: user.currentProfile.name,
+                    })
+                  : t('posts.commentPlaceholder')
+              }
+              label={t('Comment')}
+              onSuccess={scrollToOriginalPost}
+            />
+          </DialogFooter>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

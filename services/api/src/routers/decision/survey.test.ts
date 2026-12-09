@@ -84,6 +84,47 @@ describe.concurrent('process survey submission', () => {
     ).resolves.toEqual({ hasResponded: true });
   });
 
+  it('shows the survey to members of an open decision, not to signed-in accounts that only view it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const { instance } = setup.instance;
+
+    const outsiderSetup = await testData.createDecisionSetup({
+      instanceCount: 0,
+    });
+    const [outsider, member] = await Promise.all([
+      testData.createMemberUser({
+        organization: outsiderSetup.organization,
+        instanceProfileIds: [],
+      }),
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [setup.instance.profileId],
+      }),
+    ]);
+    const [outsiderCaller, memberCaller] = await Promise.all([
+      createAuthenticatedCaller(outsider.email),
+      createAuthenticatedCaller(member.email),
+    ]);
+
+    await expect(
+      outsiderCaller.decision.getProcessSurveyResponse({
+        processInstanceId: instance.id,
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'UnauthorizedError' } });
+    await expect(
+      memberCaller.decision.getProcessSurveyResponse({
+        processInstanceId: instance.id,
+      }),
+    ).resolves.toEqual({ hasResponded: false });
+  });
+
   it('records a submission once and is idempotent on retry', async ({
     task,
     onTestFinished,
