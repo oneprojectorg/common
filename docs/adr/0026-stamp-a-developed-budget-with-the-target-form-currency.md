@@ -8,44 +8,47 @@ Accepted
 
 ## Context
 
+When someone develops a new proposal from existing proposals and their reviews,
 [ADR 0022](./0022-map-data-between-form-schemas-with-declarative-rules.md)
-maps data from source proposals and reviews into a new developed proposal. Its
-amendment of 2026-11-24 sets two rules for `budget`:
+decides how the new proposal gets pre-filled. Its amendment of 2026-11-24 added
+two rules for the budget:
 
-- A computed number becomes money in the default currency (USD).
-- A cloned source fragment fills the entry document before the written value.
+- When the budget is worked out from review costs, it is always in US dollars.
+- When the budget is copied from a source proposal, the copy is taken as-is,
+  currency included, and it wins over anything the server would have written.
 
-ADR 0022 accepted the first rule as a limit, because production reviews held
-amounts in one currency. Now an admin can pin the budget field of a form to
-another currency. With the two rules, a budget developed into a euro form keeps
-USD. Voting gives no cost to a budget whose currency is not the form's, and a
-total over mixed currencies is empty. So the developed proposal costs nothing
-on a ballot, and the process shows no budget total.
+Dollars-only was a known shortcut at the time, because every real review used
+one currency. That no longer holds: an admin can now set a form's budget to
+euros, or any other currency. Under the old rules, a proposal developed into a
+euro form still ends up with a dollar budget. That breaks things people rely
+on. Voting treats a budget in the wrong currency as having no cost, so the
+proposal looks free on the ballot. And a budget total can't add up mixed
+currencies, so the process shows no total at all.
 
 ## Decision
 
-This ADR replaces only the two `budget` rules above, from the amendment of
-2026-11-24 to ADR 0022. The rest of ADR 0022 stays in force. In their place:
+We replace those two budget rules. Everything else in ADR 0022 still applies.
 
-- The develop prefill stamps `budget` with the currency of the target form,
-  through `getTemplateBudgetCurrency`. This applies to a computed number and to
-  a copied money value. The amount is not converted.
-- The server never clones a `budget` fragment. It writes the stamped value as
-  the fragment text, so the entry document and the stored budget have the same
-  currency.
+- A developed proposal's budget always takes the currency of the form it is
+  developed into. That goes for a budget worked out from review costs and for
+  one copied from a source. We change the currency label only; we don't convert
+  the amount.
+- The server no longer copies the source's budget as-is. It writes the
+  re-labelled budget instead, so what the editor shows and what is stored agree.
 
-The proposal editor follows the same rule: the budget input shows and saves the
-currency of the form.
+The proposal form follows the same rule: the budget input shows the form's
+currency and saves amounts in it.
 
 ## Consequences
 
-- A developed budget always has the currency of its form, so voting can price
-  it and totals can add it.
-- A copied amount keeps its number in a new currency: 1,000 USD becomes 1,000
-  EUR. The person who develops the proposal must check it. Conversion needs
-  exchange rates and a new decision.
-- A copied `budget` loses the exact source fragment, for example its key
-  order. Only the JSON value is kept.
-- A budget saved before an admin changed the form's currency keeps its old
-  currency until someone edits it. No production data had this at the time of
-  this decision.
+- A developed budget is always in its form's currency, so voting can price it
+  and totals can add it up.
+- Amounts aren't converted. A copied 1,000 USD becomes 1,000 EUR, and the
+  person developing the proposal has to check the number. Real conversion would
+  need exchange rates, and that is a separate decision.
+- The copied budget is rewritten rather than copied byte for byte. Only the
+  amount and currency carry over; anything else in the source's stored value is
+  dropped.
+- If an admin changes a form's currency after people have entered budgets,
+  those budgets keep their old currency until someone edits them. When this was
+  decided, no real proposal was in that state.
