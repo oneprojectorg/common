@@ -7,7 +7,15 @@ import {
 import { ProposalStatus } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
 
-import { TEST_USER_DEFAULT_PASSWORD, authenticateAsUser, createOrganization, createSupabaseAdminClient, expect, requestOldDecisionPage, test } from '../fixtures/index.js';
+import {
+  TEST_USER_DEFAULT_PASSWORD,
+  authenticateAsUser,
+  createOrganization,
+  createSupabaseAdminClient,
+  expect,
+  requestOldDecisionPage,
+  test,
+} from '../fixtures/index.js';
 
 /**
  * Header "Join" flow on public decisions: the header swaps "Log in" for

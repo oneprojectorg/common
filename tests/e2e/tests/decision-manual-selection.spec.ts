@@ -17,7 +17,13 @@ import {
 } from '@op/db/schema';
 import { db, desc, eq, inArray } from '@op/db/test';
 
-import { TEST_USER_DEFAULT_PASSWORD, authenticateAsUser, expect, requestOldDecisionPage, test } from '../fixtures/index.js';
+import {
+  TEST_USER_DEFAULT_PASSWORD,
+  authenticateAsUser,
+  expect,
+  requestOldDecisionPage,
+  test,
+} from '../fixtures/index.js';
 
 /** submission→review pipeline selects zero — reproduces the "pipeline
  *  produced nothing" state the admin manual selection screen recovers from. */

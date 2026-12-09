@@ -26,7 +26,13 @@ import { db, eq } from '@op/db/test';
 import type { BrowserContext, Page } from '@playwright/test';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { TEST_USER_DEFAULT_PASSWORD, authenticateAsUser, expect, requestOldDecisionPage, test as base } from '../fixtures/index.js';
+import {
+  TEST_USER_DEFAULT_PASSWORD,
+  authenticateAsUser,
+  expect,
+  requestOldDecisionPage,
+  test as base,
+} from '../fixtures/index.js';
 
 /**
  * Covers the per-object "See translation" link (ONE COWOP report: "when

@@ -7,7 +7,13 @@ import {
 } from '@op/common/testing/data';
 import { randomUUID } from 'node:crypto';
 
-import { createOrganization, createSupabaseAdminClient, expect, requestOldDecisionPage, test } from '../fixtures/index.js';
+import {
+  createOrganization,
+  createSupabaseAdminClient,
+  expect,
+  requestOldDecisionPage,
+  test,
+} from '../fixtures/index.js';
 
 /**
  * Claiming an account by phone from a public decision's Join modal — the

@@ -5,7 +5,13 @@ import {
   grantDecisionProfileAccess,
 } from '@op/common/testing/data';
 
-import { TEST_USER_DEFAULT_PASSWORD, authenticateAsUser, expect, requestOldDecisionPage, test } from '../fixtures/index.js';
+import {
+  TEST_USER_DEFAULT_PASSWORD,
+  authenticateAsUser,
+  expect,
+  requestOldDecisionPage,
+  test,
+} from '../fixtures/index.js';
 
 test.describe('Decision Settings Permissions', () => {
   test('settings button is only visible to admin users', async ({

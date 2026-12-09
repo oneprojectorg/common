@@ -22,7 +22,13 @@ import {
 import { db, eq, inArray } from '@op/db/test';
 import type { Browser, Page } from '@playwright/test';
 
-import { TEST_USER_DEFAULT_PASSWORD, authenticateAsUser, expect, requestOldDecisionPage, test } from '../fixtures/index.js';
+import {
+  TEST_USER_DEFAULT_PASSWORD,
+  authenticateAsUser,
+  expect,
+  requestOldDecisionPage,
+  test,
+} from '../fixtures/index.js';
 
 /**
  * These tests exercise the *UI wiring* of reviews-by-category:

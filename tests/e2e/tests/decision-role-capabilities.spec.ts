@@ -7,7 +7,13 @@ import {
   testVotingPhaseSchema,
 } from '@op/common/testing/data';
 
-import { TEST_USER_DEFAULT_PASSWORD, authenticateAsUser, expect, requestOldDecisionPage, test } from '../fixtures/index.js';
+import {
+  TEST_USER_DEFAULT_PASSWORD,
+  authenticateAsUser,
+  expect,
+  requestOldDecisionPage,
+  test,
+} from '../fixtures/index.js';
 
 /**
  * Schema that starts in the submission phase (proposals allowed).
