@@ -41,6 +41,23 @@ describe('isOldDecisionPageRequested', () => {
     await expect(isOldDecisionPageRequested()).resolves.toBe(false);
   });
 
+  it('ignores any other value of the cookie in an e2e build', async () => {
+    vi.stubEnv('NEXT_PUBLIC_E2E', 'true');
+    mocks.cookieValue.mockReturnValue('true');
+
+    await expect(isOldDecisionPageRequested()).resolves.toBe(false);
+  });
+
+  it.each([['false'], [undefined]])(
+    'ignores the cookie when NEXT_PUBLIC_E2E is %s',
+    async (value) => {
+      vi.stubEnv('NEXT_PUBLIC_E2E', value);
+      mocks.cookieValue.mockReturnValue('1');
+
+      await expect(isOldDecisionPageRequested()).resolves.toBe(false);
+    },
+  );
+
   it('ignores the cookie in any other build', async () => {
     vi.stubEnv('NEXT_PUBLIC_E2E', '');
     mocks.cookieValue.mockReturnValue('1');
