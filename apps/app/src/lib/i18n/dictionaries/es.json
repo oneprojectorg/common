@@ -2247,7 +2247,6 @@
       "workThemUpDescription": "Lo que avanza se convierte en algo más completo."
     },
     "processAdmin": {
-      "pageTitle": "Gestionar {decisionName}",
       "stewardedBy": "Gestionado por <steward>{name}</steward>",
       "aboutHeading": "Acerca del proceso",
       "addPhaseAction": "Añadir una fase",

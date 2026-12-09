@@ -2247,7 +2247,6 @@
       "workThemUpDescription": "যা এগিয়ে যায় তা আরও পূর্ণ কিছুতে পরিণত হয়।"
     },
     "processAdmin": {
-      "pageTitle": "{decisionName} পরিচালনা করুন",
       "stewardedBy": "<steward>{name}</steward>-এর পরিচালনায়",
       "aboutHeading": "এই প্রক্রিয়া সম্পর্কে",
       "addPhaseAction": "একটি পর্যায় যোগ করুন",
