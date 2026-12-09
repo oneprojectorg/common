@@ -15,6 +15,7 @@ import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
+import { cn } from '@op/sense/lib/utils';
 import { useLinkStatus } from 'next/link';
 import { usePostHog } from 'posthog-js/react';
 import {
@@ -276,16 +277,12 @@ function PhaseEditor({
   const router = useRouter();
   const [isLeavingAfterSave, startLeavingAfterSave] = useTransition();
   const isOpenRef = useRef(false);
-  const hasUnsentChangesRef = useRef(draft.hasUnsentChanges);
   useEffect(() => {
     isOpenRef.current = true;
     return () => {
       isOpenRef.current = false;
     };
   }, []);
-  useEffect(() => {
-    hasUnsentChangesRef.current = draft.hasUnsentChanges;
-  });
   const save = () => {
     if (isBudgetFieldMissing) {
       return;
@@ -307,8 +304,7 @@ function PhaseEditor({
             }),
           );
         }
-        // Edits made during the save keep the admin here to save them too.
-        if (isOpenRef.current && !hasUnsentChangesRef.current) {
+        if (isOpenRef.current) {
           startLeavingAfterSave(() => router.push(`/decisions/${slug}/manage`));
         }
       },
@@ -381,7 +377,7 @@ function PhaseEditor({
       processName={processName}
       hasUnsavedChanges={draft.hasUnsentChanges}
       onDiscard={draft.discard}
-      isLeaving={isLeavingAfterSave}
+      isSaving={draft.isSaving || isLeavingAfterSave}
       action={
         <div className="flex items-center gap-3">
           <p
@@ -583,7 +579,7 @@ function PhasePageFrame({
   action,
   hasUnsavedChanges = false,
   onDiscard,
-  isLeaving: isLeavingAfterSave = false,
+  isSaving = false,
   children,
 }: {
   /** Omitted while loading, when the route's params are not available yet. */
@@ -592,14 +588,13 @@ function PhasePageFrame({
   action?: ReactNode;
   hasUnsavedChanges?: boolean;
   onDiscard?: () => void;
-  /** Set while the page is navigating away after a save. */
-  isLeaving?: boolean;
+  /** Set from a save's start until the page it leads to opens. */
+  isSaving?: boolean;
   children: ReactNode;
 }) {
   const tShared = useTranslations();
   const [isConfirmingLeave, setIsConfirmingLeave] = useState(false);
-  const [isLeavingBack, setIsLeavingBack] = useState(false);
-  const isLeaving = isLeavingBack || isLeavingAfterSave;
+  const [isLeaving, setIsLeaving] = useState(false);
   const backHref = slug ? `/decisions/${slug}/manage` : undefined;
 
   useEffect(() => {
@@ -635,7 +630,7 @@ function PhasePageFrame({
               >
                 <LuArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden />
                 {tShared('Back')}
-                <LinkPendingReporter onPendingChange={setIsLeavingBack} />
+                <LinkPendingReporter onPendingChange={setIsLeaving} />
               </ButtonLink>
             ) : (
               <Skeleton className="h-5 w-16" />
@@ -656,8 +651,12 @@ function PhasePageFrame({
       </header>
       {/* Edits made after the leave check would be lost. */}
       <main
-        inert={isLeaving}
-        className="mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 md:px-6"
+        inert={isLeaving || isSaving}
+        aria-busy={isSaving}
+        className={cn(
+          'mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 transition-opacity md:px-6',
+          isSaving && 'opacity-50',
+        )}
       >
         {children}
       </main>

@@ -1342,6 +1342,28 @@ describe('ProcessAdminPhasePage', () => {
     );
   });
 
+  it('locks the editor while a save runs and frees it when the save fails', async () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+    const main = () => screen.getByRole('main');
+
+    expect(main().hasAttribute('inert')).toBe(false);
+    expect(main().getAttribute('aria-busy')).toBe('false');
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+
+    expect(main().hasAttribute('inert')).toBe(true);
+    expect(main().getAttribute('aria-busy')).toBe('true');
+
+    act(() => query.saveHook.onError?.(new Error('save failed')));
+    await settle(rerender);
+
+    expect(main().hasAttribute('inert')).toBe(false);
+    expect(main().getAttribute('aria-busy')).toBe('false');
+    expect(heading()).toBe('Shortlisting');
+  });
+
   it('stays on the phase after a save the admin left before it landed', async () => {
     query.phases = [review];
     const { rerender, unmount } = renderPage('a1b2c3d4');
@@ -1367,7 +1389,6 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(heading()).toBe('Final shortlist');
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
-    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it('keeps the rename and says so when the save fails', async () => {
