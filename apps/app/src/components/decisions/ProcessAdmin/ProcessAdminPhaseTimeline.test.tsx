@@ -9,10 +9,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminPhaseTimeline } from './ProcessAdminPhaseTimeline';
 
-// The i18n Link prefetches through the app router, which a unit test has none of.
 vi.mock('next/dynamic', () => import('@/testing/nextDynamic'));
 beforeAll(dynamicImportsSettled);
 
+// The i18n Link prefetches through the app router, which a unit test has none of.
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useRouter: () => ({ prefetch: () => {}, push: () => {}, refresh: () => {} }),
