@@ -4414,6 +4414,17 @@ describe('ProcessAdminPhasePage people tab', () => {
       expect(navigation.push).not.toHaveBeenCalled();
     });
 
+    it('still sends the invite once the phase is opened to everyone', async () => {
+      query.phases = [openReview, vote];
+      renderPage('a1b2c3d4');
+
+      expect(screen.getByText('1 invite not sent yet')).toBeTruthy();
+      fireEvent.click(updateButton());
+      await settleWrites();
+
+      expect(sends()).toHaveLength(1);
+    });
+
     it('sends after a save made before the count of waiting invites was read', async () => {
       query.listError = new Error('list failed');
       renderPage('a1b2c3d4');

@@ -306,10 +306,11 @@ function PhaseEditor({
     hasBudgetField(draft.savedForm) &&
     !hasBudgetField(draft.values.form);
   const inviteOnly = usePhaseInviteOnly({ slug, phase });
-  // In a draft nothing is sent before the launch.
+  // In a draft nothing is sent before the launch. A phase opened after people
+  // were added still sends: open access covers only members of the decision.
   const invites = usePhaseInviteSend({
     phaseId: phase.id,
-    enabled: canEdit && !isDraft && inviteOnly.isInviteOnly,
+    enabled: canEdit && !isDraft,
   });
   const hasUnsentInvites = (invites.unsentCount ?? 0) > 0;
   const posthog = usePostHog();
