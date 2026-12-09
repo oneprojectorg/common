@@ -91,7 +91,7 @@ const command = fc.oneof(
   },
   { weight: 1, arbitrary: fc.record({ type: fc.constant('revert' as const) }) },
   {
-    weight: 1,
+    weight: 3,
     arbitrary: fc.record({
       type: fc.constant('setInviteOnly' as const),
       phase,
@@ -123,6 +123,17 @@ const PINNED_ORDERS: [Command[]][] = [
       { type: 'add', person: 0, phase: 1 },
       { type: 'accept', pick: 0 },
       { type: 'advance' },
+      { type: 'setInviteOnly', phase: 1, inviteOnly: true },
+    ],
+  ],
+  // A person who joined holds the action of an open current phase off its
+  // list, and loses it when the phase is invite-only again.
+  [
+    [
+      { type: 'add', person: 0, phase: 0 },
+      { type: 'accept', pick: 0 },
+      { type: 'advance' },
+      { type: 'setInviteOnly', phase: 1, inviteOnly: false },
       { type: 'setInviteOnly', phase: 1, inviteOnly: true },
     ],
   ],
@@ -218,6 +229,9 @@ describe('phase invitees, against a model', () => {
       );
       expect(memberBits).not.toContain(decisionPermission.REVIEW);
 
+      /** The phases whose invite-only flag is false. A phase with no flag is invite-only. */
+      const open = new Set<number>();
+
       await fc.assert(
         fc.asyncProperty(
           fc.array(command, { minLength: 12, maxLength: 24 }),
@@ -234,6 +248,13 @@ describe('phase invitees, against a model', () => {
             while ((await loadCurrent()) > 0) {
               await revertPhase({ instanceId });
             }
+            for (const phaseIndex of open) {
+              await adminCaller.decision.updatePhase({
+                phaseId: phaseAt(phaseIndex).id,
+                data: { inviteOnly: true },
+              });
+            }
+            open.clear();
             // The last person has no account until they answer the invite.
             const accounts: Person[] = [
               ...(await Promise.all(
@@ -400,11 +421,15 @@ describe('phase invitees, against a model', () => {
                 return true;
               }
 
-              // Invite-only restricts nobody, so the model does not change.
               await adminCaller.decision.updatePhase({
                 phaseId: phaseAt(step.phase).id,
                 data: { inviteOnly: step.inviteOnly },
               });
+              if (step.inviteOnly) {
+                open.delete(step.phase);
+              } else {
+                open.add(step.phase);
+              }
               return true;
             };
 
@@ -515,7 +540,8 @@ describe('phase invitees, against a model', () => {
                       : [],
                   );
                   // Once joined, a person may read, and may do the action of the
-                  // current phase when they are on its invite list. Nothing else.
+                  // current phase when it is open or they are on its invite list.
+                  // Nothing else.
                   const held = await loadHeldBits(authUserId, [
                     permission.READ,
                     ...ACTIONS,
@@ -525,7 +551,9 @@ describe('phase invitees, against a model', () => {
                     status === 'joined'
                       ? [
                           permission.READ,
-                          ...(invitedTo.has(current) ? [currentAction] : []),
+                          ...(open.has(current) || invitedTo.has(current)
+                            ? [currentAction]
+                            : []),
                         ]
                       : [],
                   );
@@ -535,9 +563,15 @@ describe('phase invitees, against a model', () => {
                   );
                 }),
               );
-              // No invite list and no rules take anything from a member.
+              // A member keeps what their role gives. An open current phase adds its action.
               const memberHeld = await loadHeldBits(member.authUserId, ACTIONS);
-              expect(memberHeld).toEqual(memberBits);
+              expect(memberHeld).toEqual(
+                ACTIONS.filter(
+                  (action) =>
+                    memberBits.includes(action) ||
+                    (open.has(current) && action === actionAt(current)),
+                ),
+              );
               heldActions.set(memberProfileId, memberHeld);
 
               // The list of who holds an action names the people the assert

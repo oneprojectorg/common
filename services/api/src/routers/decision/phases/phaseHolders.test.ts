@@ -4,7 +4,11 @@ import {
   getProfileIdsWithDecisionPermission,
   revertPhase,
 } from '@op/common';
-import { TestProfileUserDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  TestProfileUserDataManager,
+} from '@op/common/testing';
+import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { db, inArray } from '@op/db/client';
 import {
   ProcessStatus,
@@ -88,14 +92,14 @@ describe('holders of a decision permission with no invitees', () => {
         ),
       );
 
-      const loadHolders = (phaseProfileId?: null) =>
+      const loadHolders = (phase?: null) =>
         Promise.all(
           ROLE_NAMES.map(async (name) =>
             (
               await getProfileIdsWithDecisionPermission({
                 decisionProfileId,
                 permission: ROLE_BITS[name],
-                phaseProfileId,
+                phase,
               })
             ).sort(),
           ),
@@ -200,5 +204,80 @@ describe('eligible reviewers of a named phase', () => {
     expect(ofCurrent).not.toContain(laterReviewer);
     expect(ofLater).toContain(laterReviewer);
     expect(ofLater).not.toContain(currentReviewer);
+  });
+});
+
+describe('holders of a decision permission on an open phase', () => {
+  it('lists every member of the decision for the action of an open current phase, and never the public', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId } = await setupInviteePhase(
+      task,
+      onTestFinished,
+      'voting',
+    );
+    await new TestDecisionsDataManager(
+      task.id,
+      onTestFinished,
+    ).makeDecisionPublic(decisionProfileId, permission.READ);
+    const accounts = new TestProfileUserDataManager(task.id, onTestFinished);
+    const withoutRole = await Promise.all(
+      Array.from({ length: 2 }, () =>
+        accounts.createMemberWithoutRole({ profileId: decisionProfileId }),
+      ),
+    );
+    const loadHolders = async (bit: number, counted?: null) =>
+      (
+        await getProfileIdsWithDecisionPermission({
+          decisionProfileId,
+          permission: bit,
+          phase: counted,
+        })
+      ).sort();
+
+    const memberships = await db.query.profileUsers.findMany({
+      where: { profileId: decisionProfileId },
+      columns: { authUserId: true },
+    });
+    const authUserIds = memberships.map(({ authUserId }) => authUserId);
+    expect(authUserIds).toContain(GLOBAL_USER_PUBLIC);
+    const people = await db.query.users.findMany({
+      where: {
+        authUserId: {
+          in: authUserIds.filter((id) => id !== GLOBAL_USER_PUBLIC),
+        },
+      },
+      columns: { profileId: true },
+    });
+    const memberProfileIds = people
+      .flatMap(({ profileId }) => (profileId ? [profileId] : []))
+      .sort();
+    expect(memberProfileIds).toEqual(
+      expect.arrayContaining(
+        withoutRole.map(({ userProfileId }) => userProfileId),
+      ),
+    );
+
+    const votersBefore = await loadHolders(decisionPermission.VOTE);
+    const reviewersBefore = await loadHolders(decisionPermission.REVIEW);
+    for (const { userProfileId } of withoutRole) {
+      expect(votersBefore).not.toContain(userProfileId);
+    }
+
+    await adminCaller.decision.updatePhase({
+      phaseId: phase.id,
+      data: { inviteOnly: false },
+    });
+
+    expect(await loadHolders(decisionPermission.VOTE)).toEqual(
+      memberProfileIds,
+    );
+    expect(await loadHolders(decisionPermission.VOTE, null)).toEqual(
+      votersBefore,
+    );
+    expect(await loadHolders(decisionPermission.REVIEW)).toEqual(
+      reviewersBefore,
+    );
   });
 });

@@ -111,7 +111,7 @@ const buildPhasePeople = async ({
   const selectHolderProfileIds = await prepareDecisionPermissionHolders({
     decisionProfileId,
     permission: actionBits,
-    phaseProfileId: null,
+    phase: null,
   });
   const holders = db.$with('holder_profiles').as(selectHolderProfileIds());
   const selectHolders = () =>

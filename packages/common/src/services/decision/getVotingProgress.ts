@@ -11,6 +11,7 @@ import { isDecisionPublic } from './isDecisionPublic';
 import { decisionPermission } from './permissions';
 import { assertDecisionAdmin, listPhases, phaseIdOf } from './phaseHelpers';
 import type { VotingProgress } from './schemas/votingProgress';
+import { isInviteOnlyPhase } from './utils/phaseInviteePermissions';
 import { isVotingPhase } from './utils/phaseSettings';
 
 // The permissions submitVote admits.
@@ -102,12 +103,19 @@ async function getEligibleVoterProfileIds({
     .reverse()
     .find((phase) => isVotingPhase(phase.data));
 
+  // With no voting phase yet, the current phase counts.
+  const counted = votingPhase ?? phaseRows[currentIndex];
+
   return getProfileIdsWithDecisionPermission({
     decisionProfileId,
     permission: permission.ADMIN | decisionPermission.VOTE,
-    // With no voting phase yet, the current phase's invitees count.
-    phaseProfileId:
-      votingPhase?.profileId ?? phaseRows[currentIndex]?.profileId ?? null,
+    phase: counted
+      ? {
+          profileId: counted.profileId,
+          rules: counted.data.rules,
+          inviteOnly: isInviteOnlyPhase(counted.data),
+        }
+      : null,
   });
 }
 
