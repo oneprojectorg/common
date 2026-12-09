@@ -24,7 +24,11 @@ import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
-import { type CategorySettings, hasFieldErrors } from '../proposalTemplate';
+import {
+  type CategorySettings,
+  hasBudgetField,
+  hasFieldErrors,
+} from '../proposalTemplate';
 import { type RubricTemplateSchema, isRubricValid } from '../rubricTemplate';
 import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
@@ -48,7 +52,7 @@ import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
 import { usePhaseInviteOnly, usePhaseInviteeList } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
-import { hasVotingSetupErrors } from './votingMethod';
+import { hasVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
 
 export function ProcessAdminPhasePage({
   slug,
@@ -139,6 +143,9 @@ function ProcessAdminPhasePageSuspense({
           phase={phase}
           earlierPhases={phases.slice(0, index)}
           otherPhases={phases.filter((_, position) => position !== index)}
+          budgetVotingPhase={phases
+            .slice(index + 1)
+            .find(({ rules }) => isChargedFromBudgetField(rules ?? {}))}
           processInstanceId={processInstanceId}
           processRubric={instanceData.rubricTemplate}
           reviewsConfig={instanceData.config}
@@ -192,6 +199,7 @@ function PhaseEditor({
   phase,
   earlierPhases,
   otherPhases,
+  budgetVotingPhase,
   processInstanceId,
   processRubric,
   reviewsConfig,
@@ -208,6 +216,7 @@ function PhaseEditor({
   phase: DecisionPhase;
   earlierPhases: DecisionPhase[];
   otherPhases: DecisionPhase[];
+  budgetVotingPhase: DecisionPhase | undefined;
   processInstanceId: string;
   processRubric?: RubricTemplateSchema;
   reviewsConfig: ReviewsConfig;
@@ -237,9 +246,30 @@ function PhaseEditor({
     hasFieldErrors(draft.values.form);
   const isVotingIncomplete =
     kind === 'Vote' && hasVotingSetupErrors(draft.values.rules);
+  const budgetVotingPhaseName =
+    budgetVotingPhase &&
+    (budgetVotingPhase.name ||
+      tShared('decisions.processBuilder.untitledPhase'));
+  const budgetDeleteBlock =
+    budgetVotingPhaseName === undefined
+      ? undefined
+      : {
+          title: t('budgetFieldInUseTitle'),
+          description: t.rich('budgetFieldInUse', {
+            phase: budgetVotingPhaseName,
+            strong: boldPhaseName,
+          }),
+        };
+  const isBudgetFieldMissing =
+    budgetVotingPhaseName !== undefined &&
+    hasBudgetField(draft.savedForm) &&
+    !hasBudgetField(draft.values.form);
   const inviteOnly = usePhaseInviteOnly({ slug, phase });
   const posthog = usePostHog();
   const save = () => {
+    if (isBudgetFieldMissing) {
+      return;
+    }
     const openReviews = hasOpenReviews({ rules: draft.values.rules });
     const isOpenReviewsChange =
       openReviews !== hasOpenReviews({ rules: draft.savedRules });
@@ -283,7 +313,10 @@ function PhaseEditor({
   };
   const needsFormConfirm = formChanges.proposalForm || formChanges.reviewForm;
   // A refresh can lock the phase or land the change while the dialog is open; a count that settles on none keeps it open.
-  if (isConfirmingForm && !formChanges.proposalForm && !isRubricChanged) {
+  if (
+    isConfirmingForm &&
+    ((!formChanges.proposalForm && !isRubricChanged) || isBudgetFieldMissing)
+  ) {
     setIsConfirmingForm(false);
   }
   const requestSave = () => {
@@ -299,7 +332,7 @@ function PhaseEditor({
     getReviewAllocationMode(draft.savedRules, reviewsConfig) === 'manual';
   const isRubricInvalid =
     draft.isRubricDirty && !isRubricValid(draft.values.rubric);
-  let saveState: string | null = null;
+  let saveState: ReactNode = null;
   if (draft.isSaving) {
     saveState = t('phaseSaving');
   } else if (isFormIncomplete) {
@@ -308,6 +341,11 @@ function PhaseEditor({
     saveState = t('phaseRubricInvalid');
   } else if (isVotingIncomplete) {
     saveState = t('phaseVotingIncomplete');
+  } else if (isBudgetFieldMissing) {
+    saveState = t.rich('phaseBudgetFieldMissing', {
+      phase: budgetVotingPhaseName,
+      strong: boldPhaseName,
+    });
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
   }
@@ -332,7 +370,8 @@ function PhaseEditor({
               !draft.isDirty ||
               isFormIncomplete ||
               isRubricInvalid ||
-              isVotingIncomplete
+              isVotingIncomplete ||
+              isBudgetFieldMissing
             }
             focusableWhenDisabled
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
@@ -411,6 +450,7 @@ function PhaseEditor({
               rules={draft.values.rules}
               savedRules={draft.savedRules}
               form={draft.values.form}
+              budgetDeleteBlock={budgetDeleteBlock}
               categorySettings={categorySettings}
               disabled={!canEdit}
               onRulesChange={draft.editRules}
@@ -630,5 +670,13 @@ function PhaseSettingsColumn({ children }: { children: ReactNode }) {
     <div className="flex min-w-0 flex-col gap-4 md:w-73 md:shrink-0">
       {children}
     </div>
+  );
+}
+
+function boldPhaseName(chunks: ReactNode) {
+  return (
+    <strong>
+      <bdi>{chunks}</bdi>
+    </strong>
   );
 }

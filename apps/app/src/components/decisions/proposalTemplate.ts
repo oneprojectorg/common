@@ -196,6 +196,15 @@ export function getFieldSchema(
   return asSchema(props[fieldId]);
 }
 
+export function hasBudgetField(
+  template: ProposalTemplateSchema | undefined,
+): boolean {
+  return (
+    template !== undefined &&
+    getFieldSchema(template, BUDGET_FIELD_KEY) !== undefined
+  );
+}
+
 export function getFieldType(
   template: ProposalTemplateSchema,
   fieldId: string,

@@ -10,12 +10,13 @@ import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
 import type { BudgetFieldView } from '../proposalTemplate';
 import { AdminFieldBasics } from './AdminFieldBasics';
-import { AdminFieldCard } from './AdminFieldCard';
+import { AdminFieldCard, type FieldDeleteBlock } from './AdminFieldCard';
 import { AdminFieldSettings } from './AdminFieldSettings';
 import { CurrencySelect } from './CurrencySelect';
 
 export function BudgetFieldCard({
   field,
+  deleteBlock,
   errors = [],
   controls,
   isNew,
@@ -29,6 +30,7 @@ export function BudgetFieldCard({
   onRemove,
 }: {
   field: BudgetFieldView;
+  deleteBlock?: FieldDeleteBlock;
   errors?: TranslationKey[];
   controls: SortableItemControls;
   isNew: boolean;
@@ -62,6 +64,7 @@ export function BudgetFieldCard({
         />
       }
       onDelete={onRemove}
+      deleteBlocked={deleteBlock}
     >
       <AdminFieldBasics
         field={field}

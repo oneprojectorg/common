@@ -221,6 +221,7 @@ export function usePhaseDraft({
     values: edited,
     savedRules: saved.rules,
     savedRubric: saved.rubric,
+    savedForm: saved.form,
     setName: (name: string) => updateDraft((current) => ({ ...current, name })),
     setWindow: (window: PhaseWindow) =>
       updateDraft((current) => ({ ...current, window })),
