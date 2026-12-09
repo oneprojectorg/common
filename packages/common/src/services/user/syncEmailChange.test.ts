@@ -17,6 +17,7 @@ import {
   getUserByAuthId,
 } from './index';
 import { syncEmailChange } from './syncEmailChange';
+import { allowListMetadataSchema } from './validators';
 
 async function changeEmail(authUserId: string, email: string) {
   const { error } = await supabaseTestAdminClient.auth.admin.updateUserById(
@@ -27,6 +28,31 @@ async function changeEmail(authUserId: string, email: string) {
     throw new Error(`Failed to change the auth email: ${error.message}`);
   }
   await syncEmailChange({ authUserId, email });
+}
+
+async function setAuthEmail(authUserId: string, email: string) {
+  const { error } = await supabaseTestAdminClient.auth.admin.updateUserById(
+    authUserId,
+    { email, email_confirm: true },
+  );
+  if (error) {
+    throw new Error(`Failed to change the auth email: ${error.message}`);
+  }
+}
+
+async function markAccess(email: string, marker: string) {
+  await db.insert(allowList).values({ email, metadata: { roleId: marker } });
+}
+
+async function readMarkers(email: string) {
+  const rows = await db
+    .select({ metadata: allowList.metadata })
+    .from(allowList)
+    .where(eq(allowList.email, email));
+  return rows
+    .map((row) => allowListMetadataSchema.safeParse(row.metadata).data?.roleId)
+    .filter((marker) => marker !== undefined)
+    .sort();
 }
 
 async function readUserEmail(authUserId: string) {
@@ -280,5 +306,97 @@ describe.concurrent('syncEmailChange with a displaced user', () => {
     expect(await readUserEmail(holderAuthUserId)).toBeNull();
     expect(await readUserEmail(userB.authUserId)).toBe(emailX.toLowerCase());
     expect(await getNetworkMembership(emailX)).toBe(false);
+  });
+});
+
+describe.concurrent('syncEmailChange with unsynced users in a cycle or chain', () => {
+  it('given two unsynced users who swapped emails, when one syncs, then each keeps their own access at their new email', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const userA = await testData.createStandaloneUser();
+    const userB = await testData.createStandaloneUser();
+    const emailX = userA.email.toLowerCase();
+    const emailY = userB.email.toLowerCase();
+    const emailT = testData.reserveEmail();
+    testData.trackAllowListEmail(emailT);
+    await markAccess(emailX, 'user-a');
+    await markAccess(emailY, 'user-b');
+
+    await setAuthEmail(userB.authUserId, emailT);
+    await setAuthEmail(userA.authUserId, emailY);
+    await setAuthEmail(userB.authUserId, emailX);
+
+    await syncEmailChange({ authUserId: userB.authUserId, email: emailX });
+    await syncEmailChange({ authUserId: userA.authUserId, email: emailY });
+
+    expect(await readUserEmail(userA.authUserId)).toBe(emailY);
+    expect(await readUserEmail(userB.authUserId)).toBe(emailX);
+    expect(await readMarkers(emailY)).toEqual(['user-a']);
+    expect(await readMarkers(emailX)).toEqual(['user-b']);
+    expect(await getNetworkMembership(emailX)).toBe(true);
+    expect(await getNetworkMembership(emailY)).toBe(true);
+  });
+
+  it('given two unsynced users who swapped emails, when both sync at once, then each keeps their own access at their new email', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const userA = await testData.createStandaloneUser();
+    const userB = await testData.createStandaloneUser();
+    const emailX = userA.email.toLowerCase();
+    const emailY = userB.email.toLowerCase();
+    const emailT = testData.reserveEmail();
+    testData.trackAllowListEmail(emailT);
+    await markAccess(emailX, 'user-a');
+    await markAccess(emailY, 'user-b');
+
+    await setAuthEmail(userB.authUserId, emailT);
+    await setAuthEmail(userA.authUserId, emailY);
+    await setAuthEmail(userB.authUserId, emailX);
+
+    await Promise.allSettled([
+      syncEmailChange({ authUserId: userA.authUserId, email: emailY }),
+      syncEmailChange({ authUserId: userB.authUserId, email: emailX }),
+    ]);
+
+    expect(await readUserEmail(userA.authUserId)).toBe(emailY);
+    expect(await readUserEmail(userB.authUserId)).toBe(emailX);
+    expect(await readMarkers(emailY)).toEqual(['user-a']);
+    expect(await readMarkers(emailX)).toEqual(['user-b']);
+  });
+
+  it('given a chain of five unsynced users that each took the email of the next, when the first syncs, then every user keeps their own access', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const chain = await Promise.all(
+      Array.from({ length: 5 }, () => testData.createStandaloneUser()),
+    );
+    const oldEmails = chain.map((user) => user.email.toLowerCase());
+    const lastEmail = testData.reserveEmail().toLowerCase();
+    testData.trackAllowListEmail(lastEmail);
+    const newEmails = [...oldEmails.slice(1), lastEmail];
+
+    for (const [index, email] of oldEmails.entries()) {
+      await markAccess(email, `user-${index}`);
+    }
+    for (let index = chain.length - 1; index >= 0; index -= 1) {
+      await setAuthEmail(chain[index]!.authUserId, newEmails[index]!);
+    }
+
+    await syncEmailChange({
+      authUserId: chain[0]!.authUserId,
+      email: newEmails[0]!,
+    });
+
+    for (const [index, user] of chain.entries()) {
+      expect(await readUserEmail(user.authUserId)).toBe(newEmails[index]);
+      expect(await readMarkers(newEmails[index]!)).toEqual([`user-${index}`]);
+    }
+    expect(await readMarkers(oldEmails[0]!)).toEqual([]);
   });
 });

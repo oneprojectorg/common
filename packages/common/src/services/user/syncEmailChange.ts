@@ -1,5 +1,5 @@
 import { invalidate } from '@op/cache';
-import { and, db, eq, ne, notExists, sql } from '@op/db/client';
+import { and, db, eq, inArray, like, notExists, sql } from '@op/db/client';
 import { allowList, authUsers, users } from '@op/db/schema';
 import { alias } from 'drizzle-orm/pg-core';
 
@@ -7,9 +7,13 @@ import { NotFoundError } from '../../utils/error';
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-type MovedEmail = { authUserId: string; previousEmail: string | null };
+type EmailMove = {
+  authUserId: string;
+  previousEmail: string | null;
+  targetEmail: string | null;
+};
 
-const MAX_DISPLACEMENT_DEPTH = 3;
+const PARKED_EMAIL_PREFIX = 'moving:';
 
 export const syncEmailChange = async ({
   authUserId,
@@ -18,137 +22,206 @@ export const syncEmailChange = async ({
   authUserId: string;
   email: string;
 }): Promise<void> => {
-  const movedEmails = await db.transaction((tx) =>
-    moveUserEmail({ tx, authUserId, email: email.toLowerCase(), depth: 0 }),
-  );
+  const moves = await db.transaction(async (tx) => {
+    const changedMoves = (
+      await collectEmailMoves({ tx, authUserId, email: email.toLowerCase() })
+    ).filter((move) => move.previousEmail !== move.targetEmail);
 
-  await Promise.all(
-    movedEmails.flatMap(({ authUserId: movedAuthUserId, previousEmail }) => [
-      invalidate({ type: 'user', params: [movedAuthUserId] }),
-      previousEmail
-        ? invalidate({ type: 'allowList', params: [previousEmail] })
-        : null,
-    ]),
+    if (changedMoves.length > 0) {
+      await moveAllowListRows({ tx, moves: changedMoves });
+      await moveUserEmails({ tx, moves: changedMoves });
+    }
+
+    return changedMoves;
+  });
+
+  const evictedEmails = new Set(
+    moves.flatMap((move) => [move.previousEmail, move.targetEmail]),
   );
+  evictedEmails.delete(null);
+
+  await Promise.all([
+    ...moves.map((move) =>
+      invalidate({ type: 'user', params: [move.authUserId] }),
+    ),
+    ...[...evictedEmails].map((evictedEmail) =>
+      invalidate({ type: 'allowList', params: [evictedEmail] }),
+    ),
+  ]);
 };
 
-const moveUserEmail = async ({
+// GoTrue keeps auth emails unique, so a users row that holds a target email
+// belongs to a user who changed their email and has not synced. That user
+// moves to their own auth email, which can displace another user in turn.
+const collectEmailMoves = async ({
   tx,
   authUserId,
   email,
-  depth,
 }: {
   tx: Transaction;
   authUserId: string;
   email: string;
-  depth: number;
-}): Promise<MovedEmail[]> => {
-  const [user] = await tx
+}): Promise<EmailMove[]> => {
+  const [caller] = await tx
     .select({ email: users.email })
     .from(users)
     .where(eq(users.authUserId, authUserId))
     .for('update');
 
-  if (!user) {
+  if (!caller) {
     throw new NotFoundError('User', authUserId);
   }
 
-  const previousEmail = user.email?.toLowerCase() ?? null;
-  if (previousEmail === email) {
-    return [];
-  }
+  const moves = new Map<string, EmailMove>([
+    [
+      authUserId,
+      {
+        authUserId,
+        previousEmail: caller.email?.toLowerCase() ?? null,
+        targetEmail: email,
+      },
+    ],
+  ]);
 
-  const movedEmails = await releaseEmail({ tx, authUserId, email, depth });
-
-  await tx.update(users).set({ email }).where(eq(users.authUserId, authUserId));
-
-  if (previousEmail) {
-    await moveAllowListRows({ tx, from: previousEmail, to: email });
-  }
-
-  return [...movedEmails, { authUserId, previousEmail }];
-};
-
-// GoTrue keeps auth emails unique, so another users row with this email is
-// stale: its user changed their email and has not synced yet.
-const releaseEmail = async ({
-  tx,
-  authUserId,
-  email,
-  depth,
-}: {
-  tx: Transaction;
-  authUserId: string;
-  email: string;
-  depth: number;
-}): Promise<MovedEmail[]> => {
   const holderAuth = alias(authUsers, 'holder_auth');
-  const holders = await tx
-    .select({ authUserId: users.authUserId, authEmail: holderAuth.email })
-    .from(users)
-    .innerJoin(holderAuth, eq(holderAuth.id, users.authUserId))
-    .where(and(eq(users.email, email), ne(users.authUserId, authUserId)));
+  let targetEmails = [email];
 
-  const movedEmails: MovedEmail[] = [];
+  while (targetEmails.length > 0) {
+    const holders = await tx
+      .select({
+        authUserId: users.authUserId,
+        email: users.email,
+        authEmail: holderAuth.email,
+      })
+      .from(users)
+      .innerJoin(holderAuth, eq(holderAuth.id, users.authUserId))
+      .where(inArray(users.email, targetEmails))
+      .for('update', { of: users });
 
-  for (const holder of holders) {
-    const holderEmail = holder.authEmail?.toLowerCase() ?? null;
+    targetEmails = [];
 
-    if (holderEmail && depth < MAX_DISPLACEMENT_DEPTH) {
-      movedEmails.push(
-        ...(await moveUserEmail({
-          tx,
-          authUserId: holder.authUserId,
-          email: holderEmail,
-          depth: depth + 1,
-        })),
-      );
-      continue;
+    for (const holder of holders) {
+      if (moves.has(holder.authUserId)) {
+        continue;
+      }
+
+      const targetEmail = holder.authEmail?.toLowerCase() ?? null;
+      moves.set(holder.authUserId, {
+        authUserId: holder.authUserId,
+        previousEmail: holder.email?.toLowerCase() ?? null,
+        targetEmail,
+      });
+
+      if (targetEmail) {
+        targetEmails.push(targetEmail);
+      }
     }
-
-    // With no address to follow, the holder's entries would pass to the new
-    // owner of this email, so they are removed.
-    await tx
-      .update(users)
-      .set({ email: null })
-      .where(eq(users.authUserId, holder.authUserId));
-    await tx.delete(allowList).where(eq(sql`lower(${allowList.email})`, email));
-    movedEmails.push({ authUserId: holder.authUserId, previousEmail: email });
   }
 
-  return movedEmails;
+  return [...moves.values()];
 };
 
+// Every moving row is parked on a unique address first, so a swap or a chain
+// never meets the (email, organization_id) index or a row still to move.
 const moveAllowListRows = async ({
   tx,
-  from,
-  to,
+  moves,
 }: {
   tx: Transaction;
-  from: string;
-  to: string;
+  moves: EmailMove[];
 }) => {
-  const destination = alias(allowList, 'destination');
+  const previousEmails = moves.flatMap((move) =>
+    move.previousEmail ? [move.previousEmail] : [],
+  );
+  if (previousEmails.length === 0) {
+    return;
+  }
+
+  const rows = await tx
+    .select({ id: allowList.id, email: allowList.email })
+    .from(allowList)
+    .where(inArray(sql`lower(${allowList.email})`, previousEmails));
+  if (rows.length === 0) {
+    return;
+  }
+
+  const rowIds = rows.map((row) => row.id);
 
   await tx
     .update(allowList)
-    .set({ email: to })
+    .set({ email: sql`${PARKED_EMAIL_PREFIX} || ${allowList.id}` })
+    .where(inArray(allowList.id, rowIds));
+
+  const destination = alias(allowList, 'destination');
+
+  for (const move of moves) {
+    if (!move.previousEmail || !move.targetEmail) {
+      continue;
+    }
+
+    const movingIds = rows
+      .filter((row) => row.email.toLowerCase() === move.previousEmail)
+      .map((row) => row.id);
+    if (movingIds.length === 0) {
+      continue;
+    }
+
+    await tx
+      .update(allowList)
+      .set({ email: move.targetEmail })
+      .where(
+        and(
+          inArray(allowList.id, movingIds),
+          notExists(
+            tx
+              .select({ id: destination.id })
+              .from(destination)
+              .where(
+                and(
+                  eq(sql`lower(${destination.email})`, move.targetEmail),
+                  sql`${destination.organizationId} IS NOT DISTINCT FROM ${allowList.organizationId}`,
+                ),
+              ),
+          ),
+        ),
+      );
+  }
+
+  // Left parked: duplicates of a row already at the target, and the rows of a
+  // user with no auth email, which would otherwise pass to the next owner.
+  await tx
+    .delete(allowList)
     .where(
       and(
-        eq(sql`lower(${allowList.email})`, from),
-        notExists(
-          tx
-            .select({ id: destination.id })
-            .from(destination)
-            .where(
-              and(
-                eq(sql`lower(${destination.email})`, to),
-                sql`${destination.organizationId} IS NOT DISTINCT FROM ${allowList.organizationId}`,
-              ),
-            ),
-        ),
+        inArray(allowList.id, rowIds),
+        like(allowList.email, `${PARKED_EMAIL_PREFIX}%`),
+      ),
+    );
+};
+
+const moveUserEmails = async ({
+  tx,
+  moves,
+}: {
+  tx: Transaction;
+  moves: EmailMove[];
+}) => {
+  await tx
+    .update(users)
+    .set({ email: null })
+    .where(
+      inArray(
+        users.authUserId,
+        moves.map((move) => move.authUserId),
       ),
     );
 
-  await tx.delete(allowList).where(eq(sql`lower(${allowList.email})`, from));
+  for (const move of moves) {
+    if (move.targetEmail) {
+      await tx
+        .update(users)
+        .set({ email: move.targetEmail })
+        .where(eq(users.authUserId, move.authUserId));
+    }
+  }
 };
