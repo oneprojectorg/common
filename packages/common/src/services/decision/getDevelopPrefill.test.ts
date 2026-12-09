@@ -1077,6 +1077,39 @@ describe.concurrent('getDevelopPrefill', () => {
         currency: DEFAULT_MONEY_CURRENCY,
       });
     });
+
+    it('given a target form whose budget is in euros, when the prefill is built, then the cost total is in euros', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const { setup, instanceId, createSubmittedProposal, createReview } =
+        await seedDevelopDecision(testData, {
+          ballotFormSchema: euroBallotForm,
+        });
+      const garden = await createSubmittedProposal({ title: 'Garden' });
+      const review = await createReview({
+        proposalId: garden.id,
+        phaseId: FEASIBILITY,
+        reviewData: answers({ design: 10, construction: 20, contingency: 5 }),
+      });
+
+      const result = await getDevelopPrefill({
+        instanceId,
+        inputs: [
+          { type: 'proposal', phaseId: SUBMISSION, id: garden.id },
+          { type: 'review', id: review.id },
+        ],
+        target: { type: 'proposal', phaseId: BALLOT },
+        mappings: costTotalMappings,
+        user: setup.user,
+      });
+
+      expect(result.data.budget).toStrictEqual({
+        amount: 35,
+        currency: 'EUR',
+      });
+    });
   });
 
   it('given a copy rule whose budget is money in another currency, when the prefill is built, then the amount is kept in the target form currency', async ({

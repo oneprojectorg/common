@@ -68,6 +68,21 @@ describe('CollaborativeBudgetField', () => {
     expect(updates).not.toHaveBeenCalled();
   });
 
+  it('saves an edited dollar answer in the template currency', () => {
+    seedFragment('{"currency":"USD","amount":500}');
+    const onChange = vi.fn();
+    renderField({ currency: 'EUR', onChange });
+
+    fireEvent.change(screen.getByLabelText('Budget'), {
+      target: { value: '750' },
+    });
+
+    expect(onChange).toHaveBeenLastCalledWith({
+      currency: 'EUR',
+      amount: 750,
+    });
+  });
+
   it('shows the dollar sign when no currency is given', () => {
     renderField();
 
