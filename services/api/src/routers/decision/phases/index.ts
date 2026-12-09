@@ -3,6 +3,7 @@ import { addPhaseInviteeRouter } from './addPhaseInvitee';
 import { copyPhaseInviteesRouter } from './copyPhaseInvitees';
 import { createPhaseRouter } from './createPhase';
 import { deletePhaseRouter } from './deletePhase';
+import { getEffectiveProposalFormRouter } from './getEffectiveProposalForm';
 import { getPhaseFormSchemasRouter } from './getPhaseFormSchemas';
 import { listPhaseInviteesRouter } from './listPhaseInvitees';
 import { removePhaseInviteeRouter } from './removePhaseInvitee';
@@ -16,6 +17,7 @@ export const phasesRouter = mergeRouters(
   reorderPhasesRouter,
   deletePhaseRouter,
   getPhaseFormSchemasRouter,
+  getEffectiveProposalFormRouter,
   listPhaseInviteesRouter,
   addPhaseInviteeRouter,
   removePhaseInviteeRouter,

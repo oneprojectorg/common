@@ -99,6 +99,21 @@ export function getPreviousPhases<Phase extends { phaseId: string }>(
 }
 
 /**
+ * The phase `phaseId`, then the earlier phases from nearest to farthest.
+ * Empty when `phaseId` is not configured.
+ */
+export function getPhaseThenPreviousPhases<Phase extends { phaseId: string }>({
+  source,
+  phaseId,
+}: {
+  source: PhaseSource<Phase>;
+  phaseId: string;
+}): Phase[] {
+  const index = getPhaseIndex(source, phaseId);
+  return (source.phases ?? []).slice(0, index + 1).reverse();
+}
+
+/**
  * True when the phase `phaseId` is strictly before `currentStateId` in the
  * phase ordering — i.e. the instance has moved past it, so anything the phase
  * produced is final. False when either phase is not configured on the

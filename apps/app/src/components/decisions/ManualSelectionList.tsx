@@ -89,6 +89,12 @@ export const ManualSelectionList = ({
     throw new Error('ManualSelectionList: instance has no currentStateId');
   }
 
+  const [{ formSchema }] =
+    trpc.decision.getEffectiveProposalForm.useSuspenseQuery({
+      processInstanceId: instanceId,
+      phaseId: instance.currentStateId,
+    });
+
   // Non-suspense + placeholderData so category/sort changes don't blank
   // the table while the server re-fetches.
   const candidatesQuery = trpc.decision.listSelectionCandidates.useQuery(
@@ -129,14 +135,10 @@ export const ManualSelectionList = ({
   const [, setAwardDraft] = awardDraft;
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
-  // No budget key in the instance's proposal template means the process
-  // collects no budgets, so the column would only ever show "—".
-  const showBudget = templateCollectsBudget(
-    instance.instanceData?.proposalTemplate,
-  );
-  const processCurrency = getTemplateBudgetCurrency(
-    instance.instanceData?.proposalTemplate,
-  );
+  // No budget key in the proposal form means the process collects no
+  // budgets, so the column would only ever show "—".
+  const showBudget = templateCollectsBudget(formSchema?.schema);
+  const processCurrency = getTemplateBudgetCurrency(formSchema?.schema);
   const awardsAmounts = isFinalPhase && showBudget;
   const processBudget = getProcessBudget({
     phases: instance.instanceData?.phases,

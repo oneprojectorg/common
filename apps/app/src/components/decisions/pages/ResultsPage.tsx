@@ -5,7 +5,6 @@ import { useUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { ProposalFilter } from '@op/api/encoders';
 import {
-  type ProposalTemplateSchema,
   type ResultsDisplay,
   getTemplateBudgetCurrency,
   hasVotingPhase,
@@ -63,7 +62,6 @@ interface ResultsPageInstance {
       rules?: { voting?: { submit?: boolean } };
     }[];
     overview?: { heroImage?: string } | null;
-    proposalTemplate?: ProposalTemplateSchema | null;
   } | null;
 }
 
@@ -85,6 +83,8 @@ function ResultsPageLegacy({
       profileSlug={profileSlug}
       display={display}
       instance={instance}
+      // The legacy instance carries no proposal template, so the default applies.
+      processCurrency={getTemplateBudgetCurrency(null)}
       isLegacy
     />
   );
@@ -119,6 +119,14 @@ export function ResultsPage({
     );
   }
   const [instance] = trpc.decision.getInstance.useSuspenseQuery({ instanceId });
+  if (!instance.currentStateId) {
+    throw new Error('ResultsPage: instance has no currentStateId');
+  }
+  const [{ formSchema }] =
+    trpc.decision.getEffectiveProposalForm.useSuspenseQuery({
+      processInstanceId: instanceId,
+      phaseId: instance.currentStateId,
+    });
   return (
     <ResultsPageContent
       instanceId={instanceId}
@@ -126,6 +134,7 @@ export function ResultsPage({
       decisionSlug={decisionSlug}
       display={display}
       instance={instance}
+      processCurrency={getTemplateBudgetCurrency(formSchema?.schema)}
       pinOffset={pinOffset}
     />
   );
@@ -137,6 +146,7 @@ function ResultsPageContent({
   decisionSlug,
   display,
   instance,
+  processCurrency,
   isLegacy = false,
   pinOffset,
 }: {
@@ -145,6 +155,8 @@ function ResultsPageContent({
   decisionSlug?: string;
   display: ResultsDisplay;
   instance: ResultsPageInstance;
+  /** Currency of the budget field of the listed proposals' form. */
+  processCurrency: string;
   isLegacy?: boolean;
   pinOffset?: number;
 }) {
@@ -186,9 +198,6 @@ function ResultsPageContent({
   });
 
   const heroImagePath = instance.instanceData?.overview?.heroImage;
-  const processCurrency = getTemplateBudgetCurrency(
-    instance.instanceData?.proposalTemplate,
-  );
   const hasHeroImage = Boolean(heroImagePath);
 
   return (

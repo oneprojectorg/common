@@ -7,7 +7,7 @@ import {
   getListedProposalExportFields,
 } from './proposalExportFields';
 
-/** Suspends until the phase's proposal template loads. */
+/** Suspends until the proposal form of the phase's proposals loads. */
 export function useListedProposalExportFields({
   processInstanceId,
   phaseId,
@@ -15,11 +15,11 @@ export function useListedProposalExportFields({
   processInstanceId: string;
   phaseId: string;
 }): ListedProposalExportField[] {
-  const [{ formSchemas }] = trpc.decision.getPhaseFormSchemas.useSuspenseQuery({
-    processInstanceId,
-    phaseId,
-    type: 'proposal',
-  });
+  const [{ formSchema }] =
+    trpc.decision.getEffectiveProposalForm.useSuspenseQuery({
+      processInstanceId,
+      phaseId,
+    });
 
-  return getListedProposalExportFields(formSchemas[0]?.schema ?? null);
+  return getListedProposalExportFields(formSchema?.schema ?? null);
 }

@@ -9,7 +9,7 @@ import {
 } from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import { assertInstancePhase } from './utils/instance';
-import { getPreviousPhases } from './utils/phaseOrder';
+import { getPhaseThenPreviousPhases } from './utils/phaseOrder';
 
 // The nearest form back from `phaseId` that prices the field wins; the instance template is the last resort.
 export async function resolveVoterBudgetUnit({
@@ -25,8 +25,8 @@ export async function resolveVoterBudgetUnit({
   voterCostField: string;
   db?: DbClient;
 }): Promise<AmountUnit | undefined> {
-  const phase = assertInstancePhase({ instance, phaseId });
-  const searched = [phase, ...getPreviousPhases(instance, phaseId).reverse()];
+  assertInstancePhase({ instance, phaseId });
+  const searched = getPhaseThenPreviousPhases({ source: instance, phaseId });
   const forms = await getFormSchemaTemplates(
     [...new Set(searched.flatMap(({ formSchemaId }) => formSchemaId ?? []))],
     db,

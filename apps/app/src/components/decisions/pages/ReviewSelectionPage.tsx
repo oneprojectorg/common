@@ -1,4 +1,5 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { trpc } from '@op/api/client';
 import { type InstancePhaseData, type ProcessInstance } from '@op/api/encoders';
 import {
   getPhaseRubricTemplate,
@@ -40,11 +41,16 @@ export function ReviewSelectionPage({
     ? getRubricScoringInfo(rubricTemplate).criteria.some((c) => c.scored)
     : false;
 
-  // No budget key in the instance's proposal template means the process
-  // collects no budgets, so the column would only ever show "—".
-  const showBudget = templateCollectsBudget(
-    instance.instanceData?.proposalTemplate,
-  );
+  // Read outside the list's Suspense, so the skeleton has the same columns.
+  const [{ formSchema }] =
+    trpc.decision.getEffectiveProposalForm.useSuspenseQuery({
+      processInstanceId: instance.id,
+      phaseId: previousPhaseId,
+    });
+
+  // No budget key in the proposal form means the process collects no
+  // budgets, so the column would only ever show "—".
+  const showBudget = templateCollectsBudget(formSchema?.schema);
 
   // Confirming the last phase publishes results rather than advancing anyone,
   // which changes both the hero's promise and the footer the list renders.

@@ -4,7 +4,11 @@ import { decisionProcesses } from '@op/db/schema';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import { resolveProposalTemplate } from './resolveProposalTemplate';
+import {
+  resolveEffectiveProposalTemplate,
+  resolveProposalTemplate,
+} from './resolveProposalTemplate';
+import type { ProposalTemplateSchema } from './types';
 
 const proposalTemplate = {
   fields: [{ id: 'title', type: 'text', label: 'Title' }],
@@ -39,5 +43,84 @@ describe.concurrent('resolveProposalTemplate', () => {
 
   it('has no template-level fallback without a template', async () => {
     await expect(resolveProposalTemplate({}, null, null)).resolves.toBeNull();
+  });
+});
+
+describe.concurrent('resolveEffectiveProposalTemplate', () => {
+  const template = (title: string): ProposalTemplateSchema => ({
+    type: 'object',
+    properties: { title: { type: 'string', title } },
+  });
+  const instanceTemplate = template('Instance');
+  const submissionTemplate = template('Submission');
+  const developTemplate = template('Develop');
+
+  const resolve = ({
+    phases,
+    phaseId,
+  }: {
+    phases: Array<{
+      phaseId: string;
+      proposalTemplate?: ProposalTemplateSchema;
+    }>;
+    phaseId: string;
+  }) =>
+    resolveEffectiveProposalTemplate({
+      instance: {
+        instanceData: { proposalTemplate: instanceTemplate },
+        processId: null,
+        phases,
+      },
+      phaseId,
+    });
+
+  it('takes the template of the phase over the template of an earlier phase', async () => {
+    await expect(
+      resolve({
+        phases: [
+          { phaseId: 'submission', proposalTemplate: submissionTemplate },
+          { phaseId: 'develop', proposalTemplate: developTemplate },
+        ],
+        phaseId: 'develop',
+      }),
+    ).resolves.toEqual({
+      formSchemaId: null,
+      formSchemaName: null,
+      template: developTemplate,
+    });
+  });
+
+  it('takes the template of the nearest earlier phase over the instance template', async () => {
+    await expect(
+      resolve({
+        phases: [
+          { phaseId: 'submission', proposalTemplate: submissionTemplate },
+          { phaseId: 'develop', proposalTemplate: developTemplate },
+          { phaseId: 'review' },
+        ],
+        phaseId: 'review',
+      }),
+    ).resolves.toEqual({
+      formSchemaId: null,
+      formSchemaName: null,
+      template: developTemplate,
+    });
+  });
+
+  it('falls back to the instance template when no phase up to the phase has one', async () => {
+    await expect(
+      resolve({
+        phases: [
+          { phaseId: 'submission' },
+          { phaseId: 'review' },
+          { phaseId: 'results', proposalTemplate: submissionTemplate },
+        ],
+        phaseId: 'review',
+      }),
+    ).resolves.toEqual({
+      formSchemaId: null,
+      formSchemaName: null,
+      template: instanceTemplate,
+    });
   });
 });

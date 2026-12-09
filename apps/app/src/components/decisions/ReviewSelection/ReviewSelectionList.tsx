@@ -99,6 +99,11 @@ export function ReviewSelectionList({
       processInstanceId,
       phaseId: previousPhaseId,
     });
+  const [{ formSchema }] =
+    trpc.decision.getEffectiveProposalForm.useSuspenseQuery({
+      processInstanceId,
+      phaseId: previousPhaseId,
+    });
 
   const pipelinePicksQuery = trpc.decision.listSelectionCandidates.useQuery({
     processInstanceId,
@@ -143,9 +148,7 @@ export function ReviewSelectionList({
     selectedIds,
     isEnabled: awardsAmounts,
     processBudget,
-    currency: getTemplateBudgetCurrency(
-      instance.instanceData?.proposalTemplate,
-    ),
+    currency: getTemplateBudgetCurrency(formSchema?.schema),
     draft: awardDraft,
   });
 

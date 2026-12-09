@@ -14,6 +14,12 @@ export type GetPhaseFormSchemasInput = z.infer<
   typeof getPhaseFormSchemasInputSchema
 >;
 
+export const getEffectiveProposalFormInputSchema = instancePhaseRefSchema;
+
+export type GetEffectiveProposalFormInput = z.infer<
+  typeof getEffectiveProposalFormInputSchema
+>;
+
 const formSchemaRowSchema = createSelectSchema(formSchemas);
 
 export const phaseFormSchemaInputSchema = z.object({
