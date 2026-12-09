@@ -17,15 +17,13 @@ const PARKED_EMAIL_PREFIX = 'moving:';
 
 export const syncEmailChange = async ({
   authUserId,
-  email,
 }: {
   authUserId: string;
-  email: string;
 }): Promise<void> => {
   const moves = await db.transaction(async (tx) => {
-    const changedMoves = (
-      await collectEmailMoves({ tx, authUserId, email: email.toLowerCase() })
-    ).filter((move) => move.previousEmail !== move.targetEmail);
+    const changedMoves = (await collectEmailMoves({ tx, authUserId })).filter(
+      (move) => move.previousEmail !== move.targetEmail,
+    );
 
     if (changedMoves.length > 0) {
       await moveAllowListRows({ tx, moves: changedMoves });
@@ -56,11 +54,9 @@ export const syncEmailChange = async ({
 const collectEmailMoves = async ({
   tx,
   authUserId,
-  email,
 }: {
   tx: Transaction;
   authUserId: string;
-  email: string;
 }): Promise<EmailMove[]> => {
   const [caller] = await tx
     .select({ email: users.email })
@@ -72,40 +68,47 @@ const collectEmailMoves = async ({
     throw new NotFoundError('User', authUserId);
   }
 
+  // Read after the lock, so a sync that waited on a newer one sees its result.
+  const callerAuthEmails = await readAuthEmails({
+    tx,
+    authUserIds: [authUserId],
+  });
+  const callerEmail = callerAuthEmails.get(authUserId) ?? null;
+  if (!callerEmail) {
+    return [];
+  }
+
   const moves = new Map<string, EmailMove>([
     [
       authUserId,
       {
         authUserId,
         previousEmail: caller.email?.toLowerCase() ?? null,
-        targetEmail: email,
+        targetEmail: callerEmail,
       },
     ],
   ]);
 
-  const holderAuth = alias(authUsers, 'holder_auth');
-  let targetEmails = [email];
+  let targetEmails = [callerEmail];
 
   while (targetEmails.length > 0) {
-    const holders = await tx
-      .select({
-        authUserId: users.authUserId,
-        email: users.email,
-        authEmail: holderAuth.email,
-      })
-      .from(users)
-      .innerJoin(holderAuth, eq(holderAuth.id, users.authUserId))
-      .where(inArray(users.email, targetEmails))
-      .for('update', { of: users });
+    const holders = (
+      await tx
+        .select({ authUserId: users.authUserId, email: users.email })
+        .from(users)
+        .where(inArray(users.email, targetEmails))
+        .for('update')
+    ).filter((holder) => !moves.has(holder.authUserId));
+
+    const holderAuthEmails = await readAuthEmails({
+      tx,
+      authUserIds: holders.map((holder) => holder.authUserId),
+    });
 
     targetEmails = [];
 
     for (const holder of holders) {
-      if (moves.has(holder.authUserId)) {
-        continue;
-      }
-
-      const targetEmail = holder.authEmail?.toLowerCase() ?? null;
+      const targetEmail = holderAuthEmails.get(holder.authUserId) ?? null;
       moves.set(holder.authUserId, {
         authUserId: holder.authUserId,
         previousEmail: holder.email?.toLowerCase() ?? null,
@@ -119,6 +122,29 @@ const collectEmailMoves = async ({
   }
 
   return [...moves.values()];
+};
+
+const readAuthEmails = async ({
+  tx,
+  authUserIds,
+}: {
+  tx: Transaction;
+  authUserIds: string[];
+}): Promise<Map<string, string>> => {
+  if (authUserIds.length === 0) {
+    return new Map();
+  }
+
+  const rows = await tx
+    .select({ id: authUsers.id, email: authUsers.email })
+    .from(authUsers)
+    .where(inArray(authUsers.id, authUserIds));
+
+  return new Map(
+    rows.flatMap((row) =>
+      row.email ? [[row.id, row.email.toLowerCase()]] : [],
+    ),
+  );
 };
 
 // Every moving row is parked on a unique address first, so a swap or a chain

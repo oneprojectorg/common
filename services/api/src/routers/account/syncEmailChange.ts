@@ -6,14 +6,5 @@ import { authenticatedConfirmedProcedure, router } from '../../trpcFactory';
 export const syncEmailChange = router({
   syncEmailChange: authenticatedConfirmedProcedure()
     .output(z.void())
-    .mutation(async ({ ctx }) => {
-      if (!ctx.user.email) {
-        return;
-      }
-
-      await syncEmailChangeService({
-        authUserId: ctx.user.id,
-        email: ctx.user.email,
-      });
-    }),
+    .mutation(({ ctx }) => syncEmailChangeService({ authUserId: ctx.user.id })),
 });

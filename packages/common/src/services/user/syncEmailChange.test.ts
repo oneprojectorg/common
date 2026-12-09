@@ -27,7 +27,7 @@ async function changeEmail(authUserId: string, email: string) {
   if (error) {
     throw new Error(`Failed to change the auth email: ${error.message}`);
   }
-  await syncEmailChange({ authUserId, email });
+  await syncEmailChange({ authUserId });
 }
 
 async function setAuthEmail(authUserId: string, email: string) {
@@ -240,7 +240,7 @@ describe.concurrent('syncEmailChange', () => {
     const testData = new TestProfileUserDataManager(task.id, onTestFinished);
     const { authUserId, email } = await testData.createStandaloneUser();
 
-    await syncEmailChange({ authUserId, email });
+    await syncEmailChange({ authUserId });
 
     expect(await getAllowListUser({ email })).toBeDefined();
     expect(await readUserEmail(authUserId)).toBe(email.toLowerCase());
@@ -274,7 +274,7 @@ describe.concurrent('syncEmailChange with a displaced user', () => {
     expect(await readUserEmail(userA.authUserId)).toBe(emailY.toLowerCase());
     expect(await readUserEmail(userB.authUserId)).toBe(emailX.toLowerCase());
 
-    await syncEmailChange({ authUserId: userA.authUserId, email: emailY });
+    await syncEmailChange({ authUserId: userA.authUserId });
 
     expect(await getAllowListUser({ email: emailY })).toBeDefined();
     expect(await getAllowListUser({ email: emailX })).toBeUndefined();
@@ -328,8 +328,8 @@ describe.concurrent('syncEmailChange with unsynced users in a cycle or chain', (
     await setAuthEmail(userA.authUserId, emailY);
     await setAuthEmail(userB.authUserId, emailX);
 
-    await syncEmailChange({ authUserId: userB.authUserId, email: emailX });
-    await syncEmailChange({ authUserId: userA.authUserId, email: emailY });
+    await syncEmailChange({ authUserId: userB.authUserId });
+    await syncEmailChange({ authUserId: userA.authUserId });
 
     expect(await readUserEmail(userA.authUserId)).toBe(emailY);
     expect(await readUserEmail(userB.authUserId)).toBe(emailX);
@@ -358,8 +358,8 @@ describe.concurrent('syncEmailChange with unsynced users in a cycle or chain', (
     await setAuthEmail(userB.authUserId, emailX);
 
     await Promise.allSettled([
-      syncEmailChange({ authUserId: userA.authUserId, email: emailY }),
-      syncEmailChange({ authUserId: userB.authUserId, email: emailX }),
+      syncEmailChange({ authUserId: userA.authUserId }),
+      syncEmailChange({ authUserId: userB.authUserId }),
     ]);
 
     expect(await readUserEmail(userA.authUserId)).toBe(emailY);
@@ -388,15 +388,52 @@ describe.concurrent('syncEmailChange with unsynced users in a cycle or chain', (
       await setAuthEmail(chain[index]!.authUserId, newEmails[index]!);
     }
 
-    await syncEmailChange({
-      authUserId: chain[0]!.authUserId,
-      email: newEmails[0]!,
-    });
+    await syncEmailChange({ authUserId: chain[0]!.authUserId });
 
     for (const [index, user] of chain.entries()) {
       expect(await readUserEmail(user.authUserId)).toBe(newEmails[index]);
       expect(await readMarkers(newEmails[index]!)).toEqual([`user-${index}`]);
     }
     expect(await readMarkers(oldEmails[0]!)).toEqual([]);
+  });
+});
+
+describe.concurrent('syncEmailChange after a later change', () => {
+  it('given a later email change already synced, when another sync arrives late, then the user stays at their current auth email', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { authUserId, email } = await testData.createStandaloneUser();
+    const emailY = testData.reserveEmail().toLowerCase();
+    const emailZ = testData.reserveEmail().toLowerCase();
+    testData.trackAllowListEmail(emailY);
+    testData.trackAllowListEmail(emailZ);
+    await markAccess(email.toLowerCase(), 'user');
+
+    await setAuthEmail(authUserId, emailY);
+    await syncEmailChange({ authUserId });
+    await setAuthEmail(authUserId, emailZ);
+    await syncEmailChange({ authUserId });
+
+    await syncEmailChange({ authUserId });
+
+    expect(await readUserEmail(authUserId)).toBe(emailZ);
+    expect(await readMarkers(emailZ)).toEqual(['user']);
+    expect(await readMarkers(emailY)).toEqual([]);
+  });
+
+  it('given a user with no auth email, when a sync runs, then nothing changes', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const phoneData = new TestPhoneAuthDataManager(task.id, onTestFinished);
+    const authUserId = await phoneData.createUser({
+      phone: parsePhoneNumber('+15005551902'),
+      confirmed: true,
+    });
+
+    await expect(syncEmailChange({ authUserId })).resolves.toBeUndefined();
+    expect(await readUserEmail(authUserId)).toBeNull();
   });
 });
