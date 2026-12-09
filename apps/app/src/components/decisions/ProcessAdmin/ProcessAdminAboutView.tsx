@@ -76,6 +76,7 @@ export function AboutFrame({
   boxClassName,
   outerRef,
   boxRef,
+  isBusy = false,
   children,
 }: {
   headingId: string;
@@ -83,6 +84,7 @@ export function AboutFrame({
   boxClassName: string;
   outerRef?: Ref<HTMLElement>;
   boxRef?: Ref<HTMLDivElement>;
+  isBusy?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('decisions.processAdmin');
@@ -97,6 +99,7 @@ export function AboutFrame({
       </div>
       <div
         ref={boxRef}
+        aria-busy={isBusy || undefined}
         className={cn(
           '-mx-3 -my-2 rounded-lg px-3 py-2 transition-colors',
           boxClassName,

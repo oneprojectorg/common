@@ -93,7 +93,6 @@ const {
     const useMutation = (hook: Callbacks = {}) => {
       const [variables, setVariables] = useState<unknown>(undefined);
       const [isPending, setIsPending] = useState(false);
-      const [isError, setIsError] = useState(false);
       const isMounted = useRef(true);
       useEffect(() => {
         isMounted.current = true;
@@ -104,13 +103,11 @@ const {
 
       return {
         isPending,
-        isError,
         variables,
         mutate: (input: unknown, call: Callbacks = {}) => {
           mutate(input, call);
           setVariables(input);
           setIsPending(true);
-          setIsError(false);
           settleLatest = async ({ error, saved }) => {
             if (error) {
               await hook.onError?.(error);
@@ -128,7 +125,6 @@ const {
             if (isMounted.current) {
               await call.onSettled?.(saved, error ?? null);
             }
-            setIsError(Boolean(error));
             setIsPending(false);
           };
         },
@@ -2329,42 +2325,6 @@ describe('ProcessAdminOverview', () => {
     );
   });
 
-  it('keeps text typed while a live About save runs open and unsaved', async () => {
-    seed({});
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.type(aboutField(), 'First');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.type(aboutField(), ' and more');
-    await succeedSave(profile({ body: paragraphDoc('First') }));
-
-    expect(aboutField()).toHaveProperty('value', 'First and more');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    expect(updateInstance.mutate).toHaveBeenCalledTimes(2);
-    expect(updateInstance.mutate.mock.calls[1]?.[0]).toEqual({
-      instanceId: 'instance-1',
-      overview: { body: paragraphDoc('First and more') },
-    });
-  });
-
-  it('asks before leaving with text typed while a save runs', async () => {
-    seed({});
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.type(aboutField(), 'First');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.type(aboutField(), ' and more');
-    await user.click(screen.getByRole('link', { name: 'Home' }));
-
-    expect(
-      await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
-    ).toBeTruthy();
-  });
-
   it('does not ask again about text already being saved', async () => {
     seed({});
     renderOverview();
@@ -2389,129 +2349,6 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await failSave();
     await user.click(screen.getByRole('link', { name: 'Home' }));
-
-    expect(
-      await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
-    ).toBeTruthy();
-  });
-
-  it('leaves the About edit open on Escape while its save runs, then closes it when the save lands', async () => {
-    seed({});
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.type(aboutField(), 'First');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.click(aboutField());
-    await user.keyboard('{Escape}');
-
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-    expect(aboutField()).toHaveProperty('value', 'First');
-
-    await succeedSave(profile({ body: paragraphDoc('First') }));
-
-    expect(
-      screen.queryByRole('textbox', { name: 'About the process' }),
-    ).toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Edit' }),
-    );
-  });
-
-  it('asks on Escape about text typed while a save runs, without starting a second save', async () => {
-    seed({});
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.type(aboutField(), 'First');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.type(aboutField(), ' and more');
-    await user.keyboard('{Escape}');
-    const dialog = await screen.findByRole('alertdialog', {
-      name: 'Keep your changes?',
-    });
-
-    expect(
-      within(dialog)
-        .getByRole('button', { name: 'Save changes' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
-    expect(within(dialog).getByText('Saving your earlier edit…')).toBeTruthy();
-    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
-
-    await succeedSave(profile({ body: paragraphDoc('First') }));
-
-    expect(within(dialog).getByText('Earlier edit saved')).toBeTruthy();
-    expect(
-      within(dialog)
-        .getByRole('button', { name: 'Save changes' })
-        .hasAttribute('disabled'),
-    ).toBe(false);
-  });
-
-  it('clears the prompt status when the save it waited on fails', async () => {
-    seed({});
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.type(aboutField(), 'First');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.type(aboutField(), ' and more');
-    await user.keyboard('{Escape}');
-    const dialog = await screen.findByRole('alertdialog');
-    await failSave();
-
-    expect(within(dialog).queryByText('Saving your earlier edit…')).toBeNull();
-    expect(within(dialog).queryByText('Earlier edit saved')).toBeNull();
-  });
-
-  it('shows no save status when the prompt opens with no save running', async () => {
-    seed({});
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.type(aboutField(), 'First');
-    await user.keyboard('{Escape}');
-    const dialog = await screen.findByRole('alertdialog');
-
-    expect(within(dialog).queryByText('Saving your earlier edit…')).toBeNull();
-    expect(within(dialog).queryByText('Earlier edit saved')).toBeNull();
-  });
-
-  it('closes the About edit when its save lands after text typed during it is undone', async () => {
-    seed({});
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.type(aboutField(), 'First');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.type(aboutField(), 'x{Backspace}');
-    await user.keyboard('{Escape}');
-
-    expect(screen.queryByRole('alertdialog')).toBeNull();
-
-    await succeedSave(profile({ body: paragraphDoc('First') }));
-
-    expect(
-      screen.queryByRole('textbox', { name: 'About the process' }),
-    ).toBeNull();
-  });
-
-  it('asks on Escape when text is changed back to the old About while a save runs', async () => {
-    seed({ body: '<p>Old</p>' });
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.type(aboutField(), ' plus');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.type(aboutField(), '{Backspace>5/}');
-    await user.keyboard('{Escape}');
 
     expect(
       await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
@@ -2546,7 +2383,55 @@ describe('ProcessAdminOverview', () => {
     );
   });
 
-  it('keeps a failed live About save open with its text', async () => {
+  it('closes the live About editor on Done and shows the new text, dimmed, while it saves', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Fresh');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
+    const viewer = screen.getByTestId('about-viewer');
+    expect(viewer.textContent).toContain('Fresh');
+    expect(viewer.closest('[aria-busy="true"]')).toBeTruthy();
+    expect(screen.getByText('Saving…')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Edit' }).hasAttribute('disabled'),
+    ).toBe(true);
+
+    await succeedSave(profile({ body: paragraphDoc('Fresh') }));
+
+    expect(screen.getByText('Saved')).toBeTruthy();
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Edit' }),
+    );
+  });
+
+  it('closes the live About editor from Save changes in the prompt before the save lands', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Keep me');
+    await user.keyboard('{Escape}');
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Save changes' }),
+    );
+
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
+  });
+
+  it('reopens the live About editor with its text when the save fails', async () => {
     seed({});
     renderOverview();
     const user = userEvent.setup();
@@ -2556,12 +2441,15 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await failSave();
 
-    expect(aboutField()).toHaveProperty('value', 'Unsaved');
-    expect(
-      screen.getByRole('button', { name: 'Done' }).hasAttribute('disabled'),
-    ).toBe(false);
+    expect((aboutField() as HTMLTextAreaElement).value).toContain('Unsaved');
+    expect(screen.queryByText('Saving…')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(2);
+    expect(updateInstance.mutate.mock.calls[1]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      overview: { body: paragraphDoc('Unsaved') },
+    });
   });
-
   it('reads and edits the latest About after another admin saves one', async () => {
     seed({ body: paragraphDoc('Mine') });
     const { rerender } = renderOverview();

@@ -2522,8 +2522,6 @@
       "keepEditingAction": "সম্পাদনা চালিয়ে যান",
       "savingStatus": "সংরক্ষণ হচ্ছে…",
       "savedStatus": "সংরক্ষিত",
-      "earlierSaveRunningStatus": "আপনার আগের সম্পাদনা সংরক্ষণ হচ্ছে…",
-      "earlierSaveDoneStatus": "আগের সম্পাদনা সংরক্ষিত",
       "adminAdded": "<bdi>{name}</bdi> এখন একজন অ্যাডমিন।",
       "adminRemoved": "<bdi>{name}</bdi> আর অ্যাডমিন নন।",
       "adminInviteWithdrawn": "<bdi>{name}</bdi>-এর আমন্ত্রণ প্রত্যাহার করা হয়েছে।",

@@ -2522,8 +2522,6 @@
       "keepEditingAction": "Keep editing",
       "savingStatus": "Saving…",
       "savedStatus": "Saved",
-      "earlierSaveRunningStatus": "Saving your earlier edit…",
-      "earlierSaveDoneStatus": "Earlier edit saved",
       "adminAdded": "<bdi>{name}</bdi> is now an admin.",
       "adminRemoved": "<bdi>{name}</bdi> is no longer an admin.",
       "adminInviteWithdrawn": "The invitation to <bdi>{name}</bdi> was withdrawn.",

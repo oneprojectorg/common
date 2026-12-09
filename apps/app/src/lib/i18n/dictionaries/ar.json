@@ -2522,8 +2522,6 @@
       "keepEditingAction": "متابعة التحرير",
       "savingStatus": "جارٍ الحفظ…",
       "savedStatus": "تم الحفظ",
-      "earlierSaveRunningStatus": "جارٍ حفظ تعديلك السابق…",
-      "earlierSaveDoneStatus": "تم حفظ التعديل السابق",
       "adminAdded": "أصبح <bdi>{name}</bdi> مسؤولًا الآن.",
       "adminRemoved": "لم يعد <bdi>{name}</bdi> مسؤولًا.",
       "adminInviteWithdrawn": "تم سحب الدعوة الموجّهة إلى <bdi>{name}</bdi>.",

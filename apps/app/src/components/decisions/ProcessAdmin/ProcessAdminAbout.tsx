@@ -133,14 +133,14 @@ export function LiveAbout({
   const { extensions, seed } = useAboutBody(body, description);
   const [isOpen, setIsOpen] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
-  // The prompt says when Save changes frees up if it opened behind a running save.
-  const [isPromptBehindSave, setIsPromptBehindSave] = useState(false);
+  const [editorSeed, setEditorSeed] = useState<AboutBody>('');
+  const [savingBody, setSavingBody] = useState<JSONContent | null>(null);
+  const [saveStatus, setSaveStatus] = useState<DraftSaveStatus>('idle');
   const box = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const draft = useRef<{ body: JSONContent; json: string } | null>(null);
   const baseline = useRef('');
-  const sending = useRef<string | null>(null);
   const getDirtyDraft = () =>
     draft.current !== null && draft.current.json !== baseline.current
       ? draft.current
@@ -161,44 +161,39 @@ export function LiveAbout({
         : seed,
     );
     draft.current = null;
+    setEditorSeed(seed);
     setIsOpen(true);
   };
-  // The editor stays up until the save lands, so a failed save keeps the text,
-  // and text typed during the save stays open, unsaved, instead of vanishing.
+  // The editor closes at once and the read view shows the new text while it saves;
+  // a failed save reopens the editor with that text.
   const commit = () => {
     const dirtyDraft = getDirtyDraft();
+    close();
     if (dirtyDraft === null) {
-      close();
       return;
     }
-    sending.current = dirtyDraft.json;
+    setSavingBody(dirtyDraft.body);
+    setSaveStatus('saving');
     saveInstance.mutate(
       { instanceId, overview: { body: dirtyDraft.body } },
       {
-        onSuccess: () => {
-          if (draft.current?.json === dirtyDraft.json) {
-            close();
-          } else {
-            baseline.current = dirtyDraft.json;
-          }
+        onSuccess: () => setSaveStatus('saved'),
+        onError: () => {
+          setSaveStatus('idle');
+          returnFocus.current = false;
+          setEditorSeed(dirtyDraft.body);
+          setIsOpen(true);
         },
-        onSettled: () => {
-          sending.current = null;
-        },
+        onSettled: () => setSavingBody(null),
       },
     );
   };
 
-  // While a save runs, only text that differs from what it sends asks; the save closes the editor.
   const leave = () => {
-    const text = draft.current?.json ?? baseline.current;
-    if (text === (sending.current ?? baseline.current)) {
-      if (sending.current === null) {
-        close();
-      }
+    if (getDirtyDraft() === null) {
+      close();
       return false;
     }
-    setIsPromptBehindSave(sending.current !== null);
     setIsConfirming(true);
     return true;
   };
@@ -220,13 +215,6 @@ export function LiveAbout({
   }, [isOpen]);
 
   const isSaving = saveInstance.isPending;
-  const promptStatus = !isPromptBehindSave
-    ? ''
-    : isSaving
-      ? t('earlierSaveRunningStatus')
-      : saveInstance.isError
-        ? ''
-        : t('earlierSaveDoneStatus');
   // Edit is disabled while a save runs, so focus returns once it can take it.
   useEffect(() => {
     if (returnFocus.current && !isOpen && !isSaving) {
@@ -260,13 +248,11 @@ export function LiveAbout({
     return () => document.removeEventListener('click', onClick, true);
   }, [isOpen, isConfirming]);
 
-  const readView = (
-    <AboutReadView
-      body={body}
-      description={description}
-      aboutSlot={aboutSlot}
-    />
-  );
+  const statusLabels: Record<DraftSaveStatus, string> = {
+    idle: '',
+    saving: t('savingStatus'),
+    saved: t('savedStatus'),
+  };
 
   return (
     <>
@@ -274,30 +260,38 @@ export function LiveAbout({
         headingId={headingId}
         outerRef={outer}
         boxRef={box}
+        isBusy={savingBody !== null}
         action={
-          <Button
-            ref={editButton}
-            variant="link"
-            size="inline"
-            className="shrink-0 text-label"
-            aria-describedby={headingId}
-            disabled={isSaving}
-            onClick={isOpen ? commit : open}
-          >
-            {isOpen ? null : <LuPencil className="size-3.5" aria-hidden />}
-            {isOpen ? tShared('Done') : tShared('Edit')}
-          </Button>
+          <>
+            <span aria-live="polite" className="sr-only">
+              {statusLabels[saveStatus]}
+            </span>
+            <Button
+              ref={editButton}
+              variant="link"
+              size="inline"
+              className="shrink-0 text-label"
+              aria-describedby={headingId}
+              disabled={isSaving}
+              onClick={isOpen ? commit : open}
+            >
+              {isOpen ? null : <LuPencil className="size-3.5" aria-hidden />}
+              {isOpen ? tShared('Done') : tShared('Edit')}
+            </Button>
+          </>
         }
         boxClassName={
           isOpen
             ? 'ring-1 ring-input'
-            : 'hover:bg-muted/40 focus-within:bg-muted/40'
+            : savingBody !== null
+              ? 'bg-muted/40 opacity-60'
+              : 'hover:bg-muted/40 focus-within:bg-muted/40'
         }
       >
         {isOpen ? (
           <AboutEditor
             extensions={extensions}
-            content={seed}
+            content={editorSeed}
             headingId={headingId}
             onChangeJSON={(nextBody) => {
               draft.current = {
@@ -307,7 +301,11 @@ export function LiveAbout({
             }}
           />
         ) : (
-          readView
+          <AboutReadView
+            body={savingBody ?? body}
+            description={description}
+            aboutSlot={savingBody === null ? aboutSlot : null}
+          />
         )}
       </AboutFrame>
       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
@@ -319,12 +317,6 @@ export function LiveAbout({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <span
-              aria-live="polite"
-              className="self-center text-label text-muted-foreground sm:me-auto"
-            >
-              {promptStatus}
-            </span>
             <AlertDialogCancel>{t('keepEditingAction')}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
@@ -336,7 +328,6 @@ export function LiveAbout({
               {t('discardAction')}
             </AlertDialogAction>
             <AlertDialogAction
-              disabled={isSaving}
               onClick={() => {
                 setIsConfirming(false);
                 commit();
