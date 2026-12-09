@@ -66,6 +66,7 @@ export async function listPhaseReviewerSummaries({
 
   const eligibleProfileIds = await getEligibleReviewerProfileIds({
     decisionProfileId: instance.profileId,
+    phase: { processInstanceId, phaseId },
   });
 
   const rollup = buildPhaseReviewerRollup({
