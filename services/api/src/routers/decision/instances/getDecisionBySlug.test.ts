@@ -354,6 +354,35 @@ describe.concurrent('getDecisionBySlug on a draft', () => {
     ).rejects.toMatchObject(hiddenAsMissing);
   });
 
+  it('hides a public process set back to draft from a logged-out visitor', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
+    });
+    const { slug, profileId, instance } = setup.instance;
+    await testData.makeDecisionPublic(profileId);
+    const adminCaller = await createAuthenticatedCaller(setup.userEmail);
+    const visitor = createCaller(await createTestContextWithSession(null));
+
+    await expect(
+      visitor.decision.getDecisionBySlug({ slug }),
+    ).resolves.toMatchObject({ slug });
+
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: instance.id,
+      status: ProcessStatus.DRAFT,
+    });
+
+    await expect(
+      visitor.decision.getDecisionBySlug({ slug }),
+    ).rejects.toMatchObject(hiddenAsMissing);
+  });
+
   it('hides a draft from a member who accepted an invite to it', async ({
     task,
     onTestFinished,
