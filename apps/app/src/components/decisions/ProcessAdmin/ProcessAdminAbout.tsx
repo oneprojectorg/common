@@ -133,14 +133,16 @@ export function LiveAbout({
   const { extensions, seed } = useAboutBody(body, description);
   const [isOpen, setIsOpen] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [editorSeed, setEditorSeed] = useState<AboutBody>('');
+  const [savingBody, setSavingBody] = useState<JSONContent | null>(null);
+  const [saveStatus, setSaveStatus] = useState<DraftSaveStatus>('idle');
   const box = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
-  const draft = useRef<JSONContent | null>(null);
+  const draft = useRef<{ body: JSONContent; json: string } | null>(null);
   const baseline = useRef('');
-  const sending = useRef<JSONContent | null>(null);
   const getDirtyDraft = () =>
-    draft.current !== null && JSON.stringify(draft.current) !== baseline.current
+    draft.current !== null && draft.current.json !== baseline.current
       ? draft.current
       : null;
   const saveInstance = useSaveInstance(slug);
@@ -159,36 +161,44 @@ export function LiveAbout({
         : seed,
     );
     draft.current = null;
+    setEditorSeed(seed);
     setIsOpen(true);
   };
-  // The editor stays up until the save lands, so a failed save keeps the text,
-  // and text typed during the save stays open, unsaved, instead of vanishing.
+  // The editor closes at once and the read view shows the new text while it saves;
+  // a failed save reopens the editor with that text.
   const commit = () => {
     const dirtyDraft = getDirtyDraft();
+    close();
     if (dirtyDraft === null) {
-      close();
       return;
     }
-    sending.current = dirtyDraft;
+    setSavingBody(dirtyDraft.body);
+    setSaveStatus('saving');
     saveInstance.mutate(
-      { instanceId, overview: { body: dirtyDraft } },
+      { instanceId, overview: { body: dirtyDraft.body } },
       {
-        onSuccess: () => {
-          if (draft.current === dirtyDraft) {
-            close();
-          } else {
-            baseline.current = JSON.stringify(dirtyDraft);
-          }
+        onSuccess: () => setSaveStatus('saved'),
+        onError: () => {
+          setSaveStatus('idle');
+          returnFocus.current = false;
+          setEditorSeed(dirtyDraft.body);
+          setIsOpen(true);
         },
-        onSettled: () => {
-          sending.current = null;
-        },
+        onSettled: () => setSavingBody(null),
       },
     );
   };
 
-  // Escape discards. Focus leaving the box does not: the editor holds a
-  // toolbar, and taking one of its buttons is not leaving.
+  const leave = () => {
+    if (getDirtyDraft() === null) {
+      close();
+      return false;
+    }
+    setIsConfirming(true);
+    return true;
+  };
+
+  // Focus leaving the box is not leaving the edit: the editor holds a toolbar.
   useEffect(() => {
     if (!isOpen) {
       return;
@@ -197,7 +207,7 @@ export function LiveAbout({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        close();
+        leave();
       }
     };
     node?.addEventListener('keydown', onKeyDown);
@@ -213,7 +223,6 @@ export function LiveAbout({
     }
   }, [isOpen, isSaving]);
 
-  // Text already on its way to the server is not dirty, so leaving does not ask again.
   useEffect(() => {
     if (!isOpen || isConfirming) {
       return;
@@ -222,35 +231,28 @@ export function LiveAbout({
       const target = event.target;
       if (
         !(target instanceof Element) ||
-        outer.current?.contains(target) ||
+        // Not the whole section: beside the phase rail it stretches well below the editor.
+        box.current?.contains(target) ||
+        editButton.current?.contains(target) ||
         // The link and embed forms portal out of the box but belong to the edit.
         target.closest('[data-slot="popover-content"]')
       ) {
         return;
       }
-      const dirtyDraft = getDirtyDraft();
-      if (dirtyDraft === null) {
-        close();
-        return;
+      if (leave()) {
+        event.preventDefault();
+        event.stopPropagation();
       }
-      if (dirtyDraft === sending.current) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      setIsConfirming(true);
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
   }, [isOpen, isConfirming]);
 
-  const readView = (
-    <AboutReadView
-      body={body}
-      description={description}
-      aboutSlot={aboutSlot}
-    />
-  );
+  const statusLabels: Record<DraftSaveStatus, string> = {
+    idle: '',
+    saving: t('savingStatus'),
+    saved: t('savedStatus'),
+  };
 
   return (
     <>
@@ -258,37 +260,52 @@ export function LiveAbout({
         headingId={headingId}
         outerRef={outer}
         boxRef={box}
+        isBusy={savingBody !== null}
         action={
-          <Button
-            ref={editButton}
-            variant="link"
-            size="inline"
-            className="shrink-0 text-label"
-            aria-describedby={headingId}
-            disabled={isSaving}
-            onClick={isOpen ? commit : open}
-          >
-            {isOpen ? null : <LuPencil className="size-3.5" aria-hidden />}
-            {isOpen ? tShared('Done') : tShared('Edit')}
-          </Button>
+          <>
+            <span aria-live="polite" className="sr-only">
+              {statusLabels[saveStatus]}
+            </span>
+            <Button
+              ref={editButton}
+              variant="link"
+              size="inline"
+              className="shrink-0 text-label"
+              aria-describedby={headingId}
+              disabled={isSaving}
+              onClick={isOpen ? commit : open}
+            >
+              {isOpen ? null : <LuPencil className="size-3.5" aria-hidden />}
+              {isOpen ? tShared('Done') : tShared('Edit')}
+            </Button>
+          </>
         }
         boxClassName={
           isOpen
             ? 'ring-1 ring-input'
-            : 'hover:bg-muted/40 focus-within:bg-muted/40'
+            : savingBody !== null
+              ? 'bg-muted/40 opacity-60'
+              : 'hover:bg-muted/40 focus-within:bg-muted/40'
         }
       >
         {isOpen ? (
           <AboutEditor
             extensions={extensions}
-            content={seed}
+            content={editorSeed}
             headingId={headingId}
             onChangeJSON={(nextBody) => {
-              draft.current = nextBody;
+              draft.current = {
+                body: nextBody,
+                json: JSON.stringify(nextBody),
+              };
             }}
           />
         ) : (
-          readView
+          <AboutReadView
+            body={savingBody ?? body}
+            description={description}
+            aboutSlot={savingBody === null ? aboutSlot : null}
+          />
         )}
       </AboutFrame>
       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
