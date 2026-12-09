@@ -447,6 +447,21 @@ describe('PhaseFormEditor', () => {
     expect(screen.queryByText('Field label is required')).toBeNull();
   });
 
+  it('counts a field name’s characters once it is halfway to the limit', () => {
+    renderEditor();
+
+    addField('Long text');
+    const name = screen.getByRole('textbox', { name: /Field name/ });
+    expect(name.getAttribute('maxlength')).toBe('120');
+
+    fireEvent.change(name, { target: { value: 'a'.repeat(59) } });
+    expect(screen.queryByText('59/120')).toBeNull();
+
+    fireEvent.change(name, { target: { value: 'a'.repeat(60) } });
+    expect(screen.getByText('60/120')).toBeTruthy();
+    expect(name.getAttribute('aria-describedby')).toBeTruthy();
+  });
+
   it('shows the error of a field that arrived without a name', () => {
     renderEditor({
       initial: {

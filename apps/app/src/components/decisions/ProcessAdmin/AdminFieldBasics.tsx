@@ -2,7 +2,6 @@
 
 import { Button } from '@op/sense/Button';
 import { Field, FieldLabel } from '@op/sense/Field';
-import { Input } from '@op/sense/Input';
 import {
   InputGroup,
   InputGroupAddon,
@@ -22,7 +21,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { CharacterCounter } from '../../collaboration/CharacterCounter';
 
-const NAME_MAX_LENGTH = 50;
+const NAME_MAX_LENGTH = 120;
 const DESCRIPTION_MAX_LENGTH = 250;
 
 interface AdminFieldTypeProps<Type extends string> {
@@ -58,6 +57,7 @@ export function AdminFieldBasics<Type extends string>({
   const [showsDescription, setShowsDescription] = useState(
     Boolean(field.description),
   );
+  const showsNameCount = field.label.length >= NAME_MAX_LENGTH / 2;
 
   return (
     <>
@@ -68,16 +68,27 @@ export function AdminFieldBasics<Type extends string>({
           <FieldLabel htmlFor={`${id}-name`}>
             {t('decisions.processBuilder.fieldNameLabel')}
           </FieldLabel>
-          <Input
-            id={`${id}-name`}
-            value={field.label}
-            maxLength={NAME_MAX_LENGTH}
-            required
-            dir="auto"
-            placeholder={namePlaceholder}
-            className="bg-background"
-            onChange={(event) => onLabelChange(event.target.value)}
-          />
+          <InputGroup className="bg-background">
+            <InputGroupInput
+              id={`${id}-name`}
+              value={field.label}
+              maxLength={NAME_MAX_LENGTH}
+              required
+              dir="auto"
+              placeholder={namePlaceholder}
+              aria-describedby={showsNameCount ? `${id}-name-count` : undefined}
+              onChange={(event) => onLabelChange(event.target.value)}
+            />
+            {showsNameCount ? (
+              <InputGroupAddon align="inline-end">
+                <CharacterCounter
+                  id={`${id}-name-count`}
+                  count={field.label.length}
+                  max={NAME_MAX_LENGTH}
+                />
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
         </Field>
         {type ? <AdminFieldType id={`${id}-type`} {...type} /> : null}
       </div>
