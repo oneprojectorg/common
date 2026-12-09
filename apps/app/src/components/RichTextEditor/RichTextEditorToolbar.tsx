@@ -38,11 +38,14 @@ import { useTranslations } from '@/lib/i18n';
 export interface RichTextEditorToolbarProps {
   editor: Editor | null;
   className?: string;
+  /** Where the controls sit in the strip; centred by default. */
+  align?: 'center' | 'start';
 }
 
 export function RichTextEditorToolbar({
   editor,
   className = '',
+  align = 'center',
 }: RichTextEditorToolbarProps) {
   const t = useTranslations();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -251,7 +254,10 @@ export function RichTextEditorToolbar({
         aria-orientation="horizontal"
         // overflow-x-auto also clips overflow-y (cutting off each control's
         // focus ring); p-1 + scroll-p-1 give the ring-3 room to paint.
-        className="mx-auto scrollbar-hide flex max-w-fit min-w-0 scroll-p-1 items-center gap-1 overflow-x-auto p-1"
+        className={cn(
+          'scrollbar-hide flex min-w-0 scroll-p-1 items-center gap-1 overflow-x-auto p-1',
+          align === 'center' && 'mx-auto max-w-fit',
+        )}
       >
         {/* Undo/Redo */}
         <ActionButton

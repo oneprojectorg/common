@@ -380,7 +380,7 @@ vi.mock('@op/sense/RichTextEditor', () => ({
   ),
 }));
 vi.mock('@/components/RichTextEditor', () => ({
-  RichTextEditorBubbleMenu: () => null,
+  RichTextEditorToolbar: () => <div role="toolbar" aria-label="Formatting" />,
 }));
 vi.mock('@/components/RichTextEditor/editorConfig', () => ({
   getProposalExtensions: () => [],
@@ -2261,6 +2261,20 @@ describe('ProcessAdminOverview', () => {
     ).toBeTruthy();
   });
 
+  it('shows the formatting toolbar with the live About editor and keeps the edit when it is clicked', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    expect(screen.queryByRole('toolbar', { name: 'Formatting' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Half a sentence');
+    await user.click(screen.getByRole('toolbar', { name: 'Formatting' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(aboutField()).toHaveProperty('value', 'Half a sentence');
+  });
+
   it('commits from Done without asking first', async () => {
     seed({});
     renderOverview();
@@ -2631,6 +2645,13 @@ describe('ProcessAdminOverview', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('shows the formatting toolbar with the draft About editor', () => {
+    seed({ status: ProcessStatus.DRAFT });
+    renderOverview();
+
+    expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeTruthy();
   });
 
   it('saves a draft About body after a pause, once, with the last text', () => {
