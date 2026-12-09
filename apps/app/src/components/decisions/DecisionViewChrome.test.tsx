@@ -220,6 +220,7 @@ describe('DecisionViewChrome', () => {
     expect(screen.queryByTestId('sidebar-nav')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Home' })).toBeNull();
     expect(screen.queryByTestId('common-logo')).toBeNull();
+    expect(screen.queryByRole('separator')).toBeNull();
   });
 
   it('gives an admin no Edit phase when the process has no current phase', () => {

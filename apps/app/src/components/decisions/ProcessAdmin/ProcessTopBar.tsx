@@ -84,6 +84,7 @@ export function ProcessTopBar(props: ProcessTopBarProps) {
                 <span className="max-md:hidden">{tShared('Back')}</span>
               </ButtonLink>
               <Separator
+                aria-hidden="true"
                 orientation="vertical"
                 className="max-md:hidden data-vertical:h-6 data-vertical:self-center"
               />
