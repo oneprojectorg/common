@@ -136,11 +136,11 @@ export function LiveAbout({
   const box = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
-  const draft = useRef<JSONContent | null>(null);
+  const draft = useRef<{ body: JSONContent; json: string } | null>(null);
   const baseline = useRef('');
-  const sending = useRef<JSONContent | null>(null);
+  const sending = useRef<string | null>(null);
   const getDirtyDraft = () =>
-    draft.current !== null && JSON.stringify(draft.current) !== baseline.current
+    draft.current !== null && draft.current.json !== baseline.current
       ? draft.current
       : null;
   const saveInstance = useSaveInstance(slug);
@@ -169,15 +169,15 @@ export function LiveAbout({
       close();
       return;
     }
-    sending.current = dirtyDraft;
+    sending.current = dirtyDraft.json;
     saveInstance.mutate(
-      { instanceId, overview: { body: dirtyDraft } },
+      { instanceId, overview: { body: dirtyDraft.body } },
       {
         onSuccess: () => {
-          if (JSON.stringify(draft.current) === JSON.stringify(dirtyDraft)) {
+          if (draft.current?.json === dirtyDraft.json) {
             close();
           } else {
-            baseline.current = JSON.stringify(dirtyDraft);
+            baseline.current = dirtyDraft.json;
           }
         },
         onSettled: () => {
@@ -189,12 +189,11 @@ export function LiveAbout({
 
   // While a save runs, only text that differs from what it sends asks; the save closes the editor.
   const leave = () => {
-    if (sending.current !== null) {
-      if (JSON.stringify(draft.current) === JSON.stringify(sending.current)) {
-        return false;
+    const text = draft.current?.json ?? baseline.current;
+    if (text === (sending.current ?? baseline.current)) {
+      if (sending.current === null) {
+        close();
       }
-    } else if (getDirtyDraft() === null) {
-      close();
       return false;
     }
     setIsConfirming(true);
@@ -289,7 +288,10 @@ export function LiveAbout({
             content={seed}
             headingId={headingId}
             onChangeJSON={(nextBody) => {
-              draft.current = nextBody;
+              draft.current = {
+                body: nextBody,
+                json: JSON.stringify(nextBody),
+              };
             }}
           />
         ) : (
