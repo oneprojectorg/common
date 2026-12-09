@@ -141,8 +141,8 @@ test.describe('Proposal filter tabs', () => {
     await expect(allTab).toHaveAttribute('aria-selected', 'true');
 
     // The tabs are "All proposals" and "My proposals" and nothing else, so there
-    // are two. Scoped to the tab bar: the decision view's Overview/Current
-    // toggle is a tablist too, so an unscoped tab count would read four.
+    // are two. Scoped to the tab bar, so another tablist on the page cannot
+    // change the count.
     const filterTabs = authenticatedPage.getByRole('tablist', {
       name: /Filter proposals$/,
     });
