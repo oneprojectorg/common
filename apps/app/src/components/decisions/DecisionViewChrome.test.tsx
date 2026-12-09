@@ -73,6 +73,9 @@ vi.mock('@/hooks/useClaimAccount', () => ({
 }));
 vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => false }));
 vi.mock('@op/supabase/client', () => ({ createSBBrowserClient: () => ({}) }));
+vi.mock('@/components/CommonLogo', () => ({
+  CommonLogo: () => <div data-testid="common-logo" />,
+}));
 vi.mock('./ProcessAdmin/ProcessAdminOverviewSkeleton', () => ({
   ProcessAdminOverviewSkeleton: () => <div data-testid="process-skeleton" />,
 }));
@@ -85,16 +88,29 @@ const member = { currentProfile: { id: 'viewer-profile' }, isAnonymous: false };
 const admin = { admin: true, read: true };
 const participant = { admin: false, read: true };
 
+const phases = [
+  { phaseId: 'submit', slug: 'a1b2c3d4' },
+  { phaseId: 'review', slug: 'e5f6a7b8' },
+];
+
 const seed = ({
   access = admin,
   status = ProcessStatus.PUBLISHED,
+  currentStateId = 'review',
 }: {
   access?: object;
   status?: string;
+  currentStateId?: string | null;
 } = {}) => {
   state.decisionProfile = {
     name: 'Community Fund',
-    processInstance: { id: 'instance-1', status, access },
+    processInstance: {
+      id: 'instance-1',
+      status,
+      access,
+      currentStateId,
+      phases,
+    },
   };
 };
 
@@ -116,8 +132,10 @@ const chrome = (hasProcessPage = true) => (
 
 const renderChrome = (hasProcessPage = true) => render(chrome(hasProcessPage));
 
-const backLink = () =>
+const title = () =>
   screen.getByRole('heading', { name: 'Community Fund', level: 2 });
+const backLink = () => screen.getByRole('link', { name: 'Back' });
+const editPhaseLink = () => screen.queryByRole('link', { name: 'Edit phase' });
 
 beforeEach(() => {
   state.segment = 'current';
@@ -178,45 +196,50 @@ describe('DecisionViewChrome', () => {
     expect(screen.queryByRole('button', { name: 'Toggle sidebar' })).toBeNull();
   });
 
-  it('gives an admin of a live process the process bar, Settings and a way back to the overview', () => {
+  it('gives an admin a way back, the process name and Edit phase on the current phase, in place of Settings', () => {
     renderChrome();
 
     expect(screen.queryByTestId('legacy-header')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Toggle updates panel' }),
-    ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
-    expect(screen.getByTestId('sidebar-nav')).toBeTruthy();
-    expect(screen.getByTestId('account-menu')).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: 'Community Fund' }).getAttribute('href'),
-    ).toBe(`/en/decisions/${SLUG}`);
-    expect(backLink()).toBeTruthy();
-    expect(screen.getByText('Proposals')).toBeTruthy();
-  });
-
-  it.each([ProcessStatus.DRAFT, ProcessStatus.COMPLETED])(
-    'gives an admin of a %s process no Settings',
-    (status) => {
-      seed({ status });
-      renderChrome();
-
-      expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
-    },
-  );
-
-  it('gives a participant no Settings and a way back to the overview', () => {
-    seed({ access: participant });
-    renderChrome();
-
+    expect(backLink().getAttribute('href')).toBe(`/en/decisions/${SLUG}`);
+    expect(title()).toBeTruthy();
+    expect(editPhaseLink()?.getAttribute('href')).toBe(
+      `/en/decisions/${SLUG}/phase/e5f6a7b8`,
+    );
     expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Toggle updates panel' }),
     ).toBeTruthy();
+    expect(screen.getByTestId('account-menu')).toBeTruthy();
+    expect(screen.getByText('Proposals')).toBeTruthy();
+  });
+
+  it('gives the proposals page no app menu and no logo', () => {
+    renderChrome();
+
+    expect(screen.queryByRole('button', { name: 'Toggle sidebar' })).toBeNull();
+    expect(screen.queryByTestId('sidebar-nav')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Home' })).toBeNull();
+    expect(screen.queryByTestId('common-logo')).toBeNull();
+  });
+
+  it('gives an admin no Edit phase when the process has no current phase', () => {
+    seed({ currentStateId: null });
+    renderChrome();
+
+    expect(editPhaseLink()).toBeNull();
+  });
+
+  it('gives a participant a way back and the process name, but no Edit phase', () => {
+    seed({ access: participant });
+    renderChrome();
+
+    expect(editPhaseLink()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
     expect(
-      screen.getByRole('link', { name: 'Community Fund' }).getAttribute('href'),
-    ).toBe(`/en/decisions/${SLUG}`);
+      screen.getByRole('button', { name: 'Toggle updates panel' }),
+    ).toBeTruthy();
+    expect(backLink().getAttribute('href')).toBe(`/en/decisions/${SLUG}`);
+    expect(title()).toBeTruthy();
   });
 
   it('hides the updates toggle from a viewer who cannot read updates', () => {

@@ -1452,6 +1452,17 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
   });
 
+  it('keeps the app menu, home and Settings in the bar, with no way back or Edit phase', () => {
+    seed({ phases: [phase, votePhase], currentStateId: 'vote' });
+    renderOverview();
+
+    expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Edit phase' })).toBeNull();
+  });
+
   it.each([ProcessStatus.COMPLETED, ProcessStatus.CANCELLED])(
     'gives a %s process no Settings',
     (status) => {

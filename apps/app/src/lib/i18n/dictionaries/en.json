@@ -2277,6 +2277,7 @@
       "saveAndExitAction": "Save and exit",
       "draftProcessBadge": "Draft process",
       "editPhases": "Edit phases",
+      "editPhaseAction": "Edit phase",
       "phasePageTitle": "{phaseName} · {decisionName}",
       "phaseNotFound": "This phase no longer exists",
       "phaseLoadError": "Couldn't load this phase",

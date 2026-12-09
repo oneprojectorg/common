@@ -2277,6 +2277,7 @@
       "saveAndExitAction": "Enregistrer et quitter",
       "draftProcessBadge": "Processus en brouillon",
       "editPhases": "Modifier les phases",
+      "editPhaseAction": "Modifier la phase",
       "phasePageTitle": "{phaseName} · {decisionName}",
       "phaseNotFound": "Cette phase n’existe plus",
       "phaseLoadError": "Impossible de charger cette phase",

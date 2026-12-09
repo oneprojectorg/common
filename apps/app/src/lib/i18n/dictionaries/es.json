@@ -2277,6 +2277,7 @@
       "saveAndExitAction": "Guardar y salir",
       "draftProcessBadge": "Proceso en borrador",
       "editPhases": "Editar fases",
+      "editPhaseAction": "Editar fase",
       "phasePageTitle": "{phaseName} · {decisionName}",
       "phaseNotFound": "Esta fase ya no existe",
       "phaseLoadError": "No se pudo cargar esta fase",

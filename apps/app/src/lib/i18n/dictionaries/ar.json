@@ -2277,6 +2277,7 @@
       "saveAndExitAction": "حفظ وخروج",
       "draftProcessBadge": "عملية مسودة",
       "editPhases": "تعديل المراحل",
+      "editPhaseAction": "تعديل المرحلة",
       "phasePageTitle": "{phaseName} · {decisionName}",
       "phaseNotFound": "لم تعد هذه المرحلة موجودة",
       "phaseLoadError": "تعذر تحميل هذه المرحلة",
