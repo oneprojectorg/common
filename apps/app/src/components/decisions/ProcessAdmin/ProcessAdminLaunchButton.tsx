@@ -57,6 +57,10 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
         slug={slug}
         instanceId={instance.id}
         isPrivate={Boolean(instance.instanceData.config?.isPrivate)}
+        expectedParticipants={
+          instance.instanceData.config?.expectedParticipants
+        }
+        expectedProposals={instance.instanceData.config?.expectedProposals}
         isOpen={isDialogOpen}
         onOpenChange={setIsDialogOpen}
       />

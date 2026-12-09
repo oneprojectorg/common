@@ -1345,6 +1345,60 @@ describe('ProcessAdminOverview', () => {
     expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
   });
 
+  it('launches with the targets entered in the dialog', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.type(
+      within(dialog).getByRole('textbox', {
+        name: 'Expected number of participants',
+      }),
+      '250',
+    );
+    await user.type(
+      within(dialog).getByRole('textbox', {
+        name: 'Expected number of proposals',
+      }),
+      '40',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      status: ProcessStatus.PUBLISHED,
+      config: {
+        isPrivate: false,
+        expectedParticipants: 250,
+        expectedProposals: 40,
+      },
+    });
+  });
+
+  it('blocks the launch while a target is not a whole number of 1 or more', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    const participants = within(dialog).getByRole('textbox', {
+      name: 'Expected number of participants',
+    });
+    const launch = within(dialog).getByRole('button', { name: 'Launch' });
+
+    await user.type(participants, '0');
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      'Enter a whole number of 1 or more',
+    );
+    expect(launch.hasAttribute('disabled')).toBe(true);
+
+    await user.clear(participants);
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(launch.hasAttribute('disabled')).toBe(false);
+  });
+
   it('keeps the dialog and the chosen visibility when the launch fails', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });

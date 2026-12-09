@@ -188,6 +188,8 @@ export interface ProcessConfig {
   organizeByCategories?: boolean;
   requireCollaborativeProposals?: boolean;
   isPrivate?: boolean;
+  expectedParticipants?: number;
+  expectedProposals?: number;
   reviewsPolicy?: ReviewsPolicy;
   reviewsAllowRevisions?: boolean;
   reviewsAnonymousFeedback?: boolean;
