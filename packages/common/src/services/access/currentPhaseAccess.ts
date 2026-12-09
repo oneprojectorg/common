@@ -128,14 +128,26 @@ export const listCurrentPhaseRoles = async ({
       and(inArray(processInstances.profileId, profileIds), isCurrentPhase()),
     );
 
-  const rolesByProfileId = new Map<string, AccessGrant[]>();
+  // Joined, not replaced: a decision profile can come back in more than one row.
+  const permissionByProfileId = new Map<string, number>();
   for (const row of rows) {
+    if (!row.decisionProfileId) {
+      continue;
+    }
     const decisions =
       (row.inviteOnly
         ? row.inviteePermission
         : getOpenPhasePermission(row.rules)) & PHASE_INVITEE_PERMISSION_MASK;
-    if (row.decisionProfileId && decisions !== 0) {
-      rolesByProfileId.set(row.decisionProfileId, [{ access: { decisions } }]);
+    permissionByProfileId.set(
+      row.decisionProfileId,
+      (permissionByProfileId.get(row.decisionProfileId) ?? 0) | decisions,
+    );
+  }
+
+  const rolesByProfileId = new Map<string, AccessGrant[]>();
+  for (const [decisionProfileId, decisions] of permissionByProfileId) {
+    if (decisions !== 0) {
+      rolesByProfileId.set(decisionProfileId, [{ access: { decisions } }]);
     }
   }
   return rolesByProfileId;
