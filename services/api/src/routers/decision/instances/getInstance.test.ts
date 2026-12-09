@@ -1,4 +1,5 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
+import { ROLES } from '@op/db/seedData/accessControl';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -131,6 +132,108 @@ describe.concurrent('getInstance', () => {
       }),
     ).rejects.toMatchObject({
       cause: { name: 'UnauthorizedError', statusCode: 403 },
+    });
+  });
+
+  it('keeps an admin of the owning organisation an admin once the decision is public, and only them', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const otherOrgSetup = await testData.createDecisionSetup({
+      instanceCount: 0,
+    });
+
+    const [orgAdmin, otherOrgAdmin] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        orgRoleId: ROLES.ADMIN.id,
+      }),
+      testData.createMemberUser({
+        organization: otherOrgSetup.organization,
+        orgRoleId: ROLES.ADMIN.id,
+      }),
+    ]);
+
+    await testData.makeDecisionPublic(setup.instance.profileId);
+
+    const instanceId = setup.instance.instance.id;
+    const [orgAdminCaller, otherOrgAdminCaller, publicCaller] =
+      await Promise.all([
+        createAuthenticatedCaller(orgAdmin.email),
+        createAuthenticatedCaller(otherOrgAdmin.email),
+        createTestContextWithSession(null).then(createCaller),
+      ]);
+
+    const [orgAdminResult, otherOrgAdminResult, publicResult] =
+      await Promise.all([
+        orgAdminCaller.decision.getInstance({ instanceId }),
+        otherOrgAdminCaller.decision.getInstance({ instanceId }),
+        publicCaller.decision.getInstance({ instanceId }),
+      ]);
+
+    expect(orgAdminResult.access).toMatchObject({ admin: true, read: true });
+    expect(otherOrgAdminResult.access).toMatchObject({
+      admin: false,
+      read: true,
+    });
+    expect(publicResult.access).toMatchObject({ admin: false, read: true });
+  });
+
+  it('keeps an admin of the owning organisation an admin of a decision that is not public', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const orgAdmin = await testData.createMemberUser({
+      organization: setup.organization,
+      orgRoleId: ROLES.ADMIN.id,
+    });
+
+    const caller = await createAuthenticatedCaller(orgAdmin.email);
+    const result = await caller.decision.getInstance({
+      instanceId: setup.instance.instance.id,
+    });
+
+    expect(result.access).toMatchObject({ admin: true, read: true });
+  });
+
+  it('gives a process member who also administers the owning organisation only their process role', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      orgRoleId: ROLES.ADMIN.id,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+
+    await testData.makeDecisionPublic(setup.instance.profileId);
+
+    const caller = await createAuthenticatedCaller(member.email);
+    const result = await caller.decision.getInstance({
+      instanceId: setup.instance.instance.id,
+    });
+
+    expect(result.access).toMatchObject({
+      admin: false,
+      submitProposals: true,
     });
   });
 

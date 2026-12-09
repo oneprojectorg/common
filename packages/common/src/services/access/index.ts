@@ -20,6 +20,7 @@ import {
   orgUserCacheKey,
   profileUserCacheKey,
   resolveAccessUserIds,
+  resolveAccountUserId,
 } from './cacheKeys';
 import { getCurrentPhaseRoles } from './currentPhaseAccess';
 import { memoize } from './requestCache';
@@ -270,6 +271,25 @@ export const getProfileAccessRoles = async ({
     ...rolesAndGrants,
     ...(await getCurrentPhaseRoles({ user, profileId })),
   ];
+};
+
+/**
+ * Whether the caller holds a grant of their own on a profile, as opposed to
+ * only the public grant every caller shares.
+ */
+export const holdsOwnProfileGrant = async ({
+  user,
+  profileId,
+}: {
+  user?: AccessUser;
+  profileId: string;
+}): Promise<boolean> => {
+  const accountUserId = resolveAccountUserId(user);
+  if (!accountUserId) {
+    return false;
+  }
+  const profileUser = await getProfileAccessUser({ user, profileId });
+  return profileUser?.authUserId === accountUserId;
 };
 
 /**
