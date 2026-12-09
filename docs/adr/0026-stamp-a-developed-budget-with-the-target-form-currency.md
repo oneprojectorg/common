@@ -24,8 +24,8 @@ on a ballot, and the process shows no budget total.
 
 ## Decision
 
-This ADR replaces ADR 0022. All of ADR 0022 stays in force, with its
-amendments, except the two `budget` rules above. In their place:
+This ADR replaces only the two `budget` rules above, from the amendment of
+2026-11-24 to ADR 0022. The rest of ADR 0022 stays in force. In their place:
 
 - The develop prefill stamps `budget` with the currency of the target form,
   through `getTemplateBudgetCurrency`. This applies to a computed number and to
