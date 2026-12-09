@@ -6,10 +6,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../lib/i18n/dictionaries/en.json';
 import { NotificationsMenu } from './NotificationsMenu';
 
-const { listQuery, unreadCountQuery } = vi.hoisted(() => ({
-  listQuery: vi.fn(),
-  unreadCountQuery: vi.fn(),
-}));
+const { listQuery, unreadCountQuery, unreadCountBadgeQuery } = vi.hoisted(
+  () => ({
+    listQuery: vi.fn(),
+    unreadCountQuery: vi.fn(),
+    unreadCountBadgeQuery: vi.fn(),
+  }),
+);
 
 vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => true }));
 vi.mock('@/lib/i18n', async (importOriginal) => ({
@@ -23,7 +26,10 @@ vi.mock('@op/api/client', () => ({
     }),
     notifications: {
       list: { useSuspenseQuery: listQuery },
-      unreadCount: { useSuspenseQuery: unreadCountQuery },
+      unreadCount: {
+        useSuspenseQuery: unreadCountQuery,
+        useQuery: unreadCountBadgeQuery,
+      },
       markRead: { useMutation: () => ({ mutate: vi.fn() }) },
       markAllRead: {
         useMutation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -64,6 +70,25 @@ afterEach(() => {
 });
 
 describe('NotificationsMenu', () => {
+  it('shows the unread badge once a failed count read succeeds', () => {
+    unreadCountQuery.mockImplementation(() => {
+      throw new Error('count failed');
+    });
+    unreadCountBadgeQuery.mockReturnValue({ data: undefined });
+
+    const { rerender } = renderMenu();
+
+    unreadCountQuery.mockReturnValue([{ count: 3 }]);
+    unreadCountBadgeQuery.mockReturnValue({ data: { count: 3 } });
+    rerender(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <NotificationsMenu />
+      </NextIntlClientProvider>,
+    );
+
+    expect(screen.getByText('3 unread')).toBeTruthy();
+  });
+
   it('offers mark all as read when only older notifications are unread', async () => {
     listQuery.mockReturnValue([
       { items: Array.from({ length: 10 }, (_, i) => readNotification(i)) },

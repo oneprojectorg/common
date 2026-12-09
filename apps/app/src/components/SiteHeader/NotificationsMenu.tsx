@@ -61,11 +61,7 @@ export const NotificationsMenu = () => {
         }
       >
         <LuBell className="size-4 text-muted-foreground" />
-        <ErrorBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <UnreadBadge />
-          </Suspense>
-        </ErrorBoundary>
+        <UnreadBadge />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 p-0">
         <ErrorBoundary
@@ -86,10 +82,10 @@ export const NotificationsMenu = () => {
 
 const UnreadBadge = () => {
   const t = useTranslations('notifications');
-  const [{ count }] = trpc.notifications.unreadCount.useSuspenseQuery(
-    undefined,
-    { refetchInterval: UNREAD_POLL_INTERVAL_MS },
-  );
+  const { data } = trpc.notifications.unreadCount.useQuery(undefined, {
+    refetchInterval: UNREAD_POLL_INTERVAL_MS,
+  });
+  const count = data?.count ?? 0;
 
   return (
     <span aria-live="polite">
