@@ -1112,39 +1112,6 @@ describe.concurrent('getDevelopPrefill', () => {
     });
   });
 
-  it('given a copy rule whose budget is money in another currency, when the prefill is built, then the amount is kept in the target form currency', async ({
-    task,
-    onTestFinished,
-  }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-    const { setup, instanceId, createSubmittedProposal, createReview } =
-      await seedDevelopDecision(testData);
-    const proposal = await createSubmittedProposal({ title: 'Bike lanes' });
-    const review = await createReview({
-      proposalId: proposal.id,
-      phaseId: FEASIBILITY,
-      reviewData: {
-        cost_construction: { amount: 20000, currency: 'EUR', note: 'estimate' },
-      },
-    });
-
-    const result = await getDevelopPrefill({
-      instanceId,
-      inputs: [
-        { type: 'proposal', phaseId: SUBMISSION, id: proposal.id },
-        { type: 'review', id: review.id },
-      ],
-      target: { type: 'proposal', phaseId: BALLOT },
-      mappings,
-      user: setup.user,
-    });
-
-    expect(result.data.budget).toStrictEqual({
-      amount: 20000,
-      currency: 'USD',
-    });
-  });
-
   it('given a target form whose budget is in euros, when a dollar cost is copied into its budget, then the amount is kept in euros', async ({
     task,
     onTestFinished,
@@ -1157,7 +1124,7 @@ describe.concurrent('getDevelopPrefill', () => {
       proposalId: proposal.id,
       phaseId: FEASIBILITY,
       reviewData: {
-        cost_construction: { amount: 20000, currency: 'USD' },
+        cost_construction: { amount: 20000, currency: 'USD', note: 'estimate' },
       },
     });
 

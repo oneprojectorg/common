@@ -56,22 +56,17 @@ describe('CollaborativeBudgetField', () => {
     expect(readFragment()).toContain('{"currency":"EUR","amount":1000}');
   });
 
-  it('shows the template currency over a saved dollar answer and writes nothing on open', () => {
+  it('shows the template currency over a saved dollar answer, writes nothing on open and saves an edit in the template currency', () => {
     seedFragment('{"currency":"USD","amount":500}');
     const updates = vi.fn();
     ydoc.on('update', updates);
+    const onChange = vi.fn();
 
-    renderField({ currency: 'EUR' });
+    renderField({ currency: 'EUR', onChange });
 
     expect(screen.getByText('€')).toBeTruthy();
     expect(screen.getByLabelText('Budget')).toHaveProperty('value', '500');
     expect(updates).not.toHaveBeenCalled();
-  });
-
-  it('saves an edited dollar answer in the template currency', () => {
-    seedFragment('{"currency":"USD","amount":500}');
-    const onChange = vi.fn();
-    renderField({ currency: 'EUR', onChange });
 
     fireEvent.change(screen.getByLabelText('Budget'), {
       target: { value: '750' },
