@@ -321,7 +321,9 @@ vi.mock('@/components/RichTextEditor/editorConfig', () => ({
   getViewerExtensions: () => ['viewer-extensions'],
 }));
 vi.mock('../DecisionUpdatesToggle', () => ({
-  DecisionUpdatesToggle: () => <button type="button">Toggle updates panel</button>,
+  DecisionUpdatesToggle: () => (
+    <button type="button">Toggle updates panel</button>
+  ),
 }));
 
 const SLUG = 'community-fund';
