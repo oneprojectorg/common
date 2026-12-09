@@ -3503,6 +3503,12 @@ describe('ProcessAdminPhasePage', () => {
         name: 'Refine',
         rules: { proposals: { develop: true } },
       },
+      {
+        ...collect,
+        id: 'row-late-submit',
+        slug: 'c9d8e7f6',
+        phaseId: 'late-submit',
+      },
       results,
     ];
     renderPage('a1b2c3d4');
@@ -3512,6 +3518,23 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.getByRole('alertdialog').textContent).toContain(
       'Participants submit proposals in this phase, and Refine develops them. Delete that phase first.',
     );
+  });
+
+  it('keeps the only phase that collects input', () => {
+    query.status = 'draft';
+    query.currentStateId = null;
+    query.phases = [collect, vote, results];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this phase' }));
+
+    const dialog = within(screen.getByRole('alertdialog'));
+    expect(
+      dialog.getByText(
+        "Every process needs a phase that collects input, so this one can't be deleted.",
+      ),
+    ).toBeTruthy();
+    expect(dialog.queryByRole('button', { name: 'Delete phase' })).toBeNull();
   });
 });
 

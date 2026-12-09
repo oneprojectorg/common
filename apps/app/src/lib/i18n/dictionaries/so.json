@@ -2430,6 +2430,7 @@
       "deletePhaseConfirm": "Tirtir wejiga",
       "deletePhaseBlockedResults": "Hannaan kasta wuxuu u baahan yahay weji natiijooyin.",
       "deletePhaseBlockedOnlyPhase": "Hannaanku wuxuu u baahan yahay ugu yaraan hal weji, sidaas darteed kan lama tirtiri karo.",
+      "deletePhaseBlockedLastCollect": "Hannaan kastaa wuxuu u baahan yahay weji soo ururiya fikradaha, sidaas darteed kan lama tirtiri karo.",
       "deletePhaseBlockedStarted": "Hannaanku horey ayuu u gaaray wejigan, sidaas darteed lama tirtiri karo.",
       "deletePhaseBlockedFinished": "Hannaanku wuu dhammaaday, sidaas darteed wejiyadiisa lama tirtiri karo.",
       "deletePhaseBlockedDevelopSource": "Ka qaybgalayaashu waxay wejigan ku soo gudbiyaan soo jeedinno, oo <names></names> ayaa sii horumariya. Marka hore tirtir {count, plural, one {wejigaas} other {wejiyadaas}}.",

@@ -109,7 +109,9 @@ export function endsWithResults(phases: DecisionPhase[]): boolean {
 }
 
 export type PhaseDeleteBlock =
-  | { reason: 'results' | 'onlyPhase' | 'started' | 'finished' }
+  | {
+      reason: 'results' | 'onlyPhase' | 'started' | 'finished' | 'lastCollect';
+    }
   | { reason: 'developSource'; dependents: DecisionPhase[] };
 
 export function getPhaseDeleteBlock({
@@ -135,6 +137,9 @@ export function getPhaseDeleteBlock({
   if (index <= getCurrentPhaseIndex({ status, phases, currentStateId })) {
     return { reason: 'started' };
   }
+  if (isOnlySubmitPhase(phases, index)) {
+    return { reason: 'lastCollect' };
+  }
   const dependents = getPhasesLosingSource(phases, index);
 
   return dependents.length > 0 ? { reason: 'developSource', dependents } : null;
@@ -155,6 +160,16 @@ export function getPhasesLosingSource(
       position >= index &&
       isDevelopPhase(phase) &&
       !hasSubmitPhaseBefore(remaining, position),
+  );
+}
+
+function isOnlySubmitPhase(phases: DecisionPhase[], index: number): boolean {
+  const phase = phases[index];
+
+  return (
+    phase !== undefined &&
+    isSubmitPhase(phase) &&
+    phases.filter(isSubmitPhase).length === 1
   );
 }
 

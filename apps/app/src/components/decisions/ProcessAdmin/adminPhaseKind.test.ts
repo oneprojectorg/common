@@ -237,8 +237,13 @@ describe('getPhaseDeleteBlock', () => {
           ?.reason ?? null,
     );
 
-  it('lets a draft delete any phase but its results phase', () => {
-    expect(blocksOf('draft', 'phase-0')).toEqual([null, null, null, 'results']);
+  it('lets a draft delete any phase but its results phase and its only submission phase', () => {
+    expect(blocksOf('draft', 'phase-0')).toEqual([
+      'lastCollect',
+      null,
+      null,
+      'results',
+    ]);
   });
 
   it('keeps every phase up to the current one on a live process', () => {
@@ -262,7 +267,7 @@ describe('getPhaseDeleteBlock', () => {
   it('protects only a results phase that ends the process', () => {
     expect(
       blocksOf('draft', null, phasesOf('Collect', 'Results', 'Results')),
-    ).toEqual([null, null, 'results']);
+    ).toEqual(['lastCollect', null, 'results']);
     expect(blocksOf('draft', null, phasesOf('Results'))).toEqual(['results']);
   });
 
@@ -273,14 +278,32 @@ describe('getPhaseDeleteBlock', () => {
     },
   );
 
-  it('lets a live process with no current phase delete any phase but its results phase', () => {
-    expect(blocksOf('live', null)).toEqual([null, null, null, 'results']);
+  it('lets a live process with no current phase delete any phase but its results phase and its only submission phase', () => {
+    expect(blocksOf('live', null)).toEqual([
+      'lastCollect',
+      null,
+      null,
+      'results',
+    ]);
   });
 
-  it('keeps the only submission phase before a Develop phase', () => {
+  it('keeps the only submission phase of the process', () => {
     expect(
       blocksOf('draft', null, phasesOf('Collect', 'Develop', 'Results')),
-    ).toEqual(['developSource', null, 'results']);
+    ).toEqual(['lastCollect', null, 'results']);
+    expect(
+      blocksOf('draft', null, phasesOf('Review', 'Collect', 'Vote')),
+    ).toEqual([null, 'lastCollect', null]);
+  });
+
+  it('keeps the only one of several submission phases that comes before a Develop phase', () => {
+    expect(
+      blocksOf(
+        'draft',
+        null,
+        phasesOf('Collect', 'Develop', 'Collect', 'Results'),
+      ),
+    ).toEqual(['developSource', null, null, 'results']);
   });
 
   it('lets a submission phase go while another one still comes before Develop', () => {
@@ -322,8 +345,12 @@ describe('getPhaseDeleteBlock', () => {
 
   it('lets a submission phase after the only Develop phase go', () => {
     expect(
-      blocksOf('draft', null, phasesOf('Develop', 'Collect', 'Results')),
-    ).toEqual([null, null, 'results']);
+      blocksOf(
+        'draft',
+        null,
+        phasesOf('Develop', 'Collect', 'Collect', 'Results'),
+      ),
+    ).toEqual([null, null, null, 'results']);
   });
 
   it('reports a reached phase as started before its Develop dependency', () => {
@@ -348,7 +375,7 @@ describe('getPhasesLosingSource', () => {
   });
 
   it('hands the delete block the Develop phases it protects', () => {
-    const phases = phasesOf('Collect', 'Develop', 'Results');
+    const phases = phasesOf('Collect', 'Develop', 'Collect', 'Results');
 
     expect(
       getPhaseDeleteBlock({
