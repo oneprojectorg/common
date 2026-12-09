@@ -21,7 +21,6 @@ export const getExternalBallotPreview = async ({
   const { snapshot } = await getExternalBallot({
     instance: await resolvePhases({ instance: decision.instance }),
     profileId: decision.profileId,
-    decisionName: decision.decisionName,
     taxonomyTermId,
   });
 

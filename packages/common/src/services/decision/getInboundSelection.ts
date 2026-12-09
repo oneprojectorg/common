@@ -16,6 +16,10 @@ export interface SelectionOutcome {
 }
 
 export interface InboundSelection {
+  /** The transition that made the selection. */
+  transitionId: string;
+  /** Null while the transition is held for an admin's approval. */
+  confirmedAt: Date | null;
   /** False while the transition is held for an admin's approval. */
   isConfirmed: boolean;
   /** Keyed by proposal id; an admin's own attachment has null fields. */
@@ -54,11 +58,11 @@ export async function getInboundSelection({
   const inbound = includeCount
     ? await db.query.stateTransitionHistory.findFirst({
         ...latest,
-        columns: { selectionConfirmedAt: true, transitionData: true },
+        columns: { id: true, selectionConfirmedAt: true, transitionData: true },
       })
     : await db.query.stateTransitionHistory.findFirst({
         ...latest,
-        columns: { selectionConfirmedAt: true },
+        columns: { id: true, selectionConfirmedAt: true },
       });
   if (!inbound) {
     return undefined;
@@ -75,6 +79,8 @@ export async function getInboundSelection({
   }
 
   return {
+    transitionId: inbound.id,
+    confirmedAt: inbound.selectionConfirmedAt,
     isConfirmed: inbound.selectionConfirmedAt !== null,
     count: stored.success ? stored.data.selectionCount : undefined,
     outcomes: new Map(
