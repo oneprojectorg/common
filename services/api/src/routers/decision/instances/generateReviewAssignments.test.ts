@@ -284,13 +284,20 @@ describe.concurrent('generateReviewAssignments', () => {
       reviewsPolicy: 'none',
     });
 
-    // The author is a plain member, not the creator-admin — so the admin's
-    // default REVIEW capability is not cancelled out by the self-review
-    // exclusion, and full_coverage would write one assignment here.
-    const author = await testData.createMemberUser({
-      organization: setup.organization,
-      instanceProfileIds: [instance.profileId],
-    });
+    // A reviewer who did not author the proposal, so full_coverage would
+    // write one assignment here.
+    const reviewerRole = await createReviewerRole(instance.profileId);
+    const [author] = await Promise.all([
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+      }),
+      testData.createMemberUser({
+        organization: setup.organization,
+        instanceProfileIds: [instance.profileId],
+        roleIds: { [instance.profileId]: reviewerRole.id },
+      }),
+    ]);
 
     await testData.createProposal({
       userEmail: author.email,
