@@ -229,6 +229,25 @@ describe('DecisionViewChrome', () => {
     expect(editPhaseLink()).toBeNull();
   });
 
+  it.each([ProcessStatus.DRAFT, ProcessStatus.COMPLETED])(
+    'gives an admin Edit phase on a %s process with a current phase',
+    (status) => {
+      seed({ status });
+      renderChrome();
+
+      expect(editPhaseLink()?.getAttribute('href')).toBe(
+        `/en/decisions/${SLUG}/phase/e5f6a7b8`,
+      );
+    },
+  );
+
+  it('gives an admin no Edit phase when the current phase matches none of the phases', () => {
+    seed({ currentStateId: 'retired-phase' });
+    renderChrome();
+
+    expect(editPhaseLink()).toBeNull();
+  });
+
   it('gives a participant a way back and the process name, but no Edit phase', () => {
     seed({ access: participant });
     renderChrome();
