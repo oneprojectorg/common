@@ -96,7 +96,7 @@ function ProposalsPageFrame({
       <ProcessTopBar
         slug={slug}
         process={{ name: decisionProfile.name, instance }}
-        backHref={`/decisions/${slug}`}
+        variant="inside"
       />
       <div className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto">
         <DecisionViewPinOffsetContext value={0}>

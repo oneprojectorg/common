@@ -53,7 +53,12 @@ export function ProcessAdminFrame({
       {isDraft ? (
         <DraftTopBar slug={slug} instance={process.instance} />
       ) : (
-        <ProcessTopBar slug={slug} process={process} hasAppMenu={hasAppMenu} />
+        <ProcessTopBar
+          slug={slug}
+          process={process}
+          variant="process"
+          hasAppMenu={hasAppMenu}
+        />
       )}
       <div className="flex flex-1">
         {hasAppMenu ? <SidebarNav /> : null}
