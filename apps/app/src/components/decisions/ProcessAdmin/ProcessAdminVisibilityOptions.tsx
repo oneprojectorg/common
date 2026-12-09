@@ -2,6 +2,7 @@
 
 import { OptionBox } from '@op/sense/OptionBox';
 import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
+import { cn } from '@op/sense/lib/utils';
 import { useId } from 'react';
 import { LuGlobe, LuLink } from 'react-icons/lu';
 
@@ -11,12 +12,15 @@ interface ProcessAdminVisibilityOptionsProps {
   isPrivate: boolean;
   onChange: (isPrivate: boolean) => void;
   disabled?: boolean;
+  /** `columns` sets the two options side by side from `sm`, each control at the start. */
+  layout?: 'stacked' | 'columns';
 }
 
 export function ProcessAdminVisibilityOptions({
   isPrivate,
   onChange,
   disabled,
+  layout = 'stacked',
 }: ProcessAdminVisibilityOptionsProps) {
   const t = useTranslations('decisions.processAdmin');
   const optionId = useId();
@@ -26,7 +30,7 @@ export function ProcessAdminVisibilityOptions({
       value={isPrivate ? 'unlisted' : 'public'}
       aria-label={t('visibilitySection')}
       disabled={disabled}
-      className="gap-3"
+      className={cn('gap-3', layout === 'columns' && 'sm:grid-cols-2')}
       onValueChange={(value) => onChange(value === 'unlisted')}
     >
       {[
@@ -47,7 +51,7 @@ export function ProcessAdminVisibilityOptions({
           key={value}
           htmlFor={`${optionId}-${value}`}
           control={<RadioGroupItem id={`${optionId}-${value}`} value={value} />}
-          controlPlacement="end"
+          controlPlacement={layout === 'columns' ? 'start' : 'end'}
           label={
             <span className="flex items-center gap-2">
               <Icon className="size-4" aria-hidden />

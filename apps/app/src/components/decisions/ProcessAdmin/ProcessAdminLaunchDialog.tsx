@@ -16,8 +16,8 @@ import {
   FieldContent,
   FieldDescription,
   FieldLabel,
-  FieldTitle,
 } from '@op/sense/Field';
+import { Header3 } from '@op/sense/Header';
 import { NumberField } from '@op/sense/NumberField';
 import { Separator } from '@op/sense/Separator';
 import { toast } from '@op/sense/Toast';
@@ -85,7 +85,7 @@ export function ProcessAdminLaunchDialog({
         }
       }}
     >
-      <DialogContent showCloseButton={!isBusy}>
+      <DialogContent showCloseButton={!isBusy} className="sm:max-w-136">
         <LaunchForm
           initialChoices={{
             isPrivate,
@@ -140,9 +140,9 @@ function LaunchForm({
         <DialogTitle>{t('launchAction')}</DialogTitle>
         <DialogDescription>{t('launchDialogDescription')}</DialogDescription>
       </DialogHeader>
-      <div className="flex flex-col gap-6 px-6 py-4">
-        <div className="flex flex-col gap-4">
-          <FieldTitle>{t('targetSection')}</FieldTitle>
+      <div className="flex flex-col gap-6 px-6 py-6">
+        <section className="flex flex-col gap-4">
+          <Header3 className="text-label">{t('targetSection')}</Header3>
           <TargetField
             label={t('expectedParticipants')}
             description={t('expectedParticipantsHint')}
@@ -161,18 +161,19 @@ function LaunchForm({
               setChoices((current) => ({ ...current, expectedProposals }))
             }
           />
-        </div>
+        </section>
         <Separator />
-        <div className="flex flex-col gap-3">
-          <FieldTitle>{t('visibilitySection')}</FieldTitle>
+        <section className="flex flex-col gap-4">
+          <Header3 className="text-label">{t('visibilitySection')}</Header3>
           <ProcessAdminVisibilityOptions
+            layout="columns"
             isPrivate={choices.isPrivate}
             onChange={(isPrivate) =>
               setChoices((current) => ({ ...current, isPrivate }))
             }
             disabled={isPending}
           />
-        </div>
+        </section>
       </div>
       <DialogFooter>
         <Button variant="outline" disabled={isPending} onClick={onCancel}>
