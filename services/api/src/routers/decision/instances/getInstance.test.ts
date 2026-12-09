@@ -1,5 +1,6 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { ROLES } from '@op/db/seedData/accessControl';
+import { permission } from 'access-zones';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -183,6 +184,38 @@ describe.concurrent('getInstance', () => {
       read: true,
     });
     expect(publicResult.access).toMatchObject({ admin: false, read: true });
+  });
+
+  it('gives a plain member of the owning organisation only what a read-only public decision offers', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const orgMember = await testData.createMemberUser({
+      organization: setup.organization,
+    });
+
+    await testData.makeDecisionPublic(
+      setup.instance.profileId,
+      permission.READ,
+    );
+
+    const caller = await createAuthenticatedCaller(orgMember.email);
+    const result = await caller.decision.getInstance({
+      instanceId: setup.instance.instance.id,
+    });
+
+    expect(result.access).toMatchObject({
+      admin: false,
+      read: true,
+      submitProposals: false,
+      vote: false,
+    });
   });
 
   it('keeps an admin of the owning organisation an admin of a decision that is not public', async ({

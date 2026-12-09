@@ -8,6 +8,7 @@ import {
   type AccessUser,
   getOrgAccessUser,
   holdsOwnProfileGrant,
+  resolveAccountUserId,
 } from '../access';
 import type { DecisionRolePermissions } from './permissions';
 import { fromDecisionBitField } from './permissions';
@@ -30,9 +31,9 @@ const getRolesDecisionBits = (roles: RoleOrGrant[]): number =>
 
 /**
  * The user's decision capabilities on an instance, given the profile roles
- * `assertInstanceProfileAccess` returned for it. Org roles count unless the
- * user holds a role of their own on the decision; the public grant alone
- * does not hide them.
+ * `assertInstanceProfileAccess` returned for it. Org roles count when the user
+ * has no profile role, and, when the public grant is their only one, if they
+ * make the user an admin of the decision.
  */
 export const resolveInstanceAccess = async ({
   user,
@@ -48,23 +49,33 @@ export const resolveInstanceAccess = async ({
     if (checkPermission({ profile: permission.ADMIN }, profileRoles)) {
       return ALL_TRUE_ACCESS;
     }
-    if (await holdsOwnProfileGrant({ user, profileId: instance.profileId })) {
-      return fromDecisionBitField(getRolesDecisionBits(profileRoles));
+    const profileBits = getRolesDecisionBits(profileRoles);
+    if (
+      !resolveAccountUserId(user) ||
+      (await holdsOwnProfileGrant({ user, profileId: instance.profileId }))
+    ) {
+      return fromDecisionBitField(profileBits);
     }
+
+    const orgRoles = await getOwnerOrgRoles({ user, instance });
+    if (
+      orgRoles &&
+      checkPermission({ decisions: permission.ADMIN }, orgRoles)
+    ) {
+      return fromDecisionBitField(profileBits | getRolesDecisionBits(orgRoles));
+    }
+    return fromDecisionBitField(profileBits);
   }
 
+  // Fall back to org-level roles
   const orgRoles = await getOwnerOrgRoles({ user, instance });
-
-  if (profileRoles.length === 0 && !orgRoles) {
-    // This should be unreachable: assertInstanceProfileAccess guarantees the
-    // user has either a profile or org role before resolveInstanceAccess is
-    // called.
-    throw new UnauthorizedError("You don't have access to do this");
+  if (orgRoles) {
+    return fromDecisionBitField(getRolesDecisionBits(orgRoles));
   }
 
-  return fromDecisionBitField(
-    getRolesDecisionBits(profileRoles) | getRolesDecisionBits(orgRoles ?? []),
-  );
+  // This should be unreachable: assertInstanceProfileAccess guarantees the user
+  // has either a profile or org role before resolveInstanceAccess is called.
+  throw new UnauthorizedError("You don't have access to do this");
 };
 
 const getOwnerOrgRoles = async ({
