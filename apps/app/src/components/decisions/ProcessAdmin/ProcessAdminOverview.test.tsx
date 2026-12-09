@@ -2358,7 +2358,7 @@ describe('ProcessAdminOverview', () => {
     ).toBeTruthy();
   });
 
-  it('returns focus to Edit once the save under an Escape lands', async () => {
+  it('leaves the About edit open on Escape while its save runs, then closes it when the save lands', async () => {
     seed({});
     renderOverview();
     const user = userEvent.setup();
@@ -2366,12 +2366,58 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.type(aboutField(), 'First');
     await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.click(aboutField());
     await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(aboutField()).toHaveProperty('value', 'First');
+
     await succeedSave(profile({ body: paragraphDoc('First') }));
 
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Edit' }),
     );
+  });
+
+  it('asks on Escape about text typed while a save runs, without starting a second save', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'First');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.type(aboutField(), ' and more');
+    await user.keyboard('{Escape}');
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Keep your changes?',
+    });
+
+    expect(
+      within(dialog)
+        .getByRole('button', { name: 'Save changes' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks on Escape when text is changed back to the old About while a save runs', async () => {
+    seed({ body: '<p>Old</p>' });
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), ' plus');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.type(aboutField(), '{Backspace>5/}');
+    await user.keyboard('{Escape}');
+
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
+    ).toBeTruthy();
   });
 
   it('reads a cleared About as missing, falling back to the description', () => {
@@ -2480,6 +2526,23 @@ describe('ProcessAdminOverview', () => {
       await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
     ).toBeTruthy();
     expect(updateInstance.mutate).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the About edit from the Escape prompt without saving', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Still writing');
+    await user.keyboard('{Escape}');
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Keep editing' }),
+    );
+
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+    expect(aboutField()).toHaveProperty('value', 'Still writing');
   });
 
   it('discards a dirty About edit from the Escape prompt and returns focus to Edit', async () => {

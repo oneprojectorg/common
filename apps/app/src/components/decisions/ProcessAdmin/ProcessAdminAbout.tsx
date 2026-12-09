@@ -187,19 +187,18 @@ export function LiveAbout({
     );
   };
 
-  // Text already on its way to the server is not dirty, so leaving does not ask again.
-  const leave = (event: Event) => {
-    const dirtyDraft = getDirtyDraft();
-    if (dirtyDraft === null) {
+  // While a save runs, only text that differs from what it sends asks; the save closes the editor.
+  const leave = () => {
+    if (sending.current !== null) {
+      if (JSON.stringify(draft.current) === JSON.stringify(sending.current)) {
+        return false;
+      }
+    } else if (getDirtyDraft() === null) {
       close();
-      return;
+      return false;
     }
-    if (dirtyDraft === sending.current) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
     setIsConfirming(true);
+    return true;
   };
 
   // Focus leaving the box is not leaving the edit: the editor holds a toolbar.
@@ -211,7 +210,7 @@ export function LiveAbout({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.stopPropagation();
-        leave(event);
+        leave();
       }
     };
     node?.addEventListener('keydown', onKeyDown);
@@ -241,7 +240,10 @@ export function LiveAbout({
       ) {
         return;
       }
-      leave(event);
+      if (leave()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
@@ -314,6 +316,7 @@ export function LiveAbout({
               {t('discardAction')}
             </AlertDialogAction>
             <AlertDialogAction
+              disabled={isSaving}
               onClick={() => {
                 setIsConfirming(false);
                 commit();
