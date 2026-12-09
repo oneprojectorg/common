@@ -2,6 +2,7 @@ import { TestDecisionsDataManager } from '@op/common/testing';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
+import { setupInviteePhase } from '../../../test/helpers/phaseInviteeTestUtils';
 import {
   createIsolatedSession,
   createTestContextWithSession,
@@ -75,5 +76,33 @@ describe.concurrent('getDecisionBySlug access parity with getInstance', () => {
     // gives them the action.
     expect(slugAccess?.admin).toBe(true);
     expect(slugAccess?.submitProposals).toBe(false);
+  });
+
+  it('admin added to the current phase: both surfaces give its action', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, adminEmail } = await setupInviteePhase(
+      task,
+      onTestFinished,
+      'submissions',
+    );
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: adminEmail,
+    });
+
+    const byInstance = await adminCaller.decision.getInstance({
+      instanceId: phase.processInstanceId,
+    });
+    if (!byInstance.slug) {
+      throw new Error('Expected the decision to have a slug');
+    }
+    const bySlug = await adminCaller.decision.getDecisionBySlug({
+      slug: byInstance.slug,
+    });
+
+    expect(bySlug.processInstance.access?.submitProposals).toBe(true);
+    expect(byInstance.access?.submitProposals).toBe(true);
   });
 });

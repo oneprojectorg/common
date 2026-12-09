@@ -264,8 +264,9 @@ async function tagProposal(proposalId: string, taxonomyTermId: string) {
 
 /**
  * Drops every decision-role assignment an auth user holds on the instance
- * profile. The creator-admin holds REVIEW through grantInstanceReviewerRole, so this is how a test
- * builds an instance whose only eligible reviewer is the one it created.
+ * profile. The creator-admin holds REVIEW through grantInstanceReviewerRole,
+ * so this is how a test builds an instance whose only eligible reviewer is the
+ * one it created.
  */
 async function revokeInstanceRoles(authUserId: string, profileId: string) {
   const profileUser = await db.query.profileUsers.findFirst({
