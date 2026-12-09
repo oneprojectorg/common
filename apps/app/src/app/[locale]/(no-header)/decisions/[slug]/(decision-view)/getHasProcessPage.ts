@@ -6,8 +6,8 @@ import { isOldDecisionPageRequested } from './isOldDecisionPageRequested';
 
 /**
  * Whether the viewer gets the process page and its top bar at /decisions/[slug]
- * and /current. Logged-out and guest viewers keep the old page until the
- * process page launches.
+ * and /current, and is sent there from the old editor at /edit. Logged-out and
+ * guest viewers keep the old page until the process page launches.
  */
 export const getHasProcessPage = cache(async () => {
   const user = await getUser();

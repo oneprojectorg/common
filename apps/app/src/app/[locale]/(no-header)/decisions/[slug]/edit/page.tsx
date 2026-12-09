@@ -3,7 +3,7 @@ import { createClient } from '@op/api/serverClient';
 import type { Metadata } from 'next';
 import { forbidden, notFound } from 'next/navigation';
 
-import { getTranslations } from '@/lib/i18n';
+import { getTranslations, redirect } from '@/lib/i18n';
 import { AppCalendarLocaleProvider } from '@/lib/i18n/AppCalendarLocaleProvider';
 
 import { ProcessBuilderAutosaveProvider } from '@/components/decisions/ProcessBuilder/ProcessBuilderAutosaveContext';
@@ -13,6 +13,8 @@ import { ProcessBuilderMobileNav } from '@/components/decisions/ProcessBuilder/P
 import { ProcessBuilderShell } from '@/components/decisions/ProcessBuilder/ProcessBuilderShell';
 import { ProcessBuilderStoreInitializer } from '@/components/decisions/ProcessBuilder/ProcessBuilderStoreInitializer';
 import type { ProcessBuilderInstanceData } from '@/components/decisions/ProcessBuilder/stores/useProcessBuilderStore';
+
+import { getHasProcessTopBar } from '../(decision-view)/getHasProcessTopBar';
 
 export async function generateMetadata({
   params,
@@ -56,6 +58,10 @@ const EditDecisionPage = async ({
 
   if (!decisionProfile.processInstance.access?.admin) {
     forbidden();
+  }
+
+  if (await getHasProcessTopBar()) {
+    redirect({ href: `/decisions/${slug}`, locale });
   }
 
   const { processInstance } = decisionProfile;
