@@ -125,7 +125,7 @@ function ProcessAdminOverviewSuspense({
           showBrowseProposals={isOpen}
         />
         <div className="mx-auto flex w-full max-w-272 flex-col gap-12 px-4 py-6 md:flex-row md:px-6 md:py-12 lg:gap-24">
-          <div className="flex min-w-0 flex-col gap-10 md:w-96 md:shrink-0">
+          <div className="flex min-w-0 flex-col gap-10 md:w-xs md:shrink-0 lg:w-96">
             <ProcessAdminPhaseRail
               slug={slug}
               instance={instance}
