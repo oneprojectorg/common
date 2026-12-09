@@ -2404,6 +2404,26 @@ describe('ProcessAdminOverview', () => {
     expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
   });
 
+  it('closes the About edit when its save lands after text typed during it is undone', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'First');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    await user.type(aboutField(), 'x{Backspace}');
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    await succeedSave(profile({ body: paragraphDoc('First') }));
+
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
+  });
+
   it('asks on Escape when text is changed back to the old About while a save runs', async () => {
     seed({ body: '<p>Old</p>' });
     renderOverview();

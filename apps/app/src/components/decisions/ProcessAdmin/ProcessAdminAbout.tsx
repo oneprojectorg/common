@@ -174,7 +174,7 @@ export function LiveAbout({
       { instanceId, overview: { body: dirtyDraft } },
       {
         onSuccess: () => {
-          if (draft.current === dirtyDraft) {
+          if (JSON.stringify(draft.current) === JSON.stringify(dirtyDraft)) {
             close();
           } else {
             baseline.current = JSON.stringify(dirtyDraft);
