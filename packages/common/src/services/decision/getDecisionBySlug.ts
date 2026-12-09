@@ -1,7 +1,7 @@
 import { cache } from '@op/cache';
 import { db } from '@op/db/client';
-import { EntityType } from '@op/db/schema';
-import { permission } from 'access-zones';
+import { EntityType, ProcessStatus } from '@op/db/schema';
+import { checkPermission, permission } from 'access-zones';
 
 import { UnauthorizedError } from '../../utils';
 import type { AccessUser } from '../access/cacheKeys';
@@ -93,7 +93,7 @@ export const getDecisionBySlug = async ({
   // listDecisionProfiles, and the SMS SHOW path (getSmsDecisionDescription) counts
   // its ballot itself. Keeping the hot-path slug fetch aggregate-free saves a
   // proposals table scan per view.
-  const [storedPhases] = await Promise.all([
+  const [storedPhases, roles] = await Promise.all([
     listPhases({ db, processInstanceId: instance.id }),
     assertProfileAccess({
       user,
@@ -105,6 +105,14 @@ export const getDecisionBySlug = async ({
       notMemberMessage: 'User does not have access to this process',
     }),
   ]);
+
+  if (
+    instance.status === ProcessStatus.DRAFT &&
+    !checkPermission({ decisions: permission.ADMIN }, roles)
+  ) {
+    throw new UnauthorizedError('User does not have access to this process');
+  }
+
   return {
     ...profile,
     processInstance: {
