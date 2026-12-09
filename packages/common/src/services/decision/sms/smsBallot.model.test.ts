@@ -46,6 +46,7 @@ describe('smsBallot model', () => {
     { name: 'no budget and no pick limit', voting: {} },
   ])(
     'keeps the stored ballot equal to the model under $name',
+    { timeout: 120_000 },
     async ({ voting }, { task, onTestFinished }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
       const { key, codes } = await seedSmsVotingDecision(
@@ -76,7 +77,6 @@ describe('smsBallot model', () => {
         { numRuns: DATABASE_RUNS },
       );
     },
-    120_000,
   );
 });
 
