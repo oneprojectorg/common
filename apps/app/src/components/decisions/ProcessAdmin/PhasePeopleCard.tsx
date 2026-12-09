@@ -282,7 +282,7 @@ function PhaseInviteeActionsSuspense({
     isDraft ? 'phaseAddPeopleAction' : 'phaseInvitePeopleAction',
   );
   const sources = otherPhases.flatMap((phase) =>
-    phase.id !== null && phase.inviteOnly
+    phase.id !== null && phase.inviteOnly !== false
       ? [{ id: phase.id, name: phase.name || phase.phaseId }]
       : [],
   );

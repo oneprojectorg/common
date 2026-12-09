@@ -793,6 +793,9 @@ const vote = {
   rules: { voting: { submit: true } },
 };
 
+const openReview = { ...review, inviteOnly: false };
+const openVote = { ...vote, inviteOnly: false };
+
 const results = {
   ...review,
   id: 'row-results',
@@ -2665,7 +2668,7 @@ describe('ProcessAdminPhasePage', () => {
   it('keeps the reviewers tab on invitees until a switch to manual is saved', () => {
     query.status = 'published';
     query.currentStateId = 'review';
-    query.phases = [review, vote];
+    query.phases = [openReview, vote];
     renderPage('a1b2c3d4');
 
     fireEvent.click(
@@ -2694,7 +2697,7 @@ describe('ProcessAdminPhasePage', () => {
       query.status = status;
       query.currentStateId = currentStateId;
       query.phases = [
-        { ...review, rules: { reviews: { submit: true, policy } } },
+        { ...openReview, rules: { reviews: { submit: true, policy } } },
         vote,
       ];
       renderPage('a1b2c3d4');
@@ -3258,7 +3261,7 @@ describe('ProcessAdminPhasePage people tab', () => {
   };
 
   it('says a phase is open to anyone until it is made invite only', async () => {
-    query.phases = [vote];
+    query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     openPeople('Voters');
@@ -3285,8 +3288,34 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getByText('No one added yet')).toBeTruthy();
   });
 
-  it('keeps the make invite only action in the flow after the message', () => {
+  it('lists the people of a saved phase whose invite only was never set', () => {
+    seedInvitees('row-vote');
     query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    openPeople('Voters');
+
+    expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByText('Open to anyone with the link')).toBeNull();
+  });
+
+  it('says a phase with invite only switched off is open to anyone', () => {
+    seedInvitees('row-vote');
+    query.phases = [openVote];
+    renderPage('e5f6a7b8');
+
+    openPeople('Voters');
+
+    expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText('Open to anyone with the link')).toBeTruthy();
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(query.listReads).toEqual([]);
+  });
+
+  it('keeps the make invite only action in the flow after the message', () => {
+    query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     openPeople('Voters');
@@ -3310,7 +3339,7 @@ describe('ProcessAdminPhasePage people tab', () => {
   it('saves invite only from the options at once, without unsaved changes', async () => {
     query.status = 'published';
     query.currentStateId = 'vote';
-    query.phases = [vote];
+    query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
@@ -3335,7 +3364,7 @@ describe('ProcessAdminPhasePage people tab', () => {
   });
 
   it('keeps an unsaved rename when invite only is switched, and saves the rename without the flag', async () => {
-    query.phases = [vote];
+    query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     rename('Vote', 'Final vote');
@@ -3360,7 +3389,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
   it('switches invite only back and says so when the save fails', async () => {
     query.failing = ['inviteOnly'];
-    query.phases = [vote];
+    query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
@@ -3374,7 +3403,7 @@ describe('ProcessAdminPhasePage people tab', () => {
   });
 
   it('shows the last of two quick switches once both are saved', async () => {
-    query.phases = [vote];
+    query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
@@ -3587,7 +3616,7 @@ describe('ProcessAdminPhasePage people tab', () => {
   it('locks invite only on a phase the live process has left', () => {
     query.status = 'published';
     query.currentStateId = 'vote';
-    query.phases = [review, vote];
+    query.phases = [openReview, vote];
     renderPage('a1b2c3d4');
 
     expect(inviteOnlySwitch().hasAttribute('data-disabled')).toBe(true);
@@ -4031,7 +4060,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
   it('moves focus to the invite button when a removal ends while invite only is still saving', async () => {
     seedInvitees('row-vote');
-    query.phases = [inviteOnlyReview, vote];
+    query.phases = [inviteOnlyReview, openVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
@@ -4184,7 +4213,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
   it('adds nobody until the server has saved invite only', async () => {
     seedInvitees('row-review');
-    query.phases = [inviteOnlyReview, vote];
+    query.phases = [inviteOnlyReview, openVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
@@ -4352,7 +4381,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
   it('offers no copy from a phase that is not invite only', () => {
     seedInvitees('row-review');
-    query.phases = [review, inviteOnlyVote];
+    query.phases = [openReview, inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
@@ -4395,7 +4424,7 @@ describe('ProcessAdminPhasePage people tab', () => {
   });
 
   it('keeps invite only to the phase it was set on', async () => {
-    query.phases = [review, vote];
+    query.phases = [openReview, openVote];
     renderPage('e5f6a7b8');
     fireEvent.click(inviteOnlySwitch());
     await settleWrites();

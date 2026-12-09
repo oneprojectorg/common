@@ -1,4 +1,5 @@
-import { type TransactionType, and, eq, sql } from '@op/db/client';
+import { GLOBAL_USER_PUBLIC } from '@op/core';
+import { type TransactionType, and, db, eq, sql } from '@op/db/client';
 import {
   type ProcessPhase,
   ProcessStatus,
@@ -11,6 +12,7 @@ import type { User } from '@op/supabase/lib';
 
 import { ConflictError, NotFoundError, ValidationError } from '../../utils';
 import { assertPhaseVoterCostField } from './assertVoterCostField';
+import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import { insertFormSchema } from './phaseFormSchemas';
 import {
   type PhaseData,
@@ -30,8 +32,13 @@ import { readProposalTemplate } from './readProposalTemplate';
 import type { PhaseOverride } from './schemas/instanceData';
 import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
 import type { PhaseRulesPatch } from './schemas/types';
+import { isInviteOnlyPhase } from './utils/phaseInviteePermissions';
 import { applyPhaseRulesPatch } from './utils/phaseRulesPatch';
-import { getVoterBudget, getVoterCostField } from './utils/phaseSettings';
+import {
+  getVoterBudget,
+  getVoterCostField,
+  isReviewPhase,
+} from './utils/phaseSettings';
 import { PROPOSAL_TITLE_FIELD } from './utils/proposalFormValidity';
 
 type ClearablePhaseField = 'headline' | 'rubricTemplate';
@@ -58,10 +65,8 @@ export const updatePhase = async ({
     throw new ValidationError('Nothing to update');
   }
 
-  const { profileId, processInstanceId } = await getPhaseAsDecisionAdmin({
-    user,
-    phaseId,
-  });
+  const { profileId, processInstanceId, decisionProfileId } =
+    await getPhaseAsDecisionAdmin({ user, phaseId });
 
   const {
     formSchemas: formSchemaUpdates,
@@ -93,7 +98,7 @@ export const updatePhase = async ({
     (patch.set.settings !== undefined ||
       patch.set.settingsSchema !== undefined);
 
-  const { result } = await writePhasesWithLock({
+  const { result, phases } = await writePhasesWithLock({
     processInstanceId,
     write: async (tx, stored) => {
       const [profile] =
@@ -175,11 +180,50 @@ export const updatePhase = async ({
           db: tx,
         });
       }
-      return { phase, profile };
+      const wasInviteOnlyWhileCurrent =
+        stored.status === ProcessStatus.PUBLISHED &&
+        before !== undefined &&
+        phaseIdOf(before) === stored.currentStateId
+          ? isInviteOnlyPhase(before.data)
+          : undefined;
+
+      return { phase, profile, wasInviteOnlyWhileCurrent };
     },
   });
 
-  return result;
+  const saved = phases.find((row) => row.id === phaseId);
+  // Opening or closing the current review phase changes who may review in it.
+  if (
+    saved &&
+    result.wasInviteOnlyWhileCurrent !== undefined &&
+    isReviewPhase(saved.data) &&
+    isInviteOnlyPhase(saved.data) !== result.wasInviteOnlyWhileCurrent
+  ) {
+    await refreshMemberReviewAssignments(decisionProfileId);
+  }
+
+  return { phase: result.phase, profile: result.profile };
+};
+
+const refreshMemberReviewAssignments = async (
+  decisionProfileId: string,
+): Promise<void> => {
+  const members = await db.query.profileUsers.findMany({
+    where: {
+      profileId: decisionProfileId,
+      authUserId: { ne: GLOBAL_USER_PUBLIC },
+    },
+    columns: { authUserId: true },
+  });
+
+  for (const { authUserId } of members) {
+    emitDecisionMemberRolesChanged({
+      decisionProfileId,
+      authUserId,
+      addedRoleIds: [],
+      removedRoleIds: [],
+    });
+  }
 };
 
 const changesVoterBudget = (
