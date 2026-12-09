@@ -28,7 +28,8 @@ interface DecisionViewChromeProps {
  * proposals page moves to the process page's top bar ahead of the overview,
  * so the bar is picked by the route segment under the shared layout. Either
  * way the header stays put and the content below it is the scroll container
- * the proposals filter bar pins inside.
+ * the proposals filter bar pins inside. The page view is tracked here, once per
+ * visit, because the bar changes as the viewer moves between the two pages.
  */
 export function DecisionViewChrome({
   slug,
@@ -39,12 +40,14 @@ export function DecisionViewChrome({
 }: DecisionViewChromeProps) {
   const segment = useSelectedLayoutSegment();
 
+  useTrackPageView(
+    'process_viewed',
+    getDecisionCommonProperties({ decisionInstanceId: instanceId }),
+    [instanceId],
+  );
+
   if (hasProcessTopBar && segment === 'current') {
-    return (
-      <ProposalsPageFrame slug={slug} instanceId={instanceId}>
-        {children}
-      </ProposalsPageFrame>
-    );
+    return <ProposalsPageFrame slug={slug}>{children}</ProposalsPageFrame>;
   }
 
   return (
@@ -57,23 +60,15 @@ export function DecisionViewChrome({
 
 function ProposalsPageFrame({
   slug,
-  instanceId,
   children,
 }: {
   slug: string;
-  instanceId: string;
   children: ReactNode;
 }) {
   const { user } = useUser();
   const [decisionProfile] = useProcessAdminDecision(slug);
   const instance = decisionProfile.processInstance;
   const hasAppMenu = userCanInteract(user);
-
-  useTrackPageView(
-    'process_viewed',
-    getDecisionCommonProperties({ decisionInstanceId: instanceId }),
-    [instanceId],
-  );
 
   return (
     <SidebarProvider

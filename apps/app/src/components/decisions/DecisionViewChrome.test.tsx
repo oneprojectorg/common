@@ -15,7 +15,8 @@ const state = vi.hoisted(() => {
   } = { segment: 'current', user: null, decisionProfile: null };
   return value;
 });
-const trackPageView = vi.hoisted(() => vi.fn());
+const posthog = vi.hoisted(() => ({ capture: vi.fn() }));
+const { capture } = posthog;
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -32,8 +33,9 @@ vi.mock('@/utils/UserProvider', () => ({
 vi.mock('./ProcessAdmin/useProcessAdminDecision', () => ({
   useProcessAdminDecision: () => [state.decisionProfile],
 }));
-vi.mock('@/hooks/useTrackPageView', () => ({
-  useTrackPageView: trackPageView,
+vi.mock('posthog-js/react', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usePostHog: () => posthog,
 }));
 vi.mock('./ProcessAdmin/ProcessAdminSettingsDialog', () => ({
   ProcessAdminSettingsDialog: () => <button type="button">Settings</button>,
@@ -81,19 +83,21 @@ const seed = ({
   };
 };
 
+const chrome = (hasProcessTopBar = true) => (
+  <NextIntlClientProvider locale="en" messages={en}>
+    <DecisionViewChrome
+      slug={SLUG}
+      instanceId="instance-1"
+      hasProcessTopBar={hasProcessTopBar}
+      legacyHeader={<header data-testid="legacy-header" />}
+    >
+      <p>Proposals</p>
+    </DecisionViewChrome>
+  </NextIntlClientProvider>
+);
+
 const renderChrome = (hasProcessTopBar = true) =>
-  render(
-    <NextIntlClientProvider locale="en" messages={en}>
-      <DecisionViewChrome
-        slug={SLUG}
-        instanceId="instance-1"
-        hasProcessTopBar={hasProcessTopBar}
-        legacyHeader={<header data-testid="legacy-header" />}
-      >
-        <p>Proposals</p>
-      </DecisionViewChrome>
-    </NextIntlClientProvider>,
-  );
+  render(chrome(hasProcessTopBar));
 
 const backLink = () =>
   screen.getByRole('heading', { name: 'Community Fund', level: 2 });
@@ -184,13 +188,28 @@ describe('DecisionViewChrome', () => {
     expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
   });
 
-  it('records the page view the old header recorded', () => {
-    renderChrome();
+  it('records one page view across moves between the overview and the proposals page', () => {
+    state.segment = null;
+    const { rerender } = renderChrome();
+    state.segment = 'current';
+    rerender(chrome());
+    state.segment = null;
+    rerender(chrome());
 
-    expect(trackPageView).toHaveBeenCalledWith(
+    expect(screen.getByTestId('legacy-header')).toBeTruthy();
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture).toHaveBeenCalledWith(
       'process_viewed',
-      expect.anything(),
-      ['instance-1'],
+      expect.objectContaining({ process_id: 'instance-1' }),
     );
+  });
+
+  it('records one page view for a viewer on the old header', () => {
+    state.segment = null;
+    const { rerender } = renderChrome(false);
+    state.segment = 'current';
+    rerender(chrome(false));
+
+    expect(capture).toHaveBeenCalledTimes(1);
   });
 });

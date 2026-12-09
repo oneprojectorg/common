@@ -61,14 +61,6 @@ type DecisionHeaderProps =
  * results hero); the header bar itself renders on white.
  */
 export function DecisionHeader(props: DecisionHeaderProps) {
-  const { instanceId } = props;
-
-  useTrackPageView(
-    'process_viewed',
-    getDecisionCommonProperties({ decisionInstanceId: instanceId }),
-    [instanceId],
-  );
-
   if (props.useLegacy) {
     return <LegacyDecisionHeaderContent {...props} />;
   }
@@ -211,6 +203,12 @@ function LegacyDecisionHeaderContent({
   slug,
   profileName,
 }: LegacyDecisionHeaderProps) {
+  useTrackPageView(
+    'process_viewed',
+    getDecisionCommonProperties({ decisionInstanceId: instanceId }),
+    [instanceId],
+  );
+
   const [instance] = trpc.decision.getLegacyInstance.useSuspenseQuery({
     instanceId,
   });
