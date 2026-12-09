@@ -1,5 +1,6 @@
 import { db } from '@op/db/client';
 import {
+  ProcessStatus,
   ProposalRelationshipType,
   ProposalReviewAssignmentStatus,
   ProposalReviewState,
@@ -80,12 +81,16 @@ export class TestReviewsDataManager {
 
   /** Creates a configured review context for review API tests. */
   async createContext(
-    opts: { processSchema?: DecisionProcessSchema } = {},
+    opts: {
+      processSchema?: DecisionProcessSchema;
+      status?: ProcessStatus;
+    } = {},
   ): Promise<ReviewAssignmentContext> {
     const setup = await this.decisions.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
       processSchema: opts.processSchema ?? testSimpleVotingSchema,
+      status: opts.status ?? ProcessStatus.PUBLISHED,
     });
 
     const instance = setup.instance;
