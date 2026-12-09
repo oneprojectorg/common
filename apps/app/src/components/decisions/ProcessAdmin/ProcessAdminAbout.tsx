@@ -30,9 +30,7 @@ import { LuPencil } from 'react-icons/lu';
 import { useTranslations } from '@/lib/i18n';
 
 import { RichTextEditorBubbleMenu } from '@/components/RichTextEditor';
-import {
-  getProposalExtensions,
-} from '@/components/RichTextEditor/editorConfig';
+import { getProposalExtensions } from '@/components/RichTextEditor/editorConfig';
 
 import {
   type AboutBody,
