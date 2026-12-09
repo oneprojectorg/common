@@ -85,14 +85,15 @@ const renderCard = (status: ProcessStatus) =>
 const cardHref = () =>
   screen.getByRole('link', { name: /Community Fund/ }).getAttribute('href');
 
-const settingsHref = async () => {
+const openMenu = async () => {
   await userEvent.click(
     screen.getByRole('button', { name: en.decisions.decisionOptionsLabel }),
   );
-  return (
-    await screen.findByRole('menuitem', { name: en.decisions.settingsAction })
-  ).getAttribute('href');
+  await screen.findByRole('menuitem', { name: en.decisions.duplicateAction });
 };
+
+const settingsItem = () =>
+  screen.queryByRole('menuitem', { name: en.decisions.settingsAction });
 
 describe('DecisionListItem', () => {
   beforeEach(() => {
@@ -101,19 +102,17 @@ describe('DecisionListItem', () => {
 
   afterEach(cleanup);
 
-  it('opens a draft and its Settings on the process page with the new process admin', async () => {
+  it('opens a draft on the process page with the new process admin', () => {
     flags.set('new_process_admin_enabled', true);
     renderCard(ProcessStatus.DRAFT);
 
     expect(cardHref()).toBe('/en/decisions/community-fund');
-    expect(await settingsHref()).toBe('/en/decisions/community-fund');
   });
 
-  it('opens a draft and its Settings in the old editor without it', async () => {
+  it('opens a draft in the old editor without it', () => {
     renderCard(ProcessStatus.DRAFT);
 
     expect(cardHref()).toBe('/en/decisions/community-fund/edit');
-    expect(await settingsHref()).toBe('/en/decisions/community-fund/edit');
   });
 
   it.each([true, false])(
@@ -125,4 +124,28 @@ describe('DecisionListItem', () => {
       expect(cardHref()).toBe('/en/decisions/community-fund');
     },
   );
+
+  it.each([
+    ProcessStatus.DRAFT,
+    ProcessStatus.PUBLISHED,
+    ProcessStatus.COMPLETED,
+  ])(
+    'leaves Settings out of a %s card menu with the new process admin, keeping Duplicate',
+    async (status) => {
+      flags.set('new_process_admin_enabled', true);
+      renderCard(status);
+      await openMenu();
+
+      expect(settingsItem()).toBeNull();
+    },
+  );
+
+  it('links Settings to the old editor without the new process admin', async () => {
+    renderCard(ProcessStatus.PUBLISHED);
+    await openMenu();
+
+    expect(settingsItem()?.getAttribute('href')).toBe(
+      '/en/decisions/community-fund/edit',
+    );
+  });
 });

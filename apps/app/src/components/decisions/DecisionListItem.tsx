@@ -1,8 +1,9 @@
 'use client';
 
 import { useDisplayTimeZone } from '@/hooks/useDisplayTimeZone';
-import { useGetProcessSetupHref } from '@/hooks/useGetProcessSetupHref';
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { formatDeadline } from '@/utils/formatting';
+import { getProcessSetupHref } from '@/utils/getProcessSetupHref';
 import { trpc } from '@op/api/client';
 import { DecisionProfile, ProcessStatus } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
@@ -52,7 +53,7 @@ export const DecisionListItem = ({
 }) => {
   const t = useTranslations();
   const utils = trpc.useUtils();
-  const getSetupHref = useGetProcessSetupHref();
+  const isProcessPageEnabled = useFeatureFlag('new_process_admin_enabled');
   const { processInstance } = item;
   const isDraft = processInstance.status === ProcessStatus.DRAFT;
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -91,7 +92,11 @@ export const DecisionListItem = ({
     <>
       <div className="flex items-start rounded-lg border hover:bg-muted sm:items-center sm:rounded-none sm:border-0">
         <Link
-          href={isDraft ? getSetupHref(item.slug) : `/decisions/${item.slug}`}
+          href={
+            isDraft
+              ? getProcessSetupHref(item.slug, isProcessPageEnabled)
+              : `/decisions/${item.slug}`
+          }
           className={cn(
             'flex flex-1 flex-col gap-4 p-4 hover:no-underline sm:flex-row sm:items-center sm:justify-between',
             className,
@@ -141,10 +146,10 @@ export const DecisionListItem = ({
                 <LuEllipsis className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent side="bottom" align="end">
-                {canManage && (
+                {canManage && !isProcessPageEnabled && (
                   <DropdownMenuLinkItem
                     closeOnClick
-                    render={<Link href={getSetupHref(item.slug)} />}
+                    render={<Link href={`/decisions/${item.slug}/edit`} />}
                   >
                     {t('decisions.settingsAction')}
                   </DropdownMenuLinkItem>

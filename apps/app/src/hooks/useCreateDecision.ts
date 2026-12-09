@@ -1,12 +1,13 @@
 'use client';
 
+import { getProcessSetupHref } from '@/utils/getProcessSetupHref';
 import { trpc } from '@op/api/client';
 import { toast } from '@op/sense/Toast';
 import { useMutation } from '@tanstack/react-query';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
-import { useGetProcessSetupHref } from './useGetProcessSetupHref';
+import { useFeatureFlag } from './useFeatureFlag';
 
 /**
  * Creates a decision process from the first available template and opens it
@@ -17,7 +18,7 @@ export const useCreateDecision = () => {
   const t = useTranslations();
   const router = useRouter();
   const utils = trpc.useUtils();
-  const getSetupHref = useGetProcessSetupHref();
+  const isProcessPageEnabled = useFeatureFlag('new_process_admin_enabled');
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -33,7 +34,9 @@ export const useCreateDecision = () => {
       });
     },
     onSuccess: (decisionProfile) => {
-      router.push(getSetupHref(decisionProfile.slug));
+      router.push(
+        getProcessSetupHref(decisionProfile.slug, isProcessPageEnabled),
+      );
     },
     onError: () => {
       toast.error(t('shell.createDecisionError'));
