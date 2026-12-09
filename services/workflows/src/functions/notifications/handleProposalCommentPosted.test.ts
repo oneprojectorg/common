@@ -14,6 +14,7 @@ import {
 } from '@op/db/schema';
 import { Events } from '@op/events';
 import { eq, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { handleProposalCommentPosted } from './handleProposalCommentPosted';
@@ -170,6 +171,28 @@ describe.concurrent('handleProposalCommentPosted', () => {
 
     expect(result).toEqual({
       message: 'Commenter is the proposal author; no notification',
+    });
+  });
+
+  it('records nothing when the comment or its proposal is gone', async () => {
+    const { result } = await new InngestTestEngine({
+      function: handleProposalCommentPosted,
+    }).execute({
+      events: [
+        {
+          id: randomUUID(),
+          name: Events.proposalCommentPosted.name,
+          data: {
+            postId: randomUUID(),
+            proposalId: randomUUID(),
+            authorProfileId: randomUUID(),
+          },
+        },
+      ],
+    });
+
+    expect(result).toEqual({
+      message: 'Comment context is gone; nothing recorded',
     });
   });
 });
