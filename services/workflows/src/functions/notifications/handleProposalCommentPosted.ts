@@ -1,5 +1,6 @@
 import {
   fanOutNotifications,
+  filterByNotificationPreference,
   listProfileRecipients,
   listUndeliveredNotifications,
   recordNotificationDeliveries,
@@ -69,6 +70,14 @@ export const handleProposalCommentPosted = inngest.createFunction(
       }),
     );
 
+    const emailRecipients = await step.run('get-email-recipients', async () =>
+      filterByNotificationPreference({
+        recipients,
+        category: 'proposalsAndComments',
+        channel: 'email',
+      }),
+    );
+
     const result = await step.run('send-emails', async () => {
       const undelivered = await listUndeliveredNotifications({
         activityId: activity.id,
@@ -76,7 +85,7 @@ export const handleProposalCommentPosted = inngest.createFunction(
       });
 
       const emailByUserId = new Map(
-        recipients.map(({ authUserId, email }) => [authUserId, email]),
+        emailRecipients.map(({ authUserId, email }) => [authUserId, email]),
       );
       const sendable = undelivered.flatMap((notification) => {
         const email = emailByUserId.get(notification.authUserId);
