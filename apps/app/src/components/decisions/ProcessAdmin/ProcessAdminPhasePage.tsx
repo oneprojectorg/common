@@ -50,7 +50,7 @@ import { isPhaseFormInUse } from './isPhaseFormInUse';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
-import { usePhaseInviteOnly, usePhaseInviteeList } from './usePhaseInvitees';
+import { usePhaseInviteOnly, usePhaseInviteeCount } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 import { hasVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
 
@@ -424,7 +424,7 @@ function PhaseEditor({
           <TabsTrigger value="people">
             {t(`phasePeopleTab${kind}`)}
             {inviteOnly.isInviteOnly && !isManualReview && phase.id ? (
-              // Its own boundary: the page does not wait for the list, and a failed list costs only the count.
+              // Its own boundary: the page does not wait for the count, and a failed read costs only the count.
               <APIErrorBoundary fallbacks={{ default: () => null }}>
                 <Suspense fallback={null}>
                   <PhaseInviteeCountSuspense
@@ -535,7 +535,7 @@ function PhaseInviteeCountSuspense({
   canEdit: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const count = usePhaseInviteeList(phaseId).length;
+  const count = usePhaseInviteeCount(phaseId).total;
 
   return (
     <>

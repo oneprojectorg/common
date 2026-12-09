@@ -2357,6 +2357,8 @@
       "resendInviteError": "আমন্ত্রণ পাঠানো যায়নি। আবার চেষ্টা করুন।",
       "inviteeRemovedStatus": "<bdi>{name}</bdi>-কে তালিকা থেকে সরানো হয়েছে।",
       "inviteesLoadError": "এই তালিকা লোড হয়নি। আবার চেষ্টা করতে পৃষ্ঠাটি রিলোড করুন।",
+      "inviteesLoadingMore": "আরও লোক লোড হচ্ছে…",
+      "inviteesLoadMoreError": "পরবর্তী ব্যক্তিদের লোড করা যায়নি।",
       "inviteeStatus": {
         "invited": "আমন্ত্রিত",
         "added": "যোগ করা হয়েছে",

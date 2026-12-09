@@ -1,50 +1,41 @@
 import type { User } from '@op/supabase/lib';
-import { permission } from 'access-zones';
 
-import {
-  assertPhaseInviteeAdmin,
-  readPhaseParticipants,
-  readPhaseInvitees,
-} from './phaseInvitees';
+import type { Paginated } from '../../utils/pagination';
+import { assertPhaseInviteeAdmin } from './phaseInvitees';
+import { readPhasePeoplePage } from './phasePeople';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
 
-/** The invitees of a phase who are not participants, then its participants. */
+/** One page: the invitees of a phase who are not participants, then its participants. */
 export const listPhaseInvitees = async ({
   user,
   phaseId,
+  status,
+  cursor,
+  limit,
 }: {
   user: User;
   phaseId: string;
-}): Promise<{
-  items: PhaseInvitee[];
-  /** Everyone on the invite list, also those listed as participants. */
-  inviteeCount: number;
-  phaseProfileId: string;
-  decisionProfileId: string;
-  processInstanceId: string;
-}> => {
-  const { phaseProfileId, decisionProfileId, processInstanceId, permissions } =
+  status?: PhaseInvitee['status'];
+  cursor?: string | null;
+  limit: number;
+}): Promise<
+  Paginated<PhaseInvitee> & {
+    phaseProfileId: string;
+    decisionProfileId: string;
+    processInstanceId: string;
+  }
+> => {
+  const { phaseProfileId, decisionProfileId, processInstanceId, actionBits } =
     await assertPhaseInviteeAdmin({ user, phaseId });
-  const actionBits = (permissions.decisions ?? 0) & ~permission.READ;
 
-  const [invitees, participants] = await Promise.all([
-    readPhaseInvitees({ phaseProfileId, decisionProfileId }),
-    readPhaseParticipants({ decisionProfileId, actionBits }),
-  ]);
-  const participating = new Set(
-    participants.map(({ email }) => email.toLowerCase()),
-  );
-
-  return {
-    items: [
-      ...invitees.filter(
-        ({ email }) => !participating.has(email.toLowerCase()),
-      ),
-      ...participants,
-    ],
-    inviteeCount: invitees.length,
+  const page = await readPhasePeoplePage({
     phaseProfileId,
     decisionProfileId,
-    processInstanceId,
-  };
+    actionBits,
+    status,
+    cursor,
+    limit,
+  });
+
+  return { ...page, phaseProfileId, decisionProfileId, processInstanceId };
 };

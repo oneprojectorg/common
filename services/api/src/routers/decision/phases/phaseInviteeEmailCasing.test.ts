@@ -4,6 +4,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
+  listAllPhasePeople,
   loadMemberGrants,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
@@ -62,12 +63,8 @@ describe('phase invitees, by any casing of the address', () => {
             };
             const listed = async () =>
               (
-                await adminCaller.decision.listPhaseInvitees({
-                  phaseId: phase.id,
-                })
-              ).items.filter(
-                (invitee) => invitee.email.toLowerCase() === email,
-              );
+                await listAllPhasePeople(adminCaller, { phaseId: phase.id })
+              ).filter((invitee) => invitee.email.toLowerCase() === email);
 
             for (const isUpper of [firstAdd, secondAdd]) {
               await adminCaller.decision.addPhaseInvitee({

@@ -12,7 +12,7 @@ import {
   emitPhaseInviteesChanged,
   insertPendingPhaseInvites,
   lockPhaseInvitees,
-  readPhaseInvitees,
+  readPhaseInvitee,
 } from './phaseInvitees';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
 
@@ -123,7 +123,7 @@ export const addPhaseInvitee = async ({
     emails: [normalizedEmail],
   });
 
-  const [invitee] = await readPhaseInvitees({
+  const invitee = await readPhaseInvitee({
     phaseProfileId,
     decisionProfileId,
     email: normalizedEmail,

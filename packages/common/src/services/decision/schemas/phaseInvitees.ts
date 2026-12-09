@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
+import { paginationInput, total } from '../../../utils/pagination';
 import { profileMinimalSchema } from '../../profile/schemas/profileMinimal';
+import { MAX_PHASES_PER_DECISION } from '../utils/phaseOrder';
 
 /** `joined` once the person is a member of the decision; `invited` until then. */
 export const phaseInviteeSchema = z.object({
@@ -18,6 +20,32 @@ export type PhaseInvitee = z.infer<typeof phaseInviteeSchema>;
 
 /** `phaseId` is the phase row id, as `decision.updatePhase` takes it. */
 export const phaseInviteesInputSchema = z.object({ phaseId: z.uuid() });
+
+/** One page of the people of a phase. Omit `status` to list everyone. */
+export const listPhaseInviteesInputSchema = phaseInviteesInputSchema
+  .extend({ status: phaseInviteeSchema.shape.status.optional() })
+  .extend(paginationInput('lg').shape);
+
+/** Phases of one decision, each named once. */
+export const phaseInviteeCountsInputSchema = z.object({
+  phaseIds: z
+    .array(z.uuid())
+    .min(1)
+    .max(MAX_PHASES_PER_DECISION)
+    .refine((ids) => new Set(ids).size === ids.length, 'Name a phase once'),
+});
+
+export const phaseInviteeCountsSchema = z.object({
+  phaseId: z.uuid(),
+  /** Everyone `listPhaseInvitees` lists with no status. */
+  total,
+  invited: total,
+  joined: total,
+  /** Everyone on the invite list, also those listed as participants. */
+  inviteeCount: total,
+});
+
+export type PhaseInviteeCounts = z.infer<typeof phaseInviteeCountsSchema>;
 
 export const addPhaseInviteeInputSchema = phaseInviteesInputSchema.extend({
   email: z.email('Must be a valid email address'),

@@ -1,5 +1,15 @@
 import { GLOBAL_USER_PUBLIC } from '@op/core';
-import { and, db, eq, exists, inArray, ne, or, sql } from '@op/db/client';
+import {
+  and,
+  db,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  ne,
+  or,
+  sql,
+} from '@op/db/client';
 import {
   accessZones,
   profileUserPermissionsOnAccessZones,
@@ -32,7 +42,23 @@ const phaseMembers = alias(profileUsers, 'phase_members');
  * `getProfileAccessRoles` reads it. Omit `phaseProfileId` to count the
  * invitees of the decision's current phase; pass `null` to count none.
  */
-export async function getProfileIdsWithDecisionPermission({
+export async function getProfileIdsWithDecisionPermission(params: {
+  decisionProfileId: string;
+  permission: number;
+  phaseProfileId?: string | null;
+}): Promise<string[]> {
+  const selectProfileIds = await prepareDecisionPermissionHolders(params);
+  const rows = await selectProfileIds();
+
+  return rows.map((r) => r.profileId).filter((id): id is string => id != null);
+}
+
+/**
+ * Reads what the holder query depends on, and returns the query unrun, for a
+ * caller that needs the holders as a subquery. Takes what
+ * `getProfileIdsWithDecisionPermission` takes.
+ */
+export async function prepareDecisionPermissionHolders({
   decisionProfileId,
   permission,
   phaseProfileId,
@@ -40,7 +66,7 @@ export async function getProfileIdsWithDecisionPermission({
   decisionProfileId: string;
   permission: number;
   phaseProfileId?: string | null;
-}): Promise<string[]> {
+}) {
   // A phase row counts for the bits `listCurrentPhaseRoles` forwards, no others.
   const phasePermission = permission & PHASE_INVITEE_PERMISSION_MASK;
   const getCountedPhaseProfileId = async () => {
@@ -55,19 +81,22 @@ export async function getProfileIdsWithDecisionPermission({
 
   const [countedPhaseProfileId, zonePermissionRows] = await Promise.all([
     getCountedPhaseProfileId(),
-    db.query.accessRolePermissionsOnAccessZones.findMany({
-      where: {
-        accessZone: { name: 'decisions' },
-        ...zonePermissionsWhere(decisionProfileId),
-        accessRole: {
-          OR: [
-            { profileId: { isNull: true } },
-            { profileId: decisionProfileId },
-          ],
-        },
-      },
-      columns: { accessRoleId: true, permission: true, profileId: true },
-    }),
+    // Nobody holds none of the bits, so no role is read for it.
+    permission === 0
+      ? []
+      : db.query.accessRolePermissionsOnAccessZones.findMany({
+          where: {
+            accessZone: { name: 'decisions' },
+            ...zonePermissionsWhere(decisionProfileId),
+            accessRole: {
+              OR: [
+                { profileId: { isNull: true } },
+                { profileId: decisionProfileId },
+              ],
+            },
+          },
+          columns: { accessRoleId: true, permission: true, profileId: true },
+        }),
   ]);
 
   const roleIds = pickEffectivePermissionRows(
@@ -145,17 +174,19 @@ export async function getProfileIdsWithDecisionPermission({
 
   // profileUsers (decision membership) → users (personal profileId), kept when
   // a role assignment or a direct permission row grants one of the bits.
-  const rows = await db
-    .selectDistinct({ profileId: users.profileId })
-    .from(profileUsers)
-    .innerJoin(users, eq(profileUsers.authUserId, users.authUserId))
-    .where(
-      and(
-        eq(profileUsers.profileId, decisionProfileId),
-        ne(profileUsers.authUserId, GLOBAL_USER_PUBLIC),
-        or(holdsRolePermission, holdsDirectPermission, holdsPhasePermission),
-      ),
-    );
-
-  return rows.map((r) => r.profileId).filter((id): id is string => id != null);
+  // A function: awaiting a query runs it.
+  return () =>
+    db
+      .selectDistinct({ profileId: users.profileId })
+      .from(profileUsers)
+      .innerJoin(users, eq(profileUsers.authUserId, users.authUserId))
+      .where(
+        and(
+          eq(profileUsers.profileId, decisionProfileId),
+          ne(profileUsers.authUserId, GLOBAL_USER_PUBLIC),
+          isNotNull(users.profileId),
+          permission === 0 ? sql`false` : undefined,
+          or(holdsRolePermission, holdsDirectPermission, holdsPhasePermission),
+        ),
+      );
 }

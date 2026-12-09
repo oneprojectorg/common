@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
+import type {
+  DecisionPhase,
+  PhaseInvitee,
+  PhaseInviteeCounts,
+} from '@op/api/encoders';
 import {
   type ProposalTemplateSchema,
   rubricTemplateSchema,
@@ -69,9 +73,9 @@ interface CachedDecision {
   };
 }
 
-interface InviteeList {
-  items: PhaseInvitee[];
-  inviteeCount: number;
+interface InviteePages {
+  pages: { items: PhaseInvitee[]; next: string | null }[];
+  pageParams: unknown[];
 }
 
 interface InviteeRef {
@@ -119,6 +123,12 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       cacheWriteDelay: number | null;
       listReads: string[];
       countReads: string[];
+      /** How many people a page of the list holds. */
+      pageSize: number;
+      /** How many pages of each phase's list the cache holds. */
+      loadedPages: Record<string, number>;
+      /** The last read of a next page failed. */
+      nextPageFailed: boolean;
       writes: { name: WriteName; input: unknown }[];
       failing: WriteName[];
     } = {
@@ -147,6 +157,9 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       cacheWriteDelay: null,
       listReads: [],
       countReads: [],
+      pageSize: 50,
+      loadedPages: {},
+      nextPageFailed: false,
       writes: [],
       failing: [],
     };
@@ -256,10 +269,16 @@ vi.mock('@op/api/client', async () => {
       },
     };
   };
-  const readInvitees = (phaseId: string): InviteeList => {
-    const items = query.invitees[phaseId] ?? [];
+  const readInvitees = (phaseId: string) => query.invitees[phaseId] ?? [];
+  const readCounts = (phaseId: string): PhaseInviteeCounts => {
+    const items = readInvitees(phaseId);
+    const count = (status: PhaseInvitee['status']) =>
+      items.filter((item) => item.status === status).length;
     return {
-      items,
+      phaseId,
+      total: items.length,
+      invited: count('invited'),
+      joined: count('joined'),
       inviteeCount: items.filter((item) => item.source === 'invited').length,
     };
   };
@@ -281,14 +300,21 @@ vi.mock('@op/api/client', async () => {
           },
           getPhaseFormSchemas: utils.decision.getPhaseFormSchemas,
           listPhaseInvitees: {
-            setData: (
+            // Every loaded page: whoever the update drops leaves the list.
+            setInfiniteData: (
               input: { phaseId: string },
-              update: (current: InviteeList) => InviteeList,
+              update: (current: InviteePages) => InviteePages,
             ) => {
               const write = () => {
-                query.invitees[input.phaseId] = update(
-                  readInvitees(input.phaseId),
-                ).items;
+                const kept = update({
+                  pages: [{ items: readInvitees(input.phaseId), next: null }],
+                  pageParams: [null],
+                }).pages.flatMap((page) => page.items);
+                query.invitees[input.phaseId] = readInvitees(
+                  input.phaseId,
+                ).filter((person) =>
+                  kept.some((other) => other.email === person.email),
+                );
                 server.changed();
               };
               if (query.cacheWriteDelay === null) {
@@ -303,7 +329,6 @@ vi.mock('@op/api/client', async () => {
       useSuspenseQueries: (
         build: (queries: {
           decision: {
-            listPhaseInvitees: (input: { phaseId: string }) => InviteeList;
             getPhaseFormSchemas: (input: { phaseId: string }) => {
               formSchemas: { schema: ProposalTemplateSchema }[];
             };
@@ -314,10 +339,6 @@ vi.mock('@op/api/client', async () => {
         return [
           build({
             decision: {
-              listPhaseInvitees: ({ phaseId }) => {
-                query.countReads.push(phaseId);
-                return readInvitees(phaseId);
-              },
               getPhaseFormSchemas: () => ({
                 formSchemas: query.phaseForm
                   ? [{ schema: query.phaseForm }]
@@ -473,20 +494,51 @@ vi.mock('@op/api/client', async () => {
           }),
         },
         listPhaseInvitees: {
-          useSuspenseQuery: ({ phaseId }: { phaseId: string }) => {
+          usePrefetchInfiniteQuery: () => {},
+          useSuspenseInfiniteQuery: ({ phaseId }: { phaseId: string }) => {
             useServerData();
             query.listReads.push(phaseId);
             if (query.listError) {
               throw query.listError;
             }
-            return [readInvitees(phaseId)];
+            const everyone = readInvitees(phaseId);
+            const loaded = query.loadedPages[phaseId] ?? 1;
+            const shown = loaded * query.pageSize;
+            const hasNextPage = everyone.length > shown;
+            return [
+              {
+                pages: [
+                  {
+                    items: everyone.slice(0, shown),
+                    next: hasNextPage ? 'next' : null,
+                  },
+                ],
+                pageParams: [null],
+              },
+              {
+                hasNextPage,
+                isFetchingNextPage: false,
+                isFetchNextPageError: query.nextPageFailed && hasNextPage,
+                fetchNextPage: async () => {
+                  query.loadedPages[phaseId] = loaded + 1;
+                  server.changed();
+                },
+              },
+            ];
+          },
+        },
+        getPhaseInviteeCounts: {
+          useSuspenseQuery: ({ phaseIds }: { phaseIds: string[] }) => {
+            useServerData();
+            query.countReads.push(...phaseIds);
+            if (query.listError) {
+              throw query.listError;
+            }
+            return [{ items: phaseIds.map(readCounts) }];
           },
         },
         addPhaseInvitee: {
-          useMutation: (hook: {
-            onSuccess: (added: PhaseInvitee) => void;
-            onError: (error: Error) => void;
-          }) => ({
+          useMutation: (hook: { onError: (error: Error) => void }) => ({
             mutateAsync: (input: { phaseId: string; email: string }) =>
               new Promise<PhaseInvitee>((resolve, reject) =>
                 server.receive('add', input, () => {
@@ -505,7 +557,20 @@ vi.mock('@op/api/client', async () => {
                     source: 'invited',
                     at: new Date().toISOString(),
                   };
-                  hook.onSuccess(added);
+                  // The page writes nothing here: the list's channel reads it again.
+                  const current = readInvitees(input.phaseId);
+                  if (!current.some((person) => person.email === email)) {
+                    query.invitees[input.phaseId] = [
+                      ...current.filter(
+                        (person) => person.source === 'invited',
+                      ),
+                      added,
+                      ...current.filter(
+                        (person) => person.source !== 'invited',
+                      ),
+                    ];
+                  }
+                  server.changed();
                   resolve(added);
                 }),
               ),
@@ -543,13 +608,11 @@ vi.mock('@op/api/client', async () => {
                     hook.onError(error);
                     return;
                   }
-                  const current = readInvitees(input.phaseId).items;
+                  const current = readInvitees(input.phaseId);
                   const listed = current.filter(
                     (person) => person.source === 'invited',
                   );
-                  const missing = readInvitees(
-                    input.sourcePhaseId,
-                  ).items.filter(
+                  const missing = readInvitees(input.sourcePhaseId).filter(
                     (person) =>
                       person.source === 'invited' &&
                       !listed.some((invitee) => invitee.email === person.email),
@@ -625,6 +688,29 @@ const renderPage = (phaseSlug: string) => render(page(phaseSlug));
 // A new form field scrolls itself into view, which jsdom has no layout for.
 Element.prototype.scrollIntoView = () => {};
 
+// jsdom has no layout, so a test says when the end of the list comes into view.
+type ReportIntersection = (entries: { isIntersecting: boolean }[]) => void;
+const scrollObservers = new Set<ReportIntersection>();
+vi.stubGlobal(
+  'IntersectionObserver',
+  class {
+    constructor(private report: ReportIntersection) {}
+    observe() {
+      scrollObservers.add(this.report);
+    }
+    disconnect() {
+      scrollObservers.delete(this.report);
+    }
+  },
+);
+/** The end stays in view, so every page is read. */
+const scrollToListEnd = () =>
+  act(() => {
+    for (const report of [...scrollObservers]) {
+      report([{ isIntersecting: true }]);
+    }
+  });
+
 afterEach(() => {
   cleanup();
   usePhaseDraftStore.setState({ drafts: {}, sent: {} });
@@ -635,6 +721,9 @@ afterEach(() => {
   query.cacheWriteDelay = null;
   query.listReads = [];
   query.countReads = [];
+  query.pageSize = 50;
+  query.loadedPages = {};
+  query.nextPageFailed = false;
   query.writes = [];
   query.failing = [];
   server.unanswered = [];
@@ -3425,6 +3514,60 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.queryByText('No one added yet')).toBeNull();
   });
 
+  it('reads the next page when the end of the list is in view, and counts everyone before it has', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+    openPeople('Voters');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+
+    scrollToListEnd();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('stops asking for a page that failed until the admin asks again', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.nextPageFailed = true;
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    scrollToListEnd();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'The next people did not load.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('removes someone from a loaded page and counts one fewer', async () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    scrollToListEnd();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions for grace@example.org' }),
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+    await settleWrites();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('list').textContent).not.toContain('grace');
+    expect(within(peopleTab('Voters')).getByText('2 people')).toBeTruthy();
+  });
+
   it('keeps the page and drops the count when the list does not load', () => {
     query.listError = new Error('list failed');
     query.phases = [inviteOnlyVote];
@@ -4074,7 +4217,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    expect(query.countReads).toEqual([]);
+    // The counts of the other phase are read for the dialog, not before.
+    expect(query.countReads).not.toContain('row-review');
     fireEvent.click(
       screen.getByRole('button', { name: 'Copy from another phase' }),
     );

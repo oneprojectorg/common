@@ -2,7 +2,7 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
-import { useRelativeTime } from '@op/hooks';
+import { useInfiniteScroll, useRelativeTime } from '@op/hooks';
 import {
   Alert,
   AlertAction,
@@ -197,10 +197,17 @@ function PhaseInviteeListSuspense({
   onStatus,
 }: InviteeListProps & { disabled: boolean }) {
   const t = useTranslations('decisions.processAdmin');
-  const people = usePhaseInviteeList(phaseId);
+  const tShared = useTranslations();
+  const { invitees, counts, pagination } = usePhaseInviteeList(phaseId);
+  // A failed page is asked for again by the admin, not by the list staying in view.
+  const { ref: scrollTriggerRef, shouldShowTrigger } = useInfiniteScroll(
+    pagination.fetchNextPage,
+    { ...pagination, enabled: !pagination.isError },
+  );
   const draftSuffix = isDraft ? 'Draft' : '';
 
-  if (people.length === 0) {
+  // The rows and the counts are read apart, so one can be ahead of the other for a moment.
+  if (invitees.length === 0 && counts.total === 0) {
     return (
       <AdminEmptyState
         title={t(`phaseNoInvitees${draftSuffix}`)}
@@ -210,19 +217,49 @@ function PhaseInviteeListSuspense({
   }
 
   return (
-    <ul className="flex flex-col divide-y divide-border">
-      {people.map((person) => (
-        <InviteeRow
-          key={person.email}
-          phaseId={phaseId}
-          isDraft={isDraft}
-          invitee={person}
-          disabled={disabled}
-          inviteButtonRef={inviteButtonRef}
-          onStatus={onStatus}
-        />
-      ))}
-    </ul>
+    <div className="flex flex-col divide-y divide-border">
+      <ul className="flex flex-col divide-y divide-border">
+        {invitees.map((invitee) => (
+          <InviteeRow
+            key={invitee.email}
+            phaseId={phaseId}
+            isDraft={isDraft}
+            invitee={invitee}
+            disabled={disabled}
+            inviteButtonRef={inviteButtonRef}
+            onStatus={onStatus}
+          />
+        ))}
+      </ul>
+      {shouldShowTrigger ? (
+        <div ref={scrollTriggerRef}>
+          {pagination.isFetchingNextPage ? (
+            <div className="flex items-center gap-3 py-3">
+              <Skeleton className="size-8 shrink-0 rounded-full" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          ) : null}
+          <span aria-live="polite" className="sr-only">
+            {pagination.isFetchingNextPage ? t('inviteesLoadingMore') : null}
+          </span>
+        </div>
+      ) : null}
+      {pagination.isError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-2 py-3 text-muted-foreground"
+        >
+          {t('inviteesLoadMoreError')}
+          <Button
+            variant="link"
+            size="sm"
+            onClick={() => void pagination.fetchNextPage()}
+          >
+            {tShared('Try again')}
+          </Button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -239,7 +276,7 @@ function PhaseInviteeActionsSuspense({
   isInviteOnlySaving: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const { people, invite, copyFrom, isCopying } = usePhaseInvitees(phaseId);
+  const { invitees, invite, copyFrom, isCopying } = usePhaseInvitees(phaseId);
   const [dialog, setDialog] = useState<'invite' | 'copy' | null>(null);
   const actionLabel = t(
     isDraft ? 'phaseAddPeopleAction' : 'phaseInvitePeopleAction',
@@ -250,8 +287,8 @@ function PhaseInviteeActionsSuspense({
       : [],
   );
   const takenEmails = useMemo(
-    () => new Set(people.map((person) => person.email.toLowerCase())),
-    [people],
+    () => new Set(invitees.map((invitee) => invitee.email.toLowerCase())),
+    [invitees],
   );
 
   return (
