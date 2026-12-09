@@ -1329,7 +1329,9 @@ describe('ProcessAdminPhasePage', () => {
       expect(group.getAttribute('aria-readonly')).toBe('true');
       expect(group.getAttribute('aria-describedby')).toBe(note.id);
       expect(votesField()).toHaveProperty('readOnly', true);
-      expect(votesField().getAttribute('aria-describedby')).toBe(note.id);
+      expect(
+        votesField().getAttribute('aria-describedby')?.split(' '),
+      ).toContain(note.id);
 
       fireEvent.click(votingOption(/^Knapsack/));
 

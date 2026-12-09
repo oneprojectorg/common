@@ -422,6 +422,7 @@ const profile = ({
   heroImage,
   body,
   isPrivate = false,
+  targets = {},
   name = 'Community Fund',
   proposalTemplate,
   profileId = 'profile-1',
@@ -444,6 +445,7 @@ const profile = ({
   heroImage?: string;
   body?: string | object;
   isPrivate?: boolean;
+  targets?: { expectedParticipants?: number; expectedProposals?: number };
 }) => ({
   name,
   processInstance: {
@@ -459,7 +461,7 @@ const profile = ({
     instanceData: {
       phases,
       developPlaceholder,
-      config: { isPrivate },
+      config: { isPrivate, ...targets },
       proposalTemplate,
       overview:
         heroImage || body || subhead
@@ -1309,7 +1311,11 @@ describe('ProcessAdminOverview', () => {
     expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
       instanceId: 'instance-1',
       status: ProcessStatus.PUBLISHED,
-      config: { isPrivate: true },
+      config: {
+        isPrivate: true,
+        expectedParticipants: null,
+        expectedProposals: null,
+      },
     });
     await succeedSave({
       slug: 'decision-community-fund',
@@ -1343,6 +1349,145 @@ describe('ProcessAdminOverview', () => {
     ).toBe(true);
     await user.keyboard('{Escape}');
     expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
+  });
+
+  it('launches with the targets entered in the dialog', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.type(
+      within(dialog).getByRole('textbox', {
+        name: 'Expected number of participants',
+      }),
+      '250',
+    );
+    await user.type(
+      within(dialog).getByRole('textbox', {
+        name: 'Expected number of proposals',
+      }),
+      '40',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      status: ProcessStatus.PUBLISHED,
+      config: {
+        isPrivate: false,
+        expectedParticipants: 250,
+        expectedProposals: 40,
+      },
+    });
+  });
+
+  it('opens with the saved targets and clears one the steward empties', async () => {
+    const user = userEvent.setup();
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [phase],
+      targets: { expectedParticipants: 250, expectedProposals: 40 },
+    });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    const participants = within(dialog).getByRole<HTMLInputElement>('textbox', {
+      name: 'Expected number of participants',
+    });
+    expect(participants.value).toBe('250');
+    expect(
+      within(dialog).getByRole<HTMLInputElement>('textbox', {
+        name: 'Expected number of proposals',
+      }).value,
+    ).toBe('40');
+
+    await user.clear(participants);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toStrictEqual({
+      instanceId: 'instance-1',
+      status: ProcessStatus.PUBLISHED,
+      config: {
+        isPrivate: false,
+        expectedParticipants: null,
+        expectedProposals: 40,
+      },
+    });
+  });
+
+  it.each([
+    ['Expected number of participants', '-3', 'Must be at least 0'],
+    ['Expected number of proposals', '1.5', 'Must be a whole number'],
+  ])(
+    'blocks the launch while %s holds %s and explains why once the field is left',
+    async (name, typed, message) => {
+      const user = userEvent.setup();
+      seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+      renderOverview();
+
+      const dialog = await openLaunchDialog(user);
+      const field = within(dialog).getByRole('textbox', { name });
+      const launch = within(dialog).getByRole('button', { name: 'Launch' });
+
+      await user.type(field, typed);
+      expect(launch.hasAttribute('disabled')).toBe(true);
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+
+      await user.tab();
+      const error = within(dialog).getByRole('alert');
+      expect(error.textContent).toBe(message);
+      expect(field.getAttribute('aria-describedby')).toContain(error.id);
+      await user.click(launch);
+      expect(updateInstance.mutate).not.toHaveBeenCalled();
+
+      await user.clear(field);
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+      expect(launch.hasAttribute('disabled')).toBe(false);
+    },
+  );
+
+  it('accepts 0 as a target', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.type(
+      within(dialog).getByRole('textbox', {
+        name: 'Expected number of proposals',
+      }),
+      '0',
+    );
+    await user.tab();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toStrictEqual({
+      instanceId: 'instance-1',
+      status: ProcessStatus.PUBLISHED,
+      config: {
+        isPrivate: false,
+        expectedParticipants: null,
+        expectedProposals: 0,
+      },
+    });
+  });
+
+  it('empties a target holding only a minus sign when it loses focus', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    const participants = within(dialog).getByRole<HTMLInputElement>('textbox', {
+      name: 'Expected number of participants',
+    });
+    await user.type(participants, '-');
+    await user.tab();
+
+    expect(participants.value).toBe('');
   });
 
   it('keeps the dialog and the chosen visibility when the launch fails', async () => {

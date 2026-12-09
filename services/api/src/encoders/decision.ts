@@ -231,6 +231,9 @@ const processConfigEncoder = z.object({
   organizeByCategories: z.boolean().optional(),
   requireCollaborativeProposals: z.boolean().optional(),
   isPrivate: z.boolean().optional(),
+  /** Absent keeps the stored target; `null` removes it. */
+  expectedParticipants: z.number().int().nonnegative().nullable().optional(),
+  expectedProposals: z.number().int().nonnegative().nullable().optional(),
   reviewsPolicy: reviewsPolicyEncoder.optional(),
   reviewsAllowRevisions: z.boolean().optional(),
   reviewsAnonymousFeedback: z.boolean().optional(),

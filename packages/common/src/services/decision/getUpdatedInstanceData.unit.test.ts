@@ -105,6 +105,22 @@ describe('getUpdatedInstanceData', () => {
     });
   });
 
+  it('removes a target sent as null and keeps one the update omits', () => {
+    const stored = existing();
+    stored.config = { expectedParticipants: 250, expectedProposals: 40 };
+
+    const result = getUpdatedInstanceData({
+      existing: stored,
+      existingPhases: stored.phases,
+      update: { config: { expectedParticipants: null, isPrivate: true } },
+    });
+
+    expect(result.instanceData?.config).toStrictEqual({
+      expectedProposals: 40,
+      isPrivate: true,
+    });
+  });
+
   it('merges the overview and keeps a headline it is not asked to change', () => {
     const result = getUpdatedInstanceData({
       existing: existing(),
