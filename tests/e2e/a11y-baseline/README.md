@@ -64,11 +64,11 @@ git diff tests/e2e/a11y-baseline/known-violations.json   # sanity-check
 
 ## Routes
 
-Currently scans 20 routes (see `PUBLIC_ROUTES`, `STATIC_AUTH_ROUTES`, and `seedDynamicRoutes` in `tests/e2e/tests/a11y-baseline.spec.ts`):
+Currently scans 21 routes (see `PUBLIC_ROUTES`, `STATIC_AUTH_ROUTES`, and `seedDynamicRoutes` in `tests/e2e/tests/a11y-baseline.spec.ts`):
 
 - 5 public — login, privacy, terms, community commitments, Columbus addendum
 - 8 static authenticated — home, updates, decisions index, create process wizard, profile index, search, org index, 404
-- 7 dynamic authenticated (seeded inline) — org page, org relationships, user profile, process page, decision editor, proposal view/editor
+- 8 dynamic authenticated (seeded inline) — org page, org relationships, user profile, process page, old decision overview (through the e2e old-page switch), decision editor, proposal view/editor
 
 ## Troubleshooting
 

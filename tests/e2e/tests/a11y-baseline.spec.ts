@@ -13,7 +13,11 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { test } from '../fixtures/index.js';
+import {
+  requestNewDecisionPage,
+  requestOldDecisionPage,
+  test,
+} from '../fixtures/index.js';
 
 type Severity = NonNullable<ImpactValue>;
 type WcagCriterion = string;
@@ -26,6 +30,8 @@ interface RouteScan {
   auth: 'public' | 'authenticated';
   /** For a route that animates under text; axe's contrast reads drift otherwise. */
   reducedMotion?: boolean;
+  /** For the old decision page, which guests and signed-out viewers keep until the process page launches. */
+  oldDecisionPage?: boolean;
 }
 
 type RouteResult =
@@ -356,6 +362,13 @@ async function seedDynamicRoutes(
       auth: 'authenticated',
     },
     {
+      url: `/en/decisions/${instance.slug}`,
+      displayUrl: '/en/decisions/{slug} (old overview)',
+      label: 'Old decision overview',
+      auth: 'authenticated',
+      oldDecisionPage: true,
+    },
+    {
       url: `/en/decisions/${instance.slug}/edit`,
       displayUrl: '/en/decisions/{slug}/edit',
       label: 'Decision editor',
@@ -420,6 +433,11 @@ async function scanRoute(page: Page, route: RouteScan): Promise<RouteResult> {
     await page.emulateMedia({
       reducedMotion: route.reducedMotion ? 'reduce' : null,
     });
+    if (route.oldDecisionPage) {
+      await requestOldDecisionPage(page);
+    } else {
+      await requestNewDecisionPage(page);
+    }
     await page.goto(route.url, {
       waitUntil: 'domcontentloaded',
       timeout: 30_000,
