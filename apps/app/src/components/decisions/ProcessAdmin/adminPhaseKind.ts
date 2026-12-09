@@ -167,14 +167,11 @@ export function getPhaseDeleteBlock({
   if (index <= getCurrentPhaseIndex({ status, phases, currentStateId })) {
     return { reason: 'started' };
   }
-  if (isOnlySubmitPhase(phases, index)) {
+  const remaining = withoutPhase(phases, index);
+  if (phases.some(isSubmitPhase) && !remaining.some(isSubmitPhase)) {
     return { reason: 'lastCollect' };
   }
-  if (
-    index === 0 &&
-    startsWithSubmitPhase(phases) &&
-    !startsWithSubmitPhase(phases.slice(1))
-  ) {
+  if (startsWithSubmitPhase(phases) && !startsWithSubmitPhase(remaining)) {
     return { reason: 'firstCollect' };
   }
   const dependents = getPhasesLosingSource(phases, index);
@@ -190,7 +187,7 @@ export function getPhasesLosingSource(
   if (!deleted || !isSubmitPhase(deleted)) {
     return [];
   }
-  const remaining = phases.filter((_, phaseIndex) => phaseIndex !== index);
+  const remaining = withoutPhase(phases, index);
 
   return remaining.filter(
     (phase, position) =>
@@ -200,14 +197,8 @@ export function getPhasesLosingSource(
   );
 }
 
-function isOnlySubmitPhase(phases: DecisionPhase[], index: number): boolean {
-  const phase = phases[index];
-
-  return (
-    phase !== undefined &&
-    isSubmitPhase(phase) &&
-    phases.filter(isSubmitPhase).length === 1
-  );
+function withoutPhase(phases: DecisionPhase[], index: number): DecisionPhase[] {
+  return phases.filter((_, phaseIndex) => phaseIndex !== index);
 }
 
 function hasSubmitPhaseBefore(phases: DecisionPhase[], index: number): boolean {

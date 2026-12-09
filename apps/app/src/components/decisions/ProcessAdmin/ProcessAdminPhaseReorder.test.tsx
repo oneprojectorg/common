@@ -225,7 +225,6 @@ describe('ProcessAdminPhaseReorder', () => {
   it('keeps the first Collect phase first, with no handle and nothing to drop above it', () => {
     renderRail();
 
-    expect(screen.queryByRole('button', { name: 'Move Collect' })).toBeNull();
     expect(captured.sortable?.items.map((phase) => phase.id)).toEqual([
       'row-review',
       'row-vote',

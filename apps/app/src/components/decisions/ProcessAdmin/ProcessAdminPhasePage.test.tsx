@@ -883,6 +883,12 @@ const collect = {
   name: 'Submissions',
   rules: { proposals: { submit: true } },
 };
+const lateCollect = {
+  ...collect,
+  id: 'row-late-submit',
+  slug: 'c9d8e7f6',
+  phaseId: 'late-submit',
+};
 
 const form: ProposalTemplateSchema = {
   type: 'object',
@@ -3507,12 +3513,7 @@ describe('ProcessAdminPhasePage', () => {
         name: 'Refine',
         rules: { proposals: { develop: true } },
       },
-      {
-        ...collect,
-        id: 'row-late-submit',
-        slug: 'c9d8e7f6',
-        phaseId: 'late-submit',
-      },
+      lateCollect,
       results,
     ];
     renderPage('a1b2c3d4');
@@ -3524,47 +3525,29 @@ describe('ProcessAdminPhasePage', () => {
     );
   });
 
-  it('keeps a first phase that collects input when another kind would take its place', () => {
-    query.status = 'draft';
-    query.currentStateId = null;
-    query.phases = [
-      collect,
-      vote,
-      {
-        ...collect,
-        id: 'row-late-submit',
-        slug: 'c9d8e7f6',
-        phaseId: 'late-submit',
-      },
-      results,
-    ];
-    renderPage('a1b2c3d4');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Delete this phase' }));
-
-    const dialog = within(screen.getByRole('alertdialog'));
-    expect(
-      dialog.getByText(
+  it.each([
+    {
+      kept: 'a first phase that collects input when another kind would take its place',
+      phases: [collect, vote, lateCollect, results],
+      message:
         "A process starts with a phase that collects input, so this one can't be deleted.",
-      ),
-    ).toBeTruthy();
-    expect(dialog.queryByRole('button', { name: 'Delete phase' })).toBeNull();
-  });
-
-  it('keeps the only phase that collects input', () => {
+    },
+    {
+      kept: 'the only phase that collects input',
+      phases: [collect, vote, results],
+      message:
+        "Every process needs a phase that collects input, so this one can't be deleted.",
+    },
+  ])('keeps $kept', ({ phases, message }) => {
     query.status = 'draft';
     query.currentStateId = null;
-    query.phases = [collect, vote, results];
+    query.phases = phases;
     renderPage('a1b2c3d4');
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete this phase' }));
 
     const dialog = within(screen.getByRole('alertdialog'));
-    expect(
-      dialog.getByText(
-        "Every process needs a phase that collects input, so this one can't be deleted.",
-      ),
-    ).toBeTruthy();
+    expect(dialog.getByText(message)).toBeTruthy();
     expect(dialog.queryByRole('button', { name: 'Delete phase' })).toBeNull();
   });
 });
