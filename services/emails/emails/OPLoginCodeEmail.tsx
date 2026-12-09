@@ -25,7 +25,7 @@ export const OPLoginCodeEmail = ({ token }: OPLoginCodeEmailProps = {}) => {
       </Text>
 
       <Section className="mt-6 mb-6">
-        <Text className="login-code bg-primary-teal m-0 block rounded-lg px-4 py-3 text-center font-mono text-xl font-medium tracking-[0.25em] whitespace-nowrap text-white md:text-2xl">
+        <Text className="login-code bg-neutral-gray1 border-neutral-gray2 text-neutral-charcoal m-0 block rounded-lg border border-solid px-4 py-3 text-center font-mono text-xl font-medium tracking-[0.25em] whitespace-nowrap md:text-2xl">
           {token ?? '{{ .Token }}'}
         </Text>
       </Section>
