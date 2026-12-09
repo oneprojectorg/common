@@ -4399,6 +4399,17 @@ describe('ProcessAdminPhasePage people tab', () => {
       expect(sends()).toHaveLength(1);
     });
 
+    it('sends after a save made before the count of waiting invites was read', async () => {
+      query.listError = new Error('list failed');
+      renderPage('a1b2c3d4');
+      rename('Review', 'Panel review');
+
+      fireEvent.click(updateButton());
+      await act(async () => query.saves[0]?.onSuccess());
+
+      expect(sends()).toHaveLength(1);
+    });
+
     it('sends no invite when the save of the phase fails', async () => {
       renderPage('a1b2c3d4');
       rename('Review', 'Panel review');

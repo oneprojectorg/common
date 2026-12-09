@@ -346,7 +346,7 @@ function PhaseEditor({
     draft.save({
       // A failed save sends no invite.
       onSaved: () => {
-        if (hasUnsentInvites) {
+        if (invites.mayHaveUnsent) {
           invites.send();
         }
         if (isOpenReviewsChange) {

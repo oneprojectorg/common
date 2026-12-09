@@ -88,9 +88,13 @@ export function usePhaseInviteSend({
     },
   });
 
+  const unsentCount = enabled ? data?.items[0]?.added : 0;
+
   return {
     /** The people added to the list whose invite has not been sent. */
-    unsentCount: enabled ? (data?.items[0]?.added ?? 0) : 0,
+    unsentCount: unsentCount ?? 0,
+    /** False only once the count is known to be zero: a count not read yet may hide people. */
+    mayHaveUnsent: unsentCount !== 0,
     send: () => {
       if (phaseId && !send.isPending) {
         send.mutate({ phaseId });
