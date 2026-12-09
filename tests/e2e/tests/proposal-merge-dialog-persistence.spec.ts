@@ -1,9 +1,8 @@
 import {
-  TEST_PERMISSION_BITS,
   createDecisionInstance,
   createProposal,
   getSeededTemplate,
-  grantInstanceRole,
+  grantInstanceSubmitterRole,
 } from '@op/common/testing/data';
 import { ProposalStatus } from '@op/db/schema';
 
@@ -43,13 +42,10 @@ test.describe('Merge proposals dialog — a proposal arriving mid-merge', () => 
       schema: template.processSchema,
     });
     // The default Admin role holds no phase actions.
-    await grantInstanceRole({
+    await grantInstanceSubmitterRole({
       instanceProfileId: instance.profileId,
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
-      roleName: 'Submitter',
-      decisionsPermission:
-        TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.SUBMIT_PROPOSALS,
     });
 
     // Both submitted: the kebab hides Merge on a draft, and the picker hides

@@ -750,6 +750,35 @@ export async function grantInstanceReviewerRole(opts: {
   });
 }
 
+/** Grants the user a "Submitter" role with READ + SUBMIT_PROPOSALS on the decisions zone. */
+export async function grantInstanceSubmitterRole(opts: {
+  instanceProfileId: string;
+  authUserId: string;
+  email: string;
+  roleName?: string;
+}): Promise<void> {
+  await grantInstanceRole({
+    ...opts,
+    roleName: opts.roleName ?? 'Submitter',
+    decisionsPermission:
+      TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.SUBMIT_PROPOSALS,
+  });
+}
+
+/** Grants the user a "Voter" role with READ + VOTE on the decisions zone. */
+export async function grantInstanceVoterRole(opts: {
+  instanceProfileId: string;
+  authUserId: string;
+  email: string;
+  roleName?: string;
+}): Promise<void> {
+  await grantInstanceRole({
+    ...opts,
+    roleName: opts.roleName ?? 'Voter',
+    decisionsPermission: TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.VOTE,
+  });
+}
+
 /**
  * Grants the user a process-admin role that deliberately lacks the REVIEW
  * capability — the "admin who is not a reviewer" the single-list

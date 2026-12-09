@@ -1,11 +1,10 @@
 import type { DecisionSchemaDefinition } from '@op/common';
 import {
   type CreateOrganizationResult,
-  TEST_PERMISSION_BITS,
   createDecisionInstance,
   createProposal,
   getSeededTemplate,
-  grantInstanceRole,
+  grantInstanceVoterRole,
   testVotingPhaseSchema,
 } from '@op/common/testing/data';
 import {
@@ -70,7 +69,11 @@ test.describe('Ranked voting with a voter budget', () => {
       email: org.adminUser.email,
       schema: rankedBudgetSchema,
     });
-    await grantVoterRole({ org, instanceProfileId: profileId });
+    await grantInstanceVoterRole({
+      instanceProfileId: profileId,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+    });
 
     const proposals = await Promise.all(
       Object.entries(PRICES).map(([title, amount]) =>
@@ -441,7 +444,11 @@ async function openVotingPhase({
     email: org.adminUser.email,
     schema,
   });
-  await grantVoterRole({ org, instanceProfileId: profileId });
+  await grantInstanceVoterRole({
+    instanceProfileId: profileId,
+    authUserId: org.adminUser.authUserId,
+    email: org.adminUser.email,
+  });
   await createProposal({
     processInstanceId: instance.id,
     submittedByProfileId: org.organizationProfile.id,
@@ -459,21 +466,4 @@ async function openVotingPhase({
   await expect(
     authenticatedPage.getByRole('heading', { name, level: 2 }),
   ).toBeVisible({ timeout: 30_000 });
-}
-
-/** The default Admin role holds no phase actions, so the admin votes as a Voter. */
-async function grantVoterRole({
-  org,
-  instanceProfileId,
-}: {
-  org: CreateOrganizationResult;
-  instanceProfileId: string;
-}) {
-  await grantInstanceRole({
-    instanceProfileId,
-    authUserId: org.adminUser.authUserId,
-    email: org.adminUser.email,
-    roleName: 'Voter',
-    decisionsPermission: TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.VOTE,
-  });
 }
