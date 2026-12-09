@@ -121,6 +121,9 @@
     "TIPTAP_SECRET",
     "TIPTAP_PRIVATE_KEY",
     "TIPTAP_ENVIRONMENT_ID",
-    "NEXT_PUBLIC_TIPTAP_APP_ID"
+    "NEXT_PUBLIC_TIPTAP_APP_ID",
+    "🎲 ------ TEST VARS ------ 🎲",
+    "FC_NUM_RUNS",
+    "FC_SEED"
   ]
 }
