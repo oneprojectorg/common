@@ -125,7 +125,7 @@ function ProcessAdminOverviewSuspense({
           showBrowseProposals={isOpen}
         />
         <div className="mx-auto flex w-full max-w-272 flex-col gap-12 px-4 py-6 md:flex-row md:px-6 md:py-12 lg:gap-24">
-          <div className="flex min-w-0 flex-1 flex-col gap-10">
+          <div className="flex min-w-0 flex-col gap-10 md:w-xs md:shrink-0 lg:w-96">
             <ProcessAdminPhaseRail
               slug={slug}
               instance={instance}
@@ -263,7 +263,7 @@ function ProcessAdminHero({
         instanceId={instance.id}
         heroImagePath={overview?.heroImage}
       />
-      <div className="mx-auto flex w-full flex-col items-center px-4 pt-16 pb-8 md:w-1/2 md:px-6 md:pb-16">
+      <div className="mx-auto flex w-full max-w-160 flex-col items-center px-4 pt-16 pb-8 md:px-6 md:pb-16">
         <DecisionHero
           title={name}
           titleSlot={
