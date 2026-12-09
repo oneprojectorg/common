@@ -34,7 +34,7 @@ export const NotificationsMenu = () => {
   const t = useTranslations('notifications');
   const utils = trpc.useUtils();
   const [isOpen, setIsOpen] = useState(false);
-  const isEnabled = useFeatureFlag('in_app_notifications');
+  const isEnabled = useFeatureFlag('activity-app-notifications-ui');
 
   if (!isEnabled) {
     return null;
