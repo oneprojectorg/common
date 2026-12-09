@@ -320,6 +320,11 @@ vi.mock('@/components/RichTextEditor/editorConfig', () => ({
   getProposalExtensions: () => [],
   getViewerExtensions: () => ['viewer-extensions'],
 }));
+vi.mock('../DecisionUpdatesToggle', () => ({
+  DecisionUpdatesToggle: () => (
+    <button type="button">Toggle updates panel</button>
+  ),
+}));
 
 const SLUG = 'community-fund';
 
@@ -336,9 +341,9 @@ const profile = ({
   name = 'Community Fund',
   proposalTemplate,
   profileId = 'profile-1',
-  access,
+  access = { admin: true, read: true },
 }: {
-  access?: { admin: boolean };
+  access?: object;
   name?: string;
   proposalTemplate?: object;
   profileId?: string | null;
@@ -2390,5 +2395,34 @@ describe('ProcessAdminOverview', () => {
     renderOverview();
 
     expect(screen.getByRole('button', { name: 'Edit banner' })).toBeTruthy();
+  });
+
+  describe('updates toggle', () => {
+    const updatesToggle = () =>
+      screen.queryByRole('button', { name: 'Toggle updates panel' });
+
+    it.each([
+      ['an admin', { admin: true, read: false }],
+      ['a reader', { admin: false, read: true }],
+    ])('shows %s the updates toggle', (_viewer, access) => {
+      seed({ access });
+      renderOverview();
+
+      expect(updatesToggle()).toBeTruthy();
+    });
+
+    it('hides the updates toggle from a viewer who cannot read updates', () => {
+      seed({ access: { admin: false, read: false } });
+      renderOverview();
+
+      expect(updatesToggle()).toBeNull();
+    });
+
+    it('keeps the updates toggle off a draft', () => {
+      seed({ status: ProcessStatus.DRAFT });
+      renderOverview();
+
+      expect(updatesToggle()).toBeNull();
+    });
   });
 });
