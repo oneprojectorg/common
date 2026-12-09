@@ -21,7 +21,6 @@ import {
   users,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import type { SQLWrapper } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { excludeGlobalUsers } from '../../utils';
@@ -312,22 +311,19 @@ export const insertPendingPhaseInvites = async ({
 const decisionMembers = alias(profileUsers, 'decision_members');
 
 /**
- * The email of an invite row, qualified: Drizzle leaves a column of a
- * one-table query bare, which a subquery over the same table would capture.
+ * The status of an email that waits on a phase for an account. For a query
+ * whose FROM is `profileInvites` (the phase invite).
  */
-export const inviteEmail = sql`${profileInvites}."email"`;
-
-/** Whether an invite to the decision waits for the email. */
-export const hasPendingDecisionInvite = (
-  decisionProfileId: string,
-  email: SQLWrapper,
-) => sql<boolean>`EXISTS (
-  SELECT 1
-  FROM ${profileInvites} AS decision_invites
-  WHERE decision_invites.profile_id = ${decisionProfileId}
-    AND decision_invites.accepted_on IS NULL
-    AND decision_invites.email = ${email}
-)`;
+export const selectPendingInviteStatus = (decisionProfileId: string) =>
+  // The email is qualified: Drizzle leaves a column of a one-table query
+  // bare, which the subquery over the same table would capture.
+  sql<PhaseInvitee['status']>`CASE WHEN EXISTS (
+    SELECT 1
+    FROM ${profileInvites} AS decision_invites
+    WHERE decision_invites.profile_id = ${decisionProfileId}
+      AND decision_invites.accepted_on IS NULL
+      AND decision_invites.email = ${profileInvites}."email"
+  ) THEN 'invited' ELSE 'added' END`;
 
 /**
  * The status of a member of a phase, and when they reached it. For a query
@@ -350,7 +346,7 @@ export const selectPhaseMemberStatus = (decisionProfileId: string) => {
   return {
     status: sql<PhaseInvitee['status']>`CASE
       WHEN EXISTS (SELECT 1 ${decisionMembership}) THEN 'joined'
-      WHEN ${hasPendingDecisionInvite(decisionProfileId, sql`lower(${users.email})`)} THEN 'invited'
+      WHEN ${invitedAt} IS NOT NULL THEN 'invited'
       ELSE 'added'
     END`,
     // With no pending decision invite, the day they were added to the phase.
@@ -406,7 +402,7 @@ export const readPhaseInvitee = async ({
     db
       .select({
         email: profileInvites.email,
-        isInvited: hasPendingDecisionInvite(decisionProfileId, inviteEmail),
+        status: selectPendingInviteStatus(decisionProfileId),
         at: sql<string>`${profileInvites.createdAt}`,
       })
       .from(profileInvites)
@@ -439,7 +435,7 @@ export const readPhaseInvitee = async ({
       email: pending.email,
       name: null,
       profile: null,
-      status: pending.isInvited ? 'invited' : 'added',
+      status: pending.status,
       source: 'invited',
       at: toIsoString(pending.at),
     }

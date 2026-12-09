@@ -71,9 +71,12 @@ export function usePhaseInviteSend({
 }) {
   const t = useTranslations('decisions.processAdmin');
   // Not a suspense query: the page does not wait for the count. The tab's count reads the same key.
-  const { data } = trpc.decision.getPhaseInviteeCounts.useQuery(
+  const { data: unsentCount } = trpc.decision.getPhaseInviteeCounts.useQuery(
     { phaseIds: phaseId ? [phaseId] : [] },
-    { enabled: enabled && phaseId !== null },
+    {
+      enabled: enabled && phaseId !== null,
+      select: ({ items }) => items[0]?.added,
+    },
   );
   // The channels of the write read the list and the counts again.
   const send = trpc.decision.sendPhaseInvites.useMutation({
@@ -88,13 +91,9 @@ export function usePhaseInviteSend({
     },
   });
 
-  const unsentCount = enabled ? data?.items[0]?.added : 0;
-
   return {
-    /** The people added to the list whose invite has not been sent. */
-    unsentCount: unsentCount ?? 0,
-    /** False only once the count is known to be zero: a count not read yet may hide people. */
-    mayHaveUnsent: unsentCount !== 0,
+    /** The people added to the list whose invite has not been sent. Undefined until the count is read. */
+    unsentCount: enabled ? unsentCount : 0,
     send: () => {
       if (phaseId && !send.isPending) {
         send.mutate({ phaseId });

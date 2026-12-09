@@ -311,7 +311,7 @@ function PhaseEditor({
     phaseId: phase.id,
     enabled: canEdit && !isDraft && inviteOnly.isInviteOnly,
   });
-  const hasUnsentInvites = invites.unsentCount > 0;
+  const hasUnsentInvites = (invites.unsentCount ?? 0) > 0;
   const posthog = usePostHog();
   const router = useRouter();
   const [isLeavingAfterSave, startLeavingAfterSave] = useTransition();
@@ -346,7 +346,8 @@ function PhaseEditor({
     draft.save({
       // A failed save sends no invite.
       onSaved: () => {
-        if (invites.mayHaveUnsent) {
+        // A count not read yet may hide people who wait.
+        if (invites.unsentCount !== 0) {
           invites.send();
         }
         if (isOpenReviewsChange) {
@@ -443,7 +444,7 @@ function PhaseEditor({
   } else if (invites.isSending) {
     saveState = t('phaseInvitesSending');
   } else if (hasUnsentInvites) {
-    saveState = t('phaseInvitesUnsent', { count: invites.unsentCount });
+    saveState = t('phaseInvitesUnsent', { count: invites.unsentCount ?? 0 });
   }
 
   return (

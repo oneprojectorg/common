@@ -29,10 +29,9 @@ import {
 import type { Paginated } from '../../utils/pagination';
 import { prepareDecisionPermissionHolders } from './getProfileIdsWithDecisionPermission';
 import {
-  hasPendingDecisionInvite,
-  inviteEmail,
   inviteeProfileColumns,
   isPhaseInviteeAccount,
+  selectPendingInviteStatus,
   selectPhaseMemberStatus,
   toIsoString,
 } from './phaseInvitees';
@@ -153,7 +152,7 @@ const buildPhasePeople = async ({
         rowId: profileInvites.id,
         authUserId: sql`NULL::uuid`,
         email: profileInvites.email,
-        status: sql`CASE WHEN ${hasPendingDecisionInvite(decisionProfileId, inviteEmail)} THEN 'invited' ELSE 'added' END`,
+        status: selectPendingInviteStatus(decisionProfileId),
         reachedAt: profileInvites.createdAt,
         sortAt: profileInvites.createdAt,
         hidden: exists(
@@ -321,21 +320,17 @@ export const readPhasePeopleCounts = async (
   const { holders, people } = await buildPhasePeople(scope);
   const countWhere = (condition: SQL) =>
     sql<number>`(count(*) FILTER (WHERE ${condition}))::int`;
+  const countStatus = (status: PhaseInvitee['status']) =>
+    countWhere(sql`NOT ${people.hidden} AND ${people.status} = ${status}`);
 
   // db.select: count(*) over the union the list pages through.
   const [counts] = await db
     .with(holders)
     .select({
       total: countWhere(sql`NOT ${people.hidden}`),
-      added: countWhere(
-        sql`NOT ${people.hidden} AND ${people.status} = 'added'`,
-      ),
-      invited: countWhere(
-        sql`NOT ${people.hidden} AND ${people.status} = 'invited'`,
-      ),
-      joined: countWhere(
-        sql`NOT ${people.hidden} AND ${people.status} = 'joined'`,
-      ),
+      added: countStatus('added'),
+      invited: countStatus('invited'),
+      joined: countStatus('joined'),
       inviteeCount: countWhere(sql`${people.section} = ${INVITED_SECTION}`),
     })
     .from(people);

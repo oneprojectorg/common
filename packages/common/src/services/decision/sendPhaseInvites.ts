@@ -28,10 +28,11 @@ export const sendPhaseInvites = async ({
     decisionProfileId,
   });
   // An invite another call stored in between is skipped, not sent twice.
-  const invitedEmails =
-    emails.length > 0
-      ? await ensureReadOnlyDecisionInvites({ user, decisionProfileId, emails })
-      : [];
+  const invitedEmails = await ensureReadOnlyDecisionInvites({
+    user,
+    decisionProfileId,
+    emails,
+  });
 
   return {
     invitedCount: invitedEmails.length,

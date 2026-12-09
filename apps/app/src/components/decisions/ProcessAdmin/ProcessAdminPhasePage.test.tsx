@@ -564,13 +564,16 @@ vi.mock('@op/api/client', async () => {
           // The save button's read: it does not suspend and is not counted as a read of the tab.
           useQuery: (
             { phaseIds }: { phaseIds: string[] },
-            options: { enabled: boolean },
+            options: {
+              enabled: boolean;
+              select: (data: { items: PhaseInviteeCounts[] }) => unknown;
+            },
           ) => {
             useServerData();
             return {
               data:
                 options.enabled && !query.listError
-                  ? { items: phaseIds.map(readCounts) }
+                  ? options.select({ items: phaseIds.map(readCounts) })
                   : undefined,
             };
           },
