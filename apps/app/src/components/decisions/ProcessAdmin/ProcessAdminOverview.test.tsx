@@ -2667,9 +2667,12 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.type(aboutField(), 'Half');
     fireEvent.keyDown(aboutField(), { key: 'Escape', isComposing: true });
+    fireEvent.keyDown(aboutField(), { key: 'Escape', keyCode: 229 });
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(aboutField()).toBeTruthy();
+    fireEvent.keyDown(aboutField(), { key: 'Escape' });
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
   });
 
   it('keeps a draft About with text in its editor, with no Edit or Done', () => {

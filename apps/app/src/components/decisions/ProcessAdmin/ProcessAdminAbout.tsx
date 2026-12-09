@@ -207,7 +207,12 @@ export function LiveAbout({
     }
     const node = outer.current;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.isComposing) {
+      // Safari ends a composition before its keydown, so that Escape arrives as keyCode 229.
+      if (
+        event.key === 'Escape' &&
+        !event.isComposing &&
+        event.keyCode !== 229
+      ) {
         event.stopPropagation();
         leave();
       }
