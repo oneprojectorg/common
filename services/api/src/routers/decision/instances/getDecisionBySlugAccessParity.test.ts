@@ -18,13 +18,13 @@ async function createAuthenticatedCaller(email: string) {
 /**
  * /overview is single-fetch: it reads per-user `access` from getDecisionBySlug
  * (router derives it via getProfileAccessRoles -> decisions bitfield) instead of
- * getInstance (resolveInstanceAccess, which adds a profile-admin ALL_TRUE bypass
- * + org fallback). Safe only if the two derivations agree for the capabilities
- * the overview gates on (admin, submitProposals).
+ * getInstance (resolveInstanceAccess, which adds a profile-admin bypass for the
+ * admin capabilities + org fallback). Safe only if the two derivations agree for
+ * the capabilities the overview gates on (admin, submitProposals).
  *
  * SCOPE (be honest about what this proves): this pins parity for the DEFAULT
- * Admin role only. That role grants `profile.admin` AND the full decisions
- * bitfield, so BOTH paths return admin=true — getInstance via the profile-admin
+ * Admin role only. That role grants `profile.admin` AND the decisions admin
+ * bits, so BOTH paths return admin=true — getInstance via the profile-admin
  * bypass, getDecisionBySlug via the bitfield. They agree, but for different
  * reasons, so this case does NOT exercise the bypass itself.
  *
@@ -45,8 +45,8 @@ describe.concurrent('getDecisionBySlug access parity with getInstance', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
-    // grantAccess: true assigns the default Admin role (profile.ADMIN + full
-    // decisions bits).
+    // grantAccess: true assigns the default Admin role (profile.ADMIN +
+    // decisions admin bits, no phase actions).
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
@@ -71,8 +71,9 @@ describe.concurrent('getDecisionBySlug access parity with getInstance', () => {
     expect(slugAccess?.read).toBe(instanceAccess?.read);
     expect(slugAccess?.vote).toBe(instanceAccess?.vote);
 
-    // And concretely: an admin can submit + administer.
+    // And concretely: an admin administers, but submits only once a phase
+    // gives them the action.
     expect(slugAccess?.admin).toBe(true);
-    expect(slugAccess?.submitProposals).toBe(true);
+    expect(slugAccess?.submitProposals).toBe(false);
   });
 });

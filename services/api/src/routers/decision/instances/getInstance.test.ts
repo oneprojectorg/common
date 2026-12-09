@@ -8,6 +8,7 @@ import {
   expectFailsAccessTierGate,
   expectPassesAccessTierGate,
 } from '../../../test/helpers/gating/decision';
+import { setupInviteePhase } from '../../../test/helpers/phaseInviteeTestUtils';
 import { createWizardDraft } from '../../../test/helpers/wizardDraftTestUtils';
 import {
   createIsolatedSession,
@@ -23,28 +24,37 @@ async function createAuthenticatedCaller(email: string) {
 }
 
 describe.concurrent('getInstance', () => {
-  it('should return full access for a profile admin', async ({
+  it('gives a profile admin the actions of the current phase only once they are added to it', async ({
     task,
     onTestFinished,
   }) => {
-    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { phase, adminCaller, adminEmail } = await setupInviteePhase(
+      task,
+      onTestFinished,
+      'voting',
+    );
+    const loadAccess = async () =>
+      (
+        await adminCaller.decision.getInstance({
+          instanceId: phase.processInstanceId,
+        })
+      ).access;
 
-    // grantAccess: true uses isAdmin=true which assigns the Admin role (profile.ADMIN)
-    const setup = await testData.createDecisionSetup({
-      instanceCount: 1,
-      grantAccess: true,
+    expect(await loadAccess()).toMatchObject({
+      admin: true,
+      inviteMembers: true,
+      submitProposals: false,
+      vote: false,
+      review: false,
+      developProposals: false,
     });
 
-    const instance = setup.instance;
-
-    const caller = await createAuthenticatedCaller(setup.userEmail);
-    const result = await caller.decision.getInstance({
-      instanceId: instance.instance.id,
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: adminEmail,
     });
 
-    expect(result.access?.admin).toBe(true);
-    expect(result.access?.submitProposals).toBe(true);
-    expect(result.access?.vote).toBe(true);
+    expect(await loadAccess()).toMatchObject({ admin: true, vote: true });
   });
 
   it('should return limited access for a member (non-admin) user', async ({

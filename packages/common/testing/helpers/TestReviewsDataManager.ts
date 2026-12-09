@@ -103,10 +103,16 @@ export class TestReviewsDataManager {
       throw new Error(`No user profile found for auth user ${setup.user.id}`);
     }
 
-    await configureProcessReviews({
-      processId: setup.process.id,
-      settings: defaultReviewSettings,
-    });
+    await Promise.all([
+      this.decisions.grantReview({
+        authUserId: setup.user.id,
+        profileId: instance.profileId,
+      }),
+      configureProcessReviews({
+        processId: setup.process.id,
+        settings: defaultReviewSettings,
+      }),
+    ]);
 
     return {
       organization: setup.organization,

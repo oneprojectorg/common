@@ -109,10 +109,16 @@ async function seedInstance(
   });
   const instanceId = setup.instance.instance.id;
 
-  const author = await testData.createMemberUser({
-    organization: setup.organization,
-    instanceProfileIds: [setup.instance.profileId],
-  });
+  const [author] = await Promise.all([
+    testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    }),
+    testData.grantReview({
+      authUserId: setup.user.id,
+      profileId: setup.instance.profileId,
+    }),
+  ]);
 
   const [first, second, caller, [creator]] = await Promise.all([
     testData.createProposal({

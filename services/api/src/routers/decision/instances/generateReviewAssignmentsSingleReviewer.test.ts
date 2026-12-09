@@ -149,6 +149,10 @@ async function createReviewInstance(
     processSchema: schemaWith(policy, scope),
     status: ProcessStatus.PUBLISHED,
   });
+  await testData.grantReview({
+    authUserId: setup.user.id,
+    profileId: setup.instance.profileId,
+  });
 
   return { setup, instance: setup.instance };
 }
@@ -160,6 +164,10 @@ async function createTwoPhaseReviewInstance(
     instanceCount: 1,
     processSchema: schemaWithTwoReviewPhases(),
     status: ProcessStatus.PUBLISHED,
+  });
+  await testData.grantReview({
+    authUserId: setup.user.id,
+    profileId: setup.instance.profileId,
   });
 
   return { setup, instance: setup.instance };
@@ -251,7 +259,7 @@ async function tagProposal(proposalId: string, taxonomyTermId: string) {
 
 /**
  * Drops every decision-role assignment an auth user holds on the instance
- * profile. The creator-admin holds REVIEW by default, so this is how a test
+ * profile. The creator-admin holds REVIEW through grantReview, so this is how a test
  * builds an instance whose only eligible reviewer is the one it created.
  */
 async function revokeInstanceRoles(authUserId: string, profileId: string) {
@@ -378,7 +386,7 @@ describe.concurrent('generateReviewAssignments — single_reviewer policy', () =
     const reviewerRole = await createReviewerRole(instance.profileId);
 
     // Two extra reviewers alongside the creator-admin (who holds REVIEW via
-    // createDefaultDecisionRoles) → three candidates for every proposal.
+    // grantReview) → three candidates for every proposal.
     const [reviewerA, reviewerB, author] = await Promise.all([
       testData.createMemberUser({
         organization: setup.organization,
