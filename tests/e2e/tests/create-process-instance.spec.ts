@@ -20,9 +20,10 @@ test.describe('Create Process Instance', () => {
     await authenticatedPage.getByRole('button', { name: 'Create' }).click();
     await authenticatedPage.getByTestId('create-decision-process').click();
 
-    await authenticatedPage.waitForURL(/\/decisions\/[^/]+\/edit/, {
+    await authenticatedPage.waitForURL(/\/decisions\/(?!new$)[^/]+$/, {
       timeout: 12_000,
     });
+    await authenticatedPage.goto(`${authenticatedPage.url()}/edit`);
 
     // 2. Wait for the process builder editor to load
     await expect(

@@ -19,7 +19,8 @@ test.describe('Proposal template — multi-select category', () => {
     await page.goto('/en/');
     await page.getByRole('button', { name: 'Create' }).click();
     await page.getByTestId('create-decision-process').click();
-    await page.waitForURL(/\/decisions\/[^/]+\/edit/, { timeout: 12_000 });
+    await page.waitForURL(/\/decisions\/(?!new$)[^/]+$/, { timeout: 12_000 });
+    await page.goto(`${page.url()}/edit`);
     await expect(
       page.getByRole('heading', { name: 'Process Settings' }),
     ).toBeVisible({
