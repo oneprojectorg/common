@@ -135,8 +135,6 @@ export const ManualSelectionList = ({
   const [, setAwardDraft] = awardDraft;
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
-  // No budget key in the proposal form means the process collects no
-  // budgets, so the column would only ever show "—".
   const showBudget = templateCollectsBudget(formSchema?.schema);
   const processCurrency = getTemplateBudgetCurrency(formSchema?.schema);
   const awardsAmounts = isFinalPhase && showBudget;

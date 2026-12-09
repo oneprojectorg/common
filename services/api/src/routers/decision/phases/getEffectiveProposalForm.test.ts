@@ -252,7 +252,6 @@ describe.concurrent('getEffectiveProposalForm', () => {
       task,
       onTestFinished,
       proposalTemplate: instanceTemplate,
-      // Only a published instance advances.
       status: ProcessStatus.PUBLISHED,
     });
     await attachForm({

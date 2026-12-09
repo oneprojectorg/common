@@ -16,7 +16,6 @@ export const getEffectiveProposalForm = async ({
   type: 'proposal';
   schema: ProposalTemplateSchema;
 } | null> => {
-  // Whoever can read the instance can read its form schemas.
   const instance = await getInstance({ instanceId: processInstanceId, user });
   assertInstancePhase({ instance, phaseId });
 

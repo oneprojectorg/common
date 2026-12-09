@@ -83,7 +83,6 @@ function ResultsPageLegacy({
       profileSlug={profileSlug}
       display={display}
       instance={instance}
-      // The legacy instance carries no proposal template, so the default applies.
       processCurrency={getTemplateBudgetCurrency(null)}
       isLegacy
     />
@@ -155,7 +154,6 @@ function ResultsPageContent({
   decisionSlug?: string;
   display: ResultsDisplay;
   instance: ResultsPageInstance;
-  /** Currency of the budget field of the listed proposals' form. */
   processCurrency: string;
   isLegacy?: boolean;
   pinOffset?: number;

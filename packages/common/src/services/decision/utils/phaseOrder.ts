@@ -98,10 +98,6 @@ export function getPreviousPhases<Phase extends { phaseId: string }>(
   return (source.phases ?? []).slice(0, index);
 }
 
-/**
- * The phase `phaseId`, then the earlier phases from nearest to farthest.
- * Empty when `phaseId` is not configured.
- */
 export function getPhaseThenPreviousPhases<Phase extends { phaseId: string }>({
   source,
   phaseId,

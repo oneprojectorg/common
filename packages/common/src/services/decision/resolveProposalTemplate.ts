@@ -19,7 +19,6 @@ export type ProposalTemplateInstance = Pick<
   'instanceData' | 'processId'
 >;
 
-/** `formSchemaId` and `formSchemaName` are null when no row is the source. */
 type ResolvedPhaseProposalTemplate = {
   formSchemaId: string | null;
   formSchemaName: string | null;
@@ -48,6 +47,7 @@ export async function resolveProposalTemplate(
 /**
  * The template a proposal written in `phaseId` is read under: the phase's
  * `formSchemaId` row, else the phase's own template, else the instance's.
+ * `formSchemaId` is null when no row is the source.
  */
 export async function resolvePhaseProposalTemplate({
   instance,
@@ -79,10 +79,7 @@ export async function resolvePhaseProposalTemplate({
     : null;
 }
 
-/**
- * The template of the proposals that `phaseId` lists: the form of the phase,
- * else of the nearest earlier phase that has one, else the instance's.
- */
+/** The form of the phase, else of the nearest earlier phase that has one, else the instance's. */
 export async function resolveEffectiveProposalTemplate({
   instance,
   phaseId,
