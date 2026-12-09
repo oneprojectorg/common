@@ -4,7 +4,6 @@ import { getInstance } from './getInstance';
 import { resolveEffectiveProposalTemplate } from './resolveProposalTemplate';
 import type { InstancePhaseRef } from './schemas/instance';
 import type { ProposalTemplateSchema } from './types';
-import { assertInstancePhase } from './utils/instance';
 
 export const getEffectiveProposalForm = async ({
   processInstanceId,
@@ -17,7 +16,8 @@ export const getEffectiveProposalForm = async ({
   schema: ProposalTemplateSchema;
 } | null> => {
   const instance = await getInstance({ instanceId: processInstanceId, user });
-  assertInstancePhase({ instance, phaseId });
+  // No phase check: old-format instances store no `phaseId` and some current phases are not configured,
+  // so an unknown phase gets the instance template instead of a rejection.
 
   const resolved = await resolveEffectiveProposalTemplate({
     instance,

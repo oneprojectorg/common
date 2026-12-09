@@ -203,6 +203,40 @@ describe.concurrent('getEffectiveProposalForm', () => {
     expect(await getForm('review')).toEqual({ formSchema: null });
   });
 
+  it('returns the instance template for a phase the instance does not have', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { attachForm, getForm } = await setUp({
+      task,
+      onTestFinished,
+      proposalTemplate: instanceTemplate,
+    });
+    await attachForm({
+      phaseId: 'submission',
+      name: 'Entry form',
+      schema: entrySchema,
+    });
+
+    expect(await getForm('removed')).toEqual({
+      formSchema: {
+        id: null,
+        name: null,
+        type: 'proposal',
+        schema: instanceTemplate,
+      },
+    });
+  });
+
+  it('returns no form for a phase the instance does not have when no template exists', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { getForm } = await setUp({ task, onTestFinished });
+
+    expect(await getForm('removed')).toEqual({ formSchema: null });
+  });
+
   it('returns FORBIDDEN for a user with no access to the instance', async ({
     task,
     onTestFinished,

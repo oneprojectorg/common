@@ -123,4 +123,20 @@ describe.concurrent('resolveEffectiveProposalTemplate', () => {
       template: instanceTemplate,
     });
   });
+
+  it('falls back to the instance template for a phase the instance does not have', async () => {
+    await expect(
+      resolve({
+        phases: [
+          { phaseId: 'submission', proposalTemplate: submissionTemplate },
+          { phaseId: 'develop', proposalTemplate: developTemplate },
+        ],
+        phaseId: 'removed',
+      }),
+    ).resolves.toEqual({
+      formSchemaId: null,
+      formSchemaName: null,
+      template: instanceTemplate,
+    });
+  });
 });
