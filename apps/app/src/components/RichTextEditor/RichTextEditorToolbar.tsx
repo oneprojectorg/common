@@ -7,7 +7,7 @@ import { Separator } from '@op/sense/Separator';
 import { Toggle } from '@op/sense/Toggle';
 import { ToggleGroup, ToggleGroupItem } from '@op/sense/ToggleGroup';
 import { cn } from '@op/sense/lib/utils';
-import type { Editor } from '@tiptap/react';
+import { type Editor, useEditorState } from '@tiptap/react';
 import type { ReactNode } from 'react';
 import { useCallback, useRef } from 'react';
 import {
@@ -15,6 +15,7 @@ import {
   LuAlignLeft,
   LuAlignRight,
   LuBold,
+  LuChevronRight,
   LuCode,
   LuHeading1,
   LuHeading2,
@@ -35,14 +36,22 @@ import {
 
 import { useTranslations } from '@/lib/i18n';
 
+import { toHttpUrl } from './toHttpUrl';
+
 export interface RichTextEditorToolbarProps {
   editor: Editor | null;
   className?: string;
+  /** Where the controls sit in the strip; centred by default. */
+  align?: 'center' | 'start';
+  /** Offer a collapsible section; only for editors that load the details extension. */
+  allowCollapsible?: boolean;
 }
 
 export function RichTextEditorToolbar({
   editor,
   className = '',
+  align = 'center',
+  allowCollapsible = false,
 }: RichTextEditorToolbarProps) {
   const t = useTranslations();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -53,10 +62,20 @@ export function RichTextEditorToolbar({
     maxFiles: 10,
     maxSizePerFile: 25 * 1024 * 1024, // 25MB
   });
+  // Re-renders on every editor transaction, so pressed states and undo follow typing and the cursor.
+  useEditorState({
+    editor,
+    selector: ({ editor: current }) => current?.state ?? null,
+    equalityFn: (previous, next) => previous === next,
+  });
 
   const addLink = useCallback(() => {
     const previousUrl = editor?.getAttributes('link').href;
-    const url = window.prompt('URL', previousUrl);
+    const url = promptForHttpUrl(
+      t('editor.linkUrlPrompt'),
+      t('validUrlError'),
+      typeof previousUrl === 'string' ? previousUrl : '',
+    );
 
     if (url === null) {
       return;
@@ -73,15 +92,18 @@ export function RichTextEditorToolbar({
       .extendMarkRange('link')
       .setLink({ href: url })
       .run();
-  }, [editor]);
+  }, [editor, t]);
 
   const addEmbedLink = useCallback(() => {
-    const url = window.prompt('Enter the URL to embed:');
+    const url = promptForHttpUrl(
+      t('editor.embedUrlPrompt'),
+      t('validUrlError'),
+    );
 
-    if (url && url.trim()) {
-      editor?.chain().focus().setIframely({ src: url.trim() }).run();
+    if (url) {
+      editor?.chain().focus().setIframely({ src: url }).run();
     }
-  }, [editor]);
+  }, [editor, t]);
 
   const handleImageUpload = useCallback(async () => {
     fileInputRef.current?.click();
@@ -251,7 +273,10 @@ export function RichTextEditorToolbar({
         aria-orientation="horizontal"
         // overflow-x-auto also clips overflow-y (cutting off each control's
         // focus ring); p-1 + scroll-p-1 give the ring-3 room to paint.
-        className="mx-auto scrollbar-hide flex max-w-fit min-w-0 scroll-p-1 items-center gap-1 overflow-x-auto p-1"
+        className={cn(
+          'scrollbar-hide flex min-w-0 scroll-p-1 items-center gap-1 overflow-x-auto p-1',
+          align === 'center' && 'mx-auto max-w-fit',
+        )}
       >
         {/* Undo/Redo */}
         <ActionButton
@@ -275,6 +300,7 @@ export function RichTextEditorToolbar({
 
         {/* Headings — one heading level at a time (a block is 0 or 1 level) */}
         <ToggleGroup
+          multiple
           size="icon-sm"
           spacing={1}
           disabled={noEditor}
@@ -300,6 +326,7 @@ export function RichTextEditorToolbar({
 
         {/* Text formatting */}
         <ToggleGroup
+          multiple
           size="icon-sm"
           spacing={1}
           disabled={noEditor}
@@ -325,6 +352,7 @@ export function RichTextEditorToolbar({
 
         {/* Lists */}
         <ToggleGroup
+          multiple
           size="icon-sm"
           spacing={1}
           disabled={noEditor}
@@ -350,6 +378,7 @@ export function RichTextEditorToolbar({
 
         {/* Text alignment — one alignment at a time */}
         <ToggleGroup
+          multiple
           size="icon-sm"
           spacing={1}
           disabled={noEditor}
@@ -403,6 +432,20 @@ export function RichTextEditorToolbar({
         >
           <LuMinus className="size-4" />
         </ActionButton>
+        {allowCollapsible ? (
+          <ToggleButton
+            active={editor?.isActive('details') ?? false}
+            onToggle={() =>
+              editor?.isActive('details')
+                ? editor.chain().focus().unsetDetails().run()
+                : editor?.chain().focus().setDetails().run()
+            }
+            noEditor={noEditor}
+            label={t('editor.collapsibleAction')}
+          >
+            <LuChevronRight className="size-4" />
+          </ToggleButton>
+        ) : null}
       </div>
 
       {/* Hidden file input for image upload */}
@@ -479,4 +522,26 @@ function ActionButton({
       {children}
     </Button>
   );
+}
+
+/** Asks for an address until it is usable: null on cancel, '' when left empty. */
+function promptForHttpUrl(
+  message: string,
+  invalidMessage: string,
+  initial = '',
+): string | null {
+  let label = message;
+  let typed = initial;
+  for (;;) {
+    const answer = window.prompt(label, typed);
+    if (answer === null || answer.trim() === '') {
+      return answer === null ? null : '';
+    }
+    const url = toHttpUrl(answer);
+    if (url) {
+      return url;
+    }
+    label = `${invalidMessage}\n${message}`;
+    typed = answer;
+  }
 }

@@ -29,7 +29,10 @@ import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { RichTextEditorBubbleMenu } from '@/components/RichTextEditor';
+import {
+  RichTextEditorField,
+  RichTextEditorToolbar,
+} from '@/components/RichTextEditor';
 import { getProposalExtensions } from '@/components/RichTextEditor/editorConfig';
 
 import {
@@ -98,7 +101,6 @@ export function DraftAbout({
           {statusLabels[status]}
         </span>
       }
-      boxClassName="focus-within:ring-1 focus-within:ring-input not-focus-within:hover:bg-muted/40"
     >
       <AboutEditor
         extensions={extensions}
@@ -233,9 +235,7 @@ export function LiveAbout({
         !(target instanceof Element) ||
         // Not the whole section: beside the phase rail it stretches well below the editor.
         box.current?.contains(target) ||
-        editButton.current?.contains(target) ||
-        // The link and embed forms portal out of the box but belong to the edit.
-        target.closest('[data-slot="popover-content"]')
+        editButton.current?.contains(target)
       ) {
         return;
       }
@@ -282,7 +282,7 @@ export function LiveAbout({
         }
         boxClassName={
           isOpen
-            ? 'ring-1 ring-input'
+            ? ''
             : savingBody !== null
               ? 'bg-muted/40 opacity-60'
               : 'hover:bg-muted/40 focus-within:bg-muted/40'
@@ -357,18 +357,23 @@ function AboutEditor({
   const [editor, setEditor] = useState<Editor | null>(null);
 
   return (
-    <>
+    <RichTextEditorField className="rounded-lg border bg-background">
+      <RichTextEditorToolbar
+        editor={editor}
+        align="start"
+        allowCollapsible
+        className="rounded-t-lg bg-muted/40 px-1 py-1"
+      />
       <RichTextEditor
         extensions={extensions}
         content={content}
         placeholder={t('aboutPlaceholder')}
         ariaLabelledBy={headingId}
-        editorClassName="min-h-40 focus-visible:ring-0"
+        editorClassName="min-h-40 p-3"
         onChangeJSON={onChangeJSON}
         onEditorReady={setEditor}
       />
-      <RichTextEditorBubbleMenu editor={editor} allowCollapsible allowImages />
-    </>
+    </RichTextEditorField>
   );
 }
 

@@ -1,7 +1,6 @@
 'use client';
 
 import { useFileUpload } from '@/hooks/useFileUpload';
-import { zodUrlRefine } from '@op/common/validation';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
 import { Input } from '@op/sense/Input';
@@ -40,6 +39,8 @@ import {
 } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
+
+import { toHttpUrl } from './toHttpUrl';
 
 export interface RichTextEditorBubbleMenuProps {
   editor: Editor | null;
@@ -620,10 +621,8 @@ function LinkEditor({
       return;
     }
 
-    // Match the app-wide URL field convention (zodUrl): prefix https://
-    // when no protocol is given, validate the format before saving
-    const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-    if (!zodUrlRefine(href)) {
+    const href = toHttpUrl(raw);
+    if (!href) {
       setIsInvalid(true);
       return;
     }
@@ -718,10 +717,8 @@ function EmbedEditor({
       return;
     }
 
-    // Same URL convention as the link editor: prefix https:// when no protocol
-    // is given, validate the format before inserting.
-    const src = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-    if (!zodUrlRefine(src)) {
+    const src = toHttpUrl(raw);
+    if (!src) {
       setIsInvalid(true);
       return;
     }

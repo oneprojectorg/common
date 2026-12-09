@@ -653,6 +653,8 @@
     "alignCenterAction": "Középre igazítás",
     "alignRightAction": "Jobbra igazítás",
     "collapsibleAction": "Összecsukható",
+    "linkUrlPrompt": "Hivatkozás címe",
+    "embedUrlPrompt": "Add meg a beágyazandó URL-t:",
     "addLinkAction": "Hivatkozás beszúrása",
     "embedLinkPreviewAction": "Hivatkozás-előnézet beágyazása",
     "addImageAction": "Kép beszúrása",
