@@ -148,18 +148,32 @@ function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
       {/* The three views share one cell and cross-fade. Inside the stage view
           only the picture's contents move; its frame and the footer stay put.
           The footer has a row of its own, so a slide that scrolls never runs
-          under it; the intro, which hides the footer, takes that row too. */}
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto]">
-        <View when={view === 'intro'} name="intro" coversFooter>
+          under it; the intro, which hides the footer, takes that row too. On a
+          phone on its side there are two columns: a stage's picture runs down
+          the first, and its text and the footer share the second. */}
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] [@media(width>=40rem)_and_(height<36rem)]:grid-cols-2">
+        <View
+          when={view === 'intro'}
+          name="intro"
+          className="row-span-2 [@media(width>=40rem)_and_(height<36rem)]:col-end-3"
+        >
           <IntroSlide onContinue={() => goTo(1)} />
         </View>
-        <View when={view === 'stage'} name="stage">
+        <View
+          when={view === 'stage'}
+          name="stage"
+          className="[@media(width>=40rem)_and_(height<36rem)]:col-end-3 [@media(width>=40rem)_and_(height<36rem)]:row-end-3 [@media(width>=40rem)_and_(height<36rem)]:grid [@media(width>=40rem)_and_(height<36rem)]:grid-cols-subgrid [@media(width>=40rem)_and_(height<36rem)]:grid-rows-subgrid"
+        >
           <StageView
             stage={stage}
             onSwipe={(direction) => goTo(index + direction)}
           />
         </View>
-        <View when={view === 'outro'} name="outro">
+        <View
+          when={view === 'outro'}
+          name="outro"
+          className="[@media(width>=40rem)_and_(height<36rem)]:col-end-3"
+        >
           <OutroSlide
             onTryItOut={onTryItOut}
             isOpeningWizard={isOpeningWizard}
@@ -168,6 +182,7 @@ function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
 
         <SlideFooter
           step={index}
+          isBesidePicture={view === 'stage'}
           onBack={() => goTo(index - 1)}
           onNext={isLast ? undefined : () => goTo(index + 1)}
         />
@@ -215,13 +230,13 @@ function Shown({
 function View({
   when,
   name,
-  coversFooter = false,
+  className,
   children,
 }: {
   when: boolean;
   name: string;
-  /** Spans the footer's row as well, for a slide that has no footer. */
-  coversFooter?: boolean;
+  /** Where it sits in the grid, when it spans more than the first cell. */
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -232,7 +247,7 @@ function View({
       // Scrolls when the screen is too short for the slide: a landscape phone.
       className={cn(
         'col-start-1 row-start-1 flex min-h-0 flex-col overflow-y-auto transition-opacity duration-300 ease-out motion-reduce:transition-none',
-        coversFooter && 'row-span-2',
+        className,
       )}
       hiddenClassName="pointer-events-none opacity-0"
     >
@@ -277,8 +292,12 @@ function IntroSlide({ onContinue }: { onContinue: () => void }) {
   return (
     <div className="relative flex min-h-fit flex-1 flex-col items-center justify-center overflow-hidden px-6 pt-4 pb-10 text-center sm:px-12">
       <IntroBackdrop className="h-1/2 opacity-45" />
+      {/* Left out on a phone on its side, which has no room for it. */}
       <FannedStageIcons />
-      <Badge variant="secondary" className="relative mt-14">
+      <Badge
+        variant="secondary"
+        className="relative mt-14 [@media(width>=40rem)_and_(height<36rem)]:mt-0"
+      >
         {t('badge')}
       </Badge>
       <SlideText as="title" className="relative mt-3 text-display text-balance">
@@ -308,7 +327,10 @@ const FAN_TILT = [
 
 function FannedStageIcons() {
   return (
-    <div aria-hidden className="relative flex">
+    <div
+      aria-hidden
+      className="relative flex [@media(width>=40rem)_and_(height<36rem)]:hidden"
+    >
       {STAGES.map(({ id, Icon }, i) => (
         <span
           key={id}
@@ -341,11 +363,12 @@ function StageView({
 
   return (
     // The picture above the text, or beside it on a screen that is wide but
-    // short (a phone on its side), where above would squeeze it.
-    <div className="flex flex-1 flex-col [@media(width>=40rem)_and_(height<36rem)]:flex-row">
+    // short (a phone on its side), where above would squeeze it. There the
+    // picture runs the full height and the text sits above the footer.
+    <div className="flex flex-1 flex-col [@media(width>=40rem)_and_(height<36rem)]:col-start-1 [@media(width>=40rem)_and_(height<36rem)]:col-end-3 [@media(width>=40rem)_and_(height<36rem)]:row-start-1 [@media(width>=40rem)_and_(height<36rem)]:row-end-3 [@media(width>=40rem)_and_(height<36rem)]:grid [@media(width>=40rem)_and_(height<36rem)]:grid-cols-subgrid [@media(width>=40rem)_and_(height<36rem)]:grid-rows-subgrid">
       {/* The picture takes the room the text leaves, up to its height on a
           desktop. */}
-      <div className="flex min-h-32 flex-1 flex-col px-3 pt-3 sm:max-h-85 [@media(width>=40rem)_and_(height<36rem)]:max-h-none">
+      <div className="flex min-h-32 flex-1 flex-col px-3 pt-3 sm:max-h-85 [@media(width>=40rem)_and_(height<36rem)]:col-start-1 [@media(width>=40rem)_and_(height<36rem)]:row-start-1 [@media(width>=40rem)_and_(height<36rem)]:row-end-3 [@media(width>=40rem)_and_(height<36rem)]:max-h-none [@media(width>=40rem)_and_(height<36rem)]:pb-3">
         {/* A swipe is a shortcut for Back and Next, which stay the way to move. */}
         <div
           aria-hidden
@@ -404,7 +427,7 @@ function StageView({
 
       {/* Centred in whatever room is left once the picture reaches its full
           height; with none left, it sits right under the picture. */}
-      <div className="my-auto grid shrink-0 px-6 pt-4 pb-6 text-center sm:px-10 sm:pt-2 [@media(width>=40rem)_and_(height<36rem)]:flex-1 [@media(width>=40rem)_and_(height<36rem)]:px-8 [@media(width>=40rem)_and_(height<36rem)]:text-start">
+      <div className="my-auto grid shrink-0 px-6 pt-4 pb-6 text-center sm:px-10 sm:pt-2 [@media(width>=40rem)_and_(height<36rem)]:col-start-2 [@media(width>=40rem)_and_(height<36rem)]:row-start-1 [@media(width>=40rem)_and_(height<36rem)]:px-8 [@media(width>=40rem)_and_(height<36rem)]:text-start">
         {STAGES.map(({ id }, i) => (
           <Shown
             key={id}
@@ -439,11 +462,20 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
       <SlideText as="description" className="max-w-md text-base text-balance">
         {t('outroDescription')}
       </SlideText>
-      <div className="mt-4 flex w-full max-w-xs flex-col gap-2.5">
-        <Button onClick={onTryItOut} loading={isOpeningWizard}>
+      {/* Side by side on a phone on its side, to fit its height. */}
+      <div className="mt-4 flex w-full max-w-xs flex-col gap-2.5 [@media(width>=40rem)_and_(height<36rem)]:max-w-md [@media(width>=40rem)_and_(height<36rem)]:flex-row">
+        <Button
+          className="[@media(width>=40rem)_and_(height<36rem)]:flex-1"
+          onClick={onTryItOut}
+          loading={isOpeningWizard}
+        >
           {t('tryItOutAction')}
         </Button>
-        <ExternalLinkButton href={PROCESS_DEMO_URL} variant="outline">
+        <ExternalLinkButton
+          href={PROCESS_DEMO_URL}
+          variant="outline"
+          className="[@media(width>=40rem)_and_(height<36rem)]:flex-1"
+        >
           {t('watchDemoAction')}
           <LuExternalLink data-icon="inline-end" aria-hidden />
         </ExternalLinkButton>
@@ -486,10 +518,13 @@ function ExternalLinkButton({
 /** Stays put between slides; hidden on the intro, which has its own button. */
 function SlideFooter({
   step,
+  isBesidePicture,
   onBack,
   onNext,
 }: {
   step: number;
+  /** Under the text in the second column, where a stage's picture has the first. */
+  isBesidePicture: boolean;
   onBack: () => void;
   onNext?: () => void;
 }) {
@@ -502,6 +537,9 @@ function SlideFooter({
       inert={!isVisible}
       className={cn(
         'col-start-1 row-start-2 grid grid-cols-3 items-center px-5 pt-3 pb-5 transition-opacity duration-300 motion-reduce:transition-none',
+        isBesidePicture
+          ? '[@media(width>=40rem)_and_(height<36rem)]:col-start-2'
+          : '[@media(width>=40rem)_and_(height<36rem)]:col-end-3',
         isVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
       )}
     >
