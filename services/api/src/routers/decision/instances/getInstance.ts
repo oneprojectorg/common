@@ -1,5 +1,4 @@
-import { Channels, UnauthorizedError, getInstance } from '@op/common';
-import { ProcessStatus } from '@op/db/schema';
+import { Channels, getInstance } from '@op/common';
 
 import {
   getInstanceInputSchema,
@@ -74,12 +73,9 @@ export const getInstanceRouter = router({
         user,
       });
 
-      // The service result is shared with other services, so the draft and
-      // email rules for viewers who are not admins apply here.
+      // Other services read the owner and steward emails, so they are hidden
+      // from viewers who are not admins here.
       const isAdmin = instance.access.admin;
-      if (instance.status === ProcessStatus.DRAFT && !isAdmin) {
-        throw new UnauthorizedError("You don't have access to do this");
-      }
 
       ctx.registerQueryChannels([Channels.decisionInstance(input.instanceId)]);
 

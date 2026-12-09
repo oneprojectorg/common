@@ -1,3 +1,4 @@
+import { ProcessStatus } from '@op/db/schema';
 import { logger } from '@op/logging';
 import { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
@@ -48,6 +49,10 @@ export const getInstance = async ({ instanceId, user }: GetInstanceInput) => {
       },
       profileRoles,
     });
+
+    if (instance.status === ProcessStatus.DRAFT && !access.admin) {
+      throw new UnauthorizedError("You don't have access to do this");
+    }
 
     // Filter budget from phase settings if hideBudget is true
     const instanceData = instance.instanceData as DecisionInstanceData;

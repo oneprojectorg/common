@@ -274,6 +274,21 @@ describe.concurrent('getInstance drafts and admin-only emails', () => {
     },
   );
 
+  it('refuses a draft to a member through the legacy endpoint too', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, member } = await createPublicDecision(
+      testData,
+      ProcessStatus.DRAFT,
+    );
+
+    await expect(
+      member.decision.getLegacyInstance({ instanceId }),
+    ).rejects.toMatchObject(hiddenAsInaccessible);
+  });
+
   it('sends an admin a live process with the owner and steward emails', async ({
     task,
     onTestFinished,
