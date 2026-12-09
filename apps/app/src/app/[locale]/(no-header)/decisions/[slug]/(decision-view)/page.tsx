@@ -18,6 +18,10 @@ import { hasFirstPhaseStarted } from '@/components/decisions/hasFirstPhaseStarte
 import { getHasProcessPage } from './getHasProcessPage';
 import { loadDecision } from './loadDecision';
 
+type ProcessInstance = Awaited<
+  ReturnType<typeof loadDecision>
+>['decisionProfile']['processInstance'];
+
 export async function generateMetadata({
   params,
 }: {
@@ -92,7 +96,7 @@ const DecisionOverviewPage = async ({
   const instance = decisionProfile.processInstance;
 
   if (hasProcessPage) {
-    return <ProcessPage slug={slug} />;
+    return <ProcessPage slug={slug} instance={instance} />;
   }
 
   // The "About" body ships as server HTML (no client JS) from the overview's
@@ -118,9 +122,13 @@ const DecisionOverviewPage = async ({
 
 export default DecisionOverviewPage;
 
-async function ProcessPage({ slug }: { slug: string }) {
-  const { decisionProfile } = await loadDecision(slug);
-  const instance = decisionProfile.processInstance;
+async function ProcessPage({
+  slug,
+  instance,
+}: {
+  slug: string;
+  instance: ProcessInstance;
+}) {
   const { utils, queryClient } = await createServerUtils();
   if (instance.profileId) {
     await utils.resources.list.prefetch({ profileId: instance.profileId });
