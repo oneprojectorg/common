@@ -1,12 +1,15 @@
 import {
+  type SQLWrapper,
   type TransactionType,
   and,
   asc,
   db,
   eq,
+  exists,
   inArray,
   isNotNull,
   isNull,
+  min,
   notExists,
   sql,
 } from '@op/db/client';
@@ -309,48 +312,85 @@ export const insertPendingPhaseInvites = async ({
 };
 
 const decisionMembers = alias(profileUsers, 'decision_members');
+const decisionInvites = alias(profileInvites, 'decision_invites');
+
+const isPendingDecisionInvite = ({
+  decisionProfileId,
+  email,
+}: {
+  decisionProfileId: string;
+  email: SQLWrapper;
+}) =>
+  and(
+    eq(decisionInvites.profileId, decisionProfileId),
+    isNull(decisionInvites.acceptedOn),
+    eq(decisionInvites.email, email),
+  );
 
 /**
  * The status of an email that waits on a phase for an account. For a query
  * whose FROM is `profileInvites` (the phase invite).
  */
-export const selectPendingInviteStatus = (decisionProfileId: string) =>
-  // The email is qualified: Drizzle leaves a column of a one-table query
-  // bare, which the subquery over the same table would capture.
-  sql<PhaseInvitee['status']>`CASE WHEN EXISTS (
-    SELECT 1
-    FROM ${profileInvites} AS decision_invites
-    WHERE decision_invites.profile_id = ${decisionProfileId}
-      AND decision_invites.accepted_on IS NULL
-      AND decision_invites.email = ${profileInvites}."email"
-  ) THEN 'invited' ELSE 'added' END`;
+export const selectPendingInviteStatus = (decisionProfileId: string) => {
+  const isInvited = exists(
+    db
+      .select({ one: sql`1` })
+      .from(decisionInvites)
+      .where(
+        isPendingDecisionInvite({
+          decisionProfileId,
+          email: profileInvites.email,
+        }),
+      ),
+  );
+
+  return sql<
+    PhaseInvitee['status']
+  >`CASE WHEN ${isInvited} THEN 'invited' ELSE 'added' END`;
+};
 
 /**
  * The status of a member of a phase, and when they reached it. For a query
  * whose FROM holds `profileUsers` (the phase membership) and `users`.
  */
 export const selectPhaseMemberStatus = (decisionProfileId: string) => {
-  const decisionMembership = sql`
-    FROM ${profileUsers} AS ${decisionMembers}
-    WHERE ${decisionMembers.profileId} = ${decisionProfileId}
-      AND ${decisionMembers.authUserId} = ${profileUsers.authUserId}`;
-  const joinedAt = sql`(SELECT min(${decisionMembers.createdAt}) ${decisionMembership})`;
-  const invitedAt = sql`(
-    SELECT min(${profileInvites.createdAt})
-    FROM ${profileInvites}
-    WHERE ${profileInvites.profileId} = ${decisionProfileId}
-      AND ${profileInvites.acceptedOn} IS NULL
-      AND ${profileInvites.email} = lower(${users.email})
-  )`;
+  const isDecisionMember = and(
+    eq(decisionMembers.profileId, decisionProfileId),
+    eq(decisionMembers.authUserId, profileUsers.authUserId),
+  );
+  const isPendingInvite = isPendingDecisionInvite({
+    decisionProfileId,
+    email: sql`lower(${users.email})`,
+  });
+  const joinedAt = db
+    .select({ at: min(decisionMembers.createdAt) })
+    .from(decisionMembers)
+    .where(isDecisionMember);
+  const invitedAt = db
+    .select({ at: min(decisionInvites.createdAt) })
+    .from(decisionInvites)
+    .where(isPendingInvite);
+  const isJoined = exists(
+    db
+      .select({ one: sql`1` })
+      .from(decisionMembers)
+      .where(isDecisionMember),
+  );
+  const isInvited = exists(
+    db
+      .select({ one: sql`1` })
+      .from(decisionInvites)
+      .where(isPendingInvite),
+  );
 
   return {
     status: sql<PhaseInvitee['status']>`CASE
-      WHEN EXISTS (SELECT 1 ${decisionMembership}) THEN 'joined'
-      WHEN ${invitedAt} IS NOT NULL THEN 'invited'
+      WHEN ${isJoined} THEN 'joined'
+      WHEN ${isInvited} THEN 'invited'
       ELSE 'added'
     END`,
     // With no pending decision invite, the day they were added to the phase.
-    reachedAt: sql`coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt})`,
+    reachedAt: sql`coalesce((${joinedAt}), (${invitedAt}), ${profileUsers.createdAt})`,
   };
 };
 
