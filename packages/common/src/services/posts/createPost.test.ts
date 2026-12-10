@@ -82,6 +82,39 @@ describe('createPost outbox write', () => {
     expect(rows).toHaveLength(0);
   });
 
+  it('writes a comment/posted outbox row with a reply', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const parent = await createPost({
+      content: 'An update from the admins',
+      profileId: setup.instance.profileId,
+      authUserId: setup.user.id,
+    });
+
+    const reply = await createPost({
+      content: 'A reply to the update',
+      parentPostId: parent.id,
+      authUserId: setup.user.id,
+    });
+    cleanOutboxRowsForPost(reply.id, onTestFinished);
+
+    const rows = await outboxRowsForPost(reply.id);
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.eventName).toBe(Events.commentPosted.name);
+    expect(rows[0]!.payload).toEqual({
+      postId: reply.id,
+      parentPostId: parent.id,
+      authorProfileId: reply.profileId,
+    });
+  });
+
   it('saves no comment when the outbox write fails', async ({
     task,
     onTestFinished,
