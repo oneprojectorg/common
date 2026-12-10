@@ -2462,7 +2462,6 @@
       "voterBudgetInvalid": "Adj meg 0-nál nagyobb keretet.",
       "voterBudgetNoField": "Eddig a fázisig egyik javaslati űrlapon sincs költségvetés mező, ezért ez a keret nem menthető. Előbb adj hozzá egyet az űrlaphoz.",
       "votingUnderWay": "A szavazás folyamatban van, ezért a működése nem változtatható.",
-      "phaseVotingIncomplete": "Fejezd be a szavazás beállításait",
       "phaseBudgetFieldMissing": "Add vissza a Költségvetés mezőt: a(z) <strong>{phase}</strong> szakasz szavazói ebből gazdálkodnak",
       "budgetFieldInUse": "A(z) <strong>{phase}</strong> szakasz szavazói ezen mező alapján költik el a keretüket. Törlés előtt válassz másik szavazási módot ahhoz a szakaszhoz.",
       "budgetFieldInUseTitle": "A Költségvetés mező használatban van",

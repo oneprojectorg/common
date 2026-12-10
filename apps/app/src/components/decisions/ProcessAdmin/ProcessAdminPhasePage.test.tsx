@@ -1082,17 +1082,24 @@ describe('ProcessAdminPhasePage', () => {
       ]);
     });
 
-    it('holds the save and says why while the votes per person are not a whole number', () => {
+    it('blocks the save and says why under the votes per person once Save is pressed while they are not a whole number', () => {
       query.phases = [review, vote];
       renderPage('e5f6a7b8');
 
       fireEvent.change(votesField(), { target: { value: '2.5' } });
+      expect(isSaveBlocked()).toBe(false);
+      expect(screen.queryByRole('alert')).toBeNull();
 
-      expect(isSaveBlocked()).toBe(true);
-      expect(screen.getByRole('alert').textContent).toBe(
+      fireEvent.click(saveButton());
+
+      expect(query.saves).toEqual([]);
+      expect(toast.error).toHaveBeenCalledWith('1 field needs attention');
+      expect(document.activeElement).toBe(votesField());
+      expect(votesField().getAttribute('aria-invalid')).toBe('true');
+      expect(describedText(votesField())).toContain(
         'Enter a whole number of at least 1, or leave it blank.',
       );
-      expect(screen.getByText('Finish the voting settings')).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('saves knapsack with its budget and drops the votes per person', async () => {
@@ -1104,11 +1111,13 @@ describe('ProcessAdminPhasePage', () => {
       renderPage('e5f6a7b8');
 
       fireEvent.click(votingOption(/^Knapsack/));
-      expect(isSaveBlocked()).toBe(true);
+      fireEvent.blur(await budgetField());
       expect(screen.queryByRole('alert')).toBeNull();
 
-      fireEvent.blur(await budgetField());
-      expect(screen.getByRole('alert').textContent).toBe(
+      fireEvent.click(saveButton());
+      expect(query.saves).toEqual([]);
+      expect(document.activeElement).toBe(await budgetField());
+      expect(describedText(await budgetField())).toContain(
         'Enter a budget greater than 0.',
       );
 
@@ -1192,8 +1201,9 @@ describe('ProcessAdminPhasePage', () => {
       expect(votingOption(/^Knapsack/).getAttribute('aria-checked')).toBe(
         'true',
       );
-      expect(isSaveBlocked()).toBe(true);
-      expect(screen.getByRole('alert').textContent).toBe(
+      fireEvent.click(saveButton());
+      expect(query.saves).toEqual([]);
+      expect(describedText(await budgetField())).toContain(
         'Enter a budget greater than 0.',
       );
     });
@@ -1312,7 +1322,7 @@ describe('ProcessAdminPhasePage', () => {
       );
     });
 
-    it('holds the save when the draft drops a budget field that a later vote starts to spend from', () => {
+    it('blocks the save and says why when the draft drops a budget field that a later vote starts to spend from', () => {
       query.phaseForm = submissionsForm;
       query.phases = [collect, vote];
       const { rerender } = renderPage('a1b2c3d4');
@@ -1321,9 +1331,23 @@ describe('ProcessAdminPhasePage', () => {
 
       query.phases = [collect, knapsackVote];
       rerender(page('a1b2c3d4'));
+      expect(screen.queryByText(/^Add the Budget field back:/)).toBeNull();
+      fireEvent.click(screen.getByRole('tab', { name: /^Participants/ }));
 
-      expect(saveButton().getAttribute('aria-disabled')).toBe('true');
-      expect(screen.getByText(/^Add the Budget field back:/).textContent).toBe(
+      fireEvent.click(saveButton());
+
+      expect(query.saves).toEqual([]);
+      expect(
+        screen
+          .getByRole('tab', { name: /^Participants/ })
+          .getAttribute('aria-selected'),
+      ).toBe('false');
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Add field' }),
+      );
+      const message = vi.mocked(toast.error).mock.calls[0]?.[0];
+      expect(render(<p>{message}</p>).container.textContent).toBe(
         'Add the Budget field back: voters in the Vote phase spend against it',
       );
     });
@@ -2986,7 +3010,10 @@ describe('ProcessAdminPhasePage', () => {
 
       await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
       expect(query.saves).toEqual([]);
-      expect(updateButton().matches('[aria-disabled="true"]')).toBe(true);
+      fireEvent.click(updateButton());
+      expect(query.saves).toEqual([]);
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(toast.error).toHaveBeenCalledTimes(1);
     });
 
     it('keeps the edit unsaved and returns to Update on cancel', async () => {

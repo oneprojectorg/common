@@ -70,9 +70,11 @@ import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
 import { usePhaseInviteOnly, usePhaseInviteeCount } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
-import { hasVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
+import { getVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
 
-type BlockedSave = { reason: 'fields'; count: number };
+type BlockedSave =
+  | { reason: 'fields'; count: number }
+  | { reason: 'budgetField'; phase: string };
 
 const BLOCKED_SAVE_TOAST_ID = 'phase-save-blocked';
 
@@ -272,8 +274,6 @@ function PhaseEditor({
     canEdit,
     isVotingUnderWay: kind === 'Vote' && isCurrentPhase,
   });
-  const isVotingIncomplete =
-    kind === 'Vote' && hasVotingSetupErrors(draft.values.rules);
   const [tab, setTab] = useState('setup');
   const setupRef = useRef<HTMLDivElement>(null);
   const [saveAttempt, setSaveAttempt] = useState(0);
@@ -301,10 +301,23 @@ function PhaseEditor({
       return;
     }
     // Focus first, so the toast's polite announcement follows the focused control instead of being cut off by it.
-    focusFirstFieldError(setupRef.current);
-    toast.error(t('phaseFieldsNeedAttention', { count: blockedSave.count }), {
-      id: BLOCKED_SAVE_TOAST_ID,
-    });
+    if (blockedSave.reason === 'fields') {
+      focusFirstFieldError(setupRef.current);
+      toast.error(t('phaseFieldsNeedAttention', { count: blockedSave.count }), {
+        id: BLOCKED_SAVE_TOAST_ID,
+      });
+    } else {
+      setupRef.current
+        ?.querySelector<HTMLElement>('[data-slot="admin-add-field"]')
+        ?.focus();
+      toast.error(
+        t.rich('phaseBudgetFieldMissing', {
+          phase: blockedSave.phase,
+          strong: boldPhaseName,
+        }),
+        { id: BLOCKED_SAVE_TOAST_ID },
+      );
+    }
     setBlockedSave(null);
   }, [blockedSave, t]);
   const inviteOnly = usePhaseInviteOnly({ slug, phase });
@@ -382,11 +395,17 @@ function PhaseEditor({
       (draft.dirtyFields.includes('form') && draft.values.form !== undefined
         ? countFieldsWithErrors(draft.values.form)
         : 0) +
-      (draft.isRubricDirty ? countCriteriaWithErrors(draft.values.rubric) : 0);
+      (draft.isRubricDirty ? countCriteriaWithErrors(draft.values.rubric) : 0) +
+      (kind === 'Vote'
+        ? Object.keys(getVotingSetupErrors(draft.values.rules)).length
+        : 0);
     if (fieldsNeedingAttention > 0) {
       setTab('setup');
       setSaveAttempt((attempt) => attempt + 1);
       setBlockedSave({ reason: 'fields', count: fieldsNeedingAttention });
+    } else if (budgetVotingPhaseName !== undefined && isBudgetFieldMissing) {
+      setTab('setup');
+      setBlockedSave({ reason: 'budgetField', phase: budgetVotingPhaseName });
     } else if (needsFormConfirm) {
       setIsConfirmingForm(true);
     } else {
@@ -400,13 +419,6 @@ function PhaseEditor({
   let saveState: ReactNode = null;
   if (draft.isSaving || isLeavingAfterSave) {
     saveState = t('phaseSaving');
-  } else if (isVotingIncomplete) {
-    saveState = t('phaseVotingIncomplete');
-  } else if (isBudgetFieldMissing) {
-    saveState = t.rich('phaseBudgetFieldMissing', {
-      phase: budgetVotingPhaseName,
-      strong: boldPhaseName,
-    });
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
   }
@@ -428,9 +440,7 @@ function PhaseEditor({
           </p>
           <Button
             ref={updateButtonRef}
-            disabled={
-              !draft.isDirty || isVotingIncomplete || isBudgetFieldMissing
-            }
+            disabled={!draft.isDirty}
             focusableWhenDisabled
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             loading={draft.isSaving || isLeavingAfterSave}

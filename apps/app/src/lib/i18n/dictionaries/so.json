@@ -2462,7 +2462,6 @@
       "voterBudgetInvalid": "Geli miisaaniyad ka badan 0.",
       "voterBudgetNoField": "Foom soo-jeedin oo ilaa wajigan ah midna ma laha goob miisaaniyad, sidaas darteed miisaaniyaddan lama kaydin karo. Marka hore mid ku dar foomka.",
       "votingUnderWay": "Codbixintu way socotaa, sidaas darteed habka ay u shaqeyso lama beddeli karo.",
-      "phaseVotingIncomplete": "Dhammee dejinta codbixinta",
       "phaseBudgetFieldMissing": "Dib ugu dar goobta Miisaaniyadda: codbixiyeyaasha wejiga <strong>{phase}</strong> ayaa ka bixiya",
       "budgetFieldInUse": "Codbixiyayaasha wejiga <strong>{phase}</strong> waxay miisaaniyaddooda ku bixiyaan goobtan. Ka hor intaadan tirtirin, u dooro hab codbixineed oo kale wejigaas.",
       "budgetFieldInUseTitle": "Goobta Miisaaniyadda waa la isticmaalayaa",
