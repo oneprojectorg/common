@@ -153,6 +153,40 @@ describe('NotificationsMenu', () => {
     expect(link.textContent).toContain('A comment');
   });
 
+  it('renders a reply row that links to the parent post', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'comment/posted',
+            href: '/profile/riverside/posts/post-0',
+            snapshot: {
+              commenterName: 'Ada',
+              commentExcerpt: 'Count me in',
+              parentExcerpt: 'We are planting trees',
+              parentPostId: 'post-0',
+              organizationSlug: 'riverside',
+              decisionSlug: null,
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const link = await screen.findByRole('link', {
+      name: /Ada commented on your post/,
+    });
+    expect(link.getAttribute('href')).toBe('/profile/riverside/posts/post-0');
+    expect(link.textContent).toContain('Count me in');
+  });
+
   it('renders the row without a link when the server sends no address', async () => {
     listQuery.mockReturnValue([
       { items: [{ ...readNotification(1), href: null }] },
