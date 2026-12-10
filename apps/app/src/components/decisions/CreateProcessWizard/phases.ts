@@ -72,7 +72,8 @@ const PRESETS: Record<ShapeKey, WizardPhase[]> = {
   loi: [
     { name: 'collectLettersIntent', kind: 'submissions' },
     SHORTLIST,
-    { name: 'collectFullApplications', kind: 'submissions' },
+    // A process has one Submissions phase: full applications are developed from the letters.
+    { name: 'developApplications', kind: 'develop' },
     FUNDING_DECISIONS,
     RESULTS,
   ],
