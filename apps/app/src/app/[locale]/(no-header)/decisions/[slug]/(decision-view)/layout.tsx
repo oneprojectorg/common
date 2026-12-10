@@ -3,12 +3,13 @@ import {
   createServerUtils,
   dehydrate,
 } from '@op/api/server';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 
 import { DecisionHeader } from '@/components/decisions/DecisionHeader';
 import { DecisionOverlays } from '@/components/decisions/DecisionOverlays';
 import { DecisionViewChrome } from '@/components/decisions/DecisionViewChrome';
 import { DecisionViewToggle } from '@/components/decisions/DecisionViewToggle';
+import { ResumePendingEngagement } from '@/components/decisions/ResumePendingEngagement';
 import { hasFirstPhaseStarted } from '@/components/decisions/hasFirstPhaseStarted';
 
 import { getHasProcessPage } from './getHasProcessPage';
@@ -87,6 +88,11 @@ const DecisionViewLayout = async ({
           {children}
         </DecisionViewChrome>
       </HydrationBoundary>
+      <Suspense fallback={null}>
+        <ResumePendingEngagement
+          canEngage={access?.submitProposals === true || access?.admin === true}
+        />
+      </Suspense>
     </DecisionOverlays>
   );
 };

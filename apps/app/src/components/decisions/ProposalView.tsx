@@ -1,5 +1,6 @@
 'use client';
 
+import { canEngageWithProposals } from '@/hooks/useProposalEngagement';
 import { useTrackPageView } from '@/hooks/useTrackPageView';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import type { Proposal, ProposalSelection } from '@op/common/client';
@@ -109,6 +110,7 @@ export function ProposalView({
       // on any route that renders a proposal, including the legacy one.
       canJoin={currentProposal.access?.submitProposals === true}
       processInstanceId={processInstanceId}
+      canEngage={canEngageWithProposals(currentProposal.access)}
       commentsEnabled={commentsEnabled}
       moderationProposal={affordances.moderation ? currentProposal : undefined}
       notices={
