@@ -5,7 +5,7 @@
   inset-inline: 0;
   inset-block-start: 0;
   block-size: --spacing(40);
-  background: --theme(--color-teal-100 inline);
+  background: var(--accent);
   mask-image: radial-gradient(
     75% 100% at 50% 0%,
     black,
@@ -40,6 +40,12 @@
 
 .rise[data-step='4'] {
   animation-delay: 540ms;
+}
+
+/* A control reached by keyboard mid-stagger shows at once. */
+.rise:focus-visible,
+.rise:focus-within {
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
