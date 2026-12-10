@@ -60,7 +60,7 @@ export const Timeline: Story = {
 };
 
 // Completed: gray rail, name with a green check, dates below.
-// Names wrap inside the card; an unbroken word breaks rather than overflowing.
+// Names wrap inside the card; a name with no separator breaks rather than overflowing.
 export const LongNames: Story = {
   render: () => (
     <ol className="flex w-96 flex-col gap-2">
@@ -85,7 +85,7 @@ export const LongNames: Story = {
       <li>
         <PhaseCard
           state="upcoming"
-          name="Neighbourhood-wide-budget-allocation-and-voting"
+          name="Evenifitissomethingridiculouslikethiswithnoseparator"
           startDate="2026-07-01"
           endDate="2026-07-14"
           isAdvanceable
