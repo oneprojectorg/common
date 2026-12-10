@@ -8,7 +8,7 @@ import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminsDialog } from './ProcessAdminsDialog';
 
 const { data } = vi.hoisted(() => ({
-  data: { adminCount: 2, inviteRoleIds: [] as string[] },
+  data: { adminCount: 2, inviteRoleIds: [] as string[], isLoading: false },
 }));
 
 vi.mock('@op/api/client', () => ({
@@ -24,21 +24,26 @@ vi.mock('@op/api/client', () => ({
         ],
       },
     },
-    useSuspenseQueries: () => [
-      [
-        {
-          items: Array.from({ length: data.adminCount }, (_, index) => ({
-            id: `admin-${index}`,
-          })),
-        },
-        {
-          items: data.inviteRoleIds.map((accessRoleId, index) => ({
-            id: `invite-${index}`,
-            accessRoleId,
-          })),
-        },
-      ],
-    ],
+    useSuspenseQueries: () => {
+      if (data.isLoading) {
+        throw new Promise(() => {});
+      }
+      return [
+        [
+          {
+            items: Array.from({ length: data.adminCount }, (_, index) => ({
+              id: `admin-${index}`,
+            })),
+          },
+          {
+            items: data.inviteRoleIds.map((accessRoleId, index) => ({
+              id: `invite-${index}`,
+              accessRoleId,
+            })),
+          },
+        ],
+      ];
+    },
   },
 }));
 
@@ -51,6 +56,7 @@ vi.mock('./ProcessAdminsPanel', () => ({
 beforeEach(() => {
   data.adminCount = 2;
   data.inviteRoleIds = [];
+  data.isLoading = false;
 });
 
 afterEach(cleanup);
@@ -103,6 +109,14 @@ describe('ProcessAdminsDialog', () => {
     renderDialog();
 
     expect(screen.getByRole('button', { name: 'Add admin' })).toBeTruthy();
+  });
+
+  it('shows a skeleton, not a label, while the admins load', () => {
+    data.isLoading = true;
+    renderDialog();
+
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(document.querySelector('[data-slot="skeleton"]')).not.toBeNull();
   });
 
   it('closes on Done', async () => {
