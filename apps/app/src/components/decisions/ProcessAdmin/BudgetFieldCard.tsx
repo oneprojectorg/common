@@ -17,11 +17,10 @@ import { CurrencySelect } from './CurrencySelect';
 export function BudgetFieldCard({
   field,
   deleteBlock,
-  errors = [],
+  errors,
   controls,
   isNew,
   onNewComplete,
-  onBlur,
   onLabelChange,
   onDescriptionChange,
   onRequiredChange,
@@ -31,11 +30,11 @@ export function BudgetFieldCard({
 }: {
   field: BudgetFieldView;
   deleteBlock?: FieldDeleteBlock;
-  errors?: TranslationKey[];
+  /** The field's errors once a save attempt revealed them. */
+  errors?: readonly TranslationKey[];
   controls: SortableItemControls;
   isNew: boolean;
   onNewComplete: () => void;
-  onBlur: () => void;
   onLabelChange: (label: string) => void;
   onDescriptionChange: (description: string) => void;
   onRequiredChange: (isRequired: boolean) => void;
@@ -55,7 +54,6 @@ export function BudgetFieldCard({
       errors={errors}
       isNew={isNew}
       onNewComplete={onNewComplete}
-      onBlur={onBlur}
       settings={
         <AdminFieldSettings
           isRequired={field.required}
@@ -68,6 +66,7 @@ export function BudgetFieldCard({
     >
       <AdminFieldBasics
         field={field}
+        errors={errors}
         onLabelChange={onLabelChange}
         onDescriptionChange={onDescriptionChange}
       />

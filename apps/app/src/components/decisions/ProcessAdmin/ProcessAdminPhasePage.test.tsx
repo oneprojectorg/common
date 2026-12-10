@@ -790,6 +790,18 @@ const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
 const saveButton = () => screen.getByRole('button', { name: 'Save' });
 
+/** The text of the elements describing a control; fails on an id with no element. */
+const describedText = (element: HTMLElement) =>
+  (element.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .filter(Boolean)
+    .map((id) => {
+      const description = document.getElementById(id);
+      expect(description).toBeTruthy();
+      return description?.textContent ?? '';
+    })
+    .join(' ');
+
 type Rerender = ReturnType<typeof renderPage>['rerender'];
 
 const startSave = (rerender: Rerender) => {
@@ -1802,7 +1814,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(note()?.textContent).toBe('');
   });
 
-  it('holds Update while an edited review form has a field with no name, and says why', () => {
+  it('blocks a save while an edited review form has a field with no name, and says how many fields need attention', () => {
     query.phases = [review];
     const unnamed = addCriterion(
       createEmptyRubricTemplate(),
@@ -1816,8 +1828,17 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
     const note = () => document.querySelector('[aria-live="polite"]');
 
-    expect(note()?.textContent).toBe('Fix the review form to save');
-    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
+    expect(note()?.textContent).toBe('Unsaved changes');
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+    expect(screen.queryByText('Criterion label is required')).toBeNull();
+    fireEvent.click(saveButton());
+
+    expect(query.saves).toEqual([]);
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention');
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: 'Field name' }),
+    );
+    expect(screen.getByText('Criterion label is required')).toBeTruthy();
 
     cleanup();
     usePhaseDraftStore.setState({
@@ -3105,25 +3126,81 @@ describe('ProcessAdminPhasePage', () => {
     });
   });
 
-  it('holds the save until every new field has a name', () => {
+  it('adds a field without an error, and blocks the save until every new field has a name', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');
 
     fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
-
-    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
-    expect(
-      screen.getByText(
-        'Name every field and give each choice list two filled-in choices',
-      ),
-    ).toBeTruthy();
-
-    fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
-      target: { value: 'Goal' },
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Long text' }));
 
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+    expect(screen.queryByText('Field label is required')).toBeNull();
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      'Unsaved changes',
+    );
+
+    fireEvent.click(saveButton());
+
+    expect(query.saves).toEqual([]);
+    expect(toast.error).toHaveBeenCalledWith('2 fields need attention');
+    const names = screen.getAllByRole('textbox', { name: /Field name/ });
+    expect(document.activeElement).toBe(names[0]);
+    expect(screen.getAllByText('Field label is required')).toHaveLength(2);
+
+    act(() => saveButton().focus());
+    fireEvent.click(saveButton());
+    expect(document.activeElement).toBe(names[0]);
+    expect(toast.error).toHaveBeenCalledTimes(2);
+
+    names.forEach((name, index) =>
+      fireEvent.change(name, { target: { value: `Field ${index}` } }),
+    );
+    expect(screen.queryByText('Field label is required')).toBeNull();
+    fireEvent.click(saveButton());
+
+    expect(query.saves).toHaveLength(1);
+  });
+
+  it('takes the admin to the setup tab when a save is blocked from the people tab', () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Participants/ }));
+    expect(screen.queryByRole('textbox', { name: /Field name/ })).toBeNull();
+
+    fireEvent.click(saveButton());
+
+    expect(
+      screen
+        .getByRole('tab', { name: /^Participants/ })
+        .getAttribute('aria-selected'),
+    ).toBe('false');
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: /Field name/ }),
+    );
+    expect(screen.getByText('Field label is required')).toBeTruthy();
+  });
+
+  it('keeps a field added after a blocked save clean across a visit to the people tab', () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
+    fireEvent.click(saveButton());
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Long text' }));
+    const setupTab = screen
+      .getAllByRole('tab')
+      .find((tab) => tab.getAttribute('aria-selected') === 'true');
+    fireEvent.click(screen.getByRole('tab', { name: /^Participants/ }));
+    fireEvent.click(setupTab ?? document.body);
+
+    expect(screen.getAllByText('Field label is required')).toHaveLength(1);
   });
 
   it('saves other changes without the form, even when the inherited form has a broken field', async () => {
@@ -4925,6 +5002,34 @@ describe('ProcessAdminPhasePage rubric', () => {
     );
   });
 
+  it('says under its choices that a review choice is empty once Save is pressed, and focuses it', () => {
+    query.phases = [
+      {
+        ...review,
+        rubricTemplate: addCriterion(
+          createEmptyRubricTemplate(),
+          'fit',
+          'single_select',
+          'Fit',
+          ['Strong', ' '],
+        ),
+      },
+    ];
+    renderPage('a1b2c3d4');
+
+    expandField('Fit');
+    fireEvent.change(fieldName(), { target: { value: 'Good fit?' } });
+    expect(screen.queryByText('Options cannot be empty')).toBeNull();
+    fireEvent.click(saveButton());
+
+    const empty = screen.getByRole('textbox', { name: 'Option 2' });
+    expect(query.saves).toEqual([]);
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention');
+    expect(document.activeElement).toBe(empty);
+    expect(empty.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(empty)).toBe('Options cannot be empty');
+  });
+
   it('saves a field marked required in its settings', () => {
     query.phases = [{ ...review, rubricTemplate: clarityRubric }];
     renderPage('a1b2c3d4');
@@ -4939,21 +5044,28 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(getCriterion(savedRubric(), 'clarity')?.required).toBe(true);
   });
 
-  it('holds the save while a field has no name, and says why once focus leaves it', () => {
+  it('blocks the save while a field has no name, and says why under the name once Save is pressed', () => {
     query.phases = [{ ...review, rubricTemplate: clarityRubric }];
     renderPage('a1b2c3d4');
 
     expandField('Clarity');
     fireEvent.change(fieldName(), { target: { value: ' ' } });
-
-    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
-    expect(screen.getByText('Fix the review form to save')).toBeTruthy();
-
     fireEvent.blur(fieldName());
-    expect(screen.getByText('Criterion label is required')).toBeTruthy();
+
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+    expect(screen.queryByText('Criterion label is required')).toBeNull();
+
+    fireEvent.click(saveButton());
+    expect(query.saves).toEqual([]);
+    expect(fieldName().getAttribute('aria-invalid')).toBe('true');
+    expect(
+      document.getElementById(
+        fieldName().getAttribute('aria-describedby') ?? '',
+      )?.textContent,
+    ).toBe('Criterion label is required');
   });
 
-  it('shows the error of an inherited field with no name once another field is edited', () => {
+  it('shows the error of an inherited field with no name once a save is tried', () => {
     query.rubricTemplate = addCriterion(
       clarityRubric,
       'unnamed',
@@ -4967,8 +5079,10 @@ describe('ProcessAdminPhasePage rubric', () => {
     fireEvent.change(fieldName(), {
       target: { value: 'Is the impact clear?' },
     });
+    expect(screen.queryByText('Criterion label is required')).toBeNull();
+    fireEvent.click(saveButton());
 
-    expect(screen.getByText('Fix the review form to save')).toBeTruthy();
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention');
     expect(screen.getByText('Criterion label is required')).toBeTruthy();
   });
 
@@ -5225,14 +5339,16 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(fieldName()).toHaveProperty('value', 'Overall Recommendation');
   });
 
-  it('renames the recommendation and holds the save while it has no name', () => {
+  it('renames the recommendation and blocks the save while it has no name', () => {
     query.phases = [{ ...review, rubricTemplate: withRecommendation }];
     renderPage('a1b2c3d4');
 
     expandField('Overall Recommendation');
     fireEvent.change(fieldName(), { target: { value: ' ' } });
-    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
     expect(fieldName().getAttribute('placeholder')).toBeNull();
+    fireEvent.click(saveButton());
+    expect(query.saves).toEqual([]);
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention');
 
     fireEvent.change(fieldName(), { target: { value: 'Fund it?' } });
     fireEvent.click(saveButton());
