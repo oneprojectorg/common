@@ -81,11 +81,14 @@ export const relayOutboxEvents = async ({
             .where(eq(eventOutbox.id, row.id));
           failed += 1;
           if (attempts === OUTBOX_MAX_ATTEMPTS) {
+            span.setAttribute('outbox.exhausted', true);
             logger.error('Outbox event gave up after max attempts', {
               error,
               outboxId: row.id,
               eventName: row.eventName,
               attempts,
+              maxAttempts: OUTBOX_MAX_ATTEMPTS,
+              queuedAt: row.createdAt,
             });
             exhausted += 1;
           }
