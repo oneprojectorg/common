@@ -62,38 +62,57 @@ export function ProcessAdminFrame({
         launchedFrom && 'launch-playing',
       )}
     >
-      {isDraft ? (
-        <DraftTopBar slug={slug} instance={process.instance} />
-      ) : launchedFrom ? (
-        <div className="sticky top-0 z-30 bg-background">
-          <div data-launch="header-draft" inert>
-            <DraftTopBar
-              slug={launchedFrom.slug}
-              instance={launchedFrom.instance}
-            />
-          </div>
-          <div data-launch="header-live" className="absolute inset-0">
-            <ProcessTopBar
-              slug={slug}
-              process={process}
-              variant="process"
-              hasAppMenu={hasAppMenu}
-            />
-          </div>
-        </div>
-      ) : (
-        <ProcessTopBar
-          slug={slug}
-          process={process}
-          variant="process"
-          hasAppMenu={hasAppMenu}
-        />
-      )}
+      <FrameTopBar
+        slug={slug}
+        process={process}
+        launchedFrom={launchedFrom}
+        isDraft={isDraft}
+        hasAppMenu={hasAppMenu}
+      />
       <div className="flex flex-1">
         {hasAppMenu ? <SidebarNav /> : null}
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       </div>
     </SidebarProvider>
+  );
+}
+
+function FrameTopBar({
+  slug,
+  process,
+  launchedFrom,
+  isDraft,
+  hasAppMenu,
+}: Pick<ProcessAdminFrameProps, 'slug' | 'process' | 'launchedFrom'> & {
+  isDraft: boolean;
+  hasAppMenu: boolean;
+}) {
+  if (isDraft && process) {
+    return <DraftTopBar slug={slug} instance={process.instance} />;
+  }
+  const liveTopBar = (
+    <ProcessTopBar
+      slug={slug}
+      process={process}
+      variant="process"
+      hasAppMenu={hasAppMenu}
+    />
+  );
+  if (!launchedFrom) {
+    return liveTopBar;
+  }
+  return (
+    <div className="sticky top-0 z-30 bg-background">
+      <div data-launch="header-draft" inert>
+        <DraftTopBar
+          slug={launchedFrom.slug}
+          instance={launchedFrom.instance}
+        />
+      </div>
+      <div data-launch="header-live" className="absolute inset-0">
+        {liveTopBar}
+      </div>
+    </div>
   );
 }
 

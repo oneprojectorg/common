@@ -152,7 +152,7 @@ function ProcessAdminOverviewSuspense({
     ? utils.decision.getDecisionBySlug.getData({ slug: draftSlug })
     : undefined;
   // The launched draft's address is gone: a refresh would load a missing page.
-  useRefreshWhenOpenInputsChange(instance, launch.isLive);
+  useRefreshWhenOpenInputsChange({ instance, isPaused: launch.isLive });
 
   return (
     <LaunchHandoffContext value={launch.handoff}>
@@ -444,10 +444,13 @@ function useLaunchHeightMorph(isLaunching: boolean) {
 }
 
 /** Re-renders the page on the server when a refetch changes the status or first phase, so `isOpen` reads the clock again. */
-function useRefreshWhenOpenInputsChange(
-  instance: ProcessInstance,
-  isPaused: boolean,
-) {
+function useRefreshWhenOpenInputsChange({
+  instance,
+  isPaused,
+}: {
+  instance: ProcessInstance;
+  isPaused: boolean;
+}) {
   const router = useRouter();
   const phases = instance.instanceData.phases;
   const openInputs = JSON.stringify([
