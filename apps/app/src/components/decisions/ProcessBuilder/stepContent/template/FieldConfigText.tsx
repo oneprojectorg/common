@@ -38,8 +38,7 @@ export function FieldConfigText({
       ? fieldSchema.maxLength
       : defaultMaxLength;
   const id = `text-char-limit-${field.id}`;
-  const shownErrors =
-    saveTimeErrors && pickErrors(saveTimeErrors.shown, [LIMIT_ERROR]);
+  const shownErrors = pickErrors(saveTimeErrors?.shown, [LIMIT_ERROR]);
 
   return (
     <div className="flex flex-col gap-1">
@@ -64,9 +63,7 @@ export function FieldConfigText({
         }
         {...getErrorAria(`${id}-shown-error`, shownErrors)}
       />
-      {saveTimeErrors ? (
-        <AdminFieldErrors id={`${id}-shown-error`} errors={shownErrors} />
-      ) : null}
+      <AdminFieldErrors id={`${id}-shown-error`} errors={shownErrors} />
     </div>
   );
 }
