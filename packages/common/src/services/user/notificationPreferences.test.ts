@@ -11,10 +11,10 @@ import {
 } from './notificationPreferences';
 
 const allOn = {
-  proposalsAndComments: { email: true, sms: true },
-  thingsYouFollow: { email: true, sms: true },
-  processUpdates: { email: true, sms: true },
-  relationshipRequests: { email: true, sms: true },
+  proposalsAndComments: { email: true, sms: true, inApp: true },
+  thingsYouFollow: { email: true, sms: true, inApp: true },
+  processUpdates: { email: true, sms: true, inApp: true },
+  relationshipRequests: { email: true, sms: true, inApp: true },
 };
 
 const readStoredPreferences = async (authUserId: string) => {
@@ -54,10 +54,31 @@ describe.concurrent('notificationPreferences', () => {
 
     expect(resolved).toEqual({
       ...allOn,
-      processUpdates: { email: true, sms: false },
+      processUpdates: { email: true, sms: false, inApp: true },
     });
     await expect(readStoredPreferences(authUserId)).resolves.toEqual({
       processUpdates: { sms: false },
+    });
+  });
+
+  it('given a member turns the in-app channel off, when the row is read back, then it stores only that channel', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const { authUserId } = await testData.createStandaloneUser();
+
+    const resolved = await updateNotificationPreferences({
+      authUserId,
+      patch: { processUpdates: { inApp: false } },
+    });
+
+    expect(resolved).toEqual({
+      ...allOn,
+      processUpdates: { email: true, sms: true, inApp: false },
+    });
+    await expect(readStoredPreferences(authUserId)).resolves.toEqual({
+      processUpdates: { inApp: false },
     });
   });
 
@@ -105,8 +126,8 @@ describe.concurrent('notificationPreferences', () => {
 
     expect(resolved).toEqual({
       ...allOn,
-      proposalsAndComments: { email: false, sms: false },
-      relationshipRequests: { email: false, sms: false },
+      proposalsAndComments: { email: false, sms: false, inApp: true },
+      relationshipRequests: { email: false, sms: false, inApp: true },
     });
     await expect(readStoredPreferences(authUserId)).resolves.toEqual({
       proposalsAndComments: { email: false, sms: false },
@@ -141,8 +162,8 @@ describe.concurrent('notificationPreferences', () => {
     });
     await expect(getNotificationPreferences({ authUserId })).resolves.toEqual({
       ...allOn,
-      proposalsAndComments: { email: true, sms: false },
-      thingsYouFollow: { email: false, sms: true },
+      proposalsAndComments: { email: true, sms: false, inApp: true },
+      thingsYouFollow: { email: false, sms: true, inApp: true },
     });
   });
 
@@ -251,6 +272,38 @@ describe.concurrent('filterByNotificationPreference', () => {
       filterByNotificationPreference({
         recipients,
         category: 'processUpdates',
+        channel: 'email',
+      }),
+    ).resolves.toEqual(recipients);
+  });
+
+  it('given a member turned the in-app channel off, when the in-app channel filters, then only they are dropped', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const optedOut = await testData.createStandaloneUser();
+    const kept = await testData.createStandaloneUser();
+    await updateNotificationPreferences({
+      authUserId: optedOut.authUserId,
+      patch: { proposalsAndComments: { inApp: false } },
+    });
+    const recipients = [
+      { authUserId: optedOut.authUserId },
+      { authUserId: kept.authUserId },
+    ];
+
+    await expect(
+      filterByNotificationPreference({
+        recipients,
+        category: 'proposalsAndComments',
+        channel: 'inApp',
+      }),
+    ).resolves.toEqual([{ authUserId: kept.authUserId }]);
+    await expect(
+      filterByNotificationPreference({
+        recipients,
+        category: 'proposalsAndComments',
         channel: 'email',
       }),
     ).resolves.toEqual(recipients);

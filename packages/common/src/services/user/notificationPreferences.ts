@@ -19,6 +19,7 @@ export const NOTIFICATION_CATEGORIES = [
 export const NOTIFICATION_CHANNELS = [
   'email',
   'sms',
+  'inApp',
 ] as const satisfies ReadonlyArray<NotificationChannel>;
 
 export type ChannelPreferences = Record<NotificationChannel, boolean>;
@@ -28,7 +29,7 @@ export type NotificationPreferences = Record<
 >;
 
 const channelPatchSchema = z
-  .object({ email: z.boolean(), sms: z.boolean() })
+  .object({ email: z.boolean(), sms: z.boolean(), inApp: z.boolean() })
   .partial();
 
 export const notificationPreferencesPatchSchema = z
@@ -44,7 +45,11 @@ export type NotificationPreferencesPatch = z.infer<
   typeof notificationPreferencesPatchSchema
 >;
 
-const allChannelsOn = (): ChannelPreferences => ({ email: true, sms: true });
+const allChannelsOn = (): ChannelPreferences => ({
+  email: true,
+  sms: true,
+  inApp: true,
+});
 
 const byCategory = <T>(
   make: (category: NotificationCategory) => T,
@@ -97,9 +102,9 @@ export const getNotificationPreferences = async ({
 /**
  * Drops the recipients who turned this category's channel off in settings.
  *
- * Every notification sender calls this where its recipient list is final;
- * receipts of a member's own action, moderation alerts, and invites stay
- * ungated on purpose. A recipient without a users row keeps the default
+ * Every notification sender calls this where its recipient list is final.
+ * The email and SMS senders leave receipts of a member's own action,
+ * moderation alerts, and invites ungated on purpose. A recipient without a users row keeps the default
  * (every channel on), matching resolveNotificationPreferences.
  */
 export const filterByNotificationPreference = async <

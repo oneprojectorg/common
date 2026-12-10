@@ -2,6 +2,8 @@ import { db } from '@op/db/client';
 import { notifications } from '@op/db/schema';
 import type { NotificationCategory } from '@op/db/schema';
 
+import { filterByNotificationPreference } from '../user/notificationPreferences';
+
 export interface FanOutNotificationsInput {
   activityId: string;
   authUserIds: string[];
@@ -15,16 +17,22 @@ export const fanOutNotifications = async ({
   category,
   actionRequired = false,
 }: FanOutNotificationsInput): Promise<{ inserted: number }> => {
-  const unique = [...new Set(authUserIds)];
+  const recipients = await filterByNotificationPreference({
+    recipients: [...new Set(authUserIds)].map((authUserId) => ({
+      authUserId,
+    })),
+    category,
+    channel: 'inApp',
+  });
 
-  if (unique.length === 0) {
+  if (recipients.length === 0) {
     return { inserted: 0 };
   }
 
   const rows = await db
     .insert(notifications)
     .values(
-      unique.map((authUserId) => ({
+      recipients.map(({ authUserId }) => ({
         activityId,
         authUserId,
         category,

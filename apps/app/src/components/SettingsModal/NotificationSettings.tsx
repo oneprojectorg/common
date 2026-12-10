@@ -23,6 +23,7 @@ export type NotificationTopic =
 export interface NotificationChannels {
   email: boolean;
   sms: boolean;
+  inApp: boolean;
 }
 
 export type NotificationPreferences = Record<

@@ -8,10 +8,10 @@ import messages from '../../lib/i18n/dictionaries/en.json';
 import { NotificationSettings } from './NotificationSettings';
 
 const notifications = {
-  replies: { email: true, sms: true },
-  follows: { email: true, sms: false },
-  processUpdates: { email: false, sms: true },
-  relationshipRequests: { email: true, sms: true },
+  replies: { email: true, sms: true, inApp: true },
+  follows: { email: true, sms: false, inApp: true },
+  processUpdates: { email: false, sms: true, inApp: true },
+  relationshipRequests: { email: true, sms: true, inApp: true },
 };
 
 const renderSettings = ({

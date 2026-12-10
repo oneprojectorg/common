@@ -19,7 +19,7 @@ import { profileUsers } from './profileUsers.sql';
 import { profiles } from './profiles.sql';
 import { objectsInStorage } from './storage.sql';
 
-export type NotificationChannel = 'email' | 'sms';
+export type NotificationChannel = 'email' | 'sms' | 'inApp';
 
 export const notificationCategories = [
   'proposalsAndComments',

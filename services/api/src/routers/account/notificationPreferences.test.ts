@@ -10,10 +10,10 @@ import {
 import { createAuthenticatedCaller } from '../../test/supabase-utils';
 
 const allOn = {
-  proposalsAndComments: { email: true, sms: true },
-  thingsYouFollow: { email: true, sms: true },
-  processUpdates: { email: true, sms: true },
-  relationshipRequests: { email: true, sms: true },
+  proposalsAndComments: { email: true, sms: true, inApp: true },
+  thingsYouFollow: { email: true, sms: true, inApp: true },
+  processUpdates: { email: true, sms: true, inApp: true },
+  relationshipRequests: { email: true, sms: true, inApp: true },
 };
 
 describe.concurrent('account.notificationPreferences', () => {
@@ -43,7 +43,28 @@ describe.concurrent('account.notificationPreferences', () => {
     });
     expect(updated).toEqual({
       ...allOn,
-      processUpdates: { email: true, sms: false },
+      processUpdates: { email: true, sms: false, inApp: true },
+    });
+
+    await expect(caller.account.getNotificationPreferences()).resolves.toEqual(
+      updated,
+    );
+  });
+
+  it('given a user turns the in-app channel off, when they read preferences again, then the API returns it off', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ grantAccess: true });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const updated = await caller.account.updateNotificationPreferences({
+      thingsYouFollow: { inApp: false },
+    });
+    expect(updated).toEqual({
+      ...allOn,
+      thingsYouFollow: { email: true, sms: true, inApp: false },
     });
 
     await expect(caller.account.getNotificationPreferences()).resolves.toEqual(
@@ -68,8 +89,8 @@ describe.concurrent('account.notificationPreferences', () => {
 
     expect(updated).toEqual({
       ...allOn,
-      thingsYouFollow: { email: false, sms: true },
-      relationshipRequests: { email: false, sms: false },
+      thingsYouFollow: { email: false, sms: true, inApp: true },
+      relationshipRequests: { email: false, sms: false, inApp: true },
     });
   });
 

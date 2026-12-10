@@ -10,6 +10,7 @@ import { authenticatedConfirmedProcedure, router } from '../../trpcFactory';
 const channelPreferencesEncoder = z.object({
   email: z.boolean(),
   sms: z.boolean(),
+  inApp: z.boolean(),
 });
 
 export const notificationPreferencesEncoder = z.object({

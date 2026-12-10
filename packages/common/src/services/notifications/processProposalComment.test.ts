@@ -1,4 +1,7 @@
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  TestProfileUserDataManager,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
   activities,
@@ -12,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { createPost } from '../posts/createPost';
+import { updateNotificationPreferences } from '../user/notificationPreferences';
 import { fanOutNotifications } from './fanOutNotifications';
 import {
   listUndeliveredNotifications,
@@ -147,6 +151,51 @@ describe('fanOutNotifications', () => {
     expect(rows[0]!.category).toBe('proposalsAndComments');
     expect(rows[0]!.actionRequired).toBe(false);
     expect(rows[0]!.readAt).toBeNull();
+  });
+});
+
+describe('fanOutNotifications with the in-app preference', () => {
+  it('skips a recipient who turned in-app off for the category, and keeps the rest', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const { outboxRow, payload } = await seedProposalComment(task, onFinished);
+    const recorded = await recordProposalCommentActivity({
+      idempotencyKey: outboxRow.id,
+      ...payload,
+    });
+    const activityId = recorded!.activity.id;
+    const userData = new TestProfileUserDataManager(task.id, onFinished);
+    const optedOut = await userData.createStandaloneUser();
+    const kept = await userData.createStandaloneUser();
+    const otherCategoryOff = await userData.createStandaloneUser();
+    await updateNotificationPreferences({
+      authUserId: optedOut.authUserId,
+      patch: { proposalsAndComments: { inApp: false } },
+    });
+    await updateNotificationPreferences({
+      authUserId: otherCategoryOff.authUserId,
+      patch: { processUpdates: { inApp: false } },
+    });
+
+    const result = await fanOutNotifications({
+      activityId,
+      authUserIds: [
+        optedOut.authUserId,
+        kept.authUserId,
+        otherCategoryOff.authUserId,
+      ],
+      category: 'proposalsAndComments',
+    });
+
+    expect(result.inserted).toBe(2);
+    const rows = await db
+      .select({ authUserId: notifications.authUserId })
+      .from(notifications)
+      .where(eq(notifications.activityId, activityId));
+    expect(rows.map((row) => row.authUserId).sort()).toEqual(
+      [kept.authUserId, otherCategoryOff.authUserId].sort(),
+    );
   });
 });
 
