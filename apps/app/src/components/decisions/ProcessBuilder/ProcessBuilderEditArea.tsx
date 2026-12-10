@@ -40,7 +40,10 @@ export function ProcessBuilderEditArea({
         instanceId={instanceId}
         decisionProfileId={decisionProfileId}
       />
-      <main ref={mainRef} className="h-full grow overflow-y-auto">
+      <main
+        ref={mainRef}
+        className="h-full grow overflow-y-auto [scrollbar-gutter:stable]"
+      >
         <ProcessBuilderContent
           decisionProfileId={decisionProfileId}
           instanceId={instanceId}

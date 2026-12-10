@@ -725,6 +725,21 @@
     font-size: 16px;
   }
 
+  /* <body> is the page's scroller. A page marked with data-scroll-gutter keeps
+   * its scrollbar's width reserved so it does not shift sideways when it starts
+   * to scroll, and paints the reserved strip in the page's own background. */
+  body:has([data-scroll-gutter]) {
+    scrollbar-gutter: stable;
+  }
+
+  body:has([data-scroll-gutter='background']) {
+    background-color: var(--color-background);
+  }
+
+  body:has([data-scroll-gutter='muted']) {
+    background-color: var(--color-muted);
+  }
+
   /* Base body styles */
   body {
     background-color: var(--color-white);
