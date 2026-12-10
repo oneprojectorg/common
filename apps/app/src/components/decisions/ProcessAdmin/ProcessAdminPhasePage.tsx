@@ -6,7 +6,6 @@ import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import type { DecisionPhase } from '@op/api/encoders';
 import {
-  MAX_PHASE_NAME_LENGTH,
   type ProcessNoun,
   getInstanceProcessNoun,
   hasOpenReviews,
@@ -36,7 +35,12 @@ import { LuArrowLeft, LuLock } from 'react-icons/lu';
 import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
+import { CharacterCounter } from '@/components/collaboration/CharacterCounter';
 
+import {
+  PHASE_NAME_COUNTER_FROM,
+  PHASE_NAME_INPUT_MAX_LENGTH,
+} from '../processName';
 import {
   type CategorySettings,
   hasBudgetField,
@@ -269,6 +273,15 @@ function PhaseEditor({
     hasFieldErrors(draft.values.form);
   const isVotingIncomplete =
     kind === 'Vote' && hasVotingSetupErrors(draft.values.rules);
+  // Blocks saving a window that has no end day.
+  const isWindowIncomplete =
+    draft.dirtyFields.includes('window') &&
+    Boolean(draft.values.window.startDate) &&
+    !draft.values.window.endDate;
+  const [isEndDateRequested, setIsEndDateRequested] = useState(false);
+  if (isEndDateRequested && !isWindowIncomplete) {
+    setIsEndDateRequested(false);
+  }
   const budgetVotingPhaseName =
     budgetVotingPhase &&
     (budgetVotingPhase.name ||
@@ -299,7 +312,7 @@ function PhaseEditor({
     };
   }, []);
   const save = () => {
-    if (isBudgetFieldMissing) {
+    if (isBudgetFieldMissing || isWindowIncomplete) {
       return;
     }
     const openReviews = hasOpenReviews({ rules: draft.values.rules });
@@ -358,7 +371,9 @@ function PhaseEditor({
     setIsConfirmingForm(false);
   }
   const requestSave = () => {
-    if (needsFormConfirm) {
+    if (isWindowIncomplete) {
+      setIsEndDateRequested(true);
+    } else if (needsFormConfirm) {
       setIsConfirmingForm(true);
     } else {
       save();
@@ -441,7 +456,16 @@ function PhaseEditor({
           editHint={t('editTitleHint')}
           doneLabel={tShared('Done')}
           saveHint={t('saveTitleHint')}
-          maxLength={MAX_PHASE_NAME_LENGTH}
+          maxLength={PHASE_NAME_INPUT_MAX_LENGTH}
+          renderCounter={({ id, count }) =>
+            count >= PHASE_NAME_COUNTER_FROM ? (
+              <CharacterCounter
+                id={id}
+                count={count}
+                max={PHASE_NAME_INPUT_MAX_LENGTH}
+              />
+            ) : null
+          }
           disabled={!canEdit}
           iconClassName="size-5"
           className="font-serif text-display font-light"
@@ -482,6 +506,7 @@ function PhaseEditor({
             <PhaseSetupBody
               processInstanceId={processInstanceId}
               kind={kind}
+              noun={noun}
               budgetSource={{
                 processInstanceId,
                 phases: [...earlierPhases, phase],
@@ -512,6 +537,7 @@ function PhaseEditor({
             ) : (
               <PhasePeopleCard
                 kind={kind}
+                noun={noun}
                 isDraft={isDraft}
                 phase={phase}
                 inviteOnly={inviteOnly}
@@ -527,10 +553,12 @@ function PhaseEditor({
               saved={{ startDate: phase.startDate, endDate: phase.endDate }}
               earlierPhases={earlierPhases}
               disabled={!canEdit}
+              isEndDateMissing={isEndDateRequested}
               onChange={draft.setWindow}
             />
             {kind === 'Review' ? (
               <ReviewAllocationCard
+                noun={noun}
                 processInstanceId={processInstanceId}
                 phaseId={phase.phaseId}
                 isCurrentPhase={isCurrentPhase}
@@ -542,6 +570,7 @@ function PhaseEditor({
               />
             ) : null}
             <PhaseOptionsCard
+              noun={noun}
               rules={draft.values.rules}
               savedRules={draft.savedRules}
               reviewsConfig={reviewsConfig}
@@ -718,7 +747,7 @@ function PhaseColumns({ children }: { children: ReactNode }) {
 
 function PhaseSettingsColumn({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-4 md:w-73 md:shrink-0">
+    <div className="flex min-w-0 flex-col gap-4 md:w-80 md:shrink-0">
       {children}
     </div>
   );

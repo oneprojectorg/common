@@ -3,6 +3,7 @@
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { trpc } from '@op/api/client';
 import type { PhaseRules } from '@op/api/encoders';
+import type { ProcessNoun } from '@op/common/client';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,6 +39,8 @@ import {
 type ReviewProgress = 'none' | 'started' | 'unknown';
 
 type ReviewAllocationProps = {
+  /** What the phase calls the thing being reviewed. */
+  noun: ProcessNoun;
   rules: PhaseRules;
   savedRules: PhaseRules;
   /** The process-wide review settings older decisions keep; a policy the phase leaves unset falls back to them. */
@@ -105,6 +108,7 @@ function CurrentPhaseReviewAllocationSuspense({
 }
 
 function ReviewAllocation({
+  noun,
   rules,
   savedRules,
   reviewsConfig,
@@ -157,7 +161,7 @@ function ReviewAllocation({
           </DialogHeader>
           <div className="flex flex-col gap-3 px-6 py-4">
             <p id={questionId} className="text-muted-foreground">
-              {t('reviewAllocationQuestion')}
+              {t('reviewAllocationQuestion', { noun })}
             </p>
             <RadioGroup
               value={choice}

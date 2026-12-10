@@ -444,6 +444,7 @@ const profile = ({
   access = { admin: true, read: true },
   subhead,
   developPlaceholder,
+  templateId,
 }: {
   access?: Partial<DecisionAccess>;
   name?: string;
@@ -451,6 +452,7 @@ const profile = ({
   profileId?: string | null;
   subhead?: string;
   developPlaceholder?: { beforePhaseId: string };
+  templateId?: string;
   status?: string;
   description?: string | null;
   phases?: object[];
@@ -476,6 +478,7 @@ const profile = ({
     instanceData: {
       phases,
       developPlaceholder,
+      templateId,
       config: { isPrivate, ...targets },
       proposalTemplate,
       overview:
@@ -834,14 +837,12 @@ describe('ProcessAdminOverview', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Review input' }),
-    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Review' }));
 
     expect(createPhase.mutate).toHaveBeenCalledWith(
       {
         instanceId: 'instance-1',
-        name: 'Review input',
+        name: 'Review',
         sortOrder: 2,
         data: {
           rules: {
@@ -852,7 +853,7 @@ describe('ProcessAdminOverview', () => {
           },
         },
       },
-      {},
+      { onSuccess: expect.any(Function) },
     );
 
     await act(() => createPhase.succeed({ id: 'row-new' }));
@@ -860,6 +861,48 @@ describe('ProcessAdminOverview', () => {
     expect(utils.invalidate).toHaveBeenCalledWith({ slug: SLUG }, undefined, {
       cancelRefetch: false,
     });
+  });
+
+  it('names a new phase after its menu item and washes its card once', async () => {
+    seed({ status: ProcessStatus.DRAFT, phases: [phase, ballotPhase] });
+    const { rerender } = renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Review' }));
+    expect(createPhase.mutate.mock.calls[0]?.[0]).toMatchObject({
+      name: 'Review',
+    });
+
+    await act(() => createPhase.succeed({ id: 'row-new' }));
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [
+        phase,
+        ballotPhase,
+        {
+          ...votePhase,
+          id: 'row-new',
+          slug: 'b7c8d9e0',
+          phaseId: 'review',
+          name: 'Review',
+          rules: { reviews: { submit: true } },
+        },
+      ],
+    });
+    rerender(overview());
+
+    const wash = await waitFor(() => {
+      const element = document.querySelector('.animate-highlight-fade');
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    expect(wash.textContent).toContain('Review');
+    expect(wash.textContent).not.toContain('Submit');
+
+    fireEvent.animationEnd(wash);
+    expect(document.querySelector('.animate-highlight-fade')).toBeNull();
+    expect(wash.isConnected).toBe(true);
   });
 
   it('adds the develop placeholder in front of results once the process collects', async () => {
@@ -875,7 +918,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
     await user.click(
-      await screen.findByRole('menuitem', { name: /Develop input/ }),
+      await screen.findByRole('menuitem', { name: /Development/ }),
     );
 
     expect(createPhase.mutate).not.toHaveBeenCalled();
@@ -896,13 +939,16 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
 
     const develop = await screen.findByRole('menuitem', {
-      name: /Develop input/,
+      name: /Development/,
     });
+    expect(screen.queryByRole('menuitem', { name: /Results/ })).toBeNull();
     expect(
-      screen.queryByRole('menuitem', { name: /Share results/ }),
-    ).toBeNull();
+      screen
+        .getByRole('menuitem', { name: 'Submissions' })
+        .getAttribute('aria-disabled'),
+    ).not.toBe('true');
     expect(develop.getAttribute('aria-disabled')).toBe('true');
-    expect(develop.textContent).toContain('Add a Collect input phase first');
+    expect(develop.textContent).toContain('Add a Submissions phase first');
 
     await user.click(develop);
     expect(updateInstance.mutate).not.toHaveBeenCalled();
@@ -915,9 +961,7 @@ describe('ProcessAdminOverview', () => {
 
     screen.getByRole('button', { name: 'Add a phase' }).focus();
     await user.keyboard('{Enter}');
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Collect input' }),
-    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Review' }));
     const trigger = screen.getByRole('button', { name: 'Add a phase' });
     trigger.focus();
 
@@ -937,9 +981,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit phases' }));
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Collect input' }),
-    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Review' }));
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await user.click(screen.getByRole('button', { name: 'Edit phases' }));
 
@@ -967,11 +1009,11 @@ describe('ProcessAdminOverview', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Vote' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Voting' }));
 
     expect(createPhase.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ sortOrder: 1 }),
-      {},
+      { onSuccess: expect.any(Function) },
     );
   });
 
@@ -1011,9 +1053,7 @@ describe('ProcessAdminOverview', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Collect input' }),
-    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Review' }));
     await act(() => createPhase.fail());
 
     expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
@@ -1401,6 +1441,22 @@ describe('ProcessAdminOverview', () => {
     expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
   });
 
+  it.each([
+    ['composed:pb', 'Expected number of proposals'],
+    ['composed:grant', 'Expected number of applications'],
+  ])(
+    'names the expected count in a %s process after what it collects',
+    async (templateId, name) => {
+      const user = userEvent.setup();
+      seed({ status: ProcessStatus.DRAFT, phases: [phase], templateId });
+      renderOverview();
+
+      const dialog = await openLaunchDialog(user);
+
+      expect(within(dialog).getByRole('textbox', { name })).toBeTruthy();
+    },
+  );
+
   it('launches with the targets entered in the dialog', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
@@ -1415,7 +1471,7 @@ describe('ProcessAdminOverview', () => {
     );
     await user.type(
       within(dialog).getByRole('textbox', {
-        name: 'Expected number of proposals',
+        name: 'Expected number of submissions',
       }),
       '40',
     );
@@ -1449,7 +1505,7 @@ describe('ProcessAdminOverview', () => {
     expect(participants.value).toBe('250');
     expect(
       within(dialog).getByRole<HTMLInputElement>('textbox', {
-        name: 'Expected number of proposals',
+        name: 'Expected number of submissions',
       }).value,
     ).toBe('40');
 
@@ -1469,7 +1525,7 @@ describe('ProcessAdminOverview', () => {
 
   it.each([
     ['Expected number of participants', '-3', 'Must be at least 0'],
-    ['Expected number of proposals', '1.5', 'Must be a whole number'],
+    ['Expected number of submissions', '1.5', 'Must be a whole number'],
   ])(
     'blocks the launch while %s holds %s and explains why once the field is left',
     async (name, typed, message) => {
@@ -1506,7 +1562,7 @@ describe('ProcessAdminOverview', () => {
     const dialog = await openLaunchDialog(user);
     await user.type(
       within(dialog).getByRole('textbox', {
-        name: 'Expected number of proposals',
+        name: 'Expected number of submissions',
       }),
       '0',
     );
@@ -3065,13 +3121,30 @@ describe('ProcessAdminOverview for a participant', () => {
       phases: [collectPhase, resultsPhase],
       currentStateId: 'submit',
       developPlaceholder: { beforePhaseId: 'results' },
+      templateId: 'composed:pb',
     });
     renderOverview(true);
 
-    expect(screen.getByText('Build proposals')).toBeTruthy();
+    expect(screen.getByText('Proposal development')).toBeTruthy();
     expect(screen.getByText('Dates to come')).toBeTruthy();
     expect(screen.queryByText('Coming soon')).toBeNull();
     expect(screen.queryByRole('button', { name: /Learn more/ })).toBeNull();
+  });
+
+  it.each([
+    ['composed:grant', 'Application development'],
+    ['composed:other', 'Submission development'],
+  ])('names the develop placeholder of a %s process %s', (templateId, name) => {
+    seed({
+      access: { admin: false, read: true },
+      phases: [collectPhase, resultsPhase],
+      currentStateId: 'submit',
+      developPlaceholder: { beforePhaseId: 'results' },
+      templateId,
+    });
+    renderOverview(true);
+
+    expect(screen.getByText(name)).toBeTruthy();
   });
 
   it('hides a skipped develop placeholder', () => {
@@ -3084,7 +3157,7 @@ describe('ProcessAdminOverview for a participant', () => {
     renderOverview(true);
 
     expect(screen.getByText('Results')).toBeTruthy();
-    expect(screen.queryByText('Build proposals')).toBeNull();
+    expect(screen.queryByText('Development')).toBeNull();
     expect(screen.queryByText('Skipped')).toBeNull();
   });
 });

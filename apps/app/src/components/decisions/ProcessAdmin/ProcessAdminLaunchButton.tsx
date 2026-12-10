@@ -2,7 +2,11 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
-import { type ProposalTemplateSchema, isPhaseReady } from '@op/common/client';
+import {
+  type ProposalTemplateSchema,
+  getInstanceProcessNoun,
+  isPhaseReady,
+} from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
 import { Suspense, useId, useState } from 'react';
@@ -56,6 +60,11 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
       <ProcessAdminLaunchDialog
         slug={slug}
         instanceId={instance.id}
+        noun={getInstanceProcessNoun({
+          templateId: instance.instanceData.templateId,
+          phases: instance.phases,
+          developPlaceholder: instance.instanceData.developPlaceholder,
+        })}
         isPrivate={Boolean(instance.instanceData.config?.isPrivate)}
         expectedParticipants={
           instance.instanceData.config?.expectedParticipants ?? null

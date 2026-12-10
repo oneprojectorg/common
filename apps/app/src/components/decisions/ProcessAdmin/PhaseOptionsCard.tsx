@@ -6,6 +6,7 @@ import {
   collectsProposals,
   hasOpenReviews,
   isReviewPhase,
+  type ProcessNoun,
   resolveReviewSettings,
 } from '@op/common/client';
 import {
@@ -38,6 +39,7 @@ type PhaseOption =
   | 'revisionRequests';
 
 export function PhaseOptionsCard({
+  noun,
   rules,
   savedRules,
   reviewsConfig,
@@ -46,6 +48,7 @@ export function PhaseOptionsCard({
   isInviteOnly,
   onInviteOnlyChange,
 }: {
+  noun: ProcessNoun;
   rules: PhaseRules;
   savedRules: PhaseRules;
   /** The process-wide review settings older decisions keep; a review rule the phase leaves unset falls back to them. */
@@ -82,11 +85,7 @@ export function PhaseOptionsCard({
         <ToggleRow
           key={option}
           label={t(`phaseOption.${option}`)}
-          description={
-            option === 'privateSubmissions'
-              ? tBuilder('hideProposalsHint')
-              : t(`phaseOption.${option}Description`)
-          }
+          description={t(`phaseOption.${option}Description`, { noun })}
           className="items-start py-0"
         >
           <Switch
