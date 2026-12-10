@@ -49,6 +49,7 @@ import {
 import { type RubricTemplateSchema, isRubricValid } from '../rubricTemplate';
 import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
+import { PhaseDatesMissingDialog } from './PhaseDatesMissingDialog';
 import { PhaseDeleteSection } from './PhaseDeleteSection';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhasePeopleCard } from './PhasePeopleCard';
@@ -304,6 +305,10 @@ function PhaseEditor({
   const posthog = usePostHog();
   const router = useRouter();
   const [isLeavingAfterSave, startLeavingAfterSave] = useTransition();
+  const [isAskingForDates, setIsAskingForDates] = useState(false);
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  const leaveAfterSave = () =>
+    startLeavingAfterSave(() => router.push(getOverviewHref(slug)));
   const isOpenRef = useRef(false);
   useEffect(() => {
     isOpenRef.current = true;
@@ -319,6 +324,8 @@ function PhaseEditor({
     const isOpenReviewsChange =
       openReviews !== hasOpenReviews({ rules: draft.savedRules });
     const savedFrom = window.location.pathname;
+    const isMissingDates =
+      !draft.values.window.startDate || !draft.values.window.endDate;
     draft.save({
       onSaved: () => {
         if (isOpenReviewsChange) {
@@ -335,7 +342,11 @@ function PhaseEditor({
         }
         // Browser Back changes the URL before the editor unmounts.
         if (isOpenRef.current && window.location.pathname === savedFrom) {
-          startLeavingAfterSave(() => router.push(getOverviewHref(slug)));
+          if (isMissingDates) {
+            setIsAskingForDates(true);
+          } else {
+            leaveAfterSave();
+          }
         }
       },
     });
@@ -440,6 +451,19 @@ function PhaseEditor({
             onOpenChange={setIsConfirmingForm}
             onConfirm={save}
             returnFocusRef={updateButtonRef}
+          />
+          <PhaseDatesMissingDialog
+            open={isAskingForDates}
+            kind={kind}
+            noun={noun}
+            onFinishLater={() => {
+              setIsAskingForDates(false);
+              leaveAfterSave();
+            }}
+            onAddDates={() => {
+              setIsAskingForDates(false);
+              setIsDatePickerOpen(true);
+            }}
           />
         </div>
       }
@@ -552,6 +576,8 @@ function PhaseEditor({
               earlierPhases={earlierPhases}
               disabled={!canEdit}
               isEndDateMissing={isEndDateRequested}
+              isPickerOpen={isDatePickerOpen}
+              onPickerOpenChange={setIsDatePickerOpen}
               onChange={draft.setWindow}
             />
             {kind === 'Review' ? (
