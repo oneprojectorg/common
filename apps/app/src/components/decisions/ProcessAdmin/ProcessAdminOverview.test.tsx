@@ -1557,6 +1557,23 @@ describe('ProcessAdminOverview', () => {
     expect(replace).toHaveBeenCalledTimes(1);
   });
 
+  it('does not navigate later when the page goes away while the dialog is leaving', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    const { unmount } = renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    await user.click(
+      screen.getByRole('button', { name: 'Go to your live process' }),
+    );
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it('goes to the live process when the dialog is dismissed', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });

@@ -25,7 +25,7 @@ import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
 import { cn } from '@op/sense/lib/utils';
 import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { usePostHog } from 'posthog-js/react';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
@@ -76,6 +76,15 @@ export function ProcessAdminLaunchDialog({
   const [isFormLeaving, setIsFormLeaving] = useState(false);
   // Set once and never cleared: the dialog stays locked until the live page replaces this one.
   const [isLeaving, setIsLeaving] = useState(false);
+  const formOutTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(formOutTimer.current);
+      clearTimeout(leaveTimer.current);
+    },
+    [],
+  );
   const saveInstance = useSaveInstance(slug, {
     onSaved: (saved) => {
       if (!saved.didPublish) {
@@ -93,7 +102,7 @@ export function ProcessAdminLaunchDialog({
         expectedProposals: config?.expectedProposals ?? null,
       });
       setIsFormLeaving(true);
-      setTimeout(
+      formOutTimer.current = setTimeout(
         () => setIsFormLeaving(false),
         prefersReducedMotion() ? 0 : FORM_OUT_MS,
       );
@@ -105,7 +114,7 @@ export function ProcessAdminLaunchDialog({
 
   const goLive = (target: string) => {
     setIsLeaving(true);
-    setTimeout(
+    leaveTimer.current = setTimeout(
       () => router.replace(`/decisions/${target}`),
       prefersReducedMotion() ? 0 : DIALOG_OUT_MS,
     );
