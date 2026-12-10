@@ -83,7 +83,6 @@ export function ProcessAdminLaunchDialog({
       router.prefetch(`/decisions/${saved.slug}`);
     },
   });
-  const isBusy = saveInstance.isPending || isLeaving;
 
   const goLive = (target: string) => {
     setIsLeaving(true);
@@ -94,7 +93,7 @@ export function ProcessAdminLaunchDialog({
     <Dialog
       open={isOpen || live !== null}
       onOpenChange={(open) => {
-        if (isBusy) {
+        if (saveInstance.isPending || isLeaving) {
           return;
         }
         if (live !== null) {
@@ -105,7 +104,7 @@ export function ProcessAdminLaunchDialog({
       }}
     >
       <DialogContent
-        showCloseButton={!isBusy && live === null}
+        showCloseButton={!saveInstance.isPending && live === null}
         className="sm:max-w-136"
       >
         {live === null ? (
@@ -115,7 +114,7 @@ export function ProcessAdminLaunchDialog({
               expectedParticipants,
               expectedProposals,
             }}
-            isPending={isBusy}
+            isPending={saveInstance.isPending}
             onLaunch={(choices) =>
               saveInstance.mutate({
                 instanceId,

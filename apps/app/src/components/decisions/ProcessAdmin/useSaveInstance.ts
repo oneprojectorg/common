@@ -43,7 +43,7 @@ export function useSaveInstance(
     },
     onSuccess: async (saved) => {
       onSaved?.(saved);
-      // Publishing retires this slug and the caller leaves the page: writing or refetching it would flash the page in between.
+      // Publishing retires this slug, and the draft page stays up behind the launch dialog: writing the published process here would swap that page to the live layout and refresh it into a not-found page.
       if (saved.didPublish) {
         return;
       }
