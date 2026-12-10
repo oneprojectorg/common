@@ -46,12 +46,16 @@ const renderConfig = (
 afterEach(cleanup);
 
 describe('FieldConfigText', () => {
-  it('says at once that a limit is not a whole number of at least 1 in the process builder', () => {
+  it('says at once that a limit must be at least 1 in the process builder, as on dev', () => {
     renderConfig();
 
-    expect(screen.getByRole('alert').textContent).toBe(
-      'Enter a whole number of at least 1.',
-    );
+    expect(screen.getByRole('alert').textContent).toBe('Must be at least 1');
+  });
+
+  it('says nothing of a decimal limit in the process builder, as on dev', () => {
+    renderConfig(undefined, goal(2.5));
+
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('says nothing of a whole-number limit in the process builder', () => {

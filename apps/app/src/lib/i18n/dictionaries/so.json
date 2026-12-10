@@ -1065,6 +1065,7 @@
       "mapPositionHint": "Booska caadiga ah ee khariidadda. Ka qaybgalayaashu way raadin karaan ama calaamadin karaan meel kasta.",
       "defaultMapPositionLabel": "Booska khariidadda ee caadiga ah",
       "characterLimitLabel": "Xadka xarafka",
+      "mustBeAtLeastError": "Waa inuu ugu yaraan {min} yahay",
       "characterLimitInvalidError": "Geli tiro dhan oo ugu yaraan 1 ah.",
       "budgetMaximumInvalidError": "Geli xad sare oo ugu yaraan ah 1, ama banaan u daa.",
       "proposalSummaryLabel": "Kooban soo jeedinta",

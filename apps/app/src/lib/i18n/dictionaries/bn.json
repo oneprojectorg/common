@@ -1065,6 +1065,7 @@
       "mapPositionHint": "মানচিত্রের ডিফল্ট অবস্থান। অংশগ্রহণকারীরা যেকোনো জায়গা খুঁজতে বা পিন করতে পারেন।",
       "defaultMapPositionLabel": "ডিফল্ট মানচিত্র অবস্থান",
       "characterLimitLabel": "ক্যারেক্টার সীমা",
+      "mustBeAtLeastError": "কমপক্ষে {min} হতে হবে",
       "characterLimitInvalidError": "অন্তত ১-এর একটি পূর্ণসংখ্যা লিখুন।",
       "budgetMaximumInvalidError": "সর্বোচ্চ পরিমাণ কমপক্ষে ১ লিখুন, অথবা ফাঁকা রাখুন।",
       "proposalSummaryLabel": "প্রস্তাবের সারাংশ",

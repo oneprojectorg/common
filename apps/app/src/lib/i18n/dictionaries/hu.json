@@ -1065,6 +1065,7 @@
       "mapPositionHint": "A térkép alapértelmezett pozíciója. A résztvevők bárhol kereshetnek vagy jelölhetnek.",
       "defaultMapPositionLabel": "Alapértelmezett térképnézet",
       "characterLimitLabel": "Karakterkorlát",
+      "mustBeAtLeastError": "Legalább {min} kell legyen",
       "characterLimitInvalidError": "Adj meg egy legalább 1 értékű egész számot.",
       "budgetMaximumInvalidError": "Adj meg legalább 1 értékű maximumot, vagy hagyd üresen.",
       "proposalSummaryLabel": "A javaslat összefoglalója",

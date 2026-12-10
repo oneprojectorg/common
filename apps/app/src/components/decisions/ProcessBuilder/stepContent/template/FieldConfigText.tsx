@@ -1,5 +1,6 @@
 'use client';
 
+import { formatNumber } from '@/utils/formatting';
 import { NumberField } from '@op/sense/NumberField';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
@@ -9,12 +10,11 @@ import {
   getErrorAria,
   pickErrors,
 } from '../../../ProcessAdmin/AdminFieldErrors';
-import {
-  DEFAULT_TEXT_FIELD_MAX_LENGTH,
-  isValidCharacterLimit,
-} from '../../../proposalTemplate';
+import { DEFAULT_TEXT_FIELD_MAX_LENGTH } from '../../../proposalTemplate';
 import type { FieldConfigProps } from './fieldRegistry';
 
+// The character limit must be at least this many characters.
+const MIN_CHAR_LIMIT = 1;
 const LIMIT_ERROR: TranslationKey =
   'decisions.processBuilder.characterLimitInvalidError';
 
@@ -57,8 +57,10 @@ export function FieldConfigText({
           }
         }}
         errorMessage={
-          !saveTimeErrors && !isValidCharacterLimit(value)
-            ? t(LIMIT_ERROR)
+          !saveTimeErrors && value < MIN_CHAR_LIMIT
+            ? t('decisions.processBuilder.mustBeAtLeastError', {
+                min: formatNumber(MIN_CHAR_LIMIT),
+              })
             : undefined
         }
         {...getErrorAria(`${id}-shown-error`, shownErrors)}

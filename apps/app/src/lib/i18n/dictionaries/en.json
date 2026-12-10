@@ -1065,6 +1065,7 @@
       "mapPositionHint": "The map's default position. Participants can search or pin anywhere.",
       "defaultMapPositionLabel": "Default map position",
       "characterLimitLabel": "Character limit",
+      "mustBeAtLeastError": "Must be at least {min}",
       "characterLimitInvalidError": "Enter a whole number of at least 1.",
       "budgetMaximumInvalidError": "Enter a maximum of at least 1, or leave it blank.",
       "proposalSummaryLabel": "Proposal summary",

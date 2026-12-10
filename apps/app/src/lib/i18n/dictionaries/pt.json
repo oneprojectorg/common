@@ -1065,6 +1065,7 @@
       "mapPositionHint": "A posição padrão do mapa. Os participantes podem pesquisar ou marcar qualquer lugar.",
       "defaultMapPositionLabel": "Posição padrão do mapa",
       "characterLimitLabel": "Limite de caracteres",
+      "mustBeAtLeastError": "Deve ser pelo menos {min}",
       "characterLimitInvalidError": "Insira um número inteiro de pelo menos 1.",
       "budgetMaximumInvalidError": "Insira um máximo de pelo menos 1, ou deixe em branco.",
       "proposalSummaryLabel": "Resumo da proposta",
