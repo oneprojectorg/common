@@ -93,8 +93,6 @@ interface SubjectMeta {
   noun: WizardCopyKey;
   submitsHeading: WizardCopyKey;
   submitOptions: Choice<SubmitKey>[];
-  /** How the vote phase is pitched. */
-  voteName: WizardCopyKey;
 }
 
 export const SUBJECT_META: Record<Subject, SubjectMeta> = {
@@ -115,7 +113,6 @@ export const SUBJECT_META: Record<Subject, SubjectMeta> = {
         description: 'submitsRoughFundingDescription',
       },
     ],
-    voteName: 'putVote',
   },
   ideas: {
     label: 'subjectIdeasLabel',
@@ -134,7 +131,6 @@ export const SUBJECT_META: Record<Subject, SubjectMeta> = {
         description: 'submitsProposalsDescription',
       },
     ],
-    voteName: 'putVote',
   },
   people: {
     label: 'subjectPeopleLabel',
@@ -153,7 +149,6 @@ export const SUBJECT_META: Record<Subject, SubjectMeta> = {
         description: 'submitsCandidatesDescription',
       },
     ],
-    voteName: 'holdVote',
   },
   else: {
     label: 'subjectElseLabel',
@@ -172,7 +167,6 @@ export const SUBJECT_META: Record<Subject, SubjectMeta> = {
         description: 'submitsRoughElseDescription',
       },
     ],
-    voteName: 'putVote',
   },
 };
 
