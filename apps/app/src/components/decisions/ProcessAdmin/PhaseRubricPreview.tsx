@@ -1,5 +1,6 @@
 'use client';
 
+import type { ProcessNoun } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import {
   Dialog,
@@ -23,10 +24,12 @@ import {
 
 /** Opens the review form as a reviewer will see it, to try before it goes out. */
 export function PhaseRubricPreview({
+  noun,
   rubric,
   anonymousFeedback,
   isLocked,
 }: {
+  noun: ProcessNoun;
   rubric: RubricTemplateSchema;
   /** Whether reviewers can add feedback for the author. */
   anonymousFeedback: boolean;
@@ -50,7 +53,7 @@ export function PhaseRubricPreview({
             {t('decisions.processAdmin.rubricPreviewTitle')}
           </DialogTitle>
           <DialogDescription>
-            {t('decisions.processAdmin.rubricPreviewDescription')}
+            {t('decisions.processAdmin.rubricPreviewDescription', { noun })}
           </DialogDescription>
         </DialogHeader>
         <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-4">

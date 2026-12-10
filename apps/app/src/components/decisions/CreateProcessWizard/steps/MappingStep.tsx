@@ -1,5 +1,6 @@
 'use client';
 
+import { type ProcessNoun, getProcessNoun } from '@op/common/client';
 import {
   Accordion,
   AccordionContent,
@@ -29,6 +30,12 @@ export function MappingStep({
   const t = useTranslations('decisions.createWizard');
   const [open, setOpen] = useState<number | null>(0);
   const recap = answers.type === 'other' ? describeOther(answers, t) : null;
+  // What a Development phase produces: proposals, applications or submissions.
+  const developedNoun = getProcessNoun({
+    type: answers.type,
+    hasDevelopment: true,
+    stage: 'developed',
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -70,6 +77,7 @@ export function MappingStep({
               key={`${phase.name}-${index}`}
               phase={phase}
               step={index}
+              developedNoun={developedNoun}
             />
           ))}
         </Accordion>
@@ -78,7 +86,15 @@ export function MappingStep({
   );
 }
 
-function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
+function PhaseRow({
+  phase,
+  step,
+  developedNoun,
+}: {
+  phase: WizardPhase;
+  step: number;
+  developedNoun: ProcessNoun;
+}) {
   const t = useTranslations('decisions.createWizard');
   const tDecisions = useTranslations('decisions');
   const kind = t(`${phase.kind}Phase`);
@@ -145,7 +161,9 @@ function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
                       className="mt-0.5 size-4.5 shrink-0 text-muted-foreground"
                       aria-hidden
                     />
-                    <span className="text-base">{t(capability)}</span>
+                    <span className="text-base">
+                      {t(capability, { noun: developedNoun })}
+                    </span>
                   </li>
                 );
               })}

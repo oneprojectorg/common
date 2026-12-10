@@ -2,6 +2,7 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
+import type { ProcessNoun } from '@op/common/client';
 import { useInfiniteScroll, useRelativeTime } from '@op/hooks';
 import {
   Alert,
@@ -75,6 +76,7 @@ interface InviteeListProps {
 
 export function PhasePeopleCard({
   kind,
+  noun,
   isDraft,
   phase,
   isInviteOnly,
@@ -83,6 +85,7 @@ export function PhasePeopleCard({
   disabled,
 }: {
   kind: AdminPhaseKind;
+  noun: ProcessNoun;
   isDraft: boolean;
   phase: DecisionPhase;
   /** The unsaved choice, so the list shows before the switch is saved. */
@@ -110,7 +113,9 @@ export function PhasePeopleCard({
     <Card className="shadow-none">
       <CardHeader>
         <CardTitle id={titleId}>{t(`phasePeopleTab${kind}`)}</CardTitle>
-        <CardDescription>{t(`phasePeopleDescription${kind}`)}</CardDescription>
+        <CardDescription>
+          {t(`phasePeopleDescription${kind}`, { noun })}
+        </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div

@@ -61,6 +61,7 @@ const renderCard = (props: Partial<CardProps> = {}) => {
   render(
     <NextIntlClientProvider locale="en" messages={en}>
       <ReviewAllocationCard
+        noun="proposal"
         processInstanceId="instance-1"
         phaseId="review"
         isCurrentPhase={false}

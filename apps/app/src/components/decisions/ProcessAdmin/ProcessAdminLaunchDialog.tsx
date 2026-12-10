@@ -255,6 +255,7 @@ export function ProcessAdminLaunchDialog({
                 className="launch-form flex min-h-0 flex-1 flex-col"
               >
                 <LaunchForm
+                  noun={noun}
                   initialChoices={{
                     isPrivate,
                     expectedParticipants,
@@ -310,12 +311,14 @@ function StepBody({
 
 /** Mounted only while the dialog is open, so each opening starts from the saved choices. */
 function LaunchForm({
+  noun,
   initialChoices,
   isPending,
   launchButtonRef,
   onLaunch,
   onCancel,
 }: {
+  noun: ProcessNoun;
   initialChoices: LaunchChoices;
   isPending: boolean;
   launchButtonRef: RefObject<HTMLButtonElement | null>;
@@ -347,8 +350,8 @@ function LaunchForm({
             }
           />
           <TargetField
-            label={t('expectedProposals')}
-            description={t('expectedProposalsHint')}
+            label={t('expectedProposals', { noun })}
+            description={t('expectedProposalsHint', { noun })}
             value={choices.expectedProposals}
             disabled={isPending}
             onChange={(expectedProposals) =>

@@ -1887,6 +1887,22 @@ describe('ProcessAdminOverview', () => {
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 
+  it.each([
+    ['composed:pb', 'Expected number of proposals'],
+    ['composed:grant', 'Expected number of applications'],
+  ])(
+    'names the expected count in a %s process after what it collects',
+    async (templateId, name) => {
+      const user = userEvent.setup();
+      seed({ status: ProcessStatus.DRAFT, phases: [phase], templateId });
+      renderOverview();
+
+      const dialog = await openLaunchDialog(user);
+
+      expect(within(dialog).getByRole('textbox', { name })).toBeTruthy();
+    },
+  );
+
   it('launches with the targets entered in the dialog', async () => {
     const user = userEvent.setup();
     seed({ ...draftWithDescription, phases: [phase] });
@@ -1901,7 +1917,7 @@ describe('ProcessAdminOverview', () => {
     );
     await user.type(
       within(dialog).getByRole('textbox', {
-        name: 'Expected number of proposals',
+        name: 'Expected number of submissions',
       }),
       '40',
     );
@@ -1935,7 +1951,7 @@ describe('ProcessAdminOverview', () => {
     expect(participants.value).toBe('250');
     expect(
       within(dialog).getByRole<HTMLInputElement>('textbox', {
-        name: 'Expected number of proposals',
+        name: 'Expected number of submissions',
       }).value,
     ).toBe('40');
 
@@ -1955,7 +1971,7 @@ describe('ProcessAdminOverview', () => {
 
   it.each([
     ['Expected number of participants', '-3', 'Must be at least 0'],
-    ['Expected number of proposals', '1.5', 'Must be a whole number'],
+    ['Expected number of submissions', '1.5', 'Must be a whole number'],
   ])(
     'blocks the launch while %s holds %s and explains why once the field is left',
     async (name, typed, message) => {
@@ -1992,7 +2008,7 @@ describe('ProcessAdminOverview', () => {
     const dialog = await openLaunchDialog(user);
     await user.type(
       within(dialog).getByRole('textbox', {
-        name: 'Expected number of proposals',
+        name: 'Expected number of submissions',
       }),
       '0',
     );
