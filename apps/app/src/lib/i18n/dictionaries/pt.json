@@ -113,6 +113,7 @@
     "markAllReadAction": "Marcar tudo como lido",
     "openLabel": "Abrir notificações",
     "panelTitle": "Notificações",
+    "postCommentSummary": "<name>{commenterName}</name> comentou na sua publicação",
     "proposalCommentSummary": "<name>{commenterName}</name> comentou em <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} não lidas"
   },
