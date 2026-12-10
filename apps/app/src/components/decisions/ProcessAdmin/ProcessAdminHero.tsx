@@ -181,9 +181,9 @@ export function ProcessAdminHero({
           ) : status === 'live' ? (
             // Launched but the first phase hasn't begun: say when it opens
             // where the calls to action will appear. Centred like them, but
-            // closer: mt-3 plus the hero's gap-3 puts it 24px under the
+            // closer: mt-6 plus the hero's gap-3 puts it 36px under the
             // steward line.
-            <div className="mt-3 flex justify-center">
+            <div className="mt-6 flex justify-center">
               <ProcessStartBadge
                 startDate={instance.instanceData.phases?.[0]?.startDate}
               />
