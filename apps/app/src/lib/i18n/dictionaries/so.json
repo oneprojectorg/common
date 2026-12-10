@@ -2217,6 +2217,7 @@
       "launchSuccessBaseline": "Hadafka waa la keydiyay: {shown, select, participants {ka-qaybgalayaasha: {participants, number}} proposals {{noun, select, idea {fikradaha} letter {warqadaha ujeeddada} application {codsiyada} submission {gudbinta} other {soo jeedinta}}: {proposals, number}} other {ka-qaybgalayaasha: {participants, number}, {noun, select, idea {fikradaha} letter {warqadaha ujeeddada} application {codsiyada} submission {gudbinta} other {soo jeedinta}}: {proposals, number}}}",
       "launchSuccessGoAction": "U gudub habraacaaga shaqeynaya",
       "launchPending": "Waa la bilaabayaa",
+      "launchLiveToast": "<bdi>{name}</bdi> hadda wuu shaqeynayaa",
       "targetSection": "Hadafyada",
       "expectedParticipants": "Tirada ka-qaybgalayaasha la filayo",
       "expectedParticipantsHint": "Qof kasta oo ka qayb qaata: soo gudbinta, codeynta, faallo bixinta",

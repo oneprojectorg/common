@@ -120,7 +120,15 @@ function ProcessAdminOverviewSuspense({
   const instance = decisionProfile.processInstance;
   const status = getProcessAdminStatus(instance.status);
   const canManage = useCanManageProcess(slug);
-  const isEntering = useLaunchEntrance(slug);
+  const t = useTranslations('decisions.processAdmin');
+  const isEntering = useLaunchEntrance(slug, () =>
+    toast.success(
+      t.rich('launchLiveToast', {
+        name: decisionProfile.name,
+        bdi: (chunks) => <bdi>{chunks}</bdi>,
+      }),
+    ),
+  );
   useRefreshWhenOpenInputsChange(instance);
 
   return (

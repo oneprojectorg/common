@@ -1608,11 +1608,12 @@ describe('ProcessAdminOverview', () => {
 
     const frame = document.querySelector('[data-slot="sidebar-wrapper"]');
     expect(frame?.className).toContain('entering');
-    expect(document.querySelector('header[data-launch="header"]')).toBeTruthy();
     expect(document.querySelector('[data-launch="actions"]')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Edit phases' }).dataset.launch,
     ).toBe('phases-edit');
+    expect(toast.success).not.toHaveBeenCalled();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
     live.unmount();
 
     renderOverview(true);

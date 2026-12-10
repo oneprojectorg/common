@@ -2217,6 +2217,7 @@
       "launchSuccessBaseline": "Objetivo guardado: {shown, select, participants {participantes: {participants, number}} proposals {{noun, select, idea {ideas} letter {cartas de intención} application {solicitudes} submission {envíos} other {propuestas}}: {proposals, number}} other {participantes: {participants, number}, {noun, select, idea {ideas} letter {cartas de intención} application {solicitudes} submission {envíos} other {propuestas}}: {proposals, number}}}",
       "launchSuccessGoAction": "Ir a tu proceso activo",
       "launchPending": "Lanzando",
+      "launchLiveToast": "<bdi>{name}</bdi> ya está en marcha",
       "targetSection": "Objetivos",
       "expectedParticipants": "Número previsto de participantes",
       "expectedParticipantsHint": "Cualquier persona que participe: enviando, votando o comentando",

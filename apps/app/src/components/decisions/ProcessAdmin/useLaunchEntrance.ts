@@ -1,10 +1,10 @@
 'use client';
 
 import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Long enough for the last element of the entrance to finish. */
-const ENTRANCE_MS = 1540;
+const ENTRANCE_MS = 760;
 /** How long the live page has to show up after Go. */
 const MARK_MS = 10_000;
 
@@ -22,11 +22,19 @@ export function markLaunched(slug: string) {
   }, MARK_MS);
 }
 
-/** Whether the process page is playing its draft-to-live entrance. */
-export function useLaunchEntrance(slug: string) {
-  const [isEntering, setIsEntering] = useState(
-    () => launchedSlug === slug && !prefersReducedMotion(),
+/**
+ * Whether the process page is playing its draft-to-live entrance. `onLive` runs once when it
+ * ends, or at once when motion is reduced.
+ */
+export function useLaunchEntrance(slug: string, onLive: () => void) {
+  const [entrance] = useState(() =>
+    launchedSlug === slug ? { isAnimated: !prefersReducedMotion() } : null,
   );
+  const [isEntering, setIsEntering] = useState(entrance?.isAnimated === true);
+  const onLiveRef = useRef(onLive);
+  useEffect(() => {
+    onLiveRef.current = onLive;
+  });
 
   useEffect(() => {
     if (launchedSlug === slug) {
@@ -36,12 +44,18 @@ export function useLaunchEntrance(slug: string) {
 
   // Ended rather than left on, so a control that remounts later does not replay its entrance.
   useEffect(() => {
-    if (!isEntering) {
+    if (!entrance) {
       return;
     }
-    const timer = setTimeout(() => setIsEntering(false), ENTRANCE_MS);
+    const timer = setTimeout(
+      () => {
+        setIsEntering(false);
+        onLiveRef.current();
+      },
+      entrance.isAnimated ? ENTRANCE_MS : 0,
+    );
     return () => clearTimeout(timer);
-  }, [isEntering]);
+  }, [entrance]);
 
   return isEntering;
 }

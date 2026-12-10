@@ -2217,6 +2217,7 @@
       "launchSuccessBaseline": "Cél mentve: {shown, select, participants {résztvevők: {participants, number}} proposals {{noun, select, idea {ötletek} letter {szándéknyilatkozatok} application {pályázatok} submission {beküldések} other {javaslatok}}: {proposals, number}} other {résztvevők: {participants, number}, {noun, select, idea {ötletek} letter {szándéknyilatkozatok} application {pályázatok} submission {beküldések} other {javaslatok}}: {proposals, number}}}",
       "launchSuccessGoAction": "Ugrás az élő folyamathoz",
       "launchPending": "Indítás folyamatban",
+      "launchLiveToast": "<bdi>{name}</bdi> elindult",
       "targetSection": "Célok",
       "expectedParticipants": "Résztvevők várható száma",
       "expectedParticipantsHint": "Mindenki, aki részt vesz: beküld, szavaz vagy hozzászól",
