@@ -1986,7 +1986,9 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(saveButton());
 
     expect(query.saves).toEqual([]);
-    expect(toast.error).toHaveBeenCalledWith('1 field needs attention');
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
     expect(document.activeElement).toBe(
       screen.getByRole('textbox', { name: 'Field name' }),
     );
@@ -3376,7 +3378,9 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(saveButton());
 
     expect(query.saves).toEqual([]);
-    expect(toast.error).toHaveBeenCalledWith('2 fields need attention');
+    expect(toast.error).toHaveBeenCalledWith('2 fields need attention', {
+      id: 'phase-save-blocked',
+    });
     const names = screen.getAllByRole('textbox', { name: /Field name/ });
     expect(document.activeElement).toBe(names[0]);
     expect(screen.getAllByText('Field label is required')).toHaveLength(2);
@@ -3385,6 +3389,9 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(saveButton());
     expect(document.activeElement).toBe(names[0]);
     expect(toast.error).toHaveBeenCalledTimes(2);
+    expect(toast.error).toHaveBeenLastCalledWith('2 fields need attention', {
+      id: 'phase-save-blocked',
+    });
 
     names.forEach((name, index) =>
       fireEvent.change(name, { target: { value: `Field ${index}` } }),
@@ -5415,7 +5422,9 @@ describe('ProcessAdminPhasePage rubric', () => {
 
     const empty = screen.getByRole('textbox', { name: 'Option 2' });
     expect(query.saves).toEqual([]);
-    expect(toast.error).toHaveBeenCalledWith('1 field needs attention');
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
     expect(document.activeElement).toBe(empty);
     expect(empty.getAttribute('aria-invalid')).toBe('true');
     expect(describedText(empty)).toBe('Options cannot be empty');
@@ -5473,7 +5482,9 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(screen.queryByText('Criterion label is required')).toBeNull();
     fireEvent.click(saveButton());
 
-    expect(toast.error).toHaveBeenCalledWith('1 field needs attention');
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
     expect(screen.getByText('Criterion label is required')).toBeTruthy();
   });
 
@@ -5739,7 +5750,9 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(fieldName().getAttribute('placeholder')).toBeNull();
     fireEvent.click(saveButton());
     expect(query.saves).toEqual([]);
-    expect(toast.error).toHaveBeenCalledWith('1 field needs attention');
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
 
     fireEvent.change(fieldName(), { target: { value: 'Fund it?' } });
     fireEvent.click(saveButton());

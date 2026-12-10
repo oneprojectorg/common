@@ -61,7 +61,6 @@ export function PhaseSetupBody({
   budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
-  /** Counts the saves blocked by errors in the phase's form; each reveals them. */
   saveAttempt: number;
   onRulesChange: (patch: PhaseRules) => void;
   onFormChange: (form: ProposalTemplateSchema) => void;

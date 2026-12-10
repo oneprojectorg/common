@@ -79,7 +79,6 @@ export function PhaseFormEditor({
   budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
-  /** Counts the saves blocked by errors: each reveals the errors of every field the form has then. */
   saveAttempt: number;
   onFormChange: (form: ProposalTemplateSchema) => void;
 }) {

@@ -79,6 +79,8 @@ import { hasVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
 
 type BlockedSave = { reason: 'fields'; count: number };
 
+const BLOCKED_SAVE_TOAST_ID = 'phase-save-blocked';
+
 export function ProcessAdminPhasePage({
   slug,
   phaseSlug,
@@ -324,7 +326,9 @@ function PhaseEditor({
     }
     // Focus first, so the toast's polite announcement follows the focused control instead of being cut off by it.
     focusFirstFieldError(setupRef.current);
-    toast.error(t('phaseFieldsNeedAttention', { count: blockedSave.count }));
+    toast.error(t('phaseFieldsNeedAttention', { count: blockedSave.count }), {
+      id: BLOCKED_SAVE_TOAST_ID,
+    });
     setBlockedSave(null);
   }, [blockedSave, t]);
   const posthog = usePostHog();
