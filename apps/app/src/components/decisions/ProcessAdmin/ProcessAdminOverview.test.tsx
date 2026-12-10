@@ -902,6 +902,8 @@ describe('ProcessAdminOverview', () => {
 
     fireEvent.animationEnd(wash);
     expect(document.querySelector('.animate-highlight-fade')).toBeNull();
+    // The card stays mounted, so focus inside it survives the end of the wash.
+    expect(wash.isConnected).toBe(true);
   });
 
   it('adds the develop placeholder in front of results once the process collects', async () => {
@@ -941,6 +943,11 @@ describe('ProcessAdminOverview', () => {
       name: /Development/,
     });
     expect(screen.queryByRole('menuitem', { name: /Results/ })).toBeNull();
+    expect(
+      screen
+        .getByRole('menuitem', { name: 'Submissions' })
+        .getAttribute('aria-disabled'),
+    ).not.toBe('true');
     expect(develop.getAttribute('aria-disabled')).toBe('true');
     expect(develop.textContent).toContain('Add a Submissions phase first');
 

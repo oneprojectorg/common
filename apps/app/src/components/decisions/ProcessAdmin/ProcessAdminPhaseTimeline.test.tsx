@@ -279,6 +279,26 @@ describe('ProcessAdminPhaseTimeline', () => {
     expect(onHighlightEnd).toHaveBeenCalledTimes(1);
   });
 
+  it('ends the wash at once when the admin prefers reduced motion', () => {
+    const matchMedia = window.matchMedia;
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: query === '(prefers-reduced-motion: reduce)',
+    }));
+    const onHighlightEnd = vi.fn();
+    try {
+      renderTimeline({
+        isEditing: true,
+        highlightedId: 'row-vote',
+        onHighlightEnd,
+      });
+
+      expect(onHighlightEnd).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('asks for setup on a collecting phase whose form has a field the editor flags', () => {
     renderTimeline({
       formsByPhaseId: {

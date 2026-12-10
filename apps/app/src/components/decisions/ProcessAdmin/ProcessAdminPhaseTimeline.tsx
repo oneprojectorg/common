@@ -7,9 +7,10 @@ import {
   type PhaseCardState,
   ReadOnlyPhaseCard,
 } from '@op/sense/PhaseCard';
+import { cn } from '@op/sense/lib/utils';
 import { useLocale } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { type ReactNode, Suspense } from 'react';
+import { type ReactNode, Suspense, useEffect } from 'react';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
@@ -77,8 +78,10 @@ export function ProcessAdminPhaseTimeline({
   onHighlightEnd?: () => void;
 }) {
   const highlight = (id: string | null | undefined, card: ReactNode) =>
-    id != null && id === highlightedId ? (
-      <NewPhaseHighlight onEnd={onHighlightEnd}>{card}</NewPhaseHighlight>
+    id != null && card != null ? (
+      <NewPhaseHighlight isActive={id === highlightedId} onEnd={onHighlightEnd}>
+        {card}
+      </NewPhaseHighlight>
     ) : (
       card
     );
@@ -292,17 +295,36 @@ export function ProcessAdminPhaseTimeline({
   );
 }
 
-/** Plays the fade once; `onEnd` lets the owner drop the highlight so a remount doesn't replay it. */
+/**
+ * Plays the fade once while active; `onEnd` lets the owner drop the highlight so
+ * a remount doesn't replay it. Always rendered, so ending the fade keeps focus
+ * and open dialogs inside the card.
+ */
 function NewPhaseHighlight({
   children,
+  isActive,
   onEnd,
 }: {
   children: ReactNode;
+  isActive: boolean;
   onEnd?: () => void;
 }) {
+  useEffect(() => {
+    // Reduced motion plays no animation, so no animationend arrives.
+    if (
+      isActive &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      onEnd?.();
+    }
+  }, [isActive, onEnd]);
+
   return (
     <div
-      className="animate-highlight-fade rounded-lg motion-reduce:animate-none"
+      className={cn(
+        'rounded-lg',
+        isActive && 'animate-highlight-fade motion-reduce:animate-none',
+      )}
       onAnimationEnd={(event) => {
         if (event.target === event.currentTarget) {
           onEnd?.();
