@@ -20,11 +20,12 @@ test.describe('Create Process Instance', () => {
 
     // 1. Seed a draft process from the template and open it in the builder.
     //    The header's New process button opens the new setup wizard when
-    //    `new_process_admin_enabled` is on, which every E2E build forces.
+    //    `new_process_admin_enabled` is on, which every E2E build forces. As in
+    //    the app's create flow, the creator's own profile owns the process.
     const template = await getSeededTemplate();
     const instance = await createDecisionInstance({
       processId: template.id,
-      ownerProfileId: org.organizationProfile.id,
+      ownerProfileId: org.adminUser.profileId,
       authUserId: org.adminUser.authUserId,
       email: org.adminUser.email,
       schema: template.processSchema,
