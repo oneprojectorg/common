@@ -14,6 +14,7 @@ import { JoinAccountModal, JoinOrUserMenu } from './JoinAccountModal';
 import { ProposalAdminMenu } from './ProposalAdminMenu';
 import { PROPOSAL_COMMENTS_ANCHOR_ID } from './ProposalComments';
 import { ReportProposalDialog } from './ReportProposalDialog';
+import { ResumePendingEngagement } from './ResumePendingEngagement';
 import { ReviewNotesButton } from './ReviewNotesButton';
 
 export function ProposalViewLayout({
@@ -23,6 +24,7 @@ export function ProposalViewLayout({
   canEdit = false,
   canJoin = false,
   processInstanceId,
+  canEngage = false,
   commentsEnabled,
   reportProposalId,
   reviewNotesToggle,
@@ -41,6 +43,7 @@ export function ProposalViewLayout({
   canJoin?: boolean;
   /** The decision a join from this page returns the visitor to. */
   processInstanceId: string;
+  canEngage?: boolean;
   commentsEnabled: boolean;
   /** When set, renders the "Report" action (opens the report dialog) for the
    *  proposal with this id. */
@@ -142,6 +145,7 @@ export function ProposalViewLayout({
       {canJoin ? (
         <JoinAccountModal processInstanceId={processInstanceId} />
       ) : null}
+      <ResumePendingEngagement canEngage={canEngage} />
     </div>
   );
 }

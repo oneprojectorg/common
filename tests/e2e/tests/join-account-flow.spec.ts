@@ -3,6 +3,9 @@ import {
   createProposal,
   getSeededTemplate,
   makeDecisionPublic,
+  readProfileNameByEmail,
+  setAnonymousParticipation,
+  TEST_PERMISSION_BITS,
 } from '@op/common/testing/data';
 import { ProposalStatus } from '@op/db/schema';
 import { randomUUID } from 'node:crypto';
@@ -54,6 +57,7 @@ test.describe('Join account flow (public decision header)', () => {
     // Public grant includes SUBMIT_PROPOSALS, which is what makes the header
     // offer Join instead of Log in.
     await makeDecisionPublic({ profileId: instance.profileId });
+    await setAnonymousParticipation(instance.instance.id);
     return { org, instance };
   }
 
@@ -144,7 +148,7 @@ test.describe('Join account flow (public decision header)', () => {
   /**
    * The Figma annotation on "Add your voice to this idea" is that the dialog
    * appears when the user clicks Like, so the toggle is a second door into the
-   * claim flow rather than a dead count. Without the hook handing `join=1` to
+   * claim flow rather than a dead count. Without the hook handing `join=like` to
    * the layout's modal, a visitor who can't like would press an unresponsive
    * button — the state this replaces, and the one no other spec asserts.
    *
@@ -183,7 +187,8 @@ test.describe('Join account flow (public decision header)', () => {
     await expect(
       page.getByRole('heading', { name: 'Add your voice to this idea' }),
     ).toBeVisible({ timeout: 15000 });
-    await expect(page).toHaveURL(/join=1/);
+    await expect(page).toHaveURL(/join=like/);
+    await expect(page).toHaveURL(/resume=like%3A/);
 
     const dialog = page
       .getByRole('dialog')
@@ -200,6 +205,189 @@ test.describe('Join account flow (public decision header)', () => {
       .getByRole('button', { name: 'Browse proposals for now' })
       .click();
     await expect(like).toHaveAccessibleName('0 Likes');
+  });
+
+  test("a visitor's Follow opens the claim dialog with follow copy, and closing cancels it", async ({
+    page,
+  }) => {
+    const { org, instance } = await seedPublicDecision('join-follow');
+    const proposal = await createProposal({
+      processInstanceId: instance.instance.id,
+      submittedByProfileId: org.organizationProfile.id,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      proposalData: {
+        title: `Follow prompt proposal ${randomUUID().slice(0, 6)}`,
+      },
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    await page.goto(
+      `/en/decisions/${instance.slug}/proposal/${proposal.profileId}`,
+      { waitUntil: 'networkidle' },
+    );
+
+    const follow = page.getByRole('button', { name: /^\d+ Followers?$/ });
+    await expect(follow).toBeVisible({ timeout: 15000 });
+    await follow.click();
+
+    await expect(
+      page.getByRole('heading', { name: "Don't lose track of this idea" }),
+    ).toBeVisible({ timeout: 15000 });
+    await expect(page).toHaveURL(/join=follow/);
+    await expect(page).toHaveURL(/resume=follow%3A/);
+
+    const dialog = page
+      .getByRole('dialog')
+      .and(page.locator(':not([data-slot="toast"])'));
+    await dialog
+      .getByRole('button', { name: 'Browse proposals for now' })
+      .click();
+
+    await expect(follow).toHaveAccessibleName('0 Followers');
+    await expect(page).not.toHaveURL(/join=/);
+    await expect(page).not.toHaveURL(/resume=/);
+  });
+
+  test("a visitor's Like replays once after the claim completes", async ({
+    page,
+  }) => {
+    const { org, instance } = await seedPublicDecision('join-resume');
+    const proposal = await createProposal({
+      processInstanceId: instance.instance.id,
+      submittedByProfileId: org.organizationProfile.id,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      proposalData: {
+        title: `Resume replay proposal ${randomUUID().slice(0, 6)}`,
+      },
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    await page.goto(
+      `/en/decisions/${instance.slug}/proposal/${proposal.profileId}`,
+      { waitUntil: 'networkidle' },
+    );
+
+    const like = page.getByRole('button', { name: /^\d+ Likes?$/ });
+    await expect(like).toBeVisible({ timeout: 15000 });
+    await like.click();
+
+    await expect(
+      page.getByRole('heading', { name: 'Add your voice to this idea' }),
+    ).toBeVisible({ timeout: 15000 });
+
+    const email = `join-${randomUUID().slice(0, 8)}@example.com`;
+    const dialog = page
+      .getByRole('dialog')
+      .and(page.locator(':not([data-slot="toast"])'));
+    await dialog.getByRole('textbox', { name: 'Email' }).fill(email);
+    await dialog.getByRole('button', { name: 'Email me a code' }).click();
+    await page.waitForURL(/\/start\?.*promote=1/, { timeout: 20000 });
+
+    await expect(
+      page.getByRole('heading', { name: "How you'll appear in this process" }),
+    ).toBeVisible({ timeout: 15000 });
+    await page
+      .getByRole('radio', { name: 'Stay anonymous' })
+      .check({ force: true });
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(
+      page.getByRole('heading', { name: 'One last step' }),
+    ).toBeVisible({ timeout: 15000 });
+    const accept = page.getByRole('checkbox', { name: 'I accept the' });
+    await accept.nth(0).check({ force: true });
+    await accept.nth(1).check({ force: true });
+    await page.getByRole('button', { name: 'Join Common' }).click();
+
+    await expect(page).toHaveURL(
+      new RegExp(`/proposal/${proposal.profileId}`),
+      { timeout: 20000 },
+    );
+    await expect(page.getByText('Your like was counted').first()).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(like).toHaveAccessibleName('1 Like');
+    await expect(page).not.toHaveURL(/resume=/);
+
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(
+      page.getByRole('button', { name: /^\d+ Likes?$/ }),
+    ).toHaveAccessibleName('1 Like');
+
+    await expect
+      .poll(() => readProfileNameByEmail(email), { timeout: 15000 })
+      .toMatch(/^Participant \d+$/);
+  });
+
+  test('a carried like that can no longer apply fails with one toast', async ({
+    page,
+  }) => {
+    const suffix = randomUUID().slice(0, 6);
+    const org = await createOrganization({
+      testId: `join-fail-${suffix}`,
+      supabaseAdmin: admin,
+      users: { admin: 1, member: 0 },
+    });
+    const outsider = await createOrganization({
+      testId: `join-fail-out-${suffix}`,
+      supabaseAdmin: admin,
+      users: { admin: 1, member: 0 },
+    });
+    const template = await getSeededTemplate();
+    const instance = await createDecisionInstance({
+      processId: template.id,
+      ownerProfileId: org.organizationProfile.id,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      schema: template.processSchema,
+    });
+    await makeDecisionPublic({
+      profileId: instance.profileId,
+      permissionBits: TEST_PERMISSION_BITS.READ,
+    });
+    const proposal = await createProposal({
+      processInstanceId: instance.instance.id,
+      submittedByProfileId: org.organizationProfile.id,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      proposalData: {
+        title: `Fail toast proposal ${suffix}`,
+      },
+      status: ProposalStatus.SUBMITTED,
+    });
+
+    await authenticateAsUser(page, {
+      email: outsider.adminUser.email,
+      password: TEST_USER_DEFAULT_PASSWORD,
+    });
+
+    const pendingRaw = `like:${proposal.profileId}`;
+    const proofPath = `/en/decisions/${instance.slug}/proposal/${proposal.profileId}`;
+    await page.addInitScript(
+      ({ key, value }) => {
+        window.sessionStorage.setItem(key, value);
+      },
+      {
+        key: 'pendingEngagementProof',
+        value: JSON.stringify({
+          raw: pendingRaw,
+          path: proofPath,
+          savedAt: Date.now(),
+        }),
+      },
+    );
+
+    await page.goto(`${proofPath}?resume=${encodeURIComponent(pendingRaw)}`, {
+      waitUntil: 'networkidle',
+    });
+
+    await expect(page.getByText(/couldn.t be counted/).first()).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(page.getByText('Your like was counted')).not.toBeVisible();
+    await expect(page).not.toHaveURL(/resume=/);
   });
 
   test('a full account sees the user menu, not Join, and ?join=1 opens nothing', async ({

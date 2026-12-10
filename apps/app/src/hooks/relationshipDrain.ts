@@ -25,6 +25,8 @@ export interface RelationshipDrainIo {
   onError: (error: unknown) => void;
 }
 
+export type RelationshipPressOutcome = 'applied' | 'superseded' | 'failed';
+
 interface DrainState {
   /** What the user wants. `undefined` once the burst has been settled. */
   desired?: boolean;
@@ -33,6 +35,10 @@ interface DrainState {
   /** Held for the whole loop, reconciles included. */
   draining: boolean;
   io: RelationshipDrainIo;
+  waiters: Array<{
+    desired: boolean;
+    resolve: (outcome: RelationshipPressOutcome) => void;
+  }>;
 }
 
 const drains = new Map<string, DrainState>();
@@ -40,15 +46,18 @@ const drains = new Map<string, DrainState>();
 /**
  * Record what the user wants for `key` and make sure a drain is running.
  *
- * Returns when the drain this call belongs to has finished — immediately if one
- * was already running, since that loop will pick the new intent up itself.
+ * Resolves with this press's outcome when the burst it joined settles.
  */
 export function requestRelationship(
   key: string,
   next: boolean,
   io: RelationshipDrainIo,
-): Promise<void> {
-  const state = drains.get(key) ?? { draining: false, io };
+): Promise<RelationshipPressOutcome> {
+  const state = drains.get(key) ?? {
+    draining: false,
+    io,
+    waiters: [],
+  };
 
   // Newest callbacks win: a running loop re-reads them each pass, so it sends
   // through the latest render's mutations rather than the ones it started with.
@@ -56,7 +65,13 @@ export function requestRelationship(
   state.desired = next;
   drains.set(key, state);
 
-  return runDrain(key, state);
+  const outcome = new Promise<RelationshipPressOutcome>((resolve) => {
+    state.waiters.push({ desired: next, resolve });
+  });
+
+  void runDrain(key, state);
+
+  return outcome;
 }
 
 async function runDrain(key: string, state: DrainState): Promise<void> {
@@ -69,10 +84,22 @@ async function runDrain(key: string, state: DrainState): Promise<void> {
   // Forget this burst and pull the truth back in. Stays inside the loop so a
   // click that lands during the refetch is picked up here rather than by a
   // second drain racing the queries this one just kicked off.
-  const settle = async () => {
+  const settle = async (succeeded: boolean) => {
+    const final = state.sent;
     state.desired = undefined;
     state.sent = undefined;
-    await state.io.reconcile();
+    const waiters = state.waiters.splice(0);
+
+    try {
+      await state.io.reconcile();
+    } catch (error) {
+      state.io.onError(error);
+    } finally {
+      const unappliedOutcome = succeeded ? 'superseded' : 'failed';
+      for (const waiter of waiters) {
+        waiter.resolve(final === waiter.desired ? 'applied' : unappliedOutcome);
+      }
+    }
   };
 
   try {
@@ -80,7 +107,7 @@ async function runDrain(key: string, state: DrainState): Promise<void> {
       const target = state.desired;
 
       if (target === state.sent) {
-        await settle();
+        await settle(true);
         continue;
       }
 
@@ -96,12 +123,16 @@ async function runDrain(key: string, state: DrainState): Promise<void> {
         // got wrong; it couldn't start its own drain (the lease is still held)
         // and was dropped silently, leaving the cache flipped against the
         // server for the next press to read.
-        await settle();
+        await settle(false);
         continue;
       }
     }
   } finally {
     state.draining = false;
+
+    for (const waiter of state.waiters.splice(0)) {
+      waiter.resolve('failed');
+    }
 
     // Idle and empty — settle() cleared both fields — so drop it rather than
     // keep an entry per proposal the viewer has ever touched.
