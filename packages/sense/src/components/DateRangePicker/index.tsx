@@ -31,6 +31,12 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   errorMessage?: React.ReactNode;
   /** Button text while no day is selected. */
   placeholder?: string;
+  /** Muted button text after a start day that has no end day yet. */
+  endPlaceholder?: string;
+  /** Guidance under the calendar while no day is picked. */
+  startPrompt?: string;
+  /** Guidance under the calendar once the start day is picked. */
+  endPrompt?: string;
   /** Accessible name of the field and the calendar popup when there is no `label`. */
   calendarLabel?: string;
   disabled?: boolean;
@@ -38,9 +44,11 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   readOnly?: boolean;
   required?: boolean;
   /**
-   * `complete`: each opening starts a fresh range, `onChange` runs once with
-   * both days in order and the popover closes; closing early drops the
-   * half-picked start, and picking one day twice gives a one-day range.
+   * `complete`: the first click only sets the start; the second sets the end,
+   * `onChange` runs with both days in order and the popover closes. Picking one
+   * day twice gives a one-day range. Closing after one click keeps the start:
+   * `onChange` runs with `{ from }`, and reopening on that half-picked range
+   * makes the next click its end.
    * `live`: each click calls `onChange` with the range so far, and the popover
    * stays open.
    */
@@ -68,6 +76,9 @@ function DateRangePicker({
   description,
   errorMessage,
   placeholder = 'Pick a date range',
+  endPlaceholder = 'pick an end date',
+  startPrompt = 'Pick a start date',
+  endPrompt = 'Now pick an end date',
   calendarLabel = 'Choose a date range',
   disabled,
   readOnly,
@@ -88,6 +99,7 @@ function DateRangePicker({
 
   const [open, setOpen] = React.useState(false);
   const [pendingStart, setPendingStart] = React.useState<Date>();
+  const [hoveredDay, setHoveredDay] = React.useState<Date>();
 
   const { locale, numerals } = useCalendarLocale({
     locale: localeProp,
@@ -96,6 +108,14 @@ function DateRangePicker({
   const range = validRange(value);
   const rangeText = formatRange(range, locale, numerals);
   const shownRange = pendingStart ? { from: pendingStart } : range;
+  const isHalfPicked = Boolean(range?.from && !range.to);
+  const guidance = pendingStart
+    ? endPrompt
+    : range?.from && range.to
+      ? rangeText
+      : startPrompt;
+  const preview =
+    pendingStart && hoveredDay ? betweenDays(pendingStart, hoveredDay) : null;
   const nameId = labelledBy ?? labelId;
   const hasName = Boolean(label || labelledBy);
   const describedBy =
@@ -107,9 +127,28 @@ function DateRangePicker({
       .filter(Boolean)
       .join(' ') || undefined;
 
-  const handleOpenChange = (next: boolean) => {
-    setOpen(next);
+  const close = () => {
+    setOpen(false);
     setPendingStart(undefined);
+    setHoveredDay(undefined);
+  };
+
+  const handleOpenChange = (next: boolean) => {
+    if (next) {
+      setOpen(true);
+      // A half-picked range reopens waiting for its end.
+      setPendingStart(
+        selection === 'complete' && isHalfPicked ? range?.from : undefined,
+      );
+      return;
+    }
+    if (
+      pendingStart &&
+      !(isHalfPicked && range?.from && isSameDay(pendingStart, range.from))
+    ) {
+      onChange?.({ from: pendingStart, to: undefined });
+    }
+    close();
   };
 
   const handleSelect = (next: DateRange | undefined, day: Date) => {
@@ -122,7 +161,7 @@ function DateRangePicker({
       return;
     }
     onChange?.(next);
-    handleOpenChange(false);
+    close();
   };
 
   return (
@@ -173,7 +212,18 @@ function DateRangePicker({
             }
           >
             <LuCalendar />
-            <span id={valueId}>{rangeText || placeholder}</span>
+            <span id={valueId}>
+              {isHalfPicked && range?.from ? (
+                <>
+                  {`${formatDay(range.from, locale, numerals)} – `}
+                  <span className="text-muted-foreground">
+                    {endPlaceholder}
+                  </span>
+                </>
+              ) : (
+                rangeText || placeholder
+              )}
+            </span>
           </PopoverTrigger>
           <PopoverContent
             align="start"
@@ -191,12 +241,26 @@ function DateRangePicker({
               locale={locale}
               numerals={numerals}
               dir={dir}
+              // Shades the days between the picked start and the hovered day.
+              modifiers={preview ? { preview } : undefined}
+              modifiersClassNames={{
+                preview: 'bg-accent [--cell-radius:0]',
+              }}
+              onDayMouseEnter={(day) => {
+                if (
+                  pendingStart &&
+                  !(hoveredDay && isSameDay(day, hoveredDay))
+                ) {
+                  setHoveredDay(day);
+                }
+              }}
+              // DayPicker renders the footer as a polite live region.
+              footer={
+                <p className="px-1 pt-3 text-sm text-muted-foreground">
+                  {guidance}
+                </p>
+              }
             />
-            <p className="sr-only" aria-live="polite">
-              {pendingStart
-                ? formatRange(shownRange, locale, numerals)
-                : rangeText}
-            </p>
           </PopoverContent>
         </Popover>
       )}
@@ -218,6 +282,27 @@ function validRange(range: DateRange | undefined): DateRange | undefined {
     from: isValidDate(range.from) ? range.from : undefined,
     to: isValidDate(range.to) ? range.to : undefined,
   };
+}
+
+/** The days strictly between two days, in either order. */
+function betweenDays(a: Date, b: Date) {
+  return a < b ? { after: a, before: b } : { after: b, before: a };
+}
+
+function isSameDay(a: Date, b: Date) {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+function formatDay(
+  day: Date,
+  locale: PickerLocaleProps['locale'],
+  numerals: PickerNumeralsProps['numerals'],
+) {
+  return getPickerDateFormatter(locale, numerals, 'medium').format(day);
 }
 
 function formatRange(

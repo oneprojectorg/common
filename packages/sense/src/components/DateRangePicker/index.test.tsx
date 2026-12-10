@@ -35,10 +35,16 @@ describe('DateRangePicker trigger text', () => {
     expect(container.textContent).toMatch(/Jan 12\s–\sFeb 8, 2026/);
   });
 
-  it('marks a range that only has its start', () => {
-    render(<DateRangePicker locale={enUS} value={{ from: jan12 }} />);
+  it('asks for the end of a range that only has its start', () => {
+    render(
+      <DateRangePicker
+        locale={enUS}
+        endPlaceholder="pick an end date"
+        value={{ from: jan12 }}
+      />,
+    );
 
-    expect(container.textContent).toContain('Jan 12, 2026 –');
+    expect(container.textContent).toContain('Jan 12, 2026 – pick an end date');
   });
 
   it('shows the placeholder with no days picked', () => {
@@ -139,15 +145,60 @@ describe('DateRangePicker selection', () => {
     expect(getPopup()).toBeNull();
   });
 
-  it('starts a fresh range each time it opens', () => {
+  it('only sets the start on the first click', () => {
+    const onChange = renderPicker({ defaultMonth: jan12 });
+
+    openPicker();
+    clickDay('1/20/2026');
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(getDay('1/20/2026')?.dataset.rangeEnd).not.toBe('true');
+    expect(getPopup()).not.toBeNull();
+  });
+
+  it('keeps the start when it closes after one click', () => {
     const onChange = renderPicker({ value: { from: jan12, to: feb8 } });
 
     openPicker();
     clickDay('1/20/2026');
     closePicker();
+
     expect(getPopup()).toBeNull();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({
+      from: new Date(2026, 0, 20),
+      to: undefined,
+    });
+  });
+
+  it('closes without a change when nothing is picked', () => {
+    const onChange = renderPicker({ value: { from: jan12, to: feb8 } });
+
     openPicker();
-    clickDay('1/25/2026');
+    closePicker();
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('ends a half-picked range with the next click after reopening', () => {
+    const onChange = renderPicker({ value: { from: jan12 } });
+
+    openPicker();
+    clickDay('1/20/2026');
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({
+      from: jan12,
+      to: new Date(2026, 0, 20),
+    });
+    expect(getPopup()).toBeNull();
+  });
+
+  it('reopens a half-picked range and closes it without a change', () => {
+    const onChange = renderPicker({ value: { from: jan12 } });
+
+    openPicker();
+    closePicker();
 
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -165,15 +216,33 @@ describe('DateRangePicker selection', () => {
     });
   });
 
-  it('announces the half-picked start', () => {
-    renderPicker({ defaultMonth: jan12 });
+  it('guides each step in a live region under the calendar', () => {
+    renderPicker({
+      defaultMonth: jan12,
+      startPrompt: 'Pick a start date',
+      endPrompt: 'Now pick an end date',
+    });
+    const guidance = () =>
+      getPopup()?.querySelector('.rdp-footer')?.textContent;
 
     openPicker();
-    clickDay('1/20/2026');
-
     expect(
-      getPopup()?.querySelector('p[aria-live="polite"]')?.textContent,
-    ).toBe('Jan 20, 2026 –');
+      getPopup()?.querySelector('.rdp-footer')?.getAttribute('aria-live'),
+    ).toBe('polite');
+    expect(guidance()).toBe('Pick a start date');
+
+    clickDay('1/20/2026');
+    expect(guidance()).toBe('Now pick an end date');
+  });
+
+  it('shows the picked range as guidance', () => {
+    renderPicker({ value: { from: jan12, to: feb8 } });
+
+    openPicker();
+
+    expect(getPopup()?.querySelector('.rdp-footer')?.textContent).toMatch(
+      /^Jan 12\s–\sFeb 8, 2026$/,
+    );
   });
 
   it('reports every click in live selection', () => {
