@@ -17,6 +17,7 @@ import { useDecisionTranslation } from '../DecisionTranslationContext';
 import {
   DevelopPlaceholderBadge,
   DevelopPlaceholderPhaseCard,
+  getDevelopPlaceholderCaptionKey,
 } from '../DevelopPlaceholderPhaseCard';
 import {
   type DevelopPlaceholderState,
@@ -44,6 +45,7 @@ export function ProcessAdminPhaseTimeline({
   developPlaceholder,
   developPlaceholderAction,
   isEditing = false,
+  isDraft = false,
   canAdvance = false,
   canManage,
   reorder,
@@ -62,6 +64,8 @@ export function ProcessAdminPhaseTimeline({
   /** Before the first phase starts, every phase shows as upcoming. */
   hasStarted: boolean;
   isEditing?: boolean;
+  /** A draft's develop placeholder says when the step arrives instead of "Dates to come". */
+  isDraft?: boolean;
   /** Puts Advance on the phase after the current one, outside editing. */
   canAdvance?: boolean;
   /** Flags phases that need setup and links each to its editor. */
@@ -205,6 +209,7 @@ export function ProcessAdminPhaseTimeline({
     developPlaceholderCard = (
       <DevelopPlaceholderEditingCard
         isSkipped={developPlaceholder.isSkipped}
+        isDraft={isDraft}
         noun={developPlaceholder.noun}
         action={developPlaceholderAction}
       />
@@ -213,6 +218,7 @@ export function ProcessAdminPhaseTimeline({
     developPlaceholderCard = (
       <DevelopPlaceholderPhaseCard
         isSkipped={developPlaceholder.isSkipped}
+        isDraft={isDraft}
         noun={developPlaceholder.noun}
       />
     );
@@ -310,10 +316,12 @@ function NewPhaseHighlight({
 
 function DevelopPlaceholderEditingCard({
   isSkipped,
+  isDraft,
   noun,
   action,
 }: {
   isSkipped: boolean;
+  isDraft: boolean;
   noun: ProcessNoun;
   action: ReactNode;
 }) {
@@ -323,11 +331,7 @@ function DevelopPlaceholderEditingCard({
     <ReadOnlyPhaseCard
       name={t('developPlaceholderName', { noun })}
       badge={<DevelopPlaceholderBadge isSkipped={isSkipped} />}
-      caption={
-        isSkipped
-          ? t('developPlaceholderSkippedHint')
-          : t('developPlaceholderDescription')
-      }
+      caption={t(getDevelopPlaceholderCaptionKey({ isSkipped, isDraft }))}
       action={action}
     />
   );

@@ -1809,7 +1809,7 @@
     "startPhaseAction": "{phaseName} শুরু করুন",
     "phaseNowOpen": "এখন খোলা!",
     "developPlaceholderName": "{noun, select, application {আবেদন উন্নয়ন} submission {জমার উন্নয়ন} other {প্রস্তাব উন্নয়ন}}",
-    "developPlaceholderDescription": "বাছাই করা ধারণাগুলো প্রস্তাবে পরিণত হয়",
+    "developPlaceholderAvailableSoon": "২০২৭ সালের শুরুতে পাওয়া যাবে",
     "developPlaceholderDatesToCome": "তারিখ পরে জানানো হবে",
     "developPlaceholderSkippedHint": "অংশগ্রহণকারীদের কাছ থেকে লুকানো",
     "developPlaceholderComingSoonLabel": "শীঘ্রই আসছে",

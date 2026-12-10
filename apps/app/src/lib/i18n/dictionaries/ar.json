@@ -1809,7 +1809,7 @@
     "startPhaseAction": "بدء {phaseName}",
     "phaseNowOpen": "مفتوح الآن!",
     "developPlaceholderName": "{noun, select, application {تطوير الطلبات} submission {تطوير التقديمات} other {تطوير المقترحات}}",
-    "developPlaceholderDescription": "تتحول الأفكار المختارة إلى مقترحات",
+    "developPlaceholderAvailableSoon": "متاح في أوائل 2027",
     "developPlaceholderDatesToCome": "سيتم تحديد التواريخ لاحقًا",
     "developPlaceholderSkippedHint": "مخفية عن المشاركين",
     "developPlaceholderComingSoonLabel": "قريبًا",

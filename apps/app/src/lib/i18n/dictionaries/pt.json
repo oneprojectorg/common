@@ -1809,7 +1809,7 @@
     "startPhaseAction": "Iniciar {phaseName}",
     "phaseNowOpen": "Aberto agora!",
     "developPlaceholderName": "{noun, select, application {Desenvolvimento de candidaturas} submission {Desenvolvimento de envios} other {Desenvolvimento de propostas}}",
-    "developPlaceholderDescription": "As ideias pré-selecionadas tornam-se propostas",
+    "developPlaceholderAvailableSoon": "Disponível no início de 2027",
     "developPlaceholderDatesToCome": "Datas a definir",
     "developPlaceholderSkippedHint": "Oculta para os participantes",
     "developPlaceholderComingSoonLabel": "Em breve",

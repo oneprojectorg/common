@@ -14,6 +14,7 @@ import {
   type PendingReorder,
   type StoredPhase,
   getDevelopPlaceholderAnchor,
+  getOpeningSubmissionsPhaseId,
   getResultsPhaseId,
   getScheduleKey,
   planPhaseReorder,
@@ -75,6 +76,10 @@ export function ProcessAdminPhaseReorder({
     currentPhaseId: currentStateId,
     resultsPhaseId: getResultsPhaseId(stored),
   });
+  const submissionsPhaseId = getOpeningSubmissionsPhaseId(stored);
+  if (submissionsPhaseId !== null) {
+    locked.add(submissionsPhaseId);
+  }
   const { leading, movable, trailing } = splitLocked({ phases: shown, locked });
   const trailingPhaseId = trailing[0]?.phaseId ?? null;
   const movableRows: ReorderRow[] = [...movable];

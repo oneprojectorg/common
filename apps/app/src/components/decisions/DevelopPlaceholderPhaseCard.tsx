@@ -10,9 +10,12 @@ import { useTranslations } from '@/lib/i18n';
 /** The develop placeholder's row in an admin's phase timeline. */
 export function DevelopPlaceholderPhaseCard({
   isSkipped,
+  isDraft,
   noun,
 }: {
   isSkipped: boolean;
+  /** A draft says when the step arrives; a launched process says its dates are to come. */
+  isDraft: boolean;
   noun: ProcessNoun;
 }) {
   const t = useTranslations('decisions');
@@ -22,13 +25,28 @@ export function DevelopPlaceholderPhaseCard({
       state={isSkipped ? 'skipped' : 'upcoming'}
       name={t('developPlaceholderName', { noun })}
       badge={<DevelopPlaceholderBadge isSkipped={isSkipped} />}
-      caption={
-        isSkipped
-          ? t('developPlaceholderSkippedHint')
-          : t('developPlaceholderDescription')
-      }
+      caption={t(getDevelopPlaceholderCaptionKey({ isSkipped, isDraft }))}
     />
   );
+}
+
+/** The line under the develop placeholder's name, as a `decisions` key. */
+export function getDevelopPlaceholderCaptionKey({
+  isSkipped,
+  isDraft,
+}: {
+  isSkipped: boolean;
+  isDraft: boolean;
+}):
+  | 'developPlaceholderSkippedHint'
+  | 'developPlaceholderAvailableSoon'
+  | 'developPlaceholderDatesToCome' {
+  if (isSkipped) {
+    return 'developPlaceholderSkippedHint';
+  }
+  return isDraft
+    ? 'developPlaceholderAvailableSoon'
+    : 'developPlaceholderDatesToCome';
 }
 
 export function DevelopPlaceholderBadge({ isSkipped }: { isSkipped: boolean }) {

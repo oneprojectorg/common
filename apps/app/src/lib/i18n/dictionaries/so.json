@@ -1809,7 +1809,7 @@
     "startPhaseAction": "Bilow {phaseName}",
     "phaseNowOpen": "Hadda furan!",
     "developPlaceholderName": "{noun, select, application {Horumarinta codsiyada} submission {Horumarinta soo gudbinta} other {Horumarinta soo jeedimaha}}",
-    "developPlaceholderDescription": "Fikradaha la soo xulay waxay noqdaan soo jeedimo",
+    "developPlaceholderAvailableSoon": "Waxaa la heli doonaa horraanta 2027",
     "developPlaceholderDatesToCome": "Taariikhaha ayaa la soo sheegi doonaa",
     "developPlaceholderSkippedHint": "Waa laga qariyay ka qaybgalayaasha",
     "developPlaceholderComingSoonLabel": "Waa iman doonaa dhakhso",

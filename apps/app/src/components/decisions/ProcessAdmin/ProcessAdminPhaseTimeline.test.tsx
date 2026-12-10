@@ -390,7 +390,7 @@ describe('ProcessAdminPhaseTimeline', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
   });
 
-  it('lets every phase move on a draft, whatever its current phase says', () => {
+  it('lets every phase but the opening submissions move on a draft, whatever its current phase says', () => {
     renderTimeline({
       currentStateId: 'submit',
       hasStarted: false,
@@ -403,7 +403,7 @@ describe('ProcessAdminPhaseTimeline', () => {
       screen
         .getAllByRole('button', { name: /^Move / })
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Move Submit', 'Move Review', 'Move Vote']);
+    ).toEqual(['Move Review', 'Move Vote']);
   });
 
   it('keeps the phases listed while the reordering tools load', async () => {
@@ -424,7 +424,7 @@ describe('ProcessAdminPhaseTimeline', () => {
     await act(async () => release());
     expect(
       await screen.findAllByRole('button', { name: /^Move / }),
-    ).toHaveLength(3);
+    ).toHaveLength(2);
   });
 
   it('locks phases up to the current one on a live process', () => {

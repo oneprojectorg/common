@@ -28,6 +28,7 @@ export function DecisionPhaseTimeline({
   hasStarted = true,
   instanceId,
   isAdmin,
+  isDraft = false,
   decisionSlug,
   developPlaceholder,
   className,
@@ -48,6 +49,8 @@ export function DecisionPhaseTimeline({
   hasStarted?: boolean;
   instanceId: string;
   isAdmin?: boolean;
+  /** A draft's develop placeholder says when the step arrives instead of "Dates to come". */
+  isDraft?: boolean;
   decisionSlug: string;
   developPlaceholder: DevelopPlaceholderState | null;
   className?: string;
@@ -101,6 +104,7 @@ export function DecisionPhaseTimeline({
                 {isAdmin ? (
                   <DevelopPlaceholderPhaseCard
                     isSkipped={item.isSkipped}
+                    isDraft={isDraft}
                     noun={item.noun}
                   />
                 ) : (

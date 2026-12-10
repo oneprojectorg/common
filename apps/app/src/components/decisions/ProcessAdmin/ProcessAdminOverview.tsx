@@ -279,6 +279,7 @@ function ProcessAdminPhaseRail({
               }
               hasStarted={isOpen}
               isEditing={isEditing}
+              isDraft={isDraft}
               canAdvance={status === 'live' && canManage}
               canManage={canManage}
               reorder={canManage ? { instanceId, isDraft } : undefined}
