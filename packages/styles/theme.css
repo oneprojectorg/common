@@ -999,8 +999,13 @@
   }
 }
 
-/* The close button fades out while the launch commits, and back in if it fails. */
+/* The close button fades out while the launch commits, and back in if it fails. The dialog leaves
+   slower than the default, so the fade reads before the page starts to change. */
 @utility launch-dialog {
+  &[data-closed] {
+    --tw-animation-duration: 200ms;
+    --tw-ease: ease-in;
+  }
   & > [data-slot='dialog-close'] {
     transition:
       opacity 200ms ease-out,
@@ -1013,6 +1018,14 @@
     transition:
       opacity 150ms ease-in,
       visibility 0s 150ms;
+  }
+}
+
+/* The launch dialog's backdrop leaves with it. */
+@layer utilities {
+  [data-slot='dialog-overlay'][data-closed]:has(~ .launch-dialog) {
+    --tw-animation-duration: 200ms;
+    --tw-ease: ease-in;
   }
 }
 
