@@ -242,7 +242,7 @@ export const WithError: Story = {
   args: {
     label: 'Phase dates',
     required: true,
-    errorMessage: 'The phase must end after it starts.',
+    errorMessage: 'This phase overlaps the one before it.',
     value: { from: new Date(2026, 0, 12), to: new Date(2026, 1, 8) },
     className: 'w-72',
   },
