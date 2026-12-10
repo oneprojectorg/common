@@ -345,15 +345,6 @@
   }
 }
 
-@keyframes launch-open {
-  from {
-    grid-template-rows: 0fr;
-  }
-  to {
-    grid-template-rows: 1fr;
-  }
-}
-
 @keyframes launch-tint-in {
   from {
     color: var(--foreground);
@@ -362,16 +353,10 @@
   }
 }
 
-@keyframes launch-badge-space {
-  from {
-    margin-block-start: calc(-1 * --spacing(7));
-  }
-}
-
 @keyframes launch-badge-in {
   from {
     opacity: 0;
-    transform: scale(0.5);
+    transform: scale(0.8);
   }
   70% {
     opacity: 1;
@@ -1113,37 +1098,36 @@
 /* The live page's entrance, on the page the admin opens from the launch dialog. */
 @utility launch-entering {
   @media (prefers-reduced-motion: no-preference) {
-    & [data-launch='header'] {
-      animation: rise-in 350ms ease-out 560ms both;
-    }
-    & [data-launch='actions'] {
-      display: grid;
-      animation: launch-open 480ms cubic-bezier(0.22, 0.9, 0.3, 1) 540ms both;
-    }
-    /* The actions' top margin sits inside the clipped child, so the row opens from nothing. */
-    & [data-launch='actions'] > * {
-      min-block-size: 0;
-      overflow: hidden;
-      animation: rise-in 400ms ease-out 760ms both;
+    /* Continues the dialog's backdrop, so the page swap happens under it and it lifts. */
+    &::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      pointer-events: none;
+      background-color: color-mix(in oklab, var(--overlay) 15%, transparent);
+      backdrop-filter: blur(var(--blur-sm));
+      animation: launch-fade-out 280ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
     }
     & [data-slot='phase-card-current'] {
-      animation: launch-tint-in 500ms ease 240ms both;
+      animation: launch-tint-in 400ms ease 80ms both;
+    }
+    & [data-launch='actions'] {
+      animation: rise-in 360ms cubic-bezier(0.23, 1, 0.32, 1) 120ms both;
     }
     & [data-slot='phase-card-current'] [data-slot='badge'] {
-      animation:
-        launch-badge-space 380ms cubic-bezier(0.22, 0.9, 0.3, 1) 690ms both,
-        launch-badge-in 380ms cubic-bezier(0.3, 1.4, 0.5, 1) 890ms both;
+      animation: launch-badge-in 320ms cubic-bezier(0.3, 1.4, 0.5, 1) 260ms
+        both;
     }
     & [data-launch='phases-edit'] {
-      animation: rise-in 300ms ease-out 1040ms both;
+      animation: rise-in 280ms cubic-bezier(0.23, 1, 0.32, 1) 380ms both;
     }
     & [data-launch='about-edit'] {
-      animation: rise-in 300ms ease-out 1140ms both;
+      animation: rise-in 280ms cubic-bezier(0.23, 1, 0.32, 1) 440ms both;
     }
     /* A control reached by keyboard mid-entrance shows at once. */
     & [data-launch]:focus-visible,
-    & [data-launch]:focus-within,
-    & [data-launch]:focus-within > * {
+    & [data-launch]:focus-within {
       animation: none;
     }
   }
