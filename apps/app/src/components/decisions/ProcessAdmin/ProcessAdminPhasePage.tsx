@@ -5,7 +5,12 @@ import { isolateBidi } from '@/utils/isolateBidi';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import type { DecisionPhase } from '@op/api/encoders';
-import { MAX_PHASE_NAME_LENGTH, hasOpenReviews } from '@op/common/client';
+import {
+  MAX_PHASE_NAME_LENGTH,
+  type ProcessNoun,
+  getInstanceProcessNoun,
+  hasOpenReviews,
+} from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import { Alert, AlertDescription, AlertTitle } from '@op/sense/Alert';
 import { BadgeNumber } from '@op/sense/Badge';
@@ -149,6 +154,14 @@ function ProcessAdminPhasePageSuspense({
           slug={slug}
           processName={decisionName}
           phase={phase}
+          noun={getInstanceProcessNoun(
+            {
+              templateId: instanceData.templateId,
+              phases,
+              developPlaceholder: instanceData.developPlaceholder,
+            },
+            phase.phaseId,
+          )}
           earlierPhases={phases.slice(0, index)}
           otherPhases={phases.filter((_, position) => position !== index)}
           budgetVotingPhase={phases
@@ -205,6 +218,7 @@ function PhaseEditor({
   slug,
   processName,
   phase,
+  noun,
   earlierPhases,
   otherPhases,
   budgetVotingPhase,
@@ -222,6 +236,7 @@ function PhaseEditor({
   slug: string;
   processName: string;
   phase: DecisionPhase;
+  noun: ProcessNoun;
   earlierPhases: DecisionPhase[];
   otherPhases: DecisionPhase[];
   budgetVotingPhase: DecisionPhase | undefined;
@@ -444,7 +459,9 @@ function PhaseEditor({
       </PhaseTitle>
       <Tabs defaultValue="setup" className="flex flex-col gap-6">
         <TabsList variant="line">
-          <TabsTrigger value="setup">{t(`phaseSetupTab${kind}`)}</TabsTrigger>
+          <TabsTrigger value="setup">
+            {t(`phaseSetupTab${kind}`, { noun })}
+          </TabsTrigger>
           <TabsTrigger value="people">
             {t(`phasePeopleTab${kind}`)}
             {inviteOnly.isInviteOnly && !isManualReview && phase.id ? (

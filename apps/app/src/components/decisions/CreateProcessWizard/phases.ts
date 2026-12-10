@@ -370,7 +370,7 @@ export function composeOtherPhases(answers: WizardAnswers): WizardPhase[] {
     phases.push({
       name: 'workThemUp',
       phaseName: 'buildThemUp',
-      kind: 'submissions',
+      kind: 'develop',
       description: 'workThemUpDescription',
       capabilities: [
         'buildWhatWasAlreadySubmitted',

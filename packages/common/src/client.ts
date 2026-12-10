@@ -95,6 +95,14 @@ export {
 } from './services/decision/utils/phaseTemplates';
 export { isPhaseReady } from './services/decision/utils/phaseReadiness';
 export {
+  PROCESS_NOUNS,
+  type ProcessNoun,
+  type ProcessNounStage,
+  getInstanceProcessNoun,
+  getProcessNoun,
+  getProcessType,
+} from './services/decision/utils/processNoun';
+export {
   type ProposalFieldIssue,
   getProposalFieldIssues,
   isProposalFormValid,
