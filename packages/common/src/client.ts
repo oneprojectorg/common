@@ -34,9 +34,13 @@ export {
 export {
   addPhaseInviteeInputSchema,
   copyPhaseInviteesInputSchema,
+  listPhaseInviteesInputSchema,
+  phaseInviteeCountsInputSchema,
+  phaseInviteeCountsSchema,
   phaseInviteeRefInputSchema,
   phaseInviteeSchema,
   phaseInviteesInputSchema,
+  PHASE_INVITEE_ADDS_PER_MINUTE,
 } from './services/decision/schemas/phaseInvitees';
 // Re-exported from the decision utils so client components can resolve
 // phase-level settings without pulling in the server-only utils barrel.
@@ -90,6 +94,14 @@ export {
   resolvePhaseTemplate,
 } from './services/decision/utils/phaseTemplates';
 export { isPhaseReady } from './services/decision/utils/phaseReadiness';
+export {
+  PROCESS_NOUNS,
+  type ProcessNoun,
+  type ProcessNounStage,
+  getInstanceProcessNoun,
+  getProcessNoun,
+  getProcessType,
+} from './services/decision/utils/processNoun';
 export {
   type ProposalFieldIssue,
   getProposalFieldIssues,
@@ -307,11 +319,13 @@ export {
   formatUnitAmount,
   getFieldUnit,
   getUnitLabel,
+  getVoterBudgetUnit,
   isAtMost,
   isSameUnit,
   getFieldAmount,
   sumAmounts,
 } from './services/decision/fieldUnit';
+export { readProposalTemplate } from './services/decision/readProposalTemplate';
 export { assembleProposalData } from './services/decision/assembleProposalData';
 export { relaxLocationCategoryRequirement } from './services/decision/relaxLocationCategoryRequirement';
 export {
@@ -375,6 +389,7 @@ export {
   RESULTS_DISPLAYS,
   phaseReviewSettingsSchema,
   type PhaseReviewSettings,
+  type PhaseRulesSectionPatch,
   type ResultsDisplay,
   type ReviewsScope,
   type UiSchema,

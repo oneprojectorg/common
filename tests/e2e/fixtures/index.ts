@@ -11,3 +11,7 @@ export {
 export { createOrganization, createUser } from '@op/common/testing/data';
 export { waitForAutoSave } from './autosave';
 export { readLoginCode } from './mail';
+export {
+  requestNewDecisionPage,
+  requestOldDecisionPage,
+} from './oldDecisionPage';

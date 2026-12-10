@@ -1,18 +1,23 @@
+import { ProcessAdminOverviewSkeleton } from '@/components/decisions/ProcessAdmin/ProcessAdminOverviewSkeleton';
 import {
   DecisionContentSkeleton,
   DecisionHeaderBarSkeleton,
 } from '@/components/skeletons/DecisionSkeleton';
 
-// First-load skeleton for /decisions/[slug]: header bar (no stepper — the
-// decision-view layout renders showStepper={false}) + overview-shaped content,
-// since the overview is the canonical tab. Direct loads of /current briefly
-// show this overview shape too; tab switches use the per-tab loading files
-// inside (decision-view), which the persisted layout keeps mounted.
+import { getHasProcessPage } from './(decision-view)/getHasProcessPage';
+
+// First-load skeleton for /decisions/[slug], shaped like the page the viewer
+// gets: the process page, or the old header bar plus the overview. Direct
+// loads of /current briefly show this shape too.
 //
-// The shell mirrors the (decision-view) layout's grid — h-dvh with scroll
+// The old shell mirrors the (decision-view) layout's grid — h-dvh with scroll
 // confined to the content row — so the scrollbar lives in the same place
 // during load and after resolve (no gutter shift, no scroll-position reset).
-export default function Loading() {
+export default async function Loading() {
+  if (await getHasProcessPage()) {
+    return <ProcessAdminOverviewSkeleton />;
+  }
+
   return (
     <div className="grid h-dvh grid-rows-[auto_1fr]">
       <DecisionHeaderBarSkeleton />

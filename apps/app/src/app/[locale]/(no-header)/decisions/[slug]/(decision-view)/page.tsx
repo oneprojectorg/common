@@ -4,10 +4,18 @@ import type { Metadata } from 'next';
 import { getTranslations } from '@/lib/i18n';
 
 import { DecisionOverview } from '@/components/decisions/DecisionOverview';
+import { ProcessAdminOverview } from '@/components/decisions/ProcessAdmin/ProcessAdminOverview';
+import { hasViewableOverviewBody } from '@/components/decisions/ProcessAdmin/hasViewableOverviewBody';
+import { isProcessOpen } from '@/components/decisions/ProcessAdmin/processAdminStatus';
 import { RichTextRenderer } from '@/components/decisions/RichTextRenderer';
 import { hasFirstPhaseStarted } from '@/components/decisions/hasFirstPhaseStarted';
 
+import { getHasProcessPage } from './getHasProcessPage';
 import { loadDecision } from './loadDecision';
+
+type ProcessInstance = Awaited<
+  ReturnType<typeof loadDecision>
+>['decisionProfile']['processInstance'];
 
 export async function generateMetadata({
   params,
@@ -58,16 +66,17 @@ export async function generateMetadata({
 }
 
 /**
- * Decision overview — the canonical decision page at /decisions/[slug]. The
- * shared header + Overview/Current Phase toggle come from the (decision-view)
- * layout; this renders the overview content.
+ * The decision's page at /decisions/[slug]. A signed-in viewer with
+ * `new_process_admin_enabled` gets the process page, which brings its own top
+ * bar; everyone else gets the old overview under the layout's header and the
+ * Overview / Current Phase toggle.
  *
- * Single fetch: everything the overview renders (body, phases, headline,
+ * Single fetch: everything either page renders (body, phases, headline,
  * access) comes from `loadDecision` (getDecisionBySlug, which the router
  * enriches with `access` + encoded `instanceData`). No separate `getInstance`
  * call — the content + per-user access ride on the one slug fetch the route
- * already makes. The client components read this via props, so there's no
- * client `getInstance` query on this route either.
+ * already makes. The old overview reads it via props; the process page reads
+ * it from the query cache the layout seeds.
  */
 const DecisionOverviewPage = async ({
   params,
@@ -75,8 +84,15 @@ const DecisionOverviewPage = async ({
   params: Promise<{ slug: string }>;
 }) => {
   const { slug } = await params;
-  const { decisionProfile, instanceId } = await loadDecision(slug);
+  const [{ decisionProfile, instanceId }, hasProcessPage] = await Promise.all([
+    loadDecision(slug),
+    getHasProcessPage(),
+  ]);
   const instance = decisionProfile.processInstance;
+
+  if (hasProcessPage) {
+    return <ProcessPage slug={slug} instance={instance} />;
+  }
 
   // The "About" body ships as server HTML (no client JS) from the overview's
   // rich-text content. Null when there's no body (falls back to the plain
@@ -100,3 +116,27 @@ const DecisionOverviewPage = async ({
 };
 
 export default DecisionOverviewPage;
+
+function ProcessPage({
+  slug,
+  instance,
+}: {
+  slug: string;
+  instance: ProcessInstance;
+}) {
+  const isOpen = isProcessOpen({
+    status: instance.status,
+    phases: instance.instanceData.phases,
+  });
+
+  // Same server render as the old overview, so admins and participants see one
+  // renderer and the body is in the HTML instead of appearing after hydration.
+  const body = instance.instanceData.overview?.body;
+  const aboutSlot = hasViewableOverviewBody(body) ? (
+    <RichTextRenderer content={body} />
+  ) : null;
+
+  return (
+    <ProcessAdminOverview slug={slug} isOpen={isOpen} aboutSlot={aboutSlot} />
+  );
+}

@@ -67,6 +67,21 @@ describe('parseSmsCommand', () => {
     expect(parseSmsCommand('info-help list them')).toEqual(none);
   });
 
+  it('given LANGUAGE alone in any case or with trailing punctuation, when parsed, then it is the language keyword', () => {
+    expect(parseSmsCommand('LANGUAGE')).toEqual({
+      keyword: 'language',
+      argument: null,
+    });
+    expect(parseSmsCommand('Language!')).toEqual({
+      keyword: 'language',
+      argument: null,
+    });
+  });
+
+  it('given LANGUAGE followed by other words, when parsed, then nothing is recognised', () => {
+    expect(parseSmsCommand('language es')).toEqual(none);
+  });
+
   it('given only digits or nothing, when parsed, then nothing is recognised', () => {
     expect(parseSmsCommand('214')).toEqual(none);
     expect(parseSmsCommand('12345678901')).toEqual(none);

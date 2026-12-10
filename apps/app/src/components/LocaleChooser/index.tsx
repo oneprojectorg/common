@@ -16,6 +16,7 @@ import { type Locale, i18nConfig } from '@/lib/i18n/config';
 
 interface LocaleChooserProps {
   onClose?: () => void;
+  className?: string;
 }
 
 // Keyed on Locale so adding a supported locale without its endonym here is a
@@ -36,7 +37,7 @@ export const localeDisplayNames: Record<Locale, string> = {
  * list of languages and *navigates* on choice — it's a menu of actions, not a
  * form value. DropdownMenuRadioGroup marks the current locale.
  */
-export const LocaleChooser = ({ onClose }: LocaleChooserProps) => {
+export const LocaleChooser = ({ onClose, className }: LocaleChooserProps) => {
   const t = useTranslations('shell');
   const { currentLocale, switchLocale } = useLocaleSwitch();
 
@@ -53,6 +54,7 @@ export const LocaleChooser = ({ onClose }: LocaleChooserProps) => {
             variant="outline"
             size="icon"
             aria-label={t('localeChooserLabel')}
+            className={className}
           />
         }
       >

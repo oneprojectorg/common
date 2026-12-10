@@ -3,25 +3,29 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { stubViewerTimeZone } from '../../testing/stubViewerTimeZone';
 import { PhaseCard, type PhaseCardProps } from './index';
 
-// 02:00 UTC on 1 March is still 28 February in Los Angeles.
 const PHASE: PhaseCardProps = {
   name: 'Review',
-  startDate: '2026-03-01T02:00:00.000Z',
+  startDate: '2026-12-09T00:00:00.000Z',
+  endDate: '2026-12-20T23:59:59.999Z',
   locale: 'en-US',
   state: 'upcoming',
 };
+
+const CARDS: Array<[string, Partial<PhaseCardProps>]> = [
+  ['a completed card', { state: 'completed' }],
+  ['a current card', { state: 'current' }],
+  ['an upcoming card', { state: 'upcoming' }],
+  ['an advanceable card', { isAdvanceable: true, onAdvance: () => {} }],
+  ['an editing card', { editLink: <a href="/" /> }],
+];
 
 let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-  const resolved = Intl.DateTimeFormat().resolvedOptions();
-  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
-    ...resolved,
-    timeZone: 'America/Los_Angeles',
-  });
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -31,16 +35,31 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
-describe('PhaseCard', () => {
-  it('dates an editing card in the viewer time zone, like a resting card', () => {
-    act(() => root.render(<PhaseCard {...PHASE} />));
-    const resting = container.textContent;
+describe.each(['America/New_York', 'Asia/Beirut'])(
+  'PhaseCard viewed from %s',
+  (timeZone) => {
+    beforeEach(() => stubViewerTimeZone(timeZone));
 
-    act(() => root.render(<PhaseCard {...PHASE} editLink={<a href="/" />} />));
+    it.each(CARDS)(
+      'shows the days the phase was saved with on %s',
+      (_, props) => {
+        act(() => root.render(<PhaseCard {...PHASE} {...props} />));
 
-    expect(resting).toContain('Feb 28');
-    expect(container.textContent).toContain('Feb 28');
+        expect(container.textContent).toContain('Dec 9 - Dec 20');
+      },
+    );
+  },
+);
+
+describe('PhaseCard given a time zone', () => {
+  it.each(CARDS)('shows the days in that zone on %s', (_, props) => {
+    act(() =>
+      root.render(<PhaseCard {...PHASE} {...props} timeZone="Asia/Tokyo" />),
+    );
+
+    expect(container.textContent).toContain('Dec 9 - Dec 21');
   });
 });

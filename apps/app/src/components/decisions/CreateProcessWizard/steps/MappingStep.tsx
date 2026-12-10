@@ -16,6 +16,7 @@ import { StepHeading } from '../StepHeading';
 import { describeOther } from '../phases';
 import type { WizardAnswers, WizardPhase } from '../types';
 import { CAPABILITY_ICONS } from './capabilityIcons';
+import { PhaseVisual } from './phaseVisuals/PhaseVisual';
 
 export function MappingStep({
   phases,
@@ -146,10 +147,9 @@ function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
             ) : null}
           </div>
 
-          {/* Placeholder until an asset ships. */}
-          <div
-            aria-hidden
-            className="min-h-32 bg-gradient-to-b from-accent via-primary/15 to-primary/30 transition-opacity duration-200 ease-out in-data-ending-style:opacity-0 in-data-starting-style:opacity-0 motion-reduce:transition-none sm:absolute sm:inset-y-0 sm:end-0 sm:min-h-0 sm:w-2/5"
+          <PhaseVisual
+            kind={phase.kind}
+            className="aspect-4/3 transition-opacity duration-200 ease-out in-data-ending-style:opacity-0 in-data-starting-style:opacity-0 motion-reduce:transition-none sm:absolute sm:inset-y-0 sm:end-0 sm:aspect-auto sm:w-2/5"
           />
         </AccordionContent>
       </div>

@@ -7,6 +7,7 @@ import { insertCollectingPhaseForm } from './phaseFormSchemas';
 import {
   type PhaseData,
   assertDecisionAdmin,
+  assertPhaseEndsOnOrAfterStart,
   assertPhaseSchemasCompile,
   assertPhaseSettings,
   insertPhase,
@@ -42,6 +43,7 @@ export const createPhase = async ({
   const { proposalTemplate: _proposalTemplate, ...phaseData } = data ?? {};
   assertPhaseSchemasCompile(phaseData);
   assertPhaseSettings({ data: phaseData, phaseLabel: name });
+  assertPhaseEndsOnOrAfterStart({ data: phaseData, phaseLabel: name });
 
   const instanceTemplate = await resolveInstanceTemplate(instance);
 

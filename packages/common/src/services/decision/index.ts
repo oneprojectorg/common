@@ -28,10 +28,12 @@ export * from './reorderPhases';
 export * from './updatePhase';
 export { DEFAULT_PROPOSAL_FORM } from './phaseFormSchemas';
 export * from './listPhaseInvitees';
+export * from './getPhaseInviteeCounts';
 export * from './addPhaseInvitee';
 export * from './removePhaseInvitee';
 export * from './resendPhaseInvite';
 export * from './copyPhaseInvitees';
+export { getProfileIdsWithDecisionPermission } from './getProfileIdsWithDecisionPermission';
 
 // Instance management
 export * from './createInstanceFromTemplate';
@@ -42,6 +44,7 @@ export * from './updateDecisionInstance';
 export * from './listInstances';
 export * from './listLegacyInstances';
 export * from './getInstance';
+export * from './getEffectiveProposalForm';
 export * from './getPhaseFormSchemas';
 export * from './listDecisionProfiles';
 export * from './getDecisionBySlug';
@@ -257,6 +260,7 @@ export type {
   PhaseDefinition,
   PhaseReviewSettings,
   PhaseRules,
+  PhaseRulesPatch,
   ProcessConfig,
   ReviewsPolicy,
   ReviewsScope,

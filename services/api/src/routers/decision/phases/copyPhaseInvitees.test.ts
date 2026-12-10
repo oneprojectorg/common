@@ -53,6 +53,7 @@ describe.concurrent('copyPhaseInvitees', () => {
     expect(mutationChannels).toEqual([
       Channels.profileMembers(target.profileId),
       Channels.profileMembers(decisionProfileId),
+      Channels.decisionInstance(target.processInstanceId),
     ]);
     expect(
       await loadMemberGrants({
@@ -197,6 +198,7 @@ describe.concurrent('copyPhaseInvitees', () => {
     expect(mutationChannels).toEqual([
       Channels.profileMembers(target.profileId),
       Channels.profileMembers(decisionProfileId),
+      Channels.decisionInstance(target.processInstanceId),
     ]);
   });
 
@@ -204,7 +206,7 @@ describe.concurrent('copyPhaseInvitees', () => {
     task,
     onTestFinished,
   }) => {
-    const { phase, adminCaller } = await setupInviteePhase(
+    const { phase, adminCaller, listInvited } = await setupInviteePhase(
       task,
       onTestFinished,
     );
@@ -224,9 +226,7 @@ describe.concurrent('copyPhaseInvitees', () => {
       }),
     ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
 
-    expect(
-      await adminCaller.decision.listPhaseInvitees({ phaseId: phase.id }),
-    ).toEqual({ items: [] });
+    expect(await listInvited(phase.id)).toEqual([]);
   });
 
   it('copies the place held for an email with no account', async ({
@@ -238,6 +238,7 @@ describe.concurrent('copyPhaseInvitees', () => {
       adminCaller,
       addPhase,
       createNewcomer,
+      listInvited,
     } = await setupInviteePhase(task, onTestFinished);
     const target = await addPhase();
     const newcomer = createNewcomer();
@@ -252,10 +253,7 @@ describe.concurrent('copyPhaseInvitees', () => {
         sourcePhaseId: source.id,
       }),
     ).toEqual({ addedCount: 1 });
-    expect(
-      (await adminCaller.decision.listPhaseInvitees({ phaseId: target.id }))
-        .items,
-    ).toMatchObject([
+    expect(await listInvited(target.id)).toMatchObject([
       { email: newcomer.email.toLowerCase(), status: 'invited' },
     ]);
   });

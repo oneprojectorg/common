@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
-import { createInstanceInputSchema, phaseDataInputEncoder } from './decision';
+import {
+  createInstanceInputSchema,
+  phaseDataInputEncoder,
+  updatePhaseDataInputEncoder,
+} from './decision';
 
 describe('createInstanceInputSchema', () => {
   it('renames legacy phase fields and leaves the current ones alone', () => {
@@ -54,3 +59,26 @@ describe('phaseDataInputEncoder', () => {
     ).toEqual({ results: { display: 'titles' } });
   });
 });
+
+describe('updatePhaseDataInputEncoder', () => {
+  it('takes in rulesPatch every rule that rules takes', () => {
+    const { rules, rulesPatch } = updatePhaseDataInputEncoder.shape;
+
+    expect(getRuleKeys(rulesPatch)).toEqual(getRuleKeys(rules));
+  });
+});
+
+function getRuleKeys(schema: unknown): unknown {
+  if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) {
+    return getRuleKeys(schema.unwrap());
+  }
+  if (schema instanceof z.ZodObject) {
+    return Object.fromEntries(
+      Object.entries(schema.shape).map(([key, value]) => [
+        key,
+        getRuleKeys(value),
+      ]),
+    );
+  }
+  return 'rule';
+}

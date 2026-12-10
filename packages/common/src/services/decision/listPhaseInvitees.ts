@@ -1,27 +1,41 @@
 import type { User } from '@op/supabase/lib';
 
-import { assertPhaseInviteeAdmin, readPhaseInvitees } from './phaseInvitees';
+import type { Paginated } from '../../utils/pagination';
+import { assertPhaseInviteeAdmin } from './phaseInvitees';
+import { readPhasePeoplePage } from './phasePeople';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
 
+/** One page: the invitees of a phase who are not participants, then its participants. */
 export const listPhaseInvitees = async ({
   user,
   phaseId,
+  status,
+  cursor,
+  limit,
 }: {
   user: User;
   phaseId: string;
-}): Promise<{
-  items: PhaseInvitee[];
-  phaseProfileId: string;
-  decisionProfileId: string;
-}> => {
-  const { phaseProfileId, decisionProfileId } = await assertPhaseInviteeAdmin({
-    user,
-    phaseId,
-  });
+  status?: PhaseInvitee['status'];
+  cursor?: string | null;
+  limit: number;
+}): Promise<
+  Paginated<PhaseInvitee> & {
+    phaseProfileId: string;
+    decisionProfileId: string;
+    processInstanceId: string;
+  }
+> => {
+  const { phaseProfileId, decisionProfileId, processInstanceId, actionBits } =
+    await assertPhaseInviteeAdmin({ user, phaseId });
 
-  return {
-    items: await readPhaseInvitees({ phaseProfileId, decisionProfileId }),
+  const page = await readPhasePeoplePage({
     phaseProfileId,
     decisionProfileId,
-  };
+    actionBits,
+    status,
+    cursor,
+    limit,
+  });
+
+  return { ...page, phaseProfileId, decisionProfileId, processInstanceId };
 };

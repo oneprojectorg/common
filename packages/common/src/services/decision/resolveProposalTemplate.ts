@@ -1,18 +1,25 @@
-import { db } from '@op/db/client';
+import { type DbClient, db } from '@op/db/client';
 import type { ProcessInstance, Proposal } from '@op/db/schema';
 
 import { NotFoundError, ValidationError } from '../../utils';
+import {
+  isProposalTemplate,
+  readProposalTemplate,
+} from './readProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
 import type { ProposalTemplateSchema } from './types';
-import {
-  getPhaseProposalTemplate,
-  resolvePhaseTemplate,
-} from './utils/phaseTemplates';
+import { getPhaseThenPreviousPhases } from './utils/phaseOrder';
 
 export type ProposalTemplateInstance = Pick<
   ProcessInstance,
   'instanceData' | 'processId'
 >;
+
+type ResolvedPhaseProposalTemplate = {
+  formSchemaId: string | null;
+  formSchemaName: string | null;
+  template: ProposalTemplateSchema;
+};
 
 /**
  * Resolves a proposal's template: the `formSchemaId` row when set, otherwise
@@ -46,30 +53,29 @@ export async function resolvePhaseProposalTemplate({
     phases: readonly PhaseInstanceData[];
   };
   phaseId: string;
-}): Promise<{
-  formSchemaId: string | null;
-  formSchemaName: string | null;
-  template: ProposalTemplateSchema;
-} | null> {
-  const formSchemaId = resolvePhaseTemplate(
+}): Promise<ResolvedPhaseProposalTemplate | null> {
+  return resolveTemplateOfPhase({
     instance,
-    phaseId,
-    (phase) => phase.formSchemaId,
-    undefined,
-  );
+    phase: instance.phases.find((phase) => phase.phaseId === phaseId),
+  });
+}
 
-  if (formSchemaId) {
-    const { name, template } = await getFormSchemaRow(formSchemaId);
-    return { formSchemaId, formSchemaName: name, template };
-  }
-
-  const template =
-    getPhaseProposalTemplate({ phases: instance.phases }, phaseId) ??
-    (await resolveInstanceTemplate(instance));
-
-  return template
-    ? { formSchemaId: null, formSchemaName: null, template }
-    : null;
+/** The form of the phase, else of the nearest earlier phase that has one, else the instance's. */
+export async function resolveEffectiveProposalTemplate({
+  instance,
+  phaseId,
+}: {
+  instance: ProposalTemplateInstance & {
+    phases: readonly PhaseInstanceData[];
+  };
+  phaseId: string;
+}): Promise<ResolvedPhaseProposalTemplate | null> {
+  return resolveTemplateOfPhase({
+    instance,
+    phase: getPhaseThenPreviousPhases({ source: instance, phaseId }).find(
+      (phase) => phase.formSchemaId || phase.proposalTemplate,
+    ),
+  });
 }
 
 /** List form of `resolveProposalTemplate`. Returns a lookup by proposal id. */
@@ -116,12 +122,37 @@ export async function resolveProposalTemplates({
   };
 }
 
+async function resolveTemplateOfPhase({
+  instance,
+  phase,
+}: {
+  instance: ProposalTemplateInstance;
+  phase?: PhaseInstanceData;
+}): Promise<ResolvedPhaseProposalTemplate | null> {
+  if (phase?.formSchemaId) {
+    const { name, template } = await getFormSchemaRow(phase.formSchemaId);
+    return {
+      formSchemaId: phase.formSchemaId,
+      formSchemaName: name,
+      template,
+    };
+  }
+
+  const template =
+    phase?.proposalTemplate ?? (await resolveInstanceTemplate(instance));
+
+  return template
+    ? { formSchemaId: null, formSchemaName: null, template }
+    : null;
+}
+
 export async function getFormSchemaTemplates(
   formSchemaIds: readonly string[],
+  client: DbClient = db,
 ): Promise<ReadonlyMap<string, ProposalTemplateSchema>> {
   const rows =
     formSchemaIds.length > 0
-      ? await db.query.formSchemas.findMany({
+      ? await client.query.formSchemas.findMany({
           where: { id: { in: [...formSchemaIds] } },
           columns: { id: true, schema: true },
         })
@@ -149,27 +180,6 @@ const getRequired = (
 
   return template;
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
-const isProposalTemplate = (value: unknown): value is ProposalTemplateSchema =>
-  isRecord(value) &&
-  (value.properties === undefined || isRecord(value.properties)) &&
-  (value['x-field-order'] === undefined ||
-    (Array.isArray(value['x-field-order']) &&
-      value['x-field-order'].every((field) => typeof field === 'string')));
-
-/**
- * The proposal template held under `proposalTemplate` in an instance's data
- * or a process's schema, if any.
- */
-export const readProposalTemplate = (
-  data: unknown,
-): ProposalTemplateSchema | null =>
-  isRecord(data) && isProposalTemplate(data.proposalTemplate)
-    ? data.proposalTemplate
-    : null;
 
 async function getFormSchemaTemplate(
   formSchemaId: string,
@@ -201,13 +211,16 @@ const asProposalTemplate = (schema: unknown): ProposalTemplateSchema => {
 };
 
 /** The instance's own proposal template, else its process's. */
-export async function resolveInstanceTemplate({
-  instanceData,
-  processId,
-}: {
-  instanceData: unknown;
-  processId: string | null;
-}): Promise<ProposalTemplateSchema | null> {
+export async function resolveInstanceTemplate(
+  {
+    instanceData,
+    processId,
+  }: {
+    instanceData: unknown;
+    processId: string | null;
+  },
+  client: DbClient = db,
+): Promise<ProposalTemplateSchema | null> {
   const fromInstance = readProposalTemplate(instanceData);
 
   if (fromInstance) {
@@ -218,7 +231,7 @@ export async function resolveInstanceTemplate({
     return null;
   }
 
-  const process = await db.query.decisionProcesses.findFirst({
+  const process = await client.query.decisionProcesses.findFirst({
     where: { id: processId },
     columns: { processSchema: true },
   });

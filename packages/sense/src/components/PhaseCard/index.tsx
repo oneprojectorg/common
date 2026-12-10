@@ -4,7 +4,6 @@ import { useRender } from '@base-ui/react/use-render';
 import type { ReactElement, ReactNode } from 'react';
 import { LuArrowRight, LuCheck, LuPlay } from 'react-icons/lu';
 
-import { useDisplayTimeZone } from '../../hooks/use-display-time-zone';
 import { formatDateRange } from '../../lib/formatting';
 import { cn } from '../../lib/utils';
 import { Badge } from '../ui/badge';
@@ -17,6 +16,8 @@ interface PhaseCardProps {
   startDate?: string;
   endDate?: string;
   locale?: string;
+  /** Zone the dates are shown in. Defaults to UTC, the zone phase days are saved in. */
+  timeZone?: string;
   state: PhaseCardState;
   className?: string;
   /** Show the "Now open!" tag (current card accepting proposals). */
@@ -73,7 +74,7 @@ type EditingPhaseCardProps = PhaseCardProps & { editLink: ReactElement };
 
 type PhaseContentProps = Pick<
   PhaseCardProps,
-  'name' | 'startDate' | 'endDate' | 'locale' | 'className'
+  'name' | 'startDate' | 'endDate' | 'locale' | 'timeZone' | 'className'
 >;
 
 /**
@@ -116,6 +117,7 @@ function CompletedPhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
 }: PhaseContentProps) {
   return (
@@ -135,6 +137,7 @@ function CompletedPhaseCard({
         startDate={startDate}
         endDate={endDate}
         locale={locale}
+        timeZone={timeZone}
         className="text-muted-foreground"
       />
     </div>
@@ -147,6 +150,7 @@ function CurrentPhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
   isNowOpen,
   nowOpenLabel = 'Now open!',
@@ -170,7 +174,12 @@ function CurrentPhaseCard({
         ) : null}
         <div className="flex min-w-0 flex-col">
           <PhaseName name={name} />
-          <PhaseDates startDate={startDate} endDate={endDate} locale={locale} />
+          <PhaseDates
+            startDate={startDate}
+            endDate={endDate}
+            locale={locale}
+            timeZone={timeZone}
+          />
         </div>
       </div>
       <span
@@ -189,6 +198,7 @@ function AdvanceablePhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
   advanceLabel = 'Start',
   onAdvance,
@@ -206,10 +216,15 @@ function AdvanceablePhaseCard({
           startDate={startDate}
           endDate={endDate}
           locale={locale}
+          timeZone={timeZone}
           className="text-muted-foreground"
         />
       </div>
-      <Button variant="outline" onClick={onAdvance} className="shrink-0">
+      <Button
+        variant="outline"
+        onClick={onAdvance}
+        className="shrink-0 animate-in duration-300 fade-in-0"
+      >
         <LuPlay className="size-4 rtl:-scale-x-100" aria-hidden />
         {advanceLabel}
       </Button>
@@ -222,6 +237,7 @@ function UpcomingPhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
   badge,
   caption,
@@ -237,6 +253,7 @@ function UpcomingPhaseCard({
           startDate={startDate}
           endDate={endDate}
           locale={locale}
+          timeZone={timeZone}
           className="text-muted-foreground"
         />
       )}
@@ -272,13 +289,12 @@ function EditablePhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
   isNowOpen,
   nowOpenLabel = 'Now open!',
   editLink,
 }: EditingPhaseCardProps) {
-  const timeZone = useDisplayTimeZone();
-
   return useRender({
     render: editLink,
     defaultTagName: 'a',
@@ -351,15 +367,15 @@ function PhaseDates({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
 }: {
   startDate?: string;
   endDate?: string;
   locale?: string;
+  timeZone?: string;
   className?: string;
 }) {
-  const timeZone = useDisplayTimeZone();
-
   if (!startDate && !endDate) {
     return null;
   }

@@ -11,6 +11,7 @@ import {
   createConfirmedPhoneAccount,
   discardUnconfirmedPhoneSignup,
   findDecisionPhoneNumber,
+  formatSmsLanguageMenu,
   getPhoneSignupState,
   isServerFeatureEnabled,
   parsePhoneNumber,
@@ -312,6 +313,21 @@ export const handleUnknownSmsSignup = inngest.createFunction(
         authUserId,
         reason: welcomeResult.reason,
       });
+    } else if (confirmedAccount.commandsEnabled) {
+      // The menu rides its own send: its Arabic and Bengali force UCS-2, and
+      // appended to the welcome they re-encode the whole text, which bills
+      // more segments than the two sends do apart.
+      const menuResult = await sendText(
+        'send-language-menu',
+        'Language menu',
+        formatSmsLanguageMenu('en'),
+      );
+      if (menuResult.status === 'rejected') {
+        logger.warn('Language menu permanently rejected', {
+          authUserId,
+          reason: menuResult.reason,
+        });
+      }
     }
 
     if (replaying) {

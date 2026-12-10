@@ -8,20 +8,28 @@ import {
   ReadOnlyPhaseCard,
 } from '@op/sense/PhaseCard';
 import { useLocale } from 'next-intl';
-import type { ReactNode } from 'react';
+import dynamic from 'next/dynamic';
+import { type ReactNode, Suspense } from 'react';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { useDecisionTranslation } from '../DecisionTranslationContext';
 import {
   DevelopPlaceholderBadge,
   DevelopPlaceholderPhaseCard,
 } from '../DevelopPlaceholderPhaseCard';
 import { getPhaseTimelineItems } from '../developPlaceholder';
-import { ProcessAdminPhaseReorder } from './ProcessAdminPhaseReorder';
+import { useAdvancePhase } from '../useAdvancePhase';
 import { getAdminPhaseKind } from './adminPhaseKind';
 import { isEveryPhaseStored } from './phaseReorderPlan';
 import { usePhaseProposalForms } from './usePhaseProposalForms';
 import { useReorderPhases } from './useReorderPhases';
+
+const ProcessAdminPhaseReorder = dynamic(() =>
+  import('./ProcessAdminPhaseReorder').then(
+    (module) => module.ProcessAdminPhaseReorder,
+  ),
+);
 
 export function ProcessAdminPhaseTimeline({
   slug,
@@ -33,6 +41,8 @@ export function ProcessAdminPhaseTimeline({
   developPlaceholder,
   developPlaceholderAction,
   isEditing = false,
+  canAdvance = false,
+  canManage,
   reorder,
 }: {
   slug: string;
@@ -47,11 +57,24 @@ export function ProcessAdminPhaseTimeline({
   /** Before the first phase starts, every phase shows as upcoming. */
   hasStarted: boolean;
   isEditing?: boolean;
+  /** Puts Advance on the phase after the current one, outside editing. */
+  canAdvance?: boolean;
+  /** Flags phases that need setup and links each to its editor. */
+  canManage: boolean;
   /** Lets the editing rail reorder phases; a draft has no started phases. */
   reorder?: { instanceId: string; isDraft: boolean };
 }) {
   const locale = useLocale();
   const t = useTranslations('decisions');
+  const translation = useDecisionTranslation();
+  const translatedNames = new Map(
+    canManage
+      ? undefined
+      : translation?.phases.map((phase): [string, string] => [
+          phase.id,
+          phase.name,
+        ]),
+  );
   // Above the editing branch, so Done during a save keeps the moved order.
   const saving = useReorderPhases({ slug, instanceId: reorder?.instanceId });
   const shown = saving.optimistic ?? phases;
@@ -60,10 +83,25 @@ export function ProcessAdminPhaseTimeline({
   );
   const proposalForms = usePhaseProposalForms({
     processInstanceId,
-    phases:
-      hasStarted && savedCurrentIndex >= 0
+    phases: !canManage
+      ? []
+      : hasStarted && savedCurrentIndex >= 0
         ? phases.slice(savedCurrentIndex + 1)
         : phases,
+  });
+  const currentPhase =
+    savedCurrentIndex >= 0 ? phases[savedCurrentIndex] : undefined;
+  const nextPhase =
+    savedCurrentIndex >= 0 ? phases[savedCurrentIndex + 1] : undefined;
+  const isAdvanceShown = canAdvance && !isEditing && !saving.isSaving;
+  const { requestAdvance, advanceConfirm } = useAdvancePhase({
+    instanceId: processInstanceId,
+    currentPhaseId: currentPhase?.phaseId ?? '',
+    nextPhaseId: nextPhase?.phaseId,
+    currentPhaseName: currentPhase?.name ?? '',
+    nextPhaseName: nextPhase?.name ?? '',
+    currentPhaseEndDate: currentPhase?.endDate ?? undefined,
+    developPlaceholder,
   });
 
   // A card's state depends on its position, and the rail shows unsaved orders.
@@ -77,6 +115,7 @@ export function ProcessAdminPhaseTimeline({
         phase,
         state,
         needsSetup:
+          canManage &&
           state === 'upcoming' &&
           !isPhaseReady({
             phase,
@@ -89,8 +128,11 @@ export function ProcessAdminPhaseTimeline({
 
     return new Map(
       rows.map(({ phase, state, needsSetup }, index) => {
-        const name = phase.name ?? '';
-        const hasEditLink = phase.slug !== null && (isEditing || needsSetup);
+        const name = translatedNames.get(phase.phaseId) ?? phase.name ?? '';
+        const hasEditLink =
+          canManage && phase.slug !== null && (isEditing || needsSetup);
+        const isAdvanceable =
+          isAdvanceShown && !needsSetup && phase.phaseId === nextPhase?.phaseId;
 
         return [
           phase.phaseId,
@@ -100,16 +142,20 @@ export function ProcessAdminPhaseTimeline({
             startDate={phase.startDate}
             endDate={phase.endDate}
             locale={locale}
+            timeZone="UTC"
             isNowOpen={
               state === 'current' && phase.rules?.proposals?.submit === true
             }
             nowOpenLabel={t('phaseNowOpen')}
+            isAdvanceable={isAdvanceable}
+            advanceLabel={t('advanceAction')}
+            onAdvance={isAdvanceable ? requestAdvance : undefined}
             href={
               state === 'current' ? `/decisions/${slug}/current` : undefined
             }
             editLink={
               hasEditLink ? (
-                <Link href={`/decisions/${slug}/manage/phase/${phase.slug}`} />
+                <Link href={`/decisions/${slug}/phase/${phase.slug}`} />
               ) : undefined
             }
             needsSetup={needsSetup}
@@ -125,9 +171,20 @@ export function ProcessAdminPhaseTimeline({
     );
   };
 
+  // A participant sees no trace of a skipped placeholder.
+  const shownPlaceholder =
+    canManage || !developPlaceholder?.isSkipped ? developPlaceholder : null;
   // The placeholder takes the editing treatment, like the phases around it.
   let developPlaceholderCard: ReactNode = null;
-  if (isEditing && developPlaceholder) {
+  if (!canManage && shownPlaceholder) {
+    developPlaceholderCard = (
+      <PhaseCard
+        state="upcoming"
+        name={t('developPlaceholderName')}
+        caption={t('developPlaceholderDatesToCome')}
+      />
+    );
+  } else if (isEditing && developPlaceholder) {
     developPlaceholderCard = (
       <DevelopPlaceholderEditingCard
         isSkipped={developPlaceholder.isSkipped}
@@ -143,33 +200,17 @@ export function ProcessAdminPhaseTimeline({
   const isReordering =
     isEditing && reorder && phases.length > 1 && isEveryPhaseStored(phases);
   const cards = getCards(shown);
-  const list = isReordering ? (
-    <ProcessAdminPhaseReorder
-      phases={phases}
-      currentStateId={reorder.isDraft ? null : (currentStateId ?? null)}
-      getCards={getCards}
-      saving={saving}
-      developPlaceholder={
-        developPlaceholder
-          ? {
-              beforePhaseId: developPlaceholder.beforePhaseId,
-              name: t('developPlaceholderName'),
-              card: developPlaceholderCard,
-            }
-          : undefined
-      }
-    />
-  ) : (
+  const staticList = (
     <ol className="flex flex-col gap-4" aria-busy={saving.isSaving}>
       {getPhaseTimelineItems({
         phases: shown,
         getPhaseId: (phase) => phase.phaseId,
-        placeholder: developPlaceholder
+        placeholder: shownPlaceholder
           ? {
-              ...developPlaceholder,
+              ...shownPlaceholder,
               beforePhaseId:
                 saving.optimisticPlaceholderAnchor ??
-                developPlaceholder.beforePhaseId,
+                shownPlaceholder.beforePhaseId,
             }
           : null,
       }).map((item, index) =>
@@ -183,17 +224,37 @@ export function ProcessAdminPhaseTimeline({
       )}
     </ol>
   );
-
-  if (!reorder) {
-    return list;
-  }
+  const list = isReordering ? (
+    <Suspense fallback={staticList}>
+      <ProcessAdminPhaseReorder
+        phases={phases}
+        currentStateId={reorder.isDraft ? null : (currentStateId ?? null)}
+        getCards={getCards}
+        saving={saving}
+        developPlaceholder={
+          developPlaceholder
+            ? {
+                beforePhaseId: developPlaceholder.beforePhaseId,
+                name: t('developPlaceholderName'),
+                card: developPlaceholderCard,
+              }
+            : undefined
+        }
+      />
+    </Suspense>
+  ) : (
+    staticList
+  );
 
   return (
     <>
       {list}
-      <p role="status" className="sr-only">
-        {saving.isSlowSave ? t('processAdmin.phaseReorder.saving') : ''}
-      </p>
+      {advanceConfirm}
+      {reorder ? (
+        <p role="status" className="sr-only">
+          {saving.isSlowSave ? t('processAdmin.phaseReorder.saving') : ''}
+        </p>
+      ) : null}
     </>
   );
 }

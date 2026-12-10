@@ -1,25 +1,43 @@
-import { decisionPermission } from '@op/common';
+import {
+  decisionPermission,
+  getProfileAccessRoles,
+  getProfileIdsWithDecisionPermission,
+  revertPhase,
+} from '@op/common';
 import type { PhaseRulesPreset } from '@op/common/client';
 import { db, inArray } from '@op/db/client';
-import { profileInvites, profileUsers } from '@op/db/schema';
-import { permission } from 'access-zones';
+import { ProcessStatus, profileInvites, profileUsers } from '@op/db/schema';
+import { checkPermission, permission } from 'access-zones';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import {
+  listAllPhasePeople,
   loadMemberGrants,
   loadPendingDecisionInvite,
   loadPendingDecisionInvites,
   setupInviteePhase,
 } from '../../../test/helpers/phaseInviteeTestUtils';
+import { loadPhaseRows } from '../../../test/helpers/phaseTestUtils';
 import { createAuthenticatedCaller } from '../../../test/supabase-utils';
 
+/** The action an invitee of a phase holds under each preset of rules. */
+const ACTION_OF = {
+  voting: decisionPermission.VOTE,
+  review: decisionPermission.REVIEW,
+  submissions: decisionPermission.SUBMIT_PROPOSALS,
+  develop: decisionPermission.DEVELOP_PROPOSALS,
+  results: 0,
+} as const satisfies Record<PhaseRulesPreset, number>;
+/** The rules of each phase. */
 const PHASES = [
-  { preset: 'voting', action: decisionPermission.VOTE },
-  { preset: 'review', action: decisionPermission.REVIEW },
-  { preset: 'submissions', action: decisionPermission.SUBMIT_PROPOSALS },
-] as const satisfies readonly { preset: PhaseRulesPreset; action: number }[];
+  'voting',
+  'review',
+  'submissions',
+] as const satisfies readonly PhaseRulesPreset[];
 const PEOPLE_COUNT = 3;
+
+const ACTIONS: number[] = Object.values(ACTION_OF).filter((bit) => bit !== 0);
 
 const READ_ONLY = { profile: permission.READ, decisions: permission.READ };
 
@@ -33,15 +51,15 @@ type PersonModel = {
 type Person = {
   email: string;
   authUserId?: string;
-  signUp?: () => Promise<{ authUserId: string }>;
+  userProfileId?: string;
+  signUp?: () => Promise<{ authUserId: string; userProfileId: string }>;
 };
 
 const person = fc.nat({ max: PEOPLE_COUNT - 1 });
 const phase = fc.nat({ max: PHASES.length - 1 });
 /** Chooses among the people or places the model holds when the command runs. */
 const pick = fc.nat({ max: PEOPLE_COUNT * PHASES.length - 1 });
-// Weighted toward adding and accepting: every other command needs someone on
-// a list or with a pending invite.
+// Weighted so a person who joined is on the current phase's list in over half the runs.
 const command = fc.oneof(
   {
     weight: 6,
@@ -67,24 +85,76 @@ const command = fc.oneof(
     weight: 1,
     arbitrary: fc.record({ type: fc.constant('decline' as const), pick }),
   },
+  {
+    weight: 2,
+    arbitrary: fc.record({ type: fc.constant('advance' as const) }),
+  },
+  { weight: 1, arbitrary: fc.record({ type: fc.constant('revert' as const) }) },
+  {
+    weight: 3,
+    arbitrary: fc.record({
+      type: fc.constant('setInviteOnly' as const),
+      phase,
+      inviteOnly: fc.boolean(),
+    }),
+  },
+  {
+    weight: 3,
+    arbitrary: fc.record({
+      type: fc.constant('removeFromDecision' as const),
+      pick,
+    }),
+  },
 );
 type Command = typeof command extends fc.Arbitrary<infer Value> ? Value : never;
 
 /** Orders that run before the generated ones, every time. */
 const PINNED_ORDERS: [Command[]][] = [
-  // A person on one phase who accepts, then is added to a second.
+  // Regression: an invitee who joined could not use the action of the current phase.
   [
     [
       { type: 'add', person: 0, phase: 0 },
       { type: 'accept', pick: 0 },
+    ],
+  ],
+  // The same on a later phase, with its invite-only flag written after.
+  [
+    [
       { type: 'add', person: 0, phase: 1 },
+      { type: 'accept', pick: 0 },
+      { type: 'advance' },
+      { type: 'setInviteOnly', phase: 1, inviteOnly: true },
+    ],
+  ],
+  // A person who joined holds the action of an open current phase off its
+  // list, and loses it when the phase is invite-only again.
+  [
+    [
+      { type: 'add', person: 0, phase: 0 },
+      { type: 'accept', pick: 0 },
+      { type: 'advance' },
+      { type: 'setInviteOnly', phase: 1, inviteOnly: false },
+      { type: 'setInviteOnly', phase: 1, inviteOnly: true },
+    ],
+  ],
+  // A person removed from the decision comes back with what they are given
+  // again, and nothing they held before.
+  [
+    [
+      { type: 'add', person: 0, phase: 0 },
+      { type: 'add', person: 0, phase: 1 },
+      { type: 'accept', pick: 0 },
+      { type: 'removeFromDecision', pick: 0 },
+      { type: 'add', person: 0, phase: 0 },
+      { type: 'accept', pick: 0 },
+      { type: 'advance' },
     ],
   ],
 ];
 
 describe('phase invitees, against a model', () => {
   it(
-    'keeps the invite lists, the decision invites and the grants in step after each of any adds, removes, copies, accepts and declines',
+    'keeps lists, invites, grants, held actions and holder lists in step under any order of commands',
     { timeout: 300_000 },
     async ({ task, onTestFinished }) => {
       const {
@@ -94,9 +164,10 @@ describe('phase invitees, against a model', () => {
         addPhase,
         createAccount,
         createNewcomer,
-      } = await setupInviteePhase(task, onTestFinished, PHASES[0].preset);
+        createMemberEmail,
+      } = await setupInviteePhase(task, onTestFinished, PHASES[0]);
       const phases = [firstPhase];
-      for (const [offset, { preset }] of PHASES.slice(1).entries()) {
+      for (const [offset, preset] of PHASES.slice(1).entries()) {
         phases.push(await addPhase(preset, offset + 1));
       }
       const phaseAt = (index: number) => {
@@ -106,13 +177,67 @@ describe('phase invitees, against a model', () => {
         }
         return found;
       };
+      const actionAt = (index: number) => {
+        const preset = PHASES[index];
+        if (!preset) {
+          throw new Error(`No phase ${index}`);
+        }
+        return ACTION_OF[preset];
+      };
+
+      // Published, so the process moves through its phases as it does live.
+      const instanceId = firstPhase.processInstanceId;
+      await adminCaller.decision.updateDecisionInstance({
+        instanceId,
+        status: ProcessStatus.PUBLISHED,
+      });
+      const stateIds = (await loadPhaseRows(instanceId)).map(
+        (row) => row.data.phaseId ?? row.slug,
+      );
+      const loadCurrent = async () => {
+        const instance = await db.query.processInstances.findFirst({
+          where: { id: instanceId },
+          columns: { currentStateId: true },
+        });
+        return stateIds.indexOf(instance?.currentStateId ?? '');
+      };
+      /** The decisions bits among `bits` the person may use on the decision, as every assert reads them. */
+      const loadHeldBits = async (authUserId: string, bits: number[]) => {
+        const roles = await getProfileAccessRoles({
+          user: { id: authUserId },
+          profileId: decisionProfileId,
+        });
+        return bits.filter((bit) => checkPermission({ decisions: bit }, roles));
+      };
+
+      // A member through the Member role, on no invite list.
+      const memberEmail = await createMemberEmail();
+      const member = await db.query.users.findFirst({
+        where: { email: memberEmail },
+        columns: { authUserId: true, profileId: true },
+      });
+      if (!member?.profileId) {
+        throw new Error('Fixture member not found');
+      }
+      const memberProfileId = member.profileId;
+      const memberBits = await loadHeldBits(member.authUserId, ACTIONS);
+      expect(memberBits).toEqual(
+        expect.arrayContaining([
+          decisionPermission.VOTE,
+          decisionPermission.SUBMIT_PROPOSALS,
+        ]),
+      );
+      expect(memberBits).not.toContain(decisionPermission.REVIEW);
+
+      /** The phases whose invite-only flag is false. A phase with no flag is invite-only. */
+      const open = new Set<number>();
 
       await fc.assert(
         fc.asyncProperty(
-          fc.array(command, { minLength: 8, maxLength: 16 }),
+          fc.array(command, { minLength: 12, maxLength: 24 }),
           async (commands) => {
-            // Empty invite lists and new people each run, so no run sees what
-            // another left behind.
+            // Empty invite lists, new people, the first phase and the first
+            // rules each run, so no run sees what another left behind.
             const phaseProfileIds = phases.map(({ profileId }) => profileId);
             await db
               .delete(profileUsers)
@@ -120,6 +245,16 @@ describe('phase invitees, against a model', () => {
             await db
               .delete(profileInvites)
               .where(inArray(profileInvites.profileId, phaseProfileIds));
+            while ((await loadCurrent()) > 0) {
+              await revertPhase({ instanceId });
+            }
+            for (const phaseIndex of open) {
+              await adminCaller.decision.updatePhase({
+                phaseId: phaseAt(phaseIndex).id,
+                data: { inviteOnly: true },
+              });
+            }
+            open.clear();
             // The last person has no account until they answer the invite.
             const accounts: Person[] = [
               ...(await Promise.all(
@@ -127,6 +262,7 @@ describe('phase invitees, against a model', () => {
               )),
               createNewcomer(),
             ];
+            let current = 0;
             const model: PersonModel[] = accounts.map(() => ({
               status: 'none',
               phases: new Set(),
@@ -204,34 +340,96 @@ describe('phase invitees, against a model', () => {
                 return true;
               }
 
-              const invited = model.flatMap(({ status }, index) =>
-                status === 'invited' ? [index] : [],
-              );
-              const index = invited[step.pick % invited.length];
-              if (index === undefined) {
-                return false;
-              }
-              const { account, state } = at(index);
-              const { id: inviteId } = await loadPendingDecisionInvite({
-                decisionProfileId,
-                email: account.email,
-              });
-              if (account.signUp && !account.authUserId) {
-                account.authUserId = (await account.signUp()).authUserId;
-              }
-              const caller = await createAuthenticatedCaller(account.email);
-              if (step.type === 'accept') {
-                await caller.profile.acceptInvite({ inviteId });
-                state.status = 'joined';
+              if (step.type === 'accept' || step.type === 'decline') {
+                const invited = model.flatMap(({ status }, index) =>
+                  status === 'invited' ? [index] : [],
+                );
+                const index = invited[step.pick % invited.length];
+                if (index === undefined) {
+                  return false;
+                }
+                const { account, state } = at(index);
+                const { id: inviteId } = await loadPendingDecisionInvite({
+                  decisionProfileId,
+                  email: account.email,
+                });
+                if (account.signUp && !account.authUserId) {
+                  const signedUp = await account.signUp();
+                  account.authUserId = signedUp.authUserId;
+                  account.userProfileId = signedUp.userProfileId;
+                }
+                const caller = await createAuthenticatedCaller(account.email);
+                if (step.type === 'accept') {
+                  await caller.profile.acceptInvite({ inviteId });
+                  state.status = 'joined';
+                } else {
+                  // Declining takes a person who never joined off every phase.
+                  await caller.profile.declineInvite({ inviteId });
+                  state.status = 'none';
+                  state.phases.clear();
+                }
                 // Joining turns every place that waited into a membership.
                 state.waiting.clear();
                 return true;
               }
-              // Declining takes a person who never joined off every phase.
-              await caller.profile.declineInvite({ inviteId });
-              state.status = 'none';
-              state.phases.clear();
-              state.waiting.clear();
+
+              if (step.type === 'advance') {
+                if (current === PHASES.length - 1) {
+                  return false;
+                }
+                await adminCaller.decision.transitionFromPhase({ instanceId });
+                current += 1;
+                return true;
+              }
+
+              if (step.type === 'revert') {
+                if (current === 0) {
+                  return false;
+                }
+                await revertPhase({ instanceId });
+                current -= 1;
+                return true;
+              }
+
+              if (step.type === 'removeFromDecision') {
+                const joined = model.flatMap(({ status }, index) =>
+                  status === 'joined' ? [index] : [],
+                );
+                const index = joined[step.pick % joined.length];
+                if (index === undefined) {
+                  return false;
+                }
+                const { account, state } = at(index);
+                if (!account.authUserId) {
+                  throw new Error('A person who joined has an account');
+                }
+                const [membership] = await loadMemberGrants({
+                  profileId: decisionProfileId,
+                  authUserId: account.authUserId,
+                });
+                if (!membership) {
+                  throw new Error('Expected a membership of the decision');
+                }
+                await adminCaller.profile.removeUser({
+                  profileUserId: membership.profileUserId,
+                });
+                // Off the decision, a person is on no phase of it. They come
+                // back as anybody does: added to a phase, then accepting.
+                state.status = 'none';
+                state.phases.clear();
+                state.waiting.clear();
+                return true;
+              }
+
+              await adminCaller.decision.updatePhase({
+                phaseId: phaseAt(step.phase).id,
+                data: { inviteOnly: step.inviteOnly },
+              });
+              if (step.inviteOnly) {
+                open.delete(step.phase);
+              } else {
+                open.add(step.phase);
+              }
               return true;
             };
 
@@ -239,11 +437,14 @@ describe('phase invitees, against a model', () => {
             const emailOf = (account: Person) => account.email.toLowerCase();
             const emails = new Set(accounts.map(emailOf));
             const expectInStep = async () => {
+              expect(await loadCurrent()).toBe(current);
+
               await Promise.all(
-                PHASES.map(async ({ action }, phaseIndex) => {
+                PHASES.map(async (_, phaseIndex) => {
                   const { id: phaseId, profileId } = phaseAt(phaseIndex);
-                  const { items } =
-                    await adminCaller.decision.listPhaseInvitees({ phaseId });
+                  const items = await listAllPhasePeople(adminCaller, {
+                    phaseId,
+                  });
                   expect(
                     new Map(
                       items
@@ -260,7 +461,7 @@ describe('phase invitees, against a model', () => {
                     ),
                   );
 
-                  // On the phase, a person holds read and the action of the phase.
+                  // On the phase, a person holds read and the action its rules turn on.
                   for (const [index, { authUserId }] of accounts.entries()) {
                     if (!authUserId) {
                       continue;
@@ -281,7 +482,8 @@ describe('phase invitees, against a model', () => {
                             {
                               roleCount: 0,
                               permissions: {
-                                decisions: permission.READ | action,
+                                decisions:
+                                  permission.READ | actionAt(phaseIndex),
                               },
                             },
                           ]
@@ -291,9 +493,11 @@ describe('phase invitees, against a model', () => {
                 }),
               );
 
+              /** The actions each person with an account may use, by their own profile. */
+              const heldActions = new Map<string, number[]>();
               await Promise.all(
                 accounts.map(async (account, index) => {
-                  const { status } = at(index).state;
+                  const { status, phases: invitedTo } = at(index).state;
                   // One read-only decision invite while invited, none otherwise.
                   expect(
                     (
@@ -315,8 +519,8 @@ describe('phase invitees, against a model', () => {
                         ]
                       : [],
                   );
-                  const { authUserId } = account;
-                  if (!authUserId) {
+                  const { authUserId, userProfileId } = account;
+                  if (!authUserId || !userProfileId) {
                     return;
                   }
                   // A member of the decision only after accepting, read-only.
@@ -335,6 +539,58 @@ describe('phase invitees, against a model', () => {
                       ? [{ roleCount: 0, permissions: READ_ONLY }]
                       : [],
                   );
+                  // Once joined, a person may read, and may do the action of the
+                  // current phase when it is open or they are on its invite list.
+                  // Nothing else.
+                  const held = await loadHeldBits(authUserId, [
+                    permission.READ,
+                    ...ACTIONS,
+                  ]);
+                  const currentAction = actionAt(current);
+                  expect(held).toEqual(
+                    status === 'joined'
+                      ? [
+                          permission.READ,
+                          ...(open.has(current) || invitedTo.has(current)
+                            ? [currentAction]
+                            : []),
+                        ]
+                      : [],
+                  );
+                  heldActions.set(
+                    userProfileId,
+                    held.filter((bit) => bit !== permission.READ),
+                  );
+                }),
+              );
+              // A member keeps what their role gives. An open current phase adds its action.
+              const memberHeld = await loadHeldBits(member.authUserId, ACTIONS);
+              expect(memberHeld).toEqual(
+                ACTIONS.filter(
+                  (action) =>
+                    memberBits.includes(action) ||
+                    (open.has(current) && action === actionAt(current)),
+                ),
+              );
+              heldActions.set(memberProfileId, memberHeld);
+
+              // The list of who holds an action names the people the assert
+              // lets through, and no others.
+              await Promise.all(
+                ACTIONS.map(async (action) => {
+                  const listed = await getProfileIdsWithDecisionPermission({
+                    decisionProfileId,
+                    permission: action,
+                  });
+                  expect(
+                    new Set(listed.filter((id) => heldActions.has(id))),
+                  ).toEqual(
+                    new Set(
+                      [...heldActions].flatMap(([id, held]) =>
+                        held.includes(action) ? [id] : [],
+                      ),
+                    ),
+                  );
                 }),
               );
             };
@@ -347,7 +603,6 @@ describe('phase invitees, against a model', () => {
             }
           },
         ),
-        // A run takes about half a second, so 40 keep the test near 20 s.
         { numRuns: 40, examples: PINNED_ORDERS },
       );
     },

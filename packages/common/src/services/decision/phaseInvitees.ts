@@ -24,11 +24,36 @@ import type { User } from '@op/supabase/lib';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { excludeGlobalUsers } from '../../utils';
+import { invalidateProfileUserAccessCache } from '../access';
 import type { ProfileUserPermissions } from '../access/schemas/profileUserPermissions';
 import { grantInviteAccess } from '../profile/grantInviteAccess';
+import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import { getPhaseAsDecisionAdmin } from './phaseHelpers';
 import type { PhaseInvitee } from './schemas/phaseInvitees';
-import { getPhaseInviteePermissions } from './utils/phaseInviteePermissions';
+import {
+  getPhaseActionBits,
+  getPhaseInviteePermissions,
+} from './utils/phaseInviteePermissions';
+
+/** A computed timestamp comes back as Postgres writes it, not as ISO. */
+export const toIsoString = (timestamp: string) =>
+  new Date(timestamp).toISOString();
+
+/** The profile a listed person is shown with. Join `profiles` and `objectsInStorage`. */
+export const inviteeProfileColumns = {
+  profile: {
+    id: profiles.id,
+    name: profiles.name,
+    slug: profiles.slug,
+    bio: profiles.bio,
+    email: profiles.email,
+    type: profiles.type,
+  },
+  avatarImage: {
+    id: objectsInStorage.id,
+    name: objectsInStorage.name,
+  },
+};
 
 type PhaseInviteeContext = {
   phaseProfileId: string;
@@ -36,6 +61,8 @@ type PhaseInviteeContext = {
   processInstanceId: string;
   isDraft: boolean;
   permissions: ProfileUserPermissions;
+  /** The actions of the phase: who holds one on the decision is a participant. */
+  actionBits: number;
 };
 
 /**
@@ -50,13 +77,13 @@ export const assertPhaseInviteeAdmin = async ({
   phaseId: string;
 }): Promise<PhaseInviteeContext> => {
   const phase = await getPhaseAsDecisionAdmin({ user, phaseId });
-
   return {
     phaseProfileId: phase.profileId,
     decisionProfileId: phase.decisionProfileId,
     processInstanceId: phase.processInstanceId,
     isDraft: phase.isDraft,
     permissions: getPhaseInviteePermissions(phase.data),
+    actionBits: getPhaseActionBits(phase.data),
   };
 };
 
@@ -281,27 +308,18 @@ export const insertPendingPhaseInvites = async ({
   return inserted.map(({ email }) => email);
 };
 
-/**
- * The invitees of a phase, oldest first: the members of its profile, and the
- * emails that wait for an account. Makes NO access check.
- * Unpaginated: an admin builds the list by hand, tens to low hundreds of rows.
- */
-export const readPhaseInvitees = async ({
-  phaseProfileId,
-  decisionProfileId,
-  email,
-}: {
-  phaseProfileId: string;
-  decisionProfileId: string;
-  email?: string;
-}): Promise<PhaseInvitee[]> => {
-  const decisionMembers = alias(profileUsers, 'decision_members');
+const decisionMembers = alias(profileUsers, 'decision_members');
 
+/**
+ * Whether a member of a phase has joined the decision, and when they reached
+ * that status. For a query whose FROM holds `profileUsers` (the phase
+ * membership) and `users`.
+ */
+export const selectPhaseMemberStatus = (decisionProfileId: string) => {
   const decisionMembership = sql`
     FROM ${profileUsers} AS ${decisionMembers}
     WHERE ${decisionMembers.profileId} = ${decisionProfileId}
       AND ${decisionMembers.authUserId} = ${profileUsers.authUserId}`;
-  const isJoined = sql<boolean>`EXISTS (SELECT 1 ${decisionMembership})`;
   const joinedAt = sql`(SELECT min(${decisionMembers.createdAt}) ${decisionMembership})`;
   const invitedAt = sql`(
     SELECT min(${profileInvites.createdAt})
@@ -310,10 +328,31 @@ export const readPhaseInvitees = async ({
       AND ${profileInvites.acceptedOn} IS NULL
       AND ${profileInvites.email} = lower(${users.email})
   )`;
-  const toIsoString = (timestamp: unknown) =>
-    sql<string>`to_char(${timestamp} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
-  const [members, pending] = await Promise.all([
+  return {
+    isJoined: sql<boolean>`EXISTS (SELECT 1 ${decisionMembership})`,
+    // With no pending decision invite, the day they were added to the phase.
+    reachedAt: sql`coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt})`,
+  };
+};
+
+/**
+ * The person on the invite list of a phase with this email: a member of its
+ * profile, or an email that waits for an account. Makes NO access check.
+ */
+export const readPhaseInvitee = async ({
+  phaseProfileId,
+  decisionProfileId,
+  email,
+}: {
+  phaseProfileId: string;
+  decisionProfileId: string;
+  email: string;
+}): Promise<PhaseInvitee | undefined> => {
+  const { isJoined, reachedAt } = selectPhaseMemberStatus(decisionProfileId);
+  const normalizedEmail = email.toLowerCase();
+
+  const [[member], [pending]] = await Promise.all([
     // db.select: the status needs correlated subqueries, and profile_users
     // reaches the account through auth_user_id, which has no relation.
     db
@@ -322,23 +361,8 @@ export const readPhaseInvitees = async ({
         email: sql<string>`${users.email}`,
         name: users.name,
         isJoined,
-        // With no pending decision invite, the day they were added to the phase.
-        at: toIsoString(
-          sql`coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt})`,
-        ),
-        addedAt: toIsoString(profileUsers.createdAt),
-        profile: {
-          id: profiles.id,
-          name: profiles.name,
-          slug: profiles.slug,
-          bio: profiles.bio,
-          email: profiles.email,
-          type: profiles.type,
-        },
-        avatarImage: {
-          id: objectsInStorage.id,
-          name: objectsInStorage.name,
-        },
+        at: sql<string>`${reachedAt}`,
+        ...inviteeProfileColumns,
       })
       .from(profileUsers)
       .innerJoin(users, eq(users.authUserId, profileUsers.authUserId))
@@ -351,55 +375,82 @@ export const readPhaseInvitees = async ({
         and(
           eq(profileUsers.profileId, phaseProfileId),
           isPhaseInviteeAccount(),
-          email !== undefined
-            ? eq(sql`lower(${users.email})`, email.toLowerCase())
-            : undefined,
+          eq(sql`lower(${users.email})`, normalizedEmail),
         ),
       )
-      .orderBy(asc(profileUsers.createdAt), asc(profileUsers.id)),
-    // db.select: the timestamp is formatted as the one above is.
+      .orderBy(asc(profileUsers.createdAt), asc(profileUsers.id))
+      .limit(1),
+    // db.select: the timestamp is read raw, as the one above is.
     db
       .select({
         email: profileInvites.email,
-        addedAt: toIsoString(profileInvites.createdAt),
+        at: sql<string>`${profileInvites.createdAt}`,
       })
       .from(profileInvites)
       .where(
         and(
           eq(profileInvites.profileId, phaseProfileId),
           isNull(profileInvites.acceptedOn),
-          email !== undefined
-            ? eq(profileInvites.email, email.toLowerCase())
-            : undefined,
+          eq(profileInvites.email, normalizedEmail),
         ),
       )
-      .orderBy(asc(profileInvites.createdAt), asc(profileInvites.id)),
+      .limit(1),
   ]);
 
-  const memberEmails = new Set(members.map((row) => row.email.toLowerCase()));
-  const invitees = [
-    ...members.map((row) => ({
-      email: row.email,
-      name: row.name,
-      profile: row.profile && { ...row.profile, avatarImage: row.avatarImage },
-      status: row.isJoined ? ('joined' as const) : ('invited' as const),
-      at: row.at,
-      addedAt: row.addedAt,
-    })),
-    ...pending
-      .filter((row) => !memberEmails.has(row.email))
-      .map((row) => ({
-        email: row.email,
-        name: null,
-        profile: null,
-        status: 'invited' as const,
-        at: row.addedAt,
-        addedAt: row.addedAt,
-      })),
-  ];
+  if (member) {
+    return {
+      email: member.email,
+      name: member.name,
+      profile: member.profile && {
+        ...member.profile,
+        avatarImage: member.avatarImage,
+      },
+      status: member.isJoined ? 'joined' : 'invited',
+      source: 'invited',
+      at: toIsoString(member.at),
+    };
+  }
 
-  // Two ordered reads of one unpaginated list, merged by the day each was added.
-  return invitees
-    .sort((first, second) => first.addedAt.localeCompare(second.addedAt))
-    .map(({ addedAt: _, ...invitee }) => invitee);
+  return (
+    pending && {
+      email: pending.email,
+      name: null,
+      profile: null,
+      status: 'invited',
+      source: 'invited',
+      at: toIsoString(pending.at),
+    }
+  );
+};
+
+/**
+ * Drops the cached access of these invitees and has their review assignments
+ * refreshed. Call it after the commit.
+ */
+export const emitPhaseInviteesChanged = async ({
+  decisionProfileId,
+  phaseProfileId,
+  authUserIds,
+}: {
+  decisionProfileId: string;
+  phaseProfileId: string;
+  authUserIds: string[];
+}): Promise<void> => {
+  await Promise.all(
+    authUserIds.map((authUserId) =>
+      invalidateProfileUserAccessCache({
+        authUserId,
+        profileId: phaseProfileId,
+      }),
+    ),
+  );
+
+  for (const authUserId of new Set(authUserIds)) {
+    emitDecisionMemberRolesChanged({
+      decisionProfileId,
+      authUserId,
+      addedRoleIds: [],
+      removedRoleIds: [],
+    });
+  }
 };

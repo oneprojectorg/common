@@ -13,6 +13,7 @@ import {
   createOrganization,
   createSupabaseAdminClient,
   expect,
+  requestOldDecisionPage,
   test,
 } from '../fixtures/index.js';
 
@@ -210,6 +211,7 @@ test.describe('Join account flow (public decision header)', () => {
       email: org.adminUser.email,
       password: TEST_USER_DEFAULT_PASSWORD,
     });
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}?join=1`, {
       waitUntil: 'networkidle',
     });

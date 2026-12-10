@@ -51,7 +51,7 @@ export function CreateProcessFlow({
     onSuccess: (decisionProfile) => {
       clearWizardOrigin();
       // Not push: Back must not reopen the wizard.
-      router.replace(`/decisions/${decisionProfile.slug}/manage`);
+      router.replace(`/decisions/${decisionProfile.slug}`);
     },
     onError: (error) => {
       logger.error('Failed to create a decision process', { error });

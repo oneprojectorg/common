@@ -3,22 +3,27 @@
 import { useFileUpload } from '@/hooks/useFileUpload';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
+import { Popover, PopoverContent, PopoverTrigger } from '@op/sense/Popover';
 import { Separator } from '@op/sense/Separator';
-import { Toggle } from '@op/sense/Toggle';
 import { ToggleGroup, ToggleGroupItem } from '@op/sense/ToggleGroup';
 import { cn } from '@op/sense/lib/utils';
-import type { Editor } from '@tiptap/react';
+import { type Editor, useEditorState } from '@tiptap/react';
 import type { ReactNode } from 'react';
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import type { IconType } from 'react-icons';
 import {
   LuAlignCenter,
   LuAlignLeft,
   LuAlignRight,
   LuBold,
+  LuChevronDown,
+  LuChevronRight,
   LuCode,
+  LuHeading,
   LuHeading1,
   LuHeading2,
   LuHeading3,
+  LuHeading4,
   LuImage,
   LuItalic,
   LuLink,
@@ -27,25 +32,43 @@ import {
   LuListOrdered,
   LuMinus,
   LuQuote,
-  LuRedo,
   LuStrikethrough,
   LuUnderline,
-  LuUndo,
 } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { EmbedEditor, LinkEditor } from './RichTextEditorLinkForms';
+
+/** One toggle in a toolbar group: what it shows and the command it runs. */
+interface ToolbarOption {
+  value: string;
+  label: string;
+  Icon: IconType;
+  run: () => void;
+}
+
 export interface RichTextEditorToolbarProps {
   editor: Editor | null;
   className?: string;
+  /** Where the controls sit in the strip; centred by default. */
+  align?: 'center' | 'start';
+  /** Offer a collapsible section; only for editors that load the details extension. */
+  allowCollapsible?: boolean;
 }
+
+const HEADING_LEVELS: (1 | 2 | 3 | 4)[] = [1, 2, 3, 4];
+const HEADING_ICONS = [LuHeading1, LuHeading2, LuHeading3, LuHeading4];
 
 export function RichTextEditorToolbar({
   editor,
   className = '',
+  align = 'center',
+  allowCollapsible = false,
 }: RichTextEditorToolbarProps) {
   const t = useTranslations();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isEmbedding, setIsEmbedding] = useState(false);
 
   // File upload setup for images only
   const { uploadFile } = useFileUpload({
@@ -53,35 +76,12 @@ export function RichTextEditorToolbar({
     maxFiles: 10,
     maxSizePerFile: 25 * 1024 * 1024, // 25MB
   });
-
-  const addLink = useCallback(() => {
-    const previousUrl = editor?.getAttributes('link').href;
-    const url = window.prompt('URL', previousUrl);
-
-    if (url === null) {
-      return;
-    }
-
-    if (url === '') {
-      editor?.chain().focus().extendMarkRange('link').unsetLink().run();
-      return;
-    }
-
-    editor
-      ?.chain()
-      .focus()
-      .extendMarkRange('link')
-      .setLink({ href: url })
-      .run();
-  }, [editor]);
-
-  const addEmbedLink = useCallback(() => {
-    const url = window.prompt('Enter the URL to embed:');
-
-    if (url && url.trim()) {
-      editor?.chain().focus().setIframely({ src: url.trim() }).run();
-    }
-  }, [editor]);
+  // Re-renders on every editor transaction, so pressed states follow typing and the cursor.
+  useEditorState({
+    editor,
+    selector: ({ editor: current }) => current?.state ?? null,
+    equalityFn: (previous, next) => previous === next,
+  });
 
   const handleImageUpload = useCallback(async () => {
     fileInputRef.current?.click();
@@ -116,62 +116,17 @@ export function RichTextEditorToolbar({
 
   const noEditor = !editor;
 
-  const divider = (
-    <Separator orientation="vertical" className="mx-2 h-6 shrink-0" />
-  );
-
-  // --- Derived active state (the editor is the source of truth). Every group
-  // is a base-ui multi-toggle group; each option carries the command to run
-  // when its membership flips (see runChanged). ---
-  const headingOptions = [
-    {
-      value: '1',
-      label: t('editor.headingLevelAction', { level: 1 }),
-      Icon: LuHeading1,
-      run: () => editor?.chain().focus().toggleHeading({ level: 1 }).run(),
-    },
-    {
-      value: '2',
-      label: t('editor.headingLevelAction', { level: 2 }),
-      Icon: LuHeading2,
-      run: () => editor?.chain().focus().toggleHeading({ level: 2 }).run(),
-    },
-    {
-      value: '3',
-      label: t('editor.headingLevelAction', { level: 3 }),
-      Icon: LuHeading3,
-      run: () => editor?.chain().focus().toggleHeading({ level: 3 }).run(),
-    },
-  ];
+  const headingOptions: ToolbarOption[] = HEADING_LEVELS.map((level) => ({
+    value: String(level),
+    label: t('editor.headingLevelAction', { level }),
+    Icon: HEADING_ICONS[level - 1] ?? LuHeading,
+    run: () => editor?.chain().focus().toggleHeading({ level }).run(),
+  }));
   const activeHeadings = headingOptions
     .filter((h) => editor?.isActive('heading', { level: Number(h.value) }))
     .map((h) => h.value);
 
-  const alignOptions = [
-    {
-      value: 'left',
-      label: t('editor.alignLeftAction'),
-      Icon: LuAlignLeft,
-      run: () => editor?.chain().focus().setTextAlign('left').run(),
-    },
-    {
-      value: 'center',
-      label: t('editor.alignCenterAction'),
-      Icon: LuAlignCenter,
-      run: () => editor?.chain().focus().setTextAlign('center').run(),
-    },
-    {
-      value: 'right',
-      label: t('editor.alignRightAction'),
-      Icon: LuAlignRight,
-      run: () => editor?.chain().focus().setTextAlign('right').run(),
-    },
-  ];
-  const activeAligns = alignOptions
-    .filter((a) => editor?.isActive({ textAlign: a.value }))
-    .map((a) => a.value);
-
-  const markOptions = [
+  const markOptions: ToolbarOption[] = [
     {
       value: 'bold',
       label: t('editor.boldAction'),
@@ -196,18 +151,12 @@ export function RichTextEditorToolbar({
       Icon: LuStrikethrough,
       run: () => editor?.chain().focus().toggleStrike().run(),
     },
-    {
-      value: 'code',
-      label: t('editor.inlineCodeLabel'),
-      Icon: LuCode,
-      run: () => editor?.chain().focus().toggleCode().run(),
-    },
   ];
   const activeMarks = markOptions
     .filter((m) => editor?.isActive(m.value))
     .map((m) => m.value);
 
-  const listOptions = [
+  const listOptions: ToolbarOption[] = [
     {
       value: 'bulletList',
       label: t('editor.bulletListAction'),
@@ -220,28 +169,69 @@ export function RichTextEditorToolbar({
       Icon: LuListOrdered,
       run: () => editor?.chain().focus().toggleOrderedList().run(),
     },
+  ];
+  const activeLists = listOptions
+    .filter((l) => editor?.isActive(l.value))
+    .map((l) => l.value);
+
+  const blockOptions: ToolbarOption[] = [
     {
       value: 'blockquote',
       label: t('editor.blockquoteAction'),
       Icon: LuQuote,
       run: () => editor?.chain().focus().toggleBlockquote().run(),
     },
+    {
+      value: 'codeBlock',
+      label: t('editor.codeBlockAction'),
+      Icon: LuCode,
+      run: () => editor?.chain().focus().toggleCodeBlock().run(),
+    },
+    ...(allowCollapsible
+      ? [
+          {
+            value: 'details',
+            label: t('editor.collapsibleAction'),
+            Icon: LuChevronRight,
+            run: () =>
+              editor?.isActive('details')
+                ? editor.chain().focus().unsetDetails().run()
+                : editor?.chain().focus().setDetails().run(),
+          },
+        ]
+      : []),
   ];
-  const activeLists = listOptions
-    .filter((l) => editor?.isActive(l.value))
-    .map((l) => l.value);
+  const activeBlocks = blockOptions
+    .filter((b) => editor?.isActive(b.value))
+    .map((b) => b.value);
 
-  // Multiple-select groups: exactly one item flips per interaction, so run the
-  // command for the value whose membership changed between prev and next.
-  const runChanged = (
-    opts: { value: string; run: () => void }[],
-    active: string[],
-    next: string[],
-  ) => {
-    opts
-      .find((o) => next.includes(o.value) !== active.includes(o.value))
-      ?.run();
-  };
+  const alignOptions: ToolbarOption[] = [
+    {
+      value: 'left',
+      label: t('editor.alignLeftAction'),
+      Icon: LuAlignLeft,
+      run: () => editor?.chain().focus().setTextAlign('left').run(),
+    },
+    {
+      value: 'center',
+      label: t('editor.alignCenterAction'),
+      Icon: LuAlignCenter,
+      run: () => editor?.chain().focus().setTextAlign('center').run(),
+    },
+    {
+      value: 'right',
+      label: t('editor.alignRightAction'),
+      Icon: LuAlignRight,
+      run: () => editor?.chain().focus().setTextAlign('right').run(),
+    },
+  ];
+  const activeAligns = alignOptions
+    .filter((a) => editor?.isActive({ textAlign: a.value }))
+    .map((a) => a.value);
+
+  const isInLink = editor?.isActive('link') ?? false;
+  const ActiveHeadingIcon =
+    HEADING_ICONS[Number(activeHeadings[0] ?? 0) - 1] ?? LuHeading;
 
   return (
     <div className={cn('border-b px-6 py-2', className)}>
@@ -251,157 +241,135 @@ export function RichTextEditorToolbar({
         aria-orientation="horizontal"
         // overflow-x-auto also clips overflow-y (cutting off each control's
         // focus ring); p-1 + scroll-p-1 give the ring-3 room to paint.
-        className="mx-auto scrollbar-hide flex max-w-fit min-w-0 scroll-p-1 items-center gap-1 overflow-x-auto p-1"
+        className={cn(
+          'scrollbar-hide flex min-w-0 scroll-p-1 items-center gap-1 overflow-x-auto p-1',
+          align === 'center' && 'mx-auto max-w-fit',
+        )}
       >
-        {/* Undo/Redo */}
-        <ActionButton
-          onClick={() => editor?.chain().focus().undo().run()}
-          disabled={noEditor || !editor.can().undo()}
-          noEditor={noEditor}
-          label={t('editor.undoAction')}
-        >
-          <LuUndo className="size-4 rtl:-scale-x-100" />
-        </ActionButton>
-        <ActionButton
-          onClick={() => editor?.chain().focus().redo().run()}
-          disabled={noEditor || !editor.can().redo()}
-          noEditor={noEditor}
-          label={t('editor.redoAction')}
-        >
-          <LuRedo className="size-4 rtl:-scale-x-100" />
-        </ActionButton>
-
-        {divider}
-
-        {/* Headings — one heading level at a time (a block is 0 or 1 level) */}
-        <ToggleGroup
-          size="icon-sm"
-          spacing={1}
+        <OptionGroup
+          label={t('editor.textFormattingGroupLabel')}
+          options={markOptions}
+          active={activeMarks}
           disabled={noEditor}
-          aria-label={t('editor.headingsGroupLabel')}
-          value={activeHeadings}
-          onValueChange={(next: string[]) =>
-            runChanged(headingOptions, activeHeadings, next)
+        />
+
+        <Divider />
+
+        <ToolbarMenu
+          label={
+            activeHeadings[0]
+              ? t('editor.headingsMenuActiveLabel', {
+                  level: Number(activeHeadings[0]),
+                })
+              : t('editor.headingsGroupLabel')
           }
-        >
-          {headingOptions.map(({ value, label, Icon }) => (
-            <ToggleGroupItem
-              key={value}
-              value={value}
-              aria-label={label}
-              title={label}
-            >
-              <Icon className="size-4" />
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-
-        {divider}
-
-        {/* Text formatting */}
-        <ToggleGroup
-          size="icon-sm"
-          spacing={1}
+          popupLabel={t('editor.headingsGroupLabel')}
           disabled={noEditor}
-          aria-label={t('editor.textFormattingGroupLabel')}
-          value={activeMarks}
-          onValueChange={(next: string[]) =>
-            runChanged(markOptions, activeMarks, next)
-          }
+          trigger={<ActiveHeadingIcon className="size-4" aria-hidden />}
         >
-          {markOptions.map(({ value, label, Icon }) => (
-            <ToggleGroupItem
-              key={value}
-              value={value}
-              aria-label={label}
-              title={label}
-            >
-              <Icon className="size-4" />
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+          <OptionGroup
+            label={t('editor.headingsGroupLabel')}
+            options={headingOptions}
+            active={activeHeadings}
+            disabled={noEditor}
+          />
+        </ToolbarMenu>
 
-        {divider}
-
-        {/* Lists */}
-        <ToggleGroup
-          size="icon-sm"
-          spacing={1}
+        <OptionGroup
+          label={t('editor.listsGroupLabel')}
+          options={listOptions}
+          active={activeLists}
           disabled={noEditor}
-          aria-label={t('editor.listsGroupLabel')}
-          value={activeLists}
-          onValueChange={(next: string[]) =>
-            runChanged(listOptions, activeLists, next)
+        />
+
+        <Divider />
+
+        <ToolbarMenu
+          label={t('editor.blocksMenuLabel')}
+          popupLabel={
+            isEmbedding
+              ? t('editor.embedLinkPreviewAction')
+              : t('editor.blocksMenuLabel')
           }
-        >
-          {listOptions.map(({ value, label, Icon }) => (
-            <ToggleGroupItem
-              key={value}
-              value={value}
-              aria-label={label}
-              title={label}
-            >
-              <Icon className="size-4" />
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-
-        {divider}
-
-        {/* Text alignment — one alignment at a time */}
-        <ToggleGroup
-          size="icon-sm"
-          spacing={1}
           disabled={noEditor}
-          aria-label={t('editor.textAlignmentGroupLabel')}
-          value={activeAligns}
-          onValueChange={(next: string[]) =>
-            runChanged(alignOptions, activeAligns, next)
+          onOpenChange={(open) => {
+            if (!open) {
+              setIsEmbedding(false);
+            }
+          }}
+          trigger={<LuQuote className="size-4" aria-hidden />}
+        >
+          {(close) =>
+            isEmbedding && editor ? (
+              <EmbedEditor
+                editor={editor}
+                onClose={() => {
+                  setIsEmbedding(false);
+                  close();
+                }}
+              />
+            ) : (
+              <div className="flex flex-col gap-3">
+                <MenuField label={t('editor.blocksGroupLabel')}>
+                  <div className="flex items-center gap-1">
+                    <OptionGroup
+                      label={t('editor.blocksGroupLabel')}
+                      options={blockOptions}
+                      active={activeBlocks}
+                      disabled={noEditor}
+                    />
+                    <ActionButton
+                      onClick={() => {
+                        editor?.chain().focus().setHorizontalRule().run();
+                        close();
+                      }}
+                      noEditor={noEditor}
+                      label={t('editor.addHorizontalRuleAction')}
+                    >
+                      <LuMinus className="size-4" />
+                    </ActionButton>
+                    <ActionButton
+                      onClick={() => setIsEmbedding(true)}
+                      noEditor={noEditor}
+                      label={t('editor.embedLinkPreviewAction')}
+                    >
+                      <LuLink2 className="size-4" />
+                    </ActionButton>
+                  </div>
+                </MenuField>
+                <MenuField label={t('editor.textAlignmentGroupLabel')}>
+                  <OptionGroup
+                    label={t('editor.textAlignmentGroupLabel')}
+                    options={alignOptions}
+                    active={activeAligns}
+                    disabled={noEditor}
+                  />
+                </MenuField>
+              </div>
+            )
           }
-        >
-          {alignOptions.map(({ value, label, Icon }) => (
-            <ToggleGroupItem
-              key={value}
-              value={value}
-              aria-label={label}
-              title={label}
-            >
-              <Icon className="size-4" />
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        </ToolbarMenu>
 
-        {divider}
+        <ToolbarMenu
+          label={
+            isInLink ? t('editor.editLinkAction') : t('editor.addLinkAction')
+          }
+          disabled={noEditor}
+          hasChevron={false}
+          isPressed={isInLink}
+          trigger={<LuLink className="size-4" aria-hidden />}
+        >
+          {(close) =>
+            editor ? <LinkEditor editor={editor} onClose={close} /> : null
+          }
+        </ToolbarMenu>
 
-        {/* Insert elements */}
-        <ToggleButton
-          active={editor?.isActive('link') ?? false}
-          onToggle={addLink}
-          noEditor={noEditor}
-          label={t('editor.addLinkAction')}
-        >
-          <LuLink className="size-4" />
-        </ToggleButton>
-        <ActionButton
-          onClick={addEmbedLink}
-          noEditor={noEditor}
-          label={t('editor.embedLinkPreviewAction')}
-        >
-          <LuLink2 className="size-4" />
-        </ActionButton>
         <ActionButton
           onClick={handleImageUpload}
           noEditor={noEditor}
           label={t('editor.addImageAction')}
         >
           <LuImage className="size-4" />
-        </ActionButton>
-        <ActionButton
-          onClick={() => editor?.chain().focus().setHorizontalRule().run()}
-          noEditor={noEditor}
-          label={t('editor.addHorizontalRuleAction')}
-        >
-          <LuMinus className="size-4" />
         </ActionButton>
       </div>
 
@@ -417,52 +385,15 @@ export function RichTextEditorToolbar({
   );
 }
 
-// Toolbar toggle: pressed reflects the editor's active state; onToggle runs the
-// command (the editor is the source of truth, so this is controlled). Defined at
-// module level so its identity is stable across the toolbar's frequent
-// re-renders — otherwise a new component type each render would remount the
-// button and drop focus mid-interaction.
-function ToggleButton({
-  active,
-  onToggle,
-  label,
-  disabled,
-  noEditor,
-  children,
-}: {
-  active: boolean;
-  onToggle: () => void;
-  label: string;
-  disabled?: boolean;
-  noEditor: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Toggle
-      size="icon-sm"
-      pressed={active}
-      onPressedChange={onToggle}
-      disabled={disabled ?? noEditor}
-      aria-label={label}
-      title={label}
-      className="shrink-0"
-    >
-      {children}
-    </Toggle>
-  );
-}
-
-// Toolbar action (no pressed state): undo/redo, embeds, image, rule.
+// Toolbar action (no pressed state): rule, embed, image.
 function ActionButton({
   onClick,
   label,
-  disabled,
   noEditor,
   children,
 }: {
   onClick: () => void;
   label: string;
-  disabled?: boolean;
   noEditor: boolean;
   children: ReactNode;
 }) {
@@ -471,7 +402,7 @@ function ActionButton({
       variant="ghost"
       size="icon-sm"
       onClick={onClick}
-      disabled={disabled ?? noEditor}
+      disabled={noEditor}
       aria-label={label}
       title={label}
       className="shrink-0"
@@ -479,4 +410,128 @@ function ActionButton({
       {children}
     </Button>
   );
+}
+
+/** A multi-toggle group: exactly one item flips per press, so it runs that item's command. */
+function OptionGroup({
+  label,
+  options,
+  active,
+  disabled,
+}: {
+  label: string;
+  options: ToolbarOption[];
+  active: string[];
+  disabled: boolean;
+}) {
+  return (
+    <ToggleGroup
+      multiple
+      size="icon-sm"
+      spacing={1}
+      disabled={disabled}
+      aria-label={label}
+      value={active}
+      onValueChange={(next: string[]) =>
+        options
+          .find((o) => next.includes(o.value) !== active.includes(o.value))
+          ?.run()
+      }
+    >
+      {options.map(({ value, label: name, Icon }) => (
+        <ToggleGroupItem
+          key={value}
+          value={value}
+          aria-label={name}
+          title={name}
+        >
+          <Icon className="size-4" aria-hidden />
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+/** A toolbar button that opens a popover; `children` may take a `close` callback. */
+function ToolbarMenu({
+  label,
+  popupLabel = label,
+  disabled,
+  trigger,
+  isPressed = false,
+  hasChevron = true,
+  onOpenChange,
+  children,
+}: {
+  label: string;
+  popupLabel?: string;
+  disabled: boolean;
+  trigger: ReactNode;
+  isPressed?: boolean;
+  hasChevron?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  children: ReactNode | ((close: () => void) => ReactNode);
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const setOpen = (open: boolean) => {
+    setIsOpen(open);
+    onOpenChange?.(open);
+  };
+
+  return (
+    <Popover open={isOpen} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost"
+            size={hasChevron ? 'sm' : 'icon-sm'}
+            disabled={disabled}
+            aria-label={label}
+            title={label}
+            className={cn(
+              'shrink-0',
+              hasChevron && 'gap-1 px-2',
+              isPressed && 'bg-muted',
+            )}
+          />
+        }
+      >
+        {trigger}
+        {hasChevron ? (
+          <LuChevronDown className="size-3 opacity-60" aria-hidden />
+        ) : null}
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label={popupLabel}
+        className="w-auto p-3"
+      >
+        {typeof children === 'function'
+          ? children(() => setOpen(false))
+          : children}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function MenuField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      {/* The group inside carries the same label as its accessible name. */}
+      <p aria-hidden className="text-sm text-muted-foreground">
+        {label}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function Divider() {
+  return <Separator orientation="vertical" className="mx-1 h-6 shrink-0" />;
 }

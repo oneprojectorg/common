@@ -63,7 +63,6 @@ interface ResultsPageInstance {
       rules?: { voting?: { submit?: boolean } };
     }[];
     overview?: { heroImage?: string } | null;
-    proposalTemplate?: ProposalTemplateSchema | null;
   } | null;
 }
 
@@ -85,6 +84,7 @@ function ResultsPageLegacy({
       profileSlug={profileSlug}
       display={display}
       instance={instance}
+      proposalTemplate={null}
       isLegacy
     />
   );
@@ -119,6 +119,14 @@ export function ResultsPage({
     );
   }
   const [instance] = trpc.decision.getInstance.useSuspenseQuery({ instanceId });
+  if (!instance.currentStateId) {
+    throw new Error('ResultsPage: instance has no currentStateId');
+  }
+  const [{ formSchema }] =
+    trpc.decision.getEffectiveProposalForm.useSuspenseQuery({
+      processInstanceId: instanceId,
+      phaseId: instance.currentStateId,
+    });
   return (
     <ResultsPageContent
       instanceId={instanceId}
@@ -126,6 +134,7 @@ export function ResultsPage({
       decisionSlug={decisionSlug}
       display={display}
       instance={instance}
+      proposalTemplate={formSchema?.schema ?? null}
       pinOffset={pinOffset}
     />
   );
@@ -137,6 +146,7 @@ function ResultsPageContent({
   decisionSlug,
   display,
   instance,
+  proposalTemplate,
   isLegacy = false,
   pinOffset,
 }: {
@@ -145,6 +155,7 @@ function ResultsPageContent({
   decisionSlug?: string;
   display: ResultsDisplay;
   instance: ResultsPageInstance;
+  proposalTemplate: ProposalTemplateSchema | null;
   isLegacy?: boolean;
   pinOffset?: number;
 }) {
@@ -186,9 +197,7 @@ function ResultsPageContent({
   });
 
   const heroImagePath = instance.instanceData?.overview?.heroImage;
-  const processCurrency = getTemplateBudgetCurrency(
-    instance.instanceData?.proposalTemplate,
-  );
+  const processCurrency = getTemplateBudgetCurrency(proposalTemplate);
   const hasHeroImage = Boolean(heroImagePath);
 
   return (

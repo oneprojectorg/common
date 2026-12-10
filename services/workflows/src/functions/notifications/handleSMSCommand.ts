@@ -3,9 +3,11 @@ import {
   findDecisionPhoneNumber,
   getGeocoder,
   getPhoneSignupState,
+  getUserLocale,
   isServerFeatureEnabled,
   parsePhoneNumber,
   prepareSmsCommand,
+  translateSmsPrepared,
 } from '@op/common';
 import { assertNever } from '@op/core';
 import { SMS_COMMANDS_FEATURE_FLAG } from '@op/core/sms';
@@ -19,6 +21,7 @@ import {
   freeText,
   info,
   infoHelp,
+  language,
   list,
   more,
   move,
@@ -91,7 +94,14 @@ export const handleSMSCommand = inngest.createFunction(
       const chatLine = found
         ? { id: found.id, slug: found.slug, instanceId: found.instanceId }
         : null;
-      const prepared = accountId
+      // The reply language. A missing users row degrades to English rather
+      // than failing the whole command.
+      const locale = accountId
+        ? await getUserLocale({ authUserId: accountId }).catch(
+            () => 'en' as const,
+          )
+        : 'en';
+      const read = accountId
         ? await prepareSmsCommand({
             keyword,
             argument,
@@ -99,6 +109,9 @@ export const handleSMSCommand = inngest.createFunction(
             account: { authUserId: accountId },
             line: chatLine,
           })
+        : null;
+      const prepared = read
+        ? await translateSmsPrepared({ prepared: read, locale })
         : null;
       if (accountId) {
         // Captured inside the step to spare a boundary; the dedupe uuid keeps
@@ -116,7 +129,7 @@ export const handleSMSCommand = inngest.createFunction(
       }
       return {
         flagEnabled,
-        account: accountId ? { authUserId: accountId } : null,
+        account: accountId ? { authUserId: accountId, locale } : null,
         line: found
           ? {
               id: found.id,
@@ -204,6 +217,8 @@ export const handleSMSCommand = inngest.createFunction(
         return info(context);
       case 'info-help':
         return infoHelp(context);
+      case 'language':
+        return language(context);
       case 'list':
         return list(context);
       case 'done':

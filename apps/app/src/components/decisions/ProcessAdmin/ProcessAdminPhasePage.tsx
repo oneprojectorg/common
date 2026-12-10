@@ -5,7 +5,12 @@ import { isolateBidi } from '@/utils/isolateBidi';
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import type { DecisionPhase } from '@op/api/encoders';
-import { MAX_PHASE_NAME_LENGTH, hasOpenReviews } from '@op/common/client';
+import {
+  MAX_PHASE_NAME_LENGTH,
+  type ProcessNoun,
+  getInstanceProcessNoun,
+  hasOpenReviews,
+} from '@op/common/client';
 import { APP_NAME } from '@op/core';
 import { Alert, AlertDescription, AlertTitle } from '@op/sense/Alert';
 import { BadgeNumber } from '@op/sense/Badge';
@@ -15,16 +20,28 @@ import { Empty, EmptyHeader, EmptyTitle } from '@op/sense/Empty';
 import { Skeleton } from '@op/sense/Skeleton';
 import { StatusBadge } from '@op/sense/StatusBadge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
+import { cn } from '@op/sense/lib/utils';
 import { useLinkStatus } from 'next/link';
 import { usePostHog } from 'posthog-js/react';
-import { Suspense, type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  Suspense,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { LuArrowLeft, LuLock } from 'react-icons/lu';
 
-import { useTranslations } from '@/lib/i18n';
+import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
 
-import { type CategorySettings, hasFieldErrors } from '../proposalTemplate';
+import {
+  type CategorySettings,
+  hasBudgetField,
+  hasFieldErrors,
+} from '../proposalTemplate';
 import { type RubricTemplateSchema, isRubricValid } from '../rubricTemplate';
 import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
@@ -46,8 +63,9 @@ import { isPhaseFormInUse } from './isPhaseFormInUse';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
-import { usePhaseInviteOnly, usePhaseInviteeList } from './usePhaseInvitees';
+import { usePhaseInviteOnly, usePhaseInviteeCount } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
+import { hasVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
 
 export function ProcessAdminPhasePage({
   slug,
@@ -136,11 +154,23 @@ function ProcessAdminPhasePageSuspense({
           slug={slug}
           processName={decisionName}
           phase={phase}
+          noun={getInstanceProcessNoun(
+            {
+              templateId: instanceData.templateId,
+              phases,
+              developPlaceholder: instanceData.developPlaceholder,
+            },
+            phase.phaseId,
+          )}
           earlierPhases={phases.slice(0, index)}
           otherPhases={phases.filter((_, position) => position !== index)}
+          budgetVotingPhase={phases
+            .slice(index + 1)
+            .find(({ rules }) => isChargedFromBudgetField(rules ?? {}))}
           processInstanceId={processInstanceId}
           processRubric={instanceData.rubricTemplate}
           reviewsConfig={instanceData.config}
+          instanceTemplate={instanceData.proposalTemplate}
           categorySettings={{
             labels: (instanceData.config?.categories ?? []).map(
               (category) => category.label,
@@ -188,11 +218,14 @@ function PhaseEditor({
   slug,
   processName,
   phase,
+  noun,
   earlierPhases,
   otherPhases,
+  budgetVotingPhase,
   processInstanceId,
   processRubric,
   reviewsConfig,
+  instanceTemplate,
   categorySettings,
   isDraft,
   isCurrentPhase,
@@ -203,11 +236,14 @@ function PhaseEditor({
   slug: string;
   processName: string;
   phase: DecisionPhase;
+  noun: ProcessNoun;
   earlierPhases: DecisionPhase[];
   otherPhases: DecisionPhase[];
+  budgetVotingPhase: DecisionPhase | undefined;
   processInstanceId: string;
   processRubric?: RubricTemplateSchema;
   reviewsConfig: ReviewsConfig;
+  instanceTemplate: Record<string, unknown> | undefined;
   categorySettings: CategorySettings;
   isDraft: boolean;
   isCurrentPhase: boolean;
@@ -225,31 +261,70 @@ function PhaseEditor({
     phase,
     processRubric,
     canEdit,
+    isVotingUnderWay: kind === 'Vote' && isCurrentPhase,
   });
   const isFormIncomplete =
     draft.dirtyFields.includes('form') &&
     draft.values.form !== undefined &&
     hasFieldErrors(draft.values.form);
+  const isVotingIncomplete =
+    kind === 'Vote' && hasVotingSetupErrors(draft.values.rules);
+  const budgetVotingPhaseName =
+    budgetVotingPhase &&
+    (budgetVotingPhase.name ||
+      tShared('decisions.processBuilder.untitledPhase'));
+  const budgetDeleteBlock =
+    budgetVotingPhaseName === undefined
+      ? undefined
+      : {
+          title: t('budgetFieldInUseTitle'),
+          description: t.rich('budgetFieldInUse', {
+            phase: budgetVotingPhaseName,
+            strong: boldPhaseName,
+          }),
+        };
+  const isBudgetFieldMissing =
+    budgetVotingPhaseName !== undefined &&
+    hasBudgetField(draft.savedForm) &&
+    !hasBudgetField(draft.values.form);
   const inviteOnly = usePhaseInviteOnly({ slug, phase });
   const posthog = usePostHog();
+  const router = useRouter();
+  const [isLeavingAfterSave, startLeavingAfterSave] = useTransition();
+  const isOpenRef = useRef(false);
+  useEffect(() => {
+    isOpenRef.current = true;
+    return () => {
+      isOpenRef.current = false;
+    };
+  }, []);
   const save = () => {
+    if (isBudgetFieldMissing) {
+      return;
+    }
     const openReviews = hasOpenReviews({ rules: draft.values.rules });
     const isOpenReviewsChange =
       openReviews !== hasOpenReviews({ rules: draft.savedRules });
+    const savedFrom = window.location.pathname;
     draft.save({
-      onSaved: isOpenReviewsChange
-        ? () =>
-            posthog.capture(
-              'open_reviews_toggled',
-              getDecisionCommonProperties({
-                decisionInstanceId: processInstanceId,
-                additionalProps: {
-                  phase_id: phase.phaseId,
-                  enabled: openReviews,
-                },
-              }),
-            )
-        : undefined,
+      onSaved: () => {
+        if (isOpenReviewsChange) {
+          posthog.capture(
+            'open_reviews_toggled',
+            getDecisionCommonProperties({
+              decisionInstanceId: processInstanceId,
+              additionalProps: {
+                phase_id: phase.phaseId,
+                enabled: openReviews,
+              },
+            }),
+          );
+        }
+        // Browser Back changes the URL before the editor unmounts.
+        if (isOpenRef.current && window.location.pathname === savedFrom) {
+          startLeavingAfterSave(() => router.push(getOverviewHref(slug)));
+        }
+      },
     });
   };
   const updateButtonRef = useRef<HTMLButtonElement>(null);
@@ -276,7 +351,10 @@ function PhaseEditor({
   };
   const needsFormConfirm = formChanges.proposalForm || formChanges.reviewForm;
   // A refresh can lock the phase or land the change while the dialog is open; a count that settles on none keeps it open.
-  if (isConfirmingForm && !formChanges.proposalForm && !isRubricChanged) {
+  if (
+    isConfirmingForm &&
+    ((!formChanges.proposalForm && !isRubricChanged) || isBudgetFieldMissing)
+  ) {
     setIsConfirmingForm(false);
   }
   const requestSave = () => {
@@ -292,13 +370,20 @@ function PhaseEditor({
     getReviewAllocationMode(draft.savedRules, reviewsConfig) === 'manual';
   const isRubricInvalid =
     draft.isRubricDirty && !isRubricValid(draft.values.rubric);
-  let saveState: string | null = null;
-  if (draft.isSaving) {
+  let saveState: ReactNode = null;
+  if (draft.isSaving || isLeavingAfterSave) {
     saveState = t('phaseSaving');
   } else if (isFormIncomplete) {
     saveState = t('phaseFormIncomplete');
   } else if (isRubricInvalid) {
     saveState = t('phaseRubricInvalid');
+  } else if (isVotingIncomplete) {
+    saveState = t('phaseVotingIncomplete');
+  } else if (isBudgetFieldMissing) {
+    saveState = t.rich('phaseBudgetFieldMissing', {
+      phase: budgetVotingPhaseName,
+      strong: boldPhaseName,
+    });
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
   }
@@ -309,6 +394,7 @@ function PhaseEditor({
       processName={processName}
       hasUnsavedChanges={draft.hasUnsentChanges}
       onDiscard={draft.discard}
+      isSaving={draft.isSaving || isLeavingAfterSave}
       action={
         <div className="flex items-center gap-3">
           <p
@@ -319,10 +405,16 @@ function PhaseEditor({
           </p>
           <Button
             ref={updateButtonRef}
-            disabled={!draft.isDirty || isFormIncomplete || isRubricInvalid}
+            disabled={
+              !draft.isDirty ||
+              isFormIncomplete ||
+              isRubricInvalid ||
+              isVotingIncomplete ||
+              isBudgetFieldMissing
+            }
             focusableWhenDisabled
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-            loading={draft.isSaving}
+            loading={draft.isSaving || isLeavingAfterSave}
             onClick={requestSave}
           >
             {isDraft ? tShared('Save') : tShared('Update')}
@@ -348,6 +440,7 @@ function PhaseEditor({
           label={t('phaseNameLabel')}
           editHint={t('editTitleHint')}
           doneLabel={tShared('Done')}
+          saveHint={t('saveTitleHint')}
           maxLength={MAX_PHASE_NAME_LENGTH}
           disabled={!canEdit}
           iconClassName="size-5"
@@ -366,11 +459,13 @@ function PhaseEditor({
       </PhaseTitle>
       <Tabs defaultValue="setup" className="flex flex-col gap-6">
         <TabsList variant="line">
-          <TabsTrigger value="setup">{t(`phaseSetupTab${kind}`)}</TabsTrigger>
+          <TabsTrigger value="setup">
+            {t(`phaseSetupTab${kind}`, { noun })}
+          </TabsTrigger>
           <TabsTrigger value="people">
             {t(`phasePeopleTab${kind}`)}
             {inviteOnly.isInviteOnly && !isManualReview && phase.id ? (
-              // Its own boundary: the page does not wait for the list, and a failed list costs only the count.
+              // Its own boundary: the page does not wait for the count, and a failed read costs only the count.
               <APIErrorBoundary fallbacks={{ default: () => null }}>
                 <Suspense fallback={null}>
                   <PhaseInviteeCountSuspense
@@ -387,9 +482,16 @@ function PhaseEditor({
             <PhaseSetupBody
               processInstanceId={processInstanceId}
               kind={kind}
+              budgetSource={{
+                processInstanceId,
+                phases: [...earlierPhases, phase],
+                instanceTemplate,
+              }}
+              isCurrentPhase={isCurrentPhase}
               rules={draft.values.rules}
               savedRules={draft.savedRules}
               form={draft.values.form}
+              budgetDeleteBlock={budgetDeleteBlock}
               categorySettings={categorySettings}
               disabled={!canEdit}
               onRulesChange={draft.editRules}
@@ -474,7 +576,7 @@ function PhaseInviteeCountSuspense({
   canEdit: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const count = usePhaseInviteeList(phaseId).length;
+  const count = usePhaseInviteeCount(phaseId).total;
 
   return (
     <>
@@ -496,6 +598,7 @@ function PhasePageFrame({
   action,
   hasUnsavedChanges = false,
   onDiscard,
+  isSaving = false,
   children,
 }: {
   /** Omitted while loading, when the route's params are not available yet. */
@@ -504,12 +607,14 @@ function PhasePageFrame({
   action?: ReactNode;
   hasUnsavedChanges?: boolean;
   onDiscard?: () => void;
+  /** Set from a save's start until the page it leads to opens. */
+  isSaving?: boolean;
   children: ReactNode;
 }) {
   const tShared = useTranslations();
   const [isConfirmingLeave, setIsConfirmingLeave] = useState(false);
   const [isLeaving, setIsLeaving] = useState(false);
-  const backHref = slug ? `/decisions/${slug}/manage` : undefined;
+  const backHref = slug ? getOverviewHref(slug) : undefined;
 
   useEffect(() => {
     if (!hasUnsavedChanges) {
@@ -563,10 +668,13 @@ function PhasePageFrame({
           </div>
         </div>
       </header>
-      {/* Edits made after the leave check would be lost. */}
+      {/* Edits made after the leave check, or after Save, would be lost. */}
       <main
-        inert={isLeaving}
-        className="mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 md:px-6"
+        inert={isLeaving || isSaving}
+        className={cn(
+          'mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 transition-opacity md:px-6',
+          isSaving && 'opacity-50',
+        )}
       >
         {children}
       </main>
@@ -592,6 +700,10 @@ function LinkPendingReporter({
   return null;
 }
 
+function getOverviewHref(slug: string) {
+  return `/decisions/${slug}`;
+}
+
 function PhaseTitle({ children }: { children: ReactNode }) {
   return <div className="flex flex-col items-start gap-2">{children}</div>;
 }
@@ -609,5 +721,13 @@ function PhaseSettingsColumn({ children }: { children: ReactNode }) {
     <div className="flex min-w-0 flex-col gap-4 md:w-73 md:shrink-0">
       {children}
     </div>
+  );
+}
+
+function boldPhaseName(chunks: ReactNode) {
+  return (
+    <strong>
+      <bdi>{chunks}</bdi>
+    </strong>
   );
 }

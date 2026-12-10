@@ -5,12 +5,19 @@ import { cache } from 'react';
 
 import { loadDecision } from './(decision-view)/loadDecision';
 
-// As in the editor, the decision's own access decides who is an admin, network
-// member or not; the flag is only read for an admin.
+/**
+ * The process page's editors, for the process's admins only. As in the editor,
+ * the decision's own access decides who is an admin, network member or not.
+ * The flag is read only for a viewer let in.
+ */
 export const loadProcessAdmin = cache(async (slug: string) => {
   const [user, decision] = await Promise.all([getUser(), loadDecision(slug)]);
 
-  if (!user || !decision.decisionProfile.processInstance.access?.admin) {
+  if (
+    !user ||
+    user.isAnonymous ||
+    !decision.decisionProfile.processInstance.access?.admin
+  ) {
     forbidden();
   }
 

@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { ProcessStatus } from '@op/api/encoders';
+import {
+  dynamicImportsSettled,
+  holdDynamicImports,
+} from '@/testing/nextDynamic';
+import { type DecisionAccess, ProcessStatus } from '@op/api/encoders';
 import {
   act,
   cleanup,
@@ -11,10 +15,19 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ComponentProps, ReactNode } from 'react';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
+import { DecisionTranslationProvider } from '../DecisionTranslationContext';
 import { ProcessAdminOverview } from './ProcessAdminOverview';
 
 const {
@@ -155,6 +168,47 @@ const validForm = {
 const refresh = vi.hoisted(() => vi.fn());
 const replace = vi.hoisted(() => vi.fn());
 
+vi.mock('next/dynamic', () => import('@/testing/nextDynamic'));
+const createProposal = vi.hoisted(() => vi.fn());
+// A test that sets `isReal` gets the real provider and link instead.
+const translation = vi.hoisted(() => ({
+  current: null as object | null,
+  isReal: false,
+  response: null as object | null,
+}));
+vi.mock('../DecisionTranslationContext', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../DecisionTranslationContext')>();
+  return {
+    ...actual,
+    useDecisionTranslation: () =>
+      translation.isReal
+        ? actual.useDecisionTranslation()
+        : translation.current,
+  };
+});
+vi.mock('../DecisionTranslateLink', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../DecisionTranslateLink')>();
+  const { createElement } = await import('react');
+  return {
+    DecisionTranslateLink: (
+      props: ComponentProps<typeof actual.DecisionTranslateLink>,
+    ) =>
+      translation.isReal
+        ? createElement(actual.DecisionTranslateLink, props)
+        : createElement('span', null, 'Translate link'),
+  };
+});
+vi.mock('../useCreateProposal', () => ({
+  useCreateProposal: () => ({
+    createProposal,
+    isCreating: false,
+    isReady: true,
+  }),
+}));
+beforeAll(dynamicImportsSettled);
+
 vi.mock('@op/api/client', () => ({
   trpc: {
     useUtils: () => ({ decision: { getDecisionBySlug: utils } }),
@@ -201,6 +255,18 @@ vi.mock('@op/api/client', () => ({
     resources: {
       list: {
         useSuspenseQuery: () => [{ items: query.resources }],
+      },
+    },
+    translation: {
+      translateDecision: {
+        useMutation: () => ({
+          mutateAsync: async () => translation.response,
+        }),
+      },
+      translateResources: {
+        useMutation: () => ({
+          mutateAsync: async () => ({ translations: {} }),
+        }),
       },
     },
   },
@@ -314,11 +380,49 @@ vi.mock('@op/sense/RichTextEditor', () => ({
   ),
 }));
 vi.mock('@/components/RichTextEditor', () => ({
-  RichTextEditorBubbleMenu: () => null,
+  RichTextEditorField: ({ children }: { children: ReactNode }) => (
+    <div>{children}</div>
+  ),
+  RichTextEditorToolbar: () => (
+    <div role="toolbar" aria-label="Formatting">
+      <button type="button">Bold</button>
+    </div>
+  ),
 }));
 vi.mock('@/components/RichTextEditor/editorConfig', () => ({
   getProposalExtensions: () => [],
   getViewerExtensions: () => ['viewer-extensions'],
+}));
+const member = { currentProfile: { id: 'viewer-profile' }, isAnonymous: false };
+const viewer = vi.hoisted(() => {
+  const state: { user: unknown } = { user: null };
+  return state;
+});
+vi.mock('@/utils/UserProvider', () => ({
+  useUser: () => ({ user: viewer.user }),
+}));
+const openPanel = vi.hoisted(() => vi.fn());
+vi.mock('nuqs', () => ({ useQueryState: () => [null, vi.fn()] }));
+vi.mock('../panelState', () => ({
+  useDecisionPanelState: () => ({
+    panel: null,
+    isAddingResource: false,
+    openPanel,
+  }),
+}));
+vi.mock('@/hooks/useClaimAccount', () => ({
+  getClaimEmailErrorMessage: () => '',
+  getClaimPhoneErrorMessage: () => '',
+  getOnboardingPath: () => '/',
+  goToOnboarding: () => {},
+  useClaimAccount: () => ({}),
+}));
+vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => false }));
+vi.mock('@op/supabase/client', () => ({ createSBBrowserClient: () => ({}) }));
+vi.mock('../DecisionUpdatesToggle', () => ({
+  DecisionUpdatesToggle: () => (
+    <button type="button">Toggle updates panel</button>
+  ),
 }));
 
 const SLUG = 'community-fund';
@@ -333,13 +437,20 @@ const profile = ({
   heroImage,
   body,
   isPrivate = false,
+  targets = {},
   name = 'Community Fund',
   proposalTemplate,
   profileId = 'profile-1',
+  access = { admin: true, read: true },
+  subhead,
+  developPlaceholder,
 }: {
+  access?: Partial<DecisionAccess>;
   name?: string;
   proposalTemplate?: object;
   profileId?: string | null;
+  subhead?: string;
+  developPlaceholder?: { beforePhaseId: string };
   status?: string;
   description?: string | null;
   phases?: object[];
@@ -349,6 +460,7 @@ const profile = ({
   heroImage?: string;
   body?: string | object;
   isPrivate?: boolean;
+  targets?: { expectedParticipants?: number; expectedProposals?: number };
 }) => ({
   name,
   processInstance: {
@@ -360,11 +472,16 @@ const profile = ({
     steward,
     owner,
     phases,
+    access,
     instanceData: {
       phases,
-      config: { isPrivate },
+      developPlaceholder,
+      config: { isPrivate, ...targets },
       proposalTemplate,
-      overview: heroImage || body ? { heroImage, body } : undefined,
+      overview:
+        heroImage || body || subhead
+          ? { heroImage, body, description: subhead }
+          : undefined,
     },
   },
 });
@@ -437,7 +554,11 @@ const hintOf = (button: HTMLElement) =>
   document.getElementById(button.getAttribute('aria-describedby') ?? '')
     ?.textContent;
 const editorHref = (phaseSlug: string) =>
-  `/en/decisions/${SLUG}/manage/phase/${phaseSlug}`;
+  `/en/decisions/${SLUG}/phase/${phaseSlug}`;
+
+beforeEach(() => {
+  viewer.user = member;
+});
 
 afterEach(() => {
   cleanup();
@@ -449,6 +570,7 @@ afterEach(() => {
   query.forms = {};
   query.formsError = null;
   query.formRequests = [];
+  translation.current = null;
   vi.clearAllMocks();
 });
 
@@ -477,6 +599,41 @@ describe('ProcessAdminOverview', () => {
       screen.getByRole('heading', { name: 'Pinned Resources' }),
     ).toBeTruthy();
     expect(screen.queryByText('No pinned resources')).toBeNull();
+  });
+
+  it('opens the side panel on the add resource form from the empty state', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a resource' }));
+
+    expect(openPanel).toHaveBeenCalledWith('resources', { addResource: true });
+  });
+
+  it('offers Add a resource after the pinned resources', () => {
+    seed({});
+    query.resources = [
+      { id: 'resource-1', collectionId: 'collection-1', title: 'Budget guide' },
+    ];
+    renderOverview();
+
+    const resource = screen.getByTestId('pinned-resource');
+    const add = screen.getByRole('button', { name: 'Add a resource' });
+    expect(
+      resource.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('hides Add a resource from non-admins', () => {
+    seed({ access: { admin: false, read: true } });
+    query.resources = [
+      { id: 'resource-1', collectionId: 'collection-1', title: 'Budget guide' },
+    ];
+    renderOverview(true);
+
+    expect(screen.getByTestId('pinned-resource')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a resource' })).toBeNull();
   });
 
   it('keeps the app menu and home, and no process actions, when the process fails to load', () => {
@@ -535,6 +692,60 @@ describe('ProcessAdminOverview', () => {
     expect(screen.getByText('Ideas')).toBeTruthy();
     expect(screen.queryByText('Submit')).toBeNull();
     expect(screen.getByRole('link', { name: /Vote/ })).toBeTruthy();
+  });
+
+  it('offers an admin of a live process Advance on the next phase', () => {
+    seed({
+      phases: [phase, votePhase],
+      currentStateId: 'submit',
+      access: { admin: true, read: true },
+    });
+    renderOverview(true);
+
+    expect(screen.getByRole('button', { name: 'Advance' })).toBeTruthy();
+  });
+
+  it('offers Advance to admins only', () => {
+    seed({
+      phases: [phase, votePhase],
+      currentStateId: 'submit',
+      access: { admin: false, read: true },
+    });
+    renderOverview(true);
+
+    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
+  });
+
+  it.each([
+    ProcessStatus.DRAFT,
+    ProcessStatus.COMPLETED,
+    ProcessStatus.CANCELLED,
+  ])('offers no Advance on a %s process', (status) => {
+    seed({
+      status,
+      phases: [phase, votePhase],
+      currentStateId: 'submit',
+      access: { admin: true, read: true },
+    });
+    renderOverview();
+
+    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
+  });
+
+  it('hides Advance while the rail of a live process is editing', async () => {
+    seed({
+      phases: [phase, votePhase],
+      currentStateId: 'submit',
+      access: { admin: true, read: true },
+    });
+    renderOverview(true);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit phases' }));
+    expect(screen.queryByRole('button', { name: 'Advance' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Advance' })).toBeTruthy();
   });
 
   it('shows the phases of a draft as editable cards', () => {
@@ -823,9 +1034,7 @@ describe('ProcessAdminOverview', () => {
     renderOverview(true);
 
     expect(
-      screen
-        .getByRole('link', { name: 'Browse proposals' })
-        .getAttribute('href'),
+      screen.getByRole('link', { name: 'View proposals' }).getAttribute('href'),
     ).toContain(`/decisions/${SLUG}/current`);
   });
 
@@ -833,7 +1042,7 @@ describe('ProcessAdminOverview', () => {
     seed({ phases: [phase] });
     renderOverview(false);
 
-    expect(screen.queryByRole('link', { name: 'Browse proposals' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'View proposals' })).toBeNull();
     expect(screen.getByText('Submit')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Submit/ })).toBeNull();
   });
@@ -1152,7 +1361,11 @@ describe('ProcessAdminOverview', () => {
     expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
       instanceId: 'instance-1',
       status: ProcessStatus.PUBLISHED,
-      config: { isPrivate: true },
+      config: {
+        isPrivate: true,
+        expectedParticipants: null,
+        expectedProposals: null,
+      },
     });
     await succeedSave({
       slug: 'decision-community-fund',
@@ -1162,7 +1375,7 @@ describe('ProcessAdminOverview', () => {
 
     expect(replace).toHaveBeenCalledTimes(1);
     expect(replace.mock.calls[0]?.[0]).toBe(
-      '/en/decisions/decision-community-fund/manage',
+      '/en/decisions/decision-community-fund',
     );
     expect(utils.invalidate).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledTimes(1);
@@ -1186,6 +1399,145 @@ describe('ProcessAdminOverview', () => {
     ).toBe(true);
     await user.keyboard('{Escape}');
     expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
+  });
+
+  it('launches with the targets entered in the dialog', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.type(
+      within(dialog).getByRole('textbox', {
+        name: 'Expected number of participants',
+      }),
+      '250',
+    );
+    await user.type(
+      within(dialog).getByRole('textbox', {
+        name: 'Expected number of proposals',
+      }),
+      '40',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      status: ProcessStatus.PUBLISHED,
+      config: {
+        isPrivate: false,
+        expectedParticipants: 250,
+        expectedProposals: 40,
+      },
+    });
+  });
+
+  it('opens with the saved targets and clears one the steward empties', async () => {
+    const user = userEvent.setup();
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [phase],
+      targets: { expectedParticipants: 250, expectedProposals: 40 },
+    });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    const participants = within(dialog).getByRole<HTMLInputElement>('textbox', {
+      name: 'Expected number of participants',
+    });
+    expect(participants.value).toBe('250');
+    expect(
+      within(dialog).getByRole<HTMLInputElement>('textbox', {
+        name: 'Expected number of proposals',
+      }).value,
+    ).toBe('40');
+
+    await user.clear(participants);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toStrictEqual({
+      instanceId: 'instance-1',
+      status: ProcessStatus.PUBLISHED,
+      config: {
+        isPrivate: false,
+        expectedParticipants: null,
+        expectedProposals: 40,
+      },
+    });
+  });
+
+  it.each([
+    ['Expected number of participants', '-3', 'Must be at least 0'],
+    ['Expected number of proposals', '1.5', 'Must be a whole number'],
+  ])(
+    'blocks the launch while %s holds %s and explains why once the field is left',
+    async (name, typed, message) => {
+      const user = userEvent.setup();
+      seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+      renderOverview();
+
+      const dialog = await openLaunchDialog(user);
+      const field = within(dialog).getByRole('textbox', { name });
+      const launch = within(dialog).getByRole('button', { name: 'Launch' });
+
+      await user.type(field, typed);
+      expect(launch.hasAttribute('disabled')).toBe(true);
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+
+      await user.tab();
+      const error = within(dialog).getByRole('alert');
+      expect(error.textContent).toBe(message);
+      expect(field.getAttribute('aria-describedby')).toContain(error.id);
+      await user.click(launch);
+      expect(updateInstance.mutate).not.toHaveBeenCalled();
+
+      await user.clear(field);
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+      expect(launch.hasAttribute('disabled')).toBe(false);
+    },
+  );
+
+  it('accepts 0 as a target', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.type(
+      within(dialog).getByRole('textbox', {
+        name: 'Expected number of proposals',
+      }),
+      '0',
+    );
+    await user.tab();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toStrictEqual({
+      instanceId: 'instance-1',
+      status: ProcessStatus.PUBLISHED,
+      config: {
+        isPrivate: false,
+        expectedParticipants: null,
+        expectedProposals: 0,
+      },
+    });
+  });
+
+  it('empties a target holding only a minus sign when it loses focus', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    const participants = within(dialog).getByRole<HTMLInputElement>('textbox', {
+      name: 'Expected number of participants',
+    });
+    await user.type(participants, '-');
+    await user.tab();
+
+    expect(participants.value).toBe('');
   });
 
   it('keeps the dialog and the chosen visibility when the launch fails', async () => {
@@ -1295,6 +1647,17 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByRole('button', { name: 'Manage admins' })).toBeNull();
   });
 
+  it('keeps the app menu, home and Settings in the bar, with no way back or Edit phase', () => {
+    seed({ phases: [phase, votePhase], currentStateId: 'vote' });
+    renderOverview();
+
+    expect(screen.getByRole('button', { name: 'Toggle sidebar' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Edit phase' })).toBeNull();
+  });
+
   it.each([ProcessStatus.COMPLETED, ProcessStatus.CANCELLED])(
     'gives a %s process no Settings',
     (status) => {
@@ -1326,6 +1689,35 @@ describe('ProcessAdminOverview', () => {
     expect(
       screen.queryByRole('button', { name: 'Edit Community Fund' }),
     ).toBeNull();
+  });
+
+  it('shows a draft read-only while its editing tools load', async () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      description: 'Plain description',
+      phases: [phase, votePhase],
+    });
+    const release = holdDynamicImports();
+    await act(async () => {
+      renderOverview();
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Community Fund', level: 1 }),
+    ).toBeTruthy();
+    expect(screen.getByText('Plain description')).toBeTruthy();
+    expect(screen.getByText(votePhase.name)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Edit Community Fund' }),
+    ).toBeNull();
+
+    await act(async () => release());
+    expect(
+      await screen.findByRole('button', { name: 'Edit Community Fund' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('textbox', { name: 'About the process' }),
+    ).toBeTruthy();
   });
 
   it('saves a renamed draft title on Enter', async () => {
@@ -1910,6 +2302,75 @@ describe('ProcessAdminOverview', () => {
     ).toBeNull();
   });
 
+  it('asks when a dirty edit is abandoned by a click in the About section below the editor', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Half a sentence');
+    const section = screen
+      .getByRole('heading', { name: 'About the process' })
+      .closest('section');
+    if (!section) {
+      throw new Error('About section not found');
+    }
+    await user.click(section);
+
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
+    ).toBeTruthy();
+  });
+
+  it('shows the formatting toolbar with the live About editor and keeps the edit when it is clicked', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    expect(screen.queryByRole('toolbar', { name: 'Formatting' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Half a sentence');
+    await user.click(
+      within(screen.getByRole('toolbar', { name: 'Formatting' })).getByRole(
+        'button',
+        { name: 'Bold' },
+      ),
+    );
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(aboutField()).toHaveProperty('value', 'Half a sentence');
+  });
+
+  it('keeps a dirty About edit when a toolbar menu is clicked outside the editor', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+    const menu = document.createElement('div');
+    menu.dataset.slot = 'popover-content';
+    document.body.append(menu);
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Linked');
+    await user.click(menu);
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(aboutField()).toBeTruthy();
+    menu.remove();
+  });
+
+  it('commits from Done without asking first', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Ready');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+  });
+
   it('closes a clean edit silently on a click elsewhere', async () => {
     seed({});
     renderOverview();
@@ -1961,42 +2422,6 @@ describe('ProcessAdminOverview', () => {
     );
   });
 
-  it('keeps text typed while a live About save runs open and unsaved', async () => {
-    seed({});
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.type(aboutField(), 'First');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.type(aboutField(), ' and more');
-    await succeedSave(profile({ body: paragraphDoc('First') }));
-
-    expect(aboutField()).toHaveProperty('value', 'First and more');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    expect(updateInstance.mutate).toHaveBeenCalledTimes(2);
-    expect(updateInstance.mutate.mock.calls[1]?.[0]).toEqual({
-      instanceId: 'instance-1',
-      overview: { body: paragraphDoc('First and more') },
-    });
-  });
-
-  it('asks before leaving with text typed while a save runs', async () => {
-    seed({});
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.type(aboutField(), 'First');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.type(aboutField(), ' and more');
-    await user.click(screen.getByRole('link', { name: 'Home' }));
-
-    expect(
-      await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
-    ).toBeTruthy();
-  });
-
   it('does not ask again about text already being saved', async () => {
     seed({});
     renderOverview();
@@ -2027,23 +2452,6 @@ describe('ProcessAdminOverview', () => {
     ).toBeTruthy();
   });
 
-  it('returns focus to Edit once the save under an Escape lands', async () => {
-    seed({});
-    renderOverview();
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.type(aboutField(), 'First');
-    await user.click(screen.getByRole('button', { name: 'Done' }));
-    await user.type(aboutField(), ' and more');
-    await user.keyboard('{Escape}');
-    await succeedSave(profile({ body: paragraphDoc('First') }));
-
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Edit' }),
-    );
-  });
-
   it('reads a cleared About as missing, falling back to the description', () => {
     seed({ description: 'Plain description', body: paragraphDoc('') });
     renderOverview();
@@ -2072,7 +2480,55 @@ describe('ProcessAdminOverview', () => {
     );
   });
 
-  it('keeps a failed live About save open with its text', async () => {
+  it('closes the live About editor on Done and shows the new text, dimmed, while it saves', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Fresh');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
+    const viewer = screen.getByTestId('about-viewer');
+    expect(viewer.textContent).toContain('Fresh');
+    expect(viewer.closest('[aria-busy="true"]')).toBeTruthy();
+    expect(screen.getByText('Saving…')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Edit' }).hasAttribute('disabled'),
+    ).toBe(true);
+
+    await succeedSave(profile({ body: paragraphDoc('Fresh') }));
+
+    expect(screen.getByText('Saved')).toBeTruthy();
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Edit' }),
+    );
+  });
+
+  it('closes the live About editor from Save changes in the prompt before the save lands', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Keep me');
+    await user.keyboard('{Escape}');
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Save changes' }),
+    );
+
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
+  });
+
+  it('reopens the live About editor with its text when the save fails', async () => {
     seed({});
     renderOverview();
     const user = userEvent.setup();
@@ -2082,12 +2538,15 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await failSave();
 
-    expect(aboutField()).toHaveProperty('value', 'Unsaved');
-    expect(
-      screen.getByRole('button', { name: 'Done' }).hasAttribute('disabled'),
-    ).toBe(false);
+    expect((aboutField() as HTMLTextAreaElement).value).toContain('Unsaved');
+    expect(screen.queryByText('Saving…')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(2);
+    expect(updateInstance.mutate.mock.calls[1]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      overview: { body: paragraphDoc('Unsaved') },
+    });
   });
-
   it('reads and edits the latest About after another admin saves one', async () => {
     seed({ body: paragraphDoc('Mine') });
     const { rerender } = renderOverview();
@@ -2119,7 +2578,57 @@ describe('ProcessAdminOverview', () => {
     );
   });
 
-  it('discards an About edit on Escape from Done and returns focus to Edit', async () => {
+  it('closes an unchanged About edit on Escape without asking', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    screen.getByRole('button', { name: 'Done' }).focus();
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(
+      screen.queryByRole('textbox', { name: 'About the process' }),
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Edit' }),
+    );
+  });
+
+  it('asks before Escape abandons a dirty About edit', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Half a sentence');
+    await user.keyboard('{Escape}');
+
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Keep your changes?' }),
+    ).toBeTruthy();
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+  });
+
+  it('goes back to the About edit from the Escape prompt without saving', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Still writing');
+    await user.keyboard('{Escape}');
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Keep editing' }),
+    );
+
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+    expect(aboutField()).toHaveProperty('value', 'Still writing');
+  });
+
+  it('discards a dirty About edit from the Escape prompt and returns focus to Edit', async () => {
     seed({});
     renderOverview();
     const user = userEvent.setup();
@@ -2128,6 +2637,8 @@ describe('ProcessAdminOverview', () => {
     await user.type(aboutField(), 'Throwaway');
     screen.getByRole('button', { name: 'Done' }).focus();
     await user.keyboard('{Escape}');
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Discard' }));
 
     expect(updateInstance.mutate).not.toHaveBeenCalled();
     expect(
@@ -2217,6 +2728,39 @@ describe('ProcessAdminOverview', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('keeps the About editor open on an Escape that closes an input method', async () => {
+    seed({});
+    renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.type(aboutField(), 'Half');
+    fireEvent.keyDown(aboutField(), { key: 'Escape', isComposing: true });
+    fireEvent.keyDown(aboutField(), { key: 'Escape', keyCode: 229 });
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(aboutField()).toBeTruthy();
+    fireEvent.keyDown(aboutField(), { key: 'Escape' });
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+  });
+
+  it('keeps a draft About with text in its editor, with no Edit or Done', () => {
+    seed({ status: ProcessStatus.DRAFT, body: paragraphDoc('Grants') });
+    renderOverview();
+
+    expect(aboutField()).toBeTruthy();
+    expect(screen.queryByTestId('about-viewer')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+  });
+
+  it('shows the formatting toolbar with the draft About editor', () => {
+    seed({ status: ProcessStatus.DRAFT });
+    renderOverview();
+
+    expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeTruthy();
   });
 
   it('saves a draft About body after a pause, once, with the last text', () => {
@@ -2333,5 +2877,381 @@ describe('ProcessAdminOverview', () => {
     renderOverview();
 
     expect(screen.getByRole('button', { name: 'Edit banner' })).toBeTruthy();
+  });
+
+  describe('updates toggle', () => {
+    const updatesToggle = () =>
+      screen.queryByRole('button', { name: 'Toggle updates panel' });
+
+    it.each([
+      ['an admin', { admin: true, read: false }],
+      ['a reader', { admin: false, read: true }],
+    ])('shows %s the updates toggle', (_viewer, access) => {
+      seed({ access });
+      renderOverview();
+
+      expect(updatesToggle()).toBeTruthy();
+    });
+
+    it('hides the updates toggle from a viewer who cannot read updates', () => {
+      seed({ access: { admin: false, read: false } });
+      renderOverview();
+
+      expect(updatesToggle()).toBeNull();
+    });
+
+    it('keeps the updates toggle off a draft', () => {
+      seed({ status: ProcessStatus.DRAFT });
+      renderOverview();
+
+      expect(updatesToggle()).toBeNull();
+    });
+  });
+
+  describe('top bar by viewer', () => {
+    const participant = { admin: false, read: true };
+    const publicParticipant = { ...participant, submitProposals: true };
+
+    it('gives a participant no Settings on a live process', () => {
+      seed({ access: participant });
+      renderOverview();
+
+      expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+    });
+
+    it('gives a participant the app bar on a draft, without Launch or Manage admins', () => {
+      seed({ status: ProcessStatus.DRAFT, access: participant });
+      renderOverview();
+
+      expect(
+        screen.queryByRole('button', { name: 'Launch process' }),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Manage admins' }),
+      ).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Save and exit' })).toBeNull();
+    });
+
+    it('gives a network member the app menu, the home link and their account menu', () => {
+      seed({ access: participant });
+      renderOverview();
+
+      expect(
+        screen.getByRole('button', { name: 'Toggle sidebar' }),
+      ).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy();
+      expect(screen.getByTestId('sidebar-nav')).toBeTruthy();
+      expect(screen.getByTestId('account-menu')).toBeTruthy();
+      expect(
+        screen.queryByRole('link', { name: 'Feature Requests & Support' }),
+      ).toBeNull();
+    });
+
+    it.each([
+      ['a logged-out', null],
+      ['an anonymous', { currentProfile: { id: 'guest' }, isAnonymous: true }],
+    ])(
+      'gives %s viewer no app menu, a plain logo, support and Log in',
+      (_viewer, user) => {
+        viewer.user = user;
+        seed({ access: participant });
+        renderOverview();
+
+        expect(
+          screen.queryByRole('button', { name: 'Toggle sidebar' }),
+        ).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Home' })).toBeNull();
+        expect(screen.queryByTestId('sidebar-nav')).toBeNull();
+        expect(
+          screen.getByRole('link', { name: 'Feature Requests & Support' }),
+        ).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Log in' })).toBeTruthy();
+        expect(screen.queryByTestId('account-menu')).toBeNull();
+      },
+    );
+
+    it('offers a logged-out viewer Join on a public process', () => {
+      viewer.user = null;
+      seed({ access: publicParticipant });
+      renderOverview();
+
+      expect(screen.getByRole('button', { name: 'Join' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Log in' })).toBeNull();
+    });
+
+    it('keeps a signed-in member on their account menu on a public process', () => {
+      seed({ access: publicParticipant });
+      renderOverview();
+
+      expect(screen.getByTestId('account-menu')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
+    });
+  });
+});
+
+describe('ProcessAdminOverview for a participant', () => {
+  const collectPhase = { ...phase, rules: { proposals: { submit: true } } };
+
+  it('shows a draft without its editing controls', () => {
+    query.userProfiles = [{ id: 'org-1', name: 'East Side Collective' }];
+    seed({
+      access: { admin: false, read: true },
+      status: ProcessStatus.DRAFT,
+      phases: [phase, developPhase],
+      steward: { id: 'org-1', name: 'East Side Collective' },
+      owner: { id: 'org-1' },
+    });
+    renderOverview();
+
+    expect(
+      screen.queryByRole('button', { name: 'Edit Community Fund' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add banner' })).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        description: 'Change who is stewarding this',
+      }),
+    ).toBeNull();
+    expect(
+      screen.getByText('East Side Collective', { selector: 'bdi' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a phase' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit phases' })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('lists the phases without setup or links to their editors', () => {
+    seed({
+      access: { admin: false, read: true },
+      status: ProcessStatus.DRAFT,
+      phases: [phase, developPhase],
+    });
+    renderOverview();
+
+    expect(screen.getByText('Submit')).toBeTruthy();
+    expect(screen.getByText('Develop')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Submit|Develop/ })).toBeNull();
+    expect(screen.queryByText('Set up')).toBeNull();
+    expect(query.formRequests).toEqual([]);
+  });
+
+  it('leaves out the sections that have nothing to show', () => {
+    seed({ access: { admin: false, read: true }, status: ProcessStatus.DRAFT });
+    renderOverview();
+
+    expect(screen.queryByText('Process Overview')).toBeNull();
+    expect(screen.queryByText('About the process')).toBeNull();
+    expect(screen.queryByText('No pinned resources')).toBeNull();
+    expect(screen.queryByText('No description yet')).toBeNull();
+  });
+
+  it('shows the About text to read, not to edit', () => {
+    seed({
+      access: { admin: false, read: true },
+      status: ProcessStatus.DRAFT,
+      description: 'Funding for neighbourhood projects',
+    });
+    renderOverview();
+
+    expect(screen.getByText('About the process')).toBeTruthy();
+    expect(screen.getByText('Funding for neighbourhood projects')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('shows the develop placeholder as a plain upcoming phase', () => {
+    seed({
+      access: { admin: false, read: true },
+      phases: [collectPhase, resultsPhase],
+      currentStateId: 'submit',
+      developPlaceholder: { beforePhaseId: 'results' },
+    });
+    renderOverview(true);
+
+    expect(screen.getByText('Build proposals')).toBeTruthy();
+    expect(screen.getByText('Dates to come')).toBeTruthy();
+    expect(screen.queryByText('Coming soon')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Learn more/ })).toBeNull();
+  });
+
+  it('hides a skipped develop placeholder', () => {
+    seed({
+      access: { admin: false, read: true },
+      phases: [collectPhase, resultsPhase],
+      currentStateId: 'results',
+      developPlaceholder: { beforePhaseId: 'results' },
+    });
+    renderOverview(true);
+
+    expect(screen.getByText('Results')).toBeTruthy();
+    expect(screen.queryByText('Build proposals')).toBeNull();
+    expect(screen.queryByText('Skipped')).toBeNull();
+  });
+});
+
+describe('ProcessAdminOverview hero for a participant', () => {
+  const collectPhase = { ...phase, rules: { proposals: { submit: true } } };
+
+  it('offers to start a proposal while the current phase takes them', async () => {
+    seed({
+      access: { admin: false, read: true, submitProposals: true },
+      phases: [collectPhase],
+      currentStateId: 'submit',
+    });
+    renderOverview(true);
+    const user = userEvent.setup();
+
+    expect(
+      screen.getByRole('link', { name: 'View proposals' }).getAttribute('href'),
+    ).toContain(`/decisions/${SLUG}/current`);
+    await user.click(screen.getByRole('button', { name: 'Start a proposal' }));
+    expect(createProposal).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['without submit access', { access: { admin: false, read: true } }, true],
+    ['when the phase takes none', { phases: [phase] }, true],
+    ['before the process opens', {}, false],
+  ])('offers no new proposal %s', (_case, options, isOpen) => {
+    seed({
+      access: { admin: false, read: true, submitProposals: true },
+      phases: [collectPhase],
+      currentStateId: 'submit',
+      ...options,
+    });
+    renderOverview(isOpen);
+
+    expect(
+      screen.queryByRole('button', { name: 'Start a proposal' }),
+    ).toBeNull();
+  });
+
+  it('shows the subhead', () => {
+    seed({
+      access: { admin: false, read: true },
+      subhead: 'Ideas for the east side',
+    });
+    renderOverview();
+
+    expect(screen.getByText('Ideas for the east side')).toBeTruthy();
+  });
+
+  it('names the owner as steward when the process has none', () => {
+    seed({
+      access: { admin: false, read: true },
+      owner: { id: 'org-1', name: 'East Side Collective', slug: 'east-side' },
+    });
+    renderOverview();
+
+    const name = screen.getByText('East Side Collective', { selector: 'bdi' });
+    expect(name.closest('span')?.textContent).toBe(
+      'Stewarded by East Side Collective',
+    );
+  });
+});
+
+describe('ProcessAdminOverview in translation', () => {
+  const translated = {
+    name: 'Fondo Comunitario',
+    overviewDescription: 'Ideas para el lado este',
+    overviewBody: '<p>Sobre el proceso</p>',
+    phases: [{ id: 'submit', name: 'Enviar' }],
+    resources: {},
+  };
+  const seedTranslated = (isAdmin: boolean) => {
+    seed({
+      access: { admin: isAdmin, read: true },
+      phases: [phase],
+      subhead: 'Ideas for the east side',
+      description: 'About the process in English',
+    });
+    translation.current = translated;
+  };
+
+  it('shows a participant the translated title, subhead, About and phase names', () => {
+    seedTranslated(false);
+    renderOverview();
+
+    expect(screen.getByText('Translate link')).toBeTruthy();
+    expect(screen.getByText('Fondo Comunitario')).toBeTruthy();
+    expect(screen.getByText('Ideas para el lado este')).toBeTruthy();
+    expect(screen.getByText('Sobre el proceso')).toBeTruthy();
+    expect(screen.getByText('Enviar')).toBeTruthy();
+    expect(screen.queryByText('Submit')).toBeNull();
+  });
+
+  it('keeps the source name where the translation has none', () => {
+    seedTranslated(false);
+    translation.current = { ...translated, name: undefined };
+    renderOverview();
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Community Fund' }),
+    ).toBeTruthy();
+  });
+
+  it('shows an admin the source text and no translate link', () => {
+    seedTranslated(true);
+    renderOverview();
+
+    expect(screen.queryByText('Translate link')).toBeNull();
+    expect(screen.queryByText('Fondo Comunitario')).toBeNull();
+    expect(screen.queryByText('Enviar')).toBeNull();
+    expect(screen.getByText('Ideas for the east side')).toBeTruthy();
+    expect(screen.getByText('Submit')).toBeTruthy();
+  });
+});
+
+describe('ProcessAdminOverview inside the decision translation provider', () => {
+  const SPANISH =
+    'Proponemos construir una huerta comunitaria en el parque central del barrio para que las familias tengan alimentos frescos.';
+
+  afterEach(() => {
+    translation.isReal = false;
+    translation.response = null;
+  });
+
+  it("translates a participant's hero, About and phases from the link", async () => {
+    translation.isReal = true;
+    translation.response = {
+      name: 'Community Garden Fund',
+      overviewDescription: 'We propose a community garden in the central park.',
+      description: 'About the process in English',
+      phases: [{ id: 'submit', name: 'Submit ideas' }],
+      sourceLocale: 'ES',
+      targetLocale: 'en',
+    };
+    seed({
+      access: { admin: false, read: true },
+      name: 'Fondo de Huertas',
+      phases: [{ ...phase, name: 'Enviar ideas' }],
+      subhead: SPANISH,
+      description: 'Sobre el proceso en español',
+    });
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DecisionTranslationProvider
+          decisionProfileId="profile-1"
+          detectionText={SPANISH}
+        >
+          <ProcessAdminOverview slug={SLUG} isOpen={false} aboutSlot={null} />
+        </DecisionTranslationProvider>
+      </NextIntlClientProvider>,
+    );
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'See translation' }));
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Community Garden Fund',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('We propose a community garden in the central park.'),
+    ).toBeTruthy();
+    expect(screen.getByText('About the process in English')).toBeTruthy();
+    expect(screen.getByText('Submit ideas')).toBeTruthy();
   });
 });

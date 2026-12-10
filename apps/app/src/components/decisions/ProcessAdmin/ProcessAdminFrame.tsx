@@ -1,5 +1,7 @@
 'use client';
 
+import { useUser } from '@/utils/UserProvider';
+import { userCanInteract } from '@/utils/userCanInteract';
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { SidebarProvider } from '@op/sense/Sidebar';
 import { StatusBadge } from '@op/sense/StatusBadge';
@@ -8,40 +10,39 @@ import type { ReactNode } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
-import { LocaleChooser } from '@/components/LocaleChooser';
 import { SidebarNav } from '@/components/SidebarNav';
 import { SIDEBAR_NAV_STYLE } from '@/components/SidebarNav/sidebarNavStyle';
-import { HeaderAccountMenu, HeaderStart } from '@/components/SiteHeader';
 
 import { ProcessAdminLaunchButton } from './ProcessAdminLaunchButton';
-import { ProcessAdminSettingsDialog } from './ProcessAdminSettingsDialog';
 import { ProcessAdminsDialog } from './ProcessAdminsDialog';
+import { type ProcessTopBarProcess, ProcessTopBar } from './ProcessTopBar';
 import { getProcessAdminStatus } from './processAdminStatus';
-
-interface AdminProcess {
-  name: string;
-  instance: ProcessInstanceWithPhases;
-}
 
 interface ProcessAdminFrameProps {
   slug: string;
   /** Omitted when the process failed to load: the bar then offers only the app's own controls. */
-  process?: AdminProcess;
+  process?: ProcessTopBarProcess;
   children: ReactNode;
 }
 
 /**
- * The admin page's chrome. A draft gets the setup bar; every other state, and
- * a failed load, gets the app's own bar with its menu beside the page.
+ * The process page's chrome. An admin's draft gets the setup bar; every other
+ * state, and a failed load, gets the app's own bar, with the app menu beside
+ * the page for viewers inside the network.
  */
 export function ProcessAdminFrame({
   slug,
   process,
   children,
 }: ProcessAdminFrameProps) {
+  const { user } = useUser();
   const isDraft =
     process !== undefined &&
+    process.instance.access?.admin === true &&
     getProcessAdminStatus(process.instance.status) === 'draft';
+  // The app menu lists the viewer's network, which a logged-out or anonymous
+  // viewer is not part of.
+  const hasAppMenu = !isDraft && userCanInteract(user);
 
   return (
     <SidebarProvider
@@ -52,44 +53,18 @@ export function ProcessAdminFrame({
       {isDraft ? (
         <DraftTopBar slug={slug} instance={process.instance} />
       ) : (
-        <AppTopBar slug={slug} process={process} />
+        <ProcessTopBar
+          slug={slug}
+          process={process}
+          variant="process"
+          hasAppMenu={hasAppMenu}
+        />
       )}
       <div className="flex flex-1">
-        {isDraft ? null : <SidebarNav />}
+        {hasAppMenu ? <SidebarNav /> : null}
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       </div>
     </SidebarProvider>
-  );
-}
-
-function AppTopBar({
-  slug,
-  process,
-}: {
-  slug: string;
-  process?: AdminProcess;
-}) {
-  const isLive =
-    process !== undefined &&
-    getProcessAdminStatus(process.instance.status) === 'live';
-
-  return (
-    <header className="sticky top-0 z-30 border-b bg-background">
-      <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
-        <HeaderStart />
-        <div className="flex items-center gap-2 md:gap-3">
-          {isLive ? (
-            <ProcessAdminSettingsDialog
-              slug={slug}
-              name={process.name}
-              instance={process.instance}
-            />
-          ) : null}
-          <LocaleChooser />
-          <HeaderAccountMenu />
-        </div>
-      </div>
-    </header>
   );
 }
 

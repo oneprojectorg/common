@@ -6,12 +6,12 @@ import {
 } from '@op/analytics/sms';
 import { incrementWithStatus } from '@op/cache';
 import {
-  SMS_COMMAND_ACK_MESSAGE,
   composeSmsCommandListReply,
   composeSmsCommandReply,
   extractSmsCode,
   findDecisionPhoneNumber,
   getPhoneSignupState,
+  getUserLocale,
   isCarrierKeyword,
   isServerFeatureEnabled,
   parseCarrierKeyword,
@@ -19,7 +19,9 @@ import {
   parseSmsCommand,
   parseTwilioInboundMessage,
   prepareSmsCommand,
+  type SupportedLocale,
   safeParsePhoneNumber,
+  smsCommandAckMessage,
   verifyTwilioWebhookSignature,
 } from '@op/common';
 import {
@@ -33,10 +35,20 @@ import { logger } from '@op/logging';
 import { waitUntil } from '@vercel/functions';
 
 const EMPTY_TWIML = '<Response></Response>';
-// Every command reply, the quick help's included, crosses several Inngest
-// invocations and arrives seconds later; the help exemption is deliberate.
-const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set(['info-help']);
-const COMMAND_ACK_TWIML = `<Response><Message>${SMS_COMMAND_ACK_MESSAGE}</Message></Response>`;
+// Command replies arrive seconds later through Inngest; these two are fixed
+// text, so they skip the ack.
+const ACK_EXEMPT_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
+  'info-help',
+  'language',
+]);
+
+const TRANSLATED_KEYWORDS: ReadonlySet<SmsKeyword> = new Set([
+  'list',
+  'done',
+  'proposals',
+  'more',
+  'info',
+]);
 
 export interface TwilioInboundWebhookRequest {
   rawBody: string;
@@ -151,6 +163,12 @@ export const handleTwilioInboundWebhookRequest = async ({
     // whose own limiter drops the excess.
     const withinBudget =
       typeof authUserId === 'string' && (await allowWebhookReply(message.from));
+    // Only a member within budget can get TwiML, so only they need the
+    // reply language. A missing users row degrades to English.
+    const locale =
+      typeof authUserId === 'string' && withinBudget
+        ? await getUserLocale({ authUserId }).catch(() => 'en' as const)
+        : ('en' as const);
 
     // A read-only command is answered here, from the webhook, as TwiML:
     // the reply reaches the member in one HTTP exchange instead of a
@@ -164,6 +182,7 @@ export const handleTwilioInboundWebhookRequest = async ({
             body: message.body,
             line,
             authUserId,
+            locale,
           })
         : null;
 
@@ -236,7 +255,7 @@ export const handleTwilioInboundWebhookRequest = async ({
 
     return {
       status: 200,
-      body: acknowledge ? COMMAND_ACK_TWIML : EMPTY_TWIML,
+      body: acknowledge ? toTwiml([smsCommandAckMessage(locale)]) : EMPTY_TWIML,
     };
   } finally {
     scheduleSmsAnalyticsFlush();
@@ -309,18 +328,25 @@ const answerReadCommand = async ({
   body,
   line: foundLine,
   authUserId,
+  locale,
 }: {
   keyword: SmsKeyword | null;
   argument: string | null;
   body: string;
   line: DecisionLine;
   authUserId: string;
+  locale: SupportedLocale;
 }): Promise<string | null> => {
   const readOnly =
     keyword === null
       ? parseProposalCodes(body) === null
       : READ_KEYWORDS.has(keyword);
   if (!readOnly) {
+    return null;
+  }
+  if (locale !== 'en' && keyword !== null && TRANSLATED_KEYWORDS.has(keyword)) {
+    // Member content needs a provider call to translate; the pipeline
+    // makes it, outside Twilio's request timeout.
     return null;
   }
   try {
@@ -332,7 +358,7 @@ const answerReadCommand = async ({
       return null;
     }
     if (keyword === 'info-help') {
-      return toTwiml(composeSmsCommandListReply().bodies);
+      return toTwiml(composeSmsCommandListReply(locale).bodies);
     }
     const line = foundLine
       ? {
@@ -356,6 +382,7 @@ const answerReadCommand = async ({
       argument,
       line,
       prepared,
+      locale,
     });
     if (!composed) {
       return null;

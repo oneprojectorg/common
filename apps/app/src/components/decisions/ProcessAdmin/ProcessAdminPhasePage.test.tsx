@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import type { DecisionPhase, PhaseInvitee } from '@op/api/encoders';
+import type {
+  DecisionPhase,
+  PhaseInvitee,
+  PhaseInviteeCounts,
+} from '@op/api/encoders';
 import {
   type ProposalTemplateSchema,
   rubricTemplateSchema,
@@ -64,12 +68,19 @@ interface CachedDecision {
       config: unknown;
       rubricTemplate?: RubricTemplateSchema;
       phases?: undefined;
+      proposalTemplate?: ProposalTemplateSchema;
     };
   };
 }
 
-interface InviteeList {
-  items: PhaseInvitee[];
+interface InviteeListInput {
+  phaseId: string;
+  status?: PhaseInvitee['status'];
+}
+
+interface InviteePages {
+  pages: { items: PhaseInvitee[]; next: string | null }[];
+  pageParams: unknown[];
 }
 
 interface InviteeRef {
@@ -94,6 +105,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       phaseForm: ProposalTemplateSchema | undefined;
       phaseFormId: string | null;
       rubricTemplate: RubricTemplateSchema | undefined;
+      instanceTemplate: ProposalTemplateSchema | undefined;
       error: Error | null;
       pending: boolean;
       submittedCounts: number[];
@@ -115,7 +127,12 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       /** How long a write to the cached list takes to reach its readers, as TanStack's notify scheduler defers it. Null is at once. */
       cacheWriteDelay: number | null;
       listReads: string[];
+      listInputs: InviteeListInput[];
       countReads: string[];
+      /** How many people the server gives per page. */
+      pageSize: number;
+      /** The last read of a next page failed. */
+      nextPageFailed: boolean;
       writes: { name: WriteName; input: unknown }[];
       failing: WriteName[];
     } = {
@@ -126,6 +143,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       phaseForm: undefined,
       phaseFormId: null,
       rubricTemplate: undefined,
+      instanceTemplate: undefined,
       error: null,
       pending: false,
       submittedCounts: [],
@@ -142,7 +160,10 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
       listError: null,
       cacheWriteDelay: null,
       listReads: [],
+      listInputs: [],
       countReads: [],
+      pageSize: 50,
+      nextPageFailed: false,
       writes: [],
       failing: [],
     };
@@ -189,6 +210,9 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
           instanceData: {
             config: query.config,
             rubricTemplate: query.rubricTemplate,
+            ...(query.instanceTemplate && {
+              proposalTemplate: query.instanceTemplate,
+            }),
           },
         },
       }),
@@ -249,9 +273,24 @@ vi.mock('@op/api/client', async () => {
       },
     };
   };
-  const readInvitees = (phaseId: string): InviteeList => ({
-    items: query.invitees[phaseId] ?? [],
-  });
+  const readInvitees = ({ phaseId, status }: InviteeListInput) =>
+    (query.invitees[phaseId] ?? []).filter(
+      (person) => !status || person.status === status,
+    );
+  const readCounts = (phaseId: string): PhaseInviteeCounts => {
+    const items = readInvitees({ phaseId });
+    const count = (status: PhaseInvitee['status']) =>
+      items.filter((item) => item.status === status).length;
+    return {
+      phaseId,
+      total: items.length,
+      invited: count('invited'),
+      joined: count('joined'),
+      inviteeCount: items.filter((item) => item.source === 'invited').length,
+    };
+  };
+  // A read again from the server reaches the readers as a cache write does.
+  const invalidate = async () => server.changed();
 
   return {
     isTRPCClientError: (error: unknown) => error instanceof server.ServerError,
@@ -270,14 +309,31 @@ vi.mock('@op/api/client', async () => {
           },
           getPhaseFormSchemas: utils.decision.getPhaseFormSchemas,
           listPhaseInvitees: {
-            setData: (
-              input: { phaseId: string },
-              update: (current: InviteeList) => InviteeList,
+            invalidate,
+            getInfiniteData: (input: InviteeListInput): InviteePages => ({
+              pages: [{ items: readInvitees(input), next: null }],
+              pageParams: [null],
+            }),
+            // Every loaded page of one status: whoever the update drops leaves the list.
+            setInfiniteData: (
+              input: InviteeListInput,
+              update: (current: InviteePages) => InviteePages,
             ) => {
               const write = () => {
-                query.invitees[input.phaseId] = update(
-                  readInvitees(input.phaseId),
-                ).items;
+                const before = readInvitees(input);
+                const kept = update({
+                  pages: [{ items: before, next: null }],
+                  pageParams: [null],
+                }).pages.flatMap((page) => page.items);
+                const dropped = before.filter(
+                  (person) => !kept.includes(person),
+                );
+                if (dropped.length === 0) {
+                  return;
+                }
+                query.invitees[input.phaseId] = (
+                  query.invitees[input.phaseId] ?? []
+                ).filter((person) => !dropped.includes(person));
                 server.changed();
               };
               if (query.cacheWriteDelay === null) {
@@ -287,23 +343,28 @@ vi.mock('@op/api/client', async () => {
               }
             },
           },
+          // The counts here are always those of the list, so a write to them changes nothing.
+          getPhaseInviteeCounts: { invalidate, setData: () => {} },
         },
       }),
       useSuspenseQueries: (
         build: (queries: {
           decision: {
-            listPhaseInvitees: (input: { phaseId: string }) => InviteeList;
+            getPhaseFormSchemas: (input: { phaseId: string }) => {
+              formSchemas: { schema: ProposalTemplateSchema }[];
+            };
           };
-        }) => InviteeList[],
+        }) => unknown[],
       ) => {
         useServerData();
         return [
           build({
             decision: {
-              listPhaseInvitees: ({ phaseId }) => {
-                query.countReads.push(phaseId);
-                return readInvitees(phaseId);
-              },
+              getPhaseFormSchemas: () => ({
+                formSchemas: query.phaseForm
+                  ? [{ schema: query.phaseForm }]
+                  : [],
+              }),
             },
           }),
         ];
@@ -454,20 +515,55 @@ vi.mock('@op/api/client', async () => {
           }),
         },
         listPhaseInvitees: {
-          useSuspenseQuery: ({ phaseId }: { phaseId: string }) => {
+          usePrefetchInfiniteQuery: () => {},
+          useSuspenseInfiniteQuery: (input: InviteeListInput) => {
             useServerData();
-            query.listReads.push(phaseId);
+            // How many pages each status has loaded.
+            const [loaded, setLoaded] = useState<Record<string, number>>({});
+            const key = input.status ?? 'all';
+            query.listReads.push(input.phaseId);
+            query.listInputs.push(input);
             if (query.listError) {
               throw query.listError;
             }
-            return [readInvitees(phaseId)];
+            const matching = readInvitees(input);
+            const shown = (loaded[key] ?? 1) * query.pageSize;
+            const hasNextPage = matching.length > shown;
+            return [
+              {
+                pages: [
+                  {
+                    items: matching.slice(0, shown),
+                    next: hasNextPage ? 'next' : null,
+                  },
+                ],
+                pageParams: [null],
+              },
+              {
+                hasNextPage,
+                isFetchingNextPage: false,
+                isFetchNextPageError: query.nextPageFailed && hasNextPage,
+                fetchNextPage: async () =>
+                  setLoaded((current) => ({
+                    ...current,
+                    [key]: (current[key] ?? 1) + 1,
+                  })),
+              },
+            ];
+          },
+        },
+        getPhaseInviteeCounts: {
+          useSuspenseQuery: ({ phaseIds }: { phaseIds: string[] }) => {
+            useServerData();
+            query.countReads.push(...phaseIds);
+            if (query.listError) {
+              throw query.listError;
+            }
+            return [{ items: phaseIds.map(readCounts) }];
           },
         },
         addPhaseInvitee: {
-          useMutation: (hook: {
-            onSuccess: (added: PhaseInvitee) => void;
-            onError: (error: Error) => void;
-          }) => ({
+          useMutation: (hook: { onError: (error: Error) => void }) => ({
             mutateAsync: (input: { phaseId: string; email: string }) =>
               new Promise<PhaseInvitee>((resolve, reject) =>
                 server.receive('add', input, () => {
@@ -483,9 +579,23 @@ vi.mock('@op/api/client', async () => {
                     name: query.accounts[email] ?? null,
                     profile: null,
                     status: 'invited',
+                    source: 'invited',
                     at: new Date().toISOString(),
                   };
-                  hook.onSuccess(added);
+                  // The page writes nothing here: the list's channel reads it again.
+                  const current = query.invitees[input.phaseId] ?? [];
+                  if (!current.some((person) => person.email === email)) {
+                    query.invitees[input.phaseId] = [
+                      ...current.filter(
+                        (person) => person.source === 'invited',
+                      ),
+                      added,
+                      ...current.filter(
+                        (person) => person.source !== 'invited',
+                      ),
+                    ];
+                  }
+                  server.changed();
                   resolve(added);
                 }),
               ),
@@ -523,17 +633,29 @@ vi.mock('@op/api/client', async () => {
                     hook.onError(error);
                     return;
                   }
-                  const current = readInvitees(input.phaseId).items;
-                  const missing = readInvitees(
-                    input.sourcePhaseId,
-                  ).items.filter(
+                  const current = readInvitees({ phaseId: input.phaseId });
+                  const listed = current.filter(
+                    (person) => person.source === 'invited',
+                  );
+                  const missing = readInvitees({
+                    phaseId: input.sourcePhaseId,
+                  }).filter(
                     (person) =>
-                      !current.some(
-                        (invitee) => invitee.email === person.email,
-                      ),
+                      person.source === 'invited' &&
+                      !listed.some((invitee) => invitee.email === person.email),
                   );
                   // The page writes nothing here: the list's channel reads it again.
-                  query.invitees[input.phaseId] = [...current, ...missing];
+                  query.invitees[input.phaseId] = [
+                    ...listed,
+                    ...missing,
+                    ...current.filter(
+                      (person) =>
+                        person.source === 'participant' &&
+                        !missing.some(
+                          (invitee) => invitee.email === person.email,
+                        ),
+                    ),
+                  ];
                   server.changed();
                   callbacks.onSuccess({ addedCount: missing.length });
                 });
@@ -593,6 +715,31 @@ const renderPage = (phaseSlug: string) => render(page(phaseSlug));
 // A new form field scrolls itself into view, which jsdom has no layout for.
 Element.prototype.scrollIntoView = () => {};
 
+// jsdom has no layout, so a test says when the end of the list comes into view.
+type ReportIntersection = (entries: { isIntersecting: boolean }[]) => void;
+const scrollObservers = new Set<ReportIntersection>();
+vi.stubGlobal(
+  'IntersectionObserver',
+  class {
+    constructor(private report: ReportIntersection) {}
+    observe() {
+      scrollObservers.add(this.report);
+    }
+    disconnect() {
+      scrollObservers.delete(this.report);
+    }
+  },
+);
+const reportListEnd = (isIntersecting: boolean) =>
+  act(() => {
+    for (const report of [...scrollObservers]) {
+      report([{ isIntersecting }]);
+    }
+  });
+/** The end stays in view, so every page is read. */
+const scrollToListEnd = () => reportListEnd(true);
+const scrollAwayFromListEnd = () => reportListEnd(false);
+
 afterEach(() => {
   cleanup();
   usePhaseDraftStore.setState({ drafts: {}, sent: {} });
@@ -602,7 +749,10 @@ afterEach(() => {
   query.listError = null;
   query.cacheWriteDelay = null;
   query.listReads = [];
+  query.listInputs = [];
   query.countReads = [];
+  query.pageSize = 50;
+  query.nextPageFailed = false;
   query.writes = [];
   query.failing = [];
   server.unanswered = [];
@@ -612,6 +762,7 @@ afterEach(() => {
   query.phaseForm = undefined;
   query.phaseFormId = null;
   query.rubricTemplate = undefined;
+  query.instanceTemplate = undefined;
   query.error = null;
   query.pending = false;
   query.submittedCounts = [];
@@ -670,6 +821,9 @@ const vote = {
   name: 'Vote',
   rules: { voting: { submit: true } },
 };
+
+const openReview = { ...review, inviteOnly: false };
+const openVote = { ...vote, inviteOnly: false };
 
 const results = {
   ...review,
@@ -810,7 +964,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-results',
-        data: { rules: { results: { display: 'titles' } } },
+        data: { rulesPatch: { results: { display: 'titles' } } },
       },
     ]);
   });
@@ -860,12 +1014,363 @@ describe('ProcessAdminPhasePage', () => {
   });
 
   it('shows the setup of other phases as still to come', () => {
-    query.phases = [review, vote];
+    query.phases = [
+      review,
+      { ...vote, name: 'Refine', rules: { proposals: { develop: true } } },
+    ];
     renderPage('e5f6a7b8');
 
-    expect(screen.getByText('How voting works')).toBeTruthy();
     expect(screen.getByText('Not ready to set up yet')).toBeTruthy();
     expect(screen.queryAllByRole('radio')).toEqual([]);
+  });
+
+  describe('voting setup', () => {
+    const votingOption = (name: RegExp) => screen.getByRole('radio', { name });
+    const votesField = () =>
+      screen.getByRole('textbox', { name: 'Votes per person' });
+    const budgetField = () =>
+      screen.findByRole('textbox', { name: 'Budget to spend' });
+    const isSaveBlocked = () => saveButton().matches('[aria-disabled="true"]');
+    const pricedForm: ProposalTemplateSchema = {
+      ...form,
+      properties: {
+        ...form.properties,
+        budget: { type: 'object', 'x-format': 'money' },
+      },
+    };
+
+    it('reads a phase with no voting settings as simple voting with no limit', () => {
+      query.phases = [review, vote];
+      renderPage('e5f6a7b8');
+
+      expect(screen.getByText('How voting works')).toBeTruthy();
+      expect(
+        screen.getByRole('radiogroup', { name: 'How voting works' }),
+      ).toBeTruthy();
+      expect(votingOption(/^Simple voting/).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+      expect(votesField()).toHaveProperty('value', '');
+    });
+
+    it('saves the votes per person typed for simple voting', () => {
+      query.phases = [review, vote];
+      renderPage('e5f6a7b8');
+
+      fireEvent.change(votesField(), { target: { value: '3' } });
+      fireEvent.click(saveButton());
+
+      expect(query.saves.map((call) => call.input)).toEqual([
+        {
+          phaseId: 'row-vote',
+          data: {
+            rulesPatch: { voting: { maxVotesPerMember: 3 } },
+          },
+        },
+      ]);
+    });
+
+    it('holds the save and says why while the votes per person are not a whole number', () => {
+      query.phases = [review, vote];
+      renderPage('e5f6a7b8');
+
+      fireEvent.change(votesField(), { target: { value: '2.5' } });
+
+      expect(isSaveBlocked()).toBe(true);
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Enter a whole number of at least 1, or leave it blank.',
+      );
+      expect(screen.getByText('Finish the voting settings')).toBeTruthy();
+    });
+
+    it('saves knapsack with its budget and drops the votes per person', async () => {
+      query.phaseForm = pricedForm;
+      query.phases = [
+        collect,
+        { ...vote, rules: { voting: { submit: true, maxVotesPerMember: 2 } } },
+      ];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(votingOption(/^Knapsack/));
+      expect(isSaveBlocked()).toBe(true);
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      fireEvent.blur(await budgetField());
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Enter a budget greater than 0.',
+      );
+
+      fireEvent.change(await budgetField(), { target: { value: '250000' } });
+      fireEvent.click(saveButton());
+
+      expect(query.saves.map((call) => call.input)).toEqual([
+        {
+          phaseId: 'row-vote',
+          data: {
+            rulesPatch: {
+              voting: {
+                maxVotesPerMember: null,
+                voterBudget: 250000,
+                voterCostField: 'budget',
+              },
+            },
+          },
+        },
+      ]);
+    });
+
+    it('shows the budget in the currency of the budget field', async () => {
+      query.phaseForm = pricedForm;
+      query.phases = [
+        collect,
+        {
+          ...vote,
+          rules: { voting: { submit: true, voterBudget: 500 } },
+        },
+      ];
+      renderPage('e5f6a7b8');
+
+      expect(votingOption(/^Knapsack/).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+      expect(await budgetField()).toHaveProperty('value', '500');
+      expect(screen.getByText('$')).toBeTruthy();
+      expect(
+        screen.queryByText(/No proposal form up to this phase/),
+      ).toBeNull();
+    });
+
+    it('warns that a budget cannot be saved when no form has a budget field', async () => {
+      query.phaseForm = form;
+      query.phases = [collect, vote];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(votingOption(/^Knapsack/));
+
+      expect((await screen.findByRole('alert')).textContent).toMatch(
+        /^No proposal form up to this phase/,
+      );
+      expect((await budgetField()).getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('prices the budget from the decision’s own template when no phase form has the field', async () => {
+      query.phaseForm = form;
+      query.instanceTemplate = pricedForm;
+      query.phases = [
+        collect,
+        { ...vote, rules: { voting: { submit: true, voterBudget: 500 } } },
+      ];
+      renderPage('e5f6a7b8');
+
+      await budgetField();
+      expect(screen.getByText('$')).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('keeps knapsack when the budget is cleared', async () => {
+      query.phaseForm = pricedForm;
+      query.phases = [
+        collect,
+        { ...vote, rules: { voting: { submit: true, voterBudget: 500 } } },
+      ];
+      renderPage('e5f6a7b8');
+
+      fireEvent.change(await budgetField(), { target: { value: '' } });
+
+      expect(votingOption(/^Knapsack/).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+      expect(isSaveBlocked()).toBe(true);
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Enter a budget greater than 0.',
+      );
+    });
+
+    it('is clean again once the saved method is picked back', async () => {
+      query.phases = [
+        review,
+        { ...vote, rules: { voting: { submit: true, maxVotesPerMember: 2 } } },
+      ];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(votingOption(/^Knapsack/));
+      await budgetField();
+      fireEvent.click(votingOption(/^Simple voting/));
+
+      expect(votesField()).toHaveProperty('value', '2');
+      expect(screen.queryByText('Finish the voting settings')).toBeNull();
+      expect(isSaveBlocked()).toBe(true);
+    });
+
+    it('drops an unsaved method change once voting starts', () => {
+      query.status = 'published';
+      query.currentStateId = 'review';
+      query.phases = [review, vote];
+      const { rerender } = renderPage('e5f6a7b8');
+
+      fireEvent.change(votesField(), { target: { value: '3' } });
+      expect(screen.getByText('Unsaved changes')).toBeTruthy();
+
+      query.currentStateId = 'vote';
+      rerender(page('e5f6a7b8'));
+
+      expect(votesField()).toHaveProperty('value', '');
+      expect(screen.queryByText('Unsaved changes')).toBeNull();
+    });
+
+    it('shows the budget of a phase the live process has left as disabled', async () => {
+      query.phaseForm = pricedForm;
+      query.status = 'published';
+      query.currentStateId = 'results';
+      query.phases = [
+        collect,
+        { ...vote, rules: { voting: { submit: true, voterBudget: 500 } } },
+        results,
+      ];
+      renderPage('e5f6a7b8');
+
+      expect(await budgetField()).toHaveProperty('disabled', true);
+    });
+
+    const submissionsForm: ProposalTemplateSchema = {
+      ...pricedForm,
+      'x-field-order': [...(form['x-field-order'] ?? []), 'budget'],
+    };
+    const knapsackVote = {
+      ...vote,
+      rules: { voting: { submit: true, voterBudget: 500 } },
+    };
+    const deleteBudget = () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Budget' }));
+      return screen.queryByRole('alertdialog', {
+        name: 'The Budget field is in use',
+      });
+    };
+    const hasBudgetCard = () =>
+      screen.queryByRole('button', { name: /^Budget/ }) !== null;
+
+    it('explains, and keeps the budget field, while a later vote spends from it', async () => {
+      query.phaseForm = submissionsForm;
+      query.phases = [collect, knapsackVote];
+      renderPage('a1b2c3d4');
+
+      const dialog = deleteBudget();
+
+      expect(dialog?.textContent).toContain(
+        'Voters in the Vote phase spend their budget against this field.',
+      );
+      expect(dialog?.querySelector('strong bdi')?.textContent).toBe('Vote');
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(hasBudgetCard()).toBe(true);
+    });
+
+    it.each([
+      ['the later vote is simple voting', () => [collect, vote]],
+      ['only an earlier vote spends from it', () => [knapsackVote, collect]],
+      [
+        'the later vote spends from another field',
+        () => [
+          collect,
+          {
+            ...vote,
+            rules: {
+              voting: { submit: true, voterBudget: 10, voterCostField: 'dots' },
+            },
+          },
+        ],
+      ],
+    ])('lets the budget field go while %s', (_, phases) => {
+      query.phaseForm = submissionsForm;
+      query.phases = phases();
+      renderPage('a1b2c3d4');
+
+      expect(deleteBudget()).toBeNull();
+      expect(hasBudgetCard()).toBe(false);
+    });
+
+    it('names an untitled voting phase when it explains', () => {
+      query.phaseForm = submissionsForm;
+      query.phases = [collect, { ...knapsackVote, name: '' }];
+      renderPage('a1b2c3d4');
+
+      expect(deleteBudget()?.querySelector('strong bdi')?.textContent).toBe(
+        'Untitled phase',
+      );
+    });
+
+    it('holds the save when the draft drops a budget field that a later vote starts to spend from', () => {
+      query.phaseForm = submissionsForm;
+      query.phases = [collect, vote];
+      const { rerender } = renderPage('a1b2c3d4');
+      expect(deleteBudget()).toBeNull();
+      expect(saveButton().getAttribute('aria-disabled')).not.toBe('true');
+
+      query.phases = [collect, knapsackVote];
+      rerender(page('a1b2c3d4'));
+
+      expect(saveButton().getAttribute('aria-disabled')).toBe('true');
+      expect(screen.getByText(/^Add the Budget field back:/).textContent).toBe(
+        'Add the Budget field back: voters in the Vote phase spend against it',
+      );
+    });
+
+    it('offers stack rank as coming later', () => {
+      query.phases = [review, vote];
+      renderPage('e5f6a7b8');
+
+      const rank = votingOption(/^Stack rank/);
+      expect(rank.getAttribute('aria-disabled')).toBe('true');
+
+      fireEvent.click(rank);
+
+      expect(rank.getAttribute('aria-checked')).toBe('false');
+      expect(query.saves).toEqual([]);
+    });
+
+    it('lets a saved stack rank be picked back after another method', () => {
+      query.phases = [
+        review,
+        { ...vote, rules: { voting: { submit: true, ranked: true } } },
+      ];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(votingOption(/^Simple voting/));
+      const rank = votingOption(/^Stack rank/);
+      expect(rank.getAttribute('aria-disabled')).toBeNull();
+
+      fireEvent.click(rank);
+
+      expect(rank.getAttribute('aria-checked')).toBe('true');
+      expect(screen.queryByText('Finish the voting settings')).toBeNull();
+    });
+
+    it('locks how voting works while the vote is under way', () => {
+      query.status = 'published';
+      query.currentStateId = 'vote';
+      query.phases = [review, vote];
+      renderPage('e5f6a7b8');
+
+      const note = screen.getByText(
+        "Voting is under way, so how it works can't change.",
+      );
+      const group = screen.getByRole('radiogroup', {
+        name: 'How voting works',
+      });
+      expect(group.getAttribute('aria-readonly')).toBe('true');
+      expect(group.getAttribute('aria-describedby')).toBe(note.id);
+      expect(votesField()).toHaveProperty('readOnly', true);
+      expect(
+        votesField().getAttribute('aria-describedby')?.split(' '),
+      ).toContain(note.id);
+
+      fireEvent.click(votingOption(/^Knapsack/));
+
+      expect(votingOption(/^Simple voting/).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+    });
   });
 
   it('says nothing about an earlier phase on the first one', () => {
@@ -882,7 +1387,7 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(
       screen.getByRole('link', { name: 'Back' }).getAttribute('href'),
-    ).toBe(`/en/decisions/${SLUG}/manage`);
+    ).toBe(`/en/decisions/${SLUG}`);
   });
 
   it('names the process beside the way back, as text and not a heading', () => {
@@ -952,7 +1457,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.queryByText('Community Fund')).toBeNull();
   });
 
-  it('saves a renamed phase from the header, then settles', async () => {
+  it('saves a renamed phase from the header, then settles and returns to the overview', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
 
@@ -967,11 +1472,66 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       { phaseId: 'row-review', name: 'Shortlisting' },
     ]);
+    expect(navigation.push).not.toHaveBeenCalled();
 
     await settle(rerender, 'Shortlisting');
 
     expect(heading()).toBe('Shortlisting');
     expect(save.matches('[aria-disabled="true"]')).toBe(true);
+    expect(navigation.push).toHaveBeenCalledWith(
+      expect.stringMatching(/\/decisions\/community-fund$/),
+    );
+  });
+
+  it('locks the editor while a save runs and frees it when the save fails', async () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+    const main = () => screen.getByRole('main');
+
+    expect(main().hasAttribute('inert')).toBe(false);
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+
+    expect(main().hasAttribute('inert')).toBe(true);
+    expect(screen.getByText('Saving…')).toBeTruthy();
+
+    act(() => query.saveHook.onError?.(new Error('save failed')));
+    await settle(rerender);
+
+    expect(main().hasAttribute('inert')).toBe(false);
+    expect(screen.queryByText('Saving…')).toBeNull();
+    expect(heading()).toBe('Shortlisting');
+  });
+
+  it('lets browser Back win over a save that lands while the earlier page loads', async () => {
+    query.phases = [review];
+    const { rerender } = renderPage('a1b2c3d4');
+    const phasePath = window.location.pathname;
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+    window.history.pushState(null, '', '/decisions/elsewhere');
+    try {
+      await settle(rerender, 'Shortlisting');
+    } finally {
+      window.history.replaceState(null, '', phasePath);
+    }
+
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it('stays on the phase after a save the admin left before it landed', async () => {
+    query.phases = [review];
+    const { rerender, unmount } = renderPage('a1b2c3d4');
+
+    rename('Review', 'Shortlisting');
+    startSave(rerender);
+    const pending = query.saves.at(-1);
+    unmount();
+    await act(async () => pending?.onSuccess());
+
+    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it('keeps a rename made while an earlier save was in flight', async () => {
@@ -1001,6 +1561,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(logger.error).toHaveBeenCalled();
     expect(heading()).toBe('Shortlisting');
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+    expect(navigation.push).not.toHaveBeenCalled();
   });
 
   it('keeps a rename made while a failing save was in flight', async () => {
@@ -1290,7 +1851,7 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Back' }));
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     expect(navigation.push).toHaveBeenCalledWith(
-      expect.stringContaining('/decisions/community-fund/manage'),
+      expect.stringMatching(/\/decisions\/community-fund$/),
     );
   });
 
@@ -1662,7 +2223,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(dateButton('Review period').hasAttribute('disabled')).toBe(true);
   });
 
-  it('offers a collecting phase its options and saves the whole rule set', () => {
+  it('offers a collecting phase its options and saves only the one switched on', () => {
     query.phases = [
       { ...review, rules: { proposals: { submit: true, edit: true } } },
     ];
@@ -1683,9 +2244,7 @@ describe('ProcessAdminPhasePage', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: {
-            proposals: { submit: true, edit: true, defaults: { hidden: true } },
-          },
+          rulesPatch: { proposals: { defaults: { hidden: true } } },
         },
       },
     ]);
@@ -1713,7 +2272,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-review',
-        data: { rules: { reviews: { submit: true, openReviews: true } } },
+        data: { rulesPatch: { reviews: { openReviews: true } } },
       },
     ]);
     expect(posthog.capture).not.toHaveBeenCalled();
@@ -1870,7 +2429,9 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-review',
-        data: { rules: { proposals: { submit: true, defaults: {} } } },
+        data: {
+          rulesPatch: { proposals: { edit: null, defaults: { hidden: null } } },
+        },
       },
     ]);
   });
@@ -1890,7 +2451,10 @@ describe('ProcessAdminPhasePage', () => {
     await act(async () => query.saves[0]?.onSuccess());
 
     expect(query.saves.map((call) => call.input)).toEqual([
-      { phaseId: 'row-review', data: { rules: { reviews: { submit: true } } } },
+      {
+        phaseId: 'row-review',
+        data: { rulesPatch: { reviews: { openReviews: null } } },
+      },
     ]);
     expect(posthog.capture).toHaveBeenCalledExactlyOnceWith(
       'open_reviews_toggled',
@@ -1912,7 +2476,7 @@ describe('ProcessAdminPhasePage', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: { proposals: { develop: true, defaults: { hidden: true } } },
+          rulesPatch: { proposals: { defaults: { hidden: true } } },
         },
       },
     ]);
@@ -1932,7 +2496,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-review',
-        data: { rules: { proposals: { submit: true, edit: true } } },
+        data: { rulesPatch: { proposals: { edit: true } } },
       },
     ]);
   });
@@ -2010,7 +2574,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves.map((call) => call.input)).toEqual([
       {
         phaseId: 'row-review',
-        data: { rules: { reviews: { submit: true, allowRevisions: true } } },
+        data: { rulesPatch: { reviews: { allowRevisions: true } } },
       },
     ]);
   });
@@ -2080,12 +2644,8 @@ describe('ProcessAdminPhasePage', () => {
       {
         phaseId: 'row-review',
         data: {
-          rules: {
-            reviews: {
-              submit: true,
-              policy: 'single_reviewer',
-              scope: 'all',
-            },
+          rulesPatch: {
+            reviews: { policy: 'single_reviewer', scope: 'all' },
           },
         },
       },
@@ -2195,7 +2755,7 @@ describe('ProcessAdminPhasePage', () => {
   it('keeps the reviewers tab on invitees until a switch to manual is saved', () => {
     query.status = 'published';
     query.currentStateId = 'review';
-    query.phases = [review, vote];
+    query.phases = [openReview, vote];
     renderPage('a1b2c3d4');
 
     fireEvent.click(
@@ -2224,7 +2784,7 @@ describe('ProcessAdminPhasePage', () => {
       query.status = status;
       query.currentStateId = currentStateId;
       query.phases = [
-        { ...review, rules: { reviews: { submit: true, policy } } },
+        { ...openReview, rules: { reviews: { submit: true, policy } } },
         vote,
       ];
       renderPage('a1b2c3d4');
@@ -2376,6 +2936,34 @@ describe('ProcessAdminPhasePage', () => {
 
       await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
       expect(query.saves).toEqual([]);
+    });
+
+    it('closes the question once a refresh makes a later vote spend from the removed budget field', async () => {
+      launchWithForm();
+      query.phaseForm = {
+        ...form,
+        properties: {
+          ...form.properties,
+          budget: { type: 'object', 'x-format': 'money' },
+        },
+        'x-field-order': [...(form['x-field-order'] ?? []), 'budget'],
+      };
+      query.phases = [collect, vote];
+      const { rerender } = renderPage('a1b2c3d4');
+
+      fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Budget' }));
+      fireEvent.click(updateButton());
+      expect(screen.getByRole('alertdialog')).toBeTruthy();
+      query.phases = [
+        collect,
+        { ...vote, rules: { voting: { submit: true, voterBudget: 500 } } },
+      ];
+      rerender(page('a1b2c3d4'));
+
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(query.saves).toEqual([]);
+      expect(updateButton().matches('[aria-disabled="true"]')).toBe(true);
     });
 
     it('keeps the edit unsaved and returns to Update on cancel', async () => {
@@ -2627,13 +3215,21 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [review, vote, results];
       renderPage(phaseSlug);
 
-      const button = screen.getByRole<HTMLButtonElement>('button', {
-        name: 'Delete this phase',
-      });
-      expect(button.matches('[aria-disabled="true"]')).toBe(reason !== null);
-      expect(button.getAttribute('aria-describedby')).toBe(
-        reason === null ? null : screen.getByText(reason).id,
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Delete this phase' }),
       );
+
+      const dialog = within(screen.getByRole('alertdialog'));
+      if (reason === null) {
+        expect(
+          dialog.getByRole('button', { name: 'Delete phase' }),
+        ).toBeTruthy();
+      } else {
+        expect(dialog.getByText(reason)).toBeTruthy();
+        expect(
+          dialog.queryByRole('button', { name: 'Delete phase' }),
+        ).toBeNull();
+      }
     },
   );
 
@@ -2658,7 +3254,7 @@ describe('ProcessAdminPhasePage', () => {
     ]);
     expect(toast.success).toHaveBeenCalledWith('Phase deleted.');
     expect(navigation.replace).toHaveBeenCalledWith(
-      expect.stringContaining(`/decisions/${SLUG}/manage`),
+      expect.stringMatching(new RegExp(`/decisions/${SLUG}$`)),
     );
   });
 
@@ -2676,16 +3272,11 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('a1b2c3d4');
 
-    expect(
-      screen
-        .getByRole('button', { name: 'Delete this phase' })
-        .matches('[aria-disabled="true"]'),
-    ).toBe(true);
-    expect(
-      screen.getByText(
-        'Participants submit proposals in this phase, and \u2068Refine\u2069 develops them. Delete that phase first.',
-      ),
-    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this phase' }));
+
+    expect(screen.getByRole('alertdialog').textContent).toContain(
+      'Participants submit proposals in this phase, and Refine develops them. Delete that phase first.',
+    );
   });
 });
 
@@ -2702,7 +3293,17 @@ describe('ProcessAdminPhasePage people tab', () => {
     name,
     profile: null,
     status,
+    source: 'invited',
     at: new Date().toISOString(),
+  });
+
+  /** Takes part through what they hold on the decision, not the invite list. */
+  const participant = (
+    email: string,
+    name: string | null = null,
+  ): PhaseInvitee => ({
+    ...invitee(email, 'joined', name),
+    source: 'participant',
   });
 
   /** Puts three people on a phase's list on the server. Takes the phase's row id. */
@@ -2730,11 +3331,10 @@ describe('ProcessAdminPhasePage people tab', () => {
     screen.getByRole('switch', { name: 'Invite only' });
 
   const personPicker = () =>
-    screen.getByRole('combobox', {
-      name: 'Search people on Common, or type an email address',
-    });
+    screen.getByRole('combobox', { name: 'Type a name or email address' });
+  const NO_MATCH =
+    'No one on Common matches — finish typing an email to add them.';
 
-  /** The words of the last toast, which the page passes as rich text. */
   const toastText = (shown: typeof toast.success) =>
     render(<>{shown.mock.lastCall?.[0]}</>).container.textContent;
 
@@ -2747,7 +3347,7 @@ describe('ProcessAdminPhasePage people tab', () => {
   };
 
   it('says a phase is open to anyone until it is made invite only', async () => {
-    query.phases = [vote];
+    query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     openPeople('Voters');
@@ -2757,7 +3357,9 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Make invite only' }));
 
     expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement?.textContent).toContain('No one added yet');
+    expect(document.activeElement?.textContent).toContain(
+      'No voters added yet',
+    );
     expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
     expect(within(peopleTab('Voters')).getByText('0 people')).toBeTruthy();
     expect(query.writes).toEqual([
@@ -2771,11 +3373,37 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(query.phases[0]?.inviteOnly).toBe(true);
     expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('No one added yet')).toBeTruthy();
+    expect(screen.getByText('No voters added yet')).toBeTruthy();
+  });
+
+  it('lists the people of a saved phase whose invite only was never set', () => {
+    seedInvitees('row-vote');
+    query.phases = [vote];
+    renderPage('e5f6a7b8');
+
+    openPeople('Voters');
+
+    expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByText('Open to anyone with the link')).toBeNull();
+  });
+
+  it('says a phase with invite only switched off is open to anyone', () => {
+    seedInvitees('row-vote');
+    query.phases = [openVote];
+    renderPage('e5f6a7b8');
+
+    openPeople('Voters');
+
+    expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText('Open to anyone with the link')).toBeTruthy();
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(query.listReads).toEqual([]);
   });
 
   it('keeps the make invite only action in the flow after the message', () => {
-    query.phases = [vote];
+    query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     openPeople('Voters');
@@ -2799,13 +3427,13 @@ describe('ProcessAdminPhasePage people tab', () => {
   it('saves invite only from the options at once, without unsaved changes', async () => {
     query.status = 'published';
     query.currentStateId = 'vote';
-    query.phases = [vote];
+    query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
     openPeople('Voters');
 
-    expect(screen.getByText('No one invited yet')).toBeTruthy();
+    expect(screen.getByText('No voters invited yet')).toBeTruthy();
     expect(
       screen
         .getByRole('button', { name: 'Update' })
@@ -2824,7 +3452,7 @@ describe('ProcessAdminPhasePage people tab', () => {
   });
 
   it('keeps an unsaved rename when invite only is switched, and saves the rename without the flag', async () => {
-    query.phases = [vote];
+    query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     rename('Vote', 'Final vote');
@@ -2849,7 +3477,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
   it('switches invite only back and says so when the save fails', async () => {
     query.failing = ['inviteOnly'];
-    query.phases = [vote];
+    query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
@@ -2863,7 +3491,7 @@ describe('ProcessAdminPhasePage people tab', () => {
   });
 
   it('shows the last of two quick switches once both are saved', async () => {
-    query.phases = [vote];
+    query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
@@ -2915,6 +3543,92 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(row(2).getByText('Added')).toBeTruthy();
   });
 
+  it('lists the participants in the same list as the invitees, with no row menu', () => {
+    query.invitees['row-vote'] = [
+      invitee('alan@example.org', 'invited'),
+      participant('ada@example.org', 'Ada Lovelace'),
+    ];
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(screen.getAllByRole('list')).toHaveLength(1);
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
+    expect(row(0).getByText('alan@example.org')).toBeTruthy();
+    expect(row(1).getByText('Ada Lovelace')).toBeTruthy();
+    expect(row(1).getByText('Joined')).toBeTruthy();
+    expect(row(1).queryByRole('button')).toBeNull();
+    expect(
+      screen.getAllByRole('button', { name: /^Actions for/ }),
+    ).toHaveLength(1);
+  });
+
+  it('counts the invitees and the participants on the tab', () => {
+    query.invitees['row-vote'] = [
+      invitee('alan@example.org', 'invited'),
+      participant('ada@example.org', 'Ada Lovelace'),
+      participant('grace@example.org'),
+    ];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+  });
+
+  it('shows the participants and keeps the add action when nobody is on the list', () => {
+    query.invitees['row-vote'] = [
+      participant('ada@example.org', 'Ada Lovelace'),
+    ];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(within(peopleTab('Voters')).getByText('1 person')).toBeTruthy();
+    expect(screen.queryByText('No voters added yet')).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
+  });
+
+  it('does not offer a participant in the picker', async () => {
+    query.invitees['row-vote'] = [
+      invitee('alan@example.org', 'invited'),
+      participant('ada@example.org', 'Ada Lovelace'),
+    ];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    await userEvent.type(personPicker(), 'ada@example.org');
+
+    expect(await screen.findByText(NO_MATCH)).toBeTruthy();
+    expect(screen.queryByRole('option')).toBeNull();
+    expect(query.writes).toEqual([]);
+  });
+
+  it('keeps a participant listed when an invitee is removed', async () => {
+    query.invitees['row-vote'] = [
+      invitee('alan@example.org', 'invited'),
+      participant('ada@example.org', 'Ada Lovelace'),
+    ];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions for alan@example.org' }),
+    );
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+    await settleWrites();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
+    expect(screen.queryByText('No voters added yet')).toBeNull();
+  });
+
   it('keeps the page and drops the count when the list does not load', () => {
     query.listError = new Error('list failed');
     query.phases = [inviteOnlyVote];
@@ -2934,7 +3648,7 @@ describe('ProcessAdminPhasePage people tab', () => {
   it('locks invite only on a phase the live process has left', () => {
     query.status = 'published';
     query.currentStateId = 'vote';
-    query.phases = [review, vote];
+    query.phases = [openReview, vote];
     renderPage('a1b2c3d4');
 
     expect(inviteOnlySwitch().hasAttribute('data-disabled')).toBe(true);
@@ -2990,133 +3704,304 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(query.listReads).toEqual([]);
   });
 
-  it('adds a typed address to a draft phase, then stops offering it', async () => {
+  it('adds the typed addresses to a draft phase in one go, then stops offering them', async () => {
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
     fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
     const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    const submit = () =>
+      within(dialog).getByRole('button', {
+        name: /^Add (\d+ )?(people|person)$/,
+      });
+    expect(submit().textContent).toBe('Add people');
+    expect(submit().hasAttribute('disabled')).toBe(true);
+
     await userEvent.type(personPicker(), 'New@Example.org');
     fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite New@Example.org' }),
+      await screen.findByRole('option', {
+        name: /^Invite .New@Example\.org. Emailed when you launch$/,
+      }),
     );
+    expect(query.writes).toEqual([]);
+    // Already picked, so it is not offered again.
+    await userEvent.type(personPicker(), 'new@example.org');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.queryByRole('option')).toBeNull();
+    await userEvent.clear(personPicker());
+    await userEvent.type(personPicker(), 'other@example.org');
+    fireEvent.click(await screen.findByRole('option'));
 
-    expect(dialog.textContent).toContain('Adding New@Example.org…');
-    expect(dialog.textContent).not.toContain('is on the list.');
+    expect(submit().textContent).toBe('Add 2 people');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Remove other@example.org' }),
+    );
+    expect(submit().textContent).toBe('Add 1 person');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Add 1 person' }),
+    );
     expect(query.writes).toEqual([
       { name: 'add', input: { phaseId: 'row-vote', email: 'New@Example.org' } },
     ]);
 
     await settleWrites();
 
-    expect(dialog.textContent).toContain('new@example.org is on the list.');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(toastText(toast.success)).toBe('Added 1 person');
     expect(row(0).getByText('new@example.org')).toBeTruthy();
     expect(row(0).getByText('Added')).toBeTruthy();
     expect(within(peopleTab('Voters')).getByText('1 person')).toBeTruthy();
-    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByText('Invites will send when you launch')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    expect(
-      screen.getByRole('dialog', { name: 'Add people' }).textContent,
-    ).not.toContain('is on the list.');
     await userEvent.type(personPicker(), 'NEW@example.org');
-    expect(await screen.findByText('No results')).toBeTruthy();
-    expect(
-      screen.queryByRole('option', { name: 'Invite NEW@example.org' }),
-    ).toBeNull();
+    expect(await screen.findByText(NO_MATCH)).toBeTruthy();
+    expect(screen.queryByRole('option')).toBeNull();
   });
 
-  it('adds an address that has no account like any other, with no error', async () => {
+  it('filters the list of a live phase by status', () => {
+    seedInvitees('row-vote');
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    const filters = within(
+      screen.getByRole('group', { name: 'Filter the list' }),
+    );
+
+    expect(filters.getByRole('button', { name: 'All 3' })).toBeTruthy();
+    fireEvent.click(filters.getByRole('button', { name: 'Invited 1' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(row(0).getByText('alan@example.org')).toBeTruthy();
+    expect(
+      filters
+        .getByRole('button', { name: 'Invited 1' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
+
+  it('says so when nobody matches the filter', () => {
+    query.invitees['row-vote'] = [invitee('ada@example.org', 'joined')];
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Invited 0' }));
+
+    expect(screen.queryByRole('listitem')).toBeNull();
+    expect(screen.getByText('No one here yet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Invite people' })).toBeTruthy();
+  });
+
+  it('asks the server for the people of the status picked', () => {
+    seedInvitees('row-vote');
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(query.listInputs.at(-1)).toEqual({ phaseId: 'row-vote' });
+    fireEvent.click(screen.getByRole('button', { name: 'Joined 2' }));
+
+    expect(query.listInputs.at(-1)).toEqual({
+      phaseId: 'row-vote',
+      status: 'joined',
+    });
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('loads the next page at the end of the list and counts everyone before it has', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+
+    expect(within(peopleTab('Voters')).getByText('3 people')).toBeTruthy();
+    openPeople('Voters');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'All 3' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Invited 1' })).toBeTruthy();
+
+    scrollToListEnd();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('stops asking for a page that failed until the admin asks again', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.nextPageFailed = true;
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    scrollToListEnd();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'The next people did not load.',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('pages each status on its own', () => {
+    seedInvitees('row-vote');
+    query.pageSize = 1;
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    scrollToListEnd();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    scrollAwayFromListEnd();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Joined 2' }));
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('removes someone from a loaded page and counts one fewer', async () => {
+    seedInvitees('row-vote');
+    query.pageSize = 2;
+    query.status = 'published';
+    query.currentStateId = 'vote';
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+    scrollToListEnd();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Actions for grace@example.org' }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    await settleWrites();
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('list').textContent).not.toContain('grace');
+    expect(screen.getByRole('button', { name: 'All 2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Joined 1' })).toBeTruthy();
+    expect(within(peopleTab('Voters')).getByText('2 people')).toBeTruthy();
+  });
+
+  it('shows people beyond the first page as present, not as an empty list', () => {
+    query.invitees['row-vote'] = [invitee('ada@example.org', 'joined')];
+    query.pageSize = 0;
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(screen.queryByText('No voters added yet')).toBeNull();
+    expect(screen.queryByText('No one here yet')).toBeNull();
+  });
+
+  it('has no filters on a draft, and none without people', () => {
+    seedInvitees('row-vote');
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    expect(screen.queryByRole('group', { name: 'Filter the list' })).toBeNull();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('adds the valid addresses of a pasted list, once each', async () => {
+    query.invitees['row-vote'] = [invitee('alan@example.org', 'invited')];
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
     fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
     const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'nobody@example.org');
+    await userEvent.click(personPicker());
+    await userEvent.paste(
+      'one@example.org, two@example.org;ONE@example.org\nnot-an-email alan@example.org',
+    );
     fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite nobody@example.org' }),
+      within(dialog).getByRole('button', { name: 'Add 2 people' }),
     );
     await settleWrites();
 
-    expect(dialog.textContent).toContain('nobody@example.org is on the list.');
-    expect(dialog.textContent).not.toContain('was not added');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    expect(query.invitees['row-vote']).toMatchObject([
-      { email: 'nobody@example.org', name: null, status: 'invited' },
+    expect(query.writes.map((write) => write.input)).toEqual([
+      { phaseId: 'row-vote', email: 'one@example.org' },
+      { phaseId: 'row-vote', email: 'two@example.org' },
     ]);
-    expect(row(0).getByText('nobody@example.org')).toBeTruthy();
-    expect(row(0).getByText('Added')).toBeTruthy();
+    expect(toastText(toast.success)).toBe('Added 2 people');
+  });
+
+  it('holds no more people than the server takes in a minute', async () => {
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.click(personPicker());
+    await userEvent.paste(
+      Array.from({ length: 31 }, (_, index) => `p${index}@example.org`).join(
+        ' ',
+      ),
+    );
+
     expect(
-      screen.getByRole('button', { name: 'Actions for nobody@example.org' }),
+      within(dialog).getByRole('button', { name: 'Add 30 people' }),
     ).toBeTruthy();
-    expect(logger.error).not.toHaveBeenCalled();
-    expect(toast.error).not.toHaveBeenCalled();
-  });
-
-  it('says in a toast that a person was not added when the server fails after the dialog closed', async () => {
-    query.failing = ['add'];
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'new@example.org');
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite new@example.org' }),
-    );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    await settleWrites();
-
-    expect(toast.error).toHaveBeenCalledTimes(1);
-    expect(toastText(toast.error)).toBe(
-      'new@example.org was not added. Try again.',
-    );
-    expect(logger.error).toHaveBeenCalled();
-  });
-
-  it('shows no toast for a person added after the dialog closed', async () => {
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'new@example.org');
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite new@example.org' }),
-    );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    await settleWrites();
-
-    expect(row(0).getByText('new@example.org')).toBeTruthy();
-    expect(toast.error).not.toHaveBeenCalled();
-    expect(toast.success).not.toHaveBeenCalled();
-  });
-
-  it('says a person was not added when the server fails', async () => {
-    query.failing = ['add'];
-    query.phases = [inviteOnlyVote];
-    renderPage('e5f6a7b8');
-    openPeople('Voters');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
-    await userEvent.type(personPicker(), 'new@example.org');
-    fireEvent.click(
-      await screen.findByRole('option', { name: 'Invite new@example.org' }),
-    );
-    await settleWrites();
-
     expect(dialog.textContent).toContain(
-      'new@example.org was not added. Try again.',
+      'You can add up to 30 people at a time.',
     );
+    expect(dialog.textContent).not.toContain('p30@example.org');
+  });
+
+  it('keeps the dialog open on the people the server did not add', async () => {
+    query.failing = ['add'];
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.type(personPicker(), 'new@example.org');
+    fireEvent.click(await screen.findByRole('option'));
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Add 1 person' }),
+    );
+    await settleWrites();
+
+    expect(dialog.textContent).toContain('1 person was not added. Try again.');
+    expect(
+      within(dialog).getByRole('button', { name: 'Remove new@example.org' }),
+    ).toBeTruthy();
     expect(logger.error).toHaveBeenCalled();
     expect(query.invitees['row-vote'] ?? []).toEqual([]);
+    expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('adds nobody when the dialog is cancelled', async () => {
+    query.phases = [inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    await userEvent.type(personPicker(), 'new@example.org');
+    fireEvent.click(await screen.findByRole('option'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(query.writes).toEqual([]);
+    expect(screen.getByText('No voters added yet')).toBeTruthy();
   });
 
   it('invites a person found by name on a live phase', async () => {
@@ -3143,8 +4028,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(
       await screen.findByRole('option', { name: /Ada Lovelace/ }),
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Add 1 person' }));
     await settleWrites();
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(query.writes[0]?.input).toEqual({
       phaseId: 'row-vote',
@@ -3378,7 +4263,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
   it('moves focus to the invite button when a removal ends while invite only is still saving', async () => {
     seedInvitees('row-vote');
-    query.phases = [inviteOnlyReview, vote];
+    query.phases = [inviteOnlyReview, openVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
@@ -3423,7 +4308,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
     await settleWrites();
 
-    expect(screen.getByText('No one invited yet')).toBeTruthy();
+    expect(screen.getByText('No voters invited yet')).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: 'Invite people' }),
@@ -3531,7 +4416,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
   it('adds nobody until the server has saved invite only', async () => {
     seedInvitees('row-review');
-    query.phases = [inviteOnlyReview, vote];
+    query.phases = [inviteOnlyReview, openVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
@@ -3564,7 +4449,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    expect(query.countReads).toEqual([]);
+    expect(query.countReads).not.toContain('row-review');
     fireEvent.click(
       screen.getByRole('button', { name: 'Copy from another phase' }),
     );
@@ -3652,14 +4537,53 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByText('No one added yet')).toBeTruthy();
+    expect(screen.getByText('No voters added yet')).toBeTruthy();
     expect(source().getAttribute('aria-disabled')).not.toBe('true');
     expect(document.activeElement).toBe(source());
   });
 
+  it('counts only the invite list of a phase to copy from, not its participants', () => {
+    query.invitees['row-review'] = [
+      invitee('alan@example.org', 'invited'),
+      participant('ada@example.org', 'Ada Lovelace'),
+      participant('grace@example.org'),
+    ];
+    query.phases = [inviteOnlyReview, inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy from another phase' }),
+    );
+    const source = within(screen.getByRole('dialog')).getByRole('button', {
+      name: /Review/,
+    });
+
+    expect(within(source).getByText('1 person')).toBeTruthy();
+  });
+
+  it('offers nothing to copy from a phase that has participants and nobody on its list', () => {
+    query.invitees['row-review'] = [
+      participant('ada@example.org', 'Ada Lovelace'),
+    ];
+    query.phases = [inviteOnlyReview, inviteOnlyVote];
+    renderPage('e5f6a7b8');
+    openPeople('Voters');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Copy from another phase' }),
+    );
+    const source = within(screen.getByRole('dialog')).getByRole('button', {
+      name: /Review/,
+    });
+
+    expect(within(source).getByText('0 people')).toBeTruthy();
+    expect(source.hasAttribute('disabled')).toBe(true);
+  });
+
   it('offers no copy from a phase that is not invite only', () => {
     seedInvitees('row-review');
-    query.phases = [review, inviteOnlyVote];
+    query.phases = [openReview, inviteOnlyVote];
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
@@ -3702,7 +4626,7 @@ describe('ProcessAdminPhasePage people tab', () => {
   });
 
   it('keeps invite only to the phase it was set on', async () => {
-    query.phases = [review, vote];
+    query.phases = [openReview, openVote];
     renderPage('e5f6a7b8');
     fireEvent.click(inviteOnlySwitch());
     await settleWrites();

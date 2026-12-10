@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { LuCheck, LuPlay } from 'react-icons/lu';
 
-import { useDisplayTimeZone } from '../../hooks/use-display-time-zone';
 import { formatDateRange } from '../../lib/formatting';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
@@ -28,6 +27,8 @@ interface PhaseStepperProps {
   currentPhaseId: string;
   className?: string;
   locale?: string;
+  /** Zone the dates are shown in. Defaults to UTC, the zone phase days are saved in. */
+  timeZone?: string;
   onTransition?: (phaseId: string) => void;
 }
 
@@ -132,16 +133,16 @@ function Step({
   index,
   phase,
   locale,
+  timeZone,
   onTransition,
 }: {
   stepState: StepState;
   index: number;
   phase: Phase;
   locale?: string;
+  timeZone?: string;
   onTransition?: (phaseId: string) => void;
 }) {
-  const timeZone = useDisplayTimeZone();
-
   return (
     <div className="flex flex-col items-center gap-1">
       <StepIndicator
@@ -167,6 +168,7 @@ function PhaseStepper({
   currentPhaseId,
   className = '',
   locale,
+  timeZone,
   onTransition,
 }: PhaseStepperProps) {
   const currentPhaseIndex = phases.findIndex(
@@ -192,6 +194,7 @@ function PhaseStepper({
                 index={index}
                 phase={phase}
                 locale={locale}
+                timeZone={timeZone}
                 onTransition={onTransition}
               />
               {index < phases.length - 1 && (

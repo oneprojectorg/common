@@ -30,6 +30,7 @@ import {
   TEST_USER_DEFAULT_PASSWORD,
   authenticateAsUser,
   expect,
+  requestOldDecisionPage,
   test as base,
 } from '../fixtures/index.js';
 
@@ -251,6 +252,7 @@ test.describe('UGC translation coverage', () => {
 
     // The overview has always offered the button. Assert it first so a
     // detection regression shows up here rather than on the review screen.
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'domcontentloaded',
     });
@@ -483,6 +485,7 @@ test.describe('UGC translation coverage', () => {
 
     const page = await signIn(author);
 
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}?panel=updates`, {
       waitUntil: 'domcontentloaded',
     });

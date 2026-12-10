@@ -102,8 +102,13 @@ describe.concurrent('addPhaseInvitee', () => {
     task,
     onTestFinished,
   }) => {
-    const { phase, adminCaller, decisionProfileId, createNewcomer } =
-      await setupInviteePhase(task, onTestFinished, 'voting');
+    const {
+      phase,
+      adminCaller,
+      decisionProfileId,
+      createNewcomer,
+      listInvited,
+    } = await setupInviteePhase(task, onTestFinished, 'voting');
     const newcomer = createNewcomer();
     await adminCaller.decision.updateDecisionInstance({
       instanceId: phase.processInstanceId,
@@ -120,10 +125,7 @@ describe.concurrent('addPhaseInvitee', () => {
       name: null,
       status: 'invited',
     });
-    expect(
-      (await adminCaller.decision.listPhaseInvitees({ phaseId: phase.id }))
-        .items,
-    ).toEqual([invitee]);
+    expect(await listInvited(phase.id)).toEqual([invitee]);
 
     const { authUserId } = await newcomer.signUp();
     const caller = await createAuthenticatedCaller(newcomer.email);
@@ -160,10 +162,7 @@ describe.concurrent('addPhaseInvitee', () => {
         permissions: { decisions: permission.READ | decisionPermission.VOTE },
       },
     ]);
-    expect(
-      (await adminCaller.decision.listPhaseInvitees({ phaseId: phase.id }))
-        .items,
-    ).toMatchObject([
+    expect(await listInvited(phase.id)).toMatchObject([
       { email: newcomer.email.toLowerCase(), status: 'joined' },
     ]);
   });
@@ -186,6 +185,7 @@ describe.concurrent('addPhaseInvitee', () => {
     expect(mutationChannels).toEqual([
       Channels.profileMembers(phase.profileId),
       Channels.profileMembers(decisionProfileId),
+      Channels.decisionInstance(phase.processInstanceId),
     ]);
   });
 

@@ -1,8 +1,11 @@
+import { cache } from '@op/cache';
+import { profileUserCacheKey } from '@op/common';
 import { type PhaseRulesPreset, getPresetRules } from '@op/common/client';
 import { TestProfileUserDataManager } from '@op/common/testing';
 import { and, db, eq, isNull } from '@op/db/client';
 import { profileInvites } from '@op/db/schema';
 
+import { createAuthenticatedCaller } from '../supabase-utils';
 import { type OnTestFinished, setupPhase } from './phaseTestUtils';
 
 /** A draft decision with one phase of the given kind, and accounts to invite to it. */
@@ -51,8 +54,75 @@ export async function setupInviteePhase(
     };
   };
 
-  return { ...setup, addPhase, createAccount, createNewcomer };
+  /** The invite list of a phase, without its participants. */
+  const listInvited = async (phaseId: string) =>
+    (await listAllPhasePeople(setup.adminCaller, { phaseId })).filter(
+      ({ source }) => source === 'invited',
+    );
+
+  return { ...setup, addPhase, createAccount, createNewcomer, listInvited };
 }
+
+type InviteeSetup = Awaited<ReturnType<typeof setupInviteePhase>>;
+
+type Caller = Awaited<ReturnType<typeof createAuthenticatedCaller>>;
+type ListInput = Parameters<Caller['decision']['listPhaseInvitees']>[0];
+
+type Person = Awaited<
+  ReturnType<Caller['decision']['listPhaseInvitees']>
+>['items'][number];
+
+/** Everyone a phase lists, read a few at a time so every caller pages. */
+export const listAllPhasePeople = async (
+  caller: Caller,
+  input: Omit<ListInput, 'cursor'>,
+) => {
+  const people: Person[] = [];
+  let cursor: string | null = null;
+  // Bounded: a cursor that never ends fails here, not at the timeout.
+  for (let page = 0; page < 200; page += 1) {
+    const { items, next } = await caller.decision.listPhaseInvitees({
+      limit: 3,
+      ...input,
+      cursor,
+    });
+    people.push(...items);
+    if (next === null) {
+      return people;
+    }
+    cursor = next;
+  }
+  throw new Error('The list of the phase did not end');
+};
+
+/** A person with an account who is on the list of the phase and joined the decision. */
+export const createJoinedInvitee = async ({
+  phase,
+  adminCaller,
+  decisionProfileId,
+  createAccount,
+}: InviteeSetup) => {
+  const account = await createAccount();
+  await adminCaller.decision.addPhaseInvitee({
+    phaseId: phase.id,
+    email: account.email,
+  });
+  const caller = await joinDecision({
+    decisionProfileId,
+    email: account.email,
+  });
+  return { ...account, caller };
+};
+
+/** A person who joined the decision read-only and is on no list of it. */
+export const createJoinedOffList = async (setup: InviteeSetup) => {
+  const person = await createJoinedInvitee(setup);
+  await setup.adminCaller.decision.removePhaseInvitee({
+    phaseId: setup.phase.id,
+    email: person.email,
+  });
+  return person;
+};
 
 export const loadMemberGrants = async ({
   profileId,
@@ -133,6 +203,36 @@ export const loadPendingDecisionInvite = async (person: {
   }
   return invite;
 };
+
+/** Accepts the invite to the decision as the person, through the real procedure. */
+export const joinDecision = async ({
+  decisionProfileId,
+  email,
+}: {
+  decisionProfileId: string;
+  email: string;
+}) => {
+  const caller = await createAuthenticatedCaller(email);
+  const invite = await loadPendingDecisionInvite({ decisionProfileId, email });
+  await caller.profile.acceptInvite({ inviteId: invite.id });
+  return caller;
+};
+
+// The harness runs no Redis and the access reads skip the in-process layer: only this probe sees the entry.
+export const readCachedProfileAccess = ({
+  authUserId,
+  profileId,
+  fresh,
+}: {
+  authUserId: string;
+  profileId: string;
+  fresh: string;
+}) =>
+  cache({
+    type: 'profileUser',
+    params: profileUserCacheKey({ user: { id: authUserId }, profileId }),
+    fetch: async () => fresh,
+  });
 
 export const deletePendingDecisionInvites = async ({
   decisionProfileId,

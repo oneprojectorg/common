@@ -16,6 +16,15 @@ export {
   getPosthogDistinctIdFromCookieHeader,
 } from './lib/posthogIdentity';
 
+// Trace context propagation across async boundaries
+export {
+  extractTraceContext,
+  injectTraceContext,
+  markSpanFailed,
+  withSpan,
+} from './lib/traceContext';
+export type { TraceCarrier } from './lib/traceContext';
+
 // OpenTelemetry metrics
 export { metrics } from '@opentelemetry/api';
 export type { Counter } from '@opentelemetry/api';

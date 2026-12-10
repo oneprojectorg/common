@@ -26,6 +26,7 @@ import {
   TEST_USER_DEFAULT_PASSWORD,
   authenticateAsUser,
   expect,
+  requestOldDecisionPage,
   test,
 } from '../fixtures/index.js';
 
@@ -228,6 +229,7 @@ function categoryCard(page: Page, label: string) {
 /** Advances an instance from submission→review via the admin overview UI,
  * which triggers the real by-category assignment generation at transition. */
 async function advanceToReviewViaUI(page: Page, slug: string) {
+  await requestOldDecisionPage(page);
   await page.goto(`/en/decisions/${slug}`, { waitUntil: 'networkidle' });
 
   const advanceButton = page.getByRole('button', { name: 'Advance' }).first();

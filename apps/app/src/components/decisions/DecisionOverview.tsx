@@ -18,7 +18,7 @@ import { GradientHeader, Header1, Header3 } from '@op/sense/Header';
 import { Spinner } from '@op/sense/Spinner';
 import { cn } from '@op/sense/lib/utils';
 import he from 'he';
-import { Suspense, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { LuBookOpen, LuTriangleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -31,11 +31,7 @@ import { DecisionPhaseTimeline } from './DecisionPhaseTimeline';
 import { DecisionTranslateLink } from './DecisionTranslateLink';
 import { useDecisionTranslation } from './DecisionTranslationContext';
 import { EditBannerModal } from './EditBannerModal';
-import {
-  OverviewPinnedResourcesSuspense,
-  PinnedResourcesError,
-  PinnedResourcesSkeleton,
-} from './OverviewPinnedResources';
+import { OverviewPinnedResources } from './OverviewPinnedResources';
 import { ProposalHtmlContent } from './ProposalHtmlContent';
 import { getInstanceDevelopPlaceholder } from './developPlaceholder';
 import { toProcessPhases } from './toProcessPhases';
@@ -199,18 +195,7 @@ function DecisionOverviewContent({
               developPlaceholder={getInstanceDevelopPlaceholder(instance)}
             />
           </div>
-          {/* Pinned resources sit below the phase timeline. Their own boundary
-              keeps a load failure scoped to this section (a small message)
-              instead of tripping the page-level error boundary. */}
-          {profileId ? (
-            <APIErrorBoundary
-              fallbacks={{ default: () => <PinnedResourcesError /> }}
-            >
-              <Suspense fallback={<PinnedResourcesSkeleton />}>
-                <OverviewPinnedResourcesSuspense profileId={profileId} />
-              </Suspense>
-            </APIErrorBoundary>
-          ) : null}
+          {profileId ? <OverviewPinnedResources profileId={profileId} /> : null}
         </div>
         <div className="flex min-w-0 flex-col gap-4 md:col-span-7 md:col-start-6">
           <OverviewAbout

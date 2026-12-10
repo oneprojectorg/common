@@ -71,7 +71,7 @@ const PromoteAccountModalContent = ({
   // collision error in LinkAccountPanel — route "Log in" to /login and handle the
   // abandoned anon draft.
   const goToLogin = () => {
-    // Proposal routes hang off /decisions/[slug], not the /current tab.
+    // Proposal routes hang off /decisions/[slug], not the /current page.
     const base = window.location.pathname
       .replace(/\/+$/, '')
       .replace(/\/current$/, '');

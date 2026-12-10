@@ -93,6 +93,11 @@ export function ReviewAssignmentsList({
     throw new Error('ReviewAssignmentsList: instance has no currentStateId');
   }
   const phaseId = instance.currentStateId;
+  const [{ formSchema }] =
+    trpc.decision.getEffectiveProposalForm.useSuspenseQuery({
+      processInstanceId,
+      phaseId,
+    });
 
   const queueInput = {
     processInstanceId,
@@ -176,7 +181,7 @@ export function ReviewAssignmentsList({
     hasMapView,
     isMapMode,
     handleViewChange,
-  } = useProposalViewMode(instance.instanceData?.proposalTemplate, {
+  } = useProposalViewMode(formSchema?.schema, {
     defaultView: 'grid',
     views: REVIEW_ASSIGNMENT_VIEWS,
   });

@@ -24,18 +24,23 @@ import { useTranslations } from '@/lib/i18n';
 import type { CategorySettings } from '../proposalTemplate';
 import type { RubricTemplateSchema, RubricUpdate } from '../rubricTemplate';
 import { AdminEmptyState } from './AdminEmptyState';
+import type { FieldDeleteBlock } from './AdminFieldCard';
 import { PhaseFormEditor } from './PhaseFormEditor';
 import type { ReviewsConfig } from './PhaseOptionsCard';
 import { PhaseRubricEditor } from './PhaseRubricEditor';
 import { PhaseRubricPreview } from './PhaseRubricPreview';
+import { PhaseVotingSetup, type VoterBudgetSource } from './PhaseVotingSetup';
 import type { AdminPhaseKind } from './adminPhaseKind';
 
 export function PhaseSetupBody({
   processInstanceId,
   kind,
+  budgetSource,
+  isCurrentPhase,
   rules,
   savedRules,
   form,
+  budgetDeleteBlock,
   categorySettings,
   disabled,
   onRulesChange,
@@ -47,9 +52,12 @@ export function PhaseSetupBody({
 }: {
   processInstanceId: string;
   kind: AdminPhaseKind;
+  budgetSource: VoterBudgetSource;
+  isCurrentPhase: boolean;
   rules: PhaseRules;
   savedRules: PhaseRules;
   form: ProposalTemplateSchema | undefined;
+  budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
@@ -90,9 +98,12 @@ export function PhaseSetupBody({
           processInstanceId={processInstanceId}
           kind={kind}
           titleId={titleId}
+          budgetSource={budgetSource}
+          isCurrentPhase={isCurrentPhase}
           rules={rules}
           savedRules={savedRules}
           form={form}
+          budgetDeleteBlock={budgetDeleteBlock}
           categorySettings={categorySettings}
           disabled={disabled}
           onRulesChange={onRulesChange}
@@ -110,9 +121,12 @@ function PhaseSetupContent({
   processInstanceId,
   kind,
   titleId,
+  budgetSource,
+  isCurrentPhase,
   rules,
   savedRules,
   form,
+  budgetDeleteBlock,
   categorySettings,
   disabled,
   onRulesChange,
@@ -124,9 +138,12 @@ function PhaseSetupContent({
   processInstanceId: string;
   kind: AdminPhaseKind;
   titleId: string;
+  budgetSource: VoterBudgetSource;
+  isCurrentPhase: boolean;
   rules: PhaseRules;
   savedRules: PhaseRules;
   form: ProposalTemplateSchema | undefined;
+  budgetDeleteBlock?: FieldDeleteBlock;
   categorySettings: CategorySettings;
   disabled: boolean;
   onRulesChange: (patch: PhaseRules) => void;
@@ -147,7 +164,17 @@ function PhaseSetupContent({
         />
       );
     case 'Vote':
-      return <PhaseVotingSetup />;
+      return (
+        <PhaseVotingSetup
+          labelledBy={titleId}
+          budgetSource={budgetSource}
+          rules={rules}
+          savedRules={savedRules}
+          isUnderWay={isCurrentPhase}
+          disabled={disabled}
+          onRulesChange={onRulesChange}
+        />
+      );
     case 'Review':
       return (
         <PhaseRubricEditor
@@ -162,6 +189,7 @@ function PhaseSetupContent({
       return (
         <PhaseFormEditor
           form={form}
+          budgetDeleteBlock={budgetDeleteBlock}
           categorySettings={categorySettings}
           disabled={disabled}
           onFormChange={onFormChange}
@@ -170,10 +198,6 @@ function PhaseSetupContent({
     case 'Develop':
       return <SetupComingLater />;
   }
-}
-
-function PhaseVotingSetup() {
-  return <SetupComingLater />;
 }
 
 function SetupComingLater() {

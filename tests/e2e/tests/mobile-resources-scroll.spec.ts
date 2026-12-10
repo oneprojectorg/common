@@ -18,6 +18,7 @@ import {
   createOrganization,
   createSupabaseAdminClient,
   expect,
+  requestOldDecisionPage,
   test,
 } from '../fixtures/index.js';
 
@@ -63,6 +64,7 @@ test.describe('Resources panel on mobile', () => {
       password: TEST_USER_DEFAULT_PASSWORD,
     });
     // The panel's open state lives in the URL, so this lands on the tab.
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}?panel=resources`, {
       waitUntil: 'domcontentloaded',
     });

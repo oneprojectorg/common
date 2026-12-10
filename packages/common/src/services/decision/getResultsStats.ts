@@ -12,7 +12,7 @@ import type { MoneyAmount } from '../../money';
 import { NotFoundError } from '../../utils';
 import { type AccessUser, assertInstanceProfileAccess } from '../access';
 import { normalizeBudget } from './proposalDataSchema';
-import { readProposalTemplate } from './resolveProposalTemplate';
+import { readProposalTemplate } from './readProposalTemplate';
 import { getTemplateBudgetCurrency } from './templateBudget';
 
 type ResultsStats = {

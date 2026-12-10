@@ -1,6 +1,41 @@
 import { describe, expect, it } from 'vitest';
 
-import { SMS_MAX_BODY_LENGTH, clipSmsText, splitSmsBody } from './text';
+import {
+  SMS_MAX_BODY_LENGTH,
+  clipSmsText,
+  countSmsSegments,
+  splitSmsBody,
+} from './text';
+
+describe('countSmsSegments', () => {
+  it('given GSM text of 160 characters or fewer, then it costs one segment', () => {
+    expect(countSmsSegments('Welcome to Common!')).toBe(1);
+    expect(countSmsSegments('a'.repeat(160))).toBe(1);
+  });
+
+  it('given GSM text over 160 characters, then each segment carries 153 characters', () => {
+    expect(countSmsSegments('a'.repeat(161))).toBe(2);
+    expect(countSmsSegments('a'.repeat(306))).toBe(2);
+    expect(countSmsSegments('a'.repeat(307))).toBe(3);
+  });
+
+  it('given a GSM extension character, then it counts as two characters', () => {
+    expect(countSmsSegments(`${'a'.repeat(158)}€`)).toBe(1);
+    expect(countSmsSegments(`${'a'.repeat(159)}€`)).toBe(2);
+  });
+
+  it('given one character outside GSM, then the whole body counts in UCS-2 units of 70, then 67 per segment', () => {
+    expect(countSmsSegments(`ع${'a'.repeat(69)}`)).toBe(1);
+    expect(countSmsSegments(`ع${'a'.repeat(70)}`)).toBe(2);
+    expect(countSmsSegments('ع'.repeat(134))).toBe(2);
+    expect(countSmsSegments('ع'.repeat(135))).toBe(3);
+  });
+
+  it('given an emoji, then it counts as two UCS-2 units', () => {
+    expect(countSmsSegments('🎉'.repeat(35))).toBe(1);
+    expect(countSmsSegments('🎉'.repeat(36))).toBe(2);
+  });
+});
 
 describe('clipSmsText', () => {
   it('given text within the limit, then it is returned whole', () => {

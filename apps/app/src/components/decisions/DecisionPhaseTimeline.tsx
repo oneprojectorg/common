@@ -130,6 +130,7 @@ export function DecisionPhaseTimeline({
                 startDate={phase.phase?.startDate}
                 endDate={phase.phase?.endDate}
                 locale={locale}
+                timeZone="UTC"
                 isNowOpen={
                   state === 'current' && phase.config?.allowProposals === true
                 }

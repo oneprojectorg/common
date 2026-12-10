@@ -13,15 +13,12 @@ import {
   AlertDialogTitle,
 } from '@op/sense/AlertDialog';
 import { Button } from '@op/sense/Button';
-import { Header2 } from '@op/sense/Header';
-import { RichTextEditor, RichTextViewer } from '@op/sense/RichTextEditor';
-import { cn } from '@op/sense/lib/utils';
+import { RichTextEditor } from '@op/sense/RichTextEditor';
 import { type Extensions, type JSONContent, generateJSON } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import he from 'he';
 import {
   type ReactNode,
-  type Ref,
   useEffect,
   useId,
   useMemo,
@@ -32,16 +29,17 @@ import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { RichTextEditorBubbleMenu } from '@/components/RichTextEditor';
 import {
-  getProposalExtensions,
-  getViewerExtensions,
-} from '@/components/RichTextEditor/editorConfig';
+  RichTextEditorField,
+  RichTextEditorToolbar,
+} from '@/components/RichTextEditor';
+import { getProposalExtensions } from '@/components/RichTextEditor/editorConfig';
 
-import { OverviewAbout } from '../DecisionOverview';
-import { AdminEmptyState } from './AdminEmptyState';
-import { hasViewableOverviewBody } from './hasViewableOverviewBody';
-import type { ProcessAdminStatus } from './processAdminStatus';
+import {
+  type AboutBody,
+  AboutFrame,
+  AboutReadView,
+} from './ProcessAdminAboutView';
 import { useSaveInstance } from './useSaveInstance';
 
 const DRAFT_SAVE_DELAY_MS = 1000;
@@ -51,63 +49,8 @@ const EMPTY_DOC: JSONContent = {
 };
 
 type DraftSaveStatus = 'idle' | 'saving' | 'saved';
-type AboutBody = string | JSONContent;
 
-interface ProcessAdminAboutProps {
-  slug: string;
-  instanceId: string;
-  status: ProcessAdminStatus;
-  /** The stored body, TipTap JSON or legacy HTML. */
-  body?: AboutBody;
-  description: string | null | undefined;
-  /** The About body, server-rendered by the page so it ships as HTML. */
-  aboutSlot: ReactNode;
-}
-
-export function ProcessAdminAbout({
-  slug,
-  instanceId,
-  status,
-  body,
-  description,
-  aboutSlot,
-}: ProcessAdminAboutProps) {
-  // The server-rendered slot shows the body the page loaded with, so it is stale once that body changes.
-  const [loadedBody] = useState(body);
-  const isSlotCurrent = body === loadedBody;
-  const storedBody = hasViewableOverviewBody(body) ? body : undefined;
-
-  if (status === 'draft') {
-    return (
-      <DraftAbout
-        slug={slug}
-        instanceId={instanceId}
-        body={storedBody}
-        description={description}
-      />
-    );
-  }
-  if (status !== 'live') {
-    return (
-      <ReadOnlyAbout
-        body={storedBody}
-        description={description}
-        aboutSlot={isSlotCurrent ? aboutSlot : null}
-      />
-    );
-  }
-  return (
-    <LiveAbout
-      slug={slug}
-      instanceId={instanceId}
-      body={storedBody}
-      description={description}
-      aboutSlot={isSlotCurrent ? aboutSlot : null}
-    />
-  );
-}
-
-function DraftAbout({
+export function DraftAbout({
   slug,
   instanceId,
   body,
@@ -123,7 +66,7 @@ function DraftAbout({
   const { extensions, seed } = useAboutBody(body, description);
   const [status, setStatus] = useState<DraftSaveStatus>('idle');
   const latestBody = useRef<JSONContent | null>(null);
-  const saveInstance = useSaveInstance(slug);
+  const saveInstance = useSaveInstance(slug, { retryFailures: true });
 
   // Saved is only announced for the latest text, not one a newer edit is waiting behind.
   const saveAfterPause = useDebouncedCallback(
@@ -158,7 +101,6 @@ function DraftAbout({
           {statusLabels[status]}
         </span>
       }
-      boxClassName="focus-within:ring-1 focus-within:ring-input not-focus-within:hover:bg-muted/40"
     >
       <AboutEditor
         extensions={extensions}
@@ -174,7 +116,7 @@ function DraftAbout({
   );
 }
 
-function LiveAbout({
+export function LiveAbout({
   slug,
   instanceId,
   body,
@@ -193,14 +135,16 @@ function LiveAbout({
   const { extensions, seed } = useAboutBody(body, description);
   const [isOpen, setIsOpen] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  const [editorSeed, setEditorSeed] = useState<AboutBody>('');
+  const [savingBody, setSavingBody] = useState<JSONContent | null>(null);
+  const [saveStatus, setSaveStatus] = useState<DraftSaveStatus>('idle');
   const box = useRef<HTMLDivElement>(null);
   const outer = useRef<HTMLElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
-  const draft = useRef<JSONContent | null>(null);
+  const draft = useRef<{ body: JSONContent; json: string } | null>(null);
   const baseline = useRef('');
-  const sending = useRef<JSONContent | null>(null);
   const getDirtyDraft = () =>
-    draft.current !== null && JSON.stringify(draft.current) !== baseline.current
+    draft.current !== null && draft.current.json !== baseline.current
       ? draft.current
       : null;
   const saveInstance = useSaveInstance(slug);
@@ -219,45 +163,58 @@ function LiveAbout({
         : seed,
     );
     draft.current = null;
+    setEditorSeed(seed);
     setIsOpen(true);
   };
-  // The editor stays up until the save lands, so a failed save keeps the text,
-  // and text typed during the save stays open, unsaved, instead of vanishing.
+  // The editor closes at once and the read view shows the new text while it saves;
+  // a failed save reopens the editor with that text.
   const commit = () => {
     const dirtyDraft = getDirtyDraft();
+    close();
     if (dirtyDraft === null) {
-      close();
       return;
     }
-    sending.current = dirtyDraft;
+    setSavingBody(dirtyDraft.body);
+    setSaveStatus('saving');
     saveInstance.mutate(
-      { instanceId, overview: { body: dirtyDraft } },
+      { instanceId, overview: { body: dirtyDraft.body } },
       {
-        onSuccess: () => {
-          if (draft.current === dirtyDraft) {
-            close();
-          } else {
-            baseline.current = JSON.stringify(dirtyDraft);
-          }
+        onSuccess: () => setSaveStatus('saved'),
+        onError: () => {
+          setSaveStatus('idle');
+          returnFocus.current = false;
+          setEditorSeed(dirtyDraft.body);
+          setIsOpen(true);
         },
-        onSettled: () => {
-          sending.current = null;
-        },
+        onSettled: () => setSavingBody(null),
       },
     );
   };
 
-  // Escape discards. Focus leaving the box does not: the editor holds a
-  // toolbar, and taking one of its buttons is not leaving.
+  const leave = () => {
+    if (getDirtyDraft() === null) {
+      close();
+      return false;
+    }
+    setIsConfirming(true);
+    return true;
+  };
+
+  // Focus leaving the box is not leaving the edit: the editor holds a toolbar.
   useEffect(() => {
     if (!isOpen) {
       return;
     }
     const node = outer.current;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      // Safari ends a composition before its keydown, so that Escape arrives as keyCode 229.
+      if (
+        event.key === 'Escape' &&
+        !event.isComposing &&
+        event.keyCode !== 229
+      ) {
         event.stopPropagation();
-        close();
+        leave();
       }
     };
     node?.addEventListener('keydown', onKeyDown);
@@ -273,7 +230,6 @@ function LiveAbout({
     }
   }, [isOpen, isSaving]);
 
-  // Text already on its way to the server is not dirty, so leaving does not ask again.
   useEffect(() => {
     if (!isOpen || isConfirming) {
       return;
@@ -282,35 +238,28 @@ function LiveAbout({
       const target = event.target;
       if (
         !(target instanceof Element) ||
-        outer.current?.contains(target) ||
-        // The link and embed forms portal out of the box but belong to the edit.
+        // Not the whole section: beside the phase rail it stretches well below the editor.
+        box.current?.contains(target) ||
+        editButton.current?.contains(target) ||
+        // The toolbar's menus portal out of the box but belong to the edit.
         target.closest('[data-slot="popover-content"]')
       ) {
         return;
       }
-      const dirtyDraft = getDirtyDraft();
-      if (dirtyDraft === null) {
-        close();
-        return;
+      if (leave()) {
+        event.preventDefault();
+        event.stopPropagation();
       }
-      if (dirtyDraft === sending.current) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      setIsConfirming(true);
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
   }, [isOpen, isConfirming]);
 
-  const readView = (
-    <AboutReadView
-      body={body}
-      description={description}
-      aboutSlot={aboutSlot}
-    />
-  );
+  const statusLabels: Record<DraftSaveStatus, string> = {
+    idle: '',
+    saving: t('savingStatus'),
+    saved: t('savedStatus'),
+  };
 
   return (
     <>
@@ -318,37 +267,52 @@ function LiveAbout({
         headingId={headingId}
         outerRef={outer}
         boxRef={box}
+        isBusy={savingBody !== null}
         action={
-          <Button
-            ref={editButton}
-            variant="link"
-            size="inline"
-            className="shrink-0 text-label"
-            aria-describedby={headingId}
-            disabled={isSaving}
-            onClick={isOpen ? commit : open}
-          >
-            {isOpen ? null : <LuPencil className="size-3.5" aria-hidden />}
-            {isOpen ? tShared('Done') : tShared('Edit')}
-          </Button>
+          <>
+            <span aria-live="polite" className="sr-only">
+              {statusLabels[saveStatus]}
+            </span>
+            <Button
+              ref={editButton}
+              variant="link"
+              size="inline"
+              className="shrink-0 text-label"
+              aria-describedby={headingId}
+              disabled={isSaving}
+              onClick={isOpen ? commit : open}
+            >
+              {isOpen ? null : <LuPencil className="size-3.5" aria-hidden />}
+              {isOpen ? tShared('Done') : tShared('Edit')}
+            </Button>
+          </>
         }
         boxClassName={
           isOpen
-            ? 'ring-1 ring-input'
-            : 'hover:bg-muted/40 focus-within:bg-muted/40'
+            ? ''
+            : savingBody !== null
+              ? 'bg-muted/40 opacity-60'
+              : 'hover:bg-muted/40 focus-within:bg-muted/40'
         }
       >
         {isOpen ? (
           <AboutEditor
             extensions={extensions}
-            content={seed}
+            content={editorSeed}
             headingId={headingId}
             onChangeJSON={(nextBody) => {
-              draft.current = nextBody;
+              draft.current = {
+                body: nextBody,
+                json: JSON.stringify(nextBody),
+              };
             }}
           />
         ) : (
-          readView
+          <AboutReadView
+            body={savingBody ?? body}
+            description={description}
+            aboutSlot={savingBody === null ? aboutSlot : null}
+          />
         )}
       </AboutFrame>
       <AlertDialog open={isConfirming} onOpenChange={setIsConfirming}>
@@ -385,103 +349,6 @@ function LiveAbout({
   );
 }
 
-function ReadOnlyAbout({
-  body,
-  description,
-  aboutSlot,
-}: {
-  body?: AboutBody;
-  description: string | null | undefined;
-  aboutSlot: ReactNode;
-}) {
-  const headingId = useId();
-
-  return (
-    <AboutFrame headingId={headingId} action={null} boxClassName="">
-      <AboutReadView
-        body={body}
-        description={description}
-        aboutSlot={aboutSlot}
-      />
-    </AboutFrame>
-  );
-}
-
-function AboutReadView({
-  body,
-  description,
-  aboutSlot,
-}: {
-  body?: AboutBody;
-  description: string | null | undefined;
-  aboutSlot: ReactNode;
-}) {
-  const t = useTranslations('decisions.processAdmin');
-  const viewerExtensions = useMemo(() => getViewerExtensions(), []);
-
-  if (aboutSlot) {
-    return <OverviewAbout bodySlot={aboutSlot} />;
-  }
-  if (body) {
-    return (
-      <RichTextViewer
-        extensions={viewerExtensions}
-        content={typeof body === 'string' ? body : sanitizeTiptapDoc(body)}
-      />
-    );
-  }
-  if (description) {
-    return <OverviewAbout fallbackText={description} />;
-  }
-  return (
-    <AdminEmptyState
-      title={t('noAboutTitle')}
-      description={t('noAboutDescription')}
-    />
-  );
-}
-
-function AboutFrame({
-  headingId,
-  action,
-  boxClassName,
-  outerRef,
-  boxRef,
-  children,
-}: {
-  headingId: string;
-  action: ReactNode;
-  boxClassName: string;
-  outerRef?: Ref<HTMLElement>;
-  boxRef?: Ref<HTMLDivElement>;
-  children: ReactNode;
-}) {
-  const t = useTranslations('decisions.processAdmin');
-
-  return (
-    <section
-      ref={outerRef}
-      className="flex min-w-0 flex-col gap-3 md:w-80 md:shrink-0 lg:w-140"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <Header2 id={headingId} className="text-label">
-          {t('aboutHeading')}
-        </Header2>
-        {action}
-      </div>
-      <div
-        ref={boxRef}
-        className={cn(
-          '-mx-3 -my-2 rounded-lg px-3 py-2 transition-colors',
-          boxClassName,
-        )}
-      >
-        {children}
-      </div>
-    </section>
-  );
-}
-
 function AboutEditor({
   extensions,
   content,
@@ -497,18 +364,23 @@ function AboutEditor({
   const [editor, setEditor] = useState<Editor | null>(null);
 
   return (
-    <>
+    <RichTextEditorField className="rounded-lg border bg-background">
+      <RichTextEditorToolbar
+        editor={editor}
+        align="start"
+        allowCollapsible
+        className="rounded-t-lg bg-muted/40 px-1 py-1"
+      />
       <RichTextEditor
         extensions={extensions}
         content={content}
         placeholder={t('aboutPlaceholder')}
         ariaLabelledBy={headingId}
-        editorClassName="min-h-40 focus-visible:ring-0"
+        editorClassName="min-h-40 p-3"
         onChangeJSON={onChangeJSON}
         onEditorReady={setEditor}
       />
-      <RichTextEditorBubbleMenu editor={editor} allowCollapsible allowImages />
-    </>
+    </RichTextEditorField>
   );
 }
 

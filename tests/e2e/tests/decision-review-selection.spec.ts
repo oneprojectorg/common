@@ -14,7 +14,7 @@ import {
 } from '@op/db/schema';
 import { db, eq, inArray } from '@op/db/test';
 
-import { expect, test } from '../fixtures/index.js';
+import { expect, requestOldDecisionPage, test } from '../fixtures/index.js';
 
 type PhaseDefinition = DecisionSchemaDefinition['phases'][number];
 
@@ -222,6 +222,7 @@ test.describe('Decision Review Selection — review → voting flow', () => {
     // phase advancement off the sticky stepper, so the test crosses over to
     // the overview tab to click the next phase's Advance button, then
     // returns to /current for the new phase's UI.
+    await requestOldDecisionPage(authenticatedPage);
     await authenticatedPage.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'networkidle',
     });
@@ -362,6 +363,7 @@ test.describe('Decision Review Selection — review → voting flow', () => {
     // "Start Voting" button is hidden in the new layout). Once the advance
     // lands, ReviewSelectionList renders on /current and the proposal title
     // links navigate to the per-proposal Review Summary.
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'networkidle',
     });
@@ -452,6 +454,7 @@ test.describe('Decision Review Selection — review → results flow', () => {
       reviewToResultsSchema,
     );
 
+    await requestOldDecisionPage(page);
     await page.goto(`/en/decisions/${instance.slug}`, {
       waitUntil: 'networkidle',
     });

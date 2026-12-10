@@ -358,10 +358,20 @@ const ProposalsListContent = ({
     list.scrollIntoView({ block: 'start' });
   }, [queryParams, pinOffset]);
 
-  const [[{ items: categories }, instance]] = trpc.useSuspenseQueries((t) => [
-    t.decision.getCategories({ processInstanceId: instanceId }),
-    t.decision.getInstance({ instanceId }),
-  ]);
+  const [instance] = trpc.decision.getInstance.useSuspenseQuery({ instanceId });
+  const { currentStateId } = instance;
+  if (!currentStateId) {
+    throw new Error('ProposalsList: instance has no currentStateId');
+  }
+  const [[{ items: categories }, { formSchema }]] = trpc.useSuspenseQueries(
+    (t) => [
+      t.decision.getCategories({ processInstanceId: instanceId }),
+      t.decision.getEffectiveProposalForm({
+        processInstanceId: instanceId,
+        phaseId: currentStateId,
+      }),
+    ],
+  );
 
   // Same derivation ProposalsGrid uses to swap in the ballot: the phase
   // capability, falling back to the voting-status endpoint.
@@ -380,7 +390,7 @@ const ProposalsListContent = ({
     effectiveView,
     hasMapView,
     handleViewChange,
-  } = useProposalViewMode(instance.instanceData?.proposalTemplate, {
+  } = useProposalViewMode(formSchema?.schema, {
     defaultView: 'map',
     views:
       isVotingEnabled || isMobile ? BROWSE_VIEWS_WITHOUT_FEED : PROPOSAL_VIEWS,
@@ -635,11 +645,11 @@ const ProposalsListContent = ({
           leadingSelect={leadingSelect}
         >
           {viewSwitch}
-          {canExportProposals && instance.currentStateId && (
+          {canExportProposals && (
             <FilterBarActions>
               <PhaseProposalsExportAction
                 processInstanceId={queryParams.processInstanceId}
-                phaseId={instance.currentStateId}
+                phaseId={currentStateId}
                 proposalCount={totalProposalCount}
               />
             </FilterBarActions>

@@ -1,3 +1,4 @@
+import { FieldDescription, FieldLabel } from '@op/sense/Field';
 import { NumberField } from '@op/sense/NumberField';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
@@ -105,4 +106,55 @@ export const States: Story = {
       />
     </div>
   ),
+};
+
+// The input's aria-describedby lists the caller's id first, then the field's
+// own description and error, so a screen reader reads all three on focus.
+const LinkedDescriptionDemo = () => {
+  const [count, setCount] = useState<number | null>(-3);
+
+  return (
+    <div className="flex w-112 items-start justify-between gap-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <FieldLabel htmlFor="linked-count">
+          Expected number of participants
+        </FieldLabel>
+        <FieldDescription id="linked-count-hint">
+          Anyone taking part: submitting, voting, commenting
+        </FieldDescription>
+      </div>
+      <NumberField
+        id="linked-count"
+        aria-describedby="linked-count-hint"
+        value={count}
+        onChange={setCount}
+        errorMessage={count !== null && count < 0 ? 'Must be at least 0' : null}
+        className="w-28 shrink-0"
+      />
+    </div>
+  );
+};
+
+export const LinkedDescriptionAndError: Story = {
+  render: () => <LinkedDescriptionDemo />,
+};
+
+// Type only "-" or "." and tab away: the box empties, since that text holds
+// no value and the field would otherwise show something the form won't save.
+const IncompleteInputDemo = () => {
+  const [amount, setAmount] = useState<number | null>(null);
+
+  return (
+    <NumberField
+      label="Amount"
+      description={`Saved value: ${amount ?? 'none'}`}
+      value={amount}
+      onChange={setAmount}
+      className="w-72"
+    />
+  );
+};
+
+export const IncompleteInputClearsOnBlur: Story = {
+  render: () => <IncompleteInputDemo />,
 };

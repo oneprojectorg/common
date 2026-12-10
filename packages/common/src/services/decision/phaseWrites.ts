@@ -8,6 +8,7 @@ import {
 } from './lockProcessInstance';
 import {
   type ProcessPhaseWithProfile,
+  assertPhaseRowDates,
   assertPhaseRowInvariants,
   assertStartedPhasesKept,
   listPhases,
@@ -20,7 +21,10 @@ import {
 } from './schemas/instanceData';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
 
-type StoredPhases = Pick<LockedProcessInstance, 'status' | 'currentStateId'> & {
+type StoredPhases = Pick<
+  LockedProcessInstance,
+  'status' | 'currentStateId' | 'instanceData' | 'processId'
+> & {
   phases: ProcessPhaseWithProfile[];
 };
 
@@ -81,6 +85,8 @@ export const writePhasesInTx = async <T>({
     phases: before,
     status: locked.status,
     currentStateId: locked.currentStateId,
+    instanceData: locked.instanceData,
+    processId: locked.processId,
   });
 
   const listed = await listPhases({ db: tx, processInstanceId });
@@ -89,6 +95,7 @@ export const writePhasesInTx = async <T>({
     previousPhaseIds: before.map(phaseIdOf),
     instance: locked,
   });
+  assertPhaseRowDates({ rows: listed, previousRows: before });
   const phases = await renumberPhases({
     tx,
     rows: listed,

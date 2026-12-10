@@ -21,3 +21,16 @@ export const getPhaseInviteePermissions = (phase: {
     (isDevelopPhase(phase) ? decisionPermission.DEVELOP_PROPOSALS : 0) |
     (isVotingPhase(phase) ? decisionPermission.VOTE : 0),
 });
+
+/** The actions of a phase: who holds one on the decision takes part in it. */
+export const getPhaseActionBits = (phase: { rules?: PhaseRules }): number =>
+  (getPhaseInviteePermissions(phase).decisions ?? 0) & ~permission.READ;
+
+/** The decisions bits a phase that is not invite-only gives every member of its decision. */
+export const getOpenPhasePermission = (rules?: PhaseRules | null): number =>
+  getPhaseInviteePermissions({ rules: rules ?? undefined }).decisions ?? 0;
+
+/** A phase is invite-only unless the flag is set to false. */
+export const isInviteOnlyPhase = (phase: {
+  inviteOnly?: boolean | null;
+}): boolean => phase.inviteOnly !== false;

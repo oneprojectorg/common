@@ -9,6 +9,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
@@ -17,6 +18,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../lib/i18n/dictionaries/en.json';
 import type { CategorySettings } from '../proposalTemplate';
+import type { FieldDeleteBlock } from './AdminFieldCard';
 import { PhaseFormEditor } from './PhaseFormEditor';
 
 // dnd-kit measures layout, which jsdom has none of; a button stands in for a finished drag.
@@ -59,8 +61,10 @@ function Harness({
   initial,
   disabled = false,
   categorySettings = processCategories,
+  budgetDeleteBlock,
 }: {
   initial?: ProposalTemplateSchema;
+  budgetDeleteBlock?: FieldDeleteBlock;
   disabled?: boolean;
   categorySettings?: CategorySettings;
 }) {
@@ -68,6 +72,7 @@ function Harness({
   return (
     <PhaseFormEditor
       form={form}
+      budgetDeleteBlock={budgetDeleteBlock}
       categorySettings={categorySettings}
       disabled={disabled}
       onFormChange={(next) => {
@@ -392,6 +397,30 @@ describe('PhaseFormEditor', () => {
     ]);
   });
 
+  it('keeps the budget, and says why, while a voting phase spends from it', async () => {
+    renderEditor({
+      initial: savedForm,
+      budgetDeleteBlock: {
+        title: 'The Budget field is in use',
+        description: 'Pick another voting method first.',
+      },
+    });
+    const count = forms.length;
+
+    fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
+    const remove = screen.getByRole('button', { name: /^Delete/ });
+    fireEvent.click(remove);
+
+    const dialog = screen.getByRole('alertdialog', {
+      name: 'The Budget field is in use',
+    });
+    expect(forms.length).toBe(count);
+    expect(dialog.textContent).toContain('Pick another voting method first.');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(document.activeElement).toBe(remove));
+    expect(forms.length).toBe(count);
+  });
+
   it('says a field needs a name once focus leaves it empty', () => {
     renderEditor();
 
@@ -416,6 +445,21 @@ describe('PhaseFormEditor', () => {
     fireEvent.change(name, { target: { value: 'Impact' } });
 
     expect(screen.queryByText('Field label is required')).toBeNull();
+  });
+
+  it('counts a field name’s characters once it is halfway to the limit', () => {
+    renderEditor();
+
+    addField('Long text');
+    const name = screen.getByRole('textbox', { name: /Field name/ });
+    expect(name.getAttribute('maxlength')).toBe('120');
+
+    fireEvent.change(name, { target: { value: 'a'.repeat(59) } });
+    expect(screen.queryByText('59/120')).toBeNull();
+
+    fireEvent.change(name, { target: { value: 'a'.repeat(60) } });
+    expect(screen.getByText('60/120')).toBeTruthy();
+    expect(name.getAttribute('aria-describedby')).toBeTruthy();
   });
 
   it('shows the error of a field that arrived without a name', () => {

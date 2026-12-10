@@ -1,6 +1,5 @@
 'use client';
 
-import { isolateBidi } from '@/utils/isolateBidi';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,7 +13,7 @@ import {
 import { Button } from '@op/sense/Button';
 import { Separator } from '@op/sense/Separator';
 import { useFormatter } from 'next-intl';
-import { useId, useState } from 'react';
+import { useRef, useState } from 'react';
 import { LuTrash2 } from 'react-icons/lu';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
@@ -48,99 +47,138 @@ export function PhaseDeleteSection({
   onDeleted: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const tShared = useTranslations();
-  const format = useFormatter();
   const router = useRouter();
   const deletePhase = useDeletePhase({ slug, onDeleted });
-  const [isConfirming, setIsConfirming] = useState(false);
-  const blockId = useId();
-  const getBlockMessage = (blocked: PhaseDeleteBlock) =>
-    blocked.reason === 'developSource'
-      ? t('deletePhaseBlockedDevelopSource', {
-          count: blocked.dependents.length,
-          names: format.list(
-            blocked.dependents.map((dependent) =>
-              isolateBidi(
-                dependent.name ||
-                  tShared('decisions.processBuilder.untitledPhase'),
-              ),
-            ),
-          ),
-        })
-      : t(BLOCK_MESSAGE_KEY[blocked.reason]);
-  const blockMessage = block ? getBlockMessage(block) : null;
-  const cannotDelete = block !== null || disabled;
+  const deleteRef = useRef<HTMLButtonElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
 
   const confirm = () =>
     deletePhase.mutate(
       { phaseId: phaseRowId },
       {
         // Unlike the hook's callbacks, these skip a page the admin has already left.
-        onSuccess: () => router.replace(`/decisions/${slug}/manage`),
-        onSettled: () => setIsConfirming(false),
+        onSuccess: () => router.replace(`/decisions/${slug}`),
+        onSettled: () => setIsOpen(false),
       },
     );
 
   return (
     <div className="flex flex-col items-start gap-6">
       <Separator />
-      <div className="flex flex-col items-start">
-        <Button
-          variant="ghost"
-          className="text-destructive aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-          disabled={cannotDelete}
-          focusableWhenDisabled
-          aria-describedby={blockMessage ? blockId : undefined}
-          onClick={() => setIsConfirming(true)}
-        >
-          <LuTrash2 className="size-4" aria-hidden />
-          {t('deletePhaseAction')}
-        </Button>
-        <div aria-live="polite">
-          {blockMessage ? (
-            <p id={blockId} className="mt-2 text-muted-foreground">
-              {blockMessage}
-            </p>
-          ) : null}
-        </div>
-      </div>
+      <Button
+        ref={deleteRef}
+        variant="ghost"
+        className="text-destructive"
+        onClick={() => setIsOpen(true)}
+      >
+        <LuTrash2 className="size-4" aria-hidden />
+        {t('deletePhaseAction')}
+      </Button>
       <AlertDialog
-        open={isConfirming}
+        open={isOpen}
         onOpenChange={(open) => {
           if (!deletePhase.isPending) {
-            setIsConfirming(open);
+            setIsOpen(open);
           }
         }}
       >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {phaseName
-                ? t.rich('deletePhaseTitle', {
-                    phaseName,
-                    name: (chunks) => <bdi>{chunks}</bdi>,
-                  })
-                : t('deletePhaseTitleUnnamed')}
-            </AlertDialogTitle>
-            <AlertDialogDescription aria-live="polite">
-              {blockMessage ?? t('deletePhaseDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deletePhase.isPending}>
-              {tShared('Cancel')}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={cannotDelete}
-              loading={deletePhase.isPending}
-              onClick={confirm}
-            >
-              {t('deletePhaseConfirm')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
+        <AlertDialogContent finalFocus={deleteRef}>
+          {block && !deletePhase.isPending ? (
+            <BlockedDialogBody block={block} />
+          ) : (
+            <ConfirmDialogBody
+              phaseName={phaseName}
+              isSaving={disabled}
+              isPending={deletePhase.isPending}
+              onConfirm={confirm}
+            />
+          )}
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+function BlockedDialogBody({ block }: { block: PhaseDeleteBlock }) {
+  const t = useTranslations('decisions.processAdmin');
+  const tShared = useTranslations();
+  const format = useFormatter();
+
+  return (
+    <>
+      <AlertDialogHeader>
+        <AlertDialogTitle>{t('deletePhaseBlockedTitle')}</AlertDialogTitle>
+        <AlertDialogDescription aria-live="polite">
+          {block.reason === 'developSource'
+            ? t.rich('deletePhaseBlockedDevelopSource', {
+                count: block.dependents.length,
+                names: () =>
+                  format.list(
+                    block.dependents.map((dependent) => (
+                      <strong key={dependent.id}>
+                        <bdi>
+                          {dependent.name ||
+                            tShared('decisions.processBuilder.untitledPhase')}
+                        </bdi>
+                      </strong>
+                    )),
+                  ),
+              })
+            : t(BLOCK_MESSAGE_KEY[block.reason])}
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel>{tShared('Close')}</AlertDialogCancel>
+      </AlertDialogFooter>
+    </>
+  );
+}
+
+function ConfirmDialogBody({
+  phaseName,
+  isSaving,
+  isPending,
+  onConfirm,
+}: {
+  phaseName: string;
+  isSaving: boolean;
+  isPending: boolean;
+  onConfirm: () => void;
+}) {
+  const t = useTranslations('decisions.processAdmin');
+  const tShared = useTranslations();
+
+  return (
+    <>
+      <AlertDialogHeader>
+        <AlertDialogTitle>
+          {phaseName
+            ? t.rich('deletePhaseTitle', {
+                phaseName,
+                name: (chunks) => <bdi>{chunks}</bdi>,
+              })
+            : t('deletePhaseTitleUnnamed')}
+        </AlertDialogTitle>
+        <AlertDialogDescription aria-live="polite">
+          {t('deletePhaseDescription')}
+          {isSaving ? (
+            <span className="mt-2 block">{t('savingStatus')}</span>
+          ) : null}
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel disabled={isPending}>
+          {tShared('Cancel')}
+        </AlertDialogCancel>
+        <AlertDialogAction
+          variant="destructive"
+          disabled={isSaving}
+          loading={isPending}
+          onClick={onConfirm}
+        >
+          {t('deletePhaseConfirm')}
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </>
   );
 }
