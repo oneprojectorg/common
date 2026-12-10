@@ -54,7 +54,7 @@ export const ExportIncludeOption = ({
       aria-describedby={`${id}-description`}
       onCheckedChange={onCheckedChange}
     />
-    <FieldContent className="gap-0">
+    <FieldContent>
       <FieldLabel id={`${id}-label`} htmlFor={id} className="font-normal">
         {label}
       </FieldLabel>

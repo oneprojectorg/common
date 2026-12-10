@@ -67,9 +67,11 @@ function OptionBox({
 }: OptionBoxProps) {
   // A description already needs the block; so does anything that has to sit at
   // an edge, since the label is what takes up the slack between them.
+  // `gap-1` cancels the title's `-mb-1` trim, so the description sits right
+  // under the title's line box, matching a `Field` row beside a control.
   const content =
     description || controlPlacement === 'end' || accessory ? (
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <FieldTitle>{label}</FieldTitle>
         {description ? (
           <FieldDescription>{description}</FieldDescription>

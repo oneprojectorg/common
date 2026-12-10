@@ -195,7 +195,7 @@ const ExportFieldCheckbox = ({
         aria-describedby={description ? descriptionId : undefined}
         onCheckedChange={onCheckedChange}
       />
-      <FieldContent className="gap-0">
+      <FieldContent>
         <FieldLabel
           htmlFor={checkboxId}
           className={cn('font-normal', field.locked && 'text-muted-foreground')}
