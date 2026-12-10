@@ -435,11 +435,24 @@ export function hasFieldErrors(template: ProposalTemplateSchema): boolean {
   return countFieldsWithErrors(template) > 0;
 }
 
+/** `getFieldErrors` plus the setting checks of the phase admin, which the old builder does not make. */
+export function getPhaseFieldErrors(field: FormFieldView): TranslationKey[] {
+  const errors = getFieldErrors(field);
+  if (
+    field.fieldType === 'budget' &&
+    field.max !== undefined &&
+    !(field.max >= 1)
+  ) {
+    errors.push('decisions.processBuilder.budgetMaximumInvalidError');
+  }
+  return errors;
+}
+
 export function countFieldsWithErrors(
   template: ProposalTemplateSchema,
 ): number {
   return getFormFields(template).filter(
-    (field) => getFieldErrors(field).length > 0,
+    (field) => getPhaseFieldErrors(field).length > 0,
   ).length;
 }
 

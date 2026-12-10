@@ -674,6 +674,23 @@ describe('PhaseFormEditor', () => {
     });
   });
 
+  it('says under the box that a budget maximum must be at least 1, once a save is tried', () => {
+    renderEditor();
+
+    addField('Budget');
+    const max = screen.getByRole('textbox', { name: 'Max amount' });
+    fireEvent.change(max, { target: { value: '0.5' } });
+    fireEvent.blur(max);
+    expect(max.getAttribute('aria-invalid')).toBeNull();
+
+    trySave();
+
+    expect(max.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(max)).toContain(
+      'Enter a maximum of at least 1, or leave it blank.',
+    );
+  });
+
   it('adds one location, required, at its fixed key', () => {
     renderEditor();
 

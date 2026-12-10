@@ -1066,6 +1066,7 @@
       "defaultMapPositionLabel": "Default map position",
       "characterLimitLabel": "Character limit",
       "mustBeAtLeastError": "Must be at least {min}",
+      "budgetMaximumInvalidError": "Enter a maximum of at least 1, or leave it blank.",
       "proposalSummaryLabel": "Proposal summary",
       "proposalTemplateHeading": "Proposal template",
       "templateEditorHint": "Build your proposal using the tools below",

@@ -1066,6 +1066,7 @@
       "defaultMapPositionLabel": "ডিফল্ট মানচিত্র অবস্থান",
       "characterLimitLabel": "ক্যারেক্টার সীমা",
       "mustBeAtLeastError": "কমপক্ষে {min} হতে হবে",
+      "budgetMaximumInvalidError": "সর্বোচ্চ পরিমাণ কমপক্ষে ১ লিখুন, অথবা ফাঁকা রাখুন।",
       "proposalSummaryLabel": "প্রস্তাবের সারাংশ",
       "proposalTemplateHeading": "প্রস্তাবের টেমপ্লেট",
       "templateEditorHint": "নিচের টুলস ব্যবহার করে আপনার প্রস্তাব তৈরি করুন",

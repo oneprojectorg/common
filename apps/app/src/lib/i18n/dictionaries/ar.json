@@ -1066,6 +1066,7 @@
       "defaultMapPositionLabel": "موضع الخريطة الافتراضي",
       "characterLimitLabel": "حد الأحرف",
       "mustBeAtLeastError": "يجب أن يكون {min} على الأقل",
+      "budgetMaximumInvalidError": "أدخل حدًا أقصى لا يقل عن 1، أو اتركه فارغًا.",
       "proposalSummaryLabel": "ملخص المقترح",
       "proposalTemplateHeading": "قالب المقترح",
       "templateEditorHint": "ابنِ مقترحك باستخدام الأدوات أدناه",

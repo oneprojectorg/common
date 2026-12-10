@@ -13,6 +13,8 @@ import {
   getEditableFields,
   getFieldIdForType,
   getFormFields,
+  countFieldsWithErrors,
+  getFieldErrors,
   hasFieldErrors,
   setBudgetCurrency,
   setBudgetMaximum,
@@ -57,6 +59,40 @@ describe('getEditableFields', () => {
     );
 
     expect(fields.map((field) => field.id)).toEqual(['goal']);
+  });
+});
+
+describe('the budget maximum', () => {
+  const budget: XFormatPropertySchema = {
+    type: 'number',
+    title: 'Budget',
+    'x-format': 'money',
+  };
+
+  it.each([0, 0.5, -100])('fails a budget whose maximum is %s', (maximum) => {
+    expect(
+      countFieldsWithErrors(
+        template({ title, budget: { ...budget, maximum } }),
+      ),
+    ).toBe(1);
+  });
+
+  it.each([1, 250.5])('passes a budget whose maximum is %s', (maximum) => {
+    expect(
+      countFieldsWithErrors(
+        template({ title, budget: { ...budget, maximum } }),
+      ),
+    ).toBe(0);
+  });
+
+  it('passes a budget with no maximum', () => {
+    expect(countFieldsWithErrors(template({ title, budget }))).toBe(0);
+  });
+
+  it('is left out of getFieldErrors, which the old builder reads', () => {
+    const form = template({ title, budget: { ...budget, maximum: 0 } });
+
+    expect(getFormFields(form).flatMap(getFieldErrors)).toEqual([]);
   });
 });
 

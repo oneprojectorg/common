@@ -1066,6 +1066,7 @@
       "defaultMapPositionLabel": "Alapértelmezett térképnézet",
       "characterLimitLabel": "Karakterkorlát",
       "mustBeAtLeastError": "Legalább {min} kell legyen",
+      "budgetMaximumInvalidError": "Adj meg legalább 1 értékű maximumot, vagy hagyd üresen.",
       "proposalSummaryLabel": "A javaslat összefoglalója",
       "proposalTemplateHeading": "Javaslatsablon",
       "templateEditorHint": "Építse fel a javaslatát az alábbi eszközökkel",

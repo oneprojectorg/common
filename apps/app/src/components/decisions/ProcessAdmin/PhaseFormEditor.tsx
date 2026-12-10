@@ -29,7 +29,7 @@ import {
   ensureTitleField,
   LOCATION_FIELD_KEY,
   getFieldIdForType,
-  getFieldErrors,
+  getPhaseFieldErrors,
   getFieldOrder,
   getFieldSchema,
   getFormFields,
@@ -101,7 +101,7 @@ export function PhaseFormEditor({
     setExpandedIds((current) =>
       fields.reduce(
         (next, field) =>
-          getFieldErrors(field).length > 0
+          getPhaseFieldErrors(field).length > 0
             ? withMember(next, field.id, true)
             : next,
         current,
@@ -227,7 +227,7 @@ export function PhaseFormEditor({
             >
               {(field, controls) => {
                 const errors = checkedIds.has(field.id)
-                  ? getFieldErrors(field)
+                  ? getPhaseFieldErrors(field)
                   : undefined;
                 if (field.fieldType === 'budget') {
                   return (

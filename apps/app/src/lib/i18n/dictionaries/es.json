@@ -1066,6 +1066,7 @@
       "defaultMapPositionLabel": "Posición predeterminada del mapa",
       "characterLimitLabel": "Límite de caracteres",
       "mustBeAtLeastError": "Debe ser al menos {min}",
+      "budgetMaximumInvalidError": "Escribe un máximo de al menos 1, o déjalo en blanco.",
       "proposalSummaryLabel": "Resumen de la propuesta",
       "proposalTemplateHeading": "Plantilla de propuesta",
       "templateEditorHint": "Construye tu propuesta usando las herramientas de abajo",
