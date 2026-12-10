@@ -4,7 +4,7 @@ import {
   getSeededTemplate,
 } from '@op/common/testing/data';
 import { ProcessStatus } from '@op/db/schema';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/index.js';
 
@@ -81,16 +81,23 @@ test.describe('Process admin add field', () => {
     );
 
     await page.evaluate(() => document.fonts.ready);
-    const formBottom = await page
-      .getByRole('main')
-      .evaluate((main) => Math.ceil(main.getBoundingClientRect().bottom));
-    await page.setViewportSize({
-      width: VIEWPORT_WIDTH,
-      height: formBottom + SLACK_PX,
-    });
-    expect(await isPageScrollable(page)).toBe(false);
+    const main = page.getByRole('main');
+    let formBottom = 0;
+    // Content can still arrive after the first measure; refit until the form's height holds still.
+    await expect(async () => {
+      const bottom = await getBottom(main);
+      await page.setViewportSize({
+        width: VIEWPORT_WIDTH,
+        height: bottom + SLACK_PX,
+      });
+      const settled = bottom === formBottom;
+      formBottom = bottom;
+      expect(settled).toBe(true);
+    }).toPass({ timeout: 15_000 });
 
     const before = await measure(page);
+    expect(await getBottom(main)).toBe(formBottom);
+    expect(await isPageScrollable(page)).toBe(false);
 
     await addField.click();
     const menu = page.getByRole('menu');
@@ -137,4 +144,10 @@ async function measure(page: Page) {
     .boundingBox();
   const bannerBox = await page.getByRole('banner').boundingBox();
   return { addFieldX: addFieldBox?.x, bannerWidth: bannerBox?.width };
+}
+
+async function getBottom(element: Locator) {
+  return element.evaluate((node) =>
+    Math.ceil(node.getBoundingClientRect().bottom),
+  );
 }
