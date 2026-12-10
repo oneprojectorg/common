@@ -32,6 +32,7 @@ export const notifications = pgTable(
     actionRequired: boolean().default(false).notNull(),
     seenAt: timestamp({ withTimezone: true, mode: 'string' }),
     readAt: timestamp({ withTimezone: true, mode: 'string' }),
+    resolvedAt: timestamp({ withTimezone: true, mode: 'string' }),
     ...timestamps,
   },
   (table) => [
@@ -58,7 +59,7 @@ export const notifications = pgTable(
         table.createdAt.desc().nullsFirst(),
         table.id.desc().nullsFirst(),
       )
-      .where(sql`action_required AND read_at IS NULL`),
+      .where(sql`action_required AND resolved_at IS NULL`),
   ],
 );
 
