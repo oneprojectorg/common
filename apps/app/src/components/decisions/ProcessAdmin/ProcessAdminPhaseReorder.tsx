@@ -272,7 +272,8 @@ export function ProcessAdminPhaseReorder({
                       'absolute -start-6 top-4 transition-opacity group-focus-within/phase-row:opacity-100 group-hover/phase-row:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100',
                       isDragging ? 'opacity-100' : 'opacity-0',
                       isSaving && 'cursor-not-allowed',
-                      hasCardLanded && 'opacity-50',
+                      hasCardLanded &&
+                        'group-focus-within/phase-row:opacity-50 group-hover/phase-row:opacity-50 pointer-coarse:opacity-50',
                     )}
                   />
                   {isDevelopPlaceholderRow(row)
