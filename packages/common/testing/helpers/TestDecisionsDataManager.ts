@@ -47,6 +47,7 @@ import {
   supabaseTestAdminClient,
 } from '../supabase';
 import { advanceInstancePhase } from './advanceInstancePhase';
+import { deleteOutboxRowsByAuthors } from './outboxCleanup';
 import { emptyBlobPhases, syncPhaseRows } from './phaseRowFixtures';
 
 // Fixture schemas are literals written straight to `process_schema` (jsonb), so
@@ -896,6 +897,7 @@ export class TestDecisionsDataManager {
     const validProfileIds = this.createdProfileIds.filter(
       (id): id is string => typeof id === 'string' && id.length > 0,
     );
+    await deleteOutboxRowsByAuthors(validProfileIds);
     if (validProfileIds.length > 0) {
       await db.delete(locations).where(
         inArray(
