@@ -326,6 +326,18 @@
   }
 }
 
+@keyframes launch-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes launch-drift-up {
+  to {
+    transform: translateY(-10px);
+  }
+}
+
 @keyframes launch-ring {
   from {
     opacity: 0.5;
@@ -964,6 +976,15 @@
   mask-image: radial-gradient(75% 100% at 50% 0%, black, transparent 72%);
 }
 
+@utility launch-form-out {
+  animation:
+    launch-fade-out 260ms ease-in forwards,
+    launch-drift-up 320ms ease-in forwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 @utility launch-pop-in {
   animation: launch-pop-in 420ms ease-out 180ms both;
   @media (prefers-reduced-motion: reduce) {
@@ -992,6 +1013,9 @@
   }
   &[data-step='4'] {
     animation-delay: 540ms;
+  }
+  &[data-step='5'] {
+    animation-delay: 620ms;
   }
   &:focus-visible,
   &:focus-within {

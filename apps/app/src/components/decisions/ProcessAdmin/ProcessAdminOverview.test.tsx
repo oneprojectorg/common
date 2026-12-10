@@ -515,15 +515,24 @@ const renderOverview = (isOpen = false, aboutSlot: ReactNode = null) =>
 const succeedSave = (saved: unknown) =>
   act(() => updateInstance.succeed(saved));
 const failSave = () => act(() => updateInstance.fail());
-const launchSave = ({ isPrivate = false } = {}) =>
-  succeedSave({
+const launchSave = async ({
+  isPrivate = false,
+  targets = {},
+}: {
+  isPrivate?: boolean;
+  targets?: { expectedParticipants?: number; expectedProposals?: number };
+} = {}) => {
+  await succeedSave({
     slug: 'decision-community-fund',
     processInstance: {
       status: ProcessStatus.PUBLISHED,
-      instanceData: { config: { isPrivate } },
+      instanceData: { config: { isPrivate, ...targets } },
     },
     didPublish: true,
   });
+  // The launch form fades out before the success step takes its place.
+  await screen.findByRole('dialog', { name: 'Your process is live' });
+};
 
 const phase = {
   id: 'row-submit',
@@ -1463,6 +1472,56 @@ describe('ProcessAdminOverview', () => {
         "It's public. Anyone can find it in Common's processes.",
       ),
     ).toBeTruthy();
+    expect(screen.queryByText(/Baseline saved/)).toBeNull();
+  });
+
+  it('fades the launch form out, locked, before showing the process is live', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await succeedSave({
+      slug: 'decision-community-fund',
+      processInstance: { status: ProcessStatus.PUBLISHED, instanceData: {} },
+      didPublish: true,
+    });
+
+    const leaving = screen.getByRole('dialog', { name: 'Launch process' });
+    expect(
+      within(leaving)
+        .getByRole('button', { name: 'Cancel' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(replace).not.toHaveBeenCalled();
+    expect(
+      await screen.findByRole('dialog', { name: 'Your process is live' }),
+    ).toBeTruthy();
+  });
+
+  it('shows the targets saved at launch as the baseline, and nothing without them', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    const { unmount } = renderOverview();
+
+    let dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave({
+      targets: { expectedParticipants: 250, expectedProposals: 1 },
+    });
+    expect(
+      screen.getByText('Baseline saved: 250 participants, 1 submission'),
+    ).toBeTruthy();
+    unmount();
+
+    renderOverview();
+    dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave({ targets: { expectedProposals: 40 } });
+    expect(screen.getByText('Baseline saved: 40 submissions')).toBeTruthy();
+    unmount();
   });
 
   it('goes to the live process at its new address, and stays locked on the way', async () => {

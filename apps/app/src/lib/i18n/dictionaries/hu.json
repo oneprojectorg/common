@@ -2214,6 +2214,7 @@
       "launchSuccessTitle": "A folyamatod elindult",
       "launchSuccessPublicDescription": "Nyilvános. Bárki megtalálhatja a Common folyamatai között.",
       "launchSuccessUnlistedDescription": "Nem listázott. Csak azok találják meg, akikkel megosztod a linket.",
+      "launchSuccessBaseline": "Cél mentve: {shown, select, participants {résztvevők: {participants, number}} proposals {{noun, select, idea {ötletek} letter {szándéknyilatkozatok} application {pályázatok} submission {beküldések} other {javaslatok}}: {proposals, number}} other {résztvevők: {participants, number}, {noun, select, idea {ötletek} letter {szándéknyilatkozatok} application {pályázatok} submission {beküldések} other {javaslatok}}: {proposals, number}}}",
       "launchSuccessGoAction": "Ugrás az élő folyamathoz",
       "targetSection": "Célok",
       "expectedParticipants": "Résztvevők várható száma",

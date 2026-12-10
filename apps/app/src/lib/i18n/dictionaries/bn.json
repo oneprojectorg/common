@@ -2214,6 +2214,7 @@
       "launchSuccessTitle": "আপনার প্রক্রিয়া এখন চালু",
       "launchSuccessPublicDescription": "এটি সর্বজনীন। Common-এর প্রক্রিয়াগুলোর মধ্যে যে কেউ এটি খুঁজে পাবেন।",
       "launchSuccessUnlistedDescription": "এটি তালিকাভুক্ত নয়। আপনি যাদের সঙ্গে লিঙ্ক শেয়ার করবেন, শুধু তারাই এটি খুঁজে পাবেন।",
+      "launchSuccessBaseline": "লক্ষ্য সংরক্ষিত: {shown, select, participants {অংশগ্রহণকারী: {participants, number}} proposals {{noun, select, idea {আইডিয়া} letter {আগ্রহপত্র} application {আবেদন} submission {জমা} other {প্রস্তাব}}: {proposals, number}} other {অংশগ্রহণকারী: {participants, number}, {noun, select, idea {আইডিয়া} letter {আগ্রহপত্র} application {আবেদন} submission {জমা} other {প্রস্তাব}}: {proposals, number}}}",
       "launchSuccessGoAction": "আপনার চালু প্রক্রিয়ায় যান",
       "targetSection": "লক্ষ্যসমূহ",
       "expectedParticipants": "প্রত্যাশিত অংশগ্রহণকারীর সংখ্যা",

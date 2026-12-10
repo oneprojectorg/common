@@ -1,5 +1,6 @@
 'use client';
 
+import type { ProcessNoun } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { DialogDescription, DialogTitle } from '@op/sense/Dialog';
 import {
@@ -19,6 +20,9 @@ import { getProcessUrl } from './getProcessUrl';
 interface ProcessAdminLaunchSuccessProps {
   slug: string;
   isPrivate: boolean;
+  expectedParticipants: number | null;
+  expectedProposals: number | null;
+  noun: ProcessNoun;
   isLeaving: boolean;
   onGoLive: () => void;
 }
@@ -29,6 +33,9 @@ const COPIED_MS = 1600;
 export function ProcessAdminLaunchSuccess({
   slug,
   isPrivate,
+  expectedParticipants,
+  expectedProposals,
+  noun,
   isLeaving,
   onGoLive,
 }: ProcessAdminLaunchSuccessProps) {
@@ -115,8 +122,21 @@ export function ProcessAdminLaunchSuccess({
       <span aria-live="polite" className="sr-only">
         {isCopied ? t('linkCopied') : ''}
       </span>
+      {expectedParticipants === null && expectedProposals === null ? null : (
+        <p
+          data-step="4"
+          className="launch-rise-in text-sm text-muted-foreground"
+        >
+          {t('launchSuccessBaseline', {
+            shown: getShownTargets(expectedParticipants, expectedProposals),
+            participants: expectedParticipants ?? 0,
+            proposals: expectedProposals ?? 0,
+            noun,
+          })}
+        </p>
+      )}
       <Button
-        data-step="4"
+        data-step="5"
         className="w-full launch-rise-in"
         loading={isLeaving}
         onClick={onGoLive}
@@ -125,4 +145,14 @@ export function ProcessAdminLaunchSuccess({
       </Button>
     </div>
   );
+}
+
+function getShownTargets(
+  expectedParticipants: number | null,
+  expectedProposals: number | null,
+) {
+  if (expectedParticipants === null) {
+    return 'proposals';
+  }
+  return expectedProposals === null ? 'participants' : 'both';
 }

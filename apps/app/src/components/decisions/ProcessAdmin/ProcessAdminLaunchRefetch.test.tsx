@@ -252,7 +252,7 @@ describe('launching from the draft page', () => {
       afterPublish.filter((request) => request.outcome === undefined),
     ).toEqual([]);
     expect(
-      screen.getByRole('dialog', { name: 'Your process is live' }),
+      await screen.findByRole('dialog', { name: 'Your process is live' }),
     ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Launch process', hidden: true }),

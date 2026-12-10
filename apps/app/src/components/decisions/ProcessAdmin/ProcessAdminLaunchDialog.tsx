@@ -3,6 +3,7 @@
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import { ProcessStatus } from '@op/api/encoders';
+import type { ProcessNoun } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import {
   Dialog,
@@ -20,6 +21,8 @@ import {
 import { Header3 } from '@op/sense/Header';
 import { NumberField } from '@op/sense/NumberField';
 import { Separator } from '@op/sense/Separator';
+import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
+import { cn } from '@op/sense/lib/utils';
 import { usePostHog } from 'posthog-js/react';
 import { useId, useState } from 'react';
 
@@ -41,9 +44,12 @@ interface ProcessAdminLaunchDialogProps {
   isPrivate: boolean;
   expectedParticipants: number | null;
   expectedProposals: number | null;
+  noun: ProcessNoun;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
 }
+
+const FORM_OUT_MS = 320;
 
 export function ProcessAdminLaunchDialog({
   slug,
@@ -51,6 +57,7 @@ export function ProcessAdminLaunchDialog({
   isPrivate,
   expectedParticipants,
   expectedProposals,
+  noun,
   isOpen,
   onOpenChange,
 }: ProcessAdminLaunchDialogProps) {
@@ -61,7 +68,10 @@ export function ProcessAdminLaunchDialog({
   const [live, setLive] = useState<{
     slug: string;
     isPrivate: boolean;
+    expectedParticipants: number | null;
+    expectedProposals: number | null;
   } | null>(null);
+  const [isFormLeaving, setIsFormLeaving] = useState(false);
   // Set once and never cleared: the dialog stays locked until the live page replaces this one.
   const [isLeaving, setIsLeaving] = useState(false);
   const saveInstance = useSaveInstance(slug, {
@@ -73,12 +83,18 @@ export function ProcessAdminLaunchDialog({
         'process_launch_confirmed',
         getDecisionCommonProperties({ decisionInstanceId: instanceId }),
       );
+      const config = saved.processInstance.instanceData.config;
       setLive({
         slug: saved.slug,
-        isPrivate: Boolean(
-          saved.processInstance.instanceData.config?.isPrivate,
-        ),
+        isPrivate: Boolean(config?.isPrivate),
+        expectedParticipants: config?.expectedParticipants ?? null,
+        expectedProposals: config?.expectedProposals ?? null,
       });
+      setIsFormLeaving(true);
+      setTimeout(
+        () => setIsFormLeaving(false),
+        prefersReducedMotion() ? 0 : FORM_OUT_MS,
+      );
       void utils.decision.listDecisionProfiles.invalidate();
       router.prefetch(`/decisions/${saved.slug}`);
     },
@@ -93,7 +109,7 @@ export function ProcessAdminLaunchDialog({
     <Dialog
       open={isOpen || live !== null}
       onOpenChange={(open) => {
-        if (saveInstance.isPending || isLeaving) {
+        if (saveInstance.isPending || isFormLeaving || isLeaving) {
           return;
         }
         if (live !== null) {
@@ -107,27 +123,37 @@ export function ProcessAdminLaunchDialog({
         showCloseButton={!saveInstance.isPending && live === null}
         className="sm:max-w-136"
       >
-        {live === null ? (
-          <LaunchForm
-            initialChoices={{
-              isPrivate,
-              expectedParticipants,
-              expectedProposals,
-            }}
-            isPending={saveInstance.isPending}
-            onLaunch={(choices) =>
-              saveInstance.mutate({
-                instanceId,
-                status: ProcessStatus.PUBLISHED,
-                config: choices,
-              })
-            }
-            onCancel={() => onOpenChange(false)}
-          />
+        {live === null || isFormLeaving ? (
+          <div
+            className={cn(
+              'flex min-h-0 flex-1 flex-col',
+              isFormLeaving && 'launch-form-out',
+            )}
+          >
+            <LaunchForm
+              initialChoices={{
+                isPrivate,
+                expectedParticipants,
+                expectedProposals,
+              }}
+              isPending={saveInstance.isPending || isFormLeaving}
+              onLaunch={(choices) =>
+                saveInstance.mutate({
+                  instanceId,
+                  status: ProcessStatus.PUBLISHED,
+                  config: choices,
+                })
+              }
+              onCancel={() => onOpenChange(false)}
+            />
+          </div>
         ) : (
           <ProcessAdminLaunchSuccess
             slug={live.slug}
             isPrivate={live.isPrivate}
+            expectedParticipants={live.expectedParticipants}
+            expectedProposals={live.expectedProposals}
+            noun={noun}
             isLeaving={isLeaving}
             onGoLive={() => goLive(live.slug)}
           />

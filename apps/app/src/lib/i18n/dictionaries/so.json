@@ -2214,6 +2214,7 @@
       "launchSuccessTitle": "Habraacaagu hadda wuu shaqeynayaa",
       "launchSuccessPublicDescription": "Waa u furan yahay dadweynaha. Qof kasta wuu ka heli karaa habraacyada Common.",
       "launchSuccessUnlistedDescription": "Lama liis gareyn. Kaliya dadka aad la wadaagto xiriiriyaha ayaa heli kara.",
+      "launchSuccessBaseline": "Hadafka waa la keydiyay: {shown, select, participants {ka-qaybgalayaasha: {participants, number}} proposals {{noun, select, idea {fikradaha} letter {warqadaha ujeeddada} application {codsiyada} submission {gudbinta} other {soo jeedinta}}: {proposals, number}} other {ka-qaybgalayaasha: {participants, number}, {noun, select, idea {fikradaha} letter {warqadaha ujeeddada} application {codsiyada} submission {gudbinta} other {soo jeedinta}}: {proposals, number}}}",
       "launchSuccessGoAction": "U gudub habraacaaga shaqeynaya",
       "targetSection": "Hadafyada",
       "expectedParticipants": "Tirada ka-qaybgalayaasha la filayo",

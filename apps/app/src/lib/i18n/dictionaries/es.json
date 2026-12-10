@@ -2214,6 +2214,7 @@
       "launchSuccessTitle": "Tu proceso ya está activo",
       "launchSuccessPublicDescription": "Es público. Cualquier persona puede encontrarlo entre los procesos de Common.",
       "launchSuccessUnlistedDescription": "No está listado. Solo pueden encontrarlo las personas con las que compartas el enlace.",
+      "launchSuccessBaseline": "Objetivo guardado: {shown, select, participants {participantes: {participants, number}} proposals {{noun, select, idea {ideas} letter {cartas de intención} application {solicitudes} submission {envíos} other {propuestas}}: {proposals, number}} other {participantes: {participants, number}, {noun, select, idea {ideas} letter {cartas de intención} application {solicitudes} submission {envíos} other {propuestas}}: {proposals, number}}}",
       "launchSuccessGoAction": "Ir a tu proceso activo",
       "targetSection": "Objetivos",
       "expectedParticipants": "Número previsto de participantes",

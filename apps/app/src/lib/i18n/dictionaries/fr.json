@@ -2214,6 +2214,7 @@
       "launchSuccessTitle": "Votre processus est en ligne",
       "launchSuccessPublicDescription": "Il est public. Tout le monde peut le trouver parmi les processus de Common.",
       "launchSuccessUnlistedDescription": "Il n'est pas répertorié. Seules les personnes avec qui vous partagez le lien peuvent le trouver.",
+      "launchSuccessBaseline": "Objectif enregistré : {shown, select, participants {participants: {participants, number}} proposals {{noun, select, idea {idées} letter {lettres d’intention} application {candidatures} submission {soumissions} other {propositions}}: {proposals, number}} other {participants: {participants, number}, {noun, select, idea {idées} letter {lettres d’intention} application {candidatures} submission {soumissions} other {propositions}}: {proposals, number}}}",
       "launchSuccessGoAction": "Accéder à votre processus en ligne",
       "targetSection": "Objectifs",
       "expectedParticipants": "Nombre de participants prévu",
