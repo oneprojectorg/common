@@ -643,9 +643,8 @@ export interface GrantInstanceRoleOptions {
   decisionsPermission: number;
   /**
    * Bitfield granted on the `profile` zone (defaults to READ). Keep the ADMIN
-   * bit out unless the role really is a profile admin: `getInstance` lets a
-   * profile admin bypass decision-zone resolution and returns every capability,
-   * which makes a deliberately narrowed decisions bitfield unobservable.
+   * bit out unless the role really is a profile admin: `getInstance` gives a
+   * profile admin every admin capability whatever the decisions bitfield says.
    */
   profilePermission?: number;
 }
@@ -751,15 +750,42 @@ export async function grantInstanceReviewerRole(opts: {
   });
 }
 
+/** Grants the user a "Submitter" role with READ + SUBMIT_PROPOSALS on the decisions zone. */
+export async function grantInstanceSubmitterRole(opts: {
+  instanceProfileId: string;
+  authUserId: string;
+  email: string;
+  roleName?: string;
+}): Promise<void> {
+  await grantInstanceRole({
+    ...opts,
+    roleName: opts.roleName ?? 'Submitter',
+    decisionsPermission:
+      TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.SUBMIT_PROPOSALS,
+  });
+}
+
+/** Grants the user a "Voter" role with READ + VOTE on the decisions zone. */
+export async function grantInstanceVoterRole(opts: {
+  instanceProfileId: string;
+  authUserId: string;
+  email: string;
+  roleName?: string;
+}): Promise<void> {
+  await grantInstanceRole({
+    ...opts,
+    roleName: opts.roleName ?? 'Voter',
+    decisionsPermission: TEST_PERMISSION_BITS.READ | TEST_PERMISSION_BITS.VOTE,
+  });
+}
+
 /**
  * Grants the user a process-admin role that deliberately lacks the REVIEW
  * capability — the "admin who is not a reviewer" the single-list
  * "Proposals in review" surface is for.
  *
- * Both halves matter. The decisions bitfield is everything *except* REVIEW, and
- * the profile bitfield is CRUD without ADMIN: with the profile ADMIN bit set,
- * `getInstance` short-circuits to all-true capabilities and the caller would
- * come back as a reviewer after all.
+ * The decisions bitfield is everything *except* REVIEW, and the profile
+ * bitfield is CRUD without ADMIN.
  */
 export async function grantInstanceAdminWithoutReviewRole(opts: {
   instanceProfileId: string;

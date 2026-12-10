@@ -8,18 +8,14 @@ import { type AccessUser, getOrgAccessUser } from '../access';
 import type { DecisionRolePermissions } from './permissions';
 import { fromDecisionBitField } from './permissions';
 
-const ALL_TRUE_ACCESS: DecisionRolePermissions = {
+const PROFILE_ADMIN_ACCESS = {
   delete: true,
   update: true,
   read: true,
   create: true,
   admin: true,
   inviteMembers: true,
-  review: true,
-  submitProposals: true,
-  vote: true,
-  developProposals: true,
-};
+} satisfies Partial<DecisionRolePermissions>;
 
 const getRolesDecisionBits = (roles: RoleOrGrant[]): number =>
   collapseRoles(roles)['decisions'] ?? 0;
@@ -38,11 +34,13 @@ export const resolveInstanceAccess = async ({
   profileRoles: RoleOrGrant[];
 }): Promise<DecisionRolePermissions> => {
   if (profileRoles.length > 0) {
-    // Profile admins bypass decision-zone role checks — they have full access
+    const access = fromDecisionBitField(getRolesDecisionBits(profileRoles));
+    // Profile admins manage the decision, but take the actions of a phase only
+    // when their role or the phase gives them.
     if (checkPermission({ profile: permission.ADMIN }, profileRoles)) {
-      return ALL_TRUE_ACCESS;
+      return { ...access, ...PROFILE_ADMIN_ACCESS };
     }
-    return fromDecisionBitField(getRolesDecisionBits(profileRoles));
+    return access;
   }
 
   // Fall back to org-level roles

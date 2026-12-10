@@ -832,7 +832,6 @@ describe.concurrent('reconcileReviewAssignments — no-op guards', () => {
     const { setup, instance } = await createReviewInstance(testData, 'all');
     const [termA] = await seedTerms(1, onTestFinished);
 
-    // The creator-admin holds REVIEW, so full coverage produces a baseline.
     const proposal = await testData.createProposal({
       userEmail: setup.userEmail,
       processInstanceId: instance.instance.id,
