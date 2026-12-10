@@ -990,13 +990,17 @@
   }
 }
 
-/* Eases between the steps' heights; the dialog sets the measured pixels on the element. */
+/* Eases the launch dialog's height only while it changes step; other changes are immediate. */
 @utility launch-morph {
   @variant sm {
-    transition: height 420ms var(--ease-launch);
+    &[data-easing] {
+      transition: height 420ms var(--ease-launch);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    transition: none;
+    &[data-easing] {
+      transition: none;
+    }
   }
 }
 

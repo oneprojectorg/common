@@ -61,6 +61,8 @@ interface ProcessAdminLaunchDialogProps {
 
 const COMMIT_HOLD_MS = 700;
 const PAGE_FLIP_DELAY_MS = 240;
+/** Longer than the 420ms step ease; ends it when no transition runs, as under reduced motion. */
+const STEP_EASE_LIMIT_MS = 600;
 const FADE_IN: Transition = { duration: 0.2, ease: 'easeOut' };
 const FADE_OUT: Transition = { duration: 0.15, ease: 'easeIn' };
 
@@ -121,6 +123,17 @@ export function ProcessAdminLaunchDialog({
   });
   const isLive = live !== null && isHoldOver;
   const isCommitting = saveInstance.isPending || (live !== null && !isHoldOver);
+  const [height, setHeight] = useState<number>();
+  // Set before the success step's height is measured, so only the step change eases.
+  const [isEasing, setIsEasing] = useState(false);
+  useLayoutEffect(() => {
+    if (!isLive) {
+      return;
+    }
+    setIsEasing(true);
+    const timer = setTimeout(() => setIsEasing(false), STEP_EASE_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [isLive]);
 
   const launch = (choices: LaunchChoices) => {
     setIsHoldOver(false);
@@ -170,14 +183,24 @@ export function ProcessAdminLaunchDialog({
     >
       <DialogContent
         data-busy={isCommitting || undefined}
+        data-easing={isEasing || undefined}
+        style={height === undefined ? undefined : { height }}
+        onTransitionEnd={(event) => {
+          if (
+            event.target === event.currentTarget &&
+            event.propertyName === 'height'
+          ) {
+            setIsEasing(false);
+          }
+        }}
         showCloseButton={!isLive}
-        className="launch-dialog sm:max-w-136"
+        className="launch-dialog launch-morph max-sm:h-auto! sm:max-w-136"
       >
         {/* Mounted with the dialog, so screen readers announce the text when it arrives. */}
         <span role="status" className="sr-only">
           {isCommitting && isHoldOver ? t('launchPending') : ''}
         </span>
-        <HeightMorph>
+        <StepBody onHeight={setHeight}>
           <AnimatePresence>
             {isCommitting && isHoldOver ? (
               <motion.div
@@ -232,40 +255,42 @@ export function ProcessAdminLaunchDialog({
               </div>
             </div>
           )}
-        </HeightMorph>
+        </StepBody>
       </DialogContent>
     </Dialog>
   );
 }
 
-/** Keeps the card at its last measured pixel height, so `launch-morph` eases to the next one. */
-function HeightMorph({ children }: { children: ReactNode }) {
-  const innerRef = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState<number>();
+/** The measured content: the popup takes its height plus the popup's own border. */
+function StepBody({
+  onHeight,
+  children,
+}: {
+  onHeight: (height: number) => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    const inner = innerRef.current;
-    if (!inner) {
+    const body = ref.current;
+    const popup = body?.parentElement;
+    if (!body || !popup) {
       return;
     }
-    const measure = () => setHeight(inner.offsetHeight);
+    const measure = () =>
+      onHeight(body.offsetHeight + popup.offsetHeight - popup.clientHeight);
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(inner);
+    observer.observe(body);
     return () => observer.disconnect();
-  }, []);
+  }, [onHeight]);
 
   return (
     <div
-      style={height === undefined ? undefined : { height }}
-      className="flex min-h-0 flex-1 flex-col launch-morph max-sm:h-auto! sm:flex-none sm:overflow-hidden"
+      ref={ref}
+      className="relative flex flex-col max-sm:min-h-0 max-sm:flex-1 sm:flex-none"
     >
-      <div
-        ref={innerRef}
-        className="relative flex min-h-0 flex-1 flex-col sm:flex-none"
-      >
-        {children}
-      </div>
+      {children}
     </div>
   );
 }
