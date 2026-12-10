@@ -16,10 +16,13 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 
 import { createPost } from '../posts/createPost';
 import { fanOutNotifications } from './fanOutNotifications';
+import { fanOutToRecipients } from './fanOutToRecipients';
+import { listNotifications } from './listNotifications';
 import {
   listUndeliveredNotifications,
   recordNotificationDeliveries,
 } from './notificationDeliveries';
+import { recordActivity } from './recordActivity';
 import { recordProposalCommentActivity } from './recordProposalCommentActivity';
 
 const seedProposalComment = async (
@@ -177,6 +180,99 @@ describe('fanOutNotifications in chunks', () => {
     });
 
     expect(result.inserted).toBe(5);
+  });
+});
+
+describe('fanOutToRecipients', () => {
+  it('writes each recipient with its own category and action flag', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const { outboxRow, payload } = await seedProposalComment(task, onFinished);
+    const recorded = await recordProposalCommentActivity({
+      idempotencyKey: outboxRow.id,
+      ...payload,
+    });
+    const activityId = recorded!.activity.id;
+    const userData = new TestProfileUserDataManager(task.id, onFinished);
+    const actor = await userData.createStandaloneUser();
+    const watcher = await userData.createStandaloneUser();
+
+    const result = await fanOutToRecipients({
+      activityId,
+      recipients: [
+        {
+          authUserId: actor.authUserId,
+          category: 'proposalsAndComments',
+          actionRequired: true,
+        },
+        {
+          authUserId: watcher.authUserId,
+          category: 'thingsYouFollow',
+          actionRequired: false,
+        },
+      ],
+    });
+
+    expect(result.inserted).toBe(2);
+    const rows = await db
+      .select({
+        authUserId: notifications.authUserId,
+        category: notifications.category,
+        actionRequired: notifications.actionRequired,
+      })
+      .from(notifications)
+      .where(eq(notifications.activityId, activityId));
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        {
+          authUserId: actor.authUserId,
+          category: 'proposalsAndComments',
+          actionRequired: true,
+        },
+        {
+          authUserId: watcher.authUserId,
+          category: 'thingsYouFollow',
+          actionRequired: false,
+        },
+      ]),
+    );
+  });
+});
+
+describe('listNotifications visibility', () => {
+  it('shows a notification whose object type has no visibility rule', async ({
+    task,
+    onTestFinished: onFinished,
+  }) => {
+    const userData = new TestProfileUserDataManager(task.id, onFinished);
+    const recipient = await userData.createStandaloneUser();
+    const activity = await recordActivity({
+      idempotencyKey: randomUUID(),
+      verb: 'test/unregistered',
+      draft: {
+        actorId: null,
+        objectType: 'unregistered',
+        objectId: randomUUID(),
+        targetType: null,
+        targetId: null,
+        snapshot: {},
+      },
+    });
+    onFinished(async () => {
+      await db.delete(activities).where(eq(activities.id, activity!.id));
+    });
+    await fanOutNotifications({
+      activityId: activity!.id,
+      authUserIds: [recipient.authUserId],
+      category: 'processUpdates',
+    });
+
+    const { items } = await listNotifications({
+      authUserId: recipient.authUserId,
+    });
+
+    expect(items.map((item) => item.activityId)).toEqual([activity!.id]);
   });
 });
 
