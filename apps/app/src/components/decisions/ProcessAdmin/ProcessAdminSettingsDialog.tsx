@@ -31,6 +31,7 @@ import { PROCESS_NAME_INPUT_MAX_LENGTH } from '../processName';
 import { ProcessAdminStewardSelect } from './ProcessAdminSteward';
 import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
 import { ProcessAdminsPanel } from './ProcessAdminsPanel';
+import { getProcessUrl } from './getProcessUrl';
 import { useSaveInstance } from './useSaveInstance';
 
 const SECTIONS = ['details', 'admins', 'visibility'] as const;
@@ -179,10 +180,7 @@ function DetailsSection({
     );
   };
 
-  const processUrl =
-    typeof window === 'undefined'
-      ? `/decisions/${slug}`
-      : `${window.location.origin}/decisions/${slug}`;
+  const processUrl = getProcessUrl(slug);
 
   const copyLink = async () => {
     try {
