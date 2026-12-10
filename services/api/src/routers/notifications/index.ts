@@ -1,6 +1,6 @@
 import {
-  getProcessAnnouncementSeen,
   getUnreadNotificationCount,
+  hasSeenProcessAnnouncement,
   listNotifications,
   markAllNotificationsRead,
   markNotificationsRead,
@@ -61,7 +61,7 @@ export const notificationsRouter = router({
   processAnnouncementSeen: networkAuthenticatedProcedure()
     .output(z.object({ seen: z.boolean() }))
     .query(async ({ ctx }) => ({
-      seen: await getProcessAnnouncementSeen({ authUserId: ctx.user.id }),
+      seen: await hasSeenProcessAnnouncement({ authUserId: ctx.user.id }),
     })),
 
   markProcessAnnouncementSeen: networkAuthenticatedProcedure()

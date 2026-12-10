@@ -1,13 +1,13 @@
 import { db } from '@op/db/client';
 import { activities, notifications } from '@op/db/schema';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
-import { CommonError } from '../../utils/error';
+import { NotFoundError } from '../../utils/error';
 
 /**
  * The announcement that members can set up their own process, as one activity
  * that every account shares. It has no domain write behind it, so it skips the
- * outbox: the first account to see it creates the row, under a fixed key.
+ * outbox: the first account to dismiss it creates the row, under a fixed key.
  *
  * Purpose-built for that one announcement. A second one is the time to make
  * it a verb definition with its own fan-out.
@@ -20,18 +20,24 @@ const PROCESS_ANNOUNCEMENT_IDEMPOTENCY_KEY =
 const NOW = sql`(now() AT TIME ZONE 'utc'::text)`;
 
 /** Whether the account has met the announcement, on any device. */
-export const getProcessAnnouncementSeen = async ({
+export const hasSeenProcessAnnouncement = async ({
   authUserId,
 }: {
   authUserId: string;
 }): Promise<boolean> => {
-  const seen = await db.query.notifications.findFirst({
-    where: {
-      authUserId,
-      activity: { idempotencyKey: PROCESS_ANNOUNCEMENT_IDEMPOTENCY_KEY },
-    },
-    columns: { id: true },
-  });
+  // A join, not `db.query`: it starts from the one activity and reaches the
+  // account's row through both unique indexes, whatever the size of its feed.
+  const [seen] = await db
+    .select({ id: notifications.id })
+    .from(activities)
+    .innerJoin(notifications, eq(notifications.activityId, activities.id))
+    .where(
+      and(
+        eq(activities.idempotencyKey, PROCESS_ANNOUNCEMENT_IDEMPOTENCY_KEY),
+        eq(notifications.authUserId, authUserId),
+      ),
+    )
+    .limit(1);
 
   return seen !== undefined;
 };
@@ -46,7 +52,7 @@ export const markProcessAnnouncementSeen = async ({
 }: {
   authUserId: string;
 }): Promise<void> => {
-  await db
+  const [inserted] = await db
     .insert(activities)
     .values({
       idempotencyKey: PROCESS_ANNOUNCEMENT_IDEMPOTENCY_KEY,
@@ -54,15 +60,19 @@ export const markProcessAnnouncementSeen = async ({
       objectType: 'announcement',
       snapshot: { announcement: 'processCreation' },
     })
-    .onConflictDoNothing({ target: activities.idempotencyKey });
+    .onConflictDoNothing({ target: activities.idempotencyKey })
+    .returning({ id: activities.id });
 
-  const activity = await db.query.activities.findFirst({
-    where: { idempotencyKey: PROCESS_ANNOUNCEMENT_IDEMPOTENCY_KEY },
-    columns: { id: true },
-  });
+  // No row comes back when another account created it first.
+  const activity =
+    inserted ??
+    (await db.query.activities.findFirst({
+      where: { idempotencyKey: PROCESS_ANNOUNCEMENT_IDEMPOTENCY_KEY },
+      columns: { id: true },
+    }));
 
   if (!activity) {
-    throw new CommonError('Process announcement activity not found');
+    throw new NotFoundError('Process announcement activity');
   }
 
   await db
