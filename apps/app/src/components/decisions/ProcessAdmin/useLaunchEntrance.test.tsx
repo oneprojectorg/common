@@ -43,6 +43,14 @@ describe('useLaunchEntrance', () => {
     expect(revisit.current).toBe(false);
   });
 
+  it('does not play on a later visit when the launched page never showed', () => {
+    markLaunched('community-fund');
+    act(() => vi.advanceTimersByTime(10_000));
+    const { result } = renderHook(() => useLaunchEntrance('community-fund'));
+
+    expect(result.current).toBe(false);
+  });
+
   it('does not play on another process page', () => {
     markLaunched('community-fund');
     const { result } = renderHook(() => useLaunchEntrance('another-fund'));
