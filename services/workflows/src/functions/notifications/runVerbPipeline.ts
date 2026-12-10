@@ -21,14 +21,16 @@ export const runVerbPipeline = async <TPayload, TContext>({
   definition,
   payload,
   idempotencyKey,
+  stepPrefix = '',
 }: {
   step: GetStepTools<typeof inngest>;
   definition: NotificationVerb<TPayload, TContext>;
   payload: TPayload;
   idempotencyKey: string;
+  stepPrefix?: string;
 }): Promise<VerbPipelineResult> => {
   const recorded = await step.run(
-    'record-activity',
+    `${stepPrefix}record-activity`,
     async (): Promise<{ activity: Activity; context: unknown } | null> =>
       recordVerbActivity({ definition, payload, idempotencyKey }),
   );
@@ -47,8 +49,9 @@ export const runVerbPipeline = async <TPayload, TContext>({
 
   const { isSuppressed } = definition;
   if (isSuppressed) {
-    const suppressed = await step.run('check-moderation', async () =>
-      isSuppressed(payload),
+    const suppressed = await step.run(
+      `${stepPrefix}check-moderation`,
+      async () => isSuppressed(payload),
     );
     if (suppressed) {
       return { notified: false, message: definition.messages.suppressed };
@@ -58,8 +61,9 @@ export const runVerbPipeline = async <TPayload, TContext>({
   // Not 'get-recipients': runs from before the pipeline memoized that id with
   // a result that has no category, so a new id makes a resumed run resolve
   // the recipients again.
-  const recipients = await step.run('resolve-recipients', async () =>
-    definition.resolveRecipients(context, payload),
+  const recipients = await step.run(
+    `${stepPrefix}resolve-recipients`,
+    async () => definition.resolveRecipients(context, payload),
   );
 
   if (recipients.length === 0) {
@@ -68,7 +72,7 @@ export const runVerbPipeline = async <TPayload, TContext>({
 
   const { getClosedReason } = definition;
   const fanOut = await step.run(
-    'fan-out',
+    `${stepPrefix}fan-out`,
     async (): Promise<{ inserted: number; closedReason: string | null }> => {
       if (!getClosedReason) {
         const { inserted } = await fanOutToRecipients({
