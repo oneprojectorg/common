@@ -1,7 +1,5 @@
 import { Channels, mergeProposals } from '@op/common';
 import { mergeProposalsInputSchema } from '@op/common/client';
-import { Events, inngest } from '@op/events';
-import { waitUntil } from '@vercel/functions';
 
 import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
 
@@ -19,7 +17,6 @@ export const mergeProposalsRouter = router({
         processInstanceId,
         sourceProposalId,
         targetProposalId,
-        relationshipId,
         removedReviewAssignmentCount,
       } = await mergeProposals({
         sourceProposalId: input.sourceProposalId,
@@ -37,14 +34,5 @@ export const mergeProposalsRouter = router({
           ? [Channels.reviewAssignments(processInstanceId)]
           : []),
       ]);
-
-      // The workflow resolves recipients itself, so an unmerge landing first
-      // cancels the notification.
-      waitUntil(
-        inngest.send({
-          name: Events.proposalMerged.name,
-          data: { relationshipId, actorAuthUserId: ctx.user.id },
-        }),
-      );
     }),
 });

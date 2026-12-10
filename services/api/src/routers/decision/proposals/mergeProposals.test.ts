@@ -14,10 +14,12 @@ import {
   ProposalReviewAssignmentStatus,
   ProposalStatus,
   Visibility,
+  eventOutbox,
   proposalRelationships,
   proposals,
 } from '@op/db/schema';
-import { and, eq, isNull } from 'drizzle-orm';
+import { Events } from '@op/events';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -141,6 +143,51 @@ describe.concurrent('mergeProposals', () => {
       // The exclusion predicate correlates on this, so it must be set.
       processInstanceId: instanceId,
     });
+  });
+
+  it('writes one proposal/merged outbox row with the edge', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, source, target, caller } =
+      await createMergeableProposals(testData);
+
+    await caller.decision.mergeProposals({
+      sourceProposalId: source.id,
+      targetProposalId: target.id,
+    });
+    await expect(
+      caller.decision.mergeProposals({
+        sourceProposalId: source.id,
+        targetProposalId: target.id,
+      }),
+    ).rejects.toThrow();
+
+    const [edge] = await db
+      .select({ id: proposalRelationships.id })
+      .from(proposalRelationships)
+      .where(eq(proposalRelationships.sourceProposalId, source.id));
+    const actor = await db.query.users.findFirst({
+      where: { authUserId: setup.user.id },
+      columns: { profileId: true },
+    });
+    const rows = await db
+      .select({ payload: eventOutbox.payload })
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.proposalMerged.name),
+          sql`${eventOutbox.payload}->>'relationshipId' = ${edge!.id}`,
+        ),
+      );
+    expect(rows.map(({ payload }) => payload)).toEqual([
+      {
+        relationshipId: edge!.id,
+        actorAuthUserId: setup.user.id,
+        sourceProfileId: actor!.profileId,
+      },
+    ]);
   });
 
   it('stores the note the admin wrote for the author', async ({

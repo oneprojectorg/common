@@ -4,11 +4,13 @@ import {
   ProposalStatus,
   proposalRelationships,
 } from '@op/db/schema';
+import { Events } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
-import { ConflictError, ValidationError } from '../../utils';
-import { assertProfileAccess } from '../assert';
+import { ConflictError, UnauthorizedError, ValidationError } from '../../utils';
+import { assertProfileAccess, assertUserByAuthId } from '../assert';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { deletePendingReviewAssignments } from './deletePendingReviewAssignments';
 import { getProposalAccessContext } from './getProposalAccessContext';
 import { findLiveMergedEdge } from './proposalSupersession';
@@ -56,13 +58,19 @@ export async function mergeProposals({
     permissions: { decisions: permission.ADMIN },
   });
 
-  const [target, targetAlreadyMerged] = await Promise.all([
+  const [target, targetAlreadyMerged, actor] = await Promise.all([
     getProposalAccessContext(targetProposalId),
     findLiveMergedEdge({
       processInstanceId: source.processInstanceId,
       sourceProposalId: targetProposalId,
     }),
+    assertUserByAuthId(user.id),
   ]);
+
+  const actorProfileId = actor.profileId;
+  if (!actorProfileId) {
+    throw new UnauthorizedError('User must have an active profile');
+  }
 
   // The composite foreign keys make a cross-decision edge unrepresentable; this
   // check is here to fail with a useful message rather than a driver error.
@@ -110,6 +118,16 @@ export async function mergeProposals({
             proposalIds: [sourceProposalId],
           })
         : [];
+
+      await writeOutboxEvent({
+        eventName: Events.proposalMerged.name,
+        payload: {
+          relationshipId: inserted.id,
+          actorAuthUserId: user.id,
+          sourceProfileId: actorProfileId,
+        },
+        db: tx,
+      });
 
       return {
         relationshipId: inserted.id,
