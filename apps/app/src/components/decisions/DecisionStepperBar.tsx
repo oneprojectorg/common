@@ -1,7 +1,8 @@
 import { type ProcessPhase } from '@op/api/encoders';
-import type { PhasePlaceholderState } from '@op/common/client';
 
 import { DecisionProcessStepper } from '@/components/decisions/DecisionProcessStepper';
+
+import type { DevelopPlaceholderState } from './developPlaceholder';
 
 interface DecisionStepperBarProps {
   phases: ProcessPhase[];
@@ -9,7 +10,7 @@ interface DecisionStepperBarProps {
   instanceId: string;
   isAdmin?: boolean;
   /** Names the skipped placeholder in the advance confirmation. Omit when the process has none. */
-  developPlaceholder?: PhasePlaceholderState | null;
+  developPlaceholder?: DevelopPlaceholderState | null;
 }
 
 /**

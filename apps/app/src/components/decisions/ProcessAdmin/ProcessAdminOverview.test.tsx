@@ -444,6 +444,7 @@ const profile = ({
   access = { admin: true, read: true },
   subhead,
   developPlaceholder,
+  templateId,
 }: {
   access?: Partial<DecisionAccess>;
   name?: string;
@@ -451,6 +452,7 @@ const profile = ({
   profileId?: string | null;
   subhead?: string;
   developPlaceholder?: { beforePhaseId: string };
+  templateId?: string;
   status?: string;
   description?: string | null;
   phases?: object[];
@@ -476,6 +478,7 @@ const profile = ({
     instanceData: {
       phases,
       developPlaceholder,
+      templateId,
       config: { isPrivate, ...targets },
       proposalTemplate,
       overview:
@@ -3096,13 +3099,30 @@ describe('ProcessAdminOverview for a participant', () => {
       phases: [collectPhase, resultsPhase],
       currentStateId: 'submit',
       developPlaceholder: { beforePhaseId: 'results' },
+      templateId: 'composed:pb',
     });
     renderOverview(true);
 
-    expect(screen.getByText('Development')).toBeTruthy();
+    expect(screen.getByText('Proposal development')).toBeTruthy();
     expect(screen.getByText('Dates to come')).toBeTruthy();
     expect(screen.queryByText('Coming soon')).toBeNull();
     expect(screen.queryByRole('button', { name: /Learn more/ })).toBeNull();
+  });
+
+  it.each([
+    ['composed:grant', 'Application development'],
+    ['composed:other', 'Submission development'],
+  ])('names the develop placeholder of a %s process %s', (templateId, name) => {
+    seed({
+      access: { admin: false, read: true },
+      phases: [collectPhase, resultsPhase],
+      currentStateId: 'submit',
+      developPlaceholder: { beforePhaseId: 'results' },
+      templateId,
+    });
+    renderOverview(true);
+
+    expect(screen.getByText(name)).toBeTruthy();
   });
 
   it('hides a skipped develop placeholder', () => {

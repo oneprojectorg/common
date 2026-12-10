@@ -1808,7 +1808,7 @@
     "closesOnDate": "Cierra el {date}",
     "startPhaseAction": "Iniciar {phaseName}",
     "phaseNowOpen": "¡Abierto ahora!",
-    "developPlaceholderName": "Desarrollo",
+    "developPlaceholderName": "{noun, select, application {Desarrollo de solicitudes} submission {Desarrollo de envíos} other {Desarrollo de propuestas}}",
     "developPlaceholderDescription": "Las ideas preseleccionadas se convierten en propuestas",
     "developPlaceholderDatesToCome": "Fechas por confirmar",
     "developPlaceholderSkippedHint": "Oculta para los participantes",

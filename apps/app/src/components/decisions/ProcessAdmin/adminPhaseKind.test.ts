@@ -109,33 +109,8 @@ describe('getPhaseKindRules', () => {
 });
 
 describe('getAddablePhaseKinds', () => {
-  it('never offers a Submissions phase', () => {
-    expect(getAddablePhaseKinds([])).toEqual([
-      'Review',
-      'Develop',
-      'Vote',
-      'Results',
-    ]);
-    expect(getAddablePhaseKinds(phasesOf('Collect', 'Vote'))).toEqual([
-      'Review',
-      'Develop',
-      'Vote',
-      'Results',
-    ]);
-  });
-
-  it('drops results once the process reports', () => {
-    expect(getAddablePhaseKinds(phasesOf('Vote', 'Results'))).toEqual([
-      'Review',
-      'Develop',
-      'Vote',
-    ]);
-  });
-
-  it('still offers results when only a phase before the last has no capabilities', () => {
-    expect(getAddablePhaseKinds(phasesOf('Results', 'Vote'))).toContain(
-      'Results',
-    );
+  it('offers only the kinds that go between Submissions and Results', () => {
+    expect(getAddablePhaseKinds()).toEqual(['Review', 'Develop', 'Vote']);
   });
 
   it('counts a reviewing phase that also takes proposals as collecting', () => {

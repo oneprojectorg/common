@@ -1,7 +1,7 @@
 'use client';
 
 import type { DecisionPhase, InstanceData } from '@op/api/encoders';
-import { type PhasePlaceholderState, isPhaseReady } from '@op/common/client';
+import { type ProcessNoun, isPhaseReady } from '@op/common/client';
 import {
   PhaseCard,
   type PhaseCardState,
@@ -18,7 +18,10 @@ import {
   DevelopPlaceholderBadge,
   DevelopPlaceholderPhaseCard,
 } from '../DevelopPlaceholderPhaseCard';
-import { getPhaseTimelineItems } from '../developPlaceholder';
+import {
+  type DevelopPlaceholderState,
+  getPhaseTimelineItems,
+} from '../developPlaceholder';
 import { useAdvancePhase } from '../useAdvancePhase';
 import { DEVELOP_PLACEHOLDER_ID } from './adminPhaseKind';
 import { isEveryPhaseStored } from './phaseReorderPlan';
@@ -52,7 +55,7 @@ export function ProcessAdminPhaseTimeline({
   processInstanceId: string;
   templates: Pick<InstanceData, 'rubricTemplate'>;
   /** Omit when the process has no develop placeholder. */
-  developPlaceholder?: PhasePlaceholderState | null;
+  developPlaceholder?: DevelopPlaceholderState | null;
   /** Shown at the end of the placeholder's editing card. Omit for none. */
   developPlaceholderAction?: ReactNode;
   currentStateId: string | null | undefined;
@@ -194,7 +197,7 @@ export function ProcessAdminPhaseTimeline({
     developPlaceholderCard = (
       <PhaseCard
         state="upcoming"
-        name={t('developPlaceholderName')}
+        name={t('developPlaceholderName', { noun: shownPlaceholder.noun })}
         caption={t('developPlaceholderDatesToCome')}
       />
     );
@@ -202,12 +205,16 @@ export function ProcessAdminPhaseTimeline({
     developPlaceholderCard = (
       <DevelopPlaceholderEditingCard
         isSkipped={developPlaceholder.isSkipped}
+        noun={developPlaceholder.noun}
         action={developPlaceholderAction}
       />
     );
   } else if (developPlaceholder) {
     developPlaceholderCard = (
-      <DevelopPlaceholderPhaseCard isSkipped={developPlaceholder.isSkipped} />
+      <DevelopPlaceholderPhaseCard
+        isSkipped={developPlaceholder.isSkipped}
+        noun={developPlaceholder.noun}
+      />
     );
   }
   developPlaceholderCard = highlight(
@@ -253,7 +260,9 @@ export function ProcessAdminPhaseTimeline({
           developPlaceholder
             ? {
                 beforePhaseId: developPlaceholder.beforePhaseId,
-                name: t('developPlaceholderName'),
+                name: t('developPlaceholderName', {
+                  noun: developPlaceholder.noun,
+                }),
                 card: developPlaceholderCard,
               }
             : undefined
@@ -301,16 +310,18 @@ function NewPhaseHighlight({
 
 function DevelopPlaceholderEditingCard({
   isSkipped,
+  noun,
   action,
 }: {
   isSkipped: boolean;
+  noun: ProcessNoun;
   action: ReactNode;
 }) {
   const t = useTranslations('decisions');
 
   return (
     <ReadOnlyPhaseCard
-      name={t('developPlaceholderName')}
+      name={t('developPlaceholderName', { noun })}
       badge={<DevelopPlaceholderBadge isSkipped={isSkipped} />}
       caption={
         isSkipped

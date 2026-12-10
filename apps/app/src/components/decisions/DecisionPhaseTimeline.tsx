@@ -1,7 +1,6 @@
 'use client';
 
 import { type ProcessPhase } from '@op/api/encoders';
-import type { PhasePlaceholderState } from '@op/common/client';
 import { PhaseCard, type PhaseCardState } from '@op/sense/PhaseCard';
 import { cn } from '@op/sense/lib/utils';
 import { useLocale } from 'next-intl';
@@ -11,6 +10,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { useDecisionTranslation } from './DecisionTranslationContext';
 import { DevelopPlaceholderPhaseCard } from './DevelopPlaceholderPhaseCard';
+import type { DevelopPlaceholderState } from './developPlaceholder';
 import { getPhaseTimelineItems } from './developPlaceholder';
 import { useAdvancePhase } from './useAdvancePhase';
 
@@ -49,7 +49,7 @@ export function DecisionPhaseTimeline({
   instanceId: string;
   isAdmin?: boolean;
   decisionSlug: string;
-  developPlaceholder: PhasePlaceholderState | null;
+  developPlaceholder: DevelopPlaceholderState | null;
   className?: string;
 }) {
   const locale = useLocale();
@@ -99,11 +99,14 @@ export function DecisionPhaseTimeline({
             return (
               <li key="develop-placeholder">
                 {isAdmin ? (
-                  <DevelopPlaceholderPhaseCard isSkipped={item.isSkipped} />
+                  <DevelopPlaceholderPhaseCard
+                    isSkipped={item.isSkipped}
+                    noun={item.noun}
+                  />
                 ) : (
                   <PhaseCard
                     state="upcoming"
-                    name={t('developPlaceholderName')}
+                    name={t('developPlaceholderName', { noun: item.noun })}
                     caption={t('developPlaceholderDatesToCome')}
                   />
                 )}

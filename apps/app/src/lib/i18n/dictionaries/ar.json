@@ -1808,7 +1808,7 @@
     "closesOnDate": "ينتهي في {date}",
     "startPhaseAction": "بدء {phaseName}",
     "phaseNowOpen": "مفتوح الآن!",
-    "developPlaceholderName": "تطوير",
+    "developPlaceholderName": "{noun, select, application {تطوير الطلبات} submission {تطوير التقديمات} other {تطوير المقترحات}}",
     "developPlaceholderDescription": "تتحول الأفكار المختارة إلى مقترحات",
     "developPlaceholderDatesToCome": "سيتم تحديد التواريخ لاحقًا",
     "developPlaceholderSkippedHint": "مخفية عن المشاركين",

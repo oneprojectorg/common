@@ -1808,7 +1808,7 @@
     "closesOnDate": "{date}-এ বন্ধ হবে",
     "startPhaseAction": "{phaseName} শুরু করুন",
     "phaseNowOpen": "এখন খোলা!",
-    "developPlaceholderName": "উন্নয়ন",
+    "developPlaceholderName": "{noun, select, application {আবেদন উন্নয়ন} submission {জমার উন্নয়ন} other {প্রস্তাব উন্নয়ন}}",
     "developPlaceholderDescription": "বাছাই করা ধারণাগুলো প্রস্তাবে পরিণত হয়",
     "developPlaceholderDatesToCome": "তারিখ পরে জানানো হবে",
     "developPlaceholderSkippedHint": "অংশগ্রহণকারীদের কাছ থেকে লুকানো",

@@ -2,6 +2,7 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { ProcessInstance } from '@op/api/encoders';
+import type { ProcessNoun } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
 import { toast } from '@op/sense/Toast';
@@ -19,7 +20,10 @@ import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { getInstanceDevelopPlaceholder } from '../developPlaceholder';
+import {
+  getDevelopNoun,
+  getInstanceDevelopPlaceholder,
+} from '../developPlaceholder';
 import { ProcessAdminAboutSection } from './ProcessAdminAboutSection';
 import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminHero } from './ProcessAdminHero';
@@ -196,6 +200,8 @@ function ProcessAdminPhaseRail({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const addPhaseRef = useRef<HTMLButtonElement>(null);
 
+  const developNoun = developPlaceholder?.noun ?? getDevelopNoun(undefined);
+
   // The rail owns the delete: the placeholder card and its dialogs unmount when the save lands.
   const deleteDevelopPlaceholder = () =>
     saveInstance.mutate(
@@ -204,7 +210,7 @@ function ProcessAdminPhaseRail({
         onSuccess: () => {
           toast.success(
             t('developPlaceholderDeletedSuccess', {
-              phaseName: t('developPlaceholderName'),
+              phaseName: t('developPlaceholderName', { noun: developNoun }),
             }),
           );
           requestAnimationFrame(() =>
@@ -266,6 +272,7 @@ function ProcessAdminPhaseRail({
               developPlaceholderAction={
                 <DevelopPlaceholderLearnMore
                   instance={instance}
+                  noun={developNoun}
                   onDelete={deleteDevelopPlaceholder}
                   isDeleting={saveInstance.isPending}
                 />
@@ -301,10 +308,12 @@ function ProcessAdminPhaseRail({
 
 function DevelopPlaceholderLearnMore({
   instance,
+  noun,
   onDelete,
   isDeleting,
 }: {
   instance: Pick<ProcessInstance, 'id'>;
+  noun: ProcessNoun;
   onDelete: () => void;
   isDeleting: boolean;
 }) {
@@ -318,7 +327,7 @@ function DevelopPlaceholderLearnMore({
         variant="outline"
         onClick={() => setIsOpen(true)}
         aria-label={t('developPlaceholderLearnMoreLabel', {
-          phaseName: t('developPlaceholderName'),
+          phaseName: t('developPlaceholderName', { noun }),
         })}
       >
         {t('developPlaceholderLearnMoreAction')}
@@ -329,6 +338,7 @@ function DevelopPlaceholderLearnMore({
         instance={instance}
         footerStart={
           <DevelopPlaceholderDeleteButton
+            noun={noun}
             onConfirm={onDelete}
             isPending={isDeleting}
           />

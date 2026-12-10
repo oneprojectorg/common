@@ -1808,7 +1808,7 @@
     "closesOnDate": "Wuxuu xidhmayaa {date}",
     "startPhaseAction": "Bilow {phaseName}",
     "phaseNowOpen": "Hadda furan!",
-    "developPlaceholderName": "Horumarin",
+    "developPlaceholderName": "{noun, select, application {Horumarinta codsiyada} submission {Horumarinta soo gudbinta} other {Horumarinta soo jeedimaha}}",
     "developPlaceholderDescription": "Fikradaha la soo xulay waxay noqdaan soo jeedimo",
     "developPlaceholderDatesToCome": "Taariikhaha ayaa la soo sheegi doonaa",
     "developPlaceholderSkippedHint": "Waa laga qariyay ka qaybgalayaasha",

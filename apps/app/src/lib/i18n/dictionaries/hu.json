@@ -1808,7 +1808,7 @@
     "closesOnDate": "Lezárul: {date}",
     "startPhaseAction": "{phaseName} indítása",
     "phaseNowOpen": "Már nyitva!",
-    "developPlaceholderName": "Fejlesztés",
+    "developPlaceholderName": "{noun, select, application {Pályázatok kidolgozása} submission {Beküldések kidolgozása} other {Javaslatkidolgozás}}",
     "developPlaceholderDescription": "A kiválasztott ötletekből javaslatok lesznek",
     "developPlaceholderDatesToCome": "Az időpontok később derülnek ki",
     "developPlaceholderSkippedHint": "A résztvevők nem látják",

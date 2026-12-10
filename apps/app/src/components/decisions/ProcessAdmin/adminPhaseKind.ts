@@ -50,14 +50,10 @@ export function getAdminPhaseKind(phase: DecisionPhase): AdminPhaseKind {
   return 'Results';
 }
 
-/** Every process starts with a Submissions phase, so the menu never offers one. */
-export function getAddablePhaseKinds(
-  phases: DecisionPhase[],
-): AdminPhaseKind[] {
-  const reports = endsWithResults(phases);
-
+/** Every process starts with a Submissions and a Results phase, so the menu offers only what goes between them. */
+export function getAddablePhaseKinds(): AdminPhaseKind[] {
   return ADD_PHASE_KINDS.filter(
-    (kind) => kind !== 'Collect' && !(kind === 'Results' && reports),
+    (kind) => kind !== 'Collect' && kind !== 'Results',
   );
 }
 
