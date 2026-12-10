@@ -7,6 +7,7 @@ import {
   type PhaseCardState,
   ReadOnlyPhaseCard,
 } from '@op/sense/PhaseCard';
+import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
 import { cn } from '@op/sense/lib/utils';
 import { useLocale } from 'next-intl';
 import dynamic from 'next/dynamic';
@@ -311,10 +312,7 @@ function NewPhaseHighlight({
 }) {
   useEffect(() => {
     // Reduced motion plays no animation, so no animationend arrives.
-    if (
-      isActive &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+    if (isActive && prefersReducedMotion()) {
       onEnd?.();
     }
   }, [isActive, onEnd]);

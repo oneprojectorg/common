@@ -10,6 +10,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
   Suspense,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -194,6 +195,7 @@ function ProcessAdminPhaseRail({
   const isDraft = status === 'draft';
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
   const [addedId, setAddedId] = useState<string | null>(null);
+  const clearAddedId = useCallback(() => setAddedId(null), []);
   const isEditing = canManage && (isDraft || isEditingLaunched);
   const createPhase = useCreatePhase(slug);
   const saveInstance = useSaveInstance(slug);
@@ -284,7 +286,7 @@ function ProcessAdminPhaseRail({
               canManage={canManage}
               reorder={canManage ? { instanceId, isDraft } : undefined}
               highlightedId={addedId}
-              onHighlightEnd={() => setAddedId(null)}
+              onHighlightEnd={clearAddedId}
             />
           </Suspense>
         </APIErrorBoundary>
