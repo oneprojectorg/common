@@ -15,6 +15,8 @@ export const NotificationRowContent = ({
       return <ProposalCommentRow snapshot={notification.snapshot} />;
     case 'comment/posted':
       return <PostCommentRow snapshot={notification.snapshot} />;
+    case 'post/reaction-added':
+      return <PostReactionRow snapshot={notification.snapshot} />;
     default:
       verb satisfies never;
       return null;
@@ -65,6 +67,33 @@ const PostCommentRow = ({
         })}
       </span>
       <Excerpt text={snapshot.commentExcerpt} />
+    </>
+  );
+};
+
+const PostReactionRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'post/reaction-added' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+  const message =
+    snapshot.reactionType === 'like'
+      ? 'postLikedSummary'
+      : 'postReactedSummary';
+
+  return (
+    <>
+      <span className="text-label">
+        {t.rich(message, {
+          reactorName: snapshot.reactorName,
+          name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        })}
+      </span>
+      <Excerpt text={snapshot.postExcerpt} />
     </>
   );
 };

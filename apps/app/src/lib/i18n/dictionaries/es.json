@@ -114,6 +114,8 @@
     "openLabel": "Abrir notificaciones",
     "panelTitle": "Notificaciones",
     "postCommentSummary": "<name>{commenterName}</name> comentó en tu publicación",
+    "postLikedSummary": "A <name>{reactorName}</name> le gustó tu publicación",
+    "postReactedSummary": "<name>{reactorName}</name> reaccionó a tu publicación",
     "proposalCommentSummary": "<name>{commenterName}</name> comentó en <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} sin leer"
   },

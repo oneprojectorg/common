@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   COMMENT_POSTED,
+  REACTION_ADDED,
   getNotificationView,
   getPostPath,
   getProposalPath,
@@ -107,5 +108,62 @@ describe('reply notification view', () => {
     expect(
       getNotificationView(COMMENT_POSTED)?.read(replySnapshot)?.href,
     ).toBeNull();
+  });
+});
+
+const reactionSnapshot = {
+  reactorName: 'Ada',
+  reactionType: 'like',
+  postExcerpt: 'We are planting trees on Saturday',
+  postId: 'post-1',
+  organizationSlug: null,
+  decisionSlug: null,
+  proposalProfileId: null,
+  threadPostId: 'post-1',
+};
+
+describe('reaction notification view', () => {
+  const read = (snapshot: typeof reactionSnapshot | Record<string, unknown>) =>
+    getNotificationView(REACTION_ADDED)?.read(snapshot);
+
+  it('keys the reaction view on the event name the pipeline records', () => {
+    expect(REACTION_ADDED).toBe(Events.postReactionAdded.name);
+  });
+
+  it('links a like on an organization post to the post page', () => {
+    expect(
+      read({ ...reactionSnapshot, organizationSlug: 'riverside' })?.href,
+    ).toBe('/profile/riverside/posts/post-1');
+  });
+
+  it('links a like on a comment in an organization thread to the thread root', () => {
+    expect(
+      read({
+        ...reactionSnapshot,
+        postId: 'post-2',
+        threadPostId: 'post-1',
+        organizationSlug: 'riverside',
+      })?.href,
+    ).toBe('/profile/riverside/posts/post-1');
+  });
+
+  it('links a like on a proposal comment to the proposal', () => {
+    expect(
+      read({
+        ...reactionSnapshot,
+        decisionSlug: 'neighbourhood-fund',
+        proposalProfileId: 'proposal-1',
+      })?.href,
+    ).toBe('/decisions/neighbourhood-fund/proposal/proposal-1');
+  });
+
+  it('links a like on a decision update to the decision updates panel', () => {
+    expect(
+      read({ ...reactionSnapshot, decisionSlug: 'neighbourhood-fund' })?.href,
+    ).toBe('/decisions/neighbourhood-fund?panel=updates');
+  });
+
+  it('gives no link when the post has no organization or decision', () => {
+    expect(read(reactionSnapshot)?.href).toBeNull();
   });
 });

@@ -114,6 +114,8 @@
     "openLabel": "Open notifications",
     "panelTitle": "Notifications",
     "postCommentSummary": "<name>{commenterName}</name> commented on your post",
+    "postLikedSummary": "<name>{reactorName}</name> liked your post",
+    "postReactedSummary": "<name>{reactorName}</name> reacted to your post",
     "proposalCommentSummary": "<name>{commenterName}</name> commented on <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} unread"
   },

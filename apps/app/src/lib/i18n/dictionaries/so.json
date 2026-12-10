@@ -114,6 +114,8 @@
     "openLabel": "Fur ogeysiisyada",
     "panelTitle": "Ogeysiisyo",
     "postCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay qoraalkaaga",
+    "postLikedSummary": "<name>{reactorName}</name> ayaa jeclaystay qoraalkaaga",
+    "postReactedSummary": "<name>{reactorName}</name> ayaa ka falceliyay qoraalkaaga",
     "proposalCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} aan la akhrin"
   },

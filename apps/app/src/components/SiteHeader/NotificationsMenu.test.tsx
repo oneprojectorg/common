@@ -185,6 +185,41 @@ describe('NotificationsMenu', () => {
     expect(link.textContent).toContain('Count me in');
   });
 
+  it('renders a like row and a fallback for another reaction type', async () => {
+    const reaction = (index: number, reactionType: string) => ({
+      ...readNotification(index),
+      verb: 'post/reaction-added',
+      href: `/profile/riverside/posts/post-${index}`,
+      snapshot: {
+        reactorName: 'Ada',
+        reactionType,
+        postExcerpt: 'We are planting trees',
+        postId: `post-${index}`,
+        organizationSlug: 'riverside',
+        decisionSlug: null,
+        proposalProfileId: null,
+        threadPostId: `post-${index}`,
+      },
+    });
+    listQuery.mockReturnValue([
+      { items: [reaction(1, 'like'), reaction(2, 'celebrate')] },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const liked = await screen.findByRole('link', {
+      name: /Ada liked your post/,
+    });
+    expect(liked.getAttribute('href')).toBe('/profile/riverside/posts/post-1');
+    expect(
+      screen.getByRole('link', { name: /Ada reacted to your post/ }),
+    ).toBeTruthy();
+  });
+
   it('renders the row without a link when the server sends no address', async () => {
     listQuery.mockReturnValue([
       { items: [{ ...readNotification(1), href: null }] },
