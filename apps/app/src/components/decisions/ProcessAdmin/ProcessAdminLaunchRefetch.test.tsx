@@ -271,5 +271,5 @@ describe('launching from the draft page', () => {
         expect(replace.mock.calls[0]?.[0]).toBe(`/en/decisions/${LIVE_SLUG}`),
       { timeout: 2500 },
     );
-  });
+  }, 10_000);
 });

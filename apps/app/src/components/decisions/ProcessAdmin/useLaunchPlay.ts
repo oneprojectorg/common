@@ -11,10 +11,11 @@ export const LaunchHandoffContext = createContext<{
   onGoLive: (liveSlug: string) => void;
 } | null>(null);
 
-/** The dialog's exit, before the page starts to change. */
+/** After the dialog's 200ms fade-out. */
 const PAGE_FLIP_DELAY_MS = 240;
-/** Long enough for the last piece of the change to finish. */
 const PLAY_MS = 1300;
+/** A stalled fetch of the live process moves the page without the change rather than hold it. */
+const LIVE_DATA_WAIT_MS = 2000;
 
 // Client memory only: the page at the new address takes focus where the launch left it.
 let arrivalSlug: string | null = null;
@@ -75,26 +76,30 @@ export function useLaunchPlay({
     };
     timers.current.push(
       setTimeout(() => {
-        utils.decision.getDecisionBySlug.ensureData({ slug: liveSlug }).then(
-          () => {
-            if (!isMounted.current) {
-              return;
-            }
-            setPlay({ phase: 'playing', liveSlug });
-            timers.current.push(
-              setTimeout(() => {
-                setPlay({ phase: 'settled', liveSlug });
-                callbacks.current.onFocus();
-                leave();
-              }, PLAY_MS),
-            );
-          },
-          // The page stays held until it moves; the one at the new address takes focus.
-          () => {
-            if (isMounted.current) {
+        let isSettled = false;
+        // Without the live data the page stays held until it moves; the one at the new address takes focus.
+        const settle = (hasLiveData: boolean) => {
+          if (isSettled || !isMounted.current) {
+            return;
+          }
+          isSettled = true;
+          if (!hasLiveData) {
+            leave();
+            return;
+          }
+          setPlay({ phase: 'playing', liveSlug });
+          timers.current.push(
+            setTimeout(() => {
+              setPlay({ phase: 'settled', liveSlug });
+              callbacks.current.onFocus();
               leave();
-            }
-          },
+            }, PLAY_MS),
+          );
+        };
+        timers.current.push(setTimeout(() => settle(false), LIVE_DATA_WAIT_MS));
+        utils.decision.getDecisionBySlug.ensureData({ slug: liveSlug }).then(
+          () => settle(true),
+          () => settle(false),
         );
       }, PAGE_FLIP_DELAY_MS),
     );

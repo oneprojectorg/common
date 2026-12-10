@@ -1619,8 +1619,14 @@ describe('ProcessAdminOverview', () => {
     const frame = () => document.querySelector('[data-slot="sidebar-wrapper"]');
     expect(frame()?.className).not.toContain('launch-playing');
     expect(frame()?.getAttribute('aria-busy')).toBe('true');
+    expect(frame()?.hasAttribute('inert')).toBe(true);
     await waitFor(() => expect(frame()?.className).toContain('launch-playing'));
-    expect(document.querySelector('[data-launch="header-draft"]')).toBeTruthy();
+    expect(frame()?.hasAttribute('inert')).toBe(false);
+    expect(
+      document
+        .querySelector('[data-launch="header-draft"]')
+        ?.hasAttribute('inert'),
+    ).toBe(true);
     expect(document.querySelector('[data-launch="header-live"]')).toBeTruthy();
     expect(document.querySelector('[data-launch="hero-cta"]')).toBeTruthy();
     expect(
@@ -1642,7 +1648,7 @@ describe('ProcessAdminOverview', () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(toast.success).toHaveBeenCalledTimes(1);
     expect(replace).toHaveBeenCalledTimes(1);
-  });
+  }, 10_000);
 
   it('moves to the live address, saying it is live, when the live process does not load', async () => {
     const user = userEvent.setup();
@@ -1679,6 +1685,31 @@ describe('ProcessAdminOverview', () => {
     );
     expect(document.activeElement).toBe(screen.getByRole('main'));
   });
+
+  it('moves to the live address, saying it is live, when the live process never loads', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+    utils.ensureData.mockReturnValueOnce(new Promise(() => {}));
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    await user.click(
+      screen.getByRole('button', { name: 'Go to your live process' }),
+    );
+
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1), {
+      timeout: 4000,
+    });
+    expect(replace.mock.calls[0]?.[0]).toBe(
+      '/en/decisions/decision-community-fund',
+    );
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(
+      document.querySelector('[data-slot="sidebar-wrapper"]')?.className,
+    ).not.toContain('launch-playing');
+  }, 10_000);
 
   it('goes to the live process when the dialog is dismissed', async () => {
     const user = userEvent.setup();
