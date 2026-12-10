@@ -82,12 +82,12 @@ function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
   const t = useTranslations('decisions.createWizard');
   const tDecisions = useTranslations('decisions');
   const kind = t(`${phase.kind}Phase`);
-  // Develop phases are coming soon: the badge sits beside the type, not in its place.
+  // Develop phases are coming soon: the badge sits before the type, not in its place.
   const isComingSoon = phase.kind === 'develop';
   const tag = (
     <>
-      {kind}
       {isComingSoon ? <DevelopPlaceholderBadge isSkipped={false} /> : null}
+      {kind}
     </>
   );
 
@@ -99,18 +99,18 @@ function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
     >
       <span
         aria-hidden
-        className="relative mt-2.75 grid size-8.5 shrink-0 place-items-center rounded-full border-2 border-border bg-background text-sm text-muted-foreground transition-colors group-data-open/item:border-primary group-data-open/item:bg-primary group-data-open/item:font-strong group-data-open/item:text-primary-foreground motion-reduce:transition-none"
+        className="relative mt-2.75 grid size-8.5 shrink-0 place-items-center rounded-full border-2 border-border bg-background text-sm text-muted-foreground transition-[margin,background-color,border-color,color] group-data-open/item:mt-4.25 group-data-open/item:border-primary group-data-open/item:bg-primary group-data-open/item:font-strong group-data-open/item:text-primary-foreground motion-reduce:transition-none"
       >
         {step + 1}
       </span>
 
       <div className="relative min-w-0 flex-1 overflow-hidden rounded-lg border bg-background">
         {/* An aria-label would replace the visible name. The tag shows in one of two places, so both are hidden and the heading reads it once. */}
-        <AccordionTrigger className="w-full items-baseline gap-4 rounded-none border-0 px-5 py-3.5 hover:bg-muted/40 hover:no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring **:data-[slot=accordion-trigger-icon]:hidden sm:group-data-open/item:w-3/5">
+        <AccordionTrigger className="w-full items-baseline gap-4 rounded-none border-0 px-5 py-3.5 hover:bg-muted/40 hover:no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-expanded:pt-5 aria-expanded:pb-4 **:data-[slot=accordion-trigger-icon]:hidden sm:group-data-open/item:w-3/5">
           <span className="sr-only">
             {t('stepOrdinal', { step: step + 1 })}
           </span>
-          <span className="flex min-w-0 flex-col">
+          <span className="flex min-w-0 flex-col gap-0.5">
             <span className="truncate">{t(phase.name)}</span>
             <span
               aria-hidden

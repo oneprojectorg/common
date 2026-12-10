@@ -88,7 +88,7 @@ describe('applyGrantDecision', () => {
     expect(reshaped.map((phase) => phase.kind)).toEqual([
       'submissions',
       'review',
-      'submissions',
+      'develop',
       'voting',
       'results',
     ]);
@@ -116,7 +116,7 @@ describe('applyGrantDecision', () => {
     expect(reshaped.map((phase) => phase.name)).toEqual([
       'collectLettersIntent',
       'pickShortlist',
-      'collectFullApplications',
+      'developApplications',
       'finalReview',
       'putVote',
       'shareResults',
@@ -145,6 +145,10 @@ describe('every grantmaking and budgeting process', () => {
     expect(phases.at(-1)?.kind).toBe('results');
 
     expect(new Set(phaseNames).size).toBe(phaseNames.length);
+    // A second round of submissions is a Development step.
+    expect(
+      phases.filter((phase) => phase.kind === 'submissions').length,
+    ).toBeLessThanOrEqual(1);
   });
 });
 
