@@ -50,7 +50,7 @@ export function ProcessAdminAddPhaseMenu({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tDecisions = useTranslations('decisions');
-  const addable = getAddablePhaseKinds();
+  const addable = getAddablePhaseKinds(phases);
   const isEmpty = phases.length === 0;
   // The slot a new phase takes; the placeholder goes in front of the phase there.
   const placeholderAnchor = phases[getNewPhaseIndex(phases)]?.phaseId;

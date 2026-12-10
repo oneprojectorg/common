@@ -110,7 +110,36 @@ describe('getPhaseKindRules', () => {
 
 describe('getAddablePhaseKinds', () => {
   it('offers only the kinds that go between Submissions and Results', () => {
-    expect(getAddablePhaseKinds()).toEqual(['Review', 'Develop', 'Vote']);
+    expect(getAddablePhaseKinds(phasesOf('Collect', 'Results'))).toEqual([
+      'Review',
+      'Develop',
+      'Vote',
+    ]);
+  });
+
+  it('offers every kind on a process with no phases', () => {
+    expect(getAddablePhaseKinds([])).toEqual([
+      'Collect',
+      'Review',
+      'Develop',
+      'Vote',
+      'Results',
+    ]);
+  });
+
+  it('offers Submissions again once the process has none', () => {
+    expect(getAddablePhaseKinds(phasesOf('Vote', 'Results'))).toEqual([
+      'Collect',
+      'Review',
+      'Develop',
+      'Vote',
+    ]);
+  });
+
+  it('offers Results when the last phase is something else', () => {
+    expect(getAddablePhaseKinds(phasesOf('Collect', 'Vote'))).toContain(
+      'Results',
+    );
   });
 
   it('counts a reviewing phase that also takes proposals as collecting', () => {
@@ -119,6 +148,7 @@ describe('getAddablePhaseKinds', () => {
       rules: { reviews: { submit: true }, proposals: { submit: true } },
     };
 
+    expect(getAddablePhaseKinds([mixed])).not.toContain('Collect');
     expect(isPhaseKindBlocked([mixed], 'Develop')).toBe(false);
   });
 });
