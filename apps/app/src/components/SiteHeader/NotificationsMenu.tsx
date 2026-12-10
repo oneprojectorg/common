@@ -14,21 +14,13 @@ import {
 import { Skeleton } from '@op/sense/Skeleton';
 import { Suspense, useState } from 'react';
 import { LuBell } from 'react-icons/lu';
-import { z } from 'zod';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
 import ErrorBoundary from '../ErrorBoundary';
+import { NotificationRowContent } from './notificationRows';
 
 const UNREAD_POLL_INTERVAL_MS = 2 * 60 * 1000;
-
-const proposalCommentSnapshotSchema = z.object({
-  commenterName: z.string(),
-  proposalTitle: z.string(),
-  decisionSlug: z.string().nullable(),
-  proposalProfileId: z.string(),
-  commentExcerpt: z.string(),
-});
 
 export const NotificationsMenu = () => {
   const t = useTranslations('notifications');
@@ -164,25 +156,8 @@ const NotificationRow = ({
   notification: NotificationEncoded;
   onOpen: () => void;
 }) => {
-  const t = useTranslations('notifications');
   const timestamp = notification.createdAt ?? notification.activity.createdAt;
   const relativeTime = useRelativeTime(timestamp ?? new Date());
-  const snapshot = proposalCommentSnapshotSchema.safeParse(
-    notification.activity.snapshot,
-  );
-
-  if (!snapshot.success) {
-    return null;
-  }
-
-  const {
-    commenterName,
-    proposalTitle,
-    commentExcerpt,
-    decisionSlug,
-    proposalProfileId,
-  } = snapshot.data;
-
   const content = (
     <>
       <span
@@ -194,26 +169,13 @@ const NotificationRow = ({
         }
       />
       <span className="flex min-w-0 flex-col gap-1">
-        <span className="text-label">
-          {t.rich('proposalCommentSummary', {
-            commenterName,
-            proposalTitle,
-            name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-            title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
-          })}
-        </span>
-        <span
-          dir="auto"
-          className="line-clamp-2 text-label text-muted-foreground ltr:text-left rtl:text-right"
-        >
-          {commentExcerpt}
-        </span>
+        <NotificationRowContent notification={notification} />
         <span className="text-label text-muted-foreground">{relativeTime}</span>
       </span>
     </>
   );
 
-  if (!decisionSlug) {
+  if (!notification.href) {
     return (
       <li className="flex gap-3 border-b border-border px-4 py-3 last:border-b-0">
         {content}
@@ -224,7 +186,7 @@ const NotificationRow = ({
   return (
     <li className="border-b border-border last:border-b-0">
       <Link
-        href={`/decisions/${decisionSlug}/proposal/${proposalProfileId}`}
+        href={notification.href}
         onClick={onOpen}
         className="flex gap-3 px-4 py-3 hover:bg-accent focus-visible:bg-accent"
       >

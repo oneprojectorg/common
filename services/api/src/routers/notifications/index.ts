@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import { notificationEncoder } from '../../encoders/notifications';
 import { networkAuthenticatedProcedure, router } from '../../trpcFactory';
+import { toNotificationItem } from './toNotificationItem';
 
 export const notificationsRouter = router({
   list: networkAuthenticatedProcedure()
@@ -29,7 +30,9 @@ export const notificationsRouter = router({
       });
 
       return {
-        items: items.map((item) => notificationEncoder.parse(item)),
+        items: items.flatMap(
+          (row) => toNotificationItem(row, ctx.logger) ?? [],
+        ),
         next,
       };
     }),
