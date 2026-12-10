@@ -3578,7 +3578,9 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(saveButton());
 
     expect(query.saves).toEqual([]);
-    expect(toast.error).toHaveBeenCalledWith('1 field needs attention');
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
     expect(document.activeElement).toBe(limit);
     expect(describedText(limit)).toBe('Enter a whole number of at least 1.');
     expect(screen.queryByRole('alert')).toBeNull();
