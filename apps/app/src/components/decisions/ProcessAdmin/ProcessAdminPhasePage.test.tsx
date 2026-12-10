@@ -1142,7 +1142,9 @@ describe('ProcessAdminPhasePage', () => {
       fireEvent.click(saveButton());
 
       expect(query.saves).toEqual([]);
-      expect(toast.error).toHaveBeenCalledWith('1 field needs attention');
+      expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+        id: 'phase-save-blocked',
+      });
       expect(document.activeElement).toBe(votesField());
       expect(votesField().getAttribute('aria-invalid')).toBe('true');
       expect(describedText(votesField())).toContain(
@@ -1221,6 +1223,25 @@ describe('ProcessAdminPhasePage', () => {
         /^No proposal form up to this phase/,
       );
       expect((await budgetField()).getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('keeps one element per id when the no-budget-field notice follows a blocked save', async () => {
+      query.phaseForm = form;
+      query.phases = [collect, vote];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(votingOption(/^Knapsack/));
+      fireEvent.click(saveButton());
+      fireEvent.change(await budgetField(), { target: { value: '500' } });
+
+      expect((await screen.findByRole('alert')).textContent).toMatch(
+        /^No proposal form up to this phase/,
+      );
+      const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
+      expect(ids.length).toBe(new Set(ids).size);
+      expect(describedText(await budgetField())).toMatch(
+        /No proposal form up to this phase/,
+      );
     });
 
     it('prices the budget from the decision’s own template when no phase form has the field', async () => {
@@ -1396,6 +1417,9 @@ describe('ProcessAdminPhasePage', () => {
         screen.getByRole('button', { name: 'Add a field' }),
       );
       const message = vi.mocked(toast.error).mock.calls[0]?.[0];
+      expect(vi.mocked(toast.error).mock.calls[0]?.[1]).toEqual({
+        id: 'phase-save-blocked',
+      });
       expect(render(<p>{message}</p>).container.textContent).toBe(
         'Add the Amount field back: voters in the Vote phase spend against it',
       );

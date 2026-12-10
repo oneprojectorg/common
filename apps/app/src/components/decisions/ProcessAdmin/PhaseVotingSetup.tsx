@@ -60,7 +60,6 @@ export function PhaseVotingSetup({
   savedRules: PhaseRules;
   isUnderWay: boolean;
   disabled: boolean;
-  /** Counts the saves blocked by errors; the settings' errors show from the first. */
   saveAttempt: number;
   onRulesChange: (patch: PhaseRules) => void;
 }) {
@@ -168,7 +167,7 @@ export function PhaseVotingSetup({
                       disabled={disabled}
                       readOnly={isLocked}
                       {...getErrorAria(
-                        `${id}-votes-error`,
+                        `${id}-votes-shown-error`,
                         votesErrors,
                         lockedNoteId,
                       )}
@@ -176,7 +175,7 @@ export function PhaseVotingSetup({
                       inputGroupClassName="max-w-32"
                     />
                     <AdminFieldErrors
-                      id={`${id}-votes-error`}
+                      id={`${id}-votes-shown-error`}
                       errors={votesErrors}
                     />
                   </div>
@@ -277,11 +276,11 @@ function VoterBudgetField({
         prefixText={prefixText}
         disabled={disabled}
         readOnly={readOnly}
-        {...getErrorAria(`${id}-error`, errors, describedBy)}
+        {...getErrorAria(`${id}-shown-error`, errors, describedBy)}
         inputMode="numeric"
         inputGroupClassName="max-w-48"
       />
-      <AdminFieldErrors id={`${id}-error`} errors={errors} />
+      <AdminFieldErrors id={`${id}-shown-error`} errors={errors} />
     </div>
   );
 }
