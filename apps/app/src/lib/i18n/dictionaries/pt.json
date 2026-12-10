@@ -2352,7 +2352,6 @@
       "phaseNoInvitees": "{kind, select, Review {Nenhum revisor ainda} Vote {Nenhum eleitor ainda} other {Nenhum participante ainda}}",
       "phaseNoInviteesDescription": "Somente as pessoas que você convidar podem participar desta fase.",
       "phaseNoInviteesDraftDescription": "Somente as pessoas que você adicionar podem participar desta fase.",
-      "phaseInvitePeopleAction": "Convidar pessoas",
       "phaseAddPeopleAction": "{kind, select, Review {Adicionar revisores} Vote {Adicionar eleitores} other {Adicionar participantes}}",
       "phaseInviteDescription": "Busque pessoas no Common ou digite um endereço de e-mail para convidar alguém que ainda não está.",
       "phaseInviteDescriptionDraft": "Busque pessoas no Common ou digite um endereço de e-mail para adicionar alguém que ainda não está.",

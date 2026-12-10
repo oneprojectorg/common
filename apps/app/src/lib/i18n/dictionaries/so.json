@@ -2352,7 +2352,6 @@
       "phaseNoInvitees": "{kind, select, Review {Weli dib u eegayaal ma jiraan} Vote {Weli codbixiyayaal ma jiraan} other {Weli ka qaybgalayaal ma jiraan}}",
       "phaseNoInviteesDescription": "Kaliya dadka aad casuunto ayaa wejigan ka qayb qaadan kara.",
       "phaseNoInviteesDraftDescription": "Kaliya dadka aad ku darto ayaa wejigan ka qayb qaadan kara.",
-      "phaseInvitePeopleAction": "Casuun dad",
       "phaseAddPeopleAction": "{kind, select, Review {Ku dar dib u eegayaal} Vote {Ku dar codbixiyayaal} other {Ku dar ka qaybgalayaal}}",
       "phaseInviteDescription": "Ka raadi dadka Common, ama qor cinwaan iimayl si aad u casuunto qof aan ku jirin.",
       "phaseInviteDescriptionDraft": "Ka raadi dadka Common, ama qor cinwaan iimayl si aad ugu darto qof aan ku jirin.",

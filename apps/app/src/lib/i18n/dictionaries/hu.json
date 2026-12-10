@@ -2352,7 +2352,6 @@
       "phaseNoInvitees": "{kind, select, Review {Még nincsenek értékelők} Vote {Még nincsenek szavazók} other {Még nincsenek résztvevők}}",
       "phaseNoInviteesDescription": "Ebben a szakaszban csak az általad meghívott emberek vehetnek részt.",
       "phaseNoInviteesDraftDescription": "Ebben a szakaszban csak az általad hozzáadott emberek vehetnek részt.",
-      "phaseInvitePeopleAction": "Emberek meghívása",
       "phaseAddPeopleAction": "{kind, select, Review {Értékelők hozzáadása} Vote {Szavazók hozzáadása} other {Résztvevők hozzáadása}}",
       "phaseInviteDescription": "Keress embereket a Commonon, vagy írj be egy e-mail-címet, hogy meghívj valakit, aki még nincs ott.",
       "phaseInviteDescriptionDraft": "Keress embereket a Commonon, vagy írj be egy e-mail-címet, hogy hozzáadj valakit, aki még nincs ott.",

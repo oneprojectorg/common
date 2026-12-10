@@ -3789,7 +3789,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(screen.queryByRole('listitem')).toBeNull();
     expect(screen.getByText('No one here yet')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Invite people' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add voters' })).toBeTruthy();
   });
 
   it('asks the server for the people of the status picked', () => {
@@ -4018,7 +4018,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add voters' }));
     await userEvent.type(personPicker(), 'Ada');
     fireEvent.click(
       await screen.findByRole('option', { name: /Ada Lovelace/ }),
@@ -4306,7 +4306,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getByText('No voters yet')).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: 'Invite people' }),
+        screen.getByRole('button', { name: 'Add voters' }),
       ),
     );
   });
@@ -4614,7 +4614,11 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: /^Add (participants|reviewers|voters)$/,
+      }),
+    ).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Copy from another phase' }),
     ).toBeNull();

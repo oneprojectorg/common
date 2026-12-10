@@ -2352,7 +2352,6 @@
       "phaseNoInvitees": "{kind, select, Review {لا يوجد مراجعون بعد} Vote {لا يوجد مصوّتون بعد} other {لا يوجد مشاركون بعد}}",
       "phaseNoInviteesDescription": "لا يشارك في هذه المرحلة إلا الأشخاص الذين تدعوهم.",
       "phaseNoInviteesDraftDescription": "لا يشارك في هذه المرحلة إلا الأشخاص الذين تضيفهم.",
-      "phaseInvitePeopleAction": "دعوة أشخاص",
       "phaseAddPeopleAction": "{kind, select, Review {إضافة مراجعين} Vote {إضافة مصوّتين} other {إضافة مشاركين}}",
       "phaseInviteDescription": "ابحث عن أشخاص على Common، أو اكتب عنوان بريد إلكتروني لدعوة شخص ليس عليه.",
       "phaseInviteDescriptionDraft": "ابحث عن أشخاص على Common، أو اكتب عنوان بريد إلكتروني لإضافة شخص ليس عليه.",

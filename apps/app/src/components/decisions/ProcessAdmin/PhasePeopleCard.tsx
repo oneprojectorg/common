@@ -225,9 +225,7 @@ function PhaseInviteeListSuspense({
     !pagination.hasNextPage &&
     (listedStatus ? counts[listedStatus] : counts.total) === 0;
   const draftSuffix = isDraft ? 'Draft' : '';
-  const actionLabel = isDraft
-    ? t('phaseAddPeopleAction', { kind })
-    : t('phaseInvitePeopleAction');
+  const actionLabel = t('phaseAddPeopleAction', { kind });
   const sources = otherPhases.flatMap((phase) =>
     phase.id !== null && phase.inviteOnly !== false
       ? [{ id: phase.id, name: phase.name || phase.phaseId }]

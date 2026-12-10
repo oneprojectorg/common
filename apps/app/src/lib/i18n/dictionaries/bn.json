@@ -2352,7 +2352,6 @@
       "phaseNoInvitees": "{kind, select, Review {এখনো কোনো পর্যালোচক নেই} Vote {এখনো কোনো ভোটার নেই} other {এখনো কোনো অংশগ্রহণকারী নেই}}",
       "phaseNoInviteesDescription": "এই পর্যায়ে শুধু আপনার আমন্ত্রিত ব্যক্তিরাই অংশ নিতে পারবেন।",
       "phaseNoInviteesDraftDescription": "এই পর্যায়ে শুধু আপনার যোগ করা ব্যক্তিরাই অংশ নিতে পারবেন।",
-      "phaseInvitePeopleAction": "লোকজনকে আমন্ত্রণ জানান",
       "phaseAddPeopleAction": "{kind, select, Review {পর্যালোচক যোগ করুন} Vote {ভোটার যোগ করুন} other {অংশগ্রহণকারী যোগ করুন}}",
       "phaseInviteDescription": "Common-এ থাকা লোকজনকে খুঁজুন, অথবা যিনি Common-এ নেই তাঁকে আমন্ত্রণ জানাতে একটি ইমেইল ঠিকানা লিখুন।",
       "phaseInviteDescriptionDraft": "Common-এ থাকা লোকজনকে খুঁজুন, অথবা যিনি Common-এ নেই তাঁকে যোগ করতে একটি ইমেইল ঠিকানা লিখুন।",
