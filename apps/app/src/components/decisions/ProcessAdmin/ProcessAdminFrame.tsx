@@ -19,8 +19,6 @@ import { ProcessAdminsDialog } from './ProcessAdminsDialog';
 import { type ProcessTopBarProcess, ProcessTopBar } from './ProcessTopBar';
 import { getProcessAdminStatus } from './processAdminStatus';
 
-import styles from './launchEntrance.module.css';
-
 interface ProcessAdminFrameProps {
   slug: string;
   /** Omitted when the process failed to load: the bar then offers only the app's own controls. */
@@ -56,7 +54,7 @@ export function ProcessAdminFrame({
       style={SIDEBAR_NAV_STYLE}
       className={cn(
         'min-h-dvh flex-col bg-background [--header-height:--spacing(14)]',
-        isEntering && styles.entering,
+        isEntering && 'launch-entering',
       )}
     >
       {isDraft ? (
