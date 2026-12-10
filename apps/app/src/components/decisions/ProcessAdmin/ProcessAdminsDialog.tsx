@@ -59,7 +59,12 @@ function AdminsActionLabel({ profileId }: { profileId: string }) {
 
   return (
     <APIErrorBoundary fallbacks={{ default: () => manage }}>
-      <Suspense fallback={manage}>
+      <Suspense
+        fallback={
+          // Holds the common label's width without flashing the wrong words.
+          <span className="invisible">{t('addAdminAction')}</span>
+        }
+      >
         <AdminsActionLabelSuspense profileId={profileId} />
       </Suspense>
     </APIErrorBoundary>
