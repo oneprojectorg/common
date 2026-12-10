@@ -18,6 +18,7 @@ import {
   deleteTestAuthUser,
   supabaseTestAdminClient,
 } from '../supabase';
+import { deleteOutboxRowsByAuthors } from './outboxCleanup';
 
 interface GenerateTestProfileOptions {
   users?: {
@@ -394,6 +395,7 @@ export class TestProfileUserDataManager {
     }
 
     // 4. Delete profiles by exact IDs (cascades to profileUsers -> profileUserToAccessRoles)
+    await deleteOutboxRowsByAuthors(this.createdProfileIds);
     if (this.createdProfileIds.length > 0) {
       await db
         .delete(profiles)

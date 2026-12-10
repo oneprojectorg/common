@@ -11,6 +11,7 @@ import {
   generateTestEmail,
 } from '../data/test-data';
 import { supabaseTestAdminClient } from '../supabase';
+import { deleteOutboxRowsByAuthors } from './outboxCleanup';
 
 interface SeedUserInput {
   email: string;
@@ -230,6 +231,8 @@ export class TestOrganizationDataManager {
         .delete(organizationUsers)
         .where(inArray(organizationUsers.id, this.createdOrganizationUserIds));
     }
+
+    await deleteOutboxRowsByAuthors(this.createdProfileIds);
 
     // 2. Delete profiles by exact IDs (not pattern matching)
     // This will cascade to organizations -> organizationUsers -> organizationUserToAccessRoles
