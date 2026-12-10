@@ -81,11 +81,7 @@ export function PhaseOptionsCard({
       {options.map((option) => (
         <ToggleRow
           key={option}
-          label={
-            option === 'privateSubmissions'
-              ? tBuilder('hideProposalsLabel')
-              : t(`phaseOption.${option}`)
-          }
+          label={t(`phaseOption.${option}`)}
           description={
             option === 'privateSubmissions'
               ? tBuilder('hideProposalsHint')

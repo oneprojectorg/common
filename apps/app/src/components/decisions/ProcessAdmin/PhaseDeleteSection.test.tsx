@@ -302,12 +302,21 @@ describe('PhaseDeleteSection', () => {
     },
   );
 
+  it('disables Delete on the results phase and says why on the button', () => {
+    renderSection({ block: { reason: 'results' } });
+    const button = screen.getByRole('button', { name: 'Delete this phase' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    const hintId = button.getAttribute('aria-describedby');
+    expect(hintId && document.getElementById(hintId)?.textContent).toBe(
+      'Every process needs a results phase.',
+    );
+
+    openDialog();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(mutation.calls).toEqual([]);
+  });
+
   it.each<[string, PhaseDeleteBlock, string]>([
-    [
-      'results',
-      { reason: 'results' },
-      "A process always ends with its results phase, so it can't be deleted.",
-    ],
     [
       'onlyPhase',
       { reason: 'onlyPhase' },

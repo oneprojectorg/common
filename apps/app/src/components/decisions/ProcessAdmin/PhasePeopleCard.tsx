@@ -225,9 +225,9 @@ function PhaseInviteeListSuspense({
     !pagination.hasNextPage &&
     (listedStatus ? counts[listedStatus] : counts.total) === 0;
   const draftSuffix = isDraft ? 'Draft' : '';
-  const actionLabel = t(
-    isDraft ? 'phaseAddPeopleAction' : 'phaseInvitePeopleAction',
-  );
+  const actionLabel = isDraft
+    ? t('phaseAddPeopleAction', { kind })
+    : t('phaseInvitePeopleAction');
   const sources = otherPhases.flatMap((phase) =>
     phase.id !== null && phase.inviteOnly !== false
       ? [{ id: phase.id, name: phase.name || phase.phaseId }]
@@ -287,9 +287,7 @@ function PhaseInviteeListSuspense({
       >
         {isEmpty ? (
           <EmptyHeader className="gap-1">
-            <EmptyTitle className="font-sans text-base font-strong">
-              {t(`phaseNoInvitees${draftSuffix}`, { kind })}
-            </EmptyTitle>
+            <EmptyTitle>{t('phaseNoInvitees', { kind })}</EmptyTitle>
             <EmptyDescription>
               {t(`phaseNoInvitees${draftSuffix}Description`)}
             </EmptyDescription>
@@ -393,6 +391,7 @@ function PhaseInviteeListSuspense({
               open={dialog === 'invite'}
               onOpenChange={(open) => setDialog(open ? 'invite' : null)}
               title={actionLabel}
+              kind={kind}
               isDraft={isDraft}
               takenEmails={loadedEmails}
               onInvite={invite}

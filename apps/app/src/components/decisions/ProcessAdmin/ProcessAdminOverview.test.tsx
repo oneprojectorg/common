@@ -1352,7 +1352,7 @@ describe('ProcessAdminOverview', () => {
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
-    expect(isChecked(dialog, /Public/)).toBe(true);
+    expect(isChecked(dialog, /Listed/)).toBe(true);
 
     await user.click(within(dialog).getByRole('radio', { name: /Unlisted/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
@@ -2825,7 +2825,7 @@ describe('ProcessAdminOverview', () => {
 
     expect(
       screen
-        .getByRole('radio', { name: /Public/ })
+        .getByRole('radio', { name: /Listed/ })
         .getAttribute('aria-checked'),
     ).toBe('true');
   });
@@ -2841,12 +2841,12 @@ describe('ProcessAdminOverview', () => {
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(await screen.findByRole('tab', { name: 'Visibility' }));
-    await user.click(screen.getByRole('radio', { name: /Public/ }));
+    await user.click(screen.getByRole('radio', { name: /Listed/ }));
 
     expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
     expect(
       screen
-        .getByRole('radio', { name: /Public/ })
+        .getByRole('radio', { name: /Listed/ })
         .getAttribute('aria-disabled'),
     ).toBe('true');
   });
@@ -2858,7 +2858,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.click(await screen.findByRole('tab', { name: 'Visibility' }));
-    await user.click(await screen.findByRole('radio', { name: /Public/ }));
+    await user.click(await screen.findByRole('radio', { name: /Listed/ }));
 
     expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
       instanceId: 'instance-1',
