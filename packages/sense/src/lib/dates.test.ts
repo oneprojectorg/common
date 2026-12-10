@@ -2,7 +2,12 @@ import { format } from 'date-fns';
 import { ar, arSA, bn, enUS, fr, hu } from 'react-day-picker/locale';
 import { describe, expect, it } from 'vitest';
 
-import { getPickerDateFormatter, isValidDate, parseTypedDate } from './dates';
+import {
+  getDaysBetween,
+  getPickerDateFormatter,
+  isValidDate,
+  parseTypedDate,
+} from './dates';
 
 const july4 = new Date(2026, 6, 4);
 
@@ -76,5 +81,20 @@ describe('isValidDate', () => {
     expect(isValidDate(undefined)).toBe(false);
     expect(isValidDate(new Date(Number.NaN))).toBe(false);
     expect(isValidDate(july4)).toBe(true);
+  });
+});
+
+describe('getDaysBetween', () => {
+  it('matches the days between two days in either order', () => {
+    const march1 = new Date(2026, 2, 1);
+    const march5 = new Date(2026, 2, 5);
+    expect(getDaysBetween(march1, march5)).toEqual({
+      after: march1,
+      before: march5,
+    });
+    expect(getDaysBetween(march5, march1)).toEqual({
+      after: march1,
+      before: march5,
+    });
   });
 });

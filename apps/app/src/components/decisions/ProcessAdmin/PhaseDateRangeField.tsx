@@ -42,7 +42,6 @@ export function PhaseDateRangeField({
     if (!from) {
       return;
     }
-    // A start picked without an end stays in the draft, so the field can ask for the end.
     if (!to) {
       const start = toCalendarDay(value.startDate);
       if (!value.endDate && start && isSameDay(from, start)) {

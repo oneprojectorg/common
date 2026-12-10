@@ -32,6 +32,11 @@ export function getPickerDateFormatter(
   });
 }
 
+/** The days strictly between two days, in either order, as a DayPicker matcher. */
+export function getDaysBetween(a: Date, b: Date) {
+  return a < b ? { after: a, before: b } : { after: b, before: a };
+}
+
 export function isValidDate(date: Date | undefined): date is Date {
   return date !== undefined && isValid(date);
 }

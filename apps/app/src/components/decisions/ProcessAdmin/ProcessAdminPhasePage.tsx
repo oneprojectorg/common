@@ -269,7 +269,7 @@ function PhaseEditor({
     hasFieldErrors(draft.values.form);
   const isVotingIncomplete =
     kind === 'Vote' && hasVotingSetupErrors(draft.values.rules);
-  // A start picked without an end: Save shows the missing end under the field instead of saving.
+  // Blocks saving a window that has no end day.
   const isWindowIncomplete =
     draft.dirtyFields.includes('window') &&
     Boolean(draft.values.window.startDate) &&

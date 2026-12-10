@@ -1,10 +1,12 @@
 'use client';
 
+import { isSameDay } from 'date-fns';
 import * as React from 'react';
 import { LuCalendar } from 'react-icons/lu';
 
 import {
   getDateBounds,
+  getDaysBetween,
   getPickerDateFormatter,
   isValidDate,
   type PickerLocaleProps,
@@ -44,11 +46,9 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   readOnly?: boolean;
   required?: boolean;
   /**
-   * `complete`: the first click only sets the start; the second sets the end,
-   * `onChange` runs with both days in order and the popover closes. Picking one
-   * day twice gives a one-day range, and so does closing after one click.
-   * Reopening on a half-picked range (one saved without an end) makes the next
-   * click its end.
+   * `complete`: the first click sets the start and the second the end, then
+   * `onChange` runs and the popover closes. Closing after one click gives a
+   * one-day range. A value with no end reopens waiting for its end.
    * `live`: each click calls `onChange` with the range so far, and the popover
    * stays open.
    */
@@ -114,10 +114,9 @@ function DateRangePicker({
     : range?.from && range.to
       ? rangeText
       : startPrompt;
-  // Hovering the start day itself previews nothing.
   const preview =
     pendingStart && hoveredDay && !isSameDay(pendingStart, hoveredDay)
-      ? betweenDays(pendingStart, hoveredDay)
+      ? getDaysBetween(pendingStart, hoveredDay)
       : null;
   const nameId = labelledBy ?? labelId;
   const hasName = Boolean(label || labelledBy);
@@ -139,7 +138,6 @@ function DateRangePicker({
   const handleOpenChange = (next: boolean) => {
     if (next) {
       setOpen(true);
-      // A half-picked range reopens waiting for its end.
       setPendingStart(
         selection === 'complete' && isHalfPicked ? range?.from : undefined,
       );
@@ -149,7 +147,6 @@ function DateRangePicker({
       pendingStart &&
       !(isHalfPicked && range?.from && isSameDay(pendingStart, range.from))
     ) {
-      // One day picked and the calendar left: the phase runs that one day.
       onChange?.({ from: pendingStart, to: pendingStart });
     }
     close();
@@ -245,7 +242,6 @@ function DateRangePicker({
               locale={locale}
               numerals={numerals}
               dir={dir}
-              // Shades the days between the picked start and the hovered day.
               modifiers={preview ? { preview } : undefined}
               modifiersClassNames={{
                 preview: 'bg-accent [--cell-radius:0]',
@@ -258,8 +254,7 @@ function DateRangePicker({
                   setHoveredDay(day);
                 }
               }}
-              // DayPicker renders the footer as a polite live region. It is
-              // read out, not shown: the highlighted days already show the step.
+              // DayPicker announces the footer; it is not shown.
               footer={<span className="sr-only">{guidance}</span>}
             />
           </PopoverContent>
@@ -283,19 +278,6 @@ function validRange(range: DateRange | undefined): DateRange | undefined {
     from: isValidDate(range.from) ? range.from : undefined,
     to: isValidDate(range.to) ? range.to : undefined,
   };
-}
-
-/** The days strictly between two days, in either order. */
-function betweenDays(a: Date, b: Date) {
-  return a < b ? { after: a, before: b } : { after: b, before: a };
-}
-
-function isSameDay(a: Date, b: Date) {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
 }
 
 function formatDay(

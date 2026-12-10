@@ -2210,7 +2210,6 @@ describe('ProcessAdminPhasePage', () => {
     expect(day('2026-04-02').closest('td')?.getAttribute('aria-selected')).toBe(
       'true',
     );
-    // The saved sharing day waits for its end, so the next click closes the window.
     fireEvent.click(day('2026-04-30'));
     fireEvent.click(saveButton());
 
@@ -2241,7 +2240,6 @@ describe('ProcessAdminPhasePage', () => {
 
     fireEvent.click(dateButton('When results are shared'));
     fireEvent.click(day('2026-04-09'));
-    // A complete window reopens on a fresh pick.
     fireEvent.click(dateButton('When results are shared'));
     fireEvent.click(day('2026-04-09'));
     fireEvent.click(day('2026-05-08'));

@@ -59,13 +59,9 @@ export const EmptyWithDefaultMonth: Story = {
   },
 };
 
-/**
- * Closing after one click keeps the start: the trigger asks for the end, and
- * reopening makes the next click the end. The line under the calendar guides
- * each step.
- */
-export const HalfPicked: Story = {
-  render: function HalfPicked() {
+/** A range saved without an end day. The next click sets the end. */
+export const MissingEndDay: Story = {
+  render: function MissingEndDay() {
     const [range, setRange] = useState<DateRange | undefined>({
       from: new Date(2026, 11, 18),
     });
@@ -73,11 +69,6 @@ export const HalfPicked: Story = {
     return (
       <DateRangePicker
         label="Start and end dates"
-        placeholder="Pick a start and end date"
-        endPlaceholder="pick an end date"
-        startPrompt="Pick a start date"
-        endPrompt="Now pick an end date"
-        errorMessage={range?.from && !range.to ? 'Add an end date' : undefined}
         value={range}
         onChange={setRange}
         className="w-72"
