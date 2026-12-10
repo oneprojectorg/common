@@ -66,12 +66,13 @@ function analyticsConsentAnswered(): Array<{ name: string; value: string }> {
 }
 
 /**
- * Marks the process-creation announcement as seen. E2E forces every feature
- * flag on, so without this the dialog opens over the first page each signed-in
- * spec loads and covers what the spec is looking for.
+ * Marks the process-creation announcement as seen for the session's account,
+ * which the app's cookie is named for. E2E forces every feature flag on, so
+ * without this the dialog opens over the first page each signed-in spec loads
+ * and covers what the spec is looking for.
  */
-const PROCESS_ANNOUNCEMENT_SEEN_COOKIE = {
-  name: 'seen-process-announcement',
+const processAnnouncementSeenCookie = (session: Session) => ({
+  name: `seen-process-announcement-${session.user.id}`,
   value: '1',
   domain: 'localhost',
   path: '/',
@@ -79,7 +80,7 @@ const PROCESS_ANNOUNCEMENT_SEEN_COOKIE = {
   httpOnly: false,
   secure: false,
   sameSite: 'Lax' as const,
-};
+});
 
 export function createSupabaseAdminClient(): SupabaseClient {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -237,7 +238,7 @@ async function applySession(page: Page, session: Session) {
 
   await page
     .context()
-    .addCookies([...cookies, PROCESS_ANNOUNCEMENT_SEEN_COOKIE]);
+    .addCookies([...cookies, processAnnouncementSeenCookie(session)]);
 
   // Inject localStorage via an init script that runs before any page JS.
   // This avoids SecurityError on about:blank in CI and ensures the value
@@ -284,7 +285,7 @@ export async function createSignedInStorageState(user: {
   const { cookies, storageKey, sessionJson } = buildSessionCookies(session);
 
   return {
-    cookies: [...cookies, PROCESS_ANNOUNCEMENT_SEEN_COOKIE],
+    cookies: [...cookies, processAnnouncementSeenCookie(session)],
     origins: [
       {
         origin: 'http://localhost:4100',
