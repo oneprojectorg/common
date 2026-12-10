@@ -34,6 +34,7 @@ const createProcessSettingsValidator = (t: TranslateFn) =>
     organizeByCategories: z.boolean(),
     requireCollaborativeProposals: z.boolean(),
     isPrivate: z.boolean(),
+    allowAnonymousParticipation: z.boolean(),
   });
 
 // Form data type
@@ -122,6 +123,7 @@ export function ProcessSettingsForm({
         organizeByCategories: values.organizeByCategories,
         requireCollaborativeProposals: values.requireCollaborativeProposals,
         isPrivate: values.isPrivate,
+        allowAnonymousParticipation: values.allowAnonymousParticipation,
       },
     });
   };
@@ -143,6 +145,8 @@ export function ProcessSettingsForm({
       requireCollaborativeProposals:
         instanceData?.config?.requireCollaborativeProposals ?? false,
       isPrivate: instanceData?.config?.isPrivate ?? false,
+      allowAnonymousParticipation:
+        instanceData?.config?.allowAnonymousParticipation ?? false,
     },
     validators: {
       onBlur: createProcessSettingsValidator(t),
@@ -292,6 +296,22 @@ export function ProcessSettingsForm({
                     checked={!field.state.value}
                     onCheckedChange={(value) => field.handleChange(!value)}
                   />
+                </ToggleRow>
+              )}
+            />
+
+            <form.AppField
+              name="allowAnonymousParticipation"
+              children={(field) => (
+                <ToggleRow
+                  label={t(
+                    'decisions.processBuilder.allowAnonymousParticipationLabel',
+                  )}
+                  description={t(
+                    'decisions.processBuilder.allowAnonymousParticipationHint',
+                  )}
+                >
+                  <field.Switch />
                 </ToggleRow>
               )}
             />
