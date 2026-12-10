@@ -397,7 +397,7 @@ function PhaseCaption({ caption }: { caption: string }) {
 
 function PhaseName({ name, className }: { name: string; className?: string }) {
   return (
-    <p className={cn('font-serif text-title', className)}>
+    <p className={cn('min-w-0 font-serif text-title wrap-anywhere', className)}>
       <bdi>{name}</bdi>
     </p>
   );
