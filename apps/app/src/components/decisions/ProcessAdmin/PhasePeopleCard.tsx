@@ -285,7 +285,9 @@ function PhaseInviteeListSuspense({
       >
         {isEmpty ? (
           <EmptyHeader className="gap-1">
-            <EmptyTitle>{t('phaseNoInvitees', { kind })}</EmptyTitle>
+            <EmptyTitle className="font-sans text-base font-strong">
+              {t('phaseNoInvitees', { kind })}
+            </EmptyTitle>
             <EmptyDescription>
               {t(`phaseNoInvitees${draftSuffix}Description`)}
             </EmptyDescription>

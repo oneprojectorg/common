@@ -236,6 +236,7 @@ export function PhaseRubricEditor({
     return (
       <AdminEmptyState
         title={t('decisions.processAdmin.rubricEmptyTitle')}
+        titleClassName="font-sans text-base font-strong"
         description={t(
           disabled
             ? 'decisions.processAdmin.rubricEmptyLockedDescription'
