@@ -28,6 +28,7 @@ import { LuArrowRight, LuExternalLink } from 'react-icons/lu';
 
 import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 
+import { ButtonLink } from '@/components/ButtonLink';
 import { DialogCloseButton } from '@/components/DialogCloseButton';
 import { SUPPORT_URL } from '@/components/SupportLink';
 
@@ -35,7 +36,6 @@ import { WIZARD_PAST_INTRO_PATH } from '../CreateProcessWizard/entry';
 import { IntroBackdrop } from '../CreateProcessWizard/steps/IntroStep';
 import { saveWizardOrigin } from '../CreateProcessWizard/wizardProgress';
 import { STAGES } from './illustrations';
-import { PROCESS_DEMO_URL } from './links';
 
 interface ProcessAnnouncementDialogProps {
   open: boolean;
@@ -54,8 +54,9 @@ const SLIDE_COUNT = STAGES.length + 2;
 /** The intro isn't a step: the dots and the step count start after it. */
 const STEP_COUNT = SLIDE_COUNT - 1;
 
-/** How far a swipe off the first or last stage travels before it leaves them. */
 const EDGE_SWIPE_THRESHOLD_PX = 40;
+
+const PROCESS_DEMO_URL = 'https://www.youtube.com/watch?v=ORqXkFwQ4lY';
 
 /**
  * Whether the content around it is on screen. Every slide stays mounted so
@@ -79,9 +80,7 @@ export function ProcessAnnouncementDialog({
 
   const [isOpeningWizard, startOpeningWizard] = useTransition();
 
-  // The dialog stays up until the wizard has rendered: the wizard lives
-  // outside this layout, so arriving there takes the dialog away. Closing it
-  // first would flash the page underneath while the wizard loads.
+  // Stays open until the wizard renders, or the page underneath flashes.
   const tryItOut = () => {
     posthog.capture('process_announcement_wizard_opened');
     saveWizardOrigin(pathname);
@@ -91,7 +90,7 @@ export function ProcessAnnouncementDialog({
   return (
     <Dialog
       open={open}
-      // Closing on the way to the wizard would not stop the navigation.
+      // A close here would not stop the navigation.
       onOpenChange={(next) => {
         if (!isOpeningWizard) {
           onOpenChange(next);
@@ -116,14 +115,10 @@ function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
   // The stage view keeps its last picture while the intro or outro shows.
   const stage = Math.min(Math.max(index - 1, 0), STAGES.length - 1);
 
-  // Callers stay in range: the intro ignores keys and swipes, the outro has
-  // no Next, and the footer is inert on the intro.
   const goTo = (target: number) => {
     setIndex(target);
 
-    // The pressed button may be about to go inert, dropping focus to the body:
-    // anything in a view, Back on the way to the intro, Next on the way to the
-    // outro. Hold focus on the dialog instead.
+    // The pressed button may go inert; keep focus on the dialog.
     const pressed = document.activeElement;
     const isLeavingFooter =
       pressed?.closest('[data-footer]') &&
@@ -163,12 +158,9 @@ function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
       // side) gets the whole screen instead, as a phone held upright does.
       className="gap-0 overflow-hidden p-0 sm:h-146 sm:max-w-155 sm:rounded-3xl short-wide:inset-0 short-wide:h-auto short-wide:max-h-none short-wide:max-w-none short-wide:translate-none short-wide:rounded-none short-wide:border-0"
     >
-      {/* The three views share one cell and cross-fade. Inside the stage view
-          only the picture's contents move; its frame and the footer stay put.
-          The footer has a row of its own, so a slide that scrolls never runs
-          under it; the intro, which hides the footer, takes that row too. On a
-          phone on its side there are two columns: a stage's picture runs down
-          the first, and its text and the footer share the second. */}
+      {/* The three views share one cell and cross-fade. On a phone on its
+          side there are two columns: a stage's picture runs down the first,
+          and its text and the footer share the second. */}
       <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] short-wide:grid-cols-2">
         <View
           when={view === 'intro'}
@@ -319,7 +311,6 @@ function IntroSlide({ onContinue }: { onContinue: () => void }) {
   return (
     <div className="relative flex min-h-fit flex-1 flex-col items-center justify-center overflow-hidden px-6 pt-4 pb-10 text-center sm:px-12">
       <IntroBackdrop className="h-1/2 opacity-45" />
-      {/* Left out on a phone on its side, which has no room for it. */}
       <FannedStageIcons />
       <Badge variant="secondary" className="relative mt-14 short-wide:mt-0">
         {t('badge')}
@@ -351,6 +342,7 @@ const FAN_TILT = [
 
 function FannedStageIcons() {
   return (
+    // Hidden on a phone on its side, which has no room for it.
     <div aria-hidden className="relative flex short-wide:hidden">
       {STAGES.map(({ id, Icon }, i) => (
         <span
@@ -377,9 +369,8 @@ function StageView({
   onSwipePastEdge,
 }: {
   stage: number;
-  /** A drag settled on another stage. */
   onStageChange: (stage: number) => void;
-  /** A swipe off the first stage (-1) or the last (1), which the carousel can't follow. */
+  /** A swipe off the first stage (-1) or the last (1). */
   onSwipePastEdge: (direction: -1 | 1) => void;
 }) {
   const t = useTranslations('decisions.processAnnouncement');
@@ -391,8 +382,7 @@ function StageView({
     isOnLast: boolean;
   } | null>(null);
 
-  // A drag moves the carousel, and the stage follows. Subscribed before the
-  // effect below scrolls, so its own `select` meets the stage it scrolled to.
+  // Subscribed before the effect below scrolls, so its `select` is a no-op.
   useEffect(() => {
     if (!carousel) {
       return;
@@ -413,7 +403,6 @@ function StageView({
     };
   }, [carousel, stage, onStageChange]);
 
-  // Back, Next and the arrow keys move the stage, and the carousel follows.
   useEffect(() => {
     if (carousel && carousel.selectedScrollSnap() !== stage) {
       carousel.scrollTo(stage, prefersReducedMotion());
@@ -421,17 +410,11 @@ function StageView({
   }, [carousel, stage]);
 
   return (
-    // The picture above the text, or beside it on a screen that is wide but
-    // short (a phone on its side), where above would squeeze it. There the
-    // picture runs the full height and the text sits above the footer.
+    // Picture above the text; beside it on a phone on its side.
     <div className="flex flex-1 flex-col short-wide:col-start-1 short-wide:col-end-3 short-wide:row-start-1 short-wide:row-end-3 short-wide:grid short-wide:grid-cols-subgrid short-wide:grid-rows-subgrid">
-      {/* The picture takes the room the text leaves, up to its height on a
-          desktop. */}
       <div className="flex min-h-32 flex-1 flex-col px-3 pt-3 sm:max-h-85 short-wide:col-start-1 short-wide:row-start-1 short-wide:row-end-3 short-wide:max-h-none short-wide:pb-3">
-        {/* A swipe is a shortcut for Back and Next, which stay the way to move.
-            The carousel drags between stages. It has nowhere to go off the
-            first and last, so those swipes are measured here: they lead to
-            the intro and the outro. */}
+        {/* The carousel can't drag past its ends, so the swipes to the intro
+            and outro are measured here. */}
         <Carousel
           aria-hidden
           setApi={setCarousel}
@@ -446,7 +429,6 @@ function StageView({
                 }
               : null;
           }}
-          // A scroll cancels the pointer without a pointerup: forget its start.
           onPointerCancel={() => {
             swipeStart.current = null;
           }}
@@ -507,11 +489,7 @@ function StageView({
   );
 }
 
-/**
- * The illustrations, side by side, for the carousel to slide. Its own content
- * and item parts are not used: they add a gutter between slides, and their
- * viewport can't be sized to fill the frame.
- */
+/** Not `CarouselContent`: its viewport can't be sized to fill the frame. */
 function StageTrack() {
   const { carouselRef } = useCarousel();
 
@@ -587,14 +565,10 @@ function ExternalLinkButton({
   const t = useTranslations();
 
   return (
-    <Button
-      {...props}
-      render={<a href={href} target="_blank" rel="noreferrer" />}
-      nativeButton={false}
-    >
+    <ButtonLink {...props} href={href} target="_blank" rel="noreferrer">
       {children}
       <span className="sr-only"> {t('shell.newTabHint')}</span>
-    </Button>
+    </ButtonLink>
   );
 }
 

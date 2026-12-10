@@ -25,9 +25,7 @@
 @custom-variant data-horizontal (&[data-orientation='horizontal']);
 @custom-variant data-vertical (&[data-orientation='vertical']);
 
-/* A screen wide enough for a `sm:` layout but too short for it: a phone on
- * its side. A layout that is tall at `sm:` uses it to take the whole screen
- * or to put its parts side by side. */
+/* A screen wide enough for `sm:` but too short for it: a phone on its side. */
 @custom-variant short-wide (@media (width >= 40rem) and (height < 36rem));
 
 @theme {
@@ -392,7 +390,7 @@
   /* Accent */
   --accent: var(--color-teal-50);
   --accent-foreground: var(--color-teal-600);
-  /* The edge of an accent surface, and of an empty mark beside primary ones. */
+  /* The edge of an accent surface. */
   --accent-border: var(--color-teal-100);
 
   /* Status: destructive / warning / success (+ muted surfaces) */
@@ -536,9 +534,7 @@
   grid-template-columns: repeat(15, minmax(0, 1fr));
 }
 
-/* Pastel washes: a soft backdrop behind an illustration. Decorative, one per
- * hue, running from the 50 step of its ramp to the 100 step. Blended in
- * oklab, as Tailwind's own `bg-linear-*` utilities are. */
+/* Pastel washes: a decorative backdrop, from a ramp's 50 step to its 100. */
 @utility bg-wash-teal {
   background-image: linear-gradient(
     135deg in oklab,
