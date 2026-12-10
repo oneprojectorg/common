@@ -127,7 +127,7 @@ describe('notifications.list', () => {
       notificationIds[1],
     ]);
     expect(page1.items[0]!.category).toBe('proposalsAndComments');
-    expect(page1.items[0]!.activity.snapshot).toMatchObject({
+    expect(page1.items[0]!.snapshot).toMatchObject({
       proposalTitle: 'Notified proposal',
       commentExcerpt: 'Comment number 3',
     });
@@ -168,6 +168,136 @@ describe('notifications.list', () => {
     expect(page2.items.map(({ id }) => id)).toEqual([notificationIds[0]]);
   });
 });
+
+describe('notifications.list rows by verb', () => {
+  it('returns the verb, the typed snapshot and a link built on the server', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, proposal } = await seedNotifications(task, onTestFinished, [
+      STAMPS[0],
+    ]);
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const { items } = await caller.notifications.list({});
+
+    expect(items).toHaveLength(1);
+    const [item] = items;
+    expect(item!.verb).toBe(Events.proposalCommentPosted.name);
+    expect(item!.snapshot).toMatchObject({
+      proposalTitle: 'Notified proposal',
+      decisionSlug: setup.instance.slug,
+      proposalProfileId: proposal.profileId,
+    });
+    expect(item!.href).toBe(
+      `/decisions/${setup.instance.slug}/proposal/${proposal.profileId}`,
+    );
+  });
+
+  it('gives no link when the snapshot has no decision slug', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, notificationIds } = await seedNotifications(
+      task,
+      onTestFinished,
+      [STAMPS[0]],
+    );
+    await setActivitySnapshot(notificationIds[0]!, (snapshot) => ({
+      ...snapshot,
+      decisionSlug: null,
+    }));
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const { items } = await caller.notifications.list({});
+
+    expect(items.map(({ id }) => id)).toEqual(notificationIds);
+    expect(items[0]!.href).toBeNull();
+  });
+
+  it('leaves out a row whose snapshot no longer parses, and still returns the rest', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, notificationIds } = await seedNotifications(
+      task,
+      onTestFinished,
+    );
+    await setActivitySnapshot(notificationIds[1]!, () => ({ broken: true }));
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const page = await caller.notifications.list({ limit: 3 });
+
+    expect(page.items.map(({ id }) => id)).toEqual([
+      notificationIds[2],
+      notificationIds[0],
+    ]);
+    expect(page.next).toBeNull();
+  });
+
+  it('leaves out a row with a verb the API does not know', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, notificationIds } = await seedNotifications(
+      task,
+      onTestFinished,
+      [STAMPS[0], STAMPS[1]],
+    );
+    const [notification] = await db
+      .select({ activityId: notifications.activityId })
+      .from(notifications)
+      .where(eq(notifications.id, notificationIds[1]!));
+    await db
+      .update(activities)
+      .set({ verb: 'unknown/verb' })
+      .where(eq(activities.id, notification!.activityId));
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const { items } = await caller.notifications.list({});
+
+    expect(items.map(({ id }) => id)).toEqual([notificationIds[0]]);
+  });
+
+  it('keeps paging past a dropped row', async ({ task, onTestFinished }) => {
+    const { setup, notificationIds } = await seedNotifications(
+      task,
+      onTestFinished,
+    );
+    await setActivitySnapshot(notificationIds[1]!, () => ({ broken: true }));
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const page1 = await caller.notifications.list({ limit: 2 });
+    const page2 = await caller.notifications.list({
+      limit: 2,
+      cursor: page1.next,
+    });
+
+    expect(page1.items.map(({ id }) => id)).toEqual([notificationIds[2]]);
+    expect(page1.next).not.toBeNull();
+    expect(page2.items.map(({ id }) => id)).toEqual([notificationIds[0]]);
+  });
+});
+
+async function setActivitySnapshot(
+  notificationId: string,
+  change: (snapshot: Record<string, unknown>) => Record<string, unknown>,
+) {
+  const [row] = await db
+    .select({ activity: activities })
+    .from(notifications)
+    .innerJoin(activities, eq(notifications.activityId, activities.id))
+    .where(eq(notifications.id, notificationId));
+  const current = row!.activity.snapshot;
+  const snapshot =
+    current && typeof current === 'object' && !Array.isArray(current)
+      ? { ...current }
+      : {};
+  await db
+    .update(activities)
+    .set({ snapshot: change(snapshot) })
+    .where(eq(activities.id, row!.activity.id));
+}
 
 describe('notifications for hidden comments', () => {
   it('leaves out a notification whose comment moderation hides', async ({

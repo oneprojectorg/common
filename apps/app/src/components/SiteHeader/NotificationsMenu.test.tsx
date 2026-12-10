@@ -6,13 +6,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../lib/i18n/dictionaries/en.json';
 import { NotificationsMenu } from './NotificationsMenu';
 
-const { listQuery, unreadCountQuery, unreadCountBadgeQuery } = vi.hoisted(
-  () => ({
+const { listQuery, unreadCountQuery, unreadCountBadgeQuery, markReadMutate } =
+  vi.hoisted(() => ({
     listQuery: vi.fn(),
     unreadCountQuery: vi.fn(),
     unreadCountBadgeQuery: vi.fn(),
-  }),
-);
+    markReadMutate: vi.fn(),
+  }));
 
 vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => true }));
 vi.mock('@/lib/i18n', async (importOriginal) => ({
@@ -30,7 +30,7 @@ vi.mock('@op/api/client', () => ({
         useSuspenseQuery: unreadCountQuery,
         useQuery: unreadCountBadgeQuery,
       },
-      markRead: { useMutation: () => ({ mutate: vi.fn() }) },
+      markRead: { useMutation: () => ({ mutate: markReadMutate }) },
       markAllRead: {
         useMutation: () => ({ mutate: vi.fn(), isPending: false }),
       },
@@ -45,15 +45,24 @@ const readNotification = (index: number) => ({
   seenAt: null,
   readAt: '2026-01-01T12:00:00.000Z',
   createdAt: '2026-01-01T11:00:00.000Z',
+  verb: 'proposalComment/posted',
+  href: `/decisions/a-decision/proposal/profile-${index}`,
+  snapshot: {
+    commenterName: 'Ada',
+    proposalTitle: `Proposal ${index}`,
+    processName: 'A process',
+    decisionSlug: 'a-decision',
+    proposalProfileId: `profile-${index}`,
+    commentExcerpt: 'A comment',
+  },
   activity: {
+    id: `activity-${index}`,
+    actorId: null,
+    objectType: 'post',
+    objectId: `post-${index}`,
+    targetType: 'proposal',
+    targetId: `proposal-${index}`,
     createdAt: '2026-01-01T11:00:00.000Z',
-    snapshot: {
-      commenterName: 'Ada',
-      proposalTitle: `Proposal ${index}`,
-      decisionSlug: 'a-decision',
-      proposalProfileId: `profile-${index}`,
-      commentExcerpt: 'A comment',
-    },
   },
 });
 
@@ -121,5 +130,55 @@ describe('NotificationsMenu', () => {
         name: en.notifications.panelTitle,
       }),
     ).toBeTruthy();
+  });
+
+  it('renders a proposal comment row that links to the address the server built', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          { ...readNotification(1), href: '/decisions/from-server/proposal/x' },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const link = await screen.findByRole('link', { name: /Proposal 1/ });
+    expect(link.getAttribute('href')).toBe('/decisions/from-server/proposal/x');
+    expect(link.textContent).toContain('Ada');
+    expect(link.textContent).toContain('A comment');
+  });
+
+  it('renders the row without a link when the server sends no address', async () => {
+    listQuery.mockReturnValue([
+      { items: [{ ...readNotification(1), href: null }] },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect(await screen.findByText('A comment')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('marks an unread row read when it is opened', async () => {
+    const unread = { ...readNotification(1), readAt: null };
+    listQuery.mockReturnValue([{ items: [unread] }]);
+    unreadCountQuery.mockReturnValue([{ count: 1 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    fireEvent.click(await screen.findByRole('link', { name: /Proposal 1/ }));
+
+    expect(markReadMutate).toHaveBeenCalledWith({ ids: [unread.id] });
   });
 });
