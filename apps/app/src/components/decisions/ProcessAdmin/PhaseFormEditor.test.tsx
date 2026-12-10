@@ -169,7 +169,7 @@ describe('PhaseFormEditor', () => {
 
     expect(
       screen.getAllByRole('menuitem').map((item) => item.textContent),
-    ).toEqual(['Text', 'Amount', 'Dropdown', 'Category', 'Location']);
+    ).toEqual(['Text', 'Amount', 'Multiple choice', 'Category', 'Location']);
   });
 
   it('names saved short and long text fields Text, and keeps their format and limit', async () => {
@@ -241,7 +241,7 @@ describe('PhaseFormEditor', () => {
 
     expect(
       screen.getByRole('combobox', { name: 'Type' }).textContent,
-    ).toContain('Dropdown');
+    ).toContain('Multiple choice');
     expect(screen.getByRole('textbox', { name: 'Option 2' })).toHaveProperty(
       'value',
       'South',
@@ -251,7 +251,7 @@ describe('PhaseFormEditor', () => {
   it('adds a multiple choice field with two choices to fill in', () => {
     renderEditor();
 
-    addField('Dropdown');
+    addField('Multiple choice');
     fireEvent.change(screen.getByRole('textbox', { name: 'Option 1' }), {
       target: { value: 'Riverside' },
     });
@@ -267,7 +267,7 @@ describe('PhaseFormEditor', () => {
   it('keeps a dropdown at two choices, and moves focus as choices come and go', () => {
     renderEditor();
 
-    addField('Dropdown');
+    addField('Multiple choice');
     const id = lastForm()?.['x-field-order']?.[1] ?? '';
     const removeFirst = screen.getByRole('button', { name: 'Remove option 1' });
     fireEvent.click(removeFirst);
@@ -289,7 +289,7 @@ describe('PhaseFormEditor', () => {
   it('adds a choice when Enter is pressed in the last filled one', () => {
     renderEditor();
 
-    addField('Dropdown');
+    addField('Multiple choice');
     const id = lastForm()?.['x-field-order']?.[1] ?? '';
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Option 1' }), {
       key: 'Enter',

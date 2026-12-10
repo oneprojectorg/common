@@ -404,11 +404,15 @@ function getTypeOptions(current: FieldType): FieldType[] {
     : FORM_FIELD_TYPES;
 }
 
-/** Short and long text are one type to an admin; the old builder still names them apart. */
+/** Admins see Text and Multiple choice; the old builder still says short/long text and Dropdown. */
 function getTypeLabelKey(type: FieldType): TranslationKey {
-  return type === 'short_text' || type === 'long_text'
-    ? 'decisions.processAdmin.fieldTypeText'
-    : getFieldLabelKey(type);
+  if (type === 'short_text' || type === 'long_text') {
+    return 'decisions.processAdmin.fieldTypeText';
+  }
+  if (type === 'dropdown') {
+    return 'decisions.processAdmin.fieldTypeMultipleChoice';
+  }
+  return getFieldLabelKey(type);
 }
 
 function withLocationRequired(

@@ -184,7 +184,7 @@ function DevelopEntriesTableHeader({ entryName }: { entryName: string }) {
           <bdi>{entryName}</bdi>
         </TableHead>
         <TableHead scope="col" className="w-30">
-          {t('decisions.budgetLabel')}
+          {t('decisions.amountLabel')}
         </TableHead>
         <TableHead scope="col" className="w-45">
           {t('decisions.develop.statusColumn')}

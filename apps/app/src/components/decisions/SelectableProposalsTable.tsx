@@ -246,7 +246,7 @@ export const SelectableProposalsTable = ({
           ) : null}
           <TableHead>{t('decisions.proposals.proposalLabel')}</TableHead>
           {showBudget ? (
-            <TableHead>{t('decisions.budgetLabel')}</TableHead>
+            <TableHead>{t('decisions.amountLabel')}</TableHead>
           ) : null}
           {showCount ? (
             <>
