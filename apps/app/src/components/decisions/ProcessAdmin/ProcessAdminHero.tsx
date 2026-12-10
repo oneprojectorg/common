@@ -178,7 +178,9 @@ export function ProcessAdminHero({
         >
           {isOpen ? (
             <div data-launch="actions">
-              <ProcessAdminHeroActions slug={slug} instance={instance} />
+              <div>
+                <ProcessAdminHeroActions slug={slug} instance={instance} />
+              </div>
             </div>
           ) : status === 'live' ? (
             <div data-launch="actions" className="mt-6 flex justify-center">

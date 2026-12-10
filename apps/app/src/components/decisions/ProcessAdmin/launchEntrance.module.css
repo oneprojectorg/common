@@ -6,36 +6,47 @@
  * beat between the dialog closing and the page changing.
  */
 
-.entering [data-launch='header'] {
-  animation: launch-rise-in 350ms ease-out 560ms both;
-}
+@media (prefers-reduced-motion: no-preference) {
+  .entering [data-launch='header'] {
+    animation: launch-rise-in 350ms ease-out 560ms both;
+  }
 
-.entering [data-launch='actions'] {
-  display: grid;
-  animation: launch-open 480ms cubic-bezier(0.22, 0.9, 0.3, 1) 540ms both;
-}
+  .entering [data-launch='actions'] {
+    display: grid;
+    animation: launch-open 480ms cubic-bezier(0.22, 0.9, 0.3, 1) 540ms both;
+  }
 
-.entering [data-launch='actions'] > * {
-  min-block-size: 0;
-  animation: launch-rise-in 400ms ease-out 760ms both;
-}
+  /* The actions' top margin sits inside the clipped child, so the row opens from nothing. */
+  .entering [data-launch='actions'] > * {
+    min-block-size: 0;
+    overflow: hidden;
+    animation: launch-rise-in 400ms ease-out 760ms both;
+  }
 
-.entering [data-slot='phase-card-current'] {
-  animation: launch-tint-in 500ms ease 240ms both;
-}
+  .entering [data-slot='phase-card-current'] {
+    animation: launch-tint-in 500ms ease 240ms both;
+  }
 
-.entering [data-slot='phase-card-current'] [data-slot='badge'] {
-  animation:
-    launch-badge-space 380ms cubic-bezier(0.22, 0.9, 0.3, 1) 690ms both,
-    launch-badge-in 380ms cubic-bezier(0.3, 1.4, 0.5, 1) 890ms both;
-}
+  .entering [data-slot='phase-card-current'] [data-slot='badge'] {
+    animation:
+      launch-badge-space 380ms cubic-bezier(0.22, 0.9, 0.3, 1) 690ms both,
+      launch-badge-in 380ms cubic-bezier(0.3, 1.4, 0.5, 1) 890ms both;
+  }
 
-.entering [data-launch='phases-edit'] {
-  animation: launch-rise-in 300ms ease-out 1040ms both;
-}
+  .entering [data-launch='phases-edit'] {
+    animation: launch-rise-in 300ms ease-out 1040ms both;
+  }
 
-.entering [data-launch='about-edit'] {
-  animation: launch-rise-in 300ms ease-out 1140ms both;
+  .entering [data-launch='about-edit'] {
+    animation: launch-rise-in 300ms ease-out 1140ms both;
+  }
+
+  /* A control reached by keyboard mid-entrance shows at once. */
+  .entering [data-launch]:focus-visible,
+  .entering [data-launch]:focus-within,
+  .entering [data-launch]:focus-within > * {
+    animation: none;
+  }
 }
 
 @keyframes launch-rise-in {
