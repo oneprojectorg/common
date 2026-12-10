@@ -10,7 +10,7 @@ export const outboxRelay = inngest.createFunction(
     // runs when the relay cannot reach the outbox at all.
     retries: 0,
   },
-  { cron: '*/5 * * * *' },
+  { cron: '*/2 * * * *' },
   async ({ step }) => {
     return step.run('relay-outbox-events', async () =>
       relayOutboxEvents({

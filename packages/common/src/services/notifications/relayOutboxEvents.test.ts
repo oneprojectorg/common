@@ -88,6 +88,29 @@ describe('relayOutboxEvents', () => {
     expect(after.attempts).toBe(1);
   });
 
+  it('counts a row as exhausted once, when its last attempt fails', async () => {
+    const row = await seedRow();
+    await db
+      .update(eventOutbox)
+      .set({ attempts: OUTBOX_MAX_ATTEMPTS - 1 })
+      .where(eq(eventOutbox.id, row.id));
+    const failingSend = async () => {
+      throw new Error('inngest is down');
+    };
+
+    const first = await relayOutboxEvents({ ids: [row.id], send: failingSend });
+    const second = await relayOutboxEvents({
+      ids: [row.id],
+      send: failingSend,
+    });
+
+    expect(first).toEqual({ sent: 0, failed: 1, exhausted: 1 });
+    expect(second).toEqual({ sent: 0, failed: 0, exhausted: 0 });
+    const after = await readRow(row.id);
+    expect(after.sentAt).toBeNull();
+    expect(after.attempts).toBe(OUTBOX_MAX_ATTEMPTS);
+  });
+
   it('skips a row that has used up its attempts', async () => {
     const row = await seedRow();
     await db
@@ -103,7 +126,7 @@ describe('relayOutboxEvents', () => {
       },
     });
 
-    expect(result).toEqual({ sent: 0, failed: 0 });
+    expect(result).toEqual({ sent: 0, failed: 0, exhausted: 0 });
     expect(sends).toHaveLength(0);
     const after = await readRow(row.id);
     expect(after.sentAt).toBeNull();
