@@ -89,7 +89,11 @@ export function ProcessAdminLaunchSuccess({
           {t('launchSuccessTitle')}
         </DialogTitle>
         <DialogDescription data-step="2" className={styles.rise}>
-          {t(isPrivate ? 'launchSuccessUnlisted' : 'launchSuccessPublic')}
+          {t(
+            isPrivate
+              ? 'launchSuccessUnlistedDescription'
+              : 'launchSuccessPublicDescription',
+          )}
         </DialogDescription>
       </div>
       <InputGroup data-step="3" className={cn('bg-muted', styles.rise)}>

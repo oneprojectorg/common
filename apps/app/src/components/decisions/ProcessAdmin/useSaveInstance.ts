@@ -1,6 +1,6 @@
 'use client';
 
-import { trpc } from '@op/api/client';
+import { type RouterOutput, trpc } from '@op/api/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 
@@ -20,7 +20,9 @@ export function useSaveInstance(
     onSaved,
     retryFailures = false,
   }: {
-    onSaved?: (saved: { didPublish: boolean; slug: string }) => void;
+    onSaved?: (
+      saved: RouterOutput['decision']['updateDecisionInstance'],
+    ) => void;
     retryFailures?: boolean;
   } = {},
 ) {

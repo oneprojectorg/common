@@ -515,10 +515,13 @@ const renderOverview = (isOpen = false, aboutSlot: ReactNode = null) =>
 const succeedSave = (saved: unknown) =>
   act(() => updateInstance.succeed(saved));
 const failSave = () => act(() => updateInstance.fail());
-const launchSave = () =>
+const launchSave = ({ isPrivate = false } = {}) =>
   succeedSave({
     slug: 'decision-community-fund',
-    processInstance: { status: ProcessStatus.PUBLISHED },
+    processInstance: {
+      status: ProcessStatus.PUBLISHED,
+      instanceData: { config: { isPrivate } },
+    },
     didPublish: true,
   });
 
@@ -1419,7 +1422,7 @@ describe('ProcessAdminOverview', () => {
         expectedProposals: null,
       },
     });
-    await launchSave();
+    await launchSave({ isPrivate: true });
 
     const live = screen.getByRole('dialog', { name: 'Your process is live' });
     expect(document.activeElement?.textContent).toBe('Your process is live');
@@ -1457,7 +1460,7 @@ describe('ProcessAdminOverview', () => {
 
     expect(
       screen.getByText(
-        "It's public. Anyone with the link can view it and take part.",
+        "It's public. Anyone can find it in Common's processes.",
       ),
     ).toBeTruthy();
   });
@@ -1470,15 +1473,17 @@ describe('ProcessAdminOverview', () => {
     const dialog = await openLaunchDialog(user);
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
     await launchSave();
-    await user.click(
-      screen.getByRole('button', { name: 'Go to your live process' }),
-    );
+    const goLive = screen.getByRole('button', {
+      name: 'Go to your live process',
+    });
+    await user.click(goLive);
 
     expect(replace).toHaveBeenCalledTimes(1);
     expect(replace.mock.calls[0]?.[0]).toBe(
       '/en/decisions/decision-community-fund',
     );
     await user.keyboard('{Escape}');
+    await user.click(goLive);
     expect(
       screen.getByRole('dialog', { name: 'Your process is live' }),
     ).toBeTruthy();
@@ -1494,6 +1499,26 @@ describe('ProcessAdminOverview', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
     await launchSave();
     await user.keyboard('{Escape}');
+
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace.mock.calls[0]?.[0]).toBe(
+      '/en/decisions/decision-community-fund',
+    );
+  });
+
+  it('goes to the live process on a click outside the dialog', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    const backdrop = document.querySelector('[data-slot="dialog-overlay"]');
+    if (!(backdrop instanceof HTMLElement)) {
+      throw new Error('No dialog backdrop');
+    }
+    await user.click(backdrop);
 
     expect(replace).toHaveBeenCalledTimes(1);
     expect(replace.mock.calls[0]?.[0]).toBe(

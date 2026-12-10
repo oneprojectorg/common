@@ -58,7 +58,10 @@ export function ProcessAdminLaunchDialog({
   const router = useRouter();
   const utils = trpc.useUtils();
   // Publishing replaces the draft's slug: this page stays up behind the dialog, but its URL is gone.
-  const [liveSlug, setLiveSlug] = useState<string | null>(null);
+  const [live, setLive] = useState<{
+    slug: string;
+    isPrivate: boolean;
+  } | null>(null);
   // Set once and never cleared: the dialog stays locked until the live page replaces this one.
   const [isLeaving, setIsLeaving] = useState(false);
   const saveInstance = useSaveInstance(slug, {
@@ -70,7 +73,12 @@ export function ProcessAdminLaunchDialog({
         'process_launch_confirmed',
         getDecisionCommonProperties({ decisionInstanceId: instanceId }),
       );
-      setLiveSlug(saved.slug);
+      setLive({
+        slug: saved.slug,
+        isPrivate: Boolean(
+          saved.processInstance.instanceData.config?.isPrivate,
+        ),
+      });
       void utils.decision.listDecisionProfiles.invalidate();
       router.prefetch(`/decisions/${saved.slug}`);
     },
@@ -84,23 +92,23 @@ export function ProcessAdminLaunchDialog({
 
   return (
     <Dialog
-      open={isOpen || liveSlug !== null}
+      open={isOpen || live !== null}
       onOpenChange={(open) => {
         if (isBusy) {
           return;
         }
-        if (liveSlug !== null) {
-          goLive(liveSlug);
+        if (live !== null) {
+          goLive(live.slug);
           return;
         }
         onOpenChange(open);
       }}
     >
       <DialogContent
-        showCloseButton={!isBusy && liveSlug === null}
+        showCloseButton={!isBusy && live === null}
         className="sm:max-w-136"
       >
-        {liveSlug === null ? (
+        {live === null ? (
           <LaunchForm
             initialChoices={{
               isPrivate,
@@ -119,10 +127,10 @@ export function ProcessAdminLaunchDialog({
           />
         ) : (
           <ProcessAdminLaunchSuccess
-            slug={liveSlug}
-            isPrivate={Boolean(saveInstance.variables?.config?.isPrivate)}
+            slug={live.slug}
+            isPrivate={live.isPrivate}
             isLeaving={isLeaving}
-            onGoLive={() => goLive(liveSlug)}
+            onGoLive={() => goLive(live.slug)}
           />
         )}
       </DialogContent>
