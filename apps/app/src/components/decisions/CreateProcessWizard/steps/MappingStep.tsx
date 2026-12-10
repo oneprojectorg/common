@@ -11,9 +11,10 @@ import { LuCircleCheckBig } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { DevelopPlaceholderBadge } from '../../DevelopPlaceholderPhaseCard';
 import { Callout } from '../Callout';
 import { StepHeading } from '../StepHeading';
-import { describeOther } from '../phases';
+import { PHASE_CAPABILITIES, describeOther } from '../phases';
 import type { WizardAnswers, WizardPhase } from '../types';
 import { CAPABILITY_ICONS } from './capabilityIcons';
 import { PhaseVisual } from './phaseVisuals/PhaseVisual';
@@ -80,11 +81,15 @@ export function MappingStep({
 function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
   const t = useTranslations('decisions.createWizard');
   const tDecisions = useTranslations('decisions');
-  const title = t(phase.name);
-  const kind =
-    phase.kind === 'develop'
-      ? tDecisions('developPlaceholderComingSoonLabel')
-      : t(`${phase.kind}Phase`);
+  const kind = t(`${phase.kind}Phase`);
+  // Develop phases are coming soon: the badge sits beside the type, not in its place.
+  const isComingSoon = phase.kind === 'develop';
+  const tag = (
+    <>
+      {kind}
+      {isComingSoon ? <DevelopPlaceholderBadge isSkipped={false} /> : null}
+    </>
+  );
 
   return (
     <AccordionItem
@@ -100,38 +105,44 @@ function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
       </span>
 
       <div className="relative min-w-0 flex-1 overflow-hidden rounded-lg border bg-background">
-        {/* An aria-label would replace the visible name. */}
+        {/* An aria-label would replace the visible name. The tag shows in one of two places, so both are hidden and the heading reads it once. */}
         <AccordionTrigger className="w-full items-baseline gap-4 rounded-none border-0 px-5 py-3.5 hover:bg-muted/40 hover:no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring **:data-[slot=accordion-trigger-icon]:hidden sm:group-data-open/item:w-3/5">
           <span className="sr-only">
             {t('stepOrdinal', { step: step + 1 })}
           </span>
           <span className="flex min-w-0 flex-col">
-            <span className="truncate">{title}</span>
-            <span className="hidden font-sans text-sm font-normal tracking-normal text-muted-foreground group-aria-expanded/accordion-trigger:block">
-              {kind}
+            <span className="truncate">{t(phase.name)}</span>
+            <span
+              aria-hidden
+              className="hidden items-center gap-2 font-sans text-sm font-normal tracking-normal text-muted-foreground group-aria-expanded/accordion-trigger:flex"
+            >
+              {tag}
             </span>
           </span>
-          <span className="shrink-0 font-sans text-sm font-normal tracking-normal text-muted-foreground transition-[opacity,visibility] duration-200 ease-out group-aria-expanded/accordion-trigger:invisible group-aria-expanded/accordion-trigger:opacity-0 motion-reduce:transition-none">
-            {kind}
+          <span
+            aria-hidden
+            className="flex shrink-0 items-center gap-2 font-sans text-sm font-normal tracking-normal text-muted-foreground transition-[opacity,visibility] duration-200 ease-out group-aria-expanded/accordion-trigger:invisible group-aria-expanded/accordion-trigger:opacity-0 motion-reduce:transition-none"
+          >
+            {tag}
           </span>
+          <span className="sr-only">{kind}</span>
+          {isComingSoon ? (
+            <span className="sr-only">
+              {tDecisions('developPlaceholderComingSoonLabel')}
+            </span>
+          ) : null}
         </AccordionTrigger>
 
         <AccordionContent className="pt-0 pb-0">
           <div className="flex min-w-0 flex-col px-5 pb-5 sm:w-3/5">
-            {phase.description ? (
-              <p className="mb-4 text-sm text-muted-foreground">
-                {t(phase.description)}
-              </p>
-            ) : null}
-
             <ul role="list" className="flex flex-col gap-4">
-              {phase.capabilities.map((capability) => {
+              {PHASE_CAPABILITIES[phase.kind].map((capability) => {
                 const Icon = CAPABILITY_ICONS[capability];
 
                 return (
                   <li key={capability} className="flex items-start gap-2.5">
                     <Icon
-                      className="mt-0.5 size-4.5 shrink-0 text-primary"
+                      className="mt-0.5 size-4.5 shrink-0 text-muted-foreground"
                       aria-hidden
                     />
                     <span className="text-base">{t(capability)}</span>
@@ -139,12 +150,6 @@ function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
                 );
               })}
             </ul>
-
-            {phase.norm ? (
-              <p className="mt-4 text-sm text-muted-foreground italic">
-                {t(phase.norm)}
-              </p>
-            ) : null}
           </div>
 
           <PhaseVisual

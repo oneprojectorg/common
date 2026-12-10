@@ -7,6 +7,7 @@ import english from '@/lib/i18n/dictionaries/en.json';
 
 import { EMPTY_ANSWERS, type WizardAnswers } from './flow';
 import {
+  PHASE_CAPABILITIES,
   applyGrantDecision,
   composeOtherPhases,
   describeOther,
@@ -92,7 +93,7 @@ describe('applyGrantDecision', () => {
       'results',
     ]);
     expect(reshaped[1]?.name).toBe('pickShortlist');
-    expect(reshaped[3]?.phaseName).toBe('votePhase');
+    expect(reshaped[3]?.name).toBe('putVote');
   });
 
   it('adds a vote after the narrowing review in the hybrid shape', () => {
@@ -104,21 +105,21 @@ describe('applyGrantDecision', () => {
       'voting',
       'results',
     ]);
-    expect(reshaped[1]?.name).toBe('narrowField');
-    expect(reshaped[1]?.phaseName).toBe('pickFinalists');
-    expect(reshaped[2]?.phaseName).toBe('votePhase');
+    expect(reshaped[1]?.name).toBe('pickShortlist');
+    expect(reshaped[2]?.name).toBe('putVote');
   });
 
-  it('keeps the letter shortlist apart from the finalists in the hybrid shape', () => {
+  // Both reviews narrow the field, so both are named Shortlist.
+  it('shortlists twice in the letter-of-intent hybrid shape', () => {
     const reshaped = applyGrantDecision(presetPhases('loi'), 'hybrid');
 
-    expect(reshaped.map((phase) => phase.phaseName)).toEqual([
-      'sendLetterIntent',
-      'shortlisting',
-      'sendYourApplication',
-      'pickFinalists',
-      'votePhase',
-      'seeAwards',
+    expect(reshaped.map((phase) => phase.name)).toEqual([
+      'collectLettersIntent',
+      'pickShortlist',
+      'collectFullApplications',
+      'pickShortlist',
+      'putVote',
+      'shareResults',
     ]);
   });
 });
@@ -138,11 +139,14 @@ describe('every grantmaking and budgeting process', () => {
 
   it.each(cases)('%s %s decided by %s', (type, shape, grantDecision) => {
     const phases = phasesFor(answers({ type, shape, grantDecision }));
-    const phaseNames = phases.map((phase) => phase.phaseName);
+    const phaseNames = phases.map((phase) => phase.name);
 
     expect(phases.length).toBeGreaterThan(1);
     expect(phases.at(-1)?.kind).toBe('results');
-    expect(new Set(phaseNames).size).toBe(phaseNames.length);
+
+    if (shape !== 'loi' || grantDecision !== 'hybrid') {
+      expect(new Set(phaseNames).size).toBe(phaseNames.length);
+    }
   });
 });
 
@@ -157,7 +161,7 @@ describe('composeOtherPhases', () => {
 
     expect(phases).toHaveLength(1);
     expect(phases[0]?.kind).toBe('submissions');
-    expect(phases[0]?.capabilities).toContain('letMembersCommentLikeShow');
+    expect(phases[0]?.name).toBe('collectSubmissions');
   });
 
   it('always starts with an intake', () => {
@@ -204,7 +208,7 @@ describe('composeOtherPhases', () => {
       'review',
       'results',
     ]);
-    expect(phases[1]?.name).toBe('narrowDown');
+    expect(phases[1]?.name).toBe('pickShortlist');
     expect(phases[3]?.name).toBe('reviewDecide');
   });
 
@@ -220,14 +224,33 @@ describe('composeOtherPhases', () => {
     ).toEqual(['submissions', 'review', 'results']);
   });
 
-  it('holds a vote on people rather than putting them to one', () => {
+  it('names the intake Submissions, whatever comes in', () => {
+    const intake = (submits: WizardAnswers['submits']) =>
+      composeOtherPhases(
+        answers({ cadence: 'timeline', submits, decision: 'vote' }),
+      )[0]?.name;
+
+    expect(intake('applications')).toBe('collectSubmissions');
+    expect(intake('rough')).toBe('collectSubmissions');
+    expect(intake('nominations')).toBe('collectSubmissions');
+  });
+
+  it('names the vote the same, whatever is decided on', () => {
     const vote = (subject: WizardAnswers['subject']) =>
       composeOtherPhases(
         answers({ subject, cadence: 'timeline', decision: 'vote' }),
       ).find((phase) => phase.kind === 'voting')?.name;
 
-    expect(vote('people')).toBe('holdVote');
+    expect(vote('people')).toBe('putVote');
     expect(vote('funding')).toBe('putVote');
+  });
+});
+
+describe('PHASE_CAPABILITIES', () => {
+  it('lists three features for every kind of phase', () => {
+    for (const capabilities of Object.values(PHASE_CAPABILITIES)) {
+      expect(capabilities).toHaveLength(3);
+    }
   });
 });
 
@@ -324,7 +347,7 @@ describe('every process the other questions compose', () => {
         decision,
       });
       const phases = phasesFor(input);
-      const phaseNames = phases.map((phase) => phase.phaseName);
+      const phaseNames = phases.map((phase) => phase.name);
 
       expect(phases.length).toBeGreaterThan(0);
       expect(new Set(phaseNames).size).toBe(phaseNames.length);
