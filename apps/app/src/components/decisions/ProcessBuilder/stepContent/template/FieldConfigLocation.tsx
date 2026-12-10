@@ -1,6 +1,6 @@
 'use client';
 
-import { Header4 } from '@op/sense/Header';
+import { Field, FieldDescription, FieldTitle } from '@op/sense/Field';
 import { useRef } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -13,7 +13,7 @@ import {
 import type { FieldConfigProps } from './fieldRegistry';
 
 /**
- * Field config component for the location field's "Map view": an interactive,
+ * Field config component for the location field's "Starting view": an interactive,
  * marker-less map the admin pans/zooms to set the default camera a participant
  * sees before they add a location. The settled center/zoom is persisted on the
  * field schema as the `x-map-default` vendor extension.
@@ -34,11 +34,13 @@ export function FieldConfigLocation({
   );
 
   return (
-    <div className="space-y-2">
-      <Header4>{t('decisions.proposals.mapViewOption')}</Header4>
-      <p className="text-sm text-muted-foreground">
+    <Field>
+      <FieldTitle>
+        {t('decisions.processBuilder.startingMapViewLabel')}
+      </FieldTitle>
+      <FieldDescription>
         {t('decisions.processBuilder.mapPositionHint')}
-      </p>
+      </FieldDescription>
 
       <div className="overflow-hidden rounded-lg border border-border">
         <MapCanvas
@@ -50,6 +52,6 @@ export function FieldConfigLocation({
           ariaLabel={t('decisions.processBuilder.defaultMapPositionLabel')}
         />
       </div>
-    </div>
+    </Field>
   );
 }
