@@ -2470,7 +2470,6 @@
       "phaseDatesEndPlaceholder": "válassz záró dátumot",
       "phaseDatesEndMissing": "Adj meg záró dátumot",
       "phaseWindowResultsHint": "Az eredményeket az első napon tesszük közzé. A folyamat az utolsó nap végén zárul le.",
-      "phaseDatesNotSet": "Még nincsenek dátumok",
       "pastPhaseNoticeTitle": "Ez a szakasz csak megtekinthető",
       "pastPhaseNoticeDescription": "A folyamat már túljutott ezen a szakaszon, ezért a beállításai nem módosíthatók.",
       "deletePhaseAction": "A fázis törlése",

@@ -2470,7 +2470,6 @@
       "phaseDatesEndPlaceholder": "pick an end date",
       "phaseDatesEndMissing": "Add an end date",
       "phaseWindowResultsHint": "Results are shared on the first day. The process closes at the end of the last day.",
-      "phaseDatesNotSet": "No dates yet",
       "pastPhaseNoticeTitle": "This phase is view-only",
       "pastPhaseNoticeDescription": "The process has moved past this phase, so its settings can't be changed.",
       "deletePhaseAction": "Delete this phase",

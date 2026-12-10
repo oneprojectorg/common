@@ -2470,7 +2470,6 @@
       "phaseDatesEndPlaceholder": "escolha uma data de término",
       "phaseDatesEndMissing": "Adicione uma data de término",
       "phaseWindowResultsHint": "Os resultados são compartilhados no primeiro dia. O processo é encerrado no fim do último dia.",
-      "phaseDatesNotSet": "Ainda sem datas",
       "pastPhaseNoticeTitle": "Esta fase é somente leitura",
       "pastPhaseNoticeDescription": "O processo já passou desta fase, então suas configurações não podem ser alteradas.",
       "deletePhaseAction": "Excluir esta fase",

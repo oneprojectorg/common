@@ -29,10 +29,13 @@ function render(node: ReactNode) {
 }
 
 describe('DateRangePicker trigger text', () => {
-  it('shows a full range once', () => {
+  it('shows a full range once, with an arrow between the days', () => {
     render(<DateRangePicker locale={enUS} value={{ from: jan12, to: feb8 }} />);
 
-    expect(container.textContent).toMatch(/Jan 12\s–\sFeb 8, 2026/);
+    expect(container.querySelector('button')?.textContent).toBe(
+      'Jan 12, 2026 – Feb 8, 2026',
+    );
+    expect(container.querySelector('svg[aria-hidden]')).not.toBeNull();
   });
 
   it('asks for the end of a range that only has its start', () => {
@@ -101,7 +104,7 @@ describe('DateRangePicker trigger text', () => {
     );
 
     expect(getAccessibleName(container.querySelector('button'))).toMatch(
-      /^Phase dates Jan 12\s–\sFeb 8, 2026$/,
+      /^Phase dates Jan 12, 2026 – Feb 8, 2026$/,
     );
   });
 
@@ -115,7 +118,7 @@ describe('DateRangePicker trigger text', () => {
     );
 
     expect(getAccessibleName(container.querySelector('button'))).toMatch(
-      /^Voting Jan 12\s–\sFeb 8, 2026$/,
+      /^Voting Jan 12, 2026 – Feb 8, 2026$/,
     );
   });
 });
@@ -156,7 +159,7 @@ describe('DateRangePicker selection', () => {
     expect(getPopup()).not.toBeNull();
   });
 
-  it('makes a one-day range when it closes after one click', () => {
+  it('keeps the start when it closes after one click', () => {
     const onChange = renderPicker({ value: { from: jan12, to: feb8 } });
 
     openPicker();
@@ -167,7 +170,7 @@ describe('DateRangePicker selection', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith({
       from: new Date(2026, 0, 20),
-      to: new Date(2026, 0, 20),
+      to: undefined,
     });
   });
 
@@ -185,6 +188,9 @@ describe('DateRangePicker selection', () => {
     hoverDay('1/25/2026');
     expect(isShaded('1/22/2026')).toBe(true);
     expect(isShaded('1/12/2026')).toBe(false);
+
+    leaveDay('1/25/2026');
+    expect(isShaded('1/22/2026')).toBe(false);
   });
 
   it('closes without a change when nothing is picked', () => {
@@ -196,7 +202,7 @@ describe('DateRangePicker selection', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('ends a half-picked range with the next click after reopening', () => {
+  it('ends a saved start with a later click', () => {
     const onChange = renderPicker({ value: { from: jan12 } });
 
     openPicker();
@@ -208,6 +214,46 @@ describe('DateRangePicker selection', () => {
       to: new Date(2026, 0, 20),
     });
     expect(getPopup()).toBeNull();
+  });
+
+  it('makes a saved start the end when the next click is earlier', () => {
+    const onChange = renderPicker({ value: { from: feb8 } });
+
+    openPicker();
+    clickDay('2/2/2026');
+
+    expect(onChange).toHaveBeenCalledWith({
+      from: new Date(2026, 1, 2),
+      to: feb8,
+    });
+  });
+
+  it('shows the start on the trigger as soon as it is picked', () => {
+    renderPicker({ value: { from: jan12, to: feb8 } });
+
+    openPicker();
+    clickDay('1/20/2026');
+
+    expect(container.querySelector('button')?.textContent).toBe(
+      'Jan 20, 2026 – pick an end date',
+    );
+  });
+
+  it('starts over when the bounds now exclude the saved start', () => {
+    const onChange = renderPicker({
+      value: { from: jan12 },
+      minDate: new Date(2026, 0, 15),
+    });
+
+    openPicker();
+    clickDay('1/20/2026');
+
+    expect(onChange).not.toHaveBeenCalled();
+    clickDay('1/25/2026');
+    expect(onChange).toHaveBeenCalledWith({
+      from: new Date(2026, 0, 20),
+      to: new Date(2026, 0, 25),
+    });
   });
 
   it('reopens a half-picked range and closes it without a change', () => {
@@ -342,7 +388,7 @@ describe('DateRangePicker outside labelling', () => {
 
     const trigger = container.querySelector('button');
     expect(getAccessibleName(trigger)).toMatch(
-      /^Voting Jan 12\s–\sFeb 8, 2026$/,
+      /^Voting Jan 12, 2026 – Feb 8, 2026$/,
     );
     expect(trigger?.getAttribute('aria-describedby')).toBe('outside-hint');
   });
@@ -384,6 +430,21 @@ function hoverDay(day: string) {
   }
   act(() => {
     button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+  });
+}
+
+function leaveDay(day: string) {
+  const button = getDay(day);
+  if (!button) {
+    throw new Error(`No day button for ${day}`);
+  }
+  act(() => {
+    button.dispatchEvent(
+      new MouseEvent('mouseout', {
+        bubbles: true,
+        relatedTarget: document.body,
+      }),
+    );
   });
 }
 

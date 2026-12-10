@@ -59,7 +59,7 @@ export const EmptyWithDefaultMonth: Story = {
   },
 };
 
-/** A range saved without an end day. The next click sets the end. */
+/** A start with no end: the trigger asks for the end, and the next click finishes the range, before or after the start. */
 export const MissingEndDay: Story = {
   render: function MissingEndDay() {
     const [range, setRange] = useState<DateRange | undefined>({

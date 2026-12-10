@@ -1,8 +1,8 @@
 'use client';
 
-import { isSameDay } from 'date-fns';
+import { differenceInCalendarDays, isSameDay } from 'date-fns';
 import * as React from 'react';
-import { LuCalendar } from 'react-icons/lu';
+import { LuArrowRight, LuCalendar } from 'react-icons/lu';
 
 import {
   getDateBounds,
@@ -47,8 +47,9 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   required?: boolean;
   /**
    * `complete`: the first click sets the start and the second the end, then
-   * `onChange` runs and the popover closes. Closing after one click gives a
-   * one-day range. A value with no end reopens waiting for its end.
+   * `onChange` runs with both days in order and the popover closes. Closing
+   * after one click runs `onChange` with `{ from }`; reopening on a value with
+   * no end makes the next click finish the range, before or after the start.
    * `live`: each click calls `onChange` with the range so far, and the popover
    * stays open.
    */
@@ -99,6 +100,7 @@ function DateRangePicker({
 
   const [open, setOpen] = React.useState(false);
   const [pendingStart, setPendingStart] = React.useState<Date>();
+  const [hasPickedStart, setHasPickedStart] = React.useState(false);
   const [hoveredDay, setHoveredDay] = React.useState<Date>();
 
   const { locale, numerals } = useCalendarLocale({
@@ -109,6 +111,7 @@ function DateRangePicker({
   const rangeText = formatRange(range, locale, numerals);
   const shownRange = pendingStart ? { from: pendingStart } : range;
   const isHalfPicked = Boolean(range?.from && !range.to);
+  const shownStart = pendingStart ?? (isHalfPicked ? range?.from : undefined);
   const guidance = pendingStart
     ? endPrompt
     : range?.from && range.to
@@ -132,22 +135,25 @@ function DateRangePicker({
   const close = () => {
     setOpen(false);
     setPendingStart(undefined);
+    setHasPickedStart(false);
     setHoveredDay(undefined);
   };
 
   const handleOpenChange = (next: boolean) => {
     if (next) {
       setOpen(true);
+      const savedStart =
+        selection === 'complete' && isHalfPicked ? range?.from : undefined;
+      // A saved start now outside the bounds is dropped; the next click is a new start.
       setPendingStart(
-        selection === 'complete' && isHalfPicked ? range?.from : undefined,
+        savedStart && isWithinBounds(savedStart, minDate, maxDate)
+          ? savedStart
+          : undefined,
       );
       return;
     }
-    if (
-      pendingStart &&
-      !(isHalfPicked && range?.from && isSameDay(pendingStart, range.from))
-    ) {
-      onChange?.({ from: pendingStart, to: pendingStart });
+    if (pendingStart && hasPickedStart) {
+      onChange?.({ from: pendingStart, to: undefined });
     }
     close();
   };
@@ -159,6 +165,7 @@ function DateRangePicker({
     }
     if (!pendingStart) {
       setPendingStart(day);
+      setHasPickedStart(true);
       return;
     }
     onChange?.(next);
@@ -207,19 +214,26 @@ function DateRangePicker({
                 aria-invalid={errorMessage ? true : undefined}
                 className={cn(
                   'justify-start font-normal',
-                  !rangeText && 'text-muted-foreground',
+                  !rangeText && !shownStart && 'text-muted-foreground',
                 )}
               />
             }
           >
             <LuCalendar />
             <span id={valueId} className="min-w-0 truncate">
-              {isHalfPicked && range?.from ? (
+              {shownStart ? (
                 <>
-                  {`${formatDay(range.from, locale, numerals)} – `}
+                  {formatDay(shownStart, locale, numerals)}
+                  <RangeArrow />
                   <span className="text-muted-foreground">
                     {endPlaceholder}
                   </span>
+                </>
+              ) : range?.from && range.to ? (
+                <>
+                  {formatDay(range.from, locale, numerals)}
+                  <RangeArrow />
+                  {formatDay(range.to, locale, numerals)}
                 </>
               ) : (
                 rangeText || placeholder
@@ -254,6 +268,7 @@ function DateRangePicker({
                   setHoveredDay(day);
                 }
               }}
+              onDayMouseLeave={() => setHoveredDay(undefined)}
               // DayPicker announces the footer; it is not shown.
               footer={<span className="sr-only">{guidance}</span>}
             />
@@ -267,6 +282,30 @@ function DateRangePicker({
         <FieldError id={errorId}>{errorMessage}</FieldError>
       ) : null}
     </div>
+  );
+}
+
+/** The dash is read out between the two days; the arrow only shows. */
+function RangeArrow() {
+  return (
+    <>
+      <span className="sr-only"> – </span>
+      <LuArrowRight
+        aria-hidden
+        className="mx-1 inline align-middle rtl:-scale-x-100"
+      />
+    </>
+  );
+}
+
+function isWithinBounds(
+  day: Date,
+  minDate: Date | undefined,
+  maxDate: Date | undefined,
+) {
+  return (
+    !(minDate && differenceInCalendarDays(day, minDate) < 0) &&
+    !(maxDate && differenceInCalendarDays(day, maxDate) > 0)
   );
 }
 
