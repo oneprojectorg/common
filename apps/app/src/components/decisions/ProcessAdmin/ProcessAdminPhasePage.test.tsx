@@ -3453,6 +3453,27 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves).toHaveLength(1);
   });
 
+  it('blocks a save with a budget maximum below 1 and takes the admin to the maximum', () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Budget' }));
+    const max = screen.getByRole('textbox', { name: 'Max amount' });
+    fireEvent.change(max, { target: { value: '0' } });
+    fireEvent.blur(max);
+    fireEvent.click(saveButton());
+
+    expect(query.saves).toEqual([]);
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
+    expect(document.activeElement).toBe(max);
+    expect(describedText(max)).toContain(
+      'Enter a maximum of at least 1, or leave it blank.',
+    );
+  });
+
   it('takes the admin to the setup tab when a save is blocked from the people tab', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');
