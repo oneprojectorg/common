@@ -20,27 +20,17 @@ export interface PickerNumeralsProps {
   numerals?: DayPickerProps['numerals'];
 }
 
-const formatters = new Map<string, Intl.DateTimeFormat>();
-
 /** Digits default to Latin and the calendar to Gregorian, matching the grid. */
 export function getPickerDateFormatter(
   locale: Locale | undefined,
   numerals: string | undefined,
   dateStyle: 'medium' | 'long',
 ) {
-  const code = locale?.code ?? 'en-US';
-  const numberingSystem = numerals ?? 'latn';
-  const key = `${code}|${numberingSystem}|${dateStyle}`;
-  let formatter = formatters.get(key);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat(code, {
-      dateStyle,
-      numberingSystem,
-      calendar: 'gregory',
-    });
-    formatters.set(key, formatter);
-  }
-  return formatter;
+  return new Intl.DateTimeFormat(locale?.code ?? 'en-US', {
+    dateStyle,
+    numberingSystem: numerals ?? 'latn',
+    calendar: 'gregory',
+  });
 }
 
 /** The days strictly between two days, in either order, as a DayPicker matcher. */
@@ -90,11 +80,15 @@ export function getDateBounds(
 }
 
 /** Whether the calendar from `getDateBounds` lets this day be picked. */
-export function isWithinDateBounds(
-  day: Date,
-  minDate: Date | undefined,
-  maxDate: Date | undefined,
-) {
+export function isWithinDateBounds({
+  day,
+  minDate,
+  maxDate,
+}: {
+  day: Date;
+  minDate: Date | undefined;
+  maxDate: Date | undefined;
+}) {
   const bounds = getDateBounds(minDate, maxDate);
   return !bounds || !dateMatchModifiers(day, bounds);
 }

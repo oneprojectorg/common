@@ -6,6 +6,7 @@ import {
   getDaysBetween,
   getPickerDateFormatter,
   isValidDate,
+  isWithinDateBounds,
   parseTypedDate,
 } from './dates';
 
@@ -81,6 +82,50 @@ describe('isValidDate', () => {
     expect(isValidDate(undefined)).toBe(false);
     expect(isValidDate(new Date(Number.NaN))).toBe(false);
     expect(isValidDate(july4)).toBe(true);
+  });
+});
+
+describe('isWithinDateBounds', () => {
+  const minDate = new Date(2026, 6, 1);
+  const maxDate = new Date(2026, 6, 31);
+
+  it('takes any day without bounds', () => {
+    expect(
+      isWithinDateBounds({
+        day: july4,
+        minDate: undefined,
+        maxDate: undefined,
+      }),
+    ).toBe(true);
+  });
+
+  it('takes both bound days and refuses the days outside them', () => {
+    const isIn = (day: Date) => isWithinDateBounds({ day, minDate, maxDate });
+
+    expect(isIn(minDate)).toBe(true);
+    expect(isIn(maxDate)).toBe(true);
+    expect(isIn(new Date(2026, 5, 30))).toBe(false);
+    expect(isIn(new Date(2026, 7, 1))).toBe(false);
+  });
+
+  it('checks a single bound on its own', () => {
+    expect(
+      isWithinDateBounds({
+        day: new Date(2026, 5, 30),
+        minDate,
+        maxDate: undefined,
+      }),
+    ).toBe(false);
+    expect(
+      isWithinDateBounds({
+        day: new Date(2026, 7, 1),
+        minDate: undefined,
+        maxDate,
+      }),
+    ).toBe(false);
+    expect(
+      isWithinDateBounds({ day: july4, minDate, maxDate: undefined }),
+    ).toBe(true);
   });
 });
 

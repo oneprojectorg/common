@@ -59,6 +59,28 @@ describe('DateRangePicker trigger text', () => {
     );
   });
 
+  it('puts the arrow between Arabic dates', () => {
+    render(
+      <DateRangePicker
+        locale={ar}
+        numerals="arab"
+        dir="rtl"
+        value={{ from: jan12, to: feb8 }}
+      />,
+    );
+    const value = container.querySelector('button span[id$="-value"]');
+
+    expect(value?.getAttribute('dir')).toBe('rtl');
+    expect(value?.querySelector('svg[aria-hidden]')).not.toBeNull();
+    expect(value?.textContent).toContain('٢٠٢٦ – ');
+  });
+
+  it('shows a read-only start with no end as an open range', () => {
+    render(<DateRangePicker locale={enUS} readOnly value={{ from: jan12 }} />);
+
+    expect(container.querySelector('input')?.value).toBe('Jan 12, 2026 – …');
+  });
+
   it('shows a one-day range as its day', () => {
     render(
       <DateRangePicker locale={enUS} value={{ from: jan12, to: jan12 }} />,
@@ -272,9 +294,14 @@ describe('DateRangePicker selection', () => {
     const onChange = renderPicker({
       value: { from: jan12 },
       minDate: new Date(2026, 0, 15),
+      defaultMonth: new Date(2026, 0, 15),
     });
 
     openPicker();
+    expect(container.querySelector('button')?.textContent).toBe(
+      'Pick a date range',
+    );
+    expect(getPopup()?.querySelector('[aria-selected="true"]')).toBeNull();
     clickDay('1/20/2026');
 
     expect(onChange).not.toHaveBeenCalled();
@@ -283,6 +310,70 @@ describe('DateRangePicker selection', () => {
       from: new Date(2026, 0, 20),
       to: new Date(2026, 0, 25),
     });
+  });
+
+  it('starts over when the latest day now excludes the saved start', () => {
+    const onChange = renderPicker({
+      value: { from: feb8 },
+      maxDate: new Date(2026, 0, 31),
+      defaultMonth: jan12,
+    });
+
+    openPicker();
+    clickDay('1/20/2026');
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('resumes from the latest saved start when it changes while open', () => {
+    const onChange = vi.fn();
+    const picker = (from: Date) => (
+      <DateRangePicker locale={enUS} onChange={onChange} value={{ from }} />
+    );
+    render(picker(jan12));
+
+    openPicker();
+    render(picker(new Date(2026, 0, 15)));
+    clickDay('1/25/2026');
+
+    expect(onChange).toHaveBeenCalledWith({
+      from: new Date(2026, 0, 15),
+      to: new Date(2026, 0, 25),
+    });
+  });
+
+  it('closes without a change after the saved value changes while open', () => {
+    const onChange = vi.fn();
+    const picker = (value: DateRangePickerProps['value']) => (
+      <DateRangePicker locale={enUS} onChange={onChange} value={value} />
+    );
+    render(picker({ from: jan12 }));
+
+    openPicker();
+    render(picker({ from: jan12, to: feb8 }));
+    closePicker();
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('drops a picked start that the bounds exclude before the calendar closes', () => {
+    const onChange = vi.fn();
+    const picker = (minDate?: Date) => (
+      <DateRangePicker
+        locale={enUS}
+        onChange={onChange}
+        defaultMonth={jan12}
+        minDate={minDate}
+      />
+    );
+    render(picker());
+
+    openPicker();
+    clickDay('1/20/2026');
+    render(picker(new Date(2026, 0, 22)));
+    closePicker();
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('reopens a half-picked range and closes it without a change', () => {
@@ -321,6 +412,10 @@ describe('DateRangePicker selection', () => {
       getPopup()?.querySelector('.rdp-footer')?.getAttribute('aria-live'),
     ).toBe('polite');
     expect(guidance()).toBe('Pick a start date');
+    const describedBy = getPopup()?.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(describedBy)?.textContent).toBe(
+      'Pick a start date',
+    );
 
     clickDay('1/20/2026');
     expect(guidance()).toBe('Now pick an end date');
