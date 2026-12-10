@@ -22,10 +22,7 @@ import { Header3 } from '@op/sense/Header';
 import { NumberField } from '@op/sense/NumberField';
 import { Separator } from '@op/sense/Separator';
 import { Spinner } from '@op/sense/Spinner';
-import {
-  prefersReducedMotion,
-  usePrefersReducedMotion,
-} from '@op/sense/hooks/use-reduced-motion';
+import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
 import { AnimatePresence, type Transition, motion } from 'motion/react';
 import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { usePostHog } from 'posthog-js/react';
@@ -239,13 +236,12 @@ export function ProcessAdminLaunchDialog({
 }
 
 /**
- * Eases the card between the heights of its steps. Motion animates the measured pixels, since a CSS
- * transition cannot run to or from `auto`; below sm the dialog is a full-screen sheet and keeps `auto`.
+ * Eases the card between the heights of its steps. The box always carries the last measured height in
+ * pixels, so a new measure transitions from a known value; below sm the dialog is a full-screen sheet.
  */
 function HeightMorph({ children }: { children: ReactNode }) {
   const innerRef = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number>();
-  const isReducedMotion = usePrefersReducedMotion();
 
   useLayoutEffect(() => {
     const inner = innerRef.current;
@@ -260,15 +256,9 @@ function HeightMorph({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <motion.div
-      initial={false}
-      animate={height === undefined ? undefined : { height }}
-      transition={
-        isReducedMotion
-          ? { duration: 0 }
-          : { duration: 0.42, ease: [0.22, 0.9, 0.3, 1] }
-      }
-      className="flex min-h-0 flex-1 flex-col max-sm:h-auto! sm:flex-none sm:overflow-hidden"
+    <div
+      style={height === undefined ? undefined : { height }}
+      className="flex min-h-0 flex-1 flex-col launch-morph max-sm:h-auto! sm:flex-none sm:overflow-hidden"
     >
       <div
         ref={innerRef}
@@ -276,7 +266,7 @@ function HeightMorph({ children }: { children: ReactNode }) {
       >
         {children}
       </div>
-    </motion.div>
+    </div>
   );
 }
 
