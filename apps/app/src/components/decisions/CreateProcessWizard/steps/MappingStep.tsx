@@ -82,14 +82,12 @@ function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
   const t = useTranslations('decisions.createWizard');
   const tDecisions = useTranslations('decisions');
   const kind = t(`${phase.kind}Phase`);
-  // Develop phases are coming soon: the badge sits before the type, not in its place.
+  // Develop phases are coming soon: the badge sits beside the type, not in its place,
+  // on the outside of it: before it at the end of a closed row, after it under an open title.
   const isComingSoon = phase.kind === 'develop';
-  const tag = (
-    <>
-      {isComingSoon ? <DevelopPlaceholderBadge isSkipped={false} /> : null}
-      {kind}
-    </>
-  );
+  const badge = isComingSoon ? (
+    <DevelopPlaceholderBadge isSkipped={false} />
+  ) : null;
 
   return (
     <AccordionItem
@@ -106,7 +104,7 @@ function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
 
       <div className="relative min-w-0 flex-1 overflow-hidden rounded-lg border bg-background">
         {/* An aria-label would replace the visible name. The tag shows in one of two places, so both are hidden and the heading reads it once. */}
-        <AccordionTrigger className="w-full items-baseline gap-4 rounded-none border-0 px-5 py-3.5 hover:bg-muted/40 hover:no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-expanded:pt-5 aria-expanded:pb-4 **:data-[slot=accordion-trigger-icon]:hidden sm:group-data-open/item:w-3/5">
+        <AccordionTrigger className="w-full items-baseline gap-4 rounded-none border-0 px-5 py-3.5 hover:bg-muted/40 hover:no-underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-expanded:pt-5 aria-expanded:pb-6 **:data-[slot=accordion-trigger-icon]:hidden sm:group-data-open/item:w-3/5">
           <span className="sr-only">
             {t('stepOrdinal', { step: step + 1 })}
           </span>
@@ -116,14 +114,16 @@ function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
               aria-hidden
               className="hidden items-center gap-2 font-sans text-sm font-normal tracking-normal text-muted-foreground group-aria-expanded/accordion-trigger:flex"
             >
-              {tag}
+              {kind}
+              {badge}
             </span>
           </span>
           <span
             aria-hidden
             className="flex shrink-0 items-center gap-2 font-sans text-sm font-normal tracking-normal text-muted-foreground transition-[opacity,visibility] duration-200 ease-out group-aria-expanded/accordion-trigger:invisible group-aria-expanded/accordion-trigger:opacity-0 motion-reduce:transition-none"
           >
-            {tag}
+            {badge}
+            {kind}
           </span>
           <span className="sr-only">{kind}</span>
           {isComingSoon ? (
@@ -134,8 +134,8 @@ function PhaseRow({ phase, step }: { phase: WizardPhase; step: number }) {
         </AccordionTrigger>
 
         <AccordionContent className="pt-0 pb-0">
-          <div className="flex min-w-0 flex-col px-5 pb-5 sm:w-3/5">
-            <ul role="list" className="flex flex-col gap-4">
+          <div className="flex min-w-0 flex-col px-5 pb-6 sm:w-3/5">
+            <ul role="list" className="flex flex-col gap-2">
               {PHASE_CAPABILITIES[phase.kind].map((capability) => {
                 const Icon = CAPABILITY_ICONS[capability];
 
