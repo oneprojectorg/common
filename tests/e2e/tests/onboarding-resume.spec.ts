@@ -80,7 +80,7 @@ test.describe('Onboarding resume', () => {
     await expect(page).toHaveURL(/\/en\/start\?redirect=/, { timeout: 15000 });
     expect(new URL(page.url()).searchParams.get('redirect')).toBe(target);
     await expect(
-      page.getByRole('heading', { name: "How you'll appear in this process" }),
+      page.getByRole('heading', { name: 'Add your personal details' }),
     ).toBeVisible({ timeout: 15000 });
     await expect(
       page.getByText('You do not have permission to view this page'),

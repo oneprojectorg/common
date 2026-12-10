@@ -3,6 +3,7 @@ import {
   createUser,
   getSeededTemplate,
   makeDecisionPublic,
+  setAnonymousParticipation,
   readProfileNameByEmail,
 } from '@op/common/testing/data';
 import { randomUUID } from 'node:crypto';
@@ -56,6 +57,7 @@ test.describe('Anonymous account upgrade (promote flow)', () => {
     // Open the decision to the public so the anonymous visitor can view it (and
     // the promote modal mounted on it renders).
     await makeDecisionPublic({ profileId: instance.profileId });
+    await setAnonymousParticipation(instance.instance.id);
 
     // Anonymous Supabase session — the state the promote flow upgrades from.
     await authenticateAnonymously(page);

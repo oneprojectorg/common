@@ -5,6 +5,7 @@ import {
   createRevisionRequest,
   reviseProposal,
   TestReviewsDataManager,
+  setAnonymousParticipation,
 } from '@op/common/testing';
 import {
   ProposalReviewAssignmentStatus,
@@ -130,6 +131,7 @@ describe.concurrent('getReviewAssignment', () => {
     seedMockCollab(collaborationDocId);
 
     const authorCaller = await createAuthenticatedCaller(created.author.email);
+    await setAnonymousParticipation(created.instance.instance.id);
     await authorCaller.decision.setProcessVisibility({
       processInstanceId: created.instance.instance.id,
       isAnonymous: true,

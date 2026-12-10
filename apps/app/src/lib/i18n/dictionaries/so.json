@@ -970,6 +970,8 @@
       "organizeCategoriesHint": "U kooxee soo jeedimaha qaybaha si loo habeeyo oo loo qiimeeyo si wanaagsan.",
       "requireCollaborativeProposalsLabel": "U baahan soo jeedimo iskaashi",
       "requireCollaborativeProposalsHint": "U baahan soo jeedimaha inay ka yar yahiin 2 ka qaybgalayaal oo wada qora.",
+      "allowAnonymousParticipationLabel": "Oggolow ka qaybgal qarsoodi ah",
+      "allowAnonymousParticipationHint": "Ka qaybgalayaashu waxay dooran karaan inay qariyaan magacooda iyo faahfaahinta xiriirkooda habkan.",
       "visibilityLabel": "Muuqaalka",
       "visibilityOpenHint": "Qof kasta oo Common-ka ah ayaa eegi kara habkan. Kaliya ka qaybgalayaasha la casuumay ayaa gudbin kara.",
       "proposalTitleLabel": "Cinwaanka soo jeedinta",

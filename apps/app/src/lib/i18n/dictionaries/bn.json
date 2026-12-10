@@ -970,6 +970,8 @@
       "organizeCategoriesHint": "ভালো সংগঠন এবং মূল্যায়নের জন্য প্রস্তাবগুলি বিভাগে গোষ্ঠীবদ্ধ করুন।",
       "requireCollaborativeProposalsLabel": "সহযোগী প্রস্তাব প্রয়োজন",
       "requireCollaborativeProposalsHint": "অন্তত ২ জন অংশগ্রহণকারীদের দ্বারা প্রস্তাবগুলি সহ-রচনা করা প্রয়োজন।",
+      "allowAnonymousParticipationLabel": "বেনামী অংশগ্রহণের অনুমতি দিন",
+      "allowAnonymousParticipationHint": "অংশগ্রহণকারীরা এই প্রক্রিয়ায় তাদের নাম ও যোগাযোগের তথ্য লুকানোর বিকল্প বেছে নিতে পারেন।",
       "visibilityLabel": "দৃশ্যমানতা",
       "visibilityOpenHint": "Common-এ যে কেউ এই প্রক্রিয়াটি দেখতে পারে। শুধুমাত্র আমন্ত্রিত অংশগ্রহণকারীরা জমা দিতে পারে।",
       "proposalTitleLabel": "প্রস্তাবের শিরোনাম",

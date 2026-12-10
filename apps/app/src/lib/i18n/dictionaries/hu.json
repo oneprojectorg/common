@@ -970,6 +970,8 @@
       "organizeCategoriesHint": "Csoportosítsa a javaslatokat kategóriákba az áttekinthetőbb rendszerezés és értékelés érdekében.",
       "requireCollaborativeProposalsLabel": "Közös javaslatok megkövetelése",
       "requireCollaborativeProposalsHint": "A javaslatokat legalább 2 résztvevőnek kell közösen jegyeznie.",
+      "allowAnonymousParticipationLabel": "Névtelen részvétel engedélyezése",
+      "allowAnonymousParticipationHint": "A résztvevők dönthetnek úgy, hogy elrejtik a nevüket és az elérhetőségeiket ebben a folyamatban.",
       "visibilityLabel": "Láthatóság",
       "visibilityOpenHint": "A folyamatot a Common bármely felhasználója megtekintheti. Beadványt csak a meghívott résztvevők nyújthatnak be.",
       "proposalTitleLabel": "A javaslat címe",

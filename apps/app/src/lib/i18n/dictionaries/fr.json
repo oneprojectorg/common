@@ -970,6 +970,8 @@
       "organizeCategoriesHint": "Regrouper les propositions en catégories pour une meilleure organisation et évaluation.",
       "requireCollaborativeProposalsLabel": "Exiger des propositions collaboratives",
       "requireCollaborativeProposalsHint": "Exiger que les propositions soient co-rédigées par au moins 2 participants.",
+      "allowAnonymousParticipationLabel": "Autoriser la participation anonyme",
+      "allowAnonymousParticipationHint": "Les participants peuvent choisir de masquer leur nom et leurs coordonnées dans ce processus.",
       "visibilityLabel": "Visibilité",
       "visibilityOpenHint": "N'importe qui sur Common peut voir ce processus. Seuls les participants invités peuvent soumettre.",
       "proposalTitleLabel": "Titre de la proposition",

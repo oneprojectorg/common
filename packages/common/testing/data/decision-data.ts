@@ -31,6 +31,7 @@ import { sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 
 import type {
+  DecisionInstanceData,
   DecisionSchemaDefinition,
   ProposalTemplateSchema,
   RubricTemplateSchema,
@@ -575,6 +576,32 @@ export interface MakeDecisionPublicOptions {
   profileId: string;
   /** Permission bits for the Public role (defaults to read + submit + vote). */
   permissionBits?: number;
+}
+
+export async function setAnonymousParticipation(
+  instanceId: string,
+  allowed = true,
+): Promise<void> {
+  const instance = await db.query.processInstances.findFirst({
+    where: { id: instanceId },
+    columns: { instanceData: true },
+  });
+  if (!instance) {
+    throw new Error(`setAnonymousParticipation: no instance ${instanceId}`);
+  }
+  const instanceData = instance.instanceData as DecisionInstanceData;
+  await db
+    .update(processInstances)
+    .set({
+      instanceData: {
+        ...instanceData,
+        config: {
+          ...instanceData.config,
+          allowAnonymousParticipation: allowed,
+        },
+      },
+    })
+    .where(eq(processInstances.id, instanceId));
 }
 
 /**

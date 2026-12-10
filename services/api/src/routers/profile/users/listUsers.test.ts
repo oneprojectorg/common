@@ -2,6 +2,7 @@ import { setProcessVisibility } from '@op/common';
 import {
   TestDecisionsDataManager,
   TestProfileUserDataManager,
+  setAnonymousParticipation,
 } from '@op/common/testing';
 import { GLOBAL_USER_PUBLIC } from '@op/core';
 import { db, eq } from '@op/db/client';
@@ -910,6 +911,7 @@ describe.concurrent('profile.users.listUsers with a pseudonymous member', () => 
       throw new Error('Test setup created a member without a name');
     }
 
+    await setAnonymousParticipation(instance.id);
     const visibility = await setProcessVisibility({
       input: { processInstanceId: instance.id, isAnonymous: true },
       user: member.user,

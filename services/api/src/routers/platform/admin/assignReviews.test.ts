@@ -1,5 +1,8 @@
 import { createDecisionRole, setProcessVisibility } from '@op/common';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  setAnonymousParticipation,
+} from '@op/common/testing';
 import { db, eq } from '@op/db/client';
 import {
   ProcessStatus,
@@ -217,6 +220,7 @@ describe.concurrent('platform.admin.assignReviews', () => {
       proposalData: { title: `Anonymous proposal ${task.id}` },
       status: ProposalStatus.SUBMITTED,
     });
+    await setAnonymousParticipation(instanceId);
     await setProcessVisibility({
       user: submitter.user,
       input: { processInstanceId: instanceId, isAnonymous: true },
