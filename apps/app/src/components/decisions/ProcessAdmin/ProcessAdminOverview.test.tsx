@@ -952,9 +952,7 @@ describe('ProcessAdminOverview', () => {
 
     screen.getByRole('button', { name: 'Add a phase' }).focus();
     await user.keyboard('{Enter}');
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Submissions' }),
-    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Review' }));
     const trigger = screen.getByRole('button', { name: 'Add a phase' });
     trigger.focus();
 
@@ -974,9 +972,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit phases' }));
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Submissions' }),
-    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Review' }));
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await user.click(screen.getByRole('button', { name: 'Edit phases' }));
 
@@ -1048,9 +1044,7 @@ describe('ProcessAdminOverview', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Submissions' }),
-    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Review' }));
     await act(() => createPhase.fail());
 
     expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
