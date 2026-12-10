@@ -319,6 +319,7 @@ function EditablePhaseCard({
                 startDate={startDate}
                 endDate={endDate}
                 locale={locale}
+                timeZone={timeZone}
                 noDatesLabel={noDatesLabel}
               />
             </div>
@@ -340,6 +341,7 @@ function SetupPhaseCard({
   startDate,
   endDate,
   locale,
+  timeZone,
   className,
   editLink,
   setupLabel = 'Set up',
@@ -358,6 +360,7 @@ function SetupPhaseCard({
           startDate={startDate}
           endDate={endDate}
           locale={locale}
+          timeZone={timeZone}
           noDatesLabel={noDatesLabel}
         />
       </div>
@@ -405,9 +408,12 @@ function EditingPhaseDates({
   startDate,
   endDate,
   locale,
+  timeZone,
   noDatesLabel,
-}: Pick<PhaseCardProps, 'startDate' | 'endDate' | 'locale' | 'noDatesLabel'>) {
-  const timeZone = useDisplayTimeZone();
+}: Pick<
+  PhaseCardProps,
+  'startDate' | 'endDate' | 'locale' | 'timeZone' | 'noDatesLabel'
+>) {
   const hasDates = Boolean(startDate || endDate);
 
   return (
