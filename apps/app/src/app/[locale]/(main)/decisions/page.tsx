@@ -4,7 +4,6 @@ import type { Metadata } from 'next';
 import { getTranslations } from '@/lib/i18n';
 
 import { AllDecisions } from '@/components/decisions/AllDecisions';
-import { CreateDecisionButton } from '@/components/decisions/CreateDecisionButton';
 import { ListPageLayout } from '@/components/layout/ListPageLayout';
 
 export async function generateMetadata({
@@ -22,16 +21,13 @@ const DecisionsListingPage = async () => {
 
   return (
     <ListPageLayout>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-2">
-          <Header1 className="text-headline">
-            {t('shell.decisionsPageTitle')}
-          </Header1>
-          <p className="text-muted-foreground">
-            {t('shell.decisionsPageSubtitle')}
-          </p>
-        </div>
-        <CreateDecisionButton />
+      <div className="flex flex-col gap-2">
+        <Header1 className="text-headline">
+          {t('shell.decisionsPageTitle')}
+        </Header1>
+        <p className="text-muted-foreground">
+          {t('shell.decisionsPageSubtitle')}
+        </p>
       </div>
       <AllDecisions />
     </ListPageLayout>

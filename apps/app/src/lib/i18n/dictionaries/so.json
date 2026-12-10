@@ -314,6 +314,7 @@
     "strategiesHeading": "Istaraatiijiyado",
     "communitiesServedHeading": "Bulshooyinka Aan Adeegno",
     "editTitle": "Wax ka bedel Bogga Shakhsiga",
+    "inviteMembersAction": "Casuumee xubnaha",
     "pictureLabel": "Sawirka Bogga Shakhsiga",
     "fullNamePrompt": "Geli magacaaga buuxa",
     "headlinePlaceholder": "Geli cinwaankaaga",
@@ -768,7 +769,8 @@
     "profileFilterLabel": "Profile",
     "createDecisionError": "Ku guuldareystay abuurista habka",
     "createDecisionAction": "Hab cusub",
-    "inviteMemberAction": "Casuumee xubin",
+    "inviteOthersAction": "Casuumee dadka kale Common-ka",
+    "createOrganizationAction": "Abuur urur",
     "supportLinkLabel": "Codsiyada Sifooyinka & Taageerada",
     "logOutAction": "Ka bax",
     "deleteAccountAction": "Tirtir akoonkayga",
@@ -2539,8 +2541,7 @@
         "blockedMissingBody": "Wejiga hadda waa maqan yahay. Marka hore go’aanka u wareeji weji jira.",
         "planStale": "Wejiyadu way isbeddeleen intaad go’aansanaysay, markaa dhaqaajintaas lama dabaqin. Mar kale isku day."
       }
-    },
-    "newProcessAction": "Hab cusub"
+    }
   },
   "loadingProgress": "Waa la soo rarayaa...",
   "validEmailError": "Geli cinwaan sax ah oo email ah",

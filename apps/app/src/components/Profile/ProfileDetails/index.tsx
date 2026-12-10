@@ -17,6 +17,7 @@ import { LuHandCoins, LuInfo } from 'react-icons/lu';
 import { ProfileSummary } from '../ProfileSummary';
 import { AddRelationshipModal } from './AddRelationshipModal';
 import { FollowButton } from './FollowButton';
+import { InviteMembersButton } from './InviteMembersButton';
 import { InviteToOrganizationButton } from './InviteToOrganizationButton';
 import { RequestMembershipButton } from './RequestMembershipButton';
 import { UpdateOrganizationModal } from './UpdateOrganizationModal';
@@ -79,7 +80,10 @@ const ProfileInteractions = ({ profile }: { profile: Organization }) => {
       <div className="flex flex-wrap gap-3 sm:h-fit sm:max-w-fit sm:justify-end sm:gap-4 sm:py-2">
         {isViewingOwnProfile ? (
           isOrganizationProfile ? (
-            <UpdateOrganizationModal organization={profile} />
+            <>
+              <InviteMembersButton />
+              <UpdateOrganizationModal organization={profile} />
+            </>
           ) : (
             <UpdateUserProfileModal profile={profile.profile} />
           )

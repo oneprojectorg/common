@@ -1,4 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
+import {
+  createDecisionInstance,
+  getSeededTemplate,
+} from '@op/common/testing/data';
+import { ProcessStatus } from '@op/db/schema';
 import type { Page } from '@playwright/test';
 
 import { expect, test, waitForAutoSave } from '../fixtures/index.js';
@@ -9,24 +14,23 @@ test.use({ viewport: { width: 1440, height: 900 } });
 test.describe('Create Process Instance', () => {
   test('can create a decision process and reach launch-ready state', async ({
     authenticatedPage,
+    org,
   }) => {
     test.setTimeout(144_000);
 
-    // 1. Navigate to the home page and trigger creation via the Create menu.
-    //    The menu fires a client-side mutation that creates a draft instance
-    //    from the seeded template and opens its process page.
-    await authenticatedPage.goto('/en/');
-
-    await authenticatedPage.getByRole('button', { name: 'Create' }).click();
-    await authenticatedPage.getByTestId('create-decision-process').click();
-
-    await authenticatedPage.waitForURL(/\/decisions\/(?!new$)[^/]+$/, {
-      timeout: 12_000,
+    // 1. Seed a draft process from the template and open it in the builder.
+    //    The header's New process button opens the new setup wizard when
+    //    `new_process_admin_enabled` is on, which every E2E build forces.
+    const template = await getSeededTemplate();
+    const instance = await createDecisionInstance({
+      processId: template.id,
+      ownerProfileId: org.organizationProfile.id,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      schema: template.processSchema,
+      status: ProcessStatus.DRAFT,
     });
-    await expect(
-      authenticatedPage.getByRole('heading', { level: 1, name: /^New / }),
-    ).toBeVisible({ timeout: 36_000 });
-    await authenticatedPage.goto(`${authenticatedPage.url()}/edit`);
+    await authenticatedPage.goto(`/en/decisions/${instance.slug}/edit`);
 
     // 2. Wait for the process builder editor to load
     await expect(

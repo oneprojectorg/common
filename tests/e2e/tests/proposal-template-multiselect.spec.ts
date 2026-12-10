@@ -1,3 +1,9 @@
+import {
+  createDecisionInstance,
+  getSeededTemplate,
+} from '@op/common/testing/data';
+import { ProcessStatus } from '@op/db/schema';
+
 import { expect, test, waitForAutoSave } from '../fixtures/index.js';
 
 // Wider viewport so the participant preview panel (xl:block >= 1280px) is visible.
@@ -12,18 +18,23 @@ test.describe('Proposal template — multi-select category', () => {
   // incomplete dot — an error the user could not fix from the editor.
   test('multi-select category does not flag the Proposal Template section as incomplete', async ({
     authenticatedPage: page,
+    org,
   }) => {
     test.setTimeout(144_000);
 
-    // 1. Create a draft process from the seeded template.
-    await page.goto('/en/');
-    await page.getByRole('button', { name: 'Create' }).click();
-    await page.getByTestId('create-decision-process').click();
-    await page.waitForURL(/\/decisions\/(?!new$)[^/]+$/, { timeout: 12_000 });
-    await expect(
-      page.getByRole('heading', { level: 1, name: /^New / }),
-    ).toBeVisible({ timeout: 36_000 });
-    await page.goto(`${page.url()}/edit`);
+    // 1. Seed a draft process from the template and open it in the builder.
+    //    The header's New process button opens the new setup wizard when
+    //    `new_process_admin_enabled` is on, which every E2E build forces.
+    const template = await getSeededTemplate();
+    const instance = await createDecisionInstance({
+      processId: template.id,
+      ownerProfileId: org.organizationProfile.id,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      schema: template.processSchema,
+      status: ProcessStatus.DRAFT,
+    });
+    await page.goto(`/en/decisions/${instance.slug}/edit`);
     await expect(
       page.getByRole('heading', { name: 'Process Settings' }),
     ).toBeVisible({

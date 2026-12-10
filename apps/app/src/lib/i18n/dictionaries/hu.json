@@ -314,6 +314,7 @@
     "strategiesHeading": "Stratégiák",
     "communitiesServedHeading": "Közösségek, amelyeket kiszolgálunk",
     "editTitle": "Profil szerkesztése",
+    "inviteMembersAction": "Tagok meghívása",
     "pictureLabel": "Profilkép",
     "fullNamePrompt": "Adja meg a teljes nevét",
     "headlinePlaceholder": "Adja meg a mottóját",
@@ -768,7 +769,8 @@
     "profileFilterLabel": "Profil",
     "createDecisionError": "Nem sikerült létrehozni a folyamatot",
     "createDecisionAction": "Új folyamat",
-    "inviteMemberAction": "Tag meghívása",
+    "inviteOthersAction": "Hívjon meg másokat a Commonra",
+    "createOrganizationAction": "Szervezet létrehozása",
     "supportLinkLabel": "Funkciókérések és támogatás",
     "logOutAction": "Kijelentkezés",
     "deleteAccountAction": "A fiókom törlése",
@@ -2539,8 +2541,7 @@
         "blockedMissingBody": "A jelenlegi szakasz hiányzik. Előbb helyezze a döntést egy létező szakaszba.",
         "planStale": "A szakaszok megváltoztak, amíg döntött, ezért az áthelyezés nem történt meg. Próbálja újra."
       }
-    },
-    "newProcessAction": "Új folyamat"
+    }
   },
   "loadingProgress": "Betöltés...",
   "validEmailError": "Adjon meg egy érvényes e-mail-címet",

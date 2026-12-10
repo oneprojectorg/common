@@ -314,6 +314,7 @@
     "strategiesHeading": "Estrategias",
     "communitiesServedHeading": "Comunidades a las que atendemos",
     "editTitle": "Editar perfil",
+    "inviteMembersAction": "Invitar miembros",
     "pictureLabel": "Foto de perfil",
     "fullNamePrompt": "Ingresa tu nombre completo",
     "headlinePlaceholder": "Ingresa tu titular",
@@ -768,7 +769,8 @@
     "profileFilterLabel": "Perfil",
     "createDecisionError": "Error al crear el proceso",
     "createDecisionAction": "Nuevo proceso",
-    "inviteMemberAction": "Invitar miembro",
+    "inviteOthersAction": "Invitar a otros a Common",
+    "createOrganizationAction": "Crear organización",
     "supportLinkLabel": "Solicitudes de funciones y soporte",
     "logOutAction": "Cerrar sesión",
     "deleteAccountAction": "Eliminar mi cuenta",
@@ -2539,8 +2541,7 @@
         "blockedMissingBody": "Falta la fase actual. Primero mueve la decisión a una fase existente.",
         "planStale": "Las fases cambiaron mientras decidías, así que ese movimiento no se aplicó. Inténtalo de nuevo."
       }
-    },
-    "newProcessAction": "Nuevo proceso"
+    }
   },
   "loadingProgress": "Cargando...",
   "validEmailError": "Ingresa una dirección de correo electrónico válida",

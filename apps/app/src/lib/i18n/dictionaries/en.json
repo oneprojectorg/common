@@ -314,6 +314,7 @@
     "strategiesHeading": "Strategies",
     "communitiesServedHeading": "Communities We Serve",
     "editTitle": "Edit Profile",
+    "inviteMembersAction": "Invite members",
     "pictureLabel": "Profile Picture",
     "fullNamePrompt": "Enter your full name",
     "headlinePlaceholder": "Enter your headline",
@@ -768,7 +769,8 @@
     "profileFilterLabel": "Profile",
     "createDecisionError": "Failed to create process",
     "createDecisionAction": "New process",
-    "inviteMemberAction": "Invite member",
+    "inviteOthersAction": "Invite others to Common",
+    "createOrganizationAction": "Create organization",
     "supportLinkLabel": "Feature Requests & Support",
     "logOutAction": "Log out",
     "deleteAccountAction": "Delete my account",
@@ -2539,8 +2541,7 @@
         "blockedMissingBody": "The current phase is missing. Move the decision to an existing phase first.",
         "planStale": "The phases changed while you were deciding, so that move wasn't applied. Try it again."
       }
-    },
-    "newProcessAction": "New process"
+    }
   },
   "loadingProgress": "Loading...",
   "validEmailError": "Enter a valid email address",
