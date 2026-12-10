@@ -478,6 +478,21 @@ describe('DateRangePicker opening month', () => {
 });
 
 describe('DateRangePicker focus', () => {
+  it('focuses the day without scrolling the page', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    renderPicker({ value: { from: jan12, to: feb8 } });
+
+    openPicker();
+
+    const dayFocus = focus.mock.contexts.findIndex(
+      (element) =>
+        element instanceof HTMLElement && element.closest('[data-day]'),
+    );
+    expect(dayFocus).not.toBe(-1);
+    expect(focus.mock.calls[dayFocus]).toEqual([{ preventScroll: true }]);
+    focus.mockRestore();
+  });
+
   it('focuses the start day on open and the trigger after the pick', async () => {
     renderPicker({ value: { from: jan12, to: feb8 } });
     const trigger = container.querySelector('button');
