@@ -32,6 +32,24 @@ export const Default: Story = {
   render: () => <PhaseStepper phases={phases} currentPhaseId="review" />,
 };
 
+// Saved as whole UTC days; `timeZone` shows them in another zone, here a day later at the end.
+export const InTimeZone: Story = {
+  render: () => (
+    <PhaseStepper
+      phases={[
+        {
+          id: 'review',
+          name: 'Review',
+          startDate: '2026-12-09T00:00:00.000Z',
+          endDate: '2026-12-20T23:59:59.999Z',
+        },
+      ]}
+      currentPhaseId="review"
+      timeZone="Asia/Tokyo"
+    />
+  ),
+};
+
 // The upcoming phase is interactive: hover shows the ripple + play button.
 export const WithTransition: Story = {
   render: () => (

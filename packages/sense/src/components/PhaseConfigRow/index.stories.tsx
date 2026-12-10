@@ -28,6 +28,22 @@ export const Configured: Story = {
   ),
 };
 
+// Saved as whole UTC days; `timeZone` shows them in another zone, here a day later at the end.
+export const InTimeZone: Story = {
+  render: () => (
+    <div className="w-160">
+      <PhaseConfigRow
+        name="Review"
+        startDate="2026-12-09T00:00:00.000Z"
+        endDate="2026-12-20T23:59:59.999Z"
+        timeZone="Asia/Tokyo"
+        onAction={() => {}}
+        onDelete={() => {}}
+      />
+    </div>
+  ),
+};
+
 // Unconfigured: "Not configured yet." + "Configure" action.
 export const Unconfigured: Story = {
   render: () => (
