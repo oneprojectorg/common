@@ -1,8 +1,10 @@
 import {
+  getProcessAnnouncementSeen,
   getUnreadNotificationCount,
   listNotifications,
   markAllNotificationsRead,
   markNotificationsRead,
+  markProcessAnnouncementSeen,
 } from '@op/common';
 import { PAGE_LIMIT, paginated } from '@op/common/client';
 import { z } from 'zod';
@@ -53,4 +55,20 @@ export const notificationsRouter = router({
     .mutation(({ ctx }) =>
       markAllNotificationsRead({ authUserId: ctx.user.id }),
     ),
+
+  // The two below serve the process-creation announcement alone, and go when
+  // it does.
+  processAnnouncementSeen: networkAuthenticatedProcedure()
+    .output(z.object({ seen: z.boolean() }))
+    .query(async ({ ctx }) => ({
+      seen: await getProcessAnnouncementSeen({ authUserId: ctx.user.id }),
+    })),
+
+  markProcessAnnouncementSeen: networkAuthenticatedProcedure()
+    .output(z.object({ seen: z.boolean() }))
+    .mutation(async ({ ctx }) => {
+      await markProcessAnnouncementSeen({ authUserId: ctx.user.id });
+
+      return { seen: true };
+    }),
 });

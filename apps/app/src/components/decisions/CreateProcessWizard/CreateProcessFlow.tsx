@@ -14,6 +14,7 @@ import type { ProcessDraft } from './types';
 import {
   clearWizardOrigin,
   clearWizardProgress,
+  hasVisitedWizard,
   markWizardVisited,
   saveWizardProgress,
   takeWizardOrigin,
@@ -35,7 +36,22 @@ export function CreateProcessFlow({
   const progress = useRef<WizardState | null>(null);
   const isSubmitting = useRef(false);
 
-  useEffect(markWizardVisited, []);
+  // Opening the wizard counts as meeting its announcement. The account keeps
+  // the record, so every device knows; the cookie saves this browser from
+  // recording it again.
+  useEffect(() => {
+    if (!hasVisitedWizard()) {
+      utils.client.notifications.markProcessAnnouncementSeen
+        .mutate()
+        .catch((error: unknown) => {
+          logger.error('Wizard visit was not recorded on the account', {
+            error,
+          });
+        });
+    }
+
+    markWizardVisited();
+  }, [utils]);
 
   const createProcess = useMutation({
     mutationFn: (draft: ProcessDraft) =>

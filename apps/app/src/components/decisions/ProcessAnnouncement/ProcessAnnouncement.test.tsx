@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,17 +8,51 @@ import en from '@/lib/i18n/dictionaries/en.json';
 
 import { ProcessAnnouncement } from '.';
 
-const { capture, flags, push, user } = vi.hoisted(() => ({
-  capture: vi.fn(),
-  flags: new Map<string, boolean>(),
-  push: vi.fn(),
-  user: {
-    current: {
-      isAnonymous: false,
-      tosAcceptedOn: '2026-08-01T00:00:00.000Z',
-      privacyAcceptedOn: '2026-08-01T00:00:00.000Z',
+const { account, capture, flags, markSeen, push, user, utils } = vi.hoisted(
+  () => {
+    // What the server holds for the signed-in account.
+    const account = { hasSeen: false };
+
+    return {
+      account,
+      capture: vi.fn(),
+      flags: new Map<string, boolean>(),
+      markSeen: vi.fn(async () => {
+        account.hasSeen = true;
+
+        return { seen: true };
+      }),
+      push: vi.fn(),
+      user: {
+        current: {
+          isAnonymous: false,
+          tosAcceptedOn: '2026-08-01T00:00:00.000Z',
+          privacyAcceptedOn: '2026-08-01T00:00:00.000Z',
+        },
+      },
+      utils: {
+        notifications: { processAnnouncementSeen: { setData: vi.fn() } },
+      },
+    };
+  },
+);
+
+vi.mock('@op/api/client', () => ({
+  trpc: {
+    useUtils: () => utils,
+    notifications: {
+      processAnnouncementSeen: {
+        useSuspenseQuery: () => [{ seen: account.hasSeen }],
+      },
+      markProcessAnnouncementSeen: {
+        useMutation: () => ({ mutateAsync: markSeen }),
+      },
     },
   },
+}));
+
+vi.mock('@op/logging/client', () => ({
+  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 vi.mock('@/hooks/useFeatureFlag', () => ({
@@ -65,6 +99,7 @@ const introHeading = 'Run your whole decision process in one place';
 describe('ProcessAnnouncement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    account.hasSeen = false;
     flags.set('new_process_admin_enabled', true);
     document.cookie = `${COOKIE}=; max-age=0; path=/`;
     document.cookie = 'visited-create-process-wizard=; max-age=0; path=/';
@@ -73,11 +108,12 @@ describe('ProcessAnnouncement', () => {
 
   afterEach(cleanup);
 
-  it('opens once for a member with the wizard, and marks itself seen', async () => {
+  it('opens once for a member with the wizard, and records it on the account', async () => {
     renderAnnouncement();
 
     expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(screen.getByRole('heading', { name: introHeading })).toBeTruthy();
+    expect(markSeen).toHaveBeenCalledTimes(1);
     expect(document.cookie).toContain(`${COOKIE}=1`);
     expect(capture).toHaveBeenCalledWith('process_announcement_shown');
 
@@ -86,6 +122,38 @@ describe('ProcessAnnouncement', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens once for a browser that keeps no cookies', async () => {
+    renderAnnouncement();
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+
+    // A private window on the next visit: the cookie is gone.
+    cleanup();
+    document.cookie = `${COOKIE}=; max-age=0; path=/`;
+    renderAnnouncement();
+
+    await waitFor(() => expect(document.cookie).toContain(`${COOKIE}=1`));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(markSeen).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays closed for an account that met it on another device', async () => {
+    account.hasSeen = true;
+    renderAnnouncement();
+
+    await waitFor(() => expect(document.cookie).toContain(`${COOKIE}=1`));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(markSeen).not.toHaveBeenCalled();
+  });
+
+  it('stays closed when the account cannot record it', async () => {
+    markSeen.mockRejectedValueOnce(new Error('offline'));
+    renderAnnouncement();
+
+    await waitFor(() => expect(markSeen).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.cookie).not.toContain(`${COOKIE}=`);
   });
 
   it('stays closed on the welcome visit, even once the welcome is dismissed', () => {
@@ -120,14 +188,6 @@ describe('ProcessAnnouncement', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.cookie).not.toContain(`${COOKIE}=`);
-  });
-
-  it('stays closed when the browser refuses the cookie', () => {
-    const cookie = vi.spyOn(document, 'cookie', 'get').mockReturnValue('');
-    renderAnnouncement();
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-    cookie.mockRestore();
   });
 
   it('opens the wizard past its intro from Try it out', async () => {

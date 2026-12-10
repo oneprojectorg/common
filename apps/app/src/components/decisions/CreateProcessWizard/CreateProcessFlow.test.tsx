@@ -16,19 +16,31 @@ import en from '@/lib/i18n/dictionaries/en.json';
 import { CreateProcessFlow } from './CreateProcessFlow';
 import { EMPTY_ANSWERS, type WizardState } from './flow';
 
-const { mutate, replace, push, toastError } = vi.hoisted(() => ({
-  mutate: vi.fn(),
-  replace: vi.fn(),
-  push: vi.fn(),
-  toastError: vi.fn(),
-}));
+const { mutate, markAnnouncementSeen, replace, push, toastError, utils } =
+  vi.hoisted(() => {
+    const mutate = vi.fn();
+    const markAnnouncementSeen = vi.fn(async () => ({ seen: true }));
+
+    return {
+      mutate,
+      markAnnouncementSeen,
+      replace: vi.fn(),
+      push: vi.fn(),
+      toastError: vi.fn(),
+      // One object across renders, as the real hook returns.
+      utils: {
+        client: {
+          decision: { createInstance: { mutate } },
+          notifications: {
+            markProcessAnnouncementSeen: { mutate: markAnnouncementSeen },
+          },
+        },
+      },
+    };
+  });
 
 vi.mock('@op/api/client', () => ({
-  trpc: {
-    useUtils: () => ({
-      client: { decision: { createInstance: { mutate } } },
-    }),
-  },
+  trpc: { useUtils: () => utils },
 }));
 
 vi.mock('@op/logging/client', () => ({
@@ -154,6 +166,7 @@ describe('CreateProcessFlow', () => {
 
 describe('CreateProcessFlow entry', () => {
   beforeEach(() => {
+    markAnnouncementSeen.mockClear();
     sessionStorage.clear();
     document.cookie = 'visited-create-process-wizard=; max-age=0; path=/';
   });
@@ -184,11 +197,20 @@ describe('CreateProcessFlow entry', () => {
     expect(await screen.findByLabelText('Process name')).toBeTruthy();
   });
 
-  it('remembers that the wizard was visited', async () => {
+  it('remembers that the wizard was visited, and records it on the account', async () => {
     renderEntry();
 
     await waitFor(() =>
       expect(document.cookie).toContain('visited-create-process-wizard=1'),
     );
+    expect(markAnnouncementSeen).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not record a later visit from the same browser again', async () => {
+    document.cookie = 'visited-create-process-wizard=1; path=/';
+    renderEntry(true);
+
+    await screen.findByText('What kind of process are you running?');
+    expect(markAnnouncementSeen).not.toHaveBeenCalled();
   });
 });
