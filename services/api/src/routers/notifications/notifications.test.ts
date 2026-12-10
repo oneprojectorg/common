@@ -3,7 +3,9 @@ import {
   createPost,
   detachProposalForModeration,
   fanOutNotifications,
+  postCommentPostedVerb,
   recordProposalCommentActivity,
+  recordVerbActivity,
 } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
@@ -374,6 +376,106 @@ describe('notifications for removed sources', () => {
   }) => {
     const { setup, proposal } = await seedNotifications(task, onTestFinished);
     await detachProposalForModeration({ proposalId: proposal.id });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const page = await caller.notifications.list({});
+
+    expect(page.items).toEqual([]);
+    await expect(caller.notifications.unreadCount()).resolves.toEqual({
+      count: 0,
+    });
+  });
+});
+
+async function seedReplyNotification(
+  task: { id: string },
+  onFinished: (fn: () => void | Promise<void>) => void,
+) {
+  const testData = new TestDecisionsDataManager(task.id, onFinished);
+  const setup = await testData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+  });
+  const member = await testData.createMemberUser({
+    organization: setup.organization,
+    instanceProfileIds: [setup.instance.profileId],
+  });
+  const parent = await createPost({
+    content: 'We are planting trees on Saturday',
+    attachmentIds: [],
+    profileId: setup.instance.profileId,
+    authUserId: setup.user.id,
+  });
+  const reply = await createPost({
+    content: 'Count me in',
+    attachmentIds: [],
+    parentPostId: parent.id,
+    authUserId: member.authUserId,
+  });
+  const [outboxRow] = await db
+    .select()
+    .from(eventOutbox)
+    .where(sql`${eventOutbox.payload}->>'postId' = ${reply.id}`);
+  if (!outboxRow) {
+    throw new Error('Seed failed: no outbox row for the reply');
+  }
+  onFinished(async () => {
+    await db
+      .delete(activities)
+      .where(eq(activities.idempotencyKey, outboxRow.id));
+    await db.delete(eventOutbox).where(eq(eventOutbox.id, outboxRow.id));
+  });
+
+  const recorded = await recordVerbActivity({
+    definition: postCommentPostedVerb,
+    payload: Events.commentPosted.schema.parse(outboxRow.payload),
+    idempotencyKey: outboxRow.id,
+  });
+  await fanOutNotifications({
+    activityId: recorded!.activity.id,
+    authUserIds: [setup.user.id],
+    category: 'proposalsAndComments',
+  });
+
+  return { setup, parentPostId: parent.id };
+}
+
+describe('notifications for replies', () => {
+  it('returns a reply to a decision update that links to the updates panel', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup } = await seedReplyNotification(task, onTestFinished);
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const { items } = await caller.notifications.list({});
+
+    expect(items).toHaveLength(1);
+    expect(items[0]!.verb).toBe(Events.commentPosted.name);
+    expect(items[0]!.snapshot).toMatchObject({
+      commentExcerpt: 'Count me in',
+      parentExcerpt: 'We are planting trees on Saturday',
+    });
+    expect(items[0]!.href).toBe(
+      `/decisions/${setup.instance.slug}?panel=updates`,
+    );
+  });
+
+  it('leaves out a reply whose parent post moderation hides', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, parentPostId } = await seedReplyNotification(
+      task,
+      onTestFinished,
+    );
+    const { flag } = await createAutomatedFlag({
+      itemType: 'post',
+      itemId: parentPostId,
+    });
+    onTestFinished(async () => {
+      await db.delete(moderationFlags).where(eq(moderationFlags.id, flag.id));
+    });
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
     const page = await caller.notifications.list({});

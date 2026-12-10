@@ -113,6 +113,7 @@
     "markAllReadAction": "Mark all as read",
     "openLabel": "Open notifications",
     "panelTitle": "Notifications",
+    "postCommentSummary": "<name>{commenterName}</name> commented on your post",
     "proposalCommentSummary": "<name>{commenterName}</name> commented on <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} unread"
   },

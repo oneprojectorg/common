@@ -14,12 +14,15 @@ import { noActiveModerationFlag } from '../moderation/moderationVisibility';
 
 type VisibilityRule = (id: Column) => SQL;
 
+const visiblePost: VisibilityRule = (id) =>
+  sql`(${exists(db.select({ id: posts.id }).from(posts).where(eq(posts.id, id)))} and ${noActiveModerationFlag('post', id)})`;
+
 const objectRules: Record<string, VisibilityRule> = {
-  post: (id) =>
-    sql`(${exists(db.select({ id: posts.id }).from(posts).where(eq(posts.id, id)))} and ${noActiveModerationFlag('post', id)})`,
+  post: visiblePost,
 };
 
 const targetRules: Record<string, VisibilityRule> = {
+  post: visiblePost,
   proposal: (id) =>
     exists(
       db

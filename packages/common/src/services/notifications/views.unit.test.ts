@@ -2,7 +2,9 @@ import { Events } from '@op/events';
 import { describe, expect, it } from 'vitest';
 
 import {
+  COMMENT_POSTED,
   getNotificationView,
+  getPostPath,
   getProposalPath,
   PROPOSAL_COMMENT_POSTED,
 } from './views';
@@ -55,5 +57,54 @@ describe('notification views', () => {
     const view = getNotificationView(PROPOSAL_COMMENT_POSTED);
 
     expect(view?.read({ broken: true })).toBeNull();
+  });
+});
+
+const replySnapshot = {
+  commenterName: 'Ada',
+  commentExcerpt: 'Happy to help',
+  parentExcerpt: 'We are planting trees on Saturday',
+  parentPostId: 'post-1',
+  organizationSlug: null,
+  decisionSlug: null,
+};
+
+describe('getPostPath', () => {
+  it('builds the organization post page path from the slug and the post', () => {
+    expect(
+      getPostPath({
+        organizationSlug: 'riverside-collective',
+        postId: 'post-1',
+      }),
+    ).toBe('/profile/riverside-collective/posts/post-1');
+  });
+});
+
+describe('reply notification view', () => {
+  it('keys the reply view on the event name the pipeline records', () => {
+    expect(COMMENT_POSTED).toBe(Events.commentPosted.name);
+  });
+
+  it('links a reply on an organization post to the post page', () => {
+    const snapshot = { ...replySnapshot, organizationSlug: 'riverside' };
+
+    expect(getNotificationView(COMMENT_POSTED)?.read(snapshot)).toEqual({
+      snapshot,
+      href: '/profile/riverside/posts/post-1',
+    });
+  });
+
+  it('links a reply on a decision update to the decision updates panel', () => {
+    const snapshot = { ...replySnapshot, decisionSlug: 'neighbourhood-fund' };
+
+    expect(getNotificationView(COMMENT_POSTED)?.read(snapshot)?.href).toBe(
+      '/decisions/neighbourhood-fund?panel=updates',
+    );
+  });
+
+  it('gives no link when the parent post has neither an organization nor a decision', () => {
+    expect(
+      getNotificationView(COMMENT_POSTED)?.read(replySnapshot)?.href,
+    ).toBeNull();
   });
 });

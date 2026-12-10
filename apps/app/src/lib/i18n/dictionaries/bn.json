@@ -113,6 +113,7 @@
     "markAllReadAction": "সব পঠিত হিসেবে চিহ্নিত করুন",
     "openLabel": "বিজ্ঞপ্তি খুলুন",
     "panelTitle": "বিজ্ঞপ্তি",
+    "postCommentSummary": "<name>{commenterName}</name> আপনার পোস্টে মন্তব্য করেছেন",
     "proposalCommentSummary": "<name>{commenterName}</name> <title>{proposalTitle}</title>-এ মন্তব্য করেছেন",
     "unreadCountLabel": "{count}টি অপঠিত"
   },
