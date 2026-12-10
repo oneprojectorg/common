@@ -73,12 +73,24 @@ export const getInstanceRouter = router({
         user,
       });
 
+      // Other services read the owner and steward emails, so they are hidden
+      // from viewers who are not admins here.
+      const isAdmin = instance.access.admin;
+
       ctx.registerQueryChannels([Channels.decisionInstance(input.instanceId)]);
 
-      return processInstanceWithSchemaEncoder.parse({
+      const result = processInstanceWithSchemaEncoder.parse({
         ...instance,
         instanceData: instance.instanceData,
         process: instance.process,
       });
+
+      return isAdmin
+        ? result
+        : {
+            ...result,
+            owner: result.owner && { ...result.owner, email: null },
+            steward: result.steward && { ...result.steward, email: null },
+          };
     }),
 });

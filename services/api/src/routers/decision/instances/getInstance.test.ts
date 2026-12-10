@@ -1,4 +1,6 @@
 import { TestDecisionsDataManager } from '@op/common/testing';
+import { db, eq } from '@op/db/client';
+import { ProcessStatus, profiles } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -56,6 +58,7 @@ describe.concurrent('getInstance', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: false,
+      status: ProcessStatus.PUBLISHED,
     });
 
     const instance = setup.instance;
@@ -85,6 +88,7 @@ describe.concurrent('getInstance', () => {
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
+      status: ProcessStatus.PUBLISHED,
     });
 
     const instance = setup.instance;
@@ -193,6 +197,168 @@ describe.concurrent('getInstance', () => {
     });
 
     expect(result.process).toBeNull();
+  });
+});
+
+const OWNER_EMAIL = 'owner@example.org';
+
+const hiddenAsInaccessible = {
+  cause: {
+    name: 'UnauthorizedError',
+    statusCode: 403,
+    message: "You don't have access to do this",
+  },
+};
+
+async function createPublicDecision(
+  testData: TestDecisionsDataManager,
+  status: ProcessStatus,
+) {
+  const setup = await testData.createDecisionSetup({
+    instanceCount: 1,
+    grantAccess: true,
+    status,
+  });
+  const { instance, profileId } = setup.instance;
+  await testData.makeDecisionPublic(profileId);
+  await db
+    .update(profiles)
+    .set({ email: OWNER_EMAIL })
+    .where(eq(profiles.id, instance.ownerProfileId));
+
+  const member = await testData.createMemberUser({
+    organization: setup.organization,
+    instanceProfileIds: [profileId],
+  });
+
+  return {
+    instanceId: instance.id,
+    admin: await createAuthenticatedCaller(setup.userEmail),
+    member: await createAuthenticatedCaller(member.email),
+    visitor: createCaller(await createTestContextWithSession(null)),
+  };
+}
+
+describe.concurrent('getInstance drafts and admin-only emails', () => {
+  it('sends an admin a draft with the owner and steward emails', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, admin } = await createPublicDecision(
+      testData,
+      ProcessStatus.DRAFT,
+    );
+
+    const result = await admin.decision.getInstance({ instanceId });
+
+    expect(result.status).toBe(ProcessStatus.DRAFT);
+    expect(result.owner?.email).toBe(OWNER_EMAIL);
+    expect(result.steward?.email).toBe(OWNER_EMAIL);
+  });
+
+  it.for([
+    ['a member', 'member'],
+    ['a logged-out visitor', 'visitor'],
+  ] as const)(
+    'refuses a draft to %s as it refuses a process they cannot access',
+    async ([, viewer], { task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const callers = await createPublicDecision(testData, ProcessStatus.DRAFT);
+
+      await expect(
+        callers[viewer].decision.getInstance({
+          instanceId: callers.instanceId,
+        }),
+      ).rejects.toMatchObject(hiddenAsInaccessible);
+    },
+  );
+
+  it('refuses a draft to a member through the legacy endpoint too', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, member } = await createPublicDecision(
+      testData,
+      ProcessStatus.DRAFT,
+    );
+
+    await expect(
+      member.decision.getLegacyInstance({ instanceId }),
+    ).rejects.toMatchObject(hiddenAsInaccessible);
+  });
+
+  it('sends an admin a live process with the owner and steward emails', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, admin } = await createPublicDecision(
+      testData,
+      ProcessStatus.PUBLISHED,
+    );
+
+    const result = await admin.decision.getInstance({ instanceId });
+
+    expect(result.owner?.email).toBe(OWNER_EMAIL);
+    expect(result.steward?.email).toBe(OWNER_EMAIL);
+  });
+
+  it.for([
+    ['a member', 'member'],
+    ['a logged-out visitor', 'visitor'],
+  ] as const)(
+    'sends %s a live process without the owner and steward emails',
+    async ([, viewer], { task, onTestFinished }) => {
+      const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+      const callers = await createPublicDecision(
+        testData,
+        ProcessStatus.PUBLISHED,
+      );
+
+      const result = await callers[viewer].decision.getInstance({
+        instanceId: callers.instanceId,
+      });
+
+      expect(result.status).toBe(ProcessStatus.PUBLISHED);
+      expect(result.owner).toBeTruthy();
+      expect(result.owner?.email).toBeNull();
+      expect(result.steward?.email).toBeNull();
+    },
+  );
+
+  it('hides a process set back to draft from a member and a logged-out visitor, not from its admin', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { instanceId, admin, member, visitor } = await createPublicDecision(
+      testData,
+      ProcessStatus.PUBLISHED,
+    );
+
+    await expect(
+      member.decision.getInstance({ instanceId }),
+    ).resolves.toMatchObject({ id: instanceId });
+    await expect(
+      visitor.decision.getInstance({ instanceId }),
+    ).resolves.toMatchObject({ id: instanceId });
+
+    await admin.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.DRAFT,
+    });
+
+    await expect(
+      member.decision.getInstance({ instanceId }),
+    ).rejects.toMatchObject(hiddenAsInaccessible);
+    await expect(
+      visitor.decision.getInstance({ instanceId }),
+    ).rejects.toMatchObject(hiddenAsInaccessible);
+    await expect(
+      admin.decision.getInstance({ instanceId }),
+    ).resolves.toMatchObject({ status: ProcessStatus.DRAFT });
   });
 });
 
