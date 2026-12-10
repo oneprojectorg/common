@@ -154,6 +154,10 @@ const ProfileMenuRow = ({
 const MENU_ROW_CLASS =
   'flex h-10 w-full cursor-pointer items-center justify-start gap-2 rounded-xs px-2 py-0 text-start text-sm font-normal text-foreground outline-none';
 
+// The legal links sit below Log out as shorter, quieter rows, so they are one
+// click away without competing with the menu's actions.
+const LEGAL_ROW_CLASS = 'h-8 text-muted-foreground';
+
 // On desktop the rows are real menu items (roving keyboard focus); in the
 // mobile sheet base-ui menu items can't mount, so they fall back to buttons /
 // plain elements. These live at module scope (not inside AvatarMenuContent) so
@@ -414,6 +418,31 @@ const AvatarMenuContent = ({
           <LuArrowLeftToLine className="size-4 rtl:-scale-x-100" />{' '}
           {t('shell.logOutAction')}
         </ActionRow>
+      </MenuSection>
+
+      <MenuDivider asMenuItem={asMenuItem} />
+
+      {/* Not locale-prefixed: the policy pages live at `/info/*`, outside the
+          `[locale]` segment, so they stay readable without a session. */}
+      <MenuSection asMenuItem={asMenuItem} className="flex flex-col">
+        <LinkRow
+          asMenuItem={asMenuItem}
+          href="/info/privacy"
+          className={LEGAL_ROW_CLASS}
+          onClick={onClose}
+        >
+          {t('Privacy Policy')}
+          <span className="sr-only"> {t('shell.newTabHint')}</span>
+        </LinkRow>
+        <LinkRow
+          asMenuItem={asMenuItem}
+          href="/info/tos"
+          className={LEGAL_ROW_CLASS}
+          onClick={onClose}
+        >
+          {t('Terms of Service')}
+          <span className="sr-only"> {t('shell.newTabHint')}</span>
+        </LinkRow>
       </MenuSection>
     </>
   );
