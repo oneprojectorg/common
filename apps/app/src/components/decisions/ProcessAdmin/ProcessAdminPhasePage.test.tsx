@@ -962,10 +962,10 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('f0e1d2c3');
 
     expect(
-      resultsOption(/^The full entries/).getAttribute('aria-checked'),
+      resultsOption(/^Full submissions/).getAttribute('aria-checked'),
     ).toBe('true');
 
-    fireEvent.click(resultsOption(/^Just the titles/));
+    fireEvent.click(resultsOption(/^Titles of chosen submissions/));
     fireEvent.click(saveButton());
 
     expect(query.saves.map((call) => call.input)).toEqual([
@@ -980,10 +980,10 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [review, results];
     renderPage('f0e1d2c3');
 
-    fireEvent.click(resultsOption(/^Just the titles/));
+    fireEvent.click(resultsOption(/^Titles of chosen submissions/));
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
 
-    fireEvent.click(resultsOption(/^The full entries/));
+    fireEvent.click(resultsOption(/^Full submissions/));
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
@@ -993,7 +993,7 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [review, results, { ...vote, phaseId: 'later' }];
     renderPage('f0e1d2c3');
 
-    const titles = resultsOption(/^Just the titles/);
+    const titles = resultsOption(/^Titles of chosen submissions/);
     expect(titles.getAttribute('aria-disabled')).toBe('true');
 
     fireEvent.click(titles);
@@ -1014,7 +1014,7 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('f0e1d2c3');
 
-    expect(resultsOption(/^Just the titles/).getAttribute('aria-checked')).toBe(
+    expect(resultsOption(/^Titles of chosen submissions/).getAttribute('aria-checked')).toBe(
       'true',
     );
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);

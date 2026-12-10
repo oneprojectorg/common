@@ -2,6 +2,7 @@
 
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { ProcessStatus } from '@op/api/encoders';
+import type { ProcessNoun } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import {
   Dialog,
@@ -37,6 +38,8 @@ interface LaunchChoices {
 interface ProcessAdminLaunchDialogProps {
   slug: string;
   instanceId: string;
+  /** What the process's first Submissions phase collects. */
+  noun: ProcessNoun;
   isPrivate: boolean;
   expectedParticipants: number | null;
   expectedProposals: number | null;
@@ -47,6 +50,7 @@ interface ProcessAdminLaunchDialogProps {
 export function ProcessAdminLaunchDialog({
   slug,
   instanceId,
+  noun,
   isPrivate,
   expectedParticipants,
   expectedProposals,
@@ -86,6 +90,7 @@ export function ProcessAdminLaunchDialog({
     >
       <DialogContent showCloseButton={!isBusy} className="sm:max-w-136">
         <LaunchForm
+          noun={noun}
           initialChoices={{
             isPrivate,
             expectedParticipants,
@@ -108,11 +113,13 @@ export function ProcessAdminLaunchDialog({
 
 /** Mounted only while the dialog is open, so each opening starts from the saved choices. */
 function LaunchForm({
+  noun,
   initialChoices,
   isPending,
   onLaunch,
   onCancel,
 }: {
+  noun: ProcessNoun;
   initialChoices: LaunchChoices;
   isPending: boolean;
   onLaunch: (choices: LaunchChoices) => void;
@@ -143,8 +150,8 @@ function LaunchForm({
             }
           />
           <TargetField
-            label={t('expectedProposals')}
-            description={t('expectedProposalsHint')}
+            label={t('expectedProposals', { noun })}
+            description={t('expectedProposalsHint', { noun })}
             value={choices.expectedProposals}
             disabled={isPending}
             onChange={(expectedProposals) =>

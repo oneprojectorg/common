@@ -506,6 +506,7 @@ function PhaseEditor({
             <PhaseSetupBody
               processInstanceId={processInstanceId}
               kind={kind}
+              noun={noun}
               budgetSource={{
                 processInstanceId,
                 phases: [...earlierPhases, phase],
@@ -536,6 +537,7 @@ function PhaseEditor({
             ) : (
               <PhasePeopleCard
                 kind={kind}
+                noun={noun}
                 isDraft={isDraft}
                 phase={phase}
                 inviteOnly={inviteOnly}
@@ -556,6 +558,7 @@ function PhaseEditor({
             />
             {kind === 'Review' ? (
               <ReviewAllocationCard
+                noun={noun}
                 processInstanceId={processInstanceId}
                 phaseId={phase.phaseId}
                 isCurrentPhase={isCurrentPhase}
@@ -567,6 +570,7 @@ function PhaseEditor({
               />
             ) : null}
             <PhaseOptionsCard
+              noun={noun}
               rules={draft.values.rules}
               savedRules={draft.savedRules}
               reviewsConfig={reviewsConfig}

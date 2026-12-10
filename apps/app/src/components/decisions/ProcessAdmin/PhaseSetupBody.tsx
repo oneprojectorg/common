@@ -2,6 +2,7 @@
 
 import type { PhaseRules } from '@op/api/encoders';
 import {
+  type ProcessNoun,
   type ProposalTemplateSchema,
   type ResultsDisplay,
   getResultsDisplay,
@@ -35,6 +36,7 @@ import type { AdminPhaseKind } from './adminPhaseKind';
 export function PhaseSetupBody({
   processInstanceId,
   kind,
+  noun,
   budgetSource,
   isCurrentPhase,
   rules,
@@ -52,6 +54,8 @@ export function PhaseSetupBody({
 }: {
   processInstanceId: string;
   kind: AdminPhaseKind;
+  /** What this phase calls the thing people send in. */
+  noun: ProcessNoun;
   budgetSource: VoterBudgetSource;
   isCurrentPhase: boolean;
   rules: PhaseRules;
@@ -73,11 +77,16 @@ export function PhaseSetupBody({
   return (
     <Card className="shadow-none">
       <CardHeader>
-        <CardTitle id={titleId}>{t(`phaseBodyTitle${kind}`)}</CardTitle>
-        <CardDescription>{t(`phaseBodyDescription${kind}`)}</CardDescription>
+        <CardTitle id={titleId}>
+          {t(`phaseBodyTitle${kind}`, { noun })}
+        </CardTitle>
+        <CardDescription>
+          {t(`phaseBodyDescription${kind}`, { noun })}
+        </CardDescription>
         {kind === 'Review' ? (
           <CardAction>
             <PhaseRubricPreview
+              noun={noun}
               rubric={rubric}
               anonymousFeedback={
                 resolveReviewSettings(
@@ -97,6 +106,7 @@ export function PhaseSetupBody({
         <PhaseSetupContent
           processInstanceId={processInstanceId}
           kind={kind}
+          noun={noun}
           titleId={titleId}
           budgetSource={budgetSource}
           isCurrentPhase={isCurrentPhase}
@@ -120,6 +130,7 @@ export function PhaseSetupBody({
 function PhaseSetupContent({
   processInstanceId,
   kind,
+  noun,
   titleId,
   budgetSource,
   isCurrentPhase,
@@ -137,6 +148,7 @@ function PhaseSetupContent({
 }: {
   processInstanceId: string;
   kind: AdminPhaseKind;
+  noun: ProcessNoun;
   titleId: string;
   budgetSource: VoterBudgetSource;
   isCurrentPhase: boolean;
@@ -157,6 +169,7 @@ function PhaseSetupContent({
       return (
         <ResultsDisplayField
           labelledBy={titleId}
+          noun={noun}
           rules={rules}
           savedRules={savedRules}
           disabled={disabled}
@@ -167,6 +180,7 @@ function PhaseSetupContent({
       return (
         <PhaseVotingSetup
           labelledBy={titleId}
+          noun={noun}
           budgetSource={budgetSource}
           rules={rules}
           savedRules={savedRules}
@@ -226,12 +240,14 @@ const RESULTS_DISPLAY_OPTIONS = [
 
 function ResultsDisplayField({
   labelledBy,
+  noun,
   rules,
   savedRules,
   disabled,
   onRulesChange,
 }: {
   labelledBy: string;
+  noun: ProcessNoun;
   rules: PhaseRules;
   savedRules: PhaseRules;
   disabled: boolean;
@@ -271,8 +287,8 @@ function ResultsDisplayField({
           control={
             <RadioGroupItem id={`${id}-${option.value}`} value={option.value} />
           }
-          label={t(option.label)}
-          description={t(option.description)}
+          label={t(option.label, { noun })}
+          description={t(option.description, { noun })}
           className="rounded-xl p-4"
         />
       ))}
