@@ -109,9 +109,18 @@ const UnseenProcessAnnouncement = () => {
       return;
     }
 
-    // Recorded before it opens rather than on closing, so a reload or a link
-    // followed mid-way can't bring it back. If the record fails it stays
-    // closed, and the next visit asks again.
+    setOpen(true);
+    setHasOpened(true);
+    posthog.capture('process_announcement_shown');
+  }, [seen, posthog]);
+
+  // Recorded when the member dismisses it, not when it opens: a reload or a
+  // lost connection mid-way brings it back. Try it out does not pass through
+  // here; arriving at the wizard records it. If the record fails, the next
+  // visit shows the announcement again.
+  const dismiss = () => {
+    setOpen(false);
+
     markSeen
       .mutateAsync()
       .then(() => {
@@ -119,18 +128,22 @@ const UnseenProcessAnnouncement = () => {
           seen: true,
         });
         rememberProcessAnnouncementSeen();
-        setOpen(true);
-        setHasOpened(true);
-        posthog.capture('process_announcement_shown');
       })
       .catch((error: unknown) => {
         logger.error('Process announcement was not recorded as seen', {
           error,
         });
       });
-  }, [seen, markSeen, utils, posthog]);
+  };
 
   return hasOpened ? (
-    <ProcessAnnouncementDialog open={open} onOpenChange={setOpen} />
+    <ProcessAnnouncementDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && open) {
+          dismiss();
+        }
+      }}
+    />
   ) : null;
 };
