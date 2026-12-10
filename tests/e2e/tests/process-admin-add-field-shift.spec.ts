@@ -38,6 +38,8 @@ const schema = {
 } satisfies DecisionSchemaDefinition;
 
 const VIEWPORT_WIDTH = 1280;
+// Short enough that any phase form overflows it, so the scroller's height is the form's.
+const OVERFLOWING_HEIGHT = 300;
 // Room left under the form; one new, open field card is far taller.
 const SLACK_PX = 40;
 
@@ -88,29 +90,34 @@ test.describe('Process admin add field', () => {
     );
 
     await page.evaluate(() => document.fonts.ready);
-    const main = page.getByRole('main');
-    let formBottom = 0;
-    // Content can still arrive after the first measure; refit until the form's height holds still.
+    await page.setViewportSize({
+      width: VIEWPORT_WIDTH,
+      height: OVERFLOWING_HEIGHT,
+    });
+    let fitHeight = 0;
+    // Content can still arrive after the first measure; wait until the height the page needs holds still.
     await expect(async () => {
-      const bottom = await getBottom(main);
-      await page.setViewportSize({
-        width: VIEWPORT_WIDTH,
-        height: bottom + SLACK_PX,
-      });
-      const settled = bottom === formBottom;
-      formBottom = bottom;
+      const scroll = await getScroll(addField);
+      expect(scroll.isScrollable).toBe(true);
+      const settled = scroll.fitHeight === fitHeight;
+      fitHeight = scroll.fitHeight;
       expect(settled).toBe(true);
     }).toPass({ timeout: 15_000 });
+    await page.setViewportSize({
+      width: VIEWPORT_WIDTH,
+      height: fitHeight + SLACK_PX,
+    });
+    expect((await getScroll(addField)).isScrollable).toBe(false);
 
     const before = await measure(page);
-    expect(await getBottom(main)).toBe(formBottom);
-    expect(await isPageScrollable(page)).toBe(false);
 
     await addField.click();
     const menu = page.getByRole('menu');
     await menu.getByRole('menuitem', { name: 'Short text' }).click();
     await expect(menu).toBeHidden();
-    await expect.poll(() => isPageScrollable(page)).toBe(true);
+    await expect
+      .poll(async () => (await getScroll(addField)).isScrollable)
+      .toBe(true);
     await expect.poll(() => isScrollLocked(page)).toBe(false);
 
     expect(await measure(page)).toEqual(before);
@@ -129,12 +136,23 @@ async function getClassicScrollbarWidth(page: Page) {
   });
 }
 
-async function isPageScrollable(page: Page) {
-  return page.evaluate(() =>
-    [document.documentElement, document.body].some(
-      (element) => element.scrollHeight > element.clientHeight,
-    ),
-  );
+/** Reads the element that scrolls the page around `inside`, whichever it is. */
+async function getScroll(inside: Locator) {
+  return inside.evaluate((node) => {
+    let scroller = node.parentElement;
+    while (
+      scroller &&
+      !/auto|scroll/.test(getComputedStyle(scroller).overflowY)
+    ) {
+      scroller = scroller.parentElement;
+    }
+    const element = scroller ?? document.documentElement;
+    return {
+      isScrollable: element.scrollHeight > element.clientHeight,
+      fitHeight:
+        window.innerHeight - element.clientHeight + element.scrollHeight,
+    };
+  });
 }
 
 async function isScrollLocked(page: Page) {
@@ -154,10 +172,4 @@ async function measure(page: Page) {
     throw new Error('The Add field button or the top bar is not on screen');
   }
   return { addFieldX: addFieldBox.x, bannerWidth: bannerBox.width };
-}
-
-async function getBottom(element: Locator) {
-  return element.evaluate((node) =>
-    Math.ceil(node.getBoundingClientRect().bottom),
-  );
 }
