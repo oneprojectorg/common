@@ -770,11 +770,8 @@ function PhasePageFrame({
   }, [hasUnsavedChanges]);
 
   return (
-    <div
-      data-scroll-gutter="muted"
-      className="flex min-h-dvh flex-col bg-muted"
-    >
-      <header className="sticky top-0 z-30 shrink-0 border-b bg-background">
+    <div className="flex h-dvh flex-col bg-muted">
+      <header className="shrink-0 border-b bg-background">
         <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
           <div className="flex min-w-0 items-center gap-3">
             {backHref ? (
@@ -818,12 +815,16 @@ function PhasePageFrame({
       {/* Edits made after the leave check, or after Save, would be lost. */}
       <main
         inert={isLeaving || isSaving}
-        className={cn(
-          'mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 transition-opacity md:px-6',
-          isSaving && 'opacity-50',
-        )}
+        className="min-h-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:stable]"
       >
-        {children}
+        <div
+          className={cn(
+            'mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 transition-opacity md:px-6',
+            isSaving && 'opacity-50',
+          )}
+        >
+          {children}
+        </div>
       </main>
       {backHref ? (
         <DiscardPhaseChangesDialog

@@ -54,12 +54,11 @@ export function ProcessAdminFrame({
   return (
     <SidebarProvider
       defaultOpen={false}
-      data-scroll-gutter="background"
       style={SIDEBAR_NAV_STYLE}
       inert={isBusy}
       aria-busy={isBusy || undefined}
       className={cn(
-        'min-h-dvh flex-col bg-background [--header-height:--spacing(14)]',
+        'h-dvh flex-col bg-background [--header-height:--spacing(14)]',
         launchedFrom && 'launch-playing',
       )}
     >
@@ -70,9 +69,11 @@ export function ProcessAdminFrame({
         isDraft={isDraft}
         hasAppMenu={hasAppMenu}
       />
-      <div className="flex flex-1">
+      <div className="flex min-h-0 flex-1">
         {hasAppMenu ? <SidebarNav /> : null}
-        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        <div className="flex min-w-0 flex-1 flex-col overflow-x-clip overflow-y-auto [scrollbar-gutter:stable]">
+          {children}
+        </div>
       </div>
     </SidebarProvider>
   );
