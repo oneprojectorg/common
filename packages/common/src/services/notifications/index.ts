@@ -14,4 +14,5 @@ export * from './recordProposalCommentActivity';
 export * from './recordRevisionRequestActivity';
 export * from './verbs/types';
 export * from './relayOutboxEvents';
+export * from './resolveNotifications';
 export * from './writeOutboxEvent';

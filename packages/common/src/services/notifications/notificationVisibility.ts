@@ -1,5 +1,12 @@
 import { db } from '@op/db/client';
-import { activities, postReactions, posts, proposals } from '@op/db/schema';
+import {
+  ProposalReviewRequestState,
+  activities,
+  postReactions,
+  posts,
+  proposalReviewRequests,
+  proposals,
+} from '@op/db/schema';
 import {
   type Column,
   type SQL,
@@ -7,6 +14,7 @@ import {
   eq,
   exists,
   isNull,
+  ne,
   sql,
 } from 'drizzle-orm';
 
@@ -25,6 +33,22 @@ const objectRules: Record<string, VisibilityRule> = {
         .select({ id: postReactions.id })
         .from(postReactions)
         .where(eq(postReactions.id, id)),
+    ),
+  // A withdrawn request leaves nothing to confirm.
+  proposalReviewRequest: (id) =>
+    exists(
+      db
+        .select({ id: proposalReviewRequests.id })
+        .from(proposalReviewRequests)
+        .where(
+          and(
+            eq(proposalReviewRequests.id, id),
+            ne(
+              proposalReviewRequests.state,
+              ProposalReviewRequestState.CANCELLED,
+            ),
+          ),
+        ),
     ),
 };
 

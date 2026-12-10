@@ -32,6 +32,7 @@ export const toNotificationItem = (
     actionRequired: row.actionRequired,
     seenAt: row.seenAt,
     readAt: row.readAt,
+    resolvedAt: row.resolvedAt,
     createdAt: row.createdAt,
     verb: activity.verb,
     snapshot: read.snapshot,

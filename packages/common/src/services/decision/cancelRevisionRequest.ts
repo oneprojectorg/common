@@ -12,6 +12,8 @@ import { waitUntil } from '@vercel/functions';
 import { and, eq } from 'drizzle-orm';
 
 import { CommonError, NotFoundError, ValidationError } from '../../utils';
+import { resolveNotifications } from '../notifications/resolveNotifications';
+import { REVISION_REQUESTED } from '../notifications/views';
 import { assertReviewAssignmentContext } from './reviewHelpers';
 
 /** Cancels an active revision request and resumes a paused assignment. */
@@ -72,6 +74,13 @@ export async function cancelRevisionRequest({
           ),
         ),
       );
+
+    await resolveNotifications({
+      db: tx,
+      verb: REVISION_REQUESTED,
+      objectType: 'proposalReviewRequest',
+      objectIds: [cancelledRequest.id],
+    });
 
     return cancelledRequest;
   });
