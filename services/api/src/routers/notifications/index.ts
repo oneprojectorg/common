@@ -56,8 +56,7 @@ export const notificationsRouter = router({
       markAllNotificationsRead({ authUserId: ctx.user.id }),
     ),
 
-  // The two below serve the process-creation announcement alone, and go when
-  // it does.
+  // Throwaway: these two go when the process-creation announcement does.
   processAnnouncementSeen: networkAuthenticatedProcedure()
     .output(z.object({ seen: z.boolean() }))
     .query(async ({ ctx }) => ({

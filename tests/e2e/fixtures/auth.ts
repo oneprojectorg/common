@@ -66,10 +66,9 @@ function analyticsConsentAnswered(): Array<{ name: string; value: string }> {
 }
 
 /**
- * Marks the process-creation announcement as seen for the session's account,
- * which the app's cookie is named for. E2E forces every feature flag on, so
- * without this the dialog opens over the first page each signed-in spec loads
- * and covers what the spec is looking for.
+ * Marks the process-creation announcement as seen for the session's account.
+ * E2E forces every feature flag on, so without this the dialog opens over the
+ * first page each signed-in spec loads.
  */
 const processAnnouncementSeenCookie = (session: Session) => ({
   name: `seen-process-announcement-${session.user.id}`,

@@ -5,12 +5,8 @@ import { and, eq, sql } from 'drizzle-orm';
 import { NotFoundError } from '../../utils/error';
 
 /**
- * The announcement that members can set up their own process, as one activity
- * that every account shares. It has no domain write behind it, so it skips the
- * outbox: the first account to dismiss it creates the row, under a fixed key.
- *
- * Purpose-built for that one announcement. A second one is the time to make
- * it a verb definition with its own fan-out.
+ * One activity shared by every account. No domain write sits behind it, so it
+ * skips the outbox: the first account to dismiss it creates the row.
  */
 export const PROCESS_ANNOUNCEMENT_VERB = 'processCreation/announced';
 
@@ -19,14 +15,12 @@ const PROCESS_ANNOUNCEMENT_IDEMPOTENCY_KEY =
 
 const NOW = sql`(now() AT TIME ZONE 'utc'::text)`;
 
-/** Whether the account has met the announcement, on any device. */
 export const hasSeenProcessAnnouncement = async ({
   authUserId,
 }: {
   authUserId: string;
 }): Promise<boolean> => {
-  // A join, not `db.query`: it starts from the one activity and reaches the
-  // account's row through both unique indexes, whatever the size of its feed.
+  // A join from the one activity, so both lookups hit unique indexes.
   const [seen] = await db
     .select({ id: notifications.id })
     .from(activities)
@@ -42,11 +36,7 @@ export const hasSeenProcessAnnouncement = async ({
   return seen !== undefined;
 };
 
-/**
- * Records that the account has met the announcement: its notification row
- * exists. Written already read, so it never counts toward the unread badge.
- * Safe to repeat.
- */
+/** Idempotent. Written as read, so it never counts as unread. */
 export const markProcessAnnouncementSeen = async ({
   authUserId,
 }: {
@@ -63,7 +53,6 @@ export const markProcessAnnouncementSeen = async ({
     .onConflictDoNothing({ target: activities.idempotencyKey })
     .returning({ id: activities.id });
 
-  // No row comes back when another account created it first.
   const activity =
     inserted ??
     (await db.query.activities.findFirst({

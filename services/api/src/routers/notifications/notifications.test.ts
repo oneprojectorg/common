@@ -304,7 +304,7 @@ describe('notifications read state', () => {
 });
 
 describe('notifications.processAnnouncementSeen', () => {
-  // Every account shares the one activity, so it outlives each test's users.
+  // The shared activity outlives each test's users.
   afterAll(async () => {
     await db
       .delete(activities)
@@ -372,7 +372,6 @@ describe('notifications.processAnnouncementSeen', () => {
     );
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
-    // Other notifications are not the announcement's.
     await expect(
       caller.notifications.processAnnouncementSeen(),
     ).resolves.toEqual({ seen: false });

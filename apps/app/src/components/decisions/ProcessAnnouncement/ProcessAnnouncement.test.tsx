@@ -81,9 +81,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
   usePathname: () => '/en',
 }));
 
-// The carousel watches which slides are in view, which jsdom has no layout
-// for. Stubbed here and not for every test: `next/link` starts observing too
-// once the global exists.
+// For the carousel. Stubbed here only: `next/link` uses it too once it exists.
 vi.stubGlobal(
   'IntersectionObserver',
   class {
@@ -96,18 +94,18 @@ vi.stubGlobal(
 const COOKIE = 'seen-process-announcement-auth-1';
 const OTHER_ACCOUNT_COOKIE = 'seen-process-announcement-auth-2';
 
-const renderAnnouncement = () =>
-  render(
-    <NextIntlClientProvider locale="en" messages={en}>
-      <ProcessAnnouncement />
-    </NextIntlClientProvider>,
-  );
+const announcement = (
+  <NextIntlClientProvider locale="en" messages={en}>
+    <ProcessAnnouncement />
+  </NextIntlClientProvider>
+);
+
+const renderAnnouncement = () => render(announcement);
 
 const introHeading = 'Run your whole decision process in one place';
 
 describe('ProcessAnnouncement', () => {
-  // The dialog loads lazily. Loaded ahead, so the first test that opens it
-  // does not spend its wait on the import when the whole suite is running.
+  // Preloaded so the first test doesn't wait on the lazy import.
   beforeAll(async () => {
     await import('./ProcessAnnouncementDialog');
   });
@@ -146,7 +144,6 @@ describe('ProcessAnnouncement', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(capture).toHaveBeenCalledTimes(1);
-    // The cookie answered, so the second visit did not ask.
     expect(
       utils.client.notifications.processAnnouncementSeen.query,
     ).toHaveBeenCalledTimes(1);
@@ -205,11 +202,7 @@ describe('ProcessAnnouncement', () => {
     // The welcome modal closes and takes `?new=` away; the flags load after.
     window.history.replaceState(null, '', '/');
     flags.set('new_process_admin_enabled', true);
-    rerender(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <ProcessAnnouncement />
-      </NextIntlClientProvider>,
-    );
+    rerender(announcement);
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.cookie).not.toContain(`${COOKIE}=`);

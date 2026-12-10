@@ -46,8 +46,7 @@ export const listNotifications = async ({
       and(
         eq(notifications.authUserId, authUserId),
         hasVisibleSource(),
-        // Its row only records that the account saw the announcement's modal;
-        // the feed has nothing to render for it.
+        // A seen-marker for a modal, with nothing for the feed to render.
         ne(activities.verb, PROCESS_ANNOUNCEMENT_VERB),
         getCursorCondition({
           column: notifications.createdAt,

@@ -1,6 +1,5 @@
 'use client';
 
-import { useMaybeUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
@@ -9,10 +8,7 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
-import {
-  hasProcessAnnouncementCookie,
-  setProcessAnnouncementCookie,
-} from '../ProcessAnnouncement/seenCookie';
+import { useRecordProcessAnnouncementSeen } from '../ProcessAnnouncement/useRecordProcessAnnouncementSeen';
 import { CreateProcessWizard } from './CreateProcessWizard';
 import { EMPTY_ANSWERS, type WizardState } from './flow';
 import type { ProcessDraft } from './types';
@@ -35,28 +31,13 @@ export function CreateProcessFlow({
   const tWizard = useTranslations('decisions.createWizard');
   const router = useRouter();
   const utils = trpc.useUtils();
-  const authUserId = useMaybeUser()?.authUserId;
+  const recordAnnouncementSeen = useRecordProcessAnnouncementSeen();
   const savedProgress = useSavedWizardProgress();
   const progress = useRef<WizardState | null>(null);
   const isSubmitting = useRef(false);
 
-  // Opening the wizard counts as meeting its announcement, so the account
-  // records it. The cookie is set only once that succeeds: a visit that
-  // failed to record tries again on the next one.
-  useEffect(() => {
-    if (!authUserId || hasProcessAnnouncementCookie(authUserId)) {
-      return;
-    }
-
-    utils.client.notifications.markProcessAnnouncementSeen
-      .mutate()
-      .then(() => setProcessAnnouncementCookie(authUserId))
-      .catch((error: unknown) => {
-        logger.error('Wizard visit was not recorded on the account', {
-          error,
-        });
-      });
-  }, [utils, authUserId]);
+  // Opening the wizard counts as seeing its announcement.
+  useEffect(recordAnnouncementSeen, [recordAnnouncementSeen]);
 
   const createProcess = useMutation({
     mutationFn: (draft: ProcessDraft) =>
