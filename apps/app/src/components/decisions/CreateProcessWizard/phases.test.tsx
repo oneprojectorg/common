@@ -109,15 +109,15 @@ describe('applyGrantDecision', () => {
     expect(reshaped[2]?.name).toBe('putVote');
   });
 
-  // Both reviews narrow the field, so both are named Shortlist.
-  it('shortlists twice in the letter-of-intent hybrid shape', () => {
+  // Two reviews narrow the field; the second gets its own name.
+  it('names the second narrowing review Final review in the letter-of-intent hybrid shape', () => {
     const reshaped = applyGrantDecision(presetPhases('loi'), 'hybrid');
 
     expect(reshaped.map((phase) => phase.name)).toEqual([
       'collectLettersIntent',
       'pickShortlist',
       'collectFullApplications',
-      'pickShortlist',
+      'finalReview',
       'putVote',
       'shareResults',
     ]);
@@ -144,9 +144,7 @@ describe('every grantmaking and budgeting process', () => {
     expect(phases.length).toBeGreaterThan(1);
     expect(phases.at(-1)?.kind).toBe('results');
 
-    if (shape !== 'loi' || grantDecision !== 'hybrid') {
-      expect(new Set(phaseNames).size).toBe(phaseNames.length);
-    }
+    expect(new Set(phaseNames).size).toBe(phaseNames.length);
   });
 });
 
