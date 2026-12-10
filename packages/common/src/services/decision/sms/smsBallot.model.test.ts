@@ -44,6 +44,12 @@ describe('smsBallot model', () => {
     { name: 'a budget', voting: { voterBudget: 700 } },
     { name: 'a pick limit', voting: { maxVotesPerMember: 3 } },
     { name: 'no budget and no pick limit', voting: {} },
+    // Both rules: 400 and 600 fill a 1000 budget in two picks, and 100, 250
+    // and 400 fill three picks, after which a 600 pick breaks both rules.
+    {
+      name: 'a budget and a pick limit',
+      voting: { voterBudget: 1000, maxVotesPerMember: 3 },
+    },
   ])(
     'keeps the stored ballot equal to the model under $name',
     { timeout: 120_000 },
@@ -74,7 +80,19 @@ describe('smsBallot model', () => {
             }, commands);
           },
         ),
-        { numRuns: DATABASE_RUNS },
+        {
+          numRuns: DATABASE_RUNS,
+          // Random commands seldom fill three picks and then overrun the
+          // budget with a fourth, so this sequence always tries it.
+          examples: [
+            [
+              [
+                new AddCommand(codes.slice(0, 3), rules),
+                new AddCommand(codes.slice(3, 4), rules),
+              ],
+            ],
+          ],
+        },
       );
     },
   );
