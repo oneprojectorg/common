@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, type ReactNode } from 'react';
-import { ar, enUS } from 'react-day-picker/locale';
+import { ar, enUS, hu } from 'react-day-picker/locale';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -48,6 +48,14 @@ describe('DateRangePicker trigger text', () => {
 
     expect(container.querySelector('button')?.textContent).toBe(
       'Dec 28, 2026 – Jan 4, 2027',
+    );
+  });
+
+  it('keeps the locale order when it states the year once', () => {
+    render(<DateRangePicker locale={hu} value={{ from: jan12, to: feb8 }} />);
+
+    expect(container.querySelector('button')?.textContent).toBe(
+      '2026. jan. 12. – febr. 8.',
     );
   });
 

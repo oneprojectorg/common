@@ -43,10 +43,6 @@ export function PhaseDateRangeField({
       return;
     }
     if (!to) {
-      const start = toCalendarDay(value.startDate);
-      if (!value.endDate && start && isSameDay(from, start)) {
-        return;
-      }
       onChange({ startDate: toStoredStart(from) });
       return;
     }

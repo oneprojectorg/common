@@ -1,6 +1,6 @@
 'use client';
 
-import { differenceInCalendarDays, isSameDay, isSameYear } from 'date-fns';
+import { isSameDay } from 'date-fns';
 import * as React from 'react';
 import { LuArrowRight, LuCalendar } from 'react-icons/lu';
 
@@ -8,8 +8,8 @@ import {
   getDateBounds,
   getDaysBetween,
   getPickerDateFormatter,
-  getPickerMonthDayFormatter,
   isValidDate,
+  isWithinDateBounds,
   type PickerLocaleProps,
   type PickerNumeralsProps,
 } from '../../lib/dates';
@@ -147,7 +147,7 @@ function DateRangePicker({
         selection === 'complete' && isHalfPicked ? range?.from : undefined;
       // A saved start now outside the bounds is dropped; the next click is a new start.
       setPendingStart(
-        savedStart && isWithinBounds(savedStart, minDate, maxDate)
+        savedStart && isWithinDateBounds(savedStart, minDate, maxDate)
           ? savedStart
           : undefined,
       );
@@ -304,18 +304,8 @@ function TriggerText({
   const from = range?.from;
   const to = range?.to;
   if (from && to) {
-    if (isSameDay(from, to)) {
-      return formatDay(from, locale, numerals);
-    }
-    // The end carries the year; the start repeats it only across years.
     return (
-      <>
-        {isSameYear(from, to)
-          ? getPickerMonthDayFormatter(locale, numerals).format(from)
-          : formatDay(from, locale, numerals)}
-        <RangeArrow />
-        {formatDay(to, locale, numerals)}
-      </>
+      <RangeWithArrow from={from} to={to} locale={locale} numerals={numerals} />
     );
   }
   if (to) {
@@ -323,6 +313,49 @@ function TriggerText({
   }
   return placeholder;
 }
+
+/** The locale's own range text, which states a shared year or month once, with the arrow in place of its dash. */
+function RangeWithArrow({
+  from,
+  to,
+  locale,
+  numerals,
+}: {
+  from: Date;
+  to: Date;
+  locale: PickerLocaleProps['locale'];
+  numerals: PickerNumeralsProps['numerals'];
+}) {
+  const parts = getPickerDateFormatter(
+    locale,
+    numerals,
+    'medium',
+  ).formatRangeToParts(from, to);
+  const separator = parts.findIndex(
+    (part) =>
+      part.type === 'literal' &&
+      part.source === 'shared' &&
+      RANGE_DASH.test(part.value),
+  );
+  if (separator === -1) {
+    return joinParts(parts);
+  }
+  const [before = '', after = ''] =
+    parts[separator]?.value.split(RANGE_DASH) ?? [];
+  return (
+    <>
+      {joinParts(parts.slice(0, separator)) + before}
+      <RangeArrow />
+      {after + joinParts(parts.slice(separator + 1))}
+    </>
+  );
+}
+
+function joinParts(parts: Intl.DateTimeRangeFormatPart[]) {
+  return parts.map((part) => part.value).join('');
+}
+
+const RANGE_DASH = /\s*[–—-]\s*/;
 
 /** The dash is read out between the two days; the arrow only shows. */
 function RangeArrow() {
@@ -334,17 +367,6 @@ function RangeArrow() {
         className="mx-1 inline align-middle rtl:-scale-x-100"
       />
     </>
-  );
-}
-
-function isWithinBounds(
-  day: Date,
-  minDate: Date | undefined,
-  maxDate: Date | undefined,
-) {
-  return (
-    !(minDate && differenceInCalendarDays(day, minDate) < 0) &&
-    !(maxDate && differenceInCalendarDays(day, maxDate) > 0)
   );
 }
 
