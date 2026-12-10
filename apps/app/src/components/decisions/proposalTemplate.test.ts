@@ -116,10 +116,36 @@ describe('countFieldsWithErrors', () => {
     },
   );
 
-  it('passes a text field with a whole-number character limit', () => {
+  it('fails a long text field whose character limit is 0', () => {
     expect(
       countFieldsWithErrors(
-        template({ title, goal: { ...goal, maxLength: 300 } }),
+        template({
+          title,
+          goal: { ...goal, 'x-format': 'long-text', maxLength: 0 },
+        }),
+      ),
+    ).toBe(1);
+  });
+
+  it.each([1, 300])(
+    'passes a text field whose character limit is %s',
+    (maxLength) => {
+      expect(
+        countFieldsWithErrors(
+          template({ title, goal: { ...goal, maxLength } }),
+        ),
+      ).toBe(0);
+    },
+  );
+
+  it('passes a text field with no character limit, and a choice list carrying a stray one', () => {
+    expect(
+      countFieldsWithErrors(
+        template({
+          title,
+          goal,
+          area: { ...choice(['A', 'B']), maxLength: 0 },
+        }),
       ),
     ).toBe(0);
   });

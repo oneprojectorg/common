@@ -11,21 +11,22 @@ import en from '../../../../../lib/i18n/dictionaries/en.json';
 import { getField } from '../../../proposalTemplate';
 import { FieldConfigText } from './FieldConfigText';
 
-const schema: XFormatPropertySchema = {
+const goal = (maxLength: number): XFormatPropertySchema => ({
   type: 'string',
   title: 'Goal',
   'x-format': 'short-text',
-  maxLength: -5,
-};
-const template: ProposalTemplateSchema = {
-  type: 'object',
-  properties: { goal: schema },
-  'x-field-order': ['goal'],
-};
+  maxLength,
+});
 
 const renderConfig = (
   saveTimeErrors?: Parameters<typeof FieldConfigText>[0]['saveTimeErrors'],
+  schema = goal(-5),
 ) => {
+  const template: ProposalTemplateSchema = {
+    type: 'object',
+    properties: { goal: schema },
+    'x-field-order': ['goal'],
+  };
   const field = getField(template, 'goal');
   if (!field) {
     throw new Error('The test template has no goal field');
@@ -51,6 +52,12 @@ describe('FieldConfigText', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'Enter a whole number of at least 1.',
     );
+  });
+
+  it('says nothing of a whole-number limit in the process builder', () => {
+    renderConfig(undefined, goal(200));
+
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('waits for a save attempt in an editor that reveals errors then', () => {
