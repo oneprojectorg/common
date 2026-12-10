@@ -254,6 +254,7 @@ export const Events = {
       relationshipId: z.string().uuid(),
       // Dropped from the recipient lists.
       actorAuthUserId: z.string().uuid(),
+      sourceProfileId: z.string().uuid(),
     }),
   },
   // Unlike every other notification here, the payload is the carrier rather than
