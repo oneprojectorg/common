@@ -21,6 +21,11 @@ import { FieldConfigText } from './FieldConfigText';
 export interface FieldConfigProps {
   field: FieldView;
   fieldSchema: XFormatPropertySchema;
+  /**
+   * The field's errors, from an editor that reveals them on a save attempt.
+   * Left out, the config checks its own values as they are typed.
+   */
+  errors?: readonly TranslationKey[];
   onUpdateJsonSchema: (updates: Partial<XFormatPropertySchema>) => void;
 }
 

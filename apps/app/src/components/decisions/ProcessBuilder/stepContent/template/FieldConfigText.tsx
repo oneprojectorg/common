@@ -1,15 +1,17 @@
 'use client';
 
-import { formatNumber } from '@/utils/formatting';
 import { NumberField } from '@op/sense/NumberField';
 
-import { useTranslations } from '@/lib/i18n';
+import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
-import { DEFAULT_TEXT_FIELD_MAX_LENGTH } from '../../../proposalTemplate';
+import {
+  DEFAULT_TEXT_FIELD_MAX_LENGTH,
+  isValidCharacterLimit,
+} from '../../../proposalTemplate';
 import type { FieldConfigProps } from './fieldRegistry';
 
-// The character limit must be at least this many characters.
-const MIN_CHAR_LIMIT = 1;
+const LIMIT_ERROR: TranslationKey =
+  'decisions.processBuilder.characterLimitInvalidError';
 
 /**
  * Field config component for text fields.
@@ -18,9 +20,10 @@ const MIN_CHAR_LIMIT = 1;
 export function FieldConfigText({
   field,
   fieldSchema,
+  errors,
   onUpdateJsonSchema,
 }: FieldConfigProps) {
-  const t = useTranslations('decisions.processBuilder');
+  const t = useTranslations();
   const defaultMaxLength =
     field.fieldType === 'long_text'
       ? DEFAULT_TEXT_FIELD_MAX_LENGTH.long_text
@@ -29,11 +32,14 @@ export function FieldConfigText({
     typeof fieldSchema.maxLength === 'number'
       ? fieldSchema.maxLength
       : defaultMaxLength;
+  const hasLimitError = errors
+    ? errors.includes(LIMIT_ERROR)
+    : !isValidCharacterLimit(value);
 
   return (
     <NumberField
       id={`text-char-limit-${field.id}`}
-      label={t('characterLimitLabel')}
+      label={t('decisions.processBuilder.characterLimitLabel')}
       className="w-32"
       value={value}
       // Ignore the empty step: clearing the box used to write `undefined`,
@@ -45,13 +51,7 @@ export function FieldConfigText({
           onUpdateJsonSchema({ maxLength: next });
         }
       }}
-      errorMessage={
-        value < MIN_CHAR_LIMIT
-          ? t('mustBeAtLeastError', {
-              min: formatNumber(MIN_CHAR_LIMIT),
-            })
-          : undefined
-      }
+      errorMessage={hasLimitError ? t(LIMIT_ERROR) : undefined}
     />
   );
 }

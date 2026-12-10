@@ -95,7 +95,35 @@ describe('the budget maximum', () => {
   });
 });
 
+describe('getFieldErrors', () => {
+  it('leaves the character limit to the phase admin, as the old builder reads it', () => {
+    const form = template({ title, goal: { ...goal, maxLength: 0 } });
+
+    expect(getFormFields(form).flatMap(getFieldErrors)).toEqual([]);
+    expect(countFieldsWithErrors(form)).toBe(1);
+  });
+});
+
 describe('countFieldsWithErrors', () => {
+  it.each([-5, 0, 2.5])(
+    'fails a text field whose character limit is %s',
+    (maxLength) => {
+      expect(
+        countFieldsWithErrors(
+          template({ title, goal: { ...goal, maxLength } }),
+        ),
+      ).toBe(1);
+    },
+  );
+
+  it('passes a text field with a whole-number character limit', () => {
+    expect(
+      countFieldsWithErrors(
+        template({ title, goal: { ...goal, maxLength: 300 } }),
+      ),
+    ).toBe(0);
+  });
+
   it('passes a form whose fields are named and whose choice lists are filled', () => {
     expect(
       countFieldsWithErrors(

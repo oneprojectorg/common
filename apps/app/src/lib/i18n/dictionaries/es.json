@@ -1065,7 +1065,7 @@
       "mapPositionHint": "La posición predeterminada del mapa. Los participantes pueden buscar o marcar cualquier lugar.",
       "defaultMapPositionLabel": "Posición predeterminada del mapa",
       "characterLimitLabel": "Límite de caracteres",
-      "mustBeAtLeastError": "Debe ser al menos {min}",
+      "characterLimitInvalidError": "Escribe un número entero de al menos 1.",
       "budgetMaximumInvalidError": "Escribe un máximo de al menos 1, o déjalo en blanco.",
       "proposalSummaryLabel": "Resumen de la propuesta",
       "proposalTemplateHeading": "Plantilla de propuesta",

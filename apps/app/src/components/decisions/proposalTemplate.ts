@@ -84,6 +84,8 @@ export interface FieldView {
   options: { id: string; value: string }[];
   min?: number;
   max?: number;
+  /** A text field's character limit. */
+  maxLength?: number;
   isCurrency: boolean;
 }
 
@@ -307,6 +309,7 @@ export function getField(
     options: getFieldOptions(template, fieldId),
     min: getFieldMin(template, fieldId),
     max: getFieldMax(template, fieldId),
+    maxLength: getFieldSchema(template, fieldId)?.maxLength,
     isCurrency: getFieldIsCurrency(template, fieldId),
   };
 }
@@ -430,6 +433,10 @@ export function getDuplicateNames(values: string[]): ReadonlySet<string> {
   return duplicates;
 }
 
+export function isValidCharacterLimit(limit: number): boolean {
+  return Number.isInteger(limit) && limit >= 1;
+}
+
 /** `getFieldErrors` plus the setting checks of the phase admin, which the old builder does not make. */
 export function getPhaseFieldErrors(field: FormFieldView): TranslationKey[] {
   const errors = getFieldErrors(field);
@@ -440,9 +447,17 @@ export function getPhaseFieldErrors(field: FormFieldView): TranslationKey[] {
   ) {
     errors.push('decisions.processBuilder.budgetMaximumInvalidError');
   }
+  if (
+    (field.fieldType === 'short_text' || field.fieldType === 'long_text') &&
+    field.maxLength !== undefined &&
+    !isValidCharacterLimit(field.maxLength)
+  ) {
+    errors.push('decisions.processBuilder.characterLimitInvalidError');
+  }
   return errors;
 }
 
+/** The phase form's fields that lack a name or usable choices, or have a setting out of range. */
 export function countFieldsWithErrors(
   template: ProposalTemplateSchema,
 ): number {
