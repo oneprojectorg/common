@@ -1,4 +1,5 @@
 import {
+  PROCESS_ANNOUNCEMENT_VERB,
   createAutomatedFlag,
   createPost,
   detachProposalForModeration,
@@ -15,7 +16,7 @@ import {
 } from '@op/db/schema';
 import { Events } from '@op/events';
 import { eq, sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import { appRouter } from '..';
 import {
@@ -299,6 +300,87 @@ describe('notifications read state', () => {
 
     const page = await caller.notifications.list({});
     expect(page.items.every(({ readAt }) => readAt !== null)).toBe(true);
+  });
+});
+
+describe('notifications.processAnnouncementSeen', () => {
+  // Every account shares the one activity, so it outlives each test's users.
+  afterAll(async () => {
+    await db
+      .delete(activities)
+      .where(eq(activities.verb, PROCESS_ANNOUNCEMENT_VERB));
+  });
+
+  it('reports the announcement unseen until the account marks it, and seen after', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ grantAccess: true });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.notifications.processAnnouncementSeen(),
+    ).resolves.toEqual({ seen: false });
+
+    await caller.notifications.markProcessAnnouncementSeen();
+
+    await expect(
+      caller.notifications.processAnnouncementSeen(),
+    ).resolves.toEqual({ seen: true });
+  });
+
+  it('keeps one row for an account that marks the announcement twice', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({ grantAccess: true });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await caller.notifications.markProcessAnnouncementSeen();
+    await caller.notifications.markProcessAnnouncementSeen();
+
+    const rows = await db
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(eq(notifications.authUserId, setup.user.id));
+    expect(rows).toHaveLength(1);
+  });
+
+  it('leaves another account unseen', async ({ task, onTestFinished }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const first = await testData.createDecisionSetup({ grantAccess: true });
+    const second = await testData.createDecisionSetup({ grantAccess: true });
+    const firstCaller = await createAuthenticatedCaller(first.userEmail);
+    const secondCaller = await createAuthenticatedCaller(second.userEmail);
+
+    await firstCaller.notifications.markProcessAnnouncementSeen();
+
+    await expect(
+      secondCaller.notifications.processAnnouncementSeen(),
+    ).resolves.toEqual({ seen: false });
+  });
+
+  it('stays out of the feed and the unread count', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { setup, notificationIds } = await seedNotifications(
+      task,
+      onTestFinished,
+    );
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await caller.notifications.markProcessAnnouncementSeen();
+
+    const page = await caller.notifications.list({});
+    expect(page.items.map(({ id }) => id)).toEqual(
+      [...notificationIds].reverse(),
+    );
+    await expect(caller.notifications.unreadCount()).resolves.toEqual({
+      count: 3,
+    });
   });
 });
 
