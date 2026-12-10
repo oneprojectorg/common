@@ -23,6 +23,7 @@ import { NumberField } from '@op/sense/NumberField';
 import { Separator } from '@op/sense/Separator';
 import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
 import { cn } from '@op/sense/lib/utils';
+import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { usePostHog } from 'posthog-js/react';
 import { useId, useState } from 'react';
 
@@ -49,7 +50,8 @@ interface ProcessAdminLaunchDialogProps {
   onOpenChange: (isOpen: boolean) => void;
 }
 
-const FORM_OUT_MS = 320;
+const FORM_OUT_MS = 180;
+const DIALOG_OUT_MS = 160;
 
 export function ProcessAdminLaunchDialog({
   slug,
@@ -96,13 +98,17 @@ export function ProcessAdminLaunchDialog({
         prefersReducedMotion() ? 0 : FORM_OUT_MS,
       );
       void utils.decision.listDecisionProfiles.invalidate();
-      router.prefetch(`/decisions/${saved.slug}`);
+      // The whole page, not only its loading skeleton, so Go swaps straight to the live page.
+      router.prefetch(`/decisions/${saved.slug}`, { kind: PrefetchKind.FULL });
     },
   });
 
   const goLive = (target: string) => {
     setIsLeaving(true);
-    router.replace(`/decisions/${target}`);
+    setTimeout(
+      () => router.replace(`/decisions/${target}`),
+      prefersReducedMotion() ? 0 : DIALOG_OUT_MS,
+    );
   };
 
   return (
@@ -121,7 +127,7 @@ export function ProcessAdminLaunchDialog({
     >
       <DialogContent
         showCloseButton={!saveInstance.isPending && live === null}
-        className="sm:max-w-136"
+        className={cn('sm:max-w-136', isLeaving && 'launch-dialog-out')}
       >
         {live === null || isFormLeaving ? (
           <div

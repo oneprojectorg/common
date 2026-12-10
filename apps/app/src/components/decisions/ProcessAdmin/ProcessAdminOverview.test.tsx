@@ -168,6 +168,7 @@ const validForm = {
 
 const refresh = vi.hoisted(() => vi.fn());
 const replace = vi.hoisted(() => vi.fn());
+const prefetch = vi.hoisted(() => vi.fn());
 
 vi.mock('next/dynamic', () => import('@/testing/nextDynamic'));
 const createProposal = vi.hoisted(() => vi.fn());
@@ -282,7 +283,7 @@ vi.mock('@op/api/client', () => ({
 // neither of which a unit test has.
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useRouter: () => ({ prefetch: () => {}, push: () => {}, refresh, replace }),
+  useRouter: () => ({ prefetch, push: () => {}, refresh, replace }),
   usePathname: () => '/',
 }));
 vi.mock('@/hooks/useForesight', () => ({
@@ -1537,9 +1538,16 @@ describe('ProcessAdminOverview', () => {
     });
     await user.click(goLive);
 
-    expect(replace).toHaveBeenCalledTimes(1);
+    expect(
+      document.querySelector('[data-slot="dialog-content"]')?.className,
+    ).toContain('launch-dialog-out');
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     expect(replace.mock.calls[0]?.[0]).toBe(
       '/en/decisions/decision-community-fund',
+    );
+    expect(prefetch).toHaveBeenCalledWith(
+      '/en/decisions/decision-community-fund',
+      expect.objectContaining({ kind: 'full' }),
     );
     await user.keyboard('{Escape}');
     await user.click(goLive);
@@ -1559,7 +1567,7 @@ describe('ProcessAdminOverview', () => {
     await launchSave();
     await user.keyboard('{Escape}');
 
-    expect(replace).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     expect(replace.mock.calls[0]?.[0]).toBe(
       '/en/decisions/decision-community-fund',
     );
@@ -1579,7 +1587,7 @@ describe('ProcessAdminOverview', () => {
     }
     await user.click(backdrop);
 
-    expect(replace).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     expect(replace.mock.calls[0]?.[0]).toBe(
       '/en/decisions/decision-community-fund',
     );

@@ -262,6 +262,8 @@ describe('launching from the draft page', () => {
     await user.click(
       screen.getByRole('button', { name: 'Go to your live process' }),
     );
-    expect(replace.mock.calls[0]?.[0]).toBe(`/en/decisions/${LIVE_SLUG}`);
+    await waitFor(() =>
+      expect(replace.mock.calls[0]?.[0]).toBe(`/en/decisions/${LIVE_SLUG}`),
+    );
   });
 });
