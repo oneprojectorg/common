@@ -21,11 +21,7 @@ import { FieldConfigText } from './FieldConfigText';
 export interface FieldConfigProps {
   field: FieldView;
   fieldSchema: XFormatPropertySchema;
-  /**
-   * Set by an editor that reveals errors on a save attempt: `shown` holds the
-   * field's errors once one has. Left out, the config checks its own values
-   * as they are typed.
-   */
+  /** Left out by the old builder, where the config checks its values as they are typed. */
   saveTimeErrors?: { shown: readonly TranslationKey[] | undefined };
   onUpdateJsonSchema: (updates: Partial<XFormatPropertySchema>) => void;
 }
