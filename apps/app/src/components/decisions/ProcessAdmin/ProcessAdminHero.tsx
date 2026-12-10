@@ -180,10 +180,13 @@ export function ProcessAdminHero({
             <ProcessAdminHeroActions slug={slug} instance={instance} />
           ) : status === 'live' ? (
             // Launched but the first phase hasn't begun: say when it opens
-            // where the calls to action will appear.
-            <ProcessStartBadge
-              startDate={instance.instanceData.phases?.[0]?.startDate}
-            />
+            // where the calls to action will appear, centred and spaced like
+            // them.
+            <div className="mt-8 flex justify-center">
+              <ProcessStartBadge
+                startDate={instance.instanceData.phases?.[0]?.startDate}
+              />
+            </div>
           ) : null}
         </DecisionHero>
       </div>
