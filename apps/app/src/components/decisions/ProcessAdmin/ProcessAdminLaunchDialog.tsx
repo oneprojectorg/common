@@ -177,66 +177,61 @@ export function ProcessAdminLaunchDialog({
         className="launch-dialog sm:max-w-136"
       >
         <HeightMorph>
-          <AnimatePresence initial={false} mode="popLayout">
-            {live !== null && isLive ? (
+          {/* A save that outlasts the hold shows that it is still going; it fades out over whichever step comes next. */}
+          <AnimatePresence>
+            {isCommitting && isHoldOver ? (
               <motion.div
-                key="live"
-                className="flex flex-col"
+                key="pending"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-muted-foreground"
                 initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={FADE_IN}
+                animate={{ opacity: 1, transition: FADE_IN }}
+                exit={{ opacity: 0, transition: FADE_OUT }}
               >
-                <ProcessAdminLaunchSuccess
-                  slug={live.slug}
-                  isPrivate={live.isPrivate}
-                  expectedParticipants={live.expectedParticipants}
-                  expectedProposals={live.expectedProposals}
-                  noun={noun}
-                  onGoLive={() => goLive(live.slug)}
-                />
+                <Spinner aria-hidden role={undefined} />
+                <span role="status">{t('launchPending')}</span>
               </motion.div>
-            ) : (
-              <motion.div
-                key="form"
-                aria-busy={isCommitting || undefined}
-                className="relative flex min-h-0 flex-1 flex-col"
-                exit={{ opacity: 0 }}
-                transition={FADE_OUT}
-              >
-                {/* A save that outlasts the hold shows that it is still going, rather than an empty dialog. */}
-                <AnimatePresence>
-                  {isCommitting && isHoldOver ? (
-                    <motion.div
-                      key="pending"
-                      className="absolute inset-0 flex items-center justify-center gap-2 text-muted-foreground"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1, transition: FADE_IN }}
-                      exit={{ opacity: 0, transition: FADE_OUT }}
-                    >
-                      <Spinner aria-hidden role={undefined} />
-                      <span role="status">{t('launchPending')}</span>
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
-                <div
-                  data-committing={isCommitting || undefined}
-                  className="launch-form flex min-h-0 flex-1 flex-col"
-                >
-                  <LaunchForm
-                    initialChoices={{
-                      isPrivate,
-                      expectedParticipants,
-                      expectedProposals,
-                    }}
-                    isPending={isCommitting}
-                    launchButtonRef={launchButtonRef}
-                    onLaunch={launch}
-                    onCancel={() => onOpenChange(false)}
-                  />
-                </div>
-              </motion.div>
-            )}
+            ) : null}
           </AnimatePresence>
+          {/* The form has already faded out by the swap; an exit would also keep its title, and so the dialog's name, until it ends. */}
+          {live !== null && isLive ? (
+            <motion.div
+              className="flex flex-col"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={FADE_IN}
+            >
+              <ProcessAdminLaunchSuccess
+                slug={live.slug}
+                isPrivate={live.isPrivate}
+                expectedParticipants={live.expectedParticipants}
+                expectedProposals={live.expectedProposals}
+                noun={noun}
+                onGoLive={() => goLive(live.slug)}
+              />
+            </motion.div>
+          ) : (
+            <div
+              aria-busy={isCommitting || undefined}
+              className="relative flex min-h-0 flex-1 flex-col"
+            >
+              <div
+                data-committing={isCommitting || undefined}
+                className="launch-form flex min-h-0 flex-1 flex-col"
+              >
+                <LaunchForm
+                  initialChoices={{
+                    isPrivate,
+                    expectedParticipants,
+                    expectedProposals,
+                  }}
+                  isPending={isCommitting}
+                  launchButtonRef={launchButtonRef}
+                  onLaunch={launch}
+                  onCancel={() => onOpenChange(false)}
+                />
+              </div>
+            </div>
+          )}
         </HeightMorph>
       </DialogContent>
     </Dialog>
