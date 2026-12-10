@@ -220,6 +220,43 @@ describe('NotificationsMenu', () => {
     ).toBeTruthy();
   });
 
+  it('renders a revision request row that leads to the proposal editor', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'review/revision-requested',
+            actionRequired: true,
+            href: '/decisions/neighbourhood-fund/proposal/proposal-1/edit',
+            snapshot: {
+              proposalTitle: 'Shade trees',
+              processName: 'Neighbourhood Fund',
+              decisionSlug: 'neighbourhood-fund',
+              proposalProfileId: 'proposal-1',
+              requestExcerpt: 'Please add a budget.',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Changes requested on Shade trees/,
+    });
+    expect(row.getAttribute('href')).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1/edit',
+    );
+    expect(row.textContent).toContain('Please add a budget.');
+    expect(row.textContent).toContain(en.notifications.reviseProposalAction);
+  });
+
   it('renders the row without a link when the server sends no address', async () => {
     listQuery.mockReturnValue([
       { items: [{ ...readNotification(1), href: null }] },
