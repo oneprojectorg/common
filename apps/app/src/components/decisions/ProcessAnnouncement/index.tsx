@@ -2,8 +2,11 @@
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useMaybeUser } from '@/utils/UserProvider';
+import { logger } from '@op/logging/client';
 import dynamic from 'next/dynamic';
+import { usePostHog } from 'posthog-js/react';
 import { useEffect, useState } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 
 import { shouldReacceptPolicies } from '@/components/PolicyReacceptanceModal/eligibility';
 
@@ -32,6 +35,7 @@ const ProcessAnnouncementDialog = dynamic(
  */
 export const ProcessAnnouncement = () => {
   const user = useMaybeUser();
+  const posthog = usePostHog();
   // False until PostHog loads its flags, so the decision waits for them.
   const isWizardEnabled = useFeatureFlag('new_process_admin_enabled');
   const [open, setOpen] = useState(false);
@@ -41,10 +45,15 @@ export const ProcessAnnouncement = () => {
   // this straight after the gate. A member who met the gate on this load waits
   // for the next one.
   const [metPolicyGate] = useState(() => shouldReacceptPolicies(user));
+  // Read once, for the same reason: closing the welcome modal takes `?new=`
+  // off the URL, and the flags may load after that.
+  const [isWelcome] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).has('new'),
+  );
 
   useEffect(() => {
-    const isWelcome = new URLSearchParams(window.location.search).has('new');
-
     if (
       metPolicyGate ||
       !isInLineForProcessAnnouncement({ user, isWizardEnabled, isWelcome }) ||
@@ -60,10 +69,24 @@ export const ProcessAnnouncement = () => {
     if (markProcessAnnouncementSeen()) {
       setOpen(true);
       setHasOpened(true);
+      posthog.capture('process_announcement_shown');
     }
-  }, [metPolicyGate, user, isWizardEnabled]);
+  }, [metPolicyGate, isWelcome, user, isWizardEnabled, posthog]);
 
-  return hasOpened ? (
-    <ProcessAnnouncementDialog open={open} onOpenChange={setOpen} />
-  ) : null;
+  if (!hasOpened) {
+    return null;
+  }
+
+  return (
+    // The announcement is an extra: if its code fails to load, the page under
+    // it carries on without it.
+    <ErrorBoundary
+      fallback={null}
+      onError={(error) =>
+        logger.error('Process announcement failed to render', { error })
+      }
+    >
+      <ProcessAnnouncementDialog open={open} onOpenChange={setOpen} />
+    </ErrorBoundary>
+  );
 };

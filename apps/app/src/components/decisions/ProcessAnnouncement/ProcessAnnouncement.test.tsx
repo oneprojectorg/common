@@ -8,7 +8,8 @@ import en from '@/lib/i18n/dictionaries/en.json';
 
 import { ProcessAnnouncement } from '.';
 
-const { flags, push, user } = vi.hoisted(() => ({
+const { capture, flags, push, user } = vi.hoisted(() => ({
+  capture: vi.fn(),
   flags: new Map<string, boolean>(),
   push: vi.fn(),
   user: {
@@ -26,6 +27,10 @@ vi.mock('@/hooks/useFeatureFlag', () => ({
 
 vi.mock('@/utils/UserProvider', () => ({
   useMaybeUser: () => user.current,
+}));
+
+vi.mock('posthog-js/react', () => ({
+  usePostHog: () => ({ capture }),
 }));
 
 vi.mock('next/navigation', async (importOriginal) => ({
@@ -62,11 +67,31 @@ describe('ProcessAnnouncement', () => {
     expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(screen.getByRole('heading', { name: introHeading })).toBeTruthy();
     expect(document.cookie).toContain(`${COOKIE}=1`);
+    expect(capture).toHaveBeenCalledWith('process_announcement_shown');
 
     cleanup();
     renderAnnouncement();
 
     expect(screen.queryByRole('dialog')).toBeNull();
+    expect(capture).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays closed on the welcome visit, even once the welcome is dismissed', () => {
+    flags.set('new_process_admin_enabled', false);
+    window.history.replaceState(null, '', '/?new=1');
+    const { rerender } = renderAnnouncement();
+
+    // The welcome modal closes and takes `?new=` away; the flags load after.
+    window.history.replaceState(null, '', '/');
+    flags.set('new_process_admin_enabled', true);
+    rerender(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ProcessAnnouncement />
+      </NextIntlClientProvider>,
+    );
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.cookie).not.toContain(`${COOKIE}=`);
   });
 
   it('stays closed without the wizard flag', () => {
@@ -110,6 +135,7 @@ describe('ProcessAnnouncement', () => {
     });
 
     expect(push).toHaveBeenCalledWith('/en/decisions/new?start=type');
+    expect(capture).toHaveBeenCalledWith('process_announcement_wizard_opened');
     expect(sessionStorage.getItem('create-process-wizard-origin')).toBe('/');
     // Left for the wizard's arrival to take away, so the page underneath
     // never shows in between.

@@ -2,6 +2,7 @@
 
 import { Badge } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
+import { Carousel, type CarouselApi, useCarousel } from '@op/sense/Carousel';
 import {
   Dialog,
   DialogContent,
@@ -9,13 +10,16 @@ import {
   DialogTitle,
 } from '@op/sense/Dialog';
 import { useDirection } from '@op/sense/Direction';
+import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
 import { cn } from '@op/sense/lib/utils';
+import { usePostHog } from 'posthog-js/react';
 import {
   type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
   createContext,
   useContext,
+  useEffect,
   useRef,
   useState,
   useTransition,
@@ -49,6 +53,9 @@ const SLIDE_COUNT = STAGES.length + 2;
 /** The intro isn't a step: the dots and the step count start after it. */
 const STEP_COUNT = SLIDE_COUNT - 1;
 
+/** How far a swipe off the first or last stage travels before it leaves them. */
+const EDGE_SWIPE_THRESHOLD_PX = 40;
+
 /**
  * Whether the content around it is on screen. Every slide stays mounted so
  * they can cross-fade, so only the visible slide's title and description may
@@ -67,6 +74,7 @@ export function ProcessAnnouncementDialog({
 }: ProcessAnnouncementDialogProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const posthog = usePostHog();
 
   const [isOpeningWizard, startOpeningWizard] = useTransition();
 
@@ -74,12 +82,21 @@ export function ProcessAnnouncementDialog({
   // outside this layout, so arriving there takes the dialog away. Closing it
   // first would flash the page underneath while the wizard loads.
   const tryItOut = () => {
+    posthog.capture('process_announcement_wizard_opened');
     saveWizardOrigin(pathname);
     startOpeningWizard(() => router.push(WIZARD_PAST_INTRO_PATH));
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      // Closing on the way to the wizard would not stop the navigation.
+      onOpenChange={(next) => {
+        if (!isOpeningWizard) {
+          onOpenChange(next);
+        }
+      }}
+    >
       <AnnouncementSlides
         onTryItOut={tryItOut}
         isOpeningWizard={isOpeningWizard}
@@ -94,7 +111,7 @@ function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
   const [index, setIndex] = useState(0);
   const dialogRef = useRef<HTMLDivElement>(null);
   const isLast = index === SLIDE_COUNT - 1;
-  const view = index === 0 ? 'intro' : isLast ? 'outro' : 'stage';
+  const view = getView(index);
   // The stage view keeps its last picture while the intro or outro shows.
   const stage = Math.min(Math.max(index - 1, 0), STAGES.length - 1);
 
@@ -143,7 +160,7 @@ function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
       onKeyDown={onKeyDown}
       // A screen wide enough for the card but too short for it (a phone on its
       // side) gets the whole screen instead, as a phone held upright does.
-      className="gap-0 overflow-hidden p-0 sm:h-146 sm:max-w-155 sm:rounded-3xl [@media(width>=40rem)_and_(height<36rem)]:inset-0 [@media(width>=40rem)_and_(height<36rem)]:h-auto [@media(width>=40rem)_and_(height<36rem)]:max-h-none [@media(width>=40rem)_and_(height<36rem)]:max-w-none [@media(width>=40rem)_and_(height<36rem)]:translate-none [@media(width>=40rem)_and_(height<36rem)]:rounded-none [@media(width>=40rem)_and_(height<36rem)]:border-0"
+      className="gap-0 overflow-hidden p-0 sm:h-146 sm:max-w-155 sm:rounded-3xl short-wide:inset-0 short-wide:h-auto short-wide:max-h-none short-wide:max-w-none short-wide:translate-none short-wide:rounded-none short-wide:border-0"
     >
       {/* The three views share one cell and cross-fade. Inside the stage view
           only the picture's contents move; its frame and the footer stay put.
@@ -151,28 +168,29 @@ function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
           under it; the intro, which hides the footer, takes that row too. On a
           phone on its side there are two columns: a stage's picture runs down
           the first, and its text and the footer share the second. */}
-      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] [@media(width>=40rem)_and_(height<36rem)]:grid-cols-2">
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] short-wide:grid-cols-2">
         <View
           when={view === 'intro'}
           name="intro"
-          className="row-span-2 [@media(width>=40rem)_and_(height<36rem)]:col-end-3"
+          className="row-span-2 short-wide:col-end-3"
         >
           <IntroSlide onContinue={() => goTo(1)} />
         </View>
         <View
           when={view === 'stage'}
           name="stage"
-          className="[@media(width>=40rem)_and_(height<36rem)]:col-end-3 [@media(width>=40rem)_and_(height<36rem)]:row-end-3 [@media(width>=40rem)_and_(height<36rem)]:grid [@media(width>=40rem)_and_(height<36rem)]:grid-cols-subgrid [@media(width>=40rem)_and_(height<36rem)]:grid-rows-subgrid"
+          className="short-wide:col-end-3 short-wide:row-end-3 short-wide:grid short-wide:grid-cols-subgrid short-wide:grid-rows-subgrid"
         >
           <StageView
             stage={stage}
-            onSwipe={(direction) => goTo(index + direction)}
+            onStageChange={(next) => goTo(next + 1)}
+            onSwipePastEdge={(direction) => goTo(index + direction)}
           />
         </View>
         <View
           when={view === 'outro'}
           name="outro"
-          className="[@media(width>=40rem)_and_(height<36rem)]:col-end-3"
+          className="short-wide:col-end-3"
         >
           <OutroSlide
             onTryItOut={onTryItOut}
@@ -195,6 +213,14 @@ function AnnouncementSlides({ onTryItOut, isOpeningWizard }: OutroProps) {
       <DialogCloseButton />
     </DialogContent>
   );
+}
+
+function getView(index: number): 'intro' | 'stage' | 'outro' {
+  if (index === 0) {
+    return 'intro';
+  }
+
+  return index === SLIDE_COUNT - 1 ? 'outro' : 'stage';
 }
 
 /**
@@ -294,10 +320,7 @@ function IntroSlide({ onContinue }: { onContinue: () => void }) {
       <IntroBackdrop className="h-1/2 opacity-45" />
       {/* Left out on a phone on its side, which has no room for it. */}
       <FannedStageIcons />
-      <Badge
-        variant="secondary"
-        className="relative mt-14 [@media(width>=40rem)_and_(height<36rem)]:mt-0"
-      >
+      <Badge variant="secondary" className="relative mt-14 short-wide:mt-0">
         {t('badge')}
       </Badge>
       <SlideText as="title" className="relative mt-3 text-display text-balance">
@@ -327,10 +350,7 @@ const FAN_TILT = [
 
 function FannedStageIcons() {
   return (
-    <div
-      aria-hidden
-      className="relative flex [@media(width>=40rem)_and_(height<36rem)]:hidden"
-    >
+    <div aria-hidden className="relative flex short-wide:hidden">
       {STAGES.map(({ id, Icon }, i) => (
         <span
           key={id}
@@ -352,45 +372,97 @@ function FannedStageIcons() {
  */
 function StageView({
   stage,
-  onSwipe,
+  onStageChange,
+  onSwipePastEdge,
 }: {
   stage: number;
-  onSwipe: (direction: -1 | 1) => void;
+  /** A drag settled on another stage. */
+  onStageChange: (stage: number) => void;
+  /** A swipe off the first stage (-1) or the last (1), which the carousel can't follow. */
+  onSwipePastEdge: (direction: -1 | 1) => void;
 }) {
   const t = useTranslations('decisions.processAnnouncement');
   const isRtl = useDirection() === 'rtl';
-  const swipeStart = useRef<number | null>(null);
+  const [carousel, setCarousel] = useState<CarouselApi>();
+  const swipeStart = useRef<{
+    x: number;
+    isOnFirst: boolean;
+    isOnLast: boolean;
+  } | null>(null);
+
+  // A drag moves the carousel, and the stage follows. Subscribed before the
+  // effect below scrolls, so its own `select` meets the stage it scrolled to.
+  useEffect(() => {
+    if (!carousel) {
+      return;
+    }
+
+    const followCarousel = () => {
+      const selected = carousel.selectedScrollSnap();
+
+      if (selected !== stage) {
+        onStageChange(selected);
+      }
+    };
+
+    carousel.on('select', followCarousel);
+
+    return () => {
+      carousel.off('select', followCarousel);
+    };
+  }, [carousel, stage, onStageChange]);
+
+  // Back, Next and the arrow keys move the stage, and the carousel follows.
+  useEffect(() => {
+    if (carousel && carousel.selectedScrollSnap() !== stage) {
+      carousel.scrollTo(stage, prefersReducedMotion());
+    }
+  }, [carousel, stage]);
 
   return (
     // The picture above the text, or beside it on a screen that is wide but
     // short (a phone on its side), where above would squeeze it. There the
     // picture runs the full height and the text sits above the footer.
-    <div className="flex flex-1 flex-col [@media(width>=40rem)_and_(height<36rem)]:col-start-1 [@media(width>=40rem)_and_(height<36rem)]:col-end-3 [@media(width>=40rem)_and_(height<36rem)]:row-start-1 [@media(width>=40rem)_and_(height<36rem)]:row-end-3 [@media(width>=40rem)_and_(height<36rem)]:grid [@media(width>=40rem)_and_(height<36rem)]:grid-cols-subgrid [@media(width>=40rem)_and_(height<36rem)]:grid-rows-subgrid">
+    <div className="flex flex-1 flex-col short-wide:col-start-1 short-wide:col-end-3 short-wide:row-start-1 short-wide:row-end-3 short-wide:grid short-wide:grid-cols-subgrid short-wide:grid-rows-subgrid">
       {/* The picture takes the room the text leaves, up to its height on a
           desktop. */}
-      <div className="flex min-h-32 flex-1 flex-col px-3 pt-3 sm:max-h-85 [@media(width>=40rem)_and_(height<36rem)]:col-start-1 [@media(width>=40rem)_and_(height<36rem)]:row-start-1 [@media(width>=40rem)_and_(height<36rem)]:row-end-3 [@media(width>=40rem)_and_(height<36rem)]:max-h-none [@media(width>=40rem)_and_(height<36rem)]:pb-3">
-        {/* A swipe is a shortcut for Back and Next, which stay the way to move. */}
-        <div
+      <div className="flex min-h-32 flex-1 flex-col px-3 pt-3 sm:max-h-85 short-wide:col-start-1 short-wide:row-start-1 short-wide:row-end-3 short-wide:max-h-none short-wide:pb-3">
+        {/* A swipe is a shortcut for Back and Next, which stay the way to move.
+            The carousel drags between stages. It has nowhere to go off the
+            first and last, so those swipes are measured here: they lead to
+            the intro and the outro. */}
+        <Carousel
           aria-hidden
-          className="relative flex-1 touch-pan-y overflow-hidden rounded-xl"
+          setApi={setCarousel}
+          opts={{ direction: isRtl ? 'rtl' : 'ltr' }}
+          className="flex-1 touch-pan-y overflow-hidden rounded-xl"
           onPointerDown={(event) => {
-            swipeStart.current = event.clientX;
+            swipeStart.current = carousel
+              ? {
+                  x: event.clientX,
+                  isOnFirst: !carousel.canScrollPrev(),
+                  isOnLast: !carousel.canScrollNext(),
+                }
+              : null;
           }}
           // A scroll cancels the pointer without a pointerup: forget its start.
           onPointerCancel={() => {
             swipeStart.current = null;
           }}
           onPointerUp={(event) => {
-            if (swipeStart.current === null) {
+            const start = swipeStart.current;
+            swipeStart.current = null;
+
+            if (!start) {
               return;
             }
 
-            const distance =
-              (event.clientX - swipeStart.current) * (isRtl ? -1 : 1);
-            swipeStart.current = null;
+            const distance = (event.clientX - start.x) * (isRtl ? -1 : 1);
 
-            if (Math.abs(distance) > 40) {
-              onSwipe(distance < 0 ? 1 : -1);
+            if (start.isOnFirst && distance > EDGE_SWIPE_THRESHOLD_PX) {
+              onSwipePastEdge(-1);
+            } else if (start.isOnLast && distance < -EDGE_SWIPE_THRESHOLD_PX) {
+              onSwipePastEdge(1);
             }
           }}
         >
@@ -398,41 +470,24 @@ function StageView({
             <div
               key={id}
               className={cn(
-                'absolute inset-0 bg-linear-135 transition-opacity duration-500 ease-out motion-reduce:transition-none',
+                'absolute inset-0 transition-opacity duration-500 ease-out motion-reduce:transition-none',
                 background,
                 i === stage ? 'opacity-100' : 'opacity-0',
               )}
             />
           ))}
-          <div
-            inert
-            className="absolute inset-0 flex transition-transform duration-500 ease-in-out motion-reduce:transition-none"
-            style={{
-              transform: `translateX(${(isRtl ? 1 : -1) * stage * 100}%)`,
-            }}
-          >
-            {STAGES.map(({ id, Illustration }) => (
-              <div
-                key={id}
-                className="flex w-full shrink-0 items-center justify-center px-4"
-              >
-                <div className="scale-76">
-                  <Illustration />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+          <StageTrack />
+        </Carousel>
       </div>
 
       {/* Centred in whatever room is left once the picture reaches its full
           height; with none left, it sits right under the picture. */}
-      <div className="my-auto grid shrink-0 px-6 pt-4 pb-6 text-center sm:px-10 sm:pt-2 [@media(width>=40rem)_and_(height<36rem)]:col-start-2 [@media(width>=40rem)_and_(height<36rem)]:row-start-1 [@media(width>=40rem)_and_(height<36rem)]:px-8 [@media(width>=40rem)_and_(height<36rem)]:text-start">
+      <div className="my-auto grid shrink-0 px-6 pt-4 pb-6 text-center sm:px-10 sm:pt-2 short-wide:col-start-2 short-wide:row-start-1 short-wide:px-8 short-wide:text-start">
         {STAGES.map(({ id }, i) => (
           <Shown
             key={id}
             when={i === stage}
-            className="col-start-1 row-start-1 flex flex-col items-center justify-center gap-1.5 opacity-100 transition-opacity delay-150 duration-300 motion-reduce:transition-none [@media(width>=40rem)_and_(height<36rem)]:items-start"
+            className="col-start-1 row-start-1 flex flex-col items-center justify-center gap-1.5 opacity-100 transition-opacity delay-150 duration-300 motion-reduce:transition-none short-wide:items-start"
             hiddenClassName="opacity-0 delay-0 duration-150"
           >
             <SlideText as="title" className="text-headline text-balance">
@@ -451,11 +506,37 @@ function StageView({
   );
 }
 
+/**
+ * The illustrations, side by side, for the carousel to slide. Its own content
+ * and item parts are not used: they add a gutter between slides, and their
+ * viewport can't be sized to fill the frame.
+ */
+function StageTrack() {
+  const { carouselRef } = useCarousel();
+
+  return (
+    <div ref={carouselRef} className="absolute inset-0 overflow-hidden">
+      <div inert className="flex h-full">
+        {STAGES.map(({ id, Illustration }) => (
+          <div
+            key={id}
+            className="flex w-full shrink-0 items-center justify-center px-4"
+          >
+            <div className="scale-76">
+              <Illustration />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
   const t = useTranslations('decisions.processAnnouncement');
 
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center sm:px-10 [@media(width>=40rem)_and_(height<36rem)]:pt-12 [@media(width>=40rem)_and_(height<36rem)]:pb-2">
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-10 text-center sm:px-10 short-wide:pt-12 short-wide:pb-2">
       <SlideText as="title" className="text-display text-balance">
         {t('outroHeading')}
       </SlideText>
@@ -464,9 +545,9 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
       </SlideText>
       {/* Side by side on a phone on its side, to fit its height, with Try it
           out at the end as the step forward. It stays first in focus order. */}
-      <div className="mt-4 flex w-full max-w-xs flex-col gap-2.5 [@media(width>=40rem)_and_(height<36rem)]:max-w-md [@media(width>=40rem)_and_(height<36rem)]:flex-row-reverse">
+      <div className="mt-4 flex w-full max-w-xs flex-col gap-2.5 short-wide:max-w-md short-wide:flex-row-reverse">
         <Button
-          className="[@media(width>=40rem)_and_(height<36rem)]:flex-1"
+          className="short-wide:flex-1"
           onClick={onTryItOut}
           loading={isOpeningWizard}
         >
@@ -475,7 +556,7 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
         <ExternalLinkButton
           href={PROCESS_DEMO_URL}
           variant="outline"
-          className="[@media(width>=40rem)_and_(height<36rem)]:flex-1"
+          className="short-wide:flex-1"
         >
           {t('watchDemoAction')}
           <LuExternalLink data-icon="inline-end" aria-hidden />
@@ -538,9 +619,7 @@ function SlideFooter({
       inert={!isVisible}
       className={cn(
         'col-start-1 row-start-2 grid grid-cols-3 items-center px-5 pt-3 pb-5 transition-opacity duration-300 motion-reduce:transition-none',
-        isBesidePicture
-          ? '[@media(width>=40rem)_and_(height<36rem)]:col-start-2'
-          : '[@media(width>=40rem)_and_(height<36rem)]:col-end-3',
+        isBesidePicture ? 'short-wide:col-start-2' : 'short-wide:col-end-3',
         isVisible ? 'opacity-100' : 'pointer-events-none opacity-0',
       )}
     >

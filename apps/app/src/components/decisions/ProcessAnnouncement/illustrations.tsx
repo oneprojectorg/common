@@ -1,10 +1,12 @@
 'use client';
 
+import { formatCurrency } from '@/utils/formatting';
 import { Avatar, AvatarFallback, AvatarGroup } from '@op/sense/Avatar';
 import { Badge } from '@op/sense/Badge';
 import { Button } from '@op/sense/Button';
 import { SegmentedProgress } from '@op/sense/SegmentedProgress';
 import { cn } from '@op/sense/lib/utils';
+import { useLocale } from 'next-intl';
 import type { ComponentType, ReactNode } from 'react';
 import type { IconType } from 'react-icons';
 import {
@@ -28,10 +30,7 @@ interface Stage {
   id: StageId;
   /** On the intro's fanned tiles. */
   Icon: IconType;
-  /**
-   * The picture's backdrop. Raw ramps rather than semantic tokens: these are
-   * decorative, with no meaning to name, one pastel per stage of a process.
-   */
+  /** The picture's backdrop: one pastel wash per stage of a process. */
   background: string;
   Illustration: ComponentType;
 }
@@ -46,31 +45,35 @@ export const STAGES: Stage[] = [
   {
     id: 'collect',
     Icon: LuFileText,
-    background: 'from-teal-50 to-teal-100',
+    background: 'bg-wash-teal',
     Illustration: CollectIllustration,
   },
   {
     id: 'review',
     Icon: LuListChecks,
-    background: 'from-yellow-50 to-yellow-100',
+    background: 'bg-wash-yellow',
     Illustration: ReviewIllustration,
   },
   {
     id: 'vote',
     Icon: LuVote,
-    background: 'from-red-50 to-red-100',
+    background: 'bg-wash-red',
     Illustration: VoteIllustration,
   },
   {
     id: 'results',
     Icon: LuChartColumn,
-    background: 'from-green-50 to-green-100',
+    background: 'bg-wash-green',
     Illustration: ResultsIllustration,
   },
 ];
 
+/** The sample proposal's budget, shown on the form and again on the ballot. */
+const SHADE_TREES_BUDGET = 42_000;
+
 function CollectIllustration() {
   const t = useTranslations('decisions.processAnnouncement');
+  const locale = useLocale();
 
   return (
     <IllustrationCard>
@@ -88,10 +91,12 @@ function CollectIllustration() {
           className="w-32"
           focus="collaborator"
         >
-          <span className="flex-1">{t('sampleBudget')}</span>
+          <span className="flex-1">
+            {formatCurrency(SHADE_TREES_BUDGET, locale)}
+          </span>
           <span className="flex items-center gap-0.5">
-            <LuMousePointer2 className="size-3 fill-purple-500 text-background" />
-            <span className="rounded-sm bg-purple-500 px-1.5 text-xs leading-4 text-primary-foreground">
+            <LuMousePointer2 className="size-3 fill-chart-5 text-background" />
+            <span className="rounded-sm bg-chart-5 px-1.5 text-xs leading-4 text-primary-foreground">
               {t('sampleCollaborator')}
             </span>
           </span>
@@ -119,8 +124,8 @@ function CollectIllustration() {
 
 const REVIEWERS = [
   { initials: 'AL', art: 'bg-primary' },
-  { initials: 'BK', art: 'bg-purple-500' },
-  { initials: 'CL', art: 'bg-orange-500' },
+  { initials: 'BK', art: 'bg-chart-5' },
+  { initials: 'CL', art: 'bg-chart-1' },
 ];
 
 function ReviewIllustration() {
@@ -151,7 +156,7 @@ function ReviewIllustration() {
                 key={i}
                 className={cn(
                   'size-3.5 rounded-full',
-                  i < score ? 'bg-primary' : 'border-2 border-teal-100',
+                  i < score ? 'bg-primary' : 'border-2 border-accent-border',
                 )}
               />
             ))}
@@ -183,22 +188,23 @@ function ReviewIllustration() {
 
 function VoteIllustration() {
   const t = useTranslations('decisions.processAnnouncement');
+  const locale = useLocale();
   const items = [
     {
       name: t('sampleProposalName'),
-      amount: t('sampleBudget'),
+      amount: formatCurrency(SHADE_TREES_BUDGET, locale),
       isPicked: true,
       art: 'bg-tealGreen',
     },
     {
       name: t('sampleLibraryNook'),
-      amount: t('sampleLibraryNookBudget'),
+      amount: formatCurrency(25_000, locale),
       isPicked: true,
       art: 'bg-orangePurple',
     },
     {
       name: t('sampleYouthSoccer'),
-      amount: t('sampleYouthSoccerBudget'),
+      amount: formatCurrency(18_000, locale),
       isPicked: false,
       art: 'bg-blueGreen',
     },
@@ -227,7 +233,7 @@ function VoteIllustration() {
       <div className="-mb-3 h-9 overflow-hidden mask-b-from-0%">
         <BallotRow
           name={t('sampleCommunityGarden')}
-          amount={t('sampleCommunityGardenBudget')}
+          amount={formatCurrency(30_000, locale)}
           isPicked={false}
           art="bg-yellowOrange"
         />
@@ -315,8 +321,7 @@ function SampleField({
         className={cn(
           'relative flex min-h-8 items-center gap-2 rounded-md border border-input px-2.5 text-sm',
           focus === 'self' && 'border-primary ring-3 ring-ring/20',
-          focus === 'collaborator' &&
-            'border-purple-500 ring-3 ring-purple-500/15',
+          focus === 'collaborator' && 'border-chart-5 ring-3 ring-chart-5/15',
         )}
       >
         {children}
@@ -340,7 +345,7 @@ function BallotRow({
     <div
       className={cn(
         'flex items-center gap-2.5 rounded-lg border p-2',
-        isPicked && 'border-teal-100 bg-accent',
+        isPicked && 'border-accent-border bg-accent',
       )}
     >
       <span className={cn('size-9 shrink-0 rounded-md', art)} />

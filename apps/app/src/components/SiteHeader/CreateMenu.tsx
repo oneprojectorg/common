@@ -27,6 +27,7 @@ import {
 
 import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 
+import { WIZARD_PATH } from '@/components/decisions/CreateProcessWizard/entry';
 import { saveWizardOrigin } from '@/components/decisions/CreateProcessWizard/wizardProgress';
 
 import { InviteUserModal } from '../InviteUserModal';
@@ -92,7 +93,7 @@ export const CreateMenu = () => {
               disabled={isCreatingDecision}
               onClick={() => {
                 saveWizardOrigin(pathname);
-                router.push('/decisions/new');
+                router.push(WIZARD_PATH);
               }}
             >
               <LuWandSparkles className="size-4" />{' '}
