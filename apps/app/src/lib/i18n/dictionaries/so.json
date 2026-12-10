@@ -881,8 +881,6 @@
       "openProcessStepsAction": "Fur tallaabooyinka habka",
       "launchAction": "Bilaaw",
       "processStepsHeading": "Tallaabooyinka habka",
-      "processTemplateQuestion": "Sidee ayaad rabta inaad qaab-dhigto habka go'aan-qaadashada?",
-      "noTemplatesFound": "Lama helin qaab-dhismeedyo",
       "sectionNavigationLabel": "Hogaaminta qaybta",
       "percentComplete": "{count}% la dhammaystiray",
       "savingProgress": "Waa la kaydiyaa...",

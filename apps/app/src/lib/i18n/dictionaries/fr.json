@@ -881,8 +881,6 @@
       "openProcessStepsAction": "Ouvrir les étapes du processus",
       "launchAction": "Lancer",
       "processStepsHeading": "Étapes du processus",
-      "processTemplateQuestion": "Comment souhaitez-vous structurer votre processus de prise de décision ?",
-      "noTemplatesFound": "Aucun modèle trouvé",
       "sectionNavigationLabel": "Navigation des sections",
       "percentComplete": "{count}% terminé",
       "savingProgress": "Enregistrement...",

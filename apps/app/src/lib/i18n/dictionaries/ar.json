@@ -881,8 +881,6 @@
       "openProcessStepsAction": "فتح خطوات العملية",
       "launchAction": "إطلاق",
       "processStepsHeading": "خطوات العملية",
-      "processTemplateQuestion": "كيف تريد هيكلة عملية صنع القرار الخاصة بك؟",
-      "noTemplatesFound": "لم يتم العثور على قوالب",
       "sectionNavigationLabel": "تنقل القسم",
       "percentComplete": "{count}% مكتمل",
       "savingProgress": "جارٍ الحفظ...",
