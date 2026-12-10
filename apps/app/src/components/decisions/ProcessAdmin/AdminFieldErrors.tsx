@@ -14,12 +14,7 @@ export const CHOICE_ERRORS: readonly TranslationKey[] = [
   'decisions.processBuilder.categoryOptionsDuplicateError',
 ];
 
-/**
- * The errors of one part of a field, shown under the control they are about.
- * `errors` is undefined until a save attempt reveals them. The region mounts
- * already filled, so the reveal itself stays quiet and the save's own message
- * is heard; a change after that is announced.
- */
+/** Mounts already filled on a save attempt, so only later changes are announced over the save's own message. */
 export function AdminFieldErrors({
   id,
   errors,
@@ -68,11 +63,7 @@ export function getErrorAria(
   };
 }
 
-/**
- * Focuses the first error in `container`: an invalid control, or a part of a
- * field marked `data-field-error`, where it takes the invalid input, or else
- * the first input or button.
- */
+/** In a `data-field-error` part, prefers its invalid input, then its first input or button. */
 export function focusFirstFieldError(container: HTMLElement | null) {
   const match = container?.querySelector<HTMLElement>(
     '[data-field-error], [aria-invalid="true"]',

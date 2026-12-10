@@ -115,7 +115,6 @@ export function PhaseRubricEditor({
   rubric: RubricTemplateSchema;
   savedRubric: RubricTemplateSchema;
   disabled: boolean;
-  /** Counts the saves blocked by errors: each reveals the errors of every field the form has then. */
   saveAttempt: number;
   onChange: (update: RubricUpdate) => void;
 }) {
