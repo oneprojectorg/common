@@ -72,6 +72,7 @@ const {
     invalidate: vi.fn(
       async (_input: unknown, _filters?: unknown, _options?: unknown) => {},
     ),
+    invalidateList: vi.fn(async () => {}),
   };
   const toast = { success: vi.fn(), error: vi.fn() };
   const logger = { error: vi.fn() };
@@ -211,7 +212,12 @@ beforeAll(dynamicImportsSettled);
 
 vi.mock('@op/api/client', () => ({
   trpc: {
-    useUtils: () => ({ decision: { getDecisionBySlug: utils } }),
+    useUtils: () => ({
+      decision: {
+        getDecisionBySlug: utils,
+        listDecisionProfiles: { invalidate: utils.invalidateList },
+      },
+    }),
     useSuspenseQueries: (build: (t: FormQueries) => FormRequest[]) => {
       if (query.formsError) {
         throw query.formsError;
@@ -1427,6 +1433,7 @@ describe('ProcessAdminOverview', () => {
     expect(toast.success).not.toHaveBeenCalled();
     expect(utils.invalidate).not.toHaveBeenCalled();
     expect(utils.setData).not.toHaveBeenCalled();
+    expect(utils.invalidateList).toHaveBeenCalledTimes(1);
     expect(posthog.capture).toHaveBeenCalledTimes(1);
     expect(posthog.capture).toHaveBeenCalledWith(
       'process_launch_confirmed',
@@ -1696,7 +1703,7 @@ describe('ProcessAdminOverview', () => {
     expect(confirm.hasAttribute('aria-disabled')).toBe(false);
   });
 
-  it('neither toasts nor captures when the save does not publish', async () => {
+  it('stays on the launch form, capturing nothing, when the save does not publish', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
@@ -1705,8 +1712,9 @@ describe('ProcessAdminOverview', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
     await succeedSave({ processInstance: {}, didPublish: false });
 
-    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
     expect(posthog.capture).not.toHaveBeenCalled();
+    expect(utils.invalidateList).not.toHaveBeenCalled();
   });
 
   it('locks the dialog while the launch is saving', async () => {

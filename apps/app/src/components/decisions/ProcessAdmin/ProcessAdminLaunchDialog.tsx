@@ -1,6 +1,7 @@
 'use client';
 
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
+import { trpc } from '@op/api/client';
 import { ProcessStatus } from '@op/api/encoders';
 import { Button } from '@op/sense/Button';
 import {
@@ -55,6 +56,7 @@ export function ProcessAdminLaunchDialog({
 }: ProcessAdminLaunchDialogProps) {
   const posthog = usePostHog();
   const router = useRouter();
+  const utils = trpc.useUtils();
   // Publishing replaces the draft's slug: this page stays up behind the dialog, but its URL is gone.
   const [liveSlug, setLiveSlug] = useState<string | null>(null);
   // Set once and never cleared: the dialog stays locked until the live page replaces this one.
@@ -69,6 +71,7 @@ export function ProcessAdminLaunchDialog({
         getDecisionCommonProperties({ decisionInstanceId: instanceId }),
       );
       setLiveSlug(saved.slug);
+      void utils.decision.listDecisionProfiles.invalidate();
       router.prefetch(`/decisions/${saved.slug}`);
     },
   });
