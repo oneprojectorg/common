@@ -8,11 +8,13 @@ import {
   proposalReviewAssignments,
   proposalReviewRequests,
 } from '@op/db/schema';
+import { Events } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { and, eq, inArray } from 'drizzle-orm';
 
 import { CommonError, ValidationError } from '../../utils';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import {
   assertReviewAssignmentContext,
   assertReviewAssignmentPhaseIsCurrent,
@@ -89,6 +91,16 @@ export async function requestRevision({
           ]),
         ),
       );
+
+    await writeOutboxEvent({
+      eventName: Events.reviewRevisionRequested.name,
+      payload: {
+        assignmentId,
+        revisionRequestId: revisionRequest.id,
+        sourceProfileId: context.assignment.reviewerProfileId,
+      },
+      db: tx,
+    });
 
     return revisionRequest;
   });
