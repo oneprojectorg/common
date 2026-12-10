@@ -48,10 +48,9 @@ vi.mock('../../ProcessBuilderAutosaveContext', () => ({
     autosaveStatus: { status: 'idle' },
   }),
 }));
-vi.mock(
-  '@/components/RichTextEditor/RichTextEditorWithToolbar',
-  () => ({ RichTextEditorWithToolbar: () => null }),
-);
+vi.mock('@/components/RichTextEditor/RichTextEditorWithToolbar', () => ({
+  RichTextEditorWithToolbar: () => null,
+}));
 
 const ZONES = ['America/Los_Angeles', 'Asia/Tokyo', 'Pacific/Kiritimati'];
 
