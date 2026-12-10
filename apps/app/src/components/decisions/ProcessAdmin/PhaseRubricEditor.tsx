@@ -32,6 +32,7 @@ import {
   disableOverallRecommendation,
   enableOverallRecommendation,
   ensureOverallRecommendationLast,
+  getAllCriteria,
   getCriteria,
   getCriterion,
   getCriterionErrors,
@@ -107,27 +108,25 @@ export function PhaseRubricEditor({
   rubric,
   savedRubric,
   disabled,
+  saveAttempt,
   onChange,
 }: {
   processInstanceId: string;
   rubric: RubricTemplateSchema;
   savedRubric: RubricTemplateSchema;
   disabled: boolean;
+  /** Counts the saves blocked by errors: each reveals the errors of every field the form has then. */
+  saveAttempt: number;
   onChange: (update: RubricUpdate) => void;
 }) {
   const t = useTranslations();
   const [openIds, setOpenIds] = useState<string[]>([]);
   const [newId, setNewId] = useState<string | null>(null);
   const clearNewId = useCallback(() => setNewId(null), []);
-  // A field shows its errors once focus has left it, or from the start when it arrived broken.
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(
-    () =>
-      new Set(
-        getCriteria(rubric)
-          .filter((criterion) => getCriterionErrors(criterion).length > 0)
-          .map((criterion) => criterion.id),
-      ),
+    () => new Set(),
   );
+  const [seenSaveAttempt, setSeenSaveAttempt] = useState(0);
   // What a field had before its type changed this visit, so switching back restores it. The saved rubric covers earlier visits.
   const stashedSettings = useRef(new Map<string, TypeSettings>());
   const addRef = useRef<HTMLButtonElement>(null);
@@ -135,6 +134,19 @@ export function PhaseRubricEditor({
   const [shouldFocusAdd, setShouldFocusAdd] = useState(false);
   const criteria = getCriteria(rubric);
   const recommendation = getCriterion(rubric, OVERALL_RECOMMENDATION_KEY);
+  if (seenSaveAttempt !== saveAttempt) {
+    const all = getAllCriteria(rubric);
+    setSeenSaveAttempt(saveAttempt);
+    setCheckedIds(new Set(all.map((criterion) => criterion.id)));
+    setOpenIds((current) => [
+      ...new Set([
+        ...current,
+        ...all
+          .filter((criterion) => getCriterionErrors(criterion).length > 0)
+          .map((criterion) => criterion.id),
+      ]),
+    ]);
+  }
   const untitled = t('decisions.processBuilder.untitledField');
   const choiceLabels = [t('Yes'), t('Maybe'), t('No')];
   const getTypeLabel = (type: RubricCriterionType) =>
@@ -281,6 +293,9 @@ export function PhaseRubricEditor({
     controls?: SortableItemControls,
   ) => {
     const isRecommendation = criterion.id === OVERALL_RECOMMENDATION_KEY;
+    const errors = checkedIds.has(criterion.id)
+      ? getCriterionErrors(criterion)
+      : undefined;
     const placement = controls
       ? { controls }
       : { pinnedLabel: t('decisions.processAdmin.rubricFieldPinned') };
@@ -290,14 +305,9 @@ export function PhaseRubricEditor({
         label={criterion.label || untitled}
         isRequired={criterion.required}
         {...placement}
-        errors={
-          checkedIds.has(criterion.id) ? getCriterionErrors(criterion) : []
-        }
+        errors={errors}
         isNew={criterion.id === newId}
         onNewComplete={clearNewId}
-        onBlur={() =>
-          setCheckedIds((current) => withMember(current, criterion.id, true))
-        }
         settings={
           <AdminSettingSwitch
             label={t('decisions.processBuilder.requiredLabel')}
@@ -313,6 +323,7 @@ export function PhaseRubricEditor({
       >
         <AdminFieldBasics
           field={criterion}
+          errors={errors}
           type={
             isRecommendation
               ? undefined
@@ -353,6 +364,7 @@ export function PhaseRubricEditor({
         ) : (
           <RubricTypeSettings
             criterion={criterion}
+            errors={errors}
             savedRubric={savedRubric}
             onChange={onChange}
           />

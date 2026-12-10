@@ -395,10 +395,7 @@ export function getFieldErrors(field: FormFieldView): TranslationKey[] {
       errors.push('decisions.processBuilder.categoryOptionsRequiredError');
     }
     // Submissions match one choice exactly, so two with the same name make both unpickable.
-    const names = field.options
-      .map((o) => o.value.trim().toLowerCase())
-      .filter(Boolean);
-    if (new Set(names).size < names.length) {
+    if (getDuplicateNames(field.options.map((o) => o.value)).size > 0) {
       errors.push('decisions.processBuilder.categoryOptionsDuplicateError');
     }
   } else if (field.fieldType === 'dropdown' && field.options.length < 2) {
@@ -414,11 +411,36 @@ export function getFieldErrors(field: FormFieldView): TranslationKey[] {
   return errors;
 }
 
+/** How category names are compared: case and surrounding space don't count. */
+export function normalizeChoiceName(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+/** The normalised names that more than one choice uses, blank ones aside. */
+export function getDuplicateNames(values: string[]): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const value of values) {
+    const name = normalizeChoiceName(value);
+    if (name && seen.has(name)) {
+      duplicates.add(name);
+    }
+    seen.add(name);
+  }
+  return duplicates;
+}
+
 /** True when a phase form field lacks a name or usable choices. */
 export function hasFieldErrors(template: ProposalTemplateSchema): boolean {
-  return getFormFields(template).some(
+  return countFieldsWithErrors(template) > 0;
+}
+
+export function countFieldsWithErrors(
+  template: ProposalTemplateSchema,
+): number {
+  return getFormFields(template).filter(
     (field) => getFieldErrors(field).length > 0,
-  );
+  ).length;
 }
 
 // ---------------------------------------------------------------------------

@@ -44,7 +44,6 @@ export function AdminFieldCard({
   errors,
   isNew,
   onNewComplete,
-  onBlur,
   settings,
   onDelete,
   deleteBlocked,
@@ -54,10 +53,10 @@ export function AdminFieldCard({
   /** The row's name: the field's label, or a fallback while it has none. */
   label: string;
   isRequired: boolean;
-  errors: TranslationKey[];
+  /** The field's errors once a save attempt revealed them; any outlines the card. */
+  errors?: readonly TranslationKey[];
   isNew: boolean;
   onNewComplete: () => void;
-  onBlur: () => void;
   /** What the Settings popover holds; no Settings button without it. */
   settings?: ReactNode;
   onDelete: () => void;
@@ -88,14 +87,9 @@ export function AdminFieldCard({
     <AccordionItem
       ref={itemRef}
       value={id}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          onBlur();
-        }
-      }}
       className={cn(
         'scroll-m-6 rounded-lg border not-last:border-b data-open:bg-muted',
-        errors.length > 0 && 'border-destructive not-last:border-destructive',
+        errors?.length && 'border-destructive not-last:border-destructive',
       )}
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 ps-4">
@@ -181,16 +175,6 @@ export function AdminFieldCard({
           </AlertDialog>
         ) : null}
       </AccordionContent>
-      <div
-        aria-live="polite"
-        className="flex flex-col gap-1 ps-13 pe-4 pb-3 empty:hidden"
-      >
-        {errors.map((error) => (
-          <p key={error} className="text-destructive">
-            {t(error)}
-          </p>
-        ))}
-      </div>
     </AccordionItem>
   );
 }

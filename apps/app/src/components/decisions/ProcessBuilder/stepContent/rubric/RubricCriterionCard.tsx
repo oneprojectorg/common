@@ -454,9 +454,14 @@ interface OptionRow {
  */
 export function SingleSelectCriterionConfig({
   criterion,
+  errorId,
+  marksEmptyInvalid = false,
   onUpdateOptions,
 }: {
   criterion: CriterionView;
+  /** The element describing the options' errors, linked from each option. */
+  errorId?: string;
+  marksEmptyInvalid?: boolean;
   onUpdateOptions: (options: SelectOption[]) => void;
 }) {
   const t = useTranslations();
@@ -603,6 +608,10 @@ export function SingleSelectCriterionConfig({
                     number: index + 1,
                   })}
                   value={option.value}
+                  aria-invalid={
+                    (marksEmptyInvalid && !option.value.trim()) || undefined
+                  }
+                  aria-describedby={errorId}
                   onChange={(e) =>
                     handleUpdateOption(option.id, e.target.value)
                   }

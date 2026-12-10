@@ -10,20 +10,19 @@ import { AdminFieldCard } from './AdminFieldCard';
 
 export function CategoryFieldCard({
   field,
-  errors = [],
+  errors,
   controls,
   isNew,
   onNewComplete,
-  onBlur,
   onOptionsChange,
   onRemove,
 }: {
   field: FieldView;
-  errors?: TranslationKey[];
+  /** The field's errors once a save attempt revealed them. */
+  errors?: readonly TranslationKey[];
   controls: SortableItemControls;
   isNew: boolean;
   onNewComplete: () => void;
-  onBlur: () => void;
   onOptionsChange: (labels: string[]) => void;
   onRemove: () => void;
 }) {
@@ -38,12 +37,12 @@ export function CategoryFieldCard({
       errors={errors}
       isNew={isNew}
       onNewComplete={onNewComplete}
-      onBlur={onBlur}
       onDelete={onRemove}
     >
       <AdminChoicesEditor
         initialChoices={field.options.map((option) => option.value)}
         minChoices={0}
+        errors={errors}
         onChange={onOptionsChange}
       />
     </AdminFieldCard>

@@ -509,14 +509,24 @@ export function getCriterionErrors(criterion: CriterionView): TranslationKey[] {
   return errors;
 }
 
-export function isRubricValid(template: RubricTemplateSchema): boolean {
-  return (
-    getCriteria(template).every(
-      (criterion) => getCriterionErrors(criterion).length === 0,
-    ) &&
-    (!hasOverallRecommendation(template) ||
-      getCriterionLabel(template, OVERALL_RECOMMENDATION_KEY).trim() !== '')
-  );
+/** Every field of the review form, the overall recommendation last. */
+export function getAllCriteria(
+  template: RubricTemplateSchema,
+): CriterionView[] {
+  const recommendation = getCriterion(template, OVERALL_RECOMMENDATION_KEY);
+  return [
+    ...getCriteria(template),
+    ...(recommendation ? [recommendation] : []),
+  ];
+}
+
+/** The review form's fields with an error, the overall recommendation included. */
+export function countCriteriaWithErrors(
+  template: RubricTemplateSchema,
+): number {
+  return getAllCriteria(template).filter(
+    (criterion) => getCriterionErrors(criterion).length > 0,
+  ).length;
 }
 
 // ---------------------------------------------------------------------------
