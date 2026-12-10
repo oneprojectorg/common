@@ -2402,7 +2402,6 @@
       "phaseWindowResultsHint": "প্রথম দিনে ফলাফল প্রকাশ করা হয়। শেষ দিনের শেষে প্রক্রিয়াটি বন্ধ হয়।",
       "phaseDatesNotSet": "এখনও কোনো তারিখ নেই",
       "phaseDatesMissingTitle": "এই পর্যায়ে এখনও তারিখ প্রয়োজন",
-      "phaseDatesMissingFormSaved": "আপনার {noun, select, idea {আইডিয়া ফর্ম} letter {অভিপ্রায় পত্রের ফর্ম} application {আবেদন ফর্ম} submission {জমার ফর্ম} other {প্রস্তাবের ফর্ম}} সংরক্ষিত হয়েছে। এই পর্যায়ের সেটআপ শেষ করতে তারিখ যোগ করুন।",
       "phaseDatesMissingSaved": "আপনার পরিবর্তনগুলি সংরক্ষিত হয়েছে। এই পর্যায়ের সেটআপ শেষ করতে তারিখ যোগ করুন।",
       "phaseDatesFinishLater": "পরে শেষ করুন",
       "phaseDatesAdd": "তারিখ যোগ করুন",

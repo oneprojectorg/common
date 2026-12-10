@@ -307,6 +307,9 @@ function PhaseEditor({
   const [isLeavingAfterSave, startLeavingAfterSave] = useTransition();
   const [isAskingForDates, setIsAskingForDates] = useState(false);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  // Dates picked after "Add dates" save straight away: the rest of the phase was saved already.
+  const [isAddingDates, setIsAddingDates] = useState(false);
+  const [isSavingPickedDates, setIsSavingPickedDates] = useState(false);
   const leaveAfterSave = () =>
     startLeavingAfterSave(() => router.push(getOverviewHref(slug)));
   const isOpenRef = useRef(false);
@@ -390,6 +393,13 @@ function PhaseEditor({
       save();
     }
   };
+  // save() sends the draft of the render it belongs to, so it runs once the picked dates are in it.
+  useEffect(() => {
+    if (isSavingPickedDates) {
+      setIsSavingPickedDates(false);
+      requestSave();
+    }
+  }, [isSavingPickedDates, requestSave]);
   const isManualReview =
     kind === 'Review' &&
     isCurrentPhase &&
@@ -454,14 +464,13 @@ function PhaseEditor({
           />
           <PhaseDatesMissingDialog
             open={isAskingForDates}
-            kind={kind}
-            noun={noun}
             onFinishLater={() => {
               setIsAskingForDates(false);
               leaveAfterSave();
             }}
             onAddDates={() => {
               setIsAskingForDates(false);
+              setIsAddingDates(true);
               setIsDatePickerOpen(true);
             }}
           />
@@ -577,8 +586,18 @@ function PhaseEditor({
               disabled={!canEdit}
               isEndDateMissing={isEndDateRequested}
               isPickerOpen={isDatePickerOpen}
-              onPickerOpenChange={setIsDatePickerOpen}
-              onChange={draft.setWindow}
+              onPickerOpenChange={(open) => {
+                setIsDatePickerOpen(open);
+                if (!open) {
+                  setIsAddingDates(false);
+                }
+              }}
+              onChange={(window) => {
+                draft.setWindow(window);
+                if (isAddingDates) {
+                  setIsSavingPickedDates(true);
+                }
+              }}
             />
             {kind === 'Review' ? (
               <ReviewAllocationCard

@@ -2402,7 +2402,6 @@
       "phaseWindowResultsHint": "Results are shared on the first day. The process closes at the end of the last day.",
       "phaseDatesNotSet": "No dates yet",
       "phaseDatesMissingTitle": "This phase still needs dates",
-      "phaseDatesMissingFormSaved": "Your {noun, select, idea {idea form} letter {letter of intent form} application {application form} submission {submission form} other {proposal form}} is saved. Add dates to finish setting up this phase.",
       "phaseDatesMissingSaved": "Your changes are saved. Add dates to finish setting up this phase.",
       "phaseDatesFinishLater": "Finish later",
       "phaseDatesAdd": "Add dates",

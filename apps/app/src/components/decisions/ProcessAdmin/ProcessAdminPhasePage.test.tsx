@@ -1505,6 +1505,94 @@ describe('ProcessAdminPhasePage', () => {
     );
   });
 
+  describe('a phase saved without dates', () => {
+    const submit = {
+      ...review,
+      id: 'row-submit',
+      slug: 'submit',
+      phaseId: 'submit',
+      name: 'Submit',
+      rules: { proposals: { submit: true } },
+      startDate: '2026-02-01T12:00:00.000Z',
+      endDate: '2026-02-27T12:00:00.000Z',
+    };
+    const undated = { ...review, startDate: undefined, endDate: undefined };
+
+    const saveUndated = async () => {
+      query.phases = [submit, undated];
+      const { rerender } = renderPage('a1b2c3d4');
+      rename('Review', 'Shortlisting');
+      fireEvent.click(saveButton());
+      query.phases = [submit, { ...undated, name: 'Shortlisting' }];
+      rerender(page('a1b2c3d4'));
+      await act(async () => query.saves.at(-1)?.onSuccess());
+      rerender(page('a1b2c3d4'));
+      return rerender;
+    };
+    const datesDialog = () =>
+      screen.getByRole('alertdialog', { name: 'This phase still needs dates' });
+
+    it('asks for dates once the save lands, instead of leaving', async () => {
+      await saveUndated();
+
+      expect(datesDialog().textContent).toContain(
+        'Your changes are saved. Add dates to finish setting up this phase.',
+      );
+      expect(navigation.push).not.toHaveBeenCalled();
+    });
+
+    it('leaves for the overview on Finish later', async () => {
+      await saveUndated();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Finish later' }));
+
+      expect(navigation.push).toHaveBeenCalledWith(
+        expect.stringMatching(/\/decisions\/community-fund$/),
+      );
+    });
+
+    it('opens the date picker on Add dates and saves the picked dates at once', async () => {
+      const rerender = await saveUndated();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Add dates' }));
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(
+        screen.getByRole('dialog', { name: 'Review period' }),
+      ).toBeTruthy();
+      expect(navigation.push).not.toHaveBeenCalled();
+
+      fireEvent.click(day('2026-03-04'));
+      fireEvent.click(day('2026-03-12'));
+
+      expect(query.saves.at(-1)?.input).toEqual({
+        phaseId: 'row-review',
+        data: {
+          startDate: '2026-03-04T00:00:00.000Z',
+          endDate: '2026-03-12T23:59:59.999Z',
+        },
+      });
+      expect(navigation.push).not.toHaveBeenCalled();
+
+      query.phases = [
+        submit,
+        {
+          ...undated,
+          name: 'Shortlisting',
+          startDate: '2026-03-04T00:00:00.000Z',
+          endDate: '2026-03-12T23:59:59.999Z',
+        },
+      ];
+      rerender(page('a1b2c3d4'));
+      await act(async () => query.saves.at(-1)?.onSuccess());
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(navigation.push).toHaveBeenCalledWith(
+        expect.stringMatching(/\/decisions\/community-fund$/),
+      );
+    });
+  });
+
   it('locks the editor while a save runs and frees it when the save fails', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');

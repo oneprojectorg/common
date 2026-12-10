@@ -1,6 +1,5 @@
 'use client';
 
-import type { ProcessNoun } from '@op/common/client';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,26 +13,19 @@ import {
 
 import { useTranslations } from '@/lib/i18n';
 
-import type { AdminPhaseKind } from './adminPhaseKind';
-
 /** Shown after a save that left the phase without dates: leave now, or stay and pick them. */
 export function PhaseDatesMissingDialog({
   open,
-  kind,
-  noun,
   onFinishLater,
   onAddDates,
 }: {
   open: boolean;
-  kind: AdminPhaseKind;
-  noun: ProcessNoun;
   /** Leaves for the process overview, as a save with dates does. */
   onFinishLater: () => void;
-  /** Closes the dialog and opens the phase's date picker. */
+  /** Closes the dialog and opens the phase's date picker; the dates picked there save at once. */
   onAddDates: () => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  const hasSubmissionForm = kind === 'Collect' || kind === 'Develop';
 
   return (
     <AlertDialog
@@ -50,9 +42,7 @@ export function PhaseDatesMissingDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{t('phaseDatesMissingTitle')}</AlertDialogTitle>
           <AlertDialogDescription>
-            {hasSubmissionForm
-              ? t('phaseDatesMissingFormSaved', { noun })
-              : t('phaseDatesMissingSaved')}
+            {t('phaseDatesMissingSaved')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

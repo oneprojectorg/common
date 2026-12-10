@@ -2402,7 +2402,6 @@
       "phaseWindowResultsHint": "Les résultats sont partagés le premier jour. Le processus se clôt à la fin du dernier jour.",
       "phaseDatesNotSet": "Pas encore de dates",
       "phaseDatesMissingTitle": "Cette phase n’a pas encore de dates",
-      "phaseDatesMissingFormSaved": "Votre {noun, select, idea {formulaire d’idées} letter {formulaire de lettres d’intention} application {formulaire de candidature} submission {formulaire de soumission} other {formulaire de propositions}} est enregistré. Ajoutez des dates pour terminer la configuration de cette phase.",
       "phaseDatesMissingSaved": "Vos modifications sont enregistrées. Ajoutez des dates pour terminer la configuration de cette phase.",
       "phaseDatesFinishLater": "Terminer plus tard",
       "phaseDatesAdd": "Ajouter des dates",

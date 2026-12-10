@@ -2402,7 +2402,6 @@
       "phaseWindowResultsHint": "Az eredményeket az első napon tesszük közzé. A folyamat az utolsó nap végén zárul le.",
       "phaseDatesNotSet": "Még nincsenek dátumok",
       "phaseDatesMissingTitle": "Ennek a szakasznak még nincsenek dátumai",
-      "phaseDatesMissingFormSaved": "{noun, select, idea {Az ötletűrlap} letter {A szándéknyilatkozat-űrlap} application {A jelentkezési űrlap} submission {A beküldési űrlap} other {A javaslatűrlap}} mentve. Adj meg dátumokat a szakasz beállításának befejezéséhez.",
       "phaseDatesMissingSaved": "A módosítások mentve. Adj meg dátumokat a szakasz beállításának befejezéséhez.",
       "phaseDatesFinishLater": "Befejezés később",
       "phaseDatesAdd": "Dátumok megadása",
