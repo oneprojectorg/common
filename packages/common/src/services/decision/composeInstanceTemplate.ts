@@ -55,7 +55,7 @@ export function composeInstanceTemplate(
   };
 }
 
-/** A draft with no phases: none until the admin adds one. */
+/** The "start from scratch" choice: no phases until the admin adds one. */
 export function blankInstanceData(
   draft: CreateInstanceInput,
 ): DecisionInstanceData {

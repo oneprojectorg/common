@@ -902,7 +902,6 @@ describe('ProcessAdminOverview', () => {
 
     fireEvent.animationEnd(wash);
     expect(document.querySelector('.animate-highlight-fade')).toBeNull();
-    // The card stays mounted, so focus inside it survives the end of the wash.
     expect(wash.isConnected).toBe(true);
   });
 

@@ -66,22 +66,22 @@ describe('PhaseCard given a time zone', () => {
 });
 
 describe('PhaseCard with no dates', () => {
-  it.each([
-    ['an editing card', { editLink: <a href="/" /> }],
-    ['a setup card', { editLink: <a href="/" />, needsSetup: true }],
-  ])('says so on %s', (_, props) => {
-    act(() =>
-      root.render(
-        <PhaseCard
-          {...PHASE}
-          {...props}
-          startDate={undefined}
-          endDate={undefined}
-          noDatesLabel="No dates yet"
-        />,
-      ),
-    );
+  it.each(CARDS.filter(([, props]) => props.editLink))(
+    'says so on %s',
+    (_, props) => {
+      act(() =>
+        root.render(
+          <PhaseCard
+            {...PHASE}
+            {...props}
+            startDate={undefined}
+            endDate={undefined}
+            noDatesLabel="No dates yet"
+          />,
+        ),
+      );
 
-    expect(container.textContent).toContain('No dates yet');
-  });
+      expect(container.textContent).toContain('No dates yet');
+    },
+  );
 });
