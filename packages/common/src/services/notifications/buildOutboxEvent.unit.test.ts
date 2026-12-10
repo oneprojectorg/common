@@ -69,6 +69,27 @@ describe('buildOutboxEvent', () => {
     });
   });
 
+  it('builds a typed Inngest event from a review/revision-requested row', () => {
+    const id = randomUUID();
+    const payload = {
+      assignmentId: randomUUID(),
+      revisionRequestId: randomUUID(),
+      sourceProfileId: randomUUID(),
+    };
+
+    const event = buildOutboxEvent({
+      id,
+      eventName: Events.reviewRevisionRequested.name,
+      payload,
+    });
+
+    expect(event).toEqual({
+      id,
+      name: Events.reviewRevisionRequested.name,
+      data: payload,
+    });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({

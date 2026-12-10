@@ -6,8 +6,11 @@ import {
 import {
   ProposalReviewAssignmentStatus,
   ProposalReviewRequestState,
+  eventOutbox,
 } from '@op/db/schema';
 import { db } from '@op/db/test';
+import { Events } from '@op/events';
+import { and, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -43,6 +46,17 @@ const rubricTemplate: RubricTemplateSchema = {
   },
   required: ['impact'],
 };
+
+const revisionOutboxRows = (assignmentId: string) =>
+  db
+    .select()
+    .from(eventOutbox)
+    .where(
+      and(
+        eq(eventOutbox.eventName, Events.reviewRevisionRequested.name),
+        sql`${eventOutbox.payload}->>'assignmentId' = ${assignmentId}`,
+      ),
+    );
 
 async function createAuthenticatedCaller(email: string) {
   const { session } = await createIsolatedSession(email);
@@ -220,6 +234,61 @@ describe.concurrent('requestRevision', () => {
     expect(assignment?.status).toBe(
       ProposalReviewAssignmentStatus.AWAITING_AUTHOR_REVISION,
     );
+  });
+
+  it('writes one review/revision-requested outbox row with the request', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const created = await testData.createReviewAssignment({
+      title: 'Needs A Timeline',
+      status: ProposalReviewAssignmentStatus.IN_PROGRESS,
+    });
+
+    const reviewerCaller = await createAuthenticatedCaller(
+      created.reviewer.email,
+    );
+    const result = await reviewerCaller.decision.requestRevision({
+      assignmentId: created.assignment.id,
+      requestComment: 'Please add a timeline.',
+    });
+
+    const rows = await revisionOutboxRows(created.assignment.id);
+    expect(rows.map((row) => row.payload)).toEqual([
+      {
+        assignmentId: created.assignment.id,
+        revisionRequestId: result.id,
+        sourceProfileId: created.reviewer.profileId,
+      },
+    ]);
+  });
+
+  it('writes no outbox row when the request is rejected', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const created = await testData.createReviewAssignment({
+      title: 'Already Asked',
+      status: ProposalReviewAssignmentStatus.IN_PROGRESS,
+    });
+    await createRevisionRequest({
+      assignmentId: created.assignment.id,
+      requestComment: 'First request',
+    });
+
+    const reviewerCaller = await createAuthenticatedCaller(
+      created.reviewer.email,
+    );
+    await expect(
+      reviewerCaller.decision.requestRevision({
+        assignmentId: created.assignment.id,
+        requestComment: 'Second request',
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ValidationError' } });
+
+    expect(await revisionOutboxRows(created.assignment.id)).toEqual([]);
   });
 
   it('rejects access for a different reviewer', async ({
