@@ -124,8 +124,10 @@ function ProcessAdminOverviewSuspense({
 }: ProcessAdminOverviewProps) {
   const t = useTranslations('decisions.processAdmin');
   const utils = trpc.useUtils();
+  const mainRef = useRef<HTMLElement>(null);
   const launch = useLaunchPlay({
     slug: draftSlug,
+    onFocus: () => mainRef.current?.focus({ preventScroll: true }),
     onLive: () =>
       toast.success(
         t.rich('launchLiveToast', {
@@ -162,8 +164,13 @@ function ProcessAdminOverviewSuspense({
             ? { slug: draftSlug, instance: draft.processInstance }
             : undefined
         }
+        isBusy={launch.isWaiting}
       >
-        <main className="flex flex-col">
+        <main
+          ref={mainRef}
+          tabIndex={-1}
+          className="flex flex-col outline-none"
+        >
           <ProcessAdminHero
             slug={slug}
             name={decisionProfile.name}
@@ -396,7 +403,6 @@ function DevelopPlaceholderLearnMore({
   );
 }
 
-/** Re-renders the page on the server when a refetch changes the status or first phase, so `isOpen` reads the clock again. */
 /** Eases the rail from its draft height to its live height while the launch plays. */
 function useLaunchHeightMorph(isLaunching: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -421,16 +427,23 @@ function useLaunchHeightMorph(isLaunching: boolean) {
     void element.offsetHeight;
     element.style.transition = `height ${RAIL_MORPH_MS}ms cubic-bezier(0.22, 0.9, 0.3, 1)`;
     element.style.height = `${to}px`;
-    return () => {
+    const release = () => {
       element.style.removeProperty('overflow');
       element.style.removeProperty('height');
       element.style.removeProperty('transition');
+    };
+    // Back to its own height once eased, so content that changes later is not clipped.
+    const timer = setTimeout(release, RAIL_MORPH_MS);
+    return () => {
+      clearTimeout(timer);
+      release();
     };
   }, [isLaunching]);
 
   return ref;
 }
 
+/** Re-renders the page on the server when a refetch changes the status or first phase, so `isOpen` reads the clock again. */
 function useRefreshWhenOpenInputsChange(
   instance: ProcessInstance,
   isPaused: boolean,

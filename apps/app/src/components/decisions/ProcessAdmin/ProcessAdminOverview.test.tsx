@@ -1610,12 +1610,15 @@ describe('ProcessAdminOverview', () => {
       status: ProcessStatus.PUBLISHED,
       phases: [phase],
     });
-    await user.click(
-      screen.getByRole('button', { name: 'Go to your live process' }),
-    );
+    const goLive = screen.getByRole('button', {
+      name: 'Go to your live process',
+    });
+    fireEvent.click(goLive);
+    fireEvent.click(goLive);
 
     const frame = () => document.querySelector('[data-slot="sidebar-wrapper"]');
     expect(frame()?.className).not.toContain('launch-playing');
+    expect(frame()?.getAttribute('aria-busy')).toBe('true');
     await waitFor(() => expect(frame()?.className).toContain('launch-playing'));
     expect(document.querySelector('[data-launch="header-draft"]')).toBeTruthy();
     expect(document.querySelector('[data-launch="header-live"]')).toBeTruthy();
@@ -1635,6 +1638,46 @@ describe('ProcessAdminOverview', () => {
     );
     expect(frame()?.className).not.toContain('launch-playing');
     expect(document.querySelector('[data-launch="header-draft"]')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves to the live address, saying it is live, when the live process does not load', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+    utils.ensureData.mockRejectedValueOnce(new Error('offline'));
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    await user.click(
+      screen.getByRole('button', { name: 'Go to your live process' }),
+    );
+
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    expect(replace.mock.calls[0]?.[0]).toBe(
+      '/en/decisions/decision-community-fund',
+    );
+    expect(toast.success).toHaveBeenCalledTimes(1);
+    expect(
+      document.querySelector('[data-slot="sidebar-wrapper"]')?.className,
+    ).not.toContain('launch-playing');
+
+    cleanup();
+    seed({ status: ProcessStatus.PUBLISHED, phases: [phase] });
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ProcessAdminOverview
+          slug="decision-community-fund"
+          isOpen
+          aboutSlot={null}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(document.activeElement).toBe(screen.getByRole('main'));
   });
 
   it('goes to the live process when the dialog is dismissed', async () => {

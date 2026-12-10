@@ -25,6 +25,8 @@ interface ProcessAdminFrameProps {
   process?: ProcessTopBarProcess;
   /** The draft the admin just launched, while the page changes to the live process. */
   launchedFrom?: { slug: string; instance: ProcessInstanceWithPhases };
+  /** Holds the page still while it waits to change, e.g. for the launched process to load. */
+  isBusy?: boolean;
   children: ReactNode;
 }
 
@@ -37,6 +39,7 @@ export function ProcessAdminFrame({
   slug,
   process,
   launchedFrom,
+  isBusy = false,
   children,
 }: ProcessAdminFrameProps) {
   const { user } = useUser();
@@ -52,6 +55,8 @@ export function ProcessAdminFrame({
     <SidebarProvider
       defaultOpen={false}
       style={SIDEBAR_NAV_STYLE}
+      inert={isBusy}
+      aria-busy={isBusy || undefined}
       className={cn(
         'min-h-dvh flex-col bg-background [--header-height:--spacing(14)]',
         launchedFrom && 'launch-playing',
