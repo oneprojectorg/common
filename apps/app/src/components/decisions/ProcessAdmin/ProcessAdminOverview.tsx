@@ -425,7 +425,7 @@ function useLaunchHeightMorph(isLaunching: boolean) {
     element.style.height = `${from}px`;
     // Lays the old height out first, so the change to the new one transitions.
     void element.offsetHeight;
-    element.style.transition = `height ${RAIL_MORPH_MS}ms cubic-bezier(0.22, 0.9, 0.3, 1)`;
+    element.style.transition = `height ${RAIL_MORPH_MS}ms var(--ease-launch)`;
     element.style.height = `${to}px`;
     const release = () => {
       element.style.removeProperty('overflow');

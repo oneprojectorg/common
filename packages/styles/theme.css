@@ -370,9 +370,6 @@
 }
 
 @keyframes launch-arrow-out {
-  from {
-    opacity: 1;
-  }
   to {
     opacity: 0;
   }
@@ -1145,7 +1142,7 @@
   }
   & [data-launch='hero-cta'] {
     display: grid;
-    animation: launch-grow-space 480ms cubic-bezier(0.22, 0.9, 0.3, 1) 300ms
+    animation: launch-grow-space 480ms var(--ease-launch) 300ms
       backwards;
   }
   & [data-launch='hero-cta'] > * {
@@ -1168,7 +1165,7 @@
   }
   & [data-slot='phase-card-current'] [data-slot='badge'] {
     animation:
-      launch-badge-space 380ms cubic-bezier(0.22, 0.9, 0.3, 1) 450ms backwards,
+      launch-badge-space 380ms var(--ease-launch) 450ms backwards,
       launch-badge-in 380ms cubic-bezier(0.3, 1.4, 0.5, 1) 650ms backwards;
   }
   & [data-launch='edit-a'] {
@@ -1184,7 +1181,6 @@
   }
   @media (prefers-reduced-motion: reduce) {
     & [data-launch],
-    & [data-launch] > *,
     & [data-slot='phase-card-current'],
     & [data-slot='phase-card-current'] [data-slot='badge'],
     & [data-slot='phase-card-current'] [data-slot='phase-card-arrow'] {

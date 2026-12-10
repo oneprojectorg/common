@@ -62,7 +62,6 @@ interface ProcessAdminLaunchDialogProps {
 }
 
 const COMMIT_HOLD_MS = 700;
-const PAGE_FLIP_DELAY_MS = 240;
 /** Longer than the 420ms step ease; ends it when no transition runs, as under reduced motion. */
 const STEP_EASE_LIMIT_MS = 600;
 const FADE_IN: Transition = { duration: 0.2, ease: 'easeOut' };
@@ -95,14 +94,7 @@ export function ProcessAdminLaunchDialog({
   const [hasLeft, setHasLeft] = useState(false);
   const launchButtonRef = useRef<HTMLButtonElement>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(
-    () => () => {
-      clearTimeout(holdTimer.current);
-      clearTimeout(leaveTimer.current);
-    },
-    [],
-  );
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
   const saveInstance = useSaveInstance(slug, {
     onSaved: (saved) => {
       if (!saved.didPublish) {
@@ -165,14 +157,7 @@ export function ProcessAdminLaunchDialog({
       return;
     }
     setHasLeft(true);
-    if (handoff) {
-      handoff.onGoLive(target);
-      return;
-    }
-    leaveTimer.current = setTimeout(
-      () => router.replace(`/decisions/${target}`),
-      PAGE_FLIP_DELAY_MS,
-    );
+    handoff?.onGoLive(target);
   };
 
   return (
