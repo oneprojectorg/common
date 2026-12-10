@@ -40,7 +40,7 @@ export function CreateProcessFlow() {
           draft.phases.length > 0
             ? draft.phases.map((phase) => ({
                 kind: phase.kind,
-                name: tWizard(phase.phaseName),
+                name: tWizard(phase.name),
               }))
             : [
                 {
