@@ -16,9 +16,9 @@ import {
   hasProcessAnnouncementCookie,
   setProcessAnnouncementCookie,
 } from './seenCookie';
+import { useRecordProcessAnnouncementSeen } from './useRecordProcessAnnouncementSeen';
 
-// Loaded only when it opens: most signed-in page loads never show it, so they
-// never fetch the slides and their illustrations.
+// Loaded on open: most page loads never show it.
 const ProcessAnnouncementDialog = dynamic(
   () =>
     import('./ProcessAnnouncementDialog').then(
@@ -28,31 +28,27 @@ const ProcessAnnouncementDialog = dynamic(
 );
 
 /**
- * Announces self-serve process creation, once per account. Mounted in the
- * `(main)` layout only, so it never opens over the setup wizard, which lives
- * in `(no-header)`: someone the launch email sends straight to the wizard
- * isn't stopped by it, and having opened the wizard skips it for them.
+ * Announces self-serve process creation, once per account. Mounted in `(main)`
+ * only, so it never covers the wizard.
  */
 export const ProcessAnnouncement = () => {
   const user = useMaybeUser();
   const posthog = usePostHog();
   const utils = trpc.useUtils();
-  // False until PostHog loads its flags, so the decision waits for them.
+  const recordSeen = useRecordProcessAnnouncementSeen();
+  // False until PostHog loads its flags.
   const isWizardEnabled = useFeatureFlag('new_process_admin_enabled');
-  // Accepting the policies refetches the account, which would otherwise open
-  // this straight after the gate. A member who met the gate on this load waits
-  // for the next one.
+  // Accepting the policies refetches the account; without this it would open
+  // straight after the gate.
   const [metPolicyGate] = useState(() => shouldReacceptPolicies(user));
-  // Read once, for the same reason: closing the welcome modal takes `?new=`
-  // off the URL, and the flags may load after that.
+  // Read once: closing the welcome modal takes `?new=` off the URL.
   const [isWelcome] = useState(
     () =>
       typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).has('new'),
   );
-  const [open, setOpen] = useState(false);
-  // Kept mounted after closing, so the close animation can play.
-  const [hasOpened, setHasOpened] = useState(false);
+  // `closed` keeps the dialog mounted, so its close animation can play.
+  const [state, setState] = useState<'idle' | 'open' | 'closed'>('idle');
   const hasAsked = useRef(false);
   const authUserId = user?.authUserId;
 
@@ -69,8 +65,8 @@ export const ProcessAnnouncement = () => {
 
     hasAsked.current = true;
 
-    // Asked directly, not through a query hook: the query cache is persisted
-    // in the browser and would answer with what an earlier visit saw.
+    // Not a query hook: the persisted query cache would answer with what an
+    // earlier visit saw.
     utils.client.notifications.processAnnouncementSeen
       .query()
       .then(({ seen }) => {
@@ -80,8 +76,7 @@ export const ProcessAnnouncement = () => {
           return;
         }
 
-        setOpen(true);
-        setHasOpened(true);
+        setState('open');
         posthog.capture('process_announcement_shown');
       })
       .catch((error: unknown) => {
@@ -99,33 +94,12 @@ export const ProcessAnnouncement = () => {
     posthog,
   ]);
 
-  // Recorded when the member dismisses it, not when it opens: a reload
-  // mid-way brings it back, and so does a record that fails. Try it out does
-  // not pass through here; arriving at the wizard records it.
-  const dismiss = () => {
-    setOpen(false);
-
-    if (!authUserId) {
-      return;
-    }
-
-    utils.client.notifications.markProcessAnnouncementSeen
-      .mutate()
-      .then(() => setProcessAnnouncementCookie(authUserId))
-      .catch((error: unknown) => {
-        logger.error('Process announcement was not recorded as seen', {
-          error,
-        });
-      });
-  };
-
-  if (!hasOpened) {
+  if (state === 'idle') {
     return null;
   }
 
   return (
-    // The announcement is an extra: if its code fails to load, the page under
-    // it carries on without it.
+    // Optional: a load failure must not break the page.
     <ErrorBoundary
       fallback={null}
       onError={(error) =>
@@ -133,10 +107,12 @@ export const ProcessAnnouncement = () => {
       }
     >
       <ProcessAnnouncementDialog
-        open={open}
+        open={state === 'open'}
+        // Recorded on dismiss, not on open, so a reload mid-way brings it back.
         onOpenChange={(next) => {
-          if (!next && open) {
-            dismiss();
+          if (!next) {
+            setState('closed');
+            recordSeen();
           }
         }}
       />
