@@ -48,6 +48,7 @@ export function AdminAddFieldMenu({
         render={
           <Button
             ref={ref}
+            data-slot="admin-add-field"
             variant={isPrimary ? 'default' : 'outline'}
             className={cn(!isPrimary && 'w-full')}
           >

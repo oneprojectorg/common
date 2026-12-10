@@ -101,10 +101,6 @@ export function getVotingSetupErrors(rules: PhaseRules): VotingSetupErrors {
     : { votesPerPerson: 'votesPerPersonInvalid' };
 }
 
-export function hasVotingSetupErrors(rules: PhaseRules): boolean {
-  return Object.keys(getVotingSetupErrors(rules)).length > 0;
-}
-
 function getMethodRules(voting: VotingRules | undefined): MethodRules {
   return {
     maxVotesPerMember: voting?.maxVotesPerMember,

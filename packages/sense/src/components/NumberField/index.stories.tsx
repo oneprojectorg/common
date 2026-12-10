@@ -139,6 +139,23 @@ export const LinkedDescriptionAndError: Story = {
   render: () => <LinkedDescriptionDemo />,
 };
 
+// An error the caller shows itself, without the alert role of `errorMessage`.
+export const InvalidFromCaller: Story = {
+  render: () => (
+    <div className="flex w-72 flex-col gap-1">
+      <NumberField
+        label="Votes per person"
+        defaultValue={2.5}
+        aria-invalid
+        aria-describedby="votes-error"
+      />
+      <p id="votes-error" className="text-sm text-destructive">
+        Enter a whole number of at least 1.
+      </p>
+    </div>
+  ),
+};
+
 // Type only "-" or "." and tab away: the box empties, since that text holds
 // no value and the field would otherwise show something the form won't save.
 const IncompleteInputDemo = () => {

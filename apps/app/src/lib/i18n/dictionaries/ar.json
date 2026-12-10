@@ -2398,7 +2398,6 @@
       "voterBudgetInvalid": "أدخل ميزانية أكبر من 0.",
       "voterBudgetNoField": "لا يحتوي أي نموذج مقترح حتى هذه المرحلة على حقل مبلغ، لذا لا يمكن حفظ هذه الميزانية. أضف حقلًا إلى النموذج أولًا.",
       "votingUnderWay": "التصويت جارٍ، لذا لا يمكن تغيير طريقة عمله.",
-      "phaseVotingIncomplete": "أكمل إعدادات التصويت",
       "phaseBudgetFieldMissing": "أعد إضافة حقل المبلغ: المصوّتون في مرحلة <strong>{phase}</strong> ينفقون منه",
       "budgetFieldInUse": "يُنفق المصوّتون في مرحلة <strong>{phase}</strong> ميزانيتهم وفق هذا الحقل. اختر طريقة تصويت أخرى لتلك المرحلة قبل حذفه.",
       "budgetFieldInUseTitle": "حقل المبلغ قيد الاستخدام",

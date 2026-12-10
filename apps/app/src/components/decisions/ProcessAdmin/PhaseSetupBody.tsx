@@ -177,6 +177,7 @@ function PhaseSetupContent({
           savedRules={savedRules}
           isUnderWay={isCurrentPhase}
           disabled={disabled}
+          saveAttempt={saveAttempt}
           onRulesChange={onRulesChange}
         />
       );

@@ -2398,7 +2398,6 @@
       "voterBudgetInvalid": "Escribe un presupuesto mayor que 0.",
       "voterBudgetNoField": "Ningún formulario de propuesta hasta esta fase tiene un campo Monto, así que este presupuesto no se puede guardar. Primero añade uno al formulario.",
       "votingUnderWay": "La votación está en curso, así que su funcionamiento no se puede cambiar.",
-      "phaseVotingIncomplete": "Completa la configuración de la votación",
       "phaseBudgetFieldMissing": "Vuelve a añadir el campo Monto: los votantes de la fase <strong>{phase}</strong> gastan con él",
       "budgetFieldInUse": "Los votantes de la fase <strong>{phase}</strong> gastan su presupuesto según este campo. Elige otro método de votación para esa fase antes de eliminarlo.",
       "budgetFieldInUseTitle": "El campo Monto está en uso",

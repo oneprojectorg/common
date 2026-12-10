@@ -2398,7 +2398,6 @@
       "voterBudgetInvalid": "Saisissez un budget supérieur à 0.",
       "voterBudgetNoField": "Aucun formulaire de proposition jusqu’à cette phase n’a de champ Montant : ce budget ne peut donc pas être enregistré. Ajoutez-en d’abord un au formulaire.",
       "votingUnderWay": "Le vote est en cours : son fonctionnement ne peut plus changer.",
-      "phaseVotingIncomplete": "Terminez les réglages du vote",
       "phaseBudgetFieldMissing": "Rajoutez le champ Montant : les votants de la phase <strong>{phase}</strong> dépensent sur ce champ",
       "budgetFieldInUse": "Les votants de la phase <strong>{phase}</strong> dépensent leur budget selon ce champ. Choisissez une autre méthode de vote pour cette phase avant de le supprimer.",
       "budgetFieldInUseTitle": "Le champ Montant est utilisé",
