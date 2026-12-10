@@ -29,6 +29,7 @@ import { usePostHog } from 'posthog-js/react';
 import {
   type ReactNode,
   type RefObject,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -40,7 +41,7 @@ import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { ProcessAdminLaunchSuccess } from './ProcessAdminLaunchSuccess';
 import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
-import { markLaunched } from './useLaunchEntrance';
+import { LaunchHandoffContext } from './useLaunchPlay';
 import { useSaveInstance } from './useSaveInstance';
 
 interface LaunchChoices {
@@ -81,6 +82,7 @@ export function ProcessAdminLaunchDialog({
   const router = useRouter();
   const utils = trpc.useUtils();
   const t = useTranslations('decisions.processAdmin');
+  const handoff = useContext(LaunchHandoffContext);
   // Publishing replaces the draft's slug: this page stays up behind the dialog, but its URL is gone.
   const [live, setLive] = useState<{
     slug: string;
@@ -120,6 +122,7 @@ export function ProcessAdminLaunchDialog({
       void utils.decision.listDecisionProfiles.invalidate();
       // The whole page, not only its loading skeleton, so the live page swaps in without one.
       router.prefetch(`/decisions/${saved.slug}`, { kind: PrefetchKind.FULL });
+      handoff?.onLaunched(saved.slug);
     },
   });
   const isLive = live !== null && isHoldOver;
@@ -162,7 +165,10 @@ export function ProcessAdminLaunchDialog({
       return;
     }
     setHasLeft(true);
-    markLaunched(target);
+    if (handoff) {
+      handoff.onGoLive(target);
+      return;
+    }
     leaveTimer.current = setTimeout(
       () => router.replace(`/decisions/${target}`),
       PAGE_FLIP_DELAY_MS,

@@ -345,22 +345,56 @@
   }
 }
 
+@keyframes launch-fall-out {
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
 @keyframes launch-tint-in {
   from {
     color: var(--foreground);
-    background-color: transparent;
     box-shadow: inset 0 0 0 1px var(--border);
+    background-color: transparent;
+  }
+  to {
+    box-shadow: inset 0 0 0 1px transparent;
+  }
+}
+
+@keyframes launch-arrow-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes launch-badge-space {
+  from {
+    margin-block-start: -1.75rem;
   }
 }
 
 @keyframes launch-badge-in {
   from {
     opacity: 0;
-    transform: scale(0.8);
+    transform: scale(0.5);
   }
   70% {
     opacity: 1;
     transform: scale(1.08);
+  }
+}
+
+@keyframes launch-grow-space {
+  from {
+    grid-template-rows: 0fr;
+  }
+  to {
+    grid-template-rows: 1fr;
   }
 }
 
@@ -1095,40 +1129,58 @@
   }
 }
 
-/* The live page's entrance, on the page the admin opens from the launch dialog. */
-@utility launch-entering {
-  @media (prefers-reduced-motion: no-preference) {
-    /* Continues the dialog's backdrop, so the page swap happens under it and it lifts. */
-    &::after {
-      content: '';
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      pointer-events: none;
-      background-color: color-mix(in oklab, var(--overlay) 15%, transparent);
-      backdrop-filter: blur(var(--blur-sm));
-      animation: launch-fade-out 280ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
-    }
-    & [data-slot='phase-card-current'] {
-      animation: launch-tint-in 400ms ease 80ms both;
-    }
-    & [data-launch='actions'] {
-      animation: rise-in 360ms cubic-bezier(0.23, 1, 0.32, 1) 120ms both;
-    }
-    & [data-slot='phase-card-current'] [data-slot='badge'] {
-      animation: launch-badge-in 320ms cubic-bezier(0.3, 1.4, 0.5, 1) 260ms
-        both;
-    }
-    & [data-launch='phases-edit'] {
-      animation: rise-in 280ms cubic-bezier(0.23, 1, 0.32, 1) 380ms both;
-    }
-    & [data-launch='about-edit'] {
-      animation: rise-in 280ms cubic-bezier(0.23, 1, 0.32, 1) 440ms both;
-    }
-    /* A control reached by keyboard mid-entrance shows at once. */
-    & [data-launch]:focus-visible,
-    & [data-launch]:focus-within {
-      animation: none;
+/* The launched draft turning into the live process, on the page it was launched from. */
+@utility launch-playing {
+  & [data-launch='header-draft'] {
+    animation: launch-fall-out 350ms ease-in forwards;
+  }
+  & [data-launch='header-live'] {
+    animation: launch-rise-in 350ms ease-out 320ms backwards;
+  }
+  & [data-launch='hero-cta'] {
+    display: grid;
+    animation: launch-grow-space 480ms cubic-bezier(0.22, 0.9, 0.3, 1) 300ms
+      backwards;
+  }
+  & [data-launch='hero-cta'] > * {
+    min-block-size: 0;
+    overflow: hidden;
+  }
+  & [data-launch='hero-cta-buttons'] {
+    animation: launch-rise-in 400ms ease-out 520ms backwards;
+  }
+  & [data-slot='phase-card-current'] {
+    overflow: hidden;
+    animation: launch-tint-in 500ms ease backwards;
+  }
+  & [data-slot='phase-card-current'] [data-slot='phase-card-arrow'] {
+    animation: launch-arrow-out 300ms ease forwards;
+  }
+  & [data-slot='phase-card-current'] [data-slot='badge'] {
+    animation:
+      launch-badge-space 380ms cubic-bezier(0.22, 0.9, 0.3, 1) 450ms backwards,
+      launch-badge-in 380ms cubic-bezier(0.3, 1.4, 0.5, 1) 650ms backwards;
+  }
+  & [data-launch='edit-a'] {
+    animation: launch-rise-in 300ms ease-out 800ms backwards;
+  }
+  & [data-launch='edit-b'] {
+    animation: launch-rise-in 300ms ease-out 900ms backwards;
+  }
+  /* A control reached by keyboard mid-change shows at once. */
+  & [data-launch]:focus-visible,
+  & [data-launch]:focus-within {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & [data-launch],
+    & [data-launch] > *,
+    & [data-slot='phase-card-current'],
+    & [data-slot='phase-card-current'] [data-slot='badge'],
+    & [data-slot='phase-card-current'] [data-slot='phase-card-arrow'] {
+      transition-duration: 1ms !important;
+      animation-duration: 1ms !important;
+      animation-delay: 0s !important;
     }
   }
 }

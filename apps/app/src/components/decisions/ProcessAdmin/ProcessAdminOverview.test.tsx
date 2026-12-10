@@ -44,6 +44,8 @@ const {
     await import('react');
   const query: {
     decisionProfile: unknown;
+    // What the launched process's new address serves.
+    liveProfile: unknown;
     resources: unknown[];
     userProfiles: { id: string; name: string }[];
     error: Error | null;
@@ -53,6 +55,7 @@ const {
     formRequests: unknown[];
   } = {
     decisionProfile: null,
+    liveProfile: null,
     resources: [],
     userProfiles: [],
     error: null,
@@ -73,6 +76,9 @@ const {
       async (_input: unknown, _filters?: unknown, _options?: unknown) => {},
     ),
     invalidateList: vi.fn(async () => {}),
+    prefetch: vi.fn(async (_input: { slug: string }) => {}),
+    ensureData: vi.fn(async (_input: { slug: string }) => query.liveProfile),
+    getData: vi.fn((_input: { slug: string }) => query.decisionProfile),
   };
   const toast = { success: vi.fn(), error: vi.fn() };
   const logger = { error: vi.fn() };
@@ -241,7 +247,7 @@ vi.mock('@op/api/client', () => ({
     },
     decision: {
       getDecisionBySlug: {
-        useSuspenseQuery: () => {
+        useSuspenseQuery: ({ slug }: { slug: string }) => {
           if (query.error) {
             throw query.error;
           }
@@ -250,7 +256,10 @@ vi.mock('@op/api/client', () => ({
               listeners.add(listener);
               return () => listeners.delete(listener);
             },
-            () => query.decisionProfile,
+            () =>
+              slug === 'decision-community-fund' && query.liveProfile
+                ? query.liveProfile
+                : query.decisionProfile,
           );
           return [decisionProfile];
         },
@@ -595,6 +604,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   query.decisionProfile = null;
+  query.liveProfile = null;
   listeners.clear();
   query.resources = [];
   query.userProfiles = [];
@@ -1553,7 +1563,9 @@ describe('ProcessAdminOverview', () => {
         screen.queryByRole('dialog', { name: 'Your process is live' }),
       ).toBeNull(),
     );
-    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1), {
+      timeout: 2500,
+    });
     expect(replace.mock.calls[0]?.[0]).toBe(
       '/en/decisions/decision-community-fund',
     );
@@ -1583,43 +1595,46 @@ describe('ProcessAdminOverview', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it('plays the entrance on the live page the launch goes to, and only there', async () => {
+  it('turns the draft into the live process in place, then moves to its new address and says it is live', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
-    const { unmount } = renderOverview();
+    renderOverview();
 
     const dialog = await openLaunchDialog(user);
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
     await launchSave();
+    expect(utils.prefetch).toHaveBeenCalledWith({
+      slug: 'decision-community-fund',
+    });
+    query.liveProfile = profile({
+      status: ProcessStatus.PUBLISHED,
+      phases: [phase],
+    });
     await user.click(
       screen.getByRole('button', { name: 'Go to your live process' }),
     );
-    unmount();
-    seed({ status: ProcessStatus.PUBLISHED, phases: [phase] });
-    const live = render(
-      <NextIntlClientProvider locale="en" messages={en}>
-        <ProcessAdminOverview
-          slug="decision-community-fund"
-          isOpen
-          aboutSlot={null}
-        />
-      </NextIntlClientProvider>,
-    );
 
-    const frame = document.querySelector('[data-slot="sidebar-wrapper"]');
-    expect(frame?.className).toContain('entering');
-    expect(document.querySelector('[data-launch="actions"]')).toBeTruthy();
+    const frame = () => document.querySelector('[data-slot="sidebar-wrapper"]');
+    expect(frame()?.className).not.toContain('launch-playing');
+    await waitFor(() => expect(frame()?.className).toContain('launch-playing'));
+    expect(document.querySelector('[data-launch="header-draft"]')).toBeTruthy();
+    expect(document.querySelector('[data-launch="header-live"]')).toBeTruthy();
+    expect(document.querySelector('[data-launch="hero-cta"]')).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Edit phases' }).dataset.launch,
-    ).toBe('phases-edit');
+    ).toBe('edit-a');
     expect(toast.success).not.toHaveBeenCalled();
-    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
-    live.unmount();
+    expect(replace).not.toHaveBeenCalled();
 
-    renderOverview(true);
-    expect(
-      document.querySelector('[data-slot="sidebar-wrapper"]')?.className,
-    ).not.toContain('entering');
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1), {
+      timeout: 2500,
+    });
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace.mock.calls[0]?.[0]).toBe(
+      '/en/decisions/decision-community-fund',
+    );
+    expect(frame()?.className).not.toContain('launch-playing');
+    expect(document.querySelector('[data-launch="header-draft"]')).toBeNull();
   });
 
   it('goes to the live process when the dialog is dismissed', async () => {
@@ -1632,7 +1647,9 @@ describe('ProcessAdminOverview', () => {
     await launchSave();
     await user.keyboard('{Escape}');
 
-    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1), {
+      timeout: 2500,
+    });
     expect(replace.mock.calls[0]?.[0]).toBe(
       '/en/decisions/decision-community-fund',
     );
@@ -1652,7 +1669,9 @@ describe('ProcessAdminOverview', () => {
     }
     await user.click(backdrop);
 
-    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1), {
+      timeout: 2500,
+    });
     expect(replace.mock.calls[0]?.[0]).toBe(
       '/en/decisions/decision-community-fund',
     );

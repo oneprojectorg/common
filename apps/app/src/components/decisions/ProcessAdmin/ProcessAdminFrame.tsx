@@ -23,8 +23,8 @@ interface ProcessAdminFrameProps {
   slug: string;
   /** Omitted when the process failed to load: the bar then offers only the app's own controls. */
   process?: ProcessTopBarProcess;
-  /** Plays the live page's entrance, just after the admin launched the process. */
-  isEntering?: boolean;
+  /** The draft the admin just launched, while the page changes to the live process. */
+  launchedFrom?: { slug: string; instance: ProcessInstanceWithPhases };
   children: ReactNode;
 }
 
@@ -36,7 +36,7 @@ interface ProcessAdminFrameProps {
 export function ProcessAdminFrame({
   slug,
   process,
-  isEntering = false,
+  launchedFrom,
   children,
 }: ProcessAdminFrameProps) {
   const { user } = useUser();
@@ -54,11 +54,28 @@ export function ProcessAdminFrame({
       style={SIDEBAR_NAV_STYLE}
       className={cn(
         'min-h-dvh flex-col bg-background [--header-height:--spacing(14)]',
-        isEntering && 'launch-entering',
+        launchedFrom && 'launch-playing',
       )}
     >
       {isDraft ? (
         <DraftTopBar slug={slug} instance={process.instance} />
+      ) : launchedFrom ? (
+        <div className="sticky top-0 z-30 bg-background">
+          <div data-launch="header-draft" inert>
+            <DraftTopBar
+              slug={launchedFrom.slug}
+              instance={launchedFrom.instance}
+            />
+          </div>
+          <div data-launch="header-live" className="absolute inset-0">
+            <ProcessTopBar
+              slug={slug}
+              process={process}
+              variant="process"
+              hasAppMenu={hasAppMenu}
+            />
+          </div>
+        </div>
       ) : (
         <ProcessTopBar
           slug={slug}
