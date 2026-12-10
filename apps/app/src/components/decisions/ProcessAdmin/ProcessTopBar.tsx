@@ -66,7 +66,7 @@ export function ProcessTopBar(props: ProcessTopBarProps) {
   const canReadUpdates = isAdmin || access?.read === true;
 
   return (
-    <header className="sticky top-0 z-30 border-b bg-background">
+    <header className="border-b bg-background">
       <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
         <div className="flex min-w-0 items-center gap-3">
           {props.variant === 'inside' ? (

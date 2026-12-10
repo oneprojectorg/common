@@ -128,7 +128,7 @@ function DraftTopBar({
   const t = useTranslations('decisions.processAdmin');
 
   return (
-    <header className="sticky top-0 z-30 border-b bg-accent">
+    <header className="border-b bg-accent">
       <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 md:px-6">
         <div className="flex min-w-0 items-center">
           <ButtonLink href="/decisions" variant="link">

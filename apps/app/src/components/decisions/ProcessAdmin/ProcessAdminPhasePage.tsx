@@ -812,20 +812,18 @@ function PhasePageFrame({
           </div>
         </div>
       </header>
-      {/* Edits made after the leave check, or after Save, would be lost. */}
-      <main
-        inert={isLeaving || isSaving}
-        className="min-h-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:stable]"
-      >
-        <div
+      <div className="min-h-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:stable]">
+        {/* Edits made after the leave check, or after Save, would be lost. */}
+        <main
+          inert={isLeaving || isSaving}
           className={cn(
             'mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 transition-opacity md:px-6',
             isSaving && 'opacity-50',
           )}
         >
           {children}
-        </div>
-      </main>
+        </main>
+      </div>
       {backHref ? (
         <DiscardPhaseChangesDialog
           open={isConfirmingLeave}
