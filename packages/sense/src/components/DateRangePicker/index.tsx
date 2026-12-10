@@ -113,15 +113,12 @@ function DateRangePicker({
   const isHalfPicked = Boolean(range?.from && !range.to);
   const keepInBounds = (day: Date | undefined) =>
     day && isWithinDateBounds({ day, minDate, maxDate }) ? day : undefined;
-  // A saved start without an end resumes from the latest value; one the bounds now exclude starts over.
-  const savedStart =
-    open && selection === 'complete' && isHalfPicked
-      ? keepInBounds(range?.from)
-      : undefined;
+  const isResuming = open && selection === 'complete' && isHalfPicked;
+  const savedStart = isResuming ? keepInBounds(range?.from) : undefined;
   const pendingStart = keepInBounds(pickedStart) ?? savedStart;
   const calendarRange = pendingStart
     ? { from: pendingStart }
-    : open && selection === 'complete' && isHalfPicked
+    : isResuming
       ? undefined
       : range;
   const shownStart = open
@@ -329,7 +326,7 @@ function TriggerText({
   return placeholder;
 }
 
-/** The locale's own range text, which states a shared year or month once, with the arrow in place of its dash. */
+/** The locale's range text, with the arrow in place of its dash. */
 function RangeWithArrow({
   from,
   to,
