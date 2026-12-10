@@ -174,7 +174,6 @@ export function ProcessAdminLaunchDialog({
         className="launch-dialog sm:max-w-136"
       >
         <HeightMorph>
-          {/* A save that outlasts the hold shows that it is still going; it fades out over whichever step comes next. */}
           <AnimatePresence>
             {isCommitting && isHoldOver ? (
               <motion.div
@@ -189,7 +188,7 @@ export function ProcessAdminLaunchDialog({
               </motion.div>
             ) : null}
           </AnimatePresence>
-          {/* The form has already faded out by the swap; an exit would also keep its title, and so the dialog's name, until it ends. */}
+          {/* No exit for the form: it is already invisible, and its title would hold the dialog's name. */}
           {live !== null && isLive ? (
             <motion.div
               className="flex flex-col"
@@ -235,10 +234,7 @@ export function ProcessAdminLaunchDialog({
   );
 }
 
-/**
- * Eases the card between the heights of its steps. The box always carries the last measured height in
- * pixels, so a new measure transitions from a known value; below sm the dialog is a full-screen sheet.
- */
+/** Keeps the card at its last measured pixel height, so `launch-morph` eases to the next one. */
 function HeightMorph({ children }: { children: ReactNode }) {
   const innerRef = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number>();
