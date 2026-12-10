@@ -14,6 +14,7 @@ import { signStorageDownloadUrlOrNull } from '../../utils/signStorageDownloadUrl
 import { assertInstanceProfileAccess, getProfileAccessRoles } from '../access';
 import { hasActiveModerationFlag } from '../moderation/moderationVisibility';
 import { generateProposalHtml } from './generateProposalHtml';
+import { getProcessPseudonymIndex } from './getProcessPseudonymIndex';
 import {
   type ProposalDocumentContent,
   getProposalDocumentsContent,
@@ -26,7 +27,7 @@ import {
   decisionPermission,
   fromDecisionBitField,
 } from './permissions';
-import { isAnonymousAuthor } from './proposalAuthor';
+import { encodeProposalAuthor } from './proposalAuthor';
 import { type ProposalData, parseProposalData } from './proposalDataSchema';
 import { isDecisionProfileAdmin, isDevelopedEntry } from './proposalVisibility';
 import { resolveProposalTemplate } from './resolveProposalTemplate';
@@ -93,8 +94,10 @@ export const getProposal = async ({
         with: {
           avatarImage: true,
           profileUsers: {
-            columns: {},
-            with: { authUser: { columns: { isAnonymous: true } } },
+            columns: { authUserId: true },
+            with: {
+              authUser: { columns: { isAnonymous: true } },
+            },
           },
         },
       },
@@ -172,27 +175,32 @@ export const getProposal = async ({
       ? undefined
       : parsedProposalData.collaborationDocVersionId;
 
-  // Run engagement counts and document fetch in parallel
-  const [engagementCounts, documentContentMap] = await Promise.all([
-    getProposalEngagementCounts(proposal.profileId),
+  const [engagementCounts, authorPseudonyms, documentContentMap] =
+    await Promise.all([
+      getProposalEngagementCounts(proposal.profileId),
 
-    // Fetch document content. Mark a failed fetch as 'unavailable' rather
-    // than throwing: the proposal (title, budget, attachments) still renders
-    // while the client polls for the document and only shows a "content not
-    // found" state after a bounded wait — a still-syncing doc shouldn't flash
-    // an error.
-    getProposalDocumentsContent(
-      [
-        {
-          id: proposal.id,
-          proposalData: proposal.proposalData,
-          proposalTemplate,
-          collaborationDocVersionId,
-        },
-      ],
-      { onFetchError: 'unavailable' },
-    ),
-  ]);
+      getProcessPseudonymIndex({
+        instanceProfileId: proposal.processInstance.profileId,
+        authors: [proposal.submittedBy],
+      }),
+
+      // Fetch document content. Mark a failed fetch as 'unavailable' rather
+      // than throwing: the proposal (title, budget, attachments) still renders
+      // while the client polls for the document and only shows a "content not
+      // found" state after a bounded wait — a still-syncing doc shouldn't flash
+      // an error.
+      getProposalDocumentsContent(
+        [
+          {
+            id: proposal.id,
+            proposalData: proposal.proposalData,
+            proposalTemplate,
+            collaborationDocVersionId,
+          },
+        ],
+        { onFetchError: 'unavailable' },
+      ),
+    ]);
 
   // Generate signed URLs for attachments
   let attachmentsWithUrls = proposal.attachments ?? [];
@@ -231,14 +239,9 @@ export const getProposal = async ({
     };
   }
 
-  const { profileUsers, ...submittedByProfile } = proposal.submittedBy;
-
   return {
     ...proposal,
-    submittedBy: {
-      ...submittedByProfile,
-      isAnonymous: isAnonymousAuthor(profileUsers),
-    },
+    submittedBy: encodeProposalAuthor(proposal.submittedBy, authorPseudonyms),
     proposalData: parsedProposalData,
     proposalTemplate,
     ...engagementCounts,

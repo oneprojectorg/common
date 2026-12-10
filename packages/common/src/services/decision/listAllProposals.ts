@@ -37,12 +37,13 @@ import {
   getActivelyFlaggedItemIds,
   noActiveModerationFlag,
 } from '../moderation/moderationVisibility';
+import { getProcessPseudonymIndex } from './getProcessPseudonymIndex';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { getProposalRelationshipData } from './getProposalRelationshipData';
 import { getSelectedProposalIds } from './getSelectedProposalIds';
 import { ballotRankPosition, getVoterBallot } from './getVoterBallot';
 import {
-  isAnonymousAuthor,
+  encodeProposalAuthor,
   proposalAuthorRelation,
   proposalProfileColumns,
 } from './proposalAuthor';
@@ -246,40 +247,50 @@ export const listAllProposals = async ({
     .map((proposal) => proposal.profileId)
     .filter((id): id is string => Boolean(id));
 
-  const [relationshipData, documentContentMap, selectedIds, flaggedIds] =
-    await Promise.all([
-      getProposalRelationshipData({ profileIds, currentProfileId }),
-      getProposalDocumentsContent(
-        pageItems.map((proposal) => ({
-          id: proposal.id,
-          proposalData: proposal.proposalData,
-          proposalTemplate: templateFor(proposal.id),
-          // Everything here is submitted (drafts are excluded above), so the
-          // pinned version keys the immutable collab-doc cache.
-          collaborationDocVersionId: parseProposalData(proposal.proposalData)
-            .collaborationDocVersionId,
-        })),
-        // A single unavailable document must not break the whole list.
-        { onFetchError: 'omit' },
+  const [
+    relationshipData,
+    authorPseudonyms,
+    documentContentMap,
+    selectedIds,
+    flaggedIds,
+  ] = await Promise.all([
+    getProposalRelationshipData({ profileIds, currentProfileId }),
+    getProcessPseudonymIndex({
+      instanceProfileId: instance.profileId,
+      authors: pageItems.map((proposal) =>
+        Array.isArray(proposal.submittedBy)
+          ? proposal.submittedBy[0]
+          : proposal.submittedBy,
       ),
-      getSelectedProposalIds(processInstanceId),
-      // Flagged items reach this point only for their creator or an admin —
-      // decorate them so the UI can render the "Flagged" indicator.
-      getActivelyFlaggedItemIds(
-        'proposal',
-        pageItems.map((proposal) => proposal.id),
-      ),
-    ]);
+    }),
+    getProposalDocumentsContent(
+      pageItems.map((proposal) => ({
+        id: proposal.id,
+        proposalData: proposal.proposalData,
+        proposalTemplate: templateFor(proposal.id),
+        // Everything here is submitted (drafts are excluded above), so the
+        // pinned version keys the immutable collab-doc cache.
+        collaborationDocVersionId: parseProposalData(proposal.proposalData)
+          .collaborationDocVersionId,
+      })),
+      // A single unavailable document must not break the whole list.
+      { onFetchError: 'omit' },
+    ),
+    getSelectedProposalIds(processInstanceId),
+    // Flagged items reach this point only for their creator or an admin —
+    // decorate them so the UI can render the "Flagged" indicator.
+    getActivelyFlaggedItemIds(
+      'proposal',
+      pageItems.map((proposal) => proposal.id),
+    ),
+  ]);
 
   const items = pageItems.map((proposal) => {
     const rawSubmittedBy = Array.isArray(proposal.submittedBy)
       ? proposal.submittedBy[0]
       : proposal.submittedBy;
     const submittedBy = rawSubmittedBy
-      ? (() => {
-          const { profileUsers, ...author } = rawSubmittedBy;
-          return { ...author, isAnonymous: isAnonymousAuthor(profileUsers) };
-        })()
+      ? encodeProposalAuthor(rawSubmittedBy, authorPseudonyms)
       : rawSubmittedBy;
     const profile = Array.isArray(proposal.profile)
       ? proposal.profile[0]

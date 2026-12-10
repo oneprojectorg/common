@@ -55,6 +55,8 @@ import { Link, useTranslations } from '@/lib/i18n';
 
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 
+import { useAuthorName } from './useAuthorName';
+
 // Sort columns supported by the profile.listUsers endpoint
 type SortColumn = 'name' | 'email' | 'role';
 
@@ -453,9 +455,12 @@ const MobileProfileUserCard = ({
   processName?: string;
 }) => {
   const canLinkToProfile = useCanLinkToProfile();
+  const formatAuthorName = useAuthorName();
   const displayName =
-    profileUser.profile?.name ||
-    profileUser.name ||
+    formatAuthorName({
+      name: profileUser.profile?.name || profileUser.name,
+      participantNumber: profileUser.participantNumber,
+    }) ||
     (profileUser.email?.split('@')?.[0] ?? 'Unknown');
   const currentRole = profileUser.roles[0];
   const status = getProfileUserStatus();
@@ -656,6 +661,7 @@ const ProfileUsersAccessTableContent = ({
 }) => {
   const t = useTranslations();
   const canLinkToProfile = useCanLinkToProfile();
+  const formatAuthorName = useAuthorName();
 
   return (
     <div className="relative">
@@ -733,8 +739,10 @@ const ProfileUsersAccessTableContent = ({
           })}
           {profileUsers.map((profileUser) => {
             const displayName =
-              profileUser.profile?.name ||
-              profileUser.name ||
+              formatAuthorName({
+                name: profileUser.profile?.name || profileUser.name,
+                participantNumber: profileUser.participantNumber,
+              }) ||
               (profileUser.email?.split('@')?.[0] ?? 'Unknown');
             const currentRole = profileUser.roles[0];
             const status = getProfileUserStatus();

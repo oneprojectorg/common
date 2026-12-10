@@ -128,7 +128,13 @@ export const proposalSchema = z.object({
   updatedAt: z.string().nullish(),
   profileId: z.string().uuid(),
   submittedBy: proposalProfileSchema
-    .extend({ isAnonymous: z.boolean().optional() })
+    .extend({
+      isAnonymous: z.boolean().optional(),
+      participantNumber: z.number().int().nullable().optional(),
+    })
+    .transform((author) =>
+      author.isAnonymous ? { ...author, slug: '', avatarImage: null } : author,
+    )
     .optional(),
   profile: proposalGroupProfileSchema,
   decisionCount: z.number().optional(),

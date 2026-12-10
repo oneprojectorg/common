@@ -25,6 +25,8 @@ import { LuChevronDown, LuInfo, LuStepForward } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import { formatBallotAmount } from './ballot';
 import { AdvanceToggleButton } from './selection/AdvanceToggleButton';
 import { AwardCell, AwardColumnLabel } from './selection/AwardCell';
@@ -346,9 +348,11 @@ const SelectableProposalRow = memo(function SelectableProposalRow(
     onToggle,
   } = props;
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const award = rowAward(props);
   const fields = resolvePresentationFields({
     proposal,
+    formatAuthorName,
     defaultTitle: t('decisions.proposals.untitledProposal'),
   });
   // A skipped row reads as passed over until the admin advances it.
@@ -474,9 +478,11 @@ const SelectableProposalCard = memo(function SelectableProposalCard(
     onToggle,
   } = props;
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const award = rowAward(props);
   const fields = resolvePresentationFields({
     proposal,
+    formatAuthorName,
     defaultTitle: t('decisions.proposals.untitledProposal'),
   });
 

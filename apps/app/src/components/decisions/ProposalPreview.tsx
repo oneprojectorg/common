@@ -34,6 +34,8 @@ import {
 import { useTranslations } from '@/lib/i18n';
 import { Link as NavLink } from '@/lib/i18n/routing';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import { Bullet } from '../Bullet';
 import { ButtonLink } from '../ButtonLink';
 import { ProfileAvatar } from '../ProfileAvatar';
@@ -115,6 +117,7 @@ export function ProposalPreview({
   documentState = 'ready',
 }: ProposalPreviewProps) {
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const canLinkToProfile = useCanLinkToProfile();
 
   const proposalTemplate = proposal.proposalTemplate ?? null;
@@ -148,7 +151,8 @@ export function ProposalPreview({
     ? parseTranslatedMeta(translation.htmlContent)
     : null;
 
-  const authorName = proposal.submittedBy?.name || proposal.submittedBy?.slug;
+  const authorName =
+    formatAuthorName(proposal.submittedBy) || proposal.submittedBy?.slug;
 
   // Legacy proposals store HTML under a single "default" key with no collab doc.
   // Render them directly instead of going through the template-driven renderer.

@@ -2,9 +2,11 @@ import type { User } from '@op/supabase/lib';
 
 import { ValidationError } from '../../utils';
 import { generateProposalHtml } from './generateProposalHtml';
+import { getProcessPseudonymIndex } from './getProcessPseudonymIndex';
 import { getProposalAttachmentsWithSignedUrls } from './getProposalAttachmentsWithSignedUrls';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { getProposalRelationshipData } from './getProposalRelationshipData';
+import { encodeProposalAuthor } from './proposalAuthor';
 import { resolveProposalTemplate } from './resolveProposalTemplate';
 import {
   assertReviewAssignmentContext,
@@ -44,28 +46,36 @@ export async function getReviewAssignment({
     assignment.proposal.formSchemaId,
   );
 
-  const [relationshipInfo, documentContentMap, proposalAttachments] =
-    await Promise.all([
-      // The same reader the cards use, so a reviewer reads the same numbers.
-      getProposalRelationshipData({
-        profileIds: [assignment.proposal.profileId],
-        currentProfileId: assignment.reviewerProfileId,
-      }).then((data) => data.get(assignment.proposal.profileId)),
-      getProposalDocumentsContent(
-        [
-          {
-            id: proposalSnapshot.id,
-            proposalData: proposalSnapshot.proposalData,
-            proposalTemplate,
-            collaborationDocVersionId:
-              proposalSnapshot.proposalData.collaborationDocVersionId,
-          },
-        ],
-        // Tolerate an unavailable document rather than failing the review view.
-        { onFetchError: 'omit' },
-      ),
-      getProposalAttachmentsWithSignedUrls(proposalSnapshot.id),
-    ]);
+  const [
+    relationshipInfo,
+    documentContentMap,
+    proposalAttachments,
+    authorPseudonyms,
+  ] = await Promise.all([
+    // The same reader the cards use, so a reviewer reads the same numbers.
+    getProposalRelationshipData({
+      profileIds: [assignment.proposal.profileId],
+      currentProfileId: assignment.reviewerProfileId,
+    }).then((data) => data.get(assignment.proposal.profileId)),
+    getProposalDocumentsContent(
+      [
+        {
+          id: proposalSnapshot.id,
+          proposalData: proposalSnapshot.proposalData,
+          proposalTemplate,
+          collaborationDocVersionId:
+            proposalSnapshot.proposalData.collaborationDocVersionId,
+        },
+      ],
+      // Tolerate an unavailable document rather than failing the review view.
+      { onFetchError: 'omit' },
+    ),
+    getProposalAttachmentsWithSignedUrls(proposalSnapshot.id),
+    getProcessPseudonymIndex({
+      instanceProfileId: instance.profileId,
+      authors: [assignment.proposal.submittedBy],
+    }),
+  ]);
 
   const documentContent = documentContentMap.get(proposalSnapshot.id);
 
@@ -88,6 +98,12 @@ export async function getReviewAssignment({
       proposal: {
         ...proposalSnapshot,
         ...relationshipInfo,
+        submittedBy: assignment.proposal.submittedBy
+          ? encodeProposalAuthor(
+              assignment.proposal.submittedBy,
+              authorPseudonyms,
+            )
+          : assignment.proposal.submittedBy,
         attachments: proposalAttachments,
         proposalTemplate,
         documentContent,

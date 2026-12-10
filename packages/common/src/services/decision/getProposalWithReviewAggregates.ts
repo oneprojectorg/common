@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { NotFoundError } from '../../utils';
 import { getInstance } from './getInstance';
+import { getProcessPseudonymIndex } from './getProcessPseudonymIndex';
 import { getRubricScoringInfo } from './getRubricScoringInfo';
 import {
   getCategoriesByProposalIds,
@@ -12,6 +13,7 @@ import {
   proposalRelations,
 } from './listProposalsWithReviewAggregates';
 import { getCurrentProposalHistoryIds } from './proposal/history';
+import { encodeProposalAuthor } from './proposalAuthor';
 import { isReviewOutOfDate } from './review/staleness';
 import { assertCanReadPhaseReviews } from './reviewHelpers';
 import { instanceOptionalPhaseRefSchema } from './schemas/instance';
@@ -88,6 +90,11 @@ export async function getProposalWithReviewAggregates(
     throw new NotFoundError('Proposal', proposalId);
   }
 
+  const authorPseudonyms = await getProcessPseudonymIndex({
+    instanceProfileId: instance.profileId,
+    authors: [proposal.submittedBy],
+  });
+
   // One batched lookup for the whole read; the staleness rule is a pure
   // comparison against it, so nothing fans out per review row.
   const currentProposalHistoryId = currentHistoryIdByProposal.get(proposal.id);
@@ -121,7 +128,12 @@ export async function getProposalWithReviewAggregates(
   });
 
   return proposalWithSubmittedReviewsSchema.parse({
-    proposal,
+    proposal: {
+      ...proposal,
+      submittedBy: proposal.submittedBy
+        ? encodeProposalAuthor(proposal.submittedBy, authorPseudonyms)
+        : proposal.submittedBy,
+    },
     aggregates,
     categories: categoriesByProposalId.get(proposal.id) ?? [],
     reviews,

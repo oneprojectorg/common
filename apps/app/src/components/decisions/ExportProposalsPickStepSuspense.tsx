@@ -46,6 +46,7 @@ import {
 import { useTranslations } from '@/lib/i18n';
 
 import { SearchField } from '@/components/SearchField';
+import { useAuthorName } from '@/components/decisions/useAuthorName';
 
 import { CategoryFilterSelect } from './CategoryFilterSelect';
 import { focusIfFocusWasLost } from './ExportProposalsDialog';
@@ -289,9 +290,11 @@ const PickProposalRow = ({
   onToggle: (id: string) => void;
 }) => {
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const locale = useLocale();
   const fields = resolvePresentationFields({
     proposal,
+    formatAuthorName,
     defaultTitle: t('decisions.proposals.untitledProposal'),
   });
   const description = new Intl.ListFormat(locale, {

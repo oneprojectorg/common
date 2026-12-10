@@ -31,6 +31,8 @@ import { Suspense, useId, useMemo, useState } from 'react';
 import type { TranslateFn } from '@/lib/i18n';
 import { useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import { ReviewStatusBadge } from '../ReviewStatusBadge';
 import { SelectionCategoryChips } from '../selection/SelectionCategoryChips';
 import { ImportProposalIdsDialog } from './ImportProposalIdsDialog';
@@ -461,9 +463,10 @@ function ProposalCheckRow({
   onToggle: () => void;
 }) {
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const { proposal, kind, assignment, isOwn } = row;
   const authorName = proposal.author
-    ? (proposal.author.name ?? proposal.author.slug)
+    ? (formatAuthorName(proposal.author) ?? proposal.author.slug)
     : null;
   // `assigned` stays checkable even when frozen, so the queue can be cleaned.
   const isDisabled =

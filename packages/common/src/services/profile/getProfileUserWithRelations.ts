@@ -7,6 +7,11 @@ import {
   profileUsers,
 } from '@op/db/schema';
 
+import {
+  type MemberWithPseudonym,
+  applyMemberPseudonyms,
+} from './memberPseudonyms';
+
 /**
  * Type for profile user query result with relations.
  */
@@ -35,7 +40,7 @@ export type ProfileUserWithRelations = ProfileUser & {
  */
 export const getProfileUserWithRelations = async (
   profileUserId: string,
-): Promise<ProfileUserWithRelations | null> => {
+): Promise<MemberWithPseudonym | null> => {
   const profileUser = await db._query.profileUsers.findFirst({
     where: eq(profileUsers.id, profileUserId),
     with: {
@@ -64,11 +69,14 @@ export const getProfileUserWithRelations = async (
     profileUser as ProfileUserQueryResult;
   const userProfile = serviceUser?.profile;
 
-  return {
-    ...baseProfileUser,
-    name: userProfile?.name || baseProfileUser.name,
-    about: userProfile?.bio || baseProfileUser.about,
-    profile: userProfile ?? null,
-    roles: roles.map((roleJunction) => roleJunction.accessRole),
-  };
+  const [member] = await applyMemberPseudonyms([
+    {
+      ...baseProfileUser,
+      name: userProfile?.name || baseProfileUser.name,
+      about: userProfile?.bio || baseProfileUser.about,
+      profile: userProfile ?? null,
+      roles: roles.map((roleJunction) => roleJunction.accessRole),
+    },
+  ]);
+  return member ?? null;
 };
