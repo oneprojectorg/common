@@ -55,11 +55,7 @@ export function composeInstanceTemplate(
   };
 }
 
-/**
- * A draft with no phases: none until the admin adds one. The app's blank
- * process does not come here; it sends a Submissions and a Results phase,
- * named in the creator's language.
- */
+/** A draft with no phases: none until the admin adds one. */
 export function blankInstanceData(
   draft: CreateInstanceInput,
 ): DecisionInstanceData {
