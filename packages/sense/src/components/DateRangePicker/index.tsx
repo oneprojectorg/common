@@ -33,9 +33,9 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   placeholder?: string;
   /** Muted button text after a start day that has no end day yet. */
   endPlaceholder?: string;
-  /** Guidance under the calendar while no day is picked. */
+  /** Guidance for screen readers while no day is picked. */
   startPrompt?: string;
-  /** Guidance under the calendar once the start day is picked. */
+  /** Guidance for screen readers once the start day is picked. */
   endPrompt?: string;
   /** Accessible name of the field and the calendar popup when there is no `label`. */
   calendarLabel?: string;
@@ -46,9 +46,9 @@ interface DateRangePickerProps extends PickerLocaleProps, PickerNumeralsProps {
   /**
    * `complete`: the first click only sets the start; the second sets the end,
    * `onChange` runs with both days in order and the popover closes. Picking one
-   * day twice gives a one-day range. Closing after one click keeps the start:
-   * `onChange` runs with `{ from }`, and reopening on that half-picked range
-   * makes the next click its end.
+   * day twice gives a one-day range, and so does closing after one click.
+   * Reopening on a half-picked range (one saved without an end) makes the next
+   * click its end.
    * `live`: each click calls `onChange` with the range so far, and the popover
    * stays open.
    */
@@ -114,8 +114,11 @@ function DateRangePicker({
     : range?.from && range.to
       ? rangeText
       : startPrompt;
+  // Hovering the start day itself previews nothing.
   const preview =
-    pendingStart && hoveredDay ? betweenDays(pendingStart, hoveredDay) : null;
+    pendingStart && hoveredDay && !isSameDay(pendingStart, hoveredDay)
+      ? betweenDays(pendingStart, hoveredDay)
+      : null;
   const nameId = labelledBy ?? labelId;
   const hasName = Boolean(label || labelledBy);
   const describedBy =
@@ -146,7 +149,8 @@ function DateRangePicker({
       pendingStart &&
       !(isHalfPicked && range?.from && isSameDay(pendingStart, range.from))
     ) {
-      onChange?.({ from: pendingStart, to: undefined });
+      // One day picked and the calendar left: the phase runs that one day.
+      onChange?.({ from: pendingStart, to: pendingStart });
     }
     close();
   };
@@ -212,7 +216,7 @@ function DateRangePicker({
             }
           >
             <LuCalendar />
-            <span id={valueId}>
+            <span id={valueId} className="min-w-0 truncate">
               {isHalfPicked && range?.from ? (
                 <>
                   {`${formatDay(range.from, locale, numerals)} – `}
@@ -254,12 +258,9 @@ function DateRangePicker({
                   setHoveredDay(day);
                 }
               }}
-              // DayPicker renders the footer as a polite live region.
-              footer={
-                <p className="px-1 pt-3 text-sm text-muted-foreground">
-                  {guidance}
-                </p>
-              }
+              // DayPicker renders the footer as a polite live region. It is
+              // read out, not shown: the highlighted days already show the step.
+              footer={<span className="sr-only">{guidance}</span>}
             />
           </PopoverContent>
         </Popover>

@@ -1996,10 +1996,9 @@ describe('ProcessAdminPhasePage', () => {
 
     expect(dateButton('Start and end dates').textContent).toBe(before);
     expect(day('2026-03-04').dataset.rangeEnd).not.toBe('true');
-    expect(screen.getByText('Now pick an end date')).toBeTruthy();
   });
 
-  it('keeps a start picked without an end and asks for the end', () => {
+  it('makes a one-day window when the calendar closes after one click', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
@@ -2008,12 +2007,8 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
 
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(dateButton('Start and end dates').textContent).toMatch(
-      /^Mar 4, 2026 – pick an end date$/,
-    );
+    expect(dateButton('Start and end dates').textContent).toBe('Mar 4, 2026');
 
-    fireEvent.click(dateButton('Start and end dates'));
-    fireEvent.click(day('2026-03-12'));
     fireEvent.click(saveButton());
 
     expect(query.saves.map((call) => call.input)).toEqual([
@@ -2021,38 +2016,10 @@ describe('ProcessAdminPhasePage', () => {
         phaseId: 'row-review',
         data: {
           startDate: '2026-03-04T00:00:00.000Z',
-          endDate: '2026-03-12T23:59:59.999Z',
+          endDate: '2026-03-04T23:59:59.999Z',
         },
       },
     ]);
-  });
-
-  it('asks for an end date instead of saving a window without one', () => {
-    query.phases = [review];
-    renderPage('a1b2c3d4');
-
-    fireEvent.click(dateButton('Start and end dates'));
-    fireEvent.click(day('2026-03-04'));
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    expect(screen.queryByText('Add an end date')).toBeNull();
-    fireEvent.click(saveButton());
-
-    expect(query.saves).toEqual([]);
-    const error = screen.getByText('Add an end date');
-    expect(error.getAttribute('role')).toBe('alert');
-    expect(
-      dateButton('Start and end dates')
-        .getAttribute('aria-describedby')
-        ?.split(' '),
-    ).toContain(error.id);
-    expect(dateButton('Start and end dates').getAttribute('aria-invalid')).toBe(
-      'true',
-    );
-
-    fireEvent.click(dateButton('Start and end dates'));
-    fireEvent.click(day('2026-03-12'));
-
-    expect(screen.queryByText('Add an end date')).toBeNull();
   });
 
   it('keeps earlier windows out of reach and opens on the day after them', () => {

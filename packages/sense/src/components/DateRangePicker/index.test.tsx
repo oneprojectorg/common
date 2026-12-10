@@ -156,7 +156,7 @@ describe('DateRangePicker selection', () => {
     expect(getPopup()).not.toBeNull();
   });
 
-  it('keeps the start when it closes after one click', () => {
+  it('makes a one-day range when it closes after one click', () => {
     const onChange = renderPicker({ value: { from: jan12, to: feb8 } });
 
     openPicker();
@@ -167,8 +167,24 @@ describe('DateRangePicker selection', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith({
       from: new Date(2026, 0, 20),
-      to: undefined,
+      to: new Date(2026, 0, 20),
     });
+  });
+
+  it('shades the days up to the hovered day, and none on the start day', () => {
+    renderPicker({ defaultMonth: jan12 });
+    const isShaded = (day: string) =>
+      Boolean(getDay(day)?.closest('td')?.className.includes('bg-accent'));
+
+    openPicker();
+    clickDay('1/20/2026');
+    hoverDay('1/20/2026');
+    expect(isShaded('1/12/2026')).toBe(false);
+    expect(isShaded('1/25/2026')).toBe(false);
+
+    hoverDay('1/25/2026');
+    expect(isShaded('1/22/2026')).toBe(true);
+    expect(isShaded('1/12/2026')).toBe(false);
   });
 
   it('closes without a change when nothing is picked', () => {
@@ -359,6 +375,16 @@ function getDay(day: string) {
   return document.querySelector<HTMLButtonElement>(
     `[data-slot="popover-content"] button[data-day="${day}"]`,
   );
+}
+
+function hoverDay(day: string) {
+  const button = getDay(day);
+  if (!button) {
+    throw new Error(`No day button for ${day}`);
+  }
+  act(() => {
+    button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+  });
 }
 
 function clickDay(day: string) {
