@@ -29,6 +29,8 @@ import { LuCircleAlert } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import {
   ProposalStatusBadge,
   useProposalCardData,
@@ -140,8 +142,9 @@ function ProposalReviewProgressRow({
 }) {
   const { titleText, displayCategories } = useProposalCardData({ proposal });
   const review = useProposalReviewAggregates(proposal.id);
+  const formatAuthorName = useAuthorName();
   const submitterName = proposal.submittedBy
-    ? proposal.submittedBy.name || proposal.submittedBy.slug
+    ? formatAuthorName(proposal.submittedBy) || proposal.submittedBy.slug
     : undefined;
 
   return (

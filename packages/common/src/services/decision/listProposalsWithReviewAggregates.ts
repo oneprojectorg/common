@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { UnauthorizedError } from '../../utils';
 import { assertProfileAccess } from '../assert';
 import { getInstance } from './getInstance';
+import { getProcessPseudonymIndex } from './getProcessPseudonymIndex';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import {
@@ -20,6 +21,7 @@ import {
   getRubricScoringInfo,
 } from './getRubricScoringInfo';
 import { getCurrentProposalHistoryIds } from './proposal/history';
+import { encodeProposalAuthor, proposalAuthorRelation } from './proposalAuthor';
 import { parseProposalData } from './proposalDataSchema';
 import { buildProposalListPreview } from './proposalListPreview';
 import {
@@ -156,7 +158,7 @@ async function listProposalsFiltered({
   phaseId: string | undefined;
   scoredCriterionKeys: string[];
   reviewFormSchema: FormJsonSchema | null;
-  instance: LegacyFormSchemaSource;
+  instance: LegacyFormSchemaSource & { profileId: string | null };
 }): Promise<ProposalsWithReviewAggregatesList> {
   const phaseProposalIdSet = new Set(phaseProposalIds);
   const filteredProposalIds = proposalIds.filter((id) =>
@@ -185,13 +187,24 @@ async function listProposalsFiltered({
       getCategoriesByProposalIds(filteredProposalIds),
       getCurrentProposalHistoryIds({ proposalIds: filteredProposalIds }),
     ]);
-  const proposalsFull = await withSubmittedSystemFields({
-    proposals: storedProposals,
-    instance,
-  });
+  const [proposalsFull, authorPseudonyms] = await Promise.all([
+    withSubmittedSystemFields({
+      proposals: storedProposals,
+      instance,
+    }),
+    getProcessPseudonymIndex({
+      instanceProfileId: instance.profileId,
+      authors: storedProposals.map((proposal) => proposal.submittedBy),
+    }),
+  ]);
 
   const items = proposalsFull.map((proposal) => ({
-    proposal,
+    proposal: {
+      ...proposal,
+      submittedBy: proposal.submittedBy
+        ? encodeProposalAuthor(proposal.submittedBy, authorPseudonyms)
+        : proposal.submittedBy,
+    },
     aggregates: getComputedReviewAggregates({
       reviewAssignments: proposal.reviewAssignments,
       scoredCriterionKeys,
@@ -224,7 +237,7 @@ async function listPhaseProposalsWithAggregates({
   phaseProposalIds: string[];
   scoredCriterionKeys: string[];
   reviewFormSchema: FormJsonSchema | null;
-  instance: LegacyFormSchemaSource;
+  instance: LegacyFormSchemaSource & { profileId: string | null };
 }): Promise<ProposalsWithReviewAggregatesList> {
   if (phaseProposalIds.length === 0) {
     return { items: [], reviewFormSchema };
@@ -250,15 +263,25 @@ async function listPhaseProposalsWithAggregates({
   }
 
   const rowProposalIds = storedRows.map((p) => p.id);
-  const [rows, categoriesByProposalId, currentHistoryIdByProposal] =
+  const [rows, categoriesByProposalId, currentHistoryIdByProposal, pseudonyms] =
     await Promise.all([
       withSubmittedSystemFields({ proposals: storedRows, instance }),
       getCategoriesByProposalIds(rowProposalIds),
       getCurrentProposalHistoryIds({ proposalIds: rowProposalIds }),
+      getProcessPseudonymIndex({
+        instanceProfileId: instance.profileId,
+        authors: storedRows.map((proposal) => proposal.submittedBy),
+      }),
     ]);
 
   const items = rows.map((proposal) => ({
-    proposal: { ...proposal, isEditable },
+    proposal: {
+      ...proposal,
+      submittedBy: proposal.submittedBy
+        ? encodeProposalAuthor(proposal.submittedBy, pseudonyms)
+        : proposal.submittedBy,
+      isEditable,
+    },
     aggregates: getComputedReviewAggregates({
       reviewAssignments: proposal.reviewAssignments,
       scoredCriterionKeys,
@@ -348,7 +371,7 @@ export function proposalRelations({
   }
   return {
     profile: { with: { avatarImage: true } },
-    submittedBy: { with: { avatarImage: true } },
+    submittedBy: proposalAuthorRelation,
     reviewAssignments: {
       where: assignmentWhere,
       with: {
