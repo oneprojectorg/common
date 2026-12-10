@@ -2257,7 +2257,7 @@
       "addPhaseKindCollect": "Beküldés",
       "addPhaseKindReview": "Értékelés",
       "addPhaseKindDevelop": "Fejlesztés",
-      "addPhaseKindVote": "Szavazás",
+      "addPhaseKindVote": "Szavazási fázis",
       "addPhaseKindResults": "Eredmények",
       "addPhaseNeedsCollect": "Előbb adj hozzá egy „{kind}” fázist",
       "phaseAdded": "Fázis hozzáadva.",
