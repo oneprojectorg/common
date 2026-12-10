@@ -32,6 +32,19 @@ export function getPickerDateFormatter(
   });
 }
 
+/** Month and day only, for the first day of a range whose end shows the year. */
+export function getPickerMonthDayFormatter(
+  locale: Locale | undefined,
+  numerals: string | undefined,
+) {
+  return new Intl.DateTimeFormat(locale?.code ?? 'en-US', {
+    month: 'short',
+    day: 'numeric',
+    numberingSystem: numerals ?? 'latn',
+    calendar: 'gregory',
+  });
+}
+
 /** The days strictly between two days, in either order, as a DayPicker matcher. */
 export function getDaysBetween(a: Date, b: Date) {
   return a < b ? { after: a, before: b } : { after: b, before: a };

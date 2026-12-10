@@ -730,7 +730,7 @@ function PhaseColumns({ children }: { children: ReactNode }) {
 
 function PhaseSettingsColumn({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-4 md:w-73 md:shrink-0">
+    <div className="flex min-w-0 flex-col gap-4 md:w-80 md:shrink-0">
       {children}
     </div>
   );

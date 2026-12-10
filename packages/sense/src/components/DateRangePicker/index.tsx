@@ -1,6 +1,6 @@
 'use client';
 
-import { differenceInCalendarDays, isSameDay } from 'date-fns';
+import { differenceInCalendarDays, isSameDay, isSameYear } from 'date-fns';
 import * as React from 'react';
 import { LuArrowRight, LuCalendar } from 'react-icons/lu';
 
@@ -8,6 +8,7 @@ import {
   getDateBounds,
   getDaysBetween,
   getPickerDateFormatter,
+  getPickerMonthDayFormatter,
   isValidDate,
   type PickerLocaleProps,
   type PickerNumeralsProps,
@@ -221,23 +222,14 @@ function DateRangePicker({
           >
             <LuCalendar />
             <span id={valueId} className="min-w-0 truncate">
-              {shownStart ? (
-                <>
-                  {formatDay(shownStart, locale, numerals)}
-                  <RangeArrow />
-                  <span className="text-muted-foreground">
-                    {endPlaceholder}
-                  </span>
-                </>
-              ) : range?.from && range.to ? (
-                <>
-                  {formatDay(range.from, locale, numerals)}
-                  <RangeArrow />
-                  {formatDay(range.to, locale, numerals)}
-                </>
-              ) : (
-                rangeText || placeholder
-              )}
+              <TriggerText
+                start={shownStart}
+                range={range}
+                placeholder={placeholder}
+                endPlaceholder={endPlaceholder}
+                locale={locale}
+                numerals={numerals}
+              />
             </span>
           </PopoverTrigger>
           <PopoverContent
@@ -283,6 +275,53 @@ function DateRangePicker({
       ) : null}
     </div>
   );
+}
+
+function TriggerText({
+  start,
+  range,
+  placeholder,
+  endPlaceholder,
+  locale,
+  numerals,
+}: {
+  start: Date | undefined;
+  range: DateRange | undefined;
+  placeholder: string;
+  endPlaceholder: string;
+  locale: PickerLocaleProps['locale'];
+  numerals: PickerNumeralsProps['numerals'];
+}) {
+  if (start) {
+    return (
+      <>
+        {formatDay(start, locale, numerals)}
+        <RangeArrow />
+        <span className="text-muted-foreground">{endPlaceholder}</span>
+      </>
+    );
+  }
+  const from = range?.from;
+  const to = range?.to;
+  if (from && to) {
+    if (isSameDay(from, to)) {
+      return formatDay(from, locale, numerals);
+    }
+    // The end carries the year; the start repeats it only across years.
+    return (
+      <>
+        {isSameYear(from, to)
+          ? getPickerMonthDayFormatter(locale, numerals).format(from)
+          : formatDay(from, locale, numerals)}
+        <RangeArrow />
+        {formatDay(to, locale, numerals)}
+      </>
+    );
+  }
+  if (to) {
+    return formatDay(to, locale, numerals);
+  }
+  return placeholder;
 }
 
 /** The dash is read out between the two days; the arrow only shows. */

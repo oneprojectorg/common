@@ -33,9 +33,30 @@ describe('DateRangePicker trigger text', () => {
     render(<DateRangePicker locale={enUS} value={{ from: jan12, to: feb8 }} />);
 
     expect(container.querySelector('button')?.textContent).toBe(
-      'Jan 12, 2026 – Feb 8, 2026',
+      'Jan 12 – Feb 8, 2026',
     );
     expect(container.querySelector('svg[aria-hidden]')).not.toBeNull();
+  });
+
+  it('shows both years when the range crosses one', () => {
+    render(
+      <DateRangePicker
+        locale={enUS}
+        value={{ from: new Date(2026, 11, 28), to: new Date(2027, 0, 4) }}
+      />,
+    );
+
+    expect(container.querySelector('button')?.textContent).toBe(
+      'Dec 28, 2026 – Jan 4, 2027',
+    );
+  });
+
+  it('shows a one-day range as its day', () => {
+    render(
+      <DateRangePicker locale={enUS} value={{ from: jan12, to: jan12 }} />,
+    );
+
+    expect(container.querySelector('button')?.textContent).toBe('Jan 12, 2026');
   });
 
   it('asks for the end of a range that only has its start', () => {
@@ -104,7 +125,7 @@ describe('DateRangePicker trigger text', () => {
     );
 
     expect(getAccessibleName(container.querySelector('button'))).toMatch(
-      /^Phase dates Jan 12, 2026 – Feb 8, 2026$/,
+      /^Phase dates Jan 12 – Feb 8, 2026$/,
     );
   });
 
@@ -118,7 +139,7 @@ describe('DateRangePicker trigger text', () => {
     );
 
     expect(getAccessibleName(container.querySelector('button'))).toMatch(
-      /^Voting Jan 12, 2026 – Feb 8, 2026$/,
+      /^Voting Jan 12 – Feb 8, 2026$/,
     );
   });
 });
@@ -387,9 +408,7 @@ describe('DateRangePicker outside labelling', () => {
     );
 
     const trigger = container.querySelector('button');
-    expect(getAccessibleName(trigger)).toMatch(
-      /^Voting Jan 12, 2026 – Feb 8, 2026$/,
-    );
+    expect(getAccessibleName(trigger)).toMatch(/^Voting Jan 12 – Feb 8, 2026$/);
     expect(trigger?.getAttribute('aria-describedby')).toBe('outside-hint');
   });
 });

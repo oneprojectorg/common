@@ -897,7 +897,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.getByText('Review phase')).toBeTruthy();
     expect(screen.getByText('Start and end dates')).toBeTruthy();
     expect(dateButton('Start and end dates').textContent).toMatch(
-      /^Mar \d+, 2026 – Mar \d+, 2026$/,
+      /^Mar \d+ – Mar \d+, 2026$/,
     );
     expect(
       screen.getByText(
@@ -1986,7 +1986,7 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(day('2026-03-04'));
 
     expect(dateButton('Start and end dates').textContent).toBe(
-      'Mar 4, 2026 – Mar 12, 2026',
+      'Mar 4 – Mar 12, 2026',
     );
   });
 
