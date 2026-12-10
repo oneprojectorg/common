@@ -109,7 +109,7 @@ test.describe('Process admin add field', () => {
     });
     expect((await getScroll(addField)).isScrollable).toBe(false);
 
-    const before = await measure(page);
+    const before = await measure(page, addField);
 
     await addField.click();
     const menu = page.getByRole('menu');
@@ -120,7 +120,7 @@ test.describe('Process admin add field', () => {
       .toBe(true);
     await expect.poll(() => isScrollLocked(page)).toBe(false);
 
-    expect(await measure(page)).toEqual(before);
+    expect(await measure(page, addField)).toEqual(before);
   });
 });
 
@@ -163,10 +163,8 @@ async function isScrollLocked(page: Page) {
   );
 }
 
-async function measure(page: Page) {
-  const addFieldBox = await page
-    .getByRole('button', { name: 'Add field' })
-    .boundingBox();
+async function measure(page: Page, addField: Locator) {
+  const addFieldBox = await addField.boundingBox();
   const bannerBox = await page.getByRole('banner').boundingBox();
   if (!addFieldBox || !bannerBox) {
     throw new Error('The Add field button or the top bar is not on screen');
