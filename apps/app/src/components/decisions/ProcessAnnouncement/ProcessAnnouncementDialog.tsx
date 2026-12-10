@@ -29,12 +29,13 @@ import { LuArrowRight, LuExternalLink } from 'react-icons/lu';
 import { usePathname, useRouter, useTranslations } from '@/lib/i18n';
 
 import { DialogCloseButton } from '@/components/DialogCloseButton';
+import { SUPPORT_URL } from '@/components/SupportLink';
 
 import { WIZARD_PAST_INTRO_PATH } from '../CreateProcessWizard/entry';
 import { IntroBackdrop } from '../CreateProcessWizard/steps/IntroStep';
 import { saveWizardOrigin } from '../CreateProcessWizard/wizardProgress';
 import { STAGES } from './illustrations';
-import { PROCESS_DEMO_URL, PROCESS_SUPPORT_URL } from './links';
+import { PROCESS_DEMO_URL } from './links';
 
 interface ProcessAnnouncementDialogProps {
   open: boolean;
@@ -563,7 +564,7 @@ function OutroSlide({ onTryItOut, isOpeningWizard }: OutroProps) {
         </ExternalLinkButton>
       </div>
       <ExternalLinkButton
-        href={PROCESS_SUPPORT_URL}
+        href={SUPPORT_URL}
         variant="link"
         size="inline"
         className="text-sm font-normal"

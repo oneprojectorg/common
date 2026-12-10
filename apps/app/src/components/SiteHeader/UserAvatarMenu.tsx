@@ -43,6 +43,7 @@ import { useRouter, useTranslations } from '@/lib/i18n';
 import { UpdateProfileModal } from '../Profile/ProfileDetails/UpdateProfile/UpdateProfileModal';
 import { ProfileAvatarLink } from '../ProfileAvatarLink';
 import { ProfileSwitchingModal } from '../ProfileSwitchingModal';
+import { SUPPORT_URL } from '../SupportLink';
 
 // behind a flag and rarely opened, so it stays out of every page's header chunk
 const SettingsModal = dynamic(
@@ -389,11 +390,7 @@ const AvatarMenuContent = ({
       <MenuDivider asMenuItem={asMenuItem} />
 
       <MenuSection asMenuItem={asMenuItem} className="flex flex-col">
-        <LinkRow
-          asMenuItem={asMenuItem}
-          href="https://oneprojectorg.notion.site/Common-Support-Hub-a9ef0b6622538269927c01e51045638b"
-          onClick={onClose}
-        >
+        <LinkRow asMenuItem={asMenuItem} href={SUPPORT_URL} onClick={onClose}>
           <LuCircleHelp className="size-4" /> {t('shell.supportLinkLabel')}
         </LinkRow>
       </MenuSection>
