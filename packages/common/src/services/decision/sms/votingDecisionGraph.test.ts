@@ -89,11 +89,16 @@ const expectBallotsMatch = async ({
 
 // The generator can give a proposal a decision of its own, so this points
 // every proposal at the first decision.
-const onlyFirstDecision = ({ decision, proposal }: DecisionGraph) =>
-  decision.slice(0, 1).map((first) => ({
+const onlyFirstDecision = (graph: DecisionGraph): DecisionGraph => {
+  const [first] = graph.decision;
+  if (!first) {
+    return graph;
+  }
+  return {
     decision: [first],
-    proposal: proposal.map((entry) => ({ ...entry, decision: first })),
-  }))[0] ?? { decision, proposal };
+    proposal: graph.proposal.map((entry) => ({ ...entry, decision: first })),
+  };
+};
 
 const readAllPages = async (key: {
   authUserId: string;
