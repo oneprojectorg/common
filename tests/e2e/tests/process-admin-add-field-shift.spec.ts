@@ -52,6 +52,7 @@ test.describe('Process admin add field', () => {
     authenticatedPage: page,
     org,
   }) => {
+    test.setTimeout(60_000);
     const template = await getSeededTemplate();
     const instance = await createDecisionInstance({
       processId: template.id,
@@ -75,6 +76,12 @@ test.describe('Process admin add field', () => {
     await expect(addField).toBeEnabled({ timeout: 15_000 });
 
     const scrollbarWidth = await getClassicScrollbarWidth(page);
+    if (process.env.CI) {
+      expect(
+        scrollbarWidth,
+        'CI must draw classic scrollbars, or this test proves nothing',
+      ).toBeGreaterThan(0);
+    }
     test.skip(
       scrollbarWidth === 0,
       'NOT APPLICABLE: this browser draws overlay scrollbars, which take no layout space, so the page cannot shift. This test proves nothing here.',
@@ -143,7 +150,10 @@ async function measure(page: Page) {
     .getByRole('button', { name: 'Add field' })
     .boundingBox();
   const bannerBox = await page.getByRole('banner').boundingBox();
-  return { addFieldX: addFieldBox?.x, bannerWidth: bannerBox?.width };
+  if (!addFieldBox || !bannerBox) {
+    throw new Error('The Add field button or the top bar is not on screen');
+  }
+  return { addFieldX: addFieldBox.x, bannerWidth: bannerBox.width };
 }
 
 async function getBottom(element: Locator) {
