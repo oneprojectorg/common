@@ -34,7 +34,6 @@ export function getInstanceDevelopPlaceholder(
     : null;
 }
 
-/** What a process's develop step produces: proposals, applications or submissions. */
 export function getDevelopNoun(
   instanceData: { templateId?: string } | undefined,
 ): ProcessNoun {

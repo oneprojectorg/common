@@ -296,11 +296,7 @@ export function ProcessAdminPhaseTimeline({
   );
 }
 
-/**
- * Plays the fade once while active; `onEnd` lets the owner drop the highlight so
- * a remount doesn't replay it. Always rendered, so ending the fade keeps focus
- * and open dialogs inside the card.
- */
+/** Always rendered, so ending the fade keeps focus and open dialogs inside the card. */
 function NewPhaseHighlight({
   children,
   isActive,

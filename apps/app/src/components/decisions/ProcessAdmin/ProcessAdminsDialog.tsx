@@ -52,7 +52,6 @@ export function ProcessAdminsDialog({ profileId }: { profileId: string }) {
   );
 }
 
-/** "Add admin" while the process has a single admin, "Manage admins" from the second on. */
 function AdminsActionLabel({ profileId }: { profileId: string }) {
   const t = useTranslations('decisions.processAdmin');
   const manage = t('manageAdminsAction');

@@ -50,7 +50,7 @@ export function getAdminPhaseKind(phase: DecisionPhase): AdminPhaseKind {
   return 'Results';
 }
 
-/** Submissions and Results only come back when a process is missing one, e.g. a blank process from before they were added. */
+/** Submissions and Results return only for a process that lacks one, such as an older blank process. */
 export function getAddablePhaseKinds(
   phases: DecisionPhase[],
 ): AdminPhaseKind[] {

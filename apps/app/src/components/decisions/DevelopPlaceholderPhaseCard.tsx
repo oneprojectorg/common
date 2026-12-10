@@ -14,7 +14,6 @@ export function DevelopPlaceholderPhaseCard({
   noun,
 }: {
   isSkipped: boolean;
-  /** A draft says when the step arrives; a launched process says its dates are to come. */
   isDraft: boolean;
   noun: ProcessNoun;
 }) {
@@ -30,7 +29,6 @@ export function DevelopPlaceholderPhaseCard({
   );
 }
 
-/** The line under the develop placeholder's name, as a `decisions` key. */
 export function getDevelopPlaceholderCaptionKey({
   isSkipped,
   isDraft,
