@@ -378,6 +378,56 @@ describe('mapToSchema properties', () => {
     );
   });
 
+  it('does not depend on the order of the mappings', () => {
+    fc.assert(
+      fc.property(
+        // Order can only matter where two mappings write the same target.
+        mappingScenarioArbitrary
+          .map((scenario) => ({
+            ...scenario,
+            mappings: scenario.mappings.map((mapping) => ({
+              ...mapping,
+              to: scenario.targetSchema,
+            })),
+          }))
+          .chain((scenario) =>
+            fc.record({
+              scenario: fc.constant(scenario),
+              shuffled: fc.shuffledSubarray(scenario.mappings, {
+                minLength: scenario.mappings.length,
+              }),
+            }),
+          ),
+        ({ scenario, shuffled }) => {
+          expect(mapToSchema({ ...scenario, mappings: shuffled })).toEqual(
+            mapToSchema(scenario),
+          );
+        },
+      ),
+    );
+  });
+
+  it('gives the same result when an input is repeated', () => {
+    fc.assert(
+      fc.property(
+        mappingScenarioArbitrary.chain((scenario) =>
+          fc.record({
+            scenario: fc.constant(scenario),
+            repeated: fc.constantFrom(...scenario.inputs),
+          }),
+        ),
+        ({ scenario, repeated }) => {
+          expect(
+            mapToSchema({
+              ...scenario,
+              inputs: [...scenario.inputs, structuredClone(repeated)],
+            }),
+          ).toEqual(mapToSchema(scenario));
+        },
+      ),
+    );
+  });
+
   it('ignores inputs from a schema that no mapping reads', () => {
     fc.assert(
       fc.property(
