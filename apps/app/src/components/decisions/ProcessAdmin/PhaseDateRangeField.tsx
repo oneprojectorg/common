@@ -8,6 +8,10 @@ import type { PhaseWindow } from './usePhaseDraft';
 export function PhaseDateRangeField({
   labelId,
   placeholder,
+  endPlaceholder,
+  startPrompt,
+  endPrompt,
+  errorMessage,
   value,
   saved,
   earlierWindows,
@@ -17,6 +21,10 @@ export function PhaseDateRangeField({
 }: {
   labelId: string;
   placeholder: string;
+  endPlaceholder: string;
+  startPrompt: string;
+  endPrompt: string;
+  errorMessage?: string;
   value: PhaseWindow;
   saved: PhaseWindow;
   earlierWindows: PhaseWindow[];
@@ -31,7 +39,11 @@ export function PhaseDateRangeField({
   const commit = (range: DateRange | undefined) => {
     const from = range?.from;
     const to = range?.to;
-    if (!from || !to) {
+    if (!from) {
+      return;
+    }
+    if (!to) {
+      onChange({ startDate: toStoredStart(from) });
       return;
     }
     // Picking the saved days again restores their stored times, so the window is no longer an edit.
@@ -53,6 +65,10 @@ export function PhaseDateRangeField({
       minDate={firstFree}
       defaultMonth={firstFree}
       placeholder={placeholder}
+      endPlaceholder={endPlaceholder}
+      startPrompt={startPrompt}
+      endPrompt={endPrompt}
+      errorMessage={errorMessage}
       aria-labelledby={labelId}
       aria-describedby={describedBy}
       disabled={disabled}

@@ -20,6 +20,7 @@ export function PhaseWindowCard({
   saved,
   earlierPhases,
   disabled,
+  isEndDateMissing = false,
   onChange,
 }: {
   kind: AdminPhaseKind;
@@ -27,11 +28,14 @@ export function PhaseWindowCard({
   saved: PhaseWindow;
   earlierPhases: DecisionPhase[];
   disabled: boolean;
+  /** Set when a save was tried on a range that has no end day. */
+  isEndDateMissing?: boolean;
   onChange: (value: PhaseWindow) => void;
 }) {
   const locale = useLocale();
   const t = useTranslations('decisions.processAdmin');
-  const title = t(`phaseWindow${kind}`);
+  const title =
+    kind === 'Results' ? t('phaseWindowResults') : t('phaseWindowDates');
   const titleId = useId();
   const hintId = useId();
   const hint = kind === 'Results' ? t('phaseWindowResultsHint') : null;
@@ -41,7 +45,11 @@ export function PhaseWindowCard({
     <SettingsCard title={title} titleId={titleId}>
       <PhaseDateRangeField
         labelId={titleId}
-        placeholder={t('phaseDatesNotSet')}
+        placeholder={t('phaseDatesPlaceholder')}
+        endPlaceholder={t('phaseDatesEndPlaceholder')}
+        startPrompt={t('phaseDatesPickStart')}
+        endPrompt={t('phaseDatesPickEnd')}
+        errorMessage={isEndDateMissing ? t('phaseDatesEndMissing') : undefined}
         value={value}
         saved={saved}
         earlierWindows={earlierPhases}
