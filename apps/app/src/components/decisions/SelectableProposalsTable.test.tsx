@@ -189,10 +189,10 @@ describe('SelectableProposalsTable with a count', () => {
 });
 
 describe('SelectableProposalsTable without a count', () => {
-  it('shows budget and category in place of the count columns', () => {
+  it('shows amount and category in place of the count columns', () => {
     renderTable([], { count: undefined, isCountOrder: false });
 
-    expect(screen.getByRole('columnheader', { name: 'Budget' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'Amount' })).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Category' })).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: 'Points' })).toBeNull();
     expect(screen.getByText('Orchard')).toBeTruthy();

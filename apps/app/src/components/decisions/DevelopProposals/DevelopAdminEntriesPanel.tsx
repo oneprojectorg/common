@@ -220,7 +220,7 @@ function DevelopAdminEntriesTableHeader({ entryName }: { entryName: string }) {
           {t('decisions.develop.categoryColumn')}
         </TableHead>
         <TableHead scope="col" className="w-30">
-          {t('decisions.budgetLabel')}
+          {t('decisions.amountLabel')}
         </TableHead>
         <TableHead scope="col" className="w-45">
           {t('decisions.develop.statusColumn')}

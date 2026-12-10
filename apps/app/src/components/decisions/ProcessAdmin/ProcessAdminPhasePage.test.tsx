@@ -1241,14 +1241,14 @@ describe('ProcessAdminPhasePage', () => {
       rules: { voting: { submit: true, voterBudget: 500 } },
     };
     const deleteBudget = () => {
-      fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Delete Budget' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Amount/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Amount' }));
       return screen.queryByRole('alertdialog', {
-        name: 'The Budget field is in use',
+        name: 'The Amount field is in use',
       });
     };
     const hasBudgetCard = () =>
-      screen.queryByRole('button', { name: /^Budget/ }) !== null;
+      screen.queryByRole('button', { name: /^Amount/ }) !== null;
 
     it('explains, and keeps the budget field, while a later vote spends from it', async () => {
       query.phaseForm = submissionsForm;
@@ -1311,8 +1311,8 @@ describe('ProcessAdminPhasePage', () => {
       rerender(page('a1b2c3d4'));
 
       expect(saveButton().getAttribute('aria-disabled')).toBe('true');
-      expect(screen.getByText(/^Add the Budget field back:/).textContent).toBe(
-        'Add the Budget field back: voters in the Vote phase spend against it',
+      expect(screen.getByText(/^Add the Amount field back:/).textContent).toBe(
+        'Add the Amount field back: voters in the Vote phase spend against it',
       );
     });
 
@@ -2951,8 +2951,8 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [collect, vote];
       const { rerender } = renderPage('a1b2c3d4');
 
-      fireEvent.click(screen.getByRole('button', { name: /^Budget/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Delete Budget' }));
+      fireEvent.click(screen.getByRole('button', { name: /^Amount/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete Amount' }));
       fireEvent.click(updateButton());
       expect(screen.getByRole('alertdialog')).toBeTruthy();
       query.phases = [
@@ -3109,8 +3109,8 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
 
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
     expect(
@@ -3157,7 +3157,7 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     expect(screen.getByText('Goal')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a field' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Goal/ })).toBeNull();
   });
 

@@ -101,7 +101,7 @@ const openSettings = (field: string, index = 0) =>
   );
 
 const addField = (type: string) => {
-  fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
   fireEvent.click(screen.getByRole('menuitem', { name: type }));
 };
 
@@ -147,7 +147,7 @@ describe('PhaseFormEditor', () => {
   it('adds a text field that opens with its name in focus, and keeps the title in the form', () => {
     renderEditor();
 
-    addField('Short text');
+    addField('Text');
     const name = screen.getByRole('textbox', { name: /Field name/ });
     fireEvent.change(name, { target: { value: 'Goal' } });
 
@@ -157,14 +157,101 @@ describe('PhaseFormEditor', () => {
     expect(form?.required).toContain('title');
     expect(id && form?.properties?.[id]).toMatchObject({
       title: 'Goal',
-      'x-format': 'short-text',
+      'x-format': 'long-text',
+      maxLength: 3000,
     });
+  });
+
+  it('offers Text, Amount, Dropdown, Category and Location, in that order', () => {
+    renderEditor();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Text', 'Amount', 'Multiple choice', 'Category', 'Location']);
+  });
+
+  it('names saved short and long text fields Text, and keeps their format and limit', async () => {
+    renderEditor({
+      initial: {
+        ...savedForm,
+        properties: {
+          ...savedForm.properties,
+          goal: {
+            type: 'string',
+            title: 'Goal',
+            'x-format': 'short-text',
+            maxLength: 120,
+          },
+        },
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Goal/ }));
+    expect(
+      screen.getByRole('combobox', { name: 'Type' }).textContent,
+    ).toContain('Text');
+    expect(
+      screen.getByRole('textbox', { name: 'Character limit' }),
+    ).toHaveProperty('value', '120');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('combobox', { name: 'Type' }));
+    expect(await screen.findAllByRole('option', { name: 'Text' })).toHaveLength(
+      1,
+    );
+    await user.keyboard('{Escape}');
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
+      target: { value: 'Main goal' },
+    });
+    expect(lastForm()?.properties?.goal).toMatchObject({
+      title: 'Main goal',
+      'x-format': 'short-text',
+      maxLength: 120,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Impact/ }));
+    const types = screen.getAllByRole('combobox', { name: 'Type' });
+    expect(types.at(-1)?.textContent).toContain('Text');
+    expect(lastForm()?.properties?.impact?.['x-format']).toBe('long-text');
+  });
+
+  it('still lists a saved dropdown with its choices', () => {
+    renderEditor({
+      initial: {
+        ...savedForm,
+        properties: {
+          ...savedForm.properties,
+          ward: {
+            type: 'string',
+            title: 'Ward',
+            'x-format': 'dropdown',
+            oneOf: [
+              { const: 'North', title: 'North' },
+              { const: 'South', title: 'South' },
+            ],
+          },
+        },
+        'x-field-order': ['title', 'ward'],
+      },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Ward/ }));
+
+    expect(
+      screen.getByRole('combobox', { name: 'Type' }).textContent,
+    ).toContain('Multiple choice');
+    expect(screen.getByRole('textbox', { name: 'Option 2' })).toHaveProperty(
+      'value',
+      'South',
+    );
   });
 
   it('adds a multiple choice field with two choices to fill in', () => {
     renderEditor();
 
-    addField('Dropdown');
+    addField('Multiple choice');
     fireEvent.change(screen.getByRole('textbox', { name: 'Option 1' }), {
       target: { value: 'Riverside' },
     });
@@ -180,7 +267,7 @@ describe('PhaseFormEditor', () => {
   it('keeps a dropdown at two choices, and moves focus as choices come and go', () => {
     renderEditor();
 
-    addField('Dropdown');
+    addField('Multiple choice');
     const id = lastForm()?.['x-field-order']?.[1] ?? '';
     const removeFirst = screen.getByRole('button', { name: 'Remove option 1' });
     fireEvent.click(removeFirst);
@@ -202,7 +289,7 @@ describe('PhaseFormEditor', () => {
   it('adds a choice when Enter is pressed in the last filled one', () => {
     renderEditor();
 
-    addField('Dropdown');
+    addField('Multiple choice');
     const id = lastForm()?.['x-field-order']?.[1] ?? '';
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Option 1' }), {
       key: 'Enter',
@@ -227,7 +314,7 @@ describe('PhaseFormEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete Goal' }));
 
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Add field' }),
+      screen.getByRole('button', { name: 'Add a field' }),
     );
   });
 
@@ -311,12 +398,12 @@ describe('PhaseFormEditor', () => {
   it('adds the budget from its own item, and says it is the budget', () => {
     renderEditor();
 
-    addField('Budget');
+    addField('Amount');
 
     expect(lastForm()?.['x-field-order']).toEqual(['title', 'budget']);
     expect(lastForm()?.properties?.budget).toEqual({
       type: 'object',
-      title: 'Budget',
+      title: 'Amount',
       'x-format': 'money',
       properties: {
         amount: { type: 'number' },
@@ -325,25 +412,26 @@ describe('PhaseFormEditor', () => {
     });
     expect(
       screen.getByText(
-        'Totals, sorting and voting costs use this amount. A form has one budget field.',
+        'Totals, sorting and voting costs use this amount. A form has one Amount field.',
       ),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-    const budget = screen.getByRole('menuitem', { name: /^Budget/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    const budget = screen.getByRole('menuitem', { name: /^Amount/ });
     expect(budget.getAttribute('aria-disabled')).toBe('true');
-    expect(budget.textContent).toContain('Already in the form');
+    expect(budget.textContent).toContain('Only one can be added per form');
+    expect(budget.textContent).not.toContain('Already in the form');
   });
 
-  it('keeps Budget out of reach while a budget is saved outside the field order', () => {
+  it('keeps Amount out of reach while a budget is saved outside the field order', () => {
     renderEditor({
       initial: { ...savedForm, 'x-field-order': ['title', 'goal'] },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
 
     expect(
       screen
-        .getByRole('menuitem', { name: /^Budget/ })
+        .getByRole('menuitem', { name: /^Amount/ })
         .getAttribute('aria-disabled'),
     ).toBe('true');
   });
@@ -357,9 +445,7 @@ describe('PhaseFormEditor', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('combobox', { name: 'Type' }));
 
-    expect(
-      await screen.findByRole('option', { name: 'Short text' }),
-    ).toBeTruthy();
+    expect(await screen.findByRole('option', { name: 'Text' })).toBeTruthy();
     expect(screen.queryByRole('option', { name: 'Amount' })).toBeNull();
   });
 
@@ -388,7 +474,7 @@ describe('PhaseFormEditor', () => {
 
     expect(lastForm()?.properties).not.toHaveProperty('budget');
     expect(lastForm()?.['x-field-order']).toEqual(['title', 'goal', 'impact']);
-    addField('Budget');
+    addField('Amount');
     expect(lastForm()?.['x-field-order']).toEqual([
       'title',
       'goal',
@@ -401,7 +487,7 @@ describe('PhaseFormEditor', () => {
     renderEditor({
       initial: savedForm,
       budgetDeleteBlock: {
-        title: 'The Budget field is in use',
+        title: 'The Amount field is in use',
         description: 'Pick another voting method first.',
       },
     });
@@ -412,7 +498,7 @@ describe('PhaseFormEditor', () => {
     fireEvent.click(remove);
 
     const dialog = screen.getByRole('alertdialog', {
-      name: 'The Budget field is in use',
+      name: 'The Amount field is in use',
     });
     expect(forms.length).toBe(count);
     expect(dialog.textContent).toContain('Pick another voting method first.');
@@ -424,7 +510,7 @@ describe('PhaseFormEditor', () => {
   it('says a field needs a name once focus leaves it empty', () => {
     renderEditor();
 
-    addField('Long text');
+    addField('Text');
     const name = screen.getByRole('textbox', { name: /Field name/ });
     act(() => {
       name.blur();
@@ -436,7 +522,7 @@ describe('PhaseFormEditor', () => {
   it('clears a field’s error as soon as it is named', () => {
     renderEditor();
 
-    addField('Long text');
+    addField('Text');
     const name = screen.getByRole('textbox', { name: /Field name/ });
     act(() => {
       name.blur();
@@ -450,7 +536,7 @@ describe('PhaseFormEditor', () => {
   it('counts a field name’s characters once it is halfway to the limit', () => {
     renderEditor();
 
-    addField('Long text');
+    addField('Text');
     const name = screen.getByRole('textbox', { name: /Field name/ });
     expect(name.getAttribute('maxlength')).toBe('120');
 
@@ -517,7 +603,7 @@ describe('PhaseFormEditor', () => {
   it('saves the budget’s currency and maximum', async () => {
     renderEditor();
 
-    addField('Budget');
+    addField('Amount');
     const max = screen.getByRole('textbox', { name: 'Max amount' });
     fireEvent.change(max, { target: { value: '5000' } });
     fireEvent.blur(max);
@@ -543,7 +629,7 @@ describe('PhaseFormEditor', () => {
     expect(lastForm()?.['x-field-order']).toEqual(['title', 'location']);
     expect(lastForm()?.required).toContain('location');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
     expect(
       screen
         .getByRole('menuitem', { name: /^Location/ })
@@ -664,7 +750,7 @@ describe('PhaseFormEditor', () => {
       },
     });
     const locationItem = () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
       return screen.getByRole('menuitem', { name: /^Location/ });
     };
 
@@ -695,10 +781,10 @@ describe('PhaseFormEditor', () => {
       ],
     });
     expect(form?.required).toContain('category');
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
     const item = screen.getByRole('menuitem', { name: /^Category/ });
     expect(item.getAttribute('aria-disabled')).toBe('true');
-    expect(item.textContent).toContain('Already in the form');
+    expect(item.textContent).toContain('Only one can be added per form');
   });
 
   it('renames, adds and removes category options', () => {
@@ -838,7 +924,7 @@ describe('PhaseFormEditor', () => {
     });
 
     expect(screen.getByRole('button', { name: /^Category/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
     expect(
       screen
         .getByRole('menuitem', { name: /^Category/ })
@@ -853,7 +939,7 @@ describe('PhaseFormEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Delete/ }));
 
     expect(lastForm()?.properties).not.toHaveProperty('category');
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
     expect(
       screen
         .getByRole('menuitem', { name: /^Category/ })
@@ -867,7 +953,7 @@ describe('PhaseFormEditor', () => {
     expect(screen.getByText('Goal')).toBeTruthy();
     expect(screen.getByText('Impact')).toBeTruthy();
     expect(screen.queryAllByRole('button')).toEqual([]);
-    expect(screen.queryByRole('button', { name: 'Add field' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a field' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reverse fields' })).toBeNull();
   });
 });
