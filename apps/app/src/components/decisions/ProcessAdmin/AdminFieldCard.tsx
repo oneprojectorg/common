@@ -91,91 +91,106 @@ export function AdminFieldCard({
         'scroll-m-6 rounded-lg border not-last:border-b data-open:bg-muted',
         errors?.length && 'border-destructive not-last:border-destructive',
       )}
-    >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 ps-4">
-        {controls ? (
-          <DragHandle
-            {...controls.dragHandleProps}
-            aria-label={t('decisions.processBuilder.dragFieldLabel', {
-              field: label,
-            })}
-            className="size-6 self-center p-0 text-muted-foreground"
-          />
-        ) : (
-          <span className="flex size-6 items-center justify-center self-center text-muted-foreground">
-            <LuLock className="size-4" aria-hidden />
-            <span className="sr-only">{pinnedLabel}</span>
-          </span>
-        )}
-        <AccordionTrigger className="items-center gap-3 py-4 pe-4 hover:no-underline">
-          <FieldRowLabel label={label} isRequired={isRequired} />
-        </AccordionTrigger>
-      </div>
-      <AccordionContent className="flex flex-col gap-3 ps-13 pe-4 pt-3 sm:pe-10">
-        {children}
-        <Separator className="mt-4" />
-        <div className="mt-1 flex items-center gap-3">
-          {settings ? (
-            <Popover>
-              <PopoverTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="bg-background"
+      render={(props, { open }) => (
+        <div {...props}>
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 ps-4">
+            {controls ? (
+              <DragHandle
+                {...controls.dragHandleProps}
+                aria-label={t('decisions.processBuilder.dragFieldLabel', {
+                  field: label,
+                })}
+                className="size-6 self-center p-0 text-muted-foreground"
+              />
+            ) : (
+              <span className="flex size-6 items-center justify-center self-center text-muted-foreground">
+                <LuLock className="size-4" aria-hidden />
+                <span className="sr-only">{pinnedLabel}</span>
+              </span>
+            )}
+            <AccordionTrigger className="items-center gap-3 py-4 pe-4 hover:no-underline">
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <FieldRowLabel label={label} isRequired={isRequired} />
+                {!open && errors?.length ? (
+                  <span className="flex flex-col gap-1 font-sans text-base text-destructive">
+                    {errors.map((error) => (
+                      <span key={error}>
+                        <span className="sr-only">, </span>
+                        {t(error)}
+                      </span>
+                    ))}
+                  </span>
+                ) : null}
+              </span>
+            </AccordionTrigger>
+          </div>
+          <AccordionContent className="flex flex-col gap-3 ps-13 pe-4 pt-3 sm:pe-10">
+            {children}
+            <Separator className="mt-4" />
+            <div className="mt-1 flex items-center gap-3">
+              {settings ? (
+                <Popover>
+                  <PopoverTrigger
+                    render={
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="bg-background"
+                        aria-label={settingsLabel}
+                      />
+                    }
+                  >
+                    <LuSettings className="size-4" aria-hidden />
+                    {t('decisions.processAdmin.fieldSettings')}
+                  </PopoverTrigger>
+                  <PopoverContent
+                    side="bottom"
+                    align="start"
                     aria-label={settingsLabel}
-                  />
+                    className="w-80"
+                  >
+                    <div className="flex flex-col gap-4">{settings}</div>
+                  </PopoverContent>
+                </Popover>
+              ) : null}
+              <Button
+                variant="destructive"
+                size="sm"
+                ref={deleteRef}
+                className="ms-auto"
+                aria-label={t('decisions.processAdmin.fieldDeleteFor', {
+                  field: label,
+                })}
+                onClick={() =>
+                  deleteBlocked ? setIsExplainingBlock(true) : onDelete()
                 }
               >
-                <LuSettings className="size-4" aria-hidden />
-                {t('decisions.processAdmin.fieldSettings')}
-              </PopoverTrigger>
-              <PopoverContent
-                side="bottom"
-                align="start"
-                aria-label={settingsLabel}
-                className="w-80"
+                <LuTrash2 className="size-4" aria-hidden />
+                {t('Delete')}
+              </Button>
+            </div>
+            {deleteBlocked ? (
+              <AlertDialog
+                open={isExplainingBlock}
+                onOpenChange={setIsExplainingBlock}
               >
-                <div className="flex flex-col gap-4">{settings}</div>
-              </PopoverContent>
-            </Popover>
-          ) : null}
-          <Button
-            variant="destructive"
-            size="sm"
-            ref={deleteRef}
-            className="ms-auto"
-            aria-label={t('decisions.processAdmin.fieldDeleteFor', {
-              field: label,
-            })}
-            onClick={() =>
-              deleteBlocked ? setIsExplainingBlock(true) : onDelete()
-            }
-          >
-            <LuTrash2 className="size-4" aria-hidden />
-            {t('Delete')}
-          </Button>
+                <AlertDialogContent finalFocus={deleteRef}>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>{deleteBlocked.title}</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      {deleteBlocked.description}
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{t('Close')}</AlertDialogCancel>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            ) : null}
+          </AccordionContent>
         </div>
-        {deleteBlocked ? (
-          <AlertDialog
-            open={isExplainingBlock}
-            onOpenChange={setIsExplainingBlock}
-          >
-            <AlertDialogContent finalFocus={deleteRef}>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{deleteBlocked.title}</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {deleteBlocked.description}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{t('Close')}</AlertDialogCancel>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-        ) : null}
-      </AccordionContent>
-    </AccordionItem>
+      )}
+    />
   );
 }
 

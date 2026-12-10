@@ -555,6 +555,24 @@ describe('PhaseFormEditor', () => {
     expect(describedText(name)).toContain('Field label is required');
   });
 
+  it('still says what is wrong in the header of a card collapsed after a save attempt, and only once when open', () => {
+    renderEditor();
+
+    addField('Long text');
+    trySave();
+    const header = screen.getByRole('button', { name: /^Untitled field/ });
+    fireEvent.click(header);
+
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(header.textContent).toContain('Field label is required');
+
+    fireEvent.click(header);
+
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(header.textContent).not.toContain('Field label is required');
+    expect(screen.getAllByText('Field label is required')).toHaveLength(1);
+  });
+
   it('clears a field’s error as soon as it is named', () => {
     renderEditor();
 
