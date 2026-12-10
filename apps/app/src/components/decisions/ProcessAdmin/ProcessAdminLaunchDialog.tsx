@@ -22,10 +22,16 @@ import { Header3 } from '@op/sense/Header';
 import { NumberField } from '@op/sense/NumberField';
 import { Separator } from '@op/sense/Separator';
 import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
-import { cn } from '@op/sense/lib/utils';
 import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { usePostHog } from 'posthog-js/react';
-import { useEffect, useId, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
@@ -50,8 +56,8 @@ interface ProcessAdminLaunchDialogProps {
   onOpenChange: (isOpen: boolean) => void;
 }
 
-const FORM_OUT_MS = 180;
-const DIALOG_OUT_MS = 160;
+const COMMIT_HOLD_MS = 700;
+const PAGE_FLIP_DELAY_MS = 240;
 
 export function ProcessAdminLaunchDialog({
   slug,
@@ -73,14 +79,14 @@ export function ProcessAdminLaunchDialog({
     expectedParticipants: number | null;
     expectedProposals: number | null;
   } | null>(null);
-  const [isFormLeaving, setIsFormLeaving] = useState(false);
-  // Set once and never cleared: the dialog stays locked until the live page replaces this one.
-  const [isLeaving, setIsLeaving] = useState(false);
-  const formOutTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The launching state holds for a moment even when the save is quick, so the change reads.
+  const [isHoldOver, setIsHoldOver] = useState(false);
+  const [hasLeft, setHasLeft] = useState(false);
+  const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(
     () => () => {
-      clearTimeout(formOutTimer.current);
+      clearTimeout(holdTimer.current);
       clearTimeout(leaveTimer.current);
     },
     [],
@@ -101,80 +107,112 @@ export function ProcessAdminLaunchDialog({
         expectedParticipants: config?.expectedParticipants ?? null,
         expectedProposals: config?.expectedProposals ?? null,
       });
-      setIsFormLeaving(true);
-      formOutTimer.current = setTimeout(
-        () => setIsFormLeaving(false),
-        prefersReducedMotion() ? 0 : FORM_OUT_MS,
-      );
       void utils.decision.listDecisionProfiles.invalidate();
-      // The whole page, not only its loading skeleton, so Go swaps straight to the live page.
+      // The whole page, not only its loading skeleton, so the live page swaps in without one.
       router.prefetch(`/decisions/${saved.slug}`, { kind: PrefetchKind.FULL });
     },
   });
+  const isLive = live !== null && isHoldOver;
+  const isCommitting = saveInstance.isPending || (live !== null && !isHoldOver);
+
+  const launch = (choices: LaunchChoices) => {
+    setIsHoldOver(false);
+    clearTimeout(holdTimer.current);
+    holdTimer.current = setTimeout(
+      () => setIsHoldOver(true),
+      prefersReducedMotion() ? 0 : COMMIT_HOLD_MS,
+    );
+    saveInstance.mutate({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+      config: choices,
+    });
+  };
 
   const goLive = (target: string) => {
-    setIsLeaving(true);
+    setHasLeft(true);
     leaveTimer.current = setTimeout(
       () => router.replace(`/decisions/${target}`),
-      prefersReducedMotion() ? 0 : DIALOG_OUT_MS,
+      PAGE_FLIP_DELAY_MS,
     );
   };
 
   return (
     <Dialog
-      open={isOpen || live !== null}
+      open={(isOpen || live !== null) && !hasLeft}
       onOpenChange={(open) => {
-        if (saveInstance.isPending || isFormLeaving || isLeaving) {
+        if (open || isCommitting) {
           return;
         }
         if (live !== null) {
           goLive(live.slug);
           return;
         }
-        onOpenChange(open);
+        onOpenChange(false);
       }}
     >
       <DialogContent
-        showCloseButton={!saveInstance.isPending && live === null}
-        className={cn('sm:max-w-136', isLeaving && 'launch-dialog-out')}
+        showCloseButton={!isCommitting && !isLive}
+        className="sm:max-w-136"
       >
-        {live === null || isFormLeaving ? (
-          <div
-            className={cn(
-              'flex min-h-0 flex-1 flex-col',
-              isFormLeaving && 'launch-form-out',
-            )}
-          >
-            <LaunchForm
-              initialChoices={{
-                isPrivate,
-                expectedParticipants,
-                expectedProposals,
-              }}
-              isPending={saveInstance.isPending || isFormLeaving}
-              onLaunch={(choices) =>
-                saveInstance.mutate({
-                  instanceId,
-                  status: ProcessStatus.PUBLISHED,
-                  config: choices,
-                })
-              }
-              onCancel={() => onOpenChange(false)}
+        <HeightMorph>
+          {live !== null && isLive ? (
+            <ProcessAdminLaunchSuccess
+              slug={live.slug}
+              isPrivate={live.isPrivate}
+              expectedParticipants={live.expectedParticipants}
+              expectedProposals={live.expectedProposals}
+              noun={noun}
+              onGoLive={() => goLive(live.slug)}
             />
-          </div>
-        ) : (
-          <ProcessAdminLaunchSuccess
-            slug={live.slug}
-            isPrivate={live.isPrivate}
-            expectedParticipants={live.expectedParticipants}
-            expectedProposals={live.expectedProposals}
-            noun={noun}
-            isLeaving={isLeaving}
-            onGoLive={() => goLive(live.slug)}
-          />
-        )}
+          ) : (
+            <div
+              data-committing={isCommitting || undefined}
+              className="launch-form flex min-h-0 flex-1 flex-col"
+            >
+              <LaunchForm
+                initialChoices={{
+                  isPrivate,
+                  expectedParticipants,
+                  expectedProposals,
+                }}
+                isPending={isCommitting}
+                onLaunch={launch}
+                onCancel={() => onOpenChange(false)}
+              />
+            </div>
+          )}
+        </HeightMorph>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Eases the dialog between the heights of its steps. */
+function HeightMorph({ children }: { children: ReactNode }) {
+  const outerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner) {
+      return;
+    }
+    const measure = () =>
+      outer.style.setProperty('--launch-height', `${inner.offsetHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={outerRef} className="flex launch-morph min-h-0 flex-1 flex-col">
+      <div ref={innerRef} className="flex min-h-0 flex-1 flex-col sm:flex-none">
+        {children}
+      </div>
+    </div>
   );
 }
 

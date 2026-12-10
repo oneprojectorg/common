@@ -531,8 +531,12 @@ const launchSave = async ({
     },
     didPublish: true,
   });
-  // The launch form fades out before the success step takes its place.
-  await screen.findByRole('dialog', { name: 'Your process is live' });
+  // The launching form holds for a moment before the success step takes its place.
+  await screen.findByRole(
+    'dialog',
+    { name: 'Your process is live' },
+    { timeout: 2000 },
+  );
 };
 
 const phase = {
@@ -1476,7 +1480,7 @@ describe('ProcessAdminOverview', () => {
     expect(screen.queryByText(/Baseline saved/)).toBeNull();
   });
 
-  it('fades the launch form out, locked, before showing the process is live', async () => {
+  it('holds the launching form, faded and locked, for a moment before showing the process is live', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
@@ -1490,6 +1494,7 @@ describe('ProcessAdminOverview', () => {
     });
 
     const leaving = screen.getByRole('dialog', { name: 'Launch process' });
+    expect(leaving.querySelector('[data-committing]')).toBeTruthy();
     expect(
       within(leaving)
         .getByRole('button', { name: 'Cancel' })
@@ -1498,7 +1503,11 @@ describe('ProcessAdminOverview', () => {
     await user.keyboard('{Escape}');
     expect(replace).not.toHaveBeenCalled();
     expect(
-      await screen.findByRole('dialog', { name: 'Your process is live' }),
+      await screen.findByRole(
+        'dialog',
+        { name: 'Your process is live' },
+        { timeout: 2000 },
+      ),
     ).toBeTruthy();
   });
 
@@ -1525,7 +1534,7 @@ describe('ProcessAdminOverview', () => {
     unmount();
   });
 
-  it('goes to the live process at its new address, and stays locked on the way', async () => {
+  it('closes the dialog and goes to the live process at its new address', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
@@ -1538,9 +1547,11 @@ describe('ProcessAdminOverview', () => {
     });
     await user.click(goLive);
 
-    expect(
-      document.querySelector('[data-slot="dialog-content"]')?.className,
-    ).toContain('launch-dialog-out');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Your process is live' }),
+      ).toBeNull(),
+    );
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
     expect(replace.mock.calls[0]?.[0]).toBe(
       '/en/decisions/decision-community-fund',
@@ -1550,10 +1561,7 @@ describe('ProcessAdminOverview', () => {
       expect.objectContaining({ kind: 'full' }),
     );
     await user.keyboard('{Escape}');
-    await user.click(goLive);
-    expect(
-      screen.getByRole('dialog', { name: 'Your process is live' }),
-    ).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 300));
     expect(replace).toHaveBeenCalledTimes(1);
   });
 
@@ -1569,7 +1577,7 @@ describe('ProcessAdminOverview', () => {
       screen.getByRole('button', { name: 'Go to your live process' }),
     );
     unmount();
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(replace).not.toHaveBeenCalled();
   });

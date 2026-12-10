@@ -23,7 +23,6 @@ interface ProcessAdminLaunchSuccessProps {
   expectedParticipants: number | null;
   expectedProposals: number | null;
   noun: ProcessNoun;
-  isLeaving: boolean;
   onGoLive: () => void;
 }
 
@@ -36,7 +35,6 @@ export function ProcessAdminLaunchSuccess({
   expectedParticipants,
   expectedProposals,
   noun,
-  isLeaving,
   onGoLive,
 }: ProcessAdminLaunchSuccessProps) {
   const t = useTranslations('decisions.processAdmin');
@@ -138,7 +136,6 @@ export function ProcessAdminLaunchSuccess({
       <Button
         data-step="5"
         className="w-full launch-rise-in"
-        loading={isLeaving}
         onClick={onGoLive}
       >
         {t('launchSuccessGoAction')}

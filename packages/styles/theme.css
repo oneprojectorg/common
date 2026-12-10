@@ -315,39 +315,21 @@
   }
 }
 
+@keyframes launch-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
 @keyframes launch-pop-in {
   from {
     opacity: 0;
-    transform: scale(0.8);
+    transform: scale(0.7);
   }
   70% {
     opacity: 1;
     transform: scale(1.08);
-  }
-}
-
-@keyframes launch-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes launch-fade-out {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes launch-drift-up {
-  to {
-    transform: translateY(-6px);
-  }
-}
-
-@keyframes launch-dialog-out {
-  to {
-    opacity: 0;
-    transform: scale(0.96);
   }
 }
 
@@ -987,42 +969,45 @@
 @utility launch-glow {
   background: var(--accent);
   mask-image: radial-gradient(75% 100% at 50% 0%, black, transparent 72%);
-  animation: launch-fade-in 400ms ease-out both;
+}
+
+/* The form fades and drifts up while the launch commits, and comes back if it fails. */
+@utility launch-form {
+  transition:
+    opacity 260ms var(--default-transition-timing-function),
+    transform 320ms var(--default-transition-timing-function);
+  &[data-committing] {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-0.625rem);
+  }
   @media (prefers-reduced-motion: reduce) {
-    animation: none;
+    transition: none;
   }
 }
 
-@utility launch-form-out {
-  animation:
-    launch-fade-out 160ms ease-out forwards,
-    launch-drift-up 180ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
-  @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
-/* Outranks the popup's own open animation; the backdrop stays to cover the page swap. */
-@utility launch-dialog-out {
-  &[data-open][data-slot] {
-    animation: launch-dialog-out 160ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+/* Eases between the steps' heights, measured into `--launch-height`; full-screen below sm. */
+@utility launch-morph {
+  @variant sm {
+    flex: none;
+    height: var(--launch-height, auto);
+    overflow: hidden;
+    transition: height 420ms cubic-bezier(0.22, 0.9, 0.3, 1);
   }
   @media (prefers-reduced-motion: reduce) {
-    &[data-open][data-slot] {
-      animation: none;
-    }
+    transition: none;
   }
 }
 
 @utility launch-pop-in {
-  animation: launch-pop-in 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: launch-pop-in 420ms ease-out 180ms backwards;
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
 }
 
 @utility launch-ring {
-  animation: launch-ring 900ms ease-out 200ms both;
+  animation: launch-ring 900ms ease-out 420ms backwards;
   @media (prefers-reduced-motion: reduce) {
     display: none;
   }
@@ -1030,21 +1015,21 @@
 
 /* Staggered by `data-step`; a control reached by keyboard mid-stagger shows at once. */
 @utility launch-rise-in {
-  animation: rise-in 320ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation: launch-rise-in 320ms ease-out backwards;
   &[data-step='1'] {
-    animation-delay: 120ms;
+    animation-delay: 320ms;
   }
   &[data-step='2'] {
-    animation-delay: 170ms;
+    animation-delay: 400ms;
   }
   &[data-step='3'] {
-    animation-delay: 215ms;
+    animation-delay: 470ms;
   }
   &[data-step='4'] {
-    animation-delay: 255ms;
+    animation-delay: 540ms;
   }
   &[data-step='5'] {
-    animation-delay: 290ms;
+    animation-delay: 620ms;
   }
   &:focus-visible,
   &:focus-within {
