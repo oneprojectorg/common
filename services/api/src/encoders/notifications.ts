@@ -2,9 +2,11 @@ import {
   COMMENT_POSTED,
   PROPOSAL_COMMENT_POSTED,
   REACTION_ADDED,
+  REVISION_REQUESTED,
   postCommentSnapshotSchema,
   postReactionSnapshotSchema,
   proposalCommentSnapshotSchema,
+  revisionRequestSnapshotSchema,
 } from '@op/common/client';
 import { notificationCategories } from '@op/db/schema';
 import { z } from 'zod';
@@ -45,6 +47,11 @@ export const notificationEncoder = z.discriminatedUnion('verb', [
     ...notificationBase,
     verb: z.literal(REACTION_ADDED),
     snapshot: postReactionSnapshotSchema,
+  }),
+  z.object({
+    ...notificationBase,
+    verb: z.literal(REVISION_REQUESTED),
+    snapshot: revisionRequestSnapshotSchema,
   }),
 ]);
 
