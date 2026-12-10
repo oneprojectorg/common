@@ -12,7 +12,7 @@ import { NumberField } from '@op/sense/NumberField';
 import { OptionBox } from '@op/sense/OptionBox';
 import { RadioGroup, RadioGroupItem } from '@op/sense/RadioGroup';
 import { Skeleton } from '@op/sense/Skeleton';
-import { Suspense, useId } from 'react';
+import { Suspense, useId, useState } from 'react';
 
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
@@ -66,9 +66,18 @@ export function PhaseVotingSetup({
   const id = useId();
   const method = getVotingMethod(rules);
   const errors = getVotingSetupErrors(rules);
+  // Like a field added after a save attempt, a method picked after one stays quiet until the next.
+  const [seenSaveAttempt, setSeenSaveAttempt] = useState(0);
+  const [checkedMethod, setCheckedMethod] = useState<VotingMethod | null>(null);
+  if (seenSaveAttempt !== saveAttempt) {
+    setSeenSaveAttempt(saveAttempt);
+    setCheckedMethod(method);
+  } else if (checkedMethod !== null && checkedMethod !== method) {
+    setCheckedMethod(null);
+  }
   const reveal = (key: keyof typeof errors): TranslationKey[] | undefined => {
     const error = errors[key];
-    if (saveAttempt === 0) {
+    if (saveAttempt === 0 || method !== checkedMethod) {
       return undefined;
     }
     return error ? [`decisions.processAdmin.${error}`] : [];

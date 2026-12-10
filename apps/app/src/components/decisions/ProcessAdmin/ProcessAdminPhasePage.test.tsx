@@ -1153,6 +1153,30 @@ describe('ProcessAdminPhasePage', () => {
       expect(screen.queryByRole('alert')).toBeNull();
     });
 
+    it('keeps the budget quiet when knapsack is picked after a blocked save, until the next save', async () => {
+      query.phaseForm = pricedForm;
+      query.phases = [collect, vote];
+      renderPage('e5f6a7b8');
+
+      fireEvent.change(votesField(), { target: { value: '2.5' } });
+      fireEvent.click(saveButton());
+      expect(votesField().getAttribute('aria-invalid')).toBe('true');
+
+      fireEvent.click(votingOption(/^Knapsack/));
+      const budget = await budgetField();
+
+      expect(budget.getAttribute('aria-invalid')).toBeNull();
+      expect(screen.queryByText('Enter a budget greater than 0.')).toBeNull();
+
+      fireEvent.click(saveButton());
+
+      expect(query.saves).toEqual([]);
+      expect((await budgetField()).getAttribute('aria-invalid')).toBe('true');
+      expect(describedText(await budgetField())).toContain(
+        'Enter a budget greater than 0.',
+      );
+    });
+
     it('saves knapsack with its budget and drops the votes per person', async () => {
       query.phaseForm = pricedForm;
       query.phases = [
