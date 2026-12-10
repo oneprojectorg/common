@@ -76,7 +76,7 @@ export function useAdvancePhase({
           from_phase_id: currentPhaseId,
           to_phase_id: nextPhaseId,
           before_end_date: currentPhaseEndDate
-            ? isBeforeEndOfDayLocal(new Date(), currentPhaseEndDate)
+            ? isBeforeEndDate(new Date(), currentPhaseEndDate)
             : null,
         },
       }),
@@ -115,23 +115,7 @@ export function useAdvancePhase({
   return { requestAdvance, advanceConfirm };
 }
 
-// Phase end dates are persisted as ISO datetimes representing local midnight on
-// the deadline day (see PhaseDetailPage formatDateValue). The deadline conceptually
-// covers the entire day, so "before end date" must compare against the end of the
-// stored day in local time, not its midnight start.
-function isBeforeEndOfDayLocal(now: Date, endDate: string): boolean {
-  const parsed = new Date(endDate);
-  if (Number.isNaN(parsed.getTime())) {
-    return false;
-  }
-  const endOfDayLocal = new Date(
-    parsed.getFullYear(),
-    parsed.getMonth(),
-    parsed.getDate() + 1,
-    0,
-    0,
-    0,
-    0,
-  );
-  return now < endOfDayLocal;
+function isBeforeEndDate(now: Date, endDate: string): boolean {
+  const end = new Date(endDate);
+  return !Number.isNaN(end.getTime()) && now <= end;
 }
