@@ -20,6 +20,7 @@ const CARDS: Array<[string, Partial<PhaseCardProps>]> = [
   ['an upcoming card', { state: 'upcoming' }],
   ['an advanceable card', { isAdvanceable: true, onAdvance: () => {} }],
   ['an editing card', { editLink: <a href="/" /> }],
+  ['a setup card', { editLink: <a href="/" />, needsSetup: true }],
 ];
 
 let container: HTMLDivElement;
@@ -61,5 +62,26 @@ describe('PhaseCard given a time zone', () => {
     );
 
     expect(container.textContent).toContain('Dec 9 - Dec 21');
+  });
+});
+
+describe('PhaseCard with no dates', () => {
+  it.each([
+    ['an editing card', { editLink: <a href="/" /> }],
+    ['a setup card', { editLink: <a href="/" />, needsSetup: true }],
+  ])('says so on %s', (_, props) => {
+    act(() =>
+      root.render(
+        <PhaseCard
+          {...PHASE}
+          {...props}
+          startDate={undefined}
+          endDate={undefined}
+          noDatesLabel="No dates yet"
+        />,
+      ),
+    );
+
+    expect(container.textContent).toContain('No dates yet');
   });
 });
