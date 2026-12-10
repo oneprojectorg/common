@@ -41,7 +41,11 @@ const VIEWPORT_WIDTH = 1280;
 // Room left under the form; one new, open field card is far taller.
 const SLACK_PX = 40;
 
-test.use({ viewport: { width: VIEWPORT_WIDTH, height: 900 } });
+test.use({
+  viewport: { width: VIEWPORT_WIDTH, height: 900 },
+  // Playwright starts headless Chromium with scrollbars hidden, which would hide the shift.
+  launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] },
+});
 
 test.describe('Process admin add field', () => {
   test('adding a field that makes the phase page scroll does not move the page sideways', async ({
