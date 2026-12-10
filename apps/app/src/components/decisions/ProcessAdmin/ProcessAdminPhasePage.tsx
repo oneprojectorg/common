@@ -269,6 +269,15 @@ function PhaseEditor({
     hasFieldErrors(draft.values.form);
   const isVotingIncomplete =
     kind === 'Vote' && hasVotingSetupErrors(draft.values.rules);
+  // Blocks saving a window that has no end day.
+  const isWindowIncomplete =
+    draft.dirtyFields.includes('window') &&
+    Boolean(draft.values.window.startDate) &&
+    !draft.values.window.endDate;
+  const [isEndDateRequested, setIsEndDateRequested] = useState(false);
+  if (isEndDateRequested && !isWindowIncomplete) {
+    setIsEndDateRequested(false);
+  }
   const budgetVotingPhaseName =
     budgetVotingPhase &&
     (budgetVotingPhase.name ||
@@ -299,7 +308,7 @@ function PhaseEditor({
     };
   }, []);
   const save = () => {
-    if (isBudgetFieldMissing) {
+    if (isBudgetFieldMissing || isWindowIncomplete) {
       return;
     }
     const openReviews = hasOpenReviews({ rules: draft.values.rules });
@@ -358,7 +367,9 @@ function PhaseEditor({
     setIsConfirmingForm(false);
   }
   const requestSave = () => {
-    if (needsFormConfirm) {
+    if (isWindowIncomplete) {
+      setIsEndDateRequested(true);
+    } else if (needsFormConfirm) {
       setIsConfirmingForm(true);
     } else {
       save();
@@ -527,6 +538,7 @@ function PhaseEditor({
               saved={{ startDate: phase.startDate, endDate: phase.endDate }}
               earlierPhases={earlierPhases}
               disabled={!canEdit}
+              isEndDateMissing={isEndDateRequested}
               onChange={draft.setWindow}
             />
             {kind === 'Review' ? (
@@ -718,7 +730,7 @@ function PhaseColumns({ children }: { children: ReactNode }) {
 
 function PhaseSettingsColumn({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-4 md:w-73 md:shrink-0">
+    <div className="flex min-w-0 flex-col gap-4 md:w-80 md:shrink-0">
       {children}
     </div>
   );

@@ -239,6 +239,9 @@ published source lags its declared dependency versions. Reapply if you re-run
   prop, or it throws in development.
 - `calendar.tsx` — the month dropdown falls back to `en-US`, not the browser
   language, when no locale is set, so it matches the English grid.
+- `calendar.tsx` — the day button focuses with `preventScroll`. It focuses
+  before the popover is positioned, when the popup still sits at the top of
+  the page, so a plain `focus()` scrolled the page to the top on open.
 - `dialog.tsx`, `alert-dialog.tsx` — the backdrop is rendered with `forceRender`.
   Base UI skips the backdrop of a nested dialog by default, which left the
   parent dialog undimmed behind the child.

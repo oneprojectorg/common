@@ -895,8 +895,10 @@ describe('ProcessAdminPhasePage', () => {
       'Review',
     );
     expect(screen.getByText('Review phase')).toBeTruthy();
-    expect(screen.getByText('Review period')).toBeTruthy();
-    expect(screen.getByText(/^Mar \d+\s–\s\d+, 2026$/)).toBeTruthy();
+    expect(screen.getByText('Start and end dates')).toBeTruthy();
+    expect(dateButton('Start and end dates').textContent).toMatch(
+      /^Mar \d+ – \d+, 2026$/,
+    );
     expect(
       screen.getByText(
         (_, element) =>
@@ -913,8 +915,11 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Review',
     );
-    expect(screen.getByText('No dates yet')).toBeTruthy();
+    expect(screen.getByText('Pick a start and end date')).toBeTruthy();
     expect(screen.queryByText(/Mar/)).toBeNull();
+
+    fireEvent.click(dateButton('Start and end dates'));
+    expect(screen.getByText('Pick a start date')).toBeTruthy();
   });
 
   it('gives a results phase its own labels, its window and how the two days are used', () => {
@@ -932,10 +937,12 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('f0e1d2c3');
 
     expect(screen.getByText('Results phase')).toBeTruthy();
-    expect(screen.getByText('Results and close')).toBeTruthy();
-    expect(screen.getByText(/^Apr \d+, 2026 –$/)).toBeTruthy();
+    expect(screen.getByText('When results are shared')).toBeTruthy();
+    expect(dateButton('When results are shared').textContent).toMatch(
+      /^Apr \d+, 2026 – pick an end date$/,
+    );
     expect(
-      dateButton('Results and close').getAttribute('aria-describedby'),
+      dateButton('When results are shared').getAttribute('aria-describedby'),
     ).toBe(
       screen.getByText(
         'Results are shared on the first day. The process closes at the end of the last day.',
@@ -1377,7 +1384,7 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [review, vote];
     renderPage('a1b2c3d4');
 
-    expect(screen.getByText('Review period')).toBeTruthy();
+    expect(screen.getByText('Start and end dates')).toBeTruthy();
     expect(screen.queryByText(/^End of/)).toBeNull();
   });
 
@@ -1921,7 +1928,7 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [review];
       renderPage('a1b2c3d4');
 
-      fireEvent.click(dateButton('Review period'));
+      fireEvent.click(dateButton('Start and end dates'));
       fireEvent.click(day('2026-03-04'));
       fireEvent.click(day('2026-03-12'));
       fireEvent.click(saveButton());
@@ -1952,7 +1959,7 @@ describe('ProcessAdminPhasePage', () => {
       ];
       renderPage('e5f6a7b8');
 
-      fireEvent.click(dateButton('Voting window'));
+      fireEvent.click(dateButton('Start and end dates'));
 
       expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
       expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
@@ -1963,22 +1970,105 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(dateButton('Start and end dates'));
 
-    expect(screen.getByRole('dialog', { name: 'Review period' })).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Start and end dates' }),
+    ).toBeTruthy();
   });
 
   it('takes the window in either click order', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(dateButton('Start and end dates'));
     fireEvent.click(day('2026-03-12'));
     fireEvent.click(day('2026-03-04'));
 
-    expect(dateButton('Review period').textContent).toMatch(
-      /^Mar 4\s–\s12, 2026$/,
+    expect(dateButton('Start and end dates').textContent).toBe(
+      'Mar 4 – 12, 2026',
     );
+  });
+
+  it('keeps a start picked without an end and asks for the end', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Start and end dates'));
+    fireEvent.click(day('2026-03-04'));
+    expect(dateButton('Start and end dates').textContent).toBe(
+      'Mar 4, 2026 – pick an end date',
+    );
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(dateButton('Start and end dates').textContent).toBe(
+      'Mar 4, 2026 – pick an end date',
+    );
+
+    fireEvent.click(dateButton('Start and end dates'));
+    fireEvent.click(day('2026-03-12'));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          startDate: '2026-03-04T00:00:00.000Z',
+          endDate: '2026-03-12T23:59:59.999Z',
+        },
+      },
+    ]);
+  });
+
+  it('makes the kept start the end when the next pick is earlier', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Start and end dates'));
+    fireEvent.click(day('2026-03-12'));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    fireEvent.click(dateButton('Start and end dates'));
+    fireEvent.click(day('2026-03-04'));
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      {
+        phaseId: 'row-review',
+        data: {
+          startDate: '2026-03-04T00:00:00.000Z',
+          endDate: '2026-03-12T23:59:59.999Z',
+        },
+      },
+    ]);
+  });
+
+  it('asks for an end date instead of saving a window without one', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Start and end dates'));
+    fireEvent.click(day('2026-03-04'));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByText('Add an end date')).toBeNull();
+    fireEvent.click(saveButton());
+
+    expect(query.saves).toEqual([]);
+    const error = screen.getByText('Add an end date');
+    expect(error.getAttribute('role')).toBe('alert');
+    expect(
+      dateButton('Start and end dates')
+        .getAttribute('aria-describedby')
+        ?.split(' '),
+    ).toContain(error.id);
+    expect(dateButton('Start and end dates').getAttribute('aria-invalid')).toBe(
+      'true',
+    );
+
+    fireEvent.click(dateButton('Start and end dates'));
+    fireEvent.click(day('2026-03-12'));
+
+    expect(screen.queryByText('Add an end date')).toBeNull();
   });
 
   it('keeps earlier windows out of reach and opens on the day after them', () => {
@@ -1992,7 +2082,7 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('e5f6a7b8');
 
-    fireEvent.click(dateButton('Voting window'));
+    fireEvent.click(dateButton('Start and end dates'));
 
     expect(day('2026-04-10').hasAttribute('disabled')).toBe(true);
     expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
@@ -2012,7 +2102,7 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('e5f6a7b8');
 
-    fireEvent.click(dateButton('Voting window'));
+    fireEvent.click(dateButton('Start and end dates'));
 
     expect(day('2026-04-05').hasAttribute('disabled')).toBe(true);
     expect(day('2026-04-15').hasAttribute('disabled')).toBe(true);
@@ -2039,7 +2129,7 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('e5f6a7b8');
 
-    fireEvent.click(dateButton('Voting window'));
+    fireEvent.click(dateButton('Start and end dates'));
 
     expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
     expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
@@ -2052,7 +2142,7 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('e5f6a7b8');
 
-    fireEvent.click(dateButton('Voting window'));
+    fireEvent.click(dateButton('Start and end dates'));
 
     expect(day('2026-04-12').hasAttribute('disabled')).toBe(true);
     expect(day('2026-04-13').hasAttribute('disabled')).toBe(false);
@@ -2078,7 +2168,7 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('f0e1d2c3');
 
-    fireEvent.click(dateButton('Results and close'));
+    fireEvent.click(dateButton('When results are shared'));
     expect(day('2026-04-20').hasAttribute('disabled')).toBe(true);
     expect(day('2026-04-21').hasAttribute('disabled')).toBe(false);
 
@@ -2092,7 +2182,7 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(dateButton('Start and end dates'));
 
     expect(day('2026-03-01').hasAttribute('disabled')).toBe(false);
   });
@@ -2101,7 +2191,7 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(dateButton('Start and end dates'));
     fireEvent.click(day('2026-03-01'));
     fireEvent.click(day('2026-03-25'));
     fireEvent.click(saveButton());
@@ -2126,7 +2216,7 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [review];
       renderPage('a1b2c3d4');
 
-      fireEvent.click(dateButton('Review period'));
+      fireEvent.click(dateButton('Start and end dates'));
       fireEvent.click(day(first));
       fireEvent.click(day(second));
 
@@ -2138,12 +2228,12 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [review];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(dateButton('Start and end dates'));
     fireEvent.click(day('2026-03-01'));
     fireEvent.click(day('2026-03-12'));
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
 
-    fireEvent.click(dateButton('Review period'));
+    fireEvent.click(dateButton('Start and end dates'));
     fireEvent.click(day('2026-03-01'));
     fireEvent.click(day('2026-03-20'));
 
@@ -2165,11 +2255,10 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('f0e1d2c3');
 
-    fireEvent.click(dateButton('Results and close'));
+    fireEvent.click(dateButton('When results are shared'));
     expect(day('2026-04-02').closest('td')?.getAttribute('aria-selected')).toBe(
       'true',
     );
-    fireEvent.click(day('2026-04-02'));
     fireEvent.click(day('2026-04-30'));
     fireEvent.click(saveButton());
 
@@ -2198,7 +2287,9 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [results];
     renderPage('f0e1d2c3');
 
-    fireEvent.click(dateButton('Results and close'));
+    fireEvent.click(dateButton('When results are shared'));
+    fireEvent.click(day('2026-04-09'));
+    fireEvent.click(dateButton('When results are shared'));
     fireEvent.click(day('2026-04-09'));
     fireEvent.click(day('2026-05-08'));
     fireEvent.click(saveButton());
@@ -2220,7 +2311,9 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [review, vote];
     renderPage('a1b2c3d4');
 
-    expect(dateButton('Review period').hasAttribute('disabled')).toBe(true);
+    expect(dateButton('Start and end dates').hasAttribute('disabled')).toBe(
+      true,
+    );
   });
 
   it('offers a collecting phase its options and saves only the one switched on', () => {
