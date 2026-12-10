@@ -1,0 +1,136 @@
+import type { DecisionSchemaDefinition } from '@op/common';
+import {
+  createDecisionInstance,
+  getSeededTemplate,
+} from '@op/common/testing/data';
+import { ProcessStatus } from '@op/db/schema';
+import type { Page } from '@playwright/test';
+
+import { expect, test } from '../fixtures/index.js';
+
+const schema = {
+  id: 'add-field-shift-e2e',
+  version: '1.0.0',
+  name: 'Add Field Shift E2E',
+  description: 'One phase that collects proposals, then results.',
+  phases: [
+    {
+      id: 'collect',
+      name: 'Collect',
+      description: 'Members submit proposals.',
+      rules: {
+        proposals: { submit: true },
+        voting: { submit: false },
+        advancement: { method: 'manual' as const },
+      },
+    },
+    {
+      id: 'results',
+      name: 'Results',
+      description: 'The winning proposals.',
+      rules: {
+        proposals: { submit: false },
+        voting: { submit: false },
+        advancement: { method: 'manual' as const },
+      },
+    },
+  ],
+} satisfies DecisionSchemaDefinition;
+
+const VIEWPORT_WIDTH = 1280;
+// Room left under the form; one new, open field card is far taller.
+const SLACK_PX = 40;
+
+test.use({ viewport: { width: VIEWPORT_WIDTH, height: 900 } });
+
+test.describe('Process admin add field', () => {
+  test('adding a field that makes the phase page scroll does not move the page sideways', async ({
+    authenticatedPage: page,
+    org,
+  }) => {
+    const template = await getSeededTemplate();
+    const instance = await createDecisionInstance({
+      processId: template.id,
+      ownerProfileId: org.organizationProfile.id,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      schema,
+      status: ProcessStatus.DRAFT,
+      storePhaseRows: true,
+    });
+    const phaseSlug = instance.phaseSlugs.collect;
+    if (!phaseSlug) {
+      throw new Error('No stored phase collect');
+    }
+
+    await page.goto(`/en/decisions/${instance.slug}/phase/${phaseSlug}`, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    const addField = page.getByRole('button', { name: 'Add field' });
+    await expect(addField).toBeEnabled({ timeout: 15_000 });
+
+    const scrollbarWidth = await getClassicScrollbarWidth(page);
+    test.skip(
+      scrollbarWidth === 0,
+      'NOT APPLICABLE: this browser draws overlay scrollbars, which take no layout space, so the page cannot shift. This test proves nothing here.',
+    );
+
+    await page.evaluate(() => document.fonts.ready);
+    const formBottom = await page
+      .getByRole('main')
+      .evaluate((main) => Math.ceil(main.getBoundingClientRect().bottom));
+    await page.setViewportSize({
+      width: VIEWPORT_WIDTH,
+      height: formBottom + SLACK_PX,
+    });
+    expect(await isPageScrollable(page)).toBe(false);
+
+    const before = await measure(page);
+
+    await addField.click();
+    const menu = page.getByRole('menu');
+    await menu.getByRole('menuitem', { name: 'Short text' }).click();
+    await expect(menu).toBeHidden();
+    await expect.poll(() => isPageScrollable(page)).toBe(true);
+    await expect.poll(() => isScrollLocked(page)).toBe(false);
+
+    expect(await measure(page)).toEqual(before);
+  });
+});
+
+async function getClassicScrollbarWidth(page: Page) {
+  return page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText =
+      'position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll';
+    document.body.append(probe);
+    const width = probe.offsetWidth - probe.clientWidth;
+    probe.remove();
+    return width;
+  });
+}
+
+async function isPageScrollable(page: Page) {
+  return page.evaluate(() =>
+    [document.documentElement, document.body].some(
+      (element) => element.scrollHeight > element.clientHeight,
+    ),
+  );
+}
+
+async function isScrollLocked(page: Page) {
+  return page.evaluate(() =>
+    [document.documentElement, document.body].some(
+      (element) => getComputedStyle(element).overflowY === 'hidden',
+    ),
+  );
+}
+
+async function measure(page: Page) {
+  const addFieldBox = await page
+    .getByRole('button', { name: 'Add field' })
+    .boundingBox();
+  const bannerBox = await page.getByRole('banner').boundingBox();
+  return { addFieldX: addFieldBox?.x, bannerWidth: bannerBox?.width };
+}
