@@ -430,11 +430,6 @@ export function getDuplicateNames(values: string[]): ReadonlySet<string> {
   return duplicates;
 }
 
-/** True when a phase form field lacks a name or usable choices. */
-export function hasFieldErrors(template: ProposalTemplateSchema): boolean {
-  return countFieldsWithErrors(template) > 0;
-}
-
 /** `getFieldErrors` plus the setting checks of the phase admin, which the old builder does not make. */
 export function getPhaseFieldErrors(field: FormFieldView): TranslationKey[] {
   const errors = getFieldErrors(field);

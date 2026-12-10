@@ -36,7 +36,6 @@ export interface VoterBudgetSource {
 type VoterBudgetFieldProps = {
   id: string;
   rules: PhaseRules;
-  /** The budget's errors once a save attempt revealed them. */
   errors: TranslationKey[] | undefined;
   disabled: boolean;
   readOnly: boolean;

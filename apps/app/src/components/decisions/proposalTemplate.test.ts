@@ -15,7 +15,6 @@ import {
   getFormFields,
   countFieldsWithErrors,
   getFieldErrors,
-  hasFieldErrors,
   setBudgetCurrency,
   setBudgetMaximum,
 } from './proposalTemplate';
@@ -96,26 +95,28 @@ describe('the budget maximum', () => {
   });
 });
 
-describe('hasFieldErrors', () => {
+describe('countFieldsWithErrors', () => {
   it('passes a form whose fields are named and whose choice lists are filled', () => {
     expect(
-      hasFieldErrors(template({ title, goal, area: choice(['A', 'B']) })),
-    ).toBe(false);
+      countFieldsWithErrors(
+        template({ title, goal, area: choice(['A', 'B']) }),
+      ),
+    ).toBe(0);
   });
 
   it('fails a field with no name', () => {
     expect(
-      hasFieldErrors(template({ title, goal: { ...goal, title: ' ' } })),
-    ).toBe(true);
+      countFieldsWithErrors(template({ title, goal: { ...goal, title: ' ' } })),
+    ).toBe(1);
   });
 
   it.each([
     ['an empty choice', ['A', '']],
     ['a single choice', ['A']],
   ])('fails a choice list with %s', (_, options) => {
-    expect(hasFieldErrors(template({ title, area: choice(options) }))).toBe(
-      true,
-    );
+    expect(
+      countFieldsWithErrors(template({ title, area: choice(options) })),
+    ).toBe(1);
   });
 
   it('fails a category with no options, and passes one with a single option', () => {
@@ -124,40 +125,40 @@ describe('hasFieldErrors', () => {
       title: 'Category',
     });
 
-    expect(hasFieldErrors(template({ title, category: category([]) }))).toBe(
-      true,
-    );
     expect(
-      hasFieldErrors(template({ title, category: category(['Parks']) })),
-    ).toBe(false);
-    expect(hasFieldErrors(template({ title, area: choice(['Parks']) }))).toBe(
-      true,
-    );
+      countFieldsWithErrors(template({ title, category: category([]) })),
+    ).toBe(1);
+    expect(
+      countFieldsWithErrors(template({ title, category: category(['Parks']) })),
+    ).toBe(0);
+    expect(
+      countFieldsWithErrors(template({ title, area: choice(['Parks']) })),
+    ).toBe(1);
   });
 
   it.each([[''], ['  ']])(
     'fails a category with an empty option %j',
     (value) => {
       expect(
-        hasFieldErrors(
+        countFieldsWithErrors(
           template({
             title,
             category: { ...choice([value]), title: 'Category' },
           }),
         ),
-      ).toBe(true);
+      ).toBe(1);
     },
   );
 
   it('fails a category with two choices of the same name in any casing', () => {
     expect(
-      hasFieldErrors(
+      countFieldsWithErrors(
         template({
           title,
           category: { ...choice(['Parks', ' parks']), title: 'Category' },
         }),
       ),
-    ).toBe(true);
+    ).toBe(1);
   });
 
   it('reads the options of a category that takes several answers', () => {
@@ -168,13 +169,15 @@ describe('hasFieldErrors', () => {
       items: { type: 'string', oneOf: [] },
     };
 
-    expect(hasFieldErrors(template({ title, category: several }))).toBe(true);
+    expect(countFieldsWithErrors(template({ title, category: several }))).toBe(
+      1,
+    );
   });
 
   it('ignores the fixed fields', () => {
-    expect(hasFieldErrors(template({ title: { ...title, title: '' } }))).toBe(
-      false,
-    );
+    expect(
+      countFieldsWithErrors(template({ title: { ...title, title: '' } })),
+    ).toBe(0);
   });
 });
 
@@ -280,7 +283,7 @@ describe('the budget', () => {
   it('needs a name like any other field', () => {
     const form = addBudgetField(template({ title }), ' ');
 
-    expect(hasFieldErrors(form)).toBe(true);
+    expect(countFieldsWithErrors(form)).toBe(1);
   });
 });
 

@@ -274,15 +274,13 @@ export function PhaseRubricEditor({
   if (disabled) {
     return (
       <div className="flex flex-col gap-3">
-        {[...criteria, ...(recommendation ? [recommendation] : [])].map(
-          (criterion) => (
-            <AdminLockedField
-              key={criterion.id}
-              label={criterion.label || untitled}
-              isRequired={criterion.required}
-            />
-          ),
-        )}
+        {getAllCriteria(rubric).map((criterion) => (
+          <AdminLockedField
+            key={criterion.id}
+            label={criterion.label || untitled}
+            isRequired={criterion.required}
+          />
+        ))}
       </div>
     );
   }

@@ -25,7 +25,7 @@ const CLEARED_METHOD_RULES: MethodRules = {
   ranked: undefined,
 };
 
-export interface VotingSetupErrors {
+interface VotingSetupErrors {
   votesPerPerson?: 'votesPerPersonInvalid';
   voterBudget?: 'voterBudgetInvalid';
 }

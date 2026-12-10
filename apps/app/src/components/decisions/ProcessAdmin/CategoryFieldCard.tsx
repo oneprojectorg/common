@@ -18,7 +18,6 @@ export function CategoryFieldCard({
   onRemove,
 }: {
   field: FieldView;
-  /** The field's errors once a save attempt revealed them. */
   errors?: readonly TranslationKey[];
   controls: SortableItemControls;
   isNew: boolean;

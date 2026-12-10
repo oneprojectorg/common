@@ -31,7 +31,6 @@ export function BudgetFieldCard({
 }: {
   field: BudgetFieldView;
   deleteBlock?: FieldDeleteBlock;
-  /** The field's errors once a save attempt revealed them. */
   errors?: readonly TranslationKey[];
   controls: SortableItemControls;
   isNew: boolean;
