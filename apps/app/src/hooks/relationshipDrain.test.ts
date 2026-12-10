@@ -129,10 +129,11 @@ describe('requestRelationship', () => {
     expect(sends).toEqual([true]);
     expect(counts.reconcile).toBe(1);
 
-    void requestRelationship('mid:likes', false, io);
+    const late = requestRelationship('mid:likes', false, io);
 
     inFlight.resolve();
-    await drain;
+    await expect(drain).resolves.toBe('applied');
+    await expect(late).resolves.toBe('applied');
 
     expect(sends).toEqual([true, false]);
     expect(overlaps).toEqual([]);
@@ -179,10 +180,11 @@ describe('requestRelationship', () => {
 
     await flush();
 
-    void requestRelationship('failmid:likes', false, io);
+    const late = requestRelationship('failmid:likes', false, io);
 
     inFlight.resolve();
-    await drain;
+    await expect(drain).resolves.toBe('failed');
+    await expect(late).resolves.toBe('applied');
 
     // The press was made while the error's reconcile was in flight. Discarding
     // it leaves the cache flipped against the server for the next press to read.
@@ -205,6 +207,94 @@ describe('requestRelationship', () => {
     await likesDrain;
 
     expect(likes.sends).toEqual([true]);
+  });
+
+  it('resolves every press in a burst with the burst outcome', async () => {
+    const inFlight = deferred();
+    const { io } = createIo({ send: () => inFlight.promise });
+
+    const first = requestRelationship('outcome:likes', true, io);
+    const second = requestRelationship('outcome:likes', true, io);
+
+    inFlight.resolve();
+
+    await expect(first).resolves.toBe('applied');
+    await expect(second).resolves.toBe('applied');
+  });
+
+  it('reports failure to a press that joined a drain whose callbacks were replaced', async () => {
+    const boom = new Error('write failed');
+    const inFlight = deferred();
+    const gates = [inFlight.promise];
+    const replay = createIo({
+      send: () => gates.shift() ?? Promise.reject(boom),
+    });
+    const click = createIo({
+      send: () => Promise.reject(boom),
+    });
+
+    const replayOutcome = requestRelationship('race:likes', true, replay.io);
+
+    await flush();
+
+    const clickOutcome = requestRelationship('race:likes', false, click.io);
+
+    inFlight.resolve();
+
+    await expect(replayOutcome).resolves.toBe('applied');
+    await expect(clickOutcome).resolves.toBe('failed');
+    expect(click.errors).toEqual([boom]);
+  });
+
+  it('tells a replay its press was superseded when a toggle reverses the burst', async () => {
+    const inFlight = deferred();
+    const { io, sends } = createIo({ send: () => inFlight.promise });
+
+    const replay = requestRelationship('swap:likes', true, io);
+
+    await flush();
+
+    const toggle = requestRelationship('swap:likes', false, io);
+
+    inFlight.resolve();
+
+    await expect(replay).resolves.toBe('superseded');
+    await expect(toggle).resolves.toBe('applied');
+    expect(sends).toEqual([true, false]);
+  });
+
+  it('keeps a landed press applied when a later correction fails', async () => {
+    const boom = new Error('write failed');
+    const inFlight = deferred();
+    const gates = [inFlight.promise];
+    const { io, sends, errors } = createIo({
+      send: () => gates.shift() ?? Promise.reject(boom),
+    });
+
+    const replay = requestRelationship('landed:likes', true, io);
+
+    await flush();
+
+    const toggle = requestRelationship('landed:likes', false, io);
+
+    inFlight.resolve();
+
+    await expect(replay).resolves.toBe('applied');
+    await expect(toggle).resolves.toBe('failed');
+    expect(sends).toEqual([true, false]);
+    expect(errors).toEqual([boom]);
+  });
+
+  it('keeps a reconcile failure out of the outcome', async () => {
+    const boom = new Error('refetch failed');
+    const { io, errors } = createIo({
+      reconcile: () => Promise.reject(boom),
+    });
+
+    await expect(requestRelationship('refetch:likes', true, io)).resolves.toBe(
+      'applied',
+    );
+    expect(errors).toEqual([boom]);
   });
 
   it('shares one drain between two mounts of the same proposal', async () => {
