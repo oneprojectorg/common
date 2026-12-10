@@ -102,7 +102,7 @@ test.describe('Process admin add field', () => {
       const settled = scroll.fitHeight === fitHeight;
       fitHeight = scroll.fitHeight;
       expect(settled).toBe(true);
-    }).toPass({ timeout: 15_000 });
+    }).toPass({ intervals: [500], timeout: 15_000 });
     await page.setViewportSize({
       width: VIEWPORT_WIDTH,
       height: fitHeight + SLACK_PX,
