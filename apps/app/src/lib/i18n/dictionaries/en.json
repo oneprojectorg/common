@@ -1808,7 +1808,7 @@
     "closesOnDate": "Closes on {date}",
     "startPhaseAction": "Start {phaseName}",
     "phaseNowOpen": "Now open!",
-    "developPlaceholderName": "{noun, select, application {Application development} submission {Submission development} other {Proposal development}}",
+    "developPlaceholderName": "{noun, select, application {Develop applications} submission {Develop submissions} other {Develop proposals}}",
     "developPlaceholderAvailableSoon": "Available in early 2027",
     "developPlaceholderDatesToCome": "Dates to come",
     "developPlaceholderSkippedHint": "Hidden from participants",

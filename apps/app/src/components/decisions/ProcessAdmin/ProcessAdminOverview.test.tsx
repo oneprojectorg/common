@@ -3109,15 +3109,15 @@ describe('ProcessAdminOverview for a participant', () => {
     });
     renderOverview(true);
 
-    expect(screen.getByText('Proposal development')).toBeTruthy();
+    expect(screen.getByText('Develop proposals')).toBeTruthy();
     expect(screen.getByText('Dates to come')).toBeTruthy();
     expect(screen.queryByText('Coming soon')).toBeNull();
     expect(screen.queryByRole('button', { name: /Learn more/ })).toBeNull();
   });
 
   it.each([
-    ['composed:grant', 'Application development'],
-    ['composed:other', 'Submission development'],
+    ['composed:grant', 'Develop applications'],
+    ['composed:other', 'Develop submissions'],
   ])('names the develop placeholder of a %s process %s', (templateId, name) => {
     seed({
       access: { admin: false, read: true },
