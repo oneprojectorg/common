@@ -105,6 +105,18 @@ export const createPost = async (input: CreatePostServiceInput) => {
       attachmentIds,
     });
 
+    if (postKind === 'comment' && parentPostId) {
+      await writeOutboxEvent({
+        eventName: Events.commentPosted.name,
+        payload: {
+          postId: newPost.id,
+          parentPostId,
+          authorProfileId: profileId,
+        },
+        db: tx,
+      });
+    }
+
     if (postKind === 'proposalComment') {
       await writeOutboxEvent({
         eventName: Events.proposalCommentPosted.name,
@@ -139,16 +151,6 @@ export const createPost = async (input: CreatePostServiceInput) => {
 
       try {
         switch (postKind) {
-          case 'comment':
-            await event.send({
-              name: Events.commentPosted.name,
-              data: {
-                postId: newPost.id,
-                parentPostId: parentPostId!,
-                authorProfileId: profileId,
-              },
-            });
-            break;
           case 'decisionUpdate':
             await event.send({
               name: Events.decisionUpdatePosted.name,
