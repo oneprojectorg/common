@@ -93,12 +93,16 @@ function AdminCountLabel({
   roleId: string;
 }) {
   const t = useTranslations('decisions.processAdmin');
-  // The panel's own query, so the label follows its adds and removals.
-  const [{ items: admins }] = trpc.profile.listUsers.useSuspenseQuery({
-    profileId,
-    roleId,
-    limit: PAGE_LIMIT.max,
-  });
+  // The panel's own queries, so the label follows its adds, invites and removals.
+  const [[{ items: admins }, invites]] = trpc.useSuspenseQueries((t) => [
+    t.profile.listUsers({ profileId, roleId, limit: PAGE_LIMIT.max }),
+    t.profile.listProfileInvites({ profileId }),
+  ]);
+  const adminInviteCount = invites.items.filter(
+    (invite) => invite.accessRoleId === roleId,
+  ).length;
 
-  return admins.length > 1 ? t('manageAdminsAction') : t('addAdminAction');
+  return admins.length + adminInviteCount > 1
+    ? t('manageAdminsAction')
+    : t('addAdminAction');
 }

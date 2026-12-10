@@ -8,7 +8,7 @@ import en from '../../../lib/i18n/dictionaries/en.json';
 import { ProcessAdminsDialog } from './ProcessAdminsDialog';
 
 const { data } = vi.hoisted(() => ({
-  data: { adminCount: 2 },
+  data: { adminCount: 2, inviteRoleIds: [] as string[] },
 }));
 
 vi.mock('@op/api/client', () => ({
@@ -23,16 +23,22 @@ vi.mock('@op/api/client', () => ({
           },
         ],
       },
-      listUsers: {
-        useSuspenseQuery: () => [
-          {
-            items: Array.from({ length: data.adminCount }, (_, index) => ({
-              id: `admin-${index}`,
-            })),
-          },
-        ],
-      },
     },
+    useSuspenseQueries: () => [
+      [
+        {
+          items: Array.from({ length: data.adminCount }, (_, index) => ({
+            id: `admin-${index}`,
+          })),
+        },
+        {
+          items: data.inviteRoleIds.map((accessRoleId, index) => ({
+            id: `invite-${index}`,
+            accessRoleId,
+          })),
+        },
+      ],
+    ],
   },
 }));
 
@@ -44,6 +50,7 @@ vi.mock('./ProcessAdminsPanel', () => ({
 
 beforeEach(() => {
   data.adminCount = 2;
+  data.inviteRoleIds = [];
 });
 
 afterEach(cleanup);
@@ -80,6 +87,22 @@ describe('ProcessAdminsDialog', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Add admin' }),
     ).toBeTruthy();
+  });
+
+  it('manages admins once a second admin is invited, before they accept', () => {
+    data.adminCount = 1;
+    data.inviteRoleIds = ['role-admin'];
+    renderDialog();
+
+    expect(screen.getByRole('button', { name: 'Manage admins' })).toBeTruthy();
+  });
+
+  it('still offers to add an admin when the only invite is for another role', () => {
+    data.adminCount = 1;
+    data.inviteRoleIds = ['role-member'];
+    renderDialog();
+
+    expect(screen.getByRole('button', { name: 'Add admin' })).toBeTruthy();
   });
 
   it('closes on Done', async () => {
