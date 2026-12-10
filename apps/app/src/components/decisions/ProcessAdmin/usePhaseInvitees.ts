@@ -1,65 +1,16 @@
 'use client';
 
 import { trpc } from '@op/api/client';
-import type {
-  DecisionPhase,
-  PhaseInvitee,
-  PhaseInviteeCounts,
-} from '@op/api/encoders';
+import type { PhaseInvitee, PhaseInviteeCounts } from '@op/api/encoders';
 import { nextCursor, phaseInviteeSchema } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { create } from 'zustand';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { getPhaseSaveScope, useStoreSavedPhase } from './useSavePhase';
-
-export type PhaseInviteOnlyState = ReturnType<typeof usePhaseInviteOnly>;
-
 export type PhaseInviteesState = ReturnType<typeof usePhaseInvitees>;
-
-/** The switch saves at once and on its own, outside the buffered phase draft. */
-export function usePhaseInviteOnly({
-  slug,
-  phase,
-}: {
-  slug: string;
-  phase: DecisionPhase;
-}) {
-  const t = useTranslations('decisions.processAdmin');
-  const storeSavedPhase = useStoreSavedPhase(slug);
-  // What the last switch asked for, shown until its save settles. A failed save falls back to the saved flag.
-  const [requested, setRequested] = useState<boolean | null>(null);
-  const save = trpc.decision.updatePhase.useMutation({
-    scope: { id: getPhaseSaveScope(slug) },
-    onSuccess: storeSavedPhase,
-    onError: (error) => {
-      logger.error('Phase invite-only save failed', { error });
-      toast.error(t('saveError'));
-    },
-  });
-
-  return {
-    // A phase not saved yet has no row to hold the flag or any invitees.
-    isInviteOnly:
-      phase.id !== null && (requested ?? phase.inviteOnly !== false),
-    /** A switch is waiting for the server, so the flag shown is not confirmed yet. */
-    isSaving: requested !== null,
-    setInviteOnly: (inviteOnly: boolean) => {
-      if (phase.id === null) {
-        return;
-      }
-      setRequested(inviteOnly);
-      save.mutate(
-        { phaseId: phase.id, data: { inviteOnly } },
-        // Only the latest switch runs this, so an earlier save cannot end the wait of a later one.
-        { onSettled: () => setRequested(null) },
-      );
-    },
-  };
-}
 
 /**
  * The phases whose invite list changed since their last save, by row id. Kept

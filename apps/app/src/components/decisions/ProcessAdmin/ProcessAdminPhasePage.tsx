@@ -68,11 +68,7 @@ import { isPhaseFormInUse } from './isPhaseFormInUse';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
-import {
-  usePhaseInviteOnly,
-  usePhaseInviteSend,
-  usePhaseInviteeCount,
-} from './usePhaseInvitees';
+import { usePhaseInviteSend, usePhaseInviteeCount } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 import { hasVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
 
@@ -305,7 +301,6 @@ function PhaseEditor({
     budgetVotingPhaseName !== undefined &&
     hasBudgetField(draft.savedForm) &&
     !hasBudgetField(draft.values.form);
-  const inviteOnly = usePhaseInviteOnly({ slug, phase });
   // In a draft nothing is sent before the launch. A phase opened after people
   // were added still sends: open access covers only members of the decision.
   const invites = usePhaseInviteSend({
@@ -550,7 +545,7 @@ function PhaseEditor({
           </TabsTrigger>
           <TabsTrigger value="people">
             {t(`phasePeopleTab${kind}`)}
-            {inviteOnly.isInviteOnly && !isManualReview && phase.id ? (
+            {draft.values.inviteOnly && !isManualReview && phase.id ? (
               // Its own boundary: the page does not wait for the count, and a failed read costs only the count.
               <APIErrorBoundary fallbacks={{ default: () => null }}>
                 <Suspense fallback={null}>
@@ -600,7 +595,8 @@ function PhaseEditor({
                 kind={kind}
                 isDraft={isDraft}
                 phase={phase}
-                inviteOnly={inviteOnly}
+                isInviteOnly={draft.values.inviteOnly}
+                onInviteOnlyChange={draft.setInviteOnly}
                 otherPhases={otherPhases}
                 disabled={!canEdit}
               />
@@ -646,8 +642,8 @@ function PhaseEditor({
               reviewsConfig={reviewsConfig}
               disabled={!canEdit}
               onChange={draft.editRules}
-              isInviteOnly={inviteOnly.isInviteOnly}
-              onInviteOnlyChange={inviteOnly.setInviteOnly}
+              isInviteOnly={draft.values.inviteOnly}
+              onInviteOnlyChange={draft.setInviteOnly}
             />
           </PhaseSettingsColumn>
         </PhaseColumns>
