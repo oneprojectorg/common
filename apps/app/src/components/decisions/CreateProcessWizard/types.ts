@@ -55,57 +55,29 @@ export interface WizardAnswers {
 /** Every capability a phase may list; the UI maps each one to an icon. */
 export type CapabilityKey = Extract<
   WizardCopyKey,
-  | 'addCostBudgetDetails'
-  | 'addDeadline'
-  | 'addDeadlineRunTimer'
-  | 'addQuestionsFullApplication'
-  | 'addQuestionsFullerVersion'
-  | 'addQuestionsReviewers'
+  | 'assignReviews'
   | 'buildScoringRubric'
-  | 'buildWhatLetterAsked'
-  | 'buildWhatWasAlreadySubmitted'
-  | 'checkEligibilityFeasibility'
+  | 'carryOverReviews'
   | 'chooseHowPeopleVote'
-  | 'chooseWhatAdvances'
-  | 'chooseWhoDevelopsThem'
-  | 'combineWaysVoting'
-  | 'decideWhoCanVote'
-  | 'inviteReviewers'
-  | 'inviteReviewersPanel'
-  | 'inviteYourGroup'
+  | 'coWriteSubmissions'
+  | 'extendOriginalForm'
   | 'keepVotesAnonymous'
-  | 'letMembersCommentLikeShow'
-  | 'letPeopleCommentLikeShow'
-  | 'mergeGroupDuplicates'
-  | 'noClosingDateRunsLong'
-  | 'notifyApplicants'
-  | 'notifyEveryoneWhoTookPart'
   | 'notifyParticipants'
-  | 'openAllInviteOnly'
-  | 'publishAwards'
   | 'publishOutcome'
-  | 'publishWhatGotFunded'
-  | 'publishWhatGroupLanded'
-  | 'runMoreThanOneRound'
-  | 'scoreBlindIfYouWant'
   | 'setBudgetLimits'
-  | 'setDeadline'
-  | 'setWhatApplicationAsks'
-  | 'setWhatLetterShouldCover'
-  | 'setWhatProposalMustInclude'
   | 'setYourOwnQuestions'
   | 'shareSummaryPage'
-  | 'showTitlesOnlyFullEntries'
+  | 'startLinkedProposals'
+  | 'trackReviewProgress'
+  | 'turnOnComments'
 >;
 
+export type PhaseKind = InstancePhaseInput['kind'];
+
 export interface WizardPhase {
-  /** The pitch while choosing; `phaseName` is the timeline label. */
+  /** Shown in the wizard and saved as the created phase's name. */
   name: WizardCopyKey;
-  phaseName: WizardCopyKey;
-  kind: InstancePhaseInput['kind'];
-  description?: WizardCopyKey;
-  capabilities: CapabilityKey[];
-  norm?: WizardCopyKey;
+  kind: PhaseKind;
 }
 
 /** What the wizard hands over to create the process. */

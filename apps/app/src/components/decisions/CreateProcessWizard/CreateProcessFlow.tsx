@@ -35,7 +35,7 @@ export function CreateProcessFlow() {
         type: draft.type,
         phases: draft.phases.map((phase) => ({
           kind: phase.kind,
-          name: tWizard(phase.phaseName),
+          name: tWizard(phase.name),
         })),
       }),
     // Hook-level, so leaving the page mid-request still lands on the process.
