@@ -4,7 +4,7 @@ Date: 2026-11-12
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -51,8 +51,11 @@ We will store notifications in four tables.
   shared feeds read this table in database order (no JS sorts).
 - `notifications` — the per-recipient fan-out, unique on
   `(activity_id, auth_user_id)`, with `category`, `action_required` (stamped
-  from the event name), and `seen_at` / `read_at` state. Partial indexes
-  serve the unread badge and the needs-action tab.
+  from the event name), and `seen_at` / `read_at` / `resolved_at` state.
+  Partial indexes serve the unread badge (`read_at IS NULL`) and the
+  needs-action tab (`action_required AND resolved_at IS NULL`). A read
+  does not resolve a row: the service that completes the action stamps
+  `resolved_at` in its own transaction.
 - `notification_deliveries` — an append-only log of per-channel
   attempts, keyed back from provider webhooks by `provider_message_id`.
 
@@ -86,6 +89,7 @@ erDiagram
     bool action_required
     timestamptz seen_at
     timestamptz read_at
+    timestamptz resolved_at
   }
   notification_deliveries {
     uuid id PK
@@ -157,6 +161,10 @@ its id dangling and the event in place; the row renders from its
 snapshot — the record of what the object looked like at that time.
 `notifications` and `notification_deliveries` cascade from their
 parents.
+
+Fan-out writes a `notifications` row for every recipient that the
+event's verb names. A user cannot turn in-app notifications off.
+`users.notification_preferences` gates only the email and SMS senders.
 
 ## Consequences
 
