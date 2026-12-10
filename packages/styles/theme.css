@@ -363,6 +363,12 @@
   }
 }
 
+@keyframes launch-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes launch-arrow-out {
   from {
     opacity: 1;
@@ -1155,6 +1161,10 @@
   }
   & [data-slot='phase-card-current'] [data-slot='phase-card-arrow'] {
     animation: launch-arrow-out 300ms ease forwards;
+  }
+  /* The other phases swap from their draft cards to read-only ones at the flip. */
+  & :is([data-slot='phase-card-read-only'], [data-slot='phase-card-skipped']) {
+    animation: launch-fade-in 200ms ease-out backwards;
   }
   & [data-slot='phase-card-current'] [data-slot='badge'] {
     animation:
