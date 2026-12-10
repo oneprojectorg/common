@@ -5,6 +5,7 @@ import {
   listUndeliveredNotifications,
   recordNotificationDeliveries,
 } from '@op/common';
+import { getProposalPath } from '@op/common/client';
 import { OPURLConfig } from '@op/core';
 import { CommentNotificationEmail, OPBatchSend } from '@op/emails';
 import { Events, inngest } from '@op/events';
@@ -78,7 +79,7 @@ export const sendProposalCommentEmails = inngest.createFunction(
 
     await step.run('send-emails', async () => {
       const baseUrl = OPURLConfig('APP').ENV_URL;
-      const contentUrl = `${baseUrl}/decisions/${decisionSlug}/proposal/${context.proposalProfileId}`;
+      const contentUrl = `${baseUrl}${getProposalPath({ decisionSlug, proposalProfileId: context.proposalProfileId })}`;
       const contextName = clipCommentContext(context.proposalTitle);
 
       const { data, errors } = await OPBatchSend(
