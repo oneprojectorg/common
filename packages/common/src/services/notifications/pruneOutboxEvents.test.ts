@@ -54,9 +54,9 @@ describe('pruneOutboxEvents', () => {
     const result = await pruneOutboxEvents();
 
     expect(result.deleted).toBeGreaterThanOrEqual(1);
-    expect(
-      await remainingIds([oldSent.id, recentSent.id, unsent.id]),
-    ).toEqual(expect.arrayContaining([recentSent.id, unsent.id]));
+    expect(await remainingIds([oldSent.id, recentSent.id, unsent.id])).toEqual(
+      expect.arrayContaining([recentSent.id, unsent.id]),
+    );
     expect(await remainingIds([oldSent.id])).toEqual([]);
   });
 });
