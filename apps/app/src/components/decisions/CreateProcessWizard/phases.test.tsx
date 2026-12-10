@@ -169,12 +169,12 @@ describe('composeOtherPhases', () => {
     ).toEqual(['voting', 'results']);
   });
 
-  it('adds a second submissions phase only for rough ideas', () => {
+  it('adds a develop step only for rough ideas', () => {
     expect(
       kinds(
         answers({ cadence: 'timeline', submits: 'rough', decision: 'vote' }),
       ),
-    ).toEqual(['submissions', 'submissions', 'voting', 'results']);
+    ).toEqual(['submissions', 'develop', 'voting', 'results']);
 
     expect(
       kinds(
@@ -187,12 +187,12 @@ describe('composeOtherPhases', () => {
     ).toEqual(['submissions', 'voting', 'results']);
   });
 
-  it('orders a review-then-vote process review, submissions, vote', () => {
+  it('orders a review-then-vote process review, develop, vote', () => {
     expect(
       kinds(
         answers({ cadence: 'timeline', submits: 'rough', decision: 'both' }),
       ),
-    ).toEqual(['submissions', 'review', 'submissions', 'voting', 'results']);
+    ).toEqual(['submissions', 'review', 'develop', 'voting', 'results']);
   });
 
   it('narrows rough ideas down before the smaller group decides on the fuller versions', () => {
@@ -203,7 +203,7 @@ describe('composeOtherPhases', () => {
     expect(phases.map((phase) => phase.kind)).toEqual([
       'submissions',
       'review',
-      'submissions',
+      'develop',
       'review',
       'results',
     ]);
