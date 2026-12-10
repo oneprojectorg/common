@@ -30,15 +30,13 @@ export interface UpdateUserProfileParams {
   db?: typeof db; // Make db optional since we can use the imported client
 }
 
+type DbClient = typeof db;
+
 export const updateUserProfile = async ({
   input,
   user,
   db: dbClient = db, // Use provided db or fall back to imported client
 }: UpdateUserProfileParams) => {
-  const { name, bio, title, pronouns, username, email, website, focusAreas } =
-    input;
-
-  // Get the current user to check if they have a profile
   const currentUser = await dbClient._query.users.findFirst({
     where: eq(users.authUserId, user.id),
     with: {
@@ -50,136 +48,37 @@ export const updateUserProfile = async ({
     throw new Error('User not found');
   }
 
-  // Prepare profile data
-  const profileData: any = {};
-  if (name !== undefined) profileData.name = name;
-  if (bio !== undefined) profileData.bio = textOrNull(bio);
-  if (email !== undefined) profileData.email = email;
-  if (website !== undefined) profileData.website = website;
+  const currentProfile = Array.isArray(currentUser.profile)
+    ? currentUser.profile[0]
+    : currentUser.profile;
+  const existingProfileId =
+    currentProfile && 'id' in currentProfile ? currentProfile.id : null;
 
-  // Prepare user data (username and title stay in users table)
-  const userData: any = {};
-  if (username !== undefined) userData.username = username;
-  if (title !== undefined) userData.title = textOrNull(title);
+  await applyProfilePatch({
+    dbClient,
+    authUserId: user.id,
+    existingProfileId,
+    fallbackName: currentUser.name,
+    input,
+  });
 
-  // Check if user already has a profile
-  if (currentUser.profile && 'id' in currentUser.profile) {
-    // Update existing profile
-    if (Object.keys(profileData).length > 0) {
-      await dbClient
-        .update(profiles)
-        .set(profileData)
-        .where(eq(profiles.id, currentUser.profile.id));
-    }
-  } else {
-    // Create new profile for user
-    if (Object.keys(profileData).length > 0) {
-      const slug = await generateUniqueProfileSlug({
-        name: name || currentUser.name || 'Unnamed User',
-      });
-
-      const [newProfile] = await dbClient
-        .insert(profiles)
-        .values({
-          type: EntityType.INDIVIDUAL,
-          name: name || currentUser.name || 'Unnamed User',
-          slug,
-          bio: textOrNull(bio),
-          email,
-          website,
-        })
-        .returning();
-
-      if (!newProfile) {
-        throw new Error('Failed to create profile');
-      }
-
-      // Update user's profileId and currentProfileId to point to the new profile
-      await dbClient
-        .update(users)
-        .set({ currentProfileId: newProfile.id, profileId: newProfile.id })
-        .where(eq(users.authUserId, user.id));
-    }
-  }
-
-  // Update user table fields (username, title)
-  if (Object.keys(userData).length > 0) {
+  const userPatch = buildUserPatch(input);
+  if (Object.keys(userPatch).length > 0) {
     await dbClient
       .update(users)
-      .set(userData)
+      .set(userPatch)
       .where(eq(users.authUserId, user.id));
   }
 
-  // Handle focus areas and pronouns if provided
-  if (focusAreas !== undefined || pronouns !== undefined) {
-    // TODO: optimize this
-    // First, ensure the user has an individual record
-    const updatedCurrentUser = await dbClient._query.users.findFirst({
-      where: eq(users.authUserId, user.id),
-      with: {
-        profile: true,
-      },
+  if (input.focusAreas !== undefined || input.pronouns !== undefined) {
+    await syncIndividualDetails({
+      dbClient,
+      authUserId: user.id,
+      focusAreas: input.focusAreas,
+      pronouns: input.pronouns,
     });
-
-    if (updatedCurrentUser?.profile) {
-      // Check if individual record exists
-      let individualRecord = await dbClient._query.individuals.findFirst({
-        where: eq(
-          individuals.profileId,
-          (updatedCurrentUser.profile as any).id,
-        ),
-      });
-
-      // Create individual record if it doesn't exist
-      if (!individualRecord) {
-        const [newIndividual] = await dbClient
-          .insert(individuals)
-          .values({
-            profileId: (updatedCurrentUser.profile as any).id,
-          })
-          .returning();
-
-        if (newIndividual) {
-          individualRecord = newIndividual;
-        }
-      }
-
-      if (individualRecord) {
-        // Update focus areas in transaction
-        await dbClient.transaction(async (tx) => {
-          // Remove existing focus areas
-          await tx
-            .delete(individualsTerms)
-            .where(eq(individualsTerms.individualId, individualRecord.id));
-
-          // Add new focus areas
-          if (focusAreas && focusAreas.length > 0) {
-            await Promise.all(
-              focusAreas.map((term) =>
-                tx
-                  .insert(individualsTerms)
-                  .values({
-                    individualId: individualRecord.id,
-                    taxonomyTermId: term.id,
-                  })
-                  .onConflictDoNothing(),
-              ),
-            );
-          }
-        });
-
-        // Add pronouns
-        if (pronouns !== undefined) {
-          await dbClient
-            .update(individuals)
-            .set({ pronouns: pronouns || null })
-            .where(eq(individuals.id, individualRecord.id));
-        }
-      }
-    }
   }
 
-  // Return the updated user with all relations
   const updatedUser = await dbClient._query.users.findFirst({
     where: eq(users.authUserId, user.id),
     with: {
@@ -225,4 +124,168 @@ export const updateUserProfile = async ({
   }
 
   return updatedUser;
+};
+
+const buildProfilePatch = (
+  input: UpdateUserProfileInput,
+): Partial<typeof profiles.$inferInsert> => {
+  const patch: Partial<typeof profiles.$inferInsert> = {};
+  if (input.name !== undefined) patch.name = input.name;
+  if (input.bio !== undefined) patch.bio = textOrNull(input.bio);
+  if (input.email !== undefined) patch.email = input.email;
+  if (input.website !== undefined) patch.website = input.website;
+  return patch;
+};
+
+const buildUserPatch = (
+  input: UpdateUserProfileInput,
+): Partial<typeof users.$inferInsert> => {
+  const patch: Partial<typeof users.$inferInsert> = {};
+  if (input.username !== undefined) patch.username = input.username;
+  if (input.title !== undefined) patch.title = textOrNull(input.title);
+  return patch;
+};
+
+const applyProfilePatch = async ({
+  dbClient,
+  authUserId,
+  existingProfileId,
+  fallbackName,
+  input,
+}: {
+  dbClient: DbClient;
+  authUserId: string;
+  existingProfileId: string | null;
+  fallbackName: string | null;
+  input: UpdateUserProfileInput;
+}): Promise<void> => {
+  const patch = buildProfilePatch(input);
+  if (Object.keys(patch).length === 0) {
+    return;
+  }
+
+  if (existingProfileId) {
+    await dbClient
+      .update(profiles)
+      .set(patch)
+      .where(eq(profiles.id, existingProfileId));
+    return;
+  }
+
+  const name = input.name || fallbackName || 'Unnamed User';
+  const slug = await generateUniqueProfileSlug({ name });
+  const [newProfile] = await dbClient
+    .insert(profiles)
+    .values({
+      type: EntityType.INDIVIDUAL,
+      name,
+      slug,
+      bio: textOrNull(input.bio),
+      email: input.email,
+      website: input.website,
+    })
+    .returning();
+
+  if (!newProfile) {
+    throw new Error('Failed to create profile');
+  }
+
+  await dbClient
+    .update(users)
+    .set({ currentProfileId: newProfile.id, profileId: newProfile.id })
+    .where(eq(users.authUserId, authUserId));
+};
+
+const ensureIndividual = async ({
+  dbClient,
+  profileId,
+}: {
+  dbClient: DbClient;
+  profileId: string;
+}): Promise<{ id: string } | null> => {
+  const existing = await dbClient._query.individuals.findFirst({
+    where: eq(individuals.profileId, profileId),
+  });
+  if (existing) {
+    return existing;
+  }
+
+  const [created] = await dbClient
+    .insert(individuals)
+    .values({ profileId })
+    .returning();
+  return created ?? null;
+};
+
+const replaceFocusAreas = async ({
+  dbClient,
+  individualId,
+  focusAreas,
+}: {
+  dbClient: DbClient;
+  individualId: string;
+  focusAreas: UpdateUserProfileInput['focusAreas'];
+}): Promise<void> => {
+  await dbClient.transaction(async (tx) => {
+    await tx
+      .delete(individualsTerms)
+      .where(eq(individualsTerms.individualId, individualId));
+
+    if (!focusAreas || focusAreas.length === 0) {
+      return;
+    }
+    await Promise.all(
+      focusAreas.map((term) =>
+        tx
+          .insert(individualsTerms)
+          .values({
+            individualId,
+            taxonomyTermId: term.id,
+          })
+          .onConflictDoNothing(),
+      ),
+    );
+  });
+};
+
+const syncIndividualDetails = async ({
+  dbClient,
+  authUserId,
+  focusAreas,
+  pronouns,
+}: {
+  dbClient: DbClient;
+  authUserId: string;
+  focusAreas: UpdateUserProfileInput['focusAreas'];
+  pronouns: string | undefined;
+}): Promise<void> => {
+  const refreshedUser = await dbClient._query.users.findFirst({
+    where: eq(users.authUserId, authUserId),
+    with: {
+      profile: true,
+    },
+  });
+  const profile = refreshedUser?.profile;
+  const profileId = profile && 'id' in profile ? profile.id : null;
+  if (!profileId) {
+    return;
+  }
+
+  const individualRecord = await ensureIndividual({ dbClient, profileId });
+  if (!individualRecord) {
+    return;
+  }
+
+  await replaceFocusAreas({
+    dbClient,
+    individualId: individualRecord.id,
+    focusAreas,
+  });
+
+  if (pronouns !== undefined) {
+    await dbClient
+      .update(individuals)
+      .set({ pronouns: pronouns || null })
+      .where(eq(individuals.id, individualRecord.id));
+  }
 };
