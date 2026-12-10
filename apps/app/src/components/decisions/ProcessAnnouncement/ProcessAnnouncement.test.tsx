@@ -2,7 +2,15 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import en from '@/lib/i18n/dictionaries/en.json';
 
@@ -12,43 +20,43 @@ const { account, capture, flags, markSeen, push, user, utils } = vi.hoisted(
   () => {
     // What the server holds for the signed-in account.
     const account = { hasSeen: false };
+    const markSeen = vi.fn(async () => {
+      account.hasSeen = true;
+
+      return { seen: true };
+    });
 
     return {
       account,
       capture: vi.fn(),
       flags: new Map<string, boolean>(),
-      markSeen: vi.fn(async () => {
-        account.hasSeen = true;
-
-        return { seen: true };
-      }),
+      markSeen,
       push: vi.fn(),
       user: {
         current: {
+          authUserId: 'auth-1',
           isAnonymous: false,
           tosAcceptedOn: '2026-08-01T00:00:00.000Z',
           privacyAcceptedOn: '2026-08-01T00:00:00.000Z',
         },
       },
+      // One object across renders, as the real hook returns.
       utils: {
-        notifications: { processAnnouncementSeen: { setData: vi.fn() } },
+        client: {
+          notifications: {
+            processAnnouncementSeen: {
+              query: vi.fn(async () => ({ seen: account.hasSeen })),
+            },
+            markProcessAnnouncementSeen: { mutate: markSeen },
+          },
+        },
       },
     };
   },
 );
 
 vi.mock('@op/api/client', () => ({
-  trpc: {
-    useUtils: () => utils,
-    notifications: {
-      processAnnouncementSeen: {
-        useSuspenseQuery: () => [{ seen: account.hasSeen }],
-      },
-      markProcessAnnouncementSeen: {
-        useMutation: () => ({ mutateAsync: markSeen }),
-      },
-    },
-  },
+  trpc: { useUtils: () => utils },
 }));
 
 vi.mock('@op/logging/client', () => ({
@@ -85,7 +93,8 @@ vi.stubGlobal(
   },
 );
 
-const COOKIE = 'seen-process-announcement';
+const COOKIE = 'seen-process-announcement-auth-1';
+const OTHER_ACCOUNT_COOKIE = 'seen-process-announcement-auth-2';
 
 const renderAnnouncement = () =>
   render(
@@ -97,12 +106,18 @@ const renderAnnouncement = () =>
 const introHeading = 'Run your whole decision process in one place';
 
 describe('ProcessAnnouncement', () => {
+  // The dialog loads lazily. Loaded ahead, so the first test that opens it
+  // does not spend its wait on the import when the whole suite is running.
+  beforeAll(async () => {
+    await import('./ProcessAnnouncementDialog');
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     account.hasSeen = false;
     flags.set('new_process_admin_enabled', true);
     document.cookie = `${COOKIE}=; max-age=0; path=/`;
-    document.cookie = 'visited-create-process-wizard=; max-age=0; path=/';
+    document.cookie = `${OTHER_ACCOUNT_COOKIE}=; max-age=0; path=/`;
     sessionStorage.clear();
   });
 
@@ -131,6 +146,10 @@ describe('ProcessAnnouncement', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(capture).toHaveBeenCalledTimes(1);
+    // The cookie answered, so the second visit did not ask.
+    expect(
+      utils.client.notifications.processAnnouncementSeen.query,
+    ).toHaveBeenCalledTimes(1);
   });
 
   it('comes back on the next visit when it was never dismissed', async () => {
@@ -204,12 +223,25 @@ describe('ProcessAnnouncement', () => {
     expect(document.cookie).not.toContain(COOKIE);
   });
 
-  it('stays closed for someone who has already opened the wizard', () => {
-    document.cookie = 'visited-create-process-wizard=1; path=/';
+  it('opens for an account whose browser remembers only another account', async () => {
+    document.cookie = `${OTHER_ACCOUNT_COOKIE}=1; path=/`;
     renderAnnouncement();
 
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+  });
+
+  it('stays closed when it cannot ask the account', async () => {
+    utils.client.notifications.processAnnouncementSeen.query.mockRejectedValueOnce(
+      new Error('offline'),
+    );
+    renderAnnouncement();
+
+    await waitFor(() =>
+      expect(
+        utils.client.notifications.processAnnouncementSeen.query,
+      ).toHaveBeenCalledTimes(1),
+    );
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.cookie).not.toContain(`${COOKIE}=`);
   });
 
   it('opens the wizard past its intro from Try it out', async () => {

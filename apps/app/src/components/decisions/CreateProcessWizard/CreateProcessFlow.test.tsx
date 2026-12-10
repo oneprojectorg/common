@@ -43,6 +43,10 @@ vi.mock('@op/api/client', () => ({
   trpc: { useUtils: () => utils },
 }));
 
+vi.mock('@/utils/UserProvider', () => ({
+  useMaybeUser: () => ({ authUserId: 'auth-1' }),
+}));
+
 vi.mock('@op/logging/client', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
@@ -57,6 +61,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
   usePathname: () => '/en/decisions/new',
 }));
 
+const SEEN_COOKIE = 'seen-process-announcement-auth-1';
 const PROGRESS_KEY = 'create-process-wizard';
 const ORIGIN_KEY = 'create-process-wizard-origin';
 
@@ -168,7 +173,7 @@ describe('CreateProcessFlow entry', () => {
   beforeEach(() => {
     markAnnouncementSeen.mockClear();
     sessionStorage.clear();
-    document.cookie = 'visited-create-process-wizard=; max-age=0; path=/';
+    document.cookie = `${SEEN_COOKIE}=; max-age=0; path=/`;
   });
 
   afterEach(cleanup);
@@ -197,20 +202,27 @@ describe('CreateProcessFlow entry', () => {
     expect(await screen.findByLabelText('Process name')).toBeTruthy();
   });
 
-  it('remembers that the wizard was visited, and records it on the account', async () => {
+  it('records the visit on the account as meeting the announcement, and remembers it', async () => {
     renderEntry();
 
-    await waitFor(() =>
-      expect(document.cookie).toContain('visited-create-process-wizard=1'),
-    );
+    await waitFor(() => expect(document.cookie).toContain(`${SEEN_COOKIE}=1`));
     expect(markAnnouncementSeen).toHaveBeenCalledTimes(1);
   });
 
-  it('does not record a later visit from the same browser again', async () => {
-    document.cookie = 'visited-create-process-wizard=1; path=/';
+  it('does not record again for an account the browser remembers', async () => {
+    document.cookie = `${SEEN_COOKIE}=1; path=/`;
     renderEntry(true);
 
     await screen.findByText('What kind of process are you running?');
     expect(markAnnouncementSeen).not.toHaveBeenCalled();
+  });
+
+  it('does not remember a visit that failed to record, so the next one tries again', async () => {
+    markAnnouncementSeen.mockRejectedValueOnce(new Error('offline'));
+    renderEntry(true);
+
+    await screen.findByText('What kind of process are you running?');
+    await waitFor(() => expect(markAnnouncementSeen).toHaveBeenCalledTimes(1));
+    expect(document.cookie).not.toContain(`${SEEN_COOKIE}=`);
   });
 });

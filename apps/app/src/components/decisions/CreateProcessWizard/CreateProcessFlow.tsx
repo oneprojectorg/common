@@ -1,5 +1,6 @@
 'use client';
 
+import { useMaybeUser } from '@/utils/UserProvider';
 import { trpc } from '@op/api/client';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
@@ -8,14 +9,16 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
+import {
+  hasProcessAnnouncementCookie,
+  setProcessAnnouncementCookie,
+} from '../ProcessAnnouncement/seenCookie';
 import { CreateProcessWizard } from './CreateProcessWizard';
 import { EMPTY_ANSWERS, type WizardState } from './flow';
 import type { ProcessDraft } from './types';
 import {
   clearWizardOrigin,
   clearWizardProgress,
-  hasVisitedWizard,
-  markWizardVisited,
   saveWizardProgress,
   takeWizardOrigin,
   useSavedWizardProgress,
@@ -32,26 +35,28 @@ export function CreateProcessFlow({
   const tWizard = useTranslations('decisions.createWizard');
   const router = useRouter();
   const utils = trpc.useUtils();
+  const authUserId = useMaybeUser()?.authUserId;
   const savedProgress = useSavedWizardProgress();
   const progress = useRef<WizardState | null>(null);
   const isSubmitting = useRef(false);
 
-  // Opening the wizard counts as meeting its announcement. The account keeps
-  // the record, so every device knows; the cookie saves this browser from
-  // recording it again.
+  // Opening the wizard counts as meeting its announcement, so the account
+  // records it. The cookie is set only once that succeeds: a visit that
+  // failed to record tries again on the next one.
   useEffect(() => {
-    if (!hasVisitedWizard()) {
-      utils.client.notifications.markProcessAnnouncementSeen
-        .mutate()
-        .catch((error: unknown) => {
-          logger.error('Wizard visit was not recorded on the account', {
-            error,
-          });
-        });
+    if (!authUserId || hasProcessAnnouncementCookie(authUserId)) {
+      return;
     }
 
-    markWizardVisited();
-  }, [utils]);
+    utils.client.notifications.markProcessAnnouncementSeen
+      .mutate()
+      .then(() => setProcessAnnouncementCookie(authUserId))
+      .catch((error: unknown) => {
+        logger.error('Wizard visit was not recorded on the account', {
+          error,
+        });
+      });
+  }, [utils, authUserId]);
 
   const createProcess = useMutation({
     mutationFn: (draft: ProcessDraft) =>
