@@ -1,15 +1,19 @@
 'use client';
 
 import { useCompleteOnboarding } from '@/hooks/useCompleteOnboarding';
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { analyzeError, useConnectionStatus } from '@/utils/connectionErrors';
 import { trpc } from '@op/api/client';
-import { isSafeRedirectPath } from '@op/common/client';
+import {
+  allowsAnonymousParticipation,
+  isSafeRedirectPath,
+} from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { Spinner } from '@op/sense/Spinner';
 import { StepperProgressIndicator } from '@op/sense/Stepper';
 import { toast } from '@op/sense/Toast';
 import { useSearchParams } from 'next/navigation';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useMemo, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -33,6 +37,11 @@ import {
 } from './VisibilityStep';
 import { useOnboardingFormStore } from './useOnboardingFormStore';
 
+type DecisionRef = {
+  kind: 'slug' | 'instanceId';
+  value: string;
+};
+
 const ProgressInPortal = (props: ProgressComponentProps) => (
   <Portal id="top-slot">
     <StepperProgressIndicator {...props} />
@@ -50,6 +59,74 @@ export const PromoteOnboardingFlow = ({
 }: {
   hasHydrated: boolean;
 }) => {
+  const searchParams = useSearchParams();
+  const redirectParam = searchParams.get('redirect');
+  // No fallback is safe for a non-member; the `redirect` back to their public
+  // origin page is the only real return path.
+  const promoteRedirect = isSafeRedirectPath(redirectParam)
+    ? redirectParam
+    : '/';
+
+  const decisionRef = useMemo((): DecisionRef | null => {
+    const legacyId = promoteRedirect.match(
+      /\/profile\/[^/?#]+\/decisions\/([^/?#]+)/,
+    )?.[1];
+    if (legacyId) {
+      return { kind: 'instanceId', value: legacyId };
+    }
+    const slug = promoteRedirect.match(/\/decisions\/([^/?#]+)/)?.[1];
+    return slug ? { kind: 'slug', value: slug } : null;
+  }, [promoteRedirect]);
+
+  const renderSteps = (visibilityRef: DecisionRef | null) => (
+    <PromoteOnboardingSteps
+      hasHydrated={hasHydrated}
+      decisionRef={visibilityRef}
+      redirectParam={redirectParam}
+      promoteRedirect={promoteRedirect}
+    />
+  );
+
+  if (!decisionRef) {
+    return renderSteps(null);
+  }
+
+  return (
+    <APIErrorBoundary
+      fallbacks={{
+        401: () => renderSteps(null),
+        403: () => renderSteps(null),
+        404: () => renderSteps(null),
+      }}
+    >
+      <Suspense fallback={<Spinner className="size-6" />}>
+        {decisionRef.kind === 'slug' ? (
+          <SlugAnonymityGate
+            decisionRef={decisionRef}
+            renderSteps={renderSteps}
+          />
+        ) : (
+          <InstanceAnonymityGate
+            decisionRef={decisionRef}
+            renderSteps={renderSteps}
+          />
+        )}
+      </Suspense>
+    </APIErrorBoundary>
+  );
+};
+
+const PromoteOnboardingSteps = ({
+  hasHydrated,
+  decisionRef,
+  redirectParam,
+  promoteRedirect,
+}: {
+  hasHydrated: boolean;
+  decisionRef: DecisionRef | null;
+  redirectParam: string | null;
+  promoteRedirect: string;
+}) => {
   const t = useTranslations();
   const isOnline = useConnectionStatus();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -61,28 +138,6 @@ export const PromoteOnboardingFlow = ({
     trpc.account.updateUserProfile.useMutation();
   const { mutateAsync: setProcessVisibility } =
     trpc.decision.setProcessVisibility.useMutation();
-
-  const searchParams = useSearchParams();
-  const redirectParam = searchParams.get('redirect');
-  // No fallback is safe for a non-member; the `redirect` back to their public
-  // origin page is the only real return path.
-  const promoteRedirect = isSafeRedirectPath(redirectParam)
-    ? redirectParam
-    : '/';
-
-  const decisionRef = useMemo((): {
-    kind: 'slug' | 'instanceId';
-    value: string;
-  } | null => {
-    const legacyId = promoteRedirect.match(
-      /\/profile\/[^/?#]+\/decisions\/([^/?#]+)/,
-    )?.[1];
-    if (legacyId) {
-      return { kind: 'instanceId', value: legacyId };
-    }
-    const slug = promoteRedirect.match(/\/decisions\/([^/?#]+)/)?.[1];
-    return slug ? { kind: 'slug', value: slug } : null;
-  }, [promoteRedirect]);
 
   const getStepValues = useCallback(() => {
     return [personalDetails, {}];
@@ -203,5 +258,37 @@ export const PromoteOnboardingFlow = ({
       getStepValues={getStepValues}
       hasHydrated={hasHydrated}
     />
+  );
+};
+
+const SlugAnonymityGate = ({
+  decisionRef,
+  renderSteps,
+}: {
+  decisionRef: DecisionRef;
+  renderSteps: (visibilityRef: DecisionRef | null) => React.ReactNode;
+}) => {
+  const [decision] = trpc.decision.getDecisionBySlug.useSuspenseQuery({
+    slug: decisionRef.value,
+  });
+  return renderSteps(
+    allowsAnonymousParticipation(decision.processInstance.instanceData)
+      ? decisionRef
+      : null,
+  );
+};
+
+const InstanceAnonymityGate = ({
+  decisionRef,
+  renderSteps,
+}: {
+  decisionRef: DecisionRef;
+  renderSteps: (visibilityRef: DecisionRef | null) => React.ReactNode;
+}) => {
+  const [instance] = trpc.decision.getInstance.useSuspenseQuery({
+    instanceId: decisionRef.value,
+  });
+  return renderSteps(
+    allowsAnonymousParticipation(instance.instanceData) ? decisionRef : null,
   );
 };

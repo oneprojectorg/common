@@ -1,4 +1,7 @@
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  setAnonymousParticipation,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import { ProposalStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
@@ -29,6 +32,7 @@ describe.concurrent('setProcessVisibility', () => {
       grantAccess: true,
     });
     const instance = setup.instance.instance;
+    await setAnonymousParticipation(instance.id);
 
     const first = await setProcessVisibility({
       input: { processInstanceId: instance.id, isAnonymous: true },
@@ -57,6 +61,7 @@ describe.concurrent('setProcessVisibility', () => {
       grantAccess: true,
     });
     const instance = setup.instance.instance;
+    await setAnonymousParticipation(instance.id);
 
     const anonymous = await setProcessVisibility({
       input: { processInstanceId: instance.id, isAnonymous: true },
@@ -85,6 +90,7 @@ describe.concurrent('setProcessVisibility', () => {
       grantAccess: true,
     });
     const instance = setup.instance.instance;
+    await setAnonymousParticipation(instance.id);
     const instanceProfileId = requireProfileId(instance);
     await testData.makeDecisionPublic(instanceProfileId);
     const reader = await testData.createMemberUser({
@@ -134,6 +140,7 @@ describe.concurrent('setProcessVisibility', () => {
       grantAccess: true,
     });
     const instance = setup.instance.instance;
+    await setAnonymousParticipation(instance.id);
     const author = await testData.createMemberUser({
       organization: { id: setup.organization.id },
       instanceProfileIds: [requireProfileId(instance)],
@@ -175,5 +182,57 @@ describe.concurrent('setProcessVisibility', () => {
     expect(named.submittedBy.isAnonymous).toBe(false);
     expect(named.submittedBy.participantNumber).toBeNull();
     expect(named.submittedBy.slug).not.toBe('');
+  });
+
+  it('refuses the anonymous choice when the process does not allow it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance.instance;
+
+    await expect(
+      setProcessVisibility({
+        input: { processInstanceId: instance.id, isAnonymous: true },
+        user: setup.user,
+      }),
+    ).rejects.toBeInstanceOf(ValidationError);
+
+    const rows = await db.query.processPseudonyms.findMany({
+      where: {
+        profileId: requireProfileId(instance),
+        authUserId: setup.user.id,
+      },
+    });
+    expect(rows).toEqual([]);
+  });
+
+  it('still lets a participant show their name after the admin turns the setting off', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instance = setup.instance.instance;
+    await setAnonymousParticipation(instance.id);
+    await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: true },
+      user: setup.user,
+    });
+    await setAnonymousParticipation(instance.id, false);
+
+    const named = await setProcessVisibility({
+      input: { processInstanceId: instance.id, isAnonymous: false },
+      user: setup.user,
+    });
+
+    expect(named).toEqual({ isAnonymous: false, participantNumber: null });
   });
 });

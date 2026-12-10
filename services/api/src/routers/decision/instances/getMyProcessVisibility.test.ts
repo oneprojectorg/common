@@ -1,5 +1,8 @@
 import { setProcessVisibility } from '@op/common';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  setAnonymousParticipation,
+} from '@op/common/testing';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -87,6 +90,7 @@ describe.concurrent('decision.getMyProcessVisibility', () => {
       }),
     ).toEqual({ isAnonymous: false, participantNumber: null });
 
+    await setAnonymousParticipation(instance.id);
     const visibility = await setProcessVisibility({
       input: { processInstanceId: instance.id, isAnonymous: true },
       user: member.user,

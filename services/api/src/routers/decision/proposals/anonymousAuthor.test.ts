@@ -1,5 +1,8 @@
 import { setProcessVisibility, updateUserCurrentProfile } from '@op/common';
-import { TestDecisionsDataManager } from '@op/common/testing';
+import {
+  TestDecisionsDataManager,
+  setAnonymousParticipation,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import { ProposalStatus, profileUsers } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
@@ -19,6 +22,7 @@ async function createAnonymousAuthor(testData: TestDecisionsDataManager) {
     organization: { id: setup.organization.id },
     instanceProfileIds: [instance.profileId],
   });
+  await setAnonymousParticipation(instance.id);
   const visibility = await setProcessVisibility({
     input: { processInstanceId: instance.id, isAnonymous: true },
     user: member.user,

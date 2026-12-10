@@ -7,6 +7,7 @@ import {
   reviseProposal,
   TestDecisionsDataManager,
   TestReviewsDataManager,
+  setAnonymousParticipation,
 } from '@op/common/testing';
 import {
   ProposalReviewAssignmentStatus,
@@ -243,6 +244,7 @@ describe.concurrent('getProposalWithReviewAggregates', () => {
     });
 
     const authorCaller = await createAuthenticatedCaller(created.author.email);
+    await setAnonymousParticipation(created.context.instance.instance.id);
     await authorCaller.decision.setProcessVisibility({
       processInstanceId: created.context.instance.instance.id,
       isAnonymous: true,

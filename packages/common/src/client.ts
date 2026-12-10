@@ -72,6 +72,7 @@ export {
   type ReviewSettings,
 } from './services/decision/utils/phaseSettings';
 export {
+  allowsAnonymousParticipation,
   assertInstancePhase,
   getInstanceCurrentPhase,
 } from './services/decision/utils/instance';

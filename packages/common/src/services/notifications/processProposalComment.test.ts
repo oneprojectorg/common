@@ -1,6 +1,7 @@
 import {
   TestDecisionsDataManager,
   TestProfileUserDataManager,
+  setAnonymousParticipation,
 } from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
@@ -398,6 +399,7 @@ const seedMemberComment = async (
     processInstanceId: instance.id,
     proposalData: { title: 'Commented by a member' },
   });
+  await setAnonymousParticipation(instance.id);
 
   const comment = async (isAnonymous: boolean) => {
     if (isAnonymous) {
