@@ -114,6 +114,8 @@
     "openLabel": "বিজ্ঞপ্তি খুলুন",
     "panelTitle": "বিজ্ঞপ্তি",
     "postCommentSummary": "<name>{commenterName}</name> আপনার পোস্টে মন্তব্য করেছেন",
+    "postLikedSummary": "<name>{reactorName}</name> আপনার পোস্ট পছন্দ করেছেন",
+    "postReactedSummary": "<name>{reactorName}</name> আপনার পোস্টে প্রতিক্রিয়া জানিয়েছেন",
     "proposalCommentSummary": "<name>{commenterName}</name> <title>{proposalTitle}</title>-এ মন্তব্য করেছেন",
     "unreadCountLabel": "{count}টি অপঠিত"
   },

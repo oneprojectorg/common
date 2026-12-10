@@ -1,5 +1,5 @@
 import { db } from '@op/db/client';
-import { activities, posts, proposals } from '@op/db/schema';
+import { activities, postReactions, posts, proposals } from '@op/db/schema';
 import {
   type Column,
   type SQL,
@@ -19,6 +19,13 @@ const visiblePost: VisibilityRule = (id) =>
 
 const objectRules: Record<string, VisibilityRule> = {
   post: visiblePost,
+  postReaction: (id) =>
+    exists(
+      db
+        .select({ id: postReactions.id })
+        .from(postReactions)
+        .where(eq(postReactions.id, id)),
+    ),
 };
 
 const targetRules: Record<string, VisibilityRule> = {
