@@ -109,38 +109,25 @@ describe('getPhaseKindRules', () => {
 });
 
 describe('getAddablePhaseKinds', () => {
-  it('offers every kind on an empty process', () => {
-    expect(getAddablePhaseKinds([])).toEqual([
-      'Collect',
-      'Review',
-      'Develop',
-      'Vote',
-      'Results',
-    ]);
-  });
-
-  it('drops collecting once the process collects', () => {
-    expect(getAddablePhaseKinds(phasesOf('Collect', 'Vote'))).toEqual([
-      'Review',
-      'Develop',
-      'Vote',
-      'Results',
-    ]);
-  });
-
-  it('drops results once the process reports', () => {
-    expect(getAddablePhaseKinds(phasesOf('Vote', 'Results'))).toEqual([
-      'Collect',
-      'Review',
-      'Develop',
-      'Vote',
-    ]);
-  });
-
-  it('still offers results when only a phase before the last has no capabilities', () => {
-    expect(getAddablePhaseKinds(phasesOf('Results', 'Vote'))).toContain(
-      'Results',
-    );
+  it.each<[string, AdminPhaseKind[], AdminPhaseKind[]]>([
+    [
+      'Submissions to Results',
+      ['Collect', 'Results'],
+      ['Review', 'Develop', 'Vote'],
+    ],
+    ['no phases', [], ['Collect', 'Review', 'Develop', 'Vote', 'Results']],
+    [
+      'no Submissions',
+      ['Vote', 'Results'],
+      ['Collect', 'Review', 'Develop', 'Vote'],
+    ],
+    [
+      'no Results at the end',
+      ['Collect', 'Vote'],
+      ['Review', 'Develop', 'Vote', 'Results'],
+    ],
+  ])('offers what a process with %s lacks', (_, kinds, addable) => {
+    expect(getAddablePhaseKinds(phasesOf(...kinds))).toEqual(addable);
   });
 
   it('counts a reviewing phase that also takes proposals as collecting', () => {

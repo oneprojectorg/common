@@ -7,6 +7,7 @@ import english from '@/lib/i18n/dictionaries/en.json';
 
 import { EMPTY_ANSWERS, type WizardAnswers } from './flow';
 import {
+  PHASE_CAPABILITIES,
   applyGrantDecision,
   composeOtherPhases,
   describeOther,
@@ -87,12 +88,12 @@ describe('applyGrantDecision', () => {
     expect(reshaped.map((phase) => phase.kind)).toEqual([
       'submissions',
       'review',
-      'submissions',
+      'develop',
       'voting',
       'results',
     ]);
     expect(reshaped[1]?.name).toBe('pickShortlist');
-    expect(reshaped[3]?.phaseName).toBe('votePhase');
+    expect(reshaped[3]?.name).toBe('putVote');
   });
 
   it('adds a vote after the narrowing review in the hybrid shape', () => {
@@ -104,21 +105,21 @@ describe('applyGrantDecision', () => {
       'voting',
       'results',
     ]);
-    expect(reshaped[1]?.name).toBe('narrowField');
-    expect(reshaped[1]?.phaseName).toBe('pickFinalists');
-    expect(reshaped[2]?.phaseName).toBe('votePhase');
+    expect(reshaped[1]?.name).toBe('pickShortlist');
+    expect(reshaped[2]?.name).toBe('putVote');
   });
 
-  it('keeps the letter shortlist apart from the finalists in the hybrid shape', () => {
+  // Two reviews narrow the field; the second gets its own name.
+  it('names the second narrowing review Final review in the letter-of-intent hybrid shape', () => {
     const reshaped = applyGrantDecision(presetPhases('loi'), 'hybrid');
 
-    expect(reshaped.map((phase) => phase.phaseName)).toEqual([
-      'sendLetterIntent',
-      'shortlisting',
-      'sendYourApplication',
-      'pickFinalists',
-      'votePhase',
-      'seeAwards',
+    expect(reshaped.map((phase) => phase.name)).toEqual([
+      'collectLettersIntent',
+      'pickShortlist',
+      'developApplications',
+      'finalReview',
+      'putVote',
+      'shareResults',
     ]);
   });
 });
@@ -138,11 +139,16 @@ describe('every grantmaking and budgeting process', () => {
 
   it.each(cases)('%s %s decided by %s', (type, shape, grantDecision) => {
     const phases = phasesFor(answers({ type, shape, grantDecision }));
-    const phaseNames = phases.map((phase) => phase.phaseName);
+    const phaseNames = phases.map((phase) => phase.name);
 
     expect(phases.length).toBeGreaterThan(1);
     expect(phases.at(-1)?.kind).toBe('results');
+
     expect(new Set(phaseNames).size).toBe(phaseNames.length);
+    // A second round of submissions is a Development step.
+    expect(
+      phases.filter((phase) => phase.kind === 'submissions').length,
+    ).toBeLessThanOrEqual(1);
   });
 });
 
@@ -152,21 +158,18 @@ describe('composeOtherPhases', () => {
       answers({
         subject: 'ideas',
         cadence: 'ongoing',
-        decision: 'agree',
       }),
     );
 
     expect(phases).toHaveLength(1);
     expect(phases[0]?.kind).toBe('submissions');
-    expect(phases[0]?.capabilities).toContain('letMembersCommentLikeShow');
+    expect(phases[0]?.name).toBe('collectSubmissions');
   });
 
-  it('skips the intake when nothing is submitted', () => {
+  it('always starts with an intake', () => {
     expect(
-      kinds(
-        answers({ cadence: 'timeline', submits: 'none', decision: 'vote' }),
-      ),
-    ).toEqual(['voting', 'results']);
+      kinds(answers({ cadence: 'timeline', submits: null, decision: 'vote' })),
+    ).toEqual(['submissions', 'voting', 'results']);
   });
 
   it('adds a develop step only for rough ideas', () => {
@@ -207,7 +210,7 @@ describe('composeOtherPhases', () => {
       'review',
       'results',
     ]);
-    expect(phases[1]?.name).toBe('narrowDown');
+    expect(phases[1]?.name).toBe('pickShortlist');
     expect(phases[3]?.name).toBe('reviewDecide');
   });
 
@@ -223,26 +226,33 @@ describe('composeOtherPhases', () => {
     ).toEqual(['submissions', 'review', 'results']);
   });
 
-  it('carries support into the intake when there is no formal vote', () => {
-    const [intake] = composeOtherPhases(
-      answers({
-        cadence: 'timeline',
-        submits: 'proposals',
-        decision: 'agree',
-      }),
-    );
+  it('names the intake Submissions, whatever comes in', () => {
+    const intake = (submits: WizardAnswers['submits']) =>
+      composeOtherPhases(
+        answers({ cadence: 'timeline', submits, decision: 'vote' }),
+      )[0]?.name;
 
-    expect(intake?.capabilities).toContain('letPeopleCommentLikeShow');
+    expect(intake('applications')).toBe('collectSubmissions');
+    expect(intake('rough')).toBe('collectSubmissions');
+    expect(intake('nominations')).toBe('collectSubmissions');
   });
 
-  it('holds a vote on people rather than putting them to one', () => {
+  it('names the vote the same, whatever is decided on', () => {
     const vote = (subject: WizardAnswers['subject']) =>
       composeOtherPhases(
         answers({ subject, cadence: 'timeline', decision: 'vote' }),
       ).find((phase) => phase.kind === 'voting')?.name;
 
-    expect(vote('people')).toBe('holdVote');
+    expect(vote('people')).toBe('putVote');
     expect(vote('funding')).toBe('putVote');
+  });
+});
+
+describe('PHASE_CAPABILITIES', () => {
+  it('lists three features for every kind of phase', () => {
+    for (const capabilities of Object.values(PHASE_CAPABILITIES)) {
+      expect(capabilities).toHaveLength(3);
+    }
   });
 });
 
@@ -339,7 +349,7 @@ describe('every process the other questions compose', () => {
         decision,
       });
       const phases = phasesFor(input);
-      const phaseNames = phases.map((phase) => phase.phaseName);
+      const phaseNames = phases.map((phase) => phase.name);
 
       expect(phases.length).toBeGreaterThan(0);
       expect(new Set(phaseNames).size).toBe(phaseNames.length);
