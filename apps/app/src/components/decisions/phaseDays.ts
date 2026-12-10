@@ -1,4 +1,4 @@
-/** Stored days are UTC midnight; noon local keeps the calendar on the same day in every time zone. */
+/** Stored days are whole UTC days; noon local keeps the calendar on the same day in every time zone. */
 export function toCalendarDay(stored: string | undefined): Date | undefined {
   if (!stored) {
     return undefined;
