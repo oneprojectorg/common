@@ -1091,7 +1091,7 @@ describe('ProcessAdminPhasePage', () => {
       ];
       renderPage('e5f6a7b8');
 
-      fireEvent.click(votingOption(/^Knapsack/));
+      fireEvent.click(votingOption(/^Budget voting/));
       expect(isSaveBlocked()).toBe(true);
       expect(screen.queryByRole('alert')).toBeNull();
 
@@ -1130,7 +1130,7 @@ describe('ProcessAdminPhasePage', () => {
       ];
       renderPage('e5f6a7b8');
 
-      expect(votingOption(/^Knapsack/).getAttribute('aria-checked')).toBe(
+      expect(votingOption(/^Budget voting/).getAttribute('aria-checked')).toBe(
         'true',
       );
       expect(await budgetField()).toHaveProperty('value', '500');
@@ -1145,7 +1145,7 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [collect, vote];
       renderPage('e5f6a7b8');
 
-      fireEvent.click(votingOption(/^Knapsack/));
+      fireEvent.click(votingOption(/^Budget voting/));
 
       expect((await screen.findByRole('alert')).textContent).toMatch(
         /^No proposal form up to this phase/,
@@ -1177,7 +1177,7 @@ describe('ProcessAdminPhasePage', () => {
 
       fireEvent.change(await budgetField(), { target: { value: '' } });
 
-      expect(votingOption(/^Knapsack/).getAttribute('aria-checked')).toBe(
+      expect(votingOption(/^Budget voting/).getAttribute('aria-checked')).toBe(
         'true',
       );
       expect(isSaveBlocked()).toBe(true);
@@ -1193,7 +1193,7 @@ describe('ProcessAdminPhasePage', () => {
       ];
       renderPage('e5f6a7b8');
 
-      fireEvent.click(votingOption(/^Knapsack/));
+      fireEvent.click(votingOption(/^Budget voting/));
       await budgetField();
       fireEvent.click(votingOption(/^Simple voting/));
 
@@ -1320,7 +1320,7 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [review, vote];
       renderPage('e5f6a7b8');
 
-      const rank = votingOption(/^Stack rank/);
+      const rank = votingOption(/^Ranked voting/);
       expect(rank.getAttribute('aria-disabled')).toBe('true');
 
       fireEvent.click(rank);
@@ -1337,7 +1337,7 @@ describe('ProcessAdminPhasePage', () => {
       renderPage('e5f6a7b8');
 
       fireEvent.click(votingOption(/^Simple voting/));
-      const rank = votingOption(/^Stack rank/);
+      const rank = votingOption(/^Ranked voting/);
       expect(rank.getAttribute('aria-disabled')).toBeNull();
 
       fireEvent.click(rank);
@@ -1365,7 +1365,7 @@ describe('ProcessAdminPhasePage', () => {
         votesField().getAttribute('aria-describedby')?.split(' '),
       ).toContain(note.id);
 
-      fireEvent.click(votingOption(/^Knapsack/));
+      fireEvent.click(votingOption(/^Budget voting/));
 
       expect(votingOption(/^Simple voting/).getAttribute('aria-checked')).toBe(
         'true',
@@ -2235,9 +2235,7 @@ describe('ProcessAdminPhasePage', () => {
     expect(editAfter.getAttribute('aria-checked')).toBe('true');
     expect(screen.queryByRole('switch', { name: 'Blind review' })).toBeNull();
 
-    fireEvent.click(
-      screen.getByRole('switch', { name: 'Hide proposals by default' }),
-    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Private' }));
     fireEvent.click(saveButton());
 
     expect(query.saves.map((call) => call.input)).toEqual([
@@ -2344,7 +2342,7 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     const hidden = screen.getByRole('switch', {
-      name: 'Hide proposals by default',
+      name: 'Private',
     });
     fireEvent.click(hidden);
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
@@ -2369,7 +2367,7 @@ describe('ProcessAdminPhasePage', () => {
 
   it.each([
     {
-      name: 'Hide proposals by default',
+      name: 'Private',
       rules: { proposals: { submit: true, defaults: { hidden: false } } },
       confirms: false,
     },
@@ -2418,9 +2416,7 @@ describe('ProcessAdminPhasePage', () => {
     ];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(
-      screen.getByRole('switch', { name: 'Hide proposals by default' }),
-    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Private' }));
     fireEvent.click(
       screen.getByRole('switch', { name: 'Edit after submitting' }),
     );
@@ -2467,9 +2463,7 @@ describe('ProcessAdminPhasePage', () => {
     renderPage('a1b2c3d4');
 
     expect(screen.queryByRole('switch', { name: 'Blind review' })).toBeNull();
-    fireEvent.click(
-      screen.getByRole('switch', { name: 'Hide proposals by default' }),
-    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Private' }));
     fireEvent.click(saveButton());
 
     expect(query.saves.map((call) => call.input)).toEqual([
@@ -2516,7 +2510,7 @@ describe('ProcessAdminPhasePage', () => {
       expect(screen.getAllByRole('switch')).toHaveLength(5);
       for (const name of [
         'Invite only',
-        'Hide proposals by default',
+        'Private',
         'Edit after submitting',
         'Blind review',
         'Revision requests',
@@ -3187,13 +3181,6 @@ describe('ProcessAdminPhasePage', () => {
     ['a draft phase', 'a1b2c3d4', 'draft', null, null],
     ['a phase after the current one', 'e5f6a7b8', 'published', 'review', null],
     [
-      'the results phase',
-      'f0e1d2c3',
-      'draft',
-      null,
-      "A process always ends with its results phase, so it can't be deleted.",
-    ],
-    [
       'the current phase of a live process',
       'e5f6a7b8',
       'published',
@@ -3232,6 +3219,16 @@ describe('ProcessAdminPhasePage', () => {
       }
     },
   );
+
+  it('disables Delete on the results phase', () => {
+    query.phases = [review, vote, results];
+    renderPage('f0e1d2c3');
+
+    const button = screen.getByRole('button', { name: 'Delete this phase' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(button);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
 
   it('deletes an upcoming phase and returns to the overview', async () => {
     query.phases = [review, vote, results];
@@ -3357,9 +3354,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Make invite only' }));
 
     expect(document.activeElement).not.toBe(document.body);
-    expect(document.activeElement?.textContent).toContain(
-      'No voters added yet',
-    );
+    expect(document.activeElement?.textContent).toContain('No voters yet');
     expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
     expect(within(peopleTab('Voters')).getByText('0 people')).toBeTruthy();
     expect(query.writes).toEqual([
@@ -3373,7 +3368,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(query.phases[0]?.inviteOnly).toBe(true);
     expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('No voters added yet')).toBeTruthy();
+    expect(screen.getByText('No voters yet')).toBeTruthy();
   });
 
   it('lists the people of a saved phase whose invite only was never set', () => {
@@ -3433,7 +3428,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(inviteOnlySwitch());
     openPeople('Voters');
 
-    expect(screen.getByText('No voters invited yet')).toBeTruthy();
+    expect(screen.getByText('No voters yet')).toBeTruthy();
     expect(
       screen
         .getByRole('button', { name: 'Update' })
@@ -3586,10 +3581,10 @@ describe('ProcessAdminPhasePage people tab', () => {
     openPeople('Voters');
 
     expect(within(peopleTab('Voters')).getByText('1 person')).toBeTruthy();
-    expect(screen.queryByText('No voters added yet')).toBeNull();
+    expect(screen.queryByText('No voters yet')).toBeNull();
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add voters' })).toBeTruthy();
   });
 
   it('does not offer a participant in the picker', async () => {
@@ -3601,7 +3596,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add voters' }));
     await userEvent.type(personPicker(), 'ada@example.org');
 
     expect(await screen.findByText(NO_MATCH)).toBeTruthy();
@@ -3626,7 +3621,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(row(0).getByText('Ada Lovelace')).toBeTruthy();
-    expect(screen.queryByText('No voters added yet')).toBeNull();
+    expect(screen.queryByText('No voters yet')).toBeNull();
   });
 
   it('keeps the page and drops the count when the list does not load', () => {
@@ -3642,7 +3637,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(
       screen.getByText('This list did not load. Reload the page to try again.'),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add people' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add voters' })).toBeNull();
   });
 
   it('locks invite only on a phase the live process has left', () => {
@@ -3709,13 +3704,13 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add voters' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add voters' });
     const submit = () =>
       within(dialog).getByRole('button', {
-        name: /^Add (\d+ )?(people|person)$/,
+        name: /^Add (voters|\d+ people|\d+ person)$/,
       });
-    expect(submit().textContent).toBe('Add people');
+    expect(submit().textContent).toBe('Add voters');
     expect(submit().hasAttribute('disabled')).toBe(true);
 
     await userEvent.type(personPicker(), 'New@Example.org');
@@ -3754,7 +3749,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(within(peopleTab('Voters')).getByText('1 person')).toBeTruthy();
     expect(screen.getByText('Invites will send when you launch')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add voters' }));
     await userEvent.type(personPicker(), 'NEW@example.org');
     expect(await screen.findByText(NO_MATCH)).toBeTruthy();
     expect(screen.queryByRole('option')).toBeNull();
@@ -3794,7 +3789,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(screen.queryByRole('listitem')).toBeNull();
     expect(screen.getByText('No one here yet')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Invite people' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add voters' })).toBeTruthy();
   });
 
   it('asks the server for the people of the status picked', () => {
@@ -3903,7 +3898,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    expect(screen.queryByText('No voters added yet')).toBeNull();
+    expect(screen.queryByText('No voters yet')).toBeNull();
     expect(screen.queryByText('No one here yet')).toBeNull();
   });
 
@@ -3923,8 +3918,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add voters' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add voters' });
     await userEvent.click(personPicker());
     await userEvent.paste(
       'one@example.org, two@example.org;ONE@example.org\nnot-an-email alan@example.org',
@@ -3946,8 +3941,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add voters' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add voters' });
     await userEvent.click(personPicker());
     await userEvent.paste(
       Array.from({ length: 31 }, (_, index) => `p${index}@example.org`).join(
@@ -3970,8 +3965,8 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add voters' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add voters' });
     await userEvent.type(personPicker(), 'new@example.org');
     fireEvent.click(await screen.findByRole('option'));
     fireEvent.click(
@@ -3994,14 +3989,14 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    const dialog = screen.getByRole('dialog', { name: 'Add people' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add voters' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add voters' });
     await userEvent.type(personPicker(), 'new@example.org');
     fireEvent.click(await screen.findByRole('option'));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
 
     expect(query.writes).toEqual([]);
-    expect(screen.getByText('No voters added yet')).toBeTruthy();
+    expect(screen.getByText('No voters yet')).toBeTruthy();
   });
 
   it('invites a person found by name on a live phase', async () => {
@@ -4023,7 +4018,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add voters' }));
     await userEvent.type(personPicker(), 'Ada');
     fireEvent.click(
       await screen.findByRole('option', { name: /Ada Lovelace/ }),
@@ -4181,7 +4176,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getByRole('list').textContent).not.toContain('grace');
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: 'Add people' }),
+        screen.getByRole('button', { name: 'Add voters' }),
       ),
     );
     expect(
@@ -4198,7 +4193,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     const actions = screen.getByRole('button', {
       name: 'Actions for grace@example.org',
     });
-    const addPeople = screen.getByRole('button', { name: 'Add people' });
+    const addPeople = screen.getByRole('button', { name: 'Add voters' });
 
     fireEvent.click(actions);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
@@ -4223,7 +4218,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     const actions = screen.getByRole('button', {
       name: 'Actions for grace@example.org',
     });
-    const addPeople = screen.getByRole('button', { name: 'Add people' });
+    const addPeople = screen.getByRole('button', { name: 'Add voters' });
 
     fireEvent.click(actions);
     const removeItem = screen.getByRole('menuitem', { name: 'Remove' });
@@ -4268,7 +4263,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     fireEvent.click(inviteOnlySwitch());
     openPeople('Voters');
-    const addPeople = () => screen.getByRole('button', { name: 'Add people' });
+    const addPeople = () => screen.getByRole('button', { name: 'Add voters' });
     fireEvent.click(
       screen.getByRole('button', { name: 'Actions for grace@example.org' }),
     );
@@ -4308,10 +4303,10 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
     await settleWrites();
 
-    expect(screen.getByText('No voters invited yet')).toBeTruthy();
+    expect(screen.getByText('No voters yet')).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: 'Invite people' }),
+        screen.getByRole('button', { name: 'Add voters' }),
       ),
     );
   });
@@ -4395,7 +4390,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole('button', { name: 'Add people' }),
+        screen.getByRole('button', { name: 'Add voters' }),
       ),
     );
   });
@@ -4422,7 +4417,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     fireEvent.click(inviteOnlySwitch());
     openPeople('Voters');
 
-    const addPeople = () => screen.getByRole('button', { name: 'Add people' });
+    const addPeople = () => screen.getByRole('button', { name: 'Add voters' });
     const copy = () =>
       screen.getByRole('button', { name: 'Copy from another phase' });
 
@@ -4498,12 +4493,12 @@ describe('ProcessAdminPhasePage people tab', () => {
     );
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    fireEvent.click(screen.getByRole('button', { name: 'Add people' }));
-    expect(screen.getByRole('dialog', { name: 'Add people' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add voters' }));
+    expect(screen.getByRole('dialog', { name: 'Add voters' })).toBeTruthy();
 
     await settleWrites();
 
-    expect(screen.getByRole('dialog', { name: 'Add people' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Add voters' })).toBeTruthy();
     expect(
       screen.getByText('3 people added from', { exact: false }),
     ).toBeTruthy();
@@ -4537,7 +4532,7 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByText('No voters added yet')).toBeTruthy();
+    expect(screen.getByText('No voters yet')).toBeTruthy();
     expect(source().getAttribute('aria-disabled')).not.toBe('true');
     expect(document.activeElement).toBe(source());
   });
@@ -4587,7 +4582,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add voters' })).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Copy from another phase' }),
     ).toBeNull();
@@ -4619,7 +4614,11 @@ describe('ProcessAdminPhasePage people tab', () => {
 
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: /^Add (participants|reviewers|voters)$/,
+      }),
+    ).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Copy from another phase' }),
     ).toBeNull();
@@ -5034,7 +5033,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     expect(screen.queryByRole('button', { name: 'Add a field' })).toBeNull();
     expect(
       screen.queryByRole('button', {
-        name: 'Review form from another process',
+        name: 'Rubric from a previous process',
       }),
     ).toBeNull();
   });
@@ -5061,7 +5060,7 @@ describe('ProcessAdminPhasePage rubric', () => {
   });
   const openReuse = () => {
     fireEvent.click(
-      screen.getByRole('button', { name: 'Review form from another process' }),
+      screen.getByRole('button', { name: 'Rubric from a previous process' }),
     );
     return screen.getByRole('dialog');
   };
@@ -5080,7 +5079,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     renderPage('a1b2c3d4');
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Review form from another process' }),
+      screen.getByRole('button', { name: 'Rubric from a previous process' }),
     );
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByRole('status').textContent).toBe(
@@ -5177,7 +5176,7 @@ describe('ProcessAdminPhasePage rubric', () => {
     renderPage('a1b2c3d4');
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Review form from another process' }),
+      screen.getByRole('button', { name: 'Rubric from a previous process' }),
     );
 
     expect(

@@ -37,6 +37,7 @@ import { useTranslations } from '@/lib/i18n';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 
 import { isValidEmail } from '../emailUtils';
+import type { AdminPhaseKind } from './adminPhaseKind';
 import {
   type PhaseInviteesState,
   usePhaseInviteeCounts,
@@ -55,6 +56,7 @@ interface CopySourcesProps {
 }
 
 interface InviteFormProps {
+  kind: AdminPhaseKind;
   isDraft: boolean;
   takenEmails: Set<string>;
   onInvite: PhaseInviteesState['invite'];
@@ -168,6 +170,7 @@ export function PhaseCopyInviteesDialog({
 
 /** Lives inside the dialog's content, so closing the dialog clears the people picked. */
 function InviteForm({
+  kind,
   isDraft,
   takenEmails,
   onInvite,
@@ -238,7 +241,7 @@ function InviteForm({
   }, [currentResults, unavailable, typed, isFull]);
 
   const emailCount = picked.filter((option) => option.kind === 'email').length;
-  let submitLabel = t('phaseAddPeopleAction');
+  let submitLabel = t('phaseAddPeopleAction', { kind });
   if (picked.length > 0) {
     submitLabel =
       !isDraft && emailCount === picked.length
