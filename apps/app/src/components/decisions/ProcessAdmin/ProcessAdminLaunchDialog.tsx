@@ -21,11 +21,13 @@ import {
 import { Header3 } from '@op/sense/Header';
 import { NumberField } from '@op/sense/NumberField';
 import { Separator } from '@op/sense/Separator';
+import { Spinner } from '@op/sense/Spinner';
 import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
 import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { usePostHog } from 'posthog-js/react';
 import {
   type ReactNode,
+  type RefObject,
   useEffect,
   useId,
   useLayoutEffect,
@@ -72,6 +74,7 @@ export function ProcessAdminLaunchDialog({
   const posthog = usePostHog();
   const router = useRouter();
   const utils = trpc.useUtils();
+  const t = useTranslations('decisions.processAdmin');
   // Publishing replaces the draft's slug: this page stays up behind the dialog, but its URL is gone.
   const [live, setLive] = useState<{
     slug: string;
@@ -82,6 +85,7 @@ export function ProcessAdminLaunchDialog({
   // The launching state holds for a moment even when the save is quick, so the change reads.
   const [isHoldOver, setIsHoldOver] = useState(false);
   const [hasLeft, setHasLeft] = useState(false);
+  const launchButtonRef = useRef<HTMLButtonElement>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(
@@ -122,14 +126,24 @@ export function ProcessAdminLaunchDialog({
       () => setIsHoldOver(true),
       prefersReducedMotion() ? 0 : COMMIT_HOLD_MS,
     );
-    saveInstance.mutate({
-      instanceId,
-      status: ProcessStatus.PUBLISHED,
-      config: choices,
-    });
+    saveInstance.mutate(
+      {
+        instanceId,
+        status: ProcessStatus.PUBLISHED,
+        config: choices,
+      },
+      // The form comes back once it re-renders; the button held focus before the launch.
+      {
+        onError: () =>
+          requestAnimationFrame(() => launchButtonRef.current?.focus()),
+      },
+    );
   };
 
   const goLive = (target: string) => {
+    if (hasLeft) {
+      return;
+    }
     setHasLeft(true);
     leaveTimer.current = setTimeout(
       () => router.replace(`/decisions/${target}`),
@@ -167,19 +181,32 @@ export function ProcessAdminLaunchDialog({
             />
           ) : (
             <div
-              data-committing={isCommitting || undefined}
-              className="launch-form flex min-h-0 flex-1 flex-col"
+              aria-busy={isCommitting || undefined}
+              className="relative flex min-h-0 flex-1 flex-col"
             >
-              <LaunchForm
-                initialChoices={{
-                  isPrivate,
-                  expectedParticipants,
-                  expectedProposals,
-                }}
-                isPending={isCommitting}
-                onLaunch={launch}
-                onCancel={() => onOpenChange(false)}
-              />
+              {/* A save that outlasts the hold shows that it is still going, rather than an empty dialog. */}
+              {isCommitting && isHoldOver ? (
+                <div className="absolute inset-0 flex items-center justify-center gap-2 text-muted-foreground">
+                  <Spinner aria-hidden role={undefined} />
+                  <span role="status">{t('launchPending')}</span>
+                </div>
+              ) : null}
+              <div
+                data-committing={isCommitting || undefined}
+                className="launch-form flex min-h-0 flex-1 flex-col"
+              >
+                <LaunchForm
+                  initialChoices={{
+                    isPrivate,
+                    expectedParticipants,
+                    expectedProposals,
+                  }}
+                  isPending={isCommitting}
+                  launchButtonRef={launchButtonRef}
+                  onLaunch={launch}
+                  onCancel={() => onOpenChange(false)}
+                />
+              </div>
             </div>
           )}
         </HeightMorph>
@@ -220,11 +247,13 @@ function HeightMorph({ children }: { children: ReactNode }) {
 function LaunchForm({
   initialChoices,
   isPending,
+  launchButtonRef,
   onLaunch,
   onCancel,
 }: {
   initialChoices: LaunchChoices;
   isPending: boolean;
+  launchButtonRef: RefObject<HTMLButtonElement | null>;
   onLaunch: (choices: LaunchChoices) => void;
   onCancel: () => void;
 }) {
@@ -280,6 +309,7 @@ function LaunchForm({
           {tShared('Cancel')}
         </Button>
         <Button
+          ref={launchButtonRef}
           loading={isPending}
           disabled={hasInvalidTarget}
           onClick={() => onLaunch(choices)}

@@ -2216,6 +2216,7 @@
       "launchSuccessUnlistedDescription": "এটি তালিকাভুক্ত নয়। আপনি যাদের সঙ্গে লিঙ্ক শেয়ার করবেন, শুধু তারাই এটি খুঁজে পাবেন।",
       "launchSuccessBaseline": "লক্ষ্য সংরক্ষিত: {shown, select, participants {অংশগ্রহণকারী: {participants, number}} proposals {{noun, select, idea {আইডিয়া} letter {আগ্রহপত্র} application {আবেদন} submission {জমা} other {প্রস্তাব}}: {proposals, number}} other {অংশগ্রহণকারী: {participants, number}, {noun, select, idea {আইডিয়া} letter {আগ্রহপত্র} application {আবেদন} submission {জমা} other {প্রস্তাব}}: {proposals, number}}}",
       "launchSuccessGoAction": "আপনার চালু প্রক্রিয়ায় যান",
+      "launchPending": "চালু করা হচ্ছে",
       "targetSection": "লক্ষ্যসমূহ",
       "expectedParticipants": "প্রত্যাশিত অংশগ্রহণকারীর সংখ্যা",
       "expectedParticipantsHint": "যে কেউ অংশ নিচ্ছেন: জমা দেওয়া, ভোট দেওয়া, মন্তব্য করা",

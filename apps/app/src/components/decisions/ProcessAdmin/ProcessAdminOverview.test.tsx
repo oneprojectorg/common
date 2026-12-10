@@ -1545,7 +1545,8 @@ describe('ProcessAdminOverview', () => {
     const goLive = screen.getByRole('button', {
       name: 'Go to your live process',
     });
-    await user.click(goLive);
+    fireEvent.click(goLive);
+    fireEvent.click(goLive);
 
     await waitFor(() =>
       expect(
@@ -1819,6 +1820,24 @@ describe('ProcessAdminOverview', () => {
     const confirm = within(open).getByRole('button', { name: 'Launch' });
     expect(confirm.hasAttribute('disabled')).toBe(false);
     expect(confirm.hasAttribute('aria-disabled')).toBe(false);
+    await waitFor(() => expect(document.activeElement).toBe(confirm));
+  });
+
+  it('says the launch is still going when the save outlasts the hold', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    const status = await within(dialog).findByText(
+      'Launching',
+      {},
+      { timeout: 2000 },
+    );
+    expect(status.getAttribute('role')).toBe('status');
+    expect(dialog.querySelector('[aria-busy="true"]')).toBeTruthy();
   });
 
   it('stays on the launch form, capturing nothing, when the save does not publish', async () => {

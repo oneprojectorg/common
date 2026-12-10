@@ -2216,6 +2216,7 @@
       "launchSuccessUnlistedDescription": "إنها غير مدرجة. لا يمكن العثور عليها إلا لمن تشارك الرابط معهم.",
       "launchSuccessBaseline": "تم حفظ الهدف: {shown, select, participants {المشاركون: {participants, number}} proposals {{noun, select, idea {الأفكار} letter {خطابات النوايا} application {الطلبات} submission {المشاركات المقدّمة} other {المقترحات}}: {proposals, number}} other {المشاركون: {participants, number}، {noun, select, idea {الأفكار} letter {خطابات النوايا} application {الطلبات} submission {المشاركات المقدّمة} other {المقترحات}}: {proposals, number}}}",
       "launchSuccessGoAction": "انتقل إلى عمليتك المتاحة",
+      "launchPending": "جارٍ الإطلاق",
       "targetSection": "الأهداف",
       "expectedParticipants": "العدد المتوقع للمشاركين",
       "expectedParticipantsHint": "كل من يشارك: بالتقديم أو التصويت أو التعليق",

@@ -1031,8 +1031,9 @@
   &[data-step='5'] {
     animation-delay: 620ms;
   }
-  &:focus-visible,
-  &:focus-within {
+  /* Only a control the admin reaches: the title takes focus on purpose and keeps its entrance. */
+  &:is(a, button, input):focus-visible,
+  &:has(:is(a, button, input):focus-visible) {
     animation: none;
   }
   @media (prefers-reduced-motion: reduce) {

@@ -2216,6 +2216,7 @@
       "launchSuccessUnlistedDescription": "It's unlisted. Only people you share the link with can find it.",
       "launchSuccessBaseline": "Baseline saved: {shown, select, participants {{participants, plural, one {# participant} other {# participants}}} proposals {{proposals, plural, one {# {noun, select, idea {idea} letter {letter of intent} application {application} submission {submission} other {proposal}}} other {# {noun, select, idea {ideas} letter {letters of intent} application {applications} submission {submissions} other {proposals}}}}} other {{participants, plural, one {# participant} other {# participants}}, {proposals, plural, one {# {noun, select, idea {idea} letter {letter of intent} application {application} submission {submission} other {proposal}}} other {# {noun, select, idea {ideas} letter {letters of intent} application {applications} submission {submissions} other {proposals}}}}}}",
       "launchSuccessGoAction": "Go to your live process",
+      "launchPending": "Launching",
       "targetSection": "Targets",
       "expectedParticipants": "Expected number of participants",
       "expectedParticipantsHint": "Anyone taking part: submitting, voting, commenting",

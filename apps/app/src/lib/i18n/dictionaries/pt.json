@@ -2216,6 +2216,7 @@
       "launchSuccessUnlistedDescription": "Não está listado. Só as pessoas com quem você compartilhar o link podem encontrá-lo.",
       "launchSuccessBaseline": "Meta salva: {shown, select, participants {participantes: {participants, number}} proposals {{noun, select, idea {ideias} letter {cartas de intenção} application {inscrições} submission {envios} other {propostas}}: {proposals, number}} other {participantes: {participants, number}, {noun, select, idea {ideias} letter {cartas de intenção} application {inscrições} submission {envios} other {propostas}}: {proposals, number}}}",
       "launchSuccessGoAction": "Ir para seu processo no ar",
+      "launchPending": "Lançando",
       "targetSection": "Metas",
       "expectedParticipants": "Número previsto de participantes",
       "expectedParticipantsHint": "Qualquer pessoa que participe: enviando, votando ou comentando",
