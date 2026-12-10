@@ -1449,6 +1449,33 @@ describe('ProcessAdminPhasePage', () => {
       );
     });
 
+    it('names both reasons in one toast when field errors and a dropped budget field block the same save', () => {
+      query.phaseForm = submissionsForm;
+      query.phases = [collect, vote];
+      const { rerender } = renderPage('a1b2c3d4');
+      expect(deleteBudget()).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
+
+      query.phases = [collect, knapsackVote];
+      rerender(page('a1b2c3d4'));
+
+      fireEvent.click(saveButton());
+
+      expect(query.saves).toEqual([]);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(document.activeElement?.getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getAllByRole('textbox', { name: /Field name/ })).toContain(
+        document.activeElement,
+      );
+      const [message, options] = vi.mocked(toast.error).mock.calls[0] ?? [];
+      expect(message).toBe('1 field needs attention');
+      expect(options?.id).toBe('phase-save-blocked');
+      expect(render(<p>{options?.description}</p>).container.textContent).toBe(
+        'Add the Budget field back: voters in the Vote phase spend against it',
+      );
+    });
+
     it('offers stack rank as coming later', () => {
       query.phases = [review, vote];
       renderPage('e5f6a7b8');

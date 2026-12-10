@@ -77,9 +77,11 @@ import { usePhaseInviteSend, usePhaseInviteeCount } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 import { getVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
 
-type BlockedSave =
-  | { reason: 'fields'; count: number }
-  | { reason: 'budgetField'; phase: string };
+type BlockedSave = {
+  fieldCount: number;
+  /** The voting phase that spends from the dropped Budget field. */
+  budgetFieldPhase: string | undefined;
+};
 
 const BLOCKED_SAVE_TOAST_ID = 'phase-save-blocked';
 
@@ -324,23 +326,25 @@ function PhaseEditor({
     if (!blockedSave) {
       return;
     }
+    const budgetFieldMissing =
+      blockedSave.budgetFieldPhase === undefined
+        ? undefined
+        : t.rich('phaseBudgetFieldMissing', {
+            phase: blockedSave.budgetFieldPhase,
+            strong: boldPhaseName,
+          });
     // Focus first, so the toast's polite announcement follows the focused control instead of being cut off by it.
-    if (blockedSave.reason === 'fields') {
+    if (blockedSave.fieldCount > 0) {
       focusFirstFieldError(setupRef.current);
-      toast.error(t('phaseFieldsNeedAttention', { count: blockedSave.count }), {
-        id: BLOCKED_SAVE_TOAST_ID,
-      });
+      toast.error(
+        t('phaseFieldsNeedAttention', { count: blockedSave.fieldCount }),
+        { id: BLOCKED_SAVE_TOAST_ID, description: budgetFieldMissing },
+      );
     } else {
       setupRef.current
         ?.querySelector<HTMLElement>('[data-slot="admin-add-field"]')
         ?.focus();
-      toast.error(
-        t.rich('phaseBudgetFieldMissing', {
-          phase: blockedSave.phase,
-          strong: boldPhaseName,
-        }),
-        { id: BLOCKED_SAVE_TOAST_ID },
-      );
+      toast.error(budgetFieldMissing, { id: BLOCKED_SAVE_TOAST_ID });
     }
     setBlockedSave(null);
   }, [blockedSave, t]);
@@ -447,13 +451,15 @@ function PhaseEditor({
       (kind === 'Vote'
         ? Object.keys(getVotingSetupErrors(draft.values.rules)).length
         : 0);
-    if (fieldsNeedingAttention > 0) {
+    const budgetFieldPhase = isBudgetFieldMissing
+      ? budgetVotingPhaseName
+      : undefined;
+    if (fieldsNeedingAttention > 0 || budgetFieldPhase !== undefined) {
       setTab('setup');
-      setSaveAttempt((attempt) => attempt + 1);
-      setBlockedSave({ reason: 'fields', count: fieldsNeedingAttention });
-    } else if (budgetVotingPhaseName !== undefined && isBudgetFieldMissing) {
-      setTab('setup');
-      setBlockedSave({ reason: 'budgetField', phase: budgetVotingPhaseName });
+      if (fieldsNeedingAttention > 0) {
+        setSaveAttempt((attempt) => attempt + 1);
+      }
+      setBlockedSave({ fieldCount: fieldsNeedingAttention, budgetFieldPhase });
     } else if (isWindowIncomplete) {
       return;
     } else if (needsFormConfirm) {
