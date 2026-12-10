@@ -16,10 +16,12 @@ import {
 } from '@op/sense/Empty';
 import { GradientHeader, Header1, Header3 } from '@op/sense/Header';
 import { Spinner } from '@op/sense/Spinner';
+import { StatusBadge } from '@op/sense/StatusBadge';
 import { cn } from '@op/sense/lib/utils';
 import he from 'he';
+import { useFormatter } from 'next-intl';
 import type { ReactNode } from 'react';
-import { LuBookOpen, LuTriangleAlert } from 'react-icons/lu';
+import { LuBookOpen, LuCalendar, LuTriangleAlert } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 import { Link } from '@/lib/i18n/routing';
@@ -169,8 +171,10 @@ function DecisionOverviewContent({
         canSubmitProposal={canSubmitProposal}
         heroImagePath={overview?.heroImage}
         isAdmin={instance.access?.admin === true}
-        // Hidden until the first phase begins (computed server-side).
+        // Hidden until the first phase begins (computed server-side); until
+        // then the hero shows when the process opens instead.
         showCtas={isActive}
+        firstPhaseStartDate={instance.instanceData?.phases?.[0]?.startDate}
       />
       {/* 12-col grid mirroring the Figma layout grid: sidebar spans 4 cols,
           body spans 7 starting at col 6. Stacks to one column below md. */}
@@ -221,6 +225,7 @@ const OverviewHero = ({
   heroImagePath,
   isAdmin,
   showCtas,
+  firstPhaseStartDate,
 }: {
   headline: string;
   subhead?: string;
@@ -234,6 +239,8 @@ const OverviewHero = ({
   /** Admins see the desktop "Edit banner" control on the hero. */
   isAdmin: boolean;
   showCtas: boolean;
+  /** Start of the first phase; shown as "Process starts …" before it begins. */
+  firstPhaseStartDate?: string;
 }) => {
   const t = useTranslations();
   const canLinkToProfile = useCanLinkToProfile();
@@ -376,9 +383,41 @@ const OverviewHero = ({
               </Button>
             ) : null}
           </div>
-        ) : null}
+        ) : (
+          <ProcessStartBadge startDate={firstPhaseStartDate} />
+        )}
       </div>
     </section>
+  );
+};
+
+/**
+ * Stands in for the proposal CTAs before the first phase begins, telling
+ * visitors when the process opens. Renders nothing without a valid date —
+ * hasFirstPhaseStarted treats that as started, so this branch can't hit it in
+ * practice, but bad data shouldn't render "Invalid Date".
+ */
+const ProcessStartBadge = ({ startDate }: { startDate?: string }) => {
+  const t = useTranslations();
+  const format = useFormatter();
+  if (!startDate) {
+    return null;
+  }
+  const parsed = new Date(startDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+
+  return (
+    <StatusBadge variant="inactive" icon={LuCalendar}>
+      {t('decisions.processStartsOn', {
+        date: format.dateTime(parsed, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+        }),
+      })}
+    </StatusBadge>
   );
 };
 

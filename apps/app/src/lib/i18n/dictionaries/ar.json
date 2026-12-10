@@ -1851,6 +1851,7 @@
     "stewardedByLabel": "بإشراف",
     "browseProposalsAction": "عرض المقترحات",
     "startProposalAction": "ابدأ مقترحًا",
+    "processStartsOn": "تبدأ العملية في {date}",
     "shareIdeasHeading": "شارك أفكارك.",
     "reviewProposalsHeading": "راجع المقترحات.",
     "pinnedResourcesHeading": "الموارد المثبتة",

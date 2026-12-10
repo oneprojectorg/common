@@ -1851,6 +1851,7 @@
     "stewardedByLabel": "Gondozza:",
     "browseProposalsAction": "Javaslatok megtekintése",
     "startProposalAction": "Javaslat indítása",
+    "processStartsOn": "A folyamat kezdete: {date}",
     "shareIdeasHeading": "Ossza meg az ötleteit.",
     "reviewProposalsHeading": "Értékelje a javaslatokat.",
     "pinnedResourcesHeading": "Kitűzött források",

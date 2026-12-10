@@ -1851,6 +1851,7 @@
     "stewardedByLabel": "পরিচালনায়",
     "browseProposalsAction": "প্রস্তাবগুলি দেখুন",
     "startProposalAction": "একটি প্রস্তাব শুরু করুন",
+    "processStartsOn": "প্রক্রিয়া শুরু হবে {date}",
     "shareIdeasHeading": "আপনার ধারণা শেয়ার করুন।",
     "reviewProposalsHeading": "প্রস্তাবনা পর্যালোচনা করুন।",
     "pinnedResourcesHeading": "পিন করা রিসোর্স",

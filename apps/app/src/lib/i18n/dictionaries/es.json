@@ -1851,6 +1851,7 @@
     "stewardedByLabel": "Gestionado por",
     "browseProposalsAction": "Ver propuestas",
     "startProposalAction": "Iniciar una propuesta",
+    "processStartsOn": "El proceso comienza el {date}",
     "shareIdeasHeading": "Comparte tus ideas.",
     "reviewProposalsHeading": "Revisar propuestas.",
     "pinnedResourcesHeading": "Recursos fijados",
