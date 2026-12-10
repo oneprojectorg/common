@@ -315,6 +315,28 @@
   }
 }
 
+@keyframes launch-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes launch-ring {
+  from {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
 @keyframes intro-blob-a {
   0% {
     transform: translate3d(-40%, 22%, 0) scale(1.05);
@@ -930,5 +952,52 @@
   }
   details.details > [data-type='detailsContent'] {
     @apply ps-6 pb-3;
+  }
+}
+
+/* ============================================
+ * Process launch: the "Your process is live" dialog
+ * ============================================ */
+
+@utility launch-glow {
+  background: var(--accent);
+  mask-image: radial-gradient(75% 100% at 50% 0%, black, transparent 72%);
+}
+
+@utility launch-pop-in {
+  animation: launch-pop-in 420ms ease-out 180ms both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility launch-ring {
+  animation: launch-ring 900ms ease-out 420ms both;
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+
+/* Staggered by `data-step`; a control reached by keyboard mid-stagger shows at once. */
+@utility launch-rise-in {
+  animation: rise-in 320ms ease-out both;
+  &[data-step='1'] {
+    animation-delay: 320ms;
+  }
+  &[data-step='2'] {
+    animation-delay: 400ms;
+  }
+  &[data-step='3'] {
+    animation-delay: 470ms;
+  }
+  &[data-step='4'] {
+    animation-delay: 540ms;
+  }
+  &:focus-visible,
+  &:focus-within {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 }

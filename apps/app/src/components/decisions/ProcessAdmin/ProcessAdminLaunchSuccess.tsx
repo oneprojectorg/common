@@ -9,15 +9,12 @@ import {
   InputGroupInput,
 } from '@op/sense/InputGroup';
 import { toast } from '@op/sense/Toast';
-import { cn } from '@op/sense/lib/utils';
 import { useEffect, useRef, useState } from 'react';
 import { LuCheck, LuCopy, LuLink } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { getProcessUrl } from './getProcessUrl';
-
-import styles from './launchSuccess.module.css';
 
 interface ProcessAdminLaunchSuccessProps {
   slug: string;
@@ -62,20 +59,13 @@ export function ProcessAdminLaunchSuccess({
 
   return (
     <div className="relative flex flex-col items-center gap-6 overflow-hidden px-6 pt-10 pb-6 text-center">
-      <div aria-hidden className={styles.glow} />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-40 launch-glow"
+      />
       <div aria-hidden className="relative">
-        <span
-          className={cn(
-            'absolute inset-0 rounded-full bg-primary',
-            styles.ring,
-          )}
-        />
-        <span
-          className={cn(
-            'relative flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground',
-            styles.icon,
-          )}
-        >
+        <span className="absolute inset-0 launch-ring rounded-full bg-primary" />
+        <span className="relative flex size-14 launch-pop-in items-center justify-center rounded-full bg-primary text-primary-foreground">
           <LuCheck className="size-7" />
         </span>
       </div>
@@ -84,11 +74,11 @@ export function ProcessAdminLaunchSuccess({
           ref={titleRef}
           tabIndex={-1}
           data-step="1"
-          className={cn('outline-none', styles.rise)}
+          className="launch-rise-in outline-none"
         >
           {t('launchSuccessTitle')}
         </DialogTitle>
-        <DialogDescription data-step="2" className={styles.rise}>
+        <DialogDescription data-step="2" className="launch-rise-in">
           {t(
             isPrivate
               ? 'launchSuccessUnlistedDescription'
@@ -96,7 +86,7 @@ export function ProcessAdminLaunchSuccess({
           )}
         </DialogDescription>
       </div>
-      <InputGroup data-step="3" className={cn('bg-muted', styles.rise)}>
+      <InputGroup data-step="3" className="launch-rise-in bg-muted">
         <InputGroupAddon>
           <LuLink aria-hidden />
         </InputGroupAddon>
@@ -108,9 +98,17 @@ export function ProcessAdminLaunchSuccess({
           onFocus={(event) => event.currentTarget.select()}
         />
         <InputGroupAddon align="inline-end">
-          <InputGroupButton variant="outline" size="sm" onClick={copyLink}>
+          {/* The live region announces the copy, so the name stays put. */}
+          <InputGroupButton
+            variant="outline"
+            size="sm"
+            aria-label={tShared('Copy')}
+            onClick={copyLink}
+          >
             {isCopied ? <LuCheck aria-hidden /> : <LuCopy aria-hidden />}
-            {isCopied ? tShared('Copied') : tShared('Copy')}
+            <span aria-hidden>
+              {isCopied ? tShared('Copied') : tShared('Copy')}
+            </span>
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
@@ -119,7 +117,7 @@ export function ProcessAdminLaunchSuccess({
       </span>
       <Button
         data-step="4"
-        className={cn('w-full', styles.rise)}
+        className="w-full launch-rise-in"
         loading={isLeaving}
         onClick={onGoLive}
       >

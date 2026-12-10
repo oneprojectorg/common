@@ -1545,8 +1545,9 @@ describe('ProcessAdminOverview', () => {
     await user.click(within(live).getByRole('button', { name: 'Copy' }));
 
     expect(await navigator.clipboard.readText()).toBe(liveUrl);
-    expect(within(live).getByRole('button', { name: 'Copied' })).toBeTruthy();
+    expect(within(live).getByText('Copied')).toBeTruthy();
     expect(within(live).getByText('Link copied')).toBeTruthy();
+    expect(within(live).getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 
   it('points to the link field when copying is blocked', async () => {
