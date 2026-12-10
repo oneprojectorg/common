@@ -59,8 +59,8 @@ const atNameScreen: WizardState = {
   },
 };
 
-const renderFlow = async () => {
-  sessionStorage.setItem(PROGRESS_KEY, JSON.stringify(atNameScreen));
+const renderAt = (saved: WizardState) => {
+  sessionStorage.setItem(PROGRESS_KEY, JSON.stringify(saved));
   sessionStorage.setItem(ORIGIN_KEY, '/org/acme');
 
   render(
@@ -70,12 +70,16 @@ const renderFlow = async () => {
       </NextIntlClientProvider>
     </QueryClientProvider>,
   );
+};
+
+const renderFlow = async () => {
+  renderAt(atNameScreen);
 
   return screen.findByLabelText('Process name');
 };
 
 const submitButton = () =>
-  screen.getByRole('button', { name: 'Set up my process' });
+  screen.getByRole('button', { name: 'Set up process' });
 
 describe('CreateProcessFlow', () => {
   beforeEach(() => {
@@ -165,6 +169,24 @@ describe('CreateProcessFlow', () => {
     fireEvent.change(input, { target: { value: 'Murals 2027' } });
 
     expect(sessionStorage.getItem(PROGRESS_KEY)).toBeNull();
+  });
+
+  it('offers Continue on a question only once an option is picked', async () => {
+    renderAt({
+      screen: 'grantDecision',
+      answers: { ...EMPTY_ANSWERS, type: 'grant', shape: 'single' },
+    });
+
+    await screen.findByRole('heading', {
+      name: en.decisions.createWizard.grantDecisionHeading,
+    });
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+
+    await userEvent.click(
+      screen.getByText(en.decisions.createWizard.grantDecisionRubricLabel),
+    );
+
+    expect(screen.getByRole('button', { name: 'Continue' })).not.toBeNull();
   });
 
   it('returns to where the wizard was opened from on exit', async () => {

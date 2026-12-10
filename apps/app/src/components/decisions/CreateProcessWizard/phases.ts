@@ -283,19 +283,12 @@ const INTAKE: Record<SubmitKey, Intake> = {
     description: 'collectNominationsDescription',
     recap: 'recapIntakeNominations',
   },
-  none: {
-    name: 'collectSubmissions',
-    phaseName: 'sendYourSubmission',
-    description: 'collectSubmissionsDescription',
-    recap: 'recapIntakeNone',
-  },
 };
 
 const DECISION_RECAP: Record<Decision, WizardCopyKey> = {
   vote: 'recapDecisionVote',
   review: 'recapDecisionReview',
   both: 'recapDecisionBoth',
-  agree: 'recapDecisionAgree',
 };
 
 const REVIEW_CAPABILITIES: CapabilityKey[] = [
@@ -306,12 +299,11 @@ const REVIEW_CAPABILITIES: CapabilityKey[] = [
 ];
 
 export function composeOtherPhases(answers: WizardAnswers): WizardPhase[] {
-  const submits = answers.submits ?? 'none';
+  // Every path collects something first; unanswered reads as proposals.
+  const intake = INTAKE[answers.submits ?? 'proposals'];
+  const submits = answers.submits;
 
   if (answers.cadence === 'ongoing') {
-    // An always-open process collects something, so nothing to submit reads as proposals.
-    const intake = INTAKE[submits === 'none' ? 'proposals' : submits];
-
     return [
       {
         name: intake.name,
@@ -330,28 +322,15 @@ export function composeOtherPhases(answers: WizardAnswers): WizardPhase[] {
   }
 
   const decision = answers.decision ?? 'vote';
-  const discussionOnly = decision === 'agree';
-  const phases: WizardPhase[] = [];
-
-  if (submits !== 'none') {
-    const intake = INTAKE[submits];
-    const supportCapabilities: CapabilityKey[] = discussionOnly
-      ? ['letPeopleCommentLikeShow']
-      : [];
-
-    phases.push({
+  const phases: WizardPhase[] = [
+    {
       name: intake.name,
       phaseName: intake.phaseName,
       kind: 'submissions',
       description: intake.description,
-      capabilities: [
-        'setYourOwnQuestions',
-        'openAllInviteOnly',
-        'addDeadline',
-        ...supportCapabilities,
-      ],
-    });
-  }
+      capabilities: ['setYourOwnQuestions', 'openAllInviteOnly', 'addDeadline'],
+    },
+  ];
 
   if (decision === 'both' || (decision === 'review' && submits === 'rough')) {
     phases.push({
@@ -405,7 +384,7 @@ export function composeOtherPhases(answers: WizardAnswers): WizardPhase[] {
     phaseName: 'seeWhatWasDecided',
     kind: 'results',
     capabilities: [
-      discussionOnly ? 'publishWhatGroupLanded' : 'publishOutcome',
+      'publishOutcome',
       'showTitlesOnlyFullEntries',
       'notifyEveryoneWhoTookPart',
     ],
@@ -437,7 +416,7 @@ export function describeOther(
   return t.rich('recapTimeline', {
     subject,
     bdi,
-    intake: t(INTAKE[answers.submits ?? 'none'].recap),
+    intake: t(INTAKE[answers.submits ?? 'proposals'].recap),
     call: t(DECISION_RECAP[answers.decision ?? 'vote']),
   });
 }
