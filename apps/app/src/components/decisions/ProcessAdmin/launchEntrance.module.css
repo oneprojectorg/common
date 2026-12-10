@@ -1,0 +1,92 @@
+@reference '@op/styles/theme';
+
+/*
+ * The live page's entrance after "Go to your live process". Delays count from
+ * the moment the page replaces the draft, and include the prototype's 240ms
+ * beat between the dialog closing and the page changing.
+ */
+
+.entering [data-launch='header'] {
+  animation: launch-rise-in 350ms ease-out 560ms both;
+}
+
+.entering [data-launch='actions'] {
+  display: grid;
+  animation: launch-open 480ms cubic-bezier(0.22, 0.9, 0.3, 1) 540ms both;
+}
+
+.entering [data-launch='actions'] > * {
+  min-block-size: 0;
+  animation: launch-rise-in 400ms ease-out 760ms both;
+}
+
+.entering [data-slot='phase-card-current'] {
+  animation: launch-tint-in 500ms ease 240ms both;
+}
+
+.entering [data-slot='phase-card-current'] [data-slot='badge'] {
+  animation:
+    launch-badge-space 380ms cubic-bezier(0.22, 0.9, 0.3, 1) 690ms both,
+    launch-badge-in 380ms cubic-bezier(0.3, 1.4, 0.5, 1) 890ms both;
+}
+
+.entering [data-launch='phases-edit'] {
+  animation: launch-rise-in 300ms ease-out 1040ms both;
+}
+
+.entering [data-launch='about-edit'] {
+  animation: launch-rise-in 300ms ease-out 1140ms both;
+}
+
+@keyframes launch-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes launch-open {
+  from {
+    grid-template-rows: 0fr;
+  }
+
+  to {
+    grid-template-rows: 1fr;
+  }
+}
+
+@keyframes launch-tint-in {
+  from {
+    color: var(--foreground);
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+}
+
+@keyframes launch-badge-space {
+  from {
+    margin-block-start: calc(-1 * --spacing(7));
+  }
+}
+
+@keyframes launch-badge-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}

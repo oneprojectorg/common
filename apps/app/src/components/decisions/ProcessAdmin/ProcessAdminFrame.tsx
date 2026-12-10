@@ -5,6 +5,7 @@ import { userCanInteract } from '@/utils/userCanInteract';
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { SidebarProvider } from '@op/sense/Sidebar';
 import { StatusBadge } from '@op/sense/StatusBadge';
+import { cn } from '@op/sense/lib/utils';
 import type { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -18,10 +19,14 @@ import { ProcessAdminsDialog } from './ProcessAdminsDialog';
 import { type ProcessTopBarProcess, ProcessTopBar } from './ProcessTopBar';
 import { getProcessAdminStatus } from './processAdminStatus';
 
+import styles from './launchEntrance.module.css';
+
 interface ProcessAdminFrameProps {
   slug: string;
   /** Omitted when the process failed to load: the bar then offers only the app's own controls. */
   process?: ProcessTopBarProcess;
+  /** Plays the live page's entrance, just after the admin launched the process. */
+  isEntering?: boolean;
   children: ReactNode;
 }
 
@@ -33,6 +38,7 @@ interface ProcessAdminFrameProps {
 export function ProcessAdminFrame({
   slug,
   process,
+  isEntering = false,
   children,
 }: ProcessAdminFrameProps) {
   const { user } = useUser();
@@ -48,7 +54,10 @@ export function ProcessAdminFrame({
     <SidebarProvider
       defaultOpen={false}
       style={SIDEBAR_NAV_STYLE}
-      className="min-h-dvh flex-col bg-background [--header-height:--spacing(14)]"
+      className={cn(
+        'min-h-dvh flex-col bg-background [--header-height:--spacing(14)]',
+        isEntering && styles.entering,
+      )}
     >
       {isDraft ? (
         <DraftTopBar slug={slug} instance={process.instance} />

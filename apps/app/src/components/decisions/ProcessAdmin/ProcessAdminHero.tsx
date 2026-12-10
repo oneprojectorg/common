@@ -177,9 +177,11 @@ export function ProcessAdminHero({
           description={description}
         >
           {isOpen ? (
-            <ProcessAdminHeroActions slug={slug} instance={instance} />
+            <div data-launch="actions">
+              <ProcessAdminHeroActions slug={slug} instance={instance} />
+            </div>
           ) : status === 'live' ? (
-            <div className="mt-6 flex justify-center">
+            <div data-launch="actions" className="mt-6 flex justify-center">
               <ProcessStartBadge
                 startDate={instance.instanceData.phases?.[0]?.startDate}
               />

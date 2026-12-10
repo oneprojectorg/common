@@ -1583,6 +1583,44 @@ describe('ProcessAdminOverview', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it('plays the entrance on the live page the launch goes to, and only there', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    const { unmount } = renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    await user.click(
+      screen.getByRole('button', { name: 'Go to your live process' }),
+    );
+    unmount();
+    seed({ status: ProcessStatus.PUBLISHED, phases: [phase] });
+    const live = render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ProcessAdminOverview
+          slug="decision-community-fund"
+          isOpen
+          aboutSlot={null}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    const frame = document.querySelector('[data-slot="sidebar-wrapper"]');
+    expect(frame?.className).toContain('entering');
+    expect(document.querySelector('header[data-launch="header"]')).toBeTruthy();
+    expect(document.querySelector('[data-launch="actions"]')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Edit phases' }).dataset.launch,
+    ).toBe('phases-edit');
+    live.unmount();
+
+    renderOverview(true);
+    expect(
+      document.querySelector('[data-slot="sidebar-wrapper"]')?.className,
+    ).not.toContain('entering');
+  });
+
   it('goes to the live process when the dialog is dismissed', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });

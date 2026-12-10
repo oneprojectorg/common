@@ -40,6 +40,7 @@ import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { ProcessAdminLaunchSuccess } from './ProcessAdminLaunchSuccess';
 import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
+import { markLaunched } from './useLaunchEntrance';
 import { useSaveInstance } from './useSaveInstance';
 
 interface LaunchChoices {
@@ -161,6 +162,7 @@ export function ProcessAdminLaunchDialog({
       return;
     }
     setHasLeft(true);
+    markLaunched(target);
     leaveTimer.current = setTimeout(
       () => router.replace(`/decisions/${target}`),
       PAGE_FLIP_DELAY_MS,

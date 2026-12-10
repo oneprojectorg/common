@@ -42,6 +42,7 @@ import {
 } from './processAdminStatus';
 import { useCanManageProcess } from './useCanManageProcess';
 import { useCreatePhase } from './useCreatePhase';
+import { useLaunchEntrance } from './useLaunchEntrance';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 import { useSaveInstance } from './useSaveInstance';
 
@@ -119,12 +120,14 @@ function ProcessAdminOverviewSuspense({
   const instance = decisionProfile.processInstance;
   const status = getProcessAdminStatus(instance.status);
   const canManage = useCanManageProcess(slug);
+  const isEntering = useLaunchEntrance(slug);
   useRefreshWhenOpenInputsChange(instance);
 
   return (
     <ProcessAdminFrame
       slug={slug}
       process={{ name: decisionProfile.name, instance }}
+      isEntering={isEntering}
     >
       <main className="flex flex-col">
         <ProcessAdminHero
@@ -237,6 +240,7 @@ function ProcessAdminPhaseRail({
             variant="link"
             size="inline"
             className="text-label"
+            data-launch="phases-edit"
             onClick={() => setIsEditingLaunched((editing) => !editing)}
             aria-label={
               isEditingLaunched ? undefined : t('processAdmin.editPhases')
