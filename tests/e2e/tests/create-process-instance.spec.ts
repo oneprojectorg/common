@@ -260,12 +260,13 @@ test.describe('Create process wizard', () => {
       page.getByRole('heading', { name: 'E2E Wizard Process', level: 1 }),
     ).toBeVisible({ timeout: 36_000 });
     await expect(page.getByText('Draft process')).toBeVisible();
+    // The wizard's phase names are the names the phases are created with.
     for (const phase of [
-      'Send in your application',
-      'Review and decide',
-      'See the awards',
+      'Applications',
+      'Funding decisions',
+      'Final results',
     ]) {
-      await expect(page.getByText(phase, { exact: true })).toBeVisible({
+      await expect(page.getByText(phase, { exact: true }).first()).toBeVisible({
         timeout: 18_000,
       });
     }
