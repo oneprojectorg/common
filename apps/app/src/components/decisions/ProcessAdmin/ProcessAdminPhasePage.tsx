@@ -382,6 +382,7 @@ function PhaseEditor({
     draft.save({
       // A failed save sends no invite.
       onSaved: () => {
+        toast.dismiss(BLOCKED_SAVE_TOAST_ID);
         // A count not read yet may hide people who wait.
         if (invites.unsentCount !== 0 || isListChanged) {
           invites.send();

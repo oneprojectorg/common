@@ -231,7 +231,7 @@ const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
           },
         },
       },
-      toast: { success: vi.fn(), error: vi.fn() },
+      toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
       logger: { error: vi.fn() },
       navigation: { push: vi.fn(), replace: vi.fn() },
       posthog: { capture: vi.fn() },
@@ -3523,6 +3523,26 @@ describe('ProcessAdminPhasePage', () => {
     expect(describedText(max)).toContain(
       'Enter a maximum of at least 1, or leave it blank.',
     );
+  });
+
+  it('takes down the blocked-save toast once a save goes through', async () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
+    fireEvent.click(saveButton());
+    expect(query.saves).toEqual([]);
+    expect(toast.dismiss).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
+      target: { value: 'Goal' },
+    });
+    fireEvent.click(saveButton());
+    expect(query.saves).toHaveLength(1);
+    await act(async () => query.saves.at(-1)?.onSuccess());
+
+    expect(toast.dismiss).toHaveBeenCalledWith('phase-save-blocked');
   });
 
   it('takes the admin to the setup tab when a save is blocked from the people tab', () => {
