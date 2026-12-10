@@ -90,6 +90,28 @@ describe('buildOutboxEvent', () => {
     });
   });
 
+  it('builds a typed Inngest event from a review/proposal-revision-submitted row', () => {
+    const id = randomUUID();
+    const payload = {
+      proposalId: randomUUID(),
+      proposalHistoryId: randomUUID(),
+      revisionRequestIds: [randomUUID()],
+      sourceProfileId: randomUUID(),
+    };
+
+    const event = buildOutboxEvent({
+      id,
+      eventName: Events.reviewProposalRevisionSubmitted.name,
+      payload,
+    });
+
+    expect(event).toEqual({
+      id,
+      name: Events.reviewProposalRevisionSubmitted.name,
+      data: payload,
+    });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({
