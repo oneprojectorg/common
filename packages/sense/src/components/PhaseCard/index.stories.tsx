@@ -162,7 +162,7 @@ export const Editing: Story = {
           name="Voting"
           needsSetup
           isLead
-          blurb="Members vote on the shortlisted proposals."
+          noDatesLabel="No dates yet"
           editLink={<a href="#" />}
         />
       </li>
@@ -171,7 +171,7 @@ export const Editing: Story = {
           state="upcoming"
           name="Results"
           needsSetup
-          blurb="Share the outcome with everyone."
+          noDatesLabel="No dates yet"
           editLink={<a href="#" />}
         />
       </li>
@@ -187,7 +187,7 @@ export const Setup: Story = {
         name="Voting"
         needsSetup
         isLead
-        blurb="Members vote on the shortlisted proposals."
+        noDatesLabel="No dates yet"
         editLink={<a href="#" />}
       />
     </Row>

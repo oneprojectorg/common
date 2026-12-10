@@ -1464,6 +1464,21 @@ describe('ProcessAdminPhasePage', () => {
     expect(screen.queryByText('Community Fund')).toBeNull();
   });
 
+  it('caps the phase name at 40 characters and counts from 30', () => {
+    query.phases = [review];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Review' }));
+    const field = screen.getByRole('textbox', { name: 'Phase name' });
+    expect(field.getAttribute('maxlength')).toBe('40');
+
+    fireEvent.change(field, { target: { value: 'a'.repeat(29) } });
+    expect(screen.queryByText('29/40')).toBeNull();
+
+    fireEvent.change(field, { target: { value: 'a'.repeat(30) } });
+    expect(screen.getByText('30/40')).toBeTruthy();
+  });
+
   it('saves a renamed phase from the header, then settles and returns to the overview', async () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');
