@@ -55,6 +55,8 @@ import { LuSearch } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import { useProposalCardData } from './ProposalCard/ProposalCardView';
 import {
   type MergeCandidate,
@@ -91,6 +93,7 @@ export function MergeProposalDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const [step, setStep] = useState<MergeStep>('select');
   const [target, setTarget] = useState<MergeCandidate | null>(null);
   const [note, setNote] = useState('');
@@ -173,7 +176,7 @@ export function MergeProposalDialog({
           <ConfirmMergeStep
             sourceTitle={sourceTitle}
             targetTitle={target?.title ?? ''}
-            authorName={proposal.submittedBy?.name}
+            authorName={formatAuthorName(proposal.submittedBy) ?? undefined}
             note={note}
             onNoteChange={setNote}
             isMerging={mergeMutation.isPending}

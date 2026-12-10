@@ -32,6 +32,7 @@ import { useMemo, useState } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import { accountContactText } from '@/components/decisions/ReviewAssignments/accountContactText';
+import { useAuthorName } from '@/components/decisions/useAuthorName';
 
 /**
  * Manually assign a reviewer to proposals in this phase. Proposals authored
@@ -49,6 +50,7 @@ export const AssignReviewsDialog = ({
   proposals: AdminAssignableProposal[];
 }) => {
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const utils = trpc.useUtils();
   const [isOpen, setIsOpen] = useState(false);
   const [reviewerId, setReviewerId] = useState<string | null>(null);
@@ -220,7 +222,8 @@ export const AssignReviewsDialog = ({
                         </span>
                         {proposal.author ? (
                           <span className="truncate text-sm text-muted-foreground">
-                            {proposal.author.name ?? proposal.author.slug}
+                            {formatAuthorName(proposal.author) ??
+                              proposal.author.slug}
                           </span>
                         ) : null}
                       </span>

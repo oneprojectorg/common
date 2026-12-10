@@ -24,6 +24,8 @@ import { LuRefreshCcw } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
+import { useAuthorName } from '@/components/decisions/useAuthorName';
+
 import { AdvanceToggleButton } from '../selection/AdvanceToggleButton';
 import { AwardCell, AwardColumnLabel } from '../selection/AwardCell';
 import { ProposalRowMenu } from '../selection/ProposalRowMenu';
@@ -61,6 +63,7 @@ export function ReviewSelectionTable({
   awards?: ProposalAwards;
 }) {
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const isBelowMd = useIsBelow('md');
   const showBudget = showBudgetColumn && !awards;
 
@@ -131,7 +134,7 @@ export function ReviewSelectionTable({
         {items.map((item) => {
           const advancing = advancingIds.has(item.proposal.id);
           const title = item.proposal.profile.name;
-          const submitterName = item.proposal.submittedBy?.name ?? null;
+          const submitterName = formatAuthorName(item.proposal.submittedBy);
           const budget = item.proposal.proposalData.budget;
 
           return (
@@ -292,9 +295,10 @@ function ProposalCard({
   awards?: ProposalAwards;
 }) {
   const t = useTranslations();
+  const formatAuthorName = useAuthorName();
   const title =
     item.proposal.profile.name || t('decisions.proposals.untitledProposal');
-  const submitterName = item.proposal.submittedBy?.name ?? null;
+  const submitterName = formatAuthorName(item.proposal.submittedBy);
   const budget = item.proposal.proposalData.budget;
 
   return (
