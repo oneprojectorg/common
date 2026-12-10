@@ -39,6 +39,18 @@ vi.mock('next/navigation', async (importOriginal) => ({
   usePathname: () => '/en',
 }));
 
+// The carousel watches which slides are in view, which jsdom has no layout
+// for. Stubbed here and not for every test: `next/link` starts observing too
+// once the global exists.
+vi.stubGlobal(
+  'IntersectionObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 const COOKIE = 'seen-process-announcement';
 
 const renderAnnouncement = () =>
