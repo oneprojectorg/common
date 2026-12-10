@@ -32,7 +32,6 @@ import { DecisionTranslateLink } from './DecisionTranslateLink';
 import { useDecisionTranslation } from './DecisionTranslationContext';
 import { EditBannerModal } from './EditBannerModal';
 import { OverviewPinnedResources } from './OverviewPinnedResources';
-import { ProcessStartBadge } from './ProcessStartBadge';
 import { ProposalHtmlContent } from './ProposalHtmlContent';
 import { getInstanceDevelopPlaceholder } from './developPlaceholder';
 import { toProcessPhases } from './toProcessPhases';
@@ -170,10 +169,8 @@ function DecisionOverviewContent({
         canSubmitProposal={canSubmitProposal}
         heroImagePath={overview?.heroImage}
         isAdmin={instance.access?.admin === true}
-        // Hidden until the first phase begins (computed server-side); until
-        // then the hero shows when the process opens instead.
+        // Hidden until the first phase begins (computed server-side).
         showCtas={isActive}
-        firstPhaseStartDate={instance.instanceData?.phases?.[0]?.startDate}
       />
       {/* 12-col grid mirroring the Figma layout grid: sidebar spans 4 cols,
           body spans 7 starting at col 6. Stacks to one column below md. */}
@@ -224,7 +221,6 @@ const OverviewHero = ({
   heroImagePath,
   isAdmin,
   showCtas,
-  firstPhaseStartDate,
 }: {
   headline: string;
   subhead?: string;
@@ -238,8 +234,6 @@ const OverviewHero = ({
   /** Admins see the desktop "Edit banner" control on the hero. */
   isAdmin: boolean;
   showCtas: boolean;
-  /** Start of the first phase; shown as "Process starts …" before it begins. */
-  firstPhaseStartDate?: string;
 }) => {
   const t = useTranslations();
   const canLinkToProfile = useCanLinkToProfile();
@@ -382,9 +376,7 @@ const OverviewHero = ({
               </Button>
             ) : null}
           </div>
-        ) : (
-          <ProcessStartBadge startDate={firstPhaseStartDate} />
-        )}
+        ) : null}
       </div>
     </section>
   );
