@@ -39,10 +39,17 @@ vi.mock('next/server', () => ({
     delete: vi.fn(),
   }),
 }));
-vi.mock(
-  '@op/logging',
-  async () => (await import('./mocks/logging')).loggingMock,
-);
+vi.mock('@op/logging', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@op/logging')>();
+  const { loggingMock } = await import('./mocks/logging');
+  return {
+    ...loggingMock,
+    extractTraceContext: actual.extractTraceContext,
+    injectTraceContext: actual.injectTraceContext,
+    markSpanFailed: actual.markSpanFailed,
+    withSpan: actual.withSpan,
+  };
+});
 
 // Test environment configuration for isolated test Supabase instance
 // These values are defined in testing/vitest.ts and injected via process.env
