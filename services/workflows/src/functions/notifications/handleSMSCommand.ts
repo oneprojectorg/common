@@ -7,6 +7,7 @@ import {
   isServerFeatureEnabled,
   parsePhoneNumber,
   prepareSmsCommand,
+  recordSmsMessage,
   translateSmsPrepared,
 } from '@op/common';
 import { assertNever } from '@op/core';
@@ -94,6 +95,19 @@ export const handleSMSCommand = inngest.createFunction(
       const chatLine = found
         ? { id: found.id, slug: found.slug, instanceId: found.instanceId }
         : null;
+      // Inside resolve-context to spare a step boundary; the provider sid
+      // makes the write idempotent when the step retries. A log failure must
+      // not fail the command.
+      await recordSmsMessage({
+        direction: 'inbound',
+        body: body ?? [keyword, argument].filter(Boolean).join(' '),
+        phoneNumberId: chatLine?.id ?? null,
+        authUserId: accountId,
+        counterpartE164: to,
+        providerSid: messageSid,
+      }).catch((error: unknown) => {
+        logger.error('Inbound SMS could not be logged', { error });
+      });
       // The reply language. A missing users row degrades to English rather
       // than failing the whole command.
       const locale = accountId
@@ -167,6 +181,7 @@ export const handleSMSCommand = inngest.createFunction(
       purpose: 'answer an SMS command',
       context: { keyword, onLine: line !== null },
       distinctId: account.authUserId,
+      phoneNumberId: line?.id ?? null,
     });
 
     if (!text) {

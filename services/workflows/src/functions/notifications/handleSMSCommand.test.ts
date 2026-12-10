@@ -27,6 +27,7 @@ import {
   processInstances,
   profileUsers,
   proposals,
+  smsMessages,
 } from '@op/db/schema';
 import { Events, inngest } from '@op/events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -787,8 +788,15 @@ describe('handleSMSCommand against the database', () => {
     }
   });
 
-  it('given a number with no account texts a command, then nothing is sent because the signup function owns unknown numbers', async () => {
+  it('given a number with no account texts a command, then nothing is sent because the signup function owns unknown numbers', async ({
+    onTestFinished,
+  }) => {
     const phone = parsePhoneNumber(NUMBERS.stranger);
+    onTestFinished(async () => {
+      await db
+        .delete(smsMessages)
+        .where(eq(smsMessages.counterpartE164, phone));
+    });
     const t = new InngestTestEngine({ function: handleSMSCommand });
 
     const { result } = await t.execute({
@@ -3472,7 +3480,7 @@ describe('handleSMSCommand analytics', () => {
         status: 'accepted',
         retryable: null,
         reason: null,
-        provider_message_id: 'recorded-1',
+        provider_message_id: recordedSms[0]?.providerMessageId,
       },
     });
     expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('5005550301');
@@ -3791,5 +3799,76 @@ describe('handleSMSCommand translating member content', () => {
     expect(recordedSms).toHaveLength(1);
     expect(recordedSms[0]!.body).toContain('101 Crosswalk lighting ($85,000)');
     expect(recordedSms[0]!.body).not.toContain('[ES]');
+  });
+});
+
+describe('handleSMSCommand transport log', () => {
+  beforeEach(() => {
+    resetRecordedSms();
+  });
+
+  const STORAGE_NUMBERS = {
+    lister: '+15005550141',
+    stranger: '+15005550142',
+  } as const;
+
+  const run = (event: ReturnType<typeof smsInboundEvent>) =>
+    new InngestTestEngine({ function: handleSMSCommand }).execute({
+      events: [event],
+    });
+
+  it('given a member texts INFO-HELP, then the inbound text and the reply land in the transport log', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    const phone = parsePhoneNumber(STORAGE_NUMBERS.lister);
+    const { authUserId } = await fixture.createPhoneOnlyAccount(phone);
+
+    const { result } = await run(
+      smsInboundEvent({
+        from: STORAGE_NUMBERS.lister,
+        to: null,
+        keyword: 'info-help',
+        messageSid: `SM-${task.id}-help`,
+      }),
+    );
+
+    expect(result).toEqual({ message: 'command list sent' });
+    const rows = await db.query.smsMessages.findMany({
+      where: { counterpartE164: STORAGE_NUMBERS.lister },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(rows.map((row) => row.direction)).toEqual(['inbound', 'outbound']);
+    expect(rows[0]?.providerSid).toBe(`SM-${task.id}-help`);
+    expect(rows[0]?.authUserId).toBe(authUserId);
+  });
+
+  it('given a stranger texts the line, then only an inbound transport row is written', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const fixture = new SmsCommandFixture(task.id, onTestFinished);
+    fixture.trackPhone(STORAGE_NUMBERS.stranger);
+
+    const { result } = await run(
+      smsInboundEvent({
+        from: STORAGE_NUMBERS.stranger,
+        to: null,
+        keyword: 'show',
+        messageSid: `SM-${task.id}-stranger`,
+      }),
+    );
+
+    expect(result).toEqual({ message: 'unknown number, skipped' });
+    const rows = await db.query.smsMessages.findMany({
+      where: { counterpartE164: STORAGE_NUMBERS.stranger },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      direction: 'inbound',
+      authUserId: null,
+      providerSid: `SM-${task.id}-stranger`,
+    });
   });
 });
