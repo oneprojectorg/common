@@ -119,6 +119,7 @@
     "proposalCommentSummary": "<name>{commenterName}</name> comentou em <title>{proposalTitle}</title>",
     "reviseProposalAction": "Revisar proposta",
     "revisionRequestedSummary": "Alterações solicitadas em <title>{proposalTitle}</title>",
+    "revisionResubmittedSummary": "Você reenviou <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} não lidas"
   },
   "onboarding": {

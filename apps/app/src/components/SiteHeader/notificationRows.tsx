@@ -1,6 +1,7 @@
 'use client';
 
 import type { NotificationEncoded } from '@op/api/encoders';
+import type { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
@@ -18,7 +19,12 @@ export const NotificationRowContent = ({
     case 'post/reaction-added':
       return <PostReactionRow snapshot={notification.snapshot} />;
     case 'review/revision-requested':
-      return <RevisionRequestRow snapshot={notification.snapshot} />;
+      return (
+        <RevisionRequestRow
+          snapshot={notification.snapshot}
+          resolved={notification.resolvedAt !== null}
+        />
+      );
     default:
       verb satisfies never;
       return null;
@@ -102,20 +108,36 @@ const PostReactionRow = ({
 
 const RevisionRequestRow = ({
   snapshot,
+  resolved,
 }: {
   snapshot: Extract<
     NotificationEncoded,
     { verb: 'review/revision-requested' }
   >['snapshot'];
+  resolved: boolean;
 }) => {
   const t = useTranslations('notifications');
+  const title = (chunks: ReactNode) => (
+    <bdi className="font-medium">{chunks}</bdi>
+  );
+
+  if (resolved) {
+    return (
+      <span className="text-label">
+        {t.rich('revisionResubmittedSummary', {
+          proposalTitle: snapshot.proposalTitle,
+          title,
+        })}
+      </span>
+    );
+  }
 
   return (
     <>
       <span className="text-label">
         {t.rich('revisionRequestedSummary', {
           proposalTitle: snapshot.proposalTitle,
-          title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+          title,
         })}
       </span>
       <Excerpt text={snapshot.requestExcerpt} />

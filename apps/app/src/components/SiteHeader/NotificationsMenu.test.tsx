@@ -41,6 +41,7 @@ const readNotification = (index: number) => ({
   actionRequired: false,
   seenAt: null,
   readAt: '2026-01-01T12:00:00.000Z',
+  resolvedAt: null,
   createdAt: '2026-01-01T11:00:00.000Z',
   verb: 'proposalComment/posted',
   href: `/decisions/a-decision/proposal/profile-${index}`,
@@ -255,6 +256,42 @@ describe('NotificationsMenu', () => {
     );
     expect(row.textContent).toContain('Please add a budget.');
     expect(row.textContent).toContain(en.notifications.reviseProposalAction);
+  });
+
+  it('renders a resolved revision request as a confirmation without the action', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'review/revision-requested',
+            actionRequired: true,
+            resolvedAt: '2026-01-02T09:00:00.000Z',
+            href: '/decisions/neighbourhood-fund/proposal/proposal-1/edit',
+            snapshot: {
+              proposalTitle: 'Shade trees',
+              processName: 'Neighbourhood Fund',
+              decisionSlug: 'neighbourhood-fund',
+              proposalProfileId: 'proposal-1',
+              requestExcerpt: 'Please add a budget.',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /You resubmitted Shade trees/,
+    });
+    expect(row.textContent).not.toContain(
+      en.notifications.reviseProposalAction,
+    );
   });
 
   it('renders the row without a link when the server sends no address', async () => {
