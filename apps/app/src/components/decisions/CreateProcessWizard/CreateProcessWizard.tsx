@@ -124,7 +124,7 @@ export function CreateProcessWizard({
             current: step,
             total: TOTAL_STEPS,
           })}
-          className="h-1 shrink-0 rounded-none"
+          className="h-1 shrink-0 rounded-none **:data-[slot=progress-indicator]:rounded-s-none **:data-[slot=progress-track]:rounded-none"
         />
       ) : null}
 
@@ -183,7 +183,8 @@ export function CreateProcessWizard({
         >
           {body}
 
-          {step > 1 ? (
+          {/* A choice screen shows Continue only once something is picked. */}
+          {step > 1 && (canContinue || !isChoiceScreen(current)) ? (
             <div className="mt-8 flex justify-center">
               <Button
                 onClick={advance}

@@ -114,11 +114,6 @@ export const SUBJECT_META: Record<Subject, SubjectMeta> = {
         label: 'submitsRoughLabel',
         description: 'submitsRoughFundingDescription',
       },
-      {
-        key: 'none',
-        label: 'submitsNoneLabel',
-        description: 'submitsNoneFundingDescription',
-      },
     ],
     voteName: 'putVote',
   },
@@ -137,11 +132,6 @@ export const SUBJECT_META: Record<Subject, SubjectMeta> = {
         key: 'proposals',
         label: 'submitsProposalsLabel',
         description: 'submitsProposalsDescription',
-      },
-      {
-        key: 'none',
-        label: 'submitsNoneLabel',
-        description: 'submitsNoneIdeasDescription',
       },
     ],
     voteName: 'putVote',
@@ -162,11 +152,6 @@ export const SUBJECT_META: Record<Subject, SubjectMeta> = {
         label: 'submitsCandidatesLabel',
         description: 'submitsCandidatesDescription',
       },
-      {
-        key: 'none',
-        label: 'submitsNoneLabel',
-        description: 'submitsNonePeopleDescription',
-      },
     ],
     voteName: 'holdVote',
   },
@@ -185,11 +170,6 @@ export const SUBJECT_META: Record<Subject, SubjectMeta> = {
         key: 'rough',
         label: 'submitsRoughLabel',
         description: 'submitsRoughElseDescription',
-      },
-      {
-        key: 'none',
-        label: 'submitsNoneLabel',
-        description: 'submitsNoneElseDescription',
       },
     ],
     voteName: 'putVote',
@@ -234,10 +214,5 @@ export const DECISION_OPTIONS: Choice<Decision>[] = [
     key: 'both',
     label: 'decisionBothLabel',
     description: 'decisionBothDescription',
-  },
-  {
-    key: 'agree',
-    label: 'decisionAgreeLabel',
-    description: 'decisionAgreeDescription',
   },
 ];

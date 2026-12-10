@@ -30,12 +30,11 @@ export const SUBMIT_KEYS = [
   'proposals',
   'rough',
   'nominations',
-  'none',
 ] as const;
 
 export type SubmitKey = (typeof SUBMIT_KEYS)[number];
 
-export const DECISIONS = ['vote', 'review', 'both', 'agree'] as const;
+export const DECISIONS = ['vote', 'review', 'both'] as const;
 
 export type Decision = (typeof DECISIONS)[number];
 
