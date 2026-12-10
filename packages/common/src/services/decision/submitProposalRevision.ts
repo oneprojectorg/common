@@ -20,6 +20,8 @@ import {
   ValidationError,
 } from '../../utils';
 import { assertUserByAuthId } from '../assert';
+import { resolveNotifications } from '../notifications/resolveNotifications';
+import { REVISION_REQUESTED } from '../notifications/views';
 import { getCurrentProposalHistoryIds } from './proposal/history';
 import { parseProposalData } from './proposalDataSchema';
 
@@ -201,6 +203,13 @@ export async function submitProposalRevision({
           ),
         ),
       );
+
+    await resolveNotifications({
+      db: tx,
+      verb: REVISION_REQUESTED,
+      objectType: 'proposalReviewRequest',
+      objectIds: updatedRequests.map(({ id }) => id),
+    });
 
     return { items: updatedRequests, proposalHistoryId: historyId };
   });
