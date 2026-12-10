@@ -108,14 +108,23 @@ describe('ProcessAnnouncement', () => {
 
   afterEach(cleanup);
 
-  it('opens once for a member with the wizard, and records it on the account', async () => {
+  const dismiss = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Close' }));
+  };
+
+  it('opens for a member with the wizard, and records it on the account once dismissed', async () => {
     renderAnnouncement();
 
     expect(await screen.findByRole('dialog')).toBeTruthy();
     expect(screen.getByRole('heading', { name: introHeading })).toBeTruthy();
-    expect(markSeen).toHaveBeenCalledTimes(1);
-    expect(document.cookie).toContain(`${COOKIE}=1`);
     expect(capture).toHaveBeenCalledWith('process_announcement_shown');
+    expect(markSeen).not.toHaveBeenCalled();
+    expect(document.cookie).not.toContain(`${COOKIE}=`);
+
+    await dismiss();
+
+    await waitFor(() => expect(document.cookie).toContain(`${COOKIE}=1`));
+    expect(markSeen).toHaveBeenCalledTimes(1);
 
     cleanup();
     renderAnnouncement();
@@ -124,9 +133,22 @@ describe('ProcessAnnouncement', () => {
     expect(capture).toHaveBeenCalledTimes(1);
   });
 
-  it('opens once for a browser that keeps no cookies', async () => {
+  it('comes back on the next visit when it was never dismissed', async () => {
     renderAnnouncement();
     expect(await screen.findByRole('dialog')).toBeTruthy();
+
+    // A reload mid-way.
+    cleanup();
+    renderAnnouncement();
+
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(markSeen).not.toHaveBeenCalled();
+  });
+
+  it('stays dismissed for a browser that keeps no cookies', async () => {
+    renderAnnouncement();
+    await dismiss();
+    await waitFor(() => expect(markSeen).toHaveBeenCalledTimes(1));
 
     // A private window on the next visit: the cookie is gone.
     cleanup();
@@ -147,12 +169,12 @@ describe('ProcessAnnouncement', () => {
     expect(markSeen).not.toHaveBeenCalled();
   });
 
-  it('stays closed when the account cannot record it', async () => {
+  it('leaves the browser to ask again when the account cannot record the dismissal', async () => {
     markSeen.mockRejectedValueOnce(new Error('offline'));
     renderAnnouncement();
+    await dismiss();
 
     await waitFor(() => expect(markSeen).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.cookie).not.toContain(`${COOKIE}=`);
   });
 
