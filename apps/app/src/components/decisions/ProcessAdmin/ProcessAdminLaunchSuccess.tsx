@@ -10,7 +10,7 @@ import {
   InputGroupInput,
 } from '@op/sense/InputGroup';
 import { toast } from '@op/sense/Toast';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { LuCheck, LuCopy, LuLink } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
@@ -110,9 +110,16 @@ export function ProcessAdminLaunchSuccess({
             aria-label={tShared('Copy')}
             onClick={copyLink}
           >
-            {isCopied ? <LuCheck aria-hidden /> : <LuCopy aria-hidden />}
-            <span aria-hidden>
-              {isCopied ? tShared('Copied') : tShared('Copy')}
+            {/* Both labels share one cell, so the swap is a crossfade and the button keeps its width. */}
+            <span aria-hidden className="grid *:col-start-1 *:row-start-1">
+              <CopyLabel isShown={!isCopied}>
+                <LuCopy />
+                {tShared('Copy')}
+              </CopyLabel>
+              <CopyLabel isShown={isCopied}>
+                <LuCheck />
+                {tShared('Copied')}
+              </CopyLabel>
             </span>
           </InputGroupButton>
         </InputGroupAddon>
@@ -141,6 +148,23 @@ export function ProcessAdminLaunchSuccess({
         {t('launchSuccessGoAction')}
       </Button>
     </div>
+  );
+}
+
+function CopyLabel({
+  isShown,
+  children,
+}: {
+  isShown: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      data-shown={isShown || undefined}
+      className="flex items-center justify-center gap-2 opacity-0 transition-opacity duration-150 ease-in data-shown:opacity-100 data-shown:ease-out"
+    >
+      {children}
+    </span>
   );
 }
 

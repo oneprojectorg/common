@@ -982,20 +982,27 @@
     transform: translateY(-0.625rem);
   }
   @media (prefers-reduced-motion: reduce) {
-    transition: none;
+    transition: opacity 260ms var(--default-transition-timing-function);
+    &[data-committing] {
+      transform: none;
+    }
   }
 }
 
-/* Eases between the steps' heights, measured into `--launch-height`; full-screen below sm. */
-@utility launch-morph {
-  @variant sm {
-    flex: none;
-    height: var(--launch-height, auto);
-    overflow: hidden;
-    transition: height 420ms cubic-bezier(0.22, 0.9, 0.3, 1);
+/* The close button fades out while the launch commits, and back in if it fails. */
+@utility launch-dialog {
+  & > [data-slot='dialog-close'] {
+    transition:
+      opacity 200ms ease-out,
+      visibility 0s;
   }
-  @media (prefers-reduced-motion: reduce) {
-    transition: none;
+  &[data-busy] > [data-slot='dialog-close'] {
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 150ms ease-in,
+      visibility 0s 150ms;
   }
 }
 

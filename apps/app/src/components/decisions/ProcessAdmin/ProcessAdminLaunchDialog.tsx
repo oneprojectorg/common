@@ -22,7 +22,11 @@ import { Header3 } from '@op/sense/Header';
 import { NumberField } from '@op/sense/NumberField';
 import { Separator } from '@op/sense/Separator';
 import { Spinner } from '@op/sense/Spinner';
-import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
+import {
+  prefersReducedMotion,
+  usePrefersReducedMotion,
+} from '@op/sense/hooks/use-reduced-motion';
+import { AnimatePresence, type Transition, motion } from 'motion/react';
 import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { usePostHog } from 'posthog-js/react';
 import {
@@ -60,6 +64,8 @@ interface ProcessAdminLaunchDialogProps {
 
 const COMMIT_HOLD_MS = 700;
 const PAGE_FLIP_DELAY_MS = 240;
+const FADE_IN: Transition = { duration: 0.2, ease: 'easeOut' };
+const FADE_OUT: Transition = { duration: 0.15, ease: 'easeIn' };
 
 export function ProcessAdminLaunchDialog({
   slug,
@@ -166,68 +172,92 @@ export function ProcessAdminLaunchDialog({
       }}
     >
       <DialogContent
-        showCloseButton={!isCommitting && !isLive}
-        className="sm:max-w-136"
+        data-busy={isCommitting || undefined}
+        showCloseButton={!isLive}
+        className="launch-dialog sm:max-w-136"
       >
         <HeightMorph>
-          {live !== null && isLive ? (
-            <ProcessAdminLaunchSuccess
-              slug={live.slug}
-              isPrivate={live.isPrivate}
-              expectedParticipants={live.expectedParticipants}
-              expectedProposals={live.expectedProposals}
-              noun={noun}
-              onGoLive={() => goLive(live.slug)}
-            />
-          ) : (
-            <div
-              aria-busy={isCommitting || undefined}
-              className="relative flex min-h-0 flex-1 flex-col"
-            >
-              {/* A save that outlasts the hold shows that it is still going, rather than an empty dialog. */}
-              {isCommitting && isHoldOver ? (
-                <div className="absolute inset-0 flex items-center justify-center gap-2 text-muted-foreground">
-                  <Spinner aria-hidden role={undefined} />
-                  <span role="status">{t('launchPending')}</span>
-                </div>
-              ) : null}
-              <div
-                data-committing={isCommitting || undefined}
-                className="launch-form flex min-h-0 flex-1 flex-col"
+          <AnimatePresence initial={false} mode="popLayout">
+            {live !== null && isLive ? (
+              <motion.div
+                key="live"
+                className="flex flex-col"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={FADE_IN}
               >
-                <LaunchForm
-                  initialChoices={{
-                    isPrivate,
-                    expectedParticipants,
-                    expectedProposals,
-                  }}
-                  isPending={isCommitting}
-                  launchButtonRef={launchButtonRef}
-                  onLaunch={launch}
-                  onCancel={() => onOpenChange(false)}
+                <ProcessAdminLaunchSuccess
+                  slug={live.slug}
+                  isPrivate={live.isPrivate}
+                  expectedParticipants={live.expectedParticipants}
+                  expectedProposals={live.expectedProposals}
+                  noun={noun}
+                  onGoLive={() => goLive(live.slug)}
                 />
-              </div>
-            </div>
-          )}
+              </motion.div>
+            ) : (
+              <motion.div
+                key="form"
+                aria-busy={isCommitting || undefined}
+                className="relative flex min-h-0 flex-1 flex-col"
+                exit={{ opacity: 0 }}
+                transition={FADE_OUT}
+              >
+                {/* A save that outlasts the hold shows that it is still going, rather than an empty dialog. */}
+                <AnimatePresence>
+                  {isCommitting && isHoldOver ? (
+                    <motion.div
+                      key="pending"
+                      className="absolute inset-0 flex items-center justify-center gap-2 text-muted-foreground"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1, transition: FADE_IN }}
+                      exit={{ opacity: 0, transition: FADE_OUT }}
+                    >
+                      <Spinner aria-hidden role={undefined} />
+                      <span role="status">{t('launchPending')}</span>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
+                <div
+                  data-committing={isCommitting || undefined}
+                  className="launch-form flex min-h-0 flex-1 flex-col"
+                >
+                  <LaunchForm
+                    initialChoices={{
+                      isPrivate,
+                      expectedParticipants,
+                      expectedProposals,
+                    }}
+                    isPending={isCommitting}
+                    launchButtonRef={launchButtonRef}
+                    onLaunch={launch}
+                    onCancel={() => onOpenChange(false)}
+                  />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </HeightMorph>
       </DialogContent>
     </Dialog>
   );
 }
 
-/** Eases the dialog between the heights of its steps. */
+/**
+ * Eases the card between the heights of its steps. Motion animates the measured pixels, since a CSS
+ * transition cannot run to or from `auto`; below sm the dialog is a full-screen sheet and keeps `auto`.
+ */
 function HeightMorph({ children }: { children: ReactNode }) {
-  const outerRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number>();
+  const isReducedMotion = usePrefersReducedMotion();
 
   useLayoutEffect(() => {
-    const outer = outerRef.current;
     const inner = innerRef.current;
-    if (!outer || !inner) {
+    if (!inner) {
       return;
     }
-    const measure = () =>
-      outer.style.setProperty('--launch-height', `${inner.offsetHeight}px`);
+    const measure = () => setHeight(inner.offsetHeight);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(inner);
@@ -235,11 +265,23 @@ function HeightMorph({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <div ref={outerRef} className="flex launch-morph min-h-0 flex-1 flex-col">
-      <div ref={innerRef} className="flex min-h-0 flex-1 flex-col sm:flex-none">
+    <motion.div
+      initial={false}
+      animate={height === undefined ? undefined : { height }}
+      transition={
+        isReducedMotion
+          ? { duration: 0 }
+          : { duration: 0.42, ease: [0.22, 0.9, 0.3, 1] }
+      }
+      className="flex min-h-0 flex-1 flex-col max-sm:h-auto! sm:flex-none sm:overflow-hidden"
+    >
+      <div
+        ref={innerRef}
+        className="relative flex min-h-0 flex-1 flex-col sm:flex-none"
+      >
         {children}
       </div>
-    </div>
+    </motion.div>
   );
 }
 
