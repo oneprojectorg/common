@@ -509,6 +509,12 @@ const renderOverview = (isOpen = false, aboutSlot: ReactNode = null) =>
 const succeedSave = (saved: unknown) =>
   act(() => updateInstance.succeed(saved));
 const failSave = () => act(() => updateInstance.fail());
+const launchSave = () =>
+  succeedSave({
+    slug: 'decision-community-fund',
+    processInstance: { status: ProcessStatus.PUBLISHED },
+    didPublish: true,
+  });
 
 const phase = {
   id: 'row-submit',
@@ -1386,7 +1392,7 @@ describe('ProcessAdminOverview', () => {
     expect(launchButton()).toBeTruthy();
   });
 
-  it('launches a ready draft with the visibility chosen in the dialog', async () => {
+  it('launches a ready draft with the visibility chosen in the dialog, then shows it is live', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
@@ -1407,19 +1413,20 @@ describe('ProcessAdminOverview', () => {
         expectedProposals: null,
       },
     });
-    await succeedSave({
-      slug: 'decision-community-fund',
-      processInstance: { status: ProcessStatus.PUBLISHED },
-      didPublish: true,
-    });
+    await launchSave();
 
-    expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace.mock.calls[0]?.[0]).toBe(
-      '/en/decisions/decision-community-fund',
-    );
+    const live = screen.getByRole('dialog', { name: 'Your process is live' });
+    expect(document.activeElement?.textContent).toBe('Your process is live');
+    expect(
+      within(live).getByText(
+        "It's unlisted. Only people you share the link with can find it.",
+      ),
+    ).toBeTruthy();
+    expect(within(live).queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
     expect(utils.invalidate).not.toHaveBeenCalled();
-    expect(toast.success).toHaveBeenCalledTimes(1);
-    expect(toast.success).toHaveBeenCalledWith('Your process is live.');
+    expect(utils.setData).not.toHaveBeenCalled();
     expect(posthog.capture).toHaveBeenCalledTimes(1);
     expect(posthog.capture).toHaveBeenCalledWith(
       'process_launch_confirmed',
@@ -1430,15 +1437,103 @@ describe('ProcessAdminOverview', () => {
         language: expect.any(String),
       }),
     );
-    expect(utils.setData).not.toHaveBeenCalled();
-    const leaving = screen.getByRole('dialog', { name: 'Launch process' });
+  });
+
+  it('says a public process is open to anyone with the link', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+
     expect(
-      within(leaving)
-        .getByRole('button', { name: 'Cancel' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
+      screen.getByText(
+        "It's public. Anyone with the link can view it and take part.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it('goes to the live process at its new address, and stays locked on the way', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    await user.click(
+      screen.getByRole('button', { name: 'Go to your live process' }),
+    );
+
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace.mock.calls[0]?.[0]).toBe(
+      '/en/decisions/decision-community-fund',
+    );
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
+    expect(
+      screen.getByRole('dialog', { name: 'Your process is live' }),
+    ).toBeTruthy();
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes to the live process when the dialog is dismissed', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    await user.keyboard('{Escape}');
+
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace.mock.calls[0]?.[0]).toBe(
+      '/en/decisions/decision-community-fund',
+    );
+  });
+
+  it('copies the live process link without a locale, so each visitor gets their own language', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    const live = screen.getByRole('dialog', { name: 'Your process is live' });
+    const liveUrl = `${window.location.origin}/decisions/decision-community-fund`;
+    expect(
+      within(live).getByRole<HTMLInputElement>('textbox', {
+        name: 'Process link',
+      }).value,
+    ).toBe(liveUrl);
+
+    await user.click(within(live).getByRole('button', { name: 'Copy' }));
+
+    expect(await navigator.clipboard.readText()).toBe(liveUrl);
+    expect(within(live).getByRole('button', { name: 'Copied' })).toBeTruthy();
+    expect(within(live).getByText('Link copied')).toBeTruthy();
+  });
+
+  it('points to the link field when copying is blocked', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(
+      new Error('blocked'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'Copying is blocked here — select the link instead.',
+    );
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 
   it('launches with the targets entered in the dialog', async () => {

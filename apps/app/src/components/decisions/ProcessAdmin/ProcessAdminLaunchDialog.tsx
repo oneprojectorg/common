@@ -19,12 +19,12 @@ import {
 import { Header3 } from '@op/sense/Header';
 import { NumberField } from '@op/sense/NumberField';
 import { Separator } from '@op/sense/Separator';
-import { toast } from '@op/sense/Toast';
 import { usePostHog } from 'posthog-js/react';
 import { useId, useState } from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
+import { ProcessAdminLaunchSuccess } from './ProcessAdminLaunchSuccess';
 import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
 import { useSaveInstance } from './useSaveInstance';
 
@@ -53,10 +53,11 @@ export function ProcessAdminLaunchDialog({
   isOpen,
   onOpenChange,
 }: ProcessAdminLaunchDialogProps) {
-  const t = useTranslations('decisions.processAdmin');
   const posthog = usePostHog();
   const router = useRouter();
-  // Set once and never cleared: the dialog stays locked until the new page replaces this one.
+  // Publishing replaces the draft's slug: this page stays up behind the dialog, but its URL is gone.
+  const [liveSlug, setLiveSlug] = useState<string | null>(null);
+  // Set once and never cleared: the dialog stays locked until the live page replaces this one.
   const [isLeaving, setIsLeaving] = useState(false);
   const saveInstance = useSaveInstance(slug, {
     onSaved: (saved) => {
@@ -67,40 +68,60 @@ export function ProcessAdminLaunchDialog({
         'process_launch_confirmed',
         getDecisionCommonProperties({ decisionInstanceId: instanceId }),
       );
-      toast.success(t('launchSucceeded'));
-      // Publishing replaces the draft's slug, so the page at the old one is gone.
-      setIsLeaving(true);
-      router.replace(`/decisions/${saved.slug}`);
+      setLiveSlug(saved.slug);
+      router.prefetch(`/decisions/${saved.slug}`);
     },
   });
   const isBusy = saveInstance.isPending || isLeaving;
 
+  const goLive = (target: string) => {
+    setIsLeaving(true);
+    router.replace(`/decisions/${target}`);
+  };
+
   return (
     <Dialog
-      open={isOpen}
+      open={isOpen || liveSlug !== null}
       onOpenChange={(open) => {
-        if (!isBusy) {
-          onOpenChange(open);
+        if (isBusy) {
+          return;
         }
+        if (liveSlug !== null) {
+          goLive(liveSlug);
+          return;
+        }
+        onOpenChange(open);
       }}
     >
-      <DialogContent showCloseButton={!isBusy} className="sm:max-w-136">
-        <LaunchForm
-          initialChoices={{
-            isPrivate,
-            expectedParticipants,
-            expectedProposals,
-          }}
-          isPending={isBusy}
-          onLaunch={(choices) =>
-            saveInstance.mutate({
-              instanceId,
-              status: ProcessStatus.PUBLISHED,
-              config: choices,
-            })
-          }
-          onCancel={() => onOpenChange(false)}
-        />
+      <DialogContent
+        showCloseButton={!isBusy && liveSlug === null}
+        className="sm:max-w-136"
+      >
+        {liveSlug === null ? (
+          <LaunchForm
+            initialChoices={{
+              isPrivate,
+              expectedParticipants,
+              expectedProposals,
+            }}
+            isPending={isBusy}
+            onLaunch={(choices) =>
+              saveInstance.mutate({
+                instanceId,
+                status: ProcessStatus.PUBLISHED,
+                config: choices,
+              })
+            }
+            onCancel={() => onOpenChange(false)}
+          />
+        ) : (
+          <ProcessAdminLaunchSuccess
+            slug={liveSlug}
+            isPrivate={Boolean(saveInstance.variables?.config?.isPrivate)}
+            isLeaving={isLeaving}
+            onGoLive={() => goLive(liveSlug)}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
