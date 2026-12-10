@@ -10,7 +10,7 @@ import {
 /** The PostHog flag and early access feature that give a real develop phase. */
 export const DEVELOP_PHASE_FEATURE_KEY = 'develop-phase';
 
-/** The placeholder's state plus what it develops, which its name follows ("Develop proposals"). */
+/** The placeholder's state plus what it develops, which its name follows ("Proposal development"). */
 export interface DevelopPlaceholderState extends PhasePlaceholderState {
   noun: ProcessNoun;
 }
