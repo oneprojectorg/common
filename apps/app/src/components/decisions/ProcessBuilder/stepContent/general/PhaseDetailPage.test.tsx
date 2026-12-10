@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppCalendarLocaleProvider } from '@/lib/i18n/AppCalendarLocaleProvider';
 import en from '@/lib/i18n/dictionaries/en.json';
@@ -53,12 +53,11 @@ vi.mock('@/components/RichTextEditor/RichTextEditorWithToolbar', () => ({
   RichTextEditorWithToolbar: () => null,
 }));
 
-const ZONES = ['America/Los_Angeles', 'Asia/Tokyo', 'Pacific/Kiritimati'];
-const JANUARY_OFFSET_MINUTES: Record<string, number> = {
-  'America/Los_Angeles': 480,
-  'Asia/Tokyo': -540,
-  'Pacific/Kiritimati': -840,
-};
+const ZONES = [
+  { zone: 'America/Los_Angeles', offsetMinutes: 480 },
+  { zone: 'Asia/Tokyo', offsetMinutes: -540 },
+  { zone: 'Pacific/Kiritimati', offsetMinutes: -840 },
+];
 
 afterEach(() => {
   cleanup();
@@ -66,21 +65,21 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe('PhaseDetailPage dates', () => {
-  it.each(ZONES)('shows the saved UTC days, in %s', (zone) => {
-    setZone(zone);
-    renderPage();
-
-    expect(dateInput('Start date').value).toBe('03/04/2026');
-    expect(dateInput('End date').value).toBe('03/12/2026');
-  });
-
-  it.each(ZONES)(
-    'saves a typed start as the start of that UTC day, in %s',
-    (zone) => {
-      setZone(zone);
+describe.each(ZONES)(
+  'PhaseDetailPage dates in $zone',
+  ({ zone, offsetMinutes }) => {
+    beforeEach(() => {
+      vi.stubEnv('TZ', zone);
+      expect(new Date(2026, 0, 15).getTimezoneOffset()).toBe(offsetMinutes);
       renderPage();
+    });
 
+    it('shows the saved UTC days', () => {
+      expect(dateInput('Start date').value).toBe('03/04/2026');
+      expect(dateInput('End date').value).toBe('03/12/2026');
+    });
+
+    it('saves a typed start as the start of that UTC day', () => {
       fireEvent.change(dateInput('Start date'), {
         target: { value: '03/05/2026' },
       });
@@ -90,15 +89,9 @@ describe('PhaseDetailPage dates', () => {
         endDate: '2026-03-12T23:59:59.999Z',
       });
       expect(dateInput('Start date').value).toBe('03/05/2026');
-    },
-  );
+    });
 
-  it.each(ZONES)(
-    'saves a picked end as the last instant of that UTC day, in %s',
-    (zone) => {
-      setZone(zone);
-      renderPage();
-
+    it('saves a picked end as the last instant of that UTC day', () => {
       fireEvent.click(calendarButton('End date'));
       fireEvent.click(day('2026-03-20'));
 
@@ -107,38 +100,32 @@ describe('PhaseDetailPage dates', () => {
         endDate: '2026-03-20T23:59:59.999Z',
       });
       expect(dateInput('End date').value).toBe('03/20/2026');
-    },
-  );
-
-  it.each(ZONES)('accepts an end on the start day, in %s', (zone) => {
-    setZone(zone);
-    renderPage();
-
-    fireEvent.change(dateInput('End date'), {
-      target: { value: '03/04/2026' },
     });
 
-    expect(lastSavedPhase()).toMatchObject({
-      endDate: '2026-03-04T23:59:59.999Z',
-    });
-    expect(
-      screen.queryByText(en.decisions.processBuilder.phaseEndDateOrderError),
-    ).toBeNull();
-  });
+    it('accepts an end on the start day', () => {
+      fireEvent.change(dateInput('End date'), {
+        target: { value: '03/04/2026' },
+      });
 
-  it.each(ZONES)('flags an end before the start day, in %s', (zone) => {
-    setZone(zone);
-    renderPage();
-
-    fireEvent.change(dateInput('End date'), {
-      target: { value: '03/03/2026' },
+      expect(lastSavedPhase()).toMatchObject({
+        endDate: '2026-03-04T23:59:59.999Z',
+      });
+      expect(
+        screen.queryByText(en.decisions.processBuilder.phaseEndDateOrderError),
+      ).toBeNull();
     });
 
-    expect(
-      screen.getByText(en.decisions.processBuilder.phaseEndDateOrderError),
-    ).toBeTruthy();
-  });
-});
+    it('flags an end before the start day', () => {
+      fireEvent.change(dateInput('End date'), {
+        target: { value: '03/03/2026' },
+      });
+
+      expect(
+        screen.getByText(en.decisions.processBuilder.phaseEndDateOrderError),
+      ).toBeTruthy();
+    });
+  },
+);
 
 function renderPage() {
   render(
@@ -181,11 +168,4 @@ function day(date: string): HTMLElement {
 function lastSavedPhase(): unknown {
   const call = saveChanges.mock.lastCall;
   return call?.[0]?.phases?.[0];
-}
-
-function setZone(zone: string) {
-  vi.stubEnv('TZ', zone);
-  expect(new Date(2026, 0, 15).getTimezoneOffset()).toBe(
-    JANUARY_OFFSET_MINUTES[zone],
-  );
 }
