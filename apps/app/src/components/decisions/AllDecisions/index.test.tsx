@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { ProcessStatus } from '@op/api/encoders';
+import { cleanup, render, screen } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import en from '../../../lib/i18n/dictionaries/en.json';
+import { AllDecisions } from './index';
+
+const VIEWER_PROFILE_ID = 'invited-admin-profile';
+
+// The server returns only decisions the viewer is a profileUser on; this
+// fake holds that set and applies the `status` and `ownerProfileId` filters.
+const { decisions } = vi.hoisted(() => ({
+  decisions: [
+    {
+      id: 'draft-profile',
+      name: 'Draft Fund',
+      status: 'draft',
+      ownerProfileId: 'creator-profile',
+    },
+    {
+      id: 'completed-profile',
+      name: 'Completed Fund',
+      status: 'completed',
+      ownerProfileId: 'creator-profile',
+    },
+  ],
+}));
+
+const listDecisionProfiles = ({
+  status,
+  ownerProfileId,
+}: {
+  status?: string[];
+  ownerProfileId?: string;
+}) => ({
+  items: decisions.filter(
+    (decision) =>
+      (!status || status.includes(decision.status)) &&
+      (!ownerProfileId || decision.ownerProfileId === ownerProfileId),
+  ),
+  next: null,
+});
+
+vi.mock('@op/api/client', () => ({
+  trpc: {
+    decision: {
+      listDecisionProfiles: {
+        useSuspenseQuery: (input: { status?: string[] }) => [
+          listDecisionProfiles(input),
+        ],
+        useSuspenseInfiniteQuery: (input: { status?: string[] }) => [
+          { pages: [listDecisionProfiles(input)] },
+          { fetchNextPage: vi.fn(), hasNextPage: false },
+        ],
+      },
+    },
+  },
+}));
+
+vi.mock('@/utils/UserProvider', () => ({
+  useRequiredUser: () => ({
+    user: { profileId: VIEWER_PROFILE_ID, currentProfile: { id: 'org' } },
+  }),
+}));
+
+vi.mock('@op/hooks', () => ({
+  useInfiniteScroll: () => ({ ref: vi.fn(), shouldShowTrigger: false }),
+}));
+
+vi.mock('../DecisionListItem', () => ({
+  DecisionListItem: ({ item }: { item: { name: string } }) => (
+    <div>{item.name}</div>
+  ),
+}));
+
+const renderAllDecisions = (tab: string) =>
+  render(
+    <NextIntlClientProvider locale="en" messages={en}>
+      <AllDecisions />
+    </NextIntlClientProvider>,
+    { wrapper: withNuqsTestingAdapter({ searchParams: { tab } }) },
+  );
+
+describe('AllDecisions', () => {
+  afterEach(cleanup);
+
+  it('shows an invited admin the draft they did not create in Drafts', () => {
+    renderAllDecisions('drafts');
+
+    expect(
+      screen.getByRole('tab', { name: en.decisions.draftsFilter }),
+    ).toBeTruthy();
+    expect(screen.getByText('Draft Fund')).toBeTruthy();
+    expect(screen.queryByText('Completed Fund')).toBeNull();
+  });
+
+  it('shows an invited admin the completed process in Completed', () => {
+    renderAllDecisions(ProcessStatus.COMPLETED);
+
+    expect(screen.getByText('Completed Fund')).toBeTruthy();
+    expect(screen.queryByText('Draft Fund')).toBeNull();
+  });
+});
