@@ -28,7 +28,6 @@ interface ProcessAdminLaunchSuccessProps {
 
 const COPIED_MS = 1600;
 
-/** The launch dialog once the process is live: its link to share, and the way onto the live page. */
 export function ProcessAdminLaunchSuccess({
   slug,
   isPrivate,

@@ -173,6 +173,10 @@ export function ProcessAdminLaunchDialog({
         showCloseButton={!isLive}
         className="launch-dialog sm:max-w-136"
       >
+        {/* Mounted with the dialog, so screen readers announce the text when it arrives. */}
+        <span role="status" className="sr-only">
+          {isCommitting && isHoldOver ? t('launchPending') : ''}
+        </span>
         <HeightMorph>
           <AnimatePresence>
             {isCommitting && isHoldOver ? (
@@ -184,7 +188,7 @@ export function ProcessAdminLaunchDialog({
                 exit={{ opacity: 0, transition: FADE_OUT }}
               >
                 <Spinner aria-hidden role={undefined} />
-                <span role="status">{t('launchPending')}</span>
+                <span aria-hidden>{t('launchPending')}</span>
               </motion.div>
             ) : null}
           </AnimatePresence>

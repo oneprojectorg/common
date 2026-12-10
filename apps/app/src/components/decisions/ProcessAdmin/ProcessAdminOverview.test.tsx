@@ -1831,12 +1831,15 @@ describe('ProcessAdminOverview', () => {
     const dialog = await openLaunchDialog(user);
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
 
-    const status = await within(dialog).findByText(
-      'Launching',
-      {},
-      { timeout: 2000 },
-    );
-    expect(status.getAttribute('role')).toBe('status');
+    // The region is there before its text, so screen readers announce the text as a change.
+    const statusTexts = () =>
+      within(dialog)
+        .getAllByRole('status')
+        .map((status) => status.textContent);
+    expect(statusTexts()).toContain('');
+    await waitFor(() => expect(statusTexts()).toContain('Launching'), {
+      timeout: 2000,
+    });
     expect(dialog.querySelector('[aria-busy="true"]')).toBeTruthy();
   });
 
