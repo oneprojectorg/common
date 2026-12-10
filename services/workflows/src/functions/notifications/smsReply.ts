@@ -3,6 +3,7 @@ import {
   type PhoneNumber,
   RateLimitError,
   getSmsProvider,
+  recordSmsMessage,
   safeParsePhoneNumber,
 } from '@op/common';
 import type { inngest } from '@op/events';
@@ -38,6 +39,7 @@ export const createTextSender = ({
   purpose,
   context,
   distinctId,
+  phoneNumberId,
 }: {
   step: GetStepTools<typeof inngest>;
   to: PhoneNumber;
@@ -48,6 +50,7 @@ export const createTextSender = ({
   // it the capture falls back to the phone pseudonym, which splits a known
   // member into two PostHog persons.
   distinctId?: string | null;
+  phoneNumberId?: string | null;
 }) => {
   const provider = getSmsProvider();
   if (!provider?.sendSms) {
@@ -75,6 +78,22 @@ export const createTextSender = ({
       });
       if (result.status === 'rejected' && result.retryable) {
         throw new RateLimitError(`${label} send rejected: ${result.reason}`);
+      }
+      // A log failure must not fail the step: the SMS already went out, and a
+      // retried step would send it again.
+      try {
+        await recordSmsMessage({
+          direction: 'outbound',
+          body,
+          phoneNumberId: phoneNumberId ?? null,
+          authUserId: distinctId ?? null,
+          counterpartE164: to,
+          providerSid:
+            result.status === 'accepted' ? result.providerMessageId : null,
+          status: result.status === 'accepted' ? 'sent' : 'failed',
+        });
+      } catch (error) {
+        logger.error('Outbound SMS could not be logged', { error });
       }
       return result;
     });
