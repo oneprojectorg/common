@@ -12,22 +12,20 @@ const VIEWER_PROFILE_ID = 'invited-admin-profile';
 
 // The server returns only decisions the viewer is a profileUser on; this
 // fake holds that set and applies the `status` and `ownerProfileId` filters.
-const { decisions } = vi.hoisted(() => ({
-  decisions: [
-    {
-      id: 'draft-profile',
-      name: 'Draft Fund',
-      status: 'draft',
-      ownerProfileId: 'creator-profile',
-    },
-    {
-      id: 'completed-profile',
-      name: 'Completed Fund',
-      status: 'completed',
-      ownerProfileId: 'creator-profile',
-    },
-  ],
-}));
+const decisions = [
+  {
+    id: 'draft-profile',
+    name: 'Draft Fund',
+    status: 'draft',
+    ownerProfileId: 'creator-profile',
+  },
+  {
+    id: 'completed-profile',
+    name: 'Completed Fund',
+    status: 'completed',
+    ownerProfileId: 'creator-profile',
+  },
+];
 
 const listDecisionProfiles = ({
   status,
