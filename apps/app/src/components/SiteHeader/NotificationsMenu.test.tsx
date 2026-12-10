@@ -295,6 +295,51 @@ describe('NotificationsMenu', () => {
     expect(row.textContent).not.toContain('Please add a budget.');
   });
 
+  it('renders a resubmission as a review action until the review is in', async () => {
+    const resubmission = (index: number, resolvedAt: string | null) => ({
+      ...readNotification(index),
+      verb: 'review/proposal-revision-submitted',
+      actionRequired: true,
+      resolvedAt,
+      href: `/decisions/neighbourhood-fund/reviews/assignment-${index}`,
+      snapshot: {
+        authorName: 'Ada',
+        proposalTitle: `Shade trees ${index}`,
+        processName: 'Neighbourhood Fund',
+        decisionSlug: 'neighbourhood-fund',
+        assignmentId: `assignment-${index}`,
+      },
+    });
+    listQuery.mockReturnValue([
+      {
+        items: [
+          resubmission(1, null),
+          resubmission(2, '2026-01-02T09:00:00.000Z'),
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const open = await screen.findByRole('link', {
+      name: /Ada resubmitted Shade trees 1/,
+    });
+    expect(open.getAttribute('href')).toBe(
+      '/decisions/neighbourhood-fund/reviews/assignment-1',
+    );
+    expect(open.textContent).toContain(en.notifications.reviewAgainAction);
+    const resolved = screen.getByRole('link', {
+      name: /You reviewed Shade trees 2/,
+    });
+    expect(resolved.textContent).not.toContain(
+      en.notifications.reviewAgainAction,
+    );
+  });
+
   it('renders the row without a link when the server sends no address', async () => {
     listQuery.mockReturnValue([
       { items: [{ ...readNotification(1), href: null }] },
