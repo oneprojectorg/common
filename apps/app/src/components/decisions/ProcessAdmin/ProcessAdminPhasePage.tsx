@@ -6,7 +6,6 @@ import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import type { DecisionPhase } from '@op/api/encoders';
 import {
-  MAX_PHASE_NAME_LENGTH,
   type ProcessNoun,
   getInstanceProcessNoun,
   hasOpenReviews,
@@ -36,7 +35,12 @@ import { LuArrowLeft, LuLock } from 'react-icons/lu';
 import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
+import { CharacterCounter } from '@/components/collaboration/CharacterCounter';
 
+import {
+  PHASE_NAME_COUNTER_FROM,
+  PHASE_NAME_INPUT_MAX_LENGTH,
+} from '../processName';
 import {
   type CategorySettings,
   hasBudgetField,
@@ -441,7 +445,16 @@ function PhaseEditor({
           editHint={t('editTitleHint')}
           doneLabel={tShared('Done')}
           saveHint={t('saveTitleHint')}
-          maxLength={MAX_PHASE_NAME_LENGTH}
+          maxLength={PHASE_NAME_INPUT_MAX_LENGTH}
+          renderCounter={({ id, count }) =>
+            count >= PHASE_NAME_COUNTER_FROM ? (
+              <CharacterCounter
+                id={id}
+                count={count}
+                max={PHASE_NAME_INPUT_MAX_LENGTH}
+              />
+            ) : null
+          }
           disabled={!canEdit}
           iconClassName="size-5"
           className="font-serif text-display font-light"

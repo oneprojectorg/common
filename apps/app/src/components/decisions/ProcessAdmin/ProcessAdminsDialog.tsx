@@ -1,5 +1,8 @@
 'use client';
 
+import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { trpc } from '@op/api/client';
+import { PAGE_LIMIT } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import {
   Dialog,
@@ -11,11 +14,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@op/sense/Dialog';
+import { Suspense } from 'react';
 import { LuUserPlus } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { ProcessAdminsPanel } from './ProcessAdminsPanel';
+import { findAdminRole } from './processAdminActions';
 
 export function ProcessAdminsDialog({ profileId }: { profileId: string }) {
   const t = useTranslations('decisions.processAdmin');
@@ -25,11 +30,13 @@ export function ProcessAdminsDialog({ profileId }: { profileId: string }) {
     <Dialog>
       <DialogTrigger render={<Button variant="link" />}>
         <LuUserPlus className="size-4" aria-hidden />
-        {t('manageAdminsAction')}
+        <AdminsActionLabel profileId={profileId} />
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t('manageAdminsAction')}</DialogTitle>
+          <DialogTitle>
+            <AdminsActionLabel profileId={profileId} />
+          </DialogTitle>
           <DialogDescription>{t('manageAdminsDescription')}</DialogDescription>
         </DialogHeader>
         <div className="px-6 py-4">
@@ -43,4 +50,51 @@ export function ProcessAdminsDialog({ profileId }: { profileId: string }) {
       </DialogContent>
     </Dialog>
   );
+}
+
+/** "Add admin" while the process has a single admin, "Manage admins" from the second on. */
+function AdminsActionLabel({ profileId }: { profileId: string }) {
+  const t = useTranslations('decisions.processAdmin');
+  const manage = t('manageAdminsAction');
+
+  return (
+    <APIErrorBoundary fallbacks={{ default: () => manage }}>
+      <Suspense fallback={manage}>
+        <AdminsActionLabelSuspense profileId={profileId} />
+      </Suspense>
+    </APIErrorBoundary>
+  );
+}
+
+function AdminsActionLabelSuspense({ profileId }: { profileId: string }) {
+  const t = useTranslations('decisions.processAdmin');
+  const [roles] = trpc.profile.listRoles.useSuspenseQuery({
+    profileId,
+    zoneName: 'decisions',
+  });
+  const adminRole = findAdminRole(roles.items);
+
+  if (!adminRole) {
+    return t('manageAdminsAction');
+  }
+
+  return <AdminCountLabel profileId={profileId} roleId={adminRole.id} />;
+}
+
+function AdminCountLabel({
+  profileId,
+  roleId,
+}: {
+  profileId: string;
+  roleId: string;
+}) {
+  const t = useTranslations('decisions.processAdmin');
+  // The panel's own query, so the label follows its adds and removals.
+  const [{ items: admins }] = trpc.profile.listUsers.useSuspenseQuery({
+    profileId,
+    roleId,
+    limit: PAGE_LIMIT.max,
+  });
+
+  return admins.length > 1 ? t('manageAdminsAction') : t('addAdminAction');
 }

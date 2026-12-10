@@ -252,18 +252,20 @@ export function ProcessAdminPhaseReorder({
               }}
               className="gap-4"
             >
-              {(row, { dragHandleProps }) => (
+              {(row, { dragHandleProps, isDragging }) => (
                 <div
                   className={cn(
-                    'relative rounded-lg transition-colors motion-reduce:transition-none',
+                    'group/phase-row relative rounded-lg transition-colors motion-reduce:transition-none',
                     hasCardLanded ? 'bg-muted' : 'bg-background',
                   )}
                 >
+                  {/* Shown on hover or focus; always on touch screens, which have no hover. */}
                   <DragHandle
                     {...dragHandleProps}
                     aria-label={t('handleLabel', { name: nameOf(row.id) })}
                     className={cn(
-                      'absolute -start-6 top-4',
+                      'absolute -start-6 top-4 transition-opacity group-focus-within/phase-row:opacity-100 group-hover/phase-row:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100',
+                      isDragging ? 'opacity-100' : 'opacity-0',
                       isSaving && 'cursor-not-allowed',
                       hasCardLanded && 'opacity-50',
                     )}

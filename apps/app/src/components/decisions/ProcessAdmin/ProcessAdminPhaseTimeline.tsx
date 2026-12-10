@@ -20,7 +20,7 @@ import {
 } from '../DevelopPlaceholderPhaseCard';
 import { getPhaseTimelineItems } from '../developPlaceholder';
 import { useAdvancePhase } from '../useAdvancePhase';
-import { getAdminPhaseKind } from './adminPhaseKind';
+import { DEVELOP_PLACEHOLDER_ID } from './adminPhaseKind';
 import { isEveryPhaseStored } from './phaseReorderPlan';
 import { usePhaseProposalForms } from './usePhaseProposalForms';
 import { useReorderPhases } from './useReorderPhases';
@@ -44,6 +44,8 @@ export function ProcessAdminPhaseTimeline({
   canAdvance = false,
   canManage,
   reorder,
+  highlightedId,
+  onHighlightEnd,
 }: {
   slug: string;
   phases: DecisionPhase[];
@@ -63,7 +65,16 @@ export function ProcessAdminPhaseTimeline({
   canManage: boolean;
   /** Lets the editing rail reorder phases; a draft has no started phases. */
   reorder?: { instanceId: string; isDraft: boolean };
+  /** A phase's stored id, or `DEVELOP_PLACEHOLDER_ID`: that card washes teal once, as when just added. */
+  highlightedId?: string | null;
+  onHighlightEnd?: () => void;
 }) {
+  const highlight = (id: string | null | undefined, card: ReactNode) =>
+    id != null && id === highlightedId ? (
+      <NewPhaseHighlight onEnd={onHighlightEnd}>{card}</NewPhaseHighlight>
+    ) : (
+      card
+    );
   const locale = useLocale();
   const t = useTranslations('decisions');
   const translation = useDecisionTranslation();
@@ -136,36 +147,39 @@ export function ProcessAdminPhaseTimeline({
 
         return [
           phase.phaseId,
-          <PhaseCard
-            state={state}
-            name={name}
-            startDate={phase.startDate}
-            endDate={phase.endDate}
-            locale={locale}
-            timeZone="UTC"
-            isNowOpen={
-              state === 'current' && phase.rules?.proposals?.submit === true
-            }
-            nowOpenLabel={t('phaseNowOpen')}
-            isAdvanceable={isAdvanceable}
-            advanceLabel={t('advanceAction')}
-            onAdvance={isAdvanceable ? requestAdvance : undefined}
-            href={
-              state === 'current' ? `/decisions/${slug}/current` : undefined
-            }
-            editLink={
-              hasEditLink ? (
-                <Link href={`/decisions/${slug}/phase/${phase.slug}`} />
-              ) : undefined
-            }
-            needsSetup={needsSetup}
-            isLead={index === leadIndex}
-            setupLabel={t('processAdmin.setupAction')}
-            setupAriaLabel={t('processAdmin.setupPhaseLabel', {
-              phaseName: name,
-            })}
-            blurb={t(`processAdmin.setupBlurb${getAdminPhaseKind(phase)}`)}
-          />,
+          highlight(
+            phase.id,
+            <PhaseCard
+              state={state}
+              name={name}
+              startDate={phase.startDate}
+              endDate={phase.endDate}
+              locale={locale}
+              timeZone="UTC"
+              isNowOpen={
+                state === 'current' && phase.rules?.proposals?.submit === true
+              }
+              nowOpenLabel={t('phaseNowOpen')}
+              isAdvanceable={isAdvanceable}
+              advanceLabel={t('advanceAction')}
+              onAdvance={isAdvanceable ? requestAdvance : undefined}
+              href={
+                state === 'current' ? `/decisions/${slug}/current` : undefined
+              }
+              editLink={
+                hasEditLink ? (
+                  <Link href={`/decisions/${slug}/phase/${phase.slug}`} />
+                ) : undefined
+              }
+              needsSetup={needsSetup}
+              isLead={index === leadIndex}
+              setupLabel={t('processAdmin.setupAction')}
+              setupAriaLabel={t('processAdmin.setupPhaseLabel', {
+                phaseName: name,
+              })}
+              noDatesLabel={t('processAdmin.phaseDatesNotSet')}
+            />,
+          ),
         ];
       }),
     );
@@ -196,6 +210,10 @@ export function ProcessAdminPhaseTimeline({
       <DevelopPlaceholderPhaseCard isSkipped={developPlaceholder.isSkipped} />
     );
   }
+  developPlaceholderCard = highlight(
+    DEVELOP_PLACEHOLDER_ID,
+    developPlaceholderCard,
+  );
 
   const isReordering =
     isEditing && reorder && phases.length > 1 && isEveryPhaseStored(phases);
@@ -256,6 +274,28 @@ export function ProcessAdminPhaseTimeline({
         </p>
       ) : null}
     </>
+  );
+}
+
+/** Plays the fade once; `onEnd` lets the owner drop the highlight so a remount doesn't replay it. */
+function NewPhaseHighlight({
+  children,
+  onEnd,
+}: {
+  children: ReactNode;
+  onEnd?: () => void;
+}) {
+  return (
+    <div
+      className="animate-highlight-fade rounded-lg motion-reduce:animate-none"
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) {
+          onEnd?.();
+        }
+      }}
+    >
+      {children}
+    </div>
   );
 }
 

@@ -111,6 +111,32 @@ describe('CreateProcessFlow', () => {
     expect(sessionStorage.getItem(ORIGIN_KEY)).toBeNull();
   });
 
+  it('starts a blank process with a Submissions and a Results phase', async () => {
+    mutate.mockResolvedValue({ slug: 'untitled-process' });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <NextIntlClientProvider locale="en" messages={en}>
+          <CreateProcessFlow />
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Create blank process' }),
+    );
+
+    await waitFor(() =>
+      expect(mutate).toHaveBeenCalledWith({
+        name: 'Untitled process',
+        type: 'other',
+        phases: [
+          { kind: 'submissions', name: 'Submissions' },
+          { kind: 'results', name: 'Results' },
+        ],
+      }),
+    );
+  });
+
   it('keeps the answers and says so when creation fails', async () => {
     mutate.mockRejectedValue(new Error('offline'));
     const input = await renderFlow();

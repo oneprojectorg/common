@@ -189,6 +189,7 @@ function ProcessAdminPhaseRail({
   const tShared = useTranslations();
   const isDraft = status === 'draft';
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
+  const [addedId, setAddedId] = useState<string | null>(null);
   const isEditing = canManage && (isDraft || isEditingLaunched);
   const createPhase = useCreatePhase(slug);
   const saveInstance = useSaveInstance(slug);
@@ -274,6 +275,8 @@ function ProcessAdminPhaseRail({
               canAdvance={status === 'live' && canManage}
               canManage={canManage}
               reorder={canManage ? { instanceId, isDraft } : undefined}
+              highlightedId={addedId}
+              onHighlightEnd={() => setAddedId(null)}
             />
           </Suspense>
         </APIErrorBoundary>
@@ -289,6 +292,7 @@ function ProcessAdminPhaseRail({
           hasDevelopPlaceholder={developPlaceholder != null}
           triggerRef={addPhaseRef}
           onAdd={() => setIsEditingLaunched(true)}
+          onAdded={setAddedId}
         />
       ) : null}
     </section>

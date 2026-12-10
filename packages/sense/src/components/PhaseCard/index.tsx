@@ -38,20 +38,23 @@ interface PhaseCardProps {
   editLink?: ReactElement;
   /**
    * The phase is missing what it needs to run. With `editLink`, the card shows
-   * `blurb` and a Setup link, except on the current phase, which always links
-   * to its editor from the whole card.
+   * a Set up link, except on the current phase, which always links to its
+   * editor from the whole card.
    */
   needsSetup?: boolean;
   setupLabel?: string;
   /**
-   * Accessible name of the Setup link. Starts with the visible `setupLabel`
-   * and names the phase, in the word order of the locale, e.g. "Setup Voting".
+   * Accessible name of the Set up link. Starts with the visible `setupLabel`
+   * and names the phase, in the word order of the locale, e.g. "Set up Voting".
    * Defaults to `setupLabel` followed by `name`.
    */
   setupAriaLabel?: string;
-  /** Shown in place of the dates on a card that needs setup. */
-  blurb?: string;
-  /** The first phase that needs setup: its Setup link takes the primary style. */
+  /** Shown in place of the dates on an editing card whose phase has none yet. */
+  noDatesLabel?: string;
+  /**
+   * The first phase that needs setup: its card takes a tint and its Set up
+   * link the primary style.
+   */
   isLead?: boolean;
   /** Shown above the name on an upcoming card, and beside the name on a skipped card. */
   badge?: ReactNode;
@@ -294,6 +297,7 @@ function EditablePhaseCard({
   isNowOpen,
   nowOpenLabel = 'Now open!',
   editLink,
+  noDatesLabel,
 }: EditingPhaseCardProps) {
   return useRender({
     render: editLink,
@@ -311,9 +315,12 @@ function EditablePhaseCard({
             {isNowOpen ? <Badge variant="outline">{nowOpenLabel}</Badge> : null}
             <div className="flex min-w-0 flex-col">
               <PhaseName name={name} />
-              <span className="min-h-5 text-sm text-muted-foreground">
-                {formatDateRange(startDate, endDate, locale, timeZone)}
-              </span>
+              <EditingPhaseDates
+                startDate={startDate}
+                endDate={endDate}
+                locale={locale}
+                noDatesLabel={noDatesLabel}
+              />
             </div>
           </div>
           <span
@@ -330,23 +337,29 @@ function EditablePhaseCard({
 
 function SetupPhaseCard({
   name,
+  startDate,
+  endDate,
+  locale,
   className,
   editLink,
-  setupLabel = 'Setup',
+  setupLabel = 'Set up',
   setupAriaLabel = `${setupLabel} ${name}`,
-  blurb,
+  noDatesLabel,
   isLead,
 }: EditingPhaseCardProps) {
   return (
     <div
       data-slot="phase-card-setup"
-      className={cn(editingCardClassName, className)}
+      className={cn(editingCardClassName, isLead && 'bg-accent', className)}
     >
       <div className="flex min-w-0 flex-col">
         <PhaseName name={name} />
-        <span className="min-h-5 text-sm text-muted-foreground">
-          <bdi>{blurb}</bdi>
-        </span>
+        <EditingPhaseDates
+          startDate={startDate}
+          endDate={endDate}
+          locale={locale}
+          noDatesLabel={noDatesLabel}
+        />
       </div>
       <Button
         size="sm"
@@ -383,6 +396,25 @@ function PhaseDates({
   return (
     <span className={cn('text-sm', className)}>
       {formatDateRange(startDate, endDate, locale, timeZone)}
+    </span>
+  );
+}
+
+/** An editing card's dates, or `noDatesLabel` while the phase has none. */
+function EditingPhaseDates({
+  startDate,
+  endDate,
+  locale,
+  noDatesLabel,
+}: Pick<PhaseCardProps, 'startDate' | 'endDate' | 'locale' | 'noDatesLabel'>) {
+  const timeZone = useDisplayTimeZone();
+  const hasDates = Boolean(startDate || endDate);
+
+  return (
+    <span className="min-h-5 text-sm text-muted-foreground">
+      {hasDates
+        ? formatDateRange(startDate, endDate, locale, timeZone)
+        : noDatesLabel}
     </span>
   );
 }

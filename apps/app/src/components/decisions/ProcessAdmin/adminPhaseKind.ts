@@ -21,6 +21,9 @@ const ADD_PHASE_KINDS = [
 
 export type AdminPhaseKind = (typeof ADD_PHASE_KINDS)[number];
 
+/** Stands for the develop placeholder where a phase's stored id is expected. */
+export const DEVELOP_PLACEHOLDER_ID = 'develop-placeholder';
+
 type PhaseRules = NonNullable<DecisionPhase['rules']>;
 
 const PRESET_BY_KIND: Record<AdminPhaseKind, PhaseRulesPreset> = {

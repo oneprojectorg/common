@@ -834,14 +834,12 @@ describe('ProcessAdminOverview', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Review input' }),
-    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Review' }));
 
     expect(createPhase.mutate).toHaveBeenCalledWith(
       {
         instanceId: 'instance-1',
-        name: 'Review input',
+        name: 'Review',
         sortOrder: 2,
         data: {
           rules: {
@@ -852,7 +850,7 @@ describe('ProcessAdminOverview', () => {
           },
         },
       },
-      {},
+      { onSuccess: expect.any(Function) },
     );
 
     await act(() => createPhase.succeed({ id: 'row-new' }));
@@ -860,6 +858,47 @@ describe('ProcessAdminOverview', () => {
     expect(utils.invalidate).toHaveBeenCalledWith({ slug: SLUG }, undefined, {
       cancelRefetch: false,
     });
+  });
+
+  it('names a new phase after its menu item and washes its card once', async () => {
+    seed({ status: ProcessStatus.DRAFT, phases: [phase, ballotPhase] });
+    const { rerender } = renderOverview();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('button', { name: 'Add a phase' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Review' }));
+    expect(createPhase.mutate.mock.calls[0]?.[0]).toMatchObject({
+      name: 'Review',
+    });
+
+    await act(() => createPhase.succeed({ id: 'row-new' }));
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [
+        phase,
+        ballotPhase,
+        {
+          ...votePhase,
+          id: 'row-new',
+          slug: 'b7c8d9e0',
+          phaseId: 'review',
+          name: 'Review',
+          rules: { reviews: { submit: true } },
+        },
+      ],
+    });
+    rerender(overview());
+
+    const wash = await waitFor(() => {
+      const element = document.querySelector('.animate-highlight-fade');
+      expect(element).not.toBeNull();
+      return element!;
+    });
+    expect(wash.textContent).toContain('Review');
+    expect(wash.textContent).not.toContain('Submit');
+
+    fireEvent.animationEnd(wash);
+    expect(document.querySelector('.animate-highlight-fade')).toBeNull();
   });
 
   it('adds the develop placeholder in front of results once the process collects', async () => {
@@ -875,7 +914,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
     await user.click(
-      await screen.findByRole('menuitem', { name: /Develop input/ }),
+      await screen.findByRole('menuitem', { name: /Development/ }),
     );
 
     expect(createPhase.mutate).not.toHaveBeenCalled();
@@ -896,13 +935,11 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
 
     const develop = await screen.findByRole('menuitem', {
-      name: /Develop input/,
+      name: /Development/,
     });
-    expect(
-      screen.queryByRole('menuitem', { name: /Share results/ }),
-    ).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Results/ })).toBeNull();
     expect(develop.getAttribute('aria-disabled')).toBe('true');
-    expect(develop.textContent).toContain('Add a Collect input phase first');
+    expect(develop.textContent).toContain('Add a Submissions phase first');
 
     await user.click(develop);
     expect(updateInstance.mutate).not.toHaveBeenCalled();
@@ -916,7 +953,7 @@ describe('ProcessAdminOverview', () => {
     screen.getByRole('button', { name: 'Add a phase' }).focus();
     await user.keyboard('{Enter}');
     await user.click(
-      await screen.findByRole('menuitem', { name: 'Collect input' }),
+      await screen.findByRole('menuitem', { name: 'Submissions' }),
     );
     const trigger = screen.getByRole('button', { name: 'Add a phase' });
     trigger.focus();
@@ -938,7 +975,7 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Edit phases' }));
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
     await user.click(
-      await screen.findByRole('menuitem', { name: 'Collect input' }),
+      await screen.findByRole('menuitem', { name: 'Submissions' }),
     );
     await user.click(screen.getByRole('button', { name: 'Done' }));
     await user.click(screen.getByRole('button', { name: 'Edit phases' }));
@@ -967,11 +1004,11 @@ describe('ProcessAdminOverview', () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Vote' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Voting' }));
 
     expect(createPhase.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ sortOrder: 1 }),
-      {},
+      { onSuccess: expect.any(Function) },
     );
   });
 
@@ -1012,7 +1049,7 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
     await user.click(
-      await screen.findByRole('menuitem', { name: 'Collect input' }),
+      await screen.findByRole('menuitem', { name: 'Submissions' }),
     );
     await act(() => createPhase.fail());
 
@@ -3068,7 +3105,7 @@ describe('ProcessAdminOverview for a participant', () => {
     });
     renderOverview(true);
 
-    expect(screen.getByText('Build proposals')).toBeTruthy();
+    expect(screen.getByText('Development')).toBeTruthy();
     expect(screen.getByText('Dates to come')).toBeTruthy();
     expect(screen.queryByText('Coming soon')).toBeNull();
     expect(screen.queryByRole('button', { name: /Learn more/ })).toBeNull();
@@ -3084,7 +3121,7 @@ describe('ProcessAdminOverview for a participant', () => {
     renderOverview(true);
 
     expect(screen.getByText('Results')).toBeTruthy();
-    expect(screen.queryByText('Build proposals')).toBeNull();
+    expect(screen.queryByText('Development')).toBeNull();
     expect(screen.queryByText('Skipped')).toBeNull();
   });
 });
