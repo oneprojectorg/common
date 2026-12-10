@@ -41,6 +41,9 @@ export const PHASE_CAPABILITIES: Record<PhaseKind, CapabilityKey[]> = {
 
 const SHORTLIST: WizardPhase = { name: 'pickShortlist', kind: 'review' };
 
+// A second narrowing step, after an earlier shortlist, needs a name of its own.
+const FINAL_REVIEW: WizardPhase = { name: 'finalReview', kind: 'review' };
+
 const VOTE: WizardPhase = { name: 'putVote', kind: 'voting' };
 
 const RESULTS: WizardPhase = { name: 'shareResults', kind: 'results' };
@@ -103,9 +106,11 @@ export function applyGrantDecision(
     return phases.map((p, i) => (i === lastReview ? VOTE : p));
   }
 
+  const hasShortlist = phases.slice(0, lastReview).includes(SHORTLIST);
+
   return [
     ...phases.slice(0, lastReview),
-    SHORTLIST,
+    hasShortlist ? FINAL_REVIEW : SHORTLIST,
     VOTE,
     ...phases.slice(lastReview + 1),
   ];
