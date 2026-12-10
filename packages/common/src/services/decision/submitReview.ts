@@ -12,6 +12,8 @@ import { waitUntil } from '@vercel/functions';
 import { count } from 'drizzle-orm';
 
 import { CommonError, ValidationError } from '../../utils';
+import { resolveNotifications } from '../notifications/resolveNotifications';
+import { REVISION_SUBMITTED } from '../notifications/views';
 import { getRubricScoringInfo } from './getRubricScoringInfo';
 import { getSubmittedReviewScore } from './listProposalsWithReviewAggregates';
 import {
@@ -97,6 +99,13 @@ export async function submitReview({
         completedAt: submittedAt,
       })
       .where(eq(proposalReviewAssignments.id, assignmentId));
+
+    await resolveNotifications({
+      db: tx,
+      verb: REVISION_SUBMITTED,
+      objectType: 'proposalReviewAssignment',
+      objectIds: [assignmentId],
+    });
 
     return submittedReview;
   });

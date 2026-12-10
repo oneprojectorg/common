@@ -117,9 +117,12 @@
     "postLikedSummary": "<name>{reactorName}</name> kedvelte a bejegyzését",
     "postReactedSummary": "<name>{reactorName}</name> reagált a bejegyzésére",
     "proposalCommentSummary": "<name>{commenterName}</name> hozzászólt ehhez: <title>{proposalTitle}</title>",
+    "proposalReviewedSummary": "Ön értékelte: <title>{proposalTitle}</title>",
+    "reviewAgainAction": "Újbóli értékelés",
     "reviseProposalAction": "Javaslat átdolgozása",
     "revisionRequestedSummary": "Módosítást kértek: <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "Ön újra beküldte: <title>{proposalTitle}</title>",
+    "revisionSubmittedSummary": "<name>{authorName}</name> újra beküldte: <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} olvasatlan"
   },
   "onboarding": {

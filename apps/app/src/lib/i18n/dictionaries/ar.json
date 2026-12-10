@@ -117,9 +117,12 @@
     "postLikedSummary": "<name>{reactorName}</name> أُعجب بمنشورك",
     "postReactedSummary": "<name>{reactorName}</name> تفاعل مع منشورك",
     "proposalCommentSummary": "<name>{commenterName}</name> علّق على <title>{proposalTitle}</title>",
+    "proposalReviewedSummary": "راجعت <title>{proposalTitle}</title>",
+    "reviewAgainAction": "مراجعة مرة أخرى",
     "reviseProposalAction": "مراجعة المقترح",
     "revisionRequestedSummary": "طُلبت تعديلات على <title>{proposalTitle}</title>",
     "revisionResubmittedSummary": "أعدت تقديم <title>{proposalTitle}</title>",
+    "revisionSubmittedSummary": "<name>{authorName}</name> أعاد تقديم <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} غير مقروءة"
   },
   "onboarding": {
