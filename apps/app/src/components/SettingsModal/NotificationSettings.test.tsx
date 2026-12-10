@@ -9,19 +9,20 @@ import { NotificationSettings } from './NotificationSettings';
 
 const notifications = {
   replies: { email: true, sms: true, inApp: true },
-  follows: { email: true, sms: false, inApp: true },
+  follows: { email: true, sms: false, inApp: false },
   processUpdates: { email: false, sms: true, inApp: true },
   relationshipRequests: { email: true, sms: true, inApp: true },
 };
 
 const renderSettings = ({
+  email = 'member@example.test',
   phone = '+15555550100',
-}: { phone?: string | null } = {}) => {
+}: { email?: string | null; phone?: string | null } = {}) => {
   const setNotification = vi.fn();
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <NotificationSettings
-        email="member@example.test"
+        email={email}
         phone={phone}
         notifications={notifications}
         setNotification={setNotification}
@@ -55,7 +56,13 @@ describe('NotificationSettings', () => {
     expect(
       switchIn('Process updates', 'SMS').getAttribute('aria-checked'),
     ).toBe('true');
-    expect(screen.getAllByRole('switch')).toHaveLength(8);
+    expect(
+      switchIn('Things you follow', 'In-app').getAttribute('aria-checked'),
+    ).toBe('false');
+    expect(
+      switchIn('Process updates', 'In-app').getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.getAllByRole('switch')).toHaveLength(12);
   });
 
   it('given a member turns a channel off, then it reports the topic, the channel and the new value', async () => {
@@ -86,11 +93,33 @@ describe('NotificationSettings', () => {
   it('given a member with no phone number, then the SMS switches are not offered', () => {
     renderSettings({ phone: null });
 
-    expect(screen.getAllByRole('switch')).toHaveLength(4);
+    expect(screen.getAllByRole('switch')).toHaveLength(8);
     expect(
       within(
         screen.getByRole('group', { name: 'Process updates' }),
       ).queryByRole('switch', { name: 'SMS' }),
     ).toBeNull();
+  });
+
+  it('given a member with no email and no phone, then the in-app switch is still offered for every topic', () => {
+    renderSettings({ email: null, phone: null });
+
+    expect(screen.getAllByRole('switch')).toHaveLength(4);
+    for (const group of [
+      'Your proposals and comments',
+      'Things you follow',
+      'Process updates',
+      'Relationship requests',
+    ]) {
+      expect(switchIn(group, 'In-app')).toBeTruthy();
+    }
+  });
+
+  it('given a member turns in-app on, then it reports the topic, the in-app channel and the new value', async () => {
+    const { setNotification, user } = renderSettings();
+
+    await user.click(switchIn('Things you follow', 'In-app'));
+
+    expect(setNotification).toHaveBeenCalledWith('follows', 'inApp', true);
   });
 });

@@ -86,6 +86,7 @@ test.describe('Settings — notification preferences', () => {
       'Relationship requests',
     ]) {
       const group = dialog.getByRole('group', { name });
+      await expect(group.getByRole('switch', { name: 'In-app' })).toBeChecked();
       await expect(group.getByRole('switch', { name: 'Email' })).toBeChecked();
       const smsSwitch = group.getByRole('switch', { name: 'SMS' });
       await expect(smsSwitch).toBeChecked();
@@ -129,6 +130,37 @@ test.describe('Settings — notification preferences', () => {
       reopened
         .getByRole('group', { name: 'Things you follow' })
         .getByRole('switch', { name: 'Email' }),
+    ).toBeChecked();
+  });
+
+  test('turning in-app off saves it, survives a reload, and leaves email on', async ({
+    page,
+  }) => {
+    const member = await signInFreshMember(page);
+    const dialog = await openNotificationSettings(page);
+
+    const inAppSwitch = dialog
+      .getByRole('group', { name: 'Process updates' })
+      .getByRole('switch', { name: 'In-app' });
+    await inAppSwitch.click();
+
+    await expect(inAppSwitch).not.toBeChecked();
+    await expect
+      .poll(() => readStoredPreferences(member.authUserId), {
+        timeout: 15_000,
+      })
+      .toEqual({ processUpdates: { inApp: false } });
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const reopened = await openNotificationSettings(page);
+    const processUpdates = reopened.getByRole('group', {
+      name: 'Process updates',
+    });
+    await expect(
+      processUpdates.getByRole('switch', { name: 'In-app' }),
+    ).not.toBeChecked();
+    await expect(
+      processUpdates.getByRole('switch', { name: 'Email' }),
     ).toBeChecked();
   });
 

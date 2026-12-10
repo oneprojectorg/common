@@ -2669,6 +2669,7 @@
     "languageTitle": "اللغة",
     "languageHint": "لغة القوائم والأزرار في Common. تغييرها يُعيد تحميل الصفحة.",
     "smsLabel": "الرسائل النصية",
+    "inAppLabel": "داخل التطبيق",
     "repliesTitle": "مقترحاتك وتعليقاتك",
     "repliesHint": "يردّ عليك شخص ما أو يعلّق على مقترحك.",
     "followsTitle": "ما تتابعه",

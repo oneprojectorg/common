@@ -2669,6 +2669,7 @@
     "languageTitle": "Nyelv",
     "languageHint": "A Common menüinek és gombjainak nyelve. A módosítás újratölti az oldalt.",
     "smsLabel": "SMS",
+    "inAppLabel": "Alkalmazásban",
     "repliesTitle": "Az Ön javaslatai és hozzászólásai",
     "repliesHint": "Valaki válaszol Önnek, vagy hozzászól a javaslatához.",
     "followsTitle": "Amit követ",

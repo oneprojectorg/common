@@ -2669,6 +2669,7 @@
     "languageTitle": "Idioma",
     "languageHint": "El idioma de los menús y botones de Common. Al cambiarlo, la página se recarga.",
     "smsLabel": "SMS",
+    "inAppLabel": "En la app",
     "repliesTitle": "Tus propuestas y comentarios",
     "repliesHint": "Alguien te responde o comenta tu propuesta.",
     "followsTitle": "Lo que sigues",

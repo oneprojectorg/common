@@ -135,6 +135,11 @@ const NotificationRow = ({
           {copy.hint}
         </FieldDescription>
         <div className="mt-5 flex flex-wrap gap-x-9 gap-y-3">
+          <ChannelSwitch
+            label={t('inAppLabel')}
+            checked={channels.inApp}
+            onCheckedChange={(enabled) => onChange('inApp', enabled)}
+          />
           {hasEmail ? (
             <ChannelSwitch
               label={tShared('Email')}
