@@ -6,6 +6,7 @@ import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
 import {
   AdminFieldErrors,
+  getErrorAria,
   pickErrors,
 } from '../../../ProcessAdmin/AdminFieldErrors';
 import {
@@ -39,7 +40,6 @@ export function FieldConfigText({
   const id = `text-char-limit-${field.id}`;
   const shownErrors =
     saveTimeErrors && pickErrors(saveTimeErrors.shown, [LIMIT_ERROR]);
-  const hasShownErrors = Boolean(shownErrors?.length);
 
   return (
     <div className="flex flex-col gap-1">
@@ -62,8 +62,7 @@ export function FieldConfigText({
             ? t(LIMIT_ERROR)
             : undefined
         }
-        aria-invalid={hasShownErrors || undefined}
-        aria-describedby={hasShownErrors ? `${id}-shown-error` : undefined}
+        {...getErrorAria(`${id}-shown-error`, shownErrors)}
       />
       {saveTimeErrors ? (
         <AdminFieldErrors id={`${id}-shown-error`} errors={shownErrors} />
