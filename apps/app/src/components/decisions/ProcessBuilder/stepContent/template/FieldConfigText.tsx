@@ -5,6 +5,10 @@ import { NumberField } from '@op/sense/NumberField';
 import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
 import {
+  AdminFieldErrors,
+  pickErrors,
+} from '../../../ProcessAdmin/AdminFieldErrors';
+import {
   DEFAULT_TEXT_FIELD_MAX_LENGTH,
   isValidCharacterLimit,
 } from '../../../proposalTemplate';
@@ -20,7 +24,7 @@ const LIMIT_ERROR: TranslationKey =
 export function FieldConfigText({
   field,
   fieldSchema,
-  errors,
+  saveTimeErrors,
   onUpdateJsonSchema,
 }: FieldConfigProps) {
   const t = useTranslations();
@@ -32,26 +36,38 @@ export function FieldConfigText({
     typeof fieldSchema.maxLength === 'number'
       ? fieldSchema.maxLength
       : defaultMaxLength;
-  const hasLimitError = errors
-    ? errors.includes(LIMIT_ERROR)
-    : !isValidCharacterLimit(value);
+  const id = `text-char-limit-${field.id}`;
+  const shownErrors =
+    saveTimeErrors && pickErrors(saveTimeErrors.shown, [LIMIT_ERROR]);
+  const hasShownErrors = Boolean(shownErrors?.length);
 
   return (
-    <NumberField
-      id={`text-char-limit-${field.id}`}
-      label={t('decisions.processBuilder.characterLimitLabel')}
-      className="w-32"
-      value={value}
-      // Ignore the empty step: clearing the box used to write `undefined`,
-      // which sent `value` back to the type's default and overwrote what was
-      // being typed. The schema keeps the previous limit until a new number
-      // replaces it, and the box restores it on blur if left empty.
-      onChange={(next) => {
-        if (next !== null) {
-          onUpdateJsonSchema({ maxLength: next });
+    <div className="flex flex-col gap-1">
+      <NumberField
+        id={id}
+        label={t('decisions.processBuilder.characterLimitLabel')}
+        className="w-32"
+        value={value}
+        // Ignore the empty step: clearing the box used to write `undefined`,
+        // which sent `value` back to the type's default and overwrote what was
+        // being typed. The schema keeps the previous limit until a new number
+        // replaces it, and the box restores it on blur if left empty.
+        onChange={(next) => {
+          if (next !== null) {
+            onUpdateJsonSchema({ maxLength: next });
+          }
+        }}
+        errorMessage={
+          !saveTimeErrors && !isValidCharacterLimit(value)
+            ? t(LIMIT_ERROR)
+            : undefined
         }
-      }}
-      errorMessage={hasLimitError ? t(LIMIT_ERROR) : undefined}
-    />
+        aria-invalid={hasShownErrors || undefined}
+        aria-describedby={hasShownErrors ? `${id}-shown-error` : undefined}
+      />
+      {saveTimeErrors ? (
+        <AdminFieldErrors id={`${id}-shown-error`} errors={shownErrors} />
+      ) : null}
+    </div>
   );
 }

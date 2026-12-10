@@ -365,7 +365,7 @@ export function PhaseFormEditor({
                       <ConfigComponent
                         field={field}
                         fieldSchema={getFieldSchema(form, field.id) ?? {}}
-                        errors={errors ?? []}
+                        saveTimeErrors={{ shown: errors }}
                         onUpdateJsonSchema={updateSchema}
                       />
                     ) : null}

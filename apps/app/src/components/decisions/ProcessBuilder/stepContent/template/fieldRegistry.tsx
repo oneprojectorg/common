@@ -22,10 +22,11 @@ export interface FieldConfigProps {
   field: FieldView;
   fieldSchema: XFormatPropertySchema;
   /**
-   * The field's errors, from an editor that reveals them on a save attempt.
-   * Left out, the config checks its own values as they are typed.
+   * Set by an editor that reveals errors on a save attempt: `shown` holds the
+   * field's errors once one has. Left out, the config checks its own values
+   * as they are typed.
    */
-  errors?: readonly TranslationKey[];
+  saveTimeErrors?: { shown: readonly TranslationKey[] | undefined };
   onUpdateJsonSchema: (updates: Partial<XFormatPropertySchema>) => void;
 }
 

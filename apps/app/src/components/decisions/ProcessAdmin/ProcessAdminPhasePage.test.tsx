@@ -3580,9 +3580,8 @@ describe('ProcessAdminPhasePage', () => {
     expect(query.saves).toEqual([]);
     expect(toast.error).toHaveBeenCalledWith('1 field needs attention');
     expect(document.activeElement).toBe(limit);
-    expect(screen.getByRole('alert').textContent).toBe(
-      'Enter a whole number of at least 1.',
-    );
+    expect(describedText(limit)).toBe('Enter a whole number of at least 1.');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('takes the admin to the setup tab when a save is blocked from the people tab', () => {
