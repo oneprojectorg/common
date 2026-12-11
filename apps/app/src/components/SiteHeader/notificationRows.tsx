@@ -565,6 +565,7 @@ const ProfileInviteRow = ({
                 onSuccess: () => {
                   toast.success(tShared('decisions.acceptInviteSuccess'));
                   onAnswered();
+                  utils.decision.listDecisionProfiles.invalidate();
                 },
                 onError: () =>
                   toast.error(tShared('decisions.acceptInviteError')),
