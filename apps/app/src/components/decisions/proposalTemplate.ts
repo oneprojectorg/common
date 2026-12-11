@@ -84,6 +84,7 @@ export interface FieldView {
   options: { id: string; value: string }[];
   min?: number;
   max?: number;
+  maxLength?: number;
   isCurrency: boolean;
 }
 
@@ -307,6 +308,7 @@ export function getField(
     options: getFieldOptions(template, fieldId),
     min: getFieldMin(template, fieldId),
     max: getFieldMax(template, fieldId),
+    maxLength: getFieldSchema(template, fieldId)?.maxLength,
     isCurrency: getFieldIsCurrency(template, fieldId),
   };
 }
@@ -439,6 +441,13 @@ export function getPhaseFieldErrors(field: FormFieldView): TranslationKey[] {
     !(field.max >= 1)
   ) {
     errors.push('decisions.processBuilder.budgetMaximumInvalidError');
+  }
+  if (
+    (field.fieldType === 'short_text' || field.fieldType === 'long_text') &&
+    field.maxLength !== undefined &&
+    !(Number.isInteger(field.maxLength) && field.maxLength >= 1)
+  ) {
+    errors.push('decisions.processBuilder.characterLimitInvalidError');
   }
   return errors;
 }

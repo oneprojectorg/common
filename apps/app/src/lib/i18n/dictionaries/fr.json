@@ -1066,6 +1066,7 @@
       "defaultMapPositionLabel": "Position par défaut de la carte",
       "characterLimitLabel": "Limite de caracteres",
       "mustBeAtLeastError": "Doit être au moins {min}",
+      "characterLimitInvalidError": "Saisissez un nombre entier d’au moins 1.",
       "budgetMaximumInvalidError": "Saisissez un maximum d’au moins 1, ou laissez vide.",
       "proposalSummaryLabel": "Résumé de la proposition",
       "proposalTemplateHeading": "Modèle de proposition",

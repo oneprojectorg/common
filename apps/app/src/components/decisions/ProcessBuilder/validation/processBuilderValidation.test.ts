@@ -45,4 +45,15 @@ describe('validateAll', () => {
         ?.isValid,
     ).toBe(true);
   });
+
+  it.each([-5, 2.5])(
+    'passes a character limit of %s, which only the phase admin refuses',
+    (maxLength) => {
+      const summary = validateAll({
+        proposalTemplate: proposalTemplate({ goal: goal(maxLength) }),
+      });
+
+      expect(summary.sections.templateEditor).toBe(true);
+    },
+  );
 });

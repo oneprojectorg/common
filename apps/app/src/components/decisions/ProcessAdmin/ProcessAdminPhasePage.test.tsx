@@ -3564,6 +3564,28 @@ describe('ProcessAdminPhasePage', () => {
     expect(toast.dismiss).toHaveBeenCalledWith('phase-save-blocked');
   });
 
+  it('blocks a save with a negative character limit and takes the admin to the limit', () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
+    fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
+      target: { value: 'Goal' },
+    });
+    const limit = screen.getByRole('textbox', { name: 'Character limit' });
+    fireEvent.change(limit, { target: { value: '-5' } });
+    fireEvent.click(saveButton());
+
+    expect(query.saves).toEqual([]);
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
+    expect(document.activeElement).toBe(limit);
+    expect(describedText(limit)).toBe('Enter a whole number of at least 1.');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('takes the admin to the setup tab when a save is blocked from the people tab', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');

@@ -709,6 +709,26 @@ describe('PhaseFormEditor', () => {
     );
   });
 
+  it('says under the box that a character limit must be a whole number of at least 1, once a save is tried', () => {
+    renderEditor();
+
+    addField('Text');
+    const limit = screen.getByRole('textbox', { name: 'Character limit' });
+    fireEvent.change(limit, { target: { value: '-5' } });
+    fireEvent.blur(limit);
+    expect(limit.getAttribute('aria-invalid')).toBeNull();
+
+    trySave();
+
+    expect(limit.getAttribute('aria-invalid')).toBe('true');
+    expect(describedText(limit)).toContain(
+      'Enter a whole number of at least 1.',
+    );
+
+    fireEvent.change(limit, { target: { value: '200' } });
+    expect(limit.getAttribute('aria-invalid')).toBeNull();
+  });
+
   it('adds one location, required, at its fixed key', () => {
     renderEditor();
 
