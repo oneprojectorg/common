@@ -38,7 +38,6 @@ const deps = (
   markDismissed: vi
     .fn()
     .mockResolvedValue(flagRow({ id: 'flag-1', status: 'dismissed' })),
-  emitFlagged: vi.fn().mockResolvedValue(undefined),
   detachContent: vi.fn().mockResolvedValue(undefined),
 });
 
@@ -83,7 +82,7 @@ describe('applyModerationVerdict', () => {
     });
   });
 
-  it('creates an automated flag and notifies when a task is flagged and no flag exists', async () => {
+  it('creates an automated flag when a task is flagged and no flag exists', async () => {
     const d = deps(undefined, flaggedAgg);
     const result = await applyModerationVerdict(flagged, d);
 
@@ -93,11 +92,6 @@ describe('applyModerationVerdict', () => {
       externalRecordId: 'ext-9',
       reason: 'hate',
       scores: undefined,
-    });
-    expect(d.emitFlagged).toHaveBeenCalledWith({
-      itemType: 'post',
-      itemId: 'p1',
-      moderationFlagId: 'new-flag',
     });
     expect(result.action).toBe('created');
   });
@@ -111,7 +105,7 @@ describe('applyModerationVerdict', () => {
     expect(result.action).toBe('created');
   });
 
-  it('marks an existing pending (user-reported) flag as flagged and notifies', async () => {
+  it('marks an existing pending (user-reported) flag as flagged', async () => {
     const d = deps(
       flagRow({ id: 'flag-1', status: 'pending', source: 'manual' }),
       flaggedAgg,
@@ -124,7 +118,6 @@ describe('applyModerationVerdict', () => {
       scores: undefined,
     });
     expect(d.createFlag).not.toHaveBeenCalled();
-    expect(d.emitFlagged).toHaveBeenCalled();
     expect(result.action).toBe('flagged');
   });
 
@@ -134,7 +127,6 @@ describe('applyModerationVerdict', () => {
 
     expect(d.createFlag).not.toHaveBeenCalled();
     expect(d.markFlagged).not.toHaveBeenCalled();
-    expect(d.emitFlagged).not.toHaveBeenCalled();
     expect(result.action).toBe('noop');
   });
 
@@ -205,23 +197,20 @@ describe('applyModerationVerdict', () => {
     expect(d.createFlag).not.toHaveBeenCalled();
     expect(d.markFlagged).not.toHaveBeenCalled();
     expect(d.markDismissed).not.toHaveBeenCalled();
-    expect(d.emitFlagged).not.toHaveBeenCalled();
     expect(result.action).toBe('noop');
   });
 
-  it('does not notify when it loses the create race to a concurrent webhook', async () => {
+  it('is a no-op when it loses the create race to a concurrent webhook', async () => {
     const d = deps(undefined, flaggedAgg);
     d.createFlag.mockResolvedValue({
       flag: flagRow({ id: 'racer-flag' }),
       created: false,
     });
     const result = await applyModerationVerdict(flagged, d);
-
-    expect(d.emitFlagged).not.toHaveBeenCalled();
     expect(result.action).toBe('noop');
   });
 
-  it('does not notify when the pending flag left pending before the mark (CAS lost)', async () => {
+  it('is a no-op when the pending flag left pending before the mark (CAS lost)', async () => {
     const existing = flagRow({
       id: 'flag-1',
       status: 'pending',
@@ -231,8 +220,6 @@ describe('applyModerationVerdict', () => {
     // An admin resolved the flag between the read and the write.
     d.markFlagged.mockResolvedValue(undefined);
     const result = await applyModerationVerdict(flagged, d);
-
-    expect(d.emitFlagged).not.toHaveBeenCalled();
     expect(result.action).toBe('noop');
   });
 
@@ -276,9 +263,8 @@ describe('applyModerationVerdict', () => {
         reason: 'Checkstep decision: act',
         externalRecordId: 'ext-9',
       });
-      // The flag pipeline still runs so the ordinary hide + notify happens.
+      // The flag pipeline still runs so the ordinary hide happens.
       expect(d.createFlag).toHaveBeenCalled();
-      expect(d.emitFlagged).toHaveBeenCalled();
       expect(result.action).toBe('created');
       expect(result.detached).toBe(true);
     });
