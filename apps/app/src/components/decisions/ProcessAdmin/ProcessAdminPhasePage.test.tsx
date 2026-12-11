@@ -4815,6 +4815,35 @@ describe('ProcessAdminPhasePage people tab', () => {
       expect(query.saves).toEqual([]);
       expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
     });
+
+    it('asks before Back leaves the change unsaved', async () => {
+      seedInvitees('row-vote');
+      query.phases = [inviteOnlyVote];
+      renderPage('e5f6a7b8');
+      openPeople('Voters');
+
+      await removeGrace();
+      fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+
+      expect(screen.getByRole('alertdialog').textContent).toContain(
+        'Discard your changes?',
+      );
+      expect(navigation.push).not.toHaveBeenCalled();
+    });
+
+    it('goes Back without asking once the change is saved', async () => {
+      seedInvitees('row-vote');
+      query.phases = [inviteOnlyVote];
+      renderPage('e5f6a7b8');
+      openPeople('Voters');
+
+      await removeGrace();
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await settleWrites();
+      fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
   });
 
   it('offers to resend only to someone invited who has not joined', async () => {

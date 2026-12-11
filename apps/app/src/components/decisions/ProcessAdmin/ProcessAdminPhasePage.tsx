@@ -497,7 +497,7 @@ function PhaseEditor({
     <PhasePageFrame
       slug={slug}
       processName={processName}
-      hasUnsavedChanges={draft.hasUnsentChanges}
+      hasUnsavedChanges={draft.hasUnsentChanges || hasListChanges}
       onDiscard={draft.discard}
       isSaving={draft.isSaving || isLeavingAfterSave}
       action={
