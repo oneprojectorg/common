@@ -3,6 +3,7 @@ import { db } from '@op/db/client';
 import { describe, expect, it } from 'vitest';
 
 import { rejectProposal } from './rejectProposal';
+import { RejectionReason } from './schemas/rejectProposal';
 import { submitProposal } from './submitProposal';
 import { unrejectProposal } from './unrejectProposal';
 
@@ -134,7 +135,11 @@ describe.concurrent('submitProposal short codes', () => {
       authUserId: setup.user.id,
     });
 
-    await rejectProposal({ proposalId: proposal.id, user: setup.user });
+    await rejectProposal({
+      proposalId: proposal.id,
+      reason: RejectionReason.INELIGIBLE,
+      user: setup.user,
+    });
     await unrejectProposal({ proposalId: proposal.id, user: setup.user });
 
     await expect(readCode(proposal.id)).resolves.toBe(101);

@@ -1,7 +1,5 @@
 import { Channels, rejectProposal } from '@op/common';
 import { rejectProposalInputSchema } from '@op/common/client';
-import { Events, inngest } from '@op/events';
-import { waitUntil } from '@vercel/functions';
 
 import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
 
@@ -17,7 +15,7 @@ export const rejectProposalRouter = router({
     .input(rejectProposalInputSchema)
     .mutation(async ({ ctx, input }) => {
       const { processInstanceId, proposalId } = await rejectProposal({
-        proposalId: input.proposalId,
+        ...input,
         user: ctx.user,
       });
 
@@ -26,19 +24,5 @@ export const rejectProposalRouter = router({
         Channels.decisionProposals(processInstanceId),
         Channels.decisionProposal(processInstanceId, proposalId),
       ]);
-
-      // Nothing stores the reason or the note, so the event carries both. The
-      // workflow re-checks the rejection still stands, so an undo cancels it.
-      waitUntil(
-        inngest.send({
-          name: Events.proposalRejected.name,
-          data: {
-            proposalId,
-            reason: input.reason,
-            note: input.note,
-            actorAuthUserId: ctx.user.id,
-          },
-        }),
-      );
     }),
 });
