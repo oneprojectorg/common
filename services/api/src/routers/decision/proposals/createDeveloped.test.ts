@@ -131,6 +131,22 @@ const prefillEntrySchema = {
   },
 };
 
+const euroEntrySchema = {
+  ...prefillEntrySchema,
+  properties: {
+    ...prefillEntrySchema.properties,
+    budget: {
+      type: 'object',
+      title: 'Budget',
+      'x-format': 'money',
+      properties: {
+        amount: { type: 'number' },
+        currency: { type: 'string', default: 'EUR' },
+      },
+    },
+  },
+};
+
 const budgetTemplate: ProposalTemplateSchema = {
   type: 'object',
   properties: { budget: { type: 'object', 'x-format': 'money' } },
@@ -154,10 +170,12 @@ const configurePrefill = async ({
   instanceId,
   sourceId,
   summary,
+  entrySchema = prefillEntrySchema,
 }: {
   instanceId: string;
   sourceId: string;
   summary: string;
+  entrySchema?: Record<string, unknown>;
 }) => {
   const [sourceRow, entryRow] = await Promise.all([
     insertFormSchema({
@@ -168,7 +186,7 @@ const configurePrefill = async ({
     insertFormSchema({
       processInstanceId: instanceId,
       name: 'Ballot entry',
-      schema: prefillEntrySchema,
+      schema: entrySchema,
     }),
   ]);
   await attachFormSchema(sourceId, sourceRow.id);
@@ -747,7 +765,7 @@ describe.concurrent('createDevelopedProposal', () => {
     });
   });
 
-  it('keeps the copied budget fragment over the value it would write', async ({
+  it('writes the budget in the entry form currency instead of copying the source fragment', async ({
     task,
     onTestFinished,
   }) => {
@@ -759,12 +777,7 @@ describe.concurrent('createDevelopedProposal', () => {
       instanceId,
       sourceId: source.id,
       summary: 'Plant trees along the river.',
-    });
-    // Key order differs from the written `{ amount, currency }`.
-    const sourceBudget = '{"currency":"USD","amount":500}';
-    await seedCollabFragments(source.id, {
-      title: SOURCE_TITLE,
-      budget: sourceBudget,
+      entrySchema: euroEntrySchema,
     });
     const caller = await createAuthenticatedCaller(setup.userEmail);
 
@@ -776,10 +789,10 @@ describe.concurrent('createDevelopedProposal', () => {
     testData.trackProfileForCleanup(draft.profileId);
 
     await expect(readProposalData(draft.id)).resolves.toMatchObject({
-      budget: { amount: 500, currency: 'USD' },
+      budget: { amount: 500, currency: 'EUR' },
     });
     await expect(readEntryDocument(draft.id)).resolves.toMatchObject({
-      budget: textFragment(sourceBudget),
+      budget: textFragment('{"amount":500,"currency":"EUR"}'),
     });
   });
 

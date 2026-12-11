@@ -4,7 +4,7 @@ import { logger } from '@op/logging';
 import type { User } from '@op/supabase/lib';
 import { z } from 'zod';
 
-import { DEFAULT_MONEY_CURRENCY, roundToMinorUnit } from '../../money';
+import { roundToMinorUnit } from '../../money';
 import {
   type MappingInput,
   type MappingResult,
@@ -20,7 +20,7 @@ import { assertProposalDevelopAccess } from './assertProposalDevelopAccess';
 import { getProposalDocumentsContent } from './getProposalDocumentsContent';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getPhases } from './instancePhases';
-import { parseProposalData } from './proposalDataSchema';
+import { normalizeBudget, parseProposalData } from './proposalDataSchema';
 import { resolveDocumentFieldValues } from './proposalListPreview';
 import {
   type ProposalReadContext,
@@ -32,6 +32,7 @@ import {
   resolveProposalTemplates,
 } from './resolveProposalTemplate';
 import type { PhaseInstanceData } from './schemas/instanceData';
+import { getTemplateBudgetCurrency } from './templateBudget';
 import type { ProposalTemplateSchema } from './types';
 import { assertInstancePhase } from './utils/instance';
 
@@ -214,24 +215,30 @@ export const buildDevelopPrefill = async ({
     targetSchema,
   });
 
-  return { data: withMoneyBudget(data) };
+  return {
+    data: withTargetCurrencyBudget({
+      data,
+      currency: getTemplateBudgetCurrency(targetForm),
+    }),
+  };
 };
 
-/**
- * Makes any number in `budget` money; specific to `budget` on purpose, as
- * value types in the evaluator are deferred.
- */
-const withMoneyBudget = (
-  data: Record<string, unknown>,
-): Record<string, unknown> => {
-  if (typeof data.budget !== 'number') {
+/** Specific to `budget` on purpose, as value types in the evaluator are deferred. */
+const withTargetCurrencyBudget = ({
+  data,
+  currency,
+}: {
+  data: Record<string, unknown>;
+  currency: string;
+}): Record<string, unknown> => {
+  const budget = normalizeBudget(data.budget);
+  if (!budget) {
     return data;
   }
-  const currency = DEFAULT_MONEY_CURRENCY;
   return {
     ...data,
     budget: {
-      amount: roundToMinorUnit({ amount: data.budget, currency }),
+      amount: roundToMinorUnit({ amount: budget.amount, currency }),
       currency,
     },
   };
