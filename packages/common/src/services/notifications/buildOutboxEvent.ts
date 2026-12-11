@@ -59,6 +59,15 @@ export const buildOutboxEvent = (
           ...(traceCarrier && { _trace: traceCarrier }),
         },
       };
+    case Events.proposalRejected.name:
+      return {
+        id: row.id,
+        name: Events.proposalRejected.name,
+        data: {
+          ...Events.proposalRejected.schema.parse(row.payload),
+          ...(traceCarrier && { _trace: traceCarrier }),
+        },
+      };
     case Events.proposalMerged.name:
       return {
         id: row.id,

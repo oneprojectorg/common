@@ -9,6 +9,7 @@ import { resolvePhases } from './instancePhases';
 import { listBallotProposals } from './listBallotProposals';
 import { parseProposalData } from './proposalDataSchema';
 import { rejectProposal } from './rejectProposal';
+import { RejectionReason } from './schemas/rejectProposal';
 import type { DecisionSchemaDefinition } from './schemas/types';
 import { submitProposal } from './submitProposal';
 
@@ -417,7 +418,11 @@ describe.concurrent('listBallotProposals', () => {
       processInstanceId: instanceId,
       proposalData: { title: 'Draft', budget: 30 },
     });
-    await rejectProposal({ proposalId: submitted[1]!.id, user: setup.user });
+    await rejectProposal({
+      proposalId: submitted[1]!.id,
+      reason: RejectionReason.INELIGIBLE,
+      user: setup.user,
+    });
     await testData.advancePhase({
       instanceId,
       fromPhaseId: 'submission',
@@ -565,7 +570,11 @@ describe.concurrent('getBallotProposalByCode', () => {
       testData,
       [{ title: 'Gone', budget: 5 }],
     );
-    await rejectProposal({ proposalId: submitted[0]!.id, user: setup.user });
+    await rejectProposal({
+      proposalId: submitted[0]!.id,
+      reason: RejectionReason.INELIGIBLE,
+      user: setup.user,
+    });
     await testData.advancePhase({
       instanceId,
       fromPhaseId: 'submission',
