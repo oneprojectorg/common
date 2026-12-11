@@ -10,14 +10,15 @@ import {
   taxonomyTerms,
 } from '@op/db/schema';
 import { db, eq } from '@op/db/test';
-import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
 import {
   entrySchema,
   insertFormSchema,
+  insertPhaseFormLink,
   setCurrentPhaseFormSchema,
+  setPhaseFormPointerWithoutLink,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -46,9 +47,6 @@ const readCachedUser = ({
   authUserId: string;
   fresh: string;
 }) => cache({ type: 'user', params: [authUserId], fetch: async () => fresh });
-
-// Postgres error code: `proposals.form_schema_id` names no row.
-const FOREIGN_KEY_VIOLATION = '23503';
 
 const readFormSchemaId = async (proposalId: string) => {
   const row = await db.query.proposals.findFirst({
@@ -228,7 +226,7 @@ describe.concurrent('createProposal', () => {
     await expect(readFormSchemaId(proposal.id)).resolves.toBeNull();
   });
 
-  it('fails the create on the foreign key when the phase form row is missing', async ({
+  it('writes the draft under the instance template when the phase names a form only in its data, with no link', async ({
     task,
     onTestFinished,
   }) => {
@@ -238,8 +236,55 @@ describe.concurrent('createProposal', () => {
       grantAccess: true,
     });
     const instanceId = setup.instance.instance.id;
-    const missingId = randomUUID();
-    await setCurrentPhaseFormSchema(instanceId, missingId);
+    const row = await insertFormSchema({
+      processInstanceId: instanceId,
+      name: 'Phase form',
+      schema: entrySchema,
+    });
+    await setPhaseFormPointerWithoutLink({
+      instanceId,
+      phaseId: 'initial',
+      formSchemaId: row.id,
+    });
+    const { caller } = await createAuthenticatedCaller(setup.userEmail);
+
+    const proposal = await caller.decision.createProposal({
+      processInstanceId: instanceId,
+      proposalData: { title: 'Pointer only proposal' },
+    });
+    testData.trackProfileForCleanup(proposal.profileId);
+
+    await expect(readFormSchemaId(proposal.id)).resolves.toBeNull();
+  });
+
+  it('refuses the create with a conflict and writes nothing when the phase links two proposal forms', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const [first, second] = await Promise.all(
+      ['First form', 'Second form'].map((name) =>
+        insertFormSchema({
+          processInstanceId: instanceId,
+          name,
+          schema: entrySchema,
+        }),
+      ),
+    );
+    if (!first || !second) {
+      throw new Error('Expected two form rows');
+    }
+    await setCurrentPhaseFormSchema(instanceId, first.id);
+    await insertPhaseFormLink({
+      instanceId,
+      phaseId: 'initial',
+      formSchemaId: second.id,
+    });
     const { caller } = await createAuthenticatedCaller(setup.userEmail);
 
     await expect(
@@ -247,10 +292,7 @@ describe.concurrent('createProposal', () => {
         processInstanceId: instanceId,
         proposalData: { title: 'Refused' },
       }),
-    ).rejects.toMatchObject({
-      code: 'INTERNAL_SERVER_ERROR',
-      cause: { cause: { code: FOREIGN_KEY_VIOLATION } },
-    });
+    ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
     await expect(readInstanceProposalIds(instanceId)).resolves.toEqual([]);
   });
 });

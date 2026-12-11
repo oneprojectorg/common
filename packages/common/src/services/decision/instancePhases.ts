@@ -55,7 +55,7 @@ export const attachBlobPhases = <T extends InstanceWithData>({
   instance: T;
 }): InstanceWithPhases<T> => ({
   ...instance,
-  phases: [...getInstancePhases(instance.instanceData)],
+  phases: getBlobPhases(instance.instanceData),
 });
 
 // `id` and `slug` are `null` while the decision still reads instanceData.phases.
@@ -77,7 +77,7 @@ export const toPhases = ({
         id: phase.id,
         slug: phase.slug,
       }))
-    : getInstancePhases(instance.instanceData).map((phase) => ({
+    : getBlobPhases(instance.instanceData).map((phase) => ({
         ...phase,
         id: null,
         slug: null,
@@ -189,3 +189,14 @@ const withPhases = <T extends InstanceWithData>({
   const rows = rowsById.get(instance.id);
   return rows ? { ...instance, phases: rows } : attachBlobPhases({ instance });
 };
+
+// A blob phase has no row, so no link: its pointer stands in for the link.
+const getBlobPhases = (instanceData: unknown): PhaseInstanceData[] =>
+  getInstancePhases(instanceData).map((phase) =>
+    phase.formSchemaId
+      ? {
+          ...phase,
+          formSchemas: [{ id: phase.formSchemaId, type: 'proposal' }],
+        }
+      : phase,
+  );

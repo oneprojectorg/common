@@ -5,7 +5,7 @@ import type { JSONContent } from '@tiptap/core';
 import type { JSONSchema7 } from 'json-schema';
 import { z } from 'zod';
 
-import type { SchemaMapping } from '../../../schemaMapping';
+import type { SchemaMapping, SchemaRef } from '../../../schemaMapping';
 import { CommonError, ValidationError } from '../../../utils';
 import { schemaValidator } from '../schemaValidator';
 import type { SelectionPipeline } from '../selectionPipeline/types';
@@ -71,6 +71,8 @@ export const assertSettingsMatchSchema = ({
   }
 };
 
+export type PhaseFormSchemaLink = { id: string; type: SchemaRef['type'] };
+
 export interface PhaseInstanceData {
   phaseId: string;
   name?: string;
@@ -92,6 +94,12 @@ export interface PhaseInstanceData {
    * prefill targets it, not `proposalTemplate`.
    */
   formSchemaId?: string;
+  /**
+   * The forms new data can be created under in this phase, from the link
+   * table. The phase loader sets it; it is never stored in phase data. Read
+   * it through `getPhaseFormSchemaId`.
+   */
+  formSchemas?: PhaseFormSchemaLink[];
   /**
    * Develop prefill mappings (ADR 0022); read only through
    * `getDevelopPrefillMappings`. Set by a setup script, not the API.

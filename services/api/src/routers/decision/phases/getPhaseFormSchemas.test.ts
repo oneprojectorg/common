@@ -8,8 +8,10 @@ import { appRouter } from '../..';
 import {
   entrySchema,
   insertFormSchema,
+  insertPhaseFormLink,
   instanceTemplate,
   setCurrentPhaseFormSchema,
+  setPhaseFormPointerWithoutLink,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -96,6 +98,80 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
   });
 
+  it('returns the instance template without a row id when the phase names a form only in its data, with no link', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const row = await insertFormSchema({
+      processInstanceId,
+      name: 'Phase form',
+      schema: entrySchema,
+    });
+    await setPhaseFormPointerWithoutLink({
+      instanceId: processInstanceId,
+      phaseId: 'initial',
+      formSchemaId: row.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    expect(
+      await caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+        type: 'proposal',
+      }),
+    ).toEqual({
+      formSchemas: [
+        { id: null, name: null, type: 'proposal', schema: instanceTemplate },
+      ],
+    });
+  });
+
+  it('refuses with a conflict when the phase links two proposal forms', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+      proposalTemplate: instanceTemplate,
+    });
+    const processInstanceId = setup.instance.instance.id;
+    const [first, second] = await Promise.all(
+      ['First form', 'Second form'].map((name) =>
+        insertFormSchema({ processInstanceId, name, schema: entrySchema }),
+      ),
+    );
+    if (!first || !second) {
+      throw new Error('Expected two form rows');
+    }
+    await setCurrentPhaseFormSchema(processInstanceId, first.id);
+    await insertPhaseFormLink({
+      instanceId: processInstanceId,
+      phaseId: 'initial',
+      formSchemaId: second.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    await expect(
+      caller.decision.getPhaseFormSchemas({
+        processInstanceId,
+        phaseId: 'initial',
+        type: 'proposal',
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
+  });
+
   it('returns the instance template without a row id when the phase names no form schema row', async ({
     task,
     onTestFinished,
@@ -148,7 +224,8 @@ describe.concurrent('getPhaseFormSchemas', () => {
     });
   });
 
-  it('throws NOT_FOUND when the phase names a form schema row that does not exist', async ({
+  // A link cannot name a missing row, so only a blob phase can.
+  it('throws NOT_FOUND when a decision with no phase rows names a form schema row that does not exist', async ({
     task,
     onTestFinished,
   }) => {
@@ -159,6 +236,7 @@ describe.concurrent('getPhaseFormSchemas', () => {
       proposalTemplate: instanceTemplate,
     });
     const processInstanceId = setup.instance.instance.id;
+    await testData.removePhaseRows(processInstanceId);
     await setCurrentPhaseFormSchema(processInstanceId, randomUUID());
 
     const caller = await createAuthenticatedCaller(setup.userEmail);

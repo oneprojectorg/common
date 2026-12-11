@@ -23,6 +23,7 @@ import { seedProposalTaxonomy } from '../../../test/helpers/categoryTestUtils';
 import {
   entrySchema,
   insertFormSchema,
+  insertPhaseFormLink,
   instanceTemplate,
   loadPhaseFormLinks,
   seedCollabFragments,
@@ -1144,10 +1145,11 @@ describe.concurrent('updatePhase', () => {
         name: 'Priced form',
         schema: pricedBudget,
       });
-      await db
-        .update(processPhases)
-        .set({ data: { ...initial.data, formSchemaId: form.id } })
-        .where(eq(processPhases.id, initial.id));
+      await insertPhaseFormLink({
+        instanceId,
+        phaseId: 'initial',
+        formSchemaId: form.id,
+      });
 
       const result = await adminCaller.decision.updatePhase({
         phaseId: initial.id,
