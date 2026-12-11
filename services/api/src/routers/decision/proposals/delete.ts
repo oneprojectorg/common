@@ -1,5 +1,9 @@
 import { invalidate } from '@op/cache';
-import { Channels, deleteProposal as deleteProposalService } from '@op/common';
+import {
+  Channels,
+  deleteProposal as deleteProposalService,
+  getNotificationChannelsForSource,
+} from '@op/common';
 import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 
@@ -22,6 +26,10 @@ export const deleteProposalRouter = router({
     .mutation(async ({ ctx, input }) => {
       const { user, logger } = ctx;
 
+      const bells = await getNotificationChannelsForSource({
+        type: 'proposal',
+        ids: [input.proposalId],
+      });
       const result = await deleteProposalService({
         proposalId: input.proposalId,
         user,
@@ -37,6 +45,7 @@ export const deleteProposalRouter = router({
       ctx.registerMutationChannels([
         Channels.decisionProposals(result.processInstanceId),
         Channels.decisionProposal(result.processInstanceId, input.proposalId),
+        ...bells,
       ]);
 
       logger.info('Proposal deleted', {
