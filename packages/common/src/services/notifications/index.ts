@@ -10,6 +10,7 @@ export * from './getNotificationChannelsForSource';
 export * from './recordActivity';
 export * from './recordContentFlaggedActivity';
 export * from './recordProfileInviteActivity';
+export * from './recordDecisionJoinActivity';
 export * from './recordProfileFollowActivity';
 export * from './recordProposalFollowActivity';
 export * from './recordDecisionUpdateActivity';
