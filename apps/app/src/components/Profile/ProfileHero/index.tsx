@@ -4,6 +4,7 @@ import { getPublicUrl } from '@/utils';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import { skipBatch, trpc } from '@op/api/client';
 import {
+  EntityType,
   type Organization,
   type Profile,
   ProfileRelationshipType,
@@ -66,11 +67,13 @@ export const ProfileHero = ({
             </p>
           ) : null}
 
-          <APIErrorBoundary fallbacks={{ default: () => null }}>
-            <Suspense fallback={<Skeleton className="mt-2 h-5 w-48" />}>
-              <ProfileHeroCountsSuspense organization={organization} />
-            </Suspense>
-          </APIErrorBoundary>
+          {profile.type === EntityType.ORG ? (
+            <APIErrorBoundary fallbacks={{ default: () => null }}>
+              <Suspense fallback={<Skeleton className="mt-2 h-5 w-48" />}>
+                <ProfileHeroCountsSuspense organization={organization} />
+              </Suspense>
+            </APIErrorBoundary>
+          ) : null}
         </div>
       </ProfileColumn>
     </section>

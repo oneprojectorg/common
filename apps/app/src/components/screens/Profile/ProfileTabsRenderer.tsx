@@ -6,9 +6,9 @@ import { TabsContent } from '@op/sense/Tabs';
 import { screens } from '@op/styles/constants';
 
 import {
+  IndividualProfileAbout,
   OrganizationProfileGrid,
   ProfileColumn,
-  ProfileGrid,
   ProfileTabList,
   ProfileTabs,
   ProfileTabsMobile,
@@ -126,24 +126,27 @@ export const IndividualProfileTabsRenderer = ({
 
   return (
     <ProfileTabs initialTab={initialTab} profileType="individual">
-      <ProfileTabList>
-        <DesktopIndividualTabs />
-      </ProfileTabList>
-
-      <TabsContent value="about" className="sm:p-0">
-        <ProfileGrid profile={userProfile} />
-      </TabsContent>
-      <TabsContent value="organizations" className="px-4 sm:px-6 sm:py-0">
-        <ProfileOrganizations>
-          <ProfileOrganizationsSuspense
-            slug={profile.slug}
-            showBreadcrumb={false}
-          />
-        </ProfileOrganizations>
-      </TabsContent>
-      <TabsContent value="following" className="px-4 sm:px-6 sm:py-0">
-        <ProfileFollowing profileId={profile.id} />
-      </TabsContent>
+      <ProfileColumn className="flex grow flex-col gap-8">
+        <div className="border-b">
+          <ProfileTabList className="px-0 sm:px-0">
+            <DesktopIndividualTabs />
+          </ProfileTabList>
+        </div>
+        <TabsContent value="about" className="flex grow flex-col sm:p-0">
+          <IndividualProfileAbout profile={userProfile} />
+        </TabsContent>
+        <TabsContent value="organizations" className="grow">
+          <ProfileOrganizations>
+            <ProfileOrganizationsSuspense
+              slug={profile.slug}
+              showBreadcrumb={false}
+            />
+          </ProfileOrganizations>
+        </TabsContent>
+        <TabsContent value="following" className="grow">
+          <ProfileFollowing profileId={profile.id} />
+        </TabsContent>
+      </ProfileColumn>
     </ProfileTabs>
   );
 };

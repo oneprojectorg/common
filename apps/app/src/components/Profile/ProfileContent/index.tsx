@@ -291,19 +291,22 @@ const ProfileDecisions = ({ profile }: { profile: Profile }) => {
   );
 };
 
-export const ProfileGridWrapper = ({ children }: { children: ReactNode }) => {
-  return (
-    <div className="hidden h-full grow grid-cols-15 sm:grid">{children}</div>
-  );
-};
+export const IndividualProfileAbout = ({
+  profile,
+}: {
+  profile: Organization;
+}) => {
+  const t = useTranslations();
 
-export const ProfileGrid = ({ profile }: { profile: Organization }) => {
   return (
-    <ProfileGridWrapper>
-      <div className="col-span-6 p-6">
-        <ProfileAbout profile={profile} />
-      </div>
-    </ProfileGridWrapper>
+    <section className="hidden flex-col gap-4 pb-6 sm:flex lg:w-90 xl:w-104">
+      <ProfileSectionHeading>{t('profile.aboutTab')}</ProfileSectionHeading>
+      <Card className="py-6">
+        <CardContent className="px-6">
+          <ProfileAbout profile={profile} />
+        </CardContent>
+      </Card>
+    </section>
   );
 };
 
@@ -354,7 +357,7 @@ export const OrganizationProfileGrid = ({
   );
 };
 
-/** The 992px column the org profile hero, tabs and body share. */
+/** The 992px column the profile hero, tabs and body share. */
 export const ProfileColumn = ({
   children,
   className,
