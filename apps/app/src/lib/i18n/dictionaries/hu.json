@@ -120,6 +120,7 @@
     "proposalMergedIntoYoursSummary": "<source>{sourceTitle}</source> beolvadt az Ön javaslatába: <target>{targetTitle}</target>",
     "proposalMergedSummary": "Az Ön javaslata (<source>{sourceTitle}</source>) beolvadt ebbe: <target>{targetTitle}</target>",
     "proposalRejectedSummary": "Az Ön javaslata (<title>{proposalTitle}</title>) nem jutott tovább",
+    "proposalSubmittedSummary": "<title>{proposalTitle}</title> beküldve ide: <process>{processName}</process>",
     "proposalReviewedSummary": "Ön értékelte: <title>{proposalTitle}</title>",
     "rejectionDuplicateReason": "Egy másik, már értékelés alatt álló javaslat ugyanazt az ötletet fedi le.",
     "rejectionIneligibleReason": "Nem felelt meg a folyamat jogosultsági szabályainak.",

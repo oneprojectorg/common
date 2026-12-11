@@ -12,6 +12,7 @@ export * from './recordPostCommentActivity';
 export * from './recordPostReactionActivity';
 export * from './recordProposalMergedActivity';
 export * from './recordProposalRejectedActivity';
+export * from './recordProposalSubmittedActivity';
 export * from './recordProposalCommentActivity';
 export * from './recordRevisionRequestActivity';
 export * from './recordRevisionSubmittedActivity';

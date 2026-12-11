@@ -120,6 +120,7 @@
     "proposalMergedIntoYoursSummary": "<source>{sourceTitle}</source> আপনার প্রস্তাব <target>{targetTitle}</target>-এর সাথে একীভূত করা হয়েছে",
     "proposalMergedSummary": "আপনার প্রস্তাব <source>{sourceTitle}</source> <target>{targetTitle}</target>-এর সাথে একীভূত করা হয়েছে",
     "proposalRejectedSummary": "আপনার প্রস্তাব <title>{proposalTitle}</title> পরবর্তী ধাপে যায়নি",
+    "proposalSubmittedSummary": "<title>{proposalTitle}</title> <process>{processName}</process>-এ জমা দেওয়া হয়েছে",
     "proposalReviewedSummary": "আপনি <title>{proposalTitle}</title> পর্যালোচনা করেছেন",
     "rejectionDuplicateReason": "পর্যালোচনাধীন আরেকটি প্রস্তাব একই ধারণা নিয়ে কাজ করে।",
     "rejectionIneligibleReason": "এটি এই প্রক্রিয়ার যোগ্যতার নিয়ম পূরণ করেনি।",
