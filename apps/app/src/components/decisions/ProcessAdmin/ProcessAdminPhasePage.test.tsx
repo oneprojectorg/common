@@ -4516,19 +4516,22 @@ describe('ProcessAdminPhasePage people tab', () => {
       expect(isDisabled()).toBe(true);
     });
 
-    it('asks for no save while the process is a draft', async () => {
+    it('asks for a save while the process is a draft too', async () => {
       seedInvitees('row-vote');
       query.phases = [inviteOnlyVote];
       renderPage('e5f6a7b8');
       openPeople('Voters');
+      const saveButton = () => screen.getByRole('button', { name: 'Save' });
+      expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
 
       await removeGrace();
 
-      expect(
-        screen
-          .getByRole('button', { name: 'Save' })
-          .matches('[aria-disabled="true"]'),
-      ).toBe(true);
+      expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
+      fireEvent.click(saveButton());
+      await settleWrites();
+
+      expect(query.saves).toEqual([]);
+      expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
     });
   });
 

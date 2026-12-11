@@ -113,8 +113,8 @@ export function usePhaseInviteSend({
   return {
     /** The people added to the list whose invite has not been sent. Undefined until the count is read. */
     unsentCount: enabled ? unsentCount : 0,
-    /** The list changed since the last save. Known at once, before the count is read again. */
-    isListChanged: enabled && isListChanged,
+    /** The list changed since the last save, in a draft too. Known at once, before the count is read again. */
+    isListChanged,
     send: () => {
       if (phaseId && !send.isPending) {
         send.mutate({ phaseId });
