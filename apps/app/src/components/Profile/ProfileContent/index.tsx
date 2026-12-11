@@ -14,16 +14,25 @@ import { Skeleton } from '@op/sense/Skeleton';
 import { TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { Tag, TagGroup } from '@op/sense/TagGroup';
 import { cn } from '@op/sense/lib/utils';
-import { Fragment, ReactNode, Suspense } from 'react';
+import {
+  Fragment,
+  ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { LuGlobe, LuMail } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
 import { ContactLink } from '@/components/ContactLink';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { OrganizationAvatar } from '@/components/OrganizationAvatar';
 import { PostFeedSkeleton } from '@/components/PostFeed';
 import { PostUpdate } from '@/components/PostUpdate';
 import { ProfileDecisionListItem } from '@/components/decisions/DecisionListItem';
+import { getScrollParent } from '@/components/decisions/StickyFilterBar';
 
 import {
   ProfileFeedCards,
@@ -415,6 +424,7 @@ export const ProfileTabsMobile = ({
   initialTab?: string;
 }) => {
   const t = useTranslations();
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const isIndividual = profile.orgType === null || profile.orgType === '';
 
   // Determine valid tabs and default tab based on profile type
@@ -429,15 +439,30 @@ export const ProfileTabsMobile = ({
     'members',
   ];
   const defaultTab = isIndividual ? 'about' : 'home';
+  const isTabBarPinned = useIsPinned(sentinelRef);
 
   return (
     <ProfileTabsWithQuery
-      className="px-0 pb-8 sm:hidden"
+      className="relative px-0 pb-8 sm:hidden"
       initialTab={initialTab}
       defaultTab={defaultTab}
       validTabs={validTabs}
     >
-      <div className="sticky top-0 z-10 scrollbar-none w-full overflow-x-auto border-b bg-background px-4">
+      <div
+        ref={sentinelRef}
+        aria-hidden
+        className="absolute start-0 top-0 size-px"
+      />
+      <div className="sticky top-0 z-10 scrollbar-none flex w-full items-center gap-3 overflow-x-auto border-b bg-background px-4">
+        {isTabBarPinned ? (
+          <span aria-hidden className="shrink-0">
+            <OrganizationAvatar
+              profile={profile.profile}
+              withLink={false}
+              className="size-8"
+            />
+          </span>
+        ) : null}
         <TabsList variant="line">
           {!isIndividual && <TabsTrigger value="home">{t('Home')}</TabsTrigger>}
           {!isIndividual ? (
@@ -535,3 +560,23 @@ const ProfileSectionHeading = ({
   children: ReactNode;
   className?: string;
 }) => <Header2 className={cn('text-title', className)}>{children}</Header2>;
+
+/** True once the element has scrolled past the top of its scroll container. */
+const useIsPinned = (sentinelRef: React.RefObject<HTMLElement | null>) => {
+  const [isPinned, setIsPinned] = useState(false);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsPinned(!entry?.isIntersecting),
+      { root: getScrollParent(sentinel), threshold: 0 },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [sentinelRef]);
+
+  return isPinned;
+};
