@@ -6,9 +6,11 @@ import {
   processInstances,
   stateTransitionHistory,
 } from '@op/db/schema';
+import { Events } from '@op/events';
 import { amountUnitSchema } from '@op/types/amountUnit';
 
 import { ConflictError } from '../../utils';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { attachProposalsToTransition } from './attachProposalsToTransition';
 import { getPhaseProposalCosts } from './getPhaseProposalCosts';
 import { getProposalsForPhase } from './getProposalsForPhase';
@@ -261,6 +263,20 @@ export async function advancePhase(
     proposalIds: selectedProposalIds,
     metadata: selectedMetadata,
   });
+
+  // A held selection is announced when an admin confirms it.
+  if (!selectionAwaitingApproval) {
+    await writeOutboxEvent({
+      eventName: Events.phaseTransitioned.name,
+      payload: {
+        processInstanceId: instanceId,
+        fromPhaseId,
+        toPhaseId,
+        transitionHistoryId: insertedTransition.id,
+      },
+      db,
+    });
+  }
 
   return {
     conflict: false,

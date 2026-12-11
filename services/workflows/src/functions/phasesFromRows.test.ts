@@ -9,6 +9,7 @@ import {
   users,
 } from '@op/db/schema';
 import { Events } from '@op/events';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { sendReviewPhaseEndingReminders } from './modules/decisions/sendReviewPhaseEndingReminders';
@@ -70,6 +71,7 @@ describe('with the blob emptied', () => {
             processInstanceId: instanceId,
             fromPhaseId: 'initial',
             toPhaseId: 'final',
+            transitionHistoryId: randomUUID(),
           },
         },
       ],

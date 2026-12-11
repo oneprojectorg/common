@@ -95,6 +95,24 @@ export const buildOutboxEvent = (
           ...(traceCarrier && { _trace: traceCarrier }),
         },
       };
+    case Events.phaseTransitioned.name:
+      return {
+        id: row.id,
+        name: Events.phaseTransitioned.name,
+        data: {
+          ...Events.phaseTransitioned.schema.parse(row.payload),
+          ...(traceCarrier && { _trace: traceCarrier }),
+        },
+      };
+    case Events.manualSelectionsConfirmed.name:
+      return {
+        id: row.id,
+        name: Events.manualSelectionsConfirmed.name,
+        data: {
+          ...Events.manualSelectionsConfirmed.schema.parse(row.payload),
+          ...(traceCarrier && { _trace: traceCarrier }),
+        },
+      };
     default:
       throw new CommonError(`Unknown outbox event: ${row.eventName}`);
   }

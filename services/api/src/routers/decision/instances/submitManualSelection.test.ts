@@ -3,17 +3,18 @@ import {
   TestDecisionsDataManager,
   schemaWithoutPipeline,
 } from '@op/common/testing';
-import { db, desc, eq, inArray } from '@op/db/client';
+import { and, db, desc, eq, inArray, sql } from '@op/db/client';
 import {
   ProcessStatus,
   ProposalStatus,
   decisionProcessResultSelections,
   decisionProcessResults,
   decisionTransitionProposals,
+  eventOutbox,
   proposals,
   stateTransitionHistory,
 } from '@op/db/schema';
-import { event } from '@op/events';
+import { Events, event } from '@op/events';
 import { type MockInstance, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
@@ -976,7 +977,7 @@ describe.concurrent('submitManualSelection', () => {
   );
 
   it(
-    'dispatches a manualSelectionsConfirmed event after a successful manual selection',
+    'writes a manualSelectionsConfirmed outbox row with a successful manual selection',
     { concurrent: false },
     async ({ task, onTestFinished }) => {
       const testData = new TestDecisionsDataManager(task.id, onTestFinished);
@@ -1004,39 +1005,34 @@ describe.concurrent('submitManualSelection', () => {
         .set({ selectionConfirmedAt: null })
         .where(eq(stateTransitionHistory.processInstanceId, instanceId));
 
-      const mockSend = event.send as unknown as MockInstance;
-
       await caller.decision.submitManualSelection({
         processInstanceId: instanceId,
         proposalIds: [proposal.id],
       });
 
-      const selectionsCalls = mockSend.mock.calls.filter(
-        (call: unknown[]) =>
-          (call[0] as { name: string; data: { processInstanceId: string } })
-            .name === 'decision/manual-selections-confirmed' &&
-          (call[0] as { data: { processInstanceId: string } }).data
-            .processInstanceId === instanceId,
-      );
-      expect(selectionsCalls).toHaveLength(1);
-      expect(selectionsCalls[0]![0]).toMatchObject({
-        name: 'decision/manual-selections-confirmed',
-        data: {
-          processInstanceId: instanceId,
-          fromPhaseId: 'submission',
-          toPhaseId: 'review',
+      const [transition] = await db
+        .select({ id: stateTransitionHistory.id })
+        .from(stateTransitionHistory)
+        .where(eq(stateTransitionHistory.processInstanceId, instanceId));
+      const confirmedRows = await db
+        .select({ payload: eventOutbox.payload })
+        .from(eventOutbox)
+        .where(
+          and(
+            eq(eventOutbox.eventName, Events.manualSelectionsConfirmed.name),
+            sql`${eventOutbox.payload}->>'processInstanceId' = ${instanceId}`,
+          ),
+        );
+      expect(confirmedRows).toEqual([
+        {
+          payload: {
+            processInstanceId: instanceId,
+            fromPhaseId: 'submission',
+            toPhaseId: 'review',
+            transitionHistoryId: transition!.id,
+          },
         },
-      });
-
-      // Only `onPhaseAdvanced` emits this, and nothing here calls it.
-      const transitionCalls = mockSend.mock.calls.filter(
-        (call: unknown[]) =>
-          (call[0] as { name: string; data: { processInstanceId: string } })
-            .name === 'decision/phase-transitioned' &&
-          (call[0] as { data: { processInstanceId: string } }).data
-            .processInstanceId === instanceId,
-      );
-      expect(transitionCalls).toHaveLength(0);
+      ]);
     },
   );
 });

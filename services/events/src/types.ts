@@ -130,6 +130,7 @@ export const Events = {
       processInstanceId: z.string().uuid(),
       fromPhaseId: z.string().min(1),
       toPhaseId: z.string().min(1),
+      transitionHistoryId: z.string().uuid(),
     }),
   },
   manualSelectionsConfirmed: {
@@ -138,6 +139,7 @@ export const Events = {
       processInstanceId: z.string().uuid(),
       fromPhaseId: z.string().min(1),
       toPhaseId: z.string().min(1),
+      transitionHistoryId: z.string().uuid(),
     }),
   },
   // One per confirmed category assignment, also when other assignments of
