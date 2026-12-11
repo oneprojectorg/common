@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COMMENT_POSTED,
   REACTION_ADDED,
+  REVIEW_REMINDER,
   REVISION_REQUESTED,
   REVISION_SUBMITTED,
   getNotificationView,
@@ -320,5 +321,30 @@ describe('submission notification view', () => {
     expect(
       read({ ...submissionSnapshot, decisionSlug: null })?.href,
     ).toBeNull();
+  });
+});
+
+const reminderSnapshot = {
+  processName: 'Neighbourhood Fund',
+  decisionSlug: 'neighbourhood-fund',
+  remainingCount: 3,
+};
+
+describe('review reminder notification view', () => {
+  const read = (snapshot: typeof reminderSnapshot | Record<string, unknown>) =>
+    getNotificationView(REVIEW_REMINDER)?.read(snapshot);
+
+  it('keys the reminder view on the event name the pipeline records', () => {
+    expect(REVIEW_REMINDER).toBe(Events.reviewReminderRequested.name);
+  });
+
+  it("links a reminder to the decision's current phase", () => {
+    expect(read(reminderSnapshot)?.href).toBe(
+      '/decisions/neighbourhood-fund/current',
+    );
+  });
+
+  it('rejects a count that is not a whole number', () => {
+    expect(read({ ...reminderSnapshot, remainingCount: 1.5 })).toBeNull();
   });
 });
