@@ -5,7 +5,7 @@ import {
   reflowPhaseDates,
 } from '@op/common/client';
 
-import { endsWithResults } from './adminPhaseKind';
+import { endsWithResults, getAdminPhaseKind } from './adminPhaseKind';
 
 export type StoredPhase = DecisionPhase & { id: string };
 
@@ -120,6 +120,14 @@ function getDateShifts({
 
 export function getResultsPhaseId(phases: StoredPhase[]): string | null {
   return endsWithResults(phases) ? (phases.at(-1)?.phaseId ?? null) : null;
+}
+
+/** A process opens with its Submissions phase, so that phase stays first the way Results stays last. */
+export function getOpeningSubmissionsPhaseId(
+  phases: StoredPhase[],
+): string | null {
+  const first = phases[0];
+  return first && getAdminPhaseKind(first) === 'Collect' ? first.phaseId : null;
 }
 
 /**

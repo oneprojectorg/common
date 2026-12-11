@@ -30,6 +30,8 @@ export {
   grantInstanceProfileAdminRole,
   grantInstanceReviewerRole,
   grantInstanceRole,
+  grantInstanceSubmitterRole,
+  grantInstanceVoterRole,
   likeProposal,
   makeDecisionPublic,
   SEEDED_SIMPLE_VOTING_TEMPLATE_NAME,

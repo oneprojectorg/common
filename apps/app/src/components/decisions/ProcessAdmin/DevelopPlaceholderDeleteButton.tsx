@@ -1,5 +1,6 @@
 'use client';
 
+import type { ProcessNoun } from '@op/common/client';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,9 +19,11 @@ import { useTranslations } from '@/lib/i18n';
 
 /** Asks to confirm, then removes the develop placeholder from the timeline. */
 export function DevelopPlaceholderDeleteButton({
+  noun,
   onConfirm,
   isPending,
 }: {
+  noun: ProcessNoun;
   /** Runs the delete. The caller stays mounted, because this button unmounts when the delete lands. */
   onConfirm: () => void;
   isPending: boolean;
@@ -29,7 +32,7 @@ export function DevelopPlaceholderDeleteButton({
   const tAdmin = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
   const [isConfirming, setIsConfirming] = useState(false);
-  const phaseName = t('developPlaceholderName');
+  const phaseName = t('developPlaceholderName', { noun });
 
   return (
     <>

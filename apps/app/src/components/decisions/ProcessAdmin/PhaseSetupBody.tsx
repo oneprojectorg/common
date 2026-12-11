@@ -206,6 +206,7 @@ function SetupComingLater() {
   return (
     <AdminEmptyState
       title={t('phaseSetupLaterTitle')}
+      titleClassName="font-sans text-base font-strong"
       description={t('phaseSetupLaterDescription')}
     />
   );

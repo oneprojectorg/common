@@ -22,6 +22,7 @@ import {
 export function CreateProcessFlow() {
   const t = useTranslations();
   const tWizard = useTranslations('decisions.createWizard');
+  const tPhaseKind = useTranslations('decisions.processAdmin');
   const router = useRouter();
   const utils = trpc.useUtils();
   const savedProgress = useSavedWizardProgress();
@@ -33,10 +34,21 @@ export function CreateProcessFlow() {
       utils.client.decision.createInstance.mutate({
         name: draft.name,
         type: draft.type,
-        phases: draft.phases.map((phase) => ({
-          kind: phase.kind,
-          name: tWizard(phase.phaseName),
-        })),
+        // A blank process starts with a Submissions and a Results phase, named
+        // as their types, like a phase added from the process's add-a-phase menu.
+        phases:
+          draft.phases.length > 0
+            ? draft.phases.map((phase) => ({
+                kind: phase.kind,
+                name: tWizard(phase.name),
+              }))
+            : [
+                {
+                  kind: 'submissions',
+                  name: tPhaseKind('addPhaseKindCollect'),
+                },
+                { kind: 'results', name: tPhaseKind('addPhaseKindResults') },
+              ],
       }),
     // Hook-level, so leaving the page mid-request still lands on the process.
     onSuccess: (decisionProfile) => {

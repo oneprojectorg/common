@@ -3,7 +3,14 @@ import {
   dynamicImportsSettled,
   holdDynamicImports,
 } from '@/testing/nextDynamic';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
@@ -233,14 +240,63 @@ describe('ProcessAdminPhaseTimeline', () => {
     expect(
       screen.getByRole('link', { name: 'Set up Vote' }).getAttribute('href'),
     ).toBe(editorHref('e5f6a7b8'));
-    expect(screen.getByText('People decide between them')).toBeTruthy();
+    // The date it has, not a description of the phase.
+    const card = screen
+      .getByRole('link', { name: 'Set up Vote' })
+      .closest('[data-slot="phase-card-setup"]')?.textContent;
+    expect(card).toMatch(/\d/);
+    expect(card).not.toContain('No dates yet');
   });
 
   it('asks for setup on a collecting phase with no form', () => {
     renderTimeline({ formsByPhaseId: {} });
 
     expect(screen.getByRole('link', { name: 'Set up Submit' })).toBeTruthy();
-    expect(screen.getByText('People send in proposals')).toBeTruthy();
+  });
+
+  it('says a phase that needs setup has no dates yet', () => {
+    renderTimeline({
+      currentStateId: 'submit',
+      phases: [submit, { ...vote, startDate: undefined, endDate: undefined }],
+    });
+
+    expect(screen.getByText('No dates yet')).toBeTruthy();
+  });
+
+  it('washes a just-added phase once, and says when the wash is done', () => {
+    const onHighlightEnd = vi.fn();
+    renderTimeline({
+      isEditing: true,
+      highlightedId: 'row-vote',
+      onHighlightEnd,
+    });
+
+    const wash = document.querySelector('.animate-highlight-fade');
+    expect(wash?.textContent).toContain('Vote');
+    expect(wash?.textContent).not.toContain('Submit');
+
+    fireEvent.animationEnd(wash!);
+    expect(onHighlightEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends the wash at once when the admin prefers reduced motion', () => {
+    const matchMedia = window.matchMedia;
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: query === '(prefers-reduced-motion: reduce)',
+    }));
+    const onHighlightEnd = vi.fn();
+    try {
+      renderTimeline({
+        isEditing: true,
+        highlightedId: 'row-vote',
+        onHighlightEnd,
+      });
+
+      expect(onHighlightEnd).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('asks for setup on a collecting phase whose form has a field the editor flags', () => {
@@ -321,6 +377,11 @@ describe('ProcessAdminPhaseTimeline', () => {
     expect(first?.getAttribute('aria-label')).toBe('Set up Review');
     expect(second?.getAttribute('aria-label')).toBe('Set up Vote');
     expect(first?.className).not.toBe(second?.className);
+    // The lead's card is tinted, not only its link.
+    const card = (link: Element | undefined) =>
+      link?.closest('[data-slot="phase-card-setup"]')?.className;
+    expect(card(first)).toContain('bg-accent');
+    expect(card(second)).not.toContain('bg-accent');
   });
 
   it('gives a phase with no row yet no editor link, even when it needs setup', () => {
@@ -349,7 +410,7 @@ describe('ProcessAdminPhaseTimeline', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
   });
 
-  it('lets every phase move on a draft, whatever its current phase says', () => {
+  it('lets every phase but the opening submissions move on a draft, whatever its current phase says', () => {
     renderTimeline({
       currentStateId: 'submit',
       hasStarted: false,
@@ -362,7 +423,7 @@ describe('ProcessAdminPhaseTimeline', () => {
       screen
         .getAllByRole('button', { name: /^Move / })
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Move Submit', 'Move Review', 'Move Vote']);
+    ).toEqual(['Move Review', 'Move Vote']);
   });
 
   it('keeps the phases listed while the reordering tools load', async () => {
@@ -383,7 +444,7 @@ describe('ProcessAdminPhaseTimeline', () => {
     await act(async () => release());
     expect(
       await screen.findAllByRole('button', { name: /^Move / }),
-    ).toHaveLength(3);
+    ).toHaveLength(2);
   });
 
   it('locks phases up to the current one on a live process', () => {
