@@ -35,7 +35,7 @@ import type { PhaseRulesPatch } from './schemas/types';
 import {
   getRankedChoicePipelineChange,
   rankedChoicePipeline,
-} from './selectionPipeline/rankedChoicePipeline';
+} from './selectionPipeline/pipelines/rankedChoicePipeline';
 import { isInviteOnlyPhase } from './utils/phaseInviteePermissions';
 import { applyPhaseRulesPatch } from './utils/phaseRulesPatch';
 import {

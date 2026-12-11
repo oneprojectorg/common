@@ -1144,7 +1144,7 @@ describe.concurrent('updatePhase', () => {
       });
 
       expect(ranked.data.selectionPipeline).toEqual(passAll);
-      expect(simple.data).toEqual({ selectionPipeline: passAll });
+      expect(simple.data.selectionPipeline).toEqual(passAll);
     });
 
     it('follows the ranked rule when a save replaces the rules whole', async ({

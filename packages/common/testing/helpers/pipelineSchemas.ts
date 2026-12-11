@@ -2,7 +2,7 @@
  * Process schemas used by pipeline / transition tests.
  */
 import type { DecisionSchemaDefinition } from '../../src/services/decision/schemas/types';
-import { rankedChoiceBudgetPipeline } from '../../src/services/decision/selectionPipeline/rankedChoiceBudgetPipeline';
+import { rankedChoiceBudgetPipeline } from '../../src/services/decision/selectionPipeline/pipelines/rankedChoiceBudgetPipeline';
 
 /**
  * Two phases; the first advances on its end date, so publishing schedules a transition.
