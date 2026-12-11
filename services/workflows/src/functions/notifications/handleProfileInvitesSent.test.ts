@@ -1,6 +1,7 @@
 import { InngestTestEngine } from '@inngest/test';
 import {
   addPhaseInvitee,
+  deleteProfileInvite,
   getNotificationChannels,
   profileInvitedVerb,
 } from '@op/common';
@@ -14,6 +15,7 @@ import {
 } from '@op/db/schema';
 import { realtime } from '@op/realtime/server';
 import { eq, inArray } from 'drizzle-orm';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vitest';
 
 import { seedDecisionInvites } from '../../../testing/profileInvites';
@@ -174,6 +176,42 @@ describe('handleProfileInvitesSent while the invite is answered', () => {
 
     expect(result).toEqual({ message: '0 invite notification(s) recorded' });
     expect(await rowsFor(seed.invitee.authUserId)).toEqual([]);
+  });
+
+  it('resolves the row when the invite is revoked during the insert', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const seed = await seedDecisionInvites(task, onTestFinished);
+    const { getClosedReason } = profileInvitedVerb;
+    if (!getClosedReason) {
+      throw new Error('The verb has no getClosedReason');
+    }
+    let revoked: Promise<unknown> = Promise.resolve();
+    const spy = vi
+      .spyOn(profileInvitedVerb, 'getClosedReason')
+      .mockImplementation(async (input) => {
+        const reason = await getClosedReason(input);
+        if (input.payload.inviteId === seed.inviteeInviteId) {
+          revoked = deleteProfileInvite({
+            inviteId: seed.inviteeInviteId,
+            user: seed.admin,
+          });
+          await sleep(300);
+        }
+        return reason;
+      });
+    onTestFinished(() => spy.mockRestore());
+
+    await run(seed.event);
+    await revoked;
+
+    const rows = await db
+      .select({ resolvedAt: notifications.resolvedAt })
+      .from(notifications)
+      .where(eq(notifications.authUserId, seed.invitee.authUserId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.resolvedAt).not.toBeNull();
   });
 });
 

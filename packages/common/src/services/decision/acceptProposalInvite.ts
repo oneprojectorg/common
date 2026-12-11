@@ -102,14 +102,14 @@ export const acceptProposalInvite = async ({
     metadata: null,
   };
 
-  const { profileUser, phaseProfileIds } = await db.transaction(async (tx) => {
+  const written = await db.transaction(async (tx) => {
     const now = new Date().toISOString();
     const userValues = {
       authUserId: user.id,
       email,
     };
 
-    await claimPendingInvites({
+    const { resolvedAuthUserIds } = await claimPendingInvites({
       tx,
       inviteIds: pendingDecisionInvite
         ? [invite.id, pendingDecisionInvite.id]
@@ -160,6 +160,7 @@ export const acceptProposalInvite = async ({
 
     return {
       profileUser: proposalProfileUser,
+      resolvedAuthUserIds,
       phaseProfileIds:
         decisionProfileIdToAdd && decisionProfileUser
           ? await acceptPhaseInvites({
@@ -172,6 +173,7 @@ export const acceptProposalInvite = async ({
           : [],
     };
   });
+  const { profileUser, phaseProfileIds, resolvedAuthUserIds } = written;
 
   // A signed-in invitee may have cached effective access from the decision's
   // GLOBAL_USER_PUBLIC grant. Accepting creates personal memberships without
@@ -204,5 +206,9 @@ export const acceptProposalInvite = async ({
     });
   }
 
-  return { profileUser, joinedDecisionProfileId: decisionProfileIdToAdd };
+  return {
+    profileUser,
+    joinedDecisionProfileId: decisionProfileIdToAdd,
+    resolvedAuthUserIds,
+  };
 };

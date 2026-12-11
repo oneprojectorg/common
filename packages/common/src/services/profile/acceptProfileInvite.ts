@@ -62,31 +62,44 @@ export const acceptProfileInvite = async ({
 
   if (existingMembership) {
     // Clears a member's stale pending invite; their current role is kept.
-    const phaseProfileIds = await db.transaction(async (tx) => {
-      await claimPendingInvites({ tx, inviteIds: [inviteId], acceptedOn });
+    const claimed = await db.transaction(async (tx) => {
+      const { resolvedAuthUserIds } = await claimPendingInvites({
+        tx,
+        inviteIds: [inviteId],
+        acceptedOn,
+      });
 
-      return invite.profile.type === EntityType.DECISION
-        ? acceptPhaseInvites({
-            tx,
-            decisionProfileId: invite.profileId,
-            authUserId: user.id,
-            email: invite.email,
-            acceptedOn,
-          })
-        : [];
+      const phaseProfileIds =
+        invite.profile.type === EntityType.DECISION
+          ? await acceptPhaseInvites({
+              tx,
+              decisionProfileId: invite.profileId,
+              authUserId: user.id,
+              email: invite.email,
+              acceptedOn,
+            })
+          : [];
+      return { phaseProfileIds, resolvedAuthUserIds };
     });
     await Promise.all(
-      phaseProfileIds.map((profileId) =>
+      claimed.phaseProfileIds.map((profileId) =>
         invalidateProfileUserAccessCache({ authUserId: user.id, profileId }),
       ),
     );
 
-    return { profileUser: existingMembership };
+    return {
+      profileUser: existingMembership,
+      resolvedAuthUserIds: claimed.resolvedAuthUserIds,
+    };
   }
 
   // 4. Transaction: claim the invite, create profileUser, assign the grant
   const result = await db.transaction(async (tx) => {
-    await claimPendingInvites({ tx, inviteIds: [inviteId], acceptedOn });
+    const { resolvedAuthUserIds } = await claimPendingInvites({
+      tx,
+      inviteIds: [inviteId],
+      acceptedOn,
+    });
 
     const [profileUser] = await tx
       .insert(profileUsers)
@@ -115,7 +128,7 @@ export const acceptProfileInvite = async ({
           })
         : [];
 
-    return { profileUser, phaseProfileIds };
+    return { profileUser, phaseProfileIds, resolvedAuthUserIds };
   });
 
   // The invitee may already carry a cached (e.g. visitor) role set for this
@@ -136,5 +149,8 @@ export const acceptProfileInvite = async ({
     });
   }
 
-  return { profileUser: result.profileUser };
+  return {
+    profileUser: result.profileUser,
+    resolvedAuthUserIds: result.resolvedAuthUserIds,
+  };
 };

@@ -14,6 +14,8 @@ const {
   acceptInviteMutate,
   declineInviteMutate,
   invalidateDecisionProfiles,
+  invalidateNotifications,
+  invalidateUserInvites,
 } = vi.hoisted(() => ({
   listQuery: vi.fn(),
   unreadCountQuery: vi.fn(),
@@ -22,6 +24,8 @@ const {
   acceptInviteMutate: vi.fn(),
   declineInviteMutate: vi.fn(),
   invalidateDecisionProfiles: vi.fn(),
+  invalidateNotifications: vi.fn(),
+  invalidateUserInvites: vi.fn(),
 }));
 
 vi.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlag: () => true }));
@@ -32,8 +36,8 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
 vi.mock('@op/api/client', () => ({
   trpc: {
     useUtils: () => ({
-      notifications: { invalidate: vi.fn() },
-      account: { listUserInvites: { invalidate: vi.fn() } },
+      notifications: { invalidate: invalidateNotifications },
+      account: { listUserInvites: { invalidate: invalidateUserInvites } },
       decision: {
         listDecisionProfiles: { invalidate: invalidateDecisionProfiles },
       },
@@ -797,6 +801,25 @@ describe('NotificationsMenu', () => {
     fireEvent.click(await screen.findByRole('button', { name: en.Accept }));
 
     expect(invalidateDecisionProfiles).toHaveBeenCalled();
+  });
+
+  it('leaves the bell to its channel once an invite is answered', async () => {
+    listQuery.mockReturnValue([{ items: [inviteNotification(null)] }]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+    const answer = (_input: unknown, options: { onSuccess: () => void }) =>
+      options.onSuccess();
+    acceptInviteMutate.mockImplementationOnce(answer);
+    declineInviteMutate.mockImplementationOnce(answer);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: en.Accept }));
+    fireEvent.click(screen.getByRole('button', { name: en.Decline }));
+
+    expect(invalidateUserInvites).toHaveBeenCalledTimes(2);
+    expect(invalidateNotifications).not.toHaveBeenCalled();
   });
 
   it('offers no answer once the invite is resolved', async () => {
