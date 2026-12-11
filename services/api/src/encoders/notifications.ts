@@ -1,5 +1,6 @@
 import {
   COMMENT_POSTED,
+  DECISION_UPDATE_POSTED,
   PROPOSAL_COMMENT_POSTED,
   PROPOSAL_MERGED,
   PROPOSAL_REJECTED,
@@ -8,6 +9,7 @@ import {
   REACTION_ADDED,
   REVISION_REQUESTED,
   REVISION_SUBMITTED,
+  decisionUpdateSnapshotSchema,
   postCommentSnapshotSchema,
   postReactionSnapshotSchema,
   proposalCommentSnapshotSchema,
@@ -88,6 +90,11 @@ export const notificationEncoder = z.discriminatedUnion('verb', [
     ...notificationBase,
     verb: z.literal(REVIEW_REMINDER),
     snapshot: reviewReminderSnapshotSchema,
+  }),
+  z.object({
+    ...notificationBase,
+    verb: z.literal(DECISION_UPDATE_POSTED),
+    snapshot: decisionUpdateSnapshotSchema,
   }),
 ]);
 

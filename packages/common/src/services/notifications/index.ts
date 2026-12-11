@@ -8,6 +8,7 @@ export * from './fanOutToRecipients';
 export * from './getNotificationChannels';
 export * from './getNotificationChannelsForSource';
 export * from './recordActivity';
+export * from './recordDecisionUpdateActivity';
 export * from './recordPostCommentActivity';
 export * from './recordPostReactionActivity';
 export * from './recordProposalMergedActivity';

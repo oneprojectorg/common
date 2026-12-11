@@ -39,6 +39,8 @@ export const NotificationRowContent = ({
       return <ProposalRejectedRow snapshot={notification.snapshot} />;
     case 'proposal/submitted':
       return <ProposalSubmittedRow snapshot={notification.snapshot} />;
+    case 'decision/update-posted':
+      return <DecisionUpdatePostedRow snapshot={notification.snapshot} />;
     case 'review/reminder-requested':
       return (
         <ReviewReminderRow
@@ -331,6 +333,31 @@ const ReviewReminderRow = ({
       <span className="text-label font-medium text-primary">
         {t('finishReviewsAction')}
       </span>
+    </>
+  );
+};
+
+const DecisionUpdatePostedRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'decision/update-posted' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+
+  return (
+    <>
+      <span className="text-label">
+        {t.rich('decisionUpdatePostedSummary', {
+          authorName: snapshot.authorName,
+          processName: snapshot.processName,
+          name: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+          process: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        })}
+      </span>
+      <Excerpt text={snapshot.updateExcerpt} />
     </>
   );
 };
