@@ -47,6 +47,7 @@ export {
 // phase-level settings without pulling in the server-only utils barrel.
 export {
   allowsComments,
+  allowsExternalBallots,
   areCommentsAllowed,
   canEditProposals,
   collectsProposals,
@@ -438,6 +439,19 @@ export {
   listProposalCommentsSchema,
   type ListProposalCommentsInput,
 } from './services/posts/schemas';
+
+export {
+  EXTERNAL_BALLOT_BLOCKERS,
+  externalBallotBatchSummarySchema,
+  externalBallotOptionsSchema,
+  createExternalBallotBatchInputSchema,
+  createdExternalBallotBatchSchema,
+  getExternalBallotOptionsInputSchema,
+  getExternalBallotPreviewInputSchema,
+  listExternalBallotBatchesInputSchema,
+  type ExternalBallotBlocker,
+} from './services/decision/externalBallotBatches/schemas';
+export { MAX_EXTERNAL_BALLOTS_PER_BATCH } from './services/decision/externalBallotBatches/constants';
 
 // Translation constants (no server dependencies)
 import { SUPPORTED_LOCALES } from './services/translation/locales';

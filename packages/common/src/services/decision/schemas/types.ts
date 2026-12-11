@@ -43,6 +43,8 @@ export interface PhaseRules {
     voterCostField?: string;
     /** Persists ballot order as a rank. Read through `isRankedVoting`. */
     ranked?: boolean;
+    /** An admin can issue ballots that voters fill in outside Common. Read through `allowsExternalBallots`. */
+    externalBallots?: boolean;
     /** Registration before the first vote; absent = no enrolment step. Read through `getVoterEnrolment`. */
     enrolment?: VoterEnrolmentRule;
   };

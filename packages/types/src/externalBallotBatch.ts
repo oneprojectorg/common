@@ -9,9 +9,11 @@ export const externalBallotBatchSnapshotSchema = z.object({
   decisionName: z.string(),
   /** The category's name as issued; null when the ballot is not per category. */
   categoryName: z.string().nullable(),
-  /** How many ranks the ballot has. */
+  /** True when the voter ranks the proposals; false when the voter only marks them. */
+  isRanked: z.boolean(),
+  /** The most proposals one voter marks. A ranked ballot has this many ranks. */
   rankCount: z.int().positive(),
-  /** Points for each rank, first rank first; null when the phase defines none. */
+  /** Points for each rank, first rank first; null when the ballot is not ranked or the phase defines none. */
   rankPoints: z.array(z.number()).nullable(),
   /** The budget the ballot states, formatted; null when it states none. */
   budget: z.string().nullable(),

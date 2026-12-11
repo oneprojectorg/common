@@ -118,6 +118,22 @@ export function isRankedVoting(phase: VotingPhase): boolean {
   return phase.rules?.voting?.ranked === true;
 }
 
+/** An admin can issue external ballots, such as paper ballots, in this phase. */
+export function allowsExternalBallots(phase: VotingPhase): boolean {
+  return phase.rules?.voting?.externalBallots === true;
+}
+
+// Invalid values mean no cap, as for `getVoterBudget`.
+export function getMaxVotesPerMember(phase: VotingPhase): number | undefined {
+  const maxVotesPerMember = phase.rules?.voting?.maxVotesPerMember;
+
+  return typeof maxVotesPerMember === 'number' &&
+    Number.isInteger(maxVotesPerMember) &&
+    maxVotesPerMember > 0
+    ? maxVotesPerMember
+    : undefined;
+}
+
 /**
  * Participants may comment during this phase — the Process Builder's
  * "Comments" toggle.
