@@ -84,6 +84,13 @@ describe('hasViewableOverviewBody', () => {
     expect(hasViewableOverviewBody('<p>Hello</p>')).toBe(true);
   });
 
+  it.each([
+    ['entries that are not nodes', { type: 'doc', content: [null, 'text'] }],
+    ['text that is not a string', doc([{ type: 'text', text: 42 }])],
+  ])('treats a doc of %s as empty', (_label, body) => {
+    expect(hasViewableOverviewBody(body)).toBe(false);
+  });
+
   it('keeps text inside an unknown node, which the renderer sanitizes', () => {
     expect(
       hasViewableOverviewBody(
@@ -113,6 +120,12 @@ describe('hasAboutText', () => {
     ['an HTML body of an encoded space', '<p>&#160;</p>', null],
     ['a body holding only a rule', doc([{ type: 'horizontalRule' }]), null],
     ['a body whose content is not a list', { type: 'doc', content: {} }, null],
+    ['a body holding an empty entry', { type: 'doc', content: [null] }, null],
+    [
+      'a body whose text is not a string',
+      doc([{ type: 'paragraph', content: [{ type: 'text', text: 42 }] }]),
+      null,
+    ],
   ])('is false for %s', (_label, body, description) => {
     expect(hasAboutText({ body, description })).toBe(false);
   });
@@ -125,6 +138,11 @@ describe('hasAboutText', () => {
     [
       'a malformed body over a description',
       { type: 'doc', content: {} },
+      'Grants',
+    ],
+    [
+      'a body with an empty entry over a description',
+      { type: 'doc', content: [null, 7] },
       'Grants',
     ],
   ])('is true for %s', (_label, body, description) => {

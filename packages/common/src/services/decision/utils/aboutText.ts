@@ -1,6 +1,8 @@
 import { getTextPreview } from '@op/core';
 import type { JSONContent } from '@tiptap/core';
 
+import { isRecord } from '../../../utils/isRecord';
+
 /**
  * Whether the stored overview body holds anything to show. A body the admin
  * typed and then cleared is saved as a doc of empty blocks, so it counts as
@@ -45,7 +47,7 @@ const BLOCKS_THAT_SHOW_ONLY_THEIR_CHILDREN = new Set([
 
 function hasVisibleContent(node: JSONContent): boolean {
   if (node.type === 'text') {
-    return Boolean(node.text?.trim());
+    return hasText(node);
   }
 
   const children = getChildren(node);
@@ -65,16 +67,20 @@ function hasBodyText(body: string | JSONContent | undefined): boolean {
 
 function hasTextNode(node: JSONContent): boolean {
   if (node.type === 'text') {
-    return Boolean(node.text?.trim());
+    return hasText(node);
   }
   return getChildren(node).some(hasTextNode);
+}
+
+function hasText(node: JSONContent): boolean {
+  return typeof node.text === 'string' && node.text.trim() !== '';
 }
 
 function hasHtmlText(html: string | null | undefined): boolean {
   return Boolean(html && getTextPreview({ content: html }));
 }
 
-// Stored docs are untyped JSON, so content may not be an array.
+// Stored docs are untyped JSON, so content may not be an array of nodes.
 function getChildren(node: JSONContent): JSONContent[] {
-  return Array.isArray(node.content) ? node.content : [];
+  return Array.isArray(node.content) ? node.content.filter(isRecord) : [];
 }
