@@ -5,6 +5,7 @@ import {
   ProposalStatus,
   activities,
   decisionTransitionProposals,
+  moderationFlags,
   postReactions,
   posts,
   processInstances,
@@ -19,6 +20,7 @@ import {
   and,
   eq,
   exists,
+  inArray,
   isNull,
   ne,
   sql,
@@ -33,6 +35,19 @@ const visiblePost: VisibilityRule = (id) =>
 
 const objectRules: Record<string, VisibilityRule> = {
   post: visiblePost,
+  // Shown while the flag stands; a dismissed flag clears the row.
+  moderationFlag: (id) =>
+    exists(
+      db
+        .select({ id: moderationFlags.id })
+        .from(moderationFlags)
+        .where(
+          and(
+            eq(moderationFlags.id, id),
+            inArray(moderationFlags.status, ['flagged', 'confirmed']),
+          ),
+        ),
+    ),
   postReaction: (id) =>
     exists(
       db

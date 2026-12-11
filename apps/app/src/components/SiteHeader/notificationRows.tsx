@@ -50,6 +50,8 @@ export const NotificationRowContent = ({
       return <ResultsAnnouncedRow snapshot={notification.snapshot} />;
     case 'proposal/result-announced':
       return <ProposalResultRow snapshot={notification.snapshot} />;
+    case 'content/flagged':
+      return <ContentFlaggedRow snapshot={notification.snapshot} />;
     case 'review/reminder-requested':
       return (
         <ReviewReminderRow
@@ -471,6 +473,39 @@ const ProposalResultRow = ({
               }),
             })}
     </span>
+  );
+};
+
+const FLAGGED_SUMMARY_KEYS = {
+  post: 'postFlaggedSummary',
+  comment: 'commentFlaggedSummary',
+  proposal: 'proposalFlaggedSummary',
+  account: 'accountFlaggedSummary',
+} as const satisfies Record<
+  Extract<
+    NotificationEncoded,
+    { verb: 'content/flagged' }
+  >['snapshot']['contentType'],
+  string
+>;
+
+const ContentFlaggedRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'content/flagged' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+
+  return (
+    <>
+      <span className="text-label">
+        {t(FLAGGED_SUMMARY_KEYS[snapshot.contentType])}
+      </span>
+      {snapshot.label ? <Excerpt text={snapshot.label} /> : null}
+    </>
   );
 };
 

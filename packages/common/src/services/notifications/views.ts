@@ -18,6 +18,7 @@ export const PHASE_TRANSITIONED = 'decision/phase-transitioned';
 export const PROPOSAL_ADVANCED = 'proposal/advanced';
 export const RESULTS_ANNOUNCED = 'decision/results-notified';
 export const PROPOSAL_RESULT_ANNOUNCED = 'proposal/result-announced';
+export const CONTENT_FLAGGED = 'content/flagged';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -237,6 +238,18 @@ export type ProposalResultSnapshot = z.infer<
   typeof proposalResultSnapshotSchema
 >;
 
+export const contentFlaggedSnapshotSchema = z.object({
+  contentType: z.enum(['post', 'comment', 'proposal', 'account']),
+  // The post excerpt or proposal title; never the moderation reason.
+  label: z.string().nullable(),
+  decisionSlug: z.string().nullable(),
+  proposalProfileId: z.string().nullable(),
+});
+
+export type ContentFlaggedSnapshot = z.infer<
+  typeof contentFlaggedSnapshotSchema
+>;
+
 // A post in an organization thread opens at the thread's root post.
 const getPostLinkPath = ({
   threadPostId,
@@ -356,6 +369,13 @@ const notificationViews: Record<string, NotificationView> = {
   [RESULTS_ANNOUNCED]: defineView(
     resultsAnnouncementSnapshotSchema,
     ({ decisionSlug }) => getDecisionPath({ decisionSlug }),
+  ),
+  [CONTENT_FLAGGED]: defineView(
+    contentFlaggedSnapshotSchema,
+    ({ decisionSlug, proposalProfileId }) =>
+      decisionSlug && proposalProfileId
+        ? getProposalPath({ decisionSlug, proposalProfileId })
+        : null,
   ),
   [PROPOSAL_RESULT_ANNOUNCED]: defineView(
     proposalResultSnapshotSchema,
