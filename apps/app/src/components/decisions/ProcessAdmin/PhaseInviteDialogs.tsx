@@ -37,6 +37,7 @@ import { useTranslations } from '@/lib/i18n';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 
 import { isValidEmail } from '../emailUtils';
+import type { AdminPhaseKind } from './adminPhaseKind';
 import {
   type PhaseInviteesState,
   usePhaseInviteeCounts,
@@ -55,6 +56,7 @@ interface CopySourcesProps {
 }
 
 interface InviteFormProps {
+  kind: AdminPhaseKind;
   isDraft: boolean;
   takenEmails: Set<string>;
   onInvite: PhaseInviteesState['invite'];
@@ -168,6 +170,7 @@ export function PhaseCopyInviteesDialog({
 
 /** Lives inside the dialog's content, so closing the dialog clears the people picked. */
 function InviteForm({
+  kind,
   isDraft,
   takenEmails,
   onInvite,
@@ -237,14 +240,10 @@ function InviteForm({
     return canAddEmail ? [...people, toEmailOption(typed)] : people;
   }, [currentResults, unavailable, typed, isFull]);
 
-  const emailCount = picked.filter((option) => option.kind === 'email').length;
-  let submitLabel = t('phaseAddPeopleAction');
-  if (picked.length > 0) {
-    submitLabel =
-      !isDraft && emailCount === picked.length
-        ? t('phaseSendInvitationsAction', { count: picked.length })
-        : t('phaseAddCountAction', { count: picked.length });
-  }
+  const submitLabel =
+    picked.length > 0
+      ? t('phaseAddCountAction', { count: picked.length })
+      : t('phaseAddPeopleAction', { kind });
 
   let hint: ReactNode = null;
   if (failedCount > 0) {
@@ -271,11 +270,7 @@ function InviteForm({
     );
     const addedCount = picked.length - failed.length;
     if (addedCount > 0) {
-      toast.success(
-        t(isDraft ? 'inviteesAddedStatus' : 'inviteesInvitedStatus', {
-          count: addedCount,
-        }),
-      );
+      toast.success(t('inviteesAddedStatus', { count: addedCount }));
     }
     onSubmitting(false);
     if (failed.length === 0) {

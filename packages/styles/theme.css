@@ -95,6 +95,7 @@
    * them. (Tailwind also mints `duration-count` / `ease-count` from these.) */
   --duration-count: 0.3s;
   --ease-count: cubic-bezier(0.08,0.82,0.17,1);
+  --ease-launch: cubic-bezier(0.22, 0.9, 0.3, 1);
   --distance-count: 0.75em;
   --animate-count-in: count-in var(--duration-count) var(--ease-count);
   --animate-count-out: count-out var(--duration-count) var(--ease-count)
@@ -105,6 +106,7 @@
   --animate-intro-wash: rise-in 1.2s ease-out backwards;
   --animate-intro-blob-a: intro-blob-a 14s ease-in-out infinite;
   --animate-intro-blob-b: intro-blob-b 20s ease-in-out infinite;
+  --animate-highlight-fade: highlight-fade 2s ease-out;
 }
 
 /* The sense radius and text scales are now the global defaults (declared in
@@ -305,10 +307,101 @@
   }
 }
 
+@keyframes highlight-fade {
+  from {
+    background-color: var(--color-accent);
+  }
+}
+
 @keyframes rise-in {
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+}
+
+@keyframes launch-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes launch-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes launch-ring {
+  from {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes launch-fall-out {
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes launch-tint-in {
+  from {
+    color: var(--foreground);
+    box-shadow: inset 0 0 0 1px var(--border);
+    background-color: transparent;
+  }
+  to {
+    box-shadow: inset 0 0 0 1px transparent;
+  }
+}
+
+@keyframes launch-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes launch-arrow-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes launch-badge-space {
+  from {
+    margin-block-start: -1.75rem;
+  }
+}
+
+@keyframes launch-badge-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes launch-grow-space {
+  from {
+    grid-template-rows: 0fr;
+  }
+  to {
+    grid-template-rows: 1fr;
   }
 }
 
@@ -962,5 +1055,177 @@
   }
   details.details > [data-type='detailsContent'] {
     @apply ps-6 pb-3;
+  }
+}
+
+/* ============================================
+ * Process launch: the "Your process is live" dialog
+ * ============================================ */
+
+@utility launch-glow {
+  background: var(--accent);
+  mask-image: radial-gradient(75% 100% at 50% 0%, black, transparent 72%);
+}
+
+/* The form fades and drifts up while the launch commits, and comes back if it fails. */
+@utility launch-form {
+  transition:
+    opacity 260ms var(--default-transition-timing-function),
+    transform 320ms var(--default-transition-timing-function);
+  &[data-committing] {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-0.625rem);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: opacity 260ms var(--default-transition-timing-function);
+    &[data-committing] {
+      transform: none;
+    }
+  }
+}
+
+/* Eases the launch dialog's height only while it changes step; other changes are immediate. */
+@utility launch-morph {
+  @variant sm {
+    &[data-easing] {
+      transition: height 420ms var(--ease-launch);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-easing] {
+      transition: none;
+    }
+  }
+}
+
+/* The close button fades out while the launch commits, and back in if it fails. The dialog leaves
+   slower than the default, so the fade reads before the page starts to change. */
+@utility launch-dialog {
+  &[data-closed] {
+    --tw-animation-duration: 200ms;
+    --tw-ease: ease-in;
+  }
+  & > [data-slot='dialog-close'] {
+    transition:
+      opacity 200ms ease-out,
+      visibility 0s;
+  }
+  &[data-busy] > [data-slot='dialog-close'] {
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 150ms ease-in,
+      visibility 0s 150ms;
+  }
+}
+
+/* The launch dialog's backdrop leaves with it. */
+@layer utilities {
+  [data-slot='dialog-overlay'][data-closed]:has(~ .launch-dialog) {
+    --tw-animation-duration: 200ms;
+    --tw-ease: ease-in;
+  }
+}
+
+@utility launch-pop-in {
+  animation: launch-pop-in 420ms ease-out 180ms backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility launch-ring {
+  animation: launch-ring 900ms ease-out 420ms backwards;
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+
+/* Staggered by `data-step`; a control reached by keyboard mid-stagger shows at once. */
+@utility launch-rise-in {
+  animation: launch-rise-in 320ms ease-out backwards;
+  &[data-step='1'] {
+    animation-delay: 320ms;
+  }
+  &[data-step='2'] {
+    animation-delay: 400ms;
+  }
+  &[data-step='3'] {
+    animation-delay: 470ms;
+  }
+  &[data-step='4'] {
+    animation-delay: 540ms;
+  }
+  &[data-step='5'] {
+    animation-delay: 620ms;
+  }
+  /* Only a control the admin reaches: the title takes focus on purpose and keeps its entrance. */
+  &:is(a, button, input):focus-visible,
+  &:has(:is(a, button, input):focus-visible) {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* The launched draft turning into the live process, on the page it was launched from. */
+@utility launch-playing {
+  & [data-launch='header-draft'] {
+    animation: launch-fall-out 350ms ease-in forwards;
+  }
+  & [data-launch='header-live'] {
+    animation: launch-rise-in 350ms ease-out 320ms backwards;
+  }
+  & [data-launch='hero-cta'] {
+    display: grid;
+    animation: launch-grow-space 480ms var(--ease-launch) 300ms
+      backwards;
+  }
+  & [data-launch='hero-cta'] > * {
+    min-block-size: 0;
+    overflow: hidden;
+  }
+  & [data-launch='hero-cta-buttons'] {
+    animation: launch-rise-in 400ms ease-out 520ms backwards;
+  }
+  & [data-slot='phase-card-current'] {
+    overflow: hidden;
+    animation: launch-tint-in 500ms ease backwards;
+  }
+  & [data-slot='phase-card-current'] [data-slot='phase-card-arrow'] {
+    animation: launch-arrow-out 300ms ease forwards;
+  }
+  /* The other phases swap from their draft cards to read-only ones at the flip. */
+  & :is([data-slot='phase-card-read-only'], [data-slot='phase-card-skipped']) {
+    animation: launch-fade-in 200ms ease-out backwards;
+  }
+  & [data-slot='phase-card-current'] [data-slot='badge'] {
+    animation:
+      launch-badge-space 380ms var(--ease-launch) 450ms backwards,
+      launch-badge-in 380ms cubic-bezier(0.3, 1.4, 0.5, 1) 650ms backwards;
+  }
+  & [data-launch='edit-a'] {
+    animation: launch-rise-in 300ms ease-out 800ms backwards;
+  }
+  & [data-launch='edit-b'] {
+    animation: launch-rise-in 300ms ease-out 900ms backwards;
+  }
+  /* A control reached by keyboard mid-change shows at once. */
+  & [data-launch]:focus-visible,
+  & [data-launch]:focus-within {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & [data-launch],
+    & [data-slot='phase-card-current'],
+    & [data-slot='phase-card-current'] [data-slot='badge'],
+    & [data-slot='phase-card-current'] [data-slot='phase-card-arrow'] {
+      transition-duration: 1ms !important;
+      animation-duration: 1ms !important;
+      animation-delay: 0s !important;
+    }
   }
 }

@@ -275,6 +275,7 @@ export function LiveAbout({
             </span>
             <Button
               ref={editButton}
+              data-launch="edit-b"
               variant="link"
               size="inline"
               className="shrink-0 text-label"

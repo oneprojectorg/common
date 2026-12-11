@@ -31,6 +31,7 @@ import { prepareDecisionPermissionHolders } from './getProfileIdsWithDecisionPer
 import {
   inviteeProfileColumns,
   isPhaseInviteeAccount,
+  selectPendingInviteStatus,
   selectPhaseMemberStatus,
   toIsoString,
 } from './phaseInvitees';
@@ -119,7 +120,7 @@ const buildPhasePeople = async ({
   const isRead = (section: number) =>
     sections.includes(section) ? undefined : sql`false`;
 
-  const { isJoined, reachedAt } = selectPhaseMemberStatus(decisionProfileId);
+  const { status, reachedAt } = selectPhaseMemberStatus(decisionProfileId);
 
   const invitedMembers = db
     .select(
@@ -128,7 +129,7 @@ const buildPhasePeople = async ({
         rowId: profileUsers.id,
         authUserId: profileUsers.authUserId,
         email: users.email,
-        status: sql`CASE WHEN ${isJoined} THEN 'joined' ELSE 'invited' END`,
+        status,
         reachedAt,
         sortAt: profileUsers.createdAt,
         hidden: sql`coalesce(${inArray(users.profileId, selectHolders())}, false)`,
@@ -151,7 +152,7 @@ const buildPhasePeople = async ({
         rowId: profileInvites.id,
         authUserId: sql`NULL::uuid`,
         email: profileInvites.email,
-        status: sql`'invited'`,
+        status: selectPendingInviteStatus(decisionProfileId),
         reachedAt: profileInvites.createdAt,
         sortAt: profileInvites.createdAt,
         hidden: exists(
@@ -256,7 +257,7 @@ export const readPhasePeoplePage = async ({
       // The invite list is behind a cursor that has reached the participants.
       ...(after?.section === PARTICIPANT_SECTION ? [] : [INVITED_SECTION]),
       // A participant has joined.
-      ...(status === 'invited' ? [] : [PARTICIPANT_SECTION]),
+      ...(status && status !== 'joined' ? [] : [PARTICIPANT_SECTION]),
     ],
   });
 
@@ -319,23 +320,49 @@ export const readPhasePeopleCounts = async (
   const { holders, people } = await buildPhasePeople(scope);
   const countWhere = (condition: SQL) =>
     sql<number>`(count(*) FILTER (WHERE ${condition}))::int`;
+  const countStatus = (status: PhaseInvitee['status']) =>
+    countWhere(sql`NOT ${people.hidden} AND ${people.status} = ${status}`);
 
   // db.select: count(*) over the union the list pages through.
   const [counts] = await db
     .with(holders)
     .select({
       total: countWhere(sql`NOT ${people.hidden}`),
-      invited: countWhere(
-        sql`NOT ${people.hidden} AND ${people.status} = 'invited'`,
-      ),
-      joined: countWhere(
-        sql`NOT ${people.hidden} AND ${people.status} = 'joined'`,
-      ),
+      added: countStatus('added'),
+      invited: countStatus('invited'),
+      joined: countStatus('joined'),
       inviteeCount: countWhere(sql`${people.section} = ${INVITED_SECTION}`),
     })
     .from(people);
 
-  return counts ?? { total: 0, invited: 0, joined: 0, inviteeCount: 0 };
+  return (
+    counts ?? { total: 0, added: 0, invited: 0, joined: 0, inviteeCount: 0 }
+  );
+};
+
+/**
+ * The emails on the invite list of a phase with no invite to the decision
+ * yet. Makes NO access check.
+ */
+export const readAddedPhaseInviteeEmails = async (
+  scope: Omit<PhasePeopleScope, 'actionBits'>,
+): Promise<string[]> => {
+  // No action is asked for, so no holder is read: a participant has joined,
+  // and `hidden` marks only people who are not `added`.
+  const { holders, people } = await buildPhasePeople({
+    ...scope,
+    actionBits: 0,
+    sections: [INVITED_SECTION],
+  });
+
+  // db.select: read from the union the list pages through.
+  const rows = await db
+    .with(holders)
+    .select({ email: people.email })
+    .from(people)
+    .where(eq(people.status, 'added'));
+
+  return rows.map(({ email }) => email.toLowerCase());
 };
 
 // A cursor that does not decode and one of another shape are both the caller's error.

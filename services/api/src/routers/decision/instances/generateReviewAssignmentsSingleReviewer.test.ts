@@ -9,6 +9,7 @@ import {
   resolvePhases,
 } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
+import { grantInstanceReviewerRole } from '@op/common/testing/data';
 import { db, eq, inArray } from '@op/db/client';
 import {
   ProcessStatus,
@@ -149,6 +150,12 @@ async function createReviewInstance(
     processSchema: schemaWith(policy, scope),
     status: ProcessStatus.PUBLISHED,
   });
+  await grantInstanceReviewerRole({
+    instanceProfileId: setup.instance.profileId,
+    authUserId: setup.user.id,
+    email: setup.userEmail,
+    roleName: 'Creator Reviewer',
+  });
 
   return { setup, instance: setup.instance };
 }
@@ -160,6 +167,12 @@ async function createTwoPhaseReviewInstance(
     instanceCount: 1,
     processSchema: schemaWithTwoReviewPhases(),
     status: ProcessStatus.PUBLISHED,
+  });
+  await grantInstanceReviewerRole({
+    instanceProfileId: setup.instance.profileId,
+    authUserId: setup.user.id,
+    email: setup.userEmail,
+    roleName: 'Creator Reviewer',
   });
 
   return { setup, instance: setup.instance };
@@ -251,8 +264,9 @@ async function tagProposal(proposalId: string, taxonomyTermId: string) {
 
 /**
  * Drops every decision-role assignment an auth user holds on the instance
- * profile. The creator-admin holds REVIEW by default, so this is how a test
- * builds an instance whose only eligible reviewer is the one it created.
+ * profile. The creator-admin holds REVIEW through grantInstanceReviewerRole,
+ * so this is how a test builds an instance whose only eligible reviewer is the
+ * one it created.
  */
 async function revokeInstanceRoles(authUserId: string, profileId: string) {
   const profileUser = await db.query.profileUsers.findFirst({
@@ -378,7 +392,7 @@ describe.concurrent('generateReviewAssignments — single_reviewer policy', () =
     const reviewerRole = await createReviewerRole(instance.profileId);
 
     // Two extra reviewers alongside the creator-admin (who holds REVIEW via
-    // createDefaultDecisionRoles) → three candidates for every proposal.
+    // grantInstanceReviewerRole) → three candidates for every proposal.
     const [reviewerA, reviewerB, author] = await Promise.all([
       testData.createMemberUser({
         organization: setup.organization,

@@ -52,7 +52,7 @@ export function PhaseOptionsCard({
   reviewsConfig: ReviewsConfig;
   disabled: boolean;
   onChange: (patch: PhaseRules) => void;
-  /** Kept out of `rules`: a switch saves at once, apart from the phase's other edits. */
+  /** Kept out of `rules`: the flag is a field of the phase's row. */
   isInviteOnly: boolean;
   onInviteOnlyChange: (isInviteOnly: boolean) => void;
 }) {
@@ -81,11 +81,7 @@ export function PhaseOptionsCard({
       {options.map((option) => (
         <ToggleRow
           key={option}
-          label={
-            option === 'privateSubmissions'
-              ? tBuilder('hideProposalsLabel')
-              : t(`phaseOption.${option}`)
-          }
+          label={t(`phaseOption.${option}`)}
           description={
             option === 'privateSubmissions'
               ? tBuilder('hideProposalsHint')

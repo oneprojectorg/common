@@ -45,7 +45,7 @@ async function createReviewerRole(instanceProfileId: string) {
 }
 
 describe.concurrent('listEligibleReviewers', () => {
-  it('returns role-holders (incl. the admin) and excludes non-reviewers', async ({
+  it('returns REVIEW role-holders and excludes members and the default Admin', async ({
     task,
     onTestFinished,
   }) => {
@@ -61,6 +61,10 @@ describe.concurrent('listEligibleReviewers', () => {
       .select({ profileId: users.profileId })
       .from(users)
       .where(eq(users.authUserId, setup.user.id));
+    const creatorProfileId = creator?.profileId;
+    if (!creatorProfileId) {
+      throw new Error('Creator profile not found');
+    }
 
     const reviewerRole = await createReviewerRole(instanceProfileId);
 
@@ -85,12 +89,11 @@ describe.concurrent('listEligibleReviewers', () => {
 
     const ids = result.items.map((r) => r.id);
 
-    // The admin's default decision role carries REVIEW, so the creator is
-    // eligible too.
-    expect(ids).toContain(creator!.profileId);
     expect(ids).toContain(reviewerA.profileId);
-    // A member without the REVIEW capability must never surface as a candidate.
+    // A member without the REVIEW capability must never surface as a
+    // candidate, and the default Admin role carries no REVIEW.
     expect(ids).not.toContain(memberC.profileId);
+    expect(ids).not.toContain(creatorProfileId);
 
     // Display shape: purpose-built picker fields are present.
     const entry = result.items.find((r) => r.id === reviewerA.profileId);

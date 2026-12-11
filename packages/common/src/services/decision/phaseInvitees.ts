@@ -1,12 +1,15 @@
 import {
+  type SQLWrapper,
   type TransactionType,
   and,
   asc,
   db,
   eq,
+  exists,
   inArray,
   isNotNull,
   isNull,
+  min,
   notExists,
   sql,
 } from '@op/db/client';
@@ -309,30 +312,85 @@ export const insertPendingPhaseInvites = async ({
 };
 
 const decisionMembers = alias(profileUsers, 'decision_members');
+const decisionInvites = alias(profileInvites, 'decision_invites');
+
+const isPendingDecisionInvite = ({
+  decisionProfileId,
+  email,
+}: {
+  decisionProfileId: string;
+  email: SQLWrapper;
+}) =>
+  and(
+    eq(decisionInvites.profileId, decisionProfileId),
+    isNull(decisionInvites.acceptedOn),
+    eq(decisionInvites.email, email),
+  );
 
 /**
- * Whether a member of a phase has joined the decision, and when they reached
- * that status. For a query whose FROM holds `profileUsers` (the phase
- * membership) and `users`.
+ * The status of an email that waits on a phase for an account. For a query
+ * whose FROM is `profileInvites` (the phase invite).
+ */
+export const selectPendingInviteStatus = (decisionProfileId: string) => {
+  const isInvited = exists(
+    db
+      .select({ one: sql`1` })
+      .from(decisionInvites)
+      .where(
+        isPendingDecisionInvite({
+          decisionProfileId,
+          email: profileInvites.email,
+        }),
+      ),
+  );
+
+  return sql<
+    PhaseInvitee['status']
+  >`CASE WHEN ${isInvited} THEN 'invited' ELSE 'added' END`;
+};
+
+/**
+ * The status of a member of a phase, and when they reached it. For a query
+ * whose FROM holds `profileUsers` (the phase membership) and `users`.
  */
 export const selectPhaseMemberStatus = (decisionProfileId: string) => {
-  const decisionMembership = sql`
-    FROM ${profileUsers} AS ${decisionMembers}
-    WHERE ${decisionMembers.profileId} = ${decisionProfileId}
-      AND ${decisionMembers.authUserId} = ${profileUsers.authUserId}`;
-  const joinedAt = sql`(SELECT min(${decisionMembers.createdAt}) ${decisionMembership})`;
-  const invitedAt = sql`(
-    SELECT min(${profileInvites.createdAt})
-    FROM ${profileInvites}
-    WHERE ${profileInvites.profileId} = ${decisionProfileId}
-      AND ${profileInvites.acceptedOn} IS NULL
-      AND ${profileInvites.email} = lower(${users.email})
-  )`;
+  const isDecisionMember = and(
+    eq(decisionMembers.profileId, decisionProfileId),
+    eq(decisionMembers.authUserId, profileUsers.authUserId),
+  );
+  const isPendingInvite = isPendingDecisionInvite({
+    decisionProfileId,
+    email: sql`lower(${users.email})`,
+  });
+  const joinedAt = db
+    .select({ at: min(decisionMembers.createdAt) })
+    .from(decisionMembers)
+    .where(isDecisionMember);
+  const invitedAt = db
+    .select({ at: min(decisionInvites.createdAt) })
+    .from(decisionInvites)
+    .where(isPendingInvite);
+  const isJoined = exists(
+    db
+      .select({ one: sql`1` })
+      .from(decisionMembers)
+      .where(isDecisionMember),
+  );
+  const isInvited = exists(
+    db
+      .select({ one: sql`1` })
+      .from(decisionInvites)
+      .where(isPendingInvite),
+  );
 
   return {
-    isJoined: sql<boolean>`EXISTS (SELECT 1 ${decisionMembership})`,
+    status: sql<PhaseInvitee['status']>`CASE
+      WHEN ${isJoined} THEN 'joined'
+      WHEN ${isInvited} THEN 'invited'
+      ELSE 'added'
+    END`,
     // With no pending decision invite, the day they were added to the phase.
-    reachedAt: sql`coalesce(${joinedAt}, ${invitedAt}, ${profileUsers.createdAt})`,
+    reachedAt: sql`coalesce((${joinedAt}), (${invitedAt}), ${profileUsers.createdAt})`,
   };
 };
 
@@ -349,7 +407,7 @@ export const readPhaseInvitee = async ({
   decisionProfileId: string;
   email: string;
 }): Promise<PhaseInvitee | undefined> => {
-  const { isJoined, reachedAt } = selectPhaseMemberStatus(decisionProfileId);
+  const { status, reachedAt } = selectPhaseMemberStatus(decisionProfileId);
   const normalizedEmail = email.toLowerCase();
 
   const [[member], [pending]] = await Promise.all([
@@ -360,7 +418,7 @@ export const readPhaseInvitee = async ({
         // Not null: the WHERE keeps only accounts with an email.
         email: sql<string>`${users.email}`,
         name: users.name,
-        isJoined,
+        status,
         at: sql<string>`${reachedAt}`,
         ...inviteeProfileColumns,
       })
@@ -384,6 +442,7 @@ export const readPhaseInvitee = async ({
     db
       .select({
         email: profileInvites.email,
+        status: selectPendingInviteStatus(decisionProfileId),
         at: sql<string>`${profileInvites.createdAt}`,
       })
       .from(profileInvites)
@@ -405,7 +464,7 @@ export const readPhaseInvitee = async ({
         ...member.profile,
         avatarImage: member.avatarImage,
       },
-      status: member.isJoined ? 'joined' : 'invited',
+      status: member.status,
       source: 'invited',
       at: toIsoString(member.at),
     };
@@ -416,7 +475,7 @@ export const readPhaseInvitee = async ({
       email: pending.email,
       name: null,
       profile: null,
-      status: 'invited',
+      status: pending.status,
       source: 'invited',
       at: toIsoString(pending.at),
     }

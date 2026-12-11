@@ -1,4 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
+import {
+  createDecisionInstance,
+  getSeededTemplate,
+} from '@op/common/testing/data';
+import { ProcessStatus } from '@op/db/schema';
 import type { Page } from '@playwright/test';
 
 import { expect, test, waitForAutoSave } from '../fixtures/index.js';
@@ -7,26 +12,26 @@ import { expect, test, waitForAutoSave } from '../fixtures/index.js';
 test.use({ viewport: { width: 1440, height: 900 } });
 
 test.describe('Create Process Instance', () => {
-  test('can create a decision process and reach launch-ready state', async ({
+  test('takes a seeded draft process to launch-ready state', async ({
     authenticatedPage,
+    org,
   }) => {
     test.setTimeout(144_000);
 
-    // 1. Navigate to the home page and trigger creation via the Create menu.
-    //    The menu fires a client-side mutation that creates a draft instance
-    //    from the seeded template and opens its process page.
-    await authenticatedPage.goto('/en/');
-
-    await authenticatedPage.getByRole('button', { name: 'Create' }).click();
-    await authenticatedPage.getByTestId('create-decision-process').click();
-
-    await authenticatedPage.waitForURL(/\/decisions\/(?!new$)[^/]+$/, {
-      timeout: 12_000,
+    // 1. Seed a draft process from the template and open it in the builder.
+    //    The header's New process button opens the new setup wizard when
+    //    `new_process_admin_enabled` is on, which `areFeatureFlagsForcedOn()` forces in E2E builds. As in
+    //    the app's create flow, the creator's own profile owns the process.
+    const template = await getSeededTemplate();
+    const instance = await createDecisionInstance({
+      processId: template.id,
+      ownerProfileId: org.adminUser.profileId,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+      schema: template.processSchema,
+      status: ProcessStatus.DRAFT,
     });
-    await expect(
-      authenticatedPage.getByRole('heading', { level: 1, name: /^New / }),
-    ).toBeVisible({ timeout: 36_000 });
-    await authenticatedPage.goto(`${authenticatedPage.url()}/edit`);
+    await authenticatedPage.goto(`/en/decisions/${instance.slug}/edit`);
 
     // 2. Wait for the process builder editor to load
     await expect(
@@ -228,8 +233,9 @@ test.describe('Create process wizard', () => {
   }) => {
     test.setTimeout(90_000);
 
-    await page.goto('/en/decisions/new');
-    await expectScreen(page, 'Set up your process on Common');
+    await page.goto('/en/decisions');
+    await page.getByRole('button', { name: 'New process' }).click();
+    await expectScreen(page, 'Set up your decision process on Common');
     await page.getByRole('button', { name: 'Get started' }).click();
 
     await expectScreen(page, 'What kind of process are you running?');
@@ -238,20 +244,20 @@ test.describe('Create process wizard', () => {
     await expectScreen(page, 'How do applications come in?');
     await choose(page, 'One full application');
 
-    await expectScreen(page, 'Who decides what gets funded?');
-    await choose(page, 'Reviewers score against a rubric');
+    await expectScreen(page, 'How does the decision get made?');
+    await choose(page, 'A review decides');
 
     await expectScreen(page, "Here's how your process could run on Common");
     await page.getByRole('button', { name: 'Continue' }).click();
 
-    await expectScreen(page, 'What should we call your process?');
+    await expectScreen(page, 'Name your decision process');
     await page.reload();
-    await expectScreen(page, 'What should we call your process?', {
+    await expectScreen(page, 'Name your decision process', {
       scan: false,
     });
 
     await page.getByLabel('Process name').fill('E2E Wizard Process');
-    await page.getByRole('button', { name: 'Set up my process' }).click();
+    await page.getByRole('button', { name: 'Set up process' }).click();
 
     await page.waitForURL(/\/decisions\/(?!new$)[^/]+$/, { timeout: 12_000 });
 
@@ -260,12 +266,13 @@ test.describe('Create process wizard', () => {
       page.getByRole('heading', { name: 'E2E Wizard Process', level: 1 }),
     ).toBeVisible({ timeout: 36_000 });
     await expect(page.getByText('Draft process')).toBeVisible();
+    // The wizard's phase names are the names the phases are created with.
     for (const phase of [
-      'Send in your application',
-      'Review and decide',
-      'See the awards',
+      'Applications',
+      'Funding decisions',
+      'Final results',
     ]) {
-      await expect(page.getByText(phase, { exact: true })).toBeVisible({
+      await expect(page.getByText(phase, { exact: true }).first()).toBeVisible({
         timeout: 18_000,
       });
     }
@@ -299,7 +306,7 @@ test.describe('Create process wizard', () => {
     await choose(page, 'Written submissions');
 
     await expectScreen(page, 'How does the decision get made?');
-    await choose(page, 'Everyone votes');
+    await choose(page, 'A vote decides');
 
     await expectScreen(page, "Here's how your process could run on Common", {
       scan: false,

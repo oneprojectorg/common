@@ -6,7 +6,7 @@ import { Sortable } from '@op/sense/Sortable';
 import { useCallback, useRef, useState } from 'react';
 import { LuBanknote, LuTags } from 'react-icons/lu';
 
-import { useTranslations } from '@/lib/i18n';
+import { type TranslationKey, useTranslations } from '@/lib/i18n';
 
 import { FieldCardDropIndicator } from '../ProcessBuilder/stepContent/template/FieldCard';
 import {
@@ -58,12 +58,12 @@ import { AdminFieldSettings } from './AdminFieldSettings';
 import { BudgetFieldCard } from './BudgetFieldCard';
 import { CategoryFieldCard } from './CategoryFieldCard';
 
-const FORM_FIELD_TYPES: FieldType[] = [
-  'short_text',
-  'long_text',
-  'dropdown',
-  'location',
-];
+/**
+ * The types the menu adds. Text is one type: a new one is multi-line, with a
+ * character limit in its settings. A saved single-line field keeps its own
+ * type and data, and is named Text too.
+ */
+const FORM_FIELD_TYPES: FieldType[] = ['long_text', 'dropdown', 'location'];
 
 const EMPTY_FORM: ProposalTemplateSchema = { type: 'object', properties: {} };
 
@@ -101,9 +101,7 @@ export function PhaseFormEditor({
   const hasLocation = getFieldSchema(form, LOCATION_FIELD_KEY) !== undefined;
   const hasBudget = hasBudgetField(form);
   const hasCategory = getFieldSchema(form, CATEGORY_FIELD_KEY) !== undefined;
-  const takenTypes = FORM_FIELD_TYPES.filter(
-    (type) => type === 'location' && hasLocation,
-  );
+  const takenTypes: FieldType[] = hasLocation ? ['location'] : [];
   const titleLabel = t('decisions.processBuilder.proposalTitleLabel');
   const untitledLabel = t('decisions.processBuilder.untitledField');
 
@@ -120,8 +118,18 @@ export function PhaseFormEditor({
     setNewFieldId(id);
   };
 
+  const typeOption = (type: FieldType) => ({
+    id: type,
+    icon: getFieldIcon(type),
+    label: t(getTypeLabelKey(type)),
+    isTaken: takenTypes.includes(type),
+    onSelect: () => add(type),
+  });
+
   const addBudget = () => {
-    edit((current) => addBudgetField(current, t('decisions.budgetLabel')));
+    edit((current) =>
+      addBudgetField(current, t('decisions.processAdmin.fieldTypeAmount')),
+    );
     setExpandedIds((current) => withMember(current, BUDGET_FIELD_KEY, true));
     setNewFieldId(BUDGET_FIELD_KEY);
   };
@@ -311,8 +319,8 @@ export function PhaseFormEditor({
                       type={{
                         label: t('decisions.processBuilder.fieldTypeLabel'),
                         value: field.fieldType,
-                        options: FORM_FIELD_TYPES,
-                        getOptionLabel: (type) => t(getFieldLabelKey(type)),
+                        options: getTypeOptions(field.fieldType),
+                        getOptionLabel: (type) => t(getTypeLabelKey(type)),
                         taken: takenTypes,
                         focuses: field.id === retypedId,
                         onFocused: () => setRetypedId(null),
@@ -362,8 +370,17 @@ export function PhaseFormEditor({
           </Accordion>
           <AdminAddFieldMenu
             ref={addFieldRef}
-            label={t('decisions.processBuilder.addFieldAction')}
+            label={t('decisions.processAdmin.formAddField')}
             options={[
+              typeOption('long_text'),
+              {
+                id: BUDGET_FIELD_KEY,
+                icon: LuBanknote,
+                label: t('decisions.processAdmin.fieldTypeAmount'),
+                isTaken: hasBudget,
+                onSelect: addBudget,
+              },
+              typeOption('dropdown'),
               {
                 id: CATEGORY_FIELD_KEY,
                 icon: LuTags,
@@ -371,26 +388,31 @@ export function PhaseFormEditor({
                 isTaken: hasCategory,
                 onSelect: addCategory,
               },
-              {
-                id: BUDGET_FIELD_KEY,
-                icon: LuBanknote,
-                label: t('decisions.budgetLabel'),
-                isTaken: hasBudget,
-                onSelect: addBudget,
-              },
-              ...FORM_FIELD_TYPES.map((type) => ({
-                id: type,
-                icon: getFieldIcon(type),
-                label: t(getFieldLabelKey(type)),
-                isTaken: takenTypes.includes(type),
-                onSelect: () => add(type),
-              })),
+              typeOption('location'),
             ]}
           />
         </>
       )}
     </div>
   );
+}
+
+/** A saved single-line field is offered its own type as Text, so the list never names Text twice. */
+function getTypeOptions(current: FieldType): FieldType[] {
+  return current === 'short_text'
+    ? FORM_FIELD_TYPES.map((type) => (type === 'long_text' ? current : type))
+    : FORM_FIELD_TYPES;
+}
+
+/** Admins see Text and Multiple choice; the old builder still says short/long text and Dropdown. */
+function getTypeLabelKey(type: FieldType): TranslationKey {
+  if (type === 'short_text' || type === 'long_text') {
+    return 'decisions.processAdmin.fieldTypeText';
+  }
+  if (type === 'dropdown') {
+    return 'decisions.processAdmin.fieldTypeMultipleChoice';
+  }
+  return getFieldLabelKey(type);
 }
 
 function withLocationRequired(

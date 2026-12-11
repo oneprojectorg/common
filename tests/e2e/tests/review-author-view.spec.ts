@@ -258,6 +258,12 @@ test.describe('Non-reviewer review-phase view', () => {
       email: org.adminUser.email,
       schema: REVIEW_SCHEMA,
     });
+    // The default Admin role holds no phase actions.
+    await grantInstanceReviewerRole({
+      instanceProfileId: instance.profileId,
+      authUserId: org.adminUser.authUserId,
+      email: org.adminUser.email,
+    });
 
     await db
       .update(processInstances)
@@ -268,7 +274,7 @@ test.describe('Non-reviewer review-phase view', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    // Profile admin has review=true via ALL_TRUE_ACCESS → assignments list
+    // The reviewer role gives the admin review=true → assignments list
     // .first() guards against transient React-18 streaming-SSR duplicate while
     // the `<div hidden id="S:N">` placeholder is awaiting `$RC` swap.
     await expect(

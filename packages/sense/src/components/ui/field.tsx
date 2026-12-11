@@ -106,6 +106,13 @@ function FieldContent({ className, ...props }: React.ComponentProps<'div'>) {
       data-slot="field-content"
       className={cn(
         'group/field-content flex flex-1 flex-col gap-1.5',
+        // Beside a switch, radio or checkbox, the description sits right under the label:
+        // the label's 24px line-height already gives it room. The margin reset
+        // stops the description's `nth-last-2` pull-up overlapping the label
+        // when something (an error, say) follows it.
+        'group-has-[>[role=switch],>[role=radio],>[role=checkbox]]/field:gap-0',
+        // `nth-last-2` again so this out-specifies the pull-up, which the CSS emits later.
+        'group-has-[>[role=switch],>[role=radio],>[role=checkbox]]/field:*:data-[slot=field-description]:nth-last-2:mt-0',
         className,
       )}
       {...props}

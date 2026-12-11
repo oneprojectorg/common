@@ -32,6 +32,7 @@ import { DecisionTranslateLink } from './DecisionTranslateLink';
 import { useDecisionTranslation } from './DecisionTranslationContext';
 import { EditBannerModal } from './EditBannerModal';
 import { OverviewPinnedResources } from './OverviewPinnedResources';
+import { getProcessAdminStatus } from './ProcessAdmin/processAdminStatus';
 import { ProposalHtmlContent } from './ProposalHtmlContent';
 import { getInstanceDevelopPlaceholder } from './developPlaceholder';
 import { toProcessPhases } from './toProcessPhases';
@@ -191,6 +192,7 @@ function DecisionOverviewContent({
               hasStarted={isActive}
               instanceId={instanceId}
               isAdmin={instance.access?.admin}
+              isDraft={getProcessAdminStatus(instance.status) === 'draft'}
               decisionSlug={decisionSlug}
               developPlaceholder={getInstanceDevelopPlaceholder(instance)}
             />

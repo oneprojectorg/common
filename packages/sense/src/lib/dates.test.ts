@@ -2,7 +2,13 @@ import { format } from 'date-fns';
 import { ar, arSA, bn, enUS, fr, hu } from 'react-day-picker/locale';
 import { describe, expect, it } from 'vitest';
 
-import { getPickerDateFormatter, isValidDate, parseTypedDate } from './dates';
+import {
+  getDaysBetween,
+  getPickerDateFormatter,
+  isValidDate,
+  isWithinDateBounds,
+  parseTypedDate,
+} from './dates';
 
 const july4 = new Date(2026, 6, 4);
 
@@ -76,5 +82,64 @@ describe('isValidDate', () => {
     expect(isValidDate(undefined)).toBe(false);
     expect(isValidDate(new Date(Number.NaN))).toBe(false);
     expect(isValidDate(july4)).toBe(true);
+  });
+});
+
+describe('isWithinDateBounds', () => {
+  const minDate = new Date(2026, 6, 1);
+  const maxDate = new Date(2026, 6, 31);
+
+  it('takes any day without bounds', () => {
+    expect(
+      isWithinDateBounds({
+        day: july4,
+        minDate: undefined,
+        maxDate: undefined,
+      }),
+    ).toBe(true);
+  });
+
+  it('takes both bound days and refuses the days outside them', () => {
+    const isIn = (day: Date) => isWithinDateBounds({ day, minDate, maxDate });
+
+    expect(isIn(minDate)).toBe(true);
+    expect(isIn(maxDate)).toBe(true);
+    expect(isIn(new Date(2026, 5, 30))).toBe(false);
+    expect(isIn(new Date(2026, 7, 1))).toBe(false);
+  });
+
+  it('checks a single bound on its own', () => {
+    expect(
+      isWithinDateBounds({
+        day: new Date(2026, 5, 30),
+        minDate,
+        maxDate: undefined,
+      }),
+    ).toBe(false);
+    expect(
+      isWithinDateBounds({
+        day: new Date(2026, 7, 1),
+        minDate: undefined,
+        maxDate,
+      }),
+    ).toBe(false);
+    expect(
+      isWithinDateBounds({ day: july4, minDate, maxDate: undefined }),
+    ).toBe(true);
+  });
+});
+
+describe('getDaysBetween', () => {
+  it('matches the days between two days in either order', () => {
+    const march1 = new Date(2026, 2, 1);
+    const march5 = new Date(2026, 2, 5);
+    expect(getDaysBetween(march1, march5)).toEqual({
+      after: march1,
+      before: march5,
+    });
+    expect(getDaysBetween(march5, march1)).toEqual({
+      after: march1,
+      before: march5,
+    });
   });
 });

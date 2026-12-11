@@ -6,7 +6,6 @@ import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import type { DecisionPhase } from '@op/api/encoders';
 import {
-  MAX_PHASE_NAME_LENGTH,
   type ProcessNoun,
   getInstanceProcessNoun,
   hasOpenReviews,
@@ -36,7 +35,12 @@ import { LuArrowLeft, LuLock } from 'react-icons/lu';
 import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { ButtonLink } from '@/components/ButtonLink';
+import { CharacterCounter } from '@/components/collaboration/CharacterCounter';
 
+import {
+  PHASE_NAME_COUNTER_FROM,
+  PHASE_NAME_INPUT_MAX_LENGTH,
+} from '../processName';
 import {
   type CategorySettings,
   hasBudgetField,
@@ -45,6 +49,7 @@ import {
 import { type RubricTemplateSchema, isRubricValid } from '../rubricTemplate';
 import { ConfirmPhaseFormChangeDialog } from './ConfirmPhaseFormChangeDialog';
 import { DiscardPhaseChangesDialog } from './DiscardPhaseChangesDialog';
+import { PhaseDatesMissingDialog } from './PhaseDatesMissingDialog';
 import { PhaseDeleteSection } from './PhaseDeleteSection';
 import { PhaseOptionsCard, type ReviewsConfig } from './PhaseOptionsCard';
 import { PhasePeopleCard } from './PhasePeopleCard';
@@ -63,7 +68,7 @@ import { isPhaseFormInUse } from './isPhaseFormInUse';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
 import { usePhaseDraft } from './usePhaseDraft';
-import { usePhaseInviteOnly, usePhaseInviteeCount } from './usePhaseInvitees';
+import { usePhaseInviteSend, usePhaseInviteeCount } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 import { hasVotingSetupErrors, isChargedFromBudgetField } from './votingMethod';
 
@@ -269,6 +274,15 @@ function PhaseEditor({
     hasFieldErrors(draft.values.form);
   const isVotingIncomplete =
     kind === 'Vote' && hasVotingSetupErrors(draft.values.rules);
+  // Blocks saving a window that has no end day.
+  const isWindowIncomplete =
+    draft.dirtyFields.includes('window') &&
+    Boolean(draft.values.window.startDate) &&
+    !draft.values.window.endDate;
+  const [isEndDateRequested, setIsEndDateRequested] = useState(false);
+  if (isEndDateRequested && !isWindowIncomplete) {
+    setIsEndDateRequested(false);
+  }
   const budgetVotingPhaseName =
     budgetVotingPhase &&
     (budgetVotingPhase.name ||
@@ -287,10 +301,26 @@ function PhaseEditor({
     budgetVotingPhaseName !== undefined &&
     hasBudgetField(draft.savedForm) &&
     !hasBudgetField(draft.values.form);
-  const inviteOnly = usePhaseInviteOnly({ slug, phase });
+  // In a draft nothing is sent before the launch. A phase opened after people
+  // were added still sends: open access covers only members of the decision.
+  const invites = usePhaseInviteSend({
+    phaseId: phase.id,
+    enabled: canEdit && !isDraft,
+  });
+  const hasUnsentInvites = (invites.unsentCount ?? 0) > 0;
+  // A change of the list asks for a save at once, before the count of waiting invites is read again.
+  const isListChanged = canEdit && invites.isListChanged;
+  const hasListChanges = hasUnsentInvites || isListChanged;
   const posthog = usePostHog();
   const router = useRouter();
   const [isLeavingAfterSave, startLeavingAfterSave] = useTransition();
+  const [isAskingForDates, setIsAskingForDates] = useState(false);
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  // Dates picked after "Add dates" save straight away: the rest of the phase was saved already.
+  const [isAddingDates, setIsAddingDates] = useState(false);
+  const [isSavingPickedDates, setIsSavingPickedDates] = useState(false);
+  const leaveAfterSave = () =>
+    startLeavingAfterSave(() => router.push(getOverviewHref(slug)));
   const isOpenRef = useRef(false);
   useEffect(() => {
     isOpenRef.current = true;
@@ -299,15 +329,26 @@ function PhaseEditor({
     };
   }, []);
   const save = () => {
-    if (isBudgetFieldMissing) {
+    if (isBudgetFieldMissing || isWindowIncomplete) {
+      return;
+    }
+    if (!draft.isDirty) {
+      invites.send();
       return;
     }
     const openReviews = hasOpenReviews({ rules: draft.values.rules });
     const isOpenReviewsChange =
       openReviews !== hasOpenReviews({ rules: draft.savedRules });
     const savedFrom = window.location.pathname;
+    const isMissingDates =
+      !draft.values.window.startDate || !draft.values.window.endDate;
     draft.save({
+      // A failed save sends no invite.
       onSaved: () => {
+        // A count not read yet may hide people who wait.
+        if (invites.unsentCount !== 0 || isListChanged) {
+          invites.send();
+        }
         if (isOpenReviewsChange) {
           posthog.capture(
             'open_reviews_toggled',
@@ -322,7 +363,11 @@ function PhaseEditor({
         }
         // Browser Back changes the URL before the editor unmounts.
         if (isOpenRef.current && window.location.pathname === savedFrom) {
-          startLeavingAfterSave(() => router.push(getOverviewHref(slug)));
+          if (isMissingDates) {
+            setIsAskingForDates(true);
+          } else {
+            leaveAfterSave();
+          }
         }
       },
     });
@@ -358,12 +403,21 @@ function PhaseEditor({
     setIsConfirmingForm(false);
   }
   const requestSave = () => {
-    if (needsFormConfirm) {
+    if (isWindowIncomplete) {
+      setIsEndDateRequested(true);
+    } else if (needsFormConfirm) {
       setIsConfirmingForm(true);
     } else {
       save();
     }
   };
+  // save() sends the draft of the render it belongs to, so it runs once the picked dates are in it.
+  useEffect(() => {
+    if (isSavingPickedDates) {
+      setIsSavingPickedDates(false);
+      requestSave();
+    }
+  }, [isSavingPickedDates, requestSave]);
   const isManualReview =
     kind === 'Review' &&
     isCurrentPhase &&
@@ -386,6 +440,12 @@ function PhaseEditor({
     });
   } else if (draft.isDirty) {
     saveState = t('phaseUnsavedChanges');
+  } else if (invites.isSending) {
+    saveState = t('phaseInvitesSending');
+  } else if (hasUnsentInvites) {
+    saveState = t('phaseInvitesUnsent', { count: invites.unsentCount ?? 0 });
+  } else if (isListChanged) {
+    saveState = t('phaseUnsavedChanges');
   }
 
   return (
@@ -406,7 +466,7 @@ function PhaseEditor({
           <Button
             ref={updateButtonRef}
             disabled={
-              !draft.isDirty ||
+              (!draft.isDirty && !hasListChanges) ||
               isFormIncomplete ||
               isRubricInvalid ||
               isVotingIncomplete ||
@@ -414,7 +474,7 @@ function PhaseEditor({
             }
             focusableWhenDisabled
             className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-            loading={draft.isSaving || isLeavingAfterSave}
+            loading={draft.isSaving || invites.isSending || isLeavingAfterSave}
             onClick={requestSave}
           >
             {isDraft ? tShared('Save') : tShared('Update')}
@@ -425,6 +485,18 @@ function PhaseEditor({
             onOpenChange={setIsConfirmingForm}
             onConfirm={save}
             returnFocusRef={updateButtonRef}
+          />
+          <PhaseDatesMissingDialog
+            open={isAskingForDates}
+            onFinishLater={() => {
+              setIsAskingForDates(false);
+              leaveAfterSave();
+            }}
+            onAddDates={() => {
+              setIsAskingForDates(false);
+              setIsAddingDates(true);
+              setIsDatePickerOpen(true);
+            }}
           />
         </div>
       }
@@ -441,7 +513,16 @@ function PhaseEditor({
           editHint={t('editTitleHint')}
           doneLabel={tShared('Done')}
           saveHint={t('saveTitleHint')}
-          maxLength={MAX_PHASE_NAME_LENGTH}
+          maxLength={PHASE_NAME_INPUT_MAX_LENGTH}
+          renderCounter={({ id, count }) =>
+            count >= PHASE_NAME_COUNTER_FROM ? (
+              <CharacterCounter
+                id={id}
+                count={count}
+                max={PHASE_NAME_INPUT_MAX_LENGTH}
+              />
+            ) : null
+          }
           disabled={!canEdit}
           iconClassName="size-5"
           className="font-serif text-display font-light"
@@ -464,7 +545,7 @@ function PhaseEditor({
           </TabsTrigger>
           <TabsTrigger value="people">
             {t(`phasePeopleTab${kind}`)}
-            {inviteOnly.isInviteOnly && !isManualReview && phase.id ? (
+            {draft.values.inviteOnly && !isManualReview && phase.id ? (
               // Its own boundary: the page does not wait for the count, and a failed read costs only the count.
               <APIErrorBoundary fallbacks={{ default: () => null }}>
                 <Suspense fallback={null}>
@@ -514,7 +595,8 @@ function PhaseEditor({
                 kind={kind}
                 isDraft={isDraft}
                 phase={phase}
-                inviteOnly={inviteOnly}
+                isInviteOnly={draft.values.inviteOnly}
+                onInviteOnlyChange={draft.setInviteOnly}
                 otherPhases={otherPhases}
                 disabled={!canEdit}
               />
@@ -527,7 +609,20 @@ function PhaseEditor({
               saved={{ startDate: phase.startDate, endDate: phase.endDate }}
               earlierPhases={earlierPhases}
               disabled={!canEdit}
-              onChange={draft.setWindow}
+              isEndDateMissing={isEndDateRequested}
+              isPickerOpen={isDatePickerOpen}
+              onPickerOpenChange={(open) => {
+                setIsDatePickerOpen(open);
+                if (!open) {
+                  setIsAddingDates(false);
+                }
+              }}
+              onChange={(window) => {
+                draft.setWindow(window);
+                if (isAddingDates) {
+                  setIsSavingPickedDates(true);
+                }
+              }}
             />
             {kind === 'Review' ? (
               <ReviewAllocationCard
@@ -547,8 +642,8 @@ function PhaseEditor({
               reviewsConfig={reviewsConfig}
               disabled={!canEdit}
               onChange={draft.editRules}
-              isInviteOnly={inviteOnly.isInviteOnly}
-              onInviteOnlyChange={inviteOnly.setInviteOnly}
+              isInviteOnly={draft.values.inviteOnly}
+              onInviteOnlyChange={draft.setInviteOnly}
             />
           </PhaseSettingsColumn>
         </PhaseColumns>
@@ -718,7 +813,7 @@ function PhaseColumns({ children }: { children: ReactNode }) {
 
 function PhaseSettingsColumn({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-4 md:w-73 md:shrink-0">
+    <div className="flex min-w-0 flex-col gap-4 md:w-80 md:shrink-0">
       {children}
     </div>
   );

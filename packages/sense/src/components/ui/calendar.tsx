@@ -201,10 +201,11 @@ function CalendarDayButton({
   const defaultClassNames = getDefaultClassNames();
 
   // DOM focus must follow rdp's virtual focus, or Enter/Space activates the
-  // previously focused day instead of the one showing the focus ring.
+  // previously focused day instead of the one showing the focus ring. The
+  // popup is not positioned yet on open, so scrolling to it would jump the page.
   const ref = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
-    if (modifiers.focused) ref.current?.focus();
+    if (modifiers.focused) ref.current?.focus({ preventScroll: true });
   }, [modifiers.focused]);
 
   return (

@@ -42,6 +42,7 @@ const ACTIONS: number[] = Object.values(ACTION_OF).filter((bit) => bit !== 0);
 const READ_ONLY = { profile: permission.READ, decisions: permission.READ };
 
 type PersonModel = {
+  /** `none`: no invite to the decision, so a list shows the person as added. */
   status: 'none' | 'invited' | 'joined';
   phases: Set<number>;
   /** The phases that hold a place for the person: added before they had an account. */
@@ -54,6 +55,9 @@ type Person = {
   userProfileId?: string;
   signUp?: () => Promise<{ authUserId: string; userProfileId: string }>;
 };
+
+const listedStatus = (status: PersonModel['status']) =>
+  status === 'none' ? 'added' : status;
 
 const person = fc.nat({ max: PEOPLE_COUNT - 1 });
 const phase = fc.nat({ max: PHASES.length - 1 });
@@ -76,6 +80,10 @@ const command = fc.oneof(
       target: phase,
       source: phase,
     }),
+  },
+  {
+    weight: 5,
+    arbitrary: fc.record({ type: fc.constant('send' as const), phase }),
   },
   {
     weight: 6,
@@ -114,6 +122,7 @@ const PINNED_ORDERS: [Command[]][] = [
   [
     [
       { type: 'add', person: 0, phase: 0 },
+      { type: 'send', phase: 0 },
       { type: 'accept', pick: 0 },
     ],
   ],
@@ -121,6 +130,7 @@ const PINNED_ORDERS: [Command[]][] = [
   [
     [
       { type: 'add', person: 0, phase: 1 },
+      { type: 'send', phase: 1 },
       { type: 'accept', pick: 0 },
       { type: 'advance' },
       { type: 'setInviteOnly', phase: 1, inviteOnly: true },
@@ -131,6 +141,7 @@ const PINNED_ORDERS: [Command[]][] = [
   [
     [
       { type: 'add', person: 0, phase: 0 },
+      { type: 'send', phase: 0 },
       { type: 'accept', pick: 0 },
       { type: 'advance' },
       { type: 'setInviteOnly', phase: 1, inviteOnly: false },
@@ -143,9 +154,11 @@ const PINNED_ORDERS: [Command[]][] = [
     [
       { type: 'add', person: 0, phase: 0 },
       { type: 'add', person: 0, phase: 1 },
+      { type: 'send', phase: 1 },
       { type: 'accept', pick: 0 },
       { type: 'removeFromDecision', pick: 0 },
       { type: 'add', person: 0, phase: 0 },
+      { type: 'send', phase: 0 },
       { type: 'accept', pick: 0 },
       { type: 'advance' },
     ],
@@ -295,10 +308,22 @@ describe('phase invitees, against a model', () => {
                   email: account.email,
                 });
                 place(step.person, step.phase);
-                if (state.status === 'none') {
+                expect(added.status).toBe(listedStatus(state.status));
+                return true;
+              }
+
+              if (step.type === 'send') {
+                const unsent = model.filter(
+                  (state) =>
+                    state.status === 'none' && state.phases.has(step.phase),
+                );
+                const sent = await adminCaller.decision.sendPhaseInvites({
+                  phaseId: phaseAt(step.phase).id,
+                });
+                for (const state of unsent) {
                   state.status = 'invited';
                 }
-                expect(added.status).toBe(state.status);
+                expect(sent).toEqual({ invitedCount: unsent.length });
                 return true;
               }
 
@@ -455,7 +480,12 @@ describe('phase invitees, against a model', () => {
                     new Map(
                       accounts.flatMap((account, index) =>
                         at(index).state.phases.has(phaseIndex)
-                          ? [[emailOf(account), at(index).state.status]]
+                          ? [
+                              [
+                                emailOf(account),
+                                listedStatus(at(index).state.status),
+                              ],
+                            ]
                           : [],
                       ),
                     ),

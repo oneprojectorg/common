@@ -99,7 +99,7 @@ export function ReviewSelectionTable({
             {t('decisions.proposals.proposalLabel')}
           </TableHead>
           {showBudget ? (
-            <TableHead scope="col">{t('decisions.budgetLabel')}</TableHead>
+            <TableHead scope="col">{t('decisions.amountLabel')}</TableHead>
           ) : null}
           <TableHead scope="col">{t('decisions.categoryLabel')}</TableHead>
           <TableHead scope="col">

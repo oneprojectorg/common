@@ -70,7 +70,7 @@ export const AccountSettings = ({
           onVerifyCode={verifyChannelCode}
         />
         <Field orientation="horizontal" className="items-start gap-4">
-          <FieldContent className="gap-0">
+          <FieldContent>
             <FieldLabel htmlFor={twoStepId}>{t('twoStepTitle')}</FieldLabel>
             <FieldDescription id={twoStepHintId}>
               {twoStepHint}

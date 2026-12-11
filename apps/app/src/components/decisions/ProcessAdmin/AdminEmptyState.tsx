@@ -12,15 +12,18 @@ export function AdminEmptyState({
   title,
   description,
   action,
+  titleClassName,
 }: {
   title: string;
   description?: string;
   action?: ReactNode;
+  /** Override the serif `EmptyTitle`, e.g. inside a phase tab's form-like content. */
+  titleClassName?: string;
 }) {
   return (
     <Empty className="border border-dashed">
       <EmptyHeader>
-        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyTitle className={titleClassName}>{title}</EmptyTitle>
         {description ? (
           <EmptyDescription>{description}</EmptyDescription>
         ) : null}

@@ -34,8 +34,13 @@ export const copyPhaseInvitees = async ({
   decisionProfileId: string;
   processInstanceId: string;
 }> => {
-  const { phaseProfileId, decisionProfileId, processInstanceId, permissions } =
-    await assertPhaseInviteeAdmin({ user, phaseId });
+  const {
+    phaseProfileId,
+    decisionProfileId,
+    processInstanceId,
+    isDraft,
+    permissions,
+  } = await assertPhaseInviteeAdmin({ user, phaseId });
 
   const source = await db.query.processPhases.findFirst({
     where: { id: sourcePhaseId, processInstanceId },
@@ -170,13 +175,16 @@ export const copyPhaseInvitees = async ({
     authUserIds: added.map(({ authUserId }) => authUserId),
   });
 
-  // Outside the transaction: this sends an event. Every source invitee is
-  // passed, so a copy that failed here is retried whole.
-  const invitedEmails = await ensureReadOnlyDecisionInvites({
-    user,
-    decisionProfileId,
-    emails: sourceEmails,
-  });
+  // A draft queues the invites until launch. On a live decision
+  // `sendPhaseInvites` invites the people. Every source invitee is passed, so
+  // a copy that failed here is retried whole.
+  const invitedEmails = isDraft
+    ? await ensureReadOnlyDecisionInvites({
+        user,
+        decisionProfileId,
+        emails: sourceEmails,
+      })
+    : [];
 
   return {
     addedCount: added.length + addedPendingCount,

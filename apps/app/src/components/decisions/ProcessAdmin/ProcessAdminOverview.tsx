@@ -1,15 +1,20 @@
 'use client';
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
+import { trpc } from '@op/api/client';
 import type { ProcessInstance } from '@op/api/encoders';
+import type { ProcessNoun } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Header2 } from '@op/sense/Header';
 import { toast } from '@op/sense/Toast';
+import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import {
   Suspense,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
@@ -19,7 +24,10 @@ import { LuPencil } from 'react-icons/lu';
 
 import { useTranslations } from '@/lib/i18n';
 
-import { getInstanceDevelopPlaceholder } from '../developPlaceholder';
+import {
+  getDevelopNoun,
+  getInstanceDevelopPlaceholder,
+} from '../developPlaceholder';
 import { ProcessAdminAboutSection } from './ProcessAdminAboutSection';
 import { ProcessAdminFrame } from './ProcessAdminFrame';
 import { ProcessAdminHero } from './ProcessAdminHero';
@@ -34,11 +42,15 @@ import { canAddPhase } from './adminPhaseKind';
 import {
   type ProcessAdminStatus,
   getProcessAdminStatus,
+  isProcessOpen,
 } from './processAdminStatus';
 import { useCanManageProcess } from './useCanManageProcess';
 import { useCreatePhase } from './useCreatePhase';
+import { LaunchHandoffContext, useLaunchPlay } from './useLaunchPlay';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
 import { useSaveInstance } from './useSaveInstance';
+
+const RAIL_MORPH_MS = 520;
 
 const ProcessAdminAddPhaseMenu = dynamic(
   () =>
@@ -106,62 +118,101 @@ export function ProcessAdminOverview({
 }
 
 function ProcessAdminOverviewSuspense({
-  slug,
-  isOpen,
+  slug: draftSlug,
+  isOpen: isOpenOnLoad,
   aboutSlot,
 }: ProcessAdminOverviewProps) {
+  const t = useTranslations('decisions.processAdmin');
+  const utils = trpc.useUtils();
+  const mainRef = useRef<HTMLElement>(null);
+  const launch = useLaunchPlay({
+    slug: draftSlug,
+    onFocus: () => mainRef.current?.focus({ preventScroll: true }),
+    onLive: () =>
+      toast.success(
+        t.rich('launchLiveToast', {
+          name: decisionProfile.name,
+          bdi: (chunks) => <bdi>{chunks}</bdi>,
+        }),
+      ),
+  });
+  const slug = launch.pageSlug;
   const [decisionProfile] = useProcessAdminDecision(slug);
   const instance = decisionProfile.processInstance;
   const status = getProcessAdminStatus(instance.status);
   const canManage = useCanManageProcess(slug);
-  useRefreshWhenOpenInputsChange(instance);
+  // The server decides this for the page it renders; the live process launched here has none yet.
+  const isOpen = launch.isLive
+    ? isProcessOpen({
+        status: instance.status,
+        phases: instance.instanceData.phases,
+      })
+    : isOpenOnLoad;
+  const draft = launch.isPlaying
+    ? utils.decision.getDecisionBySlug.getData({ slug: draftSlug })
+    : undefined;
+  // The launched draft's address is gone: a refresh would load a missing page.
+  useRefreshWhenOpenInputsChange({ instance, isPaused: launch.isLive });
 
   return (
-    <ProcessAdminFrame
-      slug={slug}
-      process={{ name: decisionProfile.name, instance }}
-    >
-      <main className="flex flex-col">
-        <ProcessAdminHero
-          slug={slug}
-          name={decisionProfile.name}
-          instance={instance}
-          status={status}
-          isOpen={isOpen}
-          canManage={canManage}
-        />
-        <div className="mx-auto flex w-full max-w-272 flex-col gap-12 px-4 py-6 md:flex-row md:px-6 md:py-12 lg:gap-24">
-          <div className="flex min-w-0 flex-col gap-10 md:w-xs md:shrink-0 lg:w-96">
-            <ProcessAdminPhaseRail
-              slug={slug}
-              instance={instance}
-              phases={instance.phases}
-              currentStateId={instance.currentStateId}
-              templates={instance.instanceData}
-              developPlaceholder={getInstanceDevelopPlaceholder(instance)}
-              isOpen={isOpen}
-              status={status}
-              canManage={canManage}
-            />
-            {instance.profileId ? (
-              <ProcessAdminPinnedResources
-                profileId={instance.profileId}
-                canManage={canManage}
-              />
-            ) : null}
-          </div>
-          <ProcessAdminAboutSection
+    <LaunchHandoffContext value={launch.handoff}>
+      <ProcessAdminFrame
+        slug={slug}
+        process={{ name: decisionProfile.name, instance }}
+        launchedFrom={
+          draft
+            ? { slug: draftSlug, instance: draft.processInstance }
+            : undefined
+        }
+        isBusy={launch.isWaiting}
+      >
+        <main
+          ref={mainRef}
+          tabIndex={-1}
+          className="flex flex-col outline-none"
+        >
+          <ProcessAdminHero
             slug={slug}
-            instanceId={instance.id}
+            name={decisionProfile.name}
+            instance={instance}
             status={status}
-            body={instance.instanceData.overview?.body}
-            description={instance.description}
-            aboutSlot={aboutSlot}
+            isOpen={isOpen}
             canManage={canManage}
           />
-        </div>
-      </main>
-    </ProcessAdminFrame>
+          <div className="mx-auto flex w-full max-w-272 flex-col gap-12 px-4 py-6 md:flex-row md:px-6 md:py-12 lg:gap-24">
+            <div className="flex min-w-0 flex-col gap-10 md:w-xs md:shrink-0 lg:w-96">
+              <ProcessAdminPhaseRail
+                slug={slug}
+                instance={instance}
+                phases={instance.phases}
+                currentStateId={instance.currentStateId}
+                templates={instance.instanceData}
+                developPlaceholder={getInstanceDevelopPlaceholder(instance)}
+                isOpen={isOpen}
+                status={status}
+                canManage={canManage}
+                isLaunching={launch.isPlaying}
+              />
+              {instance.profileId ? (
+                <ProcessAdminPinnedResources
+                  profileId={instance.profileId}
+                  canManage={canManage}
+                />
+              ) : null}
+            </div>
+            <ProcessAdminAboutSection
+              slug={slug}
+              instanceId={instance.id}
+              status={status}
+              body={instance.instanceData.overview?.body}
+              description={instance.description}
+              aboutSlot={aboutSlot}
+              canManage={canManage}
+            />
+          </div>
+        </main>
+      </ProcessAdminFrame>
+    </LaunchHandoffContext>
   );
 }
 
@@ -175,6 +226,7 @@ function ProcessAdminPhaseRail({
   isOpen,
   status,
   canManage,
+  isLaunching,
 }: Pick<
   ComponentProps<typeof ProcessAdminPhaseTimeline>,
   'slug' | 'phases' | 'currentStateId' | 'templates' | 'developPlaceholder'
@@ -183,17 +235,23 @@ function ProcessAdminPhaseRail({
   isOpen: boolean;
   status: ProcessAdminStatus;
   canManage: boolean;
+  isLaunching: boolean;
 }) {
   const instanceId = instance.id;
+  const listRef = useLaunchHeightMorph(isLaunching);
   const t = useTranslations('decisions');
   const tShared = useTranslations();
   const isDraft = status === 'draft';
   const [isEditingLaunched, setIsEditingLaunched] = useState(false);
+  const [addedId, setAddedId] = useState<string | null>(null);
+  const clearAddedId = useCallback(() => setAddedId(null), []);
   const isEditing = canManage && (isDraft || isEditingLaunched);
   const createPhase = useCreatePhase(slug);
   const saveInstance = useSaveInstance(slug);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const addPhaseRef = useRef<HTMLButtonElement>(null);
+
+  const developNoun = developPlaceholder?.noun ?? getDevelopNoun(undefined);
 
   // The rail owns the delete: the placeholder card and its dialogs unmount when the save lands.
   const deleteDevelopPlaceholder = () =>
@@ -203,7 +261,7 @@ function ProcessAdminPhaseRail({
         onSuccess: () => {
           toast.success(
             t('developPlaceholderDeletedSuccess', {
-              phaseName: t('developPlaceholderName'),
+              phaseName: t('developPlaceholderName', { noun: developNoun }),
             }),
           );
           requestAnimationFrame(() =>
@@ -228,6 +286,7 @@ function ProcessAdminPhaseRail({
             variant="link"
             size="inline"
             className="text-label"
+            data-launch="edit-a"
             onClick={() => setIsEditingLaunched((editing) => !editing)}
             aria-label={
               isEditingLaunched ? undefined : t('processAdmin.editPhases')
@@ -248,59 +307,68 @@ function ProcessAdminPhaseRail({
           </Button>
         ) : null}
       </div>
-      {phases.length > 0 ? (
-        <APIErrorBoundary
-          fallbacks={{
-            default: () => <ProcessAdminLoadError subject="overview" />,
-          }}
-        >
-          <Suspense fallback={<PhaseTimelineSkeleton />}>
-            <ProcessAdminPhaseTimeline
-              slug={slug}
-              phases={phases}
-              processInstanceId={instanceId}
-              currentStateId={currentStateId}
-              templates={templates}
-              developPlaceholder={developPlaceholder}
-              developPlaceholderAction={
-                <DevelopPlaceholderLearnMore
-                  instance={instance}
-                  onDelete={deleteDevelopPlaceholder}
-                  isDeleting={saveInstance.isPending}
-                />
-              }
-              hasStarted={isOpen}
-              isEditing={isEditing}
-              canAdvance={status === 'live' && canManage}
-              canManage={canManage}
-              reorder={canManage ? { instanceId, isDraft } : undefined}
-            />
-          </Suspense>
-        </APIErrorBoundary>
-      ) : null}
-      {canManage &&
-      canAddPhase({ status, phases, currentStateId }) &&
-      (isEditing || phases.length === 0) ? (
-        <ProcessAdminAddPhaseMenu
-          instance={instance}
-          phases={phases}
-          createPhase={createPhase}
-          saveInstance={saveInstance}
-          hasDevelopPlaceholder={developPlaceholder != null}
-          triggerRef={addPhaseRef}
-          onAdd={() => setIsEditingLaunched(true)}
-        />
-      ) : null}
+      <div ref={listRef} className="flex flex-col gap-4">
+        {phases.length > 0 ? (
+          <APIErrorBoundary
+            fallbacks={{
+              default: () => <ProcessAdminLoadError subject="overview" />,
+            }}
+          >
+            <Suspense fallback={<PhaseTimelineSkeleton />}>
+              <ProcessAdminPhaseTimeline
+                slug={slug}
+                phases={phases}
+                processInstanceId={instanceId}
+                currentStateId={currentStateId}
+                templates={templates}
+                developPlaceholder={developPlaceholder}
+                developPlaceholderAction={
+                  <DevelopPlaceholderLearnMore
+                    instance={instance}
+                    noun={developNoun}
+                    onDelete={deleteDevelopPlaceholder}
+                    isDeleting={saveInstance.isPending}
+                  />
+                }
+                hasStarted={isOpen}
+                isEditing={isEditing}
+                isDraft={isDraft}
+                canAdvance={status === 'live' && canManage}
+                canManage={canManage}
+                reorder={canManage ? { instanceId, isDraft } : undefined}
+                highlightedId={addedId}
+                onHighlightEnd={clearAddedId}
+              />
+            </Suspense>
+          </APIErrorBoundary>
+        ) : null}
+        {canManage &&
+        canAddPhase({ status, phases, currentStateId }) &&
+        (isEditing || phases.length === 0) ? (
+          <ProcessAdminAddPhaseMenu
+            instance={instance}
+            phases={phases}
+            createPhase={createPhase}
+            saveInstance={saveInstance}
+            hasDevelopPlaceholder={developPlaceholder != null}
+            triggerRef={addPhaseRef}
+            onAdd={() => setIsEditingLaunched(true)}
+            onAdded={setAddedId}
+          />
+        ) : null}
+      </div>
     </section>
   );
 }
 
 function DevelopPlaceholderLearnMore({
   instance,
+  noun,
   onDelete,
   isDeleting,
 }: {
   instance: Pick<ProcessInstance, 'id'>;
+  noun: ProcessNoun;
   onDelete: () => void;
   isDeleting: boolean;
 }) {
@@ -314,7 +382,7 @@ function DevelopPlaceholderLearnMore({
         variant="outline"
         onClick={() => setIsOpen(true)}
         aria-label={t('developPlaceholderLearnMoreLabel', {
-          phaseName: t('developPlaceholderName'),
+          phaseName: t('developPlaceholderName', { noun }),
         })}
       >
         {t('developPlaceholderLearnMoreAction')}
@@ -325,6 +393,7 @@ function DevelopPlaceholderLearnMore({
         instance={instance}
         footerStart={
           <DevelopPlaceholderDeleteButton
+            noun={noun}
             onConfirm={onDelete}
             isPending={isDeleting}
           />
@@ -334,8 +403,54 @@ function DevelopPlaceholderLearnMore({
   );
 }
 
+/** Eases the rail from its draft height to its live height while the launch plays. */
+function useLaunchHeightMorph(isLaunching: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const settledHeight = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (!isLaunching && ref.current) {
+      settledHeight.current = ref.current.offsetHeight;
+    }
+  });
+
+  useLayoutEffect(() => {
+    const element = ref.current;
+    const from = settledHeight.current;
+    if (!isLaunching || !element || from === null || prefersReducedMotion()) {
+      return;
+    }
+    const to = element.offsetHeight;
+    element.style.overflow = 'hidden';
+    element.style.height = `${from}px`;
+    // Lays the old height out first, so the change to the new one transitions.
+    void element.offsetHeight;
+    element.style.transition = `height ${RAIL_MORPH_MS}ms var(--ease-launch)`;
+    element.style.height = `${to}px`;
+    const release = () => {
+      element.style.removeProperty('overflow');
+      element.style.removeProperty('height');
+      element.style.removeProperty('transition');
+    };
+    // Back to its own height once eased, so content that changes later is not clipped.
+    const timer = setTimeout(release, RAIL_MORPH_MS);
+    return () => {
+      clearTimeout(timer);
+      release();
+    };
+  }, [isLaunching]);
+
+  return ref;
+}
+
 /** Re-renders the page on the server when a refetch changes the status or first phase, so `isOpen` reads the clock again. */
-function useRefreshWhenOpenInputsChange(instance: ProcessInstance) {
+function useRefreshWhenOpenInputsChange({
+  instance,
+  isPaused,
+}: {
+  instance: ProcessInstance;
+  isPaused: boolean;
+}) {
   const router = useRouter();
   const phases = instance.instanceData.phases;
   const openInputs = JSON.stringify([
@@ -350,6 +465,8 @@ function useRefreshWhenOpenInputsChange(instance: ProcessInstance) {
       return;
     }
     renderedInputs.current = openInputs;
-    router.refresh();
-  }, [openInputs, router]);
+    if (!isPaused) {
+      router.refresh();
+    }
+  }, [openInputs, isPaused, router]);
 }

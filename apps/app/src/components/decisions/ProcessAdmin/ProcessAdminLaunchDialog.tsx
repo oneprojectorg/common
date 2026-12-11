@@ -1,7 +1,9 @@
 'use client';
 
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
+import { trpc } from '@op/api/client';
 import { ProcessStatus } from '@op/api/encoders';
+import type { ProcessNoun } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import {
   Dialog,
@@ -19,13 +21,27 @@ import {
 import { Header3 } from '@op/sense/Header';
 import { NumberField } from '@op/sense/NumberField';
 import { Separator } from '@op/sense/Separator';
-import { toast } from '@op/sense/Toast';
+import { Spinner } from '@op/sense/Spinner';
+import { prefersReducedMotion } from '@op/sense/hooks/use-reduced-motion';
+import { AnimatePresence, type Transition, motion } from 'motion/react';
+import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { usePostHog } from 'posthog-js/react';
-import { useId, useState } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
+import { ProcessAdminLaunchSuccess } from './ProcessAdminLaunchSuccess';
 import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
+import { LaunchHandoffContext } from './useLaunchPlay';
 import { useSaveInstance } from './useSaveInstance';
 
 interface LaunchChoices {
@@ -40,9 +56,16 @@ interface ProcessAdminLaunchDialogProps {
   isPrivate: boolean;
   expectedParticipants: number | null;
   expectedProposals: number | null;
+  noun: ProcessNoun;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
 }
+
+const COMMIT_HOLD_MS = 700;
+/** Longer than the 420ms step ease; ends it when no transition runs, as under reduced motion. */
+const STEP_EASE_LIMIT_MS = 600;
+const FADE_IN: Transition = { duration: 0.2, ease: 'easeOut' };
+const FADE_OUT: Transition = { duration: 0.15, ease: 'easeIn' };
 
 export function ProcessAdminLaunchDialog({
   slug,
@@ -50,14 +73,28 @@ export function ProcessAdminLaunchDialog({
   isPrivate,
   expectedParticipants,
   expectedProposals,
+  noun,
   isOpen,
   onOpenChange,
 }: ProcessAdminLaunchDialogProps) {
-  const t = useTranslations('decisions.processAdmin');
   const posthog = usePostHog();
   const router = useRouter();
-  // Set once and never cleared: the dialog stays locked until the new page replaces this one.
-  const [isLeaving, setIsLeaving] = useState(false);
+  const utils = trpc.useUtils();
+  const t = useTranslations('decisions.processAdmin');
+  const handoff = useContext(LaunchHandoffContext);
+  // Publishing replaces the draft's slug: this page stays up behind the dialog, but its URL is gone.
+  const [live, setLive] = useState<{
+    slug: string;
+    isPrivate: boolean;
+    expectedParticipants: number | null;
+    expectedProposals: number | null;
+  } | null>(null);
+  // The launching state holds for a moment even when the save is quick, so the change reads.
+  const [isHoldOver, setIsHoldOver] = useState(false);
+  const [hasLeft, setHasLeft] = useState(false);
+  const launchButtonRef = useRef<HTMLButtonElement>(null);
+  const holdTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(holdTimer.current), []);
   const saveInstance = useSaveInstance(slug, {
     onSaved: (saved) => {
       if (!saved.didPublish) {
@@ -67,42 +104,187 @@ export function ProcessAdminLaunchDialog({
         'process_launch_confirmed',
         getDecisionCommonProperties({ decisionInstanceId: instanceId }),
       );
-      toast.success(t('launchSucceeded'));
-      // Publishing replaces the draft's slug, so the page at the old one is gone.
-      setIsLeaving(true);
-      router.replace(`/decisions/${saved.slug}`);
+      const config = saved.processInstance.instanceData.config;
+      setLive({
+        slug: saved.slug,
+        isPrivate: Boolean(config?.isPrivate),
+        expectedParticipants: config?.expectedParticipants ?? null,
+        expectedProposals: config?.expectedProposals ?? null,
+      });
+      void utils.decision.listDecisionProfiles.invalidate();
+      // The whole page, not only its loading skeleton, so the live page swaps in without one.
+      router.prefetch(`/decisions/${saved.slug}`, { kind: PrefetchKind.FULL });
+      handoff?.onLaunched(saved.slug);
     },
   });
-  const isBusy = saveInstance.isPending || isLeaving;
+  const isLive = live !== null && isHoldOver;
+  const isCommitting = saveInstance.isPending || (live !== null && !isHoldOver);
+  const [height, setHeight] = useState<number>();
+  // Set before the success step's height is measured, so only the step change eases.
+  const [isEasing, setIsEasing] = useState(false);
+  useLayoutEffect(() => {
+    if (!isLive) {
+      return;
+    }
+    setIsEasing(true);
+    const timer = setTimeout(() => setIsEasing(false), STEP_EASE_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [isLive]);
+
+  const launch = (choices: LaunchChoices) => {
+    setIsHoldOver(false);
+    clearTimeout(holdTimer.current);
+    holdTimer.current = setTimeout(
+      () => setIsHoldOver(true),
+      prefersReducedMotion() ? 0 : COMMIT_HOLD_MS,
+    );
+    saveInstance.mutate(
+      {
+        instanceId,
+        status: ProcessStatus.PUBLISHED,
+        config: choices,
+      },
+      // The form comes back once it re-renders; the button held focus before the launch.
+      {
+        onError: () =>
+          requestAnimationFrame(() => launchButtonRef.current?.focus()),
+      },
+    );
+  };
+
+  const goLive = (target: string) => {
+    if (hasLeft) {
+      return;
+    }
+    setHasLeft(true);
+    handoff?.onGoLive(target);
+  };
 
   return (
     <Dialog
-      open={isOpen}
+      open={(isOpen || live !== null) && !hasLeft}
       onOpenChange={(open) => {
-        if (!isBusy) {
-          onOpenChange(open);
+        if (open || isCommitting) {
+          return;
         }
+        if (live !== null) {
+          goLive(live.slug);
+          return;
+        }
+        onOpenChange(false);
       }}
     >
-      <DialogContent showCloseButton={!isBusy} className="sm:max-w-136">
-        <LaunchForm
-          initialChoices={{
-            isPrivate,
-            expectedParticipants,
-            expectedProposals,
-          }}
-          isPending={isBusy}
-          onLaunch={(choices) =>
-            saveInstance.mutate({
-              instanceId,
-              status: ProcessStatus.PUBLISHED,
-              config: choices,
-            })
+      <DialogContent
+        data-busy={isCommitting || undefined}
+        data-easing={isEasing || undefined}
+        style={height === undefined ? undefined : { height }}
+        onTransitionEnd={(event) => {
+          if (
+            event.target === event.currentTarget &&
+            event.propertyName === 'height'
+          ) {
+            setIsEasing(false);
           }
-          onCancel={() => onOpenChange(false)}
-        />
+        }}
+        showCloseButton={!isLive}
+        className="launch-dialog launch-morph max-sm:h-auto! sm:max-w-136"
+      >
+        {/* Mounted with the dialog, so screen readers announce the text when it arrives. */}
+        <span role="status" className="sr-only">
+          {isCommitting && isHoldOver ? t('launchPending') : ''}
+        </span>
+        <StepBody onHeight={setHeight}>
+          <AnimatePresence>
+            {isCommitting && isHoldOver ? (
+              <motion.div
+                key="pending"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-muted-foreground"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, transition: FADE_IN }}
+                exit={{ opacity: 0, transition: FADE_OUT }}
+              >
+                <Spinner aria-hidden role={undefined} />
+                <span aria-hidden>{t('launchPending')}</span>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+          {/* No exit for the form: it is already invisible, and its title would hold the dialog's name. */}
+          {live !== null && isLive ? (
+            <motion.div
+              className="flex flex-col"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={FADE_IN}
+            >
+              <ProcessAdminLaunchSuccess
+                slug={live.slug}
+                isPrivate={live.isPrivate}
+                expectedParticipants={live.expectedParticipants}
+                expectedProposals={live.expectedProposals}
+                noun={noun}
+                onGoLive={() => goLive(live.slug)}
+              />
+            </motion.div>
+          ) : (
+            <div
+              aria-busy={isCommitting || undefined}
+              className="relative flex min-h-0 flex-1 flex-col"
+            >
+              <div
+                data-committing={isCommitting || undefined}
+                className="launch-form flex min-h-0 flex-1 flex-col"
+              >
+                <LaunchForm
+                  initialChoices={{
+                    isPrivate,
+                    expectedParticipants,
+                    expectedProposals,
+                  }}
+                  isPending={isCommitting}
+                  launchButtonRef={launchButtonRef}
+                  onLaunch={launch}
+                  onCancel={() => onOpenChange(false)}
+                />
+              </div>
+            </div>
+          )}
+        </StepBody>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The measured content: the popup takes its height plus the popup's own border. */
+function StepBody({
+  onHeight,
+  children,
+}: {
+  onHeight: (height: number) => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const body = ref.current;
+    const popup = body?.parentElement;
+    if (!body || !popup) {
+      return;
+    }
+    const measure = () =>
+      onHeight(body.offsetHeight + popup.offsetHeight - popup.clientHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [onHeight]);
+
+  return (
+    <div
+      ref={ref}
+      className="relative flex flex-col max-sm:min-h-0 max-sm:flex-1 sm:flex-none"
+    >
+      {children}
+    </div>
   );
 }
 
@@ -110,11 +292,13 @@ export function ProcessAdminLaunchDialog({
 function LaunchForm({
   initialChoices,
   isPending,
+  launchButtonRef,
   onLaunch,
   onCancel,
 }: {
   initialChoices: LaunchChoices;
   isPending: boolean;
+  launchButtonRef: RefObject<HTMLButtonElement | null>;
   onLaunch: (choices: LaunchChoices) => void;
   onCancel: () => void;
 }) {
@@ -170,6 +354,7 @@ function LaunchForm({
           {tShared('Cancel')}
         </Button>
         <Button
+          ref={launchButtonRef}
           loading={isPending}
           disabled={hasInvalidTarget}
           onClick={() => onLaunch(choices)}

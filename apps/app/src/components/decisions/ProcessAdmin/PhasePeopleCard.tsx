@@ -59,7 +59,6 @@ import {
 import type { AdminPhaseKind } from './adminPhaseKind';
 import {
   INVITEE_STATUSES,
-  type PhaseInviteOnlyState,
   isOnInviteList,
   usePhaseInviteeWrites,
   usePhaseInvitees,
@@ -78,14 +77,17 @@ export function PhasePeopleCard({
   kind,
   isDraft,
   phase,
-  inviteOnly,
+  isInviteOnly,
+  onInviteOnlyChange,
   otherPhases,
   disabled,
 }: {
   kind: AdminPhaseKind;
   isDraft: boolean;
   phase: DecisionPhase;
-  inviteOnly: PhaseInviteOnlyState;
+  /** The unsaved choice, so the list shows before the switch is saved. */
+  isInviteOnly: boolean;
+  onInviteOnlyChange: (isInviteOnly: boolean) => void;
   otherPhases: DecisionPhase[];
   disabled: boolean;
 }) {
@@ -98,9 +100,9 @@ export function PhasePeopleCard({
   const announce = (content: ReactNode) =>
     setStatus((last) => ({ id: (last?.id ?? 0) + 1, content }));
   // Only a saved phase is invite only, so an invite-only phase always has a row to list.
-  const phaseRowId = inviteOnly.isInviteOnly ? phase.id : null;
+  const phaseRowId = isInviteOnly ? phase.id : null;
   const makeInviteOnly = () => {
-    flushSync(() => inviteOnly.setInviteOnly(true));
+    flushSync(() => onInviteOnlyChange(true));
     bodyRef.current?.focus();
   };
 
@@ -142,7 +144,6 @@ export function PhasePeopleCard({
                   isDraft={isDraft}
                   disabled={disabled}
                   otherPhases={otherPhases}
-                  isInviteOnlySaving={inviteOnly.isSaving}
                   inviteButtonRef={inviteButtonRef}
                   onStatus={announce}
                 />
@@ -185,15 +186,12 @@ function PhaseInviteeListSuspense({
   isDraft,
   disabled,
   otherPhases,
-  isInviteOnlySaving,
   inviteButtonRef,
   onStatus,
 }: InviteeListProps & {
   kind: AdminPhaseKind;
   disabled: boolean;
   otherPhases: DecisionPhase[];
-  /** The invite-only switch is not confirmed yet, so nobody is added until it is. */
-  isInviteOnlySaving: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
@@ -217,6 +215,10 @@ function PhaseInviteeListSuspense({
     pagination.fetchNextPage,
     { ...pagination, enabled: !pagination.isError },
   );
+  // A save sends every waiting invite, and the pill of this filter goes with them.
+  if (filter === 'added' && counts.added === 0) {
+    setFilter('all');
+  }
   const [dialog, setDialog] = useState<'invite' | 'copy' | null>(null);
   // The rows and the counts are read apart, so one can be ahead of the other for a moment.
   const isEmpty = counts.total === 0 && people.length === 0;
@@ -225,9 +227,11 @@ function PhaseInviteeListSuspense({
     !pagination.hasNextPage &&
     (listedStatus ? counts[listedStatus] : counts.total) === 0;
   const draftSuffix = isDraft ? 'Draft' : '';
-  const actionLabel = t(
-    isDraft ? 'phaseAddPeopleAction' : 'phaseInvitePeopleAction',
+  // Nobody waits for an invite most of the time, so that filter shows only when someone does.
+  const shownFilters = INVITEE_FILTERS.filter(
+    (value) => value !== 'added' || counts.added > 0,
   );
+  const actionLabel = t('phaseAddPeopleAction', { kind });
   const sources = otherPhases.flatMap((phase) =>
     phase.id !== null && phase.inviteOnly !== false
       ? [{ id: phase.id, name: phase.name || phase.phaseId }]
@@ -245,13 +249,22 @@ function PhaseInviteeListSuspense({
           </AlertDescription>
         </Alert>
       ) : null}
+      {!isDraft && counts.added > 0 ? (
+        <Alert variant="info" role="note" className="max-w-2xl">
+          <LuInfo aria-hidden />
+          <AlertTitle>{t('phaseInvitesSendOnUpdateTitle')}</AlertTitle>
+          <AlertDescription>
+            {t('phaseInvitesSendOnUpdateDescription', { count: counts.added })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {isDraft || isEmpty ? null : (
         <div
           role="group"
           aria-label={t('inviteeFilterLabel')}
           className="flex flex-wrap items-center gap-2"
         >
-          {INVITEE_FILTERS.map((value) => {
+          {shownFilters.map((value) => {
             const isPressed = filter === value;
             return (
               <Button
@@ -274,6 +287,15 @@ function PhaseInviteeListSuspense({
               </Button>
             );
           })}
+          {/* A changed count is not announced from inside a button. */}
+          <p aria-live="polite" className="sr-only">
+            {shownFilters.map((value) => (
+              <span key={value}>
+                {t(`inviteeFilter.${value}`)}{' '}
+                {value === 'all' ? counts.total : counts[value]}{' '}
+              </span>
+            ))}
+          </p>
         </div>
       )}
       {/* The same element with or without people, so the invite button keeps the focus a removal gave it. */}
@@ -288,7 +310,7 @@ function PhaseInviteeListSuspense({
         {isEmpty ? (
           <EmptyHeader className="gap-1">
             <EmptyTitle className="font-sans text-base font-strong">
-              {t(`phaseNoInvitees${draftSuffix}`, { kind })}
+              {t('phaseNoInvitees', { kind })}
             </EmptyTitle>
             <EmptyDescription>
               {t(`phaseNoInvitees${draftSuffix}Description`)}
@@ -368,23 +390,13 @@ function PhaseInviteeListSuspense({
             <Button
               ref={inviteButtonRef}
               variant={isEmpty ? 'default' : 'outline'}
-              className={FOCUSABLE_DISABLED_CLASS}
-              disabled={isInviteOnlySaving}
-              // Not natively disabled: a removal that ends during the save moves focus here.
-              focusableWhenDisabled
               onClick={() => setDialog('invite')}
             >
               <LuUserPlus className="size-4" aria-hidden />
               {actionLabel}
             </Button>
             {sources.length > 0 ? (
-              <Button
-                variant="link"
-                className={FOCUSABLE_DISABLED_CLASS}
-                disabled={isInviteOnlySaving}
-                focusableWhenDisabled
-                onClick={() => setDialog('copy')}
-              >
+              <Button variant="link" onClick={() => setDialog('copy')}>
                 <LuUsers className="size-4" aria-hidden />
                 {t('phaseCopyInviteesAction')}
               </Button>
@@ -393,6 +405,7 @@ function PhaseInviteeListSuspense({
               open={dialog === 'invite'}
               onOpenChange={(open) => setDialog(open ? 'invite' : null)}
               title={actionLabel}
+              kind={kind}
               isDraft={isDraft}
               takenEmails={loadedEmails}
               onInvite={invite}
@@ -433,6 +446,7 @@ type InviteeFilter = (typeof INVITEE_FILTERS)[number];
 const INVITEE_FILTERS = ['all', ...INVITEE_STATUSES] as const;
 
 const STATUS_BADGE_VARIANT = {
+  added: 'inactive',
   invited: 'inactive',
   joined: 'in-progress',
 } as const satisfies Record<PhaseInvitee['status'], string>;
@@ -455,6 +469,7 @@ function InviteeRow({
   const menuRef = useRef<HTMLDivElement>(null);
   const name = invitee.name || invitee.email;
   const status = {
+    added: t('inviteeStatus.added'),
     invited: t(isDraft ? 'inviteeStatus.added' : 'inviteeStatus.invited'),
     joined: t('inviteeStatus.joined'),
   }[invitee.status];

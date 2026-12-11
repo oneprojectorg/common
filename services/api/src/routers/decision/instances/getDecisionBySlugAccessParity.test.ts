@@ -2,6 +2,7 @@ import { TestDecisionsDataManager } from '@op/common/testing';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
+import { setupInviteePhase } from '../../../test/helpers/phaseInviteeTestUtils';
 import {
   createIsolatedSession,
   createTestContextWithSession,
@@ -18,13 +19,13 @@ async function createAuthenticatedCaller(email: string) {
 /**
  * /overview is single-fetch: it reads per-user `access` from getDecisionBySlug
  * (router derives it via getProfileAccessRoles -> decisions bitfield) instead of
- * getInstance (resolveInstanceAccess, which adds a profile-admin ALL_TRUE bypass
- * + org fallback). Safe only if the two derivations agree for the capabilities
- * the overview gates on (admin, submitProposals).
+ * getInstance (resolveInstanceAccess, which adds a profile-admin bypass for the
+ * admin capabilities + org fallback). Safe only if the two derivations agree for
+ * the capabilities the overview gates on (admin, submitProposals).
  *
  * SCOPE (be honest about what this proves): this pins parity for the DEFAULT
- * Admin role only. That role grants `profile.admin` AND the full decisions
- * bitfield, so BOTH paths return admin=true — getInstance via the profile-admin
+ * Admin role only. That role grants `profile.admin` AND the decisions admin
+ * bits, so BOTH paths return admin=true — getInstance via the profile-admin
  * bypass, getDecisionBySlug via the bitfield. They agree, but for different
  * reasons, so this case does NOT exercise the bypass itself.
  *
@@ -45,8 +46,8 @@ describe.concurrent('getDecisionBySlug access parity with getInstance', () => {
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
 
-    // grantAccess: true assigns the default Admin role (profile.ADMIN + full
-    // decisions bits).
+    // grantAccess: true assigns the default Admin role (profile.ADMIN +
+    // decisions admin bits, no phase actions).
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
@@ -71,8 +72,37 @@ describe.concurrent('getDecisionBySlug access parity with getInstance', () => {
     expect(slugAccess?.read).toBe(instanceAccess?.read);
     expect(slugAccess?.vote).toBe(instanceAccess?.vote);
 
-    // And concretely: an admin can submit + administer.
+    // And concretely: an admin administers, but submits only once a phase
+    // gives them the action.
     expect(slugAccess?.admin).toBe(true);
-    expect(slugAccess?.submitProposals).toBe(true);
+    expect(slugAccess?.submitProposals).toBe(false);
+  });
+
+  it('admin added to the current phase: both surfaces give its action', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, adminEmail } = await setupInviteePhase(
+      task,
+      onTestFinished,
+      'submissions',
+    );
+    await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: adminEmail,
+    });
+
+    const byInstance = await adminCaller.decision.getInstance({
+      instanceId: phase.processInstanceId,
+    });
+    if (!byInstance.slug) {
+      throw new Error('Expected the decision to have a slug');
+    }
+    const bySlug = await adminCaller.decision.getDecisionBySlug({
+      slug: byInstance.slug,
+    });
+
+    expect(bySlug.processInstance.access?.submitProposals).toBe(true);
+    expect(byInstance.access?.submitProposals).toBe(true);
   });
 });

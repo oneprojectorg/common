@@ -49,7 +49,7 @@ export function BudgetFieldCard({
   return (
     <AdminFieldCard
       id={field.id}
-      label={field.label.trim() || t('decisions.budgetLabel')}
+      label={field.label.trim() || t('decisions.processAdmin.fieldTypeAmount')}
       isRequired={field.required}
       controls={controls}
       errors={errors}

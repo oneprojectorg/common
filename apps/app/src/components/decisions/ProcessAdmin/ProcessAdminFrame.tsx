@@ -5,6 +5,7 @@ import { userCanInteract } from '@/utils/userCanInteract';
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import { SidebarProvider } from '@op/sense/Sidebar';
 import { StatusBadge } from '@op/sense/StatusBadge';
+import { cn } from '@op/sense/lib/utils';
 import type { ReactNode } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -22,6 +23,10 @@ interface ProcessAdminFrameProps {
   slug: string;
   /** Omitted when the process failed to load: the bar then offers only the app's own controls. */
   process?: ProcessTopBarProcess;
+  /** The draft the admin just launched, while the page changes to the live process. */
+  launchedFrom?: { slug: string; instance: ProcessInstanceWithPhases };
+  /** Holds the page still while it waits to change, e.g. for the launched process to load. */
+  isBusy?: boolean;
   children: ReactNode;
 }
 
@@ -33,6 +38,8 @@ interface ProcessAdminFrameProps {
 export function ProcessAdminFrame({
   slug,
   process,
+  launchedFrom,
+  isBusy = false,
   children,
 }: ProcessAdminFrameProps) {
   const { user } = useUser();
@@ -48,23 +55,64 @@ export function ProcessAdminFrame({
     <SidebarProvider
       defaultOpen={false}
       style={SIDEBAR_NAV_STYLE}
-      className="min-h-dvh flex-col bg-background [--header-height:--spacing(14)]"
-    >
-      {isDraft ? (
-        <DraftTopBar slug={slug} instance={process.instance} />
-      ) : (
-        <ProcessTopBar
-          slug={slug}
-          process={process}
-          variant="process"
-          hasAppMenu={hasAppMenu}
-        />
+      inert={isBusy}
+      aria-busy={isBusy || undefined}
+      className={cn(
+        'min-h-dvh flex-col bg-background [--header-height:--spacing(14)]',
+        launchedFrom && 'launch-playing',
       )}
+    >
+      <FrameTopBar
+        slug={slug}
+        process={process}
+        launchedFrom={launchedFrom}
+        isDraft={isDraft}
+        hasAppMenu={hasAppMenu}
+      />
       <div className="flex flex-1">
         {hasAppMenu ? <SidebarNav /> : null}
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       </div>
     </SidebarProvider>
+  );
+}
+
+function FrameTopBar({
+  slug,
+  process,
+  launchedFrom,
+  isDraft,
+  hasAppMenu,
+}: Pick<ProcessAdminFrameProps, 'slug' | 'process' | 'launchedFrom'> & {
+  isDraft: boolean;
+  hasAppMenu: boolean;
+}) {
+  if (isDraft && process) {
+    return <DraftTopBar slug={slug} instance={process.instance} />;
+  }
+  const liveTopBar = (
+    <ProcessTopBar
+      slug={slug}
+      process={process}
+      variant="process"
+      hasAppMenu={hasAppMenu}
+    />
+  );
+  if (!launchedFrom) {
+    return liveTopBar;
+  }
+  return (
+    <div className="sticky top-0 z-30 bg-background">
+      <div data-launch="header-draft" inert>
+        <DraftTopBar
+          slug={launchedFrom.slug}
+          instance={launchedFrom.instance}
+        />
+      </div>
+      <div data-launch="header-live" className="absolute inset-0">
+        {liveTopBar}
+      </div>
+    </div>
   );
 }
 

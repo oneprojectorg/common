@@ -2,10 +2,7 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { ProcessInstance } from '@op/api/encoders';
-import {
-  PROCESS_NAME_MAX_LENGTH,
-  PROCESS_NAME_MIN_LENGTH,
-} from '@op/common/client';
+import { PROCESS_NAME_MIN_LENGTH } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import {
   Dialog,
@@ -15,7 +12,11 @@ import {
   DialogTrigger,
 } from '@op/sense/Dialog';
 import { Field, FieldError, FieldLabel, FieldTitle } from '@op/sense/Field';
-import { Input } from '@op/sense/Input';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@op/sense/InputGroup';
 import { Skeleton } from '@op/sense/Skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { toast } from '@op/sense/Toast';
@@ -26,9 +27,11 @@ import { useTranslations } from '@/lib/i18n';
 
 import { CharacterCounter } from '@/components/collaboration/CharacterCounter';
 
+import { PROCESS_NAME_INPUT_MAX_LENGTH } from '../processName';
 import { ProcessAdminStewardSelect } from './ProcessAdminSteward';
 import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
 import { ProcessAdminsPanel } from './ProcessAdminsPanel';
+import { getProcessUrl } from './getProcessUrl';
 import { useSaveInstance } from './useSaveInstance';
 
 const SECTIONS = ['details', 'admins', 'visibility'] as const;
@@ -177,10 +180,7 @@ function DetailsSection({
     );
   };
 
-  const processUrl =
-    typeof window === 'undefined'
-      ? `/decisions/${slug}`
-      : `${window.location.origin}/decisions/${slug}`;
+  const processUrl = getProcessUrl(slug);
 
   const copyLink = async () => {
     try {
@@ -195,34 +195,40 @@ function DetailsSection({
     <div className="flex flex-col gap-6">
       <Field>
         <FieldLabel htmlFor={nameId}>{t('processNameLabel')}</FieldLabel>
-        <Input
-          id={nameId}
-          value={draft}
-          maxLength={PROCESS_NAME_MAX_LENGTH}
-          autoFocus
-          dir="auto"
-          aria-invalid={isTooShort || undefined}
-          aria-describedby={isTooShort ? `${counterId} ${errorId}` : counterId}
-          onChange={(event) => {
-            const { value } = event.target;
-            setEdit((current) => ({
-              value,
-              nameAtStart: current?.nameAtStart ?? shownName,
-            }));
-          }}
-          onBlur={commitName}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              commitName();
+        <InputGroup>
+          <InputGroupInput
+            id={nameId}
+            value={draft}
+            maxLength={PROCESS_NAME_INPUT_MAX_LENGTH}
+            autoFocus
+            dir="auto"
+            aria-invalid={isTooShort || undefined}
+            aria-describedby={
+              isTooShort ? `${counterId} ${errorId}` : counterId
             }
-          }}
-        />
-        <CharacterCounter
-          id={counterId}
-          count={draft.length}
-          max={PROCESS_NAME_MAX_LENGTH}
-        />
+            onChange={(event) => {
+              const { value } = event.target;
+              setEdit((current) => ({
+                value,
+                nameAtStart: current?.nameAtStart ?? shownName,
+              }));
+            }}
+            onBlur={commitName}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                commitName();
+              }
+            }}
+          />
+          <InputGroupAddon align="inline-end">
+            <CharacterCounter
+              id={counterId}
+              count={draft.length}
+              max={PROCESS_NAME_INPUT_MAX_LENGTH}
+            />
+          </InputGroupAddon>
+        </InputGroup>
         {isTooShort ? (
           <FieldError id={errorId}>
             {t('processNameTooShort', { min: PROCESS_NAME_MIN_LENGTH })}
@@ -236,7 +242,7 @@ function DetailsSection({
       </APIErrorBoundary>
       <div className="flex flex-col gap-2">
         <FieldTitle>{t('processLinkLabel')}</FieldTitle>
-        <div className="flex items-center gap-2 rounded-md border px-3 py-2">
+        <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2">
           <LuGlobe
             className="size-4 shrink-0 text-muted-foreground"
             aria-hidden

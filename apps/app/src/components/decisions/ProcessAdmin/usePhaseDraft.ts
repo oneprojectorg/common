@@ -30,6 +30,8 @@ interface PhaseFields {
   /** The form participants fill in: the phase's form row, else the template the server falls back to. */
   form: ProposalTemplateSchema | undefined;
   rubric: RubricTemplateSchema;
+  /** Only a saved phase is invite only: the flag and the invitees live on its row. */
+  inviteOnly: boolean;
 }
 
 type PhaseField = keyof PhaseFields;
@@ -43,6 +45,7 @@ const PHASE_FIELDS: PhaseField[] = [
   'rules',
   'form',
   'rubric',
+  'inviteOnly',
 ];
 
 const NO_DRAFT: PhaseDraft = {};
@@ -183,6 +186,7 @@ export function usePhaseDraft({
       ...('window' in sentDraft && edited.window),
       ...(rulesPatch && { rulesPatch }),
       ...('rubric' in sentDraft && toPhaseRubricInput(edited.rubric)),
+      ...('inviteOnly' in sentDraft && { inviteOnly: edited.inviteOnly }),
       // Without an id the server creates the phase's form row; with one it edits that row.
       ...(sentForm && {
         formSchemas: [
@@ -237,6 +241,11 @@ export function usePhaseDraft({
         ...current,
         rubric: update(current.rubric ?? saved.rubric),
       })),
+    setInviteOnly: (inviteOnly: boolean) => {
+      if (phase.id !== null) {
+        updateDraft((current) => ({ ...current, inviteOnly }));
+      }
+    },
     discard: () => storeDraft(key, {}),
     dirtyFields,
     isDirty,
@@ -276,6 +285,7 @@ function getPhaseFields({
     rules: phase.rules ?? {},
     form,
     rubric: getPhaseRubric({ phase, processRubric }),
+    inviteOnly: phase.id !== null && phase.inviteOnly !== false,
   };
 }
 
@@ -286,6 +296,7 @@ function applyDraft(saved: PhaseFields, draft: PhaseDraft): PhaseFields {
     rules: draft.rules ? mergeRules(saved.rules, draft.rules) : saved.rules,
     form: draft.form ?? saved.form,
     rubric: draft.rubric ?? saved.rubric,
+    inviteOnly: draft.inviteOnly ?? saved.inviteOnly,
   };
 }
 

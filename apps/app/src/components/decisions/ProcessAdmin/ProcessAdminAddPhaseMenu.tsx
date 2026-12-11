@@ -18,6 +18,7 @@ import { useTranslations } from '@/lib/i18n';
 
 import { DevelopComingSoonDialog } from '../DevelopComingSoonDialog';
 import {
+  DEVELOP_PLACEHOLDER_ID,
   getAddablePhaseKinds,
   getNewPhaseIndex,
   getPhaseKindRules,
@@ -34,6 +35,7 @@ export function ProcessAdminAddPhaseMenu({
   hasDevelopPlaceholder,
   triggerRef,
   onAdd,
+  onAdded,
 }: {
   instance: Pick<ProcessInstance, 'id'>;
   phases: DecisionPhase[];
@@ -43,6 +45,8 @@ export function ProcessAdminAddPhaseMenu({
   /** The "Add a phase" button; the develop dialog returns focus to it. */
   triggerRef: RefObject<HTMLButtonElement | null>;
   onAdd: () => void;
+  /** Called with the new phase's stored id, or `DEVELOP_PLACEHOLDER_ID`, once it is saved. */
+  onAdded?: (id: string) => void;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tDecisions = useTranslations('decisions');
@@ -105,7 +109,7 @@ export function ProcessAdminAddPhaseMenu({
                         },
                       },
                       {
-                        onSuccess: () =>
+                        onSuccess: () => {
                           toast.success(
                             tDecisions('developPlaceholderAddedSuccess'),
                             {
@@ -113,7 +117,9 @@ export function ProcessAdminAddPhaseMenu({
                                 'developPlaceholderAddedDescription',
                               ),
                             },
-                          ),
+                          );
+                          onAdded?.(DEVELOP_PLACEHOLDER_ID);
+                        },
                       },
                     );
                   }}
@@ -144,12 +150,16 @@ export function ProcessAdminAddPhaseMenu({
                 className={isBlocked ? 'items-start' : undefined}
                 onClick={() => {
                   onAdd();
-                  createPhase.mutate({
-                    instanceId: instance.id,
-                    name: label,
-                    sortOrder: getNewPhaseIndex(phases),
-                    data: { rules: getPhaseKindRules(kind) },
-                  });
+                  // Named after the menu item; the admin renames it in its editor.
+                  createPhase.mutate(
+                    {
+                      instanceId: instance.id,
+                      name: label,
+                      sortOrder: getNewPhaseIndex(phases),
+                      data: { rules: getPhaseKindRules(kind) },
+                    },
+                    { onSuccess: (phase) => onAdded?.(phase.id) },
+                  );
                 }}
               >
                 <span className="flex flex-col">

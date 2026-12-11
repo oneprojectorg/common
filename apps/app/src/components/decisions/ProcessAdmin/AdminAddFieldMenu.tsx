@@ -7,12 +7,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@op/sense/DropdownMenu';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
 import { cn } from '@op/sense/lib/utils';
 import type { ReactNode, Ref } from 'react';
 import type { IconType } from 'react-icons';
 import { LuPlus } from 'react-icons/lu';
 
-import { AlreadyAddedHint } from './AdminFieldBasics';
+import { useTranslations } from '@/lib/i18n';
 
 export interface AdminAddFieldOption {
   id: string;
@@ -39,6 +40,8 @@ export function AdminAddFieldMenu({
   /** Items after the options. */
   children?: ReactNode;
 }) {
+  const t = useTranslations('decisions.processAdmin');
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -53,15 +56,32 @@ export function AdminAddFieldMenu({
           </Button>
         }
       />
-      <DropdownMenuContent align={isPrimary ? 'center' : 'start'}>
+      {/* Centred under the button, and flipped above it when the space below runs out. */}
+      <DropdownMenuContent align="center" side="bottom">
         {options.map(
-          ({ id, icon: Icon, label: optionLabel, isTaken, onSelect }) => (
-            <DropdownMenuItem key={id} disabled={isTaken} onClick={onSelect}>
-              <Icon aria-hidden />
-              {optionLabel}
-              {isTaken && <AlreadyAddedHint />}
-            </DropdownMenuItem>
-          ),
+          ({ id, icon: Icon, label: optionLabel, isTaken, onSelect }) => {
+            const item = (
+              <DropdownMenuItem key={id} disabled={isTaken} onClick={onSelect}>
+                <Icon aria-hidden />
+                {optionLabel}
+                {isTaken && (
+                  <span className="sr-only">{t('fieldSingleUseHint')}</span>
+                )}
+              </DropdownMenuItem>
+            );
+            if (!isTaken) {
+              return item;
+            }
+            // A disabled item takes no pointer events, so the tooltip hangs on a wrapper that does.
+            return (
+              <Tooltip key={id}>
+                <TooltipTrigger render={<div />}>{item}</TooltipTrigger>
+                <TooltipContent side="inline-end">
+                  {t('fieldSingleUseHint')}
+                </TooltipContent>
+              </Tooltip>
+            );
+          },
         )}
         {children}
       </DropdownMenuContent>
