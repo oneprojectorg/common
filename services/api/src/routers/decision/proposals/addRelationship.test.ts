@@ -4,11 +4,12 @@ import { db } from '@op/db/client';
 import {
   ProfileRelationshipType,
   ProposalStatus,
+  eventOutbox,
   profileRelationships,
   profileUsers,
   proposals,
 } from '@op/db/schema';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -280,5 +281,99 @@ describe.concurrent('proposal relationship engagement access', () => {
         relationshipType: 'likes',
       }),
     ).rejects.toMatchObject({ cause: { name: 'NotFoundError' } });
+  });
+});
+
+describe.concurrent('proposal/followed event', () => {
+  const seedSubmittedProposal = async (
+    task: { id: string },
+    onTestFinished: (fn: () => void | Promise<void>) => void,
+  ) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const author = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const proposal = await testData.createProposal({
+      userEmail: author.email,
+      processInstanceId: setup.instance.instance.id,
+      proposalData: { title: 'Followable proposal' },
+    });
+    await db
+      .update(proposals)
+      .set({ status: ProposalStatus.SUBMITTED })
+      .where(eq(proposals.id, proposal.id));
+    return {
+      proposal,
+      followerCaller: await createAuthenticatedCaller(setup.userEmail),
+    };
+  };
+
+  const followedPayloads = (proposalProfileId: string) =>
+    db
+      .select({ payload: eventOutbox.payload })
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, 'proposal/followed'),
+          sql`${eventOutbox.payload}->>'proposalProfileId' = ${proposalProfileId}`,
+        ),
+      )
+      .then((rows) => rows.map(({ payload }) => payload));
+
+  it('writes one event for a first follow, and none for a repeat', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { proposal, followerCaller } = await seedSubmittedProposal(
+      task,
+      onTestFinished,
+    );
+    const follow = () =>
+      followerCaller.decision.addProposalRelationship({
+        targetProfileId: proposal.profileId,
+        relationshipType: 'following',
+      });
+
+    await follow();
+    await follow();
+
+    const [follower] = await db
+      .select({ sourceProfileId: profileRelationships.sourceProfileId })
+      .from(profileRelationships)
+      .where(
+        and(
+          eq(profileRelationships.targetProfileId, proposal.profileId),
+          eq(
+            profileRelationships.relationshipType,
+            ProfileRelationshipType.FOLLOWING,
+          ),
+        ),
+      );
+    expect(await followedPayloads(proposal.profileId)).toEqual([
+      {
+        followerProfileId: follower?.sourceProfileId,
+        proposalProfileId: proposal.profileId,
+        proposalId: proposal.id,
+      },
+    ]);
+  });
+
+  it('writes no event for a like', async ({ task, onTestFinished }) => {
+    const { proposal, followerCaller } = await seedSubmittedProposal(
+      task,
+      onTestFinished,
+    );
+
+    await followerCaller.decision.addProposalRelationship({
+      targetProfileId: proposal.profileId,
+      relationshipType: 'likes',
+    });
+
+    expect(await followedPayloads(proposal.profileId)).toEqual([]);
   });
 });
