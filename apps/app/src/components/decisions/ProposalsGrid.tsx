@@ -6,7 +6,7 @@ import type { DecisionAccess } from '@op/api/encoders';
 import { type Proposal, isVotingEligible } from '@op/common/client';
 import { logger } from '@op/logging/client';
 import { Button } from '@op/sense/Button';
-import { Dialog, DialogContent, DialogTrigger } from '@op/sense/Dialog';
+import { Dialog, DialogContent } from '@op/sense/Dialog';
 import {
   Empty,
   EmptyContent,
@@ -39,6 +39,7 @@ import { useOpenProposalInSheet } from './ProposalSheet/proposalSheetState';
 import { VoteCheckbox } from './VoteCheckbox';
 import { VoteSubmissionModal } from './VoteSubmissionModal';
 import { VoteSuccessModal } from './VoteSuccessModal';
+import { VoterAttestationDialog } from './VoterAttestationDialog';
 import { VotingIntroDialog } from './VotingIntroDialog';
 import {
   canAffordProposal,
@@ -221,6 +222,7 @@ const VotingProposalsList = ({
   const canManageProposals = permissions?.admin ?? false;
   const [selectedProposals, setSelectedProposals] = useState<Proposal[]>([]);
   const [isVoteReviewOpen, setIsVoteReviewOpen] = useState(false);
+  const [isAttestationOpen, setIsAttestationOpen] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showPhaseFormModal, setShowPhaseFormModal] = useState(false);
   const t = useTranslations();
@@ -268,6 +270,9 @@ const VotingProposalsList = ({
   const budget = votingConfiguration
     ? getBallotBudget(votingConfiguration)
     : undefined;
+  const enrolment = voteStatus?.enrolment;
+  const pendingEnrolment =
+    enrolment && enrolment.status !== 'enrolled' ? enrolment : null;
 
   const selectedIds = selectedProposals.map(({ id }) => id);
   const remaining = budget
@@ -554,11 +559,10 @@ const VotingProposalsList = ({
         })}
       </ProposalMasonry>
 
-      {canVote &&
-        !isReadOnly && (
-          // Room under the last card for the fixed bar, taller once it wraps.
-          <div aria-hidden className="h-16 md:h-8" />
-        )}
+      {canVote && !isReadOnly && (
+        // Room under the last card for the fixed bar, taller once it wraps.
+        <div aria-hidden className="h-16 md:h-8" />
+      )}
 
       {canVote && !isReadOnly && (
         <FooterBar
@@ -594,18 +598,19 @@ const VotingProposalsList = ({
             )}
           </FooterBarCenter>
           <FooterBarEnd>
+            <Button
+              disabled={numSelected === 0 || !votingConfiguration}
+              variant="default"
+              className="max-md:h-10 max-md:px-3.5 max-md:text-sm"
+              onClick={() =>
+                pendingEnrolment
+                  ? setIsAttestationOpen(true)
+                  : setIsVoteReviewOpen(true)
+              }
+            >
+              {t('decisions.proposals.submitVotesAction')}
+            </Button>
             <Dialog open={isVoteReviewOpen} onOpenChange={setIsVoteReviewOpen}>
-              <DialogTrigger
-                render={
-                  <Button
-                    disabled={numSelected === 0}
-                    variant="default"
-                    className="max-md:h-10 max-md:px-3.5 max-md:text-sm"
-                  >
-                    {t('decisions.proposals.submitVotesAction')}
-                  </Button>
-                }
-              />
               <DialogContent className="sm:max-w-xl">
                 <VoteSubmissionModal
                   selectedProposals={selectedProposals}
@@ -625,6 +630,16 @@ const VotingProposalsList = ({
           instanceId={instanceId}
           ranked={ranked}
           budget={budget}
+        />
+      )}
+
+      {canVote && !isReadOnly && pendingEnrolment && (
+        <VoterAttestationDialog
+          instanceId={instanceId}
+          enrolment={pendingEnrolment}
+          open={isAttestationOpen}
+          onOpenChange={setIsAttestationOpen}
+          onEnrolled={() => setIsVoteReviewOpen(true)}
         />
       )}
 

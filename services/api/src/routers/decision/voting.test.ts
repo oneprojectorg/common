@@ -1640,3 +1640,138 @@ describe.concurrent('submitVote scoped to the voter district', () => {
     ).resolves.toEqual({ id: result.id });
   });
 });
+
+describe.concurrent('getVotingStatus with an enrolment rule', () => {
+  const ATTESTATION = 'I affirm that I meet the eligibility requirements.';
+
+  it('given a voting phase that requires enrolment, when a member who has not enrolled asks, then the status carries the attestation and awaits the agreement', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance } = await setupVotingInstance(testData, {
+      proposalCount: 0,
+      enrolment: { attestation: ATTESTATION },
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const status = await caller.decision.getVotingStatus({
+      processInstanceId: instance.instance.id,
+    });
+
+    expect(status.enrolment).toEqual({
+      attestation: ATTESTATION,
+      boundary: false,
+      status: 'awaiting_agree',
+    });
+  });
+
+  it('given the member has affirmed, when they ask, then the status reports them enrolled', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance } = await setupVotingInstance(testData, {
+      proposalCount: 0,
+      enrolment: { attestation: ATTESTATION },
+    });
+    const key = {
+      processInstanceId: instance.instance.id,
+      authUserId: setup.user.id,
+    };
+    await resolveVoterAddress({
+      ...key,
+      address: 'anywhere',
+      geocode: async () => [{ lat: 40.5, lng: -73.5 }],
+    });
+    await affirmVoterAttestation(key);
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const status = await caller.decision.getVotingStatus({
+      processInstanceId: instance.instance.id,
+    });
+
+    expect(status.enrolment).toMatchObject({ status: 'enrolled' });
+  });
+
+  it('given no enrolment rule, when a member asks, then the enrolment field is null', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance } = await setupVotingInstance(testData, {
+      proposalCount: 0,
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const status = await caller.decision.getVotingStatus({
+      processInstanceId: instance.instance.id,
+    });
+
+    expect(status.enrolment).toBeNull();
+  });
+
+  it('given the phase requires a district and districts are linked, when a member who gave no address asks, then the status awaits the address', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance } = await setupVotingInstance(testData, {
+      proposalCount: 0,
+      enrolment: { attestation: ATTESTATION, boundary: true },
+    });
+    const instanceProfileId = instance.instance.profileId;
+    if (!instanceProfileId) {
+      throw new Error('Instance has no profile');
+    }
+    const [term] = await ensureProposalCategoryTerms([
+      `District status ${task.id}`,
+    ]);
+    if (!term) {
+      throw new Error('No category term seeded');
+    }
+    onTestFinished(async () => {
+      await db
+        .delete(taxonomyTerms)
+        .where(eq(taxonomyTerms.id, term.taxonomyTermId));
+    });
+    await createDecisionBoundary({
+      profileId: instanceProfileId,
+      name: `District status ${task.id}`,
+      taxonomyTermId: term.taxonomyTermId,
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const status = await caller.decision.getVotingStatus({
+      processInstanceId: instance.instance.id,
+    });
+
+    expect(status.enrolment).toEqual({
+      attestation: ATTESTATION,
+      boundary: true,
+      status: 'awaiting_address',
+    });
+  });
+
+  it('given the phase requires a district but none are linked, when a member asks, then the status skips to the agreement', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instance } = await setupVotingInstance(testData, {
+      proposalCount: 0,
+      enrolment: { attestation: ATTESTATION, boundary: true },
+    });
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const status = await caller.decision.getVotingStatus({
+      processInstanceId: instance.instance.id,
+    });
+
+    expect(status.enrolment).toEqual({
+      attestation: ATTESTATION,
+      boundary: true,
+      status: 'awaiting_agree',
+    });
+  });
+});

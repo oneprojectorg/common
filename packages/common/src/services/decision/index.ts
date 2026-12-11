@@ -271,6 +271,7 @@ export {
   DEFAULT_REVIEWS_SCOPE,
   REVIEWS_POLICIES,
   REVIEWS_SCOPES,
+  VOTER_ADDRESS_RESOLUTION_STATUSES,
   phaseReviewSettingsSchema,
 } from './schemas/types';
 export * from './decisionPhoneNumber';

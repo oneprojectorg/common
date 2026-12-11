@@ -33,6 +33,7 @@ import { resolveVoterBudgetUnit } from './resolveVoterBudgetUnit';
 import { processDecisionProcessSchema } from './schemaRegistry';
 import { validateVoteBudget, validateVoteSelection } from './schemaValidators';
 import type { PhaseInstanceData } from './schemas/instanceData';
+import type { VoterEnrolmentStatus } from './schemas/types';
 import {
   getVoterBudget,
   getVoterCostField,
@@ -40,7 +41,11 @@ import {
   isRankedVoting,
   isVotingPhase,
 } from './utils/phaseSettings';
-import { isVoterEnrolled } from './voterEnrolment';
+import {
+  findVoterEnrolmentByProfile,
+  isVoterEnrolled,
+  pendingEnrolmentStep,
+} from './voterEnrolment';
 
 type BallotSelections = NonNullable<VoteData['selections']>;
 
@@ -327,6 +332,7 @@ export interface VotingStatusResult {
     schemaType: string;
     isReadOnly: boolean;
   };
+  enrolment: VoterEnrolmentStatus | null;
 }
 
 export interface VoteValidationResult {
@@ -402,8 +408,9 @@ export const submitVote = async ({
     }
 
     if (phaseConfig.enrolment) {
-      const enrolment = await db.query.decisionVoterEnrolments.findFirst({
-        where: { processInstanceId: data.processInstanceId, profileId },
+      const enrolment = await findVoterEnrolmentByProfile({
+        processInstanceId: data.processInstanceId,
+        profileId,
       });
 
       if (!isVoterEnrolled(enrolment)) {
@@ -584,8 +591,7 @@ export const getVotingStatus = async ({
     const { votingConfig } = schemaResult;
 
     // Check if user has voted
-    // The ballot and the cap don't depend on each other.
-    const [voteSubmission, cap] = await Promise.all([
+    const [voteSubmission, cap, enrolmentRow] = await Promise.all([
       profileId
         ? db.query.decisionsVoteSubmissions.findFirst({
             where: {
@@ -612,7 +618,29 @@ export const getVotingStatus = async ({
           })
         : null,
       getVoteCap({ phaseConfig, processInstance }),
+      phaseConfig.enrolment && profileId
+        ? findVoterEnrolmentByProfile({
+            processInstanceId: data.processInstanceId,
+            profileId,
+          })
+        : null,
     ]);
+
+    const enrolmentRule = phaseConfig.enrolment;
+    const enrolment: VoterEnrolmentStatus | null = enrolmentRule
+      ? {
+          attestation: enrolmentRule.attestation,
+          boundary: enrolmentRule.boundary,
+          status: isVoterEnrolled(enrolmentRow)
+            ? 'enrolled'
+            : await pendingEnrolmentStep({
+                processInstanceId: data.processInstanceId,
+                taxonomyTermId: enrolmentRow?.taxonomyTermId ?? null,
+                rule: enrolmentRule,
+                ownerProfileId: processInstance.profileId ?? undefined,
+              }),
+        }
+      : null;
 
     let selectedProposals = null;
     let selectedProposalIds: string[] = [];
@@ -658,6 +686,7 @@ export const getVotingStatus = async ({
         schemaType: schemaResult.schemaType,
         isReadOnly: !!voteSubmission || !votingConfig.allowDecisions,
       },
+      enrolment,
     };
   } catch (error) {
     if (error instanceof CommonError) {
