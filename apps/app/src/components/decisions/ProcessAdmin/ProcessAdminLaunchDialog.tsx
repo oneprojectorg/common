@@ -3,7 +3,7 @@
 import { getDecisionCommonProperties } from '@op/analytics/client-utils';
 import { trpc } from '@op/api/client';
 import { ProcessStatus } from '@op/api/encoders';
-import type { ProcessNoun } from '@op/common/client';
+import { type ProcessNoun, hasAboutText } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import {
   Dialog,
@@ -39,6 +39,7 @@ import {
 
 import { useRouter, useTranslations } from '@/lib/i18n';
 
+import { getHttpStatus } from '../DevelopProposals/getHttpStatus';
 import { ProcessAdminLaunchSuccess } from './ProcessAdminLaunchSuccess';
 import { ProcessAdminVisibilityOptions } from './ProcessAdminVisibilityOptions';
 import { LaunchHandoffContext } from './useLaunchPlay';
@@ -115,6 +116,20 @@ export function ProcessAdminLaunchDialog({
       // The whole page, not only its loading skeleton, so the live page swaps in without one.
       router.prefetch(`/decisions/${saved.slug}`, { kind: PrefetchKind.FULL });
       handoff?.onLaunched(saved.slug);
+    },
+    // The server refuses a launch with no About text, as the Launch button does.
+    getErrorMessage: (error) => {
+      const saved = utils.decision.getDecisionBySlug.getData({ slug });
+      const isMissingAbout =
+        getHttpStatus(error) === 400 &&
+        saved !== undefined &&
+        !hasAboutText({
+          body: saved.processInstance.instanceData.overview?.body,
+          description: saved.processInstance.description,
+        });
+      return isMissingAbout
+        ? t('launchBlockedNoDescription', { section: t('aboutHeading') })
+        : undefined;
     },
   });
   const isLive = live !== null && isHoldOver;

@@ -110,6 +110,9 @@ describe('hasAboutText', () => {
     ['an encoded blank description', undefined, '&nbsp;&#160;'],
     ['a description of empty markup', undefined, '<p></p>'],
     ['a cleared body and no description', cleared, null],
+    ['an HTML body of an encoded space', '<p>&#160;</p>', null],
+    ['a body holding only a rule', doc([{ type: 'horizontalRule' }]), null],
+    ['a body whose content is not a list', { type: 'doc', content: {} }, null],
   ])('is false for %s', (_label, body, description) => {
     expect(hasAboutText({ body, description })).toBe(false);
   });
@@ -118,6 +121,12 @@ describe('hasAboutText', () => {
     ['a body with text', text, null],
     ['a cleared body over a description', cleared, 'Grants'],
     ['an encoded description', undefined, 'Funds &amp; grants'],
+    ['an HTML body with text', '<p>Grants</p>', null],
+    [
+      'a malformed body over a description',
+      { type: 'doc', content: {} },
+      'Grants',
+    ],
   ])('is true for %s', (_label, body, description) => {
     expect(hasAboutText({ body, description })).toBe(true);
   });

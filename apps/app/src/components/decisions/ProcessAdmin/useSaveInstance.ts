@@ -19,6 +19,7 @@ export function useSaveInstance(
   slug: string,
   {
     onSaved,
+    getErrorMessage,
     retryFailures = false,
   }: {
     onSaved?: (saved: {
@@ -26,6 +27,8 @@ export function useSaveInstance(
       slug: string;
       processInstance: Pick<ProcessInstance, 'instanceData'>;
     }) => void;
+    /** Copy for a failure this caller can explain; the generic save error otherwise. */
+    getErrorMessage?: (error: unknown) => string | undefined;
     retryFailures?: boolean;
   } = {},
 ) {
@@ -69,7 +72,7 @@ export function useSaveInstance(
     },
     onError: (error) => {
       logger.error('Process save failed', { error });
-      toast.error(t('saveError'));
+      toast.error(getErrorMessage?.(error) ?? t('saveError'));
     },
   });
 }

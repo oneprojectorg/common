@@ -239,6 +239,31 @@ describe.concurrent('updateDecisionInstance', () => {
     expect(result.processInstance.status).toBe(ProcessStatus.PUBLISHED);
   });
 
+  it('publishes a draft whose About text was saved before the launch', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    await caller.decision.updateDecisionInstance({
+      instanceId,
+      description: '',
+      overview: { body: '<p>Grants for neighbourhood projects</p>' },
+    });
+
+    const result = await caller.decision.updateDecisionInstance({
+      instanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    expect(result.processInstance.status).toBe(ProcessStatus.PUBLISHED);
+  });
+
   it('should not update slug when renaming a published instance', async ({
     task,
     onTestFinished,

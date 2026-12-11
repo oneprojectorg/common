@@ -1,6 +1,6 @@
 'use client';
 
-import { hasViewableOverviewBody, sanitizeTiptapDoc } from '@op/common/client';
+import { hasAboutText, sanitizeTiptapDoc } from '@op/common/client';
 import { useDebouncedCallback } from '@op/hooks';
 import {
   AlertDialog,
@@ -117,7 +117,7 @@ export function DraftAbout({
         headingId={headingId}
         onChangeJSON={(nextBody) => {
           latestBody.current = nextBody;
-          setHasText(hasViewableOverviewBody(nextBody));
+          setHasText(hasAboutText({ body: nextBody, description: null }));
           setStatus('saving');
           saveAfterPause(nextBody);
         }}

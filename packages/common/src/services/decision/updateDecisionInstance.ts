@@ -17,6 +17,7 @@ import {
   UnauthorizedError,
   ValidationError,
 } from '../../utils';
+import { isRecord } from '../../utils/isRecord';
 import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
 import { assertVoterCostField } from './assertVoterCostField';
@@ -194,7 +195,7 @@ export const updateDecisionInstance = async ({
       isBeingPublished &&
       !hasAboutText({
         body: getStoredOverviewBody(saved.instanceData ?? locked.instanceData),
-        description: description ?? existingInstance.description,
+        description: description ?? locked.description,
       })
     ) {
       throw new ValidationError('Add a description before launching');
@@ -276,10 +277,6 @@ function getStoredOverviewBody(
   }
   const { body } = instanceData.overview;
   return typeof body === 'string' || isRecord(body) ? body : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function assertValidTemplates({

@@ -17,7 +17,18 @@ export function hasViewableOverviewBody(
     return body.replace(EMPTY_HTML_PARAGRAPH, '').trim() !== '';
   }
 
-  return (body.content ?? []).some(hasVisibleContent);
+  return getChildren(body).some(hasVisibleContent);
+}
+
+/** Launch needs words, so an image or a rule alone does not count. */
+export function hasAboutText({
+  body,
+  description,
+}: {
+  body: string | JSONContent | undefined;
+  description: string | null | undefined;
+}): boolean {
+  return hasBodyText(body) || hasHtmlText(description);
 }
 
 const EMPTY_HTML_PARAGRAPH = /<p>(?:\s|&nbsp;|<br\s*\/?>)*<\/p>/g;
@@ -37,22 +48,33 @@ function hasVisibleContent(node: JSONContent): boolean {
     return Boolean(node.text?.trim());
   }
 
-  if (node.content?.length) {
-    return node.content.some(hasVisibleContent);
+  const children = getChildren(node);
+  if (children.length) {
+    return children.some(hasVisibleContent);
   }
 
   return !BLOCKS_THAT_SHOW_ONLY_THEIR_CHILDREN.has(node.type ?? '');
 }
 
-export function hasAboutText({
-  body,
-  description,
-}: {
-  body: string | JSONContent | undefined;
-  description: string | null | undefined;
-}): boolean {
-  return (
-    hasViewableOverviewBody(body) ||
-    Boolean(description && getTextPreview({ content: description }))
-  );
+function hasBodyText(body: string | JSONContent | undefined): boolean {
+  if (typeof body === 'string') {
+    return hasHtmlText(body);
+  }
+  return body !== undefined && hasTextNode(body);
+}
+
+function hasTextNode(node: JSONContent): boolean {
+  if (node.type === 'text') {
+    return Boolean(node.text?.trim());
+  }
+  return getChildren(node).some(hasTextNode);
+}
+
+function hasHtmlText(html: string | null | undefined): boolean {
+  return Boolean(html && getTextPreview({ content: html }));
+}
+
+// Stored docs are untyped JSON, so content may not be an array.
+function getChildren(node: JSONContent): JSONContent[] {
+  return Array.isArray(node.content) ? node.content : [];
 }
