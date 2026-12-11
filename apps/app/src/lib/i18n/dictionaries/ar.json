@@ -2470,6 +2470,7 @@
       "phaseDatesEndPlaceholder": "اختر تاريخ الانتهاء",
       "phaseDatesEndMissing": "أضف تاريخ الانتهاء",
       "phaseWindowResultsHint": "تُشارَك النتائج في اليوم الأول. وتُغلق العملية في نهاية اليوم الأخير.",
+      "phaseDatesNotSet": "لا توجد تواريخ بعد",
       "pastPhaseNoticeTitle": "هذه المرحلة للعرض فقط",
       "pastPhaseNoticeDescription": "تجاوزت العملية هذه المرحلة، لذلك لا يمكن تغيير إعداداتها.",
       "deletePhaseAction": "حذف هذه المرحلة",
