@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   COMMENT_POSTED,
+  DECISION_UPDATE_POSTED,
   REACTION_ADDED,
   REVIEW_REMINDER,
   REVISION_REQUESTED,
@@ -346,5 +347,31 @@ describe('review reminder notification view', () => {
 
   it('rejects a count that is not a whole number', () => {
     expect(read({ ...reminderSnapshot, remainingCount: 1.5 })).toBeNull();
+  });
+});
+
+const updateSnapshot = {
+  authorName: 'Ada',
+  updateExcerpt: 'The ballot opens on Monday.',
+  processName: 'Neighbourhood Fund',
+  decisionSlug: 'neighbourhood-fund',
+};
+
+describe('decision update notification view', () => {
+  const read = (snapshot: typeof updateSnapshot | Record<string, unknown>) =>
+    getNotificationView(DECISION_UPDATE_POSTED)?.read(snapshot);
+
+  it('keys the update view on the event name the pipeline records', () => {
+    expect(DECISION_UPDATE_POSTED).toBe(Events.decisionUpdatePosted.name);
+  });
+
+  it('links an update to the decision updates panel', () => {
+    expect(read(updateSnapshot)?.href).toBe(
+      '/decisions/neighbourhood-fund?panel=updates',
+    );
+  });
+
+  it('rejects a snapshot with no decision slug', () => {
+    expect(read({ ...updateSnapshot, decisionSlug: null })).toBeNull();
   });
 });

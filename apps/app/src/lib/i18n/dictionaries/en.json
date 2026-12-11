@@ -108,6 +108,7 @@
   "startTypingPlaceholder": "Start typing...",
   "removingProgress": "Removing...",
   "notifications": {
+    "decisionUpdatePostedSummary": "<name>{authorName}</name> posted an update in <process>{processName}</process>",
     "emptyState": "You're all caught up",
     "finishReviewsAction": "Finish reviews",
     "loadError": "Notifications could not load",
