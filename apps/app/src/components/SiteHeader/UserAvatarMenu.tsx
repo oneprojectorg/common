@@ -43,6 +43,7 @@ import {
 import { useRouter, useTranslations } from '@/lib/i18n';
 
 import { InviteUserModal } from '../InviteUserModal';
+import { useCanInviteNewOrganizations } from '../InviteUserModal/useCanInviteNewOrganizations';
 import { CreateOrganizationModal } from '../Profile/ProfileDetails/CreateOrganizationModal';
 import { UpdateProfileModal } from '../Profile/ProfileDetails/UpdateProfile/UpdateProfileModal';
 import { ProfileAvatarLink } from '../ProfileAvatarLink';
@@ -304,7 +305,9 @@ const AvatarMenuContent = ({
   const { user } = useRequiredUser();
   const logout = useAuthLogout();
   const isSettingsEnabled = useFeatureFlag('settings_modal');
-  const isActingAsOrganization = user.currentProfile?.type === EntityType.ORG;
+  const canInviteOthers =
+    useCanInviteNewOrganizations() &&
+    user.currentProfile?.type === EntityType.ORG;
 
   const { data: profilesData } = trpc.account.getUserProfiles.useQuery();
   const profiles = profilesData?.items;
@@ -406,7 +409,7 @@ const AvatarMenuContent = ({
       <MenuDivider asMenuItem={asMenuItem} />
 
       <MenuSection asMenuItem={asMenuItem} className="flex flex-col">
-        {isActingAsOrganization ? (
+        {canInviteOthers ? (
           <ActionRow asMenuItem={asMenuItem} onClick={onInviteOthers}>
             <LuSend className="size-4 rtl:-scale-x-100" />{' '}
             {t('shell.inviteOthersAction')}

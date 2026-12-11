@@ -1,6 +1,5 @@
 'use client';
 
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { analyzeError, useConnectionStatus } from '@/utils/connectionErrors';
 import { trackUserInvited } from '@/utils/inviteAnalytics';
@@ -26,14 +25,14 @@ import { InviteNewOrganization } from './InviteNewOrganization';
 import { InviteToExistingOrganization } from './InviteToExistingOrganization';
 import { isValidEmail, parseEmails } from './emailUtils';
 import { useAdminOrganizations } from './useAdminOrganizations';
+import { useCanInviteNewOrganizations } from './useCanInviteNewOrganizations';
 
 type InviteTab = 'existing' | 'new';
 
 /**
  * Invite people to Common — either to an organization the viewer administers or
  * as a brand new organization. Purely controlled: the opener lives with the
- * caller (the avatar menu opens the new-organization tab, an organization's
- * own profile page the add-to-my-organization tab).
+ * caller, which picks the tab each opening starts on.
  */
 export const InviteUserModal = ({
   isOpen: isModalOpen,
@@ -52,15 +51,16 @@ export const InviteUserModal = ({
   const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
   const [lastInvitedEmail, setLastInvitedEmail] = useState('');
   const [invitedCount, setInvitedCount] = useState(0);
+  const [invitedOrganizationId, setInvitedOrganizationId] = useState<
+    string | undefined
+  >();
   const [activeTab, setActiveTab] = useState<InviteTab>(initialTab);
   const t = useTranslations();
   const { user } = useRequiredUser();
   const isOnline = useConnectionStatus();
   const organizationItems = useAdminOrganizations();
 
-  const inviteUserEnabled =
-    useFeatureFlag('invite_admin_user') ||
-    user.currentOrganization?.networkOrganization;
+  const inviteUserEnabled = useCanInviteNewOrganizations();
 
   // Follow the profile switcher. This modal stays mounted across a switch, so
   // initialising only when empty left the previous org's id in state, and that
@@ -68,12 +68,6 @@ export const InviteUserModal = ({
   useEffect(() => {
     setSelectedOrganization(user.currentOrganization?.id ?? '');
   }, [user.currentOrganization?.id]);
-
-  useEffect(() => {
-    if (isModalOpen) {
-      setActiveTab(initialTab);
-    }
-  }, [isModalOpen, initialTab]);
 
   const tab = inviteUserEnabled ? activeTab : 'existing';
 
@@ -108,16 +102,23 @@ export const InviteUserModal = ({
         });
       }
 
-      handleInviteSuccess(result.details?.successful ?? []);
+      handleInviteSuccess(
+        result.details?.successful ?? [],
+        variables.organizationId,
+      );
     },
     onError: (error) => {
       handleInviteError(error, t('org.inviteSendError'));
     },
   });
 
-  const handleInviteSuccess = (invitedEmails: string[]) => {
+  const handleInviteSuccess = (
+    invitedEmails: string[],
+    organizationId: string | undefined,
+  ) => {
     setLastInvitedEmail(invitedEmails[0] ?? '');
     setInvitedCount(invitedEmails.length);
+    setInvitedOrganizationId(organizationId);
 
     setEmails('');
     setEmailBadges([]);
@@ -227,7 +228,15 @@ export const InviteUserModal = ({
 
   return (
     <>
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+      <Dialog
+        open={isModalOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setActiveTab(initialTab);
+          }
+          setIsModalOpen(open);
+        }}
+      >
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>{t('org.inviteTitle')}</DialogTitle>
@@ -297,7 +306,10 @@ export const InviteUserModal = ({
 
       <InviteSuccessModal
         isOpen={isSuccessModalOpen}
-        onClose={() => setIsSuccessModalOpen(false)}
+        onClose={() => {
+          setActiveTab(initialTab);
+          setIsSuccessModalOpen(false);
+        }}
         onInviteMore={() => {
           setIsSuccessModalOpen(false);
           setIsModalOpen(true);
@@ -307,9 +319,9 @@ export const InviteUserModal = ({
         // The org actually invited to, which since the select lists every
         // organization the viewer administers is not necessarily the active one.
         organizationName={
-          (tab === 'existing'
+          (invitedOrganizationId
             ? organizationItems.find(
-                (item) => item.value === selectedOrganization,
+                (item) => item.value === invitedOrganizationId,
               )?.label
             : undefined) || 'Common'
         }
