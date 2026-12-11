@@ -1,4 +1,8 @@
-import { Channels, unmergeProposal } from '@op/common';
+import {
+  Channels,
+  getNotificationChannelsForSource,
+  unmergeProposal,
+} from '@op/common';
 import { unmergeProposalInputSchema } from '@op/common/client';
 
 import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
@@ -11,11 +15,20 @@ export const unmergeProposalRouter = router({
   unmergeProposal: networkAuthenticatedProcedure()
     .input(unmergeProposalInputSchema)
     .mutation(async ({ ctx, input }) => {
-      const { processInstanceId, sourceProposalId, targetProposalId } =
-        await unmergeProposal({
-          sourceProposalId: input.sourceProposalId,
-          user: ctx.user,
-        });
+      const {
+        relationshipId,
+        processInstanceId,
+        sourceProposalId,
+        targetProposalId,
+      } = await unmergeProposal({
+        sourceProposalId: input.sourceProposalId,
+        user: ctx.user,
+      });
+      // A soft delete: the bell rows still name the edge afterwards.
+      const bells = await getNotificationChannelsForSource({
+        type: 'proposalMerge',
+        ids: [relationshipId],
+      });
 
       ctx.registerMutationChannels([
         Channels.decisionProposals(processInstanceId),
@@ -24,6 +37,7 @@ export const unmergeProposalRouter = router({
         ...(targetProposalId
           ? [Channels.decisionProposal(processInstanceId, targetProposalId)]
           : []),
+        ...bells,
       ]);
     }),
 });

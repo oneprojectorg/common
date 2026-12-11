@@ -1,8 +1,11 @@
 import {
   detachProposalForModeration,
   fanOutToRecipients,
+  getNotificationChannels,
+  getNotificationChannelsForSource,
   proposalMergedVerb,
   recordVerbActivity,
+  unmergeProposal,
 } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
@@ -15,7 +18,7 @@ import {
 import { Events } from '@op/events';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { appRouter } from '..';
 import {
@@ -109,6 +112,9 @@ async function seedMergeRows(
     .where(eq(profiles.id, setup.instance.profileId));
 
   return {
+    setup,
+    sourceAuthor,
+    targetAuthor,
     adminCaller,
     source,
     targetPath: `/decisions/${decision!.slug}/proposal/${target.profileId}`,
@@ -157,6 +163,35 @@ describe('notifications for merged proposals', () => {
 
     expect((await sourceCaller.notifications.list({})).items).toEqual([]);
     expect((await targetCaller.notifications.list({})).items).toEqual([]);
+  });
+
+  it('names the bells of both sides when the merge is undone', async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const { setup, source, sourceAuthor, targetAuthor } = await seedMergeRows(
+      task,
+      onTestFinished,
+    );
+
+    const { relationshipId } = await unmergeProposal({
+      sourceProposalId: source.id,
+      user: setup.user,
+    });
+
+    const bells = await getNotificationChannelsForSource({
+      type: 'proposalMerge',
+      ids: [relationshipId],
+    });
+    expect([...bells].sort()).toEqual(
+      getNotificationChannels({
+        authUserIds: [sourceAuthor.authUserId, targetAuthor.authUserId],
+      }).sort(),
+    );
   });
 
   it('leaves out a merge whose source was taken down for moderation', async ({
