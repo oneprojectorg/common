@@ -10,6 +10,7 @@ import {
   getPostPath,
   getProposalPath,
   PROPOSAL_COMMENT_POSTED,
+  PROPOSAL_REJECTED,
   PROPOSAL_MERGED,
 } from './views';
 
@@ -255,5 +256,39 @@ describe('merge notification view', () => {
 
   it('rejects an audience it does not know', () => {
     expect(read({ ...mergeSnapshot, audience: 'everyone' })).toBeNull();
+  });
+});
+
+const rejectionSnapshot = {
+  proposalTitle: 'Shade trees',
+  processName: 'Neighbourhood Fund',
+  decisionSlug: 'neighbourhood-fund',
+  proposalProfileId: 'proposal-1',
+  reason: 'ineligible',
+  noteExcerpt: 'Outside the fund area.',
+};
+
+describe('rejection notification view', () => {
+  const read = (snapshot: typeof rejectionSnapshot | Record<string, unknown>) =>
+    getNotificationView(PROPOSAL_REJECTED)?.read(snapshot);
+
+  it('keys the rejection view on the event name the pipeline records', () => {
+    expect(PROPOSAL_REJECTED).toBe(Events.proposalRejected.name);
+  });
+
+  it('links a rejection to the proposal', () => {
+    expect(read(rejectionSnapshot)?.href).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1',
+    );
+  });
+
+  it('reads a rejection without a note', () => {
+    expect(read({ ...rejectionSnapshot, noteExcerpt: null })?.snapshot).toEqual(
+      { ...rejectionSnapshot, noteExcerpt: null },
+    );
+  });
+
+  it('rejects a reason it does not know', () => {
+    expect(read({ ...rejectionSnapshot, reason: 'too-late' })).toBeNull();
   });
 });
