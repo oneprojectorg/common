@@ -109,7 +109,7 @@ function FrameTopBar({
     return liveTopBar;
   }
   return (
-    <div className="sticky top-0 z-30 bg-background">
+    <div className="relative z-30 bg-background">
       <div data-launch="header-draft" inert>
         <DraftTopBar
           slug={launchedFrom.slug}
