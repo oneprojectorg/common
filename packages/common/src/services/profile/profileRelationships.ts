@@ -83,7 +83,7 @@ export const removeRelationship = async ({
   targetProfileId: string;
   relationshipType: string;
   authUserId: string;
-}): Promise<{ sourceProfileId: string }> => {
+}): Promise<{ sourceProfileId: string; removedIds: string[] }> => {
   const currentProfileId = await getCurrentProfileId(authUserId);
 
   if (!currentProfileId) {
@@ -91,7 +91,7 @@ export const removeRelationship = async ({
   }
 
   // Delete the specific relationship
-  await Promise.all([
+  const [removed] = await Promise.all([
     db
       .delete(profileRelationships)
       .where(
@@ -103,14 +103,18 @@ export const removeRelationship = async ({
             relationshipType as ProfileRelationshipType,
           ),
         ),
-      ),
+      )
+      .returning({ id: profileRelationships.id }),
     invalidate({
       type: 'profile',
       params: [targetProfileId],
     }),
   ]);
 
-  return { sourceProfileId: currentProfileId };
+  return {
+    sourceProfileId: currentProfileId,
+    removedIds: removed.map((row) => row.id),
+  };
 };
 
 export const getRelationships = async ({
