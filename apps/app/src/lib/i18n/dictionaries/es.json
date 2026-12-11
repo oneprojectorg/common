@@ -120,6 +120,7 @@
     "proposalMergedIntoYoursSummary": "<source>{sourceTitle}</source> se fusionó con tu propuesta <target>{targetTitle}</target>",
     "proposalMergedSummary": "Tu propuesta <source>{sourceTitle}</source> se fusionó con <target>{targetTitle}</target>",
     "proposalRejectedSummary": "Tu propuesta <title>{proposalTitle}</title> no avanzó",
+    "proposalSubmittedSummary": "<title>{proposalTitle}</title> se envió a <process>{processName}</process>",
     "proposalReviewedSummary": "Revisaste <title>{proposalTitle}</title>",
     "rejectionDuplicateReason": "Otra propuesta en revisión ya cubre la misma idea.",
     "rejectionIneligibleReason": "No cumplía las reglas de elegibilidad de este proceso.",

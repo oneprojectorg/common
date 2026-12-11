@@ -11,6 +11,7 @@ export const REVISION_REQUESTED = 'review/revision-requested';
 export const PROPOSAL_MERGED = 'proposal/merged';
 export const REVISION_SUBMITTED = 'review/proposal-revision-submitted';
 export const PROPOSAL_REJECTED = 'proposal/rejected';
+export const PROPOSAL_SUBMITTED = 'proposal/submitted';
 
 export const getProposalPath = ({
   decisionSlug,
@@ -138,6 +139,17 @@ export type ProposalRejectionSnapshot = z.infer<
   typeof proposalRejectionSnapshotSchema
 >;
 
+export const proposalSubmissionSnapshotSchema = z.object({
+  proposalTitle: z.string(),
+  processName: z.string(),
+  decisionSlug: z.string().nullable(),
+  proposalProfileId: z.string(),
+});
+
+export type ProposalSubmissionSnapshot = z.infer<
+  typeof proposalSubmissionSnapshotSchema
+>;
+
 // A post in an organization thread opens at the thread's root post.
 const getPostLinkPath = ({
   threadPostId,
@@ -224,6 +236,13 @@ const notificationViews: Record<string, NotificationView> = {
   ),
   [PROPOSAL_REJECTED]: defineView(
     proposalRejectionSnapshotSchema,
+    ({ decisionSlug, proposalProfileId }) =>
+      decisionSlug
+        ? getProposalPath({ decisionSlug, proposalProfileId })
+        : null,
+  ),
+  [PROPOSAL_SUBMITTED]: defineView(
+    proposalSubmissionSnapshotSchema,
     ({ decisionSlug, proposalProfileId }) =>
       decisionSlug
         ? getProposalPath({ decisionSlug, proposalProfileId })

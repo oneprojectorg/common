@@ -69,6 +69,16 @@ const objectRules: Record<string, VisibilityRule> = {
           ),
         ),
     ),
+  // An unsubmit moves a developed proposal back to DRAFT.
+  proposalSubmission: (id) =>
+    exists(
+      db
+        .select({ id: proposals.id })
+        .from(proposals)
+        .where(
+          and(eq(proposals.id, id), ne(proposals.status, ProposalStatus.DRAFT)),
+        ),
+    ),
   // A withdrawn request leaves nothing to confirm.
   proposalReviewRequest: (id) =>
     exists(
