@@ -134,6 +134,7 @@ describe('ProcessAnnouncement', () => {
     vi.clearAllMocks();
     account.hasSeen = false;
     user.current = { ...user.current, tosAcceptedOn: ACCEPTED };
+    flags.set('release-announce', true);
     flags.set('new_process_admin_enabled', true);
     sessionStorage.clear();
   });

@@ -26,7 +26,8 @@ const ProcessAnnouncementDialog = dynamic(
 export const ProcessAnnouncement = () => {
   const user = useMaybeUser();
   const posthog = usePostHog();
-  // False until PostHog loads its flags.
+  // Both false until PostHog loads its flags.
+  const isAnnouncementEnabled = useFeatureFlag('release-announce');
   const isWizardEnabled = useFeatureFlag('new_process_admin_enabled');
   // Accepting the policies refetches the account; without this it would open
   // straight after the gate.
@@ -44,7 +45,12 @@ export const ProcessAnnouncement = () => {
     trpc.notifications.processAnnouncementSeen.useQuery(undefined, {
       enabled:
         !metPolicyGate &&
-        isInLineForProcessAnnouncement({ user, isWizardEnabled, isWelcome }),
+        isInLineForProcessAnnouncement({
+          user,
+          isAnnouncementEnabled,
+          isWizardEnabled,
+          isWelcome,
+        }),
     });
   const { mutate: recordSeen } =
     trpc.notifications.markProcessAnnouncementSeen.useMutation({
