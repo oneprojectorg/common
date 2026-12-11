@@ -453,16 +453,18 @@ export const ProfileTabsMobile = ({
         aria-hidden
         className="absolute start-0 top-0 size-px"
       />
-      <div className="sticky top-0 z-10 scrollbar-none flex w-full items-center gap-3 overflow-x-auto border-b bg-background px-4">
-        {isTabBarPinned ? (
-          <span aria-hidden className="shrink-0">
-            <OrganizationAvatar
-              profile={profile.profile}
-              withLink={false}
-              className="size-8"
-            />
-          </span>
-        ) : null}
+      <div className="sticky top-0 z-10 scrollbar-none flex w-full items-center overflow-x-auto border-b bg-background px-4">
+        <span
+          aria-hidden
+          data-pinned={isTabBarPinned || undefined}
+          className="w-0 shrink-0 overflow-hidden opacity-0 transition-all duration-200 ease-out data-pinned:me-3 data-pinned:w-8 data-pinned:opacity-100 motion-reduce:transition-none"
+        >
+          <OrganizationAvatar
+            profile={profile.profile}
+            withLink={false}
+            className="size-8"
+          />
+        </span>
         <TabsList variant="line">
           {!isIndividual && <TabsTrigger value="home">{t('Home')}</TabsTrigger>}
           {!isIndividual ? (
