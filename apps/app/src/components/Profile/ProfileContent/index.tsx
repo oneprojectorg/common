@@ -119,7 +119,7 @@ const CommunitiesServed = ({ profileId }: { profileId: string }) => {
   );
 };
 
-const ProfileAbout = ({
+export const ProfileAbout = ({
   profile,
   className,
 }: {
@@ -291,27 +291,6 @@ const ProfileDecisions = ({ profile }: { profile: Profile }) => {
   );
 };
 
-export const ProfileAboutSection = ({
-  profile,
-  className,
-}: {
-  profile: Organization;
-  className?: string;
-}) => {
-  const t = useTranslations();
-
-  return (
-    <section className={cn('flex flex-col gap-4', className)}>
-      <ProfileSectionHeading>{t('profile.aboutTab')}</ProfileSectionHeading>
-      <Card className="py-6">
-        <CardContent className="px-6">
-          <ProfileAbout profile={profile} />
-        </CardContent>
-      </Card>
-    </section>
-  );
-};
-
 export const OrganizationProfileGrid = ({
   profile,
 }: {
@@ -346,7 +325,14 @@ export const OrganizationProfileGrid = ({
         <Suspense fallback={null}>
           <ProfileDecisions profile={profile.profile} />
         </Suspense>
-        <ProfileAboutSection profile={profile} />
+        <section className="flex flex-col gap-4">
+          <ProfileSectionHeading>{t('profile.aboutTab')}</ProfileSectionHeading>
+          <Card className="py-6">
+            <CardContent className="px-6">
+              <ProfileAbout profile={profile} />
+            </CardContent>
+          </Card>
+        </section>
       </div>
     </div>
   );

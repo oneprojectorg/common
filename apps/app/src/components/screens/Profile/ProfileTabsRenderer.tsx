@@ -7,7 +7,7 @@ import { screens } from '@op/styles/constants';
 
 import {
   OrganizationProfileGrid,
-  ProfileAboutSection,
+  ProfileAbout,
   ProfileColumn,
   ProfileTabList,
   ProfileTabs,
@@ -129,10 +129,7 @@ export const IndividualProfileTabsRenderer = ({
           <DesktopIndividualTabs />
         </ProfileTabList>
         <TabsContent value="about" className="flex grow flex-col sm:p-0">
-          <ProfileAboutSection
-            profile={userProfile}
-            className="pb-6 lg:w-90 xl:w-104"
-          />
+          <ProfileAbout profile={userProfile} className="max-w-104 pb-6" />
         </TabsContent>
         <TabsContent value="organizations" className="grow">
           <ProfileOrganizations>
