@@ -5,11 +5,11 @@ import {
   accessRoles,
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
-import { checkPermission, permission } from 'access-zones';
+import { permission } from 'access-zones';
 
 import { CommonError, NotFoundError, UnauthorizedError } from '../../utils';
-import { getProfileAccessRolesWithOrgFallback } from '../access';
 import { assertProfileAccess, assertUserByAuthId } from '../assert';
+import { assertCanStewardToProfile } from './assertCanStewardToProfile';
 import {
   type PhaseFormOptions,
   createDecisionInstance,
@@ -99,20 +99,11 @@ export const duplicateInstance = async ({
     permissions: { decisions: permission.ADMIN },
   });
 
-  // Org-fallback because org grants live on organizationUsers, not
-  // profileUsers; the caller's own profile skips the check, having no role row.
-  if (resolvedStewardProfileId !== ownerProfileId) {
-    const stewardRoles = await getProfileAccessRolesWithOrgFallback({
-      user,
-      profileId: resolvedStewardProfileId,
-    });
-
-    if (!checkPermission({ profile: permission.ADMIN }, stewardRoles)) {
-      throw new UnauthorizedError(
-        'Not authorized to steward a process to this profile',
-      );
-    }
-  }
+  await assertCanStewardToProfile({
+    user,
+    stewardProfileId: resolvedStewardProfileId,
+    ownerProfileId,
+  });
 
   const source = await resolvePhases({ instance: sourceInstance });
   const sourceData = source.instanceData as DecisionInstanceData | null;

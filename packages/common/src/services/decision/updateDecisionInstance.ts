@@ -14,6 +14,7 @@ import { permission } from 'access-zones';
 import { CommonError, NotFoundError, UnauthorizedError } from '../../utils';
 import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
+import { assertCanStewardToProfile } from './assertCanStewardToProfile';
 import { assertVoterCostField } from './assertVoterCostField';
 import { createTransitionsForProcess } from './createTransitionsForProcess';
 import { sendDecisionInvites } from './decisionInvites';
@@ -133,6 +134,13 @@ export const updateDecisionInstance = async ({
       user,
       ownerProfileId: existingInstance.ownerProfileId,
     });
+
+    await assertCanStewardToProfile({
+      user,
+      stewardProfileId,
+      ownerProfileId: existingInstance.ownerProfileId,
+    });
+
     updateData.stewardProfileId = stewardProfileId;
   }
 
