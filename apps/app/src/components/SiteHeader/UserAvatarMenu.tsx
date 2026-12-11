@@ -371,9 +371,11 @@ const AvatarMenuContent = ({
         <ActionRow asMenuItem={asMenuItem} onClick={onEditProfile}>
           <LuPencil className="size-4" /> {t('shell.editProfileAction')}
         </ActionRow>
-        <ActionRow asMenuItem={asMenuItem} onClick={onOpenSettings}>
-          <LuSettings className="size-4" /> {t('shell.settingsAction')}
-        </ActionRow>
+        {user.isAnonymous ? null : (
+          <ActionRow asMenuItem={asMenuItem} onClick={onOpenSettings}>
+            <LuSettings className="size-4" /> {t('shell.settingsAction')}
+          </ActionRow>
+        )}
       </MenuSection>
 
       <MenuDivider asMenuItem={asMenuItem} />
@@ -595,6 +597,7 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
               <Button
                 variant="ghost"
                 size="icon"
+                data-testid="user-menu-trigger"
                 className={cn('relative size-10 rounded-full p-0', className)}
               />
             }

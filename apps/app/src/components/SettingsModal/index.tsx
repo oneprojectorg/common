@@ -109,6 +109,9 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
     },
   ];
   const sections = allSections.filter((item) => item.visible);
+  const activeSection = sections.some((item) => item.value === section)
+    ? section
+    : 'account';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -138,7 +141,7 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
         </DialogClose>
 
         <Tabs
-          value={section}
+          value={activeSection}
           onValueChange={(value) => {
             const next = sections.find((item) => item.value === value);
             if (next) {
