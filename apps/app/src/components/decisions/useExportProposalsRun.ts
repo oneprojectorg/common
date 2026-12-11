@@ -19,7 +19,8 @@ export type ExportProposalsRunState =
   | {
       status: 'idle';
       isStarting: boolean;
-      start: () => void;
+      /** Absent while the selection cannot be exported in this format. */
+      start?: () => void;
     }
   | {
       status: 'running';

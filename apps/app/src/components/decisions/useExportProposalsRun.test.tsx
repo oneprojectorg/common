@@ -93,10 +93,11 @@ const renderRun = () => {
 };
 
 const startRun = (run: ExportProposalsRunState) => {
-  if (run.status !== 'idle') {
-    throw new Error(`Expected an idle run, got ${run.status}`);
+  if (run.status !== 'idle' || !run.start) {
+    throw new Error(`Expected a run that can start, got ${run.status}`);
   }
-  act(() => run.start());
+  const { start } = run;
+  act(() => start());
 };
 
 afterEach(() => {

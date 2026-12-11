@@ -39,6 +39,8 @@ interface ExportProposalsReviewStepSuspenseProps {
   chosenFieldKeys: ReadonlySet<string>;
   /** Translated names of the extras the file carries. Omit when the dialog offers none. */
   includedExtraLabels?: readonly string[];
+  /** Shown above the footer. Omit for none. */
+  notice?: ReactNode;
   onBack: () => void;
   primaryAction: ReactNode;
 }
@@ -52,6 +54,7 @@ export const ExportProposalsReviewStepSuspense = ({
   isChoosingFields,
   chosenFieldKeys,
   includedExtraLabels,
+  notice,
   onBack,
   primaryAction,
 }: ExportProposalsReviewStepSuspenseProps) => {
@@ -134,6 +137,7 @@ export const ExportProposalsReviewStepSuspense = ({
           />
         ) : null}
       </ItemGroup>
+      {notice}
       <ExportRunTruncationNotice run={run} />
       <DialogFooter className="bg-popover px-0 pt-4 pb-0">
         <Button variant="ghost" onClick={onBack}>

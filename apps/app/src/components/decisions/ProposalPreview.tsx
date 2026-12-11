@@ -43,6 +43,7 @@ import {
   getAllocatedAmount,
 } from './BudgetDisplay';
 import { DocumentNotAvailable } from './DocumentNotAvailable';
+import { useIsPrintLayout } from './PrintLayoutProvider';
 import { ProposalAttachmentViewList } from './ProposalAttachmentViewList';
 import { PROPOSAL_COMMENTS_ANCHOR_ID } from './ProposalComments';
 import { ProposalContentRenderer } from './ProposalContentRenderer';
@@ -116,6 +117,7 @@ export function ProposalPreview({
 }: ProposalPreviewProps) {
   const t = useTranslations();
   const canLinkToProfile = useCanLinkToProfile();
+  const isPrintLayout = useIsPrintLayout();
 
   const proposalTemplate = proposal.proposalTemplate ?? null;
 
@@ -273,11 +275,13 @@ export function ProposalPreview({
             )}
           </div>
 
-          <EngagementRow
-            proposal={proposal}
-            engagement={engagement}
-            onCommentsLinkClick={onCommentsLinkClick}
-          />
+          {isPrintLayout ? null : (
+            <EngagementRow
+              proposal={proposal}
+              engagement={engagement}
+              onCommentsLinkClick={onCommentsLinkClick}
+            />
+          )}
         </div>
 
         {headerBanner}
