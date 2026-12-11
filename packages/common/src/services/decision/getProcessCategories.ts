@@ -1,11 +1,13 @@
 import { cache } from '@op/cache';
-import { db } from '@op/db/client';
+import { and, asc, db, eq, inArray, or } from '@op/db/client';
+import { formSchemas, proposals } from '@op/db/schema';
 import { logger } from '@op/logging';
 import { User } from '@op/supabase/lib';
 import { permission } from 'access-zones';
 
 import { UnauthorizedError } from '../../utils';
 import { assertInstanceProfileAccess } from '../access';
+import { getPhases } from './instancePhases';
 import { parseSchemaOptions } from './proposalDataSchema';
 import { categoryTermUri } from './proposalTaxonomy';
 import { isProposalTemplate } from './readProposalTemplate';
@@ -26,17 +28,36 @@ export const getProcessCategories = async ({
       type: 'decision',
       params: [processInstanceId, 'categories:v2'],
       fetch: async () => {
-        const [instance, forms] = await Promise.all([
-          db.query.processInstances.findFirst({
-            where: { id: processInstanceId },
-          }),
-          db.query.formSchemas.findMany({
-            where: { processInstanceId },
-            columns: { schema: true },
-            orderBy: { createdAt: 'asc' },
-          }),
-        ]);
-        return instance ? { instance, forms } : undefined;
+        const instance = await db.query.processInstances.findFirst({
+          where: { id: processInstanceId },
+        });
+        if (!instance) {
+          return undefined;
+        }
+        // A deleted phase leaves its form row behind, so read only the forms a phase or proposal still uses.
+        const phaseFormIds = (await getPhases({ instance })).flatMap(
+          ({ formSchemaId }) => (formSchemaId ? [formSchemaId] : []),
+        );
+        const forms = await db
+          .select({ schema: formSchemas.schema })
+          .from(formSchemas)
+          .where(
+            and(
+              eq(formSchemas.processInstanceId, processInstanceId),
+              or(
+                inArray(formSchemas.id, phaseFormIds),
+                inArray(
+                  formSchemas.id,
+                  db
+                    .select({ id: proposals.formSchemaId })
+                    .from(proposals)
+                    .where(eq(proposals.processInstanceId, processInstanceId)),
+                ),
+              ),
+            ),
+          )
+          .orderBy(asc(formSchemas.createdAt));
+        return { instance, forms };
       },
     });
 

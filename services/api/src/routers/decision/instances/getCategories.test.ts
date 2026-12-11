@@ -2,7 +2,6 @@ import { categoryTermUri } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq, inArray } from '@op/db/client';
 import {
-  formSchemas,
   organizationUsers,
   processInstances,
   taxonomies,
@@ -121,6 +120,46 @@ async function injectInstanceCategories(
       },
     })
     .where(eq(processInstances.id, instanceId));
+}
+
+function firstPhaseId(instanceData: { phases?: { phaseId: string }[] }) {
+  const phaseId = instanceData.phases?.[0]?.phaseId;
+  if (!phaseId) {
+    throw new Error('Test instance has no phases');
+  }
+  return phaseId;
+}
+
+function singleCategoryForm(labels: string[]) {
+  return {
+    type: 'object',
+    properties: {
+      category: {
+        type: ['string', 'null'],
+        'x-format': 'dropdown',
+        oneOf: [
+          ...labels.map((label) => ({ const: label, title: label })),
+          { const: null, title: '' },
+        ],
+      },
+    },
+  };
+}
+
+function multipleCategoryForm(labels: string[]) {
+  return {
+    type: 'object',
+    properties: {
+      category: {
+        type: 'array',
+        'x-format': 'dropdown',
+        items: {
+          type: 'string',
+          oneOf: labels.map((label) => ({ const: label, title: label })),
+        },
+      },
+    },
+  };
 }
 
 describe.concurrent('getCategories permissions', () => {
@@ -368,61 +407,134 @@ describe.concurrent('getCategories category matching', () => {
     );
   });
 
-  it('returns the category choices of a phase form alongside config.categories, once each', async ({
+  it('lists the category choices of the forms its phases and proposals use after config.categories, once each', async ({
     task,
     onTestFinished,
   }) => {
     const testData = new TestDecisionsDataManager(task.id, onTestFinished);
-
     const setup = await testData.createDecisionSetup({
       instanceCount: 1,
       grantAccess: true,
     });
-
-    const instance = setup.instance;
-
+    const instanceId = setup.instance.instance.id;
     const { termRecords } = await seedProposalTaxonomy(
-      ['Coastal Restoration', 'Youth Sports'],
+      ['Coastal Restoration', 'Youth Sports', 'Public Art'],
       onTestFinished,
     );
-
-    await injectInstanceCategories(instance.instance.id, [
+    await injectInstanceCategories(instanceId, [
       { id: 'cat-1', label: 'Coastal Restoration', description: '' },
     ]);
-    await db.insert(formSchemas).values({
-      processInstanceId: instance.instance.id,
-      name: 'Proposal form',
-      schema: {
-        type: 'object',
-        properties: {
-          category: {
-            type: 'array',
-            'x-format': 'dropdown',
-            items: {
-              type: 'string',
-              oneOf: [
-                { const: 'Youth Sports', title: 'Youth Sports' },
-                { const: 'Coastal Restoration', title: 'Coastal Restoration' },
-              ],
-            },
-          },
-        },
-      },
+
+    const phaseForm = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Phase form',
+      schema: multipleCategoryForm([
+        'Youth Sports',
+        'Coastal Restoration',
+        'Youth Sports',
+      ]),
+    });
+    await testData.setPhaseFormSchemaId({
+      instanceId,
+      phaseId: firstPhaseId(setup.instance.instance.instanceData),
+      formSchemaId: phaseForm.id,
+    });
+    const proposalForm = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Earlier form',
+      schema: singleCategoryForm(['Public Art']),
+    });
+    await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: instanceId,
+      proposalData: { title: 'Mural' },
+      formSchemaId: proposalForm.id,
     });
 
     const caller = await createAuthenticatedCaller(setup.userEmail);
-
     const result = await caller.decision.getCategories({
-      processInstanceId: instance.instance.id,
+      processInstanceId: instanceId,
+    });
+
+    expect(result.items).toEqual([
+      expect.objectContaining({ id: termRecords[0]!.id }),
+      expect.objectContaining({ id: termRecords[1]!.id }),
+      expect.objectContaining({ id: termRecords[2]!.id }),
+    ]);
+  });
+
+  it('lists the category choices of a phase form when config.categories is empty', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    const { termRecords } = await seedProposalTaxonomy(
+      ['Wetland Trails'],
+      onTestFinished,
+    );
+    const form = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Phase form',
+      schema: singleCategoryForm(['Wetland Trails']),
+    });
+    await testData.setPhaseFormSchemaId({
+      instanceId,
+      phaseId: firstPhaseId(setup.instance.instance.instanceData),
+      formSchemaId: form.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getCategories({
+      processInstanceId: instanceId,
     });
 
     expect(result.items).toEqual([
       expect.objectContaining({
         id: termRecords[0]!.id,
-        name: 'Coastal Restoration',
+        name: 'Wetland Trails',
       }),
-      expect.objectContaining({ id: termRecords[1]!.id, name: 'Youth Sports' }),
     ]);
+  });
+
+  it('leaves out the choices of a form no phase or proposal uses, and a phase form with no category', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const instanceId = setup.instance.instance.id;
+    await seedProposalTaxonomy(['Night Markets'], onTestFinished);
+    // The form of a deleted phase stays behind with no phase pointing at it.
+    await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Deleted phase form',
+      schema: singleCategoryForm(['Night Markets']),
+    });
+    const noCategoryForm = await testData.createFormSchema({
+      processInstanceId: instanceId,
+      name: 'Phase form',
+      schema: { type: 'object', properties: {} },
+    });
+    await testData.setPhaseFormSchemaId({
+      instanceId,
+      phaseId: firstPhaseId(setup.instance.instance.instanceData),
+      formSchemaId: noCategoryForm.id,
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    const result = await caller.decision.getCategories({
+      processInstanceId: instanceId,
+    });
+
+    expect(result.items).toEqual([]);
   });
 
   it('should return empty array when instance has no config.categories', async ({
