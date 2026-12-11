@@ -446,10 +446,7 @@ const SLUG = 'community-fund';
 
 const profile = ({
   status = ProcessStatus.PUBLISHED,
-  // A draft needs a description to launch.
-  description = status === ProcessStatus.DRAFT
-    ? 'A fund for neighbourhood projects'
-    : null,
+  description = null,
   phases = [],
   currentStateId = null,
   steward = null,
@@ -550,6 +547,11 @@ const launchSave = async ({
     { name: 'Your process is live' },
     { timeout: 2000 },
   );
+};
+
+const readyToLaunch = {
+  status: ProcessStatus.DRAFT,
+  description: 'A fund for neighbourhood projects',
 };
 
 const phase = {
@@ -1353,7 +1355,7 @@ describe('ProcessAdminOverview', () => {
 
   it('launches on a valid first form whatever the form of a later collecting phase', () => {
     seed({
-      status: ProcessStatus.DRAFT,
+      ...readyToLaunch,
       phases: [
         { ...phase, rules: { proposals: { submit: true } } },
         developPhase,
@@ -1383,7 +1385,7 @@ describe('ProcessAdminOverview', () => {
 
   it("enables the launch once the first phase's form is valid", () => {
     seed({
-      status: ProcessStatus.DRAFT,
+      ...readyToLaunch,
       phases: [{ ...phase, rules: { proposals: { submit: true } } }],
       forms: { submit: validForm },
     });
@@ -1413,7 +1415,7 @@ describe('ProcessAdminOverview', () => {
 
   it('enables the launch once the first phase is set up, even with a later phase unready', () => {
     seed({
-      status: ProcessStatus.DRAFT,
+      ...readyToLaunch,
       phases: [phase, { ...votePhase, startDate: null }],
     });
     renderOverview();
@@ -1425,14 +1427,14 @@ describe('ProcessAdminOverview', () => {
 
   it('enables the launch in place when a refetch makes the first phase ready', () => {
     seed({
-      status: ProcessStatus.DRAFT,
+      ...readyToLaunch,
       phases: [{ ...phase, startDate: null }],
     });
     const { rerender } = renderOverview();
     expect(launchButton().getAttribute('aria-disabled')).toBe('true');
     act(() => launchButton().focus());
 
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     rerender(overview());
 
     expect(launchButton().getAttribute('aria-disabled')).toBe('false');
@@ -1460,7 +1462,7 @@ describe('ProcessAdminOverview', () => {
 
   it('launches a ready draft with the visibility chosen in the dialog, then shows it is live', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1508,7 +1510,7 @@ describe('ProcessAdminOverview', () => {
 
   it('says a public process is open to anyone with the link', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1525,7 +1527,7 @@ describe('ProcessAdminOverview', () => {
 
   it('holds the launching form, faded and locked, for a moment before showing the process is live', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1556,7 +1558,7 @@ describe('ProcessAdminOverview', () => {
 
   it('shows the targets saved at launch as the baseline, and nothing without them', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     const { unmount } = renderOverview();
 
     let dialog = await openLaunchDialog(user);
@@ -1579,7 +1581,7 @@ describe('ProcessAdminOverview', () => {
 
   it('closes the dialog and goes to the live process at its new address', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1613,7 +1615,7 @@ describe('ProcessAdminOverview', () => {
 
   it('does not navigate later when the page goes away while the dialog is leaving', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     const { unmount } = renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1630,7 +1632,7 @@ describe('ProcessAdminOverview', () => {
 
   it('turns the draft into the live process in place, then moves to its new address and says it is live', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1690,7 +1692,7 @@ describe('ProcessAdminOverview', () => {
       startDate: '2099-01-01T00:00:00.000Z',
       endDate: '2099-01-31T00:00:00.000Z',
     };
-    seed({ status: ProcessStatus.DRAFT, phases: [laterPhase] });
+    seed({ ...readyToLaunch, phases: [laterPhase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1720,7 +1722,7 @@ describe('ProcessAdminOverview', () => {
 
   it('moves to the live address, saying it is live, when the live process does not load', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
     utils.ensureData.mockRejectedValueOnce(new Error('offline'));
 
@@ -1756,7 +1758,7 @@ describe('ProcessAdminOverview', () => {
 
   it('moves to the live address, saying it is live, when the live process never loads', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
     utils.ensureData.mockReturnValueOnce(new Promise(() => {}));
 
@@ -1781,7 +1783,7 @@ describe('ProcessAdminOverview', () => {
 
   it('goes to the live process when the dialog is dismissed', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1799,7 +1801,7 @@ describe('ProcessAdminOverview', () => {
 
   it('goes to the live process on a click outside the dialog', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1821,7 +1823,7 @@ describe('ProcessAdminOverview', () => {
 
   it('copies the live process link without a locale, so each visitor gets their own language', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1845,7 +1847,7 @@ describe('ProcessAdminOverview', () => {
 
   it('points to the link field when copying is blocked', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1864,7 +1866,7 @@ describe('ProcessAdminOverview', () => {
 
   it('launches with the targets entered in the dialog', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1897,7 +1899,7 @@ describe('ProcessAdminOverview', () => {
   it('opens with the saved targets and clears one the steward empties', async () => {
     const user = userEvent.setup();
     seed({
-      status: ProcessStatus.DRAFT,
+      ...readyToLaunch,
       phases: [phase],
       targets: { expectedParticipants: 250, expectedProposals: 40 },
     });
@@ -1935,7 +1937,7 @@ describe('ProcessAdminOverview', () => {
     'blocks the launch while %s holds %s and explains why once the field is left',
     async (name, typed, message) => {
       const user = userEvent.setup();
-      seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+      seed({ ...readyToLaunch, phases: [phase] });
       renderOverview();
 
       const dialog = await openLaunchDialog(user);
@@ -1961,7 +1963,7 @@ describe('ProcessAdminOverview', () => {
 
   it('accepts 0 as a target', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -1988,7 +1990,7 @@ describe('ProcessAdminOverview', () => {
 
   it('empties a target holding only a minus sign when it loses focus', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -2003,7 +2005,7 @@ describe('ProcessAdminOverview', () => {
 
   it('keeps the dialog and the chosen visibility when the launch fails', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -2025,7 +2027,7 @@ describe('ProcessAdminOverview', () => {
 
   it('says the launch is still going when the save outlasts the hold', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -2045,7 +2047,7 @@ describe('ProcessAdminOverview', () => {
 
   it('stays on the launch form, capturing nothing, when the save does not publish', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -2059,7 +2061,7 @@ describe('ProcessAdminOverview', () => {
 
   it('locks the dialog while the launch is saving', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -2076,7 +2078,7 @@ describe('ProcessAdminOverview', () => {
 
   it('starts the dialog from the saved visibility and saves nothing on Cancel', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase], isPrivate: true });
+    seed({ ...readyToLaunch, phases: [phase], isPrivate: true });
     renderOverview();
 
     const dialog = await openLaunchDialog(user);
@@ -2089,19 +2091,19 @@ describe('ProcessAdminOverview', () => {
 
   it('closes the launch dialog when a refetch leaves the first phase unready', async () => {
     const user = userEvent.setup();
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     const { rerender } = renderOverview();
     expect(await openLaunchDialog(user)).toBeTruthy();
 
     seed({
-      status: ProcessStatus.DRAFT,
+      ...readyToLaunch,
       phases: [{ ...phase, endDate: null }],
     });
     rerender(overview());
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    seed({ ...readyToLaunch, phases: [phase] });
     rerender(overview());
 
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -3522,7 +3524,6 @@ describe('ProcessAdminOverview for a participant', () => {
     seed({
       access: { admin: false, read: true },
       status: ProcessStatus.DRAFT,
-      description: null,
     });
     renderOverview();
 

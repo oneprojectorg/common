@@ -120,11 +120,7 @@ function getLaunchBlocker({
 }: {
   instance: ProcessInstanceWithPhases;
   proposalForms: ReadonlyMap<string, ProposalTemplateSchema | undefined>;
-}):
-  | 'launchBlockedNoPhases'
-  | 'launchBlockedFirstPhase'
-  | 'launchBlockedNoDescription'
-  | null {
+}) {
   const [firstPhase] = phases;
 
   if (!firstPhase) {
@@ -141,10 +137,9 @@ function getLaunchBlocker({
     return 'launchBlockedFirstPhase';
   }
 
-  // The About section falls back to the plain description when the body is empty.
   const hasAbout =
     hasViewableOverviewBody(instanceData.overview?.body) ||
-    hasViewableOverviewBody(description ?? undefined);
+    Boolean(description?.trim());
 
   return hasAbout ? null : 'launchBlockedNoDescription';
 }
