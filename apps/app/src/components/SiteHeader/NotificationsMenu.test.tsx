@@ -292,6 +292,7 @@ describe('NotificationsMenu', () => {
     expect(row.textContent).not.toContain(
       en.notifications.reviseProposalAction,
     );
+    expect(row.textContent).not.toContain('Please add a budget.');
   });
 
   it('renders the row without a link when the server sends no address', async () => {
