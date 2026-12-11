@@ -119,6 +119,7 @@
     "proposalCommentSummary": "<name>{commenterName}</name> <title>{proposalTitle}</title>-এ মন্তব্য করেছেন",
     "reviseProposalAction": "প্রস্তাব সংশোধন করুন",
     "revisionRequestedSummary": "<title>{proposalTitle}</title>-এ পরিবর্তনের অনুরোধ করা হয়েছে",
+    "revisionResubmittedSummary": "আপনি <title>{proposalTitle}</title> পুনরায় জমা দিয়েছেন",
     "unreadCountLabel": "{count}টি অপঠিত"
   },
   "onboarding": {

@@ -119,6 +119,7 @@
     "proposalCommentSummary": "<name>{commenterName}</name> علّق على <title>{proposalTitle}</title>",
     "reviseProposalAction": "مراجعة المقترح",
     "revisionRequestedSummary": "طُلبت تعديلات على <title>{proposalTitle}</title>",
+    "revisionResubmittedSummary": "أعدت تقديم <title>{proposalTitle}</title>",
     "unreadCountLabel": "{count} غير مقروءة"
   },
   "onboarding": {
