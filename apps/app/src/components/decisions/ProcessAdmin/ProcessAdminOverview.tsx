@@ -127,12 +127,12 @@ function ProcessAdminOverviewSuspense({
   const utils = trpc.useUtils();
   const mainRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const scrollKeep = useLaunchScrollKeep({ slug: draftSlug, scrollRef });
+  const keepScroll = useLaunchScrollKeep({ slug: draftSlug, scrollRef });
   const launch = useLaunchPlay({
     slug: draftSlug,
     onFocus: () => mainRef.current?.focus({ preventScroll: true }),
-    onLive: () => {
-      scrollKeep.keep();
+    onLive: (liveSlug) => {
+      keepScroll(liveSlug);
       toast.success(
         t.rich('launchLiveToast', {
           name: decisionProfile.name,
@@ -160,15 +160,7 @@ function ProcessAdminOverviewSuspense({
   useRefreshWhenOpenInputsChange({ instance, isPaused: launch.isLive });
 
   return (
-    <LaunchHandoffContext
-      value={{
-        ...launch.handoff,
-        onGoLive: (liveSlug) => {
-          scrollKeep.onGoLive(liveSlug);
-          launch.handoff.onGoLive(liveSlug);
-        },
-      }}
-    >
+    <LaunchHandoffContext value={launch.handoff}>
       <ProcessAdminFrame
         slug={slug}
         process={{ name: decisionProfile.name, instance }}

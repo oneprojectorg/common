@@ -1578,6 +1578,42 @@ describe('ProcessAdminOverview', () => {
     expect(replace).toHaveBeenCalledTimes(1);
   });
 
+  it('opens the live process where the admin was scrolled to on the draft', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    const { unmount } = renderOverview();
+    const scrollArea = () => {
+      const area = screen.getByRole('main').parentElement;
+      if (!area) {
+        throw new Error('The overview has no scroll area');
+      }
+      return area;
+    };
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    scrollArea().scrollTop = 640;
+    await user.click(
+      screen.getByRole('button', { name: 'Go to your live process' }),
+    );
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1), {
+      timeout: 2500,
+    });
+    unmount();
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ProcessAdminOverview
+          slug="decision-community-fund"
+          isOpen={false}
+          aboutSlot={null}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(scrollArea().scrollTop).toBe(640);
+  });
+
   it('does not navigate later when the page goes away while the dialog is leaving', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
