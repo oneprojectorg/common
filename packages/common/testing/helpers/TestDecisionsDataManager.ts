@@ -89,6 +89,8 @@ interface CreateDecisionSetupOptions {
   proposalTemplate?: Record<string, unknown>;
   /** Custom process schema definition. Defaults to testMinimalSchema. */
   processSchema?: DecisionSchemaDefinition;
+  // Every created instance gets this exact name, with no unique suffix.
+  instanceName?: string;
 }
 
 type CreatedProcessInstance = Omit<
@@ -222,6 +224,7 @@ export class TestDecisionsDataManager {
       status,
       proposalTemplate,
       processSchema,
+      instanceName,
     } = opts || {};
 
     // 1. Create test user
@@ -305,7 +308,8 @@ export class TestDecisionsDataManager {
       const instance = await this.createInstanceForProcess({
         processId: process.id,
         user,
-        name: `Instance ${i + 1}`,
+        name: instanceName ?? `Instance ${i + 1}`,
+        uniqueName: instanceName === undefined,
         budget: 50000 * (i + 1),
         status,
       });
@@ -350,6 +354,7 @@ export class TestDecisionsDataManager {
       process,
       user,
       name,
+      uniqueName = true,
       budget = 50000,
       status,
     }: {
@@ -357,6 +362,7 @@ export class TestDecisionsDataManager {
       process?: CreatedDecisionProcess;
       user?: User;
       name: string;
+      uniqueName?: boolean;
       budget?: number;
       status?: ProcessStatus;
     },
@@ -409,7 +415,7 @@ export class TestDecisionsDataManager {
     const profile = await createDecisionInstance({
       processId: resolvedProcessId,
       instanceData,
-      name: this.generateUniqueName(name),
+      name: uniqueName ? this.generateUniqueName(name) : name,
       description: `Test instance ${name}`,
       ownerProfileId,
       stewardProfileId: ownerProfileId,
