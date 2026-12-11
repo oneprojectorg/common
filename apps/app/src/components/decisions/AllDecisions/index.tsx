@@ -65,20 +65,13 @@ const AllDecisionsSkeleton = () => (
   </div>
 );
 
-const DecisionsListSuspense = ({
-  status,
-  ownerProfileId,
-}: {
-  status: ProcessStatus[];
-  ownerProfileId?: string;
-}) => {
+const DecisionsListSuspense = ({ status }: { status: ProcessStatus[] }) => {
   const t = useTranslations();
   const [{ pages }, { fetchNextPage, hasNextPage, isFetchingNextPage }] =
     trpc.decision.listDecisionProfiles.useSuspenseInfiniteQuery(
       {
         limit: PAGE_LIMIT.md,
         status,
-        ownerProfileId,
       },
       {
         getNextPageParam: nextCursor,
@@ -123,16 +116,12 @@ const DecisionsListSuspense = ({
 
 const AllDecisionsTabs = () => {
   const t = useTranslations();
-  const { user } = useRequiredUser();
   const [tab, setTab] = useQueryState('tab');
-  // The creator's individual profile owns a draft, even when they act as an org.
-  const ownerProfileId = user.profileId ?? undefined;
 
   const [{ items: drafts }] =
     trpc.decision.listDecisionProfiles.useSuspenseQuery({
       limit: 1,
       status: [ProcessStatus.DRAFT],
-      ownerProfileId,
     });
 
   const hasDrafts = drafts.length > 0;
@@ -178,10 +167,7 @@ const AllDecisionsTabs = () => {
       {hasDrafts && (
         <TabsContent value="drafts">
           <Suspense fallback={<DecisionsListSkeleton />}>
-            <DecisionsListSuspense
-              status={[ProcessStatus.DRAFT]}
-              ownerProfileId={ownerProfileId}
-            />
+            <DecisionsListSuspense status={[ProcessStatus.DRAFT]} />
           </Suspense>
         </TabsContent>
       )}
