@@ -8,6 +8,7 @@ import { type ReactNode, useCallback, useState } from 'react';
 import { useTranslations } from '@/lib/i18n';
 
 import type { DevelopPlaceholderState } from './developPlaceholder';
+import { isBeforeEndDate } from './phaseDays';
 
 // Loaded on the first advance request, never at page load: the confirm dialog
 // (Modal/Sheet/Toast + the mutation) is admin-only, so the non-admin viewers
@@ -113,9 +114,4 @@ export function useAdvancePhase({
   ) : null;
 
   return { requestAdvance, advanceConfirm };
-}
-
-function isBeforeEndDate(now: Date, endDate: string): boolean {
-  const end = new Date(endDate);
-  return !Number.isNaN(end.getTime()) && now <= end;
 }

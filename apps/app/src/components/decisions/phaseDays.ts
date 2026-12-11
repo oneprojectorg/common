@@ -27,3 +27,8 @@ export function toStoredEnd(day: Date): string {
     Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59, 59, 999),
   ).toISOString();
 }
+
+export function isBeforeEndDate(now: Date, endDate: string): boolean {
+  const end = new Date(endDate);
+  return !Number.isNaN(end.getTime()) && now <= end;
+}
