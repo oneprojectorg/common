@@ -7,6 +7,7 @@ import { randomInt } from 'node:crypto';
 import { CommonError, NotFoundError, ValidationError } from '../../utils';
 import { assertInstanceProfileAccess } from '../access';
 import { invalidateDecisionInstance } from './decisionCache';
+import { allowsAnonymousParticipation } from './utils/instance';
 
 export interface SetProcessVisibilityInput {
   processInstanceId: string;
@@ -43,6 +44,7 @@ export const setProcessVisibility = async ({
       id: true,
       profileId: true,
       ownerProfileId: true,
+      instanceData: true,
       processId: true,
       currentStateId: true,
     },
@@ -58,6 +60,12 @@ export const setProcessVisibility = async ({
     profilePermissions: { decisions: permission.READ },
     orgFallbackPermissions: { decisions: permission.READ },
   });
+
+  if (isAnonymous && !allowsAnonymousParticipation(instance.instanceData)) {
+    throw new ValidationError(
+      'This process does not allow anonymous participation',
+    );
+  }
 
   const visibility = isAnonymous
     ? await assignPseudonym({ db, profileId, authUserId: user.id })

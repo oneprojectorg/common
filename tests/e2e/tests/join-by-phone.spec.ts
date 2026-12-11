@@ -3,6 +3,7 @@ import {
   findAuthUserByPhone,
   getSeededTemplate,
   makeDecisionPublic,
+  setAnonymousParticipation,
   releaseTestPhoneNumber,
 } from '@op/common/testing/data';
 import { randomUUID } from 'node:crypto';
@@ -54,6 +55,7 @@ test.describe('Join by phone (public decision)', () => {
     // Public grant includes SUBMIT_PROPOSALS, which is what makes the header
     // offer Join instead of Log in.
     await makeDecisionPublic({ profileId: instance.profileId });
+    await setAnonymousParticipation(instance.instance.id);
     return { org, instance };
   }
 
@@ -246,6 +248,7 @@ test.describe('Join by phone (public decision) — retreat to email', () => {
       schema: template.processSchema,
     });
     await makeDecisionPublic({ profileId: instance.profileId });
+    await setAnonymousParticipation(instance.instance.id);
     await releaseTestPhoneNumber(phone);
 
     await page.goto(`/en/decisions/${instance.slug}?join=1`, {

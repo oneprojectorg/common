@@ -191,6 +191,7 @@ export interface ProcessConfig {
   /** `null` in an update removes the stored target. */
   expectedParticipants?: number | null;
   expectedProposals?: number | null;
+  allowAnonymousParticipation?: boolean;
   reviewsPolicy?: ReviewsPolicy;
   reviewsAllowRevisions?: boolean;
   reviewsAnonymousFeedback?: boolean;

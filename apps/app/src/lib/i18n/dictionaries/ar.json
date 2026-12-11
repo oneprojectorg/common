@@ -970,6 +970,8 @@
       "organizeCategoriesHint": "جمّع المقترحات في فئات لتحسين التنظيم والتقييم.",
       "requireCollaborativeProposalsLabel": "اشتراط المقترحات التعاونية",
       "requireCollaborativeProposalsHint": "اشتراط أن تكون المقترحات مؤلفة بشكل مشترك من قبل مشاركين اثنين على الأقل.",
+      "allowAnonymousParticipationLabel": "السماح بالمشاركة المجهولة",
+      "allowAnonymousParticipationHint": "يمكن للمشاركين اختيار إخفاء أسمائهم وبيانات اتصالهم في هذه العملية.",
       "visibilityLabel": "الرؤية",
       "visibilityOpenHint": "يمكن لأي شخص على Common عرض هذه العملية. يمكن للمشاركين المدعوين فقط التقديم.",
       "proposalTitleLabel": "عنوان المقترح",
