@@ -39,6 +39,11 @@ export function LocationMapView({ value }: LocationMapViewProps) {
         <span dir="auto">
           {value.address ?? `${value.lat.toFixed(5)}, ${value.lng.toFixed(5)}`}
         </span>
+        {value.note && (
+          <span className="text-sm text-muted-foreground" dir="auto">
+            {value.note}
+          </span>
+        )}
       </div>
     </div>
   );

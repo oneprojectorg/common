@@ -18,6 +18,8 @@ interface CollaborativeLocationFieldProps {
   profileId: string | null;
   /** Default map camera shown before a location is chosen (from the template). */
   defaultMapView?: MapDefaultView;
+  /** Passed through to {@link LocationMapField}. */
+  noteMaxLength?: number;
   onChange?: (location: LocationData | null) => void;
 }
 
@@ -36,6 +38,7 @@ function serializeLocation(location: LocationData | null): string {
     placeId: location.placeId,
     placeLat: location.placeLat,
     placeLng: location.placeLng,
+    note: location.note,
   });
 }
 
@@ -66,6 +69,7 @@ export function CollaborativeLocationField({
   initialValue = null,
   profileId,
   defaultMapView,
+  noteMaxLength,
   onChange,
 }: CollaborativeLocationFieldProps) {
   const { ydoc } = useCollaborativeDoc();
@@ -110,6 +114,7 @@ export function CollaborativeLocationField({
           emitted.lng,
           emitted.address ?? null,
           emitted.placeId ?? null,
+          emitted.note ?? null,
         ])
       : null;
 
@@ -135,6 +140,7 @@ export function CollaborativeLocationField({
       value={location}
       profileId={profileId}
       defaultMapView={defaultMapView}
+      noteMaxLength={noteMaxLength}
       onChange={handleChange}
     />
   );

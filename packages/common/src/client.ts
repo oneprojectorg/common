@@ -276,6 +276,7 @@ export { getProposalFragmentNames } from './services/decision/getProposalFragmen
 export {
   templateCollectsLocation,
   getLocationFieldMapView,
+  getLocationNoteMaxLength,
 } from './services/decision/templateLocation';
 export {
   getProcessBudget,
