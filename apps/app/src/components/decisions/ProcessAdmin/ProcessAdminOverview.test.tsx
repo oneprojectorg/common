@@ -1063,12 +1063,12 @@ describe('ProcessAdminOverview', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
     await user.click(
-      await screen.findByRole('menuitem', { name: 'Collect input' }),
+      await screen.findByRole('menuitem', { name: 'Submissions' }),
     );
 
     expect(createPhase.mutate).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Collect input', sortOrder: 0 }),
-      {},
+      expect.objectContaining({ name: 'Submissions', sortOrder: 0 }),
+      { onSuccess: expect.any(Function) },
     );
   });
 
@@ -1080,12 +1080,12 @@ describe('ProcessAdminOverview', () => {
     await user.click(screen.getByRole('button', { name: 'Edit phases' }));
     await user.click(screen.getByRole('button', { name: 'Add a phase' }));
     await user.click(
-      await screen.findByRole('menuitem', { name: 'Collect input' }),
+      await screen.findByRole('menuitem', { name: 'Submissions' }),
     );
 
     expect(createPhase.mutate).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Collect input', sortOrder: 1 }),
-      {},
+      expect.objectContaining({ name: 'Submissions', sortOrder: 1 }),
+      { onSuccess: expect.any(Function) },
     );
   });
 

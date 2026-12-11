@@ -376,13 +376,13 @@ describe('ProcessAdminPhaseReorder', () => {
   it('reorders undated phases at once, with no dialog', () => {
     renderRail({ phases: undated });
 
-    move([third, second], third);
+    move([second, first, third], second);
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(mutate).toHaveBeenCalledWith(
       {
         instanceId: 'instance-1',
-        phases: [first, third, second].map(({ id }) => ({
+        phases: [second, first, third].map(({ id }) => ({
           phaseId: id,
           startDate: undefined,
           endDate: undefined,
@@ -510,8 +510,8 @@ describe('ProcessAdminPhaseReorder', () => {
   it('falls back to the stored order and says so when the write fails', async () => {
     renderRail({ phases: undated });
 
-    move([third, second], third);
-    expect(rowNames()).toEqual(['Collect', 'Vote', 'Review']);
+    move([second, first, third], second);
+    expect(rowNames()).toEqual(['Review', 'Collect', 'Vote']);
 
     act(() => captured.hook.onError?.(new Error('boom')));
     await act(() =>
@@ -532,8 +532,8 @@ describe('ProcessAdminPhaseReorder', () => {
     const instructions = () =>
       captured.sortable?.accessibility?.screenReaderInstructions?.draggable;
 
-    move([third, second], third);
-    rerenderWith([first, third, { ...second, name: 'Review' }]);
+    move([second, first, third], second);
+    rerenderWith([first, { ...second, name: 'Review' }, third]);
 
     expect(captured.sortable?.disabled).toBe(true);
     expect(handle().getAttribute('aria-disabled')).toBe('true');
