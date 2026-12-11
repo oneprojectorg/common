@@ -19,6 +19,7 @@ const EXCERPT_LENGTH = 280;
 export interface PostReactionPayload {
   sourceProfileId: string;
   postId: string;
+  reactionId: string;
   reactionType: string;
 }
 
@@ -34,6 +35,7 @@ export type PostReactionContext = z.infer<typeof postReactionContextSchema>;
 export const getPostReactionContext = async ({
   sourceProfileId,
   postId,
+  reactionId,
 }: PostReactionPayload): Promise<PostReactionContext | null> => {
   const [reaction, reactor, post] = await Promise.all([
     db
@@ -44,6 +46,7 @@ export const getPostReactionContext = async ({
       .from(postReactions)
       .where(
         and(
+          eq(postReactions.id, reactionId),
           eq(postReactions.postId, postId),
           eq(postReactions.profileId, sourceProfileId),
         ),

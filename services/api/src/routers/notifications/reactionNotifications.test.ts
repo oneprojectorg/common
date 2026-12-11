@@ -8,7 +8,7 @@ import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
 import { activities, eventOutbox } from '@op/db/schema';
 import { Events } from '@op/events';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '..';
@@ -117,5 +117,69 @@ describe('notifications for likes', () => {
     await expect(caller.notifications.unreadCount()).resolves.toEqual({
       count: 0,
     });
+  });
+
+  it('shows one like when the relay runs after a like, an unlike and a like', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const member = await testData.createMemberUser({
+      organization: setup.organization,
+      instanceProfileIds: [setup.instance.profileId],
+    });
+    const post = await createPost({
+      content: 'We are planting trees on Saturday',
+      attachmentIds: [],
+      profileId: setup.instance.profileId,
+      authUserId: setup.user.id,
+    });
+    const memberCaller = await createAuthenticatedCaller(member.email);
+    await memberCaller.organization.toggleLike({ postId: post.id });
+    await memberCaller.organization.toggleLike({ postId: post.id });
+    await memberCaller.organization.toggleLike({ postId: post.id });
+
+    const outboxRows = await db
+      .select()
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.postReactionAdded.name),
+          sql`${eventOutbox.payload}->>'postId' = ${post.id}`,
+        ),
+      );
+    expect(outboxRows).toHaveLength(2);
+    onTestFinished(async () => {
+      await db.delete(activities).where(
+        inArray(
+          activities.idempotencyKey,
+          outboxRows.map(({ id }) => id),
+        ),
+      );
+    });
+
+    for (const row of outboxRows) {
+      const recorded = await recordVerbActivity({
+        definition: postReactionAddedVerb,
+        payload: Events.postReactionAdded.schema.parse(row.payload),
+        idempotencyKey: row.id,
+      });
+      if (recorded) {
+        await fanOutNotifications({
+          activityId: recorded.activity.id,
+          authUserIds: [setup.user.id],
+          category: 'proposalsAndComments',
+        });
+      }
+    }
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const { items } = await caller.notifications.list({});
+
+    expect(items).toHaveLength(1);
   });
 });
