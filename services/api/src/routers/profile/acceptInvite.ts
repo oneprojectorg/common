@@ -1,4 +1,8 @@
-import { Channels, acceptProfileInvite } from '@op/common';
+import {
+  Channels,
+  acceptProfileInvite,
+  getNotificationChannels,
+} from '@op/common';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../trpcFactory';
@@ -20,6 +24,7 @@ export const acceptInviteRouter = router({
       // drops and the member count rises for everyone watching.
       ctx.registerMutationChannels([
         Channels.profileMembers(result.profileUser.profileId),
+        ...getNotificationChannels({ authUserIds: result.resolvedAuthUserIds }),
       ]);
 
       return result.profileUser;

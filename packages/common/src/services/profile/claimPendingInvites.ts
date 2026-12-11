@@ -16,7 +16,7 @@ export const claimPendingInvites = async ({
   tx: TransactionType;
   inviteIds: string[];
   acceptedOn: string;
-}): Promise<void> => {
+}): Promise<{ resolvedAuthUserIds: string[] }> => {
   const claimed = await tx
     .update(profileInvites)
     .set({ acceptedOn })
@@ -32,5 +32,9 @@ export const claimPendingInvites = async ({
     throw new ConflictError('This invite is no longer pending');
   }
 
-  await resolveInviteNotifications({ db: tx, inviteIds });
+  const { authUserIds } = await resolveInviteNotifications({
+    db: tx,
+    inviteIds,
+  });
+  return { resolvedAuthUserIds: authUserIds };
 };

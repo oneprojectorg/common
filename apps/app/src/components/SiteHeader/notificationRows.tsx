@@ -539,7 +539,6 @@ const ProfileInviteRow = ({
   );
   const isAnswering = acceptInvite.isPending || declineInvite.isPending;
   const onAnswered = () => {
-    utils.notifications.invalidate();
     utils.account.listUserInvites.invalidate();
   };
   const input = { inviteId: snapshot.inviteId };

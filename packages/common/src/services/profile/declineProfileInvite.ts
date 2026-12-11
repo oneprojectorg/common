@@ -24,7 +24,11 @@ export const declineProfileInvite = async ({
 }: {
   inviteId: string;
   user: User;
-}): Promise<{ profileId: string; removedFromProfileIds: string[] }> => {
+}): Promise<{
+  profileId: string;
+  removedFromProfileIds: string[];
+  resolvedAuthUserIds: string[];
+}> => {
   // Find the pending invite
   const invite = await db.query.profileInvites.findFirst({
     where: {
@@ -43,7 +47,7 @@ export const declineProfileInvite = async ({
     throw new UnauthorizedError('This invite is for a different email address');
   }
 
-  const removedFromProfileIds = await db.transaction(async (tx) => {
+  const declined = await db.transaction(async (tx) => {
     // The invite row is the lock shared with the accept paths.
     const [deleted] = await tx
       .delete(profileInvites)
@@ -56,18 +60,24 @@ export const declineProfileInvite = async ({
       throw new ConflictError('This invite is no longer pending');
     }
 
-    await resolveInviteNotifications({ db: tx, inviteIds: [inviteId] });
+    const { authUserIds } = await resolveInviteNotifications({
+      db: tx,
+      inviteIds: [inviteId],
+    });
 
     // A member can hold a stale pending invite, see acceptProfileInvite.
-    return invite.profileEntityType === EntityType.DECISION
-      ? removeNonMemberFromDecisionPhases({
-          tx,
-          decisionProfileId: invite.profileId,
-          authUserId: user.id,
-          email: invite.email,
-        })
-      : [];
+    const removedFromProfileIds =
+      invite.profileEntityType === EntityType.DECISION
+        ? await removeNonMemberFromDecisionPhases({
+            tx,
+            decisionProfileId: invite.profileId,
+            authUserId: user.id,
+            email: invite.email,
+          })
+        : [];
+    return { removedFromProfileIds, resolvedAuthUserIds: authUserIds };
   });
+  const { removedFromProfileIds, resolvedAuthUserIds } = declined;
 
   await Promise.all(
     removedFromProfileIds.map((profileId) =>
@@ -75,5 +85,9 @@ export const declineProfileInvite = async ({
     ),
   );
 
-  return { profileId: invite.profileId, removedFromProfileIds };
+  return {
+    profileId: invite.profileId,
+    removedFromProfileIds,
+    resolvedAuthUserIds,
+  };
 };
