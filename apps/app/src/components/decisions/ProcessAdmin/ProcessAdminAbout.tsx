@@ -35,11 +35,13 @@ import {
 } from '@/components/RichTextEditor';
 import { getProposalExtensions } from '@/components/RichTextEditor/editorConfig';
 
+import { useAboutDraft } from './AboutDraftContext';
 import {
   type AboutBody,
   AboutFrame,
   AboutReadView,
 } from './ProcessAdminAboutView';
+import { hasViewableOverviewBody } from './hasViewableOverviewBody';
 import { useSaveInstance } from './useSaveInstance';
 
 const DRAFT_SAVE_DELAY_MS = 1000;
@@ -86,6 +88,12 @@ export function DraftAbout({
   );
   // Navigating away inside the app within the pause still sends the last edit.
   useEffect(() => () => void saveAfterPause.flush(), [saveAfterPause]);
+  const { setHasText, setFlush } = useAboutDraft() ?? {};
+  useEffect(() => {
+    setFlush?.(() => saveAfterPause.flush());
+    return () => setFlush?.(null);
+  }, [setFlush, saveAfterPause]);
+  useEffect(() => () => setHasText?.(undefined), [setHasText]);
 
   const statusLabels: Record<DraftSaveStatus, string> = {
     idle: '',
@@ -108,6 +116,7 @@ export function DraftAbout({
         headingId={headingId}
         onChangeJSON={(nextBody) => {
           latestBody.current = nextBody;
+          setHasText?.(hasViewableOverviewBody(nextBody));
           setStatus('saving');
           saveAfterPause(nextBody);
         }}

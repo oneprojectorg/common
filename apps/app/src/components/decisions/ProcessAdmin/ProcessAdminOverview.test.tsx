@@ -3291,6 +3291,50 @@ describe('ProcessAdminOverview', () => {
     }
   });
 
+  it('holds the launch as soon as the draft About is cleared, before it saves', () => {
+    seed({
+      ...readyToLaunch,
+      phases: [phase],
+      description: null,
+      body: paragraphDoc('Grants'),
+    });
+    renderOverview();
+    expect(launchButton().getAttribute('aria-disabled')).toBe('false');
+
+    fireEvent.change(aboutField(), { target: { value: '' } });
+
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+    const launch = launchButton();
+    expect(launch.getAttribute('aria-disabled')).toBe('true');
+    expect(hintOf(launch)).toBe('Add a description before launching.');
+  });
+
+  it('allows the launch as soon as the draft About has text, before it saves', () => {
+    seed({ ...readyToLaunch, phases: [phase], description: null });
+    renderOverview();
+    expect(launchButton().getAttribute('aria-disabled')).toBe('true');
+
+    fireEvent.change(aboutField(), { target: { value: 'Grants' } });
+
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
+    expect(launchButton().getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('sends a waiting draft About edit when Launch is pressed', async () => {
+    const user = userEvent.setup();
+    seed({ ...readyToLaunch, phases: [phase] });
+    renderOverview();
+
+    fireEvent.change(aboutField(), { target: { value: 'Grants' } });
+    await openLaunchDialog(user);
+
+    expect(updateInstance.mutate).toHaveBeenCalledTimes(1);
+    expect(updateInstance.mutate.mock.calls[0]?.[0]).toEqual({
+      instanceId: 'instance-1',
+      overview: { body: paragraphDoc('Grants') },
+    });
+  });
+
   it('shows the chosen visibility while it saves and the saved one when it fails', async () => {
     seed({});
     renderOverview();

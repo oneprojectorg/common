@@ -13,6 +13,7 @@ import { Suspense, useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
+import { useAboutDraft } from './AboutDraftContext';
 import { ProcessAdminLaunchDialog } from './ProcessAdminLaunchDialog';
 import { hasViewableOverviewBody } from './hasViewableOverviewBody';
 import { usePhaseProposalForms } from './usePhaseProposalForms';
@@ -45,7 +46,12 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
     processInstanceId: instance.id,
     phases: instance.phases.slice(0, 1),
   });
-  const blocker = getLaunchBlocker({ instance, proposalForms });
+  const aboutDraft = useAboutDraft();
+  const blocker = getLaunchBlocker({
+    instance,
+    proposalForms,
+    aboutHasText: aboutDraft?.hasText,
+  });
   const hint = blocker === null ? null : t(blocker);
 
   if (hint !== null && isDialogOpen) {
@@ -56,7 +62,14 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
     <>
       <LaunchTrigger
         hint={hint}
-        onLaunch={hint === null ? () => setIsDialogOpen(true) : undefined}
+        onLaunch={
+          hint === null
+            ? () => {
+                aboutDraft?.flush();
+                setIsDialogOpen(true);
+              }
+            : undefined
+        }
       />
       <ProcessAdminLaunchDialog
         slug={slug}
@@ -117,9 +130,11 @@ function LaunchTrigger({
 function getLaunchBlocker({
   instance: { phases, instanceData, description },
   proposalForms,
+  aboutHasText,
 }: {
   instance: ProcessInstanceWithPhases;
   proposalForms: ReadonlyMap<string, ProposalTemplateSchema | undefined>;
+  aboutHasText: boolean | undefined;
 }) {
   const [firstPhase] = phases;
 
@@ -138,8 +153,9 @@ function getLaunchBlocker({
   }
 
   const hasAbout =
-    hasViewableOverviewBody(instanceData.overview?.body) ||
-    Boolean(description?.trim());
+    aboutHasText ??
+    (hasViewableOverviewBody(instanceData.overview?.body) ||
+      Boolean(description?.trim()));
 
   return hasAbout ? null : 'launchBlockedNoDescription';
 }
