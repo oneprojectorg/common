@@ -2,7 +2,7 @@
 
 import { useDisplayTimeZone } from '@/hooks/useDisplayTimeZone';
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
-import { formatDeadline } from '@/utils/formatting';
+import { formatDate, formatDeadline } from '@/utils/formatting';
 import { getProcessSetupHref } from '@/utils/getProcessSetupHref';
 import { trpc } from '@op/api/client';
 import { DecisionProfile, ProcessStatus } from '@op/api/encoders';
@@ -234,6 +234,7 @@ export const ProfileDecisionListItem = ({
 }) => {
   const t = useTranslations();
   const locale = useLocale();
+  const timeZone = useDisplayTimeZone();
   const { processInstance } = item;
 
   // Get current phase from instanceData phases
@@ -262,7 +263,12 @@ export const ProfileDecisionListItem = ({
             <span className="flex items-center gap-2">
               <LuClock className="size-4" aria-hidden />
               {t('profile.decisionClosesDate', {
-                date: formatDateShort(closingDate, locale),
+                date: formatDate(closingDate, locale, {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                  timeZone,
+                }),
               })}
             </span>
             <span aria-hidden="true">·</span>
