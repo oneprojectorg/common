@@ -1,6 +1,7 @@
 import {
   Channels,
   addProfileRelationship,
+  getNotificationChannelsForSource,
   getProfileRelationships,
   mergeTargetIds,
   removeProfileRelationship,
@@ -137,7 +138,7 @@ export const profileRelationshipRouter = router({
     .mutation(async ({ input, ctx }) => {
       const { targetProfileId, relationshipType } = input;
 
-      await removeProfileRelationship({
+      const { removedIds } = await removeProfileRelationship({
         targetProfileId,
         relationshipType,
         authUserId: ctx.user.id,
@@ -145,9 +146,18 @@ export const profileRelationshipRouter = router({
 
       const proposalInfo = await getProposalInfo(targetProfileId);
       if (proposalInfo) {
-        ctx.registerMutationChannels(
-          proposalRelationshipChannels(proposalInfo),
-        );
+        // The bell rows keep the follow id after the row is gone.
+        const bells =
+          relationshipType === ProfileRelationshipType.FOLLOWING
+            ? await getNotificationChannelsForSource({
+                type: 'proposalFollow',
+                ids: removedIds,
+              })
+            : [];
+        ctx.registerMutationChannels([
+          ...proposalRelationshipChannels(proposalInfo),
+          ...bells,
+        ]);
       }
     }),
 
