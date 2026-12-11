@@ -1,0 +1,173 @@
+import { InngestTestEngine } from '@inngest/test';
+import { listNotifications, removeProfileRelationship } from '@op/common';
+import {
+  TestOrganizationDataManager,
+  TestProfileUserDataManager,
+} from '@op/common/testing';
+import { db } from '@op/db/client';
+import { activities, notifications, profiles } from '@op/db/schema';
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+
+import { followProfile } from '../../../testing/profileFollowed';
+import { handleProfileFollowed } from './handleProfileFollowed';
+
+type FollowedEvent = Awaited<ReturnType<typeof followProfile>>;
+
+const run = (event: FollowedEvent) =>
+  new InngestTestEngine({ function: handleProfileFollowed }).execute({
+    events: [event],
+  });
+
+const rowsFor = (authUserId: string) =>
+  db
+    .select({
+      actorId: activities.actorId,
+      category: notifications.category,
+      snapshot: activities.snapshot,
+    })
+    .from(notifications)
+    .innerJoin(activities, eq(notifications.activityId, activities.id))
+    .where(eq(notifications.authUserId, authUserId));
+
+const getSlug = async (profileId: string) => {
+  const [profile] = await db
+    .select({ slug: profiles.slug })
+    .from(profiles)
+    .where(eq(profiles.id, profileId));
+  return profile?.slug;
+};
+
+describe.concurrent('handleProfileFollowed', () => {
+  it('tells a person who followed them', async ({ task, onTestFinished }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const follower = await testData.createStandaloneUser();
+    const followed = await testData.createStandaloneUser();
+    const event = await followProfile({
+      authUserId: follower.authUserId,
+      followedProfileId: followed.userProfileId,
+      onTestFinished,
+    });
+
+    const { result } = await run(event);
+
+    expect(result).toEqual({ message: '1 follow notification(s) recorded' });
+    expect(await rowsFor(followed.authUserId)).toEqual([
+      {
+        actorId: follower.userProfileId,
+        category: 'thingsYouFollow',
+        snapshot: {
+          followerName: expect.any(String),
+          followerSlug: await getSlug(follower.userProfileId),
+          followedOrgName: null,
+        },
+      },
+    ]);
+    expect(await rowsFor(follower.authUserId)).toEqual([]);
+  });
+
+  it('tells the admins of an org who followed it', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const orgData = new TestOrganizationDataManager(task.id, onTestFinished);
+    const {
+      organizationProfile,
+      adminUser,
+      memberUsers: [member],
+    } = await orgData.createOrganization({ users: { admin: 1, member: 1 } });
+    const userData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const follower = await userData.createStandaloneUser();
+    const event = await followProfile({
+      authUserId: follower.authUserId,
+      followedProfileId: organizationProfile.id,
+      onTestFinished,
+    });
+
+    await run(event);
+
+    expect(await rowsFor(adminUser.authUserId)).toEqual([
+      {
+        actorId: follower.userProfileId,
+        category: 'thingsYouFollow',
+        snapshot: {
+          followerName: expect.any(String),
+          followerSlug: await getSlug(follower.userProfileId),
+          followedOrgName: organizationProfile.name,
+        },
+      },
+    ]);
+    if (!member) {
+      throw new Error('Seed failed: no org member');
+    }
+    expect(await rowsFor(member.authUserId)).toEqual([]);
+  });
+
+  it('writes the notification once when the event runs twice', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const follower = await testData.createStandaloneUser();
+    const followed = await testData.createStandaloneUser();
+    const event = await followProfile({
+      authUserId: follower.authUserId,
+      followedProfileId: followed.userProfileId,
+      onTestFinished,
+    });
+
+    await run(event);
+    const { result } = await run(event);
+
+    expect(result).toEqual({ message: '0 follow notification(s) recorded' });
+    expect(await rowsFor(followed.authUserId)).toHaveLength(1);
+  });
+
+  it('tells nobody when an admin follows their own org', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const orgData = new TestOrganizationDataManager(task.id, onTestFinished);
+    const { organizationProfile, adminUser } = await orgData.createOrganization(
+      { users: { admin: 1 } },
+    );
+    const event = await followProfile({
+      authUserId: adminUser.authUserId,
+      followedProfileId: organizationProfile.id,
+      onTestFinished,
+    });
+
+    const { result } = await run(event);
+
+    expect(result).toEqual({ message: '0 follow notification(s) recorded' });
+    expect(await rowsFor(adminUser.authUserId)).toEqual([]);
+  });
+
+  it('hides the notification once the follower unfollows', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const follower = await testData.createStandaloneUser();
+    const followed = await testData.createStandaloneUser();
+    const event = await followProfile({
+      authUserId: follower.authUserId,
+      followedProfileId: followed.userProfileId,
+      onTestFinished,
+    });
+    await run(event);
+    expect(
+      (await listNotifications({ authUserId: followed.authUserId })).items,
+    ).toHaveLength(1);
+
+    await removeProfileRelationship({
+      targetProfileId: followed.userProfileId,
+      relationshipType: 'following',
+      authUserId: follower.authUserId,
+    });
+
+    expect(
+      (await listNotifications({ authUserId: followed.authUserId })).items,
+    ).toEqual([]);
+  });
+});
