@@ -260,6 +260,7 @@ describe.concurrent('duplicateInstance', () => {
       db.query.formSchemas.findMany({
         where: { processInstanceId },
         columns: { id: true, name: true, schema: true },
+        orderBy: { id: 'asc' },
       });
 
     it("copies each source phase's form, with its name, into a row of its own", async ({
