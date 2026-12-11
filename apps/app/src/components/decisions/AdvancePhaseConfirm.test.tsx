@@ -7,9 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../lib/i18n/dictionaries/en.json';
 import { AdvancePhaseConfirm } from './AdvancePhaseConfirm';
 
-const { push, refresh } = vi.hoisted(() => ({
+const { push, refresh, mutation } = vi.hoisted(() => ({
   push: vi.fn(),
   refresh: vi.fn(),
+  mutation: { fails: false },
 }));
 
 vi.mock('@/lib/i18n', async (importOriginal) => ({
@@ -21,8 +22,15 @@ vi.mock('@op/api/client', () => ({
   trpc: {
     decision: {
       transitionFromPhase: {
-        useMutation: ({ onSuccess }: { onSuccess: () => void }) => ({
-          mutate: onSuccess,
+        useMutation: ({
+          onSuccess,
+          onError,
+        }: {
+          onSuccess: () => void;
+          onError: (error: Error) => void;
+        }) => ({
+          mutate: () =>
+            mutation.fails ? onError(new Error('Advance failed')) : onSuccess(),
           isPending: false,
         }),
       },
@@ -55,6 +63,7 @@ const confirmAdvance = () =>
 
 afterEach(() => {
   cleanup();
+  mutation.fails = false;
   vi.clearAllMocks();
 });
 
@@ -75,5 +84,15 @@ describe('AdvancePhaseConfirm', () => {
 
     expect(push).not.toHaveBeenCalled();
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it('stays on the page when the advance fails', async () => {
+    mutation.fails = true;
+    renderConfirm({ decisionSlug: 'community-fund' });
+
+    await confirmAdvance();
+
+    expect(push).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
