@@ -102,7 +102,7 @@ describe.concurrent('resolveNotifications', () => {
       targetIds: [resolvedActivity!.targetId!],
     });
 
-    expect(result).toEqual({ resolved: 2 });
+    expect(result.resolved).toBe(2);
     for (const row of await rowsFor(kept!.activityId)) {
       expect(row.resolvedAt).toBeNull();
     }

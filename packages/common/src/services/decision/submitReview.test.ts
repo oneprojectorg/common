@@ -124,6 +124,59 @@ describe('submitReview', () => {
     expect(rows[0]?.resolvedAt).not.toBeNull();
   });
 
+  it("names the reviewer's bell when the submit resolves their reminder", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const { context, assignment, reviewer } =
+      await testData.createReviewAssignment({
+        title: `Shade Trees ${task.id}`,
+      });
+    await testData.setRubricTemplate(context, rubricTemplate);
+    const payload = {
+      batchId: randomUUID(),
+      processInstanceId: context.instance.instance.id,
+      phaseId: 'review',
+      reviewerProfileId: reviewer.profileId,
+    };
+    const idempotencyKey = randomUUID();
+    const recorded = await recordVerbActivity({
+      definition: reviewReminderVerb,
+      payload,
+      idempotencyKey,
+    });
+    onTestFinished(async () => {
+      await db
+        .delete(activities)
+        .where(eq(activities.idempotencyKey, idempotencyKey));
+    });
+    if (!recorded) {
+      throw new Error('Seed failed: no reminder activity');
+    }
+    await fanOutToRecipients({
+      activityId: recorded.activity.id,
+      recipients: await reviewReminderVerb.resolveRecipients(
+        recorded.context,
+        payload,
+      ),
+    });
+    const { data } = await supabaseTestAdminClient.auth.admin.getUserById(
+      reviewer.authUserId,
+    );
+    if (!data.user) {
+      throw new Error('Seed failed: no auth user for the reviewer');
+    }
+
+    const result = await submitReview({
+      assignmentId: assignment.id,
+      reviewData,
+      user: data.user,
+    });
+
+    expect(result.resolvedAuthUserIds).toEqual([reviewer.authUserId]);
+  });
+
   it('lets a first draft save and a submit of the same review run at once', async ({
     task,
     onTestFinished,
