@@ -178,7 +178,7 @@ export function CreateProcessWizard({
             'mx-auto flex w-full px-4 sm:px-6',
             step === 1 ? 'flex-1' : 'flex-col pt-8',
             step > 1 && (step === 4 ? 'pb-40' : 'pb-12'),
-            step === 4 ? 'max-w-177' : 'max-w-lg',
+            step === 4 ? 'max-w-3xl' : 'max-w-lg',
           )}
         >
           {body}
