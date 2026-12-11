@@ -168,6 +168,7 @@ describe('NotificationsMenu', () => {
               parentPostId: 'post-0',
               organizationSlug: 'riverside',
               decisionSlug: null,
+              threadPostId: 'post-0',
             },
           },
         ],
