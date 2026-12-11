@@ -59,7 +59,6 @@ import {
 import type { AdminPhaseKind } from './adminPhaseKind';
 import {
   INVITEE_STATUSES,
-  type PhaseInviteOnlyState,
   isOnInviteList,
   usePhaseInviteeWrites,
   usePhaseInvitees,
@@ -78,14 +77,17 @@ export function PhasePeopleCard({
   kind,
   isDraft,
   phase,
-  inviteOnly,
+  isInviteOnly,
+  onInviteOnlyChange,
   otherPhases,
   disabled,
 }: {
   kind: AdminPhaseKind;
   isDraft: boolean;
   phase: DecisionPhase;
-  inviteOnly: PhaseInviteOnlyState;
+  /** The unsaved choice, so the list shows before the switch is saved. */
+  isInviteOnly: boolean;
+  onInviteOnlyChange: (isInviteOnly: boolean) => void;
   otherPhases: DecisionPhase[];
   disabled: boolean;
 }) {
@@ -98,9 +100,9 @@ export function PhasePeopleCard({
   const announce = (content: ReactNode) =>
     setStatus((last) => ({ id: (last?.id ?? 0) + 1, content }));
   // Only a saved phase is invite only, so an invite-only phase always has a row to list.
-  const phaseRowId = inviteOnly.isInviteOnly ? phase.id : null;
+  const phaseRowId = isInviteOnly ? phase.id : null;
   const makeInviteOnly = () => {
-    flushSync(() => inviteOnly.setInviteOnly(true));
+    flushSync(() => onInviteOnlyChange(true));
     bodyRef.current?.focus();
   };
 
@@ -142,7 +144,6 @@ export function PhasePeopleCard({
                   isDraft={isDraft}
                   disabled={disabled}
                   otherPhases={otherPhases}
-                  isInviteOnlySaving={inviteOnly.isSaving}
                   inviteButtonRef={inviteButtonRef}
                   onStatus={announce}
                 />
@@ -185,15 +186,12 @@ function PhaseInviteeListSuspense({
   isDraft,
   disabled,
   otherPhases,
-  isInviteOnlySaving,
   inviteButtonRef,
   onStatus,
 }: InviteeListProps & {
   kind: AdminPhaseKind;
   disabled: boolean;
   otherPhases: DecisionPhase[];
-  /** The invite-only switch is not confirmed yet, so nobody is added until it is. */
-  isInviteOnlySaving: boolean;
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
@@ -392,23 +390,13 @@ function PhaseInviteeListSuspense({
             <Button
               ref={inviteButtonRef}
               variant={isEmpty ? 'default' : 'outline'}
-              className={FOCUSABLE_DISABLED_CLASS}
-              disabled={isInviteOnlySaving}
-              // Not natively disabled: a removal that ends during the save moves focus here.
-              focusableWhenDisabled
               onClick={() => setDialog('invite')}
             >
               <LuUserPlus className="size-4" aria-hidden />
               {actionLabel}
             </Button>
             {sources.length > 0 ? (
-              <Button
-                variant="link"
-                className={FOCUSABLE_DISABLED_CLASS}
-                disabled={isInviteOnlySaving}
-                focusableWhenDisabled
-                onClick={() => setDialog('copy')}
-              >
+              <Button variant="link" onClick={() => setDialog('copy')}>
                 <LuUsers className="size-4" aria-hidden />
                 {t('phaseCopyInviteesAction')}
               </Button>

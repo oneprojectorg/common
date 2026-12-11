@@ -89,14 +89,7 @@ interface InviteeRef {
   email: string;
 }
 
-type WriteName =
-  | 'inviteOnly'
-  | 'add'
-  | 'resend'
-  | 'remove'
-  | 'copy'
-  | 'send'
-  | 'delete';
+type WriteName = 'add' | 'resend' | 'remove' | 'copy' | 'send' | 'delete';
 
 const { query, server, utils, toast, logger, navigation, posthog, linkStatus } =
   vi.hoisted(() => {
@@ -499,28 +492,6 @@ vi.mock('@op/api/client', async () => {
                 });
               });
             },
-            // The invite-only switch. The server merges the patch into the stored phase and answers with all of it.
-            mutate: (
-              input: { phaseId: string; data: { inviteOnly: boolean } },
-              callbacks: { onSettled: () => void },
-            ) =>
-              server.receive('inviteOnly', input, async () => {
-                const error = server.fail('inviteOnly');
-                const phase = query.phases.find(
-                  (candidate) => candidate.id === input.phaseId,
-                );
-                if (error || !phase) {
-                  hook.onError?.(error ?? new server.ServerError(404));
-                } else {
-                  const { id, slug, phaseId, name, ...data } = phase;
-                  await hook.onSuccess?.({
-                    id: input.phaseId,
-                    name: name ?? '',
-                    data: { ...data, ...input.data },
-                  });
-                }
-                callbacks.onSettled();
-              }),
           }),
         },
         listPhaseInvitees: {
@@ -3624,18 +3595,20 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(document.activeElement?.textContent).toContain('No voters yet');
     expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
     expect(within(peopleTab('Voters')).getByText('0 people')).toBeTruthy();
-    expect(query.writes).toEqual([
-      {
-        name: 'inviteOnly',
-        input: { phaseId: 'row-vote', data: { inviteOnly: true } },
-      },
+    // People can be added before the switch is saved.
+    expect(
+      screen
+        .getByRole('button', { name: 'Add voters' })
+        .getAttribute('aria-disabled'),
+    ).not.toBe('true');
+    expect(query.writes).toEqual([]);
+    expect(query.saves).toEqual([]);
+
+    fireEvent.click(saveButton());
+
+    expect(query.saves.map((call) => call.input)).toEqual([
+      { phaseId: 'row-vote', data: { inviteOnly: true } },
     ]);
-
-    await settleWrites();
-
-    expect(query.phases[0]?.inviteOnly).toBe(true);
-    expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('No voters yet')).toBeTruthy();
   });
 
   it('lists the people of a saved phase whose invite only was never set', () => {
@@ -3686,94 +3659,73 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(note.className).not.toContain('pe-20');
   });
 
-  it('saves invite only from the options at once, without unsaved changes', async () => {
+  it('saves invite only with the update, not at once', async () => {
     query.status = 'published';
     query.currentStateId = 'vote';
     query.phases = [openVote];
     renderPage('e5f6a7b8');
+    const update = () => screen.getByRole('button', { name: 'Update' });
 
+    expect(update().matches('[aria-disabled="true"]')).toBe(true);
     fireEvent.click(inviteOnlySwitch());
     openPeople('Voters');
 
     expect(screen.getByText('No voters yet')).toBeTruthy();
-    expect(
-      screen
-        .getByRole('button', { name: 'Update' })
-        .matches('[aria-disabled="true"]'),
-    ).toBe(true);
+    expect(query.saves).toEqual([]);
+    expect(update().matches('[aria-disabled="true"]')).toBe(false);
 
-    await settleWrites();
+    fireEvent.click(update());
 
-    expect(query.phases[0]?.inviteOnly).toBe(true);
-    expect(
-      screen
-        .getByRole('button', { name: 'Update' })
-        .matches('[aria-disabled="true"]'),
-    ).toBe(true);
-    expect(toast.success).not.toHaveBeenCalled();
+    expect(query.saves.map((call) => call.input)).toEqual([
+      { phaseId: 'row-vote', data: { inviteOnly: true } },
+    ]);
   });
 
-  it('keeps an unsaved rename when invite only is switched, and saves the rename without the flag', async () => {
+  it('saves a rename and invite only in one save', () => {
     query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     rename('Vote', 'Final vote');
     fireEvent.click(inviteOnlySwitch());
-    await settleWrites();
 
-    expect(heading()).toBe('Final vote');
-    expect(query.phases[0]?.name).toBe('Vote');
-    expect(query.phases[0]?.inviteOnly).toBe(true);
-    expect(query.writes[0]?.input).toEqual({
-      phaseId: 'row-vote',
-      data: { inviteOnly: true },
-    });
-
+    expect(query.saves).toEqual([]);
     fireEvent.click(saveButton());
 
-    expect(query.saves[0]?.input).toEqual({
-      phaseId: 'row-vote',
-      name: 'Final vote',
-    });
+    expect(query.saves.map((call) => call.input)).toEqual([
+      { phaseId: 'row-vote', name: 'Final vote', data: { inviteOnly: true } },
+    ]);
   });
 
-  it('switches invite only back and says so when the save fails', async () => {
-    query.failing = ['inviteOnly'];
+  it('keeps invite only switched when the save fails', async () => {
     query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
+    fireEvent.click(saveButton());
+    await act(async () => query.saves[0]?.onFailure());
+
     expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
-
-    await settleWrites();
-
-    expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('false');
-    expect(toast.error).toHaveBeenCalledWith('Your change was not saved.');
-    expect(logger.error).toHaveBeenCalled();
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
   });
 
-  it('shows the last of two quick switches once both are saved', async () => {
+  it('has nothing to save once invite only is switched back', () => {
     query.phases = [openVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
     fireEvent.click(inviteOnlySwitch());
-    expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('false');
 
-    await settleWrites();
-
-    expect(query.phases[0]?.inviteOnly).toBe(false);
     expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('false');
+    expect(saveButton().matches('[aria-disabled="true"]')).toBe(true);
   });
 
-  it('keeps the list when invite only is switched off and on again', async () => {
+  it('keeps the list when invite only is switched off and on again', () => {
     seedInvitees('row-vote');
     query.phases = [inviteOnlyVote];
     renderPage('e5f6a7b8');
 
     fireEvent.click(inviteOnlySwitch());
     fireEvent.click(inviteOnlySwitch());
-    await settleWrites();
     openPeople('Voters');
 
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
@@ -4757,39 +4709,6 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(document.activeElement).toBe(addPeople);
   });
 
-  it('moves focus to the invite button when a removal ends while invite only is still saving', async () => {
-    seedInvitees('row-vote');
-    query.phases = [inviteOnlyReview, openVote];
-    renderPage('e5f6a7b8');
-
-    fireEvent.click(inviteOnlySwitch());
-    openPeople('Voters');
-    const addPeople = () => screen.getByRole('button', { name: 'Add voters' });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Actions for grace@example.org' }),
-    );
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
-
-    expect(query.writes.map((write) => write.name)).toEqual([
-      'inviteOnly',
-      'remove',
-    ]);
-    // The removal is answered and the invite-only save is not.
-    const [answerRemoval] = server.unanswered.splice(1);
-    await act(async () => answerRemoval?.());
-
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
-    // A natively disabled button cannot take focus, so focus would drop to the body.
-    expect(addPeople().hasAttribute('disabled')).toBe(false);
-    expect(addPeople().getAttribute('aria-disabled')).toBe('true');
-    await waitFor(() => expect(document.activeElement).toBe(addPeople()));
-
-    await settleWrites();
-
-    expect(addPeople().getAttribute('aria-disabled')).not.toBe('true');
-    expect(document.activeElement).toBe(addPeople());
-  });
-
   it('keeps focus on the invite button once the last invitee is removed', async () => {
     query.invitees['row-vote'] = [invitee('alan@example.org', 'invited')];
     query.status = 'published';
@@ -4908,34 +4827,6 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(group.contains(list)).toBe(true);
     expect(list.closest('[aria-live]')).toBeNull();
     expect(group.getAttribute('tabindex')).toBe('-1');
-  });
-
-  it('adds nobody until the server has saved invite only', async () => {
-    seedInvitees('row-review');
-    query.phases = [inviteOnlyReview, openVote];
-    renderPage('e5f6a7b8');
-
-    fireEvent.click(inviteOnlySwitch());
-    openPeople('Voters');
-
-    const addPeople = () => screen.getByRole('button', { name: 'Add voters' });
-    const copy = () =>
-      screen.getByRole('button', { name: 'Copy from another phase' });
-
-    expect(inviteOnlySwitch().getAttribute('aria-checked')).toBe('true');
-    // Disabled to assistive technology and to a click, but able to hold focus.
-    expect(addPeople().getAttribute('aria-disabled')).toBe('true');
-    expect(copy().getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(addPeople());
-    fireEvent.click(copy());
-    expect(screen.queryByRole('dialog')).toBeNull();
-
-    await settleWrites();
-
-    expect(addPeople().getAttribute('aria-disabled')).not.toBe('true');
-    expect(copy().getAttribute('aria-disabled')).not.toBe('true');
-    fireEvent.click(addPeople());
-    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('copies another phase’s invitees, skipping anyone already here', async () => {
