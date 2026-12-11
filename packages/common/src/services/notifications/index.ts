@@ -11,6 +11,7 @@ export * from './recordActivity';
 export * from './recordPostCommentActivity';
 export * from './recordPostReactionActivity';
 export * from './recordProposalCommentActivity';
+export * from './recordRevisionRequestActivity';
 export * from './verbs/types';
 export * from './relayOutboxEvents';
 export * from './writeOutboxEvent';

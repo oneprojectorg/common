@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COMMENT_POSTED,
   REACTION_ADDED,
+  REVISION_REQUESTED,
   getNotificationView,
   getPostPath,
   getProposalPath,
@@ -165,5 +166,32 @@ describe('reaction notification view', () => {
 
   it('gives no link when the post has no organization or decision', () => {
     expect(read(reactionSnapshot)?.href).toBeNull();
+  });
+});
+
+const revisionSnapshot = {
+  proposalTitle: 'Shade trees',
+  processName: 'Neighbourhood Fund',
+  decisionSlug: 'neighbourhood-fund',
+  proposalProfileId: 'proposal-1',
+  requestExcerpt: 'Please add a budget.',
+};
+
+describe('revision request notification view', () => {
+  const read = (snapshot: typeof revisionSnapshot | Record<string, unknown>) =>
+    getNotificationView(REVISION_REQUESTED)?.read(snapshot);
+
+  it('keys the revision request view on the event name the pipeline records', () => {
+    expect(REVISION_REQUESTED).toBe(Events.reviewRevisionRequested.name);
+  });
+
+  it('links a revision request to the proposal editor', () => {
+    expect(read(revisionSnapshot)?.href).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1/edit',
+    );
+  });
+
+  it('gives no link when the decision slug is missing', () => {
+    expect(read({ ...revisionSnapshot, decisionSlug: null })?.href).toBeNull();
   });
 });

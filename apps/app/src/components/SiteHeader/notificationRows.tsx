@@ -17,6 +17,8 @@ export const NotificationRowContent = ({
       return <PostCommentRow snapshot={notification.snapshot} />;
     case 'post/reaction-added':
       return <PostReactionRow snapshot={notification.snapshot} />;
+    case 'review/revision-requested':
+      return <RevisionRequestRow snapshot={notification.snapshot} />;
     default:
       verb satisfies never;
       return null;
@@ -94,6 +96,32 @@ const PostReactionRow = ({
         })}
       </span>
       <Excerpt text={snapshot.postExcerpt} />
+    </>
+  );
+};
+
+const RevisionRequestRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'review/revision-requested' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+
+  return (
+    <>
+      <span className="text-label">
+        {t.rich('revisionRequestedSummary', {
+          proposalTitle: snapshot.proposalTitle,
+          title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        })}
+      </span>
+      <Excerpt text={snapshot.requestExcerpt} />
+      <span className="text-label font-medium text-primary">
+        {t('reviseProposalAction')}
+      </span>
     </>
   );
 };
