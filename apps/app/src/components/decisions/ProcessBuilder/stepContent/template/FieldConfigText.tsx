@@ -28,7 +28,7 @@ export function FieldConfigText({
   saveTimeErrors,
   onUpdateJsonSchema,
 }: FieldConfigProps) {
-  const t = useTranslations();
+  const t = useTranslations('decisions.processBuilder');
   const defaultMaxLength =
     field.fieldType === 'long_text'
       ? DEFAULT_TEXT_FIELD_MAX_LENGTH.long_text
@@ -44,7 +44,7 @@ export function FieldConfigText({
     <div className="flex flex-col gap-1">
       <NumberField
         id={id}
-        label={t('decisions.processBuilder.characterLimitLabel')}
+        label={t('characterLimitLabel')}
         className="w-32"
         value={value}
         // Ignore the empty step: clearing the box used to write `undefined`,
@@ -58,7 +58,7 @@ export function FieldConfigText({
         }}
         errorMessage={
           !saveTimeErrors && value < MIN_CHAR_LIMIT
-            ? t('decisions.processBuilder.mustBeAtLeastError', {
+            ? t('mustBeAtLeastError', {
                 min: formatNumber(MIN_CHAR_LIMIT),
               })
             : undefined
