@@ -3,10 +3,12 @@ import {
   fanOutToRecipients,
   recordVerbActivity,
   reviewRevisionSubmittedVerb,
+  submitReview,
 } from '@op/common';
 import {
   TestReviewsDataManager,
   createRevisionRequest,
+  supabaseTestAdminClient,
 } from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
@@ -145,5 +147,26 @@ describe('notifications for resubmitted proposals', () => {
     const { items } = await reviewerCaller.notifications.list({});
     expect(items).toHaveLength(1);
     expect(items[0]!.resolvedAt).toEqual(expect.any(String));
+  });
+
+  it("names the reviewer's bell when the reviewer submits the review", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { created } = await seedResubmissionRow(task, onTestFinished);
+    const { data } = await supabaseTestAdminClient.auth.admin.getUserById(
+      created.reviewer.authUserId,
+    );
+    if (!data.user) {
+      throw new Error('Seed failed: no auth user for the reviewer');
+    }
+
+    const result = await submitReview({
+      assignmentId: created.assignment.id,
+      reviewData: { answers: { impact: 3 }, rationales: {} },
+      user: data.user,
+    });
+
+    expect(result.resolvedAuthUserIds).toEqual([created.reviewer.authUserId]);
   });
 });
