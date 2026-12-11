@@ -725,6 +725,20 @@
     font-size: 16px;
   }
 
+  /* A page marked with data-scroll-gutter reserves <body>'s scrollbar width so
+   * it does not shift when it starts to scroll; the strip takes its background. */
+  body:has([data-scroll-gutter]) {
+    scrollbar-gutter: stable;
+  }
+
+  body:has([data-scroll-gutter='background']) {
+    background-color: var(--color-background);
+  }
+
+  body:has([data-scroll-gutter='muted']) {
+    background-color: var(--color-muted);
+  }
+
   /* Base body styles */
   body {
     background-color: var(--color-white);
