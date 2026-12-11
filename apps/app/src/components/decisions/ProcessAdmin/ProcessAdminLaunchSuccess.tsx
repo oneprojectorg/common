@@ -85,8 +85,8 @@ export function ProcessAdminLaunchSuccess({
         <DialogDescription data-step="2" className="launch-rise-in">
           {t(
             isPrivate
-              ? 'launchSuccessUnlistedDescription'
-              : 'launchSuccessPublicDescription',
+              ? 'launchSuccessClosedDescription'
+              : 'launchSuccessOpenDescription',
           )}
         </DialogDescription>
       </div>

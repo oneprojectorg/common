@@ -1510,7 +1510,7 @@ describe('ProcessAdminOverview', () => {
     expect(document.activeElement?.textContent).toBe('Your process is live');
     expect(
       within(live).getByText(
-        "It's unlisted. Only people you share the link with can find it.",
+        "It's closed. Only admins and people invited to a phase can see it.",
       ),
     ).toBeTruthy();
     expect(within(live).queryByRole('button', { name: 'Close' })).toBeNull();
@@ -1541,9 +1541,7 @@ describe('ProcessAdminOverview', () => {
     await launchSave();
 
     expect(
-      screen.getByText(
-        "It's public. Anyone can find it in Common's processes.",
-      ),
+      screen.getByText("It's open. Anyone signed in to Common can see it."),
     ).toBeTruthy();
     expect(screen.queryByText(/Baseline saved/)).toBeNull();
   });
