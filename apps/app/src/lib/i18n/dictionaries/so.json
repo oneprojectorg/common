@@ -111,6 +111,7 @@
   "notifications": {
     "accountFlaggedSummary": "Akoonkaaga waa la calaamadeeyay waana la qariyay",
     "commentFlaggedSummary": "Faalladaada waa la calaamadeeyay waana la qariyay",
+    "decisionJoinedSummary": "<name>{joinerName}</name> ayaa ku biiray <process>{processName}</process>",
     "decisionUpdatePostedSummary": "<name>{authorName}</name> wuxuu cusboonaysiin ku daabacay <process>{processName}</process>",
     "emptyState": "Wax ogeysiis cusub ma jiraan",
     "finishReviewsAction": "Dhammee dib-u-eegisyada",

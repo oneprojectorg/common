@@ -111,6 +111,7 @@
   "notifications": {
     "accountFlaggedSummary": "تم الإبلاغ عن حسابك وهو مخفي",
     "commentFlaggedSummary": "تم الإبلاغ عن تعليقك وهو مخفي",
+    "decisionJoinedSummary": "انضم <name>{joinerName}</name> إلى <process>{processName}</process>",
     "decisionUpdatePostedSummary": "نشر <name>{authorName}</name> تحديثًا في <process>{processName}</process>",
     "emptyState": "لا توجد إشعارات جديدة",
     "finishReviewsAction": "إنهاء المراجعات",
