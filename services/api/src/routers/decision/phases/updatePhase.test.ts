@@ -1081,6 +1081,73 @@ describe.concurrent('updatePhase', () => {
     });
   });
 
+  describe('ranked voting', () => {
+    const passAll = { version: '1.0.0', blocks: [] };
+    const RANKED_CHOICE_BLOCKS = ['rank-points', 'sort-by-rank-points'];
+    const blockIds = (data: PhaseData) =>
+      data.selectionPipeline?.blocks.map((block) => block.id);
+
+    it('attaches the pipeline that counts the ranks and removes it with the rule', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+      await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { rulesPatch: { voting: { submit: true } } },
+      });
+
+      const ranked = await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { rulesPatch: { voting: { ranked: true } } },
+      });
+
+      expect(ranked.data.rules).toEqual({
+        voting: { submit: true, ranked: true },
+      });
+      expect(blockIds(ranked.data)).toEqual(RANKED_CHOICE_BLOCKS);
+
+      const capped = await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { rulesPatch: { voting: { maxVotesPerMember: 3 } } },
+      });
+
+      expect(blockIds(capped.data)).toEqual(RANKED_CHOICE_BLOCKS);
+
+      const simple = await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { rulesPatch: { voting: { ranked: null } } },
+      });
+
+      expect(simple.data).toEqual({
+        rules: { voting: { submit: true, maxVotesPerMember: 3 } },
+      });
+    });
+
+    it('keeps a pipeline the phase already has when ranked voting turns on and off', async ({
+      task,
+      onTestFinished,
+    }) => {
+      const { phase, adminCaller } = await setupPhase(task, onTestFinished);
+      await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { selectionPipeline: passAll },
+      });
+
+      const ranked = await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { rulesPatch: { voting: { ranked: true } } },
+      });
+      const simple = await adminCaller.decision.updatePhase({
+        phaseId: phase.id,
+        data: { rulesPatch: { voting: { ranked: null } } },
+      });
+
+      expect(ranked.data.selectionPipeline).toEqual(passAll);
+      expect(simple.data).toEqual({ selectionPipeline: passAll });
+    });
+  });
+
   describe('voter budget', () => {
     const titleOnly: ProposalTemplateSchema = {
       type: 'object',

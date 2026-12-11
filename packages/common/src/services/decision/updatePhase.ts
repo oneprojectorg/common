@@ -32,6 +32,10 @@ import { readProposalTemplate } from './readProposalTemplate';
 import type { PhaseOverride } from './schemas/instanceData';
 import type { PhaseFormSchemaInput } from './schemas/phaseFormSchemas';
 import type { PhaseRulesPatch } from './schemas/types';
+import {
+  getRankedChoicePipelineChange,
+  rankedChoicePipeline,
+} from './selectionPipeline/rankedChoicePipeline';
 import { isInviteOnlyPhase } from './utils/phaseInviteePermissions';
 import { applyPhaseRulesPatch } from './utils/phaseRulesPatch';
 import {
@@ -120,16 +124,24 @@ export const updatePhase = async ({
           formSchema,
         }));
 
+      const before = stored.phases.find((row) => row.id === phaseId);
       // Merged on the row read under the instance lock, so a rule saved since the client loaded stays.
       const patchedRules =
-        rulesPatch &&
-        applyPhaseRulesPatch(
-          stored.phases.find(({ id }) => id === phaseId)?.data.rules,
-          rulesPatch,
-        );
+        rulesPatch && applyPhaseRulesPatch(before?.data.rules, rulesPatch);
+      const write =
+        patch &&
+        withRankedChoicePipeline({
+          before: before?.data,
+          set: {
+            ...patch.set,
+            ...(patchedRules && { rules: patchedRules }),
+            ...(formSchemaId && { formSchemaId }),
+          },
+          clear: patch.clear,
+        });
 
       const [phase] =
-        patch === undefined
+        write === undefined
           ? await tx
               .select()
               .from(processPhases)
@@ -137,13 +149,9 @@ export const updatePhase = async ({
           : await tx
               .update(processPhases)
               .set({
-                data: patch.clear.reduce(
+                data: write.clear.reduce(
                   (merged, key) => sql`${merged} - ${key}::text`,
-                  sql`(${processPhases.data} || ${JSON.stringify({
-                    ...patch.set,
-                    ...(patchedRules && { rules: patchedRules }),
-                    ...(formSchemaId && { formSchemaId }),
-                  })}::jsonb)`,
+                  sql`(${processPhases.data} || ${JSON.stringify(write.set)}::jsonb)`,
                 ),
               })
               .where(eq(processPhases.id, phaseId))
@@ -161,7 +169,6 @@ export const updatePhase = async ({
         });
       }
 
-      const before = stored.phases.find((row) => row.id === phaseId);
       if (before && (formSchemaId || changesVoterBudget(before, phase))) {
         const phases = stored.phases.map((row) =>
           row.id === phaseId
@@ -243,6 +250,31 @@ const changesVoterBudget = (
     getVoterBudget(was) !== getVoterBudget(is) ||
     getVoterCostField(was) !== getVoterCostField(is)
   );
+};
+
+/** A save that turns ranked voting on or off attaches or removes the pipeline that counts the ranks. */
+const withRankedChoicePipeline = ({
+  before = {},
+  set,
+  clear,
+}: {
+  before?: PhaseData;
+  set: Record<string, unknown>;
+  clear: string[];
+}): { set: Record<string, unknown>; clear: string[] } => {
+  const change = getRankedChoicePipelineChange({
+    before,
+    after: toPhaseRowData({ ...before, ...set }),
+  });
+
+  if (change === 'attach') {
+    return { set: { ...set, selectionPipeline: rankedChoicePipeline }, clear };
+  }
+  if (change === 'remove') {
+    return { set, clear: [...clear, 'selectionPipeline'] };
+  }
+
+  return { set, clear };
 };
 
 const toPhaseDataPatch = (
