@@ -61,7 +61,7 @@ describe('createPost outbox write', () => {
     expect(row.attempts).toBe(0);
   });
 
-  it('writes no outbox row for a decision update', async ({
+  it('writes a decision/update-posted outbox row with a decision update', async ({
     task,
     onTestFinished,
   }) => {
@@ -70,16 +70,26 @@ describe('createPost outbox write', () => {
       instanceCount: 1,
       grantAccess: true,
     });
+    const decisionProfileId = setup.instance.instance.profileId;
 
     const post = await createPost({
       content: 'An update from the admins',
-      profileId: setup.instance.instance.profileId,
+      profileId: decisionProfileId,
       authUserId: setup.user.id,
     });
+    cleanOutboxRowsForPost(post.id, onTestFinished);
 
     const rows = await outboxRowsForPost(post.id);
 
-    expect(rows).toHaveLength(0);
+    expect(rows).toHaveLength(1);
+    const row = rows[0]!;
+    expect(row.eventName).toBe(Events.decisionUpdatePosted.name);
+    expect(row.payload).toEqual({
+      postId: post.id,
+      targetProfileId: decisionProfileId,
+      authorProfileId: post.profileId,
+    });
+    expect(row.sentAt).toBeNull();
   });
 
   it('writes a comment/posted outbox row with a reply', async ({
