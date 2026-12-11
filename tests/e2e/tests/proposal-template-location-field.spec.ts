@@ -64,7 +64,9 @@ test.describe('Proposal template — location field', () => {
     //    field is a real location field and not just a relabelled text one.
     //    (The card keeps its "Short text" name; retyping preserves the label
     //    the author can edit.)
-    await expect(page.getByText('Map view')).toBeVisible({ timeout: 12_000 });
+    await expect(page.getByText('Starting view')).toBeVisible({
+      timeout: 12_000,
+    });
 
     // 6. The location card keeps the same header row as every other field —
     //    field name and type side by side. It used to drop its Type select
