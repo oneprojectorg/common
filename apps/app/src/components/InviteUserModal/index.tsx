@@ -27,7 +27,7 @@ import { InviteToExistingOrganization } from './InviteToExistingOrganization';
 import { isValidEmail, parseEmails } from './emailUtils';
 import { useAdminOrganizations } from './useAdminOrganizations';
 
-export type InviteTab = 'existing' | 'new';
+type InviteTab = 'existing' | 'new';
 
 /**
  * Invite people to Common — either to an organization the viewer administers or
@@ -69,14 +69,13 @@ export const InviteUserModal = ({
     setSelectedOrganization(user.currentOrganization?.id ?? '');
   }, [user.currentOrganization?.id]);
 
-  // The new-organization tab only exists while inviting new organizations is enabled.
   useEffect(() => {
     if (isModalOpen) {
-      setActiveTab(
-        initialTab === 'new' && !inviteUserEnabled ? 'existing' : initialTab,
-      );
+      setActiveTab(initialTab);
     }
-  }, [isModalOpen, initialTab, inviteUserEnabled]);
+  }, [isModalOpen, initialTab]);
+
+  const tab = inviteUserEnabled ? activeTab : 'existing';
 
   const collectEmails = () => [...emailBadges, ...parseEmails(emails).emails];
 
@@ -155,7 +154,7 @@ export const InviteUserModal = ({
     }
 
     inviteUser.mutate(
-      activeTab === 'new'
+      tab === 'new'
         ? {
             emails: recipients,
             ...(personalMessage ? { personalMessage } : {}),
@@ -205,7 +204,7 @@ export const InviteUserModal = ({
   // empty id fails the input schema and surfaces as a raw validation error.
   const canSend =
     (emails.trim().length > 0 || emailBadges.length > 0) &&
-    (activeTab === 'new' || Boolean(selectedOrganization && selectedRoleId));
+    (tab === 'new' || Boolean(selectedOrganization && selectedRoleId));
 
   const addToMyOrganization = (
     <Suspense
@@ -237,7 +236,7 @@ export const InviteUserModal = ({
             <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-scroll p-6">
               {inviteUserEnabled ? (
                 <Tabs
-                  value={activeTab}
+                  value={tab}
                   onValueChange={(value) => {
                     if (value === 'existing' || value === 'new') {
                       setActiveTab(value);
@@ -308,7 +307,7 @@ export const InviteUserModal = ({
         // The org actually invited to, which since the select lists every
         // organization the viewer administers is not necessarily the active one.
         organizationName={
-          (activeTab === 'existing'
+          (tab === 'existing'
             ? organizationItems.find(
                 (item) => item.value === selectedOrganization,
               )?.label

@@ -47,7 +47,7 @@ export const NewProcessButton = () => {
         createDecision();
       }}
     >
-      <LuPlus className="size-4" />
+      <LuPlus data-icon="inline-start" />
       <span className="hidden sm:block">{label}</span>
     </Button>
   );
