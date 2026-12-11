@@ -5,6 +5,8 @@ export * from './notificationReadState';
 export * from './notificationDeliveries';
 export * from './pruneOutboxEvents';
 export * from './fanOutToRecipients';
+export * from './getNotificationChannels';
+export * from './getNotificationChannelsForSource';
 export * from './recordActivity';
 export * from './recordPostCommentActivity';
 export * from './recordProposalCommentActivity';

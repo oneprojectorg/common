@@ -1,4 +1,5 @@
 import {
+  getNotificationChannels,
   getUnreadNotificationCount,
   listNotifications,
   markAllNotificationsRead,
@@ -21,6 +22,9 @@ export const notificationsRouter = router({
     )
     .output(paginated(notificationEncoder))
     .query(async ({ ctx, input }) => {
+      ctx.registerQueryChannels(
+        getNotificationChannels({ authUserIds: [ctx.user.id] }),
+      );
       const { items, next } = await listNotifications({
         authUserId: ctx.user.id,
         limit: input.limit ?? PAGE_LIMIT.md,
@@ -37,23 +41,38 @@ export const notificationsRouter = router({
 
   unreadCount: networkAuthenticatedProcedure()
     .output(z.object({ count: z.number().int() }))
-    .query(async ({ ctx }) => ({
-      count: await getUnreadNotificationCount({ authUserId: ctx.user.id }),
-    })),
+    .query(async ({ ctx }) => {
+      ctx.registerQueryChannels(
+        getNotificationChannels({ authUserIds: [ctx.user.id] }),
+      );
+      return {
+        count: await getUnreadNotificationCount({ authUserId: ctx.user.id }),
+      };
+    }),
 
   markRead: networkAuthenticatedProcedure()
     .input(z.object({ ids: z.array(z.string().uuid()).min(1).max(100) }))
     .output(z.object({ updated: z.number().int() }))
-    .mutation(({ ctx, input }) =>
-      markNotificationsRead({
+    .mutation(async ({ ctx, input }) => {
+      const result = await markNotificationsRead({
         authUserId: ctx.user.id,
         notificationIds: input.ids,
-      }),
-    ),
+      });
+      ctx.registerMutationChannels(
+        getNotificationChannels({ authUserIds: [ctx.user.id] }),
+      );
+      return result;
+    }),
 
   markAllRead: networkAuthenticatedProcedure()
     .output(z.object({ updated: z.number().int() }))
-    .mutation(({ ctx }) =>
-      markAllNotificationsRead({ authUserId: ctx.user.id }),
-    ),
+    .mutation(async ({ ctx }) => {
+      const result = await markAllNotificationsRead({
+        authUserId: ctx.user.id,
+      });
+      ctx.registerMutationChannels(
+        getNotificationChannels({ authUserIds: [ctx.user.id] }),
+      );
+      return result;
+    }),
 });

@@ -4,6 +4,8 @@ import {
   createPostInOrganization,
   detachProposalForModeration,
   fanOutNotifications,
+  getNotificationChannels,
+  getNotificationChannelsForSource,
   postCommentPostedVerb,
   recordProposalCommentActivity,
   recordVerbActivity,
@@ -23,7 +25,7 @@ import {
 } from '@op/db/schema';
 import { Events } from '@op/events';
 import { eq, inArray, sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { appRouter } from '..';
 import {
@@ -390,6 +392,39 @@ describe('notifications for removed sources', () => {
     await expect(caller.notifications.unreadCount()).resolves.toEqual({
       count: 0,
     });
+  });
+});
+
+describe('getNotificationChannelsForSource', () => {
+  it('finds the bells that show a notification about the post or the proposal', async ({
+    task,
+    onTestFinished,
+  }) => {
+    vi.stubEnv('REALTIME_CHANNEL_SECRET', 'test-channel-secret');
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const { setup, proposal, postIds } = await seedNotifications(
+      task,
+      onTestFinished,
+    );
+    const bell = getNotificationChannels({ authUserIds: [setup.user.id] });
+
+    await expect(
+      getNotificationChannelsForSource({ type: 'post', ids: [postIds[0]!] }),
+    ).resolves.toEqual(bell);
+    await expect(
+      getNotificationChannelsForSource({
+        type: 'proposal',
+        ids: [proposal.id],
+      }),
+    ).resolves.toEqual(bell);
+    await expect(
+      getNotificationChannelsForSource({
+        type: 'post',
+        ids: [crypto.randomUUID()],
+      }),
+    ).resolves.toEqual([]);
   });
 });
 
