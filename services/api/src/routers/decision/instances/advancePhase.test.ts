@@ -407,6 +407,70 @@ describe.concurrent('advancePhase', () => {
     );
   });
 
+  it('places every proposal by its points when the admin sets a phase to ranked voting', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const { setup, instanceId, a, b, c, d } = await seedRankedBudgetVoting(
+      testData,
+      task.id,
+    );
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+    // As the process admin builds a voting phase: no pipeline until ranked voting is chosen.
+    await patchPhaseData(instanceId, 'voting', { selectionPipeline: null });
+    const [votingPhase] = await db
+      .select({ id: processPhases.id })
+      .from(processPhases)
+      .where(
+        and(
+          eq(processPhases.processInstanceId, instanceId),
+          sql`${processPhases.data} ->> 'phaseId' = 'voting'`,
+        ),
+      );
+    if (!votingPhase) {
+      throw new Error('The seeded instance has no voting phase');
+    }
+    for (const ranked of [null, true]) {
+      await caller.decision.updatePhase({
+        phaseId: votingPhase.id,
+        data: { rulesPatch: { voting: { ranked } } },
+      });
+    }
+    await holdPhaseSelection(instanceId, 'voting');
+
+    const result = await callAdvancePhase(
+      { setup, dbInstance: await reloadInstance(instanceId) },
+      { fromPhaseId: 'voting', toPhaseId: 'results' },
+    );
+
+    expect(result.conflict).toBe(false);
+    if (result.conflict) {
+      throw new Error('unreachable');
+    }
+    // No budget set, and d (5 points) is not skipped as it is under a budget.
+    expect(result.selectedProposalIds).toEqual([a.id, b.id, d.id, c.id]);
+
+    // The admin drops c.
+    await caller.decision.submitManualSelection({
+      processInstanceId: instanceId,
+      proposalIds: [d.id, b.id, a.id],
+    });
+
+    const results = await caller.decision.getInstanceResults({ instanceId });
+    expect(
+      results.items.map(({ id, selectionRank, rankPoints }) => ({
+        id,
+        selectionRank,
+        rankPoints,
+      })),
+    ).toEqual([
+      { id: a.id, selectionRank: 1, rankPoints: 10 },
+      { id: b.id, selectionRank: 2, rankPoints: 8 },
+      { id: d.id, selectionRank: 3, rankPoints: 5 },
+    ]);
+  });
+
   it('carries the count order and points to the confirm list and the results', async ({
     task,
     onTestFinished,
