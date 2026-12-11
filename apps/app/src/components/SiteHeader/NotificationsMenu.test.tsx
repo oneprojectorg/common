@@ -389,6 +389,39 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  it('renders a decision update with its author and excerpt', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'decision/update-posted',
+            href: '/decisions/neighbourhood-fund?panel=updates',
+            snapshot: {
+              authorName: 'Ada',
+              updateExcerpt: 'The ballot opens on Monday.',
+              processName: 'Neighbourhood Fund',
+              decisionSlug: 'neighbourhood-fund',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Ada posted an update in Neighbourhood Fund.*The ballot opens on Monday\./,
+    });
+    expect(row.getAttribute('href')).toBe(
+      '/decisions/neighbourhood-fund?panel=updates',
+    );
+  });
+
   it('renders a submission with the proposal and the decision', async () => {
     listQuery.mockReturnValue([
       {

@@ -108,6 +108,7 @@
   "startTypingPlaceholder": "Commencez à taper...",
   "removingProgress": "Suppression...",
   "notifications": {
+    "decisionUpdatePostedSummary": "<name>{authorName}</name> a publié une mise à jour dans <process>{processName}</process>",
     "emptyState": "Vous êtes à jour",
     "finishReviewsAction": "Terminer les évaluations",
     "loadError": "Impossible de charger les notifications",

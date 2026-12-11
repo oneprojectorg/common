@@ -108,6 +108,7 @@
   "startTypingPlaceholder": "টাইপ করা শুরু করুন...",
   "removingProgress": "মুছে ফেলা হচ্ছে...",
   "notifications": {
+    "decisionUpdatePostedSummary": "<name>{authorName}</name> <process>{processName}</process>-এ একটি আপডেট পোস্ট করেছেন",
     "emptyState": "আপনি সব দেখে ফেলেছেন",
     "finishReviewsAction": "পর্যালোচনা শেষ করুন",
     "loadError": "বিজ্ঞপ্তি লোড করা যায়নি",

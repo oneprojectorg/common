@@ -108,6 +108,7 @@
   "startTypingPlaceholder": "Comece a digitar...",
   "removingProgress": "Excluindo...",
   "notifications": {
+    "decisionUpdatePostedSummary": "<name>{authorName}</name> publicou uma atualização em <process>{processName}</process>",
     "emptyState": "Está tudo em dia",
     "finishReviewsAction": "Concluir avaliações",
     "loadError": "Não foi possível carregar as notificações",

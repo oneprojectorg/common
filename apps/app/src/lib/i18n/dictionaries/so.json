@@ -108,6 +108,7 @@
   "startTypingPlaceholder": "Bilow qorista...",
   "removingProgress": "Waa la saarayaa...",
   "notifications": {
+    "decisionUpdatePostedSummary": "<name>{authorName}</name> wuxuu cusboonaysiin ku daabacay <process>{processName}</process>",
     "emptyState": "Wax ogeysiis cusub ma jiraan",
     "finishReviewsAction": "Dhammee dib-u-eegisyada",
     "loadError": "Ogeysiisyada lama soo rari karin",

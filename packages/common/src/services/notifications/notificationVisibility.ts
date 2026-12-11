@@ -1,10 +1,12 @@
 import { db } from '@op/db/client';
 import {
   ProposalReviewRequestState,
+  ProcessStatus,
   ProposalStatus,
   activities,
   postReactions,
   posts,
+  processInstances,
   proposalRelationships,
   proposalReviewRequests,
   proposals,
@@ -99,6 +101,19 @@ const objectRules: Record<string, VisibilityRule> = {
 
 const targetRules: Record<string, VisibilityRule> = {
   post: visiblePost,
+  // A decision in draft is hidden from its participants.
+  decision: (id) =>
+    exists(
+      db
+        .select({ id: processInstances.id })
+        .from(processInstances)
+        .where(
+          and(
+            eq(processInstances.profileId, id),
+            ne(processInstances.status, ProcessStatus.DRAFT),
+          ),
+        ),
+    ),
   proposal: (id) =>
     exists(
       db
