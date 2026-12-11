@@ -113,6 +113,15 @@ export const buildOutboxEvent = (
           ...(traceCarrier && { _trace: traceCarrier }),
         },
       };
+    case Events.decisionResultsNotified.name:
+      return {
+        id: row.id,
+        name: Events.decisionResultsNotified.name,
+        data: {
+          ...Events.decisionResultsNotified.schema.parse(row.payload),
+          ...(traceCarrier && { _trace: traceCarrier }),
+        },
+      };
     default:
       throw new CommonError(`Unknown outbox event: ${row.eventName}`);
   }
