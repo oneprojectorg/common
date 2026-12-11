@@ -4,18 +4,20 @@ import {
   createDevelopPhaseSetup,
   syncPhaseRows,
 } from '@op/common/testing';
-import { db, desc, eq } from '@op/db/client';
+import { and, db, desc, eq, sql } from '@op/db/client';
 import {
   ProposalStatus,
   Visibility,
   decisionProcessResultSelections,
   decisionProcessResults,
   decisionTransitionProposals,
+  eventOutbox,
   processInstances,
   proposalHistory,
   proposals,
   stateTransitionHistory,
 } from '@op/db/schema';
+import { Events } from '@op/events';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -206,7 +208,7 @@ describe.concurrent('publishDevelopedProposals', () => {
       db.query.stateTransitionHistory.findFirst({
         where: { processInstanceId: instanceId },
         orderBy: { transitionedAt: 'desc' },
-        columns: { toStateId: true, transitionData: true },
+        columns: { id: true, toStateId: true, transitionData: true },
       }),
       db.query.users.findFirst({
         where: { authUserId: setup.user.id },
@@ -221,6 +223,25 @@ describe.concurrent('publishDevelopedProposals', () => {
         at: expect.any(String),
       },
     });
+
+    const confirmedRows = await db
+      .select({ payload: eventOutbox.payload })
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.manualSelectionsConfirmed.name),
+          sql`${eventOutbox.payload}->>'processInstanceId' = ${instanceId}`,
+        ),
+      );
+    expect(confirmedRows).toEqual([
+      {
+        payload: expect.objectContaining({
+          processInstanceId: instanceId,
+          toPhaseId: 'final',
+          transitionHistoryId: latestTransition?.id,
+        }),
+      },
+    ]);
 
     const instance = await adminCaller.decision.getInstance({
       instanceId,

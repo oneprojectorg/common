@@ -11,11 +11,6 @@ vi.mock('@op/analytics', () => ({
   trackResultsPhaseReached: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@op/events', () => ({
-  Events: { phaseTransitioned: { name: 'decision/phase.transitioned' } },
-  event: { send: vi.fn().mockResolvedValue(undefined) },
-}));
-
 vi.mock('./processResults', () => ({
   processResults: vi.fn().mockResolvedValue(undefined),
 }));

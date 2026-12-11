@@ -17,6 +17,7 @@ import {
   ValidationError,
 } from '../../utils';
 import { assertProfileAccess, assertUserByAuthId } from '../assert';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { attachProposalsToTransition } from './attachProposalsToTransition';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { getPhases } from './instancePhases';
@@ -38,7 +39,6 @@ import type {
   ManualSelectionAudit,
   TransitionData,
 } from './schemas/transitionData';
-import { sendManualSelectionsConfirmed } from './sendManualSelectionsConfirmed';
 import { getInstanceCurrentPhase } from './utils/instance';
 import { getPreviousPhases } from './utils/phaseOrder';
 import { isReviewPhase } from './utils/phaseSettings';
@@ -341,6 +341,17 @@ export async function submitManualSelection({
       });
     }
 
+    await writeOutboxEvent({
+      eventName: Events.manualSelectionsConfirmed.name,
+      payload: {
+        processInstanceId,
+        fromPhaseId: lockedPreviousPhaseId,
+        toPhaseId: currentStateId,
+        transitionHistoryId: latestRow.id,
+      },
+      db: tx,
+    });
+
     previousPhaseId = lockedPreviousPhaseId;
     transitionHistoryId = latestRow.id;
   });
@@ -353,15 +364,8 @@ export async function submitManualSelection({
   }
 
   if (previousPhaseId) {
-    sendManualSelectionsConfirmed({
-      processInstanceId,
-      fromPhaseId: previousPhaseId,
-      toPhaseId: currentStateId,
-    });
-
-    // Awaited, unlike the send above: publishing is one-shot, so a send
-    // dropped when the isolate freezes leaves every author unnotified with no
-    // way to retry.
+    // Awaited: publishing is one-shot, so a send dropped when the isolate
+    // freezes leaves every author unnotified with no way to retry.
     if (transitionHistoryId && composedNotifications) {
       try {
         await event.send({
