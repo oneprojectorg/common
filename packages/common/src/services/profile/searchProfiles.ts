@@ -1,6 +1,7 @@
 import { aliasedTable, db, eq, getTableColumns, sql } from '@op/db/client';
 import {
   EntityType,
+  authUsers,
   objectsInStorage,
   organizations,
   profiles,
@@ -52,6 +53,8 @@ export const searchProfiles = async ({
     'avatarObjectsInStorage',
   );
 
+  const authAccounts = aliasedTable(authUsers, 'authAccounts');
+
   const searchByType = async (type: EntityType) =>
     await db
       .with(searchQueries)
@@ -77,8 +80,9 @@ export const searchProfiles = async ({
       )
       .leftJoin(organizations, eq(organizations.profileId, profiles.id))
       .leftJoin(users, eq(users.profileId, profiles.id))
+      .leftJoin(authAccounts, eq(authAccounts.id, users.authUserId))
       .where(
-        sql`(${profiles.search} @@ ${searchQueries.englishQuery} OR ${profiles.search} @@ ${searchQueries.simpleQuery} OR ${users.email} ILIKE ${'%' + query + '%'}) AND ${eq(profiles.type, type)}${type === EntityType.INDIVIDUAL ? sql` AND ${users.email} IS NOT NULL` : sql``}`,
+        sql`(${profiles.search} @@ ${searchQueries.englishQuery} OR ${profiles.search} @@ ${searchQueries.simpleQuery} OR ${users.email} ILIKE ${'%' + query + '%'}) AND ${eq(profiles.type, type)} AND ${authAccounts.isAnonymous} IS NOT TRUE${type === EntityType.INDIVIDUAL ? sql` AND ${users.email} IS NOT NULL` : sql``}`,
       )
       .limit(limit)
       .orderBy(sql`rank DESC`);
