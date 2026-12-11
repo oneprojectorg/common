@@ -21,6 +21,7 @@ import {
   PROPOSAL_SUBMITTED,
   PROPOSAL_MERGED,
   PROFILE_INVITED,
+  PROPOSAL_FOLLOWED,
 } from './views';
 
 const snapshot = {
@@ -544,5 +545,31 @@ describe('profile invite notification view', () => {
 
   it('rejects an invite with no invite id to answer', () => {
     expect(read({ ...inviteSnapshot, inviteId: undefined })).toBeNull();
+  });
+});
+
+describe('proposal followed notification view', () => {
+  const read = (snapshot: Record<string, unknown>) =>
+    getNotificationView(PROPOSAL_FOLLOWED)?.read(snapshot);
+  const followSnapshot = {
+    followerName: 'Ada',
+    proposalTitle: 'Shade trees',
+    decisionSlug: 'neighbourhood-fund',
+    proposalProfileId: 'proposal-1',
+  };
+
+  it('keys the follow view on the event name the pipeline records', () => {
+    expect(PROPOSAL_FOLLOWED).toBe(Events.proposalFollowed.name);
+  });
+
+  it('links a follow to the followed proposal', () => {
+    expect(read(followSnapshot)).toEqual({
+      snapshot: followSnapshot,
+      href: '/decisions/neighbourhood-fund/proposal/proposal-1',
+    });
+  });
+
+  it('rejects a follow with no proposal title', () => {
+    expect(read({ ...followSnapshot, proposalTitle: undefined })).toBeNull();
   });
 });

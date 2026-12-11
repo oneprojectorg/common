@@ -55,6 +55,8 @@ export const NotificationRowContent = ({
       return <ProposalResultRow snapshot={notification.snapshot} />;
     case 'content/flagged':
       return <ContentFlaggedRow snapshot={notification.snapshot} />;
+    case 'proposal/followed':
+      return <ProposalFollowedRow snapshot={notification.snapshot} />;
     case 'profile/invited':
       return (
         <ProfileInviteRow
@@ -516,6 +518,31 @@ const ContentFlaggedRow = ({
       </span>
       {snapshot.label ? <Excerpt text={snapshot.label} /> : null}
     </>
+  );
+};
+
+const ProposalFollowedRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'proposal/followed' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+  const name = (chunks: ReactNode) => (
+    <bdi className="font-medium">{chunks}</bdi>
+  );
+
+  return (
+    <span className="text-label">
+      {t.rich('proposalFollowedSummary', {
+        followerName: snapshot.followerName,
+        proposalTitle: snapshot.proposalTitle,
+        name,
+        title: name,
+      })}
+    </span>
   );
 };
 
