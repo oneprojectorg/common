@@ -129,14 +129,23 @@ export const createPost = async (input: CreatePostServiceInput) => {
       });
     }
 
+    if (postKind === 'decisionUpdate' && targetProfileId) {
+      await writeOutboxEvent({
+        eventName: Events.decisionUpdatePosted.name,
+        payload: {
+          postId: newPost.id,
+          targetProfileId,
+          authorProfileId: profileId,
+        },
+        db: tx,
+      });
+    }
+
     return newPost;
   });
 
   waitUntil(
     (async () => {
-      // Async moderation pass. Covers posts and comments alike. Isolated from
-      // the notification sends below so a failure on one side never suppresses
-      // the other.
       try {
         await event.send({
           name: Events.contentSubmitted.name,
@@ -147,23 +156,6 @@ export const createPost = async (input: CreatePostServiceInput) => {
         });
       } catch (error) {
         logger.error('Failed to submit post for moderation review', { error });
-      }
-
-      try {
-        switch (postKind) {
-          case 'decisionUpdate':
-            await event.send({
-              name: Events.decisionUpdatePosted.name,
-              data: {
-                postId: newPost.id,
-                targetProfileId: targetProfileId!,
-                authorProfileId: profileId,
-              },
-            });
-            break;
-        }
-      } catch (error) {
-        logger.error('Failed to enqueue notification event', { error });
       }
     })(),
   );

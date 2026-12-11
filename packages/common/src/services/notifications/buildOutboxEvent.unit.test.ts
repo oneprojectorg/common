@@ -177,6 +177,27 @@ describe('buildOutboxEvent', () => {
     });
   });
 
+  it('builds a typed Inngest event from a decision/update-posted row', () => {
+    const id = randomUUID();
+    const payload = {
+      postId: randomUUID(),
+      targetProfileId: randomUUID(),
+      authorProfileId: randomUUID(),
+    };
+
+    const event = buildOutboxEvent({
+      id,
+      eventName: Events.decisionUpdatePosted.name,
+      payload,
+    });
+
+    expect(event).toEqual({
+      id,
+      name: Events.decisionUpdatePosted.name,
+      data: payload,
+    });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({
