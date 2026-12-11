@@ -24,6 +24,7 @@ import {
 } from './selectionPipeline';
 import {
   getPipelineMetadata,
+  getSelectionMetadata,
   readNumber,
 } from './selectionPipeline/getPipelineMetadata';
 import type {
@@ -152,7 +153,7 @@ export async function advancePhase(
 
   // Default to pass-none; phases opt into pass-all via an empty-blocks pipeline.
   let selectedProposalIds: string[] = [];
-  const selectedMetadata = new Map<string, Record<string, unknown>>();
+  let selectedMetadata = new Map<string, Record<string, unknown>>();
   let selectionCount: SelectionCount | undefined;
 
   if (selectionPipeline) {
@@ -176,9 +177,10 @@ export async function advancePhase(
     };
     const selected = await executeSelectionPipeline(selectionPipeline, context);
     selectedProposalIds = selected.map((p) => p.id);
-    for (const proposal of selected) {
-      selectedMetadata.set(proposal.id, getPipelineMetadata(proposal));
-    }
+    selectedMetadata = getSelectionMetadata({
+      selected,
+      isPlacedByBudget: context.walked !== undefined,
+    });
     selectionCount = context.walked && {
       rows: toSelectionCountRows({
         walked: context.walked,
