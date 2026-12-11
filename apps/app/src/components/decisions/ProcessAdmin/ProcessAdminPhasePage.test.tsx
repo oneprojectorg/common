@@ -4831,6 +4831,7 @@ describe('ProcessAdminPhasePage people tab', () => {
         screen.getByRole('alertdialog', { name: 'Discard your changes?' }),
       ).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
       expect(navigation.push).not.toHaveBeenCalled();
       expect(isDisabled()).toBe(false);
     });
