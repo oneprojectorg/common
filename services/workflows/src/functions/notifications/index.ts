@@ -19,6 +19,7 @@ export * from './handleReactionAdded';
 export * from './handleRevisionRequested';
 export * from './handleRevisionSubmitted';
 export * from './handleProposalMerged';
+export * from './handleProposalRejected';
 export * from './sendProposalCommentEmails';
 export * from './sendProposalMergedNotification';
 export * from './sendProposalRejectedNotification';
