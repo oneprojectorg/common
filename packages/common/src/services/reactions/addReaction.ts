@@ -1,8 +1,8 @@
 import { and, db, eq } from '@op/db/client';
 import { postReactions } from '@op/db/schema';
-import { Events, event } from '@op/events';
-import { logger } from '@op/logging';
-import { waitUntil } from '@vercel/functions';
+import { Events } from '@op/events';
+
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 
 export interface AddReactionOptions {
   postId: string;
@@ -27,33 +27,22 @@ export const addReaction = async (options: AddReactionOptions) => {
     // Then add the new reaction. Two concurrent likes both delete nothing and
     // both insert the same (post, profile, 'like') key, so the loser of that
     // race would hit the unique index — it already has what it wanted.
-    await tx
+    const [inserted] = await tx
       .insert(postReactions)
       .values({
         postId,
         profileId,
         reactionType,
       })
-      .onConflictDoNothing();
-  });
+      .onConflictDoNothing()
+      .returning({ id: postReactions.id });
 
-  // Defer to the platform's post-response work queue so notification
-  // dispatch can't delay or fail the user-facing mutation. The reaction
-  // is already persisted above.
-  waitUntil(
-    event
-      .send({
-        name: Events.postReactionAdded.name,
-        data: {
-          sourceProfileId: profileId,
-          postId,
-          reactionType,
-        },
-      })
-      .catch((error) => {
-        logger.error('[addReaction] Failed to emit postReactionAdded event', {
-          error,
-        });
-      }),
-  );
+    if (inserted) {
+      await writeOutboxEvent({
+        eventName: Events.postReactionAdded.name,
+        payload: { sourceProfileId: profileId, postId, reactionType },
+        db: tx,
+      });
+    }
+  });
 };
