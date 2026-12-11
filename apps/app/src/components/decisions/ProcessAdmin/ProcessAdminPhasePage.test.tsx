@@ -3147,7 +3147,14 @@ describe('ProcessAdminPhasePage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /^Reviewers/ }));
 
-    expect(screen.getAllByText('No reviewers yet')).toHaveLength(2);
+    expect(
+      screen.getByText(
+        'Give people the reviewer role and they will appear here, ready to take proposals.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('The people who read and judge the proposals.'),
+    ).toBeTruthy();
   });
 
   it('keeps inviting reviewers on the current phase set to manual', () => {
@@ -3161,7 +3168,11 @@ describe('ProcessAdminPhasePage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Reviewers' }));
 
-    expect(screen.getAllByText('No reviewers yet')).toHaveLength(1);
+    expect(
+      screen.getByText(
+        'Give people the reviewer role and they will appear here, ready to take proposals.',
+      ),
+    ).toBeTruthy();
     expect(screen.getByText('Open to anyone with the link')).toBeTruthy();
   });
 
@@ -3174,7 +3185,14 @@ describe('ProcessAdminPhasePage', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: /^Reviewers/ }));
 
-    expect(screen.getAllByText('No reviewers yet')).toHaveLength(2);
+    expect(
+      screen.getByText(
+        'Give people the reviewer role and they will appear here, ready to take proposals.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('The people who read and judge the proposals.'),
+    ).toBeTruthy();
   });
 
   it('keeps the reviewers tab on invitees until a switch to manual is saved', () => {
@@ -4221,7 +4239,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
-  it('lists and counts the invitees next to the hand-assigned reviewers', () => {
+  it('lists and counts the invitees on a phase set to manual', () => {
     seedInvitees('row-review');
     query.status = 'published';
     query.currentStateId = 'review';
@@ -4237,7 +4255,6 @@ describe('ProcessAdminPhasePage people tab', () => {
     openPeople('Reviewers');
 
     expect(within(peopleTab('Reviewers')).getByText('3 people')).toBeTruthy();
-    expect(screen.getByText('No reviewers yet')).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
