@@ -2390,7 +2390,7 @@
       "voteMethodKnapsack": "বাজেট ভোট",
       "voteMethodKnapsackDescription": "ভোটাররা প্রস্তাবগুলোর এমন একটি গুচ্ছ তৈরি করেন যা একটি অভিন্ন বাজেটের মধ্যে আঁটে।",
       "voteMethodRank": "ক্রমানুসারে ভোট",
-      "voteMethodRankDescription": "ভোটাররা প্রস্তাবগুলো সবচেয়ে বেশি থেকে সবচেয়ে কম পছন্দের ক্রমে সাজান। শীঘ্রই আসছে: ফলাফল এখনও এই ক্রম গণনা করে না।",
+      "voteMethodRankDescription": "ভোটাররা প্রস্তাবগুলো সবচেয়ে বেশি থেকে সবচেয়ে কম পছন্দের ক্রমে সাজান।",
       "votesPerPerson": "প্রতিজনের ভোট",
       "votesPerPersonPlaceholder": "যেমন 5",
       "votesPerPersonDescription": "কোনো সীমা না রাখতে ফাঁকা রাখুন।",

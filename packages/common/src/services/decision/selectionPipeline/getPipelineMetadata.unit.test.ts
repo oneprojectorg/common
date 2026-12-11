@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { buildProposalRow } from '../../../../testing/helpers/proposalRows';
 import { setValueByPath } from './expressionEvaluator';
-import { getPipelineMetadata } from './getPipelineMetadata';
+import {
+  getPipelineMetadata,
+  getSelectionMetadata,
+} from './getPipelineMetadata';
 
 describe('getPipelineMetadata', () => {
   it('returns a copy of the metadata a block wrote', () => {
@@ -29,4 +32,45 @@ describe('getPipelineMetadata', () => {
       expect(getPipelineMetadata(proposal)).toEqual({});
     },
   );
+});
+
+describe('getSelectionMetadata', () => {
+  const scored = (id: string, rankPoints: number) => {
+    const proposal = buildProposalRow({ id });
+    setValueByPath(proposal, 'metadata.rankPoints', rankPoints);
+    return proposal;
+  };
+
+  it('places proposals scored by rank in the order the pipeline left them', () => {
+    const metadata = getSelectionMetadata({
+      selected: [scored('first', 9), scored('second', 4)],
+      isPlacedByBudget: false,
+    });
+
+    expect([...metadata]).toEqual([
+      ['first', { rankPoints: 9, position: 1 }],
+      ['second', { rankPoints: 4, position: 2 }],
+    ]);
+  });
+
+  it('keeps the place a budget block gave, which counts the proposals it skipped', () => {
+    const funded = scored('funded', 4);
+    setValueByPath(funded, 'metadata.position', 3);
+
+    const metadata = getSelectionMetadata({
+      selected: [funded],
+      isPlacedByBudget: true,
+    });
+
+    expect(metadata.get('funded')).toEqual({ rankPoints: 4, position: 3 });
+  });
+
+  it('gives no place to proposals the pipeline did not score by rank', () => {
+    const metadata = getSelectionMetadata({
+      selected: [buildProposalRow({ id: 'passed' })],
+      isPlacedByBudget: false,
+    });
+
+    expect(metadata.get('passed')).toEqual({});
+  });
 });

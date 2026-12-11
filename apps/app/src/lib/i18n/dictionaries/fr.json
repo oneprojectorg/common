@@ -2390,7 +2390,7 @@
       "voteMethodKnapsack": "Vote par budget",
       "voteMethodKnapsackDescription": "Les votants composent un ensemble de propositions qui tient dans un budget commun.",
       "voteMethodRank": "Vote par classement",
-      "voteMethodRankDescription": "Les votants classent les propositions de la préférée à la moins préférée. Bientôt disponible : les résultats ne tiennent pas encore compte de l’ordre.",
+      "voteMethodRankDescription": "Les votants classent les propositions de la préférée à la moins préférée.",
       "votesPerPerson": "Votes par personne",
       "votesPerPersonPlaceholder": "p. ex. 5",
       "votesPerPersonDescription": "Laissez vide pour ne fixer aucune limite.",

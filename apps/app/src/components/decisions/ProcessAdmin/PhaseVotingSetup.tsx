@@ -132,13 +132,7 @@ export function PhaseVotingSetup({
           >
             <OptionBox
               htmlFor={`${id}-${option}`}
-              control={
-                <RadioGroupItem
-                  id={`${id}-${option}`}
-                  value={option}
-                  disabled={option === 'rank' && savedMethod !== 'rank'}
-                />
-              }
+              control={<RadioGroupItem id={`${id}-${option}`} value={option} />}
               label={t(METHOD_COPY[option].label)}
               description={t(METHOD_COPY[option].description)}
               className="rounded-xl border-0 bg-transparent p-4 has-data-checked:bg-transparent"

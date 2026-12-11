@@ -2390,7 +2390,7 @@
       "voteMethodKnapsack": "التصويت بالميزانية",
       "voteMethodKnapsackDescription": "يجمع المصوّتون حزمة من المقترحات تتسع لها ميزانية مشتركة.",
       "voteMethodRank": "التصويت بالترتيب",
-      "voteMethodRankDescription": "يرتّب المصوّتون المقترحات من الأكثر تفضيلًا إلى الأقل. قريبًا: لا تحتسب النتائج الترتيب بعد.",
+      "voteMethodRankDescription": "يرتّب المصوّتون المقترحات من الأكثر تفضيلًا إلى الأقل.",
       "votesPerPerson": "الأصوات لكل شخص",
       "votesPerPersonPlaceholder": "مثلًا 5",
       "votesPerPersonDescription": "اتركه فارغًا لعدم وضع حد.",

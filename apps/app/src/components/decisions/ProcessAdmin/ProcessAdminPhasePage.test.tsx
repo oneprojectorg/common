@@ -1482,17 +1482,46 @@ describe('ProcessAdminPhasePage', () => {
       );
     });
 
-    it('offers stack rank as coming later', () => {
+    it('saves a ranked ballot when stack rank is picked', () => {
       query.phases = [review, vote];
       renderPage('e5f6a7b8');
 
       const rank = votingOption(/^Ranked voting/);
-      expect(rank.getAttribute('aria-disabled')).toBe('true');
+      expect(rank.getAttribute('aria-disabled')).toBeNull();
+      expect(
+        screen.getByText(
+          'Voters order the proposals from most to least preferred.',
+        ),
+      ).toBeTruthy();
 
       fireEvent.click(rank);
+      expect(rank.getAttribute('aria-checked')).toBe('true');
+      fireEvent.click(saveButton());
 
-      expect(rank.getAttribute('aria-checked')).toBe('false');
-      expect(query.saves).toEqual([]);
+      expect(query.saves.map((call) => call.input)).toEqual([
+        {
+          phaseId: 'row-vote',
+          data: { rulesPatch: { voting: { ranked: true } } },
+        },
+      ]);
+    });
+
+    it('saves an unranked ballot when simple voting replaces a saved stack rank', () => {
+      query.phases = [
+        review,
+        { ...vote, rules: { voting: { submit: true, ranked: true } } },
+      ];
+      renderPage('e5f6a7b8');
+
+      fireEvent.click(votingOption(/^Simple voting/));
+      fireEvent.click(saveButton());
+
+      expect(query.saves.map((call) => call.input)).toEqual([
+        {
+          phaseId: 'row-vote',
+          data: { rulesPatch: { voting: { ranked: null } } },
+        },
+      ]);
     });
 
     it('leaves stack rank out when the rank-choice flag is off', () => {
@@ -1535,8 +1564,6 @@ describe('ProcessAdminPhasePage', () => {
 
       fireEvent.click(votingOption(/^Simple voting/));
       const rank = votingOption(/^Ranked voting/);
-      expect(rank.getAttribute('aria-disabled')).toBeNull();
-
       fireEvent.click(rank);
 
       expect(rank.getAttribute('aria-checked')).toBe('true');

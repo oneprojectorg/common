@@ -2390,7 +2390,7 @@
       "voteMethodKnapsack": "Budget voting",
       "voteMethodKnapsackDescription": "Voters build a bundle of proposals that fits within a shared budget.",
       "voteMethodRank": "Ranked voting",
-      "voteMethodRankDescription": "Voters order the proposals from most to least preferred. Coming later: results don't count the order yet.",
+      "voteMethodRankDescription": "Voters order the proposals from most to least preferred.",
       "votesPerPerson": "Votes per person",
       "votesPerPersonPlaceholder": "e.g. 5",
       "votesPerPersonDescription": "Leave blank for no limit.",
