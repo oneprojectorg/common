@@ -348,6 +348,23 @@ describe('buildOutboxEvent', () => {
     ).toEqual({ id, name: Events.profileFollowed.name, data: payload });
   });
 
+  it('builds a typed Inngest event from a decision/joined row', () => {
+    const id = randomUUID();
+    const payload = {
+      decisionProfileId: randomUUID(),
+      joinedProfileId: randomUUID(),
+      inviteId: randomUUID(),
+    };
+
+    expect(
+      buildOutboxEvent({
+        id,
+        eventName: Events.decisionJoined.name,
+        payload,
+      }),
+    ).toEqual({ id, name: Events.decisionJoined.name, data: payload });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({

@@ -13,6 +13,7 @@ import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionM
 import { acceptPhaseInvites } from '../decision/phaseInvitees';
 import { claimPendingInvites } from './claimPendingInvites';
 import { grantInviteAccess } from './grantInviteAccess';
+import { writeDecisionJoinedEvent } from './writeDecisionJoinedEvent';
 
 /**
  * Accept a profile invite, creating a profileUser with what the invite grants.
@@ -117,16 +118,24 @@ export const acceptProfileInvite = async ({
 
     await grantInviteAccess({ tx, profileUserId: profileUser.id, invite });
 
-    const phaseProfileIds =
-      invite.profile.type === EntityType.DECISION
-        ? await acceptPhaseInvites({
-            tx,
-            decisionProfileId: invite.profileId,
-            authUserId: user.id,
-            email: invite.email,
-            acceptedOn,
-          })
-        : [];
+    if (invite.profile.type !== EntityType.DECISION) {
+      return { profileUser, phaseProfileIds: [], resolvedAuthUserIds };
+    }
+
+    const phaseProfileIds = await acceptPhaseInvites({
+      tx,
+      decisionProfileId: invite.profileId,
+      authUserId: user.id,
+      email: invite.email,
+      acceptedOn,
+    });
+
+    await writeDecisionJoinedEvent({
+      tx,
+      decisionProfileId: invite.profileId,
+      authUserId: user.id,
+      inviteId,
+    });
 
     return { profileUser, phaseProfileIds, resolvedAuthUserIds };
   });

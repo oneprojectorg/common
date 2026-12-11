@@ -4,8 +4,10 @@ import {
   TestProfileUserDataManager,
 } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { EntityType, profileInvites } from '@op/db/schema';
+import { EntityType, eventOutbox, profileInvites } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
+import { Events } from '@op/events';
+import { and, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { appRouter } from '../..';
@@ -294,6 +296,71 @@ describe.concurrent('decision.acceptProposalInvite', () => {
     expect(decisionProfileUser).toBeDefined();
     expect(decisionProfileUser?.roles).toHaveLength(1);
     expect(decisionProfileUser?.roles[0]?.accessRole.id).toBe(ROLES.MEMBER.id);
+  });
+
+  it('writes a decision/joined event when it also accepts a pending decision invite', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+    const profileData = new TestProfileUserDataManager(task.id, onTestFinished);
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+    const decisionProfileId = setup.instance.profileId;
+    const proposal = await testData.createProposal({
+      userEmail: setup.userEmail,
+      processInstanceId: setup.instance.instance.id,
+      proposalData: { title: 'Test Proposal' },
+    });
+    const invitee = await profileData.createStandaloneUser();
+    profileData.trackProfileInvite(invitee.email, decisionProfileId);
+    profileData.trackProfileInvite(invitee.email, proposal.profileId);
+    const [decisionInvite] = await db
+      .insert(profileInvites)
+      .values([
+        {
+          email: invitee.email,
+          profileId: decisionProfileId,
+          profileEntityType: EntityType.DECISION,
+          accessRoleId: ROLES.MEMBER.id,
+          invitedBy: setup.organization.profileId,
+        },
+        {
+          email: invitee.email,
+          profileId: proposal.profileId,
+          profileEntityType: EntityType.PROPOSAL,
+          accessRoleId: ROLES.MEMBER.id,
+          invitedBy: setup.organization.profileId,
+        },
+      ])
+      .returning();
+    if (!decisionInvite) {
+      throw new Error('Failed to create decision invite');
+    }
+
+    const caller = await createAuthenticatedCaller(invitee.email);
+    await caller.decision.acceptProposalInvite({
+      profileId: proposal.profileId,
+    });
+
+    const joined = await db
+      .select({ payload: eventOutbox.payload })
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.decisionJoined.name),
+          sql`${eventOutbox.payload}->>'inviteId' = ${decisionInvite.id}`,
+        ),
+      );
+    expect(joined.map(({ payload }) => payload)).toEqual([
+      {
+        decisionProfileId,
+        joinedProfileId: invitee.userProfileId,
+        inviteId: decisionInvite.id,
+      },
+    ]);
   });
 
   it('should fail when user is already a member of the proposal', async ({

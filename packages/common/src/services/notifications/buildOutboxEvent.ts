@@ -149,6 +149,15 @@ export const buildOutboxEvent = (
           ...(traceCarrier && { _trace: traceCarrier }),
         },
       };
+    case Events.decisionJoined.name:
+      return {
+        id: row.id,
+        name: Events.decisionJoined.name,
+        data: {
+          ...Events.decisionJoined.schema.parse(row.payload),
+          ...(traceCarrier && { _trace: traceCarrier }),
+        },
+      };
     case Events.profileFollowed.name:
       return {
         id: row.id,

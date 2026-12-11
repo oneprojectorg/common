@@ -12,6 +12,7 @@ import { invalidateProfileUserAccessCache } from '../access';
 import { assertGlobalRole } from '../assert';
 import { claimPendingInvites } from '../profile/claimPendingInvites';
 import { grantInviteAccess } from '../profile/grantInviteAccess';
+import { writeDecisionJoinedEvent } from '../profile/writeDecisionJoinedEvent';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import { acceptPhaseInvites } from './phaseInvitees';
 
@@ -157,6 +158,15 @@ export const acceptProposalInvite = async ({
           })
         : null,
     ]);
+
+    if (pendingDecisionInvite && decisionProfileIdToAdd) {
+      await writeDecisionJoinedEvent({
+        tx,
+        decisionProfileId: decisionProfileIdToAdd,
+        authUserId: user.id,
+        inviteId: pendingDecisionInvite.id,
+      });
+    }
 
     return {
       profileUser: proposalProfileUser,
