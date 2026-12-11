@@ -21,9 +21,6 @@ vi.mock('@/lib/i18n', async (importOriginal) => ({
 }));
 vi.mock('@op/api/client', () => ({
   trpc: {
-    useUtils: () => ({
-      notifications: { invalidate: vi.fn() },
-    }),
     notifications: {
       list: { useSuspenseQuery: listQuery },
       unreadCount: {
