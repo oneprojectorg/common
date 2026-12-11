@@ -1162,7 +1162,7 @@ describe('ProcessAdminPhasePage', () => {
       fireEvent.click(saveButton());
       expect(votesField().getAttribute('aria-invalid')).toBe('true');
 
-      fireEvent.click(votingOption(/^Knapsack/));
+      fireEvent.click(votingOption(/^Budget voting/));
       const budget = await budgetField();
 
       expect(budget.getAttribute('aria-invalid')).toBeNull();
@@ -1254,7 +1254,7 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [collect, vote];
       renderPage('e5f6a7b8');
 
-      fireEvent.click(votingOption(/^Knapsack/));
+      fireEvent.click(votingOption(/^Budget voting/));
       fireEvent.click(saveButton());
       fireEvent.change(await budgetField(), { target: { value: '500' } });
 
@@ -1425,7 +1425,7 @@ describe('ProcessAdminPhasePage', () => {
 
       query.phases = [collect, knapsackVote];
       rerender(page('a1b2c3d4'));
-      expect(screen.queryByText(/^Add the Budget field back:/)).toBeNull();
+      expect(screen.queryByText(/^Add the Amount field back:/)).toBeNull();
       fireEvent.click(screen.getByRole('tab', { name: /^Participants/ }));
 
       fireEvent.click(saveButton());
@@ -1454,8 +1454,8 @@ describe('ProcessAdminPhasePage', () => {
       query.phases = [collect, vote];
       const { rerender } = renderPage('a1b2c3d4');
       expect(deleteBudget()).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-      fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
 
       query.phases = [collect, knapsackVote];
       rerender(page('a1b2c3d4'));
@@ -1472,7 +1472,7 @@ describe('ProcessAdminPhasePage', () => {
       expect(message).toBe('1 field needs attention');
       expect(options?.id).toBe('phase-save-blocked');
       expect(render(<p>{options?.description}</p>).container.textContent).toBe(
-        'Add the Budget field back: voters in the Vote phase spend against it',
+        'Add the Amount field back: voters in the Vote phase spend against it',
       );
     });
 
@@ -2336,6 +2336,25 @@ describe('ProcessAdminPhasePage', () => {
     fireEvent.click(day('2026-03-12'));
 
     expect(screen.queryByText('Add an end date')).toBeNull();
+  });
+
+  it('asks for the end date and shows the field errors when both block the same save', () => {
+    query.phases = [collect];
+    renderPage('a1b2c3d4');
+
+    fireEvent.click(dateButton('Start and end dates'));
+    fireEvent.click(day('2026-03-04'));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
+    fireEvent.click(saveButton());
+
+    expect(query.saves).toEqual([]);
+    expect(screen.getByText('Add an end date')).toBeTruthy();
+    expect(screen.getByText('Field label is required')).toBeTruthy();
+    expect(toast.error).toHaveBeenCalledWith('1 field needs attention', {
+      id: 'phase-save-blocked',
+    });
   });
 
   it('keeps earlier windows out of reach and opens on the day after them', () => {
@@ -3466,10 +3485,10 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Long text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
 
     expect(saveButton().matches('[aria-disabled="true"]')).toBe(false);
     expect(screen.queryByText('Field label is required')).toBeNull();
@@ -3508,8 +3527,8 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Budget' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Amount' }));
     const max = screen.getByRole('textbox', { name: 'Max amount' });
     fireEvent.change(max, { target: { value: '0' } });
     fireEvent.blur(max);
@@ -3529,8 +3548,8 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
     fireEvent.click(saveButton());
     expect(query.saves).toEqual([]);
     expect(toast.dismiss).not.toHaveBeenCalled();
@@ -3549,8 +3568,8 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
     fireEvent.click(screen.getByRole('tab', { name: /^Participants/ }));
     expect(screen.queryByRole('textbox', { name: /Field name/ })).toBeNull();
 
@@ -3571,11 +3590,11 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
     fireEvent.click(saveButton());
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Long text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
     const setupTab = screen
       .getAllByRole('tab')
       .find((tab) => tab.getAttribute('aria-selected') === 'true');

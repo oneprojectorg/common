@@ -547,7 +547,7 @@ describe('PhaseFormEditor', () => {
   it('says under its name that a field needs one once a save is tried', () => {
     renderEditor();
 
-    addField('Long text');
+    addField('Text');
     trySave();
 
     const name = screen.getByRole('textbox', { name: /Field name/ });
@@ -558,7 +558,7 @@ describe('PhaseFormEditor', () => {
   it('still says what is wrong in the header of a card collapsed after a save attempt, and only once when open', () => {
     renderEditor();
 
-    addField('Long text');
+    addField('Text');
     trySave();
     const header = screen.getByRole('button', { name: /^Untitled field/ });
     fireEvent.click(header);
@@ -589,9 +589,9 @@ describe('PhaseFormEditor', () => {
   it('keeps a field added after a save attempt clean until the next one', () => {
     renderEditor();
 
-    addField('Long text');
+    addField('Text');
     trySave();
-    addField('Short text');
+    addField('Text');
     expect(screen.getAllByText('Field label is required')).toHaveLength(1);
 
     trySave();
@@ -695,7 +695,7 @@ describe('PhaseFormEditor', () => {
   it('says under the box that a budget maximum must be at least 1, once a save is tried', () => {
     renderEditor();
 
-    addField('Budget');
+    addField('Amount');
     const max = screen.getByRole('textbox', { name: 'Max amount' });
     fireEvent.change(max, { target: { value: '0.5' } });
     fireEvent.blur(max);
