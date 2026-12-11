@@ -80,6 +80,7 @@ export const addRelationship = async ({
           payload: {
             followerProfileId: currentProfileId,
             followedProfileId: targetProfileId,
+            relationshipId: inserted.id,
           },
           db: tx,
         });
