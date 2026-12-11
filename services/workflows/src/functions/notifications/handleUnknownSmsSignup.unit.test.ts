@@ -202,6 +202,60 @@ describe('handleUnknownSmsSignup', () => {
     expect(createConfirmedPhoneAccount).not.toHaveBeenCalled();
   });
 
+  it('given the confirmation-code text itself races the finished signup, then it is not forwarded as a command', async () => {
+    vi.mocked(isServerFeatureEnabled).mockResolvedValue(true);
+    vi.mocked(getPhoneSignupState).mockResolvedValue(confirmed(1));
+    const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+    const { result, ctx } = await t.execute({
+      events: [
+        onLine({
+          from: FROM,
+          code: '482913',
+          body: '482913',
+          authUserId: null,
+          messageSid: 'SM-code-racing',
+        }),
+      ],
+    });
+
+    expect(result).toEqual({ message: 'confirmation code, not forwarded' });
+    expect(ctx.step.sendEvent).not.toHaveBeenCalled();
+  });
+
+  it('given a multi-pick text in the confirmation gap, then it is still forwarded', async () => {
+    vi.mocked(isServerFeatureEnabled).mockResolvedValue(true);
+    vi.mocked(getPhoneSignupState).mockResolvedValue(confirmed(1));
+    const t = new InngestTestEngine({ function: handleUnknownSmsSignup });
+
+    const { result, ctx } = await t.execute({
+      events: [
+        onLine({
+          from: FROM,
+          code: '105230',
+          body: '105 230',
+          authUserId: null,
+          messageSid: 'SM-picks-racing',
+        }),
+      ],
+      steps: [{ id: 'forward-confirmed-command', handler: () => ({}) }],
+    });
+
+    expect(result).toEqual({ message: 'known number, forwarded' });
+    expect(ctx.step.sendEvent).toHaveBeenCalledWith(
+      'forward-confirmed-command',
+      expect.objectContaining({
+        id: 'sms-inbound-SM-picks-racing-forward',
+        data: expect.objectContaining({
+          from: FROM,
+          body: '105 230',
+          authUserId: 'auth-user-1',
+          code: null,
+        }),
+      }),
+    );
+  });
+
   it('skips a number whose web signup attempt is in its reply window, so the text cannot steal it', async () => {
     vi.mocked(isServerFeatureEnabled).mockResolvedValue(true);
     vi.mocked(getPhoneSignupState).mockResolvedValue({

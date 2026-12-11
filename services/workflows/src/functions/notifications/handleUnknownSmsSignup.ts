@@ -52,6 +52,21 @@ const welcomeMessage = (replaying: boolean, onDecisionLine: boolean): string =>
       : `${WELCOME_BASE}\nText SHOW to see your decisions.`;
 const { smsInboundReceived } = Events;
 
+// GoTrue's phone OTP is six digits. A bare six-digit text from a number
+// that confirmed after the webhook saw it is almost always the code the
+// running signup consumed via waitForEvent — the same event also schedules
+// this debounced run. Forwarded, it reaches the ballot as a pick
+// (PROPOSAL_CODE_PATTERN admits six digits) and earns "isn't on your
+// ballot" right after the welcome. The one text this also stops, a single
+// six-digit proposal code sent inside the confirmation gap, is accepted;
+// a multi-pick text keeps its spaces and still forwards.
+const SIGNUP_CODE_SHAPE = /^\d{6}$/;
+const looksLikeConsumedSignupCode = (text: {
+  keyword: string | null;
+  body: string | null;
+}): boolean =>
+  text.keyword === null && SIGNUP_CODE_SHAPE.test(text.body?.trim() ?? '');
+
 type ConfirmationOutcome =
   | Extract<PhoneSignupConfirmation, { status: 'confirmed' }>
   | { status: 'timed_out' }
@@ -163,6 +178,10 @@ export const handleUnknownSmsSignup = inngest.createFunction(
 
     if (state.status === 'confirmed') {
       if (inbound.authUserId === null) {
+        if (looksLikeConsumedSignupCode(inbound)) {
+          logger.info('Confirmation-code reply not forwarded as a command');
+          return { message: 'confirmation code, not forwarded' };
+        }
         // The webhook saw no account, so handleSMSCommand skipped this text;
         // the account was confirmed between receipt and this run. Forward the
         // text with the account so it is answered exactly once.
