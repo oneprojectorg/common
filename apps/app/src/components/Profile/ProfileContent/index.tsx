@@ -14,16 +14,25 @@ import { Skeleton } from '@op/sense/Skeleton';
 import { TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
 import { Tag, TagGroup } from '@op/sense/TagGroup';
 import { cn } from '@op/sense/lib/utils';
-import { Fragment, ReactNode, Suspense } from 'react';
+import {
+  Fragment,
+  ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { LuGlobe, LuMail } from 'react-icons/lu';
 
 import { Link, useTranslations } from '@/lib/i18n';
 
 import { ContactLink } from '@/components/ContactLink';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { OrganizationAvatar } from '@/components/OrganizationAvatar';
 import { PostFeedSkeleton } from '@/components/PostFeed';
 import { PostUpdate } from '@/components/PostUpdate';
 import { ProfileDecisionListItem } from '@/components/decisions/DecisionListItem';
+import { getScrollParent } from '@/components/decisions/StickyFilterBar';
 
 import {
   ProfileFeedCards,
@@ -119,7 +128,7 @@ const CommunitiesServed = ({ profileId }: { profileId: string }) => {
   );
 };
 
-const ProfileAbout = ({
+export const ProfileAbout = ({
   profile,
   className,
 }: {
@@ -291,22 +300,6 @@ const ProfileDecisions = ({ profile }: { profile: Profile }) => {
   );
 };
 
-export const ProfileGridWrapper = ({ children }: { children: ReactNode }) => {
-  return (
-    <div className="hidden h-full grow grid-cols-15 sm:grid">{children}</div>
-  );
-};
-
-export const ProfileGrid = ({ profile }: { profile: Organization }) => {
-  return (
-    <ProfileGridWrapper>
-      <div className="col-span-6 p-6">
-        <ProfileAbout profile={profile} />
-      </div>
-    </ProfileGridWrapper>
-  );
-};
-
 export const OrganizationProfileGrid = ({
   profile,
 }: {
@@ -354,7 +347,7 @@ export const OrganizationProfileGrid = ({
   );
 };
 
-/** The 992px column the org profile hero, tabs and body share. */
+/** The 992px column the profile hero, tabs and body share. */
 export const ProfileColumn = ({
   children,
   className,
@@ -374,9 +367,11 @@ export const ProfileTabList = ({
   children: React.ReactNode;
   className?: string;
 }) => (
-  <TabsList variant="line" className={cn('shrink-0 px-4 sm:px-6', className)}>
-    {children}
-  </TabsList>
+  <div className="border-b">
+    <TabsList variant="line" className={cn('shrink-0', className)}>
+      {children}
+    </TabsList>
+  </div>
 );
 
 export const ProfileTabs = ({
@@ -429,6 +424,7 @@ export const ProfileTabsMobile = ({
   initialTab?: string;
 }) => {
   const t = useTranslations();
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const isIndividual = profile.orgType === null || profile.orgType === '';
 
   // Determine valid tabs and default tab based on profile type
@@ -443,15 +439,34 @@ export const ProfileTabsMobile = ({
     'members',
   ];
   const defaultTab = isIndividual ? 'about' : 'home';
+  const isTabBarPinned = useIsPinned(sentinelRef);
 
   return (
     <ProfileTabsWithQuery
-      className="px-0 pb-8 sm:hidden"
+      className="relative px-0 pb-8 sm:hidden"
       initialTab={initialTab}
       defaultTab={defaultTab}
       validTabs={validTabs}
     >
-      <div className="scrollbar-none w-full overflow-x-auto border-b px-4">
+      <div
+        ref={sentinelRef}
+        aria-hidden
+        className="absolute start-0 top-0 size-px"
+      />
+      <div className="sticky top-0 z-10 scrollbar-none flex w-full items-center overflow-x-auto border-b bg-background px-4">
+        <span
+          aria-hidden
+          data-pinned={isTabBarPinned || undefined}
+          className="group/avatar relative z-10 w-0 shrink-0 overflow-hidden transition-all delay-150 duration-200 ease-out data-pinned:me-3 data-pinned:w-8 data-pinned:delay-0 motion-reduce:transition-none"
+        >
+          <span className="block opacity-0 transition-opacity duration-150 ease-out group-data-pinned/avatar:opacity-100 group-data-pinned/avatar:delay-200 motion-reduce:transition-none">
+            <OrganizationAvatar
+              profile={profile.profile}
+              withLink={false}
+              className="size-8"
+            />
+          </span>
+        </span>
         <TabsList variant="line">
           {!isIndividual && <TabsTrigger value="home">{t('Home')}</TabsTrigger>}
           {!isIndividual ? (
@@ -549,3 +564,23 @@ const ProfileSectionHeading = ({
   children: ReactNode;
   className?: string;
 }) => <Header2 className={cn('text-title', className)}>{children}</Header2>;
+
+/** True once the element has scrolled past the top of its scroll container. */
+const useIsPinned = (sentinelRef: React.RefObject<HTMLElement | null>) => {
+  const [isPinned, setIsPinned] = useState(false);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsPinned(!entry?.isIntersecting),
+      { root: getScrollParent(sentinel), threshold: 0 },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [sentinelRef]);
+
+  return isPinned;
+};

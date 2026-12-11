@@ -7,8 +7,8 @@ import { screens } from '@op/styles/constants';
 
 import {
   OrganizationProfileGrid,
+  ProfileAbout,
   ProfileColumn,
-  ProfileGrid,
   ProfileTabList,
   ProfileTabs,
   ProfileTabsMobile,
@@ -67,14 +67,12 @@ export const ProfileTabsRenderer = ({
   return (
     <ProfileTabs initialTab={initialTab} profileType="org">
       <ProfileColumn className="flex grow flex-col gap-8">
-        <div className="border-b">
-          <ProfileTabList className="px-0 sm:px-0">
-            <DesktopOrganizationTabs />
-            <FollowersTab />
-            <MembersTab profileId={profile.id} />
-            <DecisionsTab profileId={profile.id} />
-          </ProfileTabList>
-        </div>
+        <ProfileTabList>
+          <DesktopOrganizationTabs />
+          <FollowersTab />
+          <MembersTab profileId={profile.id} />
+          <DecisionsTab profileId={profile.id} />
+        </ProfileTabList>
         <TabsContent value="home" className="flex grow flex-col sm:p-0">
           <OrganizationProfileGrid profile={organization} />
         </TabsContent>
@@ -126,24 +124,25 @@ export const IndividualProfileTabsRenderer = ({
 
   return (
     <ProfileTabs initialTab={initialTab} profileType="individual">
-      <ProfileTabList>
-        <DesktopIndividualTabs />
-      </ProfileTabList>
-
-      <TabsContent value="about" className="sm:p-0">
-        <ProfileGrid profile={userProfile} />
-      </TabsContent>
-      <TabsContent value="organizations" className="px-4 sm:px-6 sm:py-0">
-        <ProfileOrganizations>
-          <ProfileOrganizationsSuspense
-            slug={profile.slug}
-            showBreadcrumb={false}
-          />
-        </ProfileOrganizations>
-      </TabsContent>
-      <TabsContent value="following" className="px-4 sm:px-6 sm:py-0">
-        <ProfileFollowing profileId={profile.id} />
-      </TabsContent>
+      <ProfileColumn className="flex grow flex-col gap-8">
+        <ProfileTabList>
+          <DesktopIndividualTabs />
+        </ProfileTabList>
+        <TabsContent value="about" className="flex grow flex-col sm:p-0">
+          <ProfileAbout profile={userProfile} className="max-w-104 pb-6" />
+        </TabsContent>
+        <TabsContent value="organizations" className="grow">
+          <ProfileOrganizations>
+            <ProfileOrganizationsSuspense
+              slug={profile.slug}
+              showBreadcrumb={false}
+            />
+          </ProfileOrganizations>
+        </TabsContent>
+        <TabsContent value="following" className="grow">
+          <ProfileFollowing profileId={profile.id} />
+        </TabsContent>
+      </ProfileColumn>
     </ProfileTabs>
   );
 };
