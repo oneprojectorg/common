@@ -12,7 +12,7 @@ import { expect, test, waitForAutoSave } from '../fixtures/index.js';
 test.use({ viewport: { width: 1440, height: 900 } });
 
 test.describe('Create Process Instance', () => {
-  test('can create a decision process and reach launch-ready state', async ({
+  test('takes a seeded draft process to launch-ready state', async ({
     authenticatedPage,
     org,
   }) => {
@@ -20,7 +20,7 @@ test.describe('Create Process Instance', () => {
 
     // 1. Seed a draft process from the template and open it in the builder.
     //    The header's New process button opens the new setup wizard when
-    //    `new_process_admin_enabled` is on, which every E2E build forces. As in
+    //    `new_process_admin_enabled` is on, which `areFeatureFlagsForcedOn()` forces in E2E builds. As in
     //    the app's create flow, the creator's own profile owns the process.
     const template = await getSeededTemplate();
     const instance = await createDecisionInstance({
@@ -233,7 +233,8 @@ test.describe('Create process wizard', () => {
   }) => {
     test.setTimeout(90_000);
 
-    await page.goto('/en/decisions/new');
+    await page.goto('/en/decisions');
+    await page.getByRole('button', { name: 'New process' }).click();
     await expectScreen(page, 'Set up your decision process on Common');
     await page.getByRole('button', { name: 'Get started' }).click();
 
