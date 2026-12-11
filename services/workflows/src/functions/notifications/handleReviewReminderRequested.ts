@@ -1,0 +1,57 @@
+import {
+  listReviewersWithOpenAssignments,
+  reviewReminderVerb,
+  supersedeNotifications,
+} from '@op/common';
+import { REVIEW_REMINDER } from '@op/common/client';
+import { db } from '@op/db/client';
+import { Events, inngest } from '@op/events';
+
+import { getReviewReminderKey } from './reviewReminderKey';
+import { runVerbPipeline } from './runVerbPipeline';
+
+const { reviewReminderRequested } = Events;
+
+export const handleReviewReminderRequested = inngest.createFunction(
+  { id: 'handleReviewReminderRequested' },
+  { event: reviewReminderRequested.name },
+  async ({ event, step }) => {
+    const { batchId, processInstanceId, phaseId, reviewerProfileIds } =
+      reviewReminderRequested.schema.parse(event.data);
+
+    const openReviewerIds = await step.run('list-open-reviewers', () =>
+      listReviewersWithOpenAssignments({
+        processInstanceId,
+        phaseId,
+        reviewerProfileIds,
+      }).then((rows) => rows.map(({ reviewerProfileId }) => reviewerProfileId)),
+    );
+
+    let inserted = 0;
+    for (const reviewerProfileId of openReviewerIds) {
+      const result = await runVerbPipeline({
+        step,
+        definition: reviewReminderVerb,
+        payload: { batchId, processInstanceId, phaseId, reviewerProfileId },
+        idempotencyKey: getReviewReminderKey(batchId, reviewerProfileId),
+        stepPrefix: `${reviewerProfileId}:`,
+      });
+      if (!result.notified) {
+        continue;
+      }
+      inserted += result.inserted;
+      await step.run(`${reviewerProfileId}:supersede`, () =>
+        supersedeNotifications({
+          db,
+          verb: REVIEW_REMINDER,
+          objectType: 'reviewer',
+          objectIds: [reviewerProfileId],
+          targetIds: [processInstanceId],
+          exceptActivityId: result.activityId,
+        }),
+      );
+    }
+
+    return { message: `${inserted} review reminder(s) recorded` };
+  },
+);
