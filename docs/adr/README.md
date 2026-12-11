@@ -90,3 +90,4 @@ what it decided.
 - [0023. Store notifications as outbox, activity, and per-recipient rows](./0023-store-notifications-behind-a-transactional-outbox.md)
 - [0024. Grant permissions to a profile member directly](./0024-grant-permissions-to-a-profile-member-directly.md)
 - [0025. Record external ballots as batches of numbered ballots](./0025-record-external-ballots-as-batches.md)
+- [0026. Add conversation storage tables](./0026-add-conversation-storage-tables.md)
