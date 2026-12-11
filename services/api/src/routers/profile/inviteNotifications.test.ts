@@ -1,9 +1,15 @@
 import {
+  acceptProfileInvite,
+  declineProfileInvite,
+  deleteProfileInvite,
   fanOutToRecipients,
   profileInvitedVerb,
   recordVerbActivity,
 } from '@op/common';
-import { TestProfileUserDataManager } from '@op/common/testing';
+import {
+  TestProfileUserDataManager,
+  supabaseTestAdminClient,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import { activities, notifications } from '@op/db/schema';
 import { ROLES } from '@op/db/seedData/accessControl';
@@ -81,6 +87,8 @@ const seedInviteNotification = async (
 
   return {
     inviteId: invite.id,
+    invitee,
+    adminUser,
     adminCaller,
     inviteeCaller: await callerFor(invitee.email),
     resolvedAt,
@@ -120,5 +128,58 @@ describe.concurrent('invite notifications', () => {
     await seed.adminCaller.deleteProfileInvite({ inviteId: seed.inviteId });
 
     expect(await seed.resolvedAt()).not.toBeNull();
+  });
+});
+
+const getAuthUser = async (authUserId: string) => {
+  const { data } =
+    await supabaseTestAdminClient.auth.admin.getUserById(authUserId);
+  if (!data.user) {
+    throw new Error('Seed failed: no auth user');
+  }
+  return data.user;
+};
+
+describe.concurrent('invite notifications, the bells to refresh', () => {
+  it("names the invitee's bell when the invitee accepts", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const seed = await seedInviteNotification(task, onTestFinished);
+
+    const result = await acceptProfileInvite({
+      inviteId: seed.inviteId,
+      user: await getAuthUser(seed.invitee.authUserId),
+    });
+
+    expect(result.resolvedAuthUserIds).toEqual([seed.invitee.authUserId]);
+  });
+
+  it("names the invitee's bell when the invitee declines", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const seed = await seedInviteNotification(task, onTestFinished);
+
+    const result = await declineProfileInvite({
+      inviteId: seed.inviteId,
+      user: await getAuthUser(seed.invitee.authUserId),
+    });
+
+    expect(result.resolvedAuthUserIds).toEqual([seed.invitee.authUserId]);
+  });
+
+  it("names the invitee's bell, not the admin's, when an admin revokes the invite", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const seed = await seedInviteNotification(task, onTestFinished);
+
+    const result = await deleteProfileInvite({
+      inviteId: seed.inviteId,
+      user: await getAuthUser(seed.adminUser.authUserId),
+    });
+
+    expect(result.resolvedAuthUserIds).toEqual([seed.invitee.authUserId]);
   });
 });

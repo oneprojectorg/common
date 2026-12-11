@@ -1,4 +1,8 @@
-import { Channels, declineProfileInvite } from '@op/common';
+import {
+  Channels,
+  declineProfileInvite,
+  getNotificationChannels,
+} from '@op/common';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../trpcFactory';
@@ -11,16 +15,18 @@ export const declineInviteRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const { profileId, removedFromProfileIds } = await declineProfileInvite({
-        inviteId: input.inviteId,
-        user: ctx.user,
-      });
+      const { profileId, removedFromProfileIds, resolvedAuthUserIds } =
+        await declineProfileInvite({
+          inviteId: input.inviteId,
+          user: ctx.user,
+        });
 
       // No membership of the profile itself is removed, so no roles event.
-      ctx.registerMutationChannels(
-        [...new Set([profileId, ...removedFromProfileIds])].map((id) =>
+      ctx.registerMutationChannels([
+        ...[...new Set([profileId, ...removedFromProfileIds])].map((id) =>
           Channels.profileMembers(id),
         ),
-      );
+        ...getNotificationChannels({ authUserIds: resolvedAuthUserIds }),
+      ]);
     }),
 });

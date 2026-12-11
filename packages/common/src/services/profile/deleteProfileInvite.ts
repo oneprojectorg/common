@@ -16,7 +16,7 @@ export const deleteProfileInvite = async ({
 }: {
   inviteId: string;
   user: User;
-}): Promise<ProfileInvite> => {
+}): Promise<ProfileInvite & { resolvedAuthUserIds: string[] }> => {
   // Find the invite
   const invite = await db.query.profileInvites.findFirst({
     where: {
@@ -37,10 +37,14 @@ export const deleteProfileInvite = async ({
       .delete(profileInvites)
       .where(eq(profileInvites.id, inviteId))
       .returning();
-    if (row) {
-      await resolveInviteNotifications({ db: tx, inviteIds: [inviteId] });
+    if (!row) {
+      return null;
     }
-    return row;
+    const { authUserIds } = await resolveInviteNotifications({
+      db: tx,
+      inviteIds: [inviteId],
+    });
+    return { ...row, resolvedAuthUserIds: authUserIds };
   });
 
   if (!deleted) {

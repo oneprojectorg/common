@@ -1,4 +1,8 @@
-import { Channels, acceptProposalInvite } from '@op/common';
+import {
+  Channels,
+  acceptProposalInvite,
+  getNotificationChannels,
+} from '@op/common';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
@@ -7,7 +11,7 @@ export const acceptProposalInviteRouter = router({
   acceptProposalInvite: networkAuthenticatedProcedure()
     .input(z.object({ profileId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
-      const { profileUser, joinedDecisionProfileId } =
+      const { profileUser, joinedDecisionProfileId, resolvedAuthUserIds } =
         await acceptProposalInvite({
           profileId: input.profileId,
           user: ctx.user,
@@ -18,6 +22,7 @@ export const acceptProposalInviteRouter = router({
         ...(joinedDecisionProfileId
           ? [Channels.profileMembers(joinedDecisionProfileId)]
           : []),
+        ...getNotificationChannels({ authUserIds: resolvedAuthUserIds }),
       ]);
     }),
 });
