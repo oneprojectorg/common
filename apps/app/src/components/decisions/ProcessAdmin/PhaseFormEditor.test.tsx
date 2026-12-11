@@ -712,7 +712,7 @@ describe('PhaseFormEditor', () => {
   it('says under the box that a character limit must be a whole number of at least 1, once a save is tried', () => {
     renderEditor();
 
-    addField('Short text');
+    addField('Text');
     const limit = screen.getByRole('textbox', { name: 'Character limit' });
     fireEvent.change(limit, { target: { value: '-5' } });
     fireEvent.blur(limit);

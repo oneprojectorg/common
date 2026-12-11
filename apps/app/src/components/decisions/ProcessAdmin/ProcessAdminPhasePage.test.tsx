@@ -3568,8 +3568,8 @@ describe('ProcessAdminPhasePage', () => {
     query.phases = [collect];
     renderPage('a1b2c3d4');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Short text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Text' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Field name/ }), {
       target: { value: 'Goal' },
     });
