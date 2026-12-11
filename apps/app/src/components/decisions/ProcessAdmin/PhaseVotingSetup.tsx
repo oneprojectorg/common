@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { DecisionPhase, PhaseRules } from '@op/api/encoders';
 import {
@@ -68,6 +69,12 @@ export function PhaseVotingSetup({
   const noteId = `${id}-under-way`;
   const lockedNoteId = isLocked ? noteId : undefined;
   const savedMethod = getVotingMethod(savedRules);
+  const isRankChoiceEnabled = useFeatureFlag('rank-choice');
+  // A phase saved as ranked keeps the option, or the group would show none selected.
+  const visibleMethods = VOTING_METHODS.filter(
+    (option) =>
+      option !== 'rank' || isRankChoiceEnabled || savedMethod === 'rank',
+  );
   const budgetProps = {
     id: `${id}-budget`,
     rules,
@@ -99,7 +106,7 @@ export function PhaseVotingSetup({
         aria-describedby={lockedNoteId}
         className="gap-3"
       >
-        {VOTING_METHODS.map((option) => (
+        {visibleMethods.map((option) => (
           <div
             key={option}
             className="rounded-xl border border-input bg-background transition-colors has-data-checked:border-primary has-data-checked:bg-accent has-data-checked:text-accent-foreground"

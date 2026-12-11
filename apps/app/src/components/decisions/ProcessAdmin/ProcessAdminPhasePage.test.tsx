@@ -727,6 +727,11 @@ vi.mock('next/link', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useLinkStatus: () => linkStatus,
 }));
+// Every flag is on unless a test turns it off.
+const featureFlags = vi.hoisted(() => ({ off: new Set<string>() }));
+vi.mock('@/hooks/useFeatureFlag', () => ({
+  useFeatureFlag: (key: string) => !featureFlags.off.has(key),
+}));
 vi.mock('@/hooks/useForesight', () => ({
   useForesight: () => ({ elementRef: { current: null } }),
 }));
@@ -783,6 +788,7 @@ const scrollAwayFromListEnd = () => reportListEnd(false);
 
 afterEach(() => {
   cleanup();
+  featureFlags.off.clear();
   usePhaseDraftStore.setState({ drafts: {}, sent: {} });
   usePhaseListChangeStore.setState({ changed: {} });
   query.phases = [];
@@ -1376,6 +1382,37 @@ describe('ProcessAdminPhasePage', () => {
 
       expect(rank.getAttribute('aria-checked')).toBe('false');
       expect(query.saves).toEqual([]);
+    });
+
+    it('leaves stack rank out when the rank-choice flag is off', () => {
+      featureFlags.off.add('rank-choice');
+      query.phases = [review, vote];
+      renderPage('e5f6a7b8');
+
+      expect(votingOption(/^Simple voting/)).toBeTruthy();
+      expect(votingOption(/^Budget voting/)).toBeTruthy();
+      expect(
+        screen.queryByRole('radio', { name: /^Ranked voting/ }),
+      ).toBeNull();
+    });
+
+    it('keeps stack rank for a phase saved as ranked when the rank-choice flag is off', () => {
+      featureFlags.off.add('rank-choice');
+      query.phases = [
+        review,
+        { ...vote, rules: { voting: { submit: true, ranked: true } } },
+      ];
+      renderPage('e5f6a7b8');
+
+      expect(votingOption(/^Ranked voting/).getAttribute('aria-checked')).toBe(
+        'true',
+      );
+
+      fireEvent.click(votingOption(/^Simple voting/));
+
+      expect(
+        votingOption(/^Ranked voting/).getAttribute('aria-disabled'),
+      ).toBeNull();
     });
 
     it('lets a saved stack rank be picked back after another method', () => {
