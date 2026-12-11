@@ -65,6 +65,22 @@ function analyticsConsentAnswered(): Array<{ name: string; value: string }> {
     : [];
 }
 
+/**
+ * Marks the process-creation announcement as seen. E2E forces every feature
+ * flag on, so without this the dialog opens over the first page each signed-in
+ * spec loads and covers what the spec is looking for.
+ */
+const PROCESS_ANNOUNCEMENT_SEEN_COOKIE = {
+  name: 'seen-process-announcement',
+  value: '1',
+  domain: 'localhost',
+  path: '/',
+  expires: -1,
+  httpOnly: false,
+  secure: false,
+  sameSite: 'Lax' as const,
+};
+
 export function createSupabaseAdminClient(): SupabaseClient {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE;
@@ -219,7 +235,9 @@ async function signInAnonymouslyViaApi(): Promise<Session> {
 async function applySession(page: Page, session: Session) {
   const { cookies, storageKey, sessionJson } = buildSessionCookies(session);
 
-  await page.context().addCookies(cookies);
+  await page
+    .context()
+    .addCookies([...cookies, PROCESS_ANNOUNCEMENT_SEEN_COOKIE]);
 
   // Inject localStorage via an init script that runs before any page JS.
   // This avoids SecurityError on about:blank in CI and ensures the value
@@ -266,7 +284,7 @@ export async function createSignedInStorageState(user: {
   const { cookies, storageKey, sessionJson } = buildSessionCookies(session);
 
   return {
-    cookies,
+    cookies: [...cookies, PROCESS_ANNOUNCEMENT_SEEN_COOKIE],
     origins: [
       {
         origin: 'http://localhost:4100',

@@ -25,6 +25,9 @@
 @custom-variant data-horizontal (&[data-orientation='horizontal']);
 @custom-variant data-vertical (&[data-orientation='vertical']);
 
+/* A screen wide enough for `sm:` but too short for it: a phone on its side. */
+@custom-variant short-wide (@media (width >= 40rem) and (height < 36rem));
+
 @theme {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -40,6 +43,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-border: var(--accent-border);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-muted: var(--destructive-muted);
@@ -479,6 +483,8 @@
   /* Accent */
   --accent: var(--color-teal-50);
   --accent-foreground: var(--color-teal-600);
+  /* The edge of an accent surface. */
+  --accent-border: var(--color-teal-100);
 
   /* Status: destructive / warning / success (+ muted surfaces) */
   --destructive: var(--color-red-500);
@@ -619,6 +625,39 @@
 /* Grid columns 15 */
 @utility grid-cols-15 {
   grid-template-columns: repeat(15, minmax(0, 1fr));
+}
+
+/* Pastel washes: a decorative backdrop, from a ramp's 50 step to its 100. */
+@utility bg-wash-teal {
+  background-image: linear-gradient(
+    135deg in oklab,
+    var(--color-teal-50),
+    var(--color-teal-100)
+  );
+}
+
+@utility bg-wash-yellow {
+  background-image: linear-gradient(
+    135deg in oklab,
+    var(--color-yellow-50),
+    var(--color-yellow-100)
+  );
+}
+
+@utility bg-wash-red {
+  background-image: linear-gradient(
+    135deg in oklab,
+    var(--color-red-50),
+    var(--color-red-100)
+  );
+}
+
+@utility bg-wash-green {
+  background-image: linear-gradient(
+    135deg in oklab,
+    var(--color-green-50),
+    var(--color-green-100)
+  );
 }
 
 /* Background gradients */
