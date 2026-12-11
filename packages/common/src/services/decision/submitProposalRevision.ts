@@ -9,6 +9,7 @@ import {
   proposalReviewRequests,
   proposals,
 } from '@op/db/schema';
+import { Events } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -22,6 +23,7 @@ import {
 import { assertUserByAuthId } from '../assert';
 import { resolveNotifications } from '../notifications/resolveNotifications';
 import { REVISION_REQUESTED } from '../notifications/views';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { getCurrentProposalHistoryIds } from './proposal/history';
 import { parseProposalData } from './proposalDataSchema';
 
@@ -64,7 +66,8 @@ export async function submitProposalRevision({
     throw new NotFoundError('Proposal', proposalId);
   }
 
-  if (!dbUser.profileId) {
+  const authorProfileId = dbUser.profileId;
+  if (!authorProfileId) {
     throw new UnauthorizedError('User must have an active profile');
   }
 
@@ -210,6 +213,17 @@ export async function submitProposalRevision({
       verb: REVISION_REQUESTED,
       objectType: 'proposalReviewRequest',
       objectIds: updatedRequests.map(({ id }) => id),
+    });
+
+    await writeOutboxEvent({
+      eventName: Events.reviewProposalRevisionSubmitted.name,
+      payload: {
+        proposalId: proposal.id,
+        proposalHistoryId: historyId,
+        revisionRequestIds: updatedRequests.map(({ id }) => id),
+        sourceProfileId: authorProfileId,
+      },
+      db: tx,
     });
 
     return {

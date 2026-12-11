@@ -4,8 +4,6 @@ import {
   submitProposalRevision,
 } from '@op/common';
 import { proposalReviewRequestListSchema } from '@op/common/client';
-import { Events, inngest } from '@op/events';
-import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../../trpcFactory';
@@ -34,17 +32,6 @@ export const submitProposalRevisionRouter = router({
         Channels.decisionProposal(result.processInstanceId, input.proposalId),
         ...getNotificationChannels({ authUserIds: result.resolvedAuthUserIds }),
       ]);
-
-      waitUntil(
-        inngest.send({
-          name: Events.reviewProposalRevisionSubmitted.name,
-          data: {
-            proposalId: input.proposalId,
-            proposalHistoryId: result.proposalHistoryId,
-            revisionRequestIds: result.items.map((request) => request.id),
-          },
-        }),
-      );
 
       return proposalReviewRequestListSchema.parse({ items: result.items });
     }),
