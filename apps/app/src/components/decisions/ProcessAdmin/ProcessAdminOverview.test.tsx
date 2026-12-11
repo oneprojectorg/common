@@ -72,6 +72,7 @@ const {
     invalidate: vi.fn(
       async (_input: unknown, _filters?: unknown, _options?: unknown) => {},
     ),
+    invalidateList: vi.fn(async () => {}),
   };
   const toast = { success: vi.fn(), error: vi.fn() };
   const logger = { error: vi.fn() };
@@ -167,6 +168,7 @@ const validForm = {
 
 const refresh = vi.hoisted(() => vi.fn());
 const replace = vi.hoisted(() => vi.fn());
+const prefetch = vi.hoisted(() => vi.fn());
 
 vi.mock('next/dynamic', () => import('@/testing/nextDynamic'));
 const createProposal = vi.hoisted(() => vi.fn());
@@ -211,7 +213,12 @@ beforeAll(dynamicImportsSettled);
 
 vi.mock('@op/api/client', () => ({
   trpc: {
-    useUtils: () => ({ decision: { getDecisionBySlug: utils } }),
+    useUtils: () => ({
+      decision: {
+        getDecisionBySlug: utils,
+        listDecisionProfiles: { invalidate: utils.invalidateList },
+      },
+    }),
     useSuspenseQueries: (build: (t: FormQueries) => FormRequest[]) => {
       if (query.formsError) {
         throw query.formsError;
@@ -276,7 +283,7 @@ vi.mock('@op/api/client', () => ({
 // neither of which a unit test has.
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useRouter: () => ({ prefetch: () => {}, push: () => {}, refresh, replace }),
+  useRouter: () => ({ prefetch, push: () => {}, refresh, replace }),
   usePathname: () => '/',
 }));
 vi.mock('@/hooks/useForesight', () => ({
@@ -509,6 +516,28 @@ const renderOverview = (isOpen = false, aboutSlot: ReactNode = null) =>
 const succeedSave = (saved: unknown) =>
   act(() => updateInstance.succeed(saved));
 const failSave = () => act(() => updateInstance.fail());
+const launchSave = async ({
+  isPrivate = false,
+  targets = {},
+}: {
+  isPrivate?: boolean;
+  targets?: { expectedParticipants?: number; expectedProposals?: number };
+} = {}) => {
+  await succeedSave({
+    slug: 'decision-community-fund',
+    processInstance: {
+      status: ProcessStatus.PUBLISHED,
+      instanceData: { config: { isPrivate, ...targets } },
+    },
+    didPublish: true,
+  });
+  // The launching form holds for a moment before the success step takes its place.
+  await screen.findByRole(
+    'dialog',
+    { name: 'Your process is live' },
+    { timeout: 2000 },
+  );
+};
 
 const phase = {
   id: 'row-submit',
@@ -1386,7 +1415,7 @@ describe('ProcessAdminOverview', () => {
     expect(launchButton()).toBeTruthy();
   });
 
-  it('launches a ready draft with the visibility chosen in the dialog', async () => {
+  it('launches a ready draft with the visibility chosen in the dialog, then shows it is live', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
@@ -1407,19 +1436,21 @@ describe('ProcessAdminOverview', () => {
         expectedProposals: null,
       },
     });
-    await succeedSave({
-      slug: 'decision-community-fund',
-      processInstance: { status: ProcessStatus.PUBLISHED },
-      didPublish: true,
-    });
+    await launchSave({ isPrivate: true });
 
-    expect(replace).toHaveBeenCalledTimes(1);
-    expect(replace.mock.calls[0]?.[0]).toBe(
-      '/en/decisions/decision-community-fund',
-    );
+    const live = screen.getByRole('dialog', { name: 'Your process is live' });
+    expect(document.activeElement?.textContent).toBe('Your process is live');
+    expect(
+      within(live).getByText(
+        "It's unlisted. Only people you share the link with can find it.",
+      ),
+    ).toBeTruthy();
+    expect(within(live).queryByRole('button', { name: 'Close' })).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
     expect(utils.invalidate).not.toHaveBeenCalled();
-    expect(toast.success).toHaveBeenCalledTimes(1);
-    expect(toast.success).toHaveBeenCalledWith('Your process is live.');
+    expect(utils.setData).not.toHaveBeenCalled();
+    expect(utils.invalidateList).toHaveBeenCalledTimes(1);
     expect(posthog.capture).toHaveBeenCalledTimes(1);
     expect(posthog.capture).toHaveBeenCalledWith(
       'process_launch_confirmed',
@@ -1430,15 +1461,205 @@ describe('ProcessAdminOverview', () => {
         language: expect.any(String),
       }),
     );
-    expect(utils.setData).not.toHaveBeenCalled();
+  });
+
+  it('says a public process is open to anyone with the link', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+
+    expect(
+      screen.getByText(
+        "It's public. Anyone can find it in Common's processes.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Baseline saved/)).toBeNull();
+  });
+
+  it('holds the launching form, faded and locked, for a moment before showing the process is live', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await succeedSave({
+      slug: 'decision-community-fund',
+      processInstance: { status: ProcessStatus.PUBLISHED, instanceData: {} },
+      didPublish: true,
+    });
+
     const leaving = screen.getByRole('dialog', { name: 'Launch process' });
+    expect(leaving.querySelector('[data-committing]')).toBeTruthy();
     expect(
       within(leaving)
         .getByRole('button', { name: 'Cancel' })
         .hasAttribute('disabled'),
     ).toBe(true);
     await user.keyboard('{Escape}');
-    expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+    expect(
+      await screen.findByRole(
+        'dialog',
+        { name: 'Your process is live' },
+        { timeout: 2000 },
+      ),
+    ).toBeTruthy();
+  });
+
+  it('shows the targets saved at launch as the baseline, and nothing without them', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    const { unmount } = renderOverview();
+
+    let dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave({
+      targets: { expectedParticipants: 250, expectedProposals: 1 },
+    });
+    expect(
+      screen.getByText('Baseline saved: 250 participants, 1 submission'),
+    ).toBeTruthy();
+    unmount();
+
+    renderOverview();
+    dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave({ targets: { expectedProposals: 40 } });
+    expect(screen.getByText('Baseline saved: 40 submissions')).toBeTruthy();
+    unmount();
+  });
+
+  it('closes the dialog and goes to the live process at its new address', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    const goLive = screen.getByRole('button', {
+      name: 'Go to your live process',
+    });
+    fireEvent.click(goLive);
+    fireEvent.click(goLive);
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Your process is live' }),
+      ).toBeNull(),
+    );
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    expect(replace.mock.calls[0]?.[0]).toBe(
+      '/en/decisions/decision-community-fund',
+    );
+    expect(prefetch).toHaveBeenCalledWith(
+      '/en/decisions/decision-community-fund',
+      expect.objectContaining({ kind: 'full' }),
+    );
+    await user.keyboard('{Escape}');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not navigate later when the page goes away while the dialog is leaving', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    const { unmount } = renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    await user.click(
+      screen.getByRole('button', { name: 'Go to your live process' }),
+    );
+    unmount();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('goes to the live process when the dialog is dismissed', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    expect(replace.mock.calls[0]?.[0]).toBe(
+      '/en/decisions/decision-community-fund',
+    );
+  });
+
+  it('goes to the live process on a click outside the dialog', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    const backdrop = document.querySelector('[data-slot="dialog-overlay"]');
+    if (!(backdrop instanceof HTMLElement)) {
+      throw new Error('No dialog backdrop');
+    }
+    await user.click(backdrop);
+
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    expect(replace.mock.calls[0]?.[0]).toBe(
+      '/en/decisions/decision-community-fund',
+    );
+  });
+
+  it('copies the live process link without a locale, so each visitor gets their own language', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    const live = screen.getByRole('dialog', { name: 'Your process is live' });
+    const liveUrl = `${window.location.origin}/decisions/decision-community-fund`;
+    expect(
+      within(live).getByRole<HTMLInputElement>('textbox', {
+        name: 'Process link',
+      }).value,
+    ).toBe(liveUrl);
+
+    await user.click(within(live).getByRole('button', { name: 'Copy' }));
+
+    expect(await navigator.clipboard.readText()).toBe(liveUrl);
+    expect(within(live).getByText('Copied')).toBeTruthy();
+    expect(within(live).getByText('Link copied')).toBeTruthy();
+    expect(within(live).getByRole('button', { name: 'Copy' })).toBeTruthy();
+  });
+
+  it('points to the link field when copying is blocked', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(
+      new Error('blocked'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'Copying is blocked here — select the link instead.',
+    );
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
   });
 
   it('launches with the targets entered in the dialog', async () => {
@@ -1599,9 +1820,30 @@ describe('ProcessAdminOverview', () => {
     const confirm = within(open).getByRole('button', { name: 'Launch' });
     expect(confirm.hasAttribute('disabled')).toBe(false);
     expect(confirm.hasAttribute('aria-disabled')).toBe(false);
+    await waitFor(() => expect(document.activeElement).toBe(confirm));
   });
 
-  it('neither toasts nor captures when the save does not publish', async () => {
+  it('says the launch is still going when the save outlasts the hold', async () => {
+    const user = userEvent.setup();
+    seed({ status: ProcessStatus.DRAFT, phases: [phase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+
+    // The region is there before its text, so screen readers announce the text as a change.
+    const statusTexts = () =>
+      within(dialog)
+        .getAllByRole('status')
+        .map((status) => status.textContent);
+    expect(statusTexts()).toContain('');
+    await waitFor(() => expect(statusTexts()).toContain('Launching'), {
+      timeout: 2000,
+    });
+    expect(dialog.querySelector('[aria-busy="true"]')).toBeTruthy();
+  });
+
+  it('stays on the launch form, capturing nothing, when the save does not publish', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
     renderOverview();
@@ -1610,8 +1852,9 @@ describe('ProcessAdminOverview', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
     await succeedSave({ processInstance: {}, didPublish: false });
 
-    expect(toast.success).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Launch process' })).toBeTruthy();
     expect(posthog.capture).not.toHaveBeenCalled();
+    expect(utils.invalidateList).not.toHaveBeenCalled();
   });
 
   it('locks the dialog while the launch is saving', async () => {

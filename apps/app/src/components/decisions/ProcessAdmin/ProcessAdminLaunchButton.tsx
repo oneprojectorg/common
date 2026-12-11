@@ -2,7 +2,11 @@
 
 import { APIErrorBoundary } from '@/utils/APIErrorBoundary';
 import type { ProcessInstanceWithPhases } from '@op/api/encoders';
-import { type ProposalTemplateSchema, isPhaseReady } from '@op/common/client';
+import {
+  type ProposalTemplateSchema,
+  getInstanceProcessNoun,
+  isPhaseReady,
+} from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
 import { Suspense, useId, useState } from 'react';
@@ -63,6 +67,7 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
         expectedProposals={
           instance.instanceData.config?.expectedProposals ?? null
         }
+        noun={getInstanceProcessNoun(instance.instanceData)}
         isOpen={isDialogOpen}
         onOpenChange={setIsDialogOpen}
       />

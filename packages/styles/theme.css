@@ -91,6 +91,7 @@
    * them. (Tailwind also mints `duration-count` / `ease-count` from these.) */
   --duration-count: 0.3s;
   --ease-count: cubic-bezier(0.08,0.82,0.17,1);
+  --ease-launch: cubic-bezier(0.22, 0.9, 0.3, 1);
   --distance-count: 0.75em;
   --animate-count-in: count-in var(--duration-count) var(--ease-count);
   --animate-count-out: count-out var(--duration-count) var(--ease-count)
@@ -312,6 +313,35 @@
   from {
     opacity: 0;
     transform: translateY(12px);
+  }
+}
+
+@keyframes launch-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes launch-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes launch-ring {
+  from {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
   }
 }
 
@@ -930,5 +960,118 @@
   }
   details.details > [data-type='detailsContent'] {
     @apply ps-6 pb-3;
+  }
+}
+
+/* ============================================
+ * Process launch: the "Your process is live" dialog
+ * ============================================ */
+
+@utility launch-glow {
+  background: var(--accent);
+  mask-image: radial-gradient(75% 100% at 50% 0%, black, transparent 72%);
+}
+
+/* The form fades and drifts up while the launch commits, and comes back if it fails. */
+@utility launch-form {
+  transition:
+    opacity 260ms var(--default-transition-timing-function),
+    transform 320ms var(--default-transition-timing-function);
+  &[data-committing] {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-0.625rem);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: opacity 260ms var(--default-transition-timing-function);
+    &[data-committing] {
+      transform: none;
+    }
+  }
+}
+
+/* Eases the launch dialog's height only while it changes step; other changes are immediate. */
+@utility launch-morph {
+  @variant sm {
+    &[data-easing] {
+      transition: height 420ms var(--ease-launch);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &[data-easing] {
+      transition: none;
+    }
+  }
+}
+
+/* The close button fades out while the launch commits, and back in if it fails. The dialog leaves
+   slower than the default, so the fade reads before the page starts to change. */
+@utility launch-dialog {
+  &[data-closed] {
+    --tw-animation-duration: 200ms;
+    --tw-ease: ease-in;
+  }
+  & > [data-slot='dialog-close'] {
+    transition:
+      opacity 200ms ease-out,
+      visibility 0s;
+  }
+  &[data-busy] > [data-slot='dialog-close'] {
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity 150ms ease-in,
+      visibility 0s 150ms;
+  }
+}
+
+/* The launch dialog's backdrop leaves with it. */
+@layer utilities {
+  [data-slot='dialog-overlay'][data-closed]:has(~ .launch-dialog) {
+    --tw-animation-duration: 200ms;
+    --tw-ease: ease-in;
+  }
+}
+
+@utility launch-pop-in {
+  animation: launch-pop-in 420ms ease-out 180ms backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility launch-ring {
+  animation: launch-ring 900ms ease-out 420ms backwards;
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+
+/* Staggered by `data-step`; a control reached by keyboard mid-stagger shows at once. */
+@utility launch-rise-in {
+  animation: launch-rise-in 320ms ease-out backwards;
+  &[data-step='1'] {
+    animation-delay: 320ms;
+  }
+  &[data-step='2'] {
+    animation-delay: 400ms;
+  }
+  &[data-step='3'] {
+    animation-delay: 470ms;
+  }
+  &[data-step='4'] {
+    animation-delay: 540ms;
+  }
+  &[data-step='5'] {
+    animation-delay: 620ms;
+  }
+  /* Only a control the admin reaches: the title takes focus on purpose and keeps its entrance. */
+  &:is(a, button, input):focus-visible,
+  &:has(:is(a, button, input):focus-visible) {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 }

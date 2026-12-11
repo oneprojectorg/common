@@ -1,6 +1,7 @@
 'use client';
 
 import { trpc } from '@op/api/client';
+import type { ProcessInstance } from '@op/api/encoders';
 import { logger } from '@op/logging/client';
 import { toast } from '@op/sense/Toast';
 
@@ -20,7 +21,11 @@ export function useSaveInstance(
     onSaved,
     retryFailures = false,
   }: {
-    onSaved?: (saved: { didPublish: boolean; slug: string }) => void;
+    onSaved?: (saved: {
+      didPublish: boolean;
+      slug: string;
+      processInstance: Pick<ProcessInstance, 'instanceData'>;
+    }) => void;
     retryFailures?: boolean;
   } = {},
 ) {
@@ -41,7 +46,7 @@ export function useSaveInstance(
     },
     onSuccess: async (saved) => {
       onSaved?.(saved);
-      // Publishing retires this slug and the caller leaves the page: writing or refetching it would flash the page in between.
+      // Publishing retires this slug; caching the result here would refresh the page behind the dialog into a not-found.
       if (saved.didPublish) {
         return;
       }
