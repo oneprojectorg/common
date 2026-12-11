@@ -1,5 +1,10 @@
 import { InngestTestEngine } from '@inngest/test';
-import { createAutomatedFlag, getNotificationChannels } from '@op/common';
+import {
+  createAutomatedFlag,
+  getNotificationChannels,
+  postCommentPostedVerb,
+  recordVerbActivity,
+} from '@op/common';
 import { db } from '@op/db/client';
 import { moderationFlags } from '@op/db/schema';
 import { realtime } from '@op/realtime/server';
@@ -20,6 +25,61 @@ const run = (event: Awaited<ReturnType<typeof replyTo>>['event']) =>
   });
 
 describe.concurrent('handleCommentPosted', () => {
+  it('finishes a run that recorded the activity before the context had a parent', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { author, member, parentPostId } = await seedDecisionUpdate(
+      task,
+      onTestFinished,
+    );
+    const { event } = await replyTo({
+      parentPostId,
+      authUserId: member.authUserId,
+      content: 'Count me in',
+      onTestFinished,
+    });
+    if (!event.id) {
+      throw new Error('Seed failed: the event has no id');
+    }
+    const recorded = await recordVerbActivity({
+      definition: postCommentPostedVerb,
+      payload: event.data,
+      idempotencyKey: event.id,
+    });
+    if (!recorded) {
+      throw new Error('Seed failed: no activity recorded');
+    }
+    const { commenter, commentContent, parent } = recorded.context;
+    // The flat context that the record-activity step saved before the
+    // context grouped the parent post's fields.
+    const flatContext = {
+      commenter,
+      commentContent,
+      parentContent: parent.content,
+      parentAuthor: parent.author,
+      parentOrganization: parent.organization,
+      decisionSlug: parent.decisionSlug,
+      threadPostId: parent.threadPostId,
+    };
+
+    const { result } = await new InngestTestEngine({
+      function: handleCommentPosted,
+      steps: [
+        {
+          id: 'record-activity',
+          handler: () => ({
+            activity: recorded.activity,
+            context: flatContext,
+          }),
+        },
+      ],
+    }).execute({ events: [event] });
+
+    expect(result).toEqual({ message: '1 reply notification(s) recorded' });
+    expect(await notificationsFor(author.id, event.id)).toHaveLength(1);
+  });
+
   it('notifies the author of the parent post', async ({
     task,
     onTestFinished,
