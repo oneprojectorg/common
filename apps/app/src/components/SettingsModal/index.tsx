@@ -1,8 +1,8 @@
 'use client';
 
 import { useFeatureFlag } from '@/hooks/useFeatureFlag';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { useRequiredUser } from '@/utils/UserProvider';
-import { useMediaQuery } from '@op/hooks';
 import { Button } from '@op/sense/Button';
 import {
   Dialog,
@@ -13,7 +13,6 @@ import {
   DialogTitle,
 } from '@op/sense/Dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@op/sense/Tabs';
-import { screens } from '@op/styles/constants';
 import { type ReactNode, useRef, useState } from 'react';
 import { LuX } from 'react-icons/lu';
 
@@ -38,7 +37,7 @@ export const SettingsModal = ({ open, onOpenChange }: SettingsModalProps) => {
   const tShared = useTranslations();
   const { user } = useRequiredUser();
   // arrow keys follow the layout: up/down in the sidebar, left/right in the strip
-  const isSidebarLayout = useMediaQuery(`(min-width: ${screens.sm})`);
+  const isSidebarLayout = !useIsMobile();
   const [section, setSection] = useState<SettingsSection>('account');
   const email = user.email ?? null;
   const phone = user.phone ? formatChannelValue('phone', user.phone) : null;

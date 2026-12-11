@@ -1,6 +1,6 @@
 'use client';
 
-import { useMediaQuery } from '@op/hooks';
+import { useIsMobile } from '@/hooks/useIsMobile';
 import { Button } from '@op/sense/Button';
 import {
   Select,
@@ -12,7 +12,6 @@ import {
 } from '@op/sense/Select';
 import { Sheet, SheetContent } from '@op/sense/Sheet';
 import { cn } from '@op/sense/lib/utils';
-import { screens } from '@op/styles/constants';
 import { type ReactNode, useState } from 'react';
 import { LuChevronDown } from 'react-icons/lu';
 
@@ -54,7 +53,7 @@ export function ResponsiveSelect<T extends string>({
   size = 'default',
   renderSelectedLabel,
 }: ResponsiveSelectProps<T>) {
-  const isMobile = useMediaQuery(`(max-width: ${screens.sm})`);
+  const isMobile = useIsMobile();
   const [isOpen, setIsOpen] = useState(false);
 
   const selectedItem = items.find((item) => item.id === selectedKey);

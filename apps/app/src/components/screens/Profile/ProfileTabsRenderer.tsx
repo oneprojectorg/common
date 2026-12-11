@@ -1,9 +1,8 @@
 'use client';
 
+import { useIsMobile } from '@/hooks/useIsMobile';
 import type { Organization, Profile } from '@op/api/encoders';
-import { useMediaQuery } from '@op/hooks';
 import { TabsContent } from '@op/sense/Tabs';
-import { screens } from '@op/styles/constants';
 
 import {
   OrganizationProfileGrid,
@@ -45,7 +44,7 @@ export const ProfileTabsRenderer = ({
   profile: Profile;
   initialTab?: string;
 }) => {
-  const isMobile = useMediaQuery(`(max-width: ${screens.sm})`);
+  const isMobile = useIsMobile();
 
   if (isMobile) {
     return (
@@ -107,7 +106,7 @@ export const IndividualProfileTabsRenderer = ({
   profile: Profile;
   initialTab?: string;
 }) => {
-  const isMobile = useMediaQuery(`(max-width: ${screens.sm})`);
+  const isMobile = useIsMobile();
 
   if (isMobile) {
     return (

@@ -12,14 +12,14 @@ import { screens } from '@op/styles/constants';
  * already applies, so a component pairing the two would be in both states at
  * once on that one width.
  *
- * Defaults to `false` rather than `undefined`, so a server render and the
- * first client paint agree on the desktop layout instead of flashing the
- * mobile one.
+ * False on the server and during hydration (see `useMediaQuery`), so the first
+ * paint is the desktop layout.
  *
  * NOT the same as `useIsMobile` inside `@op/sense`: that one is the sidebar's
  * own 768px (`md`) cutoff and is private to that component. Don't reach for it
- * here, and don't assume the two agree.
+ * here, and don't assume the two agree. For the app's 768px split, use
+ * `useIsBelowMd`.
  */
 export function useIsMobile(): boolean {
-  return useMediaQuery(`not all and (min-width: ${screens.sm})`) ?? false;
+  return useMediaQuery(`not all and (min-width: ${screens.sm})`);
 }

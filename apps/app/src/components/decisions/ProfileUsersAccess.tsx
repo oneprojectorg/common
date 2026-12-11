@@ -1,12 +1,13 @@
 'use client';
 
+import { useIsBelowMd } from '@/hooks/useIsBelowMd';
 import { ClientOnly } from '@/utils/ClientOnly';
 import { isSearchQueryLongEnough } from '@/utils/isSearchQueryLongEnough';
 import { trpc } from '@op/api/client';
 import { ProcessStatus } from '@op/api/encoders';
 import type { SortDir } from '@op/common';
 import { nextCursor } from '@op/common/client';
-import { useDebounce, useInfiniteScroll, useMediaQuery } from '@op/hooks';
+import { useDebounce, useInfiniteScroll } from '@op/hooks';
 import { Alert, AlertTitle, AlertDescription } from '@op/sense/Alert';
 import { Button } from '@op/sense/Button';
 import { Header1 } from '@op/sense/Header';
@@ -16,7 +17,6 @@ import {
   InputGroupInput,
 } from '@op/sense/InputGroup';
 import { Skeleton } from '@op/sense/Skeleton';
-import { screens } from '@op/styles/constants';
 import { useState } from 'react';
 import { LuSearch, LuCircleAlert, LuUserPlus } from 'react-icons/lu';
 
@@ -40,7 +40,7 @@ export const ProfileUsersAccess = ({
   processName?: string;
 }) => {
   const t = useTranslations();
-  const isMobile = useMediaQuery(`(max-width: ${screens.md})`);
+  const isMobile = useIsBelowMd();
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery] = useDebounce(searchQuery, 200);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
