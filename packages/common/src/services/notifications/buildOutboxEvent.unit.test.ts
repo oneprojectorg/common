@@ -242,6 +242,28 @@ describe('buildOutboxEvent', () => {
     });
   });
 
+  it('builds a typed Inngest event from a decision/results-notified row', () => {
+    const id = randomUUID();
+    const payload = {
+      processInstanceId: randomUUID(),
+      processResultId: randomUUID(),
+      transitionHistoryId: randomUUID(),
+      previousPhaseId: 'review',
+    };
+
+    const event = buildOutboxEvent({
+      id,
+      eventName: Events.decisionResultsNotified.name,
+      payload,
+    });
+
+    expect(event).toEqual({
+      id,
+      name: Events.decisionResultsNotified.name,
+      data: payload,
+    });
+  });
+
   it('throws on an event name the relay does not know', () => {
     expect(() =>
       buildOutboxEvent({

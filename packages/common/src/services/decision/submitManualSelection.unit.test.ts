@@ -1,9 +1,9 @@
 import { db } from '@op/db/client';
-import { event } from '@op/events';
 import type { User } from '@op/supabase/lib';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { assertProfileAccess, assertUserByAuthId } from '../assert';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { getProposalIdsForPhase } from './getProposalsForPhase';
 import { processResults } from './processResults';
 import { runGenerateReviewAssignments } from './runGenerateReviewAssignments';
@@ -43,7 +43,6 @@ vi.mock('@op/events', () => ({
     manualSelectionsConfirmed: { name: 'manualSelectionsConfirmed' },
     decisionResultsNotified: { name: 'decisionResultsNotified' },
   },
-  event: { send: vi.fn(() => Promise.resolve()) },
 }));
 
 vi.mock('access-zones', () => ({
@@ -290,7 +289,7 @@ describe('submitManualSelection', () => {
     ).rejects.toThrow();
 
     expect(mockRunGenerateReviewAssignments).not.toHaveBeenCalled();
-    expect(event.send).not.toHaveBeenCalled();
+    expect(writeOutboxEvent).not.toHaveBeenCalled();
   });
 });
 
@@ -363,14 +362,15 @@ describe('submitManualSelection author notifications', () => {
         manualSelection: { resultNotifications: messages },
       },
     });
-    expect(event.send).toHaveBeenCalledWith({
-      name: 'decisionResultsNotified',
-      data: {
+    expect(writeOutboxEvent).toHaveBeenCalledWith({
+      eventName: 'decisionResultsNotified',
+      payload: {
         processInstanceId: INSTANCE_ID,
         processResultId: PROCESS_RESULT_ID,
         transitionHistoryId: TRANSITION_HISTORY_ID,
         previousPhaseId: PREVIOUS_PHASE_ID,
       },
+      db: expect.anything(),
     });
   });
 
@@ -421,8 +421,8 @@ describe('submitManualSelection author notifications', () => {
     expect(recorded.set[0]).not.toMatchObject({
       transitionData: { manualSelection: { resultNotifications: {} } },
     });
-    expect(event.send).not.toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'decisionResultsNotified' }),
+    expect(writeOutboxEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({ eventName: 'decisionResultsNotified' }),
     );
   });
 
@@ -502,13 +502,14 @@ describe('submitManualSelection author notifications', () => {
       },
     });
     expect(mockProcessResults).not.toHaveBeenCalled();
-    expect(event.send).toHaveBeenCalledWith({
-      name: 'decisionResultsNotified',
-      data: {
+    expect(writeOutboxEvent).toHaveBeenCalledWith({
+      eventName: 'decisionResultsNotified',
+      payload: {
         processInstanceId: INSTANCE_ID,
         transitionHistoryId: TRANSITION_HISTORY_ID,
         previousPhaseId: PREVIOUS_PHASE_ID,
       },
+      db: expect.anything(),
     });
   });
   it('advances without announcing anything when a mid-process phase gets no messages', async () => {
@@ -526,8 +527,8 @@ describe('submitManualSelection author notifications', () => {
     expect(recorded.set[0]).not.toMatchObject({
       transitionData: { manualSelection: { resultNotifications: {} } },
     });
-    expect(event.send).not.toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'decisionResultsNotified' }),
+    expect(writeOutboxEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({ eventName: 'decisionResultsNotified' }),
     );
   });
 });
