@@ -5,11 +5,14 @@ import {
   objectsInStorage,
   profileRelationships,
   profiles,
+  proposals,
 } from '@op/db/schema';
+import { Events } from '@op/events';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { UnauthorizedError, ValidationError } from '../../utils/error';
 import { getCurrentProfileId } from '../access';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 
 export const addRelationship = async ({
   targetProfileId,
@@ -29,17 +32,39 @@ export const addRelationship = async ({
     throw new ValidationError('You cannot create a relationship with yourself');
   }
 
-  // Try to create the relationship - unique constraint will prevent duplicates
+  // The unique constraint drops a repeat, so only a new follow has an event.
   await Promise.all([
-    db
-      .insert(profileRelationships)
-      .values({
-        sourceProfileId: currentProfileId,
-        targetProfileId,
-        relationshipType: relationshipType as ProfileRelationshipType,
-        pending,
-      })
-      .onConflictDoNothing(),
+    db.transaction(async (tx) => {
+      const [inserted] = await tx
+        .insert(profileRelationships)
+        .values({
+          sourceProfileId: currentProfileId,
+          targetProfileId,
+          relationshipType: relationshipType as ProfileRelationshipType,
+          pending,
+        })
+        .onConflictDoNothing()
+        .returning({ id: profileRelationships.id });
+      if (!inserted || relationshipType !== ProfileRelationshipType.FOLLOWING) {
+        return;
+      }
+      const [proposal] = await tx
+        .select({ id: proposals.id })
+        .from(proposals)
+        .where(eq(proposals.profileId, targetProfileId))
+        .limit(1);
+      if (proposal) {
+        await writeOutboxEvent({
+          eventName: Events.proposalFollowed.name,
+          payload: {
+            followerProfileId: currentProfileId,
+            proposalProfileId: targetProfileId,
+            proposalId: proposal.id,
+          },
+          db: tx,
+        });
+      }
+    }),
     invalidate({
       type: 'profile',
       params: [targetProfileId],
