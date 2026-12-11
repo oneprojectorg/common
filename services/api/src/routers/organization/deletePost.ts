@@ -1,4 +1,4 @@
-import { deletePostById } from '@op/common';
+import { deletePostById, getNotificationChannelsForSource } from '@op/common';
 import { z } from 'zod';
 
 import { networkAuthenticatedProcedure, router } from '../../trpcFactory';
@@ -13,6 +13,11 @@ export const deletePost = router({
       }),
     )
     .mutation(async ({ input, ctx }) => {
+      const bells = await getNotificationChannelsForSource({
+        type: 'post',
+        ids: [input.id],
+      });
       await deletePostById({ postId: input.id, user: ctx.user });
+      ctx.registerMutationChannels(bells);
     }),
 });
