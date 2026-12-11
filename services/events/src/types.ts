@@ -106,6 +106,15 @@ export const Events = {
       ),
     }),
   },
+  // Only an accepted invite to a decision; a member's stale invite writes none.
+  decisionJoined: {
+    name: 'decision/joined' as const,
+    schema: z.object({
+      decisionProfileId: z.string().uuid(),
+      joinedProfileId: z.string().uuid(),
+      inviteId: z.string().uuid(),
+    }),
+  },
   // Only a new follow of a person or an org: a repeat follow writes no event.
   profileFollowed: {
     name: 'profile/followed' as const,

@@ -1,5 +1,6 @@
-import { db } from '@op/db/client';
-import { EntityType, profileUsers } from '@op/db/schema';
+import { db, eq } from '@op/db/client';
+import { EntityType, profileUsers, users } from '@op/db/schema';
+import { Events } from '@op/events';
 import { User } from '@op/supabase/lib';
 
 import {
@@ -11,6 +12,7 @@ import {
 import { invalidateProfileUserAccessCache } from '../access';
 import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionMemberRolesChanged';
 import { acceptPhaseInvites } from '../decision/phaseInvitees';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { claimPendingInvites } from './claimPendingInvites';
 import { grantInviteAccess } from './grantInviteAccess';
 
@@ -117,16 +119,33 @@ export const acceptProfileInvite = async ({
 
     await grantInviteAccess({ tx, profileUserId: profileUser.id, invite });
 
-    const phaseProfileIds =
-      invite.profile.type === EntityType.DECISION
-        ? await acceptPhaseInvites({
-            tx,
-            decisionProfileId: invite.profileId,
-            authUserId: user.id,
-            email: invite.email,
-            acceptedOn,
-          })
-        : [];
+    if (invite.profile.type !== EntityType.DECISION) {
+      return { profileUser, phaseProfileIds: [] };
+    }
+
+    const phaseProfileIds = await acceptPhaseInvites({
+      tx,
+      decisionProfileId: invite.profileId,
+      authUserId: user.id,
+      email: invite.email,
+      acceptedOn,
+    });
+
+    const [joiner] = await tx
+      .select({ profileId: users.profileId })
+      .from(users)
+      .where(eq(users.authUserId, user.id));
+    if (joiner?.profileId) {
+      await writeOutboxEvent({
+        eventName: Events.decisionJoined.name,
+        payload: {
+          decisionProfileId: invite.profileId,
+          joinedProfileId: joiner.profileId,
+          inviteId,
+        },
+        db: tx,
+      });
+    }
 
     return { profileUser, phaseProfileIds, resolvedAuthUserIds };
   });
