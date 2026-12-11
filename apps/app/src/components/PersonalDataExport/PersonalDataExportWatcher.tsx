@@ -1,6 +1,5 @@
 'use client';
 
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { trpc } from '@op/api/client';
 import {
   PERSONAL_DATA_EXPORT_FILE_LIFETIME_MS,
@@ -27,18 +26,11 @@ const POLL_INTERVAL_MS = 2 * 60 * 1000;
  * suspense query, because a failed read must not end the run.
  */
 export const PersonalDataExportWatcher = () => {
-  const isEnabled = useFeatureFlag('download-user-data');
   const state = usePersonalDataExportStore((store) => store.state);
 
   useEffect(() => {
-    if (isEnabled) {
-      void usePersonalDataExportStore.persist.rehydrate();
-    }
-  }, [isEnabled]);
-
-  if (!isEnabled) {
-    return null;
-  }
+    void usePersonalDataExportStore.persist.rehydrate();
+  }, []);
 
   if (state.phase === 'ready') {
     return (
