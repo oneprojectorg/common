@@ -127,6 +127,7 @@
     "proposalAdvancedSummary": "<title>{proposalTitle}</title> wuxuu u gudbay <phase>{phaseName}</phase> gudaha <process>{processName}</process>",
     "proposalCommentSummary": "<name>{commenterName}</name> ayaa faallo ka bixiyay <title>{proposalTitle}</title>",
     "proposalFlaggedSummary": "Soo-jeedintaada waa la calaamadeeyay waana la qariyay",
+    "proposalFollowedSummary": "<name>{followerName}</name> ayaa raacay soo jeedintaada <title>{proposalTitle}</title>",
     "proposalMergedIntoYoursSummary": "<source>{sourceTitle}</source> waxaa lagu daray soo jeedintaada <target>{targetTitle}</target>",
     "proposalMergedSummary": "Soo jeedintaada <source>{sourceTitle}</source> waxaa lagu daray <target>{targetTitle}</target>",
     "proposalNotSelectedSummary": "<title>{proposalTitle}</title> lama dooran gudaha <process>{processName}</process>",
