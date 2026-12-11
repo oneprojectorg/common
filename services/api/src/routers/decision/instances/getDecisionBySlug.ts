@@ -43,12 +43,45 @@ export const getDecisionBySlugRouter = router({
 
       ctx.registerQueryChannels([Channels.decisionInstance(id)]);
 
-      return decisionProfileWithPhasesEncoder.parse({
+      const decision = decisionProfileWithPhasesEncoder.parse({
         ...result,
         processInstance: {
           ...result.processInstance,
           access: fromDecisionBitField(decisionsBitField),
         },
       });
+
+      return decision.processInstance.access?.admin
+        ? decision
+        : {
+            ...decision,
+            processInstance: withoutAdminOnlyFields(decision.processInstance),
+          };
     }),
 });
+
+type DecisionInstance = z.infer<
+  typeof decisionProfileWithPhasesEncoder
+>['processInstance'];
+
+function withoutAdminOnlyFields(instance: DecisionInstance): DecisionInstance {
+  const { owner, steward, instanceData } = instance;
+  const hideBudget = instanceData.config?.hideBudget === true;
+
+  return {
+    ...instance,
+    owner: owner && { ...owner, email: null },
+    steward: steward && { ...steward, email: null },
+    ...(hideBudget && { phases: instance.phases.map(withoutBudget) }),
+  };
+}
+
+function withoutBudget<T extends { settings?: Record<string, unknown> }>(
+  phase: T,
+): T {
+  if (!phase.settings) {
+    return phase;
+  }
+  const { budget: _budget, ...settings } = phase.settings;
+  return { ...phase, settings };
+}
