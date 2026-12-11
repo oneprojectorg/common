@@ -41,6 +41,10 @@ export {
   profileUserToAccessRolesRelations,
 } from './tables/profileUsers.sql';
 export type { ProfileUser } from './tables/profileUsers.sql';
+export {
+  processPseudonyms,
+  type ProcessPseudonym,
+} from './tables/processPseudonyms.sql';
 
 export {
   profileUserPermissionsOnAccessZones,
