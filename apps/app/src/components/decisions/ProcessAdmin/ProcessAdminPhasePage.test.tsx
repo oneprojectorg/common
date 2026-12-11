@@ -1558,7 +1558,7 @@ describe('ProcessAdminPhasePage', () => {
 
       expect(screen.queryByRole('alertdialog')).toBeNull();
       expect(
-        screen.getByRole('dialog', { name: 'Review period' }),
+        screen.getByRole('dialog', { name: 'Start and end dates' }),
       ).toBeTruthy();
       expect(navigation.push).not.toHaveBeenCalled();
 
