@@ -5,9 +5,11 @@ import {
   ProposalReviewAssignmentStatus,
   activities,
   notifications,
+  processInstances,
   proposalReviewAssignments,
 } from '@op/db/schema';
 import { and, asc, eq, sql } from 'drizzle-orm';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 
 import { seedReviewReminder } from '../../../testing/reviewReminder';
@@ -164,6 +166,108 @@ describe.concurrent('handleReviewReminderRequested', () => {
         },
       ],
     });
+
+    expect(result).toEqual({ message: '0 review reminder(s) recorded' });
+    expect(await remindersFor(reviewer.authUserId)).toEqual([]);
+  });
+
+  it('records no reminder when the decision leaves the phase after the activity is recorded', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { makeEvent, reviewer } = await seedReviewReminder(
+      task,
+      onTestFinished,
+    );
+    const event = makeEvent({ reviewerProfileIds: [reviewer.profileId] });
+
+    const { result } = await new InngestTestEngine({
+      function: handleReviewReminderRequested,
+    }).execute({
+      events: [event],
+      steps: [
+        {
+          id: `${reviewer.profileId}:record-activity`,
+          handler: async () => {
+            const recorded = await recordVerbActivity({
+              definition: reviewReminderVerb,
+              payload: {
+                batchId: event.data.batchId,
+                processInstanceId: event.data.processInstanceId,
+                phaseId: event.data.phaseId,
+                reviewerProfileId: reviewer.profileId,
+              },
+              idempotencyKey: getReviewReminderKey(
+                event.data.batchId,
+                reviewer.profileId,
+              ),
+            });
+            await db
+              .update(processInstances)
+              .set({ currentStateId: `after-${event.data.phaseId}` })
+              .where(eq(processInstances.id, event.data.processInstanceId));
+            return recorded;
+          },
+        },
+      ],
+    });
+
+    expect(result).toEqual({ message: '0 review reminder(s) recorded' });
+    expect(await remindersFor(reviewer.authUserId)).toEqual([]);
+  });
+
+  it('records no reminder when a phase move is in flight during the insert', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { makeEvent, reviewer } = await seedReviewReminder(
+      task,
+      onTestFinished,
+    );
+    const event = makeEvent({ reviewerProfileIds: [reviewer.profileId] });
+    let phaseMove: Promise<void> | undefined;
+
+    const { result } = await new InngestTestEngine({
+      function: handleReviewReminderRequested,
+    }).execute({
+      events: [event],
+      steps: [
+        {
+          id: `${reviewer.profileId}:record-activity`,
+          handler: async () => {
+            const recorded = await recordVerbActivity({
+              definition: reviewReminderVerb,
+              payload: {
+                batchId: event.data.batchId,
+                processInstanceId: event.data.processInstanceId,
+                phaseId: event.data.phaseId,
+                reviewerProfileId: reviewer.profileId,
+              },
+              idempotencyKey: getReviewReminderKey(
+                event.data.batchId,
+                reviewer.profileId,
+              ),
+            });
+            // The move holds the instance row, as advancePhase does, and
+            // commits while the reminder's insert is under way.
+            let moving = false;
+            phaseMove = db.transaction(async (tx) => {
+              await tx
+                .update(processInstances)
+                .set({ currentStateId: `after-${event.data.phaseId}` })
+                .where(eq(processInstances.id, event.data.processInstanceId));
+              moving = true;
+              await sleep(300);
+            });
+            while (!moving) {
+              await sleep(10);
+            }
+            return recorded;
+          },
+        },
+      ],
+    });
+    await phaseMove;
 
     expect(result).toEqual({ message: '0 review reminder(s) recorded' });
     expect(await remindersFor(reviewer.authUserId)).toEqual([]);
