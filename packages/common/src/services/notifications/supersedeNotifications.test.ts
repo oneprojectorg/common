@@ -95,7 +95,6 @@ describe.concurrent('supersedeNotifications', () => {
       objectType: 'reviewer',
       objectIds: [reviewerId],
       targetIds: [instanceId],
-      exceptActivityId: newer,
     });
 
     expect(result).toEqual({ removed: 1 });
@@ -142,10 +141,43 @@ describe.concurrent('supersedeNotifications', () => {
       objectType: 'reviewer',
       objectIds: [reviewerId],
       targetIds: [instanceId],
-      exceptActivityId: newer,
     });
 
     expect(await countRows(finished)).toBe(1);
     expect(await countRows(elsewhere)).toBe(1);
+  });
+
+  it('keeps the newest row when two runs supersede each other', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const authUserIds = [await seedUser(task, onTestFinished)];
+    const reviewerId = randomUUID();
+    const instanceId = randomUUID();
+    const older = await seedReminder({
+      objectId: reviewerId,
+      targetId: instanceId,
+      authUserIds,
+      onTestFinished,
+    });
+    const newer = await seedReminder({
+      objectId: reviewerId,
+      targetId: instanceId,
+      authUserIds,
+      onTestFinished,
+    });
+
+    const supersede = () =>
+      supersedeNotifications({
+        db,
+        verb: REVIEW_REMINDER,
+        objectType: 'reviewer',
+        objectIds: [reviewerId],
+        targetIds: [instanceId],
+      });
+    await Promise.all([supersede(), supersede()]);
+
+    expect(await countRows(older)).toBe(0);
+    expect(await countRows(newer)).toBe(1);
   });
 });
