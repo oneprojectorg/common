@@ -1,3 +1,4 @@
+import type { DbClient } from '@op/db/client';
 import type { NotificationCategory } from '@op/db/schema';
 import type { z } from 'zod';
 
@@ -23,6 +24,12 @@ export interface NotificationVerb<TPayload, TContext> {
   buildActivity: (context: TContext, payload: TPayload) => ActivityDraft;
   skip?: (context: TContext, payload: TPayload) => string | null;
   isSuppressed?: (payload: TPayload) => Promise<boolean>;
+  // Runs in the fan-out transaction and must lock the rows that the answering
+  // write updates. That write then waits for the insert and resolves the row.
+  getClosedReason?: (input: {
+    payload: TPayload;
+    db: DbClient;
+  }) => Promise<string | null>;
   resolveRecipients: (
     context: TContext,
     payload: TPayload,

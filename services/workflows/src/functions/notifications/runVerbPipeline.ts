@@ -4,6 +4,7 @@ import {
   getNotificationChannels,
   recordVerbActivity,
 } from '@op/common';
+import { db } from '@op/db/client';
 import type { Activity } from '@op/db/schema';
 import type { inngest } from '@op/events';
 import { realtime } from '@op/realtime/server';
@@ -65,11 +66,37 @@ export const runVerbPipeline = async <TPayload, TContext>({
     return { notified: false, message: definition.messages.noRecipients };
   }
 
-  const { inserted } = await step.run('fan-out', async () =>
-    fanOutToRecipients({ activityId: activity.id, recipients }),
+  const { getClosedReason } = definition;
+  const fanOut = await step.run(
+    'fan-out',
+    async (): Promise<{ inserted: number; closedReason: string | null }> => {
+      if (!getClosedReason) {
+        const { inserted } = await fanOutToRecipients({
+          activityId: activity.id,
+          recipients,
+        });
+        return { inserted, closedReason: null };
+      }
+      return db.transaction(async (tx) => {
+        const closedReason = await getClosedReason({ payload, db: tx });
+        if (closedReason) {
+          return { inserted: 0, closedReason };
+        }
+        const { inserted } = await fanOutToRecipients({
+          activityId: activity.id,
+          recipients,
+          db: tx,
+        });
+        return { inserted, closedReason: null };
+      });
+    },
   );
 
-  if (inserted > 0) {
+  if (fanOut.closedReason) {
+    return { notified: false, message: fanOut.closedReason };
+  }
+
+  if (fanOut.inserted > 0) {
     await step.run('publish-notifications', () =>
       realtime.publishMany(
         getNotificationChannels({
@@ -80,5 +107,5 @@ export const runVerbPipeline = async <TPayload, TContext>({
     );
   }
 
-  return { notified: true, inserted };
+  return { notified: true, inserted: fanOut.inserted };
 };
