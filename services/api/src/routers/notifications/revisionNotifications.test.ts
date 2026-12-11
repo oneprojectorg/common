@@ -1,9 +1,14 @@
 import {
+  cancelRevisionRequest,
   fanOutToRecipients,
   recordVerbActivity,
   reviewRevisionRequestedVerb,
+  submitProposalRevision,
 } from '@op/common';
-import { TestReviewsDataManager } from '@op/common/testing';
+import {
+  TestReviewsDataManager,
+  supabaseTestAdminClient,
+} from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
   ProposalReviewAssignmentStatus,
@@ -73,6 +78,15 @@ async function seedRevisionRequestRow(
 
   return { created, request, reviewerCaller, authorCaller };
 }
+
+const getAuthUser = async (authUserId: string) => {
+  const { data } =
+    await supabaseTestAdminClient.auth.admin.getUserById(authUserId);
+  if (!data.user) {
+    throw new Error('Seed failed: no auth user');
+  }
+  return data.user;
+};
 
 describe('notifications for revision requests', () => {
   it('asks the submitter to revise the proposal', async ({
@@ -144,5 +158,38 @@ describe('notifications for revision requests', () => {
       .where(eq(activities.idempotencyKey, request.id));
     expect(rows).toHaveLength(1);
     expect(rows[0]!.resolvedAt).not.toBeNull();
+  });
+
+  it("names the author's bell when the author resubmits", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { created } = await seedRevisionRequestRow(task, onTestFinished);
+
+    const result = await submitProposalRevision({
+      proposalId: created.proposal.id,
+      note: 'Added the budget.',
+      user: await getAuthUser(created.author.authUserId),
+    });
+
+    expect(result.resolvedAuthUserIds).toEqual([created.author.authUserId]);
+  });
+
+  it("names the author's bell, not the reviewer's, when the reviewer cancels", async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { created, request } = await seedRevisionRequestRow(
+      task,
+      onTestFinished,
+    );
+
+    const result = await cancelRevisionRequest({
+      assignmentId: created.assignment.id,
+      revisionRequestId: request.id,
+      user: await getAuthUser(created.reviewer.authUserId),
+    });
+
+    expect(result.resolvedAuthUserIds).toEqual([created.author.authUserId]);
   });
 });

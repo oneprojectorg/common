@@ -30,6 +30,7 @@ export async function cancelRevisionRequest({
     processInstanceId: string;
     proposalId: string;
     proposalAssignmentIds: Array<string>;
+    resolvedAuthUserIds: Array<string>;
   }
 > {
   const context = await assertReviewAssignmentContext({
@@ -47,7 +48,7 @@ export async function cancelRevisionRequest({
     throw new ValidationError('Only active revision requests can be cancelled');
   }
 
-  const request = await db.transaction(async (tx) => {
+  const written = await db.transaction(async (tx) => {
     const [cancelledRequest] = await tx
       .update(proposalReviewRequests)
       .set({
@@ -75,15 +76,16 @@ export async function cancelRevisionRequest({
         ),
       );
 
-    await resolveNotifications({
+    const { authUserIds } = await resolveNotifications({
       db: tx,
       verb: REVISION_REQUESTED,
       objectType: 'proposalReviewRequest',
       objectIds: [cancelledRequest.id],
     });
 
-    return cancelledRequest;
+    return { cancelledRequest, resolvedAuthUserIds: authUserIds };
   });
+  const { cancelledRequest: request, resolvedAuthUserIds } = written;
 
   waitUntil(
     trackRevisionRequestCancelled(
@@ -102,5 +104,6 @@ export async function cancelRevisionRequest({
     processInstanceId: context.assignment.processInstanceId,
     proposalId: context.assignment.proposalId,
     proposalAssignmentIds: context.proposalAssignmentIds,
+    resolvedAuthUserIds,
   };
 }
