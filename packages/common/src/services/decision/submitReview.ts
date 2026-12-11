@@ -9,7 +9,7 @@ import {
 } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
-import { count } from 'drizzle-orm';
+import { asc, count } from 'drizzle-orm';
 
 import { CommonError, ValidationError } from '../../utils';
 import { resolveNotifications } from '../notifications/resolveNotifications';
@@ -69,7 +69,24 @@ export async function submitReview({
     ? { reviewedProposalHistoryId: context.currentProposalHistoryId }
     : {};
 
+  const { processInstanceId, phaseId, reviewerProfileId } = context.assignment;
+
   const written = await db.transaction(async (tx) => {
+    // A second submit by the same reviewer waits here, so its count below
+    // sees this review as complete.
+    await tx
+      .select({ id: proposalReviewAssignments.id })
+      .from(proposalReviewAssignments)
+      .where(
+        and(
+          eq(proposalReviewAssignments.processInstanceId, processInstanceId),
+          eq(proposalReviewAssignments.phaseId, phaseId),
+          eq(proposalReviewAssignments.reviewerProfileId, reviewerProfileId),
+        ),
+      )
+      .orderBy(asc(proposalReviewAssignments.id))
+      .for('update');
+
     const [submittedReview] = await tx
       .insert(proposalReviews)
       .values({
@@ -112,8 +129,6 @@ export async function submitReview({
       objectIds: [assignmentId],
     });
 
-    const { processInstanceId, phaseId, reviewerProfileId } =
-      context.assignment;
     const stillOpen = await listReviewersWithOpenAssignments({
       processInstanceId,
       phaseId,
@@ -133,8 +148,6 @@ export async function submitReview({
     return { submittedReview, resolvedAuthUserIds: authUserIds };
   });
   const { submittedReview: review, resolvedAuthUserIds } = written;
-
-  const processInstanceId = context.assignment.processInstanceId;
 
   const scoredCriterionKeys = getRubricScoringInfo(context.rubricTemplate)
     .criteria.filter((criterion) => criterion.scored)
