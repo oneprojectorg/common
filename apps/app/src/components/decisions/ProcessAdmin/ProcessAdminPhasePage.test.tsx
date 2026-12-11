@@ -4310,7 +4310,7 @@ describe('ProcessAdminPhasePage people tab', () => {
     renderPage('e5f6a7b8');
     openPeople('Voters');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add voters' }));
     expect(
       screen.getByText(
         'Type or paste email addresses — each person is invited when you update the phase.',
