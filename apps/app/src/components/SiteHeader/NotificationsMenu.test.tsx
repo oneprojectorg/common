@@ -487,6 +487,144 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  it('renders the results announcement with the decision', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'decision/results-notified',
+            href: '/decisions/neighbourhood-fund',
+            snapshot: {
+              processName: 'Neighbourhood Fund',
+              phaseName: 'Final',
+              decisionSlug: 'neighbourhood-fund',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Results are in for Neighbourhood Fund/,
+    });
+    expect(row.getAttribute('href')).toBe('/decisions/neighbourhood-fund');
+  });
+
+  it('renders a selection with the awarded amount', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'proposal/result-announced',
+            href: '/decisions/neighbourhood-fund/proposal/proposal-1',
+            snapshot: {
+              proposalTitle: 'Shade trees',
+              processName: 'Neighbourhood Fund',
+              decisionSlug: 'neighbourhood-fund',
+              proposalProfileId: 'proposal-1',
+              outcome: 'selected',
+              amount: 2500,
+              currency: 'USD',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Shade trees was selected in Neighbourhood Fund and awarded \$2,500/,
+    });
+    expect(row.getAttribute('href')).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1',
+    );
+  });
+
+  it('renders a selection made without an amount', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'proposal/result-announced',
+            href: '/decisions/neighbourhood-fund/proposal/proposal-1',
+            snapshot: {
+              proposalTitle: 'Shade trees',
+              processName: 'Neighbourhood Fund',
+              decisionSlug: 'neighbourhood-fund',
+              proposalProfileId: 'proposal-1',
+              outcome: 'selected',
+              amount: null,
+              currency: 'USD',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Shade trees was selected in Neighbourhood Fund(?! and awarded)/,
+    });
+    expect(row.getAttribute('href')).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1',
+    );
+  });
+
+  it('renders a proposal that was not selected', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'proposal/result-announced',
+            href: '/decisions/neighbourhood-fund/proposal/proposal-1',
+            snapshot: {
+              proposalTitle: 'Shade trees',
+              processName: 'Neighbourhood Fund',
+              decisionSlug: 'neighbourhood-fund',
+              proposalProfileId: 'proposal-1',
+              outcome: 'notSelected',
+              amount: null,
+              currency: 'USD',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Shade trees was not selected in Neighbourhood Fund/,
+    });
+    expect(row.getAttribute('href')).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1',
+    );
+  });
+
   it('renders a submission with the proposal and the decision', async () => {
     listQuery.mockReturnValue([
       {

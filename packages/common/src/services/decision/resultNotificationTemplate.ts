@@ -76,7 +76,7 @@ export function selectResultNotificationTemplate({
  * back. The currency is the one the award was entered in: the proposal's
  * budget's, else the process's.
  */
-export function formatResultAmount({
+export function resolveResultAmount({
   allocated,
   budget,
   processCurrency,
@@ -84,20 +84,32 @@ export function formatResultAmount({
   allocated: string | null;
   budget: BudgetData | undefined;
   processCurrency: string;
-}): string {
+}): { amount: number | null; currency: string } {
   const amount = allocated === null ? null : Number(allocated);
-
-  if (amount === null || !Number.isFinite(amount)) {
-    return '';
-  }
-
   const currency = isValidCurrencyCode(budget?.currency)
     ? budget.currency
     : processCurrency;
 
+  return {
+    amount: amount !== null && Number.isFinite(amount) ? amount : null,
+    currency: isValidCurrencyCode(currency) ? currency : DEFAULT_MONEY_CURRENCY,
+  };
+}
+
+export function formatResultAmount(input: {
+  allocated: string | null;
+  budget: BudgetData | undefined;
+  processCurrency: string;
+}): string {
+  const { amount, currency } = resolveResultAmount(input);
+
+  if (amount === null) {
+    return '';
+  }
+
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: isValidCurrencyCode(currency) ? currency : DEFAULT_MONEY_CURRENCY,
+    currency,
     minimumFractionDigits: 0,
   }).format(amount);
 }
