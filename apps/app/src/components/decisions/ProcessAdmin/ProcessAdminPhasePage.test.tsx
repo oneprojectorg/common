@@ -40,6 +40,7 @@ import {
 import { ProcessAdminPhasePage } from './ProcessAdminPhasePage';
 import type { RubricSourceDecision } from './rubricSources';
 import { usePhaseDraftStore } from './usePhaseDraft';
+import { usePhaseListChangeStore } from './usePhaseInvitees';
 
 interface SaveHook {
   onError?: (error: Error) => void;
@@ -640,7 +641,10 @@ vi.mock('@op/api/client', async () => {
         },
         sendPhaseInvites: {
           useMutation: (hook: {
-            onSuccess: (sent: { invitedCount: number }) => void;
+            onSuccess: (
+              sent: { invitedCount: number },
+              input: { phaseId: string },
+            ) => void;
             onError: (error: Error) => void;
           }) => {
             const [isPending, setPending] = useState(false);
@@ -666,11 +670,14 @@ vi.mock('@op/api/client', async () => {
                   );
                   // The page writes nothing here: the list's channel reads it again.
                   server.changed();
-                  latest.current.onSuccess({
-                    invitedCount: current.filter(
-                      (person) => person.status === 'added',
-                    ).length,
-                  });
+                  latest.current.onSuccess(
+                    {
+                      invitedCount: current.filter(
+                        (person) => person.status === 'added',
+                      ).length,
+                    },
+                    input,
+                  );
                 });
               },
             };
@@ -806,6 +813,7 @@ const scrollAwayFromListEnd = () => reportListEnd(false);
 afterEach(() => {
   cleanup();
   usePhaseDraftStore.setState({ drafts: {}, sent: {} });
+  usePhaseListChangeStore.setState({ changed: {} });
   query.phases = [];
   query.invitees = {};
   query.accounts = {};
@@ -4465,6 +4473,56 @@ describe('ProcessAdminPhasePage people tab', () => {
       query.status = 'draft';
       query.currentStateId = null;
       renderPage('a1b2c3d4');
+
+      expect(
+        screen
+          .getByRole('button', { name: 'Save' })
+          .matches('[aria-disabled="true"]'),
+      ).toBe(true);
+    });
+  });
+
+  describe('after a change of the invite list', () => {
+    const updateButton = () => screen.getByRole('button', { name: 'Update' });
+    const isDisabled = () => updateButton().matches('[aria-disabled="true"]');
+    const removeGrace = async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Actions for grace@example.org' }),
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+      await settleWrites();
+    };
+
+    it('asks for a save of a live phase, and the save clears it', async () => {
+      seedInvitees('row-vote');
+      query.status = 'published';
+      query.currentStateId = 'vote';
+      query.phases = [inviteOnlyVote];
+      renderPage('e5f6a7b8');
+      openPeople('Voters');
+      expect(isDisabled()).toBe(true);
+
+      await removeGrace();
+
+      expect(isDisabled()).toBe(false);
+      expect(screen.getByText('Unsaved changes')).toBeTruthy();
+      fireEvent.click(updateButton());
+      await settleWrites();
+
+      expect(query.writes.map((write) => write.name)).toEqual([
+        'remove',
+        'send',
+      ]);
+      expect(isDisabled()).toBe(true);
+    });
+
+    it('asks for no save while the process is a draft', async () => {
+      seedInvitees('row-vote');
+      query.phases = [inviteOnlyVote];
+      renderPage('e5f6a7b8');
+      openPeople('Voters');
+
+      await removeGrace();
 
       expect(
         screen

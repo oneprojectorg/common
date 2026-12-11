@@ -313,6 +313,8 @@ function PhaseEditor({
     enabled: canEdit && !isDraft,
   });
   const hasUnsentInvites = (invites.unsentCount ?? 0) > 0;
+  // A change of the list asks for a save at once, before the count of waiting invites is read again.
+  const hasListChanges = hasUnsentInvites || invites.isListChanged;
   const posthog = usePostHog();
   const router = useRouter();
   const [isLeavingAfterSave, startLeavingAfterSave] = useTransition();
@@ -348,7 +350,7 @@ function PhaseEditor({
       // A failed save sends no invite.
       onSaved: () => {
         // A count not read yet may hide people who wait.
-        if (invites.unsentCount !== 0) {
+        if (invites.unsentCount !== 0 || invites.isListChanged) {
           invites.send();
         }
         if (isOpenReviewsChange) {
@@ -446,6 +448,8 @@ function PhaseEditor({
     saveState = t('phaseInvitesSending');
   } else if (hasUnsentInvites) {
     saveState = t('phaseInvitesUnsent', { count: invites.unsentCount ?? 0 });
+  } else if (invites.isListChanged) {
+    saveState = t('phaseUnsavedChanges');
   }
 
   return (
@@ -466,7 +470,7 @@ function PhaseEditor({
           <Button
             ref={updateButtonRef}
             disabled={
-              (!draft.isDirty && !hasUnsentInvites) ||
+              (!draft.isDirty && !hasListChanges) ||
               isFormIncomplete ||
               isRubricInvalid ||
               isVotingIncomplete ||
