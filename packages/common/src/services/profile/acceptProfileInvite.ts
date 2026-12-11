@@ -13,6 +13,7 @@ import { emitDecisionMemberRolesChanged } from '../decision/events/emitDecisionM
 import { acceptPhaseInvites } from '../decision/phaseInvitees';
 import { claimPendingInvites } from './claimPendingInvites';
 import { grantInviteAccess } from './grantInviteAccess';
+import { lockProfileMembership } from './lockProfileMembership';
 
 /**
  * Accept a profile invite, creating a profileUser with what the invite grants.
@@ -87,6 +88,18 @@ export const acceptProfileInvite = async ({
   // 4. Transaction: claim the invite, create profileUser, assign the grant
   const result = await db.transaction(async (tx) => {
     await claimPendingInvites({ tx, inviteIds: [inviteId], acceptedOn });
+    await lockProfileMembership({
+      tx,
+      profileId: invite.profileId,
+      authUserId: user.id,
+    });
+
+    const concurrentMembership = await tx.query.profileUsers.findFirst({
+      where: { profileId: invite.profileId, authUserId: user.id },
+    });
+    if (concurrentMembership) {
+      throw new ConflictError('You are already a member of this profile');
+    }
 
     const [profileUser] = await tx
       .insert(profileUsers)

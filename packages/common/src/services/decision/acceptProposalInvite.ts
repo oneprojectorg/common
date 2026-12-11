@@ -1,4 +1,4 @@
-import { db } from '@op/db/client';
+import { type TransactionType, db } from '@op/db/client';
 import { EntityType, profileUsers } from '@op/db/schema';
 import type { User } from '@op/supabase/lib';
 
@@ -12,6 +12,7 @@ import { invalidateProfileUserAccessCache } from '../access';
 import { assertGlobalRole } from '../assert';
 import { claimPendingInvites } from '../profile/claimPendingInvites';
 import { grantInviteAccess } from '../profile/grantInviteAccess';
+import { lockProfileMembership } from '../profile/lockProfileMembership';
 import { emitDecisionMemberRolesChanged } from './events/emitDecisionMemberRolesChanged';
 import { acceptPhaseInvites } from './phaseInvitees';
 
@@ -102,76 +103,86 @@ export const acceptProposalInvite = async ({
     metadata: null,
   };
 
-  const { profileUser, phaseProfileIds } = await db.transaction(async (tx) => {
-    const now = new Date().toISOString();
-    const userValues = {
-      authUserId: user.id,
-      email,
-    };
+  const { profileUser, phaseProfileIds, joinedDecisionProfileId } =
+    await db.transaction(async (tx) => {
+      const now = new Date().toISOString();
+      const userValues = {
+        authUserId: user.id,
+        email,
+      };
 
-    await claimPendingInvites({
-      tx,
-      inviteIds: pendingDecisionInvite
-        ? [invite.id, pendingDecisionInvite.id]
-        : [invite.id],
-      acceptedOn: now,
-    });
-
-    // Insert new profileUsers
-    const [proposalUser, decisionUser] = await Promise.all([
-      tx
-        .insert(profileUsers)
-        .values({ ...userValues, profileId: invite.profileId })
-        .returning(),
-      decisionProfileIdToAdd
-        ? tx
-            .insert(profileUsers)
-            .values({ ...userValues, profileId: decisionProfileIdToAdd })
-            .returning()
-        : null,
-    ]);
-
-    const proposalProfileUser = proposalUser[0];
-    if (!proposalProfileUser) {
-      throw new CommonError('Failed to create profile user');
-    }
-
-    const decisionProfileUser = decisionUser?.[0];
-    if (decisionProfileIdToAdd && !decisionProfileUser) {
-      throw new CommonError(
-        'Failed to create profile user for decision process',
-      );
-    }
-
-    await Promise.all([
-      grantInviteAccess({
+      await claimPendingInvites({
         tx,
-        profileUserId: proposalProfileUser.id,
-        invite,
-      }),
-      decisionProfileUser
-        ? grantInviteAccess({
-            tx,
-            profileUserId: decisionProfileUser.id,
-            invite: decisionGrant,
-          })
-        : null,
-    ]);
+        inviteIds: pendingDecisionInvite
+          ? [invite.id, pendingDecisionInvite.id]
+          : [invite.id],
+        acceptedOn: now,
+      });
 
-    return {
-      profileUser: proposalProfileUser,
-      phaseProfileIds:
-        decisionProfileIdToAdd && decisionProfileUser
-          ? await acceptPhaseInvites({
+      const decisionProfileIdToJoin = decisionProfileIdToAdd
+        ? await claimDecisionMembership({
+            tx,
+            decisionProfileId: decisionProfileIdToAdd,
+            authUserId: user.id,
+          })
+        : null;
+
+      // Insert new profileUsers
+      const [proposalUser, decisionUser] = await Promise.all([
+        tx
+          .insert(profileUsers)
+          .values({ ...userValues, profileId: invite.profileId })
+          .returning(),
+        decisionProfileIdToJoin
+          ? tx
+              .insert(profileUsers)
+              .values({ ...userValues, profileId: decisionProfileIdToJoin })
+              .returning()
+          : null,
+      ]);
+
+      const proposalProfileUser = proposalUser[0];
+      if (!proposalProfileUser) {
+        throw new CommonError('Failed to create profile user');
+      }
+
+      const decisionProfileUser = decisionUser?.[0];
+      if (decisionProfileIdToJoin && !decisionProfileUser) {
+        throw new CommonError(
+          'Failed to create profile user for decision process',
+        );
+      }
+
+      await Promise.all([
+        grantInviteAccess({
+          tx,
+          profileUserId: proposalProfileUser.id,
+          invite,
+        }),
+        decisionProfileUser
+          ? grantInviteAccess({
               tx,
-              decisionProfileId: decisionProfileIdToAdd,
-              authUserId: user.id,
-              email,
-              acceptedOn: now,
+              profileUserId: decisionProfileUser.id,
+              invite: decisionGrant,
             })
-          : [],
-    };
-  });
+          : null,
+      ]);
+
+      return {
+        profileUser: proposalProfileUser,
+        joinedDecisionProfileId: decisionProfileIdToJoin,
+        phaseProfileIds:
+          decisionProfileIdToJoin && decisionProfileUser
+            ? await acceptPhaseInvites({
+                tx,
+                decisionProfileId: decisionProfileIdToJoin,
+                authUserId: user.id,
+                email,
+                acceptedOn: now,
+              })
+            : [],
+      };
+    });
 
   // A signed-in invitee may have cached effective access from the decision's
   // GLOBAL_USER_PUBLIC grant. Accepting creates personal memberships without
@@ -181,10 +192,10 @@ export const acceptProposalInvite = async ({
       authUserId: user.id,
       profileId: invite.profileId,
     }),
-    decisionProfileIdToAdd
+    joinedDecisionProfileId
       ? invalidateProfileUserAccessCache({
           authUserId: user.id,
-          profileId: decisionProfileIdToAdd,
+          profileId: joinedDecisionProfileId,
         })
       : null,
     ...phaseProfileIds.map((profileId) =>
@@ -193,9 +204,9 @@ export const acceptProposalInvite = async ({
   ]);
 
   // Only the decision-profile grant is relevant to decision-side consumers.
-  if (decisionProfileIdToAdd) {
+  if (joinedDecisionProfileId) {
     emitDecisionMemberRolesChanged({
-      decisionProfileId: decisionProfileIdToAdd,
+      decisionProfileId: joinedDecisionProfileId,
       authUserId: user.id,
       addedRoleIds: decisionGrant.accessRoleId
         ? [decisionGrant.accessRoleId]
@@ -204,5 +215,23 @@ export const acceptProposalInvite = async ({
     });
   }
 
-  return { profileUser, joinedDecisionProfileId: decisionProfileIdToAdd };
+  return { profileUser, joinedDecisionProfileId };
+};
+
+const claimDecisionMembership = async ({
+  tx,
+  decisionProfileId,
+  authUserId,
+}: {
+  tx: TransactionType;
+  decisionProfileId: string;
+  authUserId: string;
+}): Promise<string | null> => {
+  await lockProfileMembership({ tx, profileId: decisionProfileId, authUserId });
+
+  const concurrentMembership = await tx.query.profileUsers.findFirst({
+    where: { profileId: decisionProfileId, authUserId },
+  });
+
+  return concurrentMembership ? null : decisionProfileId;
 };
