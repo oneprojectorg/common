@@ -891,8 +891,6 @@
       "openProcessStepsAction": "A folyamat lépéseinek megnyitása",
       "launchAction": "Indítás",
       "processStepsHeading": "A folyamat lépései",
-      "processTemplateQuestion": "Hogyan szeretné felépíteni a döntéshozatali folyamatát?",
-      "noTemplatesFound": "Nem található sablon",
       "sectionNavigationLabel": "Szakasznavigáció",
       "percentComplete": "{count}% kész",
       "savingProgress": "Mentés...",

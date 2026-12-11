@@ -891,8 +891,6 @@
       "openProcessStepsAction": "প্রক্রিয়ার ধাপগুলি খুলুন",
       "launchAction": "চালু করুন",
       "processStepsHeading": "প্রক্রিয়ার ধাপসমূহ",
-      "processTemplateQuestion": "আপনি কীভাবে আপনার সিদ্ধান্ত গ্রহণ প্রক্রিয়া গঠন করতে চান?",
-      "noTemplatesFound": "কোনো টেমপ্লেট পাওয়া যায়নি",
       "sectionNavigationLabel": "বিভাগ নেভিগেশন",
       "percentComplete": "{count}% সম্পূর্ণ",
       "savingProgress": "���ংরক্ষণ হচ্ছে...",

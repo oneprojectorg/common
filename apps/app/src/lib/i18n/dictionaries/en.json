@@ -891,8 +891,6 @@
       "openProcessStepsAction": "Open process steps",
       "launchAction": "Launch",
       "processStepsHeading": "Process steps",
-      "processTemplateQuestion": "How do you want to structure your decision-making process?",
-      "noTemplatesFound": "No templates found",
       "sectionNavigationLabel": "Section navigation",
       "percentComplete": "{count}% complete",
       "savingProgress": "Saving...",
