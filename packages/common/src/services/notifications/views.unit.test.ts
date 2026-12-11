@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   COMMENT_POSTED,
+  CONTENT_FLAGGED,
   DECISION_UPDATE_POSTED,
   PHASE_TRANSITIONED,
   PROPOSAL_ADVANCED,
@@ -471,5 +472,55 @@ describe('proposal result notification view', () => {
 
   it('rejects an outcome it does not know', () => {
     expect(read({ ...outcomeSnapshot, outcome: 'pending' })).toBeNull();
+  });
+});
+
+describe('content flagged notification view', () => {
+  const read = (snapshot: Record<string, unknown>) =>
+    getNotificationView(CONTENT_FLAGGED)?.read(snapshot);
+
+  it('keys the flagged view on the event name the pipeline records', () => {
+    expect(CONTENT_FLAGGED).toBe(Events.contentFlagged.name);
+  });
+
+  it('links a flagged proposal to the proposal', () => {
+    expect(
+      read({
+        contentType: 'proposal',
+        label: 'Shade trees',
+        decisionSlug: 'neighbourhood-fund',
+        proposalProfileId: 'proposal-1',
+      })?.href,
+    ).toBe('/decisions/neighbourhood-fund/proposal/proposal-1');
+  });
+
+  it('reads a flagged account with no label and no link', () => {
+    expect(
+      read({
+        contentType: 'account',
+        label: null,
+        decisionSlug: null,
+        proposalProfileId: null,
+      }),
+    ).toEqual({
+      snapshot: {
+        contentType: 'account',
+        label: null,
+        decisionSlug: null,
+        proposalProfileId: null,
+      },
+      href: null,
+    });
+  });
+
+  it('rejects a content type it does not know', () => {
+    expect(
+      read({
+        contentType: 'video',
+        label: null,
+        decisionSlug: null,
+        proposalProfileId: null,
+      }),
+    ).toBeNull();
   });
 });

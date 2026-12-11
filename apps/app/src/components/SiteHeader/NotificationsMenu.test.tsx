@@ -625,6 +625,103 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  it('renders a flagged proposal with its title', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'content/flagged',
+            href: '/decisions/neighbourhood-fund/proposal/proposal-1',
+            snapshot: {
+              contentType: 'proposal',
+              label: 'Shade trees',
+              decisionSlug: 'neighbourhood-fund',
+              proposalProfileId: 'proposal-1',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Your proposal was flagged and is hidden while we review it.*Shade trees/,
+    });
+    expect(row.getAttribute('href')).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1',
+    );
+  });
+
+  it('renders a flagged comment with its excerpt', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'content/flagged',
+            href: null,
+            snapshot: {
+              contentType: 'comment',
+              label: 'Love this',
+              decisionSlug: null,
+              proposalProfileId: null,
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect(
+      await screen.findByText(
+        /Your comment was flagged and is hidden while we review it/,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('renders a flagged account', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'content/flagged',
+            href: null,
+            snapshot: {
+              contentType: 'account',
+              label: null,
+              decisionSlug: null,
+              proposalProfileId: null,
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    expect(
+      await screen.findByText(
+        /Your account was flagged and is hidden while we review it/,
+      ),
+    ).toBeTruthy();
+  });
+
   it('renders a submission with the proposal and the decision', async () => {
     listQuery.mockReturnValue([
       {
