@@ -1,6 +1,5 @@
 'use client';
 
-import { useFeatureFlag } from '@/hooks/useFeatureFlag';
 import { getPublicUrl } from '@/utils';
 import { useRequiredUser } from '@/utils/UserProvider';
 import { getAvatarImageProps } from '@/utils/getAvatarImageProps';
@@ -49,7 +48,7 @@ import { UpdateProfileModal } from '../Profile/ProfileDetails/UpdateProfile/Upda
 import { ProfileAvatarLink } from '../ProfileAvatarLink';
 import { ProfileSwitchingModal } from '../ProfileSwitchingModal';
 
-// behind a flag and rarely opened, so it stays out of every page's header chunk
+// rarely opened, so it stays out of every page's header chunk
 const SettingsModal = dynamic(
   () => import('../SettingsModal').then((module) => module.SettingsModal),
   { ssr: false },
@@ -304,7 +303,6 @@ const AvatarMenuContent = ({
   const t = useTranslations();
   const { user } = useRequiredUser();
   const logout = useAuthLogout();
-  const isSettingsEnabled = useFeatureFlag('settings_modal');
   const canInviteOthers =
     useCanInviteNewOrganizations() &&
     user.currentProfile?.type === EntityType.ORG;
@@ -373,11 +371,9 @@ const AvatarMenuContent = ({
         <ActionRow asMenuItem={asMenuItem} onClick={onEditProfile}>
           <LuPencil className="size-4" /> {t('shell.editProfileAction')}
         </ActionRow>
-        {isSettingsEnabled && (
-          <ActionRow asMenuItem={asMenuItem} onClick={onOpenSettings}>
-            <LuSettings className="size-4" /> {t('shell.settingsAction')}
-          </ActionRow>
-        )}
+        <ActionRow asMenuItem={asMenuItem} onClick={onOpenSettings}>
+          <LuSettings className="size-4" /> {t('shell.settingsAction')}
+        </ActionRow>
       </MenuSection>
 
       <MenuDivider asMenuItem={asMenuItem} />
@@ -498,8 +494,6 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
     setIsSettingsOpen(true);
   };
 
-  const settingsModalEnabled = useFeatureFlag('settings_modal');
-
   const openEditProfile = () => {
     closeMenus();
     setIsEditingProfile(true);
@@ -570,9 +564,7 @@ export const UserAvatarMenu = ({ className }: { className?: string }) => {
         profileName={switchingToProfile?.name}
         onOpenChange={setIsSwitchingProfile}
       />
-      {settingsModalEnabled ? (
-        <SettingsModal open={isSettingsOpen} onOpenChange={setIsSettingsOpen} />
-      ) : null}
+      <SettingsModal open={isSettingsOpen} onOpenChange={setIsSettingsOpen} />
     </>
   );
 
