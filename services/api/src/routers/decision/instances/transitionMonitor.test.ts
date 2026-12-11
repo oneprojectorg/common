@@ -156,6 +156,7 @@ async function createPublishedInstanceWithDueTransitions(
   await caller.decision.updateDecisionInstance({
     instanceId,
     phases,
+    description: 'A test process',
     status: ProcessStatus.PUBLISHED,
   });
 
@@ -770,6 +771,7 @@ describe('processDecisionsTransitions', () => {
     await caller2.decision.updateDecisionInstance({
       instanceId: badInstanceId,
       phases: badPhases,
+      description: 'A test process',
       status: ProcessStatus.PUBLISHED,
     });
 

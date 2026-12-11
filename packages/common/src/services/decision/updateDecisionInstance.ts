@@ -11,7 +11,12 @@ import type { User } from '@op/supabase/lib';
 import { waitUntil } from '@vercel/functions';
 import { permission } from 'access-zones';
 
-import { CommonError, NotFoundError, UnauthorizedError } from '../../utils';
+import {
+  CommonError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from '../../utils';
 import { assertProfileAccess, assertProfileAdmin } from '../assert';
 import { generateUniqueProfileSlug } from '../profile/utils';
 import { assertVoterCostField } from './assertVoterCostField';
@@ -48,6 +53,7 @@ import type {
 import type { ProcessConfig } from './schemas/types';
 import type { RubricTemplateSchema } from './types';
 import { updateTransitionsForProcess } from './updateTransitionsForProcess';
+import { hasAboutText } from './utils/aboutText';
 
 /**
  * Updates a decision process instance.
@@ -184,6 +190,16 @@ export const updateDecisionInstance = async ({
         })
       : { phaseEndDateChanges: [] };
 
+    if (
+      isBeingPublished &&
+      !hasAboutText({
+        body: getStoredOverviewBody(saved.instanceData ?? locked.instanceData),
+        description: description ?? existingInstance.description,
+      })
+    ) {
+      throw new ValidationError('Add a description before launching');
+    }
+
     // A draft starts on its first phase, whatever its current phase still names.
     const firstPhaseId = isBeingPublished
       ? await getFirstPhaseId({ tx, instanceId, locked, saved })
@@ -251,6 +267,20 @@ export const updateDecisionInstance = async ({
     didPublish: written.isBeingPublished,
   };
 };
+
+function getStoredOverviewBody(
+  instanceData: unknown,
+): string | Record<string, unknown> | undefined {
+  if (!isRecord(instanceData) || !isRecord(instanceData.overview)) {
+    return undefined;
+  }
+  const { body } = instanceData.overview;
+  return typeof body === 'string' || isRecord(body) ? body : undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 
 function assertValidTemplates({
   proposalTemplate,

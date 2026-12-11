@@ -42,3 +42,22 @@ function hasVisibleContent(node: JSONContent): boolean {
 
   return !BLOCKS_THAT_SHOW_ONLY_THEIR_CHILDREN.has(node.type ?? '');
 }
+
+/**
+ * Whether a process has an About to show: a body with text, or else its plain
+ * description, which may arrive HTML-encoded.
+ */
+export function hasAboutText({
+  body,
+  description,
+}: {
+  body: string | JSONContent | undefined;
+  description: string | null | undefined;
+}): boolean {
+  return (
+    hasViewableOverviewBody(body) ||
+    Boolean(description?.replace(BLANK_ENTITY, ' ').trim())
+  );
+}
+
+const BLANK_ENTITY = /&(?:nbsp|ensp|emsp|thinsp|#160|#x0*a0);/gi;

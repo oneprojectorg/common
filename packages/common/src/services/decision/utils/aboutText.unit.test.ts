@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { hasViewableOverviewBody } from './hasViewableOverviewBody';
+import { hasAboutText, hasViewableOverviewBody } from './aboutText';
 
 const doc = (content: object[]) => ({ type: 'doc', content });
 
@@ -95,5 +95,29 @@ describe('hasViewableOverviewBody', () => {
         ]),
       ),
     ).toBe(true);
+  });
+});
+
+describe('hasAboutText', () => {
+  const text = doc([
+    { type: 'paragraph', content: [{ type: 'text', text: 'Grants' }] },
+  ]);
+  const cleared = doc([{ type: 'paragraph' }]);
+
+  it.each([
+    ['no body or description', undefined, null],
+    ['a blank description', undefined, '  '],
+    ['an encoded blank description', undefined, '&nbsp;&#160;'],
+    ['a cleared body and no description', cleared, null],
+  ])('is false for %s', (_label, body, description) => {
+    expect(hasAboutText({ body, description })).toBe(false);
+  });
+
+  it.each([
+    ['a body with text', text, null],
+    ['a cleared body over a description', cleared, 'Grants'],
+    ['an encoded description', undefined, 'Funds &amp; grants'],
+  ])('is true for %s', (_label, body, description) => {
+    expect(hasAboutText({ body, description })).toBe(true);
   });
 });

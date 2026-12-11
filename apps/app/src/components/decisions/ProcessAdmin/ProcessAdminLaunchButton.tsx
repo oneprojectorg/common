@@ -5,18 +5,17 @@ import type { ProcessInstanceWithPhases } from '@op/api/encoders';
 import {
   type ProposalTemplateSchema,
   getInstanceProcessNoun,
+  hasAboutText,
   isPhaseReady,
 } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
-import he from 'he';
 import { Suspense, useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
 
 import { useAboutDraft } from './AboutDraftContext';
 import { ProcessAdminLaunchDialog } from './ProcessAdminLaunchDialog';
-import { hasViewableOverviewBody } from './hasViewableOverviewBody';
 import { usePhaseProposalForms } from './usePhaseProposalForms';
 
 type LaunchButtonProps = {
@@ -158,8 +157,7 @@ function getLaunchBlocker({
 
   const hasAbout =
     aboutHasText ??
-    (hasViewableOverviewBody(instanceData.overview?.body) ||
-      Boolean(description && he.decode(description).trim()));
+    hasAboutText({ body: instanceData.overview?.body, description });
 
   return hasAbout ? null : 'launchBlockedNoDescription';
 }

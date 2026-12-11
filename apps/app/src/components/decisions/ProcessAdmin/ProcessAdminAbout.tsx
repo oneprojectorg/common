@@ -1,6 +1,6 @@
 'use client';
 
-import { sanitizeTiptapDoc } from '@op/common/client';
+import { sanitizeTiptapDoc, hasViewableOverviewBody } from '@op/common/client';
 import { useDebouncedCallback } from '@op/hooks';
 import {
   AlertDialog,
@@ -41,7 +41,6 @@ import {
   AboutFrame,
   AboutReadView,
 } from './ProcessAdminAboutView';
-import { hasViewableOverviewBody } from './hasViewableOverviewBody';
 import { useSaveInstance } from './useSaveInstance';
 
 const DRAFT_SAVE_DELAY_MS = 1000;
