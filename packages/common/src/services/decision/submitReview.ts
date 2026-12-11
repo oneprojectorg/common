@@ -73,7 +73,8 @@ export async function submitReview({
 
   const written = await db.transaction(async (tx) => {
     // A second submit by the same reviewer waits here, so its count below
-    // sees this review as complete.
+    // sees this review as complete. Not FOR UPDATE: that would also block the
+    // foreign-key checks of rows that reference an assignment.
     await tx
       .select({ id: proposalReviewAssignments.id })
       .from(proposalReviewAssignments)
@@ -85,7 +86,7 @@ export async function submitReview({
         ),
       )
       .orderBy(asc(proposalReviewAssignments.id))
-      .for('update');
+      .for('no key update');
 
     const [submittedReview] = await tx
       .insert(proposalReviews)

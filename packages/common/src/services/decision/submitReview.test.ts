@@ -3,7 +3,13 @@ import {
   supabaseTestAdminClient,
 } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { activities, notifications } from '@op/db/schema';
+import {
+  ProposalReviewState,
+  activities,
+  notifications,
+  proposalReviewAssignments,
+  proposalReviews,
+} from '@op/db/schema';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -13,6 +19,7 @@ import { fanOutToRecipients } from '../notifications/fanOutToRecipients';
 import { recordVerbActivity } from '../notifications/recordActivity';
 import { reviewReminderVerb } from '../notifications/recordReviewReminderActivity';
 import * as openAssignments from './reviews/listReviewersWithOpenAssignments';
+import { saveReviewDraft } from './saveReviewDraft';
 import { submitReview } from './submitReview';
 import type { RubricTemplateSchema } from './types';
 
@@ -115,5 +122,67 @@ describe('submitReview', () => {
       .where(eq(notifications.activityId, recorded.activity.id));
     expect(rows).toHaveLength(1);
     expect(rows[0]?.resolvedAt).not.toBeNull();
+  });
+
+  it('lets a first draft save and a submit of the same review run at once', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestReviewsDataManager(task.id, onTestFinished);
+    const { context, assignment, reviewer } =
+      await testData.createReviewAssignment({
+        title: `Shade Trees ${task.id}`,
+      });
+    await testData.setRubricTemplate(context, rubricTemplate);
+    const { data } = await supabaseTestAdminClient.auth.admin.getUserById(
+      reviewer.authUserId,
+    );
+    if (!data.user) {
+      throw new Error('Seed failed: no auth user for the reviewer');
+    }
+    const user = data.user;
+
+    // The submit holds its assignment lock while the draft save runs, then
+    // inserts its review.
+    const { transaction } = db;
+    let draftSave: ReturnType<typeof saveReviewDraft> | undefined;
+    const spy = vi
+      .spyOn(db, 'transaction')
+      .mockImplementationOnce((run, config) =>
+        transaction.call(
+          db,
+          async (tx) => {
+            await tx
+              .select({ id: proposalReviewAssignments.id })
+              .from(proposalReviewAssignments)
+              .where(eq(proposalReviewAssignments.id, assignment.id))
+              .for('no key update');
+            draftSave = saveReviewDraft({
+              assignmentId: assignment.id,
+              reviewData,
+              user,
+            });
+            draftSave.catch(() => undefined);
+            await sleep(300);
+            return run(tx);
+          },
+          config,
+        ),
+      );
+    onTestFinished(() => spy.mockRestore());
+
+    await submitReview({ assignmentId: assignment.id, reviewData, user });
+    if (!draftSave) {
+      throw new Error('The draft save did not start');
+    }
+    await expect(draftSave).rejects.toThrow(
+      'Review has already been submitted',
+    );
+
+    const [review] = await db
+      .select({ state: proposalReviews.state })
+      .from(proposalReviews)
+      .where(eq(proposalReviews.assignmentId, assignment.id));
+    expect(review?.state).toBe(ProposalReviewState.SUBMITTED);
   });
 });
