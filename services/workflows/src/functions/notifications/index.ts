@@ -15,6 +15,7 @@ export * from './sendContentFlaggedNotification';
 export * from './sendPostCommentNotification';
 export * from './handleCommentPosted';
 export * from './handleProposalCommentPosted';
+export * from './handleReactionAdded';
 export * from './sendProposalCommentEmails';
 export * from './sendProposalMergedNotification';
 export * from './sendProposalRejectedNotification';
