@@ -123,6 +123,8 @@
     "postFlaggedSummary": "Your post was flagged and is hidden",
     "postLikedSummary": "<name>{reactorName}</name> liked your post",
     "postReactedSummary": "<name>{reactorName}</name> reacted to your post",
+    "profileFollowedOrgSummary": "<name>{followerName}</name> followed <org>{orgName}</org>",
+    "profileFollowedSummary": "<name>{followerName}</name> followed you",
     "profileInvitedSummary": "<inviter>{inviterName}</inviter> invited you to join <profile>{profileName}</profile>",
     "proposalAdvancedSummary": "<title>{proposalTitle}</title> advanced to <phase>{phaseName}</phase> in <process>{processName}</process>",
     "proposalCommentSummary": "<name>{commenterName}</name> commented on <title>{proposalTitle}</title>",

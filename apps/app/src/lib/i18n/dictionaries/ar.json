@@ -123,6 +123,8 @@
     "postFlaggedSummary": "تم الإبلاغ عن منشورك وهو مخفي",
     "postLikedSummary": "<name>{reactorName}</name> أُعجب بمنشورك",
     "postReactedSummary": "<name>{reactorName}</name> تفاعل مع منشورك",
+    "profileFollowedOrgSummary": "بدأ <name>{followerName}</name> متابعة <org>{orgName}</org>",
+    "profileFollowedSummary": "بدأ <name>{followerName}</name> متابعتك",
     "profileInvitedSummary": "دعاك <inviter>{inviterName}</inviter> للانضمام إلى <profile>{profileName}</profile>",
     "proposalAdvancedSummary": "تقدّم <title>{proposalTitle}</title> إلى <phase>{phaseName}</phase> في <process>{processName}</process>",
     "proposalCommentSummary": "<name>{commenterName}</name> علّق على <title>{proposalTitle}</title>",
