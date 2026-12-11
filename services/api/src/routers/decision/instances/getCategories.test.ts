@@ -2,6 +2,7 @@ import { categoryTermUri } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq, inArray } from '@op/db/client';
 import {
+  formSchemas,
   organizationUsers,
   processInstances,
   taxonomies,
@@ -365,6 +366,63 @@ describe.concurrent('getCategories category matching', () => {
         termUri: 'water-access',
       }),
     );
+  });
+
+  it('returns the category choices of a phase form alongside config.categories, once each', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const testData = new TestDecisionsDataManager(task.id, onTestFinished);
+
+    const setup = await testData.createDecisionSetup({
+      instanceCount: 1,
+      grantAccess: true,
+    });
+
+    const instance = setup.instance;
+
+    const { termRecords } = await seedProposalTaxonomy(
+      ['Coastal Restoration', 'Youth Sports'],
+      onTestFinished,
+    );
+
+    await injectInstanceCategories(instance.instance.id, [
+      { id: 'cat-1', label: 'Coastal Restoration', description: '' },
+    ]);
+    await db.insert(formSchemas).values({
+      processInstanceId: instance.instance.id,
+      name: 'Proposal form',
+      schema: {
+        type: 'object',
+        properties: {
+          category: {
+            type: 'array',
+            'x-format': 'dropdown',
+            items: {
+              type: 'string',
+              oneOf: [
+                { const: 'Youth Sports', title: 'Youth Sports' },
+                { const: 'Coastal Restoration', title: 'Coastal Restoration' },
+              ],
+            },
+          },
+        },
+      },
+    });
+
+    const caller = await createAuthenticatedCaller(setup.userEmail);
+
+    const result = await caller.decision.getCategories({
+      processInstanceId: instance.instance.id,
+    });
+
+    expect(result.items).toEqual([
+      expect.objectContaining({
+        id: termRecords[0]!.id,
+        name: 'Coastal Restoration',
+      }),
+      expect.objectContaining({ id: termRecords[1]!.id, name: 'Youth Sports' }),
+    ]);
   });
 
   it('should return empty array when instance has no config.categories', async ({

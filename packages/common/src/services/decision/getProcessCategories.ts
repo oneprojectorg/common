@@ -6,7 +6,9 @@ import { permission } from 'access-zones';
 
 import { UnauthorizedError } from '../../utils';
 import { assertInstanceProfileAccess } from '../access';
+import { parseSchemaOptions } from './proposalDataSchema';
 import { categoryTermUri } from './proposalTaxonomy';
+import { isProposalTemplate } from './readProposalTemplate';
 import type { DecisionInstanceData, ProcessCategory } from './schemas';
 
 export const getProcessCategories = async ({
@@ -17,21 +19,31 @@ export const getProcessCategories = async ({
   user: User | undefined;
 }): Promise<ProcessCategory[]> => {
   try {
-    // The DB load is viewer-independent, so cache it under `[id, 'categories']`.
+    // The DB load is viewer-independent, so cache it under `[id, 'categories:v2']`.
     // The access check stays outside the cache, so a hit can never bypass
     // authorization.
-    const instance = await cache({
+    const loaded = await cache({
       type: 'decision',
-      params: [processInstanceId, 'categories'],
-      fetch: () =>
-        db.query.processInstances.findFirst({
-          where: { id: processInstanceId },
-        }),
+      params: [processInstanceId, 'categories:v2'],
+      fetch: async () => {
+        const [instance, forms] = await Promise.all([
+          db.query.processInstances.findFirst({
+            where: { id: processInstanceId },
+          }),
+          db.query.formSchemas.findMany({
+            where: { processInstanceId },
+            columns: { schema: true },
+            orderBy: { createdAt: 'asc' },
+          }),
+        ]);
+        return instance ? { instance, forms } : undefined;
+      },
     });
 
-    if (!instance) {
+    if (!loaded) {
       return [];
     }
+    const { instance, forms } = loaded;
 
     // Run access check and taxonomy lookup in parallel — they're independent
     const [proposalTaxonomy] = await Promise.all([
@@ -52,11 +64,20 @@ export const getProcessCategories = async ({
       }),
     ]);
 
-    // Extract categories from the instance config
-    const instanceCategories = (instance.instanceData as DecisionInstanceData)
-      .config?.categories;
+    // The new admin keeps a phase's choices in its form, the legacy builder in config.categories.
+    const labels = [
+      ...((instance.instanceData as DecisionInstanceData).config?.categories ??
+        []).map((category) => category.label),
+      ...forms.flatMap(({ schema }) =>
+        isProposalTemplate(schema)
+          ? parseSchemaOptions(schema.properties?.category).map((option) =>
+              String(option.value),
+            )
+          : [],
+      ),
+    ];
 
-    if (!instanceCategories || instanceCategories.length === 0) {
+    if (labels.length === 0) {
       return [];
     }
 
@@ -66,12 +87,17 @@ export const getProcessCategories = async ({
 
     // Find matching taxonomy terms for the categories
     const categories: ProcessCategory[] = [];
+    const seenTermUris = new Set<string>();
 
-    for (const category of instanceCategories) {
+    for (const label of labels) {
       // Same slug helper term creation uses, so accented/unicode labels resolve
       // (see categoryTermUri). A hand-rolled regex here would strip accents the
       // strict slugify folds, silently dropping the category.
-      const expectedTermUri = categoryTermUri(category.label);
+      const expectedTermUri = categoryTermUri(label);
+      if (seenTermUris.has(expectedTermUri)) {
+        continue;
+      }
+      seenTermUris.add(expectedTermUri);
 
       const taxonomyTerm = proposalTaxonomy.taxonomyTerms.find(
         (term: { termUri: string }) => term.termUri === expectedTermUri,
