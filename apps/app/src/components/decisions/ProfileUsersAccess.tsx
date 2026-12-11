@@ -1,6 +1,5 @@
 'use client';
 
-import { useIsBelow } from '@/hooks/useIsBelow';
 import { ClientOnly } from '@/utils/ClientOnly';
 import { isSearchQueryLongEnough } from '@/utils/isSearchQueryLongEnough';
 import { trpc } from '@op/api/client';
@@ -40,7 +39,6 @@ export const ProfileUsersAccess = ({
   processName?: string;
 }) => {
   const t = useTranslations();
-  const isBelowMd = useIsBelow('md');
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery] = useDebounce(searchQuery, 200);
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -149,7 +147,6 @@ export const ProfileUsersAccess = ({
             isError={isError}
             onRetry={() => void refetch()}
             roles={roles}
-            isMobile={isBelowMd}
             invites={invites}
             processName={processName}
             isDraft={isDraft}
