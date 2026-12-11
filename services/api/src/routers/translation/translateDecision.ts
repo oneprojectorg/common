@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { openProcedure, router } from '../../trpcFactory';
 
 const translateDecisionOutput = z.object({
-  name: z.string().optional(),
   headline: z.string().optional(),
   phaseDescription: z.string().optional(),
   additionalInfo: z.string().optional(),
