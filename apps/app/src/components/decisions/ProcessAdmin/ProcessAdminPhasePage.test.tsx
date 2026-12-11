@@ -1560,6 +1560,36 @@ describe('ProcessAdminPhasePage', () => {
     ).toBeNull();
   });
 
+  it('comes back where the admin left the phase on Back, and at the top by link', () => {
+    query.phases = [review];
+    const phasePath = `/en/decisions/${SLUG}/phase/a1b2c3d4`;
+    const scrollArea = () => {
+      const area = screen.getByRole('main').parentElement;
+      if (!area) {
+        throw new Error('The phase page has no scroll area');
+      }
+      return area;
+    };
+    window.history.pushState(null, '', phasePath);
+    const first = renderPage('a1b2c3d4');
+    scrollArea().scrollTop = 480;
+    fireEvent.scroll(scrollArea());
+    first.unmount();
+    window.history.pushState(null, '', `/en/decisions/${SLUG}`);
+
+    window.history.pushState(null, '', phasePath);
+    const byLink = renderPage('a1b2c3d4');
+    expect(scrollArea().scrollTop).toBe(0);
+    scrollArea().scrollTop = 480;
+    fireEvent.scroll(scrollArea());
+    byLink.unmount();
+
+    window.history.replaceState(null, '', phasePath);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    renderPage('a1b2c3d4');
+    expect(scrollArea().scrollTop).toBe(480);
+  });
+
   it('locks the editor while the way back is loading', () => {
     query.phases = [review];
     const { rerender } = renderPage('a1b2c3d4');

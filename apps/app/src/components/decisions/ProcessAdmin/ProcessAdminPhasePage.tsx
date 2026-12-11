@@ -26,6 +26,7 @@ import { usePostHog } from 'posthog-js/react';
 import {
   Suspense,
   type ReactNode,
+  type Ref,
   useEffect,
   useRef,
   useState,
@@ -72,6 +73,7 @@ import {
 import { isPhaseFormInUse } from './isPhaseFormInUse';
 import { getProcessAdminStatus } from './processAdminStatus';
 import { getReviewAllocationMode } from './reviewAllocationMode';
+import { useAdminScrollKeep } from './useAdminScrollKeep';
 import { usePhaseDraft } from './usePhaseDraft';
 import { usePhaseInviteSend, usePhaseInviteeCount } from './usePhaseInvitees';
 import { useProcessAdminDecision } from './useProcessAdminDecision';
@@ -271,6 +273,8 @@ function PhaseEditor({
 }) {
   const t = useTranslations('decisions.processAdmin');
   const tShared = useTranslations();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useAdminScrollKeep(scrollRef);
   const kind = getAdminPhaseKind(phase);
   const canEdit = !isLocked && phase.id !== null;
   const draft = usePhaseDraft({
@@ -497,6 +501,7 @@ function PhaseEditor({
     <PhasePageFrame
       slug={slug}
       processName={processName}
+      scrollRef={scrollRef}
       hasUnsavedChanges={draft.hasUnsentChanges}
       onDiscard={draft.discard}
       isSaving={draft.isSaving || isLeavingAfterSave}
@@ -743,6 +748,7 @@ function PhasePageFrame({
   hasUnsavedChanges = false,
   onDiscard,
   isSaving = false,
+  scrollRef,
   children,
 }: {
   /** Omitted while loading, when the route's params are not available yet. */
@@ -753,6 +759,7 @@ function PhasePageFrame({
   onDiscard?: () => void;
   /** Set from a save's start until the page it leads to opens. */
   isSaving?: boolean;
+  scrollRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }) {
   const tShared = useTranslations();
@@ -770,8 +777,8 @@ function PhasePageFrame({
   }, [hasUnsavedChanges]);
 
   return (
-    <div className="flex min-h-dvh flex-col bg-muted">
-      <header className="sticky top-0 z-30 shrink-0 border-b bg-background">
+    <div className="flex h-dvh flex-col bg-muted">
+      <header className="shrink-0 border-b bg-background">
         <div className="flex h-14 items-center justify-between gap-3 px-4 md:px-6">
           <div className="flex min-w-0 items-center gap-3">
             {backHref ? (
@@ -812,16 +819,21 @@ function PhasePageFrame({
           </div>
         </div>
       </header>
-      {/* Edits made after the leave check, or after Save, would be lost. */}
-      <main
-        inert={isLeaving || isSaving}
-        className={cn(
-          'mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 transition-opacity md:px-6',
-          isSaving && 'opacity-50',
-        )}
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-x-clip overflow-y-auto [scrollbar-gutter:stable]"
       >
-        {children}
-      </main>
+        {/* Edits made after the leave check, or after Save, would be lost. */}
+        <main
+          inert={isLeaving || isSaving}
+          className={cn(
+            'mx-auto flex w-full max-w-272 flex-col gap-10 px-4 py-10 transition-opacity md:px-6',
+            isSaving && 'opacity-50',
+          )}
+        >
+          {children}
+        </main>
+      </div>
       {backHref ? (
         <DiscardPhaseChangesDialog
           open={isConfirmingLeave}
