@@ -106,6 +106,15 @@ export const Events = {
       ),
     }),
   },
+  // Only a new follow of a proposal: a repeat follow writes no event.
+  proposalFollowed: {
+    name: 'proposal/followed' as const,
+    schema: z.object({
+      followerProfileId: z.string().uuid(),
+      proposalProfileId: z.string().uuid(),
+      proposalId: z.string().uuid(),
+    }),
+  },
   proposalSubmitted: {
     name: 'proposal/submitted' as const,
     schema: z.object({
