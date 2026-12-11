@@ -10,6 +10,7 @@ import {
 } from '@op/common/testing';
 import { db, eq, ilike } from '@op/db/client';
 import {
+  ProcessPhaseFormSchemaType,
   ProcessStatus,
   ProposalStatus,
   processPhases,
@@ -23,6 +24,7 @@ import {
   entrySchema,
   insertFormSchema,
   instanceTemplate,
+  loadPhaseFormLinks,
   seedCollabFragments,
   setCurrentPhaseFormSchema,
 } from '../../../test/helpers/formSchemaTestUtils';
@@ -1460,6 +1462,9 @@ describe.concurrent('updatePhase', () => {
       const data = await loadPhaseData(initial.id);
       expect(data).toMatchObject({ formSchemaId: row?.id });
       expect(data).not.toHaveProperty('formSchemas');
+      expect(await loadPhaseFormLinks(initial.id)).toEqual([
+        { formSchemaId: row?.id, type: ProcessPhaseFormSchemaType.PROPOSAL },
+      ]);
     });
 
     it('gives the client the new row id through getPhaseFormSchemas', async ({
@@ -1577,6 +1582,9 @@ describe.concurrent('updatePhase', () => {
       expect(await loadPhaseData(initial.id)).toMatchObject({
         formSchemaId: created.id,
       });
+      expect(await loadPhaseFormLinks(initial.id)).toEqual([
+        { formSchemaId: created.id, type: ProcessPhaseFormSchemaType.PROPOSAL },
+      ]);
     });
 
     it('stores the trimmed name a create sends', async ({

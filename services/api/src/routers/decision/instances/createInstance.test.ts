@@ -6,9 +6,10 @@ import {
 } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db } from '@op/db/client';
-import { ProcessStatus } from '@op/db/schema';
+import { ProcessPhaseFormSchemaType, ProcessStatus } from '@op/db/schema';
 import { describe, expect, it } from 'vitest';
 
+import { loadPhaseFormLinks } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
   describeDecisionAccessTierGating,
@@ -119,6 +120,18 @@ describe.concurrent('createInstance', () => {
       forms[0]?.id,
       undefined,
       undefined,
+    ]);
+    expect(
+      await Promise.all(rows.map(({ id }) => loadPhaseFormLinks(id))),
+    ).toEqual([
+      [
+        {
+          formSchemaId: forms[0]?.id,
+          type: ProcessPhaseFormSchemaType.PROPOSAL,
+        },
+      ],
+      [],
+      [],
     ]);
   });
 

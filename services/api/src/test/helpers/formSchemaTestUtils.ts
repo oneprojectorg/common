@@ -44,6 +44,12 @@ export async function insertFormSchema(values: {
   return row;
 }
 
+export const loadPhaseFormLinks = (processPhaseId: string) =>
+  db.query.processPhaseFormSchemas.findMany({
+    where: { processPhaseId },
+    columns: { formSchemaId: true, type: true },
+  });
+
 /** Points the instance's current phase at a form schema row, as a setup script does. */
 export const setCurrentPhaseFormSchema = async (
   instanceId: string,

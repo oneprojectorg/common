@@ -7,6 +7,7 @@ import type { DecisionSchemaDefinition, PhaseDefinition } from '@op/common';
 import { TestDecisionsDataManager } from '@op/common/testing';
 import { db, eq, sql } from '@op/db/client';
 import {
+  ProcessPhaseFormSchemaType,
   ProcessStatus,
   decisionProcesses,
   processInstances,
@@ -18,6 +19,7 @@ import { appRouter } from '../..';
 import {
   entrySchema,
   instanceTemplate,
+  loadPhaseFormLinks,
 } from '../../../test/helpers/formSchemaTestUtils';
 import {
   accessTierGatingCell,
@@ -290,6 +292,16 @@ describe.concurrent('duplicateInstance', () => {
         }),
         expect.objectContaining({ name: 'Proposal', schema: entrySchema }),
       ]);
+      expect(
+        await Promise.all(rows.map(({ id }) => loadPhaseFormLinks(id))),
+      ).toEqual(
+        rows.map(({ data }) => [
+          {
+            formSchemaId: data.formSchemaId,
+            type: ProcessPhaseFormSchemaType.PROPOSAL,
+          },
+        ]),
+      );
       const sourceIds = sourceForms.map(({ id }) => id);
       for (const { id } of copyForms) {
         expect(sourceIds).not.toContain(id);
