@@ -1,3 +1,4 @@
+import { markProcessAnnouncementSeen } from '@op/common';
 import {
   type CreateOrganizationResult,
   TEST_USER_DEFAULT_PASSWORD,
@@ -64,22 +65,6 @@ function analyticsConsentAnswered(): Array<{ name: string; value: string }> {
     ? [{ name: `${ANALYTICS_CONSENT_KEY_PREFIX}${token}`, value: '0' }]
     : [];
 }
-
-/**
- * Marks the process-creation announcement as seen for the session's account.
- * E2E forces every feature flag on, so without this the dialog opens over the
- * first page each signed-in spec loads.
- */
-const processAnnouncementSeenCookie = (session: Session) => ({
-  name: `seen-process-announcement-${session.user.id}`,
-  value: '1',
-  domain: 'localhost',
-  path: '/',
-  expires: -1,
-  httpOnly: false,
-  secure: false,
-  sameSite: 'Lax' as const,
-});
 
 export function createSupabaseAdminClient(): SupabaseClient {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -162,7 +147,13 @@ async function signInViaApi(user: {
     );
   }
 
-  return (await response.json()) as Session;
+  const session = (await response.json()) as Session;
+
+  // E2E forces every flag on, so without this the announcement opens over each
+  // spec's first page.
+  await markProcessAnnouncementSeen({ authUserId: session.user.id });
+
+  return session;
 }
 
 /**
@@ -235,9 +226,7 @@ async function signInAnonymouslyViaApi(): Promise<Session> {
 async function applySession(page: Page, session: Session) {
   const { cookies, storageKey, sessionJson } = buildSessionCookies(session);
 
-  await page
-    .context()
-    .addCookies([...cookies, processAnnouncementSeenCookie(session)]);
+  await page.context().addCookies(cookies);
 
   // Inject localStorage via an init script that runs before any page JS.
   // This avoids SecurityError on about:blank in CI and ensures the value
@@ -284,7 +273,7 @@ export async function createSignedInStorageState(user: {
   const { cookies, storageKey, sessionJson } = buildSessionCookies(session);
 
   return {
-    cookies: [...cookies, processAnnouncementSeenCookie(session)],
+    cookies,
     origins: [
       {
         origin: 'http://localhost:4100',

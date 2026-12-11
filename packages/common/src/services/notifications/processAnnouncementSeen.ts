@@ -5,6 +5,8 @@ import { and, eq, sql } from 'drizzle-orm';
 import { NotFoundError } from '../../utils/error';
 
 /**
+ * Throwaway reader and writer: only the rows are meant to last.
+ *
  * One activity shared by every account. No domain write sits behind it, so it
  * skips the outbox: the first account to dismiss it creates the row.
  */
