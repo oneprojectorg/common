@@ -9,6 +9,7 @@ import {
   LOCATION_FIELD_KEY,
   addBudgetField,
   addCategoryField,
+  setCategoryMultiple,
   ensureTitleField,
   getEditableFields,
   getFieldIdForType,
@@ -345,14 +346,13 @@ describe('category options', () => {
   it.each([false, true])(
     'saves choices without the spaces around them (several answers: %s)',
     (allowMultiple) => {
-      const form = addCategoryField(
-        template({ title }),
-        {
-          labels: [' Parks ', 'Housing  '],
-          allowMultiple,
-          requireSelection: false,
-        },
-        'Category',
+      const form = setCategoryMultiple(
+        addCategoryField(
+          template({ title }),
+          { labels: [' Parks ', 'Housing  '] },
+          'Category',
+        ),
+        allowMultiple,
       );
 
       expect(

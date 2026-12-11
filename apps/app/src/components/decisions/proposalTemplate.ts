@@ -58,8 +58,6 @@ export const CATEGORY_FIELD_KEY = 'category';
 
 export interface CategorySettings {
   labels: string[];
-  allowMultiple: boolean;
-  requireSelection: boolean;
 }
 
 export const DEFAULT_TEXT_FIELD_MAX_LENGTH: Record<
@@ -632,7 +630,7 @@ export function renameField(
   return renameProperty(template, fromId, toId);
 }
 
-/** Adds the category with the process's choices, or one empty choice to fill in when it has none. */
+/** Adds a required single-answer category with the process's choices, or one empty choice to fill in when it has none. */
 export function addCategoryField(
   template: ProposalTemplateSchema,
   settings: CategorySettings,
@@ -640,9 +638,9 @@ export function addCategoryField(
 ): ProposalTemplateSchema {
   const added = addProperty(template, CATEGORY_FIELD_KEY, { title });
   return setCategoryOptions(
-    setPropertyRequired(added, CATEGORY_FIELD_KEY, settings.requireSelection),
+    setPropertyRequired(added, CATEGORY_FIELD_KEY, true),
     settings.labels.length > 0 ? settings.labels : [''],
-    settings.allowMultiple,
+    false,
   );
 }
 
