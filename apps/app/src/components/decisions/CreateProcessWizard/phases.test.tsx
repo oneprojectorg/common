@@ -152,7 +152,6 @@ describe('composeOtherPhases', () => {
       answers({
         subject: 'ideas',
         cadence: 'ongoing',
-        decision: 'agree',
       }),
     );
 
@@ -161,12 +160,10 @@ describe('composeOtherPhases', () => {
     expect(phases[0]?.capabilities).toContain('letMembersCommentLikeShow');
   });
 
-  it('skips the intake when nothing is submitted', () => {
+  it('always starts with an intake', () => {
     expect(
-      kinds(
-        answers({ cadence: 'timeline', submits: 'none', decision: 'vote' }),
-      ),
-    ).toEqual(['voting', 'results']);
+      kinds(answers({ cadence: 'timeline', submits: null, decision: 'vote' })),
+    ).toEqual(['submissions', 'voting', 'results']);
   });
 
   it('adds a develop step only for rough ideas', () => {
@@ -221,18 +218,6 @@ describe('composeOtherPhases', () => {
         }),
       ),
     ).toEqual(['submissions', 'review', 'results']);
-  });
-
-  it('carries support into the intake when there is no formal vote', () => {
-    const [intake] = composeOtherPhases(
-      answers({
-        cadence: 'timeline',
-        submits: 'proposals',
-        decision: 'agree',
-      }),
-    );
-
-    expect(intake?.capabilities).toContain('letPeopleCommentLikeShow');
   });
 
   it('holds a vote on people rather than putting them to one', () => {

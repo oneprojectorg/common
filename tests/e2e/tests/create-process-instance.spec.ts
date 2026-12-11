@@ -229,7 +229,7 @@ test.describe('Create process wizard', () => {
     test.setTimeout(90_000);
 
     await page.goto('/en/decisions/new');
-    await expectScreen(page, 'Set up your process on Common');
+    await expectScreen(page, 'Set up your decision process on Common');
     await page.getByRole('button', { name: 'Get started' }).click();
 
     await expectScreen(page, 'What kind of process are you running?');
@@ -238,20 +238,20 @@ test.describe('Create process wizard', () => {
     await expectScreen(page, 'How do applications come in?');
     await choose(page, 'One full application');
 
-    await expectScreen(page, 'Who decides what gets funded?');
-    await choose(page, 'Reviewers score against a rubric');
+    await expectScreen(page, 'How does the decision get made?');
+    await choose(page, 'A review decides');
 
     await expectScreen(page, "Here's how your process could run on Common");
     await page.getByRole('button', { name: 'Continue' }).click();
 
-    await expectScreen(page, 'What should we call your process?');
+    await expectScreen(page, 'Name your decision process');
     await page.reload();
-    await expectScreen(page, 'What should we call your process?', {
+    await expectScreen(page, 'Name your decision process', {
       scan: false,
     });
 
     await page.getByLabel('Process name').fill('E2E Wizard Process');
-    await page.getByRole('button', { name: 'Set up my process' }).click();
+    await page.getByRole('button', { name: 'Set up process' }).click();
 
     await page.waitForURL(/\/decisions\/(?!new$)[^/]+$/, { timeout: 12_000 });
 
@@ -299,7 +299,7 @@ test.describe('Create process wizard', () => {
     await choose(page, 'Written submissions');
 
     await expectScreen(page, 'How does the decision get made?');
-    await choose(page, 'Everyone votes');
+    await choose(page, 'A vote decides');
 
     await expectScreen(page, "Here's how your process could run on Common", {
       scan: false,
