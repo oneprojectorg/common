@@ -7,6 +7,7 @@ export const PROPOSAL_COMMENT_POSTED = 'proposalComment/posted';
 export const COMMENT_POSTED = 'comment/posted';
 export const REACTION_ADDED = 'post/reaction-added';
 export const REVISION_REQUESTED = 'review/revision-requested';
+export const PROPOSAL_MERGED = 'proposal/merged';
 export const REVISION_SUBMITTED = 'review/proposal-revision-submitted';
 
 export const getProposalPath = ({
@@ -109,6 +110,19 @@ export type RevisionSubmittedSnapshot = z.infer<
   typeof revisionSubmittedSnapshotSchema
 >;
 
+export const mergeAudiences = ['source', 'target'] as const;
+
+export const proposalMergeSnapshotSchema = z.object({
+  audience: z.enum(mergeAudiences),
+  sourceTitle: z.string(),
+  targetTitle: z.string(),
+  processName: z.string(),
+  decisionSlug: z.string().nullable(),
+  targetProposalProfileId: z.string(),
+});
+
+export type ProposalMergeSnapshot = z.infer<typeof proposalMergeSnapshotSchema>;
+
 // A post in an organization thread opens at the thread's root post.
 const getPostLinkPath = ({
   threadPostId,
@@ -181,6 +195,16 @@ const notificationViews: Record<string, NotificationView> = {
     ({ decisionSlug, assignmentId }) =>
       decisionSlug
         ? getReviewAssignmentPath({ decisionSlug, assignmentId })
+        : null,
+  ),
+  [PROPOSAL_MERGED]: defineView(
+    proposalMergeSnapshotSchema,
+    ({ decisionSlug, targetProposalProfileId }) =>
+      decisionSlug
+        ? getProposalPath({
+            decisionSlug,
+            proposalProfileId: targetProposalProfileId,
+          })
         : null,
   ),
 };

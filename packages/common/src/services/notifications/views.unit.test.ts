@@ -10,6 +10,7 @@ import {
   getPostPath,
   getProposalPath,
   PROPOSAL_COMMENT_POSTED,
+  PROPOSAL_MERGED,
 } from './views';
 
 const snapshot = {
@@ -226,5 +227,33 @@ describe('resubmission notification view', () => {
     expect(
       read({ ...resubmissionSnapshot, decisionSlug: null })?.href,
     ).toBeNull();
+  });
+});
+
+const mergeSnapshot = {
+  audience: 'source',
+  sourceTitle: 'Shade trees',
+  targetTitle: 'Riverside greening',
+  processName: 'Neighbourhood Fund',
+  decisionSlug: 'neighbourhood-fund',
+  targetProposalProfileId: 'proposal-2',
+};
+
+describe('merge notification view', () => {
+  const read = (snapshot: typeof mergeSnapshot | Record<string, unknown>) =>
+    getNotificationView(PROPOSAL_MERGED)?.read(snapshot);
+
+  it('keys the merge view on the event name the pipeline records', () => {
+    expect(PROPOSAL_MERGED).toBe(Events.proposalMerged.name);
+  });
+
+  it('links a merge to the proposal that survived', () => {
+    expect(read(mergeSnapshot)?.href).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-2',
+    );
+  });
+
+  it('rejects an audience it does not know', () => {
+    expect(read({ ...mergeSnapshot, audience: 'everyone' })).toBeNull();
   });
 });

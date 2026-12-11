@@ -32,6 +32,8 @@ export const NotificationRowContent = ({
           resolved={notification.resolvedAt !== null}
         />
       );
+    case 'proposal/merged':
+      return <ProposalMergedRow snapshot={notification.snapshot} />;
     default:
       verb satisfies never;
       return null;
@@ -195,6 +197,32 @@ const RevisionSubmittedRow = ({
         {t('reviewAgainAction')}
       </span>
     </>
+  );
+};
+
+const ProposalMergedRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'proposal/merged' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+  const message =
+    snapshot.audience === 'source'
+      ? 'proposalMergedSummary'
+      : 'proposalMergedIntoYoursSummary';
+
+  return (
+    <span className="text-label">
+      {t.rich(message, {
+        sourceTitle: snapshot.sourceTitle,
+        targetTitle: snapshot.targetTitle,
+        source: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        target: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+      })}
+    </span>
   );
 };
 
