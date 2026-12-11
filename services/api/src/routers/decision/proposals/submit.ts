@@ -41,14 +41,6 @@ export const submitProposalRouter = router({
         }),
       );
 
-      // Send proposal submitted event for notification workflow
-      waitUntil(
-        inngest.send({
-          name: Events.proposalSubmitted.name,
-          data: { proposalId: proposal.id },
-        }),
-      );
-
       // Submit the proposal for async moderation review. The workflow
       // resolves the text (TipTap fragments + proposalData) and attachments
       // itself — proposalData alone is empty for collab-doc proposals.
