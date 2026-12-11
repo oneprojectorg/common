@@ -60,6 +60,51 @@ export const Timeline: Story = {
 };
 
 // Completed: gray rail, name with a green check, dates below.
+// Names wrap inside the card; a name with no separator breaks rather than overflowing.
+export const LongNames: Story = {
+  render: () => (
+    <ol className="flex w-96 flex-col gap-2">
+      <li>
+        <PhaseCard
+          state="completed"
+          name="Community submissions and eligibility screening"
+          startDate="2026-06-01"
+          endDate="2026-06-14"
+        />
+      </li>
+      <li>
+        <PhaseCard
+          state="current"
+          name="Participatory review of shortlisted proposals"
+          startDate="2026-06-15"
+          endDate="2026-06-28"
+          isNowOpen
+          href="#"
+        />
+      </li>
+      <li>
+        <PhaseCard
+          state="upcoming"
+          name="Evenifitissomethingridiculouslikethiswithnoseparator"
+          startDate="2026-07-01"
+          endDate="2026-07-14"
+          isAdvanceable
+          onAdvance={() => {}}
+        />
+      </li>
+      <li>
+        <PhaseCard
+          state="upcoming"
+          name="Final results and announcement of funded projects"
+          editLink={<a href="#" />}
+          startDate="2026-07-15"
+          endDate="2026-07-30"
+        />
+      </li>
+    </ol>
+  ),
+};
+
 export const Completed: Story = {
   render: () => (
     <Row>
