@@ -457,7 +457,7 @@ export const ProfileTabsMobile = ({
         <span
           aria-hidden
           data-pinned={isTabBarPinned || undefined}
-          className="w-0 shrink-0 overflow-hidden opacity-0 transition-all duration-200 ease-out data-pinned:me-3 data-pinned:w-8 data-pinned:opacity-100 motion-reduce:transition-none"
+          className="relative z-10 w-0 shrink-0 overflow-hidden opacity-0 transition-all duration-200 ease-out data-pinned:me-3 data-pinned:w-8 data-pinned:opacity-100 motion-reduce:transition-none"
         >
           <OrganizationAvatar
             profile={profile.profile}
