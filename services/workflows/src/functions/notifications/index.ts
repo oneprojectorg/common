@@ -16,6 +16,7 @@ export * from './sendPostCommentNotification';
 export * from './handleDecisionUpdatePosted';
 export * from './handlePhaseTransitioned';
 export * from './handleResultsNotified';
+export * from './handleContentFlagged';
 export * from './handleCommentPosted';
 export * from './handleProposalCommentPosted';
 export * from './handleReactionAdded';
