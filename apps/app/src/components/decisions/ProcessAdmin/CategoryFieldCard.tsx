@@ -17,7 +17,7 @@ export function CategoryFieldCard({
   onNewComplete,
   onOptionsChange,
   onRequiredChange,
-  onAllowMultipleChange,
+  onMultipleChoiceChange,
   onRemove,
 }: {
   field: FieldView;
@@ -27,7 +27,7 @@ export function CategoryFieldCard({
   onNewComplete: () => void;
   onOptionsChange: (labels: string[]) => void;
   onRequiredChange: (isRequired: boolean) => void;
-  onAllowMultipleChange: (allowMultiple: boolean) => void;
+  onMultipleChoiceChange: (isMultipleChoice: boolean) => void;
   onRemove: () => void;
 }) {
   const t = useTranslations();
@@ -51,7 +51,7 @@ export function CategoryFieldCard({
           <AdminSettingSwitch
             label={t('decisions.processAdmin.allowMultipleCategoriesLabel')}
             checked={field.isMultipleChoice}
-            onCheckedChange={onAllowMultipleChange}
+            onCheckedChange={onMultipleChoiceChange}
           />
         </>
       }

@@ -284,9 +284,9 @@ export function PhaseFormEditor({
                           setFieldRequired(current, field.id, isRequired),
                         )
                       }
-                      onAllowMultipleChange={(allowMultiple) =>
+                      onMultipleChoiceChange={(isMultipleChoice) =>
                         edit((current) =>
-                          setCategoryMultiple(current, allowMultiple),
+                          setCategoryMultiple(current, isMultipleChoice),
                         )
                       }
                       onRemove={() => remove(field.id)}
