@@ -47,7 +47,6 @@ export const handleReviewReminderRequested = inngest.createFunction(
           objectType: 'reviewer',
           objectIds: [reviewerProfileId],
           targetIds: [processInstanceId],
-          exceptActivityId: result.activityId,
         }),
       );
     }

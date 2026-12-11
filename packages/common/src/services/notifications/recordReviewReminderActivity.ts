@@ -1,9 +1,12 @@
 import { db } from '@op/db/client';
-import { ProcessStatus } from '@op/db/schema';
+import { ProcessStatus, proposalReviewAssignments } from '@op/db/schema';
 import { Events } from '@op/events';
+import { and, asc } from 'drizzle-orm';
 import { z } from 'zod';
 
+import { reviewerQueuePredicate } from '../decision/reviews/assignmentEligibility';
 import { listReviewersWithOpenAssignments } from '../decision/reviews/listReviewersWithOpenAssignments';
+import { openAssignmentFilter } from '../decision/reviews/phaseReviewerRollup';
 import { isInstanceCurrentPhase } from '../decision/utils/instance';
 import { listIndividualProfileRecipientsByProfileId } from '../email/recipients';
 import { defineVerb } from './verbs/types';
@@ -24,6 +27,8 @@ const reviewReminderContextSchema = z.object({
 });
 
 type ReviewReminderContext = z.infer<typeof reviewReminderContextSchema>;
+
+const NOTHING_OPEN = 'Reviewer has nothing open; no notification';
 
 const getReviewReminderContext = async ({
   processInstanceId,
@@ -78,9 +83,28 @@ export const reviewReminderVerb = defineVerb({
     if (!isOpen) {
       return 'Decision is not in this review phase; no notification';
     }
-    return remainingCount === 0
-      ? 'Reviewer has nothing open; no notification'
-      : null;
+    return remainingCount === 0 ? NOTHING_OPEN : null;
+  },
+  getClosedReason: async ({
+    payload: { processInstanceId, phaseId, reviewerProfileId },
+    db: tx,
+  }) => {
+    const open = await tx
+      .select({ id: proposalReviewAssignments.id })
+      .from(proposalReviewAssignments)
+      .where(
+        and(
+          reviewerQueuePredicate(proposalReviewAssignments, {
+            processInstanceId,
+            phaseId,
+            reviewerProfileId,
+          }),
+          openAssignmentFilter(),
+        ),
+      )
+      .orderBy(asc(proposalReviewAssignments.id))
+      .for('update');
+    return open.length === 0 ? NOTHING_OPEN : null;
   },
   resolveRecipients: async (_context, { reviewerProfileId }) => {
     const byProfileId = await listIndividualProfileRecipientsByProfileId([
