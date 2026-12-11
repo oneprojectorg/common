@@ -9,6 +9,7 @@ import {
 } from '@op/common/client';
 import { Button } from '@op/sense/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@op/sense/Tooltip';
+import he from 'he';
 import { Suspense, useId, useState } from 'react';
 
 import { useTranslations } from '@/lib/i18n';
@@ -50,7 +51,7 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
   const blocker = getLaunchBlocker({
     instance,
     proposalForms,
-    aboutHasText: aboutDraft?.hasText,
+    aboutHasText: aboutDraft.hasText,
   });
   const hint = blocker === null ? null : t(blocker);
 
@@ -65,7 +66,7 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
         onLaunch={
           hint === null
             ? () => {
-                aboutDraft?.flush();
+                aboutDraft.flush();
                 setIsDialogOpen(true);
               }
             : undefined
@@ -155,7 +156,7 @@ function getLaunchBlocker({
   const hasAbout =
     aboutHasText ??
     (hasViewableOverviewBody(instanceData.overview?.body) ||
-      Boolean(description?.trim()));
+      Boolean(description && he.decode(description).trim()));
 
   return hasAbout ? null : 'launchBlockedNoDescription';
 }

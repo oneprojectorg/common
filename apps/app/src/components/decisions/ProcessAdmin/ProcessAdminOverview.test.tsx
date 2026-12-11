@@ -1276,6 +1276,7 @@ describe('ProcessAdminOverview', () => {
   it.each([
     ['no description', { description: null }],
     ['a blank description', { description: '  ' }],
+    ['an encoded blank description', { description: '&nbsp;' }],
     ['a cleared About', { description: null, body: paragraphDoc('') }],
   ])(
     'holds the launch of a ready draft with %s and says to add one',
@@ -1289,16 +1290,33 @@ describe('ProcessAdminOverview', () => {
     },
   );
 
-  it('launches a ready draft whose About has text but no plain description', () => {
-    seed({
-      status: ProcessStatus.DRAFT,
-      phases: [phase],
-      description: null,
-      body: paragraphDoc('A fund for neighbourhood projects'),
-    });
+  it.each([
+    [
+      'an About body and no plain description',
+      { description: null, body: paragraphDoc('Grants') },
+    ],
+    [
+      'a cleared About over a plain description',
+      { description: 'Grants', body: paragraphDoc('') },
+    ],
+  ])('launches a ready draft with %s', (_case, about) => {
+    seed({ status: ProcessStatus.DRAFT, phases: [phase], ...about });
     renderOverview();
 
     expect(launchButton().getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('names the unready first phase before the missing description', () => {
+    seed({
+      status: ProcessStatus.DRAFT,
+      phases: [{ ...phase, endDate: null }],
+      description: null,
+    });
+    renderOverview();
+
+    expect(hintOf(launchButton())).toBe(
+      'Finish setting up the first phase before launching.',
+    );
   });
 
   const titleOnly = {
@@ -3292,12 +3310,7 @@ describe('ProcessAdminOverview', () => {
   });
 
   it('holds the launch as soon as the draft About is cleared, before it saves', () => {
-    seed({
-      ...readyToLaunch,
-      phases: [phase],
-      description: null,
-      body: paragraphDoc('Grants'),
-    });
+    seed({ ...readyToLaunch, phases: [phase] });
     renderOverview();
     expect(launchButton().getAttribute('aria-disabled')).toBe('false');
 
@@ -3565,10 +3578,7 @@ describe('ProcessAdminOverview for a participant', () => {
   });
 
   it('leaves out the sections that have nothing to show', () => {
-    seed({
-      access: { admin: false, read: true },
-      status: ProcessStatus.DRAFT,
-    });
+    seed({ access: { admin: false, read: true }, status: ProcessStatus.DRAFT });
     renderOverview();
 
     expect(screen.queryByText('Process Overview')).toBeNull();

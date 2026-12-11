@@ -88,12 +88,12 @@ export function DraftAbout({
   );
   // Navigating away inside the app within the pause still sends the last edit.
   useEffect(() => () => void saveAfterPause.flush(), [saveAfterPause]);
-  const { setHasText, setFlush } = useAboutDraft() ?? {};
+  const { setHasText, setFlush } = useAboutDraft();
   useEffect(() => {
-    setFlush?.(() => saveAfterPause.flush());
-    return () => setFlush?.(null);
+    setFlush(() => saveAfterPause.flush());
+    return () => setFlush(null);
   }, [setFlush, saveAfterPause]);
-  useEffect(() => () => setHasText?.(undefined), [setHasText]);
+  useEffect(() => () => setHasText(undefined), [setHasText]);
 
   const statusLabels: Record<DraftSaveStatus, string> = {
     idle: '',
@@ -116,7 +116,7 @@ export function DraftAbout({
         headingId={headingId}
         onChangeJSON={(nextBody) => {
           latestBody.current = nextBody;
-          setHasText?.(hasViewableOverviewBody(nextBody));
+          setHasText(hasViewableOverviewBody(nextBody));
           setStatus('saving');
           saveAfterPause(nextBody);
         }}
