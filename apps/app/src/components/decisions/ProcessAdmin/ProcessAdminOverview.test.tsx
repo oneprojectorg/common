@@ -1650,6 +1650,41 @@ describe('ProcessAdminOverview', () => {
     expect(replace).toHaveBeenCalledTimes(1);
   }, 10_000);
 
+  it('brings in when the process opens, in place of the actions, after a launch before its first phase starts', async () => {
+    const user = userEvent.setup();
+    const laterPhase = {
+      ...phase,
+      startDate: '2099-01-01T00:00:00.000Z',
+      endDate: '2099-01-31T00:00:00.000Z',
+    };
+    seed({ status: ProcessStatus.DRAFT, phases: [laterPhase] });
+    renderOverview();
+
+    const dialog = await openLaunchDialog(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Launch' }));
+    await launchSave();
+    query.liveProfile = profile({
+      status: ProcessStatus.PUBLISHED,
+      phases: [laterPhase],
+    });
+    await user.click(
+      screen.getByRole('button', { name: 'Go to your live process' }),
+    );
+
+    const frame = () => document.querySelector('[data-slot="sidebar-wrapper"]');
+    await waitFor(() => expect(frame()?.className).toContain('launch-playing'));
+    const heroCta = document.querySelector<HTMLElement>(
+      '[data-launch="hero-cta-buttons"]',
+    );
+    expect(heroCta).toBeTruthy();
+    expect(
+      within(heroCta ?? document.body).getByText(/^Process starts /),
+    ).toBeTruthy();
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1), {
+      timeout: 2500,
+    });
+  }, 10_000);
+
   it('moves to the live address, saying it is live, when the live process does not load', async () => {
     const user = userEvent.setup();
     seed({ status: ProcessStatus.DRAFT, phases: [phase] });
