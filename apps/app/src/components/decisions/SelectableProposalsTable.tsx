@@ -1,6 +1,6 @@
 'use client';
 
-import { useIsBelowMd } from '@/hooks/useIsBelowMd';
+import { useIsBelow } from '@/hooks/useIsBelow';
 import { formatCurrency } from '@/utils/formatting';
 import type {
   MoneyAmount,
@@ -108,7 +108,7 @@ export const SelectableProposalsTable = ({
   awards,
 }: SelectableProposalsTableProps) => {
   const t = useTranslations();
-  const isMobile = useIsBelowMd();
+  const isBelowMd = useIsBelow('md');
   const selectedSet = new Set(selectedIds);
   const showCount = (count?.size ?? 0) > 0;
   const showBudget = showBudgetColumn && !awards && !showCount;
@@ -201,7 +201,7 @@ export const SelectableProposalsTable = ({
       : {}),
   });
 
-  if (isMobile) {
+  if (isBelowMd) {
     return (
       <ul
         className="flex flex-col gap-3"

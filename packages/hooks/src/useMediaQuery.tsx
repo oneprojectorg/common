@@ -4,7 +4,8 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 /**
  * Hook that returns true if the media query matches the current window state
- * @param query CSS media query string (e.g. '(max-width: 768px)')
+ * @param query CSS media query string (e.g. '(prefers-reduced-motion: reduce)').
+ *   For a width breakpoint in apps/app, use `useIsBelow` instead.
  * @returns boolean indicating if the media query matches
  *
  * Implemented with useSyncExternalStore: the server snapshot is always false,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useIsBelowMd } from '@/hooks/useIsBelowMd';
+import { useIsBelow } from '@/hooks/useIsBelow';
 import { formatCurrency } from '@/utils/formatting';
 import {
   type ProposalWithAggregates,
@@ -61,10 +61,10 @@ export function ReviewSelectionTable({
   awards?: ProposalAwards;
 }) {
   const t = useTranslations();
-  const isMobile = useIsBelowMd();
+  const isBelowMd = useIsBelow('md');
   const showBudget = showBudgetColumn && !awards;
 
-  if (isMobile) {
+  if (isBelowMd) {
     return (
       <ul
         className="flex flex-col gap-3"

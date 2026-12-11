@@ -1,6 +1,6 @@
 'use client';
 
-import { useIsBelowMd } from '@/hooks/useIsBelowMd';
+import { useIsBelow } from '@/hooks/useIsBelow';
 import { trpc } from '@op/api/client';
 import type { Role } from '@op/api/encoders';
 import type { DecisionRolePermissions } from '@op/common';
@@ -796,7 +796,7 @@ function RolesTable({
 }) {
   const t = useTranslations();
   const utils = trpc.useUtils();
-  const isMobile = useIsBelowMd();
+  const isBelowMd = useIsBelow('md');
   const [roleToDelete, setRoleToDelete] = useState<Role | null>(null);
   const [roleToEdit, setRoleToEdit] = useState<Role | null>(null);
 
@@ -841,7 +841,7 @@ function RolesTable({
 
   return (
     <>
-      {isMobile ? (
+      {isBelowMd ? (
         <div className="flex flex-col gap-4">
           {roles.map((role) =>
             roleToEdit?.id === role.id ? (
