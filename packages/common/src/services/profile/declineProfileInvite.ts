@@ -9,6 +9,7 @@ import {
 } from '../../utils/error';
 import { invalidateProfileUserAccessCache } from '../access';
 import { removeNonMemberFromDecisionPhases } from '../decision/phaseInvitees';
+import { resolveInviteNotifications } from '../notifications/resolveInviteNotifications';
 
 /**
  * Decline a profile invite by hard-deleting the invite record.
@@ -54,6 +55,8 @@ export const declineProfileInvite = async ({
     if (!deleted) {
       throw new ConflictError('This invite is no longer pending');
     }
+
+    await resolveInviteNotifications({ db: tx, inviteIds: [inviteId] });
 
     // A member can hold a stale pending invite, see acceptProfileInvite.
     return invite.profileEntityType === EntityType.DECISION

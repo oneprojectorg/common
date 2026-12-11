@@ -2,6 +2,7 @@ import { type TransactionType, and, inArray, isNull } from '@op/db/client';
 import { profileInvites } from '@op/db/schema';
 
 import { ConflictError } from '../../utils/error';
+import { resolveInviteNotifications } from '../notifications/resolveInviteNotifications';
 
 /**
  * Marks pending invites accepted. The invite row is the lock shared with
@@ -30,4 +31,6 @@ export const claimPendingInvites = async ({
   if (claimed.length !== inviteIds.length) {
     throw new ConflictError('This invite is no longer pending');
   }
+
+  await resolveInviteNotifications({ db: tx, inviteIds });
 };
