@@ -272,6 +272,15 @@ function PhaseInviteeListSuspense({
               </Button>
             );
           })}
+          {/* A changed count is not announced from inside a button. */}
+          <p aria-live="polite" className="sr-only">
+            {INVITEE_FILTERS.map((value) => (
+              <span key={value}>
+                {t(`inviteeFilter.${value}`)}{' '}
+                {value === 'all' ? counts.total : counts[value]}{' '}
+              </span>
+            ))}
+          </p>
         </div>
       )}
       {/* The same element with or without people, so the invite button keeps the focus a removal gave it. */}
