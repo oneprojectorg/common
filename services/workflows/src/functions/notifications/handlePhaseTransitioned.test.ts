@@ -1,12 +1,15 @@
 import { InngestTestEngine } from '@inngest/test';
-import { revertPhase } from '@op/common';
+import { revertPhase, submitManualSelection } from '@op/common';
+import { supabaseTestAdminClient } from '@op/common/testing';
 import { db } from '@op/db/client';
 import {
   activities,
+  eventOutbox,
   notifications,
   stateTransitionHistory,
 } from '@op/db/schema';
-import { eq } from 'drizzle-orm';
+import { Events } from '@op/events';
+import { and, eq, sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { seedPhaseTransition } from '../../../testing/phaseTransition';
@@ -109,6 +112,68 @@ describe.concurrent('handlePhaseTransitioned', () => {
     });
     expect(await rowsFor(member.authUserId)).toEqual([]);
     expect(await rowsFor(author.authUserId)).toEqual([]);
+  });
+
+  it('tells everyone once an admin confirms a held selection', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { event, instanceId, member, author, adminAuthUserId, proposalId } =
+      await seedPhaseTransition(task, onTestFinished);
+    await db
+      .update(stateTransitionHistory)
+      .set({ selectionConfirmedAt: null })
+      .where(eq(stateTransitionHistory.id, event.data.transitionHistoryId));
+    await run(event);
+    const { data } =
+      await supabaseTestAdminClient.auth.admin.getUserById(adminAuthUserId);
+    if (!data.user) {
+      throw new Error('Seed failed: no auth user for the admin');
+    }
+
+    await submitManualSelection({
+      processInstanceId: instanceId,
+      proposalIds: [proposalId],
+      user: data.user,
+    });
+    const [outboxRow] = await db
+      .select()
+      .from(eventOutbox)
+      .where(
+        and(
+          eq(eventOutbox.eventName, Events.manualSelectionsConfirmed.name),
+          sql`${eventOutbox.payload}->>'processInstanceId' = ${instanceId}`,
+        ),
+      );
+    if (!outboxRow) {
+      throw new Error('The confirmation wrote no outbox row');
+    }
+    const { result } = await new InngestTestEngine({
+      function: handlePhaseTransitioned,
+    }).execute({
+      events: [
+        {
+          id: outboxRow.id,
+          name: Events.manualSelectionsConfirmed.name,
+          data: Events.manualSelectionsConfirmed.schema.parse(
+            outboxRow.payload,
+          ),
+        },
+      ],
+    });
+
+    expect(result).toEqual({
+      message: expect.stringMatching(
+        /^[1-9]\d* phase move and 1 proposal advance notification\(s\) recorded$/,
+      ),
+    });
+    expect(await rowsFor(member.authUserId)).toEqual([
+      'decision/phase-transitioned:processUpdates',
+    ]);
+    expect(await rowsFor(author.authUserId)).toEqual([
+      'decision/phase-transitioned:processUpdates',
+      'proposal/advanced:proposalsAndComments',
+    ]);
   });
 
   it('records nothing for a move that was reverted', async ({
