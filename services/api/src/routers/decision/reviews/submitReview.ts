@@ -1,4 +1,4 @@
-import { Channels, submitReview } from '@op/common';
+import { Channels, getNotificationChannels, submitReview } from '@op/common';
 import {
   proposalReviewSchema,
   rubricReviewDataSchema,
@@ -20,16 +20,18 @@ export const submitReviewRouter = router({
     .input(reviewInputSchema)
     .output(proposalReviewSchema)
     .mutation(async ({ ctx, input }) => {
-      const { review, processInstanceId } = await submitReview({
-        assignmentId: input.assignmentId,
-        reviewData: input.reviewData,
-        overallComment: input.overallComment,
-        user: ctx.user,
-      });
+      const { review, processInstanceId, resolvedAuthUserIds } =
+        await submitReview({
+          assignmentId: input.assignmentId,
+          reviewData: input.reviewData,
+          overallComment: input.overallComment,
+          user: ctx.user,
+        });
 
       ctx.registerMutationChannels([
         Channels.reviewAssignment(input.assignmentId),
         Channels.reviewAssignments(processInstanceId),
+        ...getNotificationChannels({ authUserIds: resolvedAuthUserIds }),
       ]);
 
       waitUntil(
