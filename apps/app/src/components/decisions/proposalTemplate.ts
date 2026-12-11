@@ -662,12 +662,37 @@ export function setCategoryOptions(
   );
 }
 
+export function isCategoryMultiple(template: ProposalTemplateSchema): boolean {
+  return getFieldSchema(template, CATEGORY_FIELD_KEY)?.type === 'array';
+}
+
+export function setCategoryMultiple(
+  template: ProposalTemplateSchema,
+  allowMultiple: boolean,
+): ProposalTemplateSchema {
+  return setCategoryOptions(
+    template,
+    getCategoryLabels(template),
+    allowMultiple,
+  );
+}
+
 export function setFieldRequired(
   template: ProposalTemplateSchema,
   fieldId: string,
   required: boolean,
 ): ProposalTemplateSchema {
-  return setPropertyRequired(template, fieldId, required);
+  const next = setPropertyRequired(template, fieldId, required);
+  // A required multiple-choice category also needs its minItems rebuilt.
+  return fieldId === CATEGORY_FIELD_KEY
+    ? setCategoryOptions(next, getCategoryLabels(next))
+    : next;
+}
+
+function getCategoryLabels(template: ProposalTemplateSchema): string[] {
+  return getFieldOptions(template, CATEGORY_FIELD_KEY).map(
+    (option) => option.value,
+  );
 }
 
 // ---------------------------------------------------------------------------

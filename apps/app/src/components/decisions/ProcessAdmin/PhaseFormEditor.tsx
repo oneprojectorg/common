@@ -39,6 +39,8 @@ import {
   reorderFields,
   setBudgetCurrency,
   setBudgetMaximum,
+  isCategoryMultiple,
+  setCategoryMultiple,
   setCategoryOptions,
   setFieldRequired,
   updateFieldDescription,
@@ -271,12 +273,23 @@ export function PhaseFormEditor({
                   return (
                     <CategoryFieldCard
                       field={field}
+                      allowMultiple={isCategoryMultiple(form)}
                       errors={errors}
                       controls={controls}
                       isNew={field.id === newFieldId}
                       onNewComplete={clearNewField}
                       onOptionsChange={(labels) =>
                         edit((current) => setCategoryOptions(current, labels))
+                      }
+                      onRequiredChange={(isRequired) =>
+                        edit((current) =>
+                          setFieldRequired(current, field.id, isRequired),
+                        )
+                      }
+                      onAllowMultipleChange={(allowMultiple) =>
+                        edit((current) =>
+                          setCategoryMultiple(current, allowMultiple),
+                        )
                       }
                       onRemove={() => remove(field.id)}
                     />

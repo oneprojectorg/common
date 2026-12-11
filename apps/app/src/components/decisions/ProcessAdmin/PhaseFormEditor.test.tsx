@@ -938,6 +938,55 @@ describe('PhaseFormEditor', () => {
     });
   });
 
+  it('switches the category between one answer and several from its settings, keeping its options', () => {
+    renderEditor();
+
+    addField('Category');
+    openSettings('Category');
+    const multiple = screen.getByRole('switch', {
+      name: 'Allow multiple categories to be selected',
+    });
+    fireEvent.click(multiple);
+
+    expect(lastForm()?.properties?.category).toMatchObject({
+      type: 'array',
+      minItems: 1,
+      items: {
+        oneOf: [
+          { const: 'Parks', title: 'Parks' },
+          { const: 'Housing', title: 'Housing' },
+        ],
+      },
+    });
+
+    fireEvent.click(multiple);
+    expect(lastForm()?.properties?.category).toMatchObject({
+      type: ['string', 'null'],
+      oneOf: [
+        { const: 'Parks', title: 'Parks' },
+        { const: 'Housing', title: 'Housing' },
+        { const: null, title: '' },
+      ],
+    });
+  });
+
+  it('makes a multiple-answer category optional from its settings', () => {
+    renderEditor({
+      categorySettings: { ...processCategories, allowMultiple: true },
+    });
+
+    addField('Category');
+    openSettings('Category');
+    fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+
+    expect(lastForm()?.required).not.toContain('category');
+    expect(lastForm()?.properties?.category).not.toHaveProperty('minItems');
+
+    fireEvent.click(screen.getByRole('switch', { name: /^Required/ }));
+    expect(lastForm()?.required).toContain('category');
+    expect(lastForm()?.properties?.category).toHaveProperty('minItems', 1);
+  });
+
   it('keeps a saved category taking several answers when its options change', () => {
     renderEditor({
       initial: {
