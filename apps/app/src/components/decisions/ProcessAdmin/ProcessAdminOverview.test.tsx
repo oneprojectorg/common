@@ -1286,7 +1286,9 @@ describe('ProcessAdminOverview', () => {
 
       const launch = launchButton();
       expect(launch.getAttribute('aria-disabled')).toBe('true');
-      expect(hintOf(launch)).toBe('Add a description before launching.');
+      expect(hintOf(launch)).toBe(
+        '“About the process” is required for launch.',
+      );
     },
   );
 
@@ -3319,7 +3321,7 @@ describe('ProcessAdminOverview', () => {
     expect(updateInstance.mutate).not.toHaveBeenCalled();
     const launch = launchButton();
     expect(launch.getAttribute('aria-disabled')).toBe('true');
-    expect(hintOf(launch)).toBe('Add a description before launching.');
+    expect(hintOf(launch)).toBe('“About the process” is required for launch.');
   });
 
   it('allows the launch as soon as the draft About has text, before it saves', () => {
@@ -3339,6 +3341,7 @@ describe('ProcessAdminOverview', () => {
     renderOverview();
 
     fireEvent.change(aboutField(), { target: { value: 'Grants' } });
+    expect(updateInstance.mutate).not.toHaveBeenCalled();
     await openLaunchDialog(user);
 
     expect(updateInstance.mutate).toHaveBeenCalledTimes(1);

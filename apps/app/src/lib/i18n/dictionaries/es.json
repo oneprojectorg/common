@@ -2218,7 +2218,7 @@
       "launchAction": "Lanzar proceso",
       "launchBlockedNoPhases": "Añade una fase antes de lanzar.",
       "launchBlockedFirstPhase": "Termina de configurar la primera fase antes de lanzar.",
-      "launchBlockedNoDescription": "Añade una descripción antes de lanzar.",
+      "launchBlockedNoDescription": "“{section}” es obligatorio para lanzar.",
       "launchCheckError": "No pudimos comprobar si la primera fase está lista. Actualiza la página para intentarlo de nuevo.",
       "launchConfirmAction": "Lanzar",
       "launchSuccessTitle": "Tu proceso ya está activo",

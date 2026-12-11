@@ -87,7 +87,7 @@ export function DraftAbout({
     DRAFT_SAVE_DELAY_MS,
   );
   const { setHasText, flushRef } = useAboutDraft();
-  // Navigating away inside the app within the pause still sends the last edit.
+  // Launch and leaving the page inside the pause both send the last edit.
   useEffect(() => {
     flushRef.current = () => saveAfterPause.flush();
     return () => {

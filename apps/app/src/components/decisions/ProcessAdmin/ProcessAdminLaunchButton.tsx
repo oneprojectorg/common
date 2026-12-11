@@ -53,7 +53,10 @@ function LaunchButtonSuspense({ slug, instance }: LaunchButtonProps) {
     proposalForms,
     aboutHasText: aboutDraft.hasText,
   });
-  const hint = blocker === null ? null : t(blocker);
+  const hint =
+    blocker === 'launchBlockedNoDescription'
+      ? t(blocker, { section: t('aboutHeading') })
+      : blocker && t(blocker);
 
   if (hint !== null && isDialogOpen) {
     setIsDialogOpen(false);
@@ -135,7 +138,7 @@ function getLaunchBlocker({
 }: {
   instance: ProcessInstanceWithPhases;
   proposalForms: ReadonlyMap<string, ProposalTemplateSchema | undefined>;
-  aboutHasText: boolean | undefined;
+  aboutHasText?: boolean;
 }) {
   const [firstPhase] = phases;
 

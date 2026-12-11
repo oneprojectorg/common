@@ -2218,7 +2218,7 @@
       "launchAction": "إطلاق العملية",
       "launchBlockedNoPhases": "أضف مرحلة قبل الإطلاق.",
       "launchBlockedFirstPhase": "أكمل إعداد المرحلة الأولى قبل الإطلاق.",
-      "launchBlockedNoDescription": "أضف وصفًا قبل الإطلاق.",
+      "launchBlockedNoDescription": "«{section}» مطلوب للإطلاق.",
       "launchCheckError": "تعذّر التحقق مما إذا كانت المرحلة الأولى جاهزة. حدّث الصفحة لإعادة المحاولة.",
       "launchConfirmAction": "إطلاق",
       "launchSuccessTitle": "عمليتك متاحة الآن",
