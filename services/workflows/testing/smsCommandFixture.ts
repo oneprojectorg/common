@@ -22,11 +22,12 @@ import {
   advanceInstancePhase,
 } from '@op/common/testing/helpers';
 import { mockCollab } from '@op/common/testing/mocks/collab';
-import { db, eq, inArray } from '@op/db/client';
+import { db, eq, inArray, sql } from '@op/db/client';
 import {
   ProcessStatus,
   ProposalStatus,
   contentTranslations,
+  eventOutbox,
   processInstances,
   processPhases,
   profiles,
@@ -189,6 +190,7 @@ export class SmsCommandFixture {
     // Cleanups run last-registered first, so this runs before the owner's account
     // cleanup, whose cascade deletes the phase rows that lead to these profiles.
     this.onTestFinished(() => deletePhaseProfiles(instance.id));
+    this.onTestFinished(() => deleteInstanceOutboxRows(instance.id));
     // A member with a non-English locale caches translations of this
     // decision's attestation and proposals.
     this.translationKeys.push(`enrolment:${instance.id}:attestation`);
@@ -429,5 +431,14 @@ const deletePhaseProfiles = async (processInstanceId: string) => {
           .from(processPhases)
           .where(eq(processPhases.processInstanceId, processInstanceId)),
       ),
+    );
+};
+
+// A phase advance writes an outbox row with no foreign key to the instance.
+const deleteInstanceOutboxRows = async (processInstanceId: string) => {
+  await db
+    .delete(eventOutbox)
+    .where(
+      sql`${eventOutbox.payload}->>'processInstanceId' = ${processInstanceId}`,
     );
 };
