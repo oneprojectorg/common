@@ -106,6 +106,14 @@ export const Events = {
       ),
     }),
   },
+  // Only a new follow of a person or an org: a repeat follow writes no event.
+  profileFollowed: {
+    name: 'profile/followed' as const,
+    schema: z.object({
+      followerProfileId: z.string().uuid(),
+      followedProfileId: z.string().uuid(),
+    }),
+  },
   // Only a new follow of a proposal: a repeat follow writes no event.
   proposalFollowed: {
     name: 'proposal/followed' as const,
