@@ -20,11 +20,12 @@ import { Link, useTranslations } from '@/lib/i18n';
 import ErrorBoundary from '../ErrorBoundary';
 import { NotificationRowContent } from './notificationRows';
 
-const UNREAD_POLL_INTERVAL_MS = 2 * 60 * 1000;
+// Realtime refreshes the bell; this poll only covers a broadcast missed while
+// the socket was reconnecting, since Supabase Realtime does not replay.
+const UNREAD_POLL_INTERVAL_MS = 5 * 60 * 1000;
 
 export const NotificationsMenu = () => {
   const t = useTranslations('notifications');
-  const utils = trpc.useUtils();
   const [isOpen, setIsOpen] = useState(false);
   const isEnabled = useFeatureFlag('activity-app-notifications-ui');
 
@@ -33,15 +34,7 @@ export const NotificationsMenu = () => {
   }
 
   return (
-    <Popover
-      open={isOpen}
-      onOpenChange={(open) => {
-        setIsOpen(open);
-        if (open) {
-          void utils.notifications.invalidate();
-        }
-      }}
-    >
+    <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger
         render={
           <Button
@@ -96,17 +89,12 @@ const UnreadBadge = () => {
 
 const NotificationList = ({ onNavigate }: { onNavigate: () => void }) => {
   const t = useTranslations('notifications');
-  const utils = trpc.useUtils();
   const [{ items }] = trpc.notifications.list.useSuspenseQuery({ limit: 10 });
   const [{ count: unreadCount }] =
     trpc.notifications.unreadCount.useSuspenseQuery();
 
-  const markRead = trpc.notifications.markRead.useMutation({
-    onSuccess: () => utils.notifications.invalidate(),
-  });
-  const markAllRead = trpc.notifications.markAllRead.useMutation({
-    onSuccess: () => utils.notifications.invalidate(),
-  });
+  const markRead = trpc.notifications.markRead.useMutation();
+  const markAllRead = trpc.notifications.markAllRead.useMutation();
 
   const hasUnread = unreadCount > 0;
 
