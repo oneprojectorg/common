@@ -131,6 +131,15 @@ export const buildOutboxEvent = (
           ...(traceCarrier && { _trace: traceCarrier }),
         },
       };
+    case Events.profileInviteSent.name:
+      return {
+        id: row.id,
+        name: Events.profileInviteSent.name,
+        data: {
+          ...Events.profileInviteSent.schema.parse(row.payload),
+          ...(traceCarrier && { _trace: traceCarrier }),
+        },
+      };
     default:
       throw new CommonError(`Unknown outbox event: ${row.eventName}`);
   }

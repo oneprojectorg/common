@@ -1,8 +1,8 @@
 import { Channels } from '@op/common';
 import { ProcessStatus } from '@op/db/schema';
-import { event } from '@op/events';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
+import { invitesSentPayloads } from '../../../test/helpers/invitesSentPayloads';
 import {
   deletePendingDecisionInvites,
   loadPendingDecisionInvite,
@@ -13,55 +13,52 @@ import {
 import { createChannelRecordingCaller } from '../../../test/supabase-utils';
 
 describe.concurrent('resendPhaseInvite', () => {
-  // Asserts on the global event.send mock, so it must not run beside a sender.
-  it(
-    'sends the pending decision invite of the invitee again once the decision is published',
-    { concurrent: false },
-    async ({ task, onTestFinished }) => {
-      const { phase, adminCaller, decisionProfileId, createAccount } =
-        await setupInviteePhase(task, onTestFinished);
-      const account = await createAccount();
-      const invitee = await adminCaller.decision.addPhaseInvitee({
-        phaseId: phase.id,
-        email: account.email,
-      });
-      const invite = await loadPendingDecisionInvite({
-        decisionProfileId,
-        email: account.email,
-      });
+  it('sends the pending decision invite of the invitee again once the decision is published', async ({
+    task,
+    onTestFinished,
+  }) => {
+    const { phase, adminCaller, decisionProfileId, createAccount } =
+      await setupInviteePhase(task, onTestFinished);
+    const account = await createAccount();
+    const invitee = await adminCaller.decision.addPhaseInvitee({
+      phaseId: phase.id,
+      email: account.email,
+    });
+    const invite = await loadPendingDecisionInvite({
+      decisionProfileId,
+      email: account.email,
+    });
 
-      // A draft sends its invites on publish, so there is nothing to resend.
-      await expect(
-        adminCaller.decision.resendPhaseInvite({
-          phaseId: phase.id,
-          email: invitee.email,
-        }),
-      ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
-
-      await adminCaller.decision.updateDecisionInstance({
-        instanceId: phase.processInstanceId,
-        status: ProcessStatus.PUBLISHED,
-      });
-      vi.mocked(event.send).mockClear();
-
-      await adminCaller.decision.resendPhaseInvite({
+    // A draft sends its invites on publish, so there is nothing to resend.
+    await expect(
+      adminCaller.decision.resendPhaseInvite({
         phaseId: phase.id,
         email: invitee.email,
-      });
+      }),
+    ).rejects.toMatchObject({ cause: { name: 'ConflictError' } });
 
-      expect(event.send).toHaveBeenCalledTimes(1);
-      expect(event.send).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            inviteIds: [invite.id],
-            invitations: [
-              expect.objectContaining({ email: account.email.toLowerCase() }),
-            ],
-          }),
-        }),
-      );
-    },
-  );
+    await adminCaller.decision.updateDecisionInstance({
+      instanceId: phase.processInstanceId,
+      status: ProcessStatus.PUBLISHED,
+    });
+
+    await adminCaller.decision.resendPhaseInvite({
+      phaseId: phase.id,
+      email: invitee.email,
+    });
+
+    const sentInvite = expect.objectContaining({
+      inviteIds: [invite.id],
+      invitations: [
+        expect.objectContaining({ email: account.email.toLowerCase() }),
+      ],
+    });
+    // The publish sends the queued invite, then the resend sends it again.
+    expect(await invitesSentPayloads(decisionProfileId)).toEqual([
+      sentInvite,
+      sentInvite,
+    ]);
+  });
 
   it('invites the person to the decision again when their invite was deleted, and broadcasts on the decision channel', async ({
     task,
@@ -96,16 +93,14 @@ describe.concurrent('resendPhaseInvite', () => {
     });
     expect(invites).toHaveLength(1);
     expect(invites[0]?.accessRoleId).toBeNull();
-    expect(event.send).toHaveBeenCalledWith(
+    expect(await invitesSentPayloads(decisionProfileId)).toEqual([
       expect.objectContaining({
-        data: expect.objectContaining({
-          inviteIds: [invites[0]?.id],
-          invitations: [
-            expect.objectContaining({ email: account.email.toLowerCase() }),
-          ],
-        }),
+        inviteIds: [invites[0]?.id],
+        invitations: [
+          expect.objectContaining({ email: account.email.toLowerCase() }),
+        ],
       }),
-    );
+    ]);
     expect(mutationChannels).toEqual([
       Channels.profileMembers(decisionProfileId),
     ]);

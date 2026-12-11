@@ -1,8 +1,8 @@
 import { Channels } from '@op/common';
 import { ProcessStatus } from '@op/db/schema';
-import { event } from '@op/events';
 import { describe, expect, it } from 'vitest';
 
+import { invitesSentPayloads } from '../../../test/helpers/invitesSentPayloads';
 import {
   listAllPhasePeople,
   loadPendingDecisionInvites,
@@ -16,15 +16,6 @@ const publish = ({ phase, adminCaller }: InviteeSetup) =>
   adminCaller.decision.updateDecisionInstance({
     instanceId: phase.processInstanceId,
     status: ProcessStatus.PUBLISHED,
-  });
-
-const sentTo = (email: string) =>
-  expect.objectContaining({
-    data: expect.objectContaining({
-      invitations: expect.arrayContaining([
-        expect.objectContaining({ email: email.toLowerCase() }),
-      ]),
-    }),
   });
 
 describe.concurrent('sendPhaseInvites', () => {
@@ -67,8 +58,8 @@ describe.concurrent('sendPhaseInvites', () => {
       expect(
         await loadPendingDecisionInvites({ decisionProfileId, email }),
       ).toEqual([]);
-      expect(event.send).not.toHaveBeenCalledWith(sentTo(email));
     }
+    expect(await invitesSentPayloads(decisionProfileId)).toEqual([]);
     const {
       items: [counts],
     } = await adminCaller.decision.getPhaseInviteeCounts({
@@ -106,7 +97,6 @@ describe.concurrent('sendPhaseInvites', () => {
       expect(
         await loadPendingDecisionInvites({ decisionProfileId, email }),
       ).toMatchObject([{ accessRoleId: null }]);
-      expect(event.send).toHaveBeenCalledWith(sentTo(email));
     }
     // A member of the decision has nothing to accept.
     expect(
@@ -130,6 +120,14 @@ describe.concurrent('sendPhaseInvites', () => {
         email: account.email,
       }),
     ).toHaveLength(1);
+    expect(await invitesSentPayloads(decisionProfileId)).toEqual([
+      expect.objectContaining({
+        invitations: expect.arrayContaining([
+          expect.objectContaining({ email: account.email.toLowerCase() }),
+          expect.objectContaining({ email: newcomer.email.toLowerCase() }),
+        ]),
+      }),
+    ]);
   });
 
   it('pages through the added people alone, and leaves the participants out', async ({

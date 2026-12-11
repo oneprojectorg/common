@@ -1,9 +1,9 @@
 import { Channels, decisionPermission } from '@op/common';
 import { EntityType, ProcessStatus } from '@op/db/schema';
-import { event } from '@op/events';
 import { permission } from 'access-zones';
 import { describe, expect, it } from 'vitest';
 
+import { invitesSentPayloads } from '../../../test/helpers/invitesSentPayloads';
 import {
   loadMemberGrants,
   loadPendingDecisionInvite,
@@ -87,15 +87,7 @@ describe.concurrent('addPhaseInvitee', () => {
     });
     expect(invites).toHaveLength(1);
     expect(invites[0]).toMatchObject({ accessRoleId: null, notifiedAt: null });
-    expect(event.send).not.toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          invitations: expect.arrayContaining([
-            expect.objectContaining({ email: account.email.toLowerCase() }),
-          ]),
-        }),
-      }),
-    );
+    expect(await invitesSentPayloads(decisionProfileId)).toEqual([]);
   });
 
   it('holds a place for an email with no account, and makes the person a member of the phase when they sign up and join the decision', async ({

@@ -1,8 +1,8 @@
 import { db } from '@op/db/client';
-import { event } from '@op/events';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { assertProfile, assertProfileAccess } from '../assert';
+import { writeOutboxEvent } from '../notifications/writeOutboxEvent';
 import { inviteUsersToProfile } from './inviteUsersToProfile';
 
 const { globalUsers } = vi.hoisted(() => ({
@@ -37,8 +37,11 @@ vi.mock('@op/db/schema', () => ({
 }));
 
 vi.mock('@op/events', () => ({
-  Events: { profileInviteSent: { name: 'profile/invite.sent' } },
-  event: { send: vi.fn() },
+  Events: { profileInviteSent: { name: 'profile/invites-sent' } },
+}));
+
+vi.mock('../notifications/writeOutboxEvent', () => ({
+  writeOutboxEvent: vi.fn(),
 }));
 
 vi.mock('@op/analytics', () => ({
@@ -71,7 +74,7 @@ vi.mock('../decision/permissions', () => ({
 }));
 
 const mockTransaction = vi.mocked(db.transaction);
-const mockEventSend = vi.mocked(event.send);
+const mockWriteOutboxEvent = vi.mocked(writeOutboxEvent);
 const mockAssertProfile = vi.mocked(assertProfile);
 const mockAssertProfileAccess = vi.mocked(assertProfileAccess);
 const mockAccessRolesFindMany = vi.mocked(db.query.accessRoles.findMany);
@@ -138,73 +141,10 @@ const setHappyPathPreconditions = () => {
   mockProcessInstancesFindFirst.mockResolvedValue(undefined as never);
 };
 
-describe('inviteUsersToProfile — event.send runs outside the db.transaction', () => {
+describe('inviteUsersToProfile — invite writes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setHappyPathPreconditions();
-  });
-
-  it('commits invite rows even when event.send rejects (no rollback)', async () => {
-    let txCallbackResolved = false;
-    let eventSendCalledWhileTxOpen = false;
-    let txOpen = false;
-
-    mockTransaction.mockImplementation((async (
-      cb: (tx: unknown) => Promise<unknown>,
-    ) => {
-      txOpen = true;
-      const result = await cb(inviteInsertTx());
-      txOpen = false;
-      txCallbackResolved = true;
-      return result;
-    }) as never);
-
-    mockEventSend.mockImplementation(async () => {
-      if (txOpen) {
-        eventSendCalledWhileTxOpen = true;
-      }
-      throw new Error('Inngest brownout');
-    });
-
-    await expect(inviteUsersToProfile(invitationInput)).rejects.toThrow(
-      /Inngest brownout/,
-    );
-
-    expect(txCallbackResolved).toBe(true);
-    expect(eventSendCalledWhileTxOpen).toBe(false);
-    expect(mockEventSend).toHaveBeenCalledTimes(1);
-  });
-
-  it('sends the notification after the transaction has resolved on the happy path', async () => {
-    const callOrder: string[] = [];
-
-    mockTransaction.mockImplementation((async (
-      cb: (tx: unknown) => Promise<unknown>,
-    ) => {
-      const result = await cb(
-        inviteInsertTx({
-          returning: async () => {
-            callOrder.push('tx.insert.returning');
-            return [STORED_INVITE];
-          },
-        }),
-      );
-      callOrder.push('tx.resolved');
-      return result;
-    }) as never);
-
-    mockEventSend.mockImplementation(async () => {
-      callOrder.push('event.send');
-    });
-
-    const result = await inviteUsersToProfile(invitationInput);
-
-    expect(result.success).toBe(true);
-    expect(callOrder).toEqual([
-      'tx.insert.returning',
-      'tx.resolved',
-      'event.send',
-    ]);
   });
 
   it('reports an invite a concurrent call stored first as failed, and notifies nobody', async () => {
@@ -222,7 +162,7 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
         reason: 'User already has a pending invite to this profile',
       },
     ]);
-    expect(mockEventSend).not.toHaveBeenCalled();
+    expect(mockWriteOutboxEvent).not.toHaveBeenCalled();
   });
 
   it('forwards only the role of an invitation to the invite writer', async () => {
@@ -233,7 +173,6 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
       cb(
         inviteInsertTx({ onValues: (rows) => storedInvites.push(rows) }),
       )) as never);
-    mockEventSend.mockResolvedValue(undefined as never);
     const invitationWithPermissions = {
       email: 'invitee@example.test',
       roleId: ROLE_ID,
@@ -264,6 +203,6 @@ describe('inviteUsersToProfile — event.send runs outside the db.transaction', 
       },
     ]);
     expect(mockTransaction).not.toHaveBeenCalled();
-    expect(mockEventSend).not.toHaveBeenCalled();
+    expect(mockWriteOutboxEvent).not.toHaveBeenCalled();
   });
 });
