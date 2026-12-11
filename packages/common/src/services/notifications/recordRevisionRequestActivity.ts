@@ -1,6 +1,10 @@
 import { db } from '@op/db/client';
-import { ProposalReviewRequestState } from '@op/db/schema';
+import {
+  ProposalReviewRequestState,
+  proposalReviewRequests,
+} from '@op/db/schema';
 import { Events } from '@op/events';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { listProfileRecipients } from '../email/recipients';
@@ -26,6 +30,11 @@ const revisionRequestContextSchema = z.object({
 });
 
 type RevisionRequestContext = z.infer<typeof revisionRequestContextSchema>;
+
+const getRequestClosedReason = (state: string | null) =>
+  state === ProposalReviewRequestState.REQUESTED
+    ? null
+    : 'Revision request is no longer open; no notification';
 
 const getRevisionRequestContext = async ({
   assignmentId,
@@ -82,10 +91,15 @@ export const reviewRevisionRequestedVerb = defineVerb({
     } satisfies RevisionRequestSnapshot,
   }),
   // The relay can run after the author already answered the request.
-  skip: ({ state }) =>
-    state === ProposalReviewRequestState.REQUESTED
-      ? null
-      : 'Revision request is no longer open; no notification',
+  skip: ({ state }) => getRequestClosedReason(state),
+  getClosedReason: async ({ payload, db: tx }) => {
+    const [request] = await tx
+      .select({ state: proposalReviewRequests.state })
+      .from(proposalReviewRequests)
+      .where(eq(proposalReviewRequests.id, payload.revisionRequestId))
+      .for('update');
+    return getRequestClosedReason(request?.state ?? null);
+  },
   resolveRecipients: async ({ submittedBy }) => {
     if (!submittedBy) {
       return [];

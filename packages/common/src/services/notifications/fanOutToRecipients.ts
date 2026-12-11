@@ -1,12 +1,16 @@
+import type { DbClient } from '@op/db/client';
+
 import { fanOutNotifications } from './fanOutNotifications';
 import type { VerbRecipient } from './verbs/types';
 
 export const fanOutToRecipients = async ({
   activityId,
   recipients,
+  db,
 }: {
   activityId: string;
   recipients: ReadonlyArray<VerbRecipient>;
+  db?: DbClient;
 }): Promise<{ inserted: number }> => {
   const groups = new Map<string, Array<VerbRecipient>>();
   for (const recipient of recipients) {
@@ -30,6 +34,7 @@ export const fanOutToRecipients = async ({
       authUserIds: group.map(({ authUserId }) => authUserId),
       category: first.category,
       actionRequired: first.actionRequired,
+      db,
     });
     inserted += result.inserted;
   }
