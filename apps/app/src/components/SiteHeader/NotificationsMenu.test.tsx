@@ -340,6 +340,39 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  it('renders a submission with the proposal and the decision', async () => {
+    listQuery.mockReturnValue([
+      {
+        items: [
+          {
+            ...readNotification(1),
+            verb: 'proposal/submitted',
+            href: '/decisions/neighbourhood-fund/proposal/proposal-1',
+            snapshot: {
+              proposalTitle: 'Shade trees',
+              processName: 'Neighbourhood Fund',
+              decisionSlug: 'neighbourhood-fund',
+              proposalProfileId: 'proposal-1',
+            },
+          },
+        ],
+      },
+    ]);
+    unreadCountQuery.mockReturnValue([{ count: 0 }]);
+
+    renderMenu();
+    fireEvent.click(
+      screen.getByRole('button', { name: en.notifications.openLabel }),
+    );
+
+    const row = await screen.findByRole('link', {
+      name: /Shade trees was submitted to Neighbourhood Fund/,
+    });
+    expect(row.getAttribute('href')).toBe(
+      '/decisions/neighbourhood-fund/proposal/proposal-1',
+    );
+  });
+
   it('renders a rejection with its reason and note', async () => {
     listQuery.mockReturnValue([
       {

@@ -37,6 +37,8 @@ export const NotificationRowContent = ({
       return <ProposalMergedRow snapshot={notification.snapshot} />;
     case 'proposal/rejected':
       return <ProposalRejectedRow snapshot={notification.snapshot} />;
+    case 'proposal/submitted':
+      return <ProposalSubmittedRow snapshot={notification.snapshot} />;
     default:
       verb satisfies never;
       return null;
@@ -259,6 +261,28 @@ const ProposalRejectedRow = ({
       </span>
       {snapshot.noteExcerpt ? <Excerpt text={snapshot.noteExcerpt} /> : null}
     </>
+  );
+};
+
+const ProposalSubmittedRow = ({
+  snapshot,
+}: {
+  snapshot: Extract<
+    NotificationEncoded,
+    { verb: 'proposal/submitted' }
+  >['snapshot'];
+}) => {
+  const t = useTranslations('notifications');
+
+  return (
+    <span className="text-label">
+      {t.rich('proposalSubmittedSummary', {
+        proposalTitle: snapshot.proposalTitle,
+        processName: snapshot.processName,
+        title: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+        process: (chunks) => <bdi className="font-medium">{chunks}</bdi>,
+      })}
+    </span>
   );
 };
 
