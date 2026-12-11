@@ -651,7 +651,7 @@ describe('NotificationsMenu', () => {
     );
 
     const row = await screen.findByRole('link', {
-      name: /Your proposal was flagged and is hidden while we review it.*Shade trees/,
+      name: /Your proposal was flagged and is hidden.*Shade trees/,
     });
     expect(row.getAttribute('href')).toBe(
       '/decisions/neighbourhood-fund/proposal/proposal-1',
@@ -685,7 +685,7 @@ describe('NotificationsMenu', () => {
 
     expect(
       await screen.findByText(
-        /Your comment was flagged and is hidden while we review it/,
+        /Your comment was flagged and is hidden/,
       ),
     ).toBeTruthy();
   });
@@ -717,7 +717,7 @@ describe('NotificationsMenu', () => {
 
     expect(
       await screen.findByText(
-        /Your account was flagged and is hidden while we review it/,
+        /Your account was flagged and is hidden/,
       ),
     ).toBeTruthy();
   });
